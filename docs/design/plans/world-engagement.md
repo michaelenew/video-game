@@ -1,218 +1,252 @@
 ---
-status: plan, proposed 2026-12-06 -- nothing here is built; waits on the owner's word (§10)
+status: plan, second draft 2026-12-06 -- nothing here is built; waits on the owner's word (§10)
 asked: the owner, 2026-12-06 -- "make a world that's compelling in which to exercise those mechanics"
 ---
 
-# A world worth loading: levels by height, built by a fleet that plays it
+# A world worth loading: the base level first, built by a fleet that plays it
 
 The mechanics are the strength of the game. This is the plan for the world
-they are exercised in: five small worlds stacked by height, each with a story
-that folds back on itself, built over several weeks by a fleet of agents who
-design it, build it, **play it**, and say what they wish it had.
+they are exercised in: small worlds stacked by height, built over many weeks
+by a fleet of agents who design it, build it, **play it**, and say what they
+wish it had.
 
-The order of work is the owner's: **the playtesting comes first**, because
-everything after it is steered by it. A fleet that cannot play well, or cannot
-see, will polish the wrong things for weeks.
+**The second draft, and why.** The first mapped five levels onto the valley
+and the eleven creatures that exist. The owner, the same day: *"You're just
+pushing around stuff we've already built. Expect to more than 10x the
+creatures, each more detailed than any one today. Start from scratch on the
+base level. Figure out how it draws you in first."* So:
 
-What this plan does not do: decide a progression system (the owner: not yet),
-or write the story (intent.md §5 asks for a storyteller and says a story
-written to plug the hole is worse than none -- §3 gives the *shape* a story
-has to fit and how one gets chosen).
+- What exists -- the valley, the eleven creatures -- is **proof that the
+  mechanics work**, and is not the content of this world. (That reading is
+  this plan's; the owner's words are the ones quoted.)
+- This draft designs **one level, the base, new**, starting from what draws a
+  player in. The levels above and below are not designed here. They are
+  designed the same way, later, from what the base level teaches (§8).
+- The creature count is planned at **well over a hundred across the world,
+  about thirty in the base level**, each held to a standard of detail (§3)
+  that no creature today meets.
+
+The playtest rig is still built first (§4): everything after it is steered
+by it.
 
 ---
 
-## 1 · What "engaging" means here, so it can be chased
+## 1 · How a place draws you in
 
-The owner's words: *how does it feel to enter a new area, how does it feel to
-encounter a new monster, does it capture the fear and excitement and wonder.*
-The reference is James Cameron's Avatar crossed with Monster Hunter. Taken
-apart, that is six things the fleet is held to. Each is something a playtester
-can report on and a tape can show.
+Start from what "drawn in" is. **A player is drawn in while they are holding
+a question they believe they can answer by moving.** *What is that? Can I get
+up there? What does that thing do? Could I take it?* The mechanics already
+supply one kind -- *can I do this?* A world's job is the other two: questions
+about **places** and about **creatures**, arriving at a steady rate and paid
+off honestly.
 
-| | Pillar | What it looks like in play |
+The three feelings the owner named are three shapes of the same thing:
+
+| Feeling | What it is | What builds it |
 | --- | --- | --- |
-| W1 | **You see it before you fight it** | A creature is first met living its life -- feeding, sleeping, moving with its herd, fighting something else -- from a distance, with a choice about whether to go nearer. Never a boss waiting in a room. |
-| W2 | **The world answers a touch** | Things light, close, scatter, call or follow when you pass. Avatar's forest is memorable because it reacts. |
-| W3 | **Scale you have to tilt the camera for** | Every level has something far bigger than the fight spaces: a tree, a shaft, an animal, a fall. Seen early (level-design L2), reached late. |
-| W4 | **A hunt is prepared, not entered** | Tracks, sounds and remains tell you what is ahead and what it does, before it does it to you. Monster Hunter's half. Sound before sight. |
-| W5 | **The way folds back** | An hour of hard-won ground ends at a door, lift or drop that opens onto somewhere you already know. The relief of that is half of what a soulslike is. |
-| W6 | **The next level is always in view** | From each level you can see the one above and look down on the one below. Wanting to go up is the progression system until there is one. |
+| **Fear** | A question whose answer might be bad, and going nearer is your choice | Signs before the thing: what it left, what flees it, a sound. Then a glimpse. Then it. |
+| **Wonder** | An answer bigger than the question | You climb to see what is over the ridge, and what is over the ridge is a hundred times the size you guessed |
+| **Excitement** | An answer you earned | You watched it, worked out how it hunts, and used that |
 
-These get IDs so reports and reviews can name them, the way L1-L13 and M1-M6
-are named today. If the fleet finds a seventh, it is added here.
+From that, six rules for the base level. They have IDs so a report or a
+review can name them, the way L1-L13 and M1-M6 are named.
 
----
+| | Rule | In play |
+| --- | --- | --- |
+| **Q1** | **Three questions, always: one far, one middle, one near** | Far: a landmark you cannot reach yet. Middle: something moving, or wrong, a minute away. Near: something in arm's reach that does a thing when touched. |
+| **Q2** | **An answer plants a question** | Reaching the thing you wondered about shows you the next thing. A dead end with a reward is still a dead end. |
+| **Q3** | **Animals are met living, not waiting** | You see a creature feed, sleep, call, hunt and be hunted before it ever looks at you. You learn its moves by watching it use them on something else. |
+| **Q4** | **The world gives a thing away before it arrives** | Tracks, kills, calls, what the small animals do. A player who reads them is never ambushed; a player who does not, is. |
+| **Q5** | **Something here is too big for you, and you both know it** | Seen in the first minutes, met within the hour, not beaten for a long time. It is the level's promise. |
+| **Q6** | **The way folds back, and the way on is always in sight** | Hard ground ends at somewhere you know. The level above is overhead the whole time. |
 
-## 2 · The levels
-
-Five small worlds, stacked. Most of the raw ground exists already (the valley
-is one map of 37 places; the Great Wood, the Deep, the High Plane, the Sky
-Road and the Needle are all built as places). What does not exist is any of
-them as a *world*: a place with a reason to cross it, things living in it, and
-a way through that folds back.
-
-**The Needle is the spine.** It is a 315 m shaft that already stands in the
-valley and already has lifts. Every level touches it. Each level's story ends
-by waking the Needle's door on that level, and the door is both the way up
-and the shortcut home. Its root goes down, which is the way into the earth.
-
-```
-   355 m  ── 5 · THE CROWN ──────  ruins on the Needle's dome; the answer
-   300 m  ── 4 · THE HIGH PLANE ─  table mountain and floating islands; wind
- 60-200 m ── 3 · THE WOOD ───────  a forest lived in on three floors
-   0-60 m ── 1 · THE VALE ───────  Hearth, the river, the road to the Saddle
-  0…-300 m ─ 2 · THE DEEP ───────  warrens, caverns, the crystal shore
-              (the Needle's shaft runs through all five)
-```
-
-**The order is a fork, not a ladder.** The Vale is first. Beating it opens
-both the Wood (up) and the Deep (down), in either order. The High Plane needs
-both. The Crown is last. A fork is cheap to build and is the soulslike thing:
-when one way has you stuck, there is another.
-
-**"Unlocking" needs no progression system.** The valley already has waystones
-lit by what has been beaten (`Gate::Waystone`, the `beaten` bits in the
-snapshot's journey). A level is unlocked by a win, and what carries over is
-what the player learned. That holds until the owner decides on progression,
-and nothing below gets in its way.
-
-### 1 · The Vale -- the ground floor
-
-*Home, and the first time something huge looks up from grazing and does not
-care about you.*
-
-- **Feeling:** safety that thins as you leave town. Curiosity, then respect.
-- **What is there:** Hearth, the river, the meadows, the pinewood, the road up
-  to the Saddle. The herds and packs already roam it.
-- **Its creatures:** Gnawers, the Hornback herd, the Mireback, the Ridgeback.
-  The level ends with the **Siegeshell** -- "a walking hill; break its anchors
-  before it reaches the wall" is already the premise of world.md §7:
-  something is walking toward the town.
-- **What makes it a world rather than a road:** today every creature is a room
-  off the climb. Here they are met on the land (W1), the road is one of
-  several ways, and what the animals are doing tells you something is wrong
-  upstream (W4) before the Siegeshell is seen on the skyline (W3).
-- **How it folds back:** the Saddle, the far end of the road, turns out to
-  look straight down on Hearth; a way down from it lands you by the town
-  gate. The Needle's lower door opens beside the square.
-- **Job in the whole:** teach how to read an animal. Everything later assumes it.
-
-### 2 · The Deep -- under the earth
-
-*Fear first. Then, at the bottom, the most beautiful room in the game.*
-
-- **Feeling:** dread on the way down -- you hear things before you see them
-  and you cannot see far. Then awe: the caverns and the crystal shore are lit
-  by what lives there.
-- **What is there:** the Deep today is a pit with three maze floors and a
-  cavern under a 47 m vault. It becomes a real underground (§5): tunnels that
-  run *under* the Vale, a shaft you can look down, water.
-- **Its creatures:** the **Sandmaw** belongs here more than anywhere (a worm
-  that hunts by ear: stand still to vanish) and the **Broodmother** (a spider
-  and her clock of sacs). One new one, built for the dark.
-- **Its own rule:** light and noise. Light is something you bring, find or
-  wake (W2); noise is what finds you. Both systems exist in the simulation
-  (perception and hearing, hazards.md); neither has been made the subject of
-  a place.
-- **How it folds back:** the classic descent. The bottom lift comes up inside
-  Hearth's well.
-- **Job in the whole:** the fear the owner asked for. It is also where "the
-  thing walking toward the town" gets its first real explanation, from below.
-
-### 3 · The Wood -- a forest on three floors
-
-*Wonder. This is the Avatar level.*
-
-- **Feeling:** being small in something alive, and being watched.
-- **What is there:** fourteen grown trees, 100-200 m tall, already on the map.
-  It becomes three floors: the dark forest floor, the branch roads, the crown
-  in the sun. You enter at the bottom and the world is *up*.
-- **Its creatures:** the **Pair** (two cats; one is always behind you) and the
-  **Veilstalker** (the animal you never see: read what it touches). Both are
-  already about being hunted, which is what a forest is for.
-- **Its own rule:** the forest reacts (W2) -- it lights where you step at
-  dusk, goes quiet when the Veilstalker is near, and the canopy's animals
-  give away what is moving below. The Veilstalker fight stops being an arena
-  and becomes the whole forest floor.
-- **How it folds back:** up by the branches, with drops and a lift back to the
-  floor; the crown of the tallest tree reaches the Needle's middle door.
-- **Job in the whole:** the place people take screenshots of.
-
-### 4 · The High Plane -- islands and wind
-
-*Exhilaration, with your stomach in it.*
-
-- **Feeling:** exposure. intent.md §3 is written for this level: it should
-  always feel more dangerous than it is.
-- **What is there:** the table mountain 300 m up, the Sky Road's 22 islands,
-  the Crown and the High Line as hard side routes, updrafts and drifting
-  platforms (`sim::drift`, the vents).
-- **Its creatures:** the **Galewing** ("bring it down, or ride it up") is the
-  level in one line. Riding is the level's verb: one new creature here should
-  exist mostly to be ridden somewhere.
-- **Its own rule:** wind and things that move you. A fall is a short trip to
-  an updraft, not a death (the fork above keeps this honest: nothing here is
-  a rage game).
-- **How it folds back:** the islands are a ring; the last one drops onto the
-  first. The Needle's dome is in sight the whole time (W6).
-- **Job in the whole:** the payoff for the movement kits. The mechanics'
-  strongest side, given room.
-
-### 5 · The Crown -- the top
-
-*Small, quiet, and you can see everything you walked.*
-
-- **Feeling:** arrival. Then one duel.
-- **What is there:** the ruins on the Needle's dome, 353 m up. Deliberately
-  the smallest level: one approach, one fight, one view.
-- **Its creature:** the **Mantis** -- a duellist that guards, parries and
-  reads what you repeat. After four levels of animals, the last thing is
-  something that fights the way you do.
-- **Job in the whole:** the end the player cares about that intent.md §5 says
-  a sandbox still needs. What it *means* is the storyteller's.
-
-### Side content: where it hangs
-
-Each level leaves hooks for things that are not the main way, added once the
-main way is good (§8, phase 4):
-
-- **Breeding** is the side mechanic that exists (`sim::breed`, eggs and
-  trophies already drop in the world, and each player raises a morph). The
-  world gives it a reason: each level has eggs found nowhere else, a nest
-  that has to be reached, and something a reared creature can do there (carry
-  you, light the dark, track).
-- **Side quests** are a creature met out of place, a track that leads off the
-  road, a tempered rematch. No quest log is needed for the first of these;
-  a cairn-like marker and a `beaten` bit carry them.
-- **Optional climbs pay** (level-design L11): the Crown island and the High
-  Line are the model.
+**Q1 can be measured, which is why it is first.** At any pause the rig asks a
+blind tester two things: *what do you want to know right now?* and *where
+would you go to find out?* A spot where the answer is "nothing" is a hole in
+the level, with a map position (§4d).
 
 ---
 
-## 3 · Story: a shape, and a way to choose one
+## 2 · The base level: the Underfall
 
-intent.md §5 leaves the story open on purpose. This plan fixes only the shape
-the levels need, and it is the soulslike shape -- told by the place, not by
-dialogue. There is no dialogue or quest system in the game today and the first
-pass does not need one.
+*Names here are placeholders. The geography is the proposal.*
 
-- **Each level asks one question and answers it at its end.** The Vale's is
-  already written: what is walking toward the town? Each answer is the next
-  level's question.
-- **The answer is in the ground**: remains, ruins, what the animals are
-  fleeing, what the Needle is. A player who does not care still gets a good
-  hunt; one who does gets to put it together.
-- **Folding back is also the story's shape**: the last thing you learn on a
-  level changes what the first thing you saw meant.
+### 2a · The premise: everything falls here
 
-**How one gets chosen:** in week 2 a storyteller on the fleet writes three
-one-page spines that fit the five levels above, each with the five
-question-and-answer pairs. The owner picks one, mixes them, or says none --
-in which case the levels ship with their places and creatures and the story
-stays open. No level's build waits on it.
+The world is stacked, and the base level is the bottom of the stack that has
+a sky -- half a sky. The level above is a shelf of land carried on stone
+stems a third of a kilometre overhead. Its edge is always in view. Rivers run
+off it and fall the whole height; where they land is where the base level's
+life is.
+
+That one fact does most of the work:
+
+- **The way on is overhead from the first second (Q6).** Things live up
+  there. You see them as shapes against the light before you know what they
+  are.
+- **Things fall.** Water, seed, bone. Now and then something enormous dies up
+  there and comes down -- a **skyfall**. Scavengers converge on it from every
+  side, the hunters come for the scavengers, and for ten minutes a quiet part
+  of the map is the most dangerous place on it. A player sees the column of
+  wings from a kilometre off (Q1, far) and chooses.
+- **The shelf's shadow crosses the land** (the **shade**), a slow tide of
+  dusk a few minutes wide that passes over every place about three times an
+  hour. Under it the ground lights up, and a different set of animals is
+  awake. Every place is two places. (In the simulation it is a function of
+  the frame number, like a drifting platform: nothing to store, nothing for
+  two machines to disagree about.)
+- **The water goes somewhere.** It crosses the level and pours into holes in
+  the ground. That is the way down, in view long before it is open.
+
+So the level has a line through it that nobody has to be told: **from where
+the water lands, to where it leaves.**
+
+### 2b · The lie of the land
+
+A basin about a kilometre and a half across. Six districts, each with its own
+animals and one thing it is *for*:
+
+| District | What it is | What it is for |
+| --- | --- | --- |
+| **The Lip** | A high ledge on the basin's rim. Where you arrive | The view. Small, safe, and everything else is visible from it |
+| **The Plunge** | The lake under the great fall, loud and full of mist, with tall waders standing in it | The level's middle and its camp, on a rock stack in the lake |
+| **The Understory** | Ferns the size of trees, dark underneath, roads along their ribs | Being hunted. Looking up. |
+| **The Fallfield** | Open ground under the shelf's edge, littered with what came down. Old bones the size of halls | Skyfalls. Scavengers and the things that take from them. Fights with room. |
+| **The Sinks** | Karst: the river breaks up and goes into the ground through shafts and swallow-holes | Burrowers. The way down. Hearing more than you see. |
+| **The Stem** | The foot of one of the stone stems that carry the shelf. A cliff with a colony nesting on it | The way up. The level's end. |
+
+The Plunge is the hub and every district touches it. The districts also touch
+their neighbours, so the map is a wheel: spokes and a rim. Three fold-backs
+(Q6) are built in from the start -- the Understory's high road comes out
+above the camp; a shaft in the Sinks comes up under the lake's rock stack;
+the Stem's first ledge looks straight down on the Lip.
+
+### 2c · The Strider
+
+The thing that is too big (Q5). One animal, taller than the ferns, that walks
+a circuit of the whole basin once a shade. It feeds by reaching up the Stem
+to the underside of the shelf.
+
+- From the Lip, in the first minute, it is a hill that is moving.
+- In the first hour it walks through wherever you are. Everything else runs.
+  You are not its prey; you are beneath its notice, which is worse.
+- It is the level's clock, its landmark, and a moving piece of terrain: its
+  back is a place, with things living on it.
+- **It is the way up.** The level ends when you can ride it to the Stem and
+  step off at the top of its reach, onto the shelf. How that is earned is the
+  level's long game: learning its circuit, what it tolerates, where to get
+  on. The climb-and-ride that the Ridgeback proves is the mechanic; this is
+  what it was for.
+
+You spend the level under the biggest thing in it, and leave on its back.
+
+### 2d · The first ten minutes
+
+No text, no marker, no voice. Each beat names the rule it serves.
+
+| | What happens | |
+| --- | --- | --- |
+| 0:00 | You are on the Lip. In front of you: the great fall and the shelf it comes off (far); in the lake below, tall shapes wading, and beyond them a hill that is walking (middle); at your feet, small lights drifting that gather on you when you stand still (near) | Q1, Q5, Q6 |
+| 1:00 | The way down is a run of ledges that asks for a jump and a wall and nothing more. The lights follow. Brush a plant and it folds; hit a pod and it throws seed that things come to eat | the mechanics, Q2 |
+| 3:00 | First animals close up: something small and unafraid. It can be chased, fed or ignored. It bolts all at once and you do not yet know why | Q3, Q4 |
+| 4:00 | The shade comes over. The ground lights. The lights on you make you easy to see. Different calls start | Q2 |
+| 6:00 | At the lake's edge the waders are drinking. Their heads come up together. The lights go dark in a patch that is moving through the ferns. Then you see a hunter take a young wader -- its whole attack, from the side, at no cost to you | Q3, Q4, fear |
+| 8:00 | The herd's stampede goes past you. The hunter is feeding and slow. You could try it now. Or not | excitement: your choice |
+| 10:00 | Whatever you chose, from the lake you can see the camp on its rock, the dark under the ferns, wings over the Fallfield, and the Strider turning toward you | Q1 |
+
+**The first hour** follows from it: a first chosen fight; the camp; one
+district entered and its fold-back found; the Strider walking through; a
+skyfall seen from far off. By the end the player should be able to name three
+places they have not been and two animals they are not ready for.
+
+### 2e · What happens to side content
+
+It is not planned here. The hooks are in the level's nature -- nests, a
+skyfall to race to, an animal met in the wrong district, the breeding system
+given eggs found only here -- and what gets built comes off the wish board
+(§4e), from players who wanted it.
 
 ---
 
+## 3 · The animals
+
+### 3a · How many, and of what kind
+
+About thirty species in the Underfall, in a food web rather than a list:
+
+| Kind | About | What they are for |
+| --- | --- | --- |
+| **Small life** | 10 | The world answering a touch, and the warning system (Q4). Lights that go dark near a hunter; things that follow, flee, steal, call |
+| **Grazers and prey** | 7 | Herds with senses and moods. What the hunters are *doing* when you find them. Some are dangerous defended |
+| **Hunters** | 9 | The fights. Each hunts particular prey in a particular way, in a particular district and shade, and can be watched doing it |
+| **Great ones** | 3 | They contest each other and the skyfalls. Fighting one where another might turn up is the hard end of the level. One comes down from the shelf: the first of the next level's animals you meet |
+| **The Strider** | 1 | §2c |
+
+### 3b · The standard of detail (C1-C8)
+
+"More detailed than any one today" needs a definition or it will not happen
+thirty times. The fullest creature today has eight moves and one state of
+mind: it fights. The standard for a hunter or a great one:
+
+| | A creature has | Meaning |
+| --- | --- | --- |
+| **C1** | **A life** | A day: where it sleeps, feeds, drinks, what it does in shade and out. It is somewhere, doing something, for a reason, at every hour |
+| **C2** | **Relations** | It eats something, something eats or drives it off, and something lives beside it. At least three other species change what it does |
+| **C3** | **Moods** | Calm, wary, hunting, fed, wounded, fleeing, defending young -- and it fights differently in each. A fed hunter is slow; a wounded one goes home, and home is a place you can follow it to |
+| **C4** | **Signs** | Tracks, kills, a call, a smell the small life reacts to. Each can be read by a player before the animal is seen |
+| **C5** | **A body that comes apart** | Parts that break, and each break changes the fight and the animal's life afterward |
+| **C6** | **A deep fight** | Fifteen to twenty moves across its moods, every one telegraphed to the bestiary's contract (M2), with real damage from every class (M4) |
+| **C7** | **Ages** | Young and old are different animals: size, moves, nerve |
+| **C8** | **A secret** | One thing only watching teaches, that makes the fight a different fight. The cleverness intent.md §2 asks for, put there on purpose |
+
+Small life and grazers meet C1-C4 and as much of the rest as they need.
+
+### 3c · Watched before fought
+
+The order a creature is built in is the order a player meets it, and each
+stage has a gate:
+
+1. **A page.** C1-C8 in words, and its place in the web. A creature designer
+   writes it; the level lead checks it against its neighbours.
+2. **A body that moves.** The breeding work can already grow a body and a
+   gait from a description (`sim::breed`; twelve thousand bodies pass its
+   checks). That is the fast start for a skeleton, shaped by hand after.
+3. **A life.** It is put in the level with no fight at all. **Gate: blind
+   testers find it worth watching** -- they stop, follow it, say what they
+   think it does. A creature that is dull to watch does not get a fight.
+4. **A fight.** Built to M1-M6, measured by the hunter's report.
+5. **Relations.** What it does to its neighbours, and they to it.
+
+The first three creatures through this line measure how long it takes. The
+whole schedule in §8 depends on that number and nobody knows it yet.
+
+### 3d · What this asks of the engine
+
+Said plainly, because it is the largest piece of work in the plan. Today the
+simulation holds **two creatures and thirty-two small bodies at once, and one
+hunt**, and the saved state is within half a kilobyte of its cap. A hunter
+taking a wader out of a herd while the lights go dark and you watch is past
+all of that.
+
+The direction to explore (a design note of its own before any building):
+**three ways of being alive, by distance.**
+
+- **Far:** where an animal is and what it is doing is worked out from the
+  frame number, and nothing is stored. Sleeping creatures are already drawn
+  this way.
+- **Middle:** simulated cheaply and a little late. Rollback exists because a
+  remote player's input can arrive up to twelve frames after the fact; an
+  animal too far to touch anyone inside twelve frames does not need
+  re-simulating, so it need not be in the state that is saved twelve times a
+  frame.
+- **Near:** full simulation, as now.
+
+The hard parts are the hand-over between middle and near, and animals
+fighting each other. Until that note is written and proven, the first slice
+(§8, phase 1) is built inside today's limits on purpose: one hunter, one
+herd, the small lights.
+
+---
 ## 4 · The playtest rig -- first, because everything is steered by it
 
 ### 4a · The honest limits
@@ -320,6 +354,10 @@ Every session ends in the same short form:
 - **"I wish I could ..."** and **"it would be cool if ..."**;
 - would I go on? why?
 
+At pauses a blind tester is also asked the two questions of Q1 -- *what do
+you want to know right now, and where would you go to find out?* -- and the
+answers are laid on the map.
+
 Wishes go to one board in the repository. Designers sort them: do now, later,
 no (with the reason written down -- a refused wish is as useful as the feel
 log's reverted experiments). A wish heard from three testers outranks one
@@ -345,9 +383,10 @@ below or above.
 
 Why this shape, and not more boxes:
 
-- **It is the level structure.** A level is a floor. The High Plane becomes
-  a floor whose underside is the Vale's sky; the Deep, a floor whose roof is
-  the Vale's ground. Up and down are the same mechanism.
+- **It is the level structure.** A level is a floor. The shelf overhead is
+  a floor whose underside is the Underfall's sky; what is under the Sinks is
+  a floor whose roof is the Underfall's ground. Up and down are the same
+  mechanism.
 - **It keeps what is cheap.** Every ground question still gets one answer
   for one spot -- on the floor being asked about. The simulation stays
   free of floating point, allocation and unbounded searches.
@@ -361,9 +400,9 @@ the world, the land's drawn mesh (a hole needs a cut), and light -- the
 renderer is sun-only and a cave needs its own. Aiming needs no second model:
 the one raycast meets terrain, and terrain now includes a roof.
 
-It is proven on one case before it spreads: **a tunnel that runs under the
-Vale's road, walked by all five movers, with the camera behaving under its
-roof.** `tests/valley.rs` already walks every road and catches a position
+It is proven on one case before it spreads: **one shaft and tunnel in the
+Sinks, running under ground you can also walk on top of, walked by all five
+movers, with the camera behaving under its roof.** `tests/valley.rs` already walks every road and catches a position
 left behind by a change of frame; it grows to cover a change of floor.
 
 ---
@@ -401,13 +440,13 @@ Sonnet workers, each a session with one job. One level is one team.
 
 | Role | Does | Sees |
 | --- | --- | --- |
-| **Level lead** (one per level) | Holds the level's intent (§2), plans it to L1-L13, sorts the wish board, decides what is built next | Everything |
-| **Creature designer** | New creatures and what existing ones do when not fighting (W1), to M1-M6 | Everything |
+| **Level lead** (one per level; one for now) | Holds the level's intent (§2), the rules Q1-Q6, plans it to L1-L13, sorts the wish board, decides what is built next | Everything |
+| **Creature designer** | The animals, a page at a time, to C1-C8 and M1-M6; owns the food web | Everything |
 | **Developer** (two or three per level) | Builds; owns the checks (`fmt`, `clippy`, tests, the walk, `camcheck`) | Everything |
 | **Blind playtester** (fresh each time) | First contact. Reports and wishes | The play tool only |
 | **Veteran playtesters** (a standing squad of three or four) | Skill, co-op, the tenth visit; writes the playbook | The play tool and the playbook |
 | **Critic** | Looks at film strips and tapes of sessions it did not play; checks claims against behaviour (4d) | Tapes, pictures, reports |
-| **Storyteller** (one, across levels) | §3, then keeps the levels' telling consistent | Design documents, pictures |
+| **Storyteller** (one) | What the place itself tells: what fell, what the bones were, what the Strider is. Proposes; the owner disposes (intent.md §5) | Design documents, pictures |
 | **Rig keeper** (one or two, across levels) | The play tool, the reflexes, the pictures; answers "I wish I could" from players about *playing* | Everything |
 | **Integrator** (one) | Merges; runs the versus check and the full suite; keeps the line green; says no | Everything |
 
@@ -415,9 +454,9 @@ Sonnet workers, each a session with one job. One level is one team.
 veterans → critic → wish board → lead sorts → build. A level's team repeats
 it until the level's exit test passes (§8).
 
-**One recommendation on models:** workers on Sonnet as asked, but the five
-level leads and the integrator are the places where a weak judgment costs a
-week of everyone's work. Consider a stronger model for those six seats only.
+**One recommendation on models:** workers on Sonnet as asked, but the level
+lead, the creature lead and the integrator are the places where a weak judgment costs a
+week of everyone's work. Consider a stronger model for those seats only.
 
 **Standing rules for every worker** (they are the repository's, restated so a
 new session cannot miss them): the three standards and their report; the one
@@ -425,72 +464,74 @@ aiming model; ask the terrain; every magnitude a knob; no floats, no
 allocation; the Bulwark is not a mover.
 
 ---
-
 ## 8 · The phases
 
 Times are for a fleet running continuously. Each phase has an exit test; a
-phase is not left on a date.
+phase is not left on a date. **In a few weeks this gives one hour that is
+very good, in a level that keeps opening -- not five thin levels.** That is
+the trade this draft makes, on the owner's instruction to work out the draw
+first.
 
 ### Phase 0 · The rig (week 1)
 
 Build §4: the play tool, the words, the quick eye, tapes to film strips, the
-exam and the ladder, the report form, the wish board. Measure the real
-picture's cost. Measure the build (§6) and add the versus check.
+exam and the ladder, the two questions (Q1), the report form, the wish board.
+Measure the real picture's cost. Measure the build (§6) and add the versus
+check. The existing creatures and valley are what the rig is proven on.
 
-**Exit test** -- with the play tool alone, no source:
+**Exit test** -- with the play tool alone, no source: an agent passes a
+class's tutorial hall; kills two tier-one creatures inside the reflex caps;
+walks a kilometre of the valley and describes it; two agents bring a big
+creature down together, talking; a critic describes a session from its film
+strip alone; and **the first calibration** -- the owner plays twenty minutes
+of the game as it is, the fleet plays the same, the notes laid side by side.
 
-- an agent passes a class's tutorial hall;
-- an agent kills the Gnawers and the Hornback bull, and the hunter's report
-  says it fought like a person (reaction and inputs inside the caps);
-- an agent walks from Hearth to the Saddle and describes it;
-- two agents bring down the Ridgeback together, talking;
-- a critic, given only the film strip, describes the same session;
-- **the first calibration:** the owner plays twenty minutes of the valley as
-  it is today, the fleet plays the same, and the two sets of notes are laid
-  side by side.
+### Phase 1 · The first ten minutes (weeks 1-2)
 
-### Phase 1 · The stack of floors (weeks 1-2, beside phase 0)
+§2d, and nothing else: the Lip, the way down, the lake's edge. Three species
+-- the lights, the waders, one hunter -- and the Strider as a shape in the
+distance. Built inside today's engine limits.
 
-§5, proven on the tunnel under the road; the bottom of the world lowered;
-cave light in the renderer.
+**Exit test:** blind testers hold a far, a middle and a near question at
+every pause; go down to the lake without being told; see the hunt and can say
+afterward what the hunter does; and are split on whether to fight it.
+**The owner plays ten minutes and wants to walk on.** If not, the fleet stays
+here: this is the cheapest place to be wrong.
 
-**Exit test:** the tunnel walked by five movers; `tests/valley.rs` green with
-a change of floor in it; every versus pin unmoved.
+### Phase 2 · Many lives (weeks 1-4, beside the others)
 
-### Phase 2 · One level, finished: the Vale (weeks 2-3)
+§3d: the design note, then the three ways of being alive, then animals acting
+on each other. The creature line (§3c) run end to end on its first three
+species, timed.
 
-The whole fleet on one level, so the loop and the standard are set once
-before there are five teams. A small whole over a large half (delivery D2).
+**Exit test:** a herd, a hunter hunting it and the small life reacting, near
+two players, inside the frame budget and the snapshot cap, in sync across a
+rollback. Every versus pin unmoved.
 
-**Exit test:** blind testers, unprompted, (a) notice a creature before it
-notices them and choose how to approach, (b) see the Siegeshell from far off
-and say what they think it is, (c) find the way that folds back and say so,
-(d) say they would go on. And **the owner plays it and wants to see the next
-level.** If the owner does not, the fleet stays here.
+### Phase 3 · The first hour (weeks 2-5)
 
-The storyteller's three spines land in this phase (§3).
+The Plunge and its camp, one district whole (the Understory), the Strider
+walking through, a skyfall. About ten species to the full standard.
 
-### Phase 3 · Up and down (weeks 3-6)
+**Exit test:** blind testers end the hour able to name three places they have
+not been and two animals they are not ready for, and say they would go on.
+Veterans in pairs are still finding things in their fifth hour. **The owner
+plays an hour and does not want to stop.**
 
-Three teams in parallel: the Deep, the Wood, the High Plane. The Crown is
-small and follows the Plane. Each level repeats phase 2's loop and exit test
-with its own questions (the Deep: did a tester slow down and listen? the
-Wood: did they look up? the Plane: did a fall feel worse than it was?).
+### Phase 4 · The whole Underfall (weeks 5-10)
 
-**An owner check every week:** half an hour of play, recorded; a verdict per
-level; the calibration renewed.
+The other four districts, the thirty species, the three great ones, the ride
+up. Side content from the wish board.
 
-### Phase 4 · The side of the road (weeks 5-8, overlapping)
+### Phase 5 · Down, and up (from week 6)
 
-Breeding given a place in each level; side hunts; tempered rematches; the
-wish board's "later" pile, in the order the testers ranked it. This phase is
-deliberately unplanned beyond its hooks: it is built from what the players
-asked for.
+The stack of floors (§5), proven on the Sinks. Then the levels below and
+above, **each designed from scratch the way this one was**: what draws you
+in, its own premise, its own thirty animals. Their designs wait for what the
+Underfall teaches; writing them now would be guessing.
 
-### The goal
-
-A few weeks in, the owner starts the game in Hearth, and an hour later is in
-the Wood or the Deep by their own choice and does not want to stop.
+**An owner check every week from phase 1:** half an hour of play, recorded; a
+verdict; the calibration renewed.
 
 ---
 
@@ -501,20 +542,27 @@ the Wood or the Deep by their own choice and does not want to stop.
 | The fleet tunes the world for machines | The reflex rule (4b); the hunter's report on every tape; calibration against the owner (4d) |
 | Agents report feelings they did not have | Claims tied to frames; behaviour measured from the tape; critics who did not play |
 | Blind testers stop being blind | They are sessions with one tool and no repository. Checked by the integrator, not trusted |
-| Five teams, five games | One level finished first (phase 2); the six pillars; one storyteller; one integrator |
-| The snapshot runs out (about 0.5 KiB spare) | An allowance set in phase 0; world state as bits; per-level state in the lore |
-| "Living" creatures cost too much (two monsters and 32 small bodies live at once, one hunt at a time) | Sleeping creatures are already a function of the frame number, drawn without being simulated. Ambient life (W1) is built the same way and only wakes into the simulation near a player |
+| Thirty animals, thirty games | One food web owned by one creature lead; the detail standard; watched before fought (§3c) |
+| A hundred creatures at this detail is more than the fleet can make | The first three through the line are timed (§3c) before the schedule is believed |
+| The snapshot runs out (about 0.5 KiB spare) | §3d: most of what is alive is not in it |
+| "Living" animals cost too much (two creatures, 32 small bodies and one hunt at once today) | §3d, proven in phase 2 before the first hour depends on it; phase 1 is built inside today's limits |
 | Versus slows or shifts | §6: a budget, a check, pins |
 | Real pictures are too slow to use | Measured on day one; the quick eye does not depend on it |
-| The story is filler | It is optional by construction (§3) |
+| The story is filler | Nothing waits on it; the place tells what it can and the rest is the owner's call |
+
+---
 
 ---
 
 ## 10 · What the owner decides before this starts
 
-1. **The five levels and the fork** (§2): right list, right order?
-2. **The Needle as the spine**: yes?
-3. **Story** (§3): three spines to choose from in week 2, or leave it out for now?
-4. **Stronger model for the six lead seats** (§7): yes or all Sonnet?
-5. **The owner's time**: twenty minutes for the first calibration, then half
+1. **The Underfall** (§2): the premise -- everything falls here, the shade,
+   the Strider as the way up. Right direction, or try another?
+2. **The trade** (§8): one very good hour in a few weeks, the whole base
+   level in about ten, other levels after. Or spread sooner?
+3. **The detail standard** (§3b): is C1-C8 what "more detailed" means?
+4. **Many lives** (§3d): the engine work is as large as going underground.
+   It is ordered ahead of it here. Agreed?
+5. **Stronger model for the lead seats** (§7): yes, or all Sonnet?
+6. **The owner's time**: twenty minutes for the first calibration, then half
    an hour a week. The plan leans on this more than on anything else in it.
