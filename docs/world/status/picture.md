@@ -21,7 +21,8 @@ Researched: [what limits how far the game draws](../picture/far-limits.md). The 
 2. The shade (§2a), past the band: the cause once chosen; what `sim` knows is the engine lead's.
 3. A 300 m fall, mist where it lands.
 4. The small lights (engine decision 0002): drawn by this seat as a pure function of frame, place and the nearest fighter/hunter -- drift, gather on a still fighter, go dark near a hunter. What they do is the creature lead's; anything that affects play is a pure sim module. After the far view; talk to the creature lead through the coordinator.
-5. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
+5. **How a creature family is skinned** (creature lead's decision 0106: ~7 families, ~60 species cut by data tables; the look and its cost are this seat's). A researcher is reading the routes now; rival spikes with a Lakestilts wader picture follow the bench and the band.
+6. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
 
 ## Blocked / waiting
 
