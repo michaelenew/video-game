@@ -1,25 +1,25 @@
 # Creature lead -- status
 
-Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06.
+Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 
 ## Built
-- Nothing yet.
+- Underfall web: three drafts, critic, two blind readers; base chosen (decision 0102).
+- First three species: two sets of pages, critic, two blind readers; chosen and merged by rule (0103): the **Brackenmaw**, the **Lakestilts**, the **Motes**.
+- Lights brainless in Phase 1 (0101). Breed is a skeleton starter only (0104, `notes/breed-spike.md`).
+- `notes/machinery.md`: how a creature is built today, limits, costs. `notes/line-timing.md`: the clock.
+- Species id table `creatures/ids.md` (64-95 Underfall, 96-127 Shelf).
 
-## Next (running now, started 14:49 UTC)
-- Underfall food web: three designers apart -> critics and blind readers -> merge (`creatures/web-underfall.md`).
-- First three species (lights, waders, the hunter): two designers apart per page set, C1-C8.
-- Researchers: how a creature is built today and what it costs; how far `sim::breed` gives a moving body from a description (spike).
-- The line's clock: `creatures/notes/line-timing.md`.
+## Next (running)
+- Final pages: `creatures/brackenmaw.md`, `lakestilts.md`, `motes.md`, `scene-lake.md`; then a blind reading of the merged pages.
+- `creatures/web-underfall.md`, merged; then a fresh blind reading against B and C alone.
+- Body pipeline (coordinator's ask): three routes measured on the Lakestilts in worktrees -- extend breed / body families / hand-built. Then the choice and the per-species cost.
+- Then: stage 2 for the three (bodies), cost-gated (plan §7f); the Strider as a far walker.
+
+## Agreed with other seats
+- Underfall lead: slice by end of week 1 -- lights, a wader herd (small bodies), one hunter with a visible take, the Strider as a far walker. Placements ~2 days.
+- Engine lead: waders in the one pack; lights a pure function (0 bytes); the hunter a pack-less monster; take via `pack::hurt` (mine). `still_for` per fighter in 2-3 days. Ids by block. Mood byte in many-lives; memo stopgap for Phase 1. Young as their own kinds.
+- Picture lead owns how animals are drawn; this seat owns what they are.
+- Standing rule: no part complete until performant; cost gate at every stage of the line.
 
 ## Blocked
-- Nothing. Asked the coordinator for: the Underfall lead's slice needs; the engine lead's capacity numbers.
-
-## Agreed with the Underfall lead (via coordinator, 14:50)
-Phase 1 slice, target end of week 1: lights as small bodies; wader herd that wades, drinks, stampedes; one hunter whose take is visible whole; the Strider as a far walker (a function of the frame number, no fight). Placements due ~2 days.
-Engine lead (14:51): no creature acts on another today; the Phase 1 take is a scripted move targeting a chosen young (a small body), reusing pack scatter. 2/32/1 limits stay until the many-lives spikes land. Capacity numbers to follow.
-Underfall lead (14:52): waders as critters (3-4 m, up to 10, real up close), a frame-number herd far off that wakes into them; one monster slot left free. The take: a scripted death declared by the hunter's move. Open: one pack brain (`World::pack`) for two critter herds (lights + waders) -- engine lead deciding; I owe evidence on which way the lights need. A Picture lead owns how animals are drawn; this seat owns what they are.
-
-## Standing rule (owner, via coordinator 14:55; plan §7f)
-No part is complete until it is performant. The creature line gains a cost gate at every stage: a species' simulation cost (frame budget, no allocation, snapshot bytes, a rollback burst with it live) and drawn cost (worst view, desktop and browser, no pipeline compiled mid-play) are measured before it moves on. Every worker brief says so.
-Engine lead (14:56): `still_for` (u16 per fighter) lands with the map selector in 2-3 days; the lights' play effect is mine on top of it. Species id block, mood byte, young-as-kinds: with the engine lead.
-Engine lead (14:57): ids by block (64-95 Underfall, 96-127 Shelf), handed out by this seat in `creatures/ids.md`; mood byte folded into many-lives, memo stopgap for Phase 1; young as kinds agreed.
+- Nothing.
