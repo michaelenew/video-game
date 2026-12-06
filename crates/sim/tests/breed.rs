@@ -569,6 +569,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
         *l = pair(rng);
     }
     Genome {
+        shape: sim::breed::Shape::PLAIN,
         stance: Stance::ALL[rng.below(4)],
         head: HeadKind::ALL[rng.below(4)],
         segments: Segments {

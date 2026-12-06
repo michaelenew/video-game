@@ -21,7 +21,10 @@ use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, RIDGEBACK};
 use sim::breed::build::{self, Body};
 use sim::breed::cross::{self, Rates, Trophy};
 use sim::breed::locomotion::{self, GaitKind};
-use sim::breed::{Genome, Rng, posture};
+use sim::breed::{
+    Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, Segments, Shape,
+    Sliders, Stance, Tail, TailTip, Tip, plan, posture,
+};
 use sim::fixed::Fx;
 
 fn f(x: Fx) -> f32 {
@@ -723,4 +726,139 @@ fn bred_bodies_are_plausible() {
         cried * 5 <= moves,
         "{cried} of {moves} bred moves are told by a cry, not the body"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The tall wader (body-route-1 spike): a species made from `Shape`.
+// ---------------------------------------------------------------------------
+
+fn lp(role: Role, build: Build, tip: Tip, len: (i32, i32), gir: (i32, i32)) -> Option<LimbPair> {
+    Some(LimbPair {
+        role,
+        build,
+        tip,
+        length: Fx::ratio(len.0, len.1),
+        girth: Fx::ratio(gir.0, gir.1),
+    })
+}
+
+/// The Lakestilt (`docs/world/creatures/drafts/trio-2-lakestilts.md`): an
+/// egg of a body on two long thin legs, a neck as long as the body again.
+/// `age` nought is the adult, one the first year's young.
+fn lakestilt(size: Fx, age: Fx) -> Genome {
+    let sl = |s: Fx| Sliders {
+        size: s,
+        mass: Fx::ratio(1, 10),
+        pitch: Fx::ratio(1, 10),
+        speed: Fx::ratio(1, 5),
+        reaction: Fx::ratio(1, 2),
+        aggression: Fx::ratio(1, 5),
+        tempo: Fx::ratio(1, 5),
+        guard: Fx::ratio(3, 5),
+    };
+    Genome {
+        shape: Shape {
+            neck: Fx::ratio(9, 20),
+            bend: Fx::ratio(1, 10),
+            lift: Fx::ratio(1, 16),
+            leg: Fx::ratio(41, 20),
+            thin: true,
+            age,
+        },
+        stance: Stance::Level,
+        head: HeadKind::Raised,
+        segments: Segments {
+            thorax: false,
+            abdomen: false,
+            tail: Tail::None,
+        },
+        limbs: [
+            lp(Role::Wing, Build::Wing, Tip::Feather, (3, 10), (1, 5)),
+            None,
+            None,
+            lp(Role::Both, Build::Column, Tip::Talon, (1, 2), (1, 10)),
+        ],
+        minors: Minors {
+            jaw: Jaw::Beak,
+            crown: Crown::None,
+            tail_tip: TailTip::Plain,
+            hide: Hide::Feathers,
+            back: Back::Plain,
+        },
+        sliders: sl(size),
+    }
+}
+
+/// Print a body's measures and write its gait frames (and a neck dip) as
+/// `.parts` files for `docs/world/creatures/tools/draw_parts.py`.
+fn lakestilt_report(name: &str, g0: &Genome) {
+    let mut g = *g0;
+    let before = g;
+    plan::repair(&mut g);
+    for _ in 0..3 {
+        plan::settle(&mut g);
+        plan::repair(&mut g);
+    }
+    let q = posture::posture(&g);
+    let body = build::body_in(&g, &q);
+    let a = plan::assess(&g);
+    println!(
+        "{name}: length {:.2} hips {:.2} top {:.2} half_width {:.2} bones {} parts {} plaus {:.2} tier {} shape kept {}",
+        f(body.length),
+        f(body.hips),
+        f(body.top()),
+        f(body.half_width),
+        body.bone_count,
+        body.part_count,
+        a.plausibility.raw() as f32 / 65536.0,
+        a.tier,
+        g.shape == before.shape
+    );
+    let rep = locomotion::repertoire(&g, &q);
+    for gt in rep.iter().flatten() {
+        println!(
+            "  gait {:?} {:.2} m/s stride {:.2} cycle {}",
+            gt.kind,
+            f(gt.speed),
+            f(gt.stride),
+            gt.cycle
+        );
+    }
+    let mut e = faults(&g);
+    e.extend(carriage_faults(&g));
+    e.extend(attack_faults(&g));
+    e.extend(reading_faults(&g));
+    println!("  faults: {e:?}");
+    let Ok(dir) = std::env::var("PARTS_DIR") else {
+        return;
+    };
+    let mut out = String::new();
+    // Frames 0..8 walk; 8 is a standing neck dip to the water.
+    for k in 0..9 {
+        let d = if k < 8 {
+            match rep.iter().flatten().find(|x| x.kind == GaitKind::Walk) {
+                Some(gt) => locomotion::drive(&g, &q, gt, Fx::ratio(k, 8), Fx::ZERO),
+                None => locomotion::rest(&g),
+            }
+        } else {
+            let mut d = locomotion::rest(&g);
+            d.neck_pitch = Fx::ratio(-7, 20);
+            d
+        };
+        let b = build::body_driven(&g, &q, &d);
+        for i in 0..b.part_count {
+            out.push_str(&format!("{k} {i} "));
+            for p in b.corners(i) {
+                out.push_str(&format!("{:.3},{:.3},{:.3};", f(p.x), f(p.y), f(p.z)));
+            }
+            out.push('\n');
+        }
+    }
+    std::fs::write(format!("{dir}/{name}.parts"), out).unwrap();
+}
+
+#[test]
+fn lakestilts() {
+    lakestilt_report("lakestilt_adult", &lakestilt(Fx::ratio(51, 100), Fx::ZERO));
+    lakestilt_report("lakestilt_young", &lakestilt(Fx::ratio(39, 100), Fx::ONE));
 }

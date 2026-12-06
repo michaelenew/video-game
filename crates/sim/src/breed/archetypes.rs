@@ -13,7 +13,7 @@ use super::build::MoveKind;
 use super::cross::TrophyKind;
 use super::{
     Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
-    Segments, Sliders, Stance, Tail, TailTip, Tip, fx,
+    Segments, Shape, Sliders, Stance, Tail, TailTip, Tip, fx,
 };
 use crate::species::SpeciesId;
 
@@ -62,6 +62,7 @@ const NO_LIMBS: [Option<LimbPair>; STATIONS] = [None; STATIONS];
 /// club of a tip, a ridge of spines along its back, and two soft places on
 /// top.
 pub const RIDGEBACK: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Raised,
     segments: Segments {
@@ -97,6 +98,7 @@ pub const RIDGEBACK: Genome = Genome {
 /// A duellist: an upright thorax on a trailing abdomen, two folded blades
 /// at the fore, four sprung legs under it, chitin, mandibles.
 pub const MANTIS: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Upright,
     head: HeadKind::Forward,
     segments: Segments {
@@ -132,6 +134,7 @@ pub const MANTIS: Genome = Genome {
 /// A raptor: level on two taloned legs, wings as long as the body at the
 /// fore, a beak, a crest, feathers, light bones.
 pub const GALEWING: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Raised,
     segments: Segments {
@@ -167,6 +170,7 @@ pub const GALEWING: Genome = Genome {
 /// A spider: low on eight spindle legs, the fore pair stabbing, a huge
 /// abdomen behind the hips carrying her sacs, fangs.
 pub const BROODMOTHER: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Lowslung,
     head: HeadKind::Forward,
     segments: Segments {
@@ -202,6 +206,7 @@ pub const BROODMOTHER: Genome = Genome {
 /// A walking hill: six pillars splayed out from under a shell, a load on
 /// its back, a grinding mouth that ploughs, slow as stone.
 pub const SIEGESHELL: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Lowslung,
     head: HeadKind::Forward,
     segments: Segments {
@@ -237,6 +242,7 @@ pub const SIEGESHELL: Genome = Genome {
 /// One of the two cats: level, sprung, clawed at the fore, fanged, furred,
 /// quick, and a tail for tripping.
 pub const PAIR: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Forward,
     segments: Segments {
@@ -272,6 +278,7 @@ pub const PAIR: Genome = Genome {
 /// The animal you never see: a bigger cat with a raised tail that ends in
 /// a spear, quills along its back.
 pub const VEILSTALKER: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Forward,
     segments: Segments {
@@ -307,6 +314,7 @@ pub const VEILSTALKER: Genome = Genome {
 /// A toad: low and wide on four stubs, no neck, a maw with a tongue in it,
 /// a slick hide and a throat sac.
 pub const MIREBACK: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Lowslung,
     head: HeadKind::Merged,
     segments: Segments {
@@ -342,6 +350,7 @@ pub const MIREBACK: Genome = Genome {
 /// A worm: no limbs, a column of segments with a maw at the front and a
 /// tail behind, hunting by ear.
 pub const SANDMAW: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Limbless,
     head: HeadKind::Merged,
     segments: Segments {
@@ -372,6 +381,7 @@ pub const SANDMAW: Genome = Genome {
 /// The herd's bull: a level grazer with a low head and horns, hooves,
 /// heavy, and a kick behind.
 pub const HORNBACK: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Low,
     segments: Segments {
@@ -406,6 +416,7 @@ pub const HORNBACK: Genome = Genome {
 
 /// One gnawer: knee-high, sprung, toothed, quick and aggressive.
 pub const GNAWER: Genome = Genome {
+    shape: Shape::PLAIN,
     stance: Stance::Level,
     head: HeadKind::Forward,
     segments: Segments {

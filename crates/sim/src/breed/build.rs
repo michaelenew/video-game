@@ -393,6 +393,13 @@ pub struct Proportions {
     pub girth: [Fx; super::STATIONS],
 }
 
+/// How much of its legs, its neck and its head a body gives up or gains at
+/// age one: a newborn's legs a fifth shorter against its body, its neck a
+/// tenth, its head half as big again (`Shape::age`).
+const AGE_LEG: Fx = fx(1, 5);
+const AGE_NECK: Fx = fx(1, 10);
+const AGE_HEAD: Fx = fx(1, 2);
+
 pub fn proportions(g: &Genome) -> Proportions {
     let s = &g.sliders;
     let len = length_m(s.size);
@@ -450,12 +457,21 @@ pub fn proportions(g: &Genome) -> Proportions {
     } else {
         sixth.neg()
     };
-    let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
-    let neck_len = match g.head {
-        HeadKind::Forward => len.mul(fx(3, 20)),
-        HeadKind::Raised => len.mul(fx(1, 5)),
-        HeadKind::Low => len.mul(fx(3, 20)),
-        HeadKind::Merged => len.mul(fx(1, 16)),
+    let sh = g.shape;
+    // A young head is large against its body (`AGE_HEAD`).
+    let head_half = len
+        .mul(fx(1, 20))
+        .add(half_w.mul(fx(1, 4)))
+        .mul(Fx::ONE.add(sh.age.mul(AGE_HEAD)));
+    let neck_len = if sh.neck > Fx::ZERO && g.head != HeadKind::Merged {
+        len.mul(sh.neck).mul(Fx::ONE.sub(sh.age.mul(AGE_NECK)))
+    } else {
+        match g.head {
+            HeadKind::Forward => len.mul(fx(3, 20)),
+            HeadKind::Raised => len.mul(fx(1, 5)),
+            HeadKind::Low => len.mul(fx(3, 20)),
+            HeadKind::Merged => len.mul(fx(1, 16)),
+        }
     };
     let tail_len = match g.segments.tail {
         Tail::None => Fx::ZERO,
@@ -488,18 +504,25 @@ pub fn proportions(g: &Genome) -> Proportions {
         // inherited from a wing reached two thirds of its body. Its strikes
         // are read off the whole body now, not the arm's sweep alone
         // (exploration 0034).
+        // A stilt's legs (`Shape::leg`) outrun the body's length; a young
+        // one's are short against it (`AGE_LEG`).
+        let stilt = if p.role.grounded() {
+            sh.leg.mul(Fx::ONE.sub(sh.age.mul(AGE_LEG)))
+        } else {
+            Fx::ONE
+        };
         limb[i] = if p.role == Role::Wing {
             p.length.mul(len).mul(fx(3, 2))
         } else if p.build == Build::Raptorial {
             p.length.mul(len).mul(fx(3, 5))
         } else {
-            p.length.mul(len)
+            p.length.mul(len).mul(stilt)
         };
         // A limb's half-thickness: a fourteenth of its length times its
         // girth, plus an eighth of the body's half-width unless it is a
         // spindle, and never under a thirtieth of its length.
         let mut gi = limb[i].mul(p.girth).mul(fx(1, 14));
-        if p.build != Build::Spindle {
+        if p.build != Build::Spindle && !sh.thin {
             gi = gi.add(half_w.mul(fx(1, 8)));
         }
         if p.build == Build::Raptorial {
@@ -875,7 +898,13 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let head_half = p.head_half;
     let neck_len = p.neck_len.mul(Fx::ONE.add(d.neck_reach).max(fx(1, 4)));
     let neck_yaw = d.neck_yaw;
-    let neck_pitch = pitch.add(q.neck_rise).add(d.neck_pitch);
+    // A chain's head sits on its last piece: bent back by `bend`, and the
+    // whole of a dip.
+    let neck_pitch = if g.shape.neck > Fx::ZERO {
+        pitch.add(q.neck_rise).sub(g.shape.bend).add(d.neck_pitch)
+    } else {
+        pitch.add(q.neck_rise).add(d.neck_pitch)
+    };
     let neck_dir = v3(
         cos_turns(neck_pitch).mul(cos_turns(neck_yaw)),
         sin_turns(neck_pitch),
@@ -893,38 +922,70 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         r.along("head", h, V3::ZERO, along, v3(head_half, deep, half_w));
         h
     } else {
-        let n = r.bone("neck", thorax, neck_dir.scale(neck_len.mul(fx(1, 2))), 0);
-        let n2 = r.bone("neck2", n, neck_dir.scale(neck_len.mul(fx(1, 2))), 0);
-        let h = r.bone("head", n2, neck_dir.scale(head_half), 0);
-        // The neck runs the whole way from the body to the head, in two
-        // overlapping pieces: a stalk on a body stood up.
-        let stalk = if g.stance == Stance::Upright {
-            fx(1, 3)
+        let n_end = if g.shape.neck > Fx::ZERO {
+            // **A chain**: three pieces, each its own pitch -- the S the
+            // shape asks for, and a dip bending the top furthest.
+            let seg = neck_len.mul(fx(1, 3));
+            let base = pitch.add(q.neck_rise).add(g.shape.lift);
+            let mut at = thorax;
+            for (k, name) in ["neck", "neck2", "neck3"].into_iter().enumerate() {
+                let pk = base
+                    .add(g.shape.bend.mul(Fx::from_int(1 - k as i32)))
+                    .add(d.neck_pitch.mul(fx(k as i32 + 1, 3)));
+                let dir = v3(
+                    cos_turns(pk).mul(cos_turns(neck_yaw)),
+                    sin_turns(pk),
+                    cos_turns(pk).mul(sin_turns(neck_yaw)),
+                );
+                at = r.bone(name, at, dir.scale(seg), 0);
+                r.along(
+                    name,
+                    at,
+                    dir.scale(seg.mul(fx(-1, 2))),
+                    dir,
+                    v3(
+                        seg.mul(fx(11, 20)),
+                        head_half.mul(fx(3, 5)),
+                        head_half.mul(fx(3, 5)),
+                    ),
+                );
+            }
+            at
         } else {
-            fx(3, 5)
+            let n = r.bone("neck", thorax, neck_dir.scale(neck_len.mul(fx(1, 2))), 0);
+            let n2 = r.bone("neck2", n, neck_dir.scale(neck_len.mul(fx(1, 2))), 0);
+            // The neck runs the whole way from the body to the head, in two
+            // overlapping pieces: a stalk on a body stood up.
+            let stalk = if g.stance == Stance::Upright {
+                fx(1, 3)
+            } else {
+                fx(3, 5)
+            };
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(neck_len.mul(fx(1, 4))),
+                neck_dir,
+                v3(
+                    neck_len.mul(fx(3, 10)),
+                    head_half.mul(stalk),
+                    head_half.mul(stalk),
+                ),
+            );
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(neck_len.mul(fx(1, 4))),
+                neck_dir,
+                v3(
+                    neck_len.mul(fx(3, 10)),
+                    head_half.mul(stalk),
+                    head_half.mul(stalk),
+                ),
+            );
+            n2
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        let h = r.bone("head", n_end, neck_dir.scale(head_half), 0);
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level

@@ -514,9 +514,46 @@ pub fn unit(v: Fx) -> Fx {
 // The genome
 // ---------------------------------------------------------------------------
 
+/// **Proportions the plan's kinds cannot say** (body-route-1 spike): a long
+/// neck that bends and can dip, legs longer than the body and thin, a body
+/// that is young. All shares of the body's length, and all inert at
+/// [`Shape::PLAIN`], so a body without them is built exactly as before.
+/// Not crossed or mutated: a lineage keeps its first parent's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct Shape {
+    /// The neck as a share of the body's length; nought is the head kind's
+    /// own two-piece straight neck. Above it the neck is a chain of three.
+    pub neck: Fx,
+    /// How far the chain's S leans, in turns: its base forward, its top back.
+    pub bend: Fx,
+    /// How far the whole neck stands above where the posture carries it, turns.
+    pub lift: Fx,
+    /// Grounded legs' length over what the limb gene says (one is as it was).
+    pub leg: Fx,
+    /// Legs as thin as their length allows, not thickened by the body's width.
+    pub thin: bool,
+    /// How young: nought is grown, one newborn. Shortens legs and neck
+    /// against the body, enlarges the head.
+    pub age: Fx,
+}
+
+impl Shape {
+    pub const PLAIN: Shape = Shape {
+        neck: Fx::ZERO,
+        bend: Fx::ZERO,
+        lift: Fx::ZERO,
+        leg: Fx::ONE,
+        thin: false,
+        age: Fx::ZERO,
+    };
+}
+
 /// One creature, as the choices that make it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Genome {
+    /// Proportions beyond the body plan: a neck of its own length, long thin
+    /// legs, an age. [`Shape::PLAIN`] is every body that had none.
+    pub shape: Shape,
     pub stance: Stance,
     pub head: HeadKind,
     pub segments: Segments,
@@ -560,6 +597,14 @@ impl Genome {
     /// creature" and for seeding anything derived from it.
     pub fn fingerprint(&self) -> u64 {
         let mut h = Hasher::new();
+        if self.shape != Shape::PLAIN {
+            h.word(self.shape.neck.raw() as u32);
+            h.word(self.shape.bend.raw() as u32);
+            h.word(self.shape.lift.raw() as u32);
+            h.word(self.shape.leg.raw() as u32);
+            h.word(self.shape.thin as u32);
+            h.word(self.shape.age.raw() as u32);
+        }
         h.word(self.stance as u32);
         h.word(self.head as u32);
         h.word(self.segments.thorax as u32);

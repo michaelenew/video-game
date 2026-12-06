@@ -46,5 +46,12 @@ def draw(fn,out,title,frames=(0,2,4,6)):
         h=hull([(round(p[0],3),round(p[2],3)) for p in c])
         d.polygon([(20+(p[0]-x0)*s,oy+(p[1]-z0)*s) for p in h],fill=(225,200,170),outline=(90,50,20))
     im.save(out+'.png')
-for n,t in [('fa_adult','(a) wader adult'),('fa_young','(a) wader young'),('fb_ambusher','(b) ambusher')]:
-    draw(n+'.parts',n,t)
+# Usage: draw_parts.py NAME.parts[:frame,frame,..] ...  (default: the spike's three)
+if len(sys.argv) > 1:
+    for a in sys.argv[1:]:
+        fn, _, fr = a.partition(':')
+        n = fn.rsplit('/', 1)[-1].replace('.parts', '')
+        draw(fn, fn.replace('.parts', ''), n, tuple(int(x) for x in fr.split(',')) if fr else (0, 2, 4, 6))
+else:
+    for n,t in [('fa_adult','(a) wader adult'),('fa_young','(a) wader young'),('fb_ambusher','(b) ambusher')]:
+        draw(n+'.parts',n,t)
