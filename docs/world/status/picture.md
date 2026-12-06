@@ -1,0 +1,22 @@
+# Picture lead
+
+Branch `claude/world-picture`. Owns how the new world is drawn: `crates/game`'s renderer and `crates/look`, for what the two tiers need.
+
+## Built
+
+Nothing yet.
+
+## Now
+
+1. **The far view** (first). A researcher is inventorying every distance limit and its cost; a developer is building a far-view bench (a stand-in Lip view: land to 1.5 km, a shelf 330 m up with edge and underside, a fall, a hill-sized animal -- drawn by the game only, nothing in `sim`) with fixed fighter-camera shots and a frame-cost readout, plus today's baseline on it. Rival approaches go on that bench next.
+
+## Next
+
+2. The shade (§2a): picture side; what `sim` knows is the engine lead's.
+3. A 300 m fall, mist where it lands.
+4. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
+
+## Blocked / waiting
+
+- Agreeing the target view with the Underfall lead (asked through the coordinator).
+- This machine has no GPU (4 cores, software Vulkan): frame cost here is CPU-side counts and timings plus relative GPU time on lavapipe. Absolute GPU cost needs a real card -- for the owner.
