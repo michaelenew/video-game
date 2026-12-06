@@ -35,7 +35,7 @@ def draw(fn,out,title,frames=(0,2,4,6)):
     for f in frames:
         oy=y+Hs-10
         d.line([(0,oy),(W,oy)],fill=(150,150,150))
-        d.text((5,y+2),f'phase {f}/8 side',fill='black')
+        d.text((5,y+2),{8:'standing side',9:'reaching side'}.get(f,f'phase {f}/8 side'),fill='black')
         for c in fr[f]:
             h=hull([(round(p[0],3),round(p[1],3)) for p in c])
             d.polygon([(20+(p[0]-x0)*s,oy-p[1]*s) for p in h],fill=(190,215,205),outline=(30,50,80))
@@ -46,5 +46,12 @@ def draw(fn,out,title,frames=(0,2,4,6)):
         h=hull([(round(p[0],3),round(p[2],3)) for p in c])
         d.polygon([(20+(p[0]-x0)*s,oy+(p[1]-z0)*s) for p in h],fill=(225,200,170),outline=(90,50,20))
     im.save(out+'.png')
-for n,t in [('fa_adult','(a) wader adult'),('fa_young','(a) wader young'),('fb_ambusher','(b) ambusher')]:
-    draw(n+'.parts',n,t)
+if __name__=='__main__':
+    # python3 draw_parts.py IN.parts OUT TITLE [frames, e.g. 0,2,4,6]; with no
+    # arguments, the previous spike's three pictures.
+    if len(sys.argv)>=4:
+        fs=tuple(int(x) for x in sys.argv[4].split(',')) if len(sys.argv)>4 else (0,2,4,6)
+        draw(sys.argv[1],sys.argv[2],sys.argv[3],fs)
+    else:
+        for n,t in [('fa_adult','(a) wader adult'),('fa_young','(a) wader young'),('fb_ambusher','(b) ambusher')]:
+            draw(n+'.parts',n,t)

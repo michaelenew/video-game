@@ -17,7 +17,3 @@ schedule hangs on this. Times UTC, 2026-12-06 onward. Worker = one Sonnet subage
 | Brackenmaw, Lakestilts, Motes | 1 · blind reading of the final pages | 15:09 | | 2 | |
 | Brackenmaw, Lakestilts, Motes | 1 · revisions: 0105 + level lead's 9 fixes | 15:10 | 15:14 | 1 | ~4 min |
 | Brackenmaw, Lakestilts, Motes | **1 · stage gate passed** (Underfall lead's re-check) | 14:50 | 15:16 | -- | **26 min page-to-passed**, 2 review rounds, ~14 workers in all |
-| Lakestilts | 2 · body, three routes measured + 2 blind viewers -> families (0106) | 14:58 | 15:24 | 5 | routes took 9 / ~20 / ~10 min; viewers ~20 s |
-| Strider | 1 · page, two designers apart | 15:17 | 15:21 | 2 | ~3 min each; both flag drifts can't turn, shelf too high to reach |
-| Strider | 1 · critic + 2 blind readers | 15:25 | | 3 | |
-| Lakestilts | 2 · integrate the family, register, as pack kinds | 15:25 | | 1 | |
