@@ -1,5 +1,10 @@
 # 0003 · Species ids for sixty new species across branches
 
+**WITHDRAWN 2026-12-06.** The call below was made without a build, and its premise is false. The creature lead's
+developer found that `COUNT=128` breaks the build: `oven.rs:2195` sizes knob cells by `COUNT`, `oven.rs:2410` caps them at u16,
+`input.rs:120` asserts `COUNT<=32`, and `Travel::SPECIES` is 5 bits on the input wire. A revision, verified by
+a build and the versus tests, replaces this. The lesson for this seat: no call on shared ground without a spike (§7b).
+
 **Asked:** the creature lead (2026-12-06; `docs/world/creatures/notes/machinery.md` on its branch).
 `SpeciesId(u8)`, `species::COUNT` (14) and the `lookup` match are hand-edited shared lines.
 
