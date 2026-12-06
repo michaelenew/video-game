@@ -10,7 +10,7 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 - Species id table `creatures/ids.md` (64-95 Underfall, 96-127 Shelf).
 
 ## Next (running)
-- Final pages: `creatures/brackenmaw.md`, `lakestilts.md`, `motes.md`, `scene-lake.md`; then a blind reading of the merged pages.
+- Stage 1 PASSED for the Brackenmaw, Lakestilts, Motes (Underfall lead, 15:16). Three non-blocking fixes running.
 - `creatures/web-underfall.md`, merged; then a fresh blind reading against B and C alone.
 - Body pipeline (coordinator's ask): three routes measured on the Lakestilts in worktrees -- extend breed / body families / hand-built. Then the choice and the per-species cost.
 - Then: stage 2 for the three (bodies), cost-gated (plan §7f); the Strider as a far walker.

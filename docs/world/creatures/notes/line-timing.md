@@ -15,3 +15,5 @@ schedule hangs on this. Times UTC, 2026-12-06 onward. Worker = one Sonnet subage
 | Brackenmaw, Lakestilts, Motes | 1 · final pages written (from two sets, critic, readers) | 14:58 | 15:07 | 1 | ~9 min; 17 attacks; table holds 16 moves |
 | Lakestilts | 2 · body, route 1 (breed extended: neck, stilt legs, age) | 14:58 | 15:07 | 1 | ~9 min to a stilt walker that dips to drink; reads as a heron, not yet the page's animal (box body, stock beak, no wade gait) |
 | Brackenmaw, Lakestilts, Motes | 1 · blind reading of the final pages | 15:09 | | 2 | |
+| Brackenmaw, Lakestilts, Motes | 1 · revisions: 0105 + level lead's 9 fixes | 15:10 | 15:14 | 1 | ~4 min |
+| Brackenmaw, Lakestilts, Motes | **1 · stage gate passed** (Underfall lead's re-check) | 14:50 | 15:16 | -- | **26 min page-to-passed**, 2 review rounds, ~14 workers in all |
