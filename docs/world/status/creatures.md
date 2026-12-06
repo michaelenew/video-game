@@ -27,5 +27,8 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 Spikes stay as worktrees: results committed under `claude/world-creatures` or left unpushed. No worker pushes any other branch (a stray `claude/world-creatures-body-route-1` is with the coordinator to list for the owner).
 
 ## Blocked
-- **Stage 2, Lakestilts (15:30):** registering ids 64+ breaks the build (Oven cells sized by COUNT, 16-bit cell ids; hunt travel byte has 5 bits of species); one species per critter pack. Asked the engine lead for a sparse Oven layout or ids from 14 up, and a static `cut` on CritterKind. Developer mapping the minimal diffs meanwhile.
+- Stage 2, Lakestilts: engine lead building a stopgap (COUNT 14->17, ids 14-16) -- expected within hours; static `cut` on CritterKind answer to follow.
 - Nothing.
+
+## From the Shelf (15:23, decision 0002 on the line)
+The Shelf is an island that has not let go; skyfalls are old animals walking to the lip and going over. Its first animal met below is a ~40 m carrion glider ("the Vane") -- judged thin; the Shelf lead will come here to strengthen it. Reconcile with the web's Sailwing (the great one that comes down to the skyfalls). On file: the runner-up's idea that the Motes are hatchlings of something above.
