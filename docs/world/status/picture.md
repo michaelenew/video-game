@@ -10,6 +10,10 @@ Nothing yet.
 
 1. **The far view** (first). A researcher is inventorying every distance limit and its cost; a developer is building a far-view bench (a stand-in Lip view: land to 1.5 km, a shelf 330 m up with edge and underside, a fall, a hill-sized animal -- drawn by the game only, nothing in `sim`) with fixed fighter-camera shots and a frame-cost readout, plus today's baseline on it. Rival approaches go on that bench next.
 
+Researched: [what limits how far the game draws](../picture/far-limits.md). The blockers are the 1 km far plane, the stream clamped to 600/700 m, the painted wash calling everything past 450 m sky, no shadow past ~200 m, no land coarser than 8 m cells/64 m blocks, and a browser path with only flat fog.
+
+**Performance is part of done** (plan §7f): a picture budget gets stated in a decision as soon as the bench's baseline is in; until a real card is measured, relative cost on the bench is the gate.
+
 ## Next
 
 2. The shade (§2a): picture side; what `sim` knows is the engine lead's.
