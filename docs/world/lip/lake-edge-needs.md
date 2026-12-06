@@ -29,3 +29,19 @@ pages to work, the layout gives:
    at 0:00. Nothing on the Lip leads to the ferns.
 9. Any far herd drawn from the frame stands only in water or ground a
    fighter cannot reach (L9).
+
+## Added after the re-check (creature pages at f5a1988c)
+
+10. **An approach corridor** from the way down's last drop to both watch
+    spots, staying 20 m+ from every adult wader, 25 m+ from the hunter's
+    laps along the fern edge, with no landing off a drop within 16 m of the
+    herd -- a first-timer walking to watch must not startle the herd by
+    accident.
+11. **The stampede lane** 10 m+ from the watch spots, never crossing the
+    corridor, carrying on through the far water.
+12. **A far-shore fern line** opposite the herd's far water: where the hunter
+    goes after a failed hunt. It must path there; the player need not.
+13. **The sentinel's rise** reachable on foot (it can be killed), clear of the lane.
+14. **The den** 25 m+ from the watch spots.
+15. **Ground for joining the rush**: the lane and the young by the outflow
+    reachable from the corridor, for the player who chooses to.
