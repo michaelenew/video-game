@@ -259,6 +259,14 @@ stage has a gate:
 4. **A fight.** Built to M1-M6, measured by the hunter's report.
 5. **Relations.** What it does to its neighbours, and they to it.
 
+**Measured 2026-12-06 (the creature lead's spike):** stage 2 is not fast.
+The breeding builder takes a hand-made genome, not a description; it has no
+necks, wading legs, fliers or young, and its checks pass bodies that do not
+match the page. A walker is 4-8 Sonnet-hours and a page's own shape 15-30,
+while a page is minutes. **Bodies are the bottleneck**, so how a body is made
+-- the builder extended, families of skeletons, or by hand -- is being chosen
+on evidence as a problem of its own.
+
 The first three creatures through this line measure how long it takes. The
 whole schedule in §8 depends on that number and nobody knows it yet.
 
