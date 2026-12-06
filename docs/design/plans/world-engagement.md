@@ -75,8 +75,8 @@ the level, with a map position (§4d).
 ### 2a · The premise: everything falls here
 
 The world is stacked, and the base level is the bottom of the stack that has
-a sky -- half a sky. The level above is a shelf of land carried on stone
-stems a third of a kilometre overhead. Its edge is always in view. Rivers run
+a sky -- half a sky. The level above is a shelf of land on stone
+stems, a third of a kilometre overhead. Its edge is always in view. Rivers run
 off it and fall the whole height; where they land is where the base level's
 life is.
 
@@ -160,7 +160,12 @@ district entered and its fold-back found; the Strider walking through; a
 skyfall seen from far off. By the end the player should be able to name three
 places they have not been and two animals they are not ready for.
 
-### 2e · The second tier: the Shelf (to be designed; this is its brief)
+### 2e · The second tier: the Shelf (its brief; premise chosen 2026-12-06)
+
+**Chosen, on conditions** (`docs/world/decisions/0002_the_shelfs_premise.md`): *the
+Moorings* -- the Shelf is itself an island that has not let go; the stems hold
+it down; what falls is ballast. Its design is `docs/design/plans/shelf.md`, the
+Shelf lead's. What follows is the brief it was chosen against.
 
 **The owner, 2026-12-06:** *"the first pass must have 2 levels so that the
 far-off and high-up teases early on can have adequate payoff."* A promise
