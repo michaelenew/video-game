@@ -1,21 +1,7 @@
-# Underfall lead -- status
+# Underfall lead -- status (PARKED 2026-12-06)
 
-Branch `claude/world-underfall`. Phase 1 (plan §8): the first ten minutes (§2d).
-
-**Built:**
-- Decision 0001: the Underfall is its own map, by its own flag (`--underfall`).
-- `look::eyeview`: a CPU picture of any map from an eye point, ~1 s
-  (`cargo run --release -p look --example eyeview`). A sketch, never L10 evidence.
-- Movers' numbers for the way down: `docs/world/lip/movers.md` (fall damage
-  free to 9 m, deadly at 49 m).
-- Story: three proposals with the owner (`for-the-owner.md`); nothing built on one.
-
-**Now:** three designers apart (reveal, balcony, prow) on `docs/world/lip/brief.md`,
-each with a Plan, eye views and a cost count. Then: fresh readers put Q1's two
-questions to each picture set; pick; decision 0002; target view to the Picture lead.
-
-**Waiting on:** engine lead's map selector (`atlas::of` + `--underfall`, ~1 week);
-the Picture lead's far view; creature lead's waders (a herd of small bodies),
-lights (drawn from the frame), hunter and the scripted take.
-
-**Blocked:** nothing yet.
+**Done:** decisions 0001 (own map, `--underfall`), 0002 (shade's cause, from below; coordinator chose the drifting island), 0003 (the Stem: a funnel down to 85 m); `look::eyeview` CPU sketch tool; `lip/movers.md`, `lip/lake-edge-needs.md` (15 items); story proposals with the owner; creature pages checked (all nine fixed, 0105 fits).
+**Half-done:** three Lip layouts, apart -- `docs/world/lip/wip/{balcony,reveal,prow}.patch` (`git am` each onto a fresh branch). Balcony is complete (plan, pictures, tests; no mover walked it). Reveal and prow stopped mid-work.
+The Whorl (Shelf lead's step-off) was sent to the two Stem designers; not answered.
+**Next small step:** finish reveal and prow from their patches; fresh readers put Q1's two questions to the three picture sets; pick (decision 0004); send the Picture lead the target view.
+**Needs:** engine -- `atlas::of` + `--underfall` (~1 week); creature lead -- the three small fixes sent (hunter vs alert herd, "loud move", the startle bolt's warning); coordinator -- §2d 8:00 row.
