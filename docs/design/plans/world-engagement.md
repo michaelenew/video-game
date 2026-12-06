@@ -581,6 +581,34 @@ this plan's Q1-Q6 and C1-C8 beside them; the one aiming model; ask the
 terrain; every magnitude a knob; no floats, no allocation in a frame; the
 Bulwark is not a mover; and no versus pin moves.
 
+### 7g · Pace: one lead at a time, and leads only steer
+
+**The owner, 2026-12-06**, after the first day ran six leads at once and spent
+the usage allowance: *"At most one lead should ever be executing heavily at a
+time ... you need the foundation built before you can put walls and a roof up."*
+This overrides anything above that reads otherwise.
+
+- **One lead is active at a time.** The coordinator wakes a lead, the lead gets
+  its workers set and running, and only then does the coordinator move to the
+  next. Every other lead is parked: it does nothing until the coordinator
+  messages it.
+- **Foundation first.** The order is the rig, then the engine's base (the
+  versus check, the second map, species ids), then one slice of the Underfall
+  with its three animals and its picture. The Shelf waits for the ground floor.
+- **A lead sets direction and that is all.** It runs rarely: once to set the
+  next small step, and again when its workers report, to verify and adjust.
+  It does not set the whole direction up front: **direct, check, adjust, fill
+  in the plan a little more, add the next direction, repeat.**
+- **Workers do the work, on the cheapest model that can.** Haiku for reading,
+  searching, running checks and summarising; Sonnet for designing, building
+  and playing. No more than three workers at once under a lead.
+- **Quiet by default.** A lead writes to its status file. It messages the
+  coordinator only to offer finished work or when it is truly blocked. What
+  one seat needs from another goes in a `## Needs from other seats` list in
+  its status file, which the coordinator reads at its own check-ins.
+- **Slow is fine.** Stretching the work to stay inside the usage limit is
+  intended. Nothing here has a deadline that justifies running out.
+
 ### 7f · No part is complete until it is performant
 
 **The owner, 2026-12-06.** Nothing is offered for merge, and no exit test in
