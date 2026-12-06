@@ -8,7 +8,7 @@ Nothing yet.
 
 ## Now
 
-1. **The far view** (first). A researcher is inventorying every distance limit and its cost; a developer is building a far-view bench (a stand-in Lip view: land to 1.5 km, a shelf 330 m up with edge and underside, a fall, a hill-sized animal -- drawn by the game only, nothing in `sim`) with fixed fighter-camera shots and a frame-cost readout, plus today's baseline on it. Rival approaches go on that bench next.
+1. **The far view** (first). A researcher is inventorying every distance limit and its cost; a developer is building a far-view bench (a stand-in Lip view: land to 1.5 km, a shelf 330 m up with edge and underside, a fall, a hill-sized animal -- drawn by the game only, nothing in `sim`) with fixed fighter-camera shots and a frame-cost readout, plus today's baseline on it. Rival approaches go on that bench next. It now has four views: `lip`, `up`, `animal`, and `down` (from the Shelf, 330 m over the basin -- the Shelf lead's need). **The stream's distance going 3D is this seat's** (coordinator, 2026-12-06): today `stream.rs` measures flat, so ground far below loads at full detail.
 
 Researched: [what limits how far the game draws](../picture/far-limits.md). The blockers are the 1 km far plane, the stream clamped to 600/700 m, the painted wash calling everything past 450 m sky, no shadow past ~200 m, no land coarser than 8 m cells/64 m blocks, and a browser path with only flat fog.
 
