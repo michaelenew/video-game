@@ -1,5 +1,5 @@
 ---
-status: plan, second draft 2026-12-06 -- nothing here is built; waits on the owner's word (§10)
+status: plan, accepted by the owner 2026-12-06 and being built; §10 is what was decided
 asked: the owner, 2026-12-06 -- "make a world that's compelling in which to exercise those mechanics"
 ---
 
@@ -19,9 +19,10 @@ base level. Figure out how it draws you in first."* So:
 - What exists -- the valley, the eleven creatures -- is **proof that the
   mechanics work**, and is not the content of this world. (That reading is
   this plan's; the owner's words are the ones quoted.)
-- This draft designs **one level, the base, new**, starting from what draws a
-  player in. The levels above and below are not designed here. They are
-  designed the same way, later, from what the base level teaches (§8).
+- This draft designs **the base level, new**, starting from what draws a
+  player in, and sets the brief for **the tier above it** (§2e), which the
+  first pass also holds: a tease from below needs its payoff. Further tiers,
+  and the way down, are designed the same way, later (§8).
 - The creature count is planned at **well over a hundred across the world,
   about thirty in the base level**, each held to a standard of detail (§3)
   that no creature today meets.
@@ -159,7 +160,48 @@ district entered and its fold-back found; the Strider walking through; a
 skyfall seen from far off. By the end the player should be able to name three
 places they have not been and two animals they are not ready for.
 
-### 2e · What happens to side content
+### 2e · The second tier: the Shelf (to be designed; this is its brief)
+
+**The owner, 2026-12-06:** *"the first pass must have 2 levels so that the
+far-off and high-up teases early on can have adequate payoff."* A promise
+kept only in a later release is a promise broken in this one. So the first
+pass is the Underfall **and** the tier above it, in similar detail, and the
+pair is polished as far as it will go before any third level is begun.
+
+The tier is designed from scratch, the way the Underfall was, by its own
+lead (§7), who brings options and evidence rather than one idea. It is not
+designed here. What is fixed is what it owes the player, because the
+Underfall has already promised it:
+
+| Promised from below | What the Shelf has to answer |
+| --- | --- |
+| The edge and the underside, overhead from the first second | What it is like to stand on it and look down: the basin small, the Strider small, the shade seen from the side that casts it |
+| Shapes against the light | Who they are. The first of its animals you have already met: the great one that comes down to the skyfalls |
+| The skyfalls | What dies up there, how, and why it goes over the edge |
+| The rivers | Where the water comes from |
+| The Strider reaching up to feed | What it was reaching for |
+| The stems | What the land is standing on, seen from on top |
+
+Three more things it must do:
+
+- **Its first ten seconds are the largest answer in the game so far.** You
+  step off the Strider's back at the top of its reach. Wonder is an answer
+  bigger than the question (§1), and the player has been asking this one for
+  hours.
+- **It obeys Q1-Q6 itself**, with its own far question -- there is a tier
+  above it, or something else worth as much -- so the first pass ends wanting
+  more rather than finished.
+- **About thirty animals to C1-C8**, in a web of its own, with at least three
+  that cross between the tiers.
+
+How the design is chosen: at least three premises from designers working
+apart; each tested on paper against the table above, and against blind
+readers who are given only the Underfall and asked what they hope is up
+there (a premise that merely matches the hope has failed; it has to beat
+it); the lead recommends, the coordinator decides, and the owner sees the
+choice and the losers.
+
+### 2f · What happens to side content
 
 It is not planned here. The hooks are in the level's nature -- nests, a
 skyfall to race to, an animal met in the wrong district, the breeding system
@@ -434,50 +476,115 @@ plays versus on until the owner merges.
 
 ---
 
-## 7 · The fleet
+## 7 · The fleet, as it runs
 
-Sonnet workers, each a session with one job. One level is one team.
+**Decided by the owner, 2026-12-06.** This chat is the **coordinator and
+integrator**. It starts the **leads**; each lead starts its own workers.
+Leads run on Opus, the coordinator on Fable, every worker on Sonnet.
+**A lead's own work is sparse and high level**: it writes briefs, weighs
+evidence, makes calls and says no. It does not write the code or play the
+game; its workers do. The coordinator is held to the same.
 
-| Role | Does | Sees |
+### 7a · Who
+
+| Seat | Model | Owns |
 | --- | --- | --- |
-| **Level lead** (one per level; one for now) | Holds the level's intent (§2), the rules Q1-Q6, plans it to L1-L13, sorts the wish board, decides what is built next | Everything |
-| **Creature designer** | The animals, a page at a time, to C1-C8 and M1-M6; owns the food web | Everything |
-| **Developer** (two or three per level) | Builds; owns the checks (`fmt`, `clippy`, tests, the walk, `camcheck`) | Everything |
-| **Blind playtester** (fresh each time) | First contact. Reports and wishes | The play tool only |
-| **Veteran playtesters** (a standing squad of three or four) | Skill, co-op, the tenth visit; writes the playbook | The play tool and the playbook |
-| **Critic** | Looks at film strips and tapes of sessions it did not play; checks claims against behaviour (4d) | Tapes, pictures, reports |
-| **Storyteller** (one) | What the place itself tells: what fell, what the bones were, what the Strider is. Proposes; the owner disposes (intent.md §5) | Design documents, pictures |
-| **Rig keeper** (one or two, across levels) | The play tool, the reflexes, the pictures; answers "I wish I could" from players about *playing* | Everything |
-| **Integrator** (one) | Merges; runs the versus check and the full suite; keeps the line green; says no | Everything |
+| **Coordinator / integrator** (this chat) | Fable | The line everything merges into; the plan; calls that cut across leads; what reaches the owner |
+| **Rig lead** | Opus | §4: the play tool, the reflexes, sight, the exam, the report and the two questions. Later: the standing squads of testers |
+| **Engine lead** | Opus | §3d many lives; §5 the stack of floors (the Shelf needs it); §6 the versus check and the budgets. Anything that changes `World` or a shared file goes through this seat |
+| **Underfall lead** | Opus | §2: the base level as a place, to Q1-Q6 and L1-L13 |
+| **Shelf lead** | Opus | §2f: the second tier, designed from scratch, then built |
+| **Creature lead** | Opus | §3: both tiers' food webs, the detail standard, the creature line |
 
-**One loop, about a day long:** build a slice → blind first contact →
-veterans → critic → wish board → lead sorts → build. A level's team repeats
-it until the level's exit test passes (§8).
+Workers, all Sonnet, started by a lead for one job and let go when it is
+done: **designers** (several, apart, when options are wanted), **developers**,
+**blind playtesters** (fresh every time, the play tool only), **veteran
+playtesters** (playbook and notes, alone and in squads), **critics** (judge
+tapes and film strips of sessions they did not play), **researchers** (read
+the code or the documents and report), **reviewers** (read a change before it
+is offered for merge), and one **storyteller** under the Underfall lead.
 
-**One recommendation on models:** workers on Sonnet as asked, but the level
-lead, the creature lead and the integrator are the places where a weak judgment costs a
-week of everyone's work. Consider a stronger model for those seats only.
+### 7b · Evidence before a call
 
-**Standing rules for every worker** (they are the repository's, restated so a
-new session cannot miss them): the three standards and their report; the one
-aiming model; ask the terrain; every magnitude a knob; no floats, no
-allocation; the Bulwark is not a mover.
+No lead, and not the coordinator, chooses between options on taste alone.
+
+- A choice of **design** has at least two options actually written out by
+  different workers, and something that tells them apart: a blind reading, a
+  paper walk-through, a blockout played.
+- A choice of **engineering** has a measurement or a spike: the numbers, the
+  failing case, the cost.
+- A claim about **feel** has a tape and a frame, and where it can, more than
+  one tester.
+- The call is written down in `docs/world/decisions/` in a few lines: the
+  options, the evidence, the call, what would change it. A refused option is
+  kept; it is as useful as the feel log's reverted experiments.
+
+"As much evidence as necessary" cuts both ways: a cheap, reversible choice
+gets a cheap test, and is not held up for a study.
+
+### 7c · How the work moves
+
+- **The line** is the coordinator's branch, `claude/world-engagement-plan-x5amk6`.
+  `main` is not touched; the owner merges to it.
+- **Each lead has one branch** (`claude/world-rig`, `-engine`, `-underfall`,
+  `-shelf`, `-creatures`). Workers work in copies of it. A lead merges the
+  line into its branch at least daily.
+- **Offering work:** when a slice passes its own checks (`fmt`, `clippy`,
+  the tests, the standards' play check) and a reviewer has read it, the lead
+  messages the coordinator: the commit, what it is, what was checked, what
+  was not. The coordinator has the versus check and the full suite run on the
+  merge, and merges or sends it back with the reason.
+- **Shared ground.** `World`, the snapshot, `aim.rs`, `arena::Terrain` and the
+  Oven belong to the engine lead. Another lead who needs a change there asks
+  for it; it does not make it.
+- **Paper trail**, all in `docs/world/`: `status/<seat>.md` (what is built,
+  what is next, what is blocked -- kept current, short), `decisions/`,
+  `wishes.md` (the board, §4e), `playbook/`, `creatures/` (the pages),
+  `for-the-owner.md` (questions and things to play, newest first).
+- **Nothing waits on the owner except the play checks** (§8). A question for
+  the owner goes in `for-the-owner.md` with the call that will be made if
+  there is no answer, and the work goes on with that call.
+
+### 7d · The loop
+
+About a day long, per slice: build → blind first contact → veterans →
+critic → wish board → the lead sorts → build. A team repeats it until the
+slice's exit test passes (§8).
+
+### 7e · Standing rules for every seat
+
+The repository's, restated so a new session cannot miss them: `CLAUDE.md`
+whole; the three standards and their report (L1-L13, M1-M6, D1-D7), with
+this plan's Q1-Q6 and C1-C8 beside them; the one aiming model; ask the
+terrain; every magnitude a knob; no floats, no allocation in a frame; the
+Bulwark is not a mover; and no versus pin moves.
 
 ---
 ## 8 · The phases
 
-Times are for a fleet running continuously. Each phase has an exit test; a
-phase is not left on a date. **In a few weeks this gives one hour that is
-very good, in a level that keeps opening -- not five thin levels.** That is
-the trade this draft makes, on the owner's instruction to work out the draw
-first.
+**The first pass is two tiers** -- the Underfall and the Shelf, in similar
+detail, polished as far as they will go -- and nothing else is begun until
+it is done. Times are for a fleet running continuously, and are guesses
+until the first creatures and the first slice have been timed. Each phase
+has an exit test; a phase is not left on a date.
 
-### Phase 0 · The rig (week 1)
+The tracks run side by side, one lead each:
+
+| | Weeks 1-2 | Weeks 2-5 | Weeks 5-10 | After |
+| --- | --- | --- | --- | --- |
+| **Rig** | 0 · the rig | squads of testers on every slice | the same, at scale | |
+| **Engine** | versus check, budgets; many-lives note and spike | 2 · many lives; the stack of floors | what the tiers ask for | the way down |
+| **Underfall** | 1 · the first ten minutes | 3 · the first hour | 4 · the whole level | |
+| **Shelf** | S0 · the premise chosen | S1 · the ride up and the arrival | S2 · its first hour, then the whole tier | |
+| **Creatures** | the line, timed on three species | about ten for the Underfall's hour; the Shelf's web | sixty, to the standard | |
+| **All** | | | 5 · the polish pass over both | 6 · the next tier, from scratch |
+
+### Phase 0 · The rig
 
 Build §4: the play tool, the words, the quick eye, tapes to film strips, the
 exam and the ladder, the two questions (Q1), the report form, the wish board.
-Measure the real picture's cost. Measure the build (§6) and add the versus
-check. The existing creatures and valley are what the rig is proven on.
+Measure the real picture's cost on the fleet's machines. The existing
+creatures and valley are what the rig is proven on.
 
 **Exit test** -- with the play tool alone, no source: an agent passes a
 class's tutorial hall; kills two tier-one creatures inside the reflex caps;
@@ -486,11 +593,11 @@ creature down together, talking; a critic describes a session from its film
 strip alone; and **the first calibration** -- the owner plays twenty minutes
 of the game as it is, the fleet plays the same, the notes laid side by side.
 
-### Phase 1 · The first ten minutes (weeks 1-2)
+### Phase 1 · The Underfall's first ten minutes
 
 §2d, and nothing else: the Lip, the way down, the lake's edge. Three species
--- the lights, the waders, one hunter -- and the Strider as a shape in the
-distance. Built inside today's engine limits.
+-- the lights, the waders, one hunter -- and the Strider and the Shelf as
+shapes in the distance. Built inside today's engine limits.
 
 **Exit test:** blind testers hold a far, a middle and a near question at
 every pause; go down to the lake without being told; see the hunt and can say
@@ -498,17 +605,28 @@ afterward what the hunter does; and are split on whether to fight it.
 **The owner plays ten minutes and wants to walk on.** If not, the fleet stays
 here: this is the cheapest place to be wrong.
 
-### Phase 2 · Many lives (weeks 1-4, beside the others)
+### Phase 2 · Many lives, and the stack of floors
 
-§3d: the design note, then the three ways of being alive, then animals acting
-on each other. The creature line (§3c) run end to end on its first three
-species, timed.
+§3d: the design note with its measurements, then the three ways of being
+alive, then animals acting on each other. §5: the floors, proven first on
+ground that can be walked both on and under -- the Shelf's edge over the
+Fallfield.
 
 **Exit test:** a herd, a hunter hunting it and the small life reacting, near
 two players, inside the frame budget and the snapshot cap, in sync across a
-rollback. Every versus pin unmoved.
+rollback. A body walks under the Shelf and then on top of it. Every versus
+pin unmoved.
 
-### Phase 3 · The first hour (weeks 2-5)
+### Phase S0 · The Shelf's premise
+
+§2f: three premises or more, tested, one chosen, written up to the depth of
+§2a-2d -- premise, districts, its own too-big thing, its first ten minutes.
+
+**Exit test:** every row of §2f's table answered; blind readers given only
+the Underfall say the chosen premise is better than what they hoped for; the
+owner has seen it.
+
+### Phase 3 · The Underfall's first hour
 
 The Plunge and its camp, one district whole (the Understory), the Strider
 walking through, a skyfall. About ten species to the full standard.
@@ -518,20 +636,38 @@ not been and two animals they are not ready for, and say they would go on.
 Veterans in pairs are still finding things in their fifth hour. **The owner
 plays an hour and does not want to stop.**
 
-### Phase 4 · The whole Underfall (weeks 5-10)
+### Phase S1 · The ride up, and the arrival
 
-The other four districts, the thirty species, the three great ones, the ride
-up. Side content from the wish board.
+The Strider ridden to the Stem, the step off, and the Shelf's first ten
+minutes. This is the payoff the owner asked the first pass to have, so it is
+built as early as the engine allows, before either tier is whole.
 
-### Phase 5 · Down, and up (from week 6)
+**Exit test:** a blind tester who has played the Underfall's hour reaches
+the Shelf and, unprompted, turns round and looks down. **The owner makes the
+ride.**
 
-The stack of floors (§5), proven on the Sinks. Then the levels below and
-above, **each designed from scratch the way this one was**: what draws you
-in, its own premise, its own thirty animals. Their designs wait for what the
-Underfall teaches; writing them now would be guessing.
+### Phase 4 and S2 · Both tiers, whole
+
+The Underfall's other districts, its thirty species, its three great ones.
+The Shelf's first hour, then its districts and its thirty. Side content from
+the wish board.
+
+### Phase 5 · The polish pass
+
+Both tiers, start to end, by squads who have never seen them and squads who
+have played them for days: every place where a tester holds no question
+(Q1), every animal that is dull to watch (§3c), every fight outside its
+band, every picture that does not hold up from the fighter's camera. **The
+first pass is done when the owner plays from the Lip to the Shelf's first
+fold-back and would rather keep going than stop.**
+
+### Phase 6 · The next tier, and the way down
+
+Each designed from scratch the way these two were. Not begun before phase 5
+ends.
 
 **An owner check every week from phase 1:** half an hour of play, recorded; a
-verdict; the calibration renewed.
+verdict; the calibration renewed. Listed in `docs/world/for-the-owner.md`.
 
 ---
 
@@ -554,15 +690,21 @@ verdict; the calibration renewed.
 
 ---
 
-## 10 · What the owner decides before this starts
+## 10 · Decided, and still the owner's
 
-1. **The Underfall** (§2): the premise -- everything falls here, the shade,
-   the Strider as the way up. Right direction, or try another?
-2. **The trade** (§8): one very good hour in a few weeks, the whole base
-   level in about ten, other levels after. Or spread sooner?
-3. **The detail standard** (§3b): is C1-C8 what "more detailed" means?
-4. **Many lives** (§3d): the engine work is as large as going underground.
-   It is ordered ahead of it here. Agreed?
-5. **Stronger model for the lead seats** (§7): yes, or all Sonnet?
-6. **The owner's time**: twenty minutes for the first calibration, then half
-   an hour a week. The plan leans on this more than on anything else in it.
+**Decided 2026-12-06** (the owner): the Underfall is the base level -- "I
+like this miles more than the world today. Keep this and let's build it."
+The detail standard C1-C8 is what "more detailed" means. The many-lives
+engine work comes ahead of going underground. The first pass is two tiers.
+Leads on Opus, the integrator on Fable, workers on Sonnet, leads sparse and
+high level; this chat coordinates and integrates (§7).
+
+**Still the owner's:**
+
+1. **The play checks** (§8): twenty minutes for the first calibration, then
+   half an hour a week. The plan leans on this more than on anything else.
+2. **The Shelf's premise** (S0): chosen on evidence by the coordinator; the
+   owner sees the choice and what lost, and can overturn it.
+3. **What the place means** (intent.md §5): the storyteller proposes; nothing
+   is built on a story the owner has not agreed to.
+4. **Merging to `main`.**
