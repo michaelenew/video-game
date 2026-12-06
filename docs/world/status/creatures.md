@@ -26,4 +26,5 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 Spikes stay as worktrees: results committed under `claude/world-creatures` or left unpushed. No worker pushes any other branch (a stray `claude/world-creatures-body-route-1` is with the coordinator to list for the owner).
 
 ## Blocked
+- **Stage 2, Lakestilts (15:30):** registering ids 64+ breaks the build (Oven cells sized by COUNT, 16-bit cell ids; hunt travel byte has 5 bits of species); one species per critter pack. Asked the engine lead for a sparse Oven layout or ids from 14 up, and a static `cut` on CritterKind. Developer mapping the minimal diffs meanwhile.
 - Nothing.
