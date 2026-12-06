@@ -495,6 +495,7 @@ game; its workers do. The coordinator is held to the same.
 | **Underfall lead** | Opus | §2: the base level as a place, to Q1-Q6 and L1-L13 |
 | **Shelf lead** | Opus | §2f: the second tier, designed from scratch, then built |
 | **Creature lead** | Opus | §3: both tiers' food webs, the detail standard, the creature line |
+| **Picture lead** (added 2026-12-06) | Opus | How the tiers are drawn: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof, how the animals look |
 
 Workers, all Sonnet, started by a lead for one job and let go when it is
 done: **designers** (several, apart, when options are wanted), **developers**,
@@ -527,7 +528,7 @@ gets a cheap test, and is not held up for a study.
 - **The line** is the coordinator's branch, `claude/world-engagement-plan-x5amk6`.
   `main` is not touched; the owner merges to it.
 - **Each lead has one branch** (`claude/world-rig`, `-engine`, `-underfall`,
-  `-shelf`, `-creatures`). Workers work in copies of it. A lead merges the
+  `-shelf`, `-creatures`, `-picture`). Workers work in copies of it. A lead merges the
   line into its branch at least daily.
 - **Offering work:** when a slice passes its own checks (`fmt`, `clippy`,
   the tests, the standards' play check) and a reviewer has read it, the lead

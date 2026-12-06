@@ -9,6 +9,7 @@ The line: `claude/world-engagement-plan-x5amk6`. Coordinator session: `session_0
 | Underfall lead | `claude/world-underfall` | `session_018Vt8Ywx8XTBQgso6614ZAJ` | 2026-12-06 |
 | Shelf lead | `claude/world-shelf` | `session_018Vt8Yyiey5Uz96f9gVcAv8` | 2026-12-06 |
 | Creature lead | `claude/world-creatures` | `session_018Vt8YyvmV6J1ULR2ahCtSm` | 2026-12-06 |
+| Picture lead (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
 
 ## Merged into the line
 
@@ -21,3 +22,5 @@ Nothing yet.
 - Creatures: how long one species takes through the line.
 - Shelf: the premise, with evidence and the losers.
 - Underfall: where the level lives on the map; the Lip's layout.
+- Engine: `atlas::of(map)` for the Underfall, wanted in a week; the one-pack-brain answer for two critter herds.
+- Picture: the Lip's far view; needs the target view from the Underfall lead.
