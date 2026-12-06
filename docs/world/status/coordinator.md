@@ -41,3 +41,24 @@ the gallery, crates/anim, crates/look); it holds a look-and-motion gate on every
 place; its status file moves to `look.md`. First small step when woken: a one-page look
 standard for the Underfall and its animals drawn from those references, with the wader as
 the test animal, walking.
+
+## State at 2026-12-07 00:00 UTC
+
+All six leads parked and pushed (work in progress saved as patches on each branch; the
+creature lead's Brackenmaw body and Motes function were in unpushed worktrees and may be lost).
+
+**Active: the rig lead only.** Step: branch sound (fmt, clippy, tests), merged `crates/play`
+with the hand governor, quick eye, `start hunt` and `watch`; then offer.
+
+**Next in the queue, one at a time:**
+1. Engine: species-id stopgap (COUNT 14->17, built and versus-checked) -> `scripts/versus-check.sh`
+   green with a build budget -> `atlas::of` + `--underfall` + camcheck -> `still_for`.
+   Many lives and floors wait behind those.
+2. Creatures: Lakestilts through stage 2 on id 14; Brackenmaw body; Motes function.
+3. Underfall: finish the three Lip layouts, pick one; Funnel numbers for the look seat.
+4. Look: far-view bench builds and takes the Lip still; the look standard on the wader.
+5. Shelf: shelf.md with its conditions. Not before the ground floor's slice exists.
+
+**Calls waiting on me (no lead needs waking for them yet):** Funnel (Underfall) vs Whorl
+(Shelf) for where the ride ends -- lean Funnel; the island and funnel picture tests, which
+need the far-view bench.
