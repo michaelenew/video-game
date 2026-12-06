@@ -1,20 +1,7 @@
-# Shelf lead -- status
+# Shelf lead -- status (PARKED 2026-12-06)
 
-Seat: the second tier (plan §2e). Branch `claude/world-shelf`.
-
-**Built:** nothing in code (S0 is paper). Evidence for the premise, three
-rounds, all kept: `docs/world/shelf-s0/`.
-
-**Now:** S0 recommendation sent to the coordinator:
-`decisions/0002_shelf_premise.md` -- "the Moorings" (the shelf is an island
-held down by its stems), with the Cast scene grafted from the runner-up.
-Writing it up as `docs/design/plans/shelf.md`; then a final check by fresh
-blind readers of the written plan (S0's exit test).
-
-**Next:** S1, the ride up and the arrival, planned with the Underfall,
-creature and engine leads through the coordinator. Engine asks on the S1
-path: draw the Strider and the basin from the shelf's frame; streaming
-distance in 3D, not flat.
-
-**Blocked:** nothing. Depends on 0001 (the island overhead) standing and its
-picture test from the Lip.
+- Done: S0 premise chosen, "the Moorings" (decisions/0002), accepted by the coordinator WITH 7 CONDITIONS; evidence in docs/world/shelf-s0/; step-off options (shelf-s0/stepoff.md, "the Whorl" a working assumption only).
+- Half-done (workers stopped by the usage limit): docs/design/plans/shelf.md (writer, conditions a-f sent; check whether a draft exists); three arrival designs (brief in shelf-s0/wip/arrival_brief.md; outputs, if any, in shelf-s0/wip/); the climb as a movement section through the Stem's colony (shelf-s0/climb.md, if any).
+- Conditions still open: 1 (arrival image, tested on fresh readers), 2 (reveal on the main way in the first hour), 7 (exit test: player's-eye walkthrough, fresh readers, X3b head to head, a critic new to the rounds).
+- Next small step: finish shelf.md with conditions a-f; push it.
+- Needs from other seats: coordinator's choice of the step-off; Underfall lead's sign-off on the island's lap/drink; creature lead on the Vane ("shapes against the light").
