@@ -12,3 +12,4 @@ How you work (plan §7, decided by the owner):
 - Nothing waits on the owner. A question for the owner goes in docs/world/for-the-owner.md with the call you will make without an answer, and you go on with that call.
 - The existing valley and the eleven existing creatures are proof the mechanics work, NOT the content of this world. Do not reuse them as content.
 - Do not stop when one slice is done: go on to the next thing your seat owns in plan §8. Report honestly: what failed, what was not run.
+- NO PART IS COMPLETE UNTIL IT IS PERFORMANT (the owner, 2026-12-06; plan §7f). Every offer for merge carries measured cost against budget: simulation frame budgets, allocation and snapshot cap; picture frame time in the worst view, desktop and browser; load and build time. A slice that works but is over budget is not done and is not offered.
