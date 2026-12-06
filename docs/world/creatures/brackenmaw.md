@@ -1,7 +1,7 @@
 ---
 status: final page (creature designer), ready to build from; written 2026-12-06
-species: the Brackenmaw. Hunter, the Underfall, the Understory to the lake's ferns; seen from 5:30, fought from about 8:30
-carries out: decision 0103 (trio 1's body, secret and fight; trio 2's stalk-and-freeze, Rake, spore puff, Shake-off, Rear-up Stomp, Guard Sweep and part-break consequences)
+species: the Brackenmaw. Hunter, the Underfall, from the Understory to the lake's fern edge, where it dens; seen from 5:30, fought from about 8:30
+carries out: decision 0105 (the take answers the player: startle, dead sentinel, the jab) and decision 0103 (trio 1's body, secret and fight; trio 2's stalk-and-freeze, Rake, spore puff, Shake-off, Rear-up Stomp, Guard Sweep and part-break consequences)
 fixes from the critique: an answer for every move; the safe spot named with what covers it; one secret plus the musk; more than one attack in the fed fight; no gaze-pin, no grab, no wind cone
 ---
 
@@ -79,23 +79,80 @@ going up there.
 
 ## C1 · A life
 
-- **Where it sleeps.** A den in the root hollows at the lake end of the
-  Understory: a dry pocket under a fern's rib, 12 m from the water. Cleaned
-  bones and shed fan-bone lie at the mouth.
-- **Lit day.** Asleep in the den for most of it. Wakes now and then to drink
-  at the lake, always upstream of the herd, and goes back.
+- **Where it sleeps.** A den at the **back of the lake's fern edge**, inside
+  the lake-edge space and not in the Understory: a dry pocket under a fern's
+  rib, about 12 m from the water, reached by its drag line, which a player can
+  follow. Cleaned bones and shed fan-bone lie at the mouth.
+- **Lit day.** **Already up and moving**, not asleep: it works the fern edge
+  in long loops on its own business, drinks at the lake always upstream of the
+  herd, and rests in the den between. In the first ten minutes it is moving
+  before 3:00; the far-off bolt of the small unafraid animal at 3:00 is it. The
+  shade does not wake it. It makes it **bolder**: it works nearer the herd and
+  out in the open of its haze, because the herd is bunched and the lights show
+  where.
 - **Shade.** Its hour. The herd is bunched and the lights are brightest, which
   makes the herd easy to find and the dark the one thing the herd can read. It
-  works the ferns along the lake in two to four laps and takes **one kill a
-  shade at most**. It will not take if the herd is already alert; it waits.
+  works the ferns along the lake in two to four laps. It will not take if the
+  herd is already alert; it waits. It takes **one kill a shade at most because
+  a kill fills it, and because the herd that lost a young moves off to the far
+  water and will not drink where it fell** (below), not because of a count.
 - **Stalking.** It goes along the herd's far side in its own haze, and it
   *moves only while the lookout's head is down*. When the herd's sentinel lifts
   its head, the hunter stops dead where it is, belly flat, and waits for the
-  head to go down again. It does this because the sentinel is the one animal
-  on the shore that can see into the ferns, not because of anything the
-  player does.
+    to go down again. It does this because the sentinel is the one animal
+  on the shore that can see into the ferns. The stalk advances **only on the
+  sentinel's head-down**: no head-down, no step. Three things the player does
+  change it, and they are the whole of what the player can do before the rush:
+  - **Startled herd.** If the herd bolts before the rush (a fighter seen by an
+    adult within 16 m, a blow on any wader but the sentinel, or a loud move
+    within 10 m of one), the hunt is off. It drops flat where it is, then
+    lifts its head and turns it to the player: Wary, facing them, fan up, a
+    Rattle Display (a bluff). For about twenty seconds it holds there. If a
+    fighter comes within 14 m it fights (Wary and the Hunting set, unfed, at
+    full health, no carcass). If not, it backs into the ferns and goes to its
+    den, **hungry**.
+  - **Dead sentinel.** With no head to wait on it does not wait. See the
+    rush below.
+  - **Jabbed.** See the rush below.
+- **The rush, early and clumsy, when the sentinel is dead.** If the sentinel
+  is killed before the hunter is within 9 m of the chosen young, the clock is
+  gone and the hunter breaks cover at once, from wherever it is (up to 25 m
+  out). It shows three ways, all readable from the shore: it **runs upright
+  instead of creeping**, plates up, the fan rattling the whole way rather
+  than for half a second, so the rattle is no longer a warning but a
+  roar; its **haze streams behind it** instead of round it, so the dark patch
+  is a comet, not a pool; and its Side Rush has a **longer tell (36 frames
+  against 24)** and a lane drawn at the young as it stands at the start of the
+  tell, so a young that Bolts to the adults in that time is not in it. The herd
+  needs four seconds to close its ring, the run takes about three: a close
+  race, so the take can still land, but it lands with the recovery **30 frames
+  longer (70 f against 40 f)** and the hunter has no cover and no carcass
+  lane. If the sentinel is killed after the hunter is within 9 m, the take
+  stands: it was already past needing it.
+- **Jabbed at the rush.** At the Side Rush and the Snap the hunter's own
+  per-frame hook counts the adults of the herd standing within 3.5 m of it
+  (reading the pack's positions; the pack reads the hunter the same way) and in
+  Shielding, at most two (the pack's tokens). Each is one jab, and the hunter's
+  own move reads it as **damage taken: 3 percent of its health a jab**, written
+  by its own hook to its own health, nothing shared. What it changes: **one
+  jab** and the Snap ends 0.8 m short, so the chosen young is hurt and lives
+  (it dies to a blow or two); **two jabs** and the Snap misses, the hunter
+  takes its 30-frame stagger, the take has failed, and it goes Wary at the
+  nearest fighter, or breaks off to the den if none is near. It carries the
+  lost health into any fight that follows. A young left out by the outflow, far
+  from the adults, takes none: the herd defends the young it can reach.
 - **After a take.** It drags the kill up the fern line, feeds there for the
   rest of the shade, sleeps, and does not hunt again until the next shade.
+- **After a failed hunt (startled, or jabbed off).** It is hungry. It returns
+  **when the herd does**: the herd bolts for the far water and comes back to
+  the near rim when the lake has been quiet (no fighter within 45 m of the
+  near edge), because the fall's spray brings their food there. The hunter
+  follows the herd, from the **far-shore fern line** nearest where the herd
+  now drinks, which is across the water from the first time, and the stalk
+  begins again from the first creep (the scene's start rule). It does not
+  come back to a herd that is gone, and it does not come back to the first
+  fern line. Inside the first ten minutes this means it comes back only if the
+  player leaves and returns to a calm herd.
 - **Wounded.** It does not die in a fight. It breaks off and runs for its den
   and lies there, and a player can follow the drag line to it.
 
@@ -111,7 +168,8 @@ going up there.
 - **What changes what it does:** the herd's alert (when too many heads are up it
   stops and waits); the sentinel's head (it moves or freezes by it); a lit
   player (something small and unlit is ignored, a player ringed with lights is
-  seen from half as far again); the Strider (it flees); the shade (wakes it).
+  seen from half as far again); the Strider (it flees); the shade (it makes it bolder, not awake: it is up already); a startled herd (the hunt is off, Wary at the player);
+  a dead sentinel (it rushes); a jab (damage taken).
 
 ## C3 · Moods
 
@@ -122,7 +180,7 @@ Each mood changes how it fights. The count of real attacks is the next section.
 | **Calm** | head at the shoulder, plates down, slow drink and look | none (walk, drink) | day, near the den |
 | **Stalking** | belly low, head low and level, haze round it, the herd always on its right; stops when the lookout's head lifts | Musk Burst, Double Rake (and Snap) if something finds it | the shade, prey at the rim, a clear approach |
 | **Hunting** | the rush: plates up, fan rattling | Side Rush, Hook Swipe, Snap, Pounce, Tail Sweep, Shoulder Check, Flank Snap, Haunch Swing | prey in its lane; or a fighter who attacks it |
-| **Wary** | head up, circling to keep the enemy on its right | Rear-up Stomp, plus the whole Hunting set | a fed hunter that sees a fighter; a take that failed; a fighter within 14 m while stalking |
+| **Wary** | head up, circling to keep the enemy on its right | Rear-up Stomp, plus the whole Hunting set | a fed hunter that sees a fighter; a take that failed (a startled herd, or two jabs); a fighter within 14 m while stalking |
 | **Fed** | head in the carcass, heavy, slow, every tell half again as long | Gorge Lunge, Guard Sweep, Rib Fling, Shake-off (and Snap and Haunch Swing, slowed) | a kill made |
 | **Wounded** | limping, plates ragged, a rasp | Thrash; then it breaks away | health low, or a broken forelimb |
 | **Defending** | a den with cubs: the young at the mouth | Guard Lunge | the den approached with young |
@@ -134,8 +192,8 @@ can follow it to.
 
 Each can be read before the animal is seen.
 
-- **A dark patch moving through the lights, and stopping.** The Motes go out
-  within about 12 m of it. A patch that stops is a hunter that has stopped,
+- **A dark patch moving through the lights, and stopping.** The Motes go fully
+  dark inside 8 m of it and dim from 8 to 12 m. A patch that stops is a hunter that has stopped,
   and one that stops *when the lookout's head lifts* is a hunter being careful.
 - **The herd's heads**, all up together and turned the same way (the Lakestilts'
   page).
@@ -358,7 +416,7 @@ musk is unlit, so a hunter that hunts by sight loses them).
 | 0:00 | Nothing. At most a bare patch and a fall of dark fern at the lake's end |
 | 1:00 | Nothing seen; the plants fold in a line, one side only |
 | 3:00 | The small unafraid animal bolts all at once, for no reason the player can see (the musk, a half-minute away) |
-| 4:00 | The shade. A rattle in the ferns, once, far. A dark channel in the lit field at the Understory's edge |
+| 4:00 | The shade. A rattle in the ferns, once, far. A dark channel in the lit field at the lake's fern edge |
 | 5:30 to 8:30 | The scene at the lake; see scene-lake.md |
 | 10:00 | The dark patch sits over the carcass, and from the lake it is a hole in the lit field. If it was left alone it is feeding or has gone to sleep |
 
@@ -377,12 +435,22 @@ musk is unlit, so a hunter that hunts by sight loses them).
 
 **What is faked.**
 
-- **The take is a scripted move**, not an AI hunting an AI herd. The Brackenmaw
+- **The take is a scripted move**, not an AI hunting an AI herd, but every
+  input to it is something the player can change (0105). The Brackenmaw
   walks a set path to a set point, the sentinel's head function gates when it
   moves, and at the right moment it performs a Side Rush and a Snap whose
   target is a chosen young wader and whose damage is a call to `pack::hurt`
-  on that body. The move declares the death. The wader does not fight back
-  against the hunter (critters hurt fighters, not creatures).
+  on that body. The move declares the death. **Before the rattle** its hook
+  can call the hunt off (the herd's bolt flag, set by the pack's own hook;
+  the hunter reads it) or start the rush early (the sentinel's body at zero
+  health, read from the pack). **After the rattle** the take is committed.
+- **The jab is the hunter's own hook reading the pack**: it counts adult
+  bodies within 3.5 m and takes 3 percent of its own health each, up to two.
+  The waders still do not hit a creature: no shared code changes, the
+  engine's "critters hurt fighters" rule is untouched, and the damage is the
+  hunter's own number going down. If the engine lead finds that a monster's
+  hook may not read pack positions, or may not write its own health, the jabs
+  stay drawn only (0105's fallback) and the herd's defence waits for many-lives.
 - **The stalk-and-freeze** is a gate on the walk: the hunter moves on a frame
   where `lookout_down(frame)` is true. That is a pure function of the frame and
   the herd's seed, the same function that drives the sentinel's drawn head, so
@@ -390,8 +458,20 @@ musk is unlit, so a hunter that hunts by sight loses them).
 - **The herd's alert** is raised by the waders' own pack mind reading the
   hunter's distance. Nothing reads a creature as a threat today; this is a few
   lines in the pack's own per-frame hook.
-- **Mood** has no field on a monster. It is kept in the monster's four spare
-  numbers.
+- **Mood** has no field on a monster, and **none is stored**. It is derived
+  each frame from the four spare numbers (scene start frame, chosen young, take
+  flag, feeding timer) plus what the engine already keeps (health, the
+  sentinel's body, the fighters' distances): no start frame is Calm; a start
+  frame with the take flag at stalking is Stalking, at committed or taken is
+  Hunting then Fed while the feeding timer runs; startled or jabbed-off is
+  Wary while its hold runs; health under 30 percent is Wounded.
+- **The wary ranges stay under the watch spots.** It turns Wary to a fighter
+  at 12 to 14 m, and to a lit, still, ringed one at half again that, 18 to
+  21 m. The lake-edge layout puts the watch spots 25 m or more from every
+  point of its path and its feeding place, so a player at a watch spot is never
+  seen by it, ringed or not; the herd's own startle is 16 m from an adult, and
+  the watch spots are 25 to 45 m from the herd's near edge. A player who goes
+  nearer than those has chosen to.
 - **A lit player** is seen from half as far again. Until the engine lead's
   `still_for` counter lands, "lit" is stood in for by "in shade and not moving
   faster than a walk". The Lip lesson on the Motes page does not ship on the
@@ -402,7 +482,8 @@ musk is unlit, so a hunter that hunts by sight loses them).
 **What the full version needs.**
 
 - A move table longer than sixteen: the species table holds sixteen moves, and
-  this page has seventeen real attacks. The first build leaves out Guard Lunge
+  this page has seventeen real attacks (the early rush and the jab are not new
+  moves: the first is the Side Rush with a longer tell, the second a hook). The first build leaves out Guard Lunge
   (there is no den in the slice) and ships sixteen; the non-attack manners are
   gaits, clips and hooks, not move slots. If any of them needs a slot, the limit
   is raised in the shared code, not worked round.
@@ -425,7 +506,8 @@ musk is unlit, so a hunter that hunts by sight loses them).
   that is the hit test's own answer. The slice ships sixteen; Guard Lunge waits.
   The tells above are the standard: none under sixteen frames.
 - **Moods and what switches them.** The seven in the mood table. Inputs: the
-  shade clock; the lookout's head (function of frame); a young at the herd's rim;
+  shade clock; the lookout's head (function of frame) and the sentinel's body
+  alive or not; the herd's bolt flag; adults within 3.5 m at the rush; a young at the herd's rim;
   the herd's heads-up flag; a fighter seen within 14 m; a kill made; health
   under 30 percent; a broken paw; the Strider's path.
 - **What it perceives.** Sight in a wide cone with the haze blocking it; no
@@ -446,7 +528,13 @@ musk is unlit, so a hunter that hunts by sight loses them).
 
 **Cost.** Snapshot: **0 added bytes**; it takes the one free monster slot the
 engine already carries, and keeps its scene state in the monster's four spare
-numbers (scene start frame, chosen young, take flag, feeding timer). If a fifth
-number is needed it is a four-byte add, to be agreed with the engine lead. Per
+numbers (scene start frame, chosen young, take flag, feeding timer). **The
+change of 0105 does not need a fifth:** the take flag becomes a small state
+(not started, stalking, rushing and committed, taken, startled, jabbed off)
+with the jab count in its spare bits, the Wary hold after a failed hunt shares
+the feeding timer (a hunter is fed or failed, never both), and the sentinel's
+death and the herd's bolt are read from the pack and not stored. If the engine
+lead finds the flag cannot carry it, a fifth is a four-byte add, to be agreed. Per
 frame: one full creature's brain, as the Ridgeback's; the sentinel's schedule is
-a table lookup; one floor hazard; no allocation.
+a table lookup; the new reads (sentinel alive, bolt flag, adults within 3.5 m)
+are a few lookups over at most ten bodies; one floor hazard; no allocation.

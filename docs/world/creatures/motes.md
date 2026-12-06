@@ -28,6 +28,10 @@ falls off the shelf and they feed on it. Their whole job in the world is to be
 | Light | a pool 1.5 m across each; eight on a body is a 2 to 3 m glow |
 | Armour, soft places | none. In the first slice they cannot be hit at all |
 
+**Over the walkable Lip, a swing finds nothing.** The lights shed from a body
+that moves, so a swing (a body moving) leaves them behind and they are not
+struck: they are not a target there, only a sight.
+
 Heights against the whole kit: every mote is inside a standing swing or a jump
 for every class, so nobody ever has to look up to read them. The 4 m height over
 water is just past the full jump, and it does not matter because they are not
@@ -53,7 +57,7 @@ struck.
 
 - **Eaten by:** the small unafraid animal snaps at strays; the Lakestilts snap one
   out of the air now and then, no malice.
-- **Fear:** the Brackenmaw. They go dark within about 12 m of it. It is a reflex
+- **Fear:** the Brackenmaw. They go fully dark inside 8 m of it and dim from 8 to 12 m. It is a reflex
   to its musk, not hiding.
 - **Live beside:** the Lakestilts, over whom a cloud always settles (a herd under
   its lights is calmer).
@@ -73,16 +77,16 @@ from where things are. Nothing about them is stored.
 | **Drifting** | pale, wandering, slow | by day, or nobody is near |
 | **Glowing** | bright blue-green, spread wide | the shade is on |
 | **Gathered** | a ring round a still body at 0.5 to 1.5 m, bright | the nearest fighter has stood still three seconds or more; ends the moment it moves faster than a walk |
-| **Shy** | dimming with the hunter's closeness, sinking, going out; fully dark inside 6 m, back to full at 12 m | the nearest hunter is within 12 m |
+| **Shy** | dimming with the hunter's closeness, sinking, going out; fully dark inside 8 m, dimming from 8 to 12 m, back to full beyond 12 m | the nearest hunter is within 12 m |
 | **Scattered** | a burst outward, flickering, drifting back | drawn only: the hunter has just struck, or taken, within 20 m, or a fighter is moving very fast right beside them |
 
 **The player's own lights and the dark.** When the shade is on and the player has
 stood still for three seconds, a ring of lights settles. That ring is lit and the
 player is easy to see: a hunter that hunts by sight sees a ringed player half
-again as far. When the hunter is within 12 m of the player, the ring thins and
-goes out. A player in the dark is unlit, and unseen by anything that hunts by
+again as far. When the hunter is within 12 m of the player, the ring thins, and
+inside 8 m it goes out. A player in the dark is unlit, and unseen by anything that hunts by
 sight. The warning is also cover, and the player's lights at the lake stay lit
-until the patch comes within 12 m.
+until the patch comes within 12 m (and goes out only inside 8 m).
 
 ## C4 · Signs
 
@@ -180,8 +184,9 @@ Nothing else is measured, because they are not a fight.
   whether a fighter is ringed has to live in the simulation, in whole numbers, and
   the picture calls the same function. A test that the two agree every frame is
   part of building it.
-- **The herd is read by distance, not by the lights.** The dark patch is exactly
-  the hunter's distance; the herd's alert uses the same test.
+- **The herd is read by distance, not by the lights.** The dark patch is the
+  hunter's distance (dark inside 8 m, dimming to 12 m). The herd's alert is its
+  own test, at 25 m, and is not the lights'; the two do not have to agree.
 
 **What the full version needs.**
 

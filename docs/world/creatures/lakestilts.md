@@ -2,6 +2,7 @@
 status: final page (creature designer), ready to build from; written 2026-12-06
 species: the Lakestilts. Grazers, the Underfall's lake under the great fall; seen from 0:00, at the lake 5:30 to 8:30
 carries out: decision 0103 (trio 2's waders, cut down to small bodies; the cue that the herd alerts when the lights go dark and the shared heads-up flag from trio 1)
+carries out 0105 (the herd can be startled; a dead sentinel ends the clock; the adults' jab hurts the hunter)
 fixes from the critique: no head past a jump; no full-creature sentinel; defence is three small-body moves, not a full adult's hitbox; the sentinel's rhythm is irregular and cannot be pinned
 ---
 
@@ -78,12 +79,25 @@ separately.
 | Mood | Looks like | Switched by |
 | --- | --- | --- |
 | **Grazing** | heads dipping in turn, sparse steps, a low ground note | default |
-| **Alert** | every head up together, still, all turned the same way; the double note | the hunter within 25 m of the nearest adult (the same test that puts the lights out round it); or the sentinel calling; or a fighter loud near the herd |
+| **Alert** | every head up together, still, all turned the same way; the double note | the hunter within 25 m of the nearest adult (the herd's own test, not the lights': they go dark at 8 m); or the sentinel calling; or a fighter loud near the herd |
 | **Shielding** | adults close round the young, the young in the middle | alert for more than four seconds |
 | **Defending** | adults step between a fighter and a young, necks in an S | a fighter within 6 m of a young, or a young struck |
-| **Stampede** | the herd runs for the far shore through the shallows along one lane | a young taken, or a skyfall, or a charge into the herd |
+| **Stampede** | the herd runs **along the near shore**, past and outside the watch spots, and on to the far water, along one lane, starting at once | a young taken, or a skyfall, or a charge into the herd, or **a startle** (below) |
 | **Mourning** | calm again, but one adult stays at the spot, bobbing, for about forty seconds | a young lost |
 | **Hurt** | limps off along the shore, falling behind | health low |
+
+**The startle.** Before the hunter's rush the herd bolts, the hunt fails, if:
+a fighter is **seen** by an adult (within 16 m, inside its field, not behind
+it); **a wader other than the sentinel is struck**; or a fighter makes a loud
+move within 10 m of an adult. The pack's own hook sets one bolt flag, the
+hunter reads it, and the herd Stampedes on the usual lane. A fighter who
+watches from the lake's edge, 16 m or more off and quiet, startles nothing.
+The sentinel stands apart, so a blow on it is not a blow on the herd: if it
+survives it calls the alarm and the herd goes Alert and Shielding, which
+makes the hunter wait; it does not bolt. Once the rattle has sounded the take
+is committed and a startle changes nothing. After a bolt the herd drinks at
+the **far water** for the rest of the shade, and comes back to the near rim
+when the lake has been quiet, because the fall's spray brings their food there.
 
 **Why the herd does not simply run when the lights go dark.** It knows
 something is near, not where or when. Running through knee-deep water from an
@@ -128,14 +142,23 @@ The **young** have two things: *Flatten* (drop into the water so the herd can
 cover it) and *Bolt* (a sprint to the nearest adult's legs). They have no
 attack. The **stampede** is not an attack; it is a lane (below).
 
-**The lane.** The herd runs along one lane out of the lake. The lane is a
+**The lane.** The herd runs along one lane along the near shore, flat, at least
+6 m wide and 40 m long, in sight of the watch spots and clear of them, and it
+starts the moment a young is taken (the ripples first, two seconds). The same
+lane is the herd's bolt when it is startled. The lane is a
 moving box (a drift, a pure function of the frame) that shoves a fighter
 standing in it; the ground beside it is safe. The ripples show it two seconds
 before. The herd's slow tail is the fastest thing to hit.
 
-In the first slice the herd defends against *fighters* only. It does not hit
-the hunter (small bodies cannot hurt a creature yet); at the take it huddles and
-the jabs at the dark are drawn only.
+In the first slice the herd defends against *fighters* only: no wader's blow
+is simulated against a creature (small bodies cannot hurt one yet). But at the
+take the adults standing within 3.5 m of the chosen young, in Shielding, jab at
+the hunter as it comes, drawn as a Jab; **the hunter's own hook reads each as
+3 percent of its health taken** (at most two at once, the tokens), one jab
+spoiling the Snap by 0.8 m so the young lives hurt, two spoiling it
+altogether. The herd gives nothing here but the jab's position and its tell;
+the damage is the hunter's page. A young out by the outflow, far from the
+adults, has no jab to count.
 
 **Every class** can do real damage to an adult: it is a standing swing at a box
 down to the water, and the crown is inside the full jump. The herd is not a fight
@@ -168,8 +191,27 @@ sentinel next lowers its head the hunter is already moving.
 It is not a trick the player can use on the fight. It is a scene cue and a clock
 for the take: the hunter takes at the first head-down span after it is within
 nine meters of the chosen young and the span has at least two and a half seconds
-left. Nothing the player does changes it, so it cannot be pinned, stalled or
-cheesed; if the sentinel is killed the job passes to the next adult.
+left. A player cannot pin or stall it, because the head is not a thing they can hold
+still: no touch makes it look up. **But the clock is the sentinel's, and the
+sentinel can be killed.** A dead sentinel has no head: the hunter's gate has
+nothing to read, so the hunter does not wait for the next adult; it rushes at
+once, early and clumsy (brackenmaw.md, C1). The job does not pass on, because
+the rest of the herd is looking at the water and the young, not out at the
+ferns, and that is the point of having one apart.
+
+**What makes the head read at 30 m.** Two poses and one sound, so it is never
+a matter of squinting at a neck. *Head down:* the neck is hooked tight, the
+beak in the water, the crown at about 1.2 m, so the sentinel is a squat pale
+shape. *Head up:* the neck straight, the crown at 3.8 m, the tallest thing on
+the lake, a pale post against the dark. Nothing between, except a 12-frame
+rise and 12-frame drop, and **the hunter stops on the first frame of the rise
+and moves on the first frame of the drop** so the freeze and the lift are one
+event to a watcher. The sentinel stands apart, with no lights gathered over it
+(the lights gather over the herd), so it is alone against the dark water. The
+sound is one: a small dry beak-tock as the head leaves the water, quiet but
+carrying across the lake; the head going down has no sound, only a drawn ring
+of ripples. The pose heights are the sim's (the box's top, from the head
+function); how it is drawn is the Picture lead's.
 
 ## What the player sees (the first ten minutes)
 
@@ -204,6 +246,9 @@ cheesed; if the sentinel is killed the job passes to the next adult.
   the herd (thirty adults and twelve young in the full version) is **drawn from
   the frame number**: where each stands, what it does, from the frame and a
   seed, nothing stored.
+- **The far herd stands only where a fighter cannot reach**: in the deep
+  water beyond the wadeable band, or on ground no one can walk to, so there is
+  nothing to hit or shove that is not drawn (L9).
 - **The hand-over** between far and near happens only while the herd is
   grazing, at the position the frame number gives, so nothing pops. A far herd
   that is drawn after a take is one young short, from one flag.
@@ -212,16 +257,22 @@ cheesed; if the sentinel is killed the job passes to the next adult.
   function and not the body.
 - **The herd reads the hunter**, not the lights. Nothing reads a creature as a
   threat today; the pack's own per-frame hook reads the hunter's position and
-  raises the heads-up flag at 25 m. The lights go dark by the same distance, so
-  the two always agree.
-- **Defence is against fighters only.** The adults' jabs at the dark at the take
-  are drawn, not simulated. The herd's mourning is a timer in the pack's own
-  memory.
+  raises the heads-up flag at 25 m. That is the herd's own test: the lights go
+  dark at 8 m and dim to 12, and the two are not made to agree.
+- **Defence is against fighters only.** The adults' jabs at the take are
+  drawn by the pack, and made real by the hunter's own hook reading the adults'
+  positions as damage taken (brackenmaw.md); nothing in the pack hurts a
+  creature. The herd's mourning is a timer in the pack's own memory.
+- **The startle** is one bolt flag, set by the pack's own per-frame hook from
+  what it already reads (a fighter's position and look, a struck body, a loud
+  move). The flag is the pack's own memory, as the mourning timer is. The
+  sentinel being dead is its body at zero health, which the hunter reads.
 - **The take is the hunter's move**, calling the pack's hurt on a chosen young.
 
 **What the full version needs.**
 
-- Several real defenders at once and animals fighting each other.
+- Several real defenders at once and animals fighting each other (the jab is
+  the hunter's number, not a fight).
 - A wader's life cycle: breeding, growing, a mourning that is remembered.
 - A herd that is hunted at other times, not scripted.
 - A near herd larger than ten (the pack's separation loop is all pairs, so
@@ -230,13 +281,14 @@ cheesed; if the sentinel is killed the job passes to the next adult.
 
 ## For the developer
 
-- **Kinds.** Wader adult, wader young (their own ids). The sentinel is a role
+- **Kinds.** Wader adult, wader young, **two kinds in the one pack**: `pack::PackDecl` takes a slice of `CritterKind`s, a muster of (kind, how many) and a leader kind, and each body carries its kind index (`critter.rs`, `pack.rs`), so adults and young are two rows of knobs in one pack and no size flag is needed. The leader is the first adult mustered, which is the sentinel. The sentinel is a role
   of an adult, chosen by index.
 - **Moves.** Stamp, Jab, Shove-back; Wade, Drink, Lift (heads up together,
   twenty frames), Call (three flutes), Stampede (a lane and a drift), Mourn; for
   young: Flatten, Bolt.
 - **Moods and what switches them.** The seven in the table. Switches: the
-  hunter's distance; the sentinel's call; a fighter near a young; a young
+  hunter's distance; the sentinel's call; a fighter seen, loud or striking a
+  wader (the startle); a fighter near a young; a young
   struck or taken; a skyfall; health. A herd-level heads-up flag is shared with
   the lights and the hunter.
 - **What it perceives.** Sight in a 200-degree field, a blind sector straight
@@ -252,7 +304,9 @@ cheesed; if the sentinel is killed the job passes to the next adult.
   the whole sign, so it must read at 30 m.
 
 **Cost.** Snapshot: **0 added bytes**; the bodies are slots in the one pack and
-the mourning timer is in the pack's existing memory. Per frame: the pack brain
+the mourning timer and the bolt flag are in the pack's existing memory (the
+flag a bit beside the timer; if the pack's memory is full, it is one bit in
+the heads-up flag's byte). Per frame: the pack brain
 over up to ten bodies (about what the Ridgeback costs); a pure function for the
 sentinel's head and the far herd; the lane is a drift (a function of the frame).
 No allocation.
