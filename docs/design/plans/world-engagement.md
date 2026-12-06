@@ -516,7 +516,7 @@ game; its workers do. The coordinator is held to the same.
 | **Underfall lead** | Opus | §2: the base level as a place, to Q1-Q6 and L1-L13 |
 | **Shelf lead** | Opus | §2f: the second tier, designed from scratch, then built |
 | **Creature lead** | Opus | §3: both tiers' food webs, the detail standard, the creature line |
-| **Picture lead** (added 2026-12-06) | Opus | How the tiers are drawn: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof, how the animals look |
+| **Look lead** (added 2026-12-06 as the Picture lead; widened the same day on the owner's word: "Make sure there is a lead responsible for aesthetics and animations too. It should look and feel good.") | Opus | **How the world looks and moves**: the art direction of both tiers and their animals, and every animation -- how a creature walks, feeds, turns, winds up and dies, and how the place itself moves. It starts from the references the game already has (the painted look in `painting.md`, `cast-look.md`, `forms.md`, the creature gallery, the `anim` crate's clips and rigs, `crates/look`) and holds everything drawn to one standard. Also the renderer work under it: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof. No animal or place passes its gate until this seat says it looks and moves right |
 
 Workers, all Sonnet, started by a lead for one job and let go when it is
 done: **designers** (several, apart, when options are wanted), **developers**,

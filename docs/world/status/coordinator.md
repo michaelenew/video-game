@@ -9,7 +9,7 @@ The line: `claude/world-engagement-plan-x5amk6`. Coordinator session: `session_0
 | Underfall lead | `claude/world-underfall` | `session_018Vt8Ywx8XTBQgso6614ZAJ` | 2026-12-06 |
 | Shelf lead | `claude/world-shelf` | `session_018Vt8Yyiey5Uz96f9gVcAv8` | 2026-12-06 |
 | Creature lead | `claude/world-creatures` | `session_018Vt8YyvmV6J1ULR2ahCtSm` | 2026-12-06 |
-| Picture lead (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
+| Look lead -- aesthetics and animation, widened from Picture lead on the owner's word (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
 
 ## Merged into the line
 
@@ -28,3 +28,16 @@ Nothing yet.
 ## Housekeeping for the owner
 
 - A stray branch `claude/world-creatures-body-route-1` (a body-pipeline spike pushed by mistake by a creature worker, commit 8dae5d5) can be deleted on GitHub; the fleet cannot delete branches.
+
+## Paced mode (plan §7g) -- one lead active at a time
+
+Queue: rig -> engine base (versus check, second map, species ids) -> one Underfall slice
+(place, three animals, look) -> the Shelf.
+
+To tell the Look lead when it is next woken (do not wake it for this alone): its seat is now
+aesthetics AND animation for both tiers -- art direction and every creature's and place's
+motion -- starting from the game's existing references (painting.md, cast-look.md, forms.md,
+the gallery, crates/anim, crates/look); it holds a look-and-motion gate on every animal and
+place; its status file moves to `look.md`. First small step when woken: a one-page look
+standard for the Underfall and its animals drawn from those references, with the wader as
+the test animal, walking.
