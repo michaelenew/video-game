@@ -28,3 +28,7 @@ No impostors, billboards or far layer exist. There are: land blocks, merged far 
 ## Measuring
 
 `--profile` (`cg/profile.rs`): frame time, entities, visible meshes, GPU mesh MB, streamed counts, memory, per-pass GPU times where supported, every pipeline as asked; switches `--cascades`, `--shadow-reach`, `--no-wash` and so on. Headless frame time under lavapipe is ~150 ms and says nothing about speed; counts are dependable. Camera: `SHOT_EYE=x,y,z,tx,ty,tz` anywhere; `SHOT_AT`, `SHOT_YAW`, `SHOT_PITCH` for the fighter's own camera; `SHOT_BARE=1` hides the HUD.
+
+## The target view (the Underfall lead, rough, 2026-12-06; corrections due in 2-3 days)
+
+Eye on the Lip ~120 m above the lake, looking level across the basin toward the great fall. Shelf edge ~900 m off horizontally, underside ~330 m above the lake (~210 m above the eye): looking level it fills the top third of the frame. The fall: off that edge, ~330 m tall, landing 700-800 m away, mist at its foot. Lake from ~250 m out and below to the fall. Waders 3-4 m tall at 250-350 m. Strider ~60 m tall (ferns 25-30 m), walking 600 m to 1.5 km away; first screenshot ~1 km off, side-on. Far rim ~1.5 km. Bright day, with the shade -- a band a few hundred metres wide -- across part of the far basin, so lit and shaded ground both show.
