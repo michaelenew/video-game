@@ -1,0 +1,17 @@
+[package]
+name = "play"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# Protocol A of the playtest rig: a process that holds a `World` and speaks
+# short lines of text, so an agent can play the game from a shell.
+# Nothing heavy: the simulation, the scripted hunter's hands, the region
+# books a tape is fed from, and the sound crate's cue table (which depends on
+# `sim` alone) for what a player would hear.
+[dependencies]
+sim = { path = "../sim" }
+hunt = { path = "../hunt" }
+regions = { path = "../regions" }
+sound = { path = "../sound" }

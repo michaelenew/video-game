@@ -2690,6 +2690,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "eye"
+version = "0.1.0"
+dependencies = [
+ "look",
+ "png",
+ "sim",
+ "view",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4531,6 +4541,16 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "play"
+version = "0.1.0"
+dependencies = [
+ "hunt",
+ "regions",
+ "sim",
+ "sound",
+]
 
 [[package]]
 name = "png"

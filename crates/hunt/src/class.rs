@@ -1601,7 +1601,7 @@ fn floor_under(me: &Player, at: V3) -> V3 {
 
 /// The walking keys of `plan`, which were pressed against the plan's own
 /// look, pressed again against `wire`: the same way across the floor.
-fn rekey(me: &Player, plan: Input, wire: u16) -> u16 {
+pub(crate) fn rekey(me: &Player, plan: Input, wire: u16) -> u16 {
     const WALK: u16 = Input::W | Input::A | Input::S | Input::D;
     let walk = plan.bits & WALK;
     if walk == 0 || wire == plan.aim {
