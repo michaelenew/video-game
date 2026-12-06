@@ -1,0 +1,736 @@
+//! Reading the world into triangles: the land, the solids, the bodies.
+
+use crate::raster::{Canvas, V, add, cross, dot, scale, sub, unit};
+use crate::{Image, Look, Options};
+use look::{Palette, Sky, palette};
+use sim::arena::{Material, Shape, Solid, Terrain};
+use sim::{Fx, V3, World};
+
+/// A name drawn on the picture, and where.
+#[derive(Clone, Debug)]
+pub struct Label {
+    pub text: String,
+    /// Pixel position of the thing's head, which may be off the picture.
+    pub at: (f32, f32),
+    /// Metres from the eye.
+    pub metres: f32,
+    /// Whether the head is on the picture (and ahead of the eye).
+    pub on_screen: bool,
+}
+
+fn f(v: Fx) -> f32 {
+    v.to_f32_for_render()
+}
+
+fn fx(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0) as i32)
+}
+
+fn v3(p: V3) -> V {
+    [f(p.x), f(p.y), f(p.z)]
+}
+
+/// A cheap hash to a 0..1 jitter, for a little life in flat ground.
+fn jitter(a: i32, b: i32) -> f32 {
+    let mut h = (a as u32).wrapping_mul(0x9E37_79B1) ^ (b as u32).wrapping_mul(0x85EB_CA6B);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f32 / 65535.0
+}
+
+/// What the picture is made from, besides the canvas.
+struct Style {
+    pal: Palette,
+    /// Lit colour per material, indexed by `Material as usize`.
+    mats: [[f32; 3]; 16],
+}
+
+impl Style {
+    fn new(pal: Palette) -> Style {
+        let mut mats = [[0.5; 3]; 16];
+        for m in [
+            Material::Ground,
+            Material::Grass,
+            Material::Rock,
+            Material::Stone,
+            Material::Sand,
+            Material::Snow,
+            Material::Ash,
+            Material::Peat,
+            Material::Water,
+            Material::Wood,
+            Material::Crystal,
+        ] {
+            mats[m as usize] = palette::lit(pal.of(m));
+        }
+        Style { pal, mats }
+    }
+    fn of(&self, m: Material) -> [f32; 3] {
+        self.mats[m as usize]
+    }
+}
+
+pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
+    let seat = seat.min(world.players.len() - 1);
+    let player = world.players[seat];
+    let ground = world.terrain();
+    let id = world.arena;
+    let sky: Sky = look::skies::of(id).resolved();
+    let style = Style::new(look::palette::of(id));
+
+    // ---- the camera: the game's own ----------------------------------------
+    let feet = v3(player.pos);
+    let look = opts.look.unwrap_or_else(|| default_look(world, seat, feet));
+    let vfov = opts.fov_degrees.to_radians();
+    let mut rig = view::CameraRig::new(view::camera::RigConfig {
+        fov: vfov,
+        ..view::camera::RigConfig::default()
+    });
+    let framing = rig.update_around(
+        1.0 / 60.0,
+        feet,
+        view::radians_from_aim(look.aim),
+        view::radians_from_pitch(look.pitch),
+        view::Surroundings {
+            beasts: &world.monsters,
+            aboard: player.aboard(),
+            aloft: f(player.aloft),
+            clear: f(player.clear),
+            carried: f(player.carry_yaw),
+            arena: ground,
+        },
+    );
+    let mut cv = Canvas::new(opts.w, opts.h, vfov, framing.eye, framing.look_at);
+    let range = opts.range.min(sky.reach.max(60.0));
+
+    land(&mut cv, &ground, &style, range);
+    solids(&mut cv, &ground, &style, range);
+
+    let mut labels = Vec::new();
+    bodies(
+        &mut cv,
+        world,
+        seat,
+        framing.hidden,
+        &style,
+        &mut labels,
+        opts.overlay,
+    );
+
+    let mut px = cv.finish(&sky, range);
+    if opts.overlay {
+        overlay(&mut px, opts, &mut labels);
+    }
+    Image {
+        w: opts.w,
+        h: opts.h,
+        px,
+        labels,
+    }
+}
+
+/// Towards the nearest creature, else along the facing.
+fn default_look(world: &World, seat: usize, feet: V) -> Look {
+    let mut best: Option<(f32, V)> = None;
+    let mut consider = |p: V| {
+        let d = (p[0] - feet[0]).powi(2) + (p[2] - feet[2]).powi(2);
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, p));
+        }
+    };
+    for m in world.monsters.iter().flatten() {
+        if m.alive() {
+            consider(middle_of(m));
+        }
+    }
+    for c in world.critters.iter() {
+        if c.present() && c.alive() {
+            let p = v3(c.pos);
+            consider([p[0], p[1] + 0.5, p[2]]);
+        }
+    }
+    let face = v3(world.players[seat].facing);
+    Look::toward(
+        feet,
+        best.map_or(add(feet, add(face, [0.0, -0.3, 0.0])), |(_, at)| at),
+    )
+}
+
+/// About the middle of a creature: the mean of its solid parts' centres.
+fn middle_of(m: &sim::Monster) -> V {
+    let (sp, rig) = (m.sp(), m.rig());
+    let mut sum = [0.0f32; 3];
+    let mut n = 0.0;
+    for part in 0..sp.part_count() {
+        let sh = sp.shape(part);
+        if sh.hollow || !sh.solid {
+            continue;
+        }
+        let mid = V3::new(
+            sh.min.x.add(sh.max.x).mul(Fx::ratio(1, 2)),
+            sh.min.y.add(sh.max.y).mul(Fx::ratio(1, 2)),
+            sh.min.z.add(sh.max.z).mul(Fx::ratio(1, 2)),
+        );
+        sum = add(sum, v3(rig.part_to_world(part, mid)));
+        n += 1.0;
+    }
+    if n > 0.0 {
+        scale(sum, 1.0 / n)
+    } else {
+        v3(m.pos)
+    }
+}
+
+// ---- the land ---------------------------------------------------------------
+
+fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
+    const NEAREST: f32 = 1.5;
+    const RINGS: usize = 58;
+    const SECTORS: usize = 96;
+    /// Rings nearer than this take their material every second quad, the rest
+    /// every fourth: what a surface is made of is the dear question.
+    const FINE: usize = 26;
+    let ratio = (range / NEAREST).powf(1.0 / RINGS as f32);
+    let (ex, ez) = (cv.eye[0], cv.eye[2]);
+    let yaw = cv.fwd[2].atan2(cv.fwd[0]);
+    // The cone of view round the look, as wide as its corner. How wide it is
+    // across the floor grows as the look tips down, until it takes in straight
+    // down and every direction is on the picture.
+    let half = cv.h as f32 * 0.5 / cv.focal;
+    let half_w = cv.w as f32 * 0.5 / cv.focal;
+    let diag = (half * half + half_w * half_w).sqrt().atan() + 0.06;
+    let pitch = cv.fwd[1].asin();
+    let flat = pitch.cos().max(0.0);
+    let steep = diag.sin() >= flat;
+    let cone = if steep {
+        0.0
+    } else {
+        (diag.sin() / flat).asin() + 0.05
+    };
+    let step = std::f32::consts::TAU / SECTORS as f32;
+    let wanted: Vec<bool> = (0..SECTORS)
+        .map(|j| {
+            let a = j as f32 * step;
+            let d = (a - yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            steep || d.abs() < cone + step
+        })
+        .collect();
+    let radius = |k: usize| NEAREST * ratio.powi(k as i32);
+    let in_play = |k: usize, j: usize| wanted[j % SECTORS] || radius(k) < 6.0;
+
+    // Height at every grid vertex, asked of the terrain.
+    let stride = SECTORS + 1;
+    let mut pts: Vec<V> = Vec::with_capacity((RINGS + 1) * stride);
+    for k in 0..=RINGS {
+        let r = radius(k);
+        for j in 0..=SECTORS {
+            let a = j as f32 * step;
+            let (x, z) = (ex + r * a.cos(), ez + r * a.sin());
+            if !in_play(k, j) {
+                pts.push([x, 0.0, z]);
+                continue;
+            }
+            pts.push([x, f(ground.relief_at(fx(x), fx(z))), z]);
+        }
+    }
+    // Material: one query for a block of quads, made when first wanted.
+    let fine_w = SECTORS / 2 + 1;
+    let coarse_w = SECTORS / 4 + 1;
+    let mut fine: Vec<Option<Material>> = vec![None; (FINE / 2 + 1) * fine_w];
+    let mut coarse: Vec<Option<Material>> = vec![None; (RINGS / 4 + 1) * coarse_w];
+    let mut material = |k: usize, j: usize| -> Material {
+        let (cell, slot, bk, bj) = if k < FINE {
+            (k / 2 * fine_w + j / 2, &mut fine, 2, 2)
+        } else {
+            (k / 4 * coarse_w + j / 4, &mut coarse, 4, 4)
+        };
+        *slot[cell].get_or_insert_with(|| {
+            let (kc, jc) = (
+                (k / bk * bk) as f32 + bk as f32 * 0.5,
+                (j / bj * bj) as f32 + bj as f32 * 0.5,
+            );
+            let r = NEAREST * ratio.powf(kc);
+            let a = jc * step;
+            ground.floor_at(fx(ex + r * a.cos()), fx(ez + r * a.sin()))
+        })
+    };
+    for k in 0..RINGS {
+        for j in 0..SECTORS {
+            if !in_play(k, j) {
+                continue;
+            }
+            let (p00, p01) = (pts[k * stride + j], pts[k * stride + j + 1]);
+            let (p10, p11) = (pts[(k + 1) * stride + j], pts[(k + 1) * stride + j + 1]);
+            let mut albedo = style.of(material(k, j));
+            // Ground the eye can judge distances by: a coarse checker
+            // anchored to the world, and a little life on each cell.
+            let (cx, cz) = ((p00[0] + p11[0]) * 0.5, (p00[2] + p11[2]) * 0.5);
+            let check = if ((cx / 3.0).floor() as i32 + (cz / 3.0).floor() as i32) & 1 == 0 {
+                1.0
+            } else {
+                0.9
+            };
+            let jit = check * (0.96 + 0.08 * jitter((cx * 1.5) as i32, (cz * 1.5) as i32));
+            for c in albedo.iter_mut() {
+                *c *= jit;
+            }
+            for (a, b, c) in [(p00, p10, p11), (p00, p11, p01)] {
+                let mut n = unit(cross(sub(b, a), sub(c, a)));
+                // Wound either way round the ring; the ground faces up.
+                if n[1] < 0.0 {
+                    n = scale(n, -1.0);
+                }
+                cv.tri_open(a, b, c, n, albedo);
+            }
+        }
+    }
+    // The disc under the eye, inside the first ring.
+    let hub = [ex, f(ground.relief_at(fx(ex), fx(ez))), ez];
+    let albedo = style.of(material(0, 0));
+    for j in 0..SECTORS {
+        let (a, b) = (pts[j], pts[j + 1]);
+        cv.tri_open(hub, a, b, [0.0, 1.0, 0.0], albedo);
+    }
+}
+
+// ---- solids -----------------------------------------------------------------
+
+fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
+    let eye = V3::new(fx(cv.eye[0]), fx(cv.eye[1]), fx(cv.eye[2]));
+    for s in ground.around(eye, fx(range)) {
+        let c = [
+            (f(s.min.x) + f(s.max.x)) * 0.5,
+            (f(s.min.y) + f(s.max.y)) * 0.5,
+            (f(s.min.z) + f(s.max.z)) * 0.5,
+        ];
+        let rad = {
+            let d = sub([f(s.max.x), f(s.max.y), f(s.max.z)], c);
+            dot(d, d).sqrt()
+        };
+        let to = sub(c, cv.eye);
+        let ahead = dot(to, cv.fwd);
+        // Behind the eye, or out of range: not in the picture.
+        if ahead < -rad || dot(to, to).sqrt() - rad > range {
+            continue;
+        }
+        let mut albedo = style.of(s.material);
+        let jit = 0.93 + 0.14 * jitter((c[0] * 3.0) as i32, (c[2] * 3.0) as i32);
+        for k in albedo.iter_mut() {
+            *k *= jit;
+        }
+        solid(cv, &s, albedo);
+    }
+}
+
+fn solid(cv: &mut Canvas, s: &Solid, albedo: [f32; 3]) {
+    let (lo, hi) = (v3(s.min), v3(s.max));
+    match s.shape {
+        Shape::Box => {
+            let c = scale(add(lo, hi), 0.5);
+            let h = scale(sub(hi, lo), 0.5);
+            obox(
+                cv,
+                c,
+                [h[0], 0.0, 0.0],
+                [0.0, h[1], 0.0],
+                [0.0, 0.0, h[2]],
+                albedo,
+            );
+        }
+        Shape::Turned {
+            half,
+            half_wide,
+            cos,
+            sin,
+        } => {
+            let c = scale(add(lo, hi), 0.5);
+            let hy = (hi[1] - lo[1]) * 0.5;
+            obox(
+                cv,
+                c,
+                [f(cos) * f(half), 0.0, f(sin) * f(half)],
+                [0.0, hy, 0.0],
+                [-f(sin) * f(half_wide), 0.0, f(cos) * f(half_wide)],
+                albedo,
+            );
+        }
+        Shape::Round {
+            bottom,
+            top,
+            hollow,
+        } => {
+            let c = scale(add(lo, hi), 0.5);
+            prism(
+                cv,
+                [c[0], lo[1], c[2]],
+                hi[1] - lo[1],
+                f(bottom),
+                f(top),
+                f(hollow),
+                10,
+                albedo,
+            );
+        }
+    }
+}
+
+/// An oriented box: centre, and the three half-axes. Outward normals are the
+/// unit axes.
+fn obox(cv: &mut Canvas, c: V, hx: V, hy: V, hz: V, albedo: [f32; 3]) {
+    let corner =
+        |sx: f32, sy: f32, sz: f32| add(c, add(scale(hx, sx), add(scale(hy, sy), scale(hz, sz))));
+    type Face = ([(f32, f32, f32); 4], V);
+    let faces: [Face; 6] = [
+        // +x, -x, +y, -y, +z, -z, each wound round its edge
+        (
+            [(1., -1., -1.), (1., 1., -1.), (1., 1., 1.), (1., -1., 1.)],
+            unit(hx),
+        ),
+        (
+            [
+                (-1., -1., 1.),
+                (-1., 1., 1.),
+                (-1., 1., -1.),
+                (-1., -1., -1.),
+            ],
+            scale(unit(hx), -1.0),
+        ),
+        (
+            [(-1., 1., -1.), (-1., 1., 1.), (1., 1., 1.), (1., 1., -1.)],
+            unit(hy),
+        ),
+        (
+            [
+                (-1., -1., 1.),
+                (-1., -1., -1.),
+                (1., -1., -1.),
+                (1., -1., 1.),
+            ],
+            scale(unit(hy), -1.0),
+        ),
+        (
+            [(1., -1., 1.), (1., 1., 1.), (-1., 1., 1.), (-1., -1., 1.)],
+            unit(hz),
+        ),
+        (
+            [
+                (-1., -1., -1.),
+                (-1., 1., -1.),
+                (1., 1., -1.),
+                (1., -1., -1.),
+            ],
+            scale(unit(hz), -1.0),
+        ),
+    ];
+    for (q, n) in faces {
+        // A degenerate axis gives a degenerate face; skip it.
+        if dot(n, n) < 0.5 {
+            continue;
+        }
+        let p = [
+            corner(q[0].0, q[0].1, q[0].2),
+            corner(q[1].0, q[1].1, q[1].2),
+            corner(q[2].0, q[2].1, q[2].2),
+            corner(q[3].0, q[3].1, q[3].2),
+        ];
+        cv.quad(p, n, albedo);
+    }
+}
+
+/// A round solid: `bottom` radius at `base`, `top` radius `height` above it,
+/// with a hole `hollow` across if above zero.
+#[allow(clippy::too_many_arguments)]
+fn prism(
+    cv: &mut Canvas,
+    base: V,
+    height: f32,
+    bottom: f32,
+    top: f32,
+    hollow: f32,
+    sides: usize,
+    albedo: [f32; 3],
+) {
+    let ring = |r: f32, y: f32, i: usize| {
+        let a = i as f32 / sides as f32 * std::f32::consts::TAU;
+        [base[0] + r * a.cos(), base[1] + y, base[2] + r * a.sin()]
+    };
+    let slope = if height > 1e-4 {
+        (bottom - top) / height
+    } else {
+        0.0
+    };
+    for i in 0..sides {
+        let j = (i + 1) % sides;
+        let mid = (i as f32 + 0.5) / sides as f32 * std::f32::consts::TAU;
+        let n = unit([mid.cos(), slope, mid.sin()]);
+        cv.quad(
+            [
+                ring(bottom, 0.0, i),
+                ring(bottom, 0.0, j),
+                ring(top, height, j),
+                ring(top, height, i),
+            ],
+            n,
+            albedo,
+        );
+        let up = [0.0, 1.0, 0.0];
+        let down = [0.0, -1.0, 0.0];
+        if hollow > 0.0 {
+            // The top as a ring, and the inside wall.
+            let inner = hollow.min(top * 0.95);
+            cv.quad(
+                [
+                    ring(top, height, i),
+                    ring(top, height, j),
+                    ring(inner, height, j),
+                    ring(inner, height, i),
+                ],
+                up,
+                albedo,
+            );
+            cv.quad(
+                [
+                    ring(inner, 0.0, i),
+                    ring(inner, height, i),
+                    ring(inner, height, j),
+                    ring(inner, 0.0, j),
+                ],
+                [-mid.cos(), 0.0, -mid.sin()],
+                albedo,
+            );
+        } else {
+            let c_top = [base[0], base[1] + height, base[2]];
+            cv.tri(
+                c_top,
+                ring(top, height, j),
+                ring(top, height, i),
+                up,
+                albedo,
+            );
+        }
+        cv.tri(
+            base,
+            ring(bottom, 0.0, i),
+            ring(bottom, 0.0, j),
+            down,
+            albedo,
+        );
+    }
+}
+
+// ---- bodies -----------------------------------------------------------------
+
+const SEATS: [[f32; 3]; 4] = [
+    [0.30, 0.55, 0.95],
+    [0.95, 0.60, 0.20],
+    [0.40, 0.80, 0.40],
+    [0.85, 0.40, 0.80],
+];
+
+fn bodies(
+    cv: &mut Canvas,
+    world: &World,
+    seat: usize,
+    hidden: f32,
+    style: &Style,
+    labels: &mut Vec<Label>,
+    overlay: bool,
+) {
+    // Fighters.
+    let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
+    for (i, p) in world.players.iter().enumerate() {
+        if !world.is_present(i) || (i == seat && hidden > 0.2) {
+            continue;
+        }
+        let base = v3(p.pos);
+        let mut c = SEATS[i % SEATS.len()];
+        if p.health <= 0 {
+            c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
+        }
+        prism(cv, base, height, radius, radius, 0.0, 8, c);
+        // A nose on the chest toward the facing, so a back reads as a back.
+        let fa = v3(p.facing);
+        let fa = unit([fa[0], 0.0, fa[2]]);
+        let mid = [base[0], base[1] + height * 0.7, base[2]];
+        let side = [-fa[2], 0.0, fa[0]];
+        obox(
+            cv,
+            add(mid, scale(fa, radius * 0.9)),
+            scale(fa, radius * 0.45),
+            [0.0, height * 0.12, 0.0],
+            scale(side, radius * 0.35),
+            [c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5],
+        );
+        if overlay && i != seat {
+            let head = [base[0], base[1] + height + 0.35, base[2]];
+            labels.push(label(cv, format!("P{} {}", i + 1, p.class.name()), head));
+        }
+    }
+
+    // Creatures: every part's box, at the rig's pose.
+    for m in world.monsters.iter().flatten() {
+        let sp = m.sp();
+        let rig = m.rig();
+        let hue = species_colour(sp.name, style);
+        let mut head: Option<V> = None;
+        let mut top: Option<V> = None;
+        for part in 0..sp.part_count() {
+            let sh = sp.shape(part);
+            if sh.hollow || rig.buried & (1u64 << part) != 0 {
+                continue;
+            }
+            let info = &sp.parts[part];
+            let mid = V3::new(
+                sh.min.x.add(sh.max.x).mul(Fx::ratio(1, 2)),
+                sh.min.y.add(sh.max.y).mul(Fx::ratio(1, 2)),
+                sh.min.z.add(sh.max.z).mul(Fx::ratio(1, 2)),
+            );
+            let half = V3::new(
+                sh.max.x.sub(sh.min.x).mul(Fx::ratio(1, 2)),
+                sh.max.y.sub(sh.min.y).mul(Fx::ratio(1, 2)),
+                sh.max.z.sub(sh.min.z).mul(Fx::ratio(1, 2)),
+            );
+            let w = |l: V3| v3(rig.part_to_world(part, l));
+            let c = w(mid);
+            let hx = sub(w(V3::new(mid.x.add(half.x), mid.y, mid.z)), c);
+            let hy = sub(w(V3::new(mid.x, mid.y.add(half.y), mid.z)), c);
+            let hz = sub(w(V3::new(mid.x, mid.y, mid.z.add(half.z))), c);
+            let mut col = hue;
+            if info.weak {
+                col = [0.92, 0.42, 0.30];
+            } else if !sh.solid {
+                col = [
+                    col[0] * 0.5 + 0.45,
+                    col[1] * 0.5 + 0.45,
+                    col[2] * 0.5 + 0.40,
+                ];
+            }
+            if !m.alive() {
+                col = [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5];
+            }
+            obox(cv, c, hx, hy, hz, col);
+            let crown = [c[0], c[1] + hy[1].abs() + hx[1].abs() + hz[1].abs(), c[2]];
+            if info.name.to_lowercase().contains("head") && head.is_none() {
+                head = Some(crown);
+            }
+            if top.is_none_or(|t| crown[1] > t[1]) {
+                top = Some(crown);
+            }
+        }
+        if overlay && let Some(at) = head.or(top) {
+            let hp = if m.alive() {
+                String::new()
+            } else {
+                " (down)".into()
+            };
+            labels.push(label(
+                cv,
+                format!("{}{}", sp.name, hp),
+                add(at, [0.0, 0.5, 0.0]),
+            ));
+        }
+    }
+
+    // Critters: one body box each.
+    let csp = world.critters.sp();
+    for (n, c) in world.critters.iter().enumerate() {
+        if !c.present() {
+            continue;
+        }
+        let b = c.body(csp);
+        let (cs, sn) = (f(b.cos), f(b.sin));
+        let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
+        let foot = v3(b.foot);
+        let centre = [foot[0], foot[1] + ht * 0.5, foot[2]];
+        let mut col = SEATS[(n + 1) % 4];
+        col = [col[0] * 0.6 + 0.3, col[1] * 0.4 + 0.2, col[2] * 0.3 + 0.1];
+        if !c.alive() {
+            col = [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5];
+        }
+        obox(
+            cv,
+            centre,
+            [cs * hl, 0.0, sn * hl],
+            [0.0, ht * 0.5, 0.0],
+            [-sn * hw, 0.0, cs * hw],
+            col,
+        );
+    }
+}
+
+fn species_colour(name: &str, style: &Style) -> [f32; 3] {
+    let mut h = 17u32;
+    for b in name.bytes() {
+        h = h.wrapping_mul(31).wrapping_add(b as u32);
+    }
+    // Derived from the arena's own accent so the creature sits in the place,
+    // pushed apart from the floor so it still reads.
+    let a = style.pal.accent;
+    let t = (h % 5) as f32 * 0.08;
+    [
+        (a[0] * 0.7 + 0.05 + t).clamp(0.0, 1.0),
+        (a[1] * 0.6 + 0.05).clamp(0.0, 1.0),
+        (a[2] * 0.6 + 0.05 + 0.1 - t).clamp(0.0, 1.0),
+    ]
+}
+
+fn label(cv: &Canvas, text: String, at: V) -> Label {
+    let d = sub(at, cv.eye);
+    let metres = dot(d, d).sqrt();
+    match cv.project(at) {
+        Some((x, y, _)) => Label {
+            on_screen: x >= 0.0 && x < cv.w as f32 && y >= 0.0 && y < cv.h as f32,
+            text,
+            at: (x, y),
+            metres,
+        },
+        None => Label {
+            text,
+            at: (f32::NAN, f32::NAN),
+            metres,
+            on_screen: false,
+        },
+    }
+}
+
+// ---- overlay ----------------------------------------------------------------
+
+fn overlay(px: &mut [[u8; 3]], opts: &Options, labels: &mut [Label]) {
+    let (w, h) = (opts.w, opts.h);
+    // The crosshair: where the player's aim is, always the middle.
+    let (cx, cy) = (w / 2, h / 2);
+    let mut put = |x: i32, y: i32, c: [u8; 3]| {
+        if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+            px[y as usize * w + x as usize] = c;
+        }
+    };
+    for d in -5i32..=5 {
+        if d.abs() >= 2 {
+            for (dx, dy) in [(d, 0), (0, d)] {
+                put(cx as i32 + dx, cy as i32 + dy, [255, 255, 255]);
+                put(
+                    cx as i32 + dx + (dy != 0) as i32,
+                    cy as i32 + dy + (dx != 0) as i32,
+                    [20, 20, 20],
+                );
+            }
+        }
+    }
+    // Labels, in the 3x5 font at double size, over a dark plate.
+    for l in labels.iter().filter(|l| l.on_screen) {
+        let text = format!("{} {:.0}M", l.text, l.metres);
+        let (tw, th) = (text.chars().count() * 8, 10);
+        let x0 = (l.at.0 as i32 - tw as i32 / 2).clamp(1, (w as i32 - tw as i32 - 1).max(1));
+        let y0 = (l.at.1 as i32 - th as i32 - 4).clamp(1, (h as i32 - th as i32 - 1).max(1));
+        look::sheet::box_at(
+            px,
+            w,
+            ((x0 - 1) as usize, (y0 - 1) as usize),
+            (tw + 1, th + 2),
+            [10, 10, 14],
+        );
+        look::sheet::text(px, w, x0 as usize, y0 as usize, &text);
+    }
+}
