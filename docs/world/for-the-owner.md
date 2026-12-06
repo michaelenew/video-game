@@ -22,5 +22,9 @@ shadow and nothing sweeps. The moving shade needs a cause.
 **Being gathered:** the Picture lead is costing all three; the Underfall lead is saying what
 each does to the arrival view; the Shelf lead is testing option 2 with fresh blind readers.
 
-**The call that stands if there is no answer:** set by the coordinator from that evidence
-and written here. Building does not wait: when the shade falls is the same in all three.
+**The call that stands if there is no answer (set 2026-12-06,
+`decisions/0001_what_casts_the_shade.md`):** option 2, the drifting island, shown openly but
+as a distant, hazy, slow silhouette you cannot reach in the first pass -- on condition that
+fresh viewers of the arrival picture still name the Strider as the biggest thing and the
+shelf as the way up. The shelf's own fixed shadow is kept and becomes the always-dusk
+districts (the fern forest and the foot of the stem). Building does not wait: when the shade falls is the same in all three.
