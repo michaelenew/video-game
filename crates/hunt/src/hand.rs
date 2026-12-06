@@ -54,6 +54,9 @@
 //! limit is a named constant with its reason; none is derived from what the
 //! existing hunters do.
 
+mod governor;
+pub use governor::Governor;
+
 use sim::replay::Tape;
 use sim::state::MAX_PLAYERS;
 use sim::{Class, Input};

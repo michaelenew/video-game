@@ -59,6 +59,27 @@ fn hunted(species: SpeciesId, class: Class, frames: u32, seed: u32) -> Tape {
     })
 }
 
+/// The same hunt, the hunter's reflexes governed (`Hunter::governed`).
+fn hunted_governed(species: SpeciesId, class: Class, frames: u32, seed: u32) -> Tape {
+    let card = plans::card(species).expect("a plan");
+    let mut bot = hunt::Hunter::of(card, 0, seed, hunt::jump_apex(class)).governed();
+    let tape = driven(species, class, frames, |w| {
+        bot.watch(w);
+        bot.act(w)
+    });
+    let g = bot.governor().expect("governed");
+    eprintln!(
+        "governor {} / {} / seed {seed}: {} frames, {} presses delayed, {} taps dropped, look behind on {} frames",
+        species.get().name,
+        class.name(),
+        tape.frames.len(),
+        g.delayed,
+        g.dropped,
+        g.behind
+    );
+    tape
+}
+
 /// The hunts audited: two creatures at least, and the classes whose hands do
 /// the most different things -- a sword, a shield (a guard), a mage's
 /// aimed skillshots.
@@ -181,7 +202,25 @@ fn the_hunters_hands_are_audited_and_the_findings_are_the_ledger() {
 }
 
 #[test]
-#[ignore = "fails today: the hunters' hands break the rule (see KNOWN)"]
+fn the_governed_hunters_keep_the_rule() {
+    for (species, class) in HUNTS {
+        for seed in [SEED, 11, 23] {
+            let tape = hunted_governed(species, class, FRAMES, seed);
+            let audit = hand::audit_tape(&tape, 0).expect("the start rebuilds");
+            assert!(audit.frames > 300, "a hunt too short to say anything");
+            assert!(
+                audit.clean(),
+                "{} / {} / seed {seed}\n{}",
+                species.get().name,
+                class.name(),
+                audit.render()
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "fails today: the ungoverned hunters' hands break the rule (see KNOWN); the governed ones are the test above"]
 fn the_hunters_keep_the_rule() {
     for (species, class) in HUNTS {
         let tape = hunted(species, class, FRAMES, SEED);
@@ -401,4 +440,66 @@ fn the_reaction_test_is_chance_aware() {
         audit.early,
         audit.allowed_early
     );
+}
+
+// ---------------------------------------------------------------------------
+// What the governor costs the hunters
+// ---------------------------------------------------------------------------
+
+/// A hunt's outcome through the hunter's own report, governed or not.
+fn reported(species: SpeciesId, class: Class, governed: bool, seed: u32) -> hunt::Report {
+    let card = plans::card(species).expect("a plan");
+    hunt::play_card_in_with(
+        card,
+        None,
+        0,
+        [class; sim::state::MAX_PLAYERS],
+        1,
+        18_000,
+        seed,
+        governed,
+        |_| {},
+    )
+}
+
+/// **Governed against not, each hunt, three seeds**: kill or not, frames to
+/// kill, damage dealt and taken, swings that connected. Printed, with
+/// `cargo test -p hunt --test hand the_governors_cost -- --nocapture`. A
+/// hunter that loses once its hands are a hand's is a finding about the
+/// reflexes (a person playing through them would lose too), not a number to
+/// tune away by loosening a limit; so this asserts only that the governor
+/// changed something.
+#[test]
+fn the_governors_cost_is_reported() {
+    let mut table = String::from(
+        "hunt                         seed | free: outcome   frames dealt taken swing/hit | hand: outcome   frames dealt taken swing/hit\n",
+    );
+    let mut differs = false;
+    for (species, class) in HUNTS {
+        for seed in [SEED, 11, 23] {
+            let free = reported(species, class, false, seed);
+            let hand = reported(species, class, true, seed);
+            differs |= free.frames != hand.frames || free.taken != hand.taken;
+            let row = |r: &hunt::Report| {
+                format!(
+                    "{:<12} {:>6} {:>5} {:>5} {:>4}/{:<4}",
+                    format!("{:?}", r.outcome),
+                    r.frames,
+                    r.dealt,
+                    r.taken,
+                    r.swings,
+                    r.connected
+                )
+            };
+            table.push_str(&format!(
+                "{:<28} {:>4} | {} | {}\n",
+                format!("{} / {}", species.get().name, class.name()),
+                seed,
+                row(&free),
+                row(&hand),
+            ));
+        }
+    }
+    eprintln!("{table}");
+    assert!(differs, "the governor changed nothing");
 }

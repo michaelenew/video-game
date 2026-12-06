@@ -113,6 +113,9 @@ pub struct Hunter {
     /// What it pressed last, and so where it was looking: the camera the
     /// report asks what was on screen (`sim::aim::in_view`).
     pub last: Input,
+    /// The hand rule kept by construction, if asked for
+    /// ([`Hunter::governed`]): what the reflexes want goes through it.
+    gov: Option<hand::Governor>,
 }
 
 impl Hunter {
@@ -124,6 +127,7 @@ impl Hunter {
             species: SpeciesId::RIDGEBACK,
             plan: Box::new(plans::ridgeback::Ridgeback::new(who)),
             last: Input::default(),
+            gov: None,
         }
     }
 
@@ -141,6 +145,7 @@ impl Hunter {
             species: card.species,
             plan: (card.plan)(who, seed, hop),
             last: Input::default(),
+            gov: None,
         }
     }
 
@@ -155,6 +160,7 @@ impl Hunter {
             species,
             plan: Box::new(Person),
             last: Input::default(),
+            gov: None,
         }
     }
 
@@ -165,6 +171,22 @@ impl Hunter {
         input
     }
 
+    /// **The same hunter with its reflexes held to a hand** (`hand::Governor`):
+    /// what its plan and its class's hands want, every frame, is sent as a
+    /// person at a keyboard and mouse could send it -- no key flicker, no
+    /// one-frame press, no press faster than a finger, a look that turns
+    /// rather than snaps. `hunt::hand::audit_tape` finds nothing on its
+    /// tapes. It plays worse, and how much worse is the finding.
+    pub fn governed(mut self) -> Hunter {
+        self.gov = Some(hand::Governor::new());
+        self
+    }
+
+    /// The governor, if it is governed: what it delayed and dropped.
+    pub fn governor(&self) -> Option<&hand::Governor> {
+        self.gov.as_ref()
+    }
+
     pub fn watch(&mut self, w: &World) {
         self.plan.watch(w);
     }
@@ -172,9 +194,13 @@ impl Hunter {
     pub fn act(&mut self, w: &World) -> Input {
         let raw = self.plan.act(w);
         let me = w.players[self.who];
-        self.last = match self.plan.hands() {
+        let wanted = match self.plan.hands() {
             Some(hands) => hands.finish(w, &me, raw),
             None => raw,
+        };
+        self.last = match self.gov.as_mut() {
+            Some(gov) => gov.step(&me, wanted),
+            None => wanted,
         };
         self.last
     }
@@ -384,6 +410,25 @@ pub fn play_card_in(
     partners: usize,
     limit: u32,
     seed: u32,
+    watch: impl FnMut(&World),
+) -> Report {
+    play_card_in_with(
+        card, arena, temper, classes, partners, limit, seed, false, watch,
+    )
+}
+
+/// [`play_card_in`], with the hunters' reflexes held to a hand if `governed`
+/// ([`Hunter::governed`]): what `fight --hand` runs.
+#[allow(clippy::too_many_arguments)]
+pub fn play_card_in_with(
+    card: &'static plans::Card,
+    arena: Option<sim::arena::ArenaId>,
+    temper: u8,
+    classes: [sim::Class; MAX_PLAYERS],
+    partners: usize,
+    limit: u32,
+    seed: u32,
+    governed: bool,
     mut watch: impl FnMut(&World),
 ) -> Report {
     let species = card.species;
@@ -403,7 +448,10 @@ pub fn play_card_in(
         pack.rng = seed | 1;
     }
     let mut bots: Vec<Hunter> = (0..count)
-        .map(|who| Hunter::of(card, who, seed, jump_apex(classes[who])))
+        .map(|who| {
+            let bot = Hunter::of(card, who, seed, jump_apex(classes[who]));
+            if governed { bot.governed() } else { bot }
+        })
         .collect();
     // A fighter nobody is driving is not a fighter standing very still: it is a
     // target the creature will happily charge across the arena at for twenty
