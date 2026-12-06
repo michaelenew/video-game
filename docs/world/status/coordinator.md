@@ -24,3 +24,7 @@ Nothing yet.
 - Underfall: where the level lives on the map; the Lip's layout.
 - Engine: `atlas::of(map)` for the Underfall, wanted in a week; the one-pack-brain answer for two critter herds.
 - Picture: the Lip's far view; needs the target view from the Underfall lead.
+
+## Housekeeping for the owner
+
+- A stray branch `claude/world-creatures-body-route-1` (a body-pipeline spike pushed by mistake by a creature worker, commit 8dae5d5) can be deleted on GitHub; the fleet cannot delete branches.
