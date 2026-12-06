@@ -42,6 +42,9 @@ struck.
 - **Lit day.** Pale, low, slow. The clouds drift downslope with the air that
   falls off the shelf and pool in hollows and along the lake edge. Dim enough to
   miss, bright enough to see on the second look.
+- **Always-dusk districts.** In the Understory and the Stem's foot, under the
+  Shelf's fixed shadow, the Motes are bright all the time. In the lit
+  districts they brighten only under the moving shade (below).
 - **Shade.** They brighten to blue-green, rise and spread wide, and the whole
   ground lights. This is the hour of the shade's animals, and the motes are their
   lamps. Over the lake they hang over the drinking herd.

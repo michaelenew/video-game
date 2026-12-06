@@ -79,8 +79,9 @@ going up there.
 
 ## C1 · A life
 
-- **Where it sleeps.** A den at the **back of the lake's fern edge**, inside
-  the lake-edge space and not in the Understory: a dry pocket under a fern's
+- **Where it sleeps.** A den at the **back of the lake's fern edge**, where the
+  Understory's fixed dusk runs down to the shore, and inside
+  the lake-edge space (not up in the Understory itself): a dry pocket under a fern's
   rib, about 12 m from the water, reached by its drag line, which a player can
   follow. Cleaned bones and shed fan-bone lie at the mouth.
 - **Lit day.** **Already up and moving**, not asleep: it works the fern edge
