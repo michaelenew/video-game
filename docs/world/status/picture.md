@@ -14,7 +14,7 @@ Researched: [what limits how far the game draws](../picture/far-limits.md). The 
 
 **Performance is part of done** (plan §7f): a picture budget gets stated in a decision as soon as the bench's baseline is in; until a real card is measured, relative cost on the bench is the gate.
 
-- **The shade's band** (agreed with the coordinator 2026-12-06): a developer is building it as an analytic shader term driven by a frame function (design A, `shade-option-a.md`), the shared core under every cause. The cause itself (moving sun / drifting island / none, `shade-cause.md`) is the coordinator's call; its next evidence is stills of all three from the Lip, so the bench stays first. Also owed: whether the shelf's own fixed ~34% shadow is drawn, with a picture.
+- **The shade's band** (agreed with the coordinator 2026-12-06): a developer is building it as an analytic shader term driven by a frame function (design A, `shade-option-a.md`), the shared core under every cause. The cause is chosen (coordinator, decision 0001, owner can overturn): **a drifting island** high above the Shelf, under the fixed sun, read as terrain; the Shelf's own fixed shadow is kept and drawn. The band's driver is now that island's footprint plus the fixed region. **Gate:** blind viewers shown stills from the Lip name the Strider and the Shelf as the biggest thing and the way up; the bench adds an island stand-in for those stills. If it fails, stills of (a) and (c) go back to the coordinator.
 
 ## Next
 
