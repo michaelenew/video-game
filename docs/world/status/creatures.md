@@ -13,3 +13,6 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06.
 
 ## Blocked
 - Nothing. Asked the coordinator for: the Underfall lead's slice needs; the engine lead's capacity numbers.
+
+## Agreed with the Underfall lead (via coordinator, 14:50)
+Phase 1 slice, target end of week 1: lights as small bodies; wader herd that wades, drinks, stampedes; one hunter whose take is visible whole; the Strider as a far walker (a function of the frame number, no fight). Placements due ~2 days.
