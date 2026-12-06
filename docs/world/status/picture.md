@@ -14,7 +14,8 @@ Nothing yet.
 
 2. The shade (§2a): picture side; what `sim` knows is the engine lead's.
 3. A 300 m fall, mist where it lands.
-4. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
+4. The small lights (engine decision 0002): drawn by this seat as a pure function of frame, place and the nearest fighter/hunter -- drift, gather on a still fighter, go dark near a hunter. What they do is the creature lead's; anything that affects play is a pure sim module. After the far view; talk to the creature lead through the coordinator.
+5. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
 
 ## Blocked / waiting
 
