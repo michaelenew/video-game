@@ -19,6 +19,7 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 - Underfall lead: slice by end of week 1 -- lights, a wader herd (small bodies), one hunter with a visible take, the Strider as a far walker. Placements ~2 days.
 - Engine lead: waders in the one pack; lights a pure function (0 bytes); the hunter a pack-less monster; take via `pack::hurt` (mine). `still_for` per fighter in 2-3 days. Ids by block. Mood byte in many-lives; memo stopgap for Phase 1. Young as their own kinds.
 - Picture lead owns how animals are drawn; this seat owns what they are.
+- Engine lead on the Strider (15:21): back = axis-aligned slabs following a path, yaw stepped, seams up to 0.5 m (a few days, after map selector, still_for, many lives); true rotation only if a play check shows the seams; moving foot hazards from the same frame function, exposed by engine, authored here. Settle size with the Underfall lead (they assumed ~60 m tall).
 - Capacity today (engine, measured): 432 B spare; monster 216 B, 15-35 µs/frame, 2 slots; critter 60 B, 1-1.5 µs, 32 slots, one species, one pack; one hunt; far animals 0 B. Advance budget 347 µs; a full-pack hunt 44-86 µs. Phase 1 designed inside 2/32/1.
 - Standing rule: no part complete until performant; cost gate at every stage of the line.
 
