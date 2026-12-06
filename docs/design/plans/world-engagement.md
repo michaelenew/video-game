@@ -151,8 +151,8 @@ No text, no marker, no voice. Each beat names the rule it serves.
 | 1:00 | The way down is a run of ledges that asks for a jump and a wall and nothing more. The lights follow. Brush a plant and it folds; hit a pod and it throws seed that things come to eat | the mechanics, Q2 |
 | 3:00 | First animals close up: something small and unafraid. It can be chased, fed or ignored. It bolts all at once and you do not yet know why | Q3, Q4 |
 | 4:00 | The shade comes over. The ground lights. The lights on you make you easy to see. Different calls start | Q2 |
-| 6:00 | At the lake's edge the waders are drinking. Their heads come up together. The lights go dark in a patch that is moving through the ferns. Then you see a hunter take a young wader -- its whole attack, from the side, at no cost to you | Q3, Q4, fear |
-| 8:00 | The herd's stampede goes past you. The hunter is feeding and slow. You could try it now. Or not | excitement: your choice |
+| 6:00 | At the lake's edge the waders are drinking. Their heads come up together. The lights go dark in a patch that is moving through the ferns. Then you see a hunter take a young wader -- its whole attack, from the side, at no cost to you. The herd's stampede goes past you along the near shore, at once | Q3, Q4, fear |
+| 8:00 | The hunter is feeding and slow. You could try it now. Or not | excitement: your choice |
 | 10:00 | Whatever you chose, from the lake you can see the camp on its rock, the dark under the ferns, wings over the Fallfield, and the Strider turning toward you | Q1 |
 
 **The first hour** follows from it: a first chosen fight; the camp; one
