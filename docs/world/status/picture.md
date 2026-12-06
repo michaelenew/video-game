@@ -18,5 +18,5 @@ Nothing yet.
 
 ## Blocked / waiting
 
-- Agreeing the target view with the Underfall lead (asked through the coordinator).
+- The target view: the Underfall lead sends it (eye point, what must read at what distance) once its map's plan is written; the engine lead's second map (`--underfall`) lands in 2-3 days. Until then the approaches are proven on the existing valley map (coordinator, 2026-12-06).
 - This machine has no GPU (4 cores, software Vulkan): frame cost here is CPU-side counts and timings plus relative GPU time on lavapipe. Absolute GPU cost needs a real card -- for the owner.
