@@ -1,0 +1,12 @@
+# The shade, option B (a designer, 2026-12-06; paper, not built)
+
+**A multiplicative front plus a glow term, one function shared by terrain and bodies.**
+
+- **Picture.** An ~80 m soft front with a thin warm rim just ahead of it (the last light going out). Inside: luminance to ~0.4, ochres to slate-blue, key light to ~0.25 so sun shadows fade. Over it, broad cold cyan-green emission patches 20-60 m across that breathe on a slow frame-driven pulse (~0.1 Hz) -- big on purpose so they survive 1.5 km of haze. From the Lip: a dark blue-grey band with soft cyan mottling.
+- **Colours in `look`**: a `tide` derivation beside `Sky::toward` (`look/src/sky.rs:152`) and `Palette::under` (`look/src/palette.rs:147`): dim tint from the zenith hue, rim from the horizon pushed warm, glow hue opposite the horizon with its luminance solved through `palette::lit` (`:304`). A row on the skies sheet.
+- **Glow without bloom**: contrast (darken round it), a hue outside the day palette, soft-edged patches. Creature markings already carry `Paint.glow` as emissive (`beast.rs:165-172`); scale that.
+- **Build.** Per pixel in `paint.wgsl` (far land is 64 m blocks, coarser than the front): `key *= 1 - s` before the lit mix (~:561), and a dim tint after `main_pass_post_lighting_processing` (~:575) so the haze under the band is dimmed too. Glow from `noise2` (`:100`), two octaves, behind `if (s > 0.02)`. ~8 floats in a uniform, updated every 15 frames from the frame number (never wall clock), by the route `still::tell` uses (`paint.rs:55-58`). Creatures are `StandardMaterial`: wrap in an `ExtendedMaterial` sharing the WGSL function. Fighters dimmed no lower than ~0.6 so telegraphs read. Fog and clear colour move toward the dusk sky by `s` at the camera, through the doorway blend in `sky.rs` (~142-176). Browser: the same branch (no wash, depth or shadows needed).
+- **Pipelines**: none new for terrain (runtime branch); 1-2 for the creature material, on `game::warm`.
+- **Cost**: ~10 ALU a pixel outside the band, ~40 inside; one uniform write per 15 frames; no allocation.
+- **Risks**: (1) far pixels bypass it -- the wash repaints past 450 m and land stops at 700 m, so the far view must land first; (2) linear fog flattens it to "darker haze".
+- **Cheapest test**: a `SHOT_EYE` still from the Lip with the band forced across the far basin, three ways (painted look, `--no-wash`, the browser build); passes if the band and mottling read in all three and a creature's glow reads at ~300 m in the browser.
