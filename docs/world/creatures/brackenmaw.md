@@ -92,8 +92,10 @@ going up there.
   where.
 - **Shade.** Its hour. The herd is bunched and the lights are brightest, which
   makes the herd easy to find and the dark the one thing the herd can read. It
-  works the ferns along the lake in two to four laps. It will not take if the
-  herd is already alert; it waits. It takes **one kill a shade at most because
+  works the ferns along the lake in two to four laps. It will not take into an
+  Alert herd, ever: when its approach brings every head up it stops where it is,
+  and waits for the herd to settle back (Uneasy, heads going down in turns),
+  then goes on the sentinel's first head-down after that. It takes **one kill a shade at most because
   a kill fills it, and because the herd that lost a young moves off to the far
   water and will not drink where it fell** (below), not because of a count.
 - **Stalking.** It goes along the herd's far side in its own haze, and it
@@ -105,7 +107,7 @@ going up there.
   change it, and they are the whole of what the player can do before the rush:
   - **Startled herd.** If the herd bolts before the rush (a fighter seen by an
     adult within 16 m, a blow on any wader but the sentinel, or a loud move
-    within 10 m of one), the hunt is off. It drops flat where it is, then
+    within 10 m of one; a loud move is defined in lakestilts.md, C3), the hunt is off. It drops flat where it is, then
     lifts its head and turns it to the player: Wary, facing them, fan up, a
     Rattle Display (a bluff). For about twenty seconds it holds there. If a
     fighter comes within 14 m it fights (Wary and the Hunting set, unfed, at
@@ -165,8 +167,8 @@ going up there.
 - **Lives beside:** the Motes (its musk puts them out; they give it away) and
   the small unafraid animal (which scavenges its kills and is the first thing
   to bolt when the dark moves).
-- **What changes what it does:** the herd's alert (when too many heads are up it
-  stops and waits); the sentinel's head (it moves or freezes by it); a lit
+- **What changes what it does:** the herd's alert (while every head is up it
+  stops and waits; it rushes only after the herd has settled); the sentinel's head (it moves or freezes by it); a lit
   player (something small and unlit is ignored, a player ringed with lights is
   seen from half as far again); the Strider (it flees); the shade (it makes it bolder, not awake: it is up already); a startled herd (the hunt is off, Wary at the player);
   a dead sentinel (it rushes); a jab (damage taken).

@@ -79,7 +79,8 @@ separately.
 | Mood | Looks like | Switched by |
 | --- | --- | --- |
 | **Grazing** | heads dipping in turn, sparse steps, a low ground note | default |
-| **Alert** | every head up together, still, all turned the same way; the double note | the hunter within 25 m of the nearest adult (the herd's own test, not the lights': they go dark at 8 m); or the sentinel calling; or a fighter loud near the herd |
+| **Alert** | every head up together, still, all turned the same way; the double note | the hunter within 25 m of the nearest adult (the herd's own test, not the lights': they go dark at 8 m); or the sentinel calling; or a fighter loud near the herd. Held for about three seconds, then it settles to Uneasy (below) |
+| **Uneasy** | the herd has settled back but not trusted it: heads go down to drink again **in turns**, never all at once, the ripples small, the sentinel's head still moving | three seconds after Alert, while the hunter is still within 25 m, until it leaves or the take comes. Alert held past four seconds (a player keeps raising it, the sentinel calling) is Shielding instead, and the hunter waits on that |
 | **Shielding** | adults close round the young, the young in the middle | alert for more than four seconds |
 | **Defending** | adults step between a fighter and a young, necks in an S | a fighter within 6 m of a young, or a young struck |
 | **Stampede** | the herd runs **along the near shore**, past and outside the watch spots, and on to the far water, along one lane, starting at once | a young taken, or a skyfall, or a charge into the herd, or **a startle** (below) |
@@ -89,12 +90,29 @@ separately.
 **The startle.** Before the hunter's rush the herd bolts, the hunt fails, if:
 a fighter is **seen** by an adult (within 16 m, inside its field, not behind
 it); **a wader other than the sentinel is struck**; or a fighter makes a loud
-move within 10 m of an adult. The pack's own hook sets one bolt flag, the
-hunter reads it, and the herd Stampedes on the usual lane. A fighter who
+move within 10 m of an adult.
+
+**A loud move** (the one definition; the Brackenmaw page and the scene refer
+to it here, and the herd is what hears it): a landing from a drop of more than
+2 m; a sprint, or any dash or blink ability; or any attack or ability that
+hits something. The game has no shout or ping, so none counts. **Walking,
+running at normal speed and a short hop are not loud.**
+ The pack's own hook sets one bolt flag, the
+hunter reads it, and the herd Stampedes on the usual lane, **with the same two
+seconds' warning as the take's stampede**: the herd's legs ripple and the water
+rings before the run. The startle bolt runs the same near-shore lane, **turned
+away from the startling player when that player is within 16 m and in the
+lane** (the herd runs to whichever end of the lane is farther from them; a
+player outside the lane or 16 m or more off does not turn it). Whoever stays
+in the lane is shoved, as at the take. A fighter who
 watches from the lake's edge, 16 m or more off and quiet, startles nothing.
 The sentinel stands apart, so a blow on it is not a blow on the herd: if it
-survives it calls the alarm and the herd goes Alert and Shielding, which
-makes the hunter wait; it does not bolt. Once the rattle has sounded the take
+survives it calls the alarm and the herd goes Alert (and Shielding if held), which
+makes the hunter wait; it does not bolt. **The hunter never rushes into an Alert
+herd.** When the hunter's own approach (25 m) brings the heads up at about 6:00,
+the dark patch stops, nothing comes, the herd settles to Uneasy over the next
+few seconds, and the rush comes on the sentinel's first head-down after it has
+settled. Once the rattle has sounded the take
 is committed and a startle changes nothing. After a bolt the herd drinks at
 the **far water** for the rest of the shade, and comes back to the near rim
 when the lake has been quiet, because the fall's spray brings their food there.
@@ -286,7 +304,7 @@ function); how it is drawn is the Picture lead's.
 - **Moves.** Stamp, Jab, Shove-back; Wade, Drink, Lift (heads up together,
   twenty frames), Call (three flutes), Stampede (a lane and a drift), Mourn; for
   young: Flatten, Bolt.
-- **Moods and what switches them.** The seven in the table. Switches: the
+- **Moods and what switches them.** The eight in the table (Uneasy included). Switches: the
   hunter's distance; the sentinel's call; a fighter seen, loud or striking a
   wader (the startle); a fighter near a young; a young
   struck or taken; a skyfall; health. A herd-level heads-up flag is shared with
