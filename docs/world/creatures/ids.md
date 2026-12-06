@@ -4,3 +4,7 @@
 
 | Id | Species | Kind | Page |
 | --- | --- | --- | --- |
+| 64 | Lakestilt (adult) | wader family; pack critter kind in Phase 1 | lakestilts.md |
+| 65 | Lakestilt (young) | wader family; pack critter kind in Phase 1 | lakestilts.md |
+| 66 | Brackenmaw | low-hunter family; full monster | brackenmaw.md |
+| 67 | Strider | frame-function walker (reserved; may need no species entry) | strider (in draft) |
