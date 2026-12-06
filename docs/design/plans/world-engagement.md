@@ -560,6 +560,24 @@ this plan's Q1-Q6 and C1-C8 beside them; the one aiming model; ask the
 terrain; every magnitude a knob; no floats, no allocation in a frame; the
 Bulwark is not a mover; and no versus pin moves.
 
+### 7f · No part is complete until it is performant
+
+**The owner, 2026-12-06.** Nothing is offered for merge, and no exit test in
+§8 is passed, without its cost measured and inside budget:
+
+- **Simulation:** the frame budgets and the no-allocation rule that the
+  repository already enforces (`tests/budget.rs` in `sim`, `view` and `net`),
+  the snapshot cap, and a rollback burst with the new thing live.
+- **Picture:** frame time with the new thing on screen, in the worst view it
+  will be seen in, on the desktop and the browser build, against a stated
+  budget; no pipeline compiled mid-play (`game::warm`).
+- **Loading and building:** time to load the place; build time against §6's
+  budget.
+
+The offer message carries the numbers. The fleet's machines have no graphics
+card, so picture cost here is relative; the real figure is taken on the
+owner's machine at each play check, and a part that fails there is not done.
+
 ---
 ## 8 · The phases
 
