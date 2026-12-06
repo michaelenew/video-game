@@ -2,8 +2,13 @@
 
 Seat: plan §4 and Phase 0. Branch `claude/world-rig`.
 
-## Built
-- Nothing merged yet.
+## Built (on worker branches, not yet reviewed or merged)
+- `rig/hand-audit`: `hunt::hand`, a tape audit -- could a hand have made this? Existing hunters fail it
+  mechanically (flickering WASD, 1-frame presses, 85-180 deg aim snaps); reaction delay passes.
+- `rig/governor`: `hunt::hand::Governor`, makes reflexes obey the audit (2.2 us/frame, 0 allocs).
+  Governed hunters win 1/12 vs 5/12 ungoverned -> `rig/skilled-hands` working on it.
+- `rig/play-b`: JSON-lines play tool; worker killed gnawers in 16 s with it; a fight runs ~0.3 s wall.
+- `rig/eye`: quick eye, 4 ms (arena) / 16-20 ms (valley) at 320x180, under heavy load.
 
 ## In flight (2026-12-06)
 - Measurements: picture cost, GPU, clean/incremental builds, test suite -> `rig-measurements.md`.
