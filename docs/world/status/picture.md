@@ -14,9 +14,11 @@ Researched: [what limits how far the game draws](../picture/far-limits.md). The 
 
 **Performance is part of done** (plan §7f): a picture budget gets stated in a decision as soon as the bench's baseline is in; until a real card is measured, relative cost on the bench is the gate.
 
+- **The shade's band** (agreed with the coordinator 2026-12-06): a developer is building it as an analytic shader term driven by a frame function (design A, `shade-option-a.md`), the shared core under every cause. The cause itself (moving sun / drifting island / none, `shade-cause.md`) is the coordinator's call; its next evidence is stills of all three from the Lip, so the bench stays first. Also owed: whether the shelf's own fixed ~34% shadow is drawn, with a picture.
+
 ## Next
 
-2. The shade (§2a): picture side; what `sim` knows is the engine lead's.
+2. The shade (§2a), past the band: the cause once chosen; what `sim` knows is the engine lead's.
 3. A 300 m fall, mist where it lands.
 4. The small lights (engine decision 0002): drawn by this seat as a pure function of frame, place and the nearest fighter/hunter -- drift, gather on a still fighter, go dark near a hunter. What they do is the creature lead's; anything that affects play is a pure sim module. After the far view; talk to the creature lead through the coordinator.
 5. As asked: animals that glow and go dark, the new animals' look, light under a roof, the Shelf's needs.
