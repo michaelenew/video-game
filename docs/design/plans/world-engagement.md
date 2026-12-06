@@ -267,6 +267,14 @@ while a page is minutes. **Bodies are the bottleneck**, so how a body is made
 -- the builder extended, families of skeletons, or by hand -- is being chosen
 on evidence as a problem of its own.
 
+**Chosen the same day (creature decision 0106):** families. Three routes were
+measured on one wader; blind viewers scored how well the body matched its page
+at 2-3 of 10 for the extended builder, 5 by hand and 8 for a family. A new
+family takes 12-20 minutes of clock, each further species cut from it about 3,
+as one data table; about seven families cover sixty species. The cost of a
+species moves to its moves, moods, fight and hunter plan, timed next. How a
+family's body is skinned is the Picture lead's.
+
 The first three creatures through this line measure how long it takes. The
 whole schedule in §8 depends on that number and nobody knows it yet.
 
