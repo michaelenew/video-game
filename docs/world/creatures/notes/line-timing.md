@@ -12,3 +12,6 @@ schedule hangs on this. Times UTC, 2026-12-06 onward. Worker = one Sonnet subage
 | (web) | merge + fresh blind check | 14:59 | 15:05 | 3 | none; merged web ranked first by both readers |
 | (all three) | critic + readers done; merge writing | 14:54 | (writing) | 4 | readers ~30 s, critic ~3 min |
 | Lakestilts | 2 · body, three rival routes (breed / families / hand) | 14:58 | | 3 | |
+| Brackenmaw, Lakestilts, Motes | 1 · final pages written (from two sets, critic, readers) | 14:58 | 15:07 | 1 | ~9 min; 17 attacks; table holds 16 moves |
+| Lakestilts | 2 · body, route 1 (breed extended: neck, stilt legs, age) | 14:58 | 15:07 | 1 | ~9 min to a stilt walker that dips to drink; reads as a heron, not yet the page's animal (box body, stock beak, no wade gait) |
+| Brackenmaw, Lakestilts, Motes | 1 · blind reading of the final pages | 15:09 | | 2 | |
