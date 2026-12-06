@@ -22,3 +22,4 @@ Underfall lead (14:52): waders as critters (3-4 m, up to 10, real up close), a f
 ## Standing rule (owner, via coordinator 14:55; plan §7f)
 No part is complete until it is performant. The creature line gains a cost gate at every stage: a species' simulation cost (frame budget, no allocation, snapshot bytes, a rollback burst with it live) and drawn cost (worst view, desktop and browser, no pipeline compiled mid-play) are measured before it moves on. Every worker brief says so.
 Engine lead (14:56): `still_for` (u16 per fighter) lands with the map selector in 2-3 days; the lights' play effect is mine on top of it. Species id block, mood byte, young-as-kinds: with the engine lead.
+Engine lead (14:57): ids by block (64-95 Underfall, 96-127 Shelf), handed out by this seat in `creatures/ids.md`; mood byte folded into many-lives, memo stopgap for Phase 1; young as kinds agreed.
