@@ -22,5 +22,8 @@ Branch `claude/world-creatures`. Plan §3. Updated 2026-12-06 14:59 UTC.
 - Capacity today (engine, measured): 432 B spare; monster 216 B, 15-35 µs/frame, 2 slots; critter 60 B, 1-1.5 µs, 32 slots, one species, one pack; one hunt; far animals 0 B. Advance budget 347 µs; a full-pack hunt 44-86 µs. Phase 1 designed inside 2/32/1.
 - Standing rule: no part complete until performant; cost gate at every stage of the line.
 
+## Rule for every worker brief
+Spikes stay as worktrees: results committed under `claude/world-creatures` or left unpushed. No worker pushes any other branch (a stray `claude/world-creatures-body-route-1` is with the coordinator to list for the owner).
+
 ## Blocked
 - Nothing.
