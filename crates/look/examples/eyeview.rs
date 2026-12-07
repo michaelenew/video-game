@@ -5,10 +5,11 @@
 //! ```text
 //! cargo run --release -p look --example eyeview -- <map> <out.png|ppm> \
 //!     "ex,ey,ez,tx,ty,tz" [fov_deg=58] [w=960] [h=540] \
-//!     [--fighter x,y,z] [--reach 1500]
+//!     [--fighter x,y,z] [--reach 1500] \
+//!     [--pole x,y,z,h,r]...
 //! ```
 //!
-//! `<map>` is `valley`; a second map is one more line in `atlas_of`.
+//! `<map>` is `valley` or `underfall`; a `--pole` is a stand-in (a creature the map does not hold), flat orange; a second map is one more line in `atlas_of`.
 //! Coordinates are map metres.
 
 use look::eyeview::{Params, render};
@@ -17,6 +18,7 @@ use sim::atlas::{self, Atlas};
 fn atlas_of(name: &str) -> Option<&'static Atlas> {
     match name {
         "valley" => Some(atlas::valley()),
+        "underfall" => Some(atlas::underfall()),
         _ => None,
     }
 }
@@ -39,7 +41,7 @@ fn nums(s: &str, n: usize) -> Vec<f32> {
 fn usage(why: &str) -> ! {
     eprintln!(
         "{why}\nusage: eyeview <map> <out.png|ppm> \"ex,ey,ez,tx,ty,tz\" [fov=58] [w=960] \
-         [h=540] [--fighter x,y,z] [--reach m]"
+         [h=540] [--fighter x,y,z] [--reach m] [--pole x,y,z,h,r]"
     );
     std::process::exit(2);
 }
@@ -47,10 +49,12 @@ fn usage(why: &str) -> ! {
 fn main() {
     let mut pos = Vec::new();
     let (mut fighter, mut reach) = (None, None);
+    let mut poles: Vec<Vec<f32>> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--fighter" => fighter = args.next().map(|s| nums(&s, 3)),
+            "--pole" => poles.extend(args.next().map(|s| nums(&s, 5))),
             "--reach" => reach = args.next().map(|s| nums(&s, 1)[0]),
             _ => pos.push(a),
         }
@@ -73,6 +77,10 @@ fn main() {
         p.h = s.parse().unwrap_or(p.h);
     }
     p.fighter = fighter.map(|f| [f[0], f[1], f[2]]);
+    p.poles = poles
+        .iter()
+        .map(|v| [v[0], v[1], v[2], v[3], v[4]])
+        .collect();
     if let Some(r) = reach {
         p.reach = r;
     }

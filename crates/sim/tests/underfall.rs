@@ -1,13 +1,18 @@
-//! **The Underfall's own map** (`sim::underfall`, the engine's stub, and
-//! `sim::atlas::of`): a second atlas beside the valley's, chosen by arena id.
-//! What it promises is that the stub composes and can be stood on and walked
-//! over, and that nothing about the valley moved: every other arena still
-//! asks the valley's atlas.
+//! **The Underfall's own map** (`sim::underfall`, and `sim::atlas::of`): a
+//! second atlas beside the valley's, chosen by arena id. What it promises is
+//! that it composes and can be stood on and walked over, that nothing about
+//! the valley moved (every other arena still asks the valley's atlas), and --
+//! the Lip's play check (`docs/world/lip/balcony.md`) -- that every mover
+//! walks the way down from the Lip's spawn to the lake's shore, and back up
+//! the chimney, and that nobody climbs the face anywhere else.
 
-use sim::arena::{ArenaId, COUNT};
+use sim::arena::{ArenaId, COUNT, Material, Solid};
 use sim::atlas;
+use sim::underfall::layout::{self, FACE, LIP_Y};
 use sim::valley;
 use sim::{Class, Fx, Input, V3, World};
+
+mod pilot;
 
 const CLASSES: [Class; 2] = [Class::Champion, Class::Elementalist];
 
@@ -44,7 +49,10 @@ fn the_stub_composes_as_a_map_of_one_place() {
     let a = atlas::of(ArenaId::UNDERFALL);
     assert_eq!(a.places.len(), 1, "one place");
     assert!(a.doors.is_empty(), "no seams, no doors");
-    assert_eq!(a.solids.len(), ArenaId::UNDERFALL.get().solids.len());
+    assert!(
+        a.solids.len() > ArenaId::UNDERFALL.get().solids.len(),
+        "the Lip's own boxes, and the way down on the map round them"
+    );
     assert!(a.placed(ArenaId::UNDERFALL).is_some());
     assert!(
         a.placed(valley::START).is_none(),
@@ -80,7 +88,7 @@ fn the_valley_is_every_other_places_map() {
 }
 
 #[test]
-fn a_fighter_stands_on_the_stub_and_walks_it() {
+fn a_fighter_starts_on_the_lip_and_walks_it() {
     let mut w = on_underfall();
     assert!(w.valley.on, "on a map");
     assert_eq!(w.map_origin(), V3::ZERO);
@@ -88,27 +96,241 @@ fn a_fighter_stands_on_the_stub_and_walks_it() {
         w.advance([Input::new(0), Input::new(0)]);
     }
     let p = &w.players[0];
-    assert!(p.pos.y.raw().abs() < Fx::ratio(1, 10).raw(), "on the floor");
+    let (x, y, z) = (
+        p.pos.x.to_f32_for_render(),
+        p.pos.y.to_f32_for_render(),
+        p.pos.z.to_f32_for_render(),
+    );
+    assert!((y - LIP_Y as f32).abs() < 0.1, "on the Lip, 120 m up: {y}");
+    assert!(
+        z > 20.0 && z < FACE as f32 && x.abs() < 5.0,
+        "at the rail: {x}, {z}"
+    );
     assert_eq!(w.place_of(0).map(|(id, _)| id), Some(ArenaId::UNDERFALL));
 
-    // Across the floor to the middle, round the boxes.
-    walk(&mut w, (0, 0), false, 600);
-    let at = w.players[0].pos;
-    assert!(
-        at.x.raw().abs() < Fx::ratio(3, 1).raw(),
-        "walked to the middle: {at:?}"
-    );
-    assert!(at.y.raw().abs() < Fx::ratio(1, 10).raw());
-
-    // Up the step and onto the lip, two metres over the floor.
-    walk(&mut w, (5200, 0), true, 900);
+    // Along the rail to the far side and back: level the whole way, and the
+    // walls at the sides and the back hold.
+    walk(&mut w, (11000, 2000), false, 1800);
+    assert!(w.players[0].pos.x.to_f32_for_render() > 105.0);
+    walk(&mut w, (11000, -6000), false, 1200);
     for _ in 0..90 {
         w.advance([Input::new(0), Input::new(0)]);
     }
     let at = w.players[0].pos;
-    assert!(at.x.to_f32_for_render() > 44.0, "on the lip: {at:?}");
     assert!(
-        (at.y.to_f32_for_render() - 2.0).abs() < 0.1,
-        "two metres up: {at:?}"
+        (at.y.to_f32_for_render() - LIP_Y as f32).abs() < 0.1,
+        "still on the Lip: {at:?}"
     );
+    // Straight on at the back wall: it holds.
+    for _ in 0..300 {
+        w.advance([Input::looking_at(Input::W, 0xC000, 0), Input::new(0)]);
+    }
+    let at = w.players[0].pos;
+    assert!(
+        at.z.to_f32_for_render() > -70.0,
+        "the back wall holds: {at:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The play check: every mover walks it
+// ---------------------------------------------------------------------------
+
+/// A ledge's top, as a box to land on.
+fn top(l: &layout::Ledge) -> Solid {
+    layout::boxm(
+        [l.x - l.wide / 2, l.y - 2, l.z - l.deep / 2],
+        [l.x + l.wide / 2, l.y, l.z + l.deep / 2],
+        Material::Sand,
+    )
+}
+
+/// The Lip's top, as a box to leave from.
+fn lip() -> Solid {
+    layout::boxm([-130, LIP_Y - 5, -70], [130, LIP_Y, FACE], Material::Grass)
+}
+
+/// A small stand on the ground at `(x, z)` metres.
+fn on_the_plain(x: i32, z: i32) -> Solid {
+    let a = sim::atlas::underfall();
+    let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
+    let ground = a.relief_at(fx, fz);
+    Solid {
+        min: V3::new(fx.sub(Fx::ONE), ground.sub(Fx::ONE), fz.sub(Fx::ONE)),
+        max: V3::new(fx.add(Fx::ONE), ground, fz.add(Fx::ONE)),
+        material: Material::Grass,
+        shape: sim::arena::Shape::Box,
+    }
+}
+
+/// **The way down, for one class**: off the Lip's rail onto the landing,
+/// down every ledge (a miss names the step), and across the plain to the
+/// lake's near shore.
+fn down(class: Class) -> Result<World, String> {
+    let mut w = World::arrive(
+        [class, class],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let ledges = layout::ledges();
+    let last = *ledges.last().unwrap();
+    let mut route = vec![lip()];
+    route.extend(ledges.iter().map(top));
+    route.push(on_the_plain(last.x, last.z + last.deep / 2 + 6));
+    for (k, pair) in route.windows(2).enumerate() {
+        let (a, b) = (pilot::local(&w, pair[0]), pilot::local(&w, pair[1]));
+        let name = match k {
+            0 => "the Lip to the landing".to_string(),
+            k if k == route.len() - 2 => "the last ledge to the plain".to_string(),
+            k => format!("ledge {} to {}", k - 1, k),
+        };
+        pilot::jump(&mut w, a, b).map_err(|e| format!("step {k} ({name}): {e}"))?;
+    }
+    // The plain, to the lake's near shore: 330 m out, the shallows' edge.
+    walk(&mut w, (0, 32500), false, 3000);
+    let at = w.players[0].pos;
+    if at.z.to_f32_for_render() < 322.0 || at.y.to_f32_for_render() > 3.0 {
+        return Err(format!("walking to the shore: stopped at {at:?}"));
+    }
+    eprintln!("{}: down to {at:?}", class.name());
+    Ok(w)
+}
+
+#[test]
+fn every_mover_walks_the_way_down_to_the_lake() {
+    let mut failed = Vec::new();
+    for class in sim::class::MOVERS {
+        if let Err(e) = down(class) {
+            failed.push(format!("{}: {e}", class.name()));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// **The chimney, climbed by kicking** from face to wall: stood in the slot
+/// at `x`, 2 m from the face; the stick toward the wall just kicked off, and
+/// a press as each is touched. `Ok` once standing on the Lip.
+fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
+    let slot = V3::new(
+        Fx::from_int(x),
+        Fx::from_int(LIP_Y - 9),
+        Fx::from_int(FACE + 2),
+    );
+    {
+        let p = &mut w.players[0];
+        p.pos = slot;
+        p.vel = V3::ZERO;
+        p.grounded = true;
+        p.fall_over = slot.y;
+        p.ledge = sim::state::Ledge::NONE;
+        p.health = p.health.max(1000);
+    }
+    // Which way the stick points: toward the wall to kick off next.
+    let mut dir = 1;
+    let mut last = 0u32;
+    let mut held = 0u32;
+    for f in 0..900u32 {
+        let p = &w.players[0];
+        let y = p.pos.y.to_f32_for_render();
+        let z = p.pos.z.to_f32_for_render();
+        if p.health <= 0 {
+            return Err(format!("died at frame {f}"));
+        }
+        if p.grounded && f > 10 && y > LIP_Y as f32 - 0.5 && z < FACE as f32 {
+            return Ok(());
+        }
+        if y > LIP_Y as f32 - 1.0 {
+            dir = -1;
+        }
+        if y < (LIP_Y - 12) as f32 {
+            return Err(format!("fell to {y:.1} m at {z:.1}"));
+        }
+        let touching = p.wall_since <= 2 && f >= last + wait;
+        let mut bits = Input::W;
+        if held > 0 {
+            bits |= Input::SPACE;
+            held -= 1;
+        } else if touching || (p.grounded && f < 4) {
+            bits |= Input::SPACE;
+            held = hold;
+            last = f;
+            if p.wall_since <= 2 {
+                dir = -dir;
+            }
+        }
+        let aim = sim::math::atan2_turns(Fx::from_int(dir), Fx::ZERO).raw() as u16;
+        w.advance([Input::looking_at(bits, aim, 0), Input::new(0)]);
+    }
+    let p = &w.players[0];
+    Err(format!(
+        "never got up: at {:?}",
+        (p.pos.x, p.pos.y, p.pos.z).0.to_f32_for_render()
+    ))
+}
+
+/// Tried as a person learns it: a few holds and waits.
+fn up(class: Class, x: i32) -> Result<(), String> {
+    let mut last = String::new();
+    for hold in [0, 2, 5, 10] {
+        for wait in [0, 3, 6, 10] {
+            let mut w = World::arrive(
+                [class, class],
+                valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                1,
+            );
+            match kick_up(&mut w, x, hold, wait) {
+                Ok(()) => {
+                    eprintln!("{} up at x {x}: hold {hold} wait {wait}", class.name());
+                    return Ok(());
+                }
+                Err(e) => last = e,
+            }
+        }
+    }
+    Err(last)
+}
+
+#[test]
+fn every_mover_climbs_the_chimney_back_up() {
+    let mid = (layout::CHIMNEY.0 + layout::CHIMNEY.1) / 2;
+    let mut failed = Vec::new();
+    for class in sim::class::MOVERS {
+        if let Err(e) = up(class, mid) {
+            failed.push(format!("{}: {e}", class.name()));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+#[test]
+fn the_face_is_not_climbed_anywhere_else() {
+    // Along the footing under the face, east and west of the chimney: one
+    // wall alone is not a ladder, and nobody jumps nine metres.
+    for class in sim::class::MOVERS {
+        for x in [-90, 60] {
+            assert!(
+                up(class, x).is_err(),
+                "{} climbed the bare face at x = {x}",
+                class.name()
+            );
+            // Nor jumped, from the footing at the foot of it, to the Lip.
+            let mut w = World::arrive(
+                [class, class],
+                valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                1,
+            );
+            let footing = layout::boxm([x - 4, 107, FACE], [x + 4, 111, FACE + 4], Material::Stone);
+            assert!(
+                pilot::jump(&mut w, footing, lip()).is_err(),
+                "{} jumped from the footing at x = {x} to the Lip",
+                class.name()
+            );
+        }
+    }
 }

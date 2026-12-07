@@ -37,6 +37,10 @@ pub struct Params {
     pub reach: f32,
     /// A fighter-sized (1.8 m) pole drawn at this foot point, so scale reads.
     pub fighter: Option<[f32; 3]>,
+    /// **Stand-ins** (a creature the map does not hold): an upright pole at
+    /// a foot point, `[x, y, z, height, radius]`, drawn flat in one colour
+    /// and never mistaken for geometry.
+    pub poles: Vec<[f32; 5]>,
 }
 
 impl Params {
@@ -49,6 +53,7 @@ impl Params {
             h: 540,
             reach: 1500.0,
             fighter: None,
+            poles: Vec::new(),
         }
     }
 }
@@ -378,8 +383,13 @@ fn shade(c: [f32; 3], n: [f32; 3]) -> [f32; 3] {
 /// A ray against the fighter's pole: an upright cylinder 1.8 m tall, fattened
 /// with distance so it is still a few pixels where it is far.
 fn pole_hit(o: [f32; 3], d: [f32; 3], foot: [f32; 3]) -> Option<f32> {
+    pole_hit_of(o, d, foot, 1.8, 0.3)
+}
+
+/// [`pole_hit`] for a pole of any height and radius (a stand-in).
+fn pole_hit_of(o: [f32; 3], d: [f32; 3], foot: [f32; 3], h: f32, radius: f32) -> Option<f32> {
     let dist = dot(sub(foot, o), d).max(1.0);
-    let r = 0.3f32.max(dist * 0.0035);
+    let r = radius.max(dist * 0.0035);
     let (ox, oz) = (o[0] - foot[0], o[2] - foot[2]);
     let a = d[0] * d[0] + d[2] * d[2];
     if a < 1e-9 {
@@ -393,7 +403,7 @@ fn pole_hit(o: [f32; 3], d: [f32; 3], foot: [f32; 3]) -> Option<f32> {
     }
     let t = (-b - disc.sqrt()) / a;
     let y = o[1] + d[1] * t;
-    (t > 0.0 && y >= foot[1] && y <= foot[1] + 1.8 + r).then_some(t)
+    (t > 0.0 && y >= foot[1] && y <= foot[1] + h + r).then_some(t)
 }
 
 /// Draw the map from the eye. Rows are split across the machine's cores.
@@ -405,14 +415,19 @@ pub fn render(atlas: &Atlas, p: &Params) -> Vec<[u8; 3]> {
         .map_or(crate::Sky::over([0.8, 0.88, 0.95]), |pl| {
             skies::of(pl.arena)
         });
+    // A map of no places takes the sky's own palette.
+    let mut palettes: Vec<Palette> = atlas
+        .places
+        .iter()
+        .map(|pl| Palette::under(&skies::of(pl.arena).resolved()))
+        .collect();
+    if palettes.is_empty() {
+        palettes.push(Palette::under(&sky.resolved()));
+    }
     let scene = Scene {
         atlas,
         field: Field::build(atlas),
-        palettes: atlas
-            .places
-            .iter()
-            .map(|pl| Palette::under(&skies::of(pl.arena).resolved()))
-            .collect(),
+        palettes,
         sky,
         void,
         p,
@@ -458,6 +473,21 @@ pub fn render(atlas: &Atlas, p: &Params) -> Vec<[u8; 3]> {
                                     || scene.field.top(q[0], q[2], void).0 > q[1] + 0.01;
                                 if !blocked {
                                     c = [1.0, 0.1, 0.55];
+                                }
+                            }
+                        }
+                        for pole in &p.poles {
+                            let foot = [pole[0], pole[1], pole[2]];
+                            if let Some(t) = pole_hit_of(p.eye, d, foot, pole[3], pole[4]) {
+                                let q = [
+                                    p.eye[0] + d[0] * t,
+                                    p.eye[1] + d[1] * t,
+                                    p.eye[2] + d[2] * t,
+                                ];
+                                let blocked = scene.boxes(p.eye, d, t).is_some()
+                                    || scene.field.top(q[0], q[2], void).0 > q[1] + 0.01;
+                                if !blocked {
+                                    c = [0.95, 0.55, 0.1];
                                 }
                             }
                         }
