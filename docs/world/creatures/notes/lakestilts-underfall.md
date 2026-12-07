@@ -52,3 +52,17 @@ them) would save ~25 us; a cache for land height would save it for every critter
 
 ## Checks
 See the report; tests in `crates/sim/tests/underfall_herd.rs`: rim 1,200 frames, signs, zero allocation, determinism, cost.
+
+## Review (creature lead, 12-07)
+
+- **Fixed:** a death on the Underfall woke you in Hearth. The herd makes `hunting()`
+  true, so an all-down round took the lost-hunt path, and the Underfall has no seam
+  to wake at. The loss handler now stands fighters back up on the cairn there and
+  keeps the herd (`state.rs`, test `a_death_on_the_underfall_stands_you_back_up_there`).
+- **Open, for the engine:** with a herd present `peaceful()` is false on the Underfall,
+  so the cairn full-heal, fast travel to a cairn and the parking of absent fighters
+  are off there. Killing the whole herd counts as a hunt won (`valley.credit`,
+  trophies) and removes it for the session. The fix is a pack that *lives* in a place
+  not counting as a hunt, which is `hunting()` -- shared ground, not mine.
+- The determinism test runs one script twice; it is not a rollback test. The
+  startled allocation run does not assert the herd bolted.

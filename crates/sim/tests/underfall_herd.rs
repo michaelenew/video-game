@@ -313,3 +313,22 @@ fn what_the_herd_costs_on_the_underfall() {
         assert!(with < 2_000_000, "a step costs {with} ns");
     }
 }
+
+/// **A death on the Underfall stands you back up there**: the herd is not a
+/// hunt you lost, so nobody wakes in Hearth and the herd is still on its rim.
+#[test]
+fn a_death_on_the_underfall_stands_you_back_up_there() {
+    let mut w = underfall();
+    w.players[0].health = 0;
+    let mut stood = false;
+    for _ in 0..1200 {
+        w.advance(idle());
+        assert!(underfall::is(w.arena), "woke outside the Underfall");
+        if w.players[0].health > 0 {
+            stood = true;
+            break;
+        }
+    }
+    assert!(stood, "never stood back up");
+    assert!(w.pack.is_some(), "the herd went with the death");
+}
