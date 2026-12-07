@@ -148,3 +148,18 @@ see-through.
 
 Active lead: Look (next: the fall reads as water, the Shelf reads as land
 overhead, the see-through character explained).
+
+## 2026-12-07 13:00 — the legibility step merged (claude/world-picture @ 00ec2be); Look parked
+
+Shelf as a slab with a broken lit rim (`Form::Shelf`), the fall as streaked
+water, far fog from 75 % of reach. Checks green but the known timing test in
+the full suite (versus-check passed). Cost flat on the software renderer.
+
+**Coordinator's read:** better, still no draw. The Shelf is a thin band
+mid-frame with open sky above it, seen edge-on from far off; the cold reader
+said it "sits far off". That is composition before paint: where the Shelf
+stands relative to the spawn. Next: Underfall lead tests, with eye-view
+pictures only, a start or a Shelf placement where the Shelf fills the upper
+frame and is looked up at.
+
+Active lead: Underfall. Look, engine parked; creatures blocked (permission).
