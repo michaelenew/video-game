@@ -61,6 +61,15 @@ pub const NEAR_FAR_PLANE: f32 = 1000.0;
 /// sky of the valley or the versus stages is past it, so none of them changes.
 pub const FAR_ABOVE: f32 = 1200.0;
 
+/// Where a far sky's fog begins, as a share of its reach. It began at 0.75
+/// (nothing nearer than 1.9 km was hazed at all), and the Underfall's far
+/// wall and its lid then read as the same distance as its near ledges
+/// (docs/world/lip/built/r3_*.png): a stranger took a lid 230 m up for a
+/// ceiling. The lid's own colours carry a haze of their own
+/// (`lightwell::haze`), so this is the air between the eye and everything
+/// that is *not* the lid: the far wall, the stems, the far rim.
+pub const FAR_FOG_BEGIN: f32 = 0.18;
+
 /// Whether a reach is a far sky's (see [`FAR_ABOVE`]).
 pub fn far(reach: f32) -> bool {
     reach > FAR_ABOVE
@@ -213,9 +222,9 @@ impl Sky {
     /// **A far sky's begins later** ([`far`]): over kilometres a fixed
     /// fraction hazes everything past the first few hundred metres to one
     /// grey, and the Shelf overhead stops reading as nearer than the wall
-    /// beyond it. Its fog begins three-quarters of the way out.
+    /// beyond it. Its fog begins [`FAR_FOG_BEGIN`] of the way out.
     pub fn fog(&self) -> (f32, f32) {
-        let begin = if far(self.reach) { 0.75 } else { 0.22 };
+        let begin = if far(self.reach) { FAR_FOG_BEGIN } else { 0.22 };
         (self.reach * begin, self.reach)
     }
 
