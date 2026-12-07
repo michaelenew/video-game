@@ -1,6 +1,6 @@
 ---
 status: final page (creature designer), ready to build from; written 2026-12-06
-species: the Lakestilts. Grazers, the Underfall's lake under the great fall; seen from 0:00, at the lake 5:30 to 8:30
+species: the Lakestilts, **one species, id 14** (`species::SpeciesId::LAKESTILTS`), a pack whose two kinds are the adult and the young; the sentinel is the first adult mustered, not a kind. Grazers, the Underfall's lake under the great fall; seen from 0:00, at the lake 5:30 to 8:30
 carries out: decision 0103 (trio 2's waders, cut down to small bodies; the cue that the herd alerts when the lights go dark and the shared heads-up flag from trio 1)
 carries out 0105 (the herd can be startled; a dead sentinel ends the clock; the adults' jab hurts the hunter)
 fixes from the critique: no head past a jump; no full-creature sentinel; defence is three small-body moves, not a full adult's hitbox; the sentinel's rhythm is irregular and cannot be pinned
@@ -13,9 +13,10 @@ adults with young. They look like furniture until a young one is touched, and
 then they are the most dangerous thing at the lake. They are also what tells
 the whole story of the hunt to anyone who watches the heads.
 
-They are **small bodies in the one pack**, not full creatures. An adult and a
-young are two different kinds, and the **sentinel** is an adult with a job,
-not a third kind.
+They are **small bodies in the one pack**, not full creatures, and the pack is
+**one species, id 14**: an adult and a young are its two kinds (the Hornback
+herd's pattern, a pack is a species), not two species with an id each. The
+**sentinel** is an adult with a job, not a third kind.
 
 ## What it is
 
@@ -299,7 +300,7 @@ function); how it is drawn is the Picture lead's.
 
 ## For the developer
 
-- **Kinds.** Wader adult, wader young, **two kinds in the one pack**: `pack::PackDecl` takes a slice of `CritterKind`s, a muster of (kind, how many) and a leader kind, and each body carries its kind index (`critter.rs`, `pack.rs`), so adults and young are two rows of knobs in one pack and no size flag is needed. The leader is the first adult mustered, which is the sentinel. The sentinel is a role
+- **Kinds.** One species, id 14. Wader adult, wader young, **two kinds in the one pack** (`species::lakestilts`, `ADULT` and `YOUNG`; stage 2 is built, see `notes/lakestilts-stage2.md`): `pack::PackDecl` takes a slice of `CritterKind`s, a muster of (kind, how many) and a leader kind, and each body carries its kind index (`critter.rs`, `pack.rs`), so adults and young are two rows of knobs in one pack and no size flag is needed. The leader is the first adult mustered, which is the sentinel. The sentinel is a role
   of an adult, chosen by index.
 - **Moves.** Stamp, Jab, Shove-back; Wade, Drink, Lift (heads up together,
   twenty frames), Call (three flutes), Stampede (a lane and a drift), Mourn; for

@@ -171,6 +171,19 @@ impl Session {
                 cs::ACTIVE => (format!("STRIKING {}", lower(sp.attack(c.act).name)), None),
                 cs::RECOVERY => (format!("recovering {}f (open)", c.timer), None),
                 cs::FLINCH => ("flinch".to_string(), None),
+                // The Lakestilts' life is a mood and a head, not a move: say
+                // both, so a watch logs the first sign, the bolt and the drink.
+                _ if sp.id == sim::species::SpeciesId::LAKESTILTS => {
+                    let mood = w
+                        .pack
+                        .map_or("calm", |p| sim::species::lakestilts::mood(&p).name());
+                    let head = if sim::species::lakestilts::head_is_down(c) {
+                        "down"
+                    } else {
+                        "up"
+                    };
+                    (format!("{mood} head-{head}"), None)
+                }
                 _ => ("prowl".to_string(), None),
             };
             let leader = c.has(sim::critter::flag::LEADER);
