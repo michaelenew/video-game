@@ -209,23 +209,32 @@ fn every_mover_walks_the_way_down_to_the_lake() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// **The chimney, climbed by kicking** from face to wall: stood in the slot
-/// at `x`, 2 m from the face; the stick toward the wall just kicked off, and
+/// **The chimney, climbed by kicking** from face to wall: stood on the
+/// landing and walked to the slot at `x`, 2 m from the face; the stick toward the wall just kicked off, and
 /// a press as each is touched. `Ok` once standing on the Lip.
 fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
-    let slot = V3::new(
-        Fx::from_int(x),
-        Fx::from_int(LIP_Y - 9),
-        Fx::from_int(FACE + 2),
-    );
+    // Stood on the real landing (or the footing along the face), eight
+    // metres off the slot, and walked to it.
+    let side = 8;
     {
         let p = &mut w.players[0];
-        p.pos = slot;
+        p.pos = V3::new(
+            Fx::from_int(x + side),
+            Fx::from_int(LIP_Y - 9),
+            Fx::from_int(FACE + 2),
+        );
         p.vel = V3::ZERO;
         p.grounded = true;
-        p.fall_over = slot.y;
+        p.fall_over = p.pos.y;
         p.ledge = sim::state::Ledge::NONE;
         p.health = p.health.max(1000);
+    }
+    let along = sim::math::atan2_turns(Fx::ZERO, Fx::from_int(-1)).raw() as u16;
+    for _ in 0..120 {
+        if (w.players[0].pos.x.to_f32_for_render() - x as f32).abs() < 0.5 {
+            break;
+        }
+        w.advance([Input::looking_at(Input::W, along, 0), Input::new(0)]);
     }
     // Which way the stick points: toward the wall to kick off next.
     let mut dir = 1;
@@ -306,6 +315,27 @@ fn every_mover_climbs_the_chimney_back_up() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+/// **The control for the test below**: the same harness succeeds three
+/// metres inside the chimney's open end and fails three metres outside it,
+/// where the second wall is not -- so the bare face fails for want of a wall,
+/// and not of a harness. (A world takes no boxes of its own to put a second
+/// wall at x = -90, so the chimney's own edge is the control.)
+#[test]
+fn the_chimney_harness_needs_the_second_wall() {
+    for class in sim::class::MOVERS {
+        assert!(
+            up(class, layout::CHIMNEY.0 + 3).is_ok(),
+            "{} inside",
+            class.name()
+        );
+        assert!(
+            up(class, layout::CHIMNEY.0 - 3).is_err(),
+            "{} outside",
+            class.name()
+        );
+    }
+}
+
 #[test]
 fn the_face_is_not_climbed_anywhere_else() {
     // Along the footing under the face, east and west of the chimney: one
@@ -332,5 +362,91 @@ fn the_face_is_not_climbed_anywhere_else() {
                 class.name()
             );
         }
+    }
+}
+
+/// **The spur does not climb**: from every ledge, and from the apron under
+/// it, no mover jumps (or catches and climbs) to the ledge above -- the
+/// reverse of every step down, the 12 m drop's included. The way back up is
+/// the chimney, and only the chimney.
+#[test]
+fn the_spur_is_not_climbed() {
+    let ledges = layout::ledges();
+    let aprons = layout::aprons(&ledges);
+    let mut climbed = Vec::new();
+    for class in sim::class::MOVERS {
+        for i in 1..ledges.len() {
+            let above = top(&ledges[i - 1]);
+            for (what, from) in [("ledge", top(&ledges[i])), ("apron", aprons[i - 1])] {
+                let mut w = World::arrive(
+                    [class, class],
+                    valley::Journey::default(),
+                    ArenaId::UNDERFALL,
+                    None,
+                    1,
+                );
+                if pilot::jump(&mut w, from, above).is_ok() {
+                    climbed.push(format!("{}: {what} {i} up to {}", class.name(), i - 1));
+                }
+            }
+        }
+    }
+    assert!(climbed.is_empty(), "{}", climbed.join("\n"));
+}
+
+/// Stand fighter one at `(x, y, z)` metres and let them fall for four
+/// seconds; what it cost, and where they came to rest.
+fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
+    let mut w = on_underfall();
+    let p = &mut w.players[0];
+    p.pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    p.fall_over = p.pos.y.sub(sim::tuning::fall_free());
+    p.health = 1000;
+    for _ in 0..240 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    let p = &w.players[0];
+    (1000 - p.health, p.pos)
+}
+
+/// **Falls cost what the comments say**: the nine metres off the rail onto
+/// the landing are free; a missed step onto an apron is 10 m (25 of 1000)
+/// at the usual step and 13 m (100) at the 12 m drop.
+#[test]
+fn falls_cost_what_the_comments_say() {
+    let ledges = layout::ledges();
+    let aprons = layout::aprons(&ledges);
+    // Walked off the rail, as a person does.
+    let mut w = on_underfall();
+    let p = &mut w.players[0];
+    p.pos = V3::new(
+        Fx::from_int(-16),
+        Fx::from_int(LIP_Y),
+        Fx::from_int(FACE - 3),
+    );
+    let aim = sim::math::atan2_turns(Fx::ONE, Fx::ZERO).raw() as u16;
+    for f in 0..300 {
+        let keys = if f < 60 { Input::W } else { 0 };
+        w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
+    }
+    let (cost, at) = (1000 - w.players[0].health, w.players[0].pos);
+    assert!(
+        (at.y.to_f32_for_render() - 111.0).abs() < 0.1,
+        "the landing: {at:?}"
+    );
+    assert_eq!(cost, 0, "the nine metres off the rail cost nothing: {cost}");
+    for (i, apron) in aprons.iter().enumerate() {
+        let (a, b) = (ledges[i], ledges[i + 1]);
+        // Into the gap after a, onto the apron.
+        let (cost, at) = dropped_from(a.x, a.y, a.z + a.deep / 2 + 2);
+        assert!(
+            (at.y.to_f32_for_render() - apron.max.y.to_f32_for_render()).abs() < 0.2,
+            "step {i}: not on its apron: {at:?}"
+        );
+        let drop = a.y - (b.y - 1);
+        let most = 25 * (drop - 9);
+        assert!(cost <= most, "step {i}: a {drop} m miss cost {cost}");
     }
 }

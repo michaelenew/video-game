@@ -7,4 +7,4 @@ The Whorl (Shelf lead's step-off) was sent to the two Stem designers; not answer
 **Was next:** finish reveal and prow from their patches; fresh readers put Q1's two questions to the three picture sets; pick (decision 0004); send the Picture lead the target view.
 **Owed on waking** (coordinator, 15:24): Funnel numbers to the Picture lead; sign-off on an irregular shade (the island stops to drink) vs the 4:00 beat.
 ## Needs from other seats
- engine -- `atlas::of` + `--underfall` (~1 week); creature lead -- the three small fixes sent (hunter vs alert herd, "loud move", the startle bolt's warning); coordinator -- §2d 8:00 row.
+ engine -- `atlas::of` + `--underfall` (~1 week); creature lead -- the three small fixes sent (hunter vs alert herd, "loud move", the startle bolt's warning); coordinator -- §2d 8:00 row; creature lead -- the ledge hunter must be walked against the chimney and the spur when it exists (the Lip's "a creature cannot climb it" is by design, unverified).

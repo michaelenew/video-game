@@ -10,7 +10,7 @@
 //!
 //! - The Lip: a block of the rim, 260 m by 95 m, its top 120 m over the lake
 //!   (its boxes are the place's own table, `super::ARENA`).
-//! - [`ledges`]: the way down, a spur of eighteen ledges that leaves the Lip's
+//! - [`ledges`]: the way down, a spur of twelve ledges that leaves the Lip's
 //!   face and runs out across the slope toward the lake.
 //! - [`land`]: the plain at the foot, the lake (shallows round a deep pool)
 //!   and the mountainside everywhere else.
@@ -58,23 +58,24 @@ pub fn boxm(lo: [i32; 3], hi: [i32; 3], material: Material) -> Solid {
 /// How far a ledge's apron reaches past its sides, and how far under the
 /// ledge below it lies.
 const APRON_OUT: i32 = 6;
-const APRON_UNDER: i32 = 2;
+const APRON_UNDER: i32 = 1;
 const APRON_THICK: i32 = 2;
 
-/// The sideways offset of each of the seventeen ledges after the landing,
+/// Which ledge of the spur is reached by the 12 m drop beside a wall.
+const STEP_WALLED: usize = 6;
+
+/// The sideways offset of each of the eleven ledges after the landing,
 /// from the line `x = 0`: a slalom, so the spur is seen from the rail as a
 /// zigzag. No two neighbours are more than 6 m apart, so their 8 m tops
 /// always overlap by 2 m in `x`.
-const SLALOM: [i32; 17] = [
-    6, 11, 15, 17, 18, 16, 13, 8, 3, -3, -9, -14, -17, -18, -17, -15, -11,
-];
+const SLALOM: [i32; 11] = [6, 11, 15, 17, 18, 16, 13, 8, 3, -3, -9];
 
-/// **The way down**: the landing, then seventeen pillars, a spur of stepping
+/// **The way down**: the landing, then eleven pillars, a spur of stepping
 /// stones leaving the Lip's face and running *outward* across the slope (a
 /// face that fell straight down would hide every ledge under its own edge),
 /// from `y = 111` -- a nine-metre drop off the Lip, free to fall -- to `y = 3`.
 ///
-/// Sized from `docs/world/lip/movers.md`: each step is a 6 m drop and a 4 m
+/// Sized from `docs/world/lip/movers.md`: each step is a 9 m drop (a 6 m rise is climbed by every mover) and a 4 m
 /// gap in `z` (a plain hop for every mover: the full held jump is 4.0 m at
 /// worst), ledges 8 m across, a sideways shift of at most 6 m a step, one
 /// landing 56 x 16 m at the top, and one 12 m drop beside a wall to slide
@@ -96,15 +97,19 @@ pub fn ledges() -> Vec<Ledge> {
     let mut y = 111;
     for (i, &x) in SLALOM.iter().enumerate() {
         let k = i + 1;
-        // A 12 m drop at the ninth, and a wall to slide beside it.
-        y -= if k == 9 { 12 } else { 6 };
+        // A 12 m drop at the sixth, and a wall to slide beside it. Every
+        // other step is 9 m, the most that costs nothing to fall: the
+        // spur is *not climbed* back, because the best jump (Dual mage,
+        // 6.0 m) and a catch (2.3 m) reach 8.3 m, and a 6 m step was
+        // climbed by every mover (`tests/underfall.rs`).
+        y -= if k == STEP_WALLED { 12 } else { 9 };
         out.push(Ledge {
             x,
             y,
             z: z + 8,
             wide: 8,
             deep: 8,
-            walled: k == 9,
+            walled: k == STEP_WALLED,
         });
         z += 12;
     }
@@ -112,11 +117,12 @@ pub fn ledges() -> Vec<Ledge> {
 }
 
 /// **The catch aprons**: under the gap between each ledge and the next, a
-/// slab wider than both, its top two metres under the lower ledge's -- so a
-/// missed step (into the gap, or off a side) lands on stone, a drop of eight
-/// metres at the usual step, and not on the plain a hundred metres down
-/// (fall damage is free to 9 m and deadly at 49).
-fn aprons(l: &[Ledge]) -> Vec<Solid> {
+/// slab wider than both, its top a metre under the lower ledge's -- so a
+/// missed step (into the gap, or off a side) lands on stone, a drop of ten
+/// metres at the usual step (25 damage of 1000) and 13 at the 12 m drop (100),
+/// not on the plain a hundred metres down (fall damage is free to 9 m, 25 a
+/// metre after, deadly at 49). Asserted by `falls_cost_what_the_comments_say`.
+pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
     l.windows(2)
         .map(|w| {
             let (a, b) = (w[0], w[1]);
@@ -148,11 +154,11 @@ pub const CHIMNEY_GAP: i32 = 4;
 /// ledge reaches the Lip, and one face alone is never wall-jumped (the same
 /// wall needs a metre of drop between kicks, `wall_jump_drop`). The chimney is
 /// two faces 4 m apart, which are climbed kick by kick -- by a player, who
-/// wall-jumps. A creature has no wall jump and no jump over 3 m, and the
-/// ledges are 4 m apart across a void, so none comes down the spur to the
-/// landing, and none can climb the chimney from it.
+/// wall-jumps. A creature has no wall jump and the ledges are 4 m apart
+/// across a void, so by design none comes down the spur to the landing or
+/// climbs the chimney -- unverified until the ledge hunter exists.
 fn walls(l: &[Ledge]) -> Vec<Solid> {
-    let (before, after) = (l[8], l[9]);
+    let (before, after) = (l[STEP_WALLED - 1], l[STEP_WALLED]);
     let east = before.x.max(after.x) + 4;
     let mut out = vec![
         // The chimney: this wall and the face are 4 m apart, 12 m broad, and
