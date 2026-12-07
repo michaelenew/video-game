@@ -135,39 +135,64 @@ fn shaft(patch: Patch, floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) 
     let mut sheet = Sheet::default();
     let mid = |a: [f32; 2]| (a[0] + a[1]) * 0.5;
     let (cx, cz) = (mid(patch.x), mid(patch.z));
-    for (shell, share) in [1.0f32].into_iter().enumerate() {
-        let (hx, hz) = (
-            (patch.x[1] - patch.x[0]) * 0.5 * share,
-            (patch.z[1] - patch.z[0]) * 0.5 * share,
-        );
-        let low = |sx: f32, sz: f32| Vec3::new(cx + sx * hx, floor, cz + sz * hz);
-        let high = |sx: f32, sz: f32| {
-            Vec3::new(
-                cx + slide[0] + sx * hx,
-                floor + height,
-                cz + slide[1] + sz * hz,
-            )
-        };
-        let gain = SHAFT_GAIN * (1.0 - 0.3 * shell as f32);
-        // Four faces: for each, its low edge and its high edge.
-        let faces = [
-            ((-1.0, -1.0), (1.0, -1.0)),
-            ((1.0, -1.0), (1.0, 1.0)),
-            ((1.0, 1.0), (-1.0, 1.0)),
-            ((-1.0, 1.0), (-1.0, -1.0)),
-        ];
-        for (a, b) in faces {
-            let corners = [low(a.0, a.1), low(b.0, b.1), high(b.0, b.1), high(a.0, a.1)];
-            sheet.grid(corners, Vec3::Y, (4, 6), rgb, &|u, v| {
-                // Soft at the corners, thickest near the floor, gone at the
-                // roof.
-                let side = (u.min(1.0 - u) * 4.0).clamp(0.0, 1.0);
-                gain * side * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v))
-            });
-        }
+    let (hx, hz) = (
+        (patch.x[1] - patch.x[0]) * 0.5,
+        (patch.z[1] - patch.z[0]) * 0.5,
+    );
+    let low = |sx: f32, sz: f32| Vec3::new(cx + sx * hx, floor, cz + sz * hz);
+    let high = |sx: f32, sz: f32| {
+        Vec3::new(
+            cx + slide[0] + sx * hx,
+            floor + height,
+            cz + slide[1] + sz * hz,
+        )
+    };
+    let gain = SHAFT_GAIN;
+    // Four faces: for each, its low edge and its high edge.
+    let faces = [
+        ((-1.0, -1.0), (1.0, -1.0)),
+        ((1.0, -1.0), (1.0, 1.0)),
+        ((1.0, 1.0), (-1.0, 1.0)),
+        ((-1.0, 1.0), (-1.0, -1.0)),
+    ];
+    for (a, b) in faces {
+        let corners = [low(a.0, a.1), low(b.0, b.1), high(b.0, b.1), high(a.0, a.1)];
+        sheet.grid(corners, Vec3::Y, (4, 6), rgb, &|u, v| {
+            // Soft at the corners, thickest near the floor, gone at the
+            // roof.
+            let side = (u.min(1.0 - u) * 4.0).clamp(0.0, 1.0);
+            gain * side * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v))
+        });
     }
     sheet.build()
 }
+
+/// Where the clouds are, in map metres, and how big: 25 to 45 degrees up
+/// from the Lip's spawn, so the rent shows them above the far rim. Hundreds
+/// of metres across -- that is what says how far off the sky is.
+const CLOUDS: [(Vec3, Vec3); 6] = [
+    (
+        Vec3::new(-120.0, 520.0, 760.0),
+        Vec3::new(300.0, 90.0, 170.0),
+    ),
+    (
+        Vec3::new(140.0, 640.0, 1000.0),
+        Vec3::new(380.0, 100.0, 200.0),
+    ),
+    (Vec3::new(60.0, 430.0, 640.0), Vec3::new(200.0, 60.0, 120.0)),
+    (
+        Vec3::new(-260.0, 760.0, 1250.0),
+        Vec3::new(440.0, 110.0, 220.0),
+    ),
+    (
+        Vec3::new(-40.0, 900.0, 900.0),
+        Vec3::new(340.0, 90.0, 180.0),
+    ),
+    (
+        Vec3::new(260.0, 560.0, 1500.0),
+        Vec3::new(420.0, 100.0, 220.0),
+    ),
+];
 
 /// What lights the water and the air: the sun's direction, and the rent and
 /// lid it comes through, from the simulation's layout. `centre` is where the
@@ -231,6 +256,34 @@ pub fn spawn(
         SHELF_UNDER as f32 - floor,
         palette.shaft(),
     ));
+    // **Sky to look up at**: a few clouds high over the far side of the lid,
+    // where the rent shows sky 25 to 45 degrees up from the Lip. Lit, and
+    // not shadow casters.
+    let horizon = look::skies::of(sim::arena::ArenaId::UNDERFALL)
+        .resolved()
+        .horizon;
+    let white = palette.cloud(horizon);
+    let cloud = materials.standard.add(StandardMaterial {
+        base_color: Color::srgb(white[0], white[1], white[2]),
+        emissive: LinearRgba::rgb(white[0] * 0.6, white[1] * 0.6, white[2] * 0.6),
+        perceptual_roughness: 1.0,
+        reflectance: 0.0,
+        ..default()
+    });
+    let cloud_mesh = meshes.add(crate::fx::cloud());
+    for (at, size) in CLOUDS {
+        commands.spawn((
+            Mesh3d(cloud_mesh.clone()),
+            MeshMaterial3d(cloud.clone()),
+            Transform {
+                translation: at - centre,
+                scale: size,
+                ..default()
+            },
+            bevy::pbr::NotShadowCaster,
+            ChildOf(parent),
+        ));
+    }
     for (mesh, light) in [(ground, pool_light), (air, shaft_light)] {
         commands.spawn((
             Mesh3d(mesh),

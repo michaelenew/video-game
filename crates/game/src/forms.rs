@@ -85,6 +85,18 @@ impl Kit {
         }
     }
 
+    /// One flat polygon wound to face `out` but **lit as if it faced
+    /// `normal`**: the underside of the Underfall's lid, which the basin
+    /// lights from below (bounce off the meadow) and a downward normal would
+    /// leave to the ambient alone.
+    pub fn poly_lit(&mut self, pts: &[Vec3], out: Vec3, normal: Vec3, rgb: [f32; 3]) {
+        let from = self.p.len();
+        self.poly(pts, out, rgb);
+        for n in &mut self.n[from..] {
+            *n = normal.normalize().to_array();
+        }
+    }
+
     /// One polygon shaded smoothly: a normal and a colour at each corner,
     /// wound to face the first corner's normal. Stone that should read as
     /// worn, not cut: the Sleeper's arch.
@@ -314,6 +326,17 @@ impl Kit {
             c[0] *= k;
             c[1] *= k;
             c[2] *= k;
+        }
+    }
+
+    /// **Tilt every normal added since `from` toward the sky** by `by`: what
+    /// hangs under a lid is lit from below by the basin, and takes the light
+    /// a top does.
+    pub fn lift_normals(&mut self, from: usize, by: f32) {
+        for n in &mut self.n[from..] {
+            *n = (Vec3::from(*n) + Vec3::Y * by)
+                .normalize_or(Vec3::Y)
+                .to_array();
         }
     }
 
@@ -1837,12 +1860,7 @@ fn crown(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
         } else {
             0.82 + 0.36 * hash01(seed, (j * 17 + k % segs) as u32, 61)
         };
-        let shade = 0.66 + 0.34 * (0.5 + 0.5 * n.y);
-        (
-            at + n * radii * r,
-            n,
-            ceil1([rgb[0] * shade, rgb[1] * shade, rgb[2] * shade]),
-        )
+        (at + n * radii * r, n, look::growth::crown_shade(rgb, n.y))
     };
     for j in 0..rings {
         for k in 0..segs {
@@ -1873,7 +1891,7 @@ fn grown_tree(
     leaf: [f32; 3],
 ) {
     let r0 = (h * 0.032).max(0.5);
-    let bark = vary(bark, hash01(seed, 1, 62), 0.15);
+    let bark = vary(bark, hash01(seed, 1, 62), look::growth::SPREAD_BARK);
     let at = |f: f32| base + lean * f * f + Vec3::Y * h * f;
     if conifer {
         let trunk_top = at(0.9);
@@ -1881,7 +1899,7 @@ fn grown_tree(
         for k in 0..5u32 {
             let f = 0.2 + 0.15 * k as f32;
             let r = h * 0.2 * (1.0 - 0.17 * k as f32);
-            let col = vary(leaf, hash01(seed, k, 63), 0.14);
+            let col = vary(leaf, hash01(seed, k, 63), look::growth::SPREAD_NEEDLE);
             kit.tube(
                 at(f),
                 at(f + 0.3),
@@ -1889,7 +1907,7 @@ fn grown_tree(
                 h * 0.012,
                 8,
                 ceil1(col),
-                Some(ceil1(col.map(|v| v * 0.7))),
+                Some(look::growth::tier_floor(ceil1(col))),
             );
         }
     } else {
@@ -1901,7 +1919,7 @@ fn grown_tree(
             let end = c + Vec3::new(a.cos(), 0.1, a.sin()) * h * 0.2;
             kit.tube(at(0.45), end, r0 * 0.5, r0 * 0.15, 5, bark, None);
         }
-        for k in 0..6u32 {
+        for k in 0..8u32 {
             let a = hash01(seed, k, 65) * std::f32::consts::TAU;
             let reach = h * 0.17 * (0.4 + hash01(seed, k, 66));
             let off = Vec3::new(
@@ -1909,8 +1927,8 @@ fn grown_tree(
                 (hash01(seed, k, 67) - 0.35) * h * 0.14,
                 a.sin() * reach,
             );
-            let rad = h * (0.15 + 0.1 * hash01(seed, k, 68));
-            let col = vary(leaf, hash01(seed, k, 69), 0.16);
+            let rad = h * (0.17 + 0.1 * hash01(seed, k, 68));
+            let col = vary(leaf, hash01(seed, k, 69), look::growth::SPREAD_LEAF);
             crown(
                 kit,
                 c + off,
@@ -2022,7 +2040,14 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
         } else {
             (u.abs() - rent[1]).max(0.0)
         };
-        1.0 - (along.hypot(w) / 80.0).clamp(0.0, 1.0)
+        let rent_k = 1.0 - (along.hypot(w) / 220.0).clamp(0.0, 1.0);
+        // The front edge over the Lip is open air too.
+        let front_k = if front {
+            1.0 - ((depth - w) / 220.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        rent_k.max(front_k)
     };
     let mouths: Vec<f32> = if piece == Piece::Beyond {
         MOUTHS
@@ -2037,6 +2062,28 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
     let turf = p.of(Material::Grass);
     let turf_lip = p.rent_turf();
 
+    // ---- Distance --------------------------------------------------------
+    // Aerial perspective, laid into the colours from the Lip's spawn: the far
+    // rim and its trees are paler and bluer than the near edge.
+    use sim::underfall::layout::{
+        RENT, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER,
+    };
+    let mid = |a: i32, b: i32| (a + b) as f32 * 0.5;
+    let centre = Vec3::new(
+        match piece {
+            Piece::Left => mid(-SHELF_HALF, RENT.0[0]),
+            Piece::Right => mid(RENT.0[1], SHELF_HALF),
+            _ => 0.0,
+        },
+        mid(SHELF_UNDER, SHELF_TOP),
+        match piece {
+            Piece::Strip => mid(SHELF_EDGE_Z, RENT.1[0]),
+            Piece::Beyond => mid(RENT.1[1], SHELF_END_Z),
+            _ => mid(RENT.1[0], RENT.1[1]),
+        },
+    );
+    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
+    let eye = Vec3::from(look::lightwell::EYE);
     // ---- The underside ------------------------------------------------
     let rows = match piece {
         Piece::Strip => 4usize,
@@ -2073,12 +2120,18 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
             let col = vary(
                 p.rent_bounce(near(um, wm)),
                 hash01(s, (i * 31 + k) as u32, 13),
-                0.28,
+                0.22,
             );
-            kit.poly(&quad, -Vec3::Y, ceil1(col));
+            // Far parts of it take the horizon's colour, dimmed: what is lit
+            // from below is not lit by the sky.
+            let far = look::lightwell::haze((centre + mid - eye).length());
+            let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
+            // Lit from below by the meadow: it takes the light a top does.
+            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
         }
     }
 
+    let under_end = kit.len();
     // ---- The edges ----------------------------------------------------
     // One edge: `base(u)` is where its top stands in `w`, `dir` which way
     // is back into the land (+1 from the rent, -1 from the front), `gate`
@@ -2128,11 +2181,11 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
                 // bands that differ from each other, rather than a tile each.
                 let band = vnoise(s, um / 26.0, j as f32 * 3.7, 90 + salt);
                 let col = match j {
-                    0 => vary(turf_lip, k, 0.08),
-                    1 => vary(p.rent_strata(0.0), band, 0.16),
+                    0 => vary(turf_lip, k, look::growth::SPREAD_TURF),
+                    1 => vary(p.rent_strata(0.0), band, look::growth::SPREAD_SOIL),
                     _ => {
-                        let depth = [0.0, 0.0, 0.35, 0.6, 0.85][j];
-                        vary(p.rent_strata(depth), band, 0.18)
+                        let depth = look::growth::STRATA_DEPTH[j];
+                        vary(p.rent_strata(depth), band, look::growth::SPREAD_STRATA)
                     }
                 };
                 kit.poly(&quad, out, ceil1(col));
@@ -2175,23 +2228,24 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
 
     // ---- What grows ----------------------------------------------------
     let bark = p.rent_bark();
-    let broad = p.grown_leaves(Kind::Elder);
-    let needle = p.grown_leaves(Kind::Sentinel);
+    let broad = p.canopy(Kind::Elder);
+    let needle = p.canopy(Kind::Sentinel);
     let green = p.canopy(Kind::Elder);
+    let root = look::growth::root(p.soil());
     let mut u = rent[0] + 6.0;
     let mut d = 0u32;
     // Trees: a rank on the rim, some leaning out over the rent against the
     // sky, and a second rank behind it, taller.
     while u < rent[1] - 6.0 {
         let k = |salt: u32| hash01(s, d, 100 + salt);
-        let gap = 6.0 + 15.0 * k(0);
+        let gap = 4.0 + 9.0 * k(0);
         let in_mouth = mouth(u) > 0.0
             || MOUTHS
                 .iter()
                 .any(|m| piece == Piece::Beyond && u > m[0] - 12.0 && u < m[1] + 12.0);
         if !in_mouth {
             let back = pull(u) + 4.0 + 14.0 * k(1);
-            let height = 30.0 + 34.0 * k(2);
+            let height = 40.0 + 50.0 * k(2);
             let over = if back < 14.0 { 0.2 + 0.35 * k(3) } else { 0.05 };
             let tree = |kit: &mut Kit, u: f32, w: f32, height: f32, over: f32, salt: u32| {
                 grown_tree(
@@ -2235,44 +2289,130 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
                     vary(green, k(13), 0.2),
                 );
             }
-            // A vine over the lip, and a root hanging from the edge.
-            if k(14) < 0.85 {
-                let len = 10.0 + 34.0 * k(15);
+            // A vine over the lip, ending in a tuft of leaves.
+            if k(14) < 0.4 {
+                let len = 10.0 + 26.0 * k(15);
                 let a = at(u, rim - 2.2, h - 3.0);
-                kit_hang(growth, a, len, 0.22, vary(green, k(16), 0.25), 4);
+                let leaf = vary(green, k(16), look::growth::SPREAD_LEAF);
+                kit_hang(growth, a, len, 0.3, leaf, 4);
+                crown(
+                    growth,
+                    a - Vec3::Y * len,
+                    Vec3::new(1.6, 2.6, 1.6),
+                    s ^ d ^ 9,
+                    leaf,
+                );
             }
         }
-        if k(17) < 0.8 {
-            let rootw = inner(u) + 1.0 + 5.0 * k(18);
+        // A mass of roots out of the ceiling by the edge: thick where it
+        // leaves the earth, branching as it hangs.
+        if k(17) < 0.35 {
+            let rootw = inner(u) + 1.0 + 24.0 * k(18) * k(18);
             let y = -h + lift(u, rootw) + 0.5;
-            kit_hang(
+            root_mass(
                 growth,
                 at(u, rootw, y),
-                10.0 + 40.0 * k(19),
-                0.35 + 0.6 * k(20),
-                vary(bark, k(21), 0.2),
-                4,
+                14.0 + 34.0 * k(19),
+                1.4 + 1.8 * k(20),
+                vary(root, k(21), look::growth::SPREAD_BARK),
+                s ^ d.wrapping_mul(131),
             );
         }
-        if k(22) < 0.08 {
-            // A lump of rock let down out of the ceiling by the edge.
-            let rootw = inner(u) + 3.0 + 8.0 * k(23);
-            let y = -h + lift(u, rootw) + 1.5;
-            let r = 2.5 + 4.0 * k(24);
-            let a = at(u, rootw, y);
-            let col = vary(p.rent_bounce(0.7), k(25), 0.25);
-            growth.tube(
-                a,
-                a - Vec3::Y * (6.0 + 14.0 * k(26)),
-                r,
-                r * 0.35,
-                7,
-                ceil1(col),
-                Some(ceil1(col)),
+        // A lump of turf let down by the edge, grass at its root.
+        if k(22) < 0.2 {
+            let rootw = inner(u) + 2.0 + 14.0 * k(23);
+            let y = -h + lift(u, rootw) + 2.0;
+            turf_lump(
+                growth,
+                at(u, rootw, y),
+                3.0 + 4.0 * k(24),
+                7.0 + 14.0 * k(26),
+                (root, green),
+                s ^ d.wrapping_mul(71),
             );
         }
         u += gap;
         d += 1;
+    }
+
+    let horizon = look::tint::linear(horizon);
+    growth.lift_normals(0, 0.4);
+    for (k, from) in [(&mut *kit, under_end), (growth, 0)] {
+        k.recolour(from, |at, _, c| {
+            let d = (centre + at - eye).length();
+            let a = look::lightwell::haze(d);
+            let mix = |v: f32, h: f32| v + (h - v) * a;
+            [
+                mix(c[0], horizon[0]),
+                mix(c[1], horizon[1]),
+                mix(c[2], horizon[2]),
+                c[3],
+            ]
+        });
+    }
+}
+
+/// **A mass of roots** hanging from `from`: a thick trunk of root that
+/// leaves the earth and tapers, three branches off it, a rootlet or two off
+/// each, none of them straight.
+fn root_mass(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
+    let sway =
+        |k: u32, by: f32| Vec3::new(hash01(seed, k, 81) - 0.5, 0.0, hash01(seed, k, 82) - 0.5) * by;
+    let mid = from - Vec3::Y * len * 0.45 + sway(0, len * 0.12);
+    let tip = mid - Vec3::Y * len * 0.55 + sway(1, len * 0.12);
+    kit.tube(from, mid, r, r * 0.6, 6, ceil1(rgb), None);
+    kit.tube(mid, tip, r * 0.6, r * 0.1, 5, ceil1(rgb), Some(ceil1(rgb)));
+    for b in 0..3u32 {
+        let t = 0.2 + 0.25 * b as f32;
+        let start = from.lerp(mid, t);
+        let end =
+            start - Vec3::Y * len * (0.3 + 0.25 * hash01(seed, b, 83)) + sway(b + 2, len * 0.35);
+        kit.tube(
+            start,
+            end,
+            r * 0.42,
+            r * 0.07,
+            4,
+            ceil1(rgb),
+            Some(ceil1(rgb)),
+        );
+        for j in 0..2u32 {
+            let from2 = start.lerp(end, 0.5 + 0.2 * j as f32);
+            let to2 = from2 - Vec3::Y * len * 0.2 + sway(b * 2 + j + 7, len * 0.2);
+            kit.tube(from2, to2, r * 0.25, r * 0.06, 4, ceil1(rgb), None);
+        }
+    }
+}
+
+/// **A hanging lump of turf**: earth let down out of the ceiling, tapering,
+/// with a ring of grass round the root where it leaves the lid.
+fn turf_lump(
+    kit: &mut Kit,
+    from: Vec3,
+    r: f32,
+    len: f32,
+    (earth, grass): ([f32; 3], [f32; 3]),
+    seed: u32,
+) {
+    kit.tube(
+        from,
+        from - Vec3::Y * len,
+        r,
+        r * 0.3,
+        7,
+        ceil1(earth),
+        Some(ceil1(earth)),
+    );
+    for k in 0..4u32 {
+        let a = hash01(seed, k, 84) * std::f32::consts::TAU;
+        let at = from + Vec3::new(a.cos(), 0.0, a.sin()) * r * 0.9 - Vec3::Y * r * 0.3;
+        crown(
+            kit,
+            at,
+            Vec3::new(r * 0.8, r * 0.6, r * 0.8),
+            seed ^ k,
+            vary(grass, hash01(seed, k, 85), look::growth::SPREAD_LEAF),
+        );
     }
 }
 

@@ -19,6 +19,7 @@
 
 pub mod edge;
 pub mod eyeview;
+pub mod growth;
 pub mod hide;
 pub mod lightwell;
 pub mod palette;

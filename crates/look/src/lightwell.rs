@@ -22,6 +22,23 @@ pub const SHAFT_GAIN: f32 = 0.3;
 /// has no edge to stand on.
 pub const FEATHER: f32 = 30.0;
 
+/// Where the Underfall's first frame is seen from: the Lip's spawn, in map
+/// metres. The haze on the lid is worked out from here.
+pub const EYE: [f32; 3] = [-3.0, 127.5, 17.0];
+/// How thick the air over the basin is, per metre: a thing 450 m off is
+/// three-tenths of the way to the horizon's colour, one 1 km off over half.
+pub const HAZE_PER_M: f32 = 0.0008;
+
+/// **How much of the horizon's colour a thing `distance` metres off has
+/// taken on**, 0..0.85: aerial perspective, which says how far off the lid
+/// is. The flat fog of a far sky begins three-quarters of the way out, so
+/// it never reaches the lid; this is laid into the lid's own colours from
+/// the spawn's eye (`EYE`), which is the one place it is meant to be seen
+/// from.
+pub fn haze(distance: f32) -> f32 {
+    (1.0 - (-distance.max(0.0) * HAZE_PER_M).exp()).min(0.85)
+}
+
 /// A rectangle on the floor: `x` and `z` ranges, in metres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Patch {
@@ -103,6 +120,13 @@ pub fn margin(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn haze_thickens_with_distance_and_stops_short_of_the_horizon() {
+        assert_eq!(haze(0.0), 0.0);
+        assert!(haze(150.0) < haze(450.0) && haze(450.0) < haze(1500.0));
+        assert!(haze(1.0e6) <= 0.85);
+    }
 
     #[test]
     fn a_sun_overhead_lights_the_rent_straight_down_less_the_thickness() {

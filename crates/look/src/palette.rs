@@ -673,20 +673,34 @@ impl Palette {
         c.map(|v| v.clamp(0.0, 1.0))
     }
 
-    /// **The Shelf's underside near a rent**: the dark cold ceiling, lifted
-    /// to earth that can be read, with the lit lake's warm bounce on it, so
-    /// the ground round a hole in the lid is lit from below as well as from
-    /// nowhere. `k` in 0..1 is how near the rent: 1 at its edge.
+    /// **The Shelf's underside**: earth that the lit basin lights from
+    /// below -- warm and light at an open edge (`k` 1), darker and colder
+    /// deep in under the lid (`k` 0), never black. `game::forms` gives its
+    /// faces the normal that takes the key light, because bounce off the
+    /// meadow is what this stands for.
     pub fn rent_bounce(&self, k: f32) -> [f32; 3] {
         let k = k.clamp(0.0, 1.0);
-        let ceiling = Lch::of(tint::mix(self.overhang(), self.soil(), 0.6));
+        let earth = Lch::of(tint::mix(self.overhang(), self.soil(), 0.7));
         let lifted = Lch {
-            l: ceiling.l.max(0.3) + 0.2 * k,
-            ..ceiling
+            l: 0.05 + 0.1 * k,
+            c: earth.c * (0.8 + 0.4 * k),
+            ..earth
         }
         .rgb();
         let warm = tint::mix(self.lit_water(), self.soil(), 0.5);
-        tint::mix(lifted, warm, 0.35 * k).map(|v| v.clamp(0.0, 1.0))
+        tint::mix(lifted, warm, 0.55 * k).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Haze**: a colour taken `amount` of the way to the sky's horizon
+    /// (`look::lightwell::haze`), as far things are. Never above 1.
+    pub fn hazed(&self, rgb: [f32; 3], horizon: [f32; 3], amount: f32) -> [f32; 3] {
+        tint::mix(rgb, horizon, amount.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A cloud** in the sky seen through the rent: white, with the horizon
+    /// in it. Never above 1.
+    pub fn cloud(&self, horizon: [f32; 3]) -> [f32; 3] {
+        tint::mix([1.0, 1.0, 1.0], horizon, 0.18).map(|v| v.clamp(0.0, 1.0))
     }
 
     /// **The face of a rent**, soil at the top (`depth` 0) down to the rock
