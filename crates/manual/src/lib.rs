@@ -1010,6 +1010,10 @@ pub const SECTIONS: &[Section] = &[
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
             ),
             e(
+                "./scripts/versus-check.sh",
+                "Build versus and run exactly the tests that pin it bit for bit: class kits, combat, versus stages, determinism, the budgets and the sizes. One PASS or FAIL line; the first thing run on every merge of world work.",
+            ),
+            e(
                 "./scripts/setup-tools.sh web|shot|browser|all",
                 "Install, once, the tools a fresh machine lacks: wasm-bindgen for the web build, Xvfb and a software GPU for screenshots, Playwright for the smoke test. The one place those steps are written; start it in the background.",
             ),

@@ -1,0 +1,13 @@
+diff --git a/crates/sim/src/species/mod.rs b/crates/sim/src/species/mod.rs
+index 077c9cc..b14a906 100644
+--- a/crates/sim/src/species/mod.rs
++++ b/crates/sim/src/species/mod.rs
+@@ -127,7 +127,7 @@ impl SpeciesId {
+ }
+ 
+ /// How many ids there are, registered or not.
+-pub const COUNT: usize = 14;
++pub const COUNT: usize = 17;
+ 
+ /// The species registered under an id, if one is.
+ pub const fn lookup(id: SpeciesId) -> Option<&'static Species> {

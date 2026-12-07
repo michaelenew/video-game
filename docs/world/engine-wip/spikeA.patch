@@ -1,0 +1,1499 @@
+diff --git a/crates/net/tests/meadow_spike.rs b/crates/net/tests/meadow_spike.rs
+new file mode 100644
+index 0000000..bf4bdb2
+--- /dev/null
++++ b/crates/net/tests/meadow_spike.rs
+@@ -0,0 +1,758 @@
++//! SPIKE (design A, the Meadow): two and three real GGRS peers in one process
++//! over an in-memory socket with random latency and loss, each running a
++//! `sim::meadow::Meadow` that sits OUTSIDE the World, is stepped only on
++//! confirmed frames, and feeds the world reports `LAG` frames later.
++//!
++//! Run in release: `cargo test --release -p net --test meadow_spike -- --nocapture --test-threads=1`
++
++use ggrs::{
++    DesyncDetection, GgrsError, GgrsEvent, GgrsRequest, InputStatus, Message, NonBlockingSocket,
++    P2PSession, PlayerType, SessionBuilder, SessionState,
++};
++use net::{NetInput, Peer, SessionConfig};
++use sim::input::Travel;
++use sim::meadow::{LAG, Meadow};
++use sim::state::MAX_PLAYERS;
++use sim::{Class, Input, World};
++use std::collections::VecDeque;
++use std::sync::{Arc, Mutex};
++use std::time::Duration;
++
++const ANIMALS: usize = 64;
++
++fn xorshift(s: &mut u64) -> u64 {
++    *s ^= *s << 13;
++    *s ^= *s >> 7;
++    *s ^= *s << 17;
++    *s
++}
++
++// ---------------------------------------------------------------------------
++// An in-memory socket: latency in ticks, jitter (no reordering), loss
++// ---------------------------------------------------------------------------
++
++struct Hub {
++    now: u64,
++    /// per destination: (deliver_at, from, message)
++    q: Vec<VecDeque<(u64, u8, Message)>>,
++    /// last delivery time per (from, to), so a link never reorders.
++    last: Vec<Vec<u64>>,
++    rng: u64,
++    lat_max: u64,
++    loss_per_mille: u64,
++    sent: u64,
++}
++
++impl Hub {
++    fn new(seed: u64, lat_max: u64, loss_per_mille: u64) -> Arc<Mutex<Hub>> {
++        Arc::new(Mutex::new(Hub {
++            now: 0,
++            q: (0..4).map(|_| VecDeque::new()).collect(),
++            last: vec![vec![0; 4]; 4],
++            rng: seed | 1,
++            lat_max,
++            loss_per_mille,
++            sent: 0,
++        }))
++    }
++}
++
++struct Sock {
++    me: u8,
++    hub: Arc<Mutex<Hub>>,
++}
++
++impl NonBlockingSocket<Peer> for Sock {
++    fn send_to(&mut self, msg: &Message, addr: &Peer) {
++        let Peer::Line(to) = *addr;
++        let mut h = self.hub.lock().unwrap();
++        h.sent += 1;
++        if xorshift(&mut h.rng) % 1000 < h.loss_per_mille {
++            return;
++        }
++        let lat = if h.lat_max == 0 {
++            0
++        } else {
++            xorshift(&mut h.rng) % (h.lat_max + 1)
++        };
++        let at = (h.now + lat).max(h.last[self.me as usize][to as usize]);
++        h.last[self.me as usize][to as usize] = at;
++        h.q[to as usize].push_back((at, self.me, msg.clone()));
++    }
++
++    fn receive_all_messages(&mut self) -> Vec<(Peer, Message)> {
++        let mut h = self.hub.lock().unwrap();
++        let now = h.now;
++        let me = self.me as usize;
++        let mut out = Vec::new();
++        let mut keep = VecDeque::new();
++        while let Some((at, from, m)) = h.q[me].pop_front() {
++            if at <= now {
++                out.push((Peer::Line(from), m));
++            } else {
++                keep.push_back((at, from, m));
++            }
++        }
++        h.q[me] = keep;
++        out
++    }
++}
++
++// ---------------------------------------------------------------------------
++// One peer: a GGRS session, a world, a Meadow, the tapes
++// ---------------------------------------------------------------------------
++
++const FRAMES_KEPT: usize = 128;
++
++#[derive(Clone, Copy, Default)]
++struct Counters {
++    rollbacks: u32,
++    /// advances (incl. re-advances) that were fed a non-empty report
++    fed: u32,
++    /// ...of which in a batch that began with a Load (a re-feed)
++    refed: u32,
++    /// rollbacks whose re-simulated window contained a due report
++    rollbacks_over_due: u32,
++    /// ...a due report that promoted or demoted something (a want set/clear)
++    rollbacks_over_want: u32,
++    /// fed while the confirmed lag was 11 or 12 frames
++    fed_at_tight: u32,
++    gate_stalls: u32,
++    prediction_stalls: u32,
++    max_lag: i32,
++    promotes: u32,
++    acks: u32,
++}
++
++struct P {
++    id: u8,
++    sess: Option<P2PSession<SessionConfig>>,
++    world: World,
++    meadow: Meadow,
++    /// world frame = base + GGRS frame
++    base: u32,
++    ring: Vec<Option<World>>,
++    sums: Vec<Option<u64>>,
++    log: Vec<[Input; MAX_PLAYERS]>,
++    rng: u64,
++    delay: usize,
++    c: Counters,
++    /// (peer, ggrs frame) of every DesyncDetected, with the tick it came at.
++    desyncs: Vec<(u64, i32)>,
++    scanned: u32,
++    admit_next: bool,
++    walking: u64,
++}
++
++fn start_world() -> World {
++    sim::replay::Start::parse("p1=champion p2=champion arena=hearth temper=0 seats=4")
++        .expect("start")
++        .world()
++}
++
++fn session(
++    players: usize,
++    handle: usize,
++    delay: usize,
++    hub: &Arc<Mutex<Hub>>,
++) -> P2PSession<SessionConfig> {
++    let mut b = SessionBuilder::<SessionConfig>::new()
++        .with_num_players(players)
++        .with_input_delay(delay)
++        .with_max_prediction_window(net::MAX_ROLLBACK_FRAMES)
++        .with_disconnect_timeout(Duration::from_secs(120))
++        .with_desync_detection_mode(DesyncDetection::On { interval: 30 })
++        .add_player(PlayerType::Local, handle)
++        .unwrap();
++    for h in 0..players {
++        if h != handle {
++            b = b
++                .add_player(PlayerType::Remote(Peer::Line(h as u8)), h)
++                .unwrap();
++        }
++    }
++    b.start_p2p_session(Sock {
++        me: handle as u8,
++        hub: hub.clone(),
++    })
++    .unwrap()
++}
++
++impl P {
++    fn new(id: u8, world: World, meadow: Meadow, seed: u64, delay: usize) -> P {
++        let base = world.frame;
++        P {
++            id,
++            sess: None,
++            world,
++            meadow,
++            base,
++            ring: (0..FRAMES_KEPT).map(|_| None).collect(),
++            sums: vec![None; 4096],
++            log: vec![[Input::default(); MAX_PLAYERS]; 4096],
++            rng: seed | 1,
++            delay,
++            c: Counters::default(),
++            desyncs: Vec::new(),
++            scanned: base,
++            admit_next: false,
++            walking: seed ^ id as u64,
++        }
++    }
++
++    /// This peer's own input for the frame: walk, turn now and then, press a
++    /// few buttons.
++    fn input(&mut self, frame: u32) -> Input {
++        let r = xorshift(&mut self.rng);
++        let yaw = (self.walking
++            .wrapping_add((frame as u64 / 40).wrapping_mul(0x9e37_79b9_7f4a_7c15))
++            >> 20) as u16;
++        let bits = Input::W | (r as u16 & (Input::LEFT | Input::RIGHT | Input::SPACE));
++        let mut i = Input::looking_at(bits, yaw, 0);
++        if self.admit_next {
++            self.admit_next = false;
++            i = i.travelling(Travel::admit(2, Class::Champion));
++        }
++        i
++    }
++
++    fn confirmed_world(&self) -> Option<u32> {
++        let s = self.sess.as_ref()?;
++        let c = s.confirmed_frame();
++        (c >= 0).then(|| self.base + c as u32)
++    }
++
++    /// One tick: poll, advance (if the gates open), keep the Meadow.
++    fn tick(&mut self, now: u64) {
++        let Some(sess) = self.sess.as_mut() else {
++            return;
++        };
++        sess.poll_remote_clients();
++        for e in sess.events() {
++            if let GgrsEvent::DesyncDetected { frame, .. } = e {
++                self.desyncs.push((now, frame));
++            }
++        }
++        if sess.current_state() != SessionState::Running {
++            return;
++        }
++        // The gate (Ledger::may_advance's extra line).
++        if !self.meadow.may_advance(self.world.frame) {
++            self.c.gate_stalls += 1;
++            return;
++        }
++        let handle = sess.local_player_handles()[0];
++        let lag = sess.current_frame() - sess.confirmed_frame();
++        self.c.max_lag = self.c.max_lag.max(lag);
++        let frame = self.world.frame;
++        let inp = self.input(frame);
++        let sess = self.sess.as_mut().unwrap();
++        sess.add_local_input(handle, NetInput::from(inp)).unwrap();
++        let requests = match sess.advance_frame() {
++            Ok(r) => r,
++            Err(GgrsError::PredictionThreshold) => {
++                self.c.prediction_stalls += 1;
++                return;
++            }
++            Err(e) => panic!("ggrs: {e}"),
++        };
++        self.handle(requests, lag);
++        self.keep();
++    }
++
++    fn handle(&mut self, requests: Vec<GgrsRequest<SessionConfig>>, lag: i32) {
++        let mut batch_loaded = false;
++        let mut batch_over_due = false;
++        let mut batch_over_want = false;
++        for r in requests {
++            match r {
++                GgrsRequest::SaveGameState { cell, frame } => {
++                    assert_eq!(self.world.frame, self.base + frame as u32);
++                    let sum = self.world.checksum();
++                    self.sums[self.world.frame as usize] = Some(sum);
++                    self.ring[self.world.frame as usize % FRAMES_KEPT] = Some(self.world.clone());
++                    cell.save(frame, Some(self.world.clone()), Some(sum as u128));
++                }
++                GgrsRequest::LoadGameState { cell, .. } => {
++                    self.world = cell.load().expect("empty cell");
++                    batch_loaded = true;
++                    self.c.rollbacks += 1;
++                }
++                GgrsRequest::AdvanceFrame { inputs } => {
++                    let mut fi = [Input::default(); MAX_PLAYERS];
++                    for (k, (input, status)) in inputs.iter().enumerate() {
++                        fi[k] = match status {
++                            InputStatus::Disconnected => {
++                                Input::default().travelling(Travel::LEFT)
++                            }
++                            _ => (*input).into(),
++                        };
++                    }
++                    for (k, slot) in fi.iter_mut().enumerate() {
++                        if k >= inputs.len() {
++                            *slot = Input::default();
++                        }
++                    }
++                    let f = self.world.frame;
++                    self.log[f as usize] = fi;
++                    let report = self.meadow.due(f).copied();
++                    if let Some(rp) = &report {
++                        self.c.fed += 1;
++                        if batch_loaded {
++                            self.c.refed += 1;
++                            batch_over_due = true;
++                        }
++                        let want = rp.promote.iter().any(|p| p.id != sim::meadow::NONE)
++                            || rp.ack.iter().any(|a| *a != sim::meadow::NONE);
++                        if want {
++                            if batch_loaded {
++                                batch_over_want = true;
++                            }
++                            self.c.promotes +=
++                                rp.promote.iter().filter(|p| p.id != sim::meadow::NONE).count()
++                                    as u32;
++                            self.c.acks +=
++                                rp.ack.iter().filter(|a| **a != sim::meadow::NONE).count() as u32;
++                        }
++                        if lag >= 11 {
++                            self.c.fed_at_tight += 1;
++                        }
++                    }
++                    self.world.advance_fed(fi, &[], report.as_ref());
++                }
++            }
++        }
++        if batch_loaded && batch_over_due {
++            self.c.rollbacks_over_due += 1;
++        }
++        if batch_loaded && batch_over_want {
++            self.c.rollbacks_over_want += 1;
++        }
++    }
++
++    /// The world as it stood at `f`, for `f` up to the head.
++    fn world_at(&self, f: u32) -> &World {
++        if f == self.world.frame {
++            return &self.world;
++        }
++        let w = self.ring[f as usize % FRAMES_KEPT]
++            .as_ref()
++            .unwrap_or_else(|| panic!("peer {} no world for frame {f}", self.id));
++        assert_eq!(w.frame, f, "peer {}: stale ring for {f}", self.id);
++        w
++    }
++
++    /// `Ledger::confirm_through`: after the rollback has corrected the
++    /// frames, every confirmed world the Meadow has not seen, in order.
++    fn keep(&mut self) {
++        let Some(c) = self.confirmed_world() else {
++            return;
++        };
++        let c = c.min(self.world.frame);
++        let mut f = self.meadow.through().wrapping_add(1);
++        while f <= c {
++            let w = self.world_at(f).clone();
++            self.meadow.confirm(&w);
++            f += 1;
++        }
++    }
++}
++
++/// Run `ticks` rounds over `peers`, all in one process.
++fn pump(peers: &mut [P], hub: &Arc<Mutex<Hub>>, ticks: u64) {
++    for _ in 0..ticks {
++        let now = {
++            let mut h = hub.lock().unwrap();
++            h.now += 1;
++            h.now
++        };
++        for p in peers.iter_mut() {
++            p.tick(now);
++        }
++    }
++}
++
++fn synchronise(peers: &mut [P], hub: &Arc<Mutex<Hub>>) {
++    for _ in 0..5000 {
++        pump(peers, hub, 1);
++        if peers
++            .iter()
++            .all(|p| p.sess.as_ref().unwrap().current_state() == SessionState::Running)
++        {
++            return;
++        }
++        std::thread::sleep(Duration::from_micros(300));
++    }
++    panic!("never synchronised");
++}
++
++/// The no-network reference: confirmed == head. `log` is what the peers
++/// confirmed; sums by frame.
++fn reference(log: &[[Input; MAX_PLAYERS]], n: u32, animals: usize, seed: u64) -> Vec<u64> {
++    let mut w = start_world();
++    let mut m = Meadow::new(animals, seed, 0);
++    let mut sums = Vec::new();
++    for f in 0..=n {
++        sums.push(w.checksum());
++        m.confirm(&w);
++        let rp = m.due(f).copied();
++        w.advance_fed(log[f as usize], &[], rp.as_ref());
++    }
++    sums
++}
++
++struct Outcome {
++    c: [Counters; 2],
++    mismatches_between: u32,
++    mismatches_vs_ref: u32,
++    desync_events: usize,
++    stalls_gate: u32,
++    final_applied: u32,
++    final_near_max: usize,
++}
++
++fn two_peer_run(seed: u64, frames: u32, flip_at: Option<u32>) -> (Outcome, Option<(u32, u32, u32)>) {
++    let mut s = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
++    let lat_max = xorshift(&mut s) % 13; // 0..=12 ticks one way
++    let loss = xorshift(&mut s) % 40; // up to 4 %
++    let d0 = (xorshift(&mut s) % 7) as usize;
++    let d1 = (xorshift(&mut s) % 7) as usize;
++    let hub = Hub::new(seed, lat_max, loss);
++    let mut peers = [
++        P::new(0, start_world(), Meadow::new(ANIMALS, seed, 0), seed, d0),
++        P::new(1, start_world(), Meadow::new(ANIMALS, seed, 0), seed ^ 0xabcdef, d1),
++    ];
++    peers[0].sess = Some(session(2, 0, d0, &hub));
++    peers[1].sess = Some(session(2, 1, d1, &hub));
++    synchronise(&mut peers, &hub);
++    let mut flipped_at: Option<(u32, u64)> = None;
++    let mut near_max = 0;
++    let mut guard = 0u64;
++    loop {
++        pump(&mut peers, &hub, 1);
++        guard += 1;
++        let h = peers[0].world.frame.min(peers[1].world.frame);
++        if let Some(fa) = flip_at {
++            if flipped_at.is_none() && h >= fa {
++                peers[1].meadow.corrupt();
++                flipped_at = Some((peers[1].world.frame, hub.lock().unwrap().now));
++            }
++        }
++        for p in peers.iter() {
++            near_max = near_max.max(p.world.meadow.slots.iter().filter(|s| s.id != sim::meadow::NONE).count());
++        }
++        let done = peers.iter().all(|p| p.confirmed_world().is_some_and(|c| c >= frames + 2));
++        if done {
++            break;
++        }
++        assert!(guard < 200_000, "stuck: {:?}", peers.iter().map(|p| p.world.frame).collect::<Vec<_>>());
++    }
++    // Compare per confirmed frame.
++    let log: Vec<_> = peers[0].log[..=frames as usize].to_vec();
++    let mut mb = 0;
++    let mut mr = 0;
++    let first_diff = if flip_at.is_none() {
++        let refsums = reference(&log, frames, ANIMALS, seed);
++        for f in 0..=frames as usize {
++            assert_eq!(peers[0].log[f], peers[1].log[f], "seed {seed}: logs differ at {f}");
++            let (a, b) = (peers[0].sums[f].unwrap(), peers[1].sums[f].unwrap());
++            if a != b {
++                mb += 1;
++            }
++            if a != refsums[f] || b != refsums[f] {
++                mr += 1;
++            }
++        }
++        None
++    } else {
++        let mut first = None;
++        for f in 0..=frames as usize {
++            if peers[0].sums[f] != peers[1].sums[f] {
++                first = first.or(Some(f as u32));
++                mb += 1;
++            }
++        }
++        let (flip_frame, flip_tick) = flipped_at.unwrap();
++        let first_ev = peers
++            .iter()
++            .flat_map(|p| p.desyncs.iter().map(|d| d.0))
++            .min()
++            .map(|t| (t - flip_tick) as u32);
++        first.map(|f| (flip_frame, f, first_ev.unwrap_or(u32::MAX)))
++    };
++    let out = Outcome {
++        c: [peers[0].c, peers[1].c],
++        mismatches_between: mb,
++        mismatches_vs_ref: mr,
++        desync_events: peers.iter().map(|p| p.desyncs.len()).sum(),
++        stalls_gate: peers.iter().map(|p| p.c.gate_stalls).sum(),
++        final_applied: peers[0].world.meadow.applied,
++        final_near_max: near_max,
++    };
++    (out, first_diff)
++}
++
++#[test]
++fn t1_rollback_correctness_many_seeds() {
++    let seeds: u64 = std::env::var("SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
++    let frames: u32 = std::env::var("FRAMES").ok().and_then(|s| s.parse().ok()).unwrap_or(2000);
++    let mut tot = Counters::default();
++    let (mut mb, mut mr, mut ev, mut gate, mut applied, mut nearmax) = (0, 0, 0, 0, 0u32, 0usize);
++    let t0 = std::time::Instant::now();
++    for seed in 1..=seeds {
++        let (o, _) = two_peer_run(seed, frames, None);
++        for c in o.c {
++            tot.rollbacks += c.rollbacks;
++            tot.fed += c.fed;
++            tot.refed += c.refed;
++            tot.rollbacks_over_due += c.rollbacks_over_due;
++            tot.rollbacks_over_want += c.rollbacks_over_want;
++            tot.fed_at_tight += c.fed_at_tight;
++            tot.prediction_stalls += c.prediction_stalls;
++            tot.max_lag = tot.max_lag.max(c.max_lag);
++            tot.promotes += c.promotes;
++            tot.acks += c.acks;
++        }
++        mb += o.mismatches_between;
++        mr += o.mismatches_vs_ref;
++        ev += o.desync_events;
++        gate += o.stalls_gate;
++        applied += o.final_applied;
++        nearmax = nearmax.max(o.final_near_max);
++        if o.mismatches_between + o.mismatches_vs_ref > 0 || o.desync_events > 0 {
++            eprintln!("seed {seed}: between {} vs-ref {} events {}", o.mismatches_between, o.mismatches_vs_ref, o.desync_events);
++        }
++    }
++    eprintln!(
++        "T1: {seeds} seeds x {frames} frames in {:?}\n  checksum mismatches: between peers {mb}, vs no-network reference {mr}; GGRS desync events {ev}\n  rollbacks {} (re-simulating a due report: {}, one that set/cleared a want: {}); reports fed {} (re-fed in a resim: {}), while confirmed lag was 11-12: {}\n  max (current - confirmed) seen {}; gate stalls {gate}; prediction stalls {}\n  promotes {} acks(demotions) {}; reports applied (peer0) {applied}; max near slots used {nearmax}",
++        t0.elapsed(), tot.rollbacks, tot.rollbacks_over_due, tot.rollbacks_over_want, tot.fed, tot.refed, tot.fed_at_tight, tot.max_lag, tot.prediction_stalls, tot.promotes, tot.acks
++    );
++    assert_eq!(mb + mr, 0);
++    assert_eq!(ev, 0);
++    assert!(tot.rollbacks_over_due >= 100 && tot.rollbacks_over_want >= 50);
++}
++
++#[test]
++fn t1c_a_flipped_bit_in_one_peers_meadow_is_detected() {
++    let mut worst = 0u32;
++    let mut sum = 0u64;
++    let mut seen = 0u64;
++    let mut firsts = Vec::new();
++    for seed in 1..=20u64 {
++        let flip = 300 + (seed as u32 * 37) % 200;
++        let (o, d) = two_peer_run(seed, 1200, Some(flip));
++        let Some((flip_frame, first_bad_frame, ev_ticks)) = d else {
++            eprintln!("seed {seed}: flip at {flip} NEVER showed in a checksum ({} events)", o.desync_events);
++            continue;
++        };
++        let by_frame = first_bad_frame.saturating_sub(flip_frame);
++        firsts.push((by_frame, ev_ticks));
++        worst = worst.max(by_frame);
++        sum += by_frame as u64;
++        seen += 1;
++    }
++    eprintln!(
++        "T1c: flipped bit detected in {seen}/20 runs; first differing checksum {} frames after the flip on average, worst {worst}; GGRS DesyncDetected event ticks after the flip: {:?}",
++        sum / seen.max(1),
++        firsts.iter().map(|f| f.1).collect::<Vec<_>>()
++    );
++    assert_eq!(seen, 20);
++}
++
++// ---------------------------------------------------------------------------
++// Late join
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum Join {
++    /// Existing peers rewind their Meadow to the admission frame; the joiner
++    /// is sent the World and the Meadow checkpoint.
++    WorldAndMeadow,
++    /// Existing peers rewind; the joiner is sent the World only and starts a
++    /// fresh Meadow.
++    WorldOnly,
++    /// Existing peers do NOT rewind (the Meadow keeps what it consumed past
++    /// the admission); the joiner is sent the World and the checkpoint at A.
++    NoRewind,
++}
++
++struct JoinResult {
++    synced_after: Option<u32>,
++    first_bad: Option<u32>,
++    desync_event_after_ticks: Option<u64>,
++    world_bytes: usize,
++    meadow_bytes: usize,
++    admission: u32,
++    bad_frames: u32,
++    peers01_agree: bool,
++}
++
++fn late_join(seed: u64, mode: Join, frames_after: u32) -> JoinResult {
++    let mut s = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
++    let lat_max = xorshift(&mut s) % 9;
++    let d: Vec<usize> = (0..3).map(|_| (xorshift(&mut s) % 6) as usize).collect();
++    let hub = Hub::new(seed, lat_max, 10);
++    let mut peers = vec![
++        P::new(0, start_world(), Meadow::new(ANIMALS, seed, 0), seed, d[0]),
++        P::new(1, start_world(), Meadow::new(ANIMALS, seed, 0), seed ^ 0xabcdef, d[1]),
++    ];
++    peers[0].sess = Some(session(2, 0, d[0], &hub));
++    peers[1].sess = Some(session(2, 1, d[1], &hub));
++    synchronise(&mut peers, &hub);
++    // Play until the host (peer 0) has confirmed past frame 500, then it
++    // admits seat 2 in its next input.
++    let join_at = 500 + (seed as u32 * 13) % 100;
++    let mut admitted_flag = false;
++    let mut admission: Option<u32> = None;
++    let mut guard = 0;
++    while admission.is_none() {
++        pump(&mut peers, &hub, 1);
++        guard += 1;
++        assert!(guard < 100_000);
++        if !admitted_flag && peers[0].confirmed_world().is_some_and(|c| c >= join_at) {
++            peers[0].admit_next = true;
++            admitted_flag = true;
++        }
++        // DropIn::after: scan confirmed frames for the Admit input.
++        for p in peers.iter_mut() {
++            let Some(c) = p.confirmed_world() else { continue };
++            let c = c.min(p.world.frame);
++            let mut f = p.scanned + 1;
++            while f <= c {
++                if p.log[f as usize]
++                    .iter()
++                    .any(|i| matches!(i.travel.destination(), Some(sim::input::Destination::Admit { .. })))
++                {
++                    admission = Some(f + 1);
++                    break;
++                }
++                f += 1;
++            }
++            if admission.is_none() {
++                p.scanned = c;
++            }
++        }
++    }
++    let a = admission.unwrap();
++    // Everybody starts again from the world at A.
++    let seated: World = {
++        let p = &peers[0];
++        p.world_at(a).clone()
++    };
++    for p in &peers[1..2] {
++        assert_eq!(p.world_at(a).checksum(), seated.checksum(), "A is confirmed: worlds agree");
++    }
++    // What the host sends: the world (the existing path) ...
++    let wire_world = net::raw::world_bytes(&seated);
++    let joiner_world = net::raw::world_from(&wire_world).unwrap();
++    assert_eq!(joiner_world.checksum(), seated.checksum());
++    // ... and, in the cases that carry it, the Meadow as it was at A.
++    let meadow_bytes;
++    let joiner_meadow = match mode {
++        Join::WorldOnly => {
++            meadow_bytes = 0;
++            Meadow::new(ANIMALS, seed, a)
++        }
++        _ => {
++            let bytes = peers[0].meadow.checkpoint_bytes_at(a).expect("ring has A");
++            meadow_bytes = bytes.len();
++            Meadow::from_checkpoint(&bytes).unwrap()
++        }
++    };
++    for p in peers.iter_mut() {
++        p.sess = None;
++        if mode != Join::NoRewind {
++            assert!(p.meadow.rewind(a), "no checkpoint for A");
++        }
++        p.world = seated.clone();
++        p.base = a;
++        p.scanned = a;
++        p.ring.iter_mut().for_each(|r| *r = None);
++    }
++    let hub2 = Hub::new(seed ^ 77, lat_max, 10);
++    let mut joiner = P::new(2, joiner_world, joiner_meadow, seed ^ 0x5555, d[2]);
++    joiner.base = a;
++    joiner.scanned = a;
++    peers.push(joiner);
++    for (h, p) in peers.iter_mut().enumerate() {
++        p.sess = Some(session(3, h, d[h], &hub2));
++    }
++    synchronise(&mut peers, &hub2);
++    let start_tick = hub2.lock().unwrap().now;
++    let mut guard = 0;
++    loop {
++        pump(&mut peers, &hub2, 1);
++        guard += 1;
++        assert!(guard < 100_000, "join stuck");
++        if peers.iter().all(|p| p.confirmed_world().is_some_and(|c| c >= a + frames_after)) {
++            break;
++        }
++    }
++    // Compare: reference replays peer 0's confirmed log with a fresh Meadow.
++    let end = a + frames_after;
++    let logv: Vec<_> = peers[0].log[..=end as usize].to_vec();
++    let refsums = reference(&logv, end, ANIMALS, seed);
++    let mut first_bad = None;
++    let mut bad = 0;
++    for f in a..=end {
++        let ok = peers.iter().all(|p| p.sums[f as usize] == Some(refsums[f as usize]));
++        if !ok {
++            first_bad = first_bad.or(Some(f - a));
++            bad += 1;
++        }
++    }
++    let synced_after = if bad == 0 { Some(0) } else { None };
++    let desync_event_after_ticks = peers
++        .iter()
++        .flat_map(|p| p.desyncs.iter().map(|d| d.0))
++        .min()
++        .map(|t| t - start_tick);
++    let agree = (a..=end).all(|f| peers[0].sums[f as usize] == peers[1].sums[f as usize]);
++    JoinResult {
++        synced_after,
++        first_bad,
++        desync_event_after_ticks,
++        world_bytes: wire_world.len(),
++        meadow_bytes,
++        admission: a,
++        bad_frames: bad,
++        peers01_agree: agree,
++    }
++}
++
++#[test]
++fn t2_late_join() {
++    for mode in [Join::WorldAndMeadow, Join::WorldOnly, Join::NoRewind] {
++        let mut ok = 0;
++        let mut firsts = Vec::new();
++        let mut evs = Vec::new();
++        let mut agree01 = 0;
++        let mut last = None;
++        let n = 12;
++        for seed in 1..=n {
++            let r = late_join(seed, mode, 600);
++            if r.synced_after.is_some() {
++                ok += 1;
++            }
++            if let Some(f) = r.first_bad {
++                firsts.push(f);
++            }
++            if let Some(e) = r.desync_event_after_ticks {
++                evs.push(e);
++            }
++            if r.peers01_agree {
++                agree01 += 1;
++            }
++            last = Some(r);
++        }
++        let l = last.unwrap();
++        eprintln!(
++            "T2 {mode:?}: in sync for the whole 600 frames after A in {ok}/{n} runs; peers 0&1 agree in {agree01}/{n}; first bad frame after A {:?}; GGRS desync event ticks after join {:?}; payload: world {} B ({} chunks of 1 KiB), meadow checkpoint {} B; A={}",
++            firsts, evs, l.world_bytes, l.world_bytes.div_ceil(1024), l.meadow_bytes, l.admission
++        );
++        match mode {
++            Join::WorldAndMeadow => assert_eq!(ok, n),
++            _ => {}
++        }
++    }
++}
+diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
+index 7ec829d..f998021 100644
+--- a/crates/sim/src/lib.rs
++++ b/crates/sim/src/lib.rs
+@@ -38,6 +38,7 @@ pub mod input;
+ pub mod keep;
+ pub mod lore;
+ pub mod math;
++pub mod meadow;
+ pub mod monster;
+ pub mod moves;
+ pub mod noise;
+diff --git a/crates/sim/src/meadow.rs b/crates/sim/src/meadow.rs
+new file mode 100644
+index 0000000..d637d39
+--- /dev/null
++++ b/crates/sim/src/meadow.rs
+@@ -0,0 +1,658 @@
++//! SPIKE (design A, "the Meadow"): a middle tier of animals that lives
++//! OUTSIDE the `World` snapshot, is stepped only on confirmed worlds, and
++//! reaches the world only through reports fed `LAG` frames after the
++//! confirmed frame that made them. Throwaway: it exists to produce evidence.
++//!
++//! Two halves:
++//! - [`Near`]: what the snapshot keeps (promoted animals, an outbox, and
++//!   `fed`, the hash of every report applied -- how a diverged Meadow shows
++//!   in the checksum).
++//! - [`Meadow`]: the session driver's. `confirm(&World)` once per confirmed
++//!   frame, in order; `due(frame)` is the tape the world is fed from.
++//!
++//! No floats, no dependencies. `Meadow::confirm` and `World` stepping never
++//! allocate (the checkpoint ring is allocated once, in `Meadow::new`).
++
++use crate::fixed::Fx;
++use crate::state::World;
++
++/// Frames from the confirmed frame that made a report to the frame it is
++/// applied: `MAX_ROLLBACK_FRAMES + 2`.
++pub const LAG: u32 = 14;
++pub const MAX_ANIMALS: usize = 256;
++pub const NEAR_SLOTS: usize = 8;
++pub const OUT_SLOTS: usize = 4;
++pub const PER_REPORT: usize = 4;
++pub const TAPE: usize = 64;
++pub const BEACON_EVERY: u32 = 64;
++pub const NONE: u16 = 0xffff;
++/// Checkpoints of the Meadow kept, by confirmed frame: what a session switch
++/// (a late join) rewinds to.
++pub const RING: usize = 32;
++
++/// 46 m: a fighter's 25 m reach plus 90 m/s x 14 frames.
++const R_PROMOTE: i64 = 46;
++/// 1.4 x.
++const R_DEMOTE: i64 = 64;
++const DWELL: u16 = 180;
++/// 6 m/s in raw Fx per frame.
++const SPEED: i32 = 6 * 65536 / 60;
++
++fn sq_m(m: i64) -> i64 {
++    let r = m * 65536;
++    r * r
++}
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Rec {
++    pub id: u16,
++    pub x: i32,
++    pub z: i32,
++    pub vx: i16,
++    pub vz: i16,
++}
++
++impl Rec {
++    pub const NONE: Rec = Rec {
++        id: NONE,
++        x: 0,
++        z: 0,
++        vx: 0,
++        vz: 0,
++    };
++}
++
++/// What one confirmed frame tells the world, due `LAG` frames on.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Report {
++    pub made: u32,
++    pub due: u32,
++    pub promote: [Rec; PER_REPORT],
++    pub ack: [u16; PER_REPORT],
++    pub beacon: u64,
++}
++
++impl Report {
++    pub const EMPTY: Report = Report {
++        made: 0,
++        due: 0,
++        promote: [Rec::NONE; PER_REPORT],
++        ack: [NONE; PER_REPORT],
++        beacon: 0,
++    };
++    fn blank(&self) -> bool {
++        self.beacon == 0
++            && self.promote.iter().all(|r| r.id == NONE)
++            && self.ack.iter().all(|&a| a == NONE)
++    }
++}
++
++struct Fnv(u64);
++impl Fnv {
++    fn new() -> Fnv {
++        Fnv(0xcbf2_9ce4_8422_2325)
++    }
++    fn u32(&mut self, v: u32) {
++        for b in v.to_le_bytes() {
++            self.0 ^= b as u64;
++            self.0 = self.0.wrapping_mul(0x100_0000_01b3);
++        }
++    }
++    fn u64(&mut self, v: u64) {
++        self.u32(v as u32);
++        self.u32((v >> 32) as u32);
++    }
++}
++
++// ---------------------------------------------------------------------------
++// The snapshot's half
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct NearAnimal {
++    pub id: u16,
++    pub far_for: u16,
++    pub x: i32,
++    pub z: i32,
++    pub vx: i32,
++    pub vz: i32,
++}
++
++impl NearAnimal {
++    const NONE: NearAnimal = NearAnimal {
++        id: NONE,
++        far_for: 0,
++        x: 0,
++        z: 0,
++        vx: 0,
++        vz: 0,
++    };
++}
++
++/// In the `World`: the near animals, the outbox of demoted ones awaiting the
++/// Meadow's ack, and the hash of every report applied.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Near {
++    pub fed: u64,
++    pub slots: [NearAnimal; NEAR_SLOTS],
++    pub out: [Rec; OUT_SLOTS],
++    /// Reports applied, for the tests (hashed).
++    pub applied: u32,
++}
++
++impl Near {
++    pub const NONE: Near = Near {
++        fed: 0,
++        slots: [NearAnimal::NONE; NEAR_SLOTS],
++        out: [Rec::NONE; OUT_SLOTS],
++        applied: 0,
++    };
++
++    /// Nothing here: hashes as if there were no such field (versus pins).
++    pub fn idle(&self) -> bool {
++        self.fed == 0
++            && self.applied == 0
++            && self.slots.iter().all(|s| s.id == NONE)
++            && self.out.iter().all(|o| o.id == NONE)
++    }
++
++    pub fn has(&self, id: u16) -> bool {
++        self.slots.iter().any(|s| s.id == id)
++    }
++
++    pub fn hash(&self) -> u64 {
++        let mut h = Fnv::new();
++        h.u64(self.fed);
++        h.u32(self.applied);
++        for s in &self.slots {
++            h.u32(s.id as u32);
++            if s.id != NONE {
++                h.u32(s.far_for as u32);
++                h.u32(s.x as u32);
++                h.u32(s.z as u32);
++                h.u32(s.vx as u32);
++                h.u32(s.vz as u32);
++            }
++        }
++        for o in &self.out {
++            h.u32(o.id as u32);
++            if o.id != NONE {
++                h.u32(o.x as u32);
++                h.u32(o.z as u32);
++            }
++        }
++        h.0
++    }
++
++    fn feed(&mut self, r: &Report) {
++        let mut h = Fnv::new();
++        h.u64(self.fed);
++        h.u32(r.made);
++        h.u32(r.due);
++        for p in &r.promote {
++            h.u32(p.id as u32);
++            h.u32(p.x as u32);
++            h.u32(p.z as u32);
++            h.u32(p.vx as u32 ^ (p.vz as u32) << 16);
++        }
++        for a in &r.ack {
++            h.u32(*a as u32);
++        }
++        h.u64(r.beacon);
++        self.fed = h.0;
++        self.applied += 1;
++        for p in &r.promote {
++            if p.id == NONE || self.has(p.id) {
++                continue;
++            }
++            if let Some(s) = self.slots.iter_mut().find(|s| s.id == NONE) {
++                // Extrapolate the L frames the record is behind.
++                *s = NearAnimal {
++                    id: p.id,
++                    far_for: 0,
++                    x: p.x.wrapping_add(p.vx as i32 * LAG as i32),
++                    z: p.z.wrapping_add(p.vz as i32 * LAG as i32),
++                    vx: p.vx as i32,
++                    vz: p.vz as i32,
++                };
++            }
++        }
++        for a in &r.ack {
++            if *a == NONE {
++                continue;
++            }
++            for o in self.out.iter_mut() {
++                if o.id == *a {
++                    *o = Rec::NONE;
++                }
++            }
++        }
++    }
++}
++
++impl World {
++    /// The near animals' step, from the fighters' own positions, every
++    /// frame, in the snapshot. Flee the nearest fighter; far for `DWELL`
++    /// frames and they go back to the Meadow through the outbox.
++    pub(crate) fn meadow_step(&mut self, report: Option<&Report>) {
++        if let Some(r) = report {
++            self.meadow.feed(r);
++        }
++        for k in 0..NEAR_SLOTS {
++            let s = self.meadow.slots[k];
++            if s.id == NONE {
++                continue;
++            }
++            let mut best: Option<(i64, i64, i64)> = None;
++            for i in 0..crate::state::MAX_PLAYERS {
++                if !self.is_present(i) {
++                    continue;
++                }
++                let p = self.players[i].pos;
++                let dx = p.x.raw() as i64 - s.x as i64;
++                let dz = p.z.raw() as i64 - s.z as i64;
++                let d = dx * dx + dz * dz;
++                if best.is_none_or(|b| d < b.0) {
++                    best = Some((d, dx, dz));
++                }
++            }
++            let Some((d, dx, dz)) = best else { continue };
++            let vx = -(dx.signum() as i32) * SPEED;
++            let vz = -(dz.signum() as i32) * SPEED;
++            let far_for = if d > sq_m(R_DEMOTE) {
++                s.far_for.saturating_add(1)
++            } else {
++                0
++            };
++            let moved = NearAnimal {
++                id: s.id,
++                far_for,
++                x: s.x.wrapping_add(vx),
++                z: s.z.wrapping_add(vz),
++                vx,
++                vz,
++            };
++            if far_for >= DWELL
++                && let Some(o) = self.meadow.out.iter_mut().find(|o| o.id == NONE)
++            {
++                *o = Rec {
++                    id: s.id,
++                    x: moved.x,
++                    z: moved.z,
++                    vx: (vx.clamp(-32767, 32767)) as i16,
++                    vz: (vz.clamp(-32767, 32767)) as i16,
++                };
++                self.meadow.slots[k] = NearAnimal::NONE;
++                continue;
++            }
++            self.meadow.slots[k] = moved;
++        }
++    }
++}
++
++// ---------------------------------------------------------------------------
++// The driver's half
++// ---------------------------------------------------------------------------
++
++const MIDDLE: u8 = 0;
++const ASKED: u8 = 1;
++const NEAR: u8 = 2;
++const ACKING: u8 = 3;
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Animal {
++    pub x: i32,
++    pub z: i32,
++    pub vx: i16,
++    pub vz: i16,
++    pub state: u8,
++    pub t: u16,
++}
++
++#[derive(Clone, PartialEq, Debug)]
++pub struct Core {
++    /// Last confirmed world frame consumed (`u32::MAX` before any).
++    pub through: u32,
++    pub n: usize,
++    pub animals: [Animal; MAX_ANIMALS],
++    /// Reports by due frame. Immutable once written.
++    pub tape: [Option<Report>; TAPE],
++    pub made: u32,
++}
++
++pub struct Meadow {
++    pub core: Core,
++    ring: Box<[Option<Core>; RING]>,
++    /// Test hook: a pretend desync, a bit flipped in the Meadow itself.
++    pub stepped: u64,
++}
++
++fn mix(mut v: u64) -> u64 {
++    v ^= v >> 33;
++    v = v.wrapping_mul(0xff51_afd7_ed55_8ccd);
++    v ^= v >> 33;
++    v = v.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
++    v ^ (v >> 33)
++}
++
++impl Meadow {
++    /// `n` animals scattered by `seed` over 400 m round the origin, the
++    /// first world to be confirmed being `base`.
++    pub fn new(n: usize, seed: u64, base: u32) -> Meadow {
++        let mut animals = [Animal {
++            x: 0,
++            z: 0,
++            vx: 0,
++            vz: 0,
++            state: MIDDLE,
++            t: 0,
++        }; MAX_ANIMALS];
++        for (i, a) in animals.iter_mut().enumerate().take(n) {
++            let h = mix(seed ^ (i as u64) << 32 ^ 0x1234);
++            a.x = (((h & 0x1ff) as i32) - 256) * 65536 * 400 / 512;
++            a.z = ((((h >> 9) & 0x1ff) as i32) - 256) * 65536 * 400 / 512;
++        }
++        Meadow {
++            core: Core {
++                through: base.wrapping_sub(1),
++                n,
++                animals,
++                tape: [None; TAPE],
++                made: 0,
++            },
++            ring: Box::new(std::array::from_fn(|_| None)),
++            stepped: 0,
++        }
++    }
++
++    pub fn through(&self) -> u32 {
++        self.core.through
++    }
++
++    /// The gate: frame `frame` is about to be made, and a report due at it
++    /// must already exist. (`Ledger::may_advance`'s extra line.)
++    pub fn may_advance(&self, frame: u32) -> bool {
++        let t = self.core.through;
++        if t == u32::MAX {
++            return frame < LAG;
++        }
++        t.wrapping_add(LAG) >= frame
++    }
++
++    pub fn due(&self, frame: u32) -> Option<&Report> {
++        self.core.tape[frame as usize % TAPE]
++            .as_ref()
++            .filter(|r| r.due == frame)
++    }
++
++    pub fn digest(&self) -> u64 {
++        let mut h = Fnv::new();
++        h.u32(self.core.through);
++        for a in &self.core.animals[..self.core.n] {
++            h.u32(a.x as u32);
++            h.u32(a.z as u32);
++            h.u32((a.vx as u32) ^ (a.vz as u32) << 16);
++            h.u32(a.state as u32 | (a.t as u32) << 8);
++        }
++        h.0
++    }
++
++    /// **The confirmed world, in order**: `w.frame` must be `through + 1`.
++    pub fn confirm(&mut self, w: &World) {
++        let f = w.frame;
++        assert_eq!(f, self.core.through.wrapping_add(1), "out of order");
++        let c = &mut self.core;
++        let mut ack = [NONE; PER_REPORT];
++        let mut acks = 0;
++
++        // 1. What the world now owns, and what it handed back.
++        for (i, a) in c.animals[..c.n].iter_mut().enumerate() {
++            let id = i as u16;
++            let near = w.meadow.has(id);
++            let out = w.meadow.out.iter().find(|o| o.id == id);
++            match (a.state, near, out) {
++                (ASKED | MIDDLE, true, _) => a.state = NEAR,
++                (NEAR, false, Some(o)) => {
++                    a.x = o.x;
++                    a.z = o.z;
++                    a.vx = o.vx;
++                    a.vz = o.vz;
++                    a.state = ACKING;
++                    if acks < PER_REPORT {
++                        ack[acks] = id;
++                        acks += 1;
++                    }
++                }
++                (ACKING, _, None) => a.state = MIDDLE,
++                (ASKED, false, _) => {
++                    a.t += 1;
++                    if a.t > 40 {
++                        a.state = MIDDLE;
++                        a.t = 0;
++                    }
++                }
++                _ => {}
++            }
++        }
++
++        // 2. The middle's step: a quarter of the animals a frame, dt = 4.
++        for (i, a) in c.animals[..c.n].iter_mut().enumerate() {
++            if a.state == NEAR || (f as usize + i) % 4 != 0 {
++                continue;
++            }
++            // Drift toward the nearest fighter, jittered.
++            let mut best: Option<(i64, i64, i64)> = None;
++            for p in 0..crate::state::MAX_PLAYERS {
++                if !w.is_present(p) {
++                    continue;
++                }
++                let q = w.players[p].pos;
++                let dx = q.x.raw() as i64 - a.x as i64;
++                let dz = q.z.raw() as i64 - a.z as i64;
++                let d = dx * dx + dz * dz;
++                if best.is_none_or(|b| d < b.0) {
++                    best = Some((d, dx, dz));
++                }
++            }
++            if let Some((_, dx, dz)) = best {
++                let h = mix((i as u64) << 20 ^ (f as u64 >> 5));
++                let jx = ((h & 3) as i32) - 1;
++                let jz = (((h >> 2) & 3) as i32) - 1;
++                // 8 m/s toward, jittered: per frame raw.
++                let s = (8 * 65536 / 60) as i32;
++                let vx = ((dx.signum() as i32) * 2 + jx).clamp(-2, 2) * s / 2;
++                let vz = ((dz.signum() as i32) * 2 + jz).clamp(-2, 2) * s / 2;
++                a.vx = vx as i16;
++                a.vz = vz as i16;
++            }
++            a.x = a.x.wrapping_add(a.vx as i32 * 4);
++            a.z = a.z.wrapping_add(a.vz as i32 * 4);
++        }
++
++        // 3. The one fact fed back: animal k is within 46 m of a fighter.
++        let mut promote = [Rec::NONE; PER_REPORT];
++        let mut np = 0;
++        for (i, a) in c.animals[..c.n].iter_mut().enumerate() {
++            if np == PER_REPORT {
++                break;
++            }
++            if a.state != MIDDLE {
++                continue;
++            }
++            let close = (0..crate::state::MAX_PLAYERS).any(|p| {
++                if !w.is_present(p) {
++                    return false;
++                }
++                let q = w.players[p].pos;
++                let dx = q.x.raw() as i64 - a.x as i64;
++                let dz = q.z.raw() as i64 - a.z as i64;
++                dx * dx + dz * dz < sq_m(R_PROMOTE)
++            });
++            if close {
++                promote[np] = Rec {
++                    id: i as u16,
++                    x: a.x,
++                    z: a.z,
++                    vx: a.vx,
++                    vz: a.vz,
++                };
++                np += 1;
++                a.state = ASKED;
++                a.t = 0;
++            }
++        }
++
++        c.through = f;
++        c.made += 1;
++        let beacon_due = f % BEACON_EVERY == 0;
++        let mut r = Report {
++            made: f,
++            due: f + LAG,
++            promote,
++            ack,
++            beacon: 0,
++        };
++        if beacon_due {
++            r.beacon = self.digest() | 1;
++        }
++        let c = &mut self.core;
++        // The tape slot is written even for an empty report if it holds an
++        // older one (a rewound timeline's): never leave a stale report.
++        c.tape[r.due as usize % TAPE] = if r.blank() { None } else { Some(r) };
++        self.stepped += 1;
++        let snap = self.core.clone();
++        self.ring[f as usize % RING] = Some(snap);
++    }
++
++    /// **A session switch** (an admission): the world restarts from frame
++    /// `to`, so frames the Meadow consumed past it never happened. Back to
++    /// the checkpoint made when `to` was confirmed.
++    pub fn rewind(&mut self, to: u32) -> bool {
++        match &self.ring[to as usize % RING] {
++            Some(c) if c.through == to => {
++                self.core = c.clone();
++                true
++            }
++            _ => false,
++        }
++    }
++
++    /// Flip one bit of the Meadow (the desync-detection test).
++    pub fn corrupt(&mut self) {
++        self.core.animals[3].x ^= 1 << 12;
++        // The ring copy of this frame is what a rewind would restore; the
++        // flip is in the live Meadow only.
++    }
++
++    // -- the checkpoint a late joiner needs beside the world ---------------
++
++    /// Bytes: through, n, every animal, every report due after `through`.
++    pub fn checkpoint_bytes(&self) -> Vec<u8> {
++        let c = &self.core;
++        let mut o = Vec::new();
++        o.extend_from_slice(&c.through.to_le_bytes());
++        o.extend_from_slice(&(c.n as u32).to_le_bytes());
++        o.extend_from_slice(&c.made.to_le_bytes());
++        for a in &c.animals[..c.n] {
++            o.extend_from_slice(&a.x.to_le_bytes());
++            o.extend_from_slice(&a.z.to_le_bytes());
++            o.extend_from_slice(&a.vx.to_le_bytes());
++            o.extend_from_slice(&a.vz.to_le_bytes());
++            o.push(a.state);
++            o.extend_from_slice(&a.t.to_le_bytes());
++        }
++        let live: Vec<&Report> = c
++            .tape
++            .iter()
++            .flatten()
++            .filter(|r| r.due > c.through)
++            .collect();
++        o.push(live.len() as u8);
++        for r in live {
++            o.extend_from_slice(&r.made.to_le_bytes());
++            o.extend_from_slice(&r.due.to_le_bytes());
++            for p in &r.promote {
++                o.extend_from_slice(&p.id.to_le_bytes());
++                o.extend_from_slice(&p.x.to_le_bytes());
++                o.extend_from_slice(&p.z.to_le_bytes());
++                o.extend_from_slice(&p.vx.to_le_bytes());
++                o.extend_from_slice(&p.vz.to_le_bytes());
++            }
++            for a in &r.ack {
++                o.extend_from_slice(&a.to_le_bytes());
++            }
++            o.extend_from_slice(&r.beacon.to_le_bytes());
++        }
++        o
++    }
++
++    /// The checkpoint as it was when frame `to` was confirmed.
++    pub fn checkpoint_bytes_at(&self, to: u32) -> Option<Vec<u8>> {
++        let c = self.ring[to as usize % RING]
++            .as_ref()
++            .filter(|c| c.through == to)?;
++        let mut tmp = Meadow::new(0, 0, 0);
++        tmp.core = c.clone();
++        Some(tmp.checkpoint_bytes())
++    }
++
++    pub fn from_checkpoint(b: &[u8]) -> Option<Meadow> {
++        let mut at = 0usize;
++        let mut take = |n: usize| -> Option<&[u8]> {
++            let s = b.get(at..at + n)?;
++            at += n;
++            Some(s)
++        };
++        let u32_ = |s: &[u8]| u32::from_le_bytes(s.try_into().unwrap());
++        let i32_ = |s: &[u8]| i32::from_le_bytes(s.try_into().unwrap());
++        let i16_ = |s: &[u8]| i16::from_le_bytes(s.try_into().unwrap());
++        let u16_ = |s: &[u8]| u16::from_le_bytes(s.try_into().unwrap());
++        let through = u32_(take(4)?);
++        let n = u32_(take(4)?) as usize;
++        let made = u32_(take(4)?);
++        let mut m = Meadow::new(0, 0, through.wrapping_add(1));
++        m.core.n = n;
++        m.core.made = made;
++        for i in 0..n {
++            let a = &mut m.core.animals[i];
++            a.x = i32_(take(4)?);
++            a.z = i32_(take(4)?);
++            a.vx = i16_(take(2)?);
++            a.vz = i16_(take(2)?);
++            a.state = take(1)?[0];
++            a.t = u16_(take(2)?);
++        }
++        let k = take(1)?[0];
++        for _ in 0..k {
++            let mut r = Report::EMPTY;
++            r.made = u32_(take(4)?);
++            r.due = u32_(take(4)?);
++            for p in r.promote.iter_mut() {
++                p.id = u16_(take(2)?);
++                p.x = i32_(take(4)?);
++                p.z = i32_(take(4)?);
++                p.vx = i16_(take(2)?);
++                p.vz = i16_(take(2)?);
++            }
++            for a in r.ack.iter_mut() {
++                *a = u16_(take(2)?);
++            }
++            r.beacon = u64::from_le_bytes(take(8)?.try_into().unwrap());
++            m.core.tape[r.due as usize % TAPE] = Some(r);
++        }
++        let snap = m.core.clone();
++        m.ring[through as usize % RING] = Some(snap);
++        Some(m)
++    }
++
++    /// Bytes this driver keeps outside the snapshot (live + ring).
++    pub fn resident_bytes() -> usize {
++        std::mem::size_of::<Core>() * (1 + RING)
++    }
++}
++
++/// Where a promoted animal is drawn between the report's frame and now: the
++/// one extrapolation both the renderer and `Near::feed` would share.
++pub fn extrapolate(x: i32, vx: i16, frames: u32) -> i32 {
++    Fx::from_raw(x).raw().wrapping_add(vx as i32 * frames as i32)
++}
+diff --git a/crates/sim/src/state.rs b/crates/sim/src/state.rs
+index 158c5aa..7b587c2 100644
+--- a/crates/sim/src/state.rs
++++ b/crates/sim/src/state.rs
+@@ -1842,6 +1842,9 @@ pub struct World {
+     /// something: a fight that has not hashes as it did before there was a
+     /// field.
+     pub crowd: crate::crowd::Field,
++    /// SPIKE (design A): promoted animals, the demotion outbox, and the hash
++    /// of every Meadow report applied. Hashed only when not idle.
++    pub meadow: crate::meadow::Near,
+     /// Eggs and trophies on the floor of this place (`crate::keep`).
+     pub loose: crate::keep::Loose,
+     /// What each seat picked up this frame, or was given (`crate::keep`):
+@@ -1914,6 +1917,7 @@ impl World {
+             away: Fighters::EMPTY,
+             starting: Fighters::EMPTY,
+             crowd: crate::crowd::Field::NONE,
++            meadow: crate::meadow::Near::NONE,
+             loose: [None; crate::keep::LOOSE],
+             picked: [None; MAX_PLAYERS],
+             hill: crate::versus::Koth::NONE,
+@@ -3252,6 +3256,17 @@ impl World {
+         &mut self,
+         wire: [Input; N],
+         due: &[crate::crowd::Aggregate],
++    ) {
++        self.advance_fed(wire, due, None);
++    }
++
++    /// [`World::advance_with`], also fed this frame's due Meadow report
++    /// (SPIKE, design A).
++    pub fn advance_fed<const N: usize>(
++        &mut self,
++        wire: [Input; N],
++        due: &[crate::crowd::Aggregate],
++        meadow: Option<&crate::meadow::Report>,
+     ) {
+         const { assert!(N >= 1 && N <= MAX_PLAYERS, "one to four inputs") };
+         let mut all = [Input::default(); MAX_PLAYERS];
+@@ -3261,6 +3276,7 @@ impl World {
+         crate::oven::adopt(&self.edits);
+         self.follow_the_crowd();
+         self.crowd.feed(due);
++        self.meadow_step(meadow);
+         // Nobody in a seat, nothing from it: not a press, not a trip. A seat
+         // whose player has left is the same, for as long as it is said.
+         self.away = Fighters::EMPTY;
+@@ -5000,6 +5016,10 @@ impl World {
+         if self.paused {
+             h.write_u32(0x7061_7573);
+         }
++        if !self.meadow.idle() {
++            h.write_u32(0x6d65_6164);
++            h.write_u64(self.meadow.hash());
++        }
+         if self.starting.any() {
+             h.write_u32(0x7265_6479);
+             for w in self.starting.words() {
