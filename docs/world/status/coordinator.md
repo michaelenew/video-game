@@ -177,3 +177,9 @@ Open, coordinator's: the Funnel under the lower roof (sag 145 m; ~36 deg
 needs a ~220 m run-out) — settle when the Stem is built.
 
 Active lead: Look (draw R2 in the real renderer; cold read; frame time).
+
+## 2026-12-07 15:15 — pace doubled on the owner's word: two leads at a time
+
+Active: Look (R2 in the real renderer) and, second seat, creatures (retry
+starting its worker once; if refused again, the engine takes the seat with
+the start-camera yaw and the land lookup).
