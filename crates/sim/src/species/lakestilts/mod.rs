@@ -123,6 +123,10 @@ crate::species_knobs! {
     SentinelDownHi, "sentinel", "Head down, at the most",                  Frames,  0,  3600;
     SentinelUpLo,   "sentinel", "Head up, at the least",                   Frames,  0,  3600;
     SentinelUpHi,   "sentinel", "Head up, at the most",                    Frames,  0,  3600;
+    RayLift,        "sight",    "A run's ray starts this far off the floor", Fixed, 0,  fx(2,1);
+    BoltStraight,   "startle",  "Straight away if it has this share of the run", Percent, 0, 100;
+    ReturnFar,      "startle",  "Walks back at its pace when farther than", Fixed,  0,  fx(20,1);
+    RetryFrames,    "heads",    "A head waiting its turn looks again in",  Frames,  1,  600;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;

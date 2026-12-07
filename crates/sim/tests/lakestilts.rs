@@ -725,3 +725,50 @@ fn nothing_is_left_standing_that_is_not_a_critter() {
     assert_eq!(w.critters.iter().filter(|c| c.present()).count(), 10);
     assert!(w.critters.iter().all(|c| c.state != is::DEAD));
 }
+
+#[test]
+fn a_struck_wader_leaves_its_flinch_and_runs_with_the_herd() {
+    let mut w = quiet_herd();
+    let s = sentinel(&w);
+    let target = adults(&w).into_iter().find(|i| *i != s).unwrap();
+    let c = w.critters[target];
+    stand_at(
+        &mut w,
+        V3::new(c.pos.x, Fx::ZERO, c.pos.z.add(Fx::from_int(-40))),
+    );
+    // A blow past the flinch threshold, that it survives.
+    let dealt = pack::hurt(
+        &mut w.pack,
+        &mut w.critters,
+        target,
+        200,
+        V3::ZERO,
+        Fx::ZERO,
+        Fx::ZERO,
+    );
+    assert_eq!(dealt, 200);
+    assert_eq!(w.critters[target].state, is::FLINCH);
+    let flinch = sim::critter::stat(
+        w.critters.sp(),
+        l::ADULT,
+        sim::critter::CritterField::FlinchFrames,
+    );
+    let start = w.critters[target].pos;
+    let mut left_at = None;
+    for f in 0..(l::knob(Knob::RippleFrames) + 600) {
+        w.advance(idle());
+        keep_up(&mut w);
+        if left_at.is_none() && w.critters[target].state == is::PROWL {
+            left_at = Some(f);
+        }
+    }
+    let left = left_at.expect("it left its flinch");
+    assert!(
+        left <= flinch + 30,
+        "flinch is {flinch} frames, it was in it for {left}"
+    );
+    assert!(
+        flat(w.critters[target].pos, start) > 10.0,
+        "it ran with the herd"
+    );
+}
