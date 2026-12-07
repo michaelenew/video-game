@@ -1,7 +1,7 @@
 From 0b4310215b67122cd20e7335614c2a7e66219754 Mon Sep 17 00:00:00 2001
 From: wip <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 23:28:44 +0000
-Subject: [PATCH] WIP (parked)
+Subject: [PATCH 1/2] WIP (parked)
 
 ---
  crates/look/examples/eyeview.rs          |  19 +-
@@ -20124,6 +20124,1438 @@ z0QmM4&<yS#gaLw)ySw3SAAq$8CmX3EI5P_rgs{O+fqf4O$IizV@R1v6K@r;d=n6iz
 z?SvR0LdOCId>nh=VH~h5VjQmXrNFQdJp!O6h6Li)gV+XpHz2Ba{9l(1=D!SJ@P{KG
 z!v#wRL2rO1D7G*Mnmr&SCIm+60RMuZDgcBS9;6)bHz=0xG7qh8qx^lfLm%Au7YsKV
 M9yiu|evEeGe|(o^&j0`b
+
+literal 0
+HcmV?d00001
+
+-- 
+2.43.0
+
+
+From 3f04da9b62f263730d73f8388edea88063a67493 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 04:45:41 +0000
+Subject: [PATCH 2/2] Underfall Lip: reveal
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Ywx8XTBQgso6614ZAJ
+---
+ crates/sim/src/underfall/layout.rs | 538 ++++++++++++++++++++++++++++
+ crates/sim/src/underfall/mod.rs    | 541 +----------------------------
+ docs/world/lip/reveal.md           |  52 +++
+ docs/world/lip/reveal/spawn.png    | Bin 0 -> 13378 bytes
+ 4 files changed, 594 insertions(+), 537 deletions(-)
+ create mode 100644 crates/sim/src/underfall/layout.rs
+ create mode 100644 docs/world/lip/reveal/spawn.png
+
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+new file mode 100644
+index 0000000..74d3ed6
+--- /dev/null
++++ b/crates/sim/src/underfall/layout.rs
+@@ -0,0 +1,538 @@
++//! **The Underfall's Lip and the basin below it** (`docs/world/lip/reveal.md`):
++//! the first place of the base level, as a map of its own -- a `Plan` and a
++//! `Land` composed by [`Atlas::compose`], touching nothing of the valley's.
++//!
++//! **Voice: reveal.** The Lip is reached by stepping out of something
++//! enclosed -- a roofed cleft that ends under an overhang -- so the whole
++//! basin arrives in one look, and everything is laid out so the eye goes near
++//! (the Lip's own apron, the way down's ledges), middle (the lake's shore,
++//! its shallows, the walking hill), far (the great fall and the Shelf) in one
++//! sweep from the mouth.
++//!
++//! Map metres, `+y` up, the Lip at the origin looking `+z` over the basin.
++//! The lake's surface is `y = 2`; the basin floor `y = 4`; the Lip `y = 117`
++//! (the eye on it is about 120 m over the lake). A **sketch** (L10): nothing
++//! here has been judged from the fighter's camera.
++//!
++//! The land is one function (`valley::land`): the lowest of what its ways
++//! make it, a mountainside off every flat edge. The basin is two wide flats,
++//! the lake two water ways, the Lip a funnel-shaped way cut into the
++//! mountain, and the face between them is simply the basin's mountainside
++//! (steeper than a body stands on, so it is a wall). The Shelf, its stems,
++//! the fall, the tunnel and the way down's ledges are boxes (`Plan::extras`).
++
++use crate::arena::{Material, Shape, Solid, cm};
++use crate::atlas::{Atlas, Plan};
++use crate::fixed::Fx;
++use crate::math::V3;
++use crate::valley::land::{Land, Way, at};
++use std::sync::OnceLock;
++
++/// The Lip's floor, centimetres: 117 m.
++pub const LIP_Y: i32 = 11_700;
++/// The lake's surface, centimetres: 2 m.
++pub const LAKE_Y: i32 = 200;
++/// The basin's floor, centimetres: 4 m.
++pub const FLOOR_Y: i32 = 400;
++/// Where the Shelf's underside is, centimetres: 330 m.
++pub const SHELF_Y: i32 = 33_000;
++
++/// Where a player starts: in the dark of the cleft, `(x, z)` metres.
++pub const START: (i32, i32) = (0, -88);
++/// The mouth of the cleft, where the roof ends and the Lip opens: `z` metres.
++pub const MOUTH_Z: i32 = -14;
++/// The great fall's landing, `(x, z)` metres: over the deep pool.
++pub const FALL_LANDS: (i32, i32) = (0, 780);
++/// The deep pool's middle and radius, metres (the great one lives here).
++pub const POOL: (i32, i32, i32) = (0, 810, 45);
++/// The camp's rock stack, in the bay's shallows, `(x, z, radius)` metres.
++pub const STACK: (i32, i32, i32) = (62, 346, 9);
++/// **The bay**: the lake's near arm, a lagoon reaching toward the Lip so that
++/// its near shore is 310 m out (the creature pages ask for ~350). Knee-deep
++/// shallows 40 m wide at the shore, deep water beyond that cannot be waded,
++/// and a knee-deep ford running on to the main lake. `(x, z)` metres.
++pub const BAY: (i32, i32) = (0, 430);
++/// Where the shore's waterline is at the bay's middle, `z` metres.
++pub const WATERLINE_Z: i32 = 310;
++/// The herd's stand-ins, `(x, z)` metres: nine adults in the shallows round
++/// the stack. The young one is [`YOUNG`], at the herd's western rim.
++pub const HERD: [(i32, i32); 9] = [
++    (-8, 322),
++    (6, 334),
++    (20, 324),
++    (34, 338),
++    (48, 324),
++    (76, 330),
++    (88, 344),
++    (70, 356),
++    (40, 352),
++];
++/// The young wader the hunter takes, `(x, z)` metres: on the herd's rim ten
++/// metres from the fern edge, where the shelf's outflow leaves the bay.
++pub const YOUNG: (i32, i32) = (-44, 313);
++/// The fern edge: eighty metres of cover three metres high along the shore,
++/// gaps between, firm ground behind. `x` from, to; `z` of its middle, metres.
++pub const FERNS: (i32, i32, i32) = (-134, -53, 301);
++/// Where the hunter feeds, at the fern edge twelve metres from the kill.
++pub const FEEDING: (i32, i32) = (-48, 303);
++/// The hunter's den, at the back of the fern edge.
++pub const DEN: (i32, i32) = (-140, 258);
++/// The hunter's stalk, then the drag line to the den, `(x, z)` metres.
++pub const HUNTER_STALK: [(i32, i32); 4] = [(-150, 288), (-118, 301), (-80, 303), (-50, 304)];
++/// The drag line, kill to den: a lane a player can follow.
++pub const DRAG: [(i32, i32); 4] = [(-48, 303), (-90, 286), (-120, 270), (-140, 258)];
++/// The sentinel's station: a rise of four metres between ferns and herd.
++pub const SENTINEL: (i32, i32) = (-26, 298);
++/// The stampede lane: flat ground, twelve metres wide, a hundred and twenty
++/// long, behind the shore. `(x0, x1, z0, z1)` metres.
++pub const LANE: (i32, i32, i32, i32) = (-12, 85, 286, 298);
++/// Where the lane goes on: into the shallows at its east end and south
++/// through the bay's far water toward the ford -- clear of the east rock's
++/// approach, which keeps to the land east of `x = 95`.
++pub const LANE_ON: [(i32, i32); 3] = [(85, 298), (92, 330), (30, 520)];
++/// The far-shore fern line, on the bay's far side opposite the herd, with a
++/// gap for the ford: `x` ranges at `z`, metres. The hunter goes there after a
++/// failed hunt; it walks round the bay on the floor to reach it.
++pub const FAR_FERNS: ([(i32, i32); 2], i32) = ([(-100, -28), (28, 100)], 566);
++
++/// The Strider's circuit, `(x, z)` metres, closed. Nearest the Lip it comes to
++/// is 622 m, at the lake's near shore; farthest about 1.3 km.
++pub const STRIDER: [(i32, i32); 9] = [
++    (-330, 622),
++    (0, 626),
++    (330, 622),
++    (560, 800),
++    (480, 1100),
++    (0, 1260),
++    (-480, 1100),
++    (-560, 800),
++    (-330, 622),
++];
++/// The two watch spots, `(name, x, z, top)` metres. The east one is a rock
++/// in the shallows, 30 m off the herd's east rim, on its right flank; the
++/// west one a ledge five metres over the shore, 44 m from the young, on its
++/// left and the drag line. Both are 25 m or more from the hunter's path, the
++/// feeding place and the lane.
++pub const WATCH: [(&str, i32, i32, i32); 2] =
++    [("east rock", 110, 328, 6), ("west ledge", -52, 272, 9)];
++
++/// One ledge of the way down, in metres (`x`, `z` centimetres inside).
++#[derive(Clone, Copy, Debug)]
++pub struct Ledge {
++    pub name: &'static str,
++    /// West and east edges, metres.
++    pub x: (i32, i32),
++    /// Top, centimetres.
++    pub top: i32,
++    /// Depth of the tread, metres.
++    pub depth: i32,
++}
++
++/// The way down, in order from the Lip. Drops of 5.6 m between neighbours; a
++/// 12 m chute between the Lip and the shelf `S`, and an 11.2 m chimney from
++/// `R2` to `C1`, each between two facing walls five metres apart (wall
++/// slide down, wall jump up). Gaps between neighbours in a flight are 4.5 m.
++pub const LEDGES: [Ledge; 17] = [
++    l("S", -56, 56, 10_500),
++    l("A1", 61, 71, 9_940),
++    l("A2", 75, 85, 9_380),
++    l("A3", 90, 100, 8_820),
++    l("A4", 104, 114, 8_260),
++    l("A5", 119, 129, 7_700),
++    l("R1", 133, 151, 7_140),
++    l("B1", 119, 129, 6_580),
++    l("B2", 104, 114, 6_020),
++    l("B3", 90, 100, 5_460),
++    l("B4", 75, 85, 4_900),
++    l("B5", 61, 71, 4_340),
++    l("B6", 46, 56, 3_780),
++    l("R2", 23, 41, 3_220),
++    l("C1", 23, 41, 2_100),
++    l("C2", 46, 56, 1_540),
++    l("C3", 61, 71, 980),
++];
++
++const fn l(name: &'static str, x0: i32, x1: i32, top: i32) -> Ledge {
++    Ledge {
++        name,
++        x: (x0, x1),
++        top,
++        // The shelf under the chute is deeper: it runs on to the first ledge.
++        depth: if x1 - x0 > 100 { 12 } else { 8 },
++    }
++}
++
++fn m(v: i32) -> i32 {
++    v * 100
++}
++
++fn bx(x: [i32; 2], y: [i32; 2], z: [i32; 2], mat: Material) -> Solid {
++    Solid::cm([x[0], y[0], z[0]], [x[1], y[1], z[1]], mat)
++}
++
++fn round(cx: i32, cz: i32, r0: i32, r1: i32, y: [i32; 2], mat: Material) -> Solid {
++    let r = r0.max(r1);
++    Solid {
++        min: V3::new(cm(m(cx) - r), cm(y[0]), cm(m(cz) - r)),
++        max: V3::new(cm(m(cx) + r), cm(y[1]), cm(m(cz) + r)),
++        material: mat,
++        shape: Shape::Round {
++            bottom: cm(r0),
++            top: cm(r1),
++            hollow: Fx::ZERO,
++        },
++    }
++}
++
++/// Fixed point to centimetres, rounded toward zero.
++fn to_cm(v: Fx) -> i32 {
++    ((v.raw() as i64 * 100) >> 16) as i32
++}
++
++/// **The Underfall's land**: the lowest of its ways.
++pub fn land() -> Land {
++    let way = |pts: &[(i32, i32, i32, i32)], water: Option<i32>| Way {
++        points: pts
++            .iter()
++            .map(|&(x, z, y, h)| at(m(x), m(z), y, m(h)))
++            .collect(),
++        path: false,
++        water,
++    };
++    let ways = vec![
++        // The Lip: the cleft's floor, opening to an apron fifty metres to a
++        // side at its edge. Everything off it is mountainside.
++        way(
++            &[
++                (0, -100, LIP_Y, 14),
++                (0, MOUTH_Z, LIP_Y, 14),
++                (0, 22, LIP_Y, 50),
++            ],
++            None,
++        ),
++        // The basin's floor: near half, and far half under the Shelf. The
++        // near flat's edge (z = 120) is what makes the face under the Lip.
++        way(&[(-500, 420, FLOOR_Y, 300), (500, 420, FLOOR_Y, 300)], None),
++        way(&[(-350, 900, FLOOR_Y, 330), (350, 900, FLOOR_Y, 330)], None),
++        // The bay: deep water in the middle (ten metres), and round it a
++        // shelf of shallows 60 cm deep, 40 m wide at the near shore.
++        way(
++            &[(-60, BAY.1, -800, 70), (60, BAY.1, -800, 70)],
++            Some(1_000),
++        ),
++        way(&[(-70, BAY.1, 140, 120), (70, BAY.1, 140, 120)], Some(60)),
++        // The ford from the bay to the main lake: knee-deep, 36 m across.
++        way(&[(0, 540, 140, 18), (0, 700, 140, 18)], Some(60)),
++        // The main lake: deep, and under the fall the deep pool, thirty
++        // metres down, apart from every shallow and in view from the Lip.
++        way(
++            &[(-120, 805, -800, 110), (120, 805, -800, 110)],
++            Some(1_000),
++        ),
++        way(
++            &[(-2, POOL.1, -3_000, POOL.2), (2, POOL.1, -3_000, POOL.2)],
++            Some(3_200),
++        ),
++    ];
++    Land::new(&ways, Vec::new())
++}
++
++/// The tread of a ledge, found against the land: pushed out along `z` from
++/// the Lip until the face has fallen to the ledge's own height, so its back
++/// is in the slope and its front hangs over it. Returns `(z0, bottom)` in
++/// centimetres. The ledge's pier runs down to the face under it.
++fn seat(land: &Land, l: &Ledge) -> (i32, i32) {
++    let xs = [l.x.0, (l.x.0 + l.x.1) / 2, l.x.1];
++    let high = |z: i32| {
++        xs.iter()
++            .map(|&x| to_cm(land.height(cm(m(x)), cm(z))))
++            .max()
++            .unwrap_or(0)
++    };
++    let mut z = m(20);
++    while z < m(130) && high(z) > l.top + 150 {
++        z += 100;
++    }
++    let low = (0..=2)
++        .flat_map(|i| xs.iter().map(move |&x| (x, z + i * m(l.depth) / 2)))
++        .map(|(x, zz)| to_cm(land.height(cm(m(x)), cm(zz))))
++        .min()
++        .unwrap_or(0);
++    (z, (low - 200).min(l.top - 600))
++}
++
++/// Every ledge as a box, with the seats it was found at.
++pub fn ledge_boxes(land: &Land) -> Vec<(Ledge, Solid)> {
++    LEDGES
++        .iter()
++        .map(|l| {
++            let (z, bottom) = seat(land, l);
++            let s = bx(
++                [m(l.x.0), m(l.x.1)],
++                [bottom, l.top],
++                [z, z + m(l.depth)],
++                // Dressed stone: a way somebody cut, read apart from the face.
++                Material::Stone,
++            );
++            (*l, s)
++        })
++        .collect()
++}
++
++/// Everything that is a box: the cleft, the way down, the stems, the Shelf,
++/// the fall, the camp's stack, the watch spots and the ferns.
++pub fn boxes(land: &Land) -> Vec<Solid> {
++    let mut v = Vec::new();
++    let rock = Material::Rock;
++
++    // ---- The cleft: a roofed passage, 18 m wide inside and 9 m to the
++    // ceiling, with two shafts of light and an overhang past its mouth.
++    v.push(bx(
++        [-m(14), -m(9)],
++        [LIP_Y - 100, LIP_Y + 1_600],
++        [-m(104), m(MOUTH_Z)],
++        rock,
++    ));
++    v.push(bx(
++        [m(9), m(14)],
++        [LIP_Y - 100, LIP_Y + 1_600],
++        [-m(104), m(MOUTH_Z)],
++        rock,
++    ));
++    v.push(bx(
++        [-m(14), m(14)],
++        [LIP_Y - 100, LIP_Y + 1_600],
++        [-m(108), -m(104)],
++        rock,
++    ));
++    let roof = [LIP_Y + 900, LIP_Y + 1_600];
++    v.push(bx([-m(14), m(14)], roof, [-m(104), -m(72)], rock));
++    v.push(bx([-m(14), m(14)], roof, [-m(66), -m(40)], rock));
++    // The overhang: its last section runs past the walls' ends.
++    v.push(bx([-m(14), m(14)], roof, [-m(34), m(0)], rock));
++
++    // ---- The Lip's own: boulders to climb on, a seep that runs to the edge.
++    v.push(bx(
++        [m(22), m(28)],
++        [LIP_Y - 50, LIP_Y + 300],
++        [m(2), m(8)],
++        rock,
++    ));
++    v.push(bx(
++        [-m(36), -m(29)],
++        [LIP_Y - 50, LIP_Y + 400],
++        [m(8), m(15)],
++        rock,
++    ));
++    v.push(bx(
++        [-m(30), -m(27)],
++        [LIP_Y, LIP_Y + 20],
++        [-m(4), m(22)],
++        Material::Water,
++    ));
++
++    // ---- The way down.
++    let ledges = ledge_boxes(land);
++    for (_, s) in &ledges {
++        v.push(*s);
++    }
++    let get = |n: &str| ledges.iter().find(|(l, _)| l.name == n).map(|(_, s)| *s);
++    // The chute from the Lip to the shelf: two arms five metres apart.
++    if let Some(s) = get("S") {
++        let z1 = to_cm(s.min.z) + m(3);
++        v.push(bx(
++            [-m(8), -250],
++            [to_cm(s.max.y) - 300, LIP_Y + 200],
++            [m(22), z1],
++            rock,
++        ));
++        v.push(bx(
++            [250, m(8)],
++            [to_cm(s.max.y) - 300, LIP_Y + 200],
++            [m(22), z1],
++            rock,
++        ));
++    }
++    // The chimney from R2 down to C1.
++    if let (Some(r), Some(c)) = (get("R2"), get("C1")) {
++        let xm = (to_cm(r.min.x) + to_cm(r.max.x)) / 2;
++        let z0 = to_cm(r.min.z) + m(5);
++        let z1 = to_cm(c.min.z) + m(3);
++        let y = [to_cm(c.max.y) - 300, to_cm(r.max.y) + 250];
++        v.push(bx([xm - m(8), xm - 250], y, [z0, z1], rock));
++        v.push(bx([xm + 250, xm + m(8)], y, [z0, z1], rock));
++    }
++
++    // ---- The Shelf: a lid whose underside is 330 m up; its edge, a river's
++    // notch in it, and six stems under it.
++    let lid = |x: [i32; 2], z: [i32; 2], top: i32| {
++        bx([m(x[0]), m(x[1])], [SHELF_Y, top], [m(z[0]), m(z[1])], rock)
++    };
++    v.push(lid([-1500, -10], [900, 960], SHELF_Y + 1_200));
++    v.push(lid([10, 1500], [900, 960], SHELF_Y + 1_200));
++    v.push(lid([-1500, 1500], [960, 2400], SHELF_Y + 6_000));
++    for (x, z, r) in [
++        (-420, 1100, 30),
++        (-150, 1180, 34),
++        (150, 1120, 28),
++        (400, 1060, 32),
++        (-600, 950, 26),
++        (620, 960, 30),
++    ] {
++        v.push(round(x, z, m(r), m(r + 8), [-500, SHELF_Y], rock));
++    }
++
++    // ---- The great fall: a ribbon of water off the notch, falling in an
++    // arc to land over the pool (z = 900 at the lip, 780 where it lands).
++    let w = Material::Water;
++    v.push(bx(
++        [-m(10), m(10)],
++        [25_000, SHELF_Y + 1_200],
++        [m(889), m(901)],
++        w,
++    ));
++    v.push(bx([-m(10), m(10)], [15_000, 25_000], [m(860), m(893)], w));
++    v.push(bx([-m(10), m(10)], [6_000, 15_000], [m(815), m(864)], w));
++    v.push(bx([-m(10), m(10)], [50, 6_000], [m(778), m(819)], w));
++
++    // ---- The camp's stack, in the bay's shallows.
++    v.push(round(
++        STACK.0,
++        STACK.1,
++        m(STACK.2),
++        m(STACK.2 - 3),
++        [0, 1_500],
++        rock,
++    ));
++
++    // ---- The two watch spots: a rock in the shallows (a step of 3.6 m), and
++    // a ledge five metres over the shore, in two steps of 2.5 and 2.5.
++    v.push(round(
++        WATCH[0].1,
++        WATCH[0].2,
++        m(5),
++        m(4),
++        [0, m(WATCH[0].3)],
++        rock,
++    ));
++    let (wx, wz, wt) = (WATCH[1].1, WATCH[1].2, WATCH[1].3);
++    v.push(bx(
++        [m(wx - 7), m(wx + 7)],
++        [FLOOR_Y - 100, FLOOR_Y + 250],
++        [m(wz - 7), m(wz + 7)],
++        rock,
++    ));
++    v.push(bx(
++        [m(wx - 4), m(wx + 4)],
++        [FLOOR_Y, m(wt)],
++        [m(wz - 4), m(wz + 4)],
++        rock,
++    ));
++
++    // ---- The sentinel's rise: four metres, between the ferns and the herd.
++    v.push(bx(
++        [m(SENTINEL.0 - 4), m(SENTINEL.0 + 4)],
++        [FLOOR_Y - 100, FLOOR_Y + 400],
++        [m(SENTINEL.1 - 4), m(SENTINEL.1 + 4)],
++        rock,
++    ));
++
++    // ---- The fern edge: cover three metres high, 7 m long with 1.5 m gaps.
++    let mut x = FERNS.0;
++    while x + 7 <= FERNS.1 + 1 {
++        let z = FERNS.2 + ((x / 9) % 3 - 1) * 2;
++        v.push(bx(
++            [m(x), m(x + 7)],
++            [FLOOR_Y - 100, FLOOR_Y + 280],
++            [m(z - 3), m(z + 3)],
++            Material::Grass,
++        ));
++        x += 9;
++    }
++
++    // ---- The far-shore fern line, opposite the herd, with a gap for the ford.
++    for (x0, x1) in FAR_FERNS.0 {
++        let mut x = x0;
++        while x + 7 <= x1 + 1 {
++            v.push(bx(
++                [m(x), m(x + 7)],
++                [FLOOR_Y - 100, FLOOR_Y + 280],
++                [m(FAR_FERNS.1 - 3), m(FAR_FERNS.1 + 3)],
++                Material::Grass,
++            ));
++            x += 9;
++        }
++    }
++
++    // ---- The den: a hollow of rock at the back of the fern edge, open to the
++    // east, where the drag line comes in.
++    let (dx, dz) = DEN;
++    v.push(bx(
++        [m(dx - 8), m(dx - 3)],
++        [FLOOR_Y - 100, FLOOR_Y + 450],
++        [m(dz - 8), m(dz + 8)],
++        rock,
++    ));
++    v.push(bx(
++        [m(dx - 3), m(dx + 8)],
++        [FLOOR_Y - 100, FLOOR_Y + 450],
++        [m(dz - 8), m(dz - 4)],
++        rock,
++    ));
++    v.push(bx(
++        [m(dx - 3), m(dx + 8)],
++        [FLOOR_Y - 100, FLOOR_Y + 450],
++        [m(dz + 4), m(dz + 8)],
++        rock,
++    ));
++
++    // ---- Fallen matter for scale: two ribs of a skyfall near the way down's
++    // foot, and a boulder field on the walk to the lake.
++    v.push(round(
++        -60,
++        150,
++        m(3),
++        m(2),
++        [FLOOR_Y - 100, FLOOR_Y + 1_400],
++        Material::Wood,
++    ));
++    v.push(round(
++        -40,
++        150,
++        m(3),
++        m(2),
++        [FLOOR_Y - 100, FLOOR_Y + 1_400],
++        Material::Wood,
++    ));
++    v.push(bx(
++        [m(-120), m(-108)],
++        [FLOOR_Y - 100, FLOOR_Y + 500],
++        [m(180), m(192)],
++        rock,
++    ));
++    v.push(bx(
++        [m(130), m(142)],
++        [FLOOR_Y - 100, FLOOR_Y + 600],
++        [m(200), m(210)],
++        rock,
++    ));
++    v
++}
++
++/// **The plan**: no places, the land, and the boxes.
++pub fn plan() -> Plan {
++    let land = land();
++    let extras = boxes(&land);
++    Plan {
++        land: Some(land),
++        extras,
++        void: Fx::from_int(-200),
++        ..Plan::default()
++    }
++}
++
++/// **The Underfall's own map**, composed once. Not the valley's.
++pub fn atlas() -> &'static Atlas {
++    static MAP: OnceLock<Atlas> = OnceLock::new();
++    MAP.get_or_init(|| Atlas::compose(&plan()))
++}
+diff --git a/crates/sim/src/underfall/mod.rs b/crates/sim/src/underfall/mod.rs
+index 74d3ed6..9f7e555 100644
+--- a/crates/sim/src/underfall/mod.rs
++++ b/crates/sim/src/underfall/mod.rs
+@@ -1,538 +1,5 @@
+-//! **The Underfall's Lip and the basin below it** (`docs/world/lip/reveal.md`):
+-//! the first place of the base level, as a map of its own -- a `Plan` and a
+-//! `Land` composed by [`Atlas::compose`], touching nothing of the valley's.
+-//!
+-//! **Voice: reveal.** The Lip is reached by stepping out of something
+-//! enclosed -- a roofed cleft that ends under an overhang -- so the whole
+-//! basin arrives in one look, and everything is laid out so the eye goes near
+-//! (the Lip's own apron, the way down's ledges), middle (the lake's shore,
+-//! its shallows, the walking hill), far (the great fall and the Shelf) in one
+-//! sweep from the mouth.
+-//!
+-//! Map metres, `+y` up, the Lip at the origin looking `+z` over the basin.
+-//! The lake's surface is `y = 2`; the basin floor `y = 4`; the Lip `y = 117`
+-//! (the eye on it is about 120 m over the lake). A **sketch** (L10): nothing
+-//! here has been judged from the fighter's camera.
+-//!
+-//! The land is one function (`valley::land`): the lowest of what its ways
+-//! make it, a mountainside off every flat edge. The basin is two wide flats,
+-//! the lake two water ways, the Lip a funnel-shaped way cut into the
+-//! mountain, and the face between them is simply the basin's mountainside
+-//! (steeper than a body stands on, so it is a wall). The Shelf, its stems,
+-//! the fall, the tunnel and the way down's ledges are boxes (`Plan::extras`).
++//! **The Underfall** (`docs/world/lip/reveal.md`): its own map, apart from the
++//! valley's. The layout table is [`layout`] (a map table, like the valley's).
+ 
+-use crate::arena::{Material, Shape, Solid, cm};
+-use crate::atlas::{Atlas, Plan};
+-use crate::fixed::Fx;
+-use crate::math::V3;
+-use crate::valley::land::{Land, Way, at};
+-use std::sync::OnceLock;
+-
+-/// The Lip's floor, centimetres: 117 m.
+-pub const LIP_Y: i32 = 11_700;
+-/// The lake's surface, centimetres: 2 m.
+-pub const LAKE_Y: i32 = 200;
+-/// The basin's floor, centimetres: 4 m.
+-pub const FLOOR_Y: i32 = 400;
+-/// Where the Shelf's underside is, centimetres: 330 m.
+-pub const SHELF_Y: i32 = 33_000;
+-
+-/// Where a player starts: in the dark of the cleft, `(x, z)` metres.
+-pub const START: (i32, i32) = (0, -88);
+-/// The mouth of the cleft, where the roof ends and the Lip opens: `z` metres.
+-pub const MOUTH_Z: i32 = -14;
+-/// The great fall's landing, `(x, z)` metres: over the deep pool.
+-pub const FALL_LANDS: (i32, i32) = (0, 780);
+-/// The deep pool's middle and radius, metres (the great one lives here).
+-pub const POOL: (i32, i32, i32) = (0, 810, 45);
+-/// The camp's rock stack, in the bay's shallows, `(x, z, radius)` metres.
+-pub const STACK: (i32, i32, i32) = (62, 346, 9);
+-/// **The bay**: the lake's near arm, a lagoon reaching toward the Lip so that
+-/// its near shore is 310 m out (the creature pages ask for ~350). Knee-deep
+-/// shallows 40 m wide at the shore, deep water beyond that cannot be waded,
+-/// and a knee-deep ford running on to the main lake. `(x, z)` metres.
+-pub const BAY: (i32, i32) = (0, 430);
+-/// Where the shore's waterline is at the bay's middle, `z` metres.
+-pub const WATERLINE_Z: i32 = 310;
+-/// The herd's stand-ins, `(x, z)` metres: nine adults in the shallows round
+-/// the stack. The young one is [`YOUNG`], at the herd's western rim.
+-pub const HERD: [(i32, i32); 9] = [
+-    (-8, 322),
+-    (6, 334),
+-    (20, 324),
+-    (34, 338),
+-    (48, 324),
+-    (76, 330),
+-    (88, 344),
+-    (70, 356),
+-    (40, 352),
+-];
+-/// The young wader the hunter takes, `(x, z)` metres: on the herd's rim ten
+-/// metres from the fern edge, where the shelf's outflow leaves the bay.
+-pub const YOUNG: (i32, i32) = (-44, 313);
+-/// The fern edge: eighty metres of cover three metres high along the shore,
+-/// gaps between, firm ground behind. `x` from, to; `z` of its middle, metres.
+-pub const FERNS: (i32, i32, i32) = (-134, -53, 301);
+-/// Where the hunter feeds, at the fern edge twelve metres from the kill.
+-pub const FEEDING: (i32, i32) = (-48, 303);
+-/// The hunter's den, at the back of the fern edge.
+-pub const DEN: (i32, i32) = (-140, 258);
+-/// The hunter's stalk, then the drag line to the den, `(x, z)` metres.
+-pub const HUNTER_STALK: [(i32, i32); 4] = [(-150, 288), (-118, 301), (-80, 303), (-50, 304)];
+-/// The drag line, kill to den: a lane a player can follow.
+-pub const DRAG: [(i32, i32); 4] = [(-48, 303), (-90, 286), (-120, 270), (-140, 258)];
+-/// The sentinel's station: a rise of four metres between ferns and herd.
+-pub const SENTINEL: (i32, i32) = (-26, 298);
+-/// The stampede lane: flat ground, twelve metres wide, a hundred and twenty
+-/// long, behind the shore. `(x0, x1, z0, z1)` metres.
+-pub const LANE: (i32, i32, i32, i32) = (-12, 85, 286, 298);
+-/// Where the lane goes on: into the shallows at its east end and south
+-/// through the bay's far water toward the ford -- clear of the east rock's
+-/// approach, which keeps to the land east of `x = 95`.
+-pub const LANE_ON: [(i32, i32); 3] = [(85, 298), (92, 330), (30, 520)];
+-/// The far-shore fern line, on the bay's far side opposite the herd, with a
+-/// gap for the ford: `x` ranges at `z`, metres. The hunter goes there after a
+-/// failed hunt; it walks round the bay on the floor to reach it.
+-pub const FAR_FERNS: ([(i32, i32); 2], i32) = ([(-100, -28), (28, 100)], 566);
+-
+-/// The Strider's circuit, `(x, z)` metres, closed. Nearest the Lip it comes to
+-/// is 622 m, at the lake's near shore; farthest about 1.3 km.
+-pub const STRIDER: [(i32, i32); 9] = [
+-    (-330, 622),
+-    (0, 626),
+-    (330, 622),
+-    (560, 800),
+-    (480, 1100),
+-    (0, 1260),
+-    (-480, 1100),
+-    (-560, 800),
+-    (-330, 622),
+-];
+-/// The two watch spots, `(name, x, z, top)` metres. The east one is a rock
+-/// in the shallows, 30 m off the herd's east rim, on its right flank; the
+-/// west one a ledge five metres over the shore, 44 m from the young, on its
+-/// left and the drag line. Both are 25 m or more from the hunter's path, the
+-/// feeding place and the lane.
+-pub const WATCH: [(&str, i32, i32, i32); 2] =
+-    [("east rock", 110, 328, 6), ("west ledge", -52, 272, 9)];
+-
+-/// One ledge of the way down, in metres (`x`, `z` centimetres inside).
+-#[derive(Clone, Copy, Debug)]
+-pub struct Ledge {
+-    pub name: &'static str,
+-    /// West and east edges, metres.
+-    pub x: (i32, i32),
+-    /// Top, centimetres.
+-    pub top: i32,
+-    /// Depth of the tread, metres.
+-    pub depth: i32,
+-}
+-
+-/// The way down, in order from the Lip. Drops of 5.6 m between neighbours; a
+-/// 12 m chute between the Lip and the shelf `S`, and an 11.2 m chimney from
+-/// `R2` to `C1`, each between two facing walls five metres apart (wall
+-/// slide down, wall jump up). Gaps between neighbours in a flight are 4.5 m.
+-pub const LEDGES: [Ledge; 17] = [
+-    l("S", -56, 56, 10_500),
+-    l("A1", 61, 71, 9_940),
+-    l("A2", 75, 85, 9_380),
+-    l("A3", 90, 100, 8_820),
+-    l("A4", 104, 114, 8_260),
+-    l("A5", 119, 129, 7_700),
+-    l("R1", 133, 151, 7_140),
+-    l("B1", 119, 129, 6_580),
+-    l("B2", 104, 114, 6_020),
+-    l("B3", 90, 100, 5_460),
+-    l("B4", 75, 85, 4_900),
+-    l("B5", 61, 71, 4_340),
+-    l("B6", 46, 56, 3_780),
+-    l("R2", 23, 41, 3_220),
+-    l("C1", 23, 41, 2_100),
+-    l("C2", 46, 56, 1_540),
+-    l("C3", 61, 71, 980),
+-];
+-
+-const fn l(name: &'static str, x0: i32, x1: i32, top: i32) -> Ledge {
+-    Ledge {
+-        name,
+-        x: (x0, x1),
+-        top,
+-        // The shelf under the chute is deeper: it runs on to the first ledge.
+-        depth: if x1 - x0 > 100 { 12 } else { 8 },
+-    }
+-}
+-
+-fn m(v: i32) -> i32 {
+-    v * 100
+-}
+-
+-fn bx(x: [i32; 2], y: [i32; 2], z: [i32; 2], mat: Material) -> Solid {
+-    Solid::cm([x[0], y[0], z[0]], [x[1], y[1], z[1]], mat)
+-}
+-
+-fn round(cx: i32, cz: i32, r0: i32, r1: i32, y: [i32; 2], mat: Material) -> Solid {
+-    let r = r0.max(r1);
+-    Solid {
+-        min: V3::new(cm(m(cx) - r), cm(y[0]), cm(m(cz) - r)),
+-        max: V3::new(cm(m(cx) + r), cm(y[1]), cm(m(cz) + r)),
+-        material: mat,
+-        shape: Shape::Round {
+-            bottom: cm(r0),
+-            top: cm(r1),
+-            hollow: Fx::ZERO,
+-        },
+-    }
+-}
+-
+-/// Fixed point to centimetres, rounded toward zero.
+-fn to_cm(v: Fx) -> i32 {
+-    ((v.raw() as i64 * 100) >> 16) as i32
+-}
+-
+-/// **The Underfall's land**: the lowest of its ways.
+-pub fn land() -> Land {
+-    let way = |pts: &[(i32, i32, i32, i32)], water: Option<i32>| Way {
+-        points: pts
+-            .iter()
+-            .map(|&(x, z, y, h)| at(m(x), m(z), y, m(h)))
+-            .collect(),
+-        path: false,
+-        water,
+-    };
+-    let ways = vec![
+-        // The Lip: the cleft's floor, opening to an apron fifty metres to a
+-        // side at its edge. Everything off it is mountainside.
+-        way(
+-            &[
+-                (0, -100, LIP_Y, 14),
+-                (0, MOUTH_Z, LIP_Y, 14),
+-                (0, 22, LIP_Y, 50),
+-            ],
+-            None,
+-        ),
+-        // The basin's floor: near half, and far half under the Shelf. The
+-        // near flat's edge (z = 120) is what makes the face under the Lip.
+-        way(&[(-500, 420, FLOOR_Y, 300), (500, 420, FLOOR_Y, 300)], None),
+-        way(&[(-350, 900, FLOOR_Y, 330), (350, 900, FLOOR_Y, 330)], None),
+-        // The bay: deep water in the middle (ten metres), and round it a
+-        // shelf of shallows 60 cm deep, 40 m wide at the near shore.
+-        way(
+-            &[(-60, BAY.1, -800, 70), (60, BAY.1, -800, 70)],
+-            Some(1_000),
+-        ),
+-        way(&[(-70, BAY.1, 140, 120), (70, BAY.1, 140, 120)], Some(60)),
+-        // The ford from the bay to the main lake: knee-deep, 36 m across.
+-        way(&[(0, 540, 140, 18), (0, 700, 140, 18)], Some(60)),
+-        // The main lake: deep, and under the fall the deep pool, thirty
+-        // metres down, apart from every shallow and in view from the Lip.
+-        way(
+-            &[(-120, 805, -800, 110), (120, 805, -800, 110)],
+-            Some(1_000),
+-        ),
+-        way(
+-            &[(-2, POOL.1, -3_000, POOL.2), (2, POOL.1, -3_000, POOL.2)],
+-            Some(3_200),
+-        ),
+-    ];
+-    Land::new(&ways, Vec::new())
+-}
+-
+-/// The tread of a ledge, found against the land: pushed out along `z` from
+-/// the Lip until the face has fallen to the ledge's own height, so its back
+-/// is in the slope and its front hangs over it. Returns `(z0, bottom)` in
+-/// centimetres. The ledge's pier runs down to the face under it.
+-fn seat(land: &Land, l: &Ledge) -> (i32, i32) {
+-    let xs = [l.x.0, (l.x.0 + l.x.1) / 2, l.x.1];
+-    let high = |z: i32| {
+-        xs.iter()
+-            .map(|&x| to_cm(land.height(cm(m(x)), cm(z))))
+-            .max()
+-            .unwrap_or(0)
+-    };
+-    let mut z = m(20);
+-    while z < m(130) && high(z) > l.top + 150 {
+-        z += 100;
+-    }
+-    let low = (0..=2)
+-        .flat_map(|i| xs.iter().map(move |&x| (x, z + i * m(l.depth) / 2)))
+-        .map(|(x, zz)| to_cm(land.height(cm(m(x)), cm(zz))))
+-        .min()
+-        .unwrap_or(0);
+-    (z, (low - 200).min(l.top - 600))
+-}
+-
+-/// Every ledge as a box, with the seats it was found at.
+-pub fn ledge_boxes(land: &Land) -> Vec<(Ledge, Solid)> {
+-    LEDGES
+-        .iter()
+-        .map(|l| {
+-            let (z, bottom) = seat(land, l);
+-            let s = bx(
+-                [m(l.x.0), m(l.x.1)],
+-                [bottom, l.top],
+-                [z, z + m(l.depth)],
+-                // Dressed stone: a way somebody cut, read apart from the face.
+-                Material::Stone,
+-            );
+-            (*l, s)
+-        })
+-        .collect()
+-}
+-
+-/// Everything that is a box: the cleft, the way down, the stems, the Shelf,
+-/// the fall, the camp's stack, the watch spots and the ferns.
+-pub fn boxes(land: &Land) -> Vec<Solid> {
+-    let mut v = Vec::new();
+-    let rock = Material::Rock;
+-
+-    // ---- The cleft: a roofed passage, 18 m wide inside and 9 m to the
+-    // ceiling, with two shafts of light and an overhang past its mouth.
+-    v.push(bx(
+-        [-m(14), -m(9)],
+-        [LIP_Y - 100, LIP_Y + 1_600],
+-        [-m(104), m(MOUTH_Z)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [m(9), m(14)],
+-        [LIP_Y - 100, LIP_Y + 1_600],
+-        [-m(104), m(MOUTH_Z)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [-m(14), m(14)],
+-        [LIP_Y - 100, LIP_Y + 1_600],
+-        [-m(108), -m(104)],
+-        rock,
+-    ));
+-    let roof = [LIP_Y + 900, LIP_Y + 1_600];
+-    v.push(bx([-m(14), m(14)], roof, [-m(104), -m(72)], rock));
+-    v.push(bx([-m(14), m(14)], roof, [-m(66), -m(40)], rock));
+-    // The overhang: its last section runs past the walls' ends.
+-    v.push(bx([-m(14), m(14)], roof, [-m(34), m(0)], rock));
+-
+-    // ---- The Lip's own: boulders to climb on, a seep that runs to the edge.
+-    v.push(bx(
+-        [m(22), m(28)],
+-        [LIP_Y - 50, LIP_Y + 300],
+-        [m(2), m(8)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [-m(36), -m(29)],
+-        [LIP_Y - 50, LIP_Y + 400],
+-        [m(8), m(15)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [-m(30), -m(27)],
+-        [LIP_Y, LIP_Y + 20],
+-        [-m(4), m(22)],
+-        Material::Water,
+-    ));
+-
+-    // ---- The way down.
+-    let ledges = ledge_boxes(land);
+-    for (_, s) in &ledges {
+-        v.push(*s);
+-    }
+-    let get = |n: &str| ledges.iter().find(|(l, _)| l.name == n).map(|(_, s)| *s);
+-    // The chute from the Lip to the shelf: two arms five metres apart.
+-    if let Some(s) = get("S") {
+-        let z1 = to_cm(s.min.z) + m(3);
+-        v.push(bx(
+-            [-m(8), -250],
+-            [to_cm(s.max.y) - 300, LIP_Y + 200],
+-            [m(22), z1],
+-            rock,
+-        ));
+-        v.push(bx(
+-            [250, m(8)],
+-            [to_cm(s.max.y) - 300, LIP_Y + 200],
+-            [m(22), z1],
+-            rock,
+-        ));
+-    }
+-    // The chimney from R2 down to C1.
+-    if let (Some(r), Some(c)) = (get("R2"), get("C1")) {
+-        let xm = (to_cm(r.min.x) + to_cm(r.max.x)) / 2;
+-        let z0 = to_cm(r.min.z) + m(5);
+-        let z1 = to_cm(c.min.z) + m(3);
+-        let y = [to_cm(c.max.y) - 300, to_cm(r.max.y) + 250];
+-        v.push(bx([xm - m(8), xm - 250], y, [z0, z1], rock));
+-        v.push(bx([xm + 250, xm + m(8)], y, [z0, z1], rock));
+-    }
+-
+-    // ---- The Shelf: a lid whose underside is 330 m up; its edge, a river's
+-    // notch in it, and six stems under it.
+-    let lid = |x: [i32; 2], z: [i32; 2], top: i32| {
+-        bx([m(x[0]), m(x[1])], [SHELF_Y, top], [m(z[0]), m(z[1])], rock)
+-    };
+-    v.push(lid([-1500, -10], [900, 960], SHELF_Y + 1_200));
+-    v.push(lid([10, 1500], [900, 960], SHELF_Y + 1_200));
+-    v.push(lid([-1500, 1500], [960, 2400], SHELF_Y + 6_000));
+-    for (x, z, r) in [
+-        (-420, 1100, 30),
+-        (-150, 1180, 34),
+-        (150, 1120, 28),
+-        (400, 1060, 32),
+-        (-600, 950, 26),
+-        (620, 960, 30),
+-    ] {
+-        v.push(round(x, z, m(r), m(r + 8), [-500, SHELF_Y], rock));
+-    }
+-
+-    // ---- The great fall: a ribbon of water off the notch, falling in an
+-    // arc to land over the pool (z = 900 at the lip, 780 where it lands).
+-    let w = Material::Water;
+-    v.push(bx(
+-        [-m(10), m(10)],
+-        [25_000, SHELF_Y + 1_200],
+-        [m(889), m(901)],
+-        w,
+-    ));
+-    v.push(bx([-m(10), m(10)], [15_000, 25_000], [m(860), m(893)], w));
+-    v.push(bx([-m(10), m(10)], [6_000, 15_000], [m(815), m(864)], w));
+-    v.push(bx([-m(10), m(10)], [50, 6_000], [m(778), m(819)], w));
+-
+-    // ---- The camp's stack, in the bay's shallows.
+-    v.push(round(
+-        STACK.0,
+-        STACK.1,
+-        m(STACK.2),
+-        m(STACK.2 - 3),
+-        [0, 1_500],
+-        rock,
+-    ));
+-
+-    // ---- The two watch spots: a rock in the shallows (a step of 3.6 m), and
+-    // a ledge five metres over the shore, in two steps of 2.5 and 2.5.
+-    v.push(round(
+-        WATCH[0].1,
+-        WATCH[0].2,
+-        m(5),
+-        m(4),
+-        [0, m(WATCH[0].3)],
+-        rock,
+-    ));
+-    let (wx, wz, wt) = (WATCH[1].1, WATCH[1].2, WATCH[1].3);
+-    v.push(bx(
+-        [m(wx - 7), m(wx + 7)],
+-        [FLOOR_Y - 100, FLOOR_Y + 250],
+-        [m(wz - 7), m(wz + 7)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [m(wx - 4), m(wx + 4)],
+-        [FLOOR_Y, m(wt)],
+-        [m(wz - 4), m(wz + 4)],
+-        rock,
+-    ));
+-
+-    // ---- The sentinel's rise: four metres, between the ferns and the herd.
+-    v.push(bx(
+-        [m(SENTINEL.0 - 4), m(SENTINEL.0 + 4)],
+-        [FLOOR_Y - 100, FLOOR_Y + 400],
+-        [m(SENTINEL.1 - 4), m(SENTINEL.1 + 4)],
+-        rock,
+-    ));
+-
+-    // ---- The fern edge: cover three metres high, 7 m long with 1.5 m gaps.
+-    let mut x = FERNS.0;
+-    while x + 7 <= FERNS.1 + 1 {
+-        let z = FERNS.2 + ((x / 9) % 3 - 1) * 2;
+-        v.push(bx(
+-            [m(x), m(x + 7)],
+-            [FLOOR_Y - 100, FLOOR_Y + 280],
+-            [m(z - 3), m(z + 3)],
+-            Material::Grass,
+-        ));
+-        x += 9;
+-    }
+-
+-    // ---- The far-shore fern line, opposite the herd, with a gap for the ford.
+-    for (x0, x1) in FAR_FERNS.0 {
+-        let mut x = x0;
+-        while x + 7 <= x1 + 1 {
+-            v.push(bx(
+-                [m(x), m(x + 7)],
+-                [FLOOR_Y - 100, FLOOR_Y + 280],
+-                [m(FAR_FERNS.1 - 3), m(FAR_FERNS.1 + 3)],
+-                Material::Grass,
+-            ));
+-            x += 9;
+-        }
+-    }
+-
+-    // ---- The den: a hollow of rock at the back of the fern edge, open to the
+-    // east, where the drag line comes in.
+-    let (dx, dz) = DEN;
+-    v.push(bx(
+-        [m(dx - 8), m(dx - 3)],
+-        [FLOOR_Y - 100, FLOOR_Y + 450],
+-        [m(dz - 8), m(dz + 8)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [m(dx - 3), m(dx + 8)],
+-        [FLOOR_Y - 100, FLOOR_Y + 450],
+-        [m(dz - 8), m(dz - 4)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [m(dx - 3), m(dx + 8)],
+-        [FLOOR_Y - 100, FLOOR_Y + 450],
+-        [m(dz + 4), m(dz + 8)],
+-        rock,
+-    ));
+-
+-    // ---- Fallen matter for scale: two ribs of a skyfall near the way down's
+-    // foot, and a boulder field on the walk to the lake.
+-    v.push(round(
+-        -60,
+-        150,
+-        m(3),
+-        m(2),
+-        [FLOOR_Y - 100, FLOOR_Y + 1_400],
+-        Material::Wood,
+-    ));
+-    v.push(round(
+-        -40,
+-        150,
+-        m(3),
+-        m(2),
+-        [FLOOR_Y - 100, FLOOR_Y + 1_400],
+-        Material::Wood,
+-    ));
+-    v.push(bx(
+-        [m(-120), m(-108)],
+-        [FLOOR_Y - 100, FLOOR_Y + 500],
+-        [m(180), m(192)],
+-        rock,
+-    ));
+-    v.push(bx(
+-        [m(130), m(142)],
+-        [FLOOR_Y - 100, FLOOR_Y + 600],
+-        [m(200), m(210)],
+-        rock,
+-    ));
+-    v
+-}
+-
+-/// **The plan**: no places, the land, and the boxes.
+-pub fn plan() -> Plan {
+-    let land = land();
+-    let extras = boxes(&land);
+-    Plan {
+-        land: Some(land),
+-        extras,
+-        void: Fx::from_int(-200),
+-        ..Plan::default()
+-    }
+-}
+-
+-/// **The Underfall's own map**, composed once. Not the valley's.
+-pub fn atlas() -> &'static Atlas {
+-    static MAP: OnceLock<Atlas> = OnceLock::new();
+-    MAP.get_or_init(|| Atlas::compose(&plan()))
+-}
++pub mod layout;
++pub use layout::*;
+diff --git a/docs/world/lip/reveal.md b/docs/world/lip/reveal.md
+index 79b8871..18e3910 100644
+--- a/docs/world/lip/reveal.md
++++ b/docs/world/lip/reveal.md
+@@ -122,6 +122,14 @@ come round by about 14 minutes.
+ 
+ ## The pictures
+ 
++![the spawn](reveal/spawn.png)
++
++**The first frame**, from the spawn point itself (0, 117, -88), the fighter's
++camera (9.18 m behind, 2.30 m up, level): the dark cleft, its roof lintels
++stepping away, and at the end a bright window already holding the fall, the
++far wall and the first slab of the way down: the reveal is promised before it
++is delivered.
++
+ ![the cleft](reveal/cleft.png)
+ 
+ **The cleft**, from the start: the bright mouth at the end of a dark
+@@ -258,3 +266,47 @@ game's); **L12** (jump, wall slide and wall jump, the moves everyone has);
+ are land too steep to climb). **Set aside:** L5 (spawns), M1-M6 (no creature
+ is built here), D3 (no camera check was run) and the walked play check of
+ D-stage: this is a design sketch for a lead, not a handover.
++
++## The way down, jump by jump, with the movers' numbers
++
++Numbers used (coordinator's sheet, 2026-12-06): full held jump Dual mage 6.0
++m, Reaver 5.1, Elementalist 5.0, Blood mage 4.0, Champion 4.0 (`fightspace`
++J = 3.9); level leaps of 5.3-6.4 m at +0.5 m are plain for every mover; run
++7 m/s; ledge catch top 1.5-2.3 m over the feet; wall jump rises about 0.9 x
++the takeoff (about 2.5 m for the Champion), pushes 9 m/s, two facing walls are
++a ladder with no decay; fall damage free to 9 m then 25 a metre, 49 m kills.
++
++| # | jump | numbers | the worst mover (4.0 m jump) |
++| --- | --- | --- | --- |
++| 1 | Lip -> S, the chute | 12.0 m drop between two walls 5 m apart | wall slide shortens the fall; 0 damage. Back up: wall jumps of ~2.5 m each between the arms, five of them; no mover's catch or jump alone (4.0 + 2.3 = 6.3 < 12) |
++| 2-5 | S -> A1, A1 -> A2, A2 -> A3, A3 -> A4 | 5.6 m down, 4.0-5.0 m plan gap | a level leap is 5.3 m at +0.5; going down it is longer: plain. Miss: fall to flight B, 11.2 m: 50 damage |
++| 6 | A4 -> A5 | 5.6 down, 5.0 gap | plain |
++| 7 | A5 -> R1 | 5.6 down, 4.0 gap | plain |
++| 8 | R1 -> B1 | 5.6 down, 4.0 gap, turning back west | plain |
++| 9-13 | B1..B6 | 5.6 down each, 4.0-5.0 gap | plain; miss lands on the flight below (C1/C2 or ground) |
++| 14 | B6 -> R2 | 5.6 down, 5.0 gap | plain |
++| 15 | R2 -> C1, the chimney | 11.2 m drop, arms 5 m apart | wall slide: free. Back up: wall jump ladder, 4-5 jumps |
++| 16-17 | C1 -> C2 -> C3 | 5.6 down each, 5.0 gap | plain |
++| 18 | C3 -> ground | 5.6 down | free (under 9 m) |
++
++Counting the chute and the chimney as two drops each, that is twenty drops for
++the 113 m from the Lip to the floor. No rise anywhere on the way down; the
++way back up (not asked for) is the two chimneys and, from the floor, a ledge
++catch per flight (5.6 m: jump 4.0 + catch 1.5 = 5.5 for the weakest, so the
++floor to C3 needs a short hop to the front pier first: C3's pier is 6 m
++tall). Not walked by a mover: arithmetic and a table test only.
++
++## What did not work, and fixes made on the way
++
++* The first `round()` helper mixed metres and centimetres, which made every
++  stem a 43 km box and the eye view a flat colour; fixed.
++* The apron hides the near basin from the camera (see "least sure"); the
++  "looking down the way down" picture is a hand-placed establishing view, not
++  evidence, because from the fighter's own camera the ledges are out of sight.
++* `tests/knobs.rs` flags map-table literals: the module's table is
++  `underfall/layout.rs` (a name the test already treats as a map table);
++  `underfall/mod.rs` only re-exports it.
++* The Stem's funnel (the Shelf dragged down to an 85 m hem at one stem) is a
++  stand-in only (orange slab at (440, 85, 1000), 70 m radius, in the pictures
++  that show the Strider); the Shelf in the plan is still a flat lid at 330 m,
++  so the funnel is not geometry yet.
+diff --git a/docs/world/lip/reveal/spawn.png b/docs/world/lip/reveal/spawn.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..93e69525dfee0c56bae96f527e168cd3519d347a
+GIT binary patch
+literal 13378
+zcmc(``9IWM_&@#{WXW18V~JFXJ2xh>Z;jTm6$Z)fHb|C?ona~sMHFJ}+#2qNP>PJT
+z#&V0XhQt^WV_&lGpELLO{dj*LpTFQ!KlGaCIp<o=xz2U2>pG{Ww@j|{9~L_dK@k7V
+z8&}LAh`j-V*d(~w08*iMOCJ1l%H@WcF$9I4gCKkq1Z@KdKLtSnN)R;T2tk@e2omwl
+zq}<j94V=z~*RMbatiQRng-H;k+;;QIWsBe+^Yo#FKL>H&H$GaT=NGV(U&fX&X2)F9
+zl27)$KXdA#@FBKDb?z5Iy$ASX4XQ7`3x@E$;9?I!2%UPz-pJ`Jy_oW{@)Y-@Mga+4
+z<XodrrY!QW?!RRdPha)Jbi56->az*?2N&9*fi($QT&NAA>q;G^W-s(sdol{@%QuVA
+z%cXm3^+(hTBG+dR+~*7+Xw<RiJ6BnF{Zeeb%DOZJ`6{t(ABz|hiM)A@9g=^H*FDM4
+z50yb|+pkqrpoU?dDRbox7^LLM7Aheo200dRth%!rBzUF}qD%-Po`mV>f)Pq**g}u8
+z8f>|z-YBs~@Un&4uz*IMsn+f;2r@sHTllX!7u4_<&(w4e0EExxo;NmNhm4-%vo*&h
+zASmf{F7q-Ah{9*{8+L;sr*hq{0U*v$zcYcr3Bh0Dvt?L4U5<1q7v#Yp6I1=p4A7vC
+zfa!!aYe106O?|~E7QhdyWyw3r!Lj-`9LTAz3aiy;0l^%r7d_k|{Fx(Nv96iy&?uZ^
+z^$QE29_?x?1T+P1=$AfvAOPVFj&xo48vqNY`lYde=BM+pT1^&{1q1!kWELO}tF>p*
+z6yR7TvnJzvD!$nas4U5$BJB=H-WBeeV=@2452G2f=3<RQrIe-mfKXQrfyG1ZNLS5E
+zKx*?Wj26J^ae+fcjWvBsr(v|WEE*5-lNF#rU#M%Y3CtcIkMRL4t(9RkJL_khkfotM
+zHi!jC!)UdjzoQq2$_7g>>*Fw*6AO^xP~pnYgW)d;bx9-wo{q~LD$zhu{2}2ki6?+}
+z3Q8X<5A?!cJ=!Ia3V;*W^s)Xdnnz(YIhOn<4D_*@EC7PhZi2aTT;NbC!~iD5OE8)`
+zkWR^*Exnt?ES^Kf<suNjJsyt<2P23_V6?NW1_cfkb0^k_LonJ07VwipC5a`LoN$-X
+zOO{ygIaGQ{0N^>=Wt0x2D7dDt9KaIm=8>-U#{f8o)K?Z~(PV?sGFf6>JD-~-1#B<w
+zhQ6|4%HJ^jJ8pN35wMp+(4YnyGKqN1dK?yl3eV==;bs8@JVpb^>&wQLeiZ@al*qti
+z9<l&!wscppG7T@e-A}ZEdG_UFOMlV}04E;z6jMNx3y?SjY_B1Y+uiaC05;C&-Vp&b
+zhm-J_02Y%C>D)VVEZ{jFQ_G^s#g>j{ZJs$p{l_GrvLKrnvI~%W%j5o?#eA56C!~V8
+z7!73;vuCO9$?YD@&*G5*KF$DA;fZ*{EUU+HHZgBUFnz%<@r1izH#O+%Q@y}SoZ@!>
+z9t&m<{2T!+i_`FgYQUn*hD~gNwb_c3@PshXzf2VXZNN5*pWz8qR*$1>Vgg`qHHdM$
+ztDglt%Yp#_6m59K<F0-f@HUjm9kT{{HJk>30swf=<c>`NCh|}51ap>+#!Bao`Lh5#
+zo{$74Pbr8^%!CHGwx{C>4}jQ2IT(LF;I4F?O|1DZAU@{0K6Mj}Xpg}YZUQNkMA*a%
+zzOY6hb=F~!qK2^nb2tHa-AOuPMJ)mc{FMpqunGjtUDjv+Z(IF8`kZ+u2*EF-`t)|z
+zB30IJLk;qG9ui({KXKS4y%U5%n49|4P_P=G*kSxd>%8@wh8M-4_0zd9;Ka(fVEj?J
+zd9cxb4wW(&FbCcS`s|8eQhaq_{52>r;g>j6mc)Rej~auIYrw#DZ|buTfF4VSVf@1l
+zV0LP5=(AS>SLApq_u&wjXdysK1gshOSqs?q8|kwL<>kSw{{;P6d#N7~*Z}>l#Q^|z
+zv?H2B#TNoBtOa5G5^(_F2fz)mWvsOUkPU#(05~Qlh9@2EYIp}Wm*YzS*aG0mk*<br
+zz$E30K6@cBL41=?SHm<|+!Olx?B{{i618CbndyKl##o<y94u;kGM@7q*xJN1F#fn!
+zAb$Co+=t761O|{u0#iZch4C9bVT}OG+6&|)sskV%Nb!|JMd>P#lPC`Wmf(*7-~ps~
+z1Elx{T&$xR00aT>6i9I&NKpW!z&Zo5y8B$DpoWo=Z(SN2E>dDXs~Ppnvo2C>4Nle%
+zIU&3bw>$99kMaNiXA<|r3Ey-v=)B`0F>3*>VHj`<V%EpRud@5z2Op>S`5TtG-5t|_
+zxn4h=`>+YPwFU$L#sCm4llyQ2cn66WcuvdDK*ea#<2YEd;T$|?|5XEaUsFKhBv_*1
+zXwU<!vacGO7zC}K%7y*s2mbHRTM0M_%HJ~G-)6|?Z2mgf*4wX*+|b*M&6ntm+)g-1
+z^{m^@Ik+1ck(?j;7XBr2IcKl$T>_h<1Yq(pc-A!DJN^2hG9>u*?h}()81eziOaXFS
+zsLQ*_SlT*zEg&)C#5ANP+yzytgxbbOKu{DgolCI~>N`zW++pDK<S!oVdVQu7)BYlb
+z%Mz^P>{__7TEx$l7QV*n$<Uf}cMtv9z{BH?-_s7=9xw62F1Q$F&<e=2nJa?z8}t%S
+z18x!1oItys)#dRGy^XDvXrHXCoM<yi-0IkMy{+Z2#mIHf$lnh9h+T(+7QNkXJB#%j
+z`))gRVY}VYIR`zdE^!*n*~o?Kru(u{LM}$=wf?OztDJ-W#r>5aM%aP!V&wFVjSZ<?
+z(}O*!gQUor&(umkhEHXx-ioq=)Q%_wPXqeSI_!4%G!vbl`P8p?cT~~6qu0h3af?BU
+zii(s9FV&3l6)qs9y{&fG4&C&UvALRYt4x74>gl`WTibO9-GX(DilJCHQ>n<!vB|l)
+zpM&LQeggriBAq|xU0b(W$FJKB?QbSTEIl@j+?fy3TN{_!A2Z#X%YmmnXY8%+%m<1i
+z-BmMY6I2Vn+k5W}v$Ws5Tt4_Mz`U=|t!}AlI7n}Etg<pS6)~Tw7rZ&5mBT9?&a6K8
+z+2*i4<FluC@N1T_Ip7dhG_c#q*q=XG$vH@3YziNIRa3~(5!c0rJXr3GTp8$;(%!Ag
+z*?ICVM+e^x?6FosQDG#MnME56sip_oRo8x!2>t#0_i1J(cHxHtA$ETKz0Xi!*c~*w
+zn%-}mWOiv7*(zh1H+WwmTNk(bnahpIM396~Xf=%u+`y}3zmBR!Y=_;DF7Edy?{vKl
+zpMx+2$;^)%v0?WQl4l}kfAK)+{s?8#9h);0IJAL_d$&k2`?~)7VpQ2+CfYcQOkSj9
+z?g$~}CZ@-)M=pgiwjVQg`kD2s=03H19jTG)MSA;7f(EiUhTitlW4-PDjf&J%Q(!2)
+zkv}~dn_GHn!~2yH8wU!c-6<}{!G2KP-do20+tP?VW{wW-_p8!<TXY|8V9m}79Uv>S
+zv6pmR3U|O&ueM&!r6dOI*lNIAs%|Ziu_4negjCQ-fg@!}jY7_GK)W22oJ`d4hTT8`
+z5hb@Q&(GUjwP?V{6dc)}dYoeskVV#vG8-^9dXsGCr+`Sw(w6s2wN+45L~`Q>K6(v(
+z^g_MytQ3^2Iles`Uy*#&<#1kt^y_5jI2mSzmjQRcf<fFH@^;+?(kd=zXaDDPFZ@gI
+z^@Q!ZSh-i3*j7X%#amK4+%qg>uwrO&Z+{WD<yOC)<+B%ShO!&LF%CAlBH_q?GH6!y
+z`ztuclUsmpYNFwNXB3+IooA&KZfX2~7rbuC+~Fn~je3em>9IiH{kn4b7d*P^my@v?
+z$r>fAu^|Ig+^}P0_0i6u<(e(}`Y_o2b*;q|AyfyhSC2u@j}rQ#kZaIU^-IF}Uz|df
+zzgJkua`BLN5oO^=MU>y3{?!hg5u(`|$&Dzmcw)i-cDM!ZB0;WQq|_}|2UgeC$V%JV
+zYxBzZ&sWeZ>?-+XJ`A-vz0f2CFRxCsmSdtwZ$t5*{-AP}vKYx6iu~QVi(~+|P<U`3
+zCD*9gbPPF-6+k2(Me<P-;LRrg9apn`LGy!KA#!=Y>b%owg9V<|V}^1CxB5sQG?;KC
+z3LTf1Y&S8f3%0yhHNUha8m&f~oV!mPoZ6{dm=QvXC90B`53}`3R)h$}9d-i&UUDS5
+zeV~_kPk>98Oe)=Y!WJc(LNOfl_sYPI?3E>N3!&t^hAO<oQPULfe}9|#EnpXR>ShUg
+zn)1(pfl{M^wJHOV!PeXPR><%fs#vT(O0d&&=8++Nvp|!{@KVc(of5B>h;`^1IN#Pn
+ze^2EH>Fq_tz4J0ef7yB*EiyLPXH`W0S|#;k^=dVJk#Ky%j1m~OHFt+>hDJ*RH`n(q
+zFG||Y1%+S=eeu<jZoY-&lTH;v{!99$yFs7mZAtJRW|TxZrJPL`A`B)blQHG3xEw>#
+zNlh|kf#MxA=QLllNJ%D}`JvHvaaF&}P^dR#@>smBt@Z^#BKo3yb@WoWj5dLuQ!ln-
+zBF7&I;sno>W?cy1t-U{$FBq|Voi=!<e6aCY25oS1PM$9fjx>5xl96l{gJ`ry!FAKf
+z$z+SZ0Q3MFJ&`#Sco+2)FrbuV6bybdPMWz#w2(Y^!H=<cA|WVG4Eg;}0|$HUA$$82
+z@r`JOYL6GUP_3@SRt1tpK<z9YK1+E+)<mPf^XE0TxtSJG;t_qu=4kXYxw(k&VzMT4
+z7wkd4$D-8_lgctUMc2>skbY&BUb~It1}w>9>vQbZ=Pz_Mga+8{Jl5NMoY>}8ztlpu
+zcqK%@ORi^eOMlBSj>+>Jx<yEAN7G-!!G>$5cn}^C60xnW)<_fdJyo}A<@M~+DS@_5
+z*G)&_^BW%4FBGId%&RgpQFYV7ZDo+Xa}DLA6E@E2Pi@k%849_`EbxH?a&w9*h?Jvd
+zku!`L8}I1rUW_0wFyBB=+eV@@AEJP0h8_rD{7Nh$i&6AaZIL`qH`WzM$ISaaVt`qI
+zaEiQ!+ep&e{yfptgel(|7O7V$rt1c8_LsYvB6*B^8|mvJdo3@;kPF+lkmx=HiR?`v
+z4NAW^cuK=4^Brzc&kPYk%Ax6Cw<TY+Wh%{EhPcS)tyU%5dfPk#HcOr{L;dl_LazCk
+zi##a`Zidoesu!oU97FyybFSdq$Dy%wMXE;}+D<LQc)(jRTZislNxc%l2(lYcH7>s}
+zS>mahaTJ9@w^n%$b)~|cx!)yc?&t#Rl&unkJYA#MtxJ>1PJwxzl_DaYbq86D$lWn6
+z=_m`5Y2+l9DJWGyzSq%_PP;?D50<G}nP7AhBa4J%vWn<GeC0aN$IUur=aXlWdz54n
+zvGE8#my-tj0?{vnJUi8F6RPRn2I0Dnh}~}#$w`9}8|{K)1o|777-?@sg(8aN4>dkz
+zN#owktXG-l&!nTAqP7L=SLV%-=mAo4Y^<9!A(;$EuI+A8W2ub1WG0BVX8!`QT&V>q
+zvsWqe1$Log=zN0SVd?P2jrzTgu*F&sau{|n_SWkq0%yKwda1ezc1Y>Y{ZMUG4>u%}
+z3kH8>?x;o!p?DBaiY^LNzl-tTA9Y&TQI{7KbQrlh?cMBRy;WyF@Ug1Xs)$bgvQl=t
+zxy&;_PNvCP&3K@KN(;0bQppgat_X9uaOag|V6cJvqhn3IZnVkb<ln!#^POC4$>h9!
+zmpH037U=M6On{$xMIcWRgkr+Lv`H4EZw^<z1oD0zMScoj|KM4vw>2iXT~|6oS==%E
+zoz&tA_cuZBjgH-244*NVi6WCTXy;P3+l``y%#0AEo(&D)N6O@N?qk&At~Cl7aw7<2
+z@@%N}Ki=CVvp!<aWJ5MPS9ElcvKlSqco{yotyduIDI$|WB%nw(`>L=|t<ZQYF!f3+
+zh#0)n$=)-@!p^c9K8lKwo3)D(V}*6YDj61NIdp)zVD&f}{R(>=DG!d;BD&4a^ScB{
+zo)v;!K+6SAZ+)HX)9rLpuPptQh*j_!3c|JG7|dj65Mua9;lAsFb01EfoZFq-y^KZ+
+zG9s#hdZ=ENfZqF92R{YrsIi~ta5>nL^w96IXBxYLaB?IKEuV^^P~iUbieU~e>g~2D
+zI2$F|7LAxl?pZiWAl0b<L$4U3cx>0r?$niJIGIv}#(i%$CSrS4@}iuArgC<tq8B6g
+zS29*sDj9p<%Cc)Uv}S)OBqw5PtJln&e|U8v*3G$;&avVL6q-!9^GiKWq>%V!g&uF%
+z>QuStCt1>DheD&KcND-LZ1sVsz%h^X4$K|ARTH8^rs}+~9n#I3AmCtpB>hSzk7d@w
+z%@(jj_RUUKpDdohM<ST!V}k)<RQ}#m)GzC|b~KpZH_+fuU$m3D#;V-_*o+l2sTODu
+zK$M7ItHdst8wHf}jCshB$QgB=h$eE$(ER#F<VH~4>MOknV3o2Yy0^>m*@8MsymN;}
+zs`q!3*W@DNPg;Uv1M<#QsQ&^fnQX^vpOr0wjFD@iNA|3g?>Wo5svq)IJ8X*tA>K}f
+zSEWd2#P58mh}p`>*}2`%-~b?5sL{#}wRC0U2KYVONy$!Iss(V=RF0ro>d}#%cDGW!
+zA9b@c1)}RICLWco{`EsPCFE$_n_11qt^m7^s^qbhw)LORRzrx%;eh~f2(yA;9V2Z)
+zac}MI(Z?Vb*wEWuPH>I`%P=<b>Y}!o92(7+x45G;r|oq_%o=gP!2v7?OpC$k7Ut01
+zC?{9V0&Ad&Q|vD#c{2yQYp$|$V>XYgYXmy8b+>96Tk}p@RTPiFS9bzM`a5s}(*8q%
+z@E7nOIvabwCH5U#K&!RuVIdD*_V_j!bXf-2wZK96O$}Y~O-miSs8Fp1cUjnJYm0R{
+zq|x|&V=u7!?acPv=f~s{^N+mCLN2Tn0ys?EYIn2@6K>u*agVoV%t73b!GHIT)>9#C
+z<ueiup+MX~;Uf>!6MTsT$-pb|8UkUq$+pg|R(J13388LEM;%2OA)1IT@*uK_+}?Zu
+zd|pR~8QQ0#qq^ecdMR9W!M$<_?lM#Xw$)%dwnIa3K;;cteE;F_M`{39k+)jEZ6W!d
+z*>MF$mT}WN;MJbO&A0lh+dlI#tdTdRNy$Ij+JvZOP4*w}9y{3ViOEZzZ@PNWe^-u_
+z>D<0NbMYA({iLkA(CWM~TQNvi`#ryJ1%Fas_x(BASK#M5_4SycoW`VC&q{4-^w#sE
+z*$!u9UVo}~M9J9=>@Dpu_I{?;Cz{<$$NaNGmwSc)F7Cc6Zb0YYN;|Njl0^!c5<(8P
+z=94^k!;i5Bnym(Cz5>n+kV?!in8+f~An98F?FYvRRL`CzP&~}gPs~uq&0jgApJbM9
+zS7|eDY6k6<oxFZihGgs4fs=9}&r*Kv-Vc-hAD?(Bqa5zc2<oiN<aMfKvlGlP5WGOs
+zU?v)(_R4tu&?LBdOtl?|(D!^Low!*^%dTvJiagW;j&)n)4fG}30GWbh!-bs)qPS=v
+zRW>gQ9^^UZ(;q}fGXx9&AiN){R9G-U&k>H#*UgfX(+i%;J)sw1sUs(W(<zzN-H?kK
+zJ1w_0-X<$>9+g5g8~AAa4AE>s(o~U7E}19TUEikH1)H4a=r;r@bKiYcMAUn_oqbqk
+zs5laBB^@R0YmR=UyV%hxe(rVA%*@YlkYHu@`d(cy`%!T+1!KqqLKX51MS*WepP3wZ
+z;S;IR?5D5s+}Q63L{!g)+8q1dYHJexV|8?|RJ6IIA-BwH3zG3ypuU0Bc1bL74w5E!
+zi!+S*s1@CLvlRNX9i?kJ#UBNO6gS+Mf&^UtPD#;>Ch3nTxcR;Gax+v1X+*_%zyie1
+z5jbdeA_ou79O6ttYgH#sQk5W{^00^uPUsb(0J~JOKTd7VK%}>9(e`-YfYTeo^Awk7
+zGRzYCI!@2XkWWNqni5EqRM2QS*4ZJIoM`y8igA4FMaA-o3tgSr+7a8omZ_BtQE$Ce
+zvuL=PY+mCnXA}?#C08|Tz%55|N_svV<mSedCOC=2|F-?twUVdR_jq#!4&>!odf}gH
+zYv!s;W~(WS(O4PmKw&aS2$W9u-0uLVbq!(zcA{MYY`msp=4cWb1fw3RG)!gWRk{i|
+zOxVQ{1!QuO#r%o;(QT`jXiJr#OyQwQwUh)omHPcH?RJY6ig!B397MHhAk-pvN@{=l
+zVOix_of&;~QC<GHL*xfia*GrWjtZ$Ow-33!utWR_JR`c=^*6=C*~o6ltD~c&<lRvN
+zxavvKhy|tn?tuBG-t#$oUqsBwNbV}W^1*7m9B{-RN0+Gnp`jJobzjv*FAT~D1*}k9
+z&CV4Ni46pp4;XWU44hmb8W=9=hpjaBM^P;U1L%BO3W8ahb1$`RHMJVQ+uJV?UiEqp
+zRXf>l_2%pi`+Ci1uB`k`lSy`x$S3=3)^oU^OeJ-`%IGmlH3>{Dw<sY)9vLRNWEP`*
+zztd`9O{r`6zA7nP`<>4HN0mb;MYK$6Y#}T5uGSJGNGwuH7IzZc`Ut(%jS13GOPf@|
+z|IKE^9{E{&(bt^iK-e{PTDRUERio)tl5B<=_(+whE~1EDR4ITv7nAQ{1MSgkg7pV<
+za!E8jH>2Db^=9@5*@Jaj%u*y3q=N%~+RHjw3yx%F*+qVkBZ2Zt{ipKl-|a3V`0^Z(
+zG1A$3!M^)TPUr#Yg0W*%3-s7l$TO-(?ATVlb|ZYJZpd4)ezR9kx%j4FSR7wi=qkwH
+zq+IT)(iZ+ul4}xD1paw@>HPoBFu(ZO0b^m8sUP!7<Kl$!`9PVhY#(H*8Jd4czH(?D
+z<Wy$poUANCE2hbtd#V}#1tGh0b2W7DgHeZwS*q0DZN>($Od6(qFcY_LsCTKIf3boB
+z5A5WvHW#c+6`|U$T{0tslEqM4n-l-1U$z8^4h<3+MSaCqE%bA1i%Kpb#1_`<j1-ox
+z!$mFMMCZ+eq`73ix&)jhIXYTlOOD*z35w*Niuu4H?@GIYW((ls#_mOvlCMjJFO}}~
+z)GPm2$~b?7Z8jhzWO=o99Mqbohd1Uc_yhhS{}HZjTccG}3Mv%=aZW*(K9}&zBoAA;
+zWe6cVaA-7$mUHyr1*eg+Lv68jo~&>`GbdU|s%9+^q!+L3WEPvV+RDUm%d0o(Drz12
+zEyqA$0ZLm;K}mtw{;Fj77bWlR`{_qf)7TiN?`D)m%KXGc{TB0JZ+^lxPA=*wQnaFq
+z7m;GNT>@4HD0GsbiHvb23i3F8y5cMcJc(@H?2q-|zv-s+dYRsvO{Kfb9lBi&&v-zg
+zYKHO@p}Rdr<r0)4+(Ol*AC2!k|0?>e#@8~Ay=8(=)j{FGW@PmN?6n1Ma>XHdeYLev
+zZ>1{HNB3zN-5XRuk~+f|cn|22TWb4r^~<qpBN0Z+YWtrL!f8^$2jw}D>vPl8ppmB@
+z-=8W9p49UX1UXK1ZSeZsW2wC<&&X{iScV@Jo<jwhgCI-z@9^$hD>J=@1;vl#_jLP+
+z)iJKfxi-DMEXIx{w-a1x#O_I{=TM;5S=Rw@?n%zTQ5{3Eu@sMz6E%#p;DiGcpy0im
+zRH??XJULg4qW0|g(q1KE7bq3A!yrA3SWU_aUoNaS^J~R{Jk4`xI7qD|m0g~A9L$9o
+zx(SXoqVgHcR9m3I!Ub$ZGxi>Dj2yHp6=q^byeq3_&0bMT1VM(neyc?(?#w`E=?;#b
+zGe;?zCA3Z&?5&PzDhf*09XEfb5v{(8mDLFH(#o6z*=o-2T+ViAaNXS-@N2e@z=6*?
+zn_iL0jZTj#L~{_`ZVy|5^bbwfiCA?4iVZ|;?{%)*W$f4@r>aX9e-xTZO3lD2fm(BL
+z+<3Y-D5QboR(JHO5lW6!v+`ym@UCCfruIwhKtR=EH1Fqc0a;iD8H)hBKD7TyA4fX4
+zny^PSzc73Dt`QDoBPD|*zv?TFK7g|e!ZEZXc5gE(s3A{4j^S0Q)^UMh&)ASdS5jV}
+zI;c{!l*jxpqTpbo-d(KAFneVluUL#=*3D8Deh&76`X-s|<QYFkRz`>(u(PVvMXGbR
+zMWT)4UF1QqgS`pdc_x;=ievn$W0k5X6-6_lVIgS(Rxhd+XA1->t$Y3i#Rz5FFH5)d
+zYLmmk9$458R<&K1X(AGIB`c;uAhyCKNTA(xjzct22BQ)bf3lTb16B1>`rnJ*(;Hh?
+zd5Zo>u`n~K0%Z}ZWt(vaRl^^501`600o{n*?#uDg%uMo(YT++ZGLlbmp)@Fx4vHoo
+zL-QfQo>SvvUt<vkLLgk<(1;?EovLS(u{mU?S2kdIz;(h}=tNCz(X;2$QAFoIWRl0e
+zhFfVFEC#;Q8ukcB0AI@pP&?;=9>|+Tb#M(sF4gn`3$M!5>I(@i$AV&iOM}Ya)9Swz
+z(deKz;yqQA>2yV??Zm+khXZjJDfR~Sy7lKdQaeH;qg$`)Tw?O)f|i$~nlp;_2lf{j
+zlH++Wcn-@bO)AqKgiJ>wxqZ@4$5WZ(Es;O@dz*du?rQzTx+w(}_E-3bD(zA&V+CEs
+z;USQdFG=n7F*IlBTcrn+YRDL$-PA|8j-4>$rTT?gX!a~ni$aZPRzy!_m<MQ2q?i6{
+zkADnqZf3&QW+Ov4M@eG#|Nf$8Ei`A(PCu^Sl-hqa_PBn7v9IRB@Wdy9+KEj~_}9_%
+z*az#g<w4c@qkSKmvlb83B3-R|>equ_sgxZCtMguMvHU^0ZFb}Pz^bhU$;s}`$<p14
+zqJ;Twm^=~Bd14Bbm6coeU`aJXjN7Wmt7eTOR#Jlyd!F^=*AGeHTt*Hnqzfh!leDE5
+z{i}cDelt#u>@EtYkRDEe#+q8C*ND#rI&Z3J`Z+ylqYEC6;3iK=FRAL$=-bBuGp=Fx
+ztk@+#$8jkcu!#|)Z|84~>}ka|Ef1ai^|{b$|BK=Q3FvfC6zMh>4UJl|?z4KW?`K~<
+z$oA*lK4mZZTJ=x<_9uAGb8ceY?IYfin6c-LDoU<^R#Yi&Z`{4E6E)*i`o>LmOGv=F
+zeL$$U;TtIWt5~Ie6Nt_z{<HJocY5LpTC}Bo$Umjo)O?+9&SKz#oImqhY<IX}X_b3x
+zxA|t7o+Bo|btkrTZ)r(w|9z2R442grE)(Dwu5bJdZf<G5BN#srx!k0fIuP#9l%g~c
+z;#=k?FHERbDil042g`6f&j0kN?#ZCuPyXRs`PJ*IfA@sM9jKj}(-QklbJ)5-tt2i(
+z@!)!o3;Wx>&Y{}wxuI0^W}bvW&4Fx4=4zkQdUX(I!9(!oqM<g9GBLbK)4XK06~;`A
+zSQhuO&Oi8NN?h_tcNSAW1>>Ki>C%z{zPE8K)LwJ&uEp!zyXVmKA(3<88n^^KonE*&
+zDl(}16Jfhk=v|$*;blv2pN;sb7P$rDgv$E$qEN9<$6@@o*VUvNHt%RDM`xNan3(^T
+zp(x>CzjQzAofM}d1>Cg$(H(wa=ecUkR9Xn4;Bhvm{khzSLRVHUtp7_7vklDjfEQ?&
+zL`wc?!mfC<tIYnwvq|<VCATD7B!_0`8(j4M*reX(0;envmEyL!{H-O?qBzqT`^(z3
+zUccw!xq#(6ZJ8XSnNN2;codw>yPCCBa&mq_p84QtZ`o-!F<_GpkyXUP#EMc`bFB~K
+zDL>`nBf&Yf!!(U15?qD5$~a0-tY|mpewzHU;xAY-#MX8u*QsPulven@WArYwHe0Z*
+zrwq;}hH+VE9>6-EdVrT0{7L81ot7I_z}pK#>k(R+jk6fIV5Odo!Hgd7(2Z(6+NC7c
+z&1cKpQb;JlahrqN{MT2MmlAb0kRrWGhuFm8O;p&mqHFwbZSmIcrk3naE*{J<M0e^w
+zKLbw$o|#`=d8)Rb^(}ziNmpR0ziLcu%~=dQx1oL>)=YN`s^X>d1qEybnO3b-*1>x(
+zn^KQ(yMIa*`8y==PPllF=)#Q2VzytDT2_;XI=Jl(+xelk-~K(?_dZ3`WF9`fd(&A=
+z0I5%XTYM`0u{YseW<j<C2nahkRBYW6>GD{oAM3#hBe<@uvPPA;tNPR;dtH&GCWbdx
+zreF5IipHZt>tP0_GU<#fM%3pVDp9^e{3_@6?+U8N@6@do+OxLJk_}t>njcPhREBGI
+zSX5-?QlpCPk*?xcch120$OlP>gnNrK@tCbE%DxA-lCJr2cZ7ODx{OJ?qFns1bX#C;
+z>{l-7f;&7gnqLftn0CYlEtL~b#DHt_6)@{IDu~iE1$W>u+HMR6{`uwww6J0t5d#CQ
+zr_#q_OtOl$i6;>>BOdnxLlx>+mVzDn;?9v?@C*WDb46LA=c$<G1+1fU`cvVqI8zm>
+z^hpHf$;C55y+%L+iN8e!7P~@bd!&sn*K8YdGj=EH!`HSPcKYgd*7M%kv!(YQp(%y*
+z6VswZ^0$l|RnD-U@wgLOg=t1#y#C%YW~|d3LZk~0N{EwF;OWo#bSD9S<?(7$mHMZ|
+zNe+NWr#qbkNNjZcq}q{QiKqC<g)7SKG0JSBbi4kH#c#AynF5VdFj@pa<NYy**X;vz
+zZ8akkiIdsjwURJR={hBCnrNX@k2J!9H!lMKxm%E#mLfN>a-mVB@@(!F(VcLo{8u{%
+z?H|^%RuS;_mzww*mfI^?KSQ42?N4^|HSo-xq?*5FTE%!g!rSw7^W`JZpF?S{V-_zP
+zm8RhB<-7S@dT7N%&IC1YQ=`&nc>81BeB((S#Ur~en{|z=KY6AG0cReHsBQ&ig6SDE
+z4c;@ApG|i{zE-X&j(X4FzJ4dzz~M+Qc(&qZphEpHg$XWqvihxaF*MlV?U{To=g@wR
+z)z?okM4=|WFpA5y=zv%LLcPl1mD+U`>RE}4sdjfW&_i1JR56j)r7_cYgu0SWr91uQ
+zCmLTIb=2Uy;xntvZgzyu9kx)FzeTTMN57!keJ{vFoyuQC8JRxA>&kWWoq5rwB(w2#
+zN~hlAP2=hm$7=UejQSe`rq_etrzAeF#Es}h|9PX{$S47+FZINoAgmESY~x7it!mqP
+z(pj&}A-eYm0(X&Z+Y#7ImMuYs@*lq9&8Xyb-u{PUwKfK$p5pT4tusN6GVZv_%aG46
+zl`ar8(O)!Hp*}o`@R+#R-b&}ne_YPzV`wB5g|9o_&Bt{n^`R#n_xJeL27_5`b=8QG
+zhL1SY&9@P-nvHHRGulX>3LZQ6*XsP!>00io)ELaC)baIVTS7q9z?BwWHR=3~HD@C(
+zojpx98x^V!u?32s+p-KAt1If>`1J5qx%%GC3;gcgd_hhRMd7V5g65+`)9gaMkB=Yv
+z;7-{4*VWPa>q@<ZW62rW=^Y!ak)n3)RpsFnTh7UG2z&DKO{tzA&Y>Q#x5P2a_~G)2
+zO>tjH0#kAZKCfPOsd4ovizom6^IY-+PLnLk`PTQ0IxhhdH7{*BEvJ?KBhi-V9BKml
+zGkxrm$&vDBqQvKqX#pHExGUI%={H<JiqwBy@psk#y2fSD({ibWnC+||i~0Vt4cb`x
+z66{}gN{1Kwbovbk=qPkdx#6~i>*Z~IwdM>Xje-_F_wM!|t*&@sP2X!=`6mmNKN58V
+z!07(jD>6kySP8Z`PIq|zL9K|3X56>lLT=Dq40PwwS_)p}RSRtx8dtq`CsWswHDtnH
+z6buoVUgGWf?B3#Ta-uhyMcxJo=c?g+O=|UARc(IrDvsSorQEkrz`BV~DLwx$|64ud
+zTERvP8K85lOe)NBQFgprari@=<iKU;?Fyjvo!lccXasvZ;m~wbHP*;Mr0efA(z^z}
+zhV1xP-Is5gw%H^0?g0T(sBFp*ml-mK>JT3|Yt-@_VaL_o?ktOeFen4lK2I0T{kIM~
+zQq8(bp8#IG+Y&in8Smc~Ia|NI{XIw^Wlr{tgwH0z$U$rea*UjKa*(}Lm_m;nTZm7t
+znh`zmWs#Vs-bAVyQ);%pFUf3q@2=RqfIIQ}s<M32op=qQE~6p!wR>r4!bd(gc)Cxu
+zf@gu9H@dZdm~!H++^0OiPpbR$y?3H`@ysbc<fMVV@*lA@XvyY8-gzT^tlx<Y7%>5H
+z#?rv_6@Kz;bL=D{QXS%zb_oIA%)NQe67+3&$L%g)tj1n;%tY$fN8tBPrNgWx#@fMS
+zyM=qdy!&WSCjQwZc#ReI{ySg8Vfe_X7+d<?GVq<w?N)L=H{|iV{E%G($g$5t#pi5p
+z$l!Ond^!xCI>zsPHdj<Hy+w}$;+Fo$&HK83Y2RiOOIDBDox_QE`?TeJv>Ln8)tR&*
+z;jRlx5%0u$Ajh6_Hl4j%r#aa|^Ul32V#)vTX}_}Yx!hFOUFVO0Yvw<03;Oz<jI(}y
+z&dSh=@^onS%!4BwtG326RsqTo_R@4H<_E`WvC(NOeh)|~%)FGzBPDiOzq7%@hBd-a
+z$YIOjdk#MP^_vgmCJc1Kb%wW7Q9_3G5cjV?-m>I7lzv@DnTsv-zVJOXov+~{&Evj{
+zKuZi>vK5ec!3puI6+U66Nt|QbjyiXY3}m#f)A&=nlc~hRwmnsFoJ<kLqltGkJ7;bH
+zAf}*?eC-lsof{loYSdLMka8+F!PzhG-k2!<W^B;@Pd53z{XY}&x|wp8WPi@l*WTpI
+zA2%;1v}p5884#UG>4VUyy=Cnm;bM|agGakIl)JBdT;gkJdA)QjWRz*7&uI1E`SwM*
+z!8tA7TA;J9oo7nNSj~i_+>j~%*ADmk#Izj;45wwTXubwE#;1Y8JIadBNJ3p|X`v}7
+zH~g7rmAewQokf^C9IF|$Q-)dc+`d6SiNee8Z6siOJS*;Iyq%C*S4&*y1@AnLRbGtn
+z>l4`zKMJ?B<5Pe6@k|MQ$?OR+;o|i@-_h!_USpH$O^4|e9(&c%fV9@ejMZdXIlhJI
+zlpjNPHfYDVSkhu~m-<DzlxJ^E^BKkH5(ZXut<(BAR^`uF=zv#q31bR1hW&1bU^;DV
+zfW+9ei@K6e?nfJM{Z4hgKIJmC2Yly$K5x3n9@;!Fm-TR<x5f9^$hG0t_iUjf^KY^r
+zibQ7YGzo<LE*P^oaipuf)MT2^^H}MYRzuh$o{SKE#XQYE<>E)SnA)0=JDDMztA3&7
+z^2`!QQR(St=a8$^UA9n-T8}Z&6axiiJ$tgR;0n*w)uw__f~a!b=U>61Up$O;b5m2&
+zdPFhT6tHIY&PrUu0#k=DtR6}UpWg*v{%mG+F<0a}u}AbAN&$Pr{z{pE`QfQ1PSE4c
+zi?-oZ5do!FczZuPvKu_f8RKIw*I;~&f9gpP$)8}3{UTNQlLQ;?yaB7-EwSkIJ$!-~
+zqNB()N;Hw|DvCj^@wNO-99-UIAJ;(Zm&%+cDN7KY?G;VcmC!AMQ^zM>hZ1%!Hr6O)
+zJ2_^@i*{YO*ZQ6k#>e$HQKZBCuzdFsw$Om%Z?c^PpM`j6M>lLssN@b1Uo@+Zay|=L
+z*Y<!EwQlK`sz~=K*ASeuWlWDXyrnDV4u~g!9y04+iLg$-hKIwKa;@y*Ph@|-xMC6V
+z2NdsffVU6RAiG(j5T;LBBpvTp3b@nYk3unCe3-aa0|6y;CAa%$_@g{GOC%zJ1qk~H
+zxWCy%thGCfw!@QJ#2vHkMY=SXWoCfyZPyk{P-{3{Bh+<x`4XQ_IY&xb%dcfl>r73K
+zC!6PH(nQPuzaBk(hnEB5yp;6*r#*???rYfXZ_4G;>Hqb=0NXpf*8VMx27lfnju(1_
+zk4Ou}{C#D`U3&xye}u35nSA+N<NaoL?eEa=6@9^P%HzVc{AEY>GC`Qv{l|#^8CPu+
+zqF?0JoR@KZ@;29~WWPk$Oxlqf%$FhGV4o`cI6s6=etW&Lsl5bAe9>gL(ZQPagdEjg
+zha~>}!Dge0J%)(#GstVLydAO$Q_n;n0^RL@o~$R+uT6|`jdt}518U+D(jPtyeb;7(
+zBtDC=QEDd7^fNc*WctrF3$rymkk`%qQ@gb7Wzx-;v}opGeEyw4{UWBTS?h2Emb(G*
+zr+RMR%G}AqM<4onLI^PR_aq=v_Ve*fN>FdMpL`-y0-t1UuW!hd(+rWh@Mdi}lil|Z
+zUS9V#?R1y^Sk&Y>dtNBBE0N7cC+AVsU*}rdxbVF;*Yt;`x0d4j&pJm_m+!GT^6_%J
+zuZ1fr)VJ7%<iV5@tGGVAd!F$ek;Qj?lEl>zj5*mgvxVkNzH><NCUor*18*Oo!|U4L
+zHhT>Jjt1<@tP?4!JNb&YL8V<GH#OvI?k$3Num-!5=*r=#!GZGHu~CJZ1{g6>^w4VN
+z%;2+&5^*BBkg#$pKHFXA?rp-E-@1@vBIZa}lDexB;g)S6he@**JN`|2gnoi~=W>5e
+z4a1nNbbOwzA<9@I*A!9VWG#BGMVuS&k#S#Nij+NZ(I{O_7{V&i@O4%?TJHogty+Be
+zG@_&a;_c2Bjdz`;57ae$w4h0sdoY}VPRreJjA?`q^`DwUFk;5dL#u{s_o?dEx;`if
+z<E{zY>v>il;0k`4Lz5n-VK`=%>MkcC<oC!S$BF`>uCTsx21N-w(g?K=Pr-1;Iy;wm
+zW5>Pt8+M<Ica?rCcX(UoKJpWi|MCeoKOk33sMLZC5!>8cW&S;)c-NcYm2R2)j3~Yd
+z)B?Kyaf4F+<>vC`08JC`+4v>WLpdG0IaGXafgU9AC}Irsumn$hx&F?ES#yD!_{O;`
+zn6)r?3AD#*0VRQrT+ku~Zep`;xIz72537{vt?~U=Z#D%q0+heNhSU8yAuz)0jT<<h
+zx!p%CzbQl7Zc*%?Qv5mbsdpZ7ju`2%H=GA8{Gg>K9?xli9RT9QhoC5s1sk<F&|6Jl
+Xw~s$$vjG014|MaY$(0hM<D>rr!lIJ1
 
 literal 0
 HcmV?d00001
