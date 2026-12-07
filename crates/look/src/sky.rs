@@ -209,8 +209,14 @@ impl Sky {
     /// Linear, and only one of the two numbers is worth an arena's attention,
     /// so the near one is a fixed fraction: haze that starts the moment you
     /// look away from your own feet reads as a dirty lens rather than as air.
+    ///
+    /// **A far sky's begins later** ([`far`]): over kilometres a fixed
+    /// fraction hazes everything past the first few hundred metres to one
+    /// grey, and the Shelf overhead stops reading as nearer than the wall
+    /// beyond it. Its fog begins three-quarters of the way out.
     pub fn fog(&self) -> (f32, f32) {
-        (self.reach * 0.22, self.reach)
+        let begin = if far(self.reach) { 0.75 } else { 0.22 };
+        (self.reach * begin, self.reach)
     }
 
     /// The colour of the sky in a direction. `dir` and `sun` are unit vectors,

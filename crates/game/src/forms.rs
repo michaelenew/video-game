@@ -1600,7 +1600,7 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             ];
             let col = match j {
                 // The turf lip, with the light on it.
-                0 => vary(lit.map(|c| c * 1.25), hash01(s, i as u32, 8), 0.1),
+                0 => vary(lit, hash01(s, i as u32, 8), 0.06).map(|c| c.min(1.0)),
                 // Soil under it, torn.
                 1 => vary(soil, hash01(s, i as u32, 9), 0.15),
                 // Strata: rock, banded.
@@ -1655,6 +1655,45 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         ];
         kit.poly(&quad, Vec3::Y, vary(turf, hash01(s, i as u32, 14), 0.1));
     }
+    // Hanging masses: great blunt lumps of rock let down out of the ceiling
+    // near the rim, which break its lower edge against the sky and overlap
+    // the gap under it -- what says this is overhead and near.
+    let mass =
+        |kit: &mut Kit, a: Vec3, len: f32, r: f32, sway: Vec3, col: [f32; 3], sides: usize| {
+            // Never out of the box's far or near side, whatever its size.
+            let room = half.z - r - sway.z.abs();
+            if room <= 0.0 || len < t * 0.05 {
+                return;
+            }
+            let wide = half.x - r - sway.x.abs();
+            let a = Vec3::new(a.x.clamp(-wide, wide), a.y, a.z.clamp(-room, room));
+            // A tilted end cap dips by its radius times the tilt.
+            let len = (len - r * 0.5).max(0.0);
+            kit.tube(
+                a,
+                a - Vec3::Y * len + sway,
+                r,
+                r * 0.35,
+                sides,
+                col,
+                Some(col),
+            );
+        };
+    for d in 0..26u32 {
+        let i = (1 + (hash01(s, d, 50) * (cols - 2) as f32) as usize).min(cols - 2);
+        let k = (hash01(s, d, 51) * 2.0) as usize;
+        let a = under_pt(i, k);
+        let a = Vec3::new(a.x, a.y + t * 0.06, a.z + t * 0.1 * hash01(s, d, 52));
+        let len = (a.y + half.y) * (0.6 + 0.4 * hash01(s, d, 53));
+        let r = t * (0.1 + 0.12 * hash01(s, d, 54));
+        let sway = Vec3::new(
+            t * 0.1 * (hash01(s, d, 55) - 0.5),
+            0.0,
+            t * 0.05 * hash01(s, d, 56),
+        );
+        let col = vary(under, hash01(s, d, 57), 0.25);
+        mass(kit, a, len, r, sway, col, 7);
+    }
     // Roots and drips: tapered cones of earth hanging out of the rim and
     // the ceiling near it, down to the bottom of the box.
     for d in 0..70u32 {
@@ -1671,34 +1710,14 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             a.z + t * 0.04 * hash01(s, d, 22),
         );
         let len = (a.y + half.y) * (0.45 + 0.55 * hash01(s, d, 23));
-        if len < t * 0.05 {
-            continue;
-        }
         let r = t * (0.035 + 0.05 * hash01(s, d, 24));
         let sway = Vec3::new(
             t * 0.05 * (hash01(s, d, 25) - 0.5),
             0.0,
             t * 0.04 * hash01(s, d, 26),
         );
-        // Never out of the box's far or near side, whatever its size.
-        let room = half.z - r - sway.z.abs();
-        if room <= 0.0 {
-            continue;
-        }
-        let a = Vec3::new(a.x, a.y, a.z.clamp(-room, room));
-        kit.tube(
-            a,
-            a - Vec3::Y * len + sway,
-            r,
-            r * 0.2,
-            5,
-            vary(
-                if d % 3 == 0 { soil } else { under },
-                hash01(s, d, 27),
-                0.25,
-            ),
-            None,
-        );
+        let col = vary(under, hash01(s, d, 27), 0.25);
+        mass(kit, a, len, r, sway, col, 5);
     }
 }
 
@@ -1731,90 +1750,103 @@ fn puff(kit: &mut Kit, at: Vec3, radii: Vec3, rgb: [f32; 3]) {
 
 /// **A skyfall**: a river leaving an edge and falling its whole height --
 /// the Underfall's falls off the Shelf (`docs/world/decisions/0003`). What
-/// the eye has of one from a kilometre off is a pale vertical stripe made of
-/// ropes: a **curtain** across the box's width -- broad where the river
-/// spills over the lip, drawn in toward the middle, broad again where it
-/// breaks -- in ropes of water that run its whole height, each its own shade
-/// (`Palette::falling_water`, whiter ropes among them), with ragged edges, a
-/// white band at the foot, and **mist** where it lands: soft pale puffs
-/// spreading wider than the fall, which is where the eye finds a fall from
-/// across a basin.
+/// the eye has of one from a kilometre off is water, not a beam of light:
+/// a **sheet** of dark water with ragged edges, broken by **ropes** of white
+/// that start and stop at different heights and wander as they fall, a
+/// white band at the foot, and a **plume** of mist where it lands, piled
+/// wide and billowing up the fall's foot, which is where the eye finds a
+/// fall from across a basin. All its colours are `Palette`'s.
 ///
 /// Nothing here moves. A fall at this distance is a silhouette in the haze;
 /// the water that runs is `crate::falls`, which is drawn from a table and
 /// close enough to see.
 fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
-    let water = p.falling_water();
-    let foam = p.foam();
-    let mist = p.mist();
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
-    let (ropes, rows) = (20usize, 10usize);
-    // The curtain's half-width at a height (0 foot .. 1 lip): full where it
-    // spills over the lip and where it breaks, drawn in through the middle.
-    let spread = |f: f32| -> f32 {
-        let belly = 1.0 - 0.3 * (1.0 - (2.0 * f - 1.0).powi(2));
-        // Where it spills over the lip it is half as wide again, flaring
-        // out of the mouth in the rim.
-        let spill = 1.0 + 0.7 * ((f - 0.85) / 0.15).clamp(0.0, 1.0).powi(2);
-        wide * belly * spill
-    };
-    let at = |r: usize, j: usize| -> Vec3 {
-        let f = 1.0 - j as f32 / rows as f32;
-        let u = r as f32 / ropes as f32 * 2.0 - 1.0;
-        // Ragged edges: the outer ropes wander.
-        let wander = 1.0 + 0.18 * (hash01(s, (r * 17 + j) as u32, 30) - 0.5) * u.abs();
-        // It leans out from the cliff as it goes (the front is -z).
-        let lean = -size.z * 0.5 * (1.0 - f) - size.z * 0.1 * hash01(s, (r * 5 + j) as u32, 31);
-        Vec3::new(u * spread(f) * wander, -half + size.y * f, lean)
-    };
-    for r in 0..ropes {
-        // A rope's own shade: some paler, a few foam-white, running the
-        // whole height, so the fall reads as streaks, not a painted post.
-        let tone = if hash01(s, r as u32, 32) > 0.7 {
-            foam
+    let rows = 24usize;
+    let f_of = |j: usize| 1.0 - j as f32 / rows as f32;
+    // It leans out from the cliff as it goes (the front is -z).
+    let lean = |f: f32| -size.z * 0.5 * (1.0 - f);
+    let y_of = |f: f32| -half + size.y * f;
+    // The foam over the last rows.
+    let foot = |j: usize| {
+        if j + 3 >= rows {
+            (j + 4 - rows) as f32 / 3.0
         } else {
-            water
-        };
-        let rope = 0.86 + 0.24 * hash01(s, r as u32, 33);
-        for j in 0..rows {
-            let q = [at(r, j), at(r + 1, j), at(r + 1, j + 1), at(r, j + 1)];
-            // Breaks in a rope, lighter and darker, down its length.
-            let b = rope * (0.96 + 0.08 * hash01(s, (r * 29 + j) as u32, 34));
-            // Foam at the foot, over the last two rows.
-            let foot = if j + 2 >= rows {
-                0.6 * (j + 3 - rows) as f32 / 2.0
-            } else {
-                0.0
-            };
-            let c = [0, 1, 2].map(|k| (tone[k] * b).min(1.0) * (1.0 - foot) + foam[k] * foot);
+            0.0
+        }
+    };
+    // The sheet: the same width all the way down but for the ragged edge,
+    // which wanders a different amount at every row.
+    let edge = |j: usize, side: u32| {
+        let f = f_of(j);
+        let w = wide * (0.85 + 0.15 * (1.0 - f));
+        w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
+    };
+    for j in 0..rows {
+        let (f0, f1) = (f_of(j), f_of(j + 1));
+        let q = [
+            Vec3::new(-edge(j, 0), y_of(f0), lean(f0)),
+            Vec3::new(edge(j, 1), y_of(f0), lean(f0)),
+            Vec3::new(edge(j + 1, 1), y_of(f1), lean(f1)),
+            Vec3::new(-edge(j + 1, 0), y_of(f1), lean(f1)),
+        ];
+        let shade = p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35));
+        let c = p.fall_foot(shade, foot(j));
+        kit.poly(&q, -Vec3::Z, c);
+        kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+    }
+    // The ropes: narrow, white, standing a little in front of the sheet,
+    // each starting and stopping where it likes.
+    let ahead = size.x * 0.01;
+    for r in 0..22u32 {
+        let u0 = (hash01(s, r, 36) - 0.5) * 2.0 * wide * 0.78;
+        let wr = wide * (0.07 + 0.12 * hash01(s, r, 37));
+        let j0 = (hash01(s, r, 38) * rows as f32 * 0.55) as usize;
+        let j1 = (rows - (hash01(s, r, 39) * rows as f32 * 0.3) as usize).max(j0 + 4);
+        let white = 0.85 + 0.15 * hash01(s, r, 32);
+        for j in j0..j1.min(rows) {
+            let (f0, f1) = (f_of(j), f_of(j + 1));
+            let sway = |j: usize| wide * 0.05 * (hash01(s, r * 41 + j as u32, 33) - 0.5);
+            let (c0, c1) = (u0 + sway(j), u0 + sway(j + 1));
+            // Tapers where it starts and stops.
+            let (w0, w1) = (
+                wr * if j == j0 { 0.3 } else { 1.0 },
+                wr * if j + 1 == j1 { 0.3 } else { 1.0 },
+            );
+            let q = [
+                Vec3::new(c0 - w0, y_of(f0), lean(f0) - ahead),
+                Vec3::new(c0 + w0, y_of(f0), lean(f0) - ahead),
+                Vec3::new(c1 + w1, y_of(f1), lean(f1) - ahead),
+                Vec3::new(c1 - w1, y_of(f1), lean(f1) - ahead),
+            ];
+            let tone = (white * (0.88 + 0.24 * hash01(s, r * 29 + j as u32, 34))).min(1.0);
+            let c = p.fall_foot(p.fall_shade(tone), foot(j));
             kit.poly(&q, -Vec3::Z, c);
             kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
         }
     }
-    // The mist: puffs piled at the foot, wide at the bottom, a few thrown
-    // up the fall's face.
-    // Its scale is the fall's width, though never more than a sixth of its
-    // height.
+    // The mist: puffs piled at the foot, wide at the bottom, billowing up
+    // the fall's face. Its height is the fall's width, though never more
+    // than a sixth of its height; its width is a few times the fall's, wide
+    // enough to be seen round whatever stands in front of the foot.
     let m = size.x.min(size.y * 0.15);
-    for d in 0..18u32 {
+    for d in 0..40u32 {
         let u = hash01(s, d, 40) * 2.0 - 1.0;
         let fy = hash01(s, d, 41);
-        let reach = m * (0.5 + 1.1 * (1.0 - fy));
+        let reach = wide * (1.2 + 2.0 * (1.0 - fy));
         let radii = Vec3::new(
-            m * (0.7 + 0.7 * hash01(s, d, 42)),
+            wide * (0.8 + 0.8 * hash01(s, d, 42)),
             m * (0.4 + 0.5 * hash01(s, d, 43)),
             m * (0.6 + 0.6 * hash01(s, d, 44)),
         );
         let c = Vec3::new(
-            u * reach * 0.6,
-            -half + m * 0.3 + m * 1.4 * fy,
+            u * reach,
+            -half + m * 0.25 + m * 2.8 * fy.powf(1.3),
             -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
         );
-        // Mist is lit from every side and scatters it: brighter than foam.
-        let m = 1.25 + 0.2 * hash01(s, d, 46);
-        puff(kit, c, radii, [mist[0] * m, mist[1] * m, mist[2] * m]);
+        puff(kit, c, radii, p.mist_puff(hash01(s, d, 46)));
     }
 }
 
@@ -1989,14 +2021,25 @@ mod tests {
                 for q in ps {
                     let v = Vec3::from(q);
                     let roots = form == Form::Island && v.y < 0.0;
-                    // A fall spills wider over its lip, leans out from its
-                    // cliff and spreads mist round its foot: it keeps under its
-                    // box's top (its mist sinks into the pool below).
                     if roots {
+                        // An island's roots hang below its box.
                         continue;
                     }
                     if form == Form::Skyfall {
+                        // A fall leans out from its cliff and spreads mist
+                        // round its foot: it keeps under its box's top, and
+                        // inside bounds a plume could not leave.
+                        let m = size.x.min(size.y * 0.15);
                         assert!(v.y <= half.y, "a fall's vertex {v} is above its top");
+                        assert!(v.y >= -half.y - m, "a fall's vertex {v} is below its foot");
+                        assert!(
+                            v.x.abs() <= 5.0 * half.x,
+                            "a fall's vertex {v} is too wide for its box"
+                        );
+                        assert!(
+                            v.z.abs() <= 2.0 * size.z + 1.2 * m,
+                            "a fall's vertex {v} leans too far from its cliff"
+                        );
                         continue;
                     }
                     assert!(

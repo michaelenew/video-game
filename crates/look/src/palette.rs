@@ -631,31 +631,58 @@ impl Palette {
     }
 
     /// **The Shelf's underside** (`sim::underfall`): land seen from below --
-    /// the place's rock turned to earth and shadowed, a little cold, because
-    /// nothing under it is lit by anything but the basin's bounce.
+    /// the place's rock turned to earth, shadowed and cold, because nothing
+    /// under it is lit by anything but the basin's bounce. Much darker than
+    /// anything lit around it, so that it reads as nearer and overhead, a
+    /// ceiling, where a cliff face would be pale.
     pub fn overhang(&self) -> [f32; 3] {
         let r = Lch::of(tint::mix(self.of(Material::Rock), self.soil(), 0.45));
-        Lch {
-            l: r.l * 0.82,
+        let dark = Lch {
+            l: r.l * 0.45,
             c: r.c * 0.8,
             ..r
         }
-        .rgb()
+        .rgb();
+        tint::mix(dark, [0.1, 0.14, 0.3], 0.5)
     }
 
-    /// **A land's lit rim** (the Shelf's edge): turf and soil with the light
-    /// on them, the one pale line that tells a lid of rock from a ceiling.
+    /// **A land's lit rim** (the Shelf's edge): turf and soil with the low
+    /// sun on them, warm against the cold underside -- the one bright line
+    /// that tells a lid of rock from a ceiling. Never above 1.
     pub fn lit_rim(&self) -> [f32; 3] {
-        tint::mix(
+        let c = tint::mix(
             tint::mix(self.of(Material::Grass), self.light, 0.5),
-            [1.0, 1.0, 0.95],
-            0.3,
-        )
+            [1.0, 0.93, 0.72],
+            0.45,
+        );
+        c.map(|v| (v * 1.2).clamp(0.0, 1.0))
     }
 
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)
+    }
+
+    /// **One puff of that mist**, `t` in 0..1 from its shaded to its
+    /// sunlit side: mist is lit from every side, so it runs up to white.
+    pub fn mist_puff(&self, t: f32) -> [f32; 3] {
+        let c = tint::mix(self.mist(), [1.0, 1.0, 1.0], 0.5 * t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A falling river's shades**, `t` in 0..1: the dark water between the
+    /// ropes at 0, the white of a rope at 1.
+    pub fn fall_shade(&self, t: f32) -> [f32; 3] {
+        let deep = tint::mix(self.of(Material::Water), [0.14, 0.22, 0.36], 0.4);
+        let c = tint::mix(deep, self.foam(), t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Foam where a fall lands**: a fall's shade pulled toward foam as
+    /// `foot` goes 0..1.
+    pub fn fall_foot(&self, shade: [f32; 3], foot: f32) -> [f32; 3] {
+        let c = tint::mix(shade, self.foam(), foot.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
     }
 
     /// **Foam and spray**, where a fall lands: nearly white.
