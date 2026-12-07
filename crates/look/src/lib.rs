@@ -20,6 +20,7 @@
 pub mod edge;
 pub mod eyeview;
 pub mod hide;
+pub mod lightwell;
 pub mod palette;
 pub mod sheet;
 pub mod skies;

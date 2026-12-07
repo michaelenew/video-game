@@ -658,6 +658,64 @@ impl Palette {
         c.map(|v| (v * 1.2).clamp(0.0, 1.0))
     }
 
+    /// **Water the sun reaches through a rent in the Shelf**: the lake's own
+    /// colour lifted and turned warm, as a pool is where a window of light
+    /// lies on it. Never above 1.
+    pub fn lit_water(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Water), [1.0, 0.9, 0.6], 0.8);
+        c.map(|v| (v * 1.1).clamp(0.0, 1.0))
+    }
+
+    /// **Haze lit by that sun**, the air in a shaft: pale and warm, the
+    /// colour a faint, see-through shaft is drawn in. Never above 1.
+    pub fn shaft(&self) -> [f32; 3] {
+        let c = tint::mix(self.mist(), [1.0, 0.93, 0.72], 0.55);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The Shelf's underside near a rent**: the dark cold ceiling, lifted
+    /// to earth that can be read, with the lit lake's warm bounce on it, so
+    /// the ground round a hole in the lid is lit from below as well as from
+    /// nowhere. `k` in 0..1 is how near the rent: 1 at its edge.
+    pub fn rent_bounce(&self, k: f32) -> [f32; 3] {
+        let k = k.clamp(0.0, 1.0);
+        let ceiling = Lch::of(tint::mix(self.overhang(), self.soil(), 0.6));
+        let lifted = Lch {
+            l: ceiling.l.max(0.3) + 0.2 * k,
+            ..ceiling
+        }
+        .rgb();
+        let warm = tint::mix(self.lit_water(), self.soil(), 0.5);
+        tint::mix(lifted, warm, 0.35 * k).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The face of a rent**, soil at the top (`depth` 0) down to the rock
+    /// the lid is made of (1): a cut in land, which is earth first.
+    pub fn rent_strata(&self, depth: f32) -> [f32; 3] {
+        let c = tint::mix(self.soil(), self.of(Material::Rock), depth.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The turf over a rent's edge**: the place's grass, with the sun on
+    /// it. Green, where the lit rim of the Shelf from afar is the warmth of
+    /// it.
+    pub fn rent_turf(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Grass), self.lit_rim(), 0.3);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Roots, and the trunks over a rent**: soil darkened and greyed, the
+    /// colour of what has grown out of it.
+    pub fn rent_bark(&self) -> [f32; 3] {
+        let s = Lch::of(self.soil());
+        Lch {
+            l: s.l * 0.95,
+            c: s.c * 0.7,
+            ..s
+        }
+        .rgb()
+    }
+
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)
