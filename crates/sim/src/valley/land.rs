@@ -638,10 +638,18 @@ impl Land {
         thread_local! {
             static SAMPLES: RefCell<[Kept; KEPT]> = const { RefCell::new([None; KEPT]) };
         }
-        let slot = ((x.raw() as u32).wrapping_mul(0x9E37_79B1)
+        // **The high bits choose the slot.** The probes round a body are half
+        // a metre apart, 2^15 raw: they differ only above bit 14, and a low
+        // bits' remainder of a product puts all five of them in one slot, so
+        // every one evicted the others (a herd of ten asked 105 times a frame
+        // for what a few dozen points would answer). Folded and multiplied
+        // again, the top twelve bits tell them apart. Where an answer is kept
+        // changes nothing about what it is.
+        let h = (x.raw() as u32).wrapping_mul(0x9E37_79B1)
             ^ (z.raw() as u32).wrapping_mul(0x85EB_CA77)
-            ^ self.id.wrapping_mul(0xC2B2_AE35)) as usize
-            % KEPT;
+            ^ self.id.wrapping_mul(0xC2B2_AE35);
+        let slot =
+            ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> (32 - KEPT.trailing_zeros())) as usize;
         let key = (self.id, x.raw(), z.raw());
         if let Some(s) = SAMPLES.with_borrow(|kept| match kept[slot] {
             Some((id, kx, kz, s)) if (id, kx, kz) == key => Some(s),
