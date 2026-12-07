@@ -579,6 +579,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--underfall, ?underfall",
+                "Start on the Underfall's own map instead of the valley's: a second map, for now a bare stub place with a lip and a few boxes.",
+            ),
+            e(
                 "--arena mouth, ?arena=mouth",
                 "Start somewhere else in the valley by name: hearth, ring, mouth, bank, shelves, pinewood or saddle.",
             ),

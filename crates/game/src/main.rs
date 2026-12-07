@@ -124,7 +124,8 @@ fn matches(n: &str, c: sim::Class) -> bool {
     c.name().to_lowercase().contains(n) && !n.is_empty()
 }
 
-/// What this run starts in: `--hunt [creature]` and `--arena <name>`.
+/// What this run starts in: `--hunt [creature]`, `--arena <name>` and
+/// `--underfall`.
 ///
 /// Flags as well as keys, because the headless screenshot script takes flags
 /// and not keystrokes. See [`picker`].
@@ -140,6 +141,12 @@ fn chosen_start(opts: &platform::Options) -> picker::Start {
         && let Some(t) = sim::tutorial::for_class(class)
     {
         start.arena = Some(t.arena);
+    }
+    // `--underfall` (web `?underfall`): the Underfall's own map
+    // (`sim::underfall`), a second atlas beside the valley's, rather than
+    // the valley.
+    if start.hunt.is_none() && opts.flag("--underfall") {
+        start.arena = Some(sim::underfall::START);
     }
     // **The valley is where a run starts** (`docs/design/valley.md`): Hearth's
     // square, unless a fight was asked for -- `--hunt`, `--arena`, or

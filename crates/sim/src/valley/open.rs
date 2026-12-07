@@ -44,7 +44,7 @@ impl World {
         if !self.valley.on {
             return V3::ZERO;
         }
-        atlas::valley()
+        atlas::of(self.arena)
             .placed(self.arena)
             .map_or(V3::ZERO, |p| p.at)
     }
@@ -58,7 +58,7 @@ impl World {
     /// The ground this frame, in the valley: the map around the place, and
     /// every waystone door that is shut raised across its doorway.
     pub(crate) fn valley_ground(&self) -> Terrain {
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let mut ground = Terrain::placed(atlas, self.arena.get());
         let origin = ground.origin();
         for door in &atlas.doors {
@@ -93,7 +93,7 @@ impl World {
     /// somebody has walked into, or the place the first fighter on their
     /// feet is in. A hunt keeps the world in its room while anybody is in it.
     pub(crate) fn reframe(&mut self) {
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let Some(here) = atlas.placed(self.arena).copied() else {
             return;
         };
@@ -101,7 +101,8 @@ impl World {
         // **A roaming herd wakes when somebody comes near it** (2026-10-22),
         // wherever on its loop it is: the world moves into its territory's
         // coordinates and its hunt starts where it was seen.
-        if !self.hunting() {
+        // (The valley's herds are on the valley's map, not the Underfall's.)
+        if !self.hunting() && !crate::underfall::is(self.arena) {
             if let Some(r) = self.approached(&here) {
                 self.valley.wake = false;
                 if let Some(to) = atlas.placed(r.arena).copied() {

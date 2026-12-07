@@ -264,15 +264,18 @@ impl Trek {
                 if let Some(seam) = seam {
                     let origin = after.map_origin();
                     let seats = (after.seats as usize).clamp(1, MAX_PLAYERS);
-                    let together = sim::atlas::valley().placed(after.arena).is_some_and(|to| {
-                        after.players[..seats]
-                            .iter()
-                            .filter(|p| p.health > 0)
-                            .all(|p| {
-                                let f = p.pos.add(origin);
-                                to.holds(f.x, f.z)
-                            })
-                    });
+                    let together =
+                        sim::atlas::of(after.arena)
+                            .placed(after.arena)
+                            .is_some_and(|to| {
+                                after.players[..seats]
+                                    .iter()
+                                    .filter(|p| p.health > 0)
+                                    .all(|p| {
+                                        let f = p.pos.add(origin);
+                                        to.holds(f.x, f.z)
+                                    })
+                            });
                     last.out = Some((seam.says, together));
                 }
             }

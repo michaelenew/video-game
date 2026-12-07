@@ -60,7 +60,7 @@ pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
     sighted.at = Some((world.frame, world.arena));
     sighted.bodies = [None; BODIES];
     sighted.packs = [None; PACKS];
-    let atlas = sim::atlas::valley();
+    let atlas = sim::atlas::of(world.arena);
     let origin = world.map_origin();
     let me = world.players[0].pos.add(origin);
     // The live hunt is the world's; a range beaten not long ago is empty.
