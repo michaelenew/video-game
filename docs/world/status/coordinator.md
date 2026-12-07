@@ -206,3 +206,15 @@ on the software renderer.
 Look's third pass: scale only (true start camera with the fighter solid and
 the rent's edge in frame; things of known size at range — the herd, birds;
 spray as mist).
+
+## 2026-12-07 19:45 — the herd on the Underfall's shore merged (claude/world-creatures @ 587215cc)
+
+Ten Lakestilts in the shallows, seen from the Lip, met at the foot of the
+way; a sign table (prints, feathers) that nothing draws yet. All checks green
+here (217 binaries, versus-check PASS). **Cost: ~35 us a step for ten, 10 %
+of the budget**, 59 % of it uncached land-height lookups — not complete under
+§7f until the engine's fix lands.
+
+Creature lead parked. Active: Look (scale, the true first frame), engine
+(the land-height lookup; then resident pack is not a hunt).
+Look lead owes: drawing the sign table (one flat quad a sign).
