@@ -394,9 +394,47 @@ fn the_spur_is_not_climbed() {
     assert!(climbed.is_empty(), "{}", climbed.join("\n"));
 }
 
+/// The middle of the 4 m gap between a ledge and the next, in metres: along
+/// the straight, or across a turn (wherever the two are further apart).
+fn gap_between(a: &layout::Ledge, b: &layout::Ledge) -> (i32, i32) {
+    let into = |v: i32, c: i32, wide: i32| v.clamp(c - wide / 2 + 1, c + wide / 2 - 1);
+    let apart_z = (b.z - a.z).abs() - (a.deep + b.deep) / 2;
+    let apart_x = (b.x - a.x).abs() - (a.wide + b.wide) / 2;
+    if apart_z >= apart_x {
+        let near = if b.z > a.z {
+            a.z + a.deep / 2
+        } else {
+            a.z - a.deep / 2
+        };
+        let far = if b.z > a.z {
+            b.z - b.deep / 2
+        } else {
+            b.z + b.deep / 2
+        };
+        (into(b.x, a.x, a.wide), (near + far) / 2)
+    } else {
+        let near = if b.x > a.x {
+            a.x + a.wide / 2
+        } else {
+            a.x - a.wide / 2
+        };
+        let far = if b.x > a.x {
+            b.x - b.wide / 2
+        } else {
+            b.x + b.wide / 2
+        };
+        ((near + far) / 2, into(b.z, a.z, a.deep))
+    }
+}
+
 /// Stand fighter one at `(x, y, z)` metres and let them fall for four
 /// seconds; what it cost, and where they came to rest.
 fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
+    dropped_with(x, y, z, 0, 0)
+}
+
+/// The same, holding `keys` looking along `aim` the whole way down.
+fn dropped_with(x: i32, y: i32, z: i32, keys: u16, aim: u16) -> (i32, V3) {
     let mut w = on_underfall();
     let p = &mut w.players[0];
     p.pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
@@ -405,7 +443,7 @@ fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
     p.fall_over = p.pos.y.sub(sim::tuning::fall_free());
     p.health = 1000;
     for _ in 0..240 {
-        w.advance([Input::new(0), Input::new(0)]);
+        w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
     }
     let p = &w.players[0];
     (1000 - p.health, p.pos)
@@ -439,14 +477,241 @@ fn falls_cost_what_the_comments_say() {
     assert_eq!(cost, 0, "the nine metres off the rail cost nothing: {cost}");
     for (i, apron) in aprons.iter().enumerate() {
         let (a, b) = (ledges[i], ledges[i + 1]);
-        // Into the gap after a, onto the apron.
-        let (cost, at) = dropped_from(a.x, a.y, a.z + a.deep / 2 + 2);
+        // Into the gap after a (the middle of the 4 m between the two, along
+        // the straight or across the turn), onto the apron.
+        let (gx, gz) = gap_between(&a, &b);
+        let (cost, at) = dropped_from(gx, a.y, gz);
         assert!(
-            (at.y.to_f32_for_render() - apron.max.y.to_f32_for_render()).abs() < 0.2,
+            // On its apron, or on the one above it that reaches under it (the
+            // hairpin's two legs overlap) -- never lower.
+            at.y.to_f32_for_render() > apron.max.y.to_f32_for_render() - 0.2
+                && at.y.to_f32_for_render() < a.y as f32,
             "step {i}: not on its apron: {at:?}"
         );
         let drop = a.y - (b.y - 1);
         let most = 25 * (drop - 9);
         assert!(cost <= most, "step {i}: a {drop} m miss cost {cost}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// The walk: what each ledge shows, where the way folds, the drops
+// ---------------------------------------------------------------------------
+
+/// Is there nothing solid on the straight line `a` to `b`? Asked of the
+/// world's own ground, with nobody in it.
+fn clear_between(w: &World, a: V3, b: V3) -> bool {
+    let stones = sim::stones::gather(&w.players);
+    let players = w.players;
+    let effects = w.effects;
+    let ground = w.terrain();
+    let scene = sim::aim::Scene {
+        stones: &stones,
+        players: &players,
+        effects: &effects,
+        quarry: &w.monsters,
+        critters: &sim::critter::Critters::NONE,
+        arena: &ground,
+    };
+    sim::aim::line_clear(a, b, &scene)
+}
+
+fn at_m(x: i32, y: Fx, z: i32) -> V3 {
+    V3::new(Fx::from_int(x), y, Fx::from_int(z))
+}
+
+/// A chest, over a floor of `y`.
+fn chest(y: Fx) -> Fx {
+    y.add(Fx::ratio(125, 100))
+}
+
+/// Whether a ledge is on the way back: 12 m or more nearer the face than the
+/// furthest the way has been before it, so it looks at the Lip, and the ledges
+/// before it stand between it and the herd.
+fn on_the_way_back(l: &[layout::Ledge], i: usize) -> bool {
+    let before = l[..i].iter().map(|l| l.z).max().unwrap_or(0);
+    i > 0 && l[i].z + 12 <= before
+}
+
+/// **Every ledge shows the next question** (Q1/Q2): from the spawn and from
+/// the front edge of each ledge, standing, a straight line to the herd's
+/// middle at a wader's chest is clear -- the herd is in sight the whole way
+/// down, a speck at 330 m and a body at 250 -- except on the way back, where
+/// the way turns to face the Lip and the ledges it came down stand in front.
+#[test]
+fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
+    let w = on_underfall();
+    let (hx, hz) = sim::underfall::HERD_HOME;
+    let herd = at_m(hx, chest(Fx::ratio(-70, 100)), hz);
+    let spawn = w.players[0].pos;
+    assert!(
+        clear_between(&w, V3::new(spawn.x, chest(spawn.y), spawn.z), herd),
+        "the herd is not in sight of the spawn"
+    );
+    let l = layout::ledges();
+    let mut out = Vec::new();
+    for (i, ledge) in l.iter().enumerate() {
+        let from = at_m(
+            ledge.x,
+            chest(Fx::from_int(ledge.y)),
+            ledge.z + ledge.deep / 2 - 1,
+        );
+        let seen = clear_between(&w, from, herd);
+        let d = (((ledge.x - hx).pow(2) + (ledge.z - hz).pow(2)) as f64).sqrt();
+        let back = on_the_way_back(&l, i);
+        eprintln!(
+            "ledge {i:2}: y {:3}, herd {d:5.0} m off, {}",
+            ledge.y,
+            if seen {
+                "in sight"
+            } else if back {
+                "behind (on the way back)"
+            } else {
+                "HIDDEN"
+            }
+        );
+        if !seen && !back {
+            out.push(format!(
+                "ledge {i} at ({}, {}, {})",
+                ledge.x, ledge.y, ledge.z
+            ));
+        }
+    }
+    assert!(
+        out.is_empty(),
+        "no sight of the herd from {}",
+        out.join(", ")
+    );
+}
+
+/// **The way folds back in sight of the Lip** (Q6): leg B runs back toward
+/// the face, and from every ledge on it the Lip's rim directly above is in
+/// sight (a straight line to the head of a fighter standing at the rim there).
+#[test]
+fn the_way_folds_back_in_sight_of_the_lip() {
+    let l = layout::ledges();
+    let w = on_underfall();
+    let mut folded = 0;
+    for (i, ledge) in l.iter().enumerate() {
+        if !on_the_way_back(&l, i) {
+            continue;
+        }
+        folded += 1;
+        let from = at_m(ledge.x, chest(Fx::from_int(ledge.y)), ledge.z - 1);
+        // A head at the very edge: a person leaning over it to look down.
+        let rim = V3::new(
+            Fx::from_int(ledge.x),
+            Fx::from_int(LIP_Y).add(Fx::ratio(17, 10)),
+            Fx::from_int(FACE).sub(Fx::ratio(1, 2)),
+        );
+        assert!(
+            clear_between(&w, from, rim),
+            "ledge {i} (z {}) cannot see the rim above it",
+            ledge.z
+        );
+    }
+    assert!(folded >= 2, "the way folds back for {folded} ledges");
+    // It goes on out after the fold: the last ledge is further out than the
+    // one the way turned back from.
+    let turn = l.iter().map(|l| l.z).max().unwrap();
+    assert!(l.last().unwrap().z >= turn - 1, "and goes on out after it");
+}
+
+/// **The first sign stands at the foot**: the carcass is on the plain beside
+/// the foot of the way down, a few metres from where the prints start.
+#[test]
+fn the_first_sign_stands_at_the_foot() {
+    let land = layout::land();
+    let ribs = layout::carcass(&land);
+    assert!(ribs.len() >= 6);
+    let foot = *layout::ledges().last().unwrap();
+    let first = sim::underfall::signs::SIGNS[0];
+    let (cx, cz) = (ribs[0].min.x.to_int(), ribs[0].min.z.to_int());
+    assert!((cx - foot.x).abs() < 20 && (cz - foot.z).abs() < 30);
+    assert!((first.x / 100 - cx).abs() < 20 && (first.z / 100 - cz).abs() < 20);
+}
+
+/// **A place to stand and watch the herd from cover**: dry points 25-40 m from
+/// the herd's home, on foot, with a solid between them and the herd at chest
+/// height (`aim::line_clear` false), and none of the cover standing in the
+/// herd's own room (48 x 40 m round home).
+#[test]
+fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
+    let w = on_underfall();
+    let (hx, hz) = sim::underfall::HERD_HOME;
+    let herd = at_m(hx, chest(Fx::ratio(-70, 100)), hz);
+    let t = w.terrain();
+    let mut covered = 0;
+    let mut open = 0;
+    for x in -60..=60 {
+        for z in 280..=340 {
+            let d = (((x - hx).pow(2) + (z - hz).pow(2)) as f64).sqrt();
+            if !(25.0..=40.0).contains(&d) {
+                continue;
+            }
+            let floor = t.floor_below(at_m(x, Fx::from_int(1000), z));
+            // Dry ground, not the top of a box.
+            if floor.raw() < 0 || floor.raw() > Fx::from_int(3).raw() {
+                continue;
+            }
+            let eye = V3::new(Fx::from_int(x), chest(floor), Fx::from_int(z));
+            if clear_between(&w, eye, herd) {
+                open += 1;
+            } else {
+                covered += 1;
+            }
+        }
+    }
+    eprintln!("stand points 25-40 m from the herd: {covered} covered, {open} open");
+    assert!(covered >= 20, "{covered} covered stand points");
+    // The herd's room has none of the cover standing in it.
+    for s in layout::shore(&layout::land()) {
+        let (x0, x1) = (s.min.x.to_int(), s.max.x.to_int());
+        let z1 = s.max.z.to_int();
+        assert!(
+            z1 <= hz - 24 || x1 < hx - 24 || x0 > hx + 24,
+            "cover reaches into the herd's room: z to {z1}"
+        );
+    }
+}
+
+/// **The drop table**: every drop a player might take by intent, from the
+/// Lip's face to the plain, and what each costs. A deliberate drop is
+/// nothing at 9 m and at most 75 of 1000 at the 12 m one (less beside its
+/// wall); a miss onto an apron is `falls_cost_what_the_comments_say`.
+#[test]
+fn the_drop_table() {
+    let ledges = layout::ledges();
+    let mut rows = Vec::new();
+    rows.push((
+        "Lip to the landing".to_string(),
+        9,
+        dropped_from(-16, LIP_Y, FACE + 4).0,
+    ));
+    for i in 1..ledges.len() {
+        let (a, b) = (ledges[i - 1], ledges[i]);
+        let h = a.y - b.y;
+        rows.push((
+            format!("ledge {} to {}", i - 1, i),
+            h,
+            dropped_from(b.x, a.y, b.z).0,
+        ));
+    }
+    let last = *ledges.last().unwrap();
+    let plain = atlas::underfall().relief_at(Fx::from_int(last.x), Fx::from_int(last.z + 8));
+    rows.push((
+        "last ledge to the plain".to_string(),
+        last.y - plain.to_int(),
+        dropped_from(last.x, last.y, last.z + 8).0,
+    ));
+    for (name, h, cost) in &rows {
+        eprintln!("drop {name:26} {h:3} m  costs {cost:3} of 1000");
+        assert!(*cost <= 25 * (h - 9).max(0) + 1, "{name}: {cost}");
+        assert!(*cost <= 75, "{name}: a deliberate drop costs {cost}");
+    }
+    // The 12 m drop with its wall to slide on: held into the wall.
+    let (a, b) = (ledges[layout::STEP_WALLED - 1], ledges[layout::STEP_WALLED]);
+    let east = sim::math::atan2_turns(Fx::ZERO, Fx::ONE).raw() as u16;
+    let slid = dropped_with(b.x + 3, a.y, b.z, Input::W, east).0;
+    eprintln!("12 m drop, held into its slide wall: costs {slid}");
 }

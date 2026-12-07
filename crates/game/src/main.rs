@@ -2091,16 +2091,22 @@ struct Look {
     grabbed: bool,
 }
 
-/// **Where `--underfall` starts looking**: along the Lip's facing, `+z`, out
-/// over the basin to the falls, and level (a hair above the horizon).
+/// **Where `--underfall` starts looking**: out over the basin from the very
+/// edge of the Lip's face (the spawn is a metre and a quarter from it), a hair
+/// to the left of straight out and a little down.
 /// The Lip's spawn faces `+z` and the usual start looks toward `+x` and
 /// down at the fighter's feet, which on this map is a wall and a slab of
-/// turf (docs/world/lip/built/r3_before.png). Level is as high as the eye
-/// can look and still leave the fighter drawn: a pitch above the horizon
-/// walks the eye into the head by design (`Zones::first_person`).
-/// Radians; `SHOT_YAW` and `SHOT_PITCH` still win.
-const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2;
-const UNDERFALL_PITCH: f32 = 0.0;
+/// turf (docs/world/lip/built/r3_before.png). Level left a third of the first
+/// frame turf (r4_first.png); 0.07 rad down (4 degrees) brings the edge to the
+/// bottom fifth and the shallows, 20 degrees below the horizon, into the frame
+/// -- and no more, because the camera's own zone pulls the eye in at about
+/// 0.1 (a fighter filling the frame, `Zones::first_person`). The herd is dead
+/// ahead of the spawn, which is behind the fighter's own legs, so the look
+/// turns 0.12 rad (7 degrees) left of straight out and the herd stands
+/// clear of the body, to its right. Radians; `SHOT_YAW` and `SHOT_PITCH`
+/// still win.
+const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2 - 0.12;
+const UNDERFALL_PITCH: f32 = 0.07;
 
 impl Default for Look {
     fn default() -> Self {
