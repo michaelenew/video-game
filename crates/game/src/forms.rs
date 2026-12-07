@@ -85,6 +85,18 @@ impl Kit {
         }
     }
 
+    /// One flat polygon wound to face `out` but **lit as if it faced
+    /// `normal`**: the underside of the Underfall's lid, which the basin
+    /// lights from below (bounce off the meadow) and a downward normal would
+    /// leave to the ambient alone.
+    pub fn poly_lit(&mut self, pts: &[Vec3], out: Vec3, normal: Vec3, rgb: [f32; 3]) {
+        let from = self.p.len();
+        self.poly(pts, out, rgb);
+        for n in &mut self.n[from..] {
+            *n = normal.normalize().to_array();
+        }
+    }
+
     /// One polygon shaded smoothly: a normal and a colour at each corner,
     /// wound to face the first corner's normal. Stone that should read as
     /// worn, not cut: the Sleeper's arch.
@@ -317,6 +329,17 @@ impl Kit {
         }
     }
 
+    /// **Tilt every normal added since `from` toward the sky** by `by`: what
+    /// hangs under a lid is lit from below by the basin, and takes the light
+    /// a top does.
+    pub fn lift_normals(&mut self, from: usize, by: f32) {
+        for n in &mut self.n[from..] {
+            *n = (Vec3::from(*n) + Vec3::Y * by)
+                .normalize_or(Vec3::Y)
+                .to_array();
+        }
+    }
+
     /// Colour every vertex of what has been added since `from` by `f` of
     /// where it is and which way it faces.
     pub fn recolour(&mut self, from: usize, f: impl Fn(Vec3, Vec3, [f32; 4]) -> [f32; 4]) {
@@ -386,9 +409,54 @@ pub enum Form {
     /// hanging in the air -- the Underfall's Shelf. Seen from under: a
     /// broken rim with the light on it, an underside with relief, roots.
     Shelf,
+    /// **A piece of the Underfall's lid over the Lip**, which has a rent in
+    /// it: land with edges you can see from below -- turf over soil over
+    /// strata, a ragged underside, roots -- and growth standing on it
+    /// against the sky. See [`lid`].
+    Lid(Piece),
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
+}
+
+/// **Which piece of the Underfall's lid** (`sim::underfall::layout::extras`):
+/// the lid is four boxes round the rent, and each is drawn knowing which of
+/// its faces is the rent's edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// Over the Lip's face, from its near edge to the rent's near edge.
+    Strip,
+    /// Beside the rent on its `-x` side.
+    Left,
+    /// Beside the rent on its `+x` side.
+    Right,
+    /// Beyond the rent: from its far edge out to the lid's end, where the
+    /// falls leave.
+    Beyond,
+}
+
+/// Which piece of the lid a box is, if the arena is the Underfall and the
+/// box is where its lid's pieces are.
+fn lid_piece(arena: ArenaId, s: &Solid) -> Option<Piece> {
+    use sim::underfall::layout::{RENT, SHELF_EDGE_Z};
+    if arena != ArenaId::UNDERFALL {
+        return None;
+    }
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let (rx, rz) = RENT;
+    let at = |v: f32, m: i32| (v - m as f32).abs() < 0.5;
+    let (x0, x1, z0, z1) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+    if at(z0, SHELF_EDGE_Z) && at(z1, rz[0]) {
+        Some(Piece::Strip)
+    } else if at(z0, rz[0]) && at(z1, rz[1]) && at(x1, rx[0]) {
+        Some(Piece::Left)
+    } else if at(z0, rz[0]) && at(z1, rz[1]) && at(x0, rx[1]) {
+        Some(Piece::Right)
+    } else if at(z0, rz[1]) {
+        Some(Piece::Beyond)
+    } else {
+        None
+    }
 }
 
 /// Is this arena a jump course?
@@ -451,7 +519,9 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
         Material::Water if tall => Form::Skyfall,
         // **A lid of land a long way across** (the Underfall's Shelf): a
         // slab hundreds of metres broad that hangs, not a stage's slab.
-        Material::Rock if hangs && long >= 400.0 && size.y >= 20.0 => Form::Shelf,
+        Material::Rock if hangs && long >= 400.0 && size.y >= 20.0 => {
+            lid_piece(arena, s).map_or(Form::Shelf, Form::Lid)
+        }
         // A slab of turf in the air, in the valley as on a course: the Sky
         // Road's islands (`sim::arena::heights`).
         Material::Grass if hangs && size.y <= 6.0 => Form::Island,
@@ -700,6 +770,7 @@ pub fn build_parts(
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
+        Form::Lid(piece) => lid(&mut kit, &mut relief, piece, size, seed, p),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -1721,6 +1792,643 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The lid over the Lip
+// ---------------------------------------------------------------------------
+
+/// The falls' mouths along the lid's far edge, as `x` ranges in the lid's
+/// own coordinates (`sim::underfall::layout::extras`: the great fall, and
+/// the second beside it). `tests::the_lids_mouths_are_the_falls` holds them
+/// to the simulation's.
+const MOUTHS: [[f32; 2]; 2] = [[-18.0, 18.0], [50.0, 58.0]];
+/// How far back from the lid's edge a fall's mouth is cut: past its box.
+const MOUTH_DEPTH: f32 = 16.0;
+
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+fn ceil1(c: [f32; 3]) -> [f32; 3] {
+    c.map(|v| v.clamp(0.0, 1.0))
+}
+
+/// Breakpoints along `lo..hi`: every `step` through the `dense` range,
+/// spreading outward from its ends, and wherever `extra` says.
+fn spread(lo: f32, hi: f32, dense: [f32; 2], step: f32, extra: &[f32]) -> Vec<f32> {
+    let mut v = vec![lo, hi];
+    let mut u = dense[0].max(lo);
+    while u < dense[1].min(hi) {
+        v.push(u);
+        u += step;
+    }
+    v.push(dense[1].min(hi));
+    for (from, dir) in [(dense[0], -1.0f32), (dense[1], 1.0)] {
+        let (mut d, mut s) = (step, step * 1.35);
+        loop {
+            let u = from + dir * d;
+            if u <= lo || u >= hi {
+                break;
+            }
+            v.push(u);
+            d += s;
+            s *= 1.35;
+        }
+    }
+    v.extend(extra.iter().copied().filter(|e| *e > lo && *e < hi));
+    v.sort_by(|a, b| a.total_cmp(b));
+    v.dedup_by(|a, b| (*a - *b).abs() < 0.9);
+    if let Some(first) = v.first_mut() {
+        *first = lo;
+    }
+    if let Some(last) = v.last_mut() {
+        *last = hi;
+    }
+    v
+}
+
+/// A smooth lumpy ball of leaves: a puff whose rings are pulled about by
+/// `seed`, darker under than over.
+fn crown(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
+    let (rings, segs) = (3usize, 7usize);
+    let point = |j: usize, k: usize| -> (Vec3, Vec3, [f32; 3]) {
+        let v = std::f32::consts::PI * j as f32 / rings as f32;
+        let a = std::f32::consts::TAU * (k % segs) as f32 / segs as f32;
+        let n = Vec3::new(v.sin() * a.cos(), v.cos(), v.sin() * a.sin());
+        let r = if j == 0 || j == rings {
+            1.0
+        } else {
+            0.82 + 0.36 * hash01(seed, (j * 17 + k % segs) as u32, 61)
+        };
+        (at + n * radii * r, n, look::growth::crown_shade(rgb, n.y))
+    };
+    for j in 0..rings {
+        for k in 0..segs {
+            let q = [
+                point(j, k),
+                point(j, k + 1),
+                point(j + 1, k + 1),
+                point(j + 1, k),
+            ];
+            kit.smooth_poly(&q.map(|c| c.0), &q.map(|c| c.1), &q.map(|c| c.2));
+        }
+    }
+}
+
+/// **A tree standing on the lid**, drawn and not solid: a tapering trunk
+/// that leans, a few limbs, and a crown -- clumps of leaves for a broadleaf,
+/// tiers of needles for a conifer. `base` is its foot, `lean` where its
+/// crown's middle is carried from straight over it.
+#[allow(clippy::too_many_arguments)]
+fn grown_tree(
+    kit: &mut Kit,
+    base: Vec3,
+    h: f32,
+    conifer: bool,
+    lean: Vec3,
+    seed: u32,
+    bark: [f32; 3],
+    leaf: [f32; 3],
+) {
+    let r0 = (h * 0.032).max(0.5);
+    let bark = vary(bark, hash01(seed, 1, 62), look::growth::SPREAD_BARK);
+    let at = |f: f32| base + lean * f * f + Vec3::Y * h * f;
+    if conifer {
+        let trunk_top = at(0.9);
+        kit.tube(base, trunk_top, r0, r0 * 0.25, 6, bark, Some(bark));
+        for k in 0..5u32 {
+            let f = 0.2 + 0.15 * k as f32;
+            let r = h * 0.2 * (1.0 - 0.17 * k as f32);
+            let col = vary(leaf, hash01(seed, k, 63), look::growth::SPREAD_NEEDLE);
+            kit.tube(
+                at(f),
+                at(f + 0.3),
+                r,
+                h * 0.012,
+                8,
+                ceil1(col),
+                Some(look::growth::tier_floor(ceil1(col))),
+            );
+        }
+    } else {
+        let c = at(0.72);
+        kit.tube(base, at(0.55), r0, r0 * 0.55, 6, bark, Some(bark));
+        // Limbs up into the crown.
+        for k in 0..3u32 {
+            let a = hash01(seed, k, 64) * std::f32::consts::TAU;
+            let end = c + Vec3::new(a.cos(), 0.1, a.sin()) * h * 0.2;
+            kit.tube(at(0.45), end, r0 * 0.5, r0 * 0.15, 5, bark, None);
+        }
+        for k in 0..8u32 {
+            let a = hash01(seed, k, 65) * std::f32::consts::TAU;
+            let reach = h * 0.17 * (0.4 + hash01(seed, k, 66));
+            let off = Vec3::new(
+                a.cos() * reach,
+                (hash01(seed, k, 67) - 0.35) * h * 0.14,
+                a.sin() * reach,
+            );
+            let rad = h * (0.17 + 0.1 * hash01(seed, k, 68));
+            let col = vary(leaf, hash01(seed, k, 69), look::growth::SPREAD_LEAF);
+            crown(
+                kit,
+                c + off,
+                Vec3::new(rad, rad * 0.78, rad),
+                seed ^ k,
+                ceil1(col),
+            );
+        }
+    }
+}
+
+/// **A piece of the lid** (`sim::underfall::layout::extras`): land, 55 m
+/// thick, hanging 230 m over the lake, with the rent in it. Every piece is
+/// built in one frame -- `u` along its rent edge, `w` back from that edge --
+/// so that the four share one way of being land:
+///
+/// - the **edge**, a face of turf draped over soil over strata, pulled back
+///   in bays and cut down to the rock where the falls leave, with its
+///   corners flush so the pieces meet;
+/// - the **underside**, with relief that is flat along every joint, and
+///   warm near the rent, where the lit lake lights it;
+/// - the **top**, turfed.
+///
+/// What the body draws stays in the box but for the turf's lip, a few metres
+/// over its edge. **What grows on it is the second mesh** (`growth`, no
+/// shadow): trees and scrub standing on the rim against the sky, vines over
+/// the lip, roots and lumps hanging under the edge. Drawn, not solid: the
+/// box is the ground, and a body walks through the crowns.
+fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: &Palette) {
+    use sim::valley::trees::Kind;
+    let rent_x = [
+        sim::underfall::layout::RENT.0[0] as f32,
+        sim::underfall::layout::RENT.0[1] as f32,
+    ];
+    let s = seed % 977;
+    let half = size * 0.5;
+    let h = half.y;
+    let sideways = matches!(piece, Piece::Left | Piece::Right);
+    // `u` along the rent's edge, `w` back from it; the rent's own range of
+    // `u`; and whether there is a second edge, over the Lip.
+    let (u_lo, u_hi, depth, rent, front) = match piece {
+        Piece::Strip => (-half.x, half.x, size.z, rent_x, true),
+        Piece::Left | Piece::Right => (-half.z, half.z, size.x, [-half.z, half.z], false),
+        Piece::Beyond => (-half.x, half.x, size.z, rent_x, false),
+    };
+    let at = |u: f32, w: f32, y: f32| match piece {
+        Piece::Strip => Vec3::new(u, y, half.z - w),
+        Piece::Left => Vec3::new(half.x - w, y, u),
+        Piece::Right => Vec3::new(-half.x + w, y, u),
+        Piece::Beyond => Vec3::new(u, y, -half.z + w),
+    };
+    // Which way is out of the lid, into the rent.
+    let into_rent = (at(0.0, 0.0, 0.0) - at(0.0, 1.0, 0.0)).normalize();
+    let in_rent = |u: f32| u >= rent[0] && u <= rent[1];
+    // Zero at the rent's corners, where the pieces meet, one through its
+    // middle.
+    let taper = |u: f32| {
+        if in_rent(u) {
+            smooth((u - rent[0]) / 14.0) * smooth((rent[1] - u) / 14.0)
+        } else {
+            0.0
+        }
+    };
+    let mouth = |u: f32| {
+        if piece != Piece::Beyond {
+            return 0.0;
+        }
+        MOUTHS
+            .iter()
+            .map(|m| {
+                MOUTH_DEPTH * smooth((u - (m[0] - 4.0)) / 3.0) * smooth(((m[1] + 4.0) - u) / 3.0)
+            })
+            .fold(0.0, f32::max)
+    };
+    let bay = |u: f32| {
+        let n = 0.65 * vnoise(s, u / 46.0, 0.5, 21) + 0.35 * vnoise(s, u / 13.0, 0.5, 22);
+        ((n - 0.25) / 0.75).max(0.0)
+    };
+    let pull = |u: f32| taper(u) * (2.0 + 11.0 * bay(u)) + mouth(u);
+    let lean = |u: f32| 6.0 * taper(u);
+    let inner = |u: f32| pull(u) + lean(u);
+    // The front edge, over the Lip.
+    let fbay = |u: f32| {
+        let n = 0.7 * vnoise(s, u / 60.0, 3.5, 23) + 0.3 * vnoise(s, u / 15.0, 3.5, 24);
+        ((n - 0.25) / 0.75).max(0.0)
+    };
+    let fpull = |u: f32| if front { 2.0 + 9.0 * fbay(u) } else { 0.0 };
+    let flean = if front { 6.0 } else { 0.0 };
+    let far = |u: f32| depth - fpull(u) - flean;
+    // How far from where the pieces meet: relief is flat there, so they
+    // meet without a crack.
+    let seam = |u: f32, w: f32| {
+        if sideways {
+            (u - u_lo).min(u_hi - u)
+        } else if in_rent(u) {
+            (u - rent[0]).min(rent[1] - u).hypot(w)
+        } else {
+            w
+        }
+    };
+    let lift = |u: f32, w: f32| {
+        let n = 0.6 * vnoise(s, u / 70.0, w / 70.0, 11) + 0.4 * vnoise(s, u / 22.0, w / 22.0, 12);
+        smooth(seam(u, w) / 16.0) * 9.0 * ((n - 0.3).max(0.0) / 0.7)
+    };
+    // How near the rent, 0..1: the warm light off the lit water is there.
+    let near = |u: f32, w: f32| {
+        let along = if sideways {
+            0.0
+        } else {
+            (u.abs() - rent[1]).max(0.0)
+        };
+        let rent_k = 1.0 - (along.hypot(w) / 220.0).clamp(0.0, 1.0);
+        // The front edge over the Lip is open air too.
+        let front_k = if front {
+            1.0 - ((depth - w) / 220.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        rent_k.max(front_k)
+    };
+    let mouths: Vec<f32> = if piece == Piece::Beyond {
+        MOUTHS
+            .iter()
+            .flat_map(|m| [m[0] - 4.0, m[0] - 1.0, m[1] + 1.0, m[1] + 4.0])
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let cols = spread(u_lo, u_hi, rent, 5.0, &mouths);
+    let n = cols.len();
+    let turf = p.of(Material::Grass);
+    let turf_lip = p.rent_turf();
+
+    // ---- Distance --------------------------------------------------------
+    // Aerial perspective, laid into the colours from the Lip's spawn: the far
+    // rim and its trees are paler and bluer than the near edge.
+    use sim::underfall::layout::{
+        RENT, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER,
+    };
+    let mid = |a: i32, b: i32| (a + b) as f32 * 0.5;
+    let centre = Vec3::new(
+        match piece {
+            Piece::Left => mid(-SHELF_HALF, RENT.0[0]),
+            Piece::Right => mid(RENT.0[1], SHELF_HALF),
+            _ => 0.0,
+        },
+        mid(SHELF_UNDER, SHELF_TOP),
+        match piece {
+            Piece::Strip => mid(SHELF_EDGE_Z, RENT.1[0]),
+            Piece::Beyond => mid(RENT.1[1], SHELF_END_Z),
+            _ => mid(RENT.1[0], RENT.1[1]),
+        },
+    );
+    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
+    let eye = Vec3::from(look::lightwell::EYE);
+    // ---- The underside ------------------------------------------------
+    let rows = match piece {
+        Piece::Strip => 4usize,
+        Piece::Beyond => 12,
+        _ => 10,
+    };
+    let under_pt = |i: usize, k: usize| -> Vec3 {
+        let u = cols[i];
+        let (w0, w1) = (inner(u), far(u));
+        let w = w0 + (w1 - w0) * (k as f32 / rows as f32).powf(1.8);
+        at(u, w, -h + lift(u, w))
+    };
+    for i in 0..n - 1 {
+        for k in 0..rows {
+            let quad = [
+                under_pt(i, k),
+                under_pt(i + 1, k),
+                under_pt(i + 1, k + 1),
+                under_pt(i, k + 1),
+            ];
+            let mid = (quad[0] + quad[2]) * 0.5;
+            let (um, wm) = match piece {
+                Piece::Strip | Piece::Beyond => (
+                    mid.x,
+                    if piece == Piece::Strip {
+                        half.z - mid.z
+                    } else {
+                        mid.z + half.z
+                    },
+                ),
+                Piece::Left => (mid.z, half.x - mid.x),
+                Piece::Right => (mid.z, mid.x + half.x),
+            };
+            let col = vary(
+                p.rent_bounce(near(um, wm)),
+                hash01(s, (i * 31 + k) as u32, 13),
+                0.22,
+            );
+            // Far parts of it take the horizon's colour, dimmed: what is lit
+            // from below is not lit by the sky.
+            let far = look::lightwell::haze((centre + mid - eye).length());
+            let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
+            // Lit from below by the meadow: it takes the light a top does.
+            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
+        }
+    }
+
+    let under_end = kit.len();
+    // ---- The edges ----------------------------------------------------
+    // One edge: `base(u)` is where its top stands in `w`, `dir` which way
+    // is back into the land (+1 from the rent, -1 from the front), `gate`
+    // how much of its relief it has (none at a corner).
+    let edge = |kit: &mut Kit,
+                base: &dyn Fn(f32) -> f32,
+                dir: f32,
+                gate: &dyn Fn(f32) -> f32,
+                lean_by: f32,
+                from: f32,
+                to: f32,
+                salt: u32| {
+        let out = (at(0.0, 0.0, 0.0) - at(0.0, dir, 0.0)).normalize();
+        let fr = [0.0f32, 0.05, 0.14, 0.42, 0.72, 1.0];
+        let top_y = |u: f32| h - 3.0 * gate(u) * vnoise(s, u / 9.0, 1.5, 31 + salt);
+        let w_of = |u: f32, j: usize, y: f32| {
+            let g = gate(u);
+            let rough = if (2..5).contains(&j) {
+                1.6 * g * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
+            } else {
+                0.0
+            };
+            let lip = if j == 0 { 2.6 * g } else { 0.0 };
+            base(u) + dir * (lean_by * g * fr[j] * fr[j].sqrt() + rough - lip)
+        };
+        let ring = |u: f32| -> [Vec3; 6] {
+            let top = top_y(u);
+            let w_bottom = base(u) + dir * lean_by * gate(u);
+            let bottom = -h + lift(u, w_bottom);
+            let drop = top - bottom;
+            let ys = [0.0, 5.0, 14.0, 0.42 * drop, 0.72 * drop, drop];
+            std::array::from_fn(|j| {
+                let y = top - ys[j].min(drop);
+                at(u, w_of(u, j, y), y)
+            })
+        };
+        for i in 0..n - 1 {
+            if cols[i] < from - 0.01 || cols[i + 1] > to + 0.01 {
+                continue;
+            }
+            let (a, b) = (ring(cols[i]), ring(cols[i + 1]));
+            for j in 0..5 {
+                let quad = [a[j], b[j], b[j + 1], a[j + 1]];
+                let k = hash01(s, (i * 13 + j) as u32, 8 + salt);
+                let um = (cols[i] + cols[i + 1]) * 0.5;
+                // Strata run along the cliff: one tone for a long way, and
+                // bands that differ from each other, rather than a tile each.
+                let band = vnoise(s, um / 26.0, j as f32 * 3.7, 90 + salt);
+                let col = match j {
+                    0 => vary(turf_lip, k, look::growth::SPREAD_TURF),
+                    1 => vary(p.rent_strata(0.0), band, look::growth::SPREAD_SOIL),
+                    _ => {
+                        let depth = look::growth::STRATA_DEPTH[j];
+                        vary(p.rent_strata(depth), band, look::growth::SPREAD_STRATA)
+                    }
+                };
+                kit.poly(&quad, out, ceil1(col));
+            }
+            // The turf over the top: from the lip back to level ground.
+            let w_in = |u: f32| base(u) + dir * 18.0;
+            let quad = [
+                a[0],
+                b[0],
+                at(cols[i + 1], w_in(cols[i + 1]), h),
+                at(cols[i], w_in(cols[i]), h),
+            ];
+            kit.poly(
+                &quad,
+                Vec3::Y,
+                ceil1(vary(turf, hash01(s, i as u32, 14 + salt), 0.1)),
+            );
+        }
+    };
+    let rent_base = |u: f32| pull(u);
+    edge(kit, &rent_base, 1.0, &taper, 6.0, rent[0], rent[1], 0);
+    if front {
+        let front_base = |u: f32| depth - fpull(u);
+        edge(kit, &front_base, -1.0, &|_| 1.0, flean, u_lo, u_hi, 40);
+    }
+
+    // ---- The top ------------------------------------------------------
+    // Level, flat, turfed; the edges' strips run up to it.
+    let w_in = 18.0;
+    let w_out = if front { depth - 12.0 } else { depth };
+    let flat = |kit: &mut Kit, u0: f32, u1: f32, w0: f32, w1: f32, k: u32| {
+        let q = [at(u0, w0, h), at(u1, w0, h), at(u1, w1, h), at(u0, w1, h)];
+        kit.poly(&q, Vec3::Y, ceil1(vary(turf, hash01(s, k, 15), 0.08)));
+    };
+    flat(kit, u_lo, u_hi, w_in, w_out, 1);
+    if !sideways {
+        flat(kit, u_lo, rent[0], 0.0, w_in, 2);
+        flat(kit, rent[1], u_hi, 0.0, w_in, 3);
+    }
+
+    // ---- What grows ----------------------------------------------------
+    let bark = p.rent_bark();
+    let broad = p.canopy(Kind::Elder);
+    let needle = p.canopy(Kind::Sentinel);
+    let green = p.canopy(Kind::Elder);
+    let root = look::growth::root(p.soil());
+    let mut u = rent[0] + 6.0;
+    let mut d = 0u32;
+    // Trees: a rank on the rim, some leaning out over the rent against the
+    // sky, and a second rank behind it, taller.
+    while u < rent[1] - 6.0 {
+        let k = |salt: u32| hash01(s, d, 100 + salt);
+        let gap = 4.0 + 9.0 * k(0);
+        let in_mouth = mouth(u) > 0.0
+            || MOUTHS
+                .iter()
+                .any(|m| piece == Piece::Beyond && u > m[0] - 12.0 && u < m[1] + 12.0);
+        if !in_mouth {
+            let back = pull(u) + 4.0 + 14.0 * k(1);
+            let height = 40.0 + 50.0 * k(2);
+            let over = if back < 14.0 { 0.2 + 0.35 * k(3) } else { 0.05 };
+            let tree = |kit: &mut Kit, u: f32, w: f32, height: f32, over: f32, salt: u32| {
+                grown_tree(
+                    kit,
+                    at(u, w, h - 1.0),
+                    height,
+                    k(4 + salt) < 0.4,
+                    into_rent * height * over,
+                    s ^ d.wrapping_mul(97) ^ salt,
+                    bark,
+                    if k(4 + salt) < 0.4 { needle } else { broad },
+                );
+            };
+            tree(growth, u, back, height, over, 0);
+            if k(6) < 0.8 {
+                tree(
+                    growth,
+                    u + 8.0 * (k(7) - 0.5),
+                    back + 26.0 + 40.0 * k(8),
+                    height * 1.3,
+                    0.0,
+                    9,
+                );
+            }
+            // Scrub between, and leaves over the lip.
+            let rim = pull(u);
+            let rad = 1.6 + 2.4 * k(9);
+            crown(
+                growth,
+                at(u + 3.0, rim + 1.0, h + rad * 0.3),
+                Vec3::new(rad * 1.4, rad, rad * 1.4),
+                s ^ d,
+                vary(green, k(10), 0.2),
+            );
+            if k(11) < 0.6 {
+                crown(
+                    growth,
+                    at(u - 2.0, rim - 2.0, h - 4.0 - 2.0 * k(12)),
+                    Vec3::new(rad, rad * 0.8, rad),
+                    s ^ d ^ 5,
+                    vary(green, k(13), 0.2),
+                );
+            }
+            // A vine over the lip, ending in a tuft of leaves.
+            if k(14) < 0.4 {
+                let len = 10.0 + 26.0 * k(15);
+                let a = at(u, rim - 2.2, h - 3.0);
+                let leaf = vary(green, k(16), look::growth::SPREAD_LEAF);
+                kit_hang(growth, a, len, 0.3, leaf, 4);
+                crown(
+                    growth,
+                    a - Vec3::Y * len,
+                    Vec3::new(1.6, 2.6, 1.6),
+                    s ^ d ^ 9,
+                    leaf,
+                );
+            }
+        }
+        // A mass of roots out of the ceiling by the edge: thick where it
+        // leaves the earth, branching as it hangs.
+        if k(17) < 0.35 {
+            let rootw = inner(u) + 1.0 + 24.0 * k(18) * k(18);
+            let y = -h + lift(u, rootw) + 0.5;
+            root_mass(
+                growth,
+                at(u, rootw, y),
+                14.0 + 34.0 * k(19),
+                1.4 + 1.8 * k(20),
+                vary(root, k(21), look::growth::SPREAD_BARK),
+                s ^ d.wrapping_mul(131),
+            );
+        }
+        // A lump of turf let down by the edge, grass at its root.
+        if k(22) < 0.2 {
+            let rootw = inner(u) + 2.0 + 14.0 * k(23);
+            let y = -h + lift(u, rootw) + 2.0;
+            turf_lump(
+                growth,
+                at(u, rootw, y),
+                3.0 + 4.0 * k(24),
+                7.0 + 14.0 * k(26),
+                (root, green),
+                s ^ d.wrapping_mul(71),
+            );
+        }
+        u += gap;
+        d += 1;
+    }
+
+    let horizon = look::tint::linear(horizon);
+    growth.lift_normals(0, 0.4);
+    for (k, from) in [(&mut *kit, under_end), (growth, 0)] {
+        k.recolour(from, |at, _, c| {
+            let d = (centre + at - eye).length();
+            let a = look::lightwell::haze(d);
+            let mix = |v: f32, h: f32| v + (h - v) * a;
+            [
+                mix(c[0], horizon[0]),
+                mix(c[1], horizon[1]),
+                mix(c[2], horizon[2]),
+                c[3],
+            ]
+        });
+    }
+}
+
+/// **A mass of roots** hanging from `from`: a thick trunk of root that
+/// leaves the earth and tapers, three branches off it, a rootlet or two off
+/// each, none of them straight.
+fn root_mass(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
+    let sway =
+        |k: u32, by: f32| Vec3::new(hash01(seed, k, 81) - 0.5, 0.0, hash01(seed, k, 82) - 0.5) * by;
+    let mid = from - Vec3::Y * len * 0.45 + sway(0, len * 0.12);
+    let tip = mid - Vec3::Y * len * 0.55 + sway(1, len * 0.12);
+    kit.tube(from, mid, r, r * 0.6, 6, ceil1(rgb), None);
+    kit.tube(mid, tip, r * 0.6, r * 0.1, 5, ceil1(rgb), Some(ceil1(rgb)));
+    for b in 0..3u32 {
+        let t = 0.2 + 0.25 * b as f32;
+        let start = from.lerp(mid, t);
+        let end =
+            start - Vec3::Y * len * (0.3 + 0.25 * hash01(seed, b, 83)) + sway(b + 2, len * 0.35);
+        kit.tube(
+            start,
+            end,
+            r * 0.42,
+            r * 0.07,
+            4,
+            ceil1(rgb),
+            Some(ceil1(rgb)),
+        );
+        for j in 0..2u32 {
+            let from2 = start.lerp(end, 0.5 + 0.2 * j as f32);
+            let to2 = from2 - Vec3::Y * len * 0.2 + sway(b * 2 + j + 7, len * 0.2);
+            kit.tube(from2, to2, r * 0.25, r * 0.06, 4, ceil1(rgb), None);
+        }
+    }
+}
+
+/// **A hanging lump of turf**: earth let down out of the ceiling, tapering,
+/// with a ring of grass round the root where it leaves the lid.
+fn turf_lump(
+    kit: &mut Kit,
+    from: Vec3,
+    r: f32,
+    len: f32,
+    (earth, grass): ([f32; 3], [f32; 3]),
+    seed: u32,
+) {
+    kit.tube(
+        from,
+        from - Vec3::Y * len,
+        r,
+        r * 0.3,
+        7,
+        ceil1(earth),
+        Some(ceil1(earth)),
+    );
+    for k in 0..4u32 {
+        let a = hash01(seed, k, 84) * std::f32::consts::TAU;
+        let at = from + Vec3::new(a.cos(), 0.0, a.sin()) * r * 0.9 - Vec3::Y * r * 0.3;
+        crown(
+            kit,
+            at,
+            Vec3::new(r * 0.8, r * 0.6, r * 0.8),
+            seed ^ k,
+            vary(grass, hash01(seed, k, 85), look::growth::SPREAD_LEAF),
+        );
+    }
+}
+
+/// A strand hanging from `from`, tapering to a point: a vine, a root.
+fn kit_hang(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], sides: usize) {
+    kit.tube(
+        from,
+        from - Vec3::Y * len,
+        r,
+        r * 0.2,
+        sides,
+        ceil1(rgb),
+        None,
+    );
+}
+
 /// A soft round puff, smooth-shaded and paler on top: mist.
 fn puff(kit: &mut Kit, at: Vec3, radii: Vec3, rgb: [f32; 3]) {
     let (rings, segs) = (4usize, 8usize);
@@ -2049,6 +2757,97 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The lid's four boxes (`sim::underfall::layout::extras`): the ones of
+    /// rock between its underside and top.
+    fn lid_boxes() -> Vec<Solid> {
+        use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER, extras, land};
+        extras(&land())
+            .into_iter()
+            .filter(|s| {
+                s.material == Material::Rock
+                    && matches!(s.shape, sim::arena::Shape::Box)
+                    && s.min.y.to_f32_for_render() == SHELF_UNDER as f32
+                    && s.max.y.to_f32_for_render() == SHELF_TOP as f32
+            })
+            .collect()
+    }
+
+    /// Each of the lid's four boxes is found as its own piece, and each
+    /// piece once.
+    #[test]
+    fn the_lids_pieces_are_found() {
+        let boxes = lid_boxes();
+        assert_eq!(boxes.len(), 4, "the lid is four boxes round the rent");
+        let found: Vec<Piece> = boxes
+            .iter()
+            .map(|s| match form_of(ArenaId::UNDERFALL, s, true) {
+                Form::Lid(piece) => piece,
+                other => panic!("a lid box is drawn as {other:?}"),
+            })
+            .collect();
+        for piece in [Piece::Strip, Piece::Left, Piece::Right, Piece::Beyond] {
+            assert_eq!(
+                found.iter().filter(|p| **p == piece).count(),
+                1,
+                "{piece:?}"
+            );
+        }
+    }
+
+    /// The lid's body stays in its box, but for the turf's lip over each edge
+    /// -- a few metres -- and is drawn from the box's own bottom to its
+    /// top. What grows on it (the second mesh) is drawn, not solid, and goes
+    /// where it likes.
+    #[test]
+    fn the_lid_stays_in_its_box_but_for_its_lip_and_growth() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        for s in lid_boxes() {
+            let Form::Lid(piece) = form_of(ArenaId::UNDERFALL, &s, true) else {
+                panic!("not a lid");
+            };
+            let f = |v: sim::Fx| v.to_f32_for_render();
+            let size = Vec3::new(
+                f(s.max.x) - f(s.min.x),
+                f(s.max.y) - f(s.min.y),
+                f(s.max.z) - f(s.min.z),
+            );
+            let (body, growth) =
+                build_parts(Form::Lid(piece), size, 7, Material::Rock, &p, true).expect("a form");
+            let ps = body
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .and_then(|a| a.as_float3())
+                .expect("positions")
+                .to_vec();
+            assert!(!ps.is_empty());
+            let half = size * 0.5;
+            for q in ps {
+                let v = Vec3::from(q);
+                assert!(
+                    v.x.abs() <= half.x + 3.0
+                        && v.z.abs() <= half.z + 3.0
+                        && v.y.abs() <= half.y + 1e-3,
+                    "{piece:?}: a vertex at {v} is outside its box"
+                );
+            }
+            assert!(growth.is_some(), "{piece:?} has nothing growing on it");
+        }
+    }
+
+    /// The mouths cut in the lid's far edge are where the simulation's falls
+    /// are.
+    #[test]
+    fn the_lids_mouths_are_the_falls() {
+        use sim::underfall::layout::{extras, land};
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let mut falls: Vec<[f32; 2]> = extras(&land())
+            .iter()
+            .filter(|s| s.material == Material::Water)
+            .map(|s| [f(s.min.x), f(s.max.x)])
+            .collect();
+        falls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        assert_eq!(falls, MOUTHS.to_vec());
     }
 
     #[test]

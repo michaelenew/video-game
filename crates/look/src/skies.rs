@@ -249,6 +249,10 @@ pub fn of(id: ArenaId) -> Sky {
         // lost at the valley's 600 m.
         ArenaId::UNDERFALL => Sky {
             reach: 2600.0,
+            // Paler and bluer overhead than the derivation's: the sky seen
+            // through a rent in the lid is 20 to 60 degrees up, and must be
+            // obviously sky, bright toward the horizon, not a grey-blue lid.
+            zenith: [0.42, 0.66, 0.95],
             ..Sky::over([0.78, 0.87, 0.95])
         },
 

@@ -1,0 +1,194 @@
+//! **Where the sun gets through a hole in a roof**, as a pure function: a
+//! rent in the Underfall's Shelf (`sim::underfall::layout::RENT`) and the
+//! direction of the sun give the rectangle of lake that is lit, and how
+//! strongly each part of it is.
+//!
+//! The renderer draws that rectangle as lit water and as a faint shaft of
+//! lit haze above it (`game::forms`, `game::stream`); it decides nothing
+//! about where it goes. A ray down to the floor must pass through the rent
+//! at the roof's underside **and** at its top, so the lit ground is the
+//! rent's rectangle slid toward the sun's shadow by the roof's height and
+//! clipped by its thickness: a thick lid leaves less.
+
+/// Where the lit ground is drawn from: the basin's floor under the rent, in
+/// metres over the lake.
+pub const FLOOR: f32 = 1.0;
+/// What the sun adds where it gets through: the patch of ground, as a share
+/// of its colour, and the haze above it. Light is added to the picture
+/// rather than laid over it (`game::lightwell`), so these are small.
+pub const PATCH_GAIN: f32 = 0.8;
+pub const SHAFT_GAIN: f32 = 0.3;
+/// How far in from its edge the lit ground fades, in metres: a pool of light
+/// has no edge to stand on.
+pub const FEATHER: f32 = 30.0;
+
+/// Where the Underfall's first frame is seen from: the Lip's spawn, in map
+/// metres. The haze on the lid is worked out from here.
+pub const EYE: [f32; 3] = [-3.0, 127.5, 17.0];
+/// How thick the air over the basin is, per metre: a thing 450 m off is
+/// three-tenths of the way to the horizon's colour, one 1 km off over half.
+pub const HAZE_PER_M: f32 = 0.0008;
+
+/// **How much of the horizon's colour a thing `distance` metres off has
+/// taken on**, 0..0.85: aerial perspective, which says how far off the lid
+/// is. The flat fog of a far sky begins three-quarters of the way out, so
+/// it never reaches the lid; this is laid into the lid's own colours from
+/// the spawn's eye (`EYE`), which is the one place it is meant to be seen
+/// from.
+pub fn haze(distance: f32) -> f32 {
+    (1.0 - (-distance.max(0.0) * HAZE_PER_M).exp()).min(0.85)
+}
+
+/// A rectangle on the floor: `x` and `z` ranges, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Patch {
+    pub x: [f32; 2],
+    pub z: [f32; 2],
+}
+
+/// The ground the sun lights through a rent: `rent` is its `x` and `z`
+/// ranges, the lid's underside and top are `under` and `top` over a floor
+/// at `floor`, and `to_sun` points toward the sun (any length, with a
+/// positive `y`). `None` if the sun is at or under the horizon, or if the
+/// roof's thickness shuts the light out altogether.
+pub fn patch(
+    to_sun: [f32; 3],
+    rent: ([f32; 2], [f32; 2]),
+    under: f32,
+    top: f32,
+    floor: f32,
+) -> Option<Patch> {
+    if to_sun[1] <= 1e-3 {
+        return None;
+    }
+    // Where on the floor a ray that crosses height `h` at `p` came from: it
+    // moved `(h - floor)` up the sun's slope.
+    let slide = |h: f32| {
+        let k = (h - floor) / to_sun[1];
+        [to_sun[0] * k, to_sun[2] * k]
+    };
+    let (a, b) = (slide(under), slide(top));
+    let mut out = Patch {
+        x: [f32::MIN, f32::MAX],
+        z: [f32::MIN, f32::MAX],
+    };
+    for s in [a, b] {
+        // A floor point is lit if its ray, at this height, is inside the
+        // rent: floor = rent - slide.
+        out.x = [
+            out.x[0].max(rent.0[0] - s[0]),
+            out.x[1].min(rent.0[1] - s[0]),
+        ];
+        out.z = [
+            out.z[0].max(rent.1[0] - s[1]),
+            out.z[1].min(rent.1[1] - s[1]),
+        ];
+    }
+    (out.x[0] < out.x[1] && out.z[0] < out.z[1]).then_some(out)
+}
+
+/// **How far inside the light a point is**, in metres, counted the way a
+/// ray goes: from the point toward the sun, it must cross the rent at the
+/// lid's underside and again at its top, and this is the least of its
+/// distances from the rent's edges at those two crossings. Positive is lit,
+/// negative is shaded; a point above the lid's underside is shaded by
+/// definition. Works on a slope, which a [`Patch`] on a flat floor does not:
+/// the ground is wherever `at` is.
+pub fn margin(
+    to_sun: [f32; 3],
+    rent: ([f32; 2], [f32; 2]),
+    under: f32,
+    top: f32,
+    at: [f32; 3],
+) -> f32 {
+    if to_sun[1] <= 1e-3 || at[1] >= under {
+        return f32::MIN;
+    }
+    let mut least = f32::MAX;
+    for h in [under, top] {
+        let k = (h - at[1]) / to_sun[1];
+        let (x, z) = (at[0] + to_sun[0] * k, at[2] + to_sun[2] * k);
+        least = least
+            .min(x - rent.0[0])
+            .min(rent.0[1] - x)
+            .min(z - rent.1[0])
+            .min(rent.1[1] - z);
+    }
+    least
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn haze_thickens_with_distance_and_stops_short_of_the_horizon() {
+        assert_eq!(haze(0.0), 0.0);
+        assert!(haze(150.0) < haze(450.0) && haze(450.0) < haze(1500.0));
+        assert!(haze(1.0e6) <= 0.85);
+    }
+
+    #[test]
+    fn a_sun_overhead_lights_the_rent_straight_down_less_the_thickness() {
+        let p = patch(
+            [0.0, 1.0, 0.0],
+            ([-10.0, 10.0], [0.0, 40.0]),
+            100.0,
+            130.0,
+            0.0,
+        )
+        .expect("lit");
+        assert_eq!(p.x, [-10.0, 10.0]);
+        assert_eq!(p.z, [0.0, 40.0]);
+    }
+
+    #[test]
+    fn a_low_sun_slides_the_light_away_and_the_lid_clips_it() {
+        // 45 degrees from +x: a ray down 100 m came from 100 m toward +x, and
+        // from 130 m at the lid's top, so the lit floor is the rent slid
+        // toward -x, and only what both slides share.
+        let p = patch(
+            [1.0, 1.0, 0.0],
+            ([-100.0, 100.0], [0.0, 40.0]),
+            100.0,
+            130.0,
+            0.0,
+        )
+        .expect("lit");
+        assert_eq!(p.x, [-200.0, -30.0]);
+        assert_eq!(p.z, [0.0, 40.0]);
+        // A rent narrower than the lid is thick, under that sun, is shut.
+        assert!(
+            patch(
+                [1.0, 1.0, 0.0],
+                ([-10.0, 10.0], [0.0, 40.0]),
+                100.0,
+                130.0,
+                0.0
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn the_margin_agrees_with_the_patch() {
+        let rent = ([-100.0, 100.0], [0.0, 40.0]);
+        let sun = [1.0, 1.0, 0.0];
+        let at = |x: f32, y: f32, z: f32| margin(sun, rent, 100.0, 130.0, [x, y, z]);
+        let p = patch(sun, rent, 100.0, 130.0, 0.0).expect("lit");
+        let (mx, mz) = ((p.x[0] + p.x[1]) * 0.5, (p.z[0] + p.z[1]) * 0.5);
+        assert!(at(mx, 0.0, mz) > 0.0);
+        assert!(at(p.x[1] + 5.0, 0.0, mz) < 0.0);
+        assert!(at(p.x[0] - 5.0, 0.0, mz) < 0.0);
+        // Higher up the same slide lands the light further toward the sun's
+        // shadow, so the same spot is shaded sooner.
+        assert!(at(p.x[0] + 5.0, 20.0, mz) < at(p.x[0] + 5.0, 0.0, mz));
+        // A point over the lid's underside is in its shade.
+        assert!(at(mx, 150.0, mz) < 0.0);
+    }
+
+    #[test]
+    fn a_sun_on_the_horizon_lights_nothing() {
+        assert!(patch([1.0, 0.0, 0.0], ([0.0, 1.0], [0.0, 1.0]), 10.0, 20.0, 0.0).is_none());
+    }
+}
