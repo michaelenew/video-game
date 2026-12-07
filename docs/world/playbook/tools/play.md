@@ -29,7 +29,7 @@ To have a fresh first-time player walk a scenario, spawn the Agent tool with
 (nothing else: no hints). Afterwards audit it:
 `python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`,
 and read its log in `/tmp/blind-logs/`. Sessions started before `.mcp.json` was on their
-branch must be restarted. The first call builds the binary if it is missing.
+branch must be restarted. If the binary is not built yet (a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
 
 ## What a reply looks like
 

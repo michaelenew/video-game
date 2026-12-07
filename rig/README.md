@@ -29,9 +29,12 @@ Consequences:
 - Session start never waits for a build. The server answers `initialize` at once and
   launches the game on the first tool call, one game process per server process (a
   fresh subagent run is a fresh game; `start <scenario>` also resets the world).
-  If `target/release/play` is missing, that first call runs
-  `cargo build --release -p play` and its reply begins `[rig: the game was not built
-  yet; built it just now ...]`. Set `PLAY_BIN` to use another binary.
+  The cloud session-start hook starts `cargo build --release -p play` in the
+  background (log `target/play-build.log`). If `target/release/play` is still missing
+  at a tool call, the server starts that build if none runs and waits up to ~40 s; if
+  not ready it replies (not an error) `[rig: the game is still being built -- send the
+  same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
+  use another binary.
 - Logs: `/tmp/blind-logs/play-<time>-<pid>.log` (one file per server process).
   Extra play flags (`--shots <dir>`) go in `.mcp.json` `args` after the script path;
   pictures the game names by a `.png` path are sent to the tester as images.
