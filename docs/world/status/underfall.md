@@ -17,6 +17,7 @@ real first frame needed SHOT_YAW); the Shelf and fall are not drawn at that
 range yet (Picture lead); the rail hides the first 9 m of the way down; eyeview
 mirrors east/west.
 Earlier: decisions 0001-0003, 0005; story proposals with the owner.
+**Shelf composition (12-07, offered, not built):** decision 0006 -- recommend A (Shelf lid carried out over the Lip, 103 m over the eye, the fall through a rent), but with an edge of the Shelf in the first frame; three fresh readers: only A put them under something, none said "land overhead". Pictures `lip/shelf/`.
 **Next small step (not started):** the lake's edge (§2d 6:00), to `lip/lake-edge-needs.md`.
 
 ## Needs from other seats
