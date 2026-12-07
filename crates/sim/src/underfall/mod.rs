@@ -52,7 +52,7 @@ static SOLIDS: [Solid; 4] = [
     Solid::cm([-13000, 12000, -7000], [13000, 13000, -6800], Rock),
 ];
 
-/// **The Lip.** Fighters start at its rail, three metres from the edge,
+/// **The Lip.** Fighters start at the edge of its face, a metre and a quarter from it (nine free metres to the landing),
 /// looking out over the basin.
 pub static ARENA: Arena = Arena {
     id: ArenaId::UNDERFALL,
@@ -64,8 +64,8 @@ pub static ARENA: Arena = Arena {
     solids: &SOLIDS,
     spawns: Spawns {
         versus: [
-            Mark::up_cm(-300, 12000, 2200, (0, 12000)),
-            Mark::up_cm(300, 12000, 2200, (0, 12000)),
+            Mark::up_cm(-300, 12000, 2380, (0, 12000)),
+            Mark::up_cm(300, 12000, 2380, (0, 12000)),
         ],
         hunt: None,
     },
