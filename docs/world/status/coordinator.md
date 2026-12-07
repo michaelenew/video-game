@@ -232,3 +232,17 @@ Next: Look — right-size the growth, the stand-in herd out (the real one is on
 the line), draw the sign table. Underfall (third seat when engine offers) —
 spawn at the Lip's edge so a level camera sees the lake; the rent's light
 onto the lake.
+
+## 2026-12-07 22:15 — the owner: the thread looks idle; make the calls
+
+- Decision 0004 made by the coordinator: A + D (thread CPU time; timing on
+  its own line). Engine building it with "a resident herd is not a hunt".
+- Still-frame loop closed after the Look lead's stems/canopy step; then the
+  Lakestilt's drawn body and motion.
+- Bigger steps, lighter gate, three seats (lead-brief, PACE amended).
+- Seats: engine (0004, resident herd; then the middle tier of many lives),
+  Look (last frame step; then the wader's body), Underfall (the first ten
+  minutes as ground: spawn at the edge, light on the lake, the way down, the
+  shore; a blind tester's walk).
+- Queue: creatures (the hunter and the take at the shore) when a seat frees;
+  rig (calibration against the owner) when there is ten minutes to play.
