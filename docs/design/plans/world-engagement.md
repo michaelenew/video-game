@@ -75,8 +75,8 @@ the level, with a map position (§4d).
 ### 2a · The premise: everything falls here
 
 The world is stacked, and the base level is the bottom of the stack that has
-a sky -- half a sky. The level above is a shelf of land carried on stone
-stems a third of a kilometre overhead. Its edge is always in view. Rivers run
+a sky -- half a sky. The level above is a shelf of land on stone
+stems, a third of a kilometre overhead. Its edge is always in view. Rivers run
 off it and fall the whole height; where they land is where the base level's
 life is.
 
@@ -151,8 +151,8 @@ No text, no marker, no voice. Each beat names the rule it serves.
 | 1:00 | The way down is a run of ledges that asks for a jump and a wall and nothing more. The lights follow. Brush a plant and it folds; hit a pod and it throws seed that things come to eat | the mechanics, Q2 |
 | 3:00 | First animals close up: something small and unafraid. It can be chased, fed or ignored. It bolts all at once and you do not yet know why | Q3, Q4 |
 | 4:00 | The shade comes over. The ground lights. The lights on you make you easy to see. Different calls start | Q2 |
-| 6:00 | At the lake's edge the waders are drinking. Their heads come up together. The lights go dark in a patch that is moving through the ferns. Then you see a hunter take a young wader -- its whole attack, from the side, at no cost to you | Q3, Q4, fear |
-| 8:00 | The herd's stampede goes past you. The hunter is feeding and slow. You could try it now. Or not | excitement: your choice |
+| 6:00 | At the lake's edge the waders are drinking. Their heads come up together. The lights go dark in a patch that is moving through the ferns. Then you see a hunter take a young wader -- its whole attack, from the side, at no cost to you. The herd's stampede goes past you along the near shore, at once | Q3, Q4, fear |
+| 8:00 | The hunter is feeding and slow. You could try it now. Or not | excitement: your choice |
 | 10:00 | Whatever you chose, from the lake you can see the camp on its rock, the dark under the ferns, wings over the Fallfield, and the Strider turning toward you | Q1 |
 
 **The first hour** follows from it: a first chosen fight; the camp; one
@@ -160,7 +160,12 @@ district entered and its fold-back found; the Strider walking through; a
 skyfall seen from far off. By the end the player should be able to name three
 places they have not been and two animals they are not ready for.
 
-### 2e · The second tier: the Shelf (to be designed; this is its brief)
+### 2e · The second tier: the Shelf (its brief; premise chosen 2026-12-06)
+
+**Chosen, on conditions** (`docs/world/decisions/0002_the_shelfs_premise.md`): *the
+Moorings* -- the Shelf is itself an island that has not let go; the stems hold
+it down; what falls is ballast. Its design is `docs/design/plans/shelf.md`, the
+Shelf lead's. What follows is the brief it was chosen against.
 
 **The owner, 2026-12-06:** *"the first pass must have 2 levels so that the
 far-off and high-up teases early on can have adequate payoff."* A promise
@@ -266,6 +271,14 @@ match the page. A walker is 4-8 Sonnet-hours and a page's own shape 15-30,
 while a page is minutes. **Bodies are the bottleneck**, so how a body is made
 -- the builder extended, families of skeletons, or by hand -- is being chosen
 on evidence as a problem of its own.
+
+**Chosen the same day (creature decision 0106):** families. Three routes were
+measured on one wader; blind viewers scored how well the body matched its page
+at 2-3 of 10 for the extended builder, 5 by hand and 8 for a family. A new
+family takes 12-20 minutes of clock, each further species cut from it about 3,
+as one data table; about seven families cover sixty species. The cost of a
+species moves to its moves, moods, fight and hunter plan, timed next. How a
+family's body is skinned is the Picture lead's.
 
 The first three creatures through this line measure how long it takes. The
 whole schedule in §8 depends on that number and nobody knows it yet.
@@ -503,7 +516,7 @@ game; its workers do. The coordinator is held to the same.
 | **Underfall lead** | Opus | §2: the base level as a place, to Q1-Q6 and L1-L13 |
 | **Shelf lead** | Opus | §2f: the second tier, designed from scratch, then built |
 | **Creature lead** | Opus | §3: both tiers' food webs, the detail standard, the creature line |
-| **Picture lead** (added 2026-12-06) | Opus | How the tiers are drawn: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof, how the animals look |
+| **Look lead** (added 2026-12-06 as the Picture lead; widened the same day on the owner's word: "Make sure there is a lead responsible for aesthetics and animations too. It should look and feel good.") | Opus | **How the world looks and moves**: the art direction of both tiers and their animals, and every animation -- how a creature walks, feeds, turns, winds up and dies, and how the place itself moves. It starts from the references the game already has (the painted look in `painting.md`, `cast-look.md`, `forms.md`, the creature gallery, the `anim` crate's clips and rigs, `crates/look`) and holds everything drawn to one standard. Also the renderer work under it: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof. No animal or place passes its gate until this seat says it looks and moves right |
 
 Workers, all Sonnet, started by a lead for one job and let go when it is
 done: **designers** (several, apart, when options are wanted), **developers**,
@@ -567,6 +580,34 @@ whole; the three standards and their report (L1-L13, M1-M6, D1-D7), with
 this plan's Q1-Q6 and C1-C8 beside them; the one aiming model; ask the
 terrain; every magnitude a knob; no floats, no allocation in a frame; the
 Bulwark is not a mover; and no versus pin moves.
+
+### 7g · Pace: one lead at a time, and leads only steer
+
+**The owner, 2026-12-06**, after the first day ran six leads at once and spent
+the usage allowance: *"At most one lead should ever be executing heavily at a
+time ... you need the foundation built before you can put walls and a roof up."*
+This overrides anything above that reads otherwise.
+
+- **One lead is active at a time.** The coordinator wakes a lead, the lead gets
+  its workers set and running, and only then does the coordinator move to the
+  next. Every other lead is parked: it does nothing until the coordinator
+  messages it.
+- **Foundation first.** The order is the rig, then the engine's base (the
+  versus check, the second map, species ids), then one slice of the Underfall
+  with its three animals and its picture. The Shelf waits for the ground floor.
+- **A lead sets direction and that is all.** It runs rarely: once to set the
+  next small step, and again when its workers report, to verify and adjust.
+  It does not set the whole direction up front: **direct, check, adjust, fill
+  in the plan a little more, add the next direction, repeat.**
+- **Workers do the work, on the cheapest model that can.** Haiku for reading,
+  searching, running checks and summarising; Sonnet for designing, building
+  and playing. No more than three workers at once under a lead.
+- **Quiet by default.** A lead writes to its status file. It messages the
+  coordinator only to offer finished work or when it is truly blocked. What
+  one seat needs from another goes in a `## Needs from other seats` list in
+  its status file, which the coordinator reads at its own check-ins.
+- **Slow is fine.** Stretching the work to stay inside the usage limit is
+  intended. Nothing here has a deadline that justifies running out.
 
 ### 7f · No part is complete until it is performant
 

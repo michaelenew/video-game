@@ -28,3 +28,30 @@ as a distant, hazy, slow silhouette you cannot reach in the first pass -- on con
 fresh viewers of the arrival picture still name the Strider as the biggest thing and the
 shelf as the way up. The shelf's own fixed shadow is kept and becomes the always-dusk
 districts (the fern forest and the foot of the stem). Building does not wait: when the shade falls is the same in all three.
+
+## 2026-12-06 · The second tier's premise
+
+**Chosen, on conditions (`decisions/0002_the_shelfs_premise.md`): "the Moorings".** The shelf
+is itself an island that has not let go. The stone stems hold it down, not up. What falls to
+the base level is ballast: old animals walk to the edge and go over, and the shelf lifts a
+little as each one falls. The drifting island overhead is one that did let go.
+
+Three of four fresh blind readers said it beat what they hoped was up there. It still has
+to fix a weak arrival (the first ten seconds) and pass a final test on the written plan.
+The runners-up are kept on the Shelf lead's branch under `docs/world/shelf-s0/`.
+
+**If there is no answer:** this stands. Say so if you want a different one, or to read the
+losers first.
+
+## 2026-12-06 · Underfall: what the place tells (three proposals)
+
+The storyteller wrote three answers to *what fell, what the bones were, what
+the Strider reaches for* -- [`underfall-story.md`](underfall-story.md): **A**
+the Shelf was built by makers whose stems are failing; **B** the Shelf is the
+back of one vast sleeping animal; **C** everything falls so that life can be
+carried back up, and the Strider carries it. The storyteller recommends C,
+with one worn made thing borrowed from A.
+
+**Which one, or none?** *Call if no answer:* nothing story-specific is built.
+Phase 1 places only things all three share (fallen matter, lights, bones,
+the water going into the ground), so no choice is forced until you answer.

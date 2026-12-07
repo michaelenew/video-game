@@ -1,0 +1,798 @@
+diff --git a/crates/hunt/src/class.rs b/crates/hunt/src/class.rs
+index 788a194a..86b8bdc6 100644
+--- a/crates/hunt/src/class.rs
++++ b/crates/hunt/src/class.rs
+@@ -338,6 +338,13 @@ pub struct Hands {
+     weight_was: Fx,
+     /// The plan's camera, if it keeps one: see [`Hands::camera`].
+     camera: Option<Fx>,
++    /// Where the class was asked to put something this frame (a hit, a go-in,
++    /// a carried press), taken by [`Hands::finish`] into `target`. Written
++    /// down and read by nothing here: the governor's gate asks it.
++    aimed: Option<V3>,
++    /// The point the frame's input was aimed at, if it was aimed at one
++    /// ([`Hands::target`]).
++    target: Option<V3>,
+     /// What it did with its class.
+     pub uses: Uses,
+ }
+@@ -358,10 +365,19 @@ impl Hands {
+             answer_left: 0,
+             weight_was: Fx::ZERO,
+             camera: None,
++            aimed: None,
++            target: None,
+             uses: Uses::default(),
+         }
+     }
+ 
++    /// **The point the last frame's input was aimed at**, if the class put
++    /// the crosshair on one: what a governed hunter's look has to have
++    /// reached before it presses an attack (`hand::Governor::aim`).
++    pub fn target(&self) -> Option<V3> {
++        self.target
++    }
++
+     fn roll(&mut self, below: u32) -> u32 {
+         self.rng ^= self.rng << 13;
+         self.rng ^= self.rng >> 17;
+@@ -463,6 +479,7 @@ impl Hands {
+         if plan.bits & ATTACKS == 0 || self.seq.is_some() || !me.action.actionable() {
+             return plan;
+         }
++        self.aimed = Some(at);
+         let window = window.unwrap_or(0);
+         match me.class {
+             Class::Champion => plan,
+@@ -762,6 +779,7 @@ impl Hands {
+         {
+             return None;
+         }
++        self.aimed = Some(at);
+         let far = flat(at.sub(me.pos)).flat_len();
+         match me.class {
+             Class::Champion | Class::Bulwark => None,
+@@ -979,6 +997,7 @@ impl Hands {
+         if far.raw() < HOP_NEAR.add(Fx::ONE).raw() {
+             return None;
+         }
++        self.aimed = Some(at);
+         let dodge = sim::tuning::dodge_frames() as i32;
+         match me.class {
+             Class::ShadowReaver => {
+@@ -1161,6 +1180,7 @@ impl Hands {
+     /// went in, but for a held weapon, which is pressed every other frame.
+     pub fn finish(&mut self, w: &World, me: &Player, input: Input) -> Input {
+         self.sync(me);
++        self.target = self.aimed.take();
+         self.cool = self.cool.saturating_sub(1);
+         self.answer_left = self.answer_left.saturating_sub(1);
+         let mut out = input;
+@@ -1211,6 +1231,9 @@ impl Hands {
+     /// One frame of a press that lasts.
+     fn carry(&mut self, w: &World, me: &Player, seq: Seq, plan: Input) -> Input {
+         let _ = w;
++        if let Seq::Hold { at, .. } | Seq::Then { at, .. } | Seq::Leap { at, .. } = seq {
++            self.target = Some(at);
++        }
+         match seq {
+             Seq::Hold { bits, at, left } => {
+                 if left == 0 {
+diff --git a/crates/hunt/src/hand/governor.rs b/crates/hunt/src/hand/governor.rs
+index 12d31b8a..d51cd6b0 100644
+--- a/crates/hunt/src/hand/governor.rs
++++ b/crates/hunt/src/hand/governor.rs
+@@ -35,12 +35,31 @@
+ //!   less. It never snaps; it overshoots only if the want itself moves away
+ //!   faster than a hand could follow.
+ //!
++//! **Skilled** ([`Governor::skilled`], 2026-12-06): a governor that holds a
++//! reflex to a hand also has to let it play like one, and two things a
++//! plain governor does a person would not:
++//!
++//! * **Both axes arrive together.** Yaw and pitch each slew at their own
++//!   limits, so the shorter one is there first and the crosshair sweeps
++//!   through a corner. A hand moves the mouse once, along one line: the axis
++//!   with less to go is slowed to take as long as the other
++//!   ([`together`]), still inside the limits.
++//! * **An attack waits for the crosshair.** The hands press the frame the
++//!   plan says go, with the look a flick away. A person does not press until
++//!   the crosshair is on the thing, so [`Governor::aim`] is given what the
++//!   class aimed at, and an attack press that is new this frame is held back
++//!   until the look that *would be sent with it* is on that point
++//!   (`sim::aim::pointing_at`) or on the wanted look; for at most
++//!   [`PATIENCE`] frames, after which it goes anyway (a person runs out of
++//!   patience, and the creature has not stopped to wait).
++//!
+ //! It is plain `Copy` data, fixed-size, with no loop over anything but
+ //! sixteen buttons and a short search: no allocation, deterministic.
+ //! `Input`'s other fields (`travel`, `tune`) pass through.
+ 
+-use sim::Input;
++use sim::fixed::Fx;
+ use sim::state::Player;
++use sim::{Input, V3, World};
+ 
+ use super::{
+     ACTION_PRESSES, BURST_PRESSES, BURST_WINDOW, CHORD, MIN_GAP, MIN_HOLD, MOVEMENT, PITCH_ACCEL,
+@@ -52,11 +71,34 @@ use super::{
+ /// that the press is still the one the reflex meant.
+ pub const PENDING: u8 = 10;
+ 
++fn exp() -> u32 {
++    static E: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    *E.get_or_init(|| std::env::var("EXP").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
++}
++
+ /// **Frames a movement want must stay off before the key is let go: 2.**
+ /// A direction that wobbles across an octant for a frame is not a change of
+ /// mind; two frames is the shortest a finger leaves a key anyway.
+ pub const RELEASE_LAG: u8 = 2;
+ 
++/// **Frames an attack press may wait for the look to reach what it is aimed
++/// at: 12 (a fifth of a second).** About the time a flick and its settle take;
++/// past it the press goes with the look where it is.
++pub const PATIENCE: u8 = 12;
++
++/// **How far the crosshair may be off a target and still be on it**, in
++/// metres added to the body's width and height for
++/// `sim::aim::pointing_at`.
++pub const SLACK: Fx = Fx::ratio(3, 10);
++
++/// **A look this near the wanted look has arrived**, in the wire's units
++/// (2 degrees): where the hands' own aim is, even when what they aimed at is
++/// not a body the crosshair can be said to be on (a floor under a creature).
++pub const ARRIVED: i32 = 2 * 65_536 / 360;
++
++/// The buttons whose press throws something at the crosshair.
++const AIMED: u16 = Input::LEFT | Input::RIGHT | Input::MIDDLE | Input::SPECIAL;
++
+ /// Presses remembered per button: the sustained cap is the longest.
+ const HISTORY: usize = SUSTAINED_PRESSES as usize;
+ 
+@@ -105,6 +147,17 @@ pub struct Governor {
+     pub dropped: u32,
+     pub delayed: u32,
+     pub behind: u32,
++    /// Skilled ([`Governor::skilled`]): both axes arrive together, and an
++    /// aimed attack waits for the crosshair.
++    skilled: bool,
++    /// The point the class is aiming at this frame ([`Governor::aim`]).
++    aimed: Option<V3>,
++    /// How long the press at the gate has waited.
++    waited: u8,
++    /// Presses held at the gate for at least a frame, and the ones let go
++    /// without the look on the target (patience out).
++    pub held: u32,
++    pub rushed: u32,
+ }
+ 
+ impl Default for Governor {
+@@ -126,9 +179,29 @@ impl Governor {
+             dropped: 0,
+             delayed: 0,
+             behind: 0,
++            skilled: false,
++            aimed: None,
++            waited: 0,
++            held: 0,
++            rushed: 0,
++        }
++    }
++
++    /// **A governor that plays as a skilled hand would**: see the module
++    /// comment. The limits it keeps are the same.
++    pub fn skilled() -> Governor {
++        Governor {
++            skilled: true,
++            ..Governor::new()
+         }
+     }
+ 
++    /// What the class is aiming at this frame, for the next
++    /// [`Governor::step_in`]; the gate reads it and forgets it.
++    pub fn aim(&mut self, at: Option<V3>) {
++        self.aimed = at;
++    }
++
+     /// What was sent last.
+     pub fn sent(&self) -> Input {
+         self.sent
+@@ -137,15 +210,36 @@ impl Governor {
+     /// One frame: the reflex's wish in, a hand's input out. `me` is read for
+     /// the carry the walking keys are pressed against.
+     pub fn step(&mut self, me: &Player, want: Input) -> Input {
++        self.run(me, want, None)
++    }
++
++    /// [`Governor::step`], for a skilled governor with the world in hand: the
++    /// gate asks the aim model where the look is.
++    pub fn step_in(&mut self, w: &World, who: usize, want: Input) -> Input {
++        self.run(&w.players[who], want, Some((w, who)))
++    }
++
++    fn run(&mut self, me: &Player, want: Input, world: Option<(&World, usize)>) -> Input {
+         let mut out = want;
+         // The look first: the keys are pressed against where it ended up.
+         // On the first frame it is the baseline, where the look already is.
+         if self.frame > 0 {
++            let eyaw = (want.aim.wrapping_sub(self.sent.aim) as i16 as i32).abs();
++            let epitch = (want.pitch as i32 - self.sent.pitch as i32).abs();
++            let (mut yspeed, mut pspeed) = (YAW_SPEED, PITCH_SPEED);
++            if self.skilled {
++                together(
++                    eyaw,
++                    epitch,
++                    (&mut yspeed, YAW_ACCEL),
++                    (&mut pspeed, PITCH_ACCEL),
++                );
++            }
+             let (yaw, rate) = slew(
+                 self.sent.aim as i32,
+                 want.aim as i32,
+                 self.yaw_rate,
+-                YAW_SPEED,
++                yspeed,
+                 YAW_ACCEL,
+                 true,
+             );
+@@ -153,12 +247,16 @@ impl Governor {
+                 self.sent.pitch as i32,
+                 want.pitch as i32,
+                 self.pitch_rate,
+-                PITCH_SPEED,
++                pspeed,
+                 PITCH_ACCEL,
+                 false,
+             );
+             out.aim = yaw as u16;
+             out.pitch = pitch.clamp(i16::MIN as i32, i16::MAX as i32) as i16;
++            if exp() & 2 != 0 {
++                out.aim = want.aim;
++                out.pitch = want.pitch;
++            }
+             self.yaw_rate = rate;
+             self.pitch_rate = prate;
+             if out.aim != want.aim || out.pitch != want.pitch {
+@@ -171,6 +269,32 @@ impl Governor {
+             wish = (wish & !MOVEMENT) | crate::class::rekey(me, want, out.aim);
+         }
+ 
++        // The gate: an aimed press waits for the crosshair.
++        if self.skilled {
++            let fresh = wish & AIMED & !self.sent.bits;
++            let aimed = self.aimed.take();
++            if fresh != 0 {
++                let on = match (world, aimed) {
++                    (Some((w, who)), Some(at)) => on_target(w, who, out, want, at),
++                    _ => true,
++                };
++                if on {
++                    self.waited = 0;
++                } else if self.waited < PATIENCE {
++                    if self.waited == 0 {
++                        self.held += 1;
++                    }
++                    self.waited += 1;
++                    wish &= !AIMED;
++                } else {
++                    self.waited = 0;
++                    self.rushed += 1;
++                }
++            } else {
++                self.waited = 0;
++            }
++        }
++
+         // The buttons: actions first, so a chord that is too wide delays
+         // the walk rather than the dodge.
+         let now = self.frame;
+@@ -200,7 +324,15 @@ impl Governor {
+                     } else {
+                         key.off.saturating_add(1)
+                     };
+-                    let lag = if moving { RELEASE_LAG } else { 1 };
++                    // A walking key is let go at once on the frame an action
++                    // goes down, when skilled: a dodge goes the way the keys
++                    // point as it is pressed, and a hand that means one lifts
++                    // the old key as it taps.
++                    let lag = if moving && exp() & 1 == 0 && !(self.skilled && new_actions > 0) {
++                        RELEASE_LAG
++                    } else {
++                        1
++                    };
+                     if key.off >= lag && key.run >= MIN_HOLD as u32 {
+                         key.run = 1;
+                         key.off = 0;
+@@ -221,7 +353,7 @@ impl Governor {
+                     let second = rate_ok(key, now, SUSTAINED_PRESSES as usize, SECOND as u32);
+                     let total = moving || window + new_actions < ACTION_PRESSES;
+                     let chord = new_all < CHORD;
+-                    press = rested && burst && second && total && chord;
++                    press = rested && (exp() & 4 != 0 || (burst && second && total && chord));
+                     if !press && tapped {
+                         self.delayed += 1;
+                     }
+@@ -287,14 +419,90 @@ fn stoppable(dist: i32, a: i32, cap: i32) -> i32 {
+ /// One axis of the look: where it goes, and at what rate, given where it is,
+ /// where it is wanted and how it was moving. `wrap` is a turn that wraps
+ /// (yaw); pitch does not.
++///
++/// `speed` is how fast it means to go: the limit, or less when the other axis
++/// has further to go ([`together`]). It is never the limit that is exceeded.
+ fn slew(at: i32, to: i32, rate: i32, speed: i32, accel: i32, wrap: bool) -> (i32, i32) {
+     let err = if wrap {
+         (to.wrapping_sub(at) as u16 as i16) as i32
+     } else {
+         to - at
+     };
++    let limit = if wrap { YAW_SPEED } else { PITCH_SPEED };
+     let want = err.signum() * stoppable(err.abs(), accel, speed);
+-    let rate = want.clamp(rate - accel, rate + accel).clamp(-speed, speed);
++    let rate = want
++        .clamp(rate - accel, rate + accel)
++        .clamp(-limit, limit);
+     let next = at + rate;
+     (if wrap { next & 0xFFFF } else { next }, rate)
+ }
++
++/// Whole frames a look takes to cover `err` at no more than `speed`, changing
++/// its rate by no more than `accel` a frame: up, cruise, down.
++fn frames_for(err: i32, speed: i32, accel: i32) -> i32 {
++    if err <= 0 {
++        return 0;
++    }
++    if err * accel >= speed * speed {
++        // Reaches the speed: its ramp both ends, and a cruise between.
++        err / speed + speed / accel + 1
++    } else {
++        // A triangle: two equal ramps.
++        2 * isqrt(err / accel) + 1
++    }
++}
++
++fn isqrt(n: i32) -> i32 {
++    let (mut lo, mut hi) = (0, n.clamp(0, 46_340));
++    while lo < hi {
++        let mid = (lo + hi + 1) / 2;
++        if mid * mid <= n {
++            lo = mid;
++        } else {
++            hi = mid - 1;
++        }
++    }
++    lo
++}
++
++/// **One path for both axes**: whichever has the longer to go keeps its limit,
++/// and the other is slowed so that it takes as long, which is how a wrist
++/// moves a mouse to a point instead of to the right height and then along.
++/// Writes the speed the lesser axis aims at; never raises one.
++fn together(eyaw: i32, epitch: i32, yaw: (&mut i32, i32), pitch: (&mut i32, i32)) {
++    if eyaw == 0 || epitch == 0 {
++        return;
++    }
++    let ty = frames_for(eyaw, *yaw.0, yaw.1);
++    let tp = frames_for(epitch, *pitch.0, pitch.1);
++    let (lesser, err, accel, t) = if ty >= tp {
++        (pitch.0, epitch, pitch.1, ty)
++    } else {
++        (yaw.0, eyaw, yaw.1, tp)
++    };
++    // The cruise that takes `t` frames, with its ramps counted once.
++    let v = err / t;
++    let v = err / (t - v / accel).max(1);
++    *lesser = v.clamp(1, *lesser);
++}
++
++/// Is the crosshair, as this frame will send it, on what is aimed at -- or on
++/// where the hands put it?
++fn on_target(w: &World, who: usize, sent: Input, want: Input, at: V3) -> bool {
++    let near = (want.aim.wrapping_sub(sent.aim) as i16 as i32).abs() <= ARRIVED
++        && (want.pitch as i32 - sent.pitch as i32).abs() <= ARRIVED;
++    if near {
++        return true;
++    }
++    let stones = sim::stones::gather(&w.players);
++    let ground = w.terrain();
++    let scene = sim::aim::Scene {
++        stones: &stones,
++        players: &w.players,
++        effects: &w.effects,
++        quarry: &w.monsters,
++        critters: &w.critters,
++        arena: &ground,
++    };
++    sim::aim::pointing_at(who, sent, at, SLACK, &scene)
++}
+diff --git a/crates/hunt/src/lib.rs b/crates/hunt/src/lib.rs
+index 159bcdbb..2c8442bd 100644
+--- a/crates/hunt/src/lib.rs
++++ b/crates/hunt/src/lib.rs
+@@ -113,6 +113,9 @@ pub struct Hunter {
+     /// What it pressed last, and so where it was looking: the camera the
+     /// report asks what was on screen (`sim::aim::in_view`).
+     pub last: Input,
++    /// What its reflexes wanted on the last frame, before the governor
++    /// held it to a hand (the same as `last` when it is not governed).
++    pub wanted: Input,
+     /// The hand rule kept by construction, if asked for
+     /// ([`Hunter::governed`]): what the reflexes want goes through it.
+     gov: Option<hand::Governor>,
+@@ -127,6 +130,7 @@ impl Hunter {
+             species: SpeciesId::RIDGEBACK,
+             plan: Box::new(plans::ridgeback::Ridgeback::new(who)),
+             last: Input::default(),
++            wanted: Input::default(),
+             gov: None,
+         }
+     }
+@@ -145,6 +149,7 @@ impl Hunter {
+             species: card.species,
+             plan: (card.plan)(who, seed, hop),
+             last: Input::default(),
++            wanted: Input::default(),
+             gov: None,
+         }
+     }
+@@ -160,6 +165,7 @@ impl Hunter {
+             species,
+             plan: Box::new(Person),
+             last: Input::default(),
++            wanted: Input::default(),
+             gov: None,
+         }
+     }
+@@ -178,6 +184,14 @@ impl Hunter {
+     /// rather than snaps. `hunt::hand::audit_tape` finds nothing on its
+     /// tapes. It plays worse, and how much worse is the finding.
+     pub fn governed(mut self) -> Hunter {
++        self.gov = Some(hand::Governor::skilled());
++        self
++    }
++
++    /// [`Hunter::governed`] with the plain governor: the limits kept and
++    /// nothing done to play well inside them. What the skilled one is
++    /// measured against.
++    pub fn governed_plain(mut self) -> Hunter {
+         self.gov = Some(hand::Governor::new());
+         self
+     }
+@@ -198,8 +212,12 @@ impl Hunter {
+             Some(hands) => hands.finish(w, &me, raw),
+             None => raw,
+         };
++        self.wanted = wanted;
+         self.last = match self.gov.as_mut() {
+-            Some(gov) => gov.step(&me, wanted),
++            Some(gov) => {
++                gov.aim(self.plan.hands_ref().and_then(|h| h.target()));
++                gov.step_in(w, self.who, wanted)
++            }
+             None => wanted,
+         };
+         self.last
+@@ -417,6 +435,18 @@ pub fn play_card_in(
+     )
+ }
+ 
++/// How a hunter's reflexes reach the world.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub enum Hand {
++    /// As the reflexes want it (what every pinned hunt is).
++    Free,
++    /// Held to a hand's limits and nothing more ([`Hunter::governed_plain`]).
++    Plain,
++    /// Held to them, and playing inside them as a skilled hand would
++    /// ([`Hunter::governed`]).
++    Skilled,
++}
++
+ /// [`play_card_in`], with the hunters' reflexes held to a hand if `governed`
+ /// ([`Hunter::governed`]): what `fight --hand` runs.
+ #[allow(clippy::too_many_arguments)]
+@@ -429,6 +459,25 @@ pub fn play_card_in_with(
+     limit: u32,
+     seed: u32,
+     governed: bool,
++    watch: impl FnMut(&World),
++) -> Report {
++    let hand = if governed { Hand::Skilled } else { Hand::Free };
++    play_card_in_hand(
++        card, arena, temper, classes, partners, limit, seed, hand, watch,
++    )
++}
++
++/// [`play_card_in_with`], with a choice of [`Hand`].
++#[allow(clippy::too_many_arguments)]
++pub fn play_card_in_hand(
++    card: &'static plans::Card,
++    arena: Option<sim::arena::ArenaId>,
++    temper: u8,
++    classes: [sim::Class; MAX_PLAYERS],
++    partners: usize,
++    limit: u32,
++    seed: u32,
++    hand: Hand,
+     mut watch: impl FnMut(&World),
+ ) -> Report {
+     let species = card.species;
+@@ -450,7 +499,11 @@ pub fn play_card_in_with(
+     let mut bots: Vec<Hunter> = (0..count)
+         .map(|who| {
+             let bot = Hunter::of(card, who, seed, jump_apex(classes[who]));
+-            if governed { bot.governed() } else { bot }
++            match hand {
++                Hand::Free => bot,
++                Hand::Plain => bot.governed_plain(),
++                Hand::Skilled => bot.governed(),
++            }
+         })
+         .collect();
+     // A fighter nobody is driving is not a fighter standing very still: it is a
+diff --git a/crates/hunt/tests/hand.rs b/crates/hunt/tests/hand.rs
+index d9453adb..c2186c83 100644
+--- a/crates/hunt/tests/hand.rs
++++ b/crates/hunt/tests/hand.rs
+@@ -69,13 +69,15 @@ fn hunted_governed(species: SpeciesId, class: Class, frames: u32, seed: u32) ->
+     });
+     let g = bot.governor().expect("governed");
+     eprintln!(
+-        "governor {} / {} / seed {seed}: {} frames, {} presses delayed, {} taps dropped, look behind on {} frames",
++        "governor {} / {} / seed {seed}: {} frames, {} presses delayed, {} taps dropped, look behind on {} frames, {} held at the gate, {} rushed",
+         species.get().name,
+         class.name(),
+         tape.frames.len(),
+         g.delayed,
+         g.dropped,
+-        g.behind
++        g.behind,
++        g.held,
++        g.rushed
+     );
+     tape
+ }
+@@ -446,10 +448,10 @@ fn the_reaction_test_is_chance_aware() {
+ // What the governor costs the hunters
+ // ---------------------------------------------------------------------------
+ 
+-/// A hunt's outcome through the hunter's own report, governed or not.
+-fn reported(species: SpeciesId, class: Class, governed: bool, seed: u32) -> hunt::Report {
++/// A hunt's outcome through the hunter's own report, in whichever hand.
++fn reported(species: SpeciesId, class: Class, hand: hunt::Hand, seed: u32) -> hunt::Report {
+     let card = plans::card(species).expect("a plan");
+-    hunt::play_card_in_with(
++    hunt::play_card_in_hand(
+         card,
+         None,
+         0,
+@@ -457,29 +459,37 @@ fn reported(species: SpeciesId, class: Class, governed: bool, seed: u32) -> hunt
+         1,
+         18_000,
+         seed,
+-        governed,
++        hand,
+         |_| {},
+     )
+ }
+ 
+-/// **Governed against not, each hunt, three seeds**: kill or not, frames to
+-/// kill, damage dealt and taken, swings that connected. Printed, with
++/// **Free, held to a hand, held to a hand and skilled; each hunt, three
++/// seeds**: kill or not, frames to kill, damage dealt and taken, swings that
++/// connected. Printed, with
+ /// `cargo test -p hunt --test hand the_governors_cost -- --nocapture`. A
+ /// hunter that loses once its hands are a hand's is a finding about the
+ /// reflexes (a person playing through them would lose too), not a number to
+ /// tune away by loosening a limit; so this asserts only that the governor
+-/// changed something.
++/// changed something, and that skill did not cost the kills the plain
++/// governor made.
+ #[test]
+ fn the_governors_cost_is_reported() {
++    use hunt::Hand;
+     let mut table = String::from(
+-        "hunt                         seed | free: outcome   frames dealt taken swing/hit | hand: outcome   frames dealt taken swing/hit\n",
++        "hunt                         seed | free: outcome   frames dealt taken swing/hit | plain: outcome  frames dealt taken swing/hit | skilled: outcome frames dealt taken swing/hit\n",
+     );
+     let mut differs = false;
++    let mut kills = [0; 3];
+     for (species, class) in HUNTS {
+         for seed in [SEED, 11, 23] {
+-            let free = reported(species, class, false, seed);
+-            let hand = reported(species, class, true, seed);
+-            differs |= free.frames != hand.frames || free.taken != hand.taken;
++            let free = reported(species, class, Hand::Free, seed);
++            let plain = reported(species, class, Hand::Plain, seed);
++            let skilled = reported(species, class, Hand::Skilled, seed);
++            differs |= free.frames != plain.frames || free.taken != plain.taken;
++            for (k, r) in [&free, &plain, &skilled].into_iter().enumerate() {
++                kills[k] += matches!(r.outcome, hunt::Outcome::Killed(_)) as u32;
++            }
+             let row = |r: &hunt::Report| {
+                 format!(
+                     "{:<12} {:>6} {:>5} {:>5} {:>4}/{:<4}",
+@@ -492,14 +502,23 @@ fn the_governors_cost_is_reported() {
+                 )
+             };
+             table.push_str(&format!(
+-                "{:<28} {:>4} | {} | {}\n",
++                "{:<28} {:>4} | {} | {} | {}\n",
+                 format!("{} / {}", species.get().name, class.name()),
+                 seed,
+                 row(&free),
+-                row(&hand),
++                row(&plain),
++                row(&skilled),
+             ));
+         }
+     }
++    table.push_str(&format!(
++        "kills of 12: free {}, plain {}, skilled {}\n",
++        kills[0], kills[1], kills[2]
++    ));
+     eprintln!("{table}");
+     assert!(differs, "the governor changed nothing");
++    assert!(
++        kills[2] >= kills[1],
++        "skill killed fewer than the plain governor"
++    );
+ }
+diff --git a/crates/hunt/tests/scratch.rs b/crates/hunt/tests/scratch.rs
+new file mode 100644
+index 00000000..6104db47
+--- /dev/null
++++ b/crates/hunt/tests/scratch.rs
+@@ -0,0 +1,152 @@
++use hunt::{Hand, plans};
++use sim::species::SpeciesId;
++use sim::Class;
++
++fn pick() -> (SpeciesId, Class) {
++    match std::env::var("S").as_deref() {
++        Ok("reaver") => (SpeciesId::MIREBACK, Class::ShadowReaver),
++        Ok("bulwark") => (SpeciesId::RIDGEBACK, Class::Bulwark),
++        Ok("champion") => (SpeciesId::RIDGEBACK, Class::Champion),
++        _ => (SpeciesId::MANTIS, Class::Elementalist),
++    }
++}
++
++#[test]
++#[ignore]
++fn trace() {
++    use sim::state::Phase;
++    use sim::{Input, World};
++    let (species, class) = pick();
++    let seed = 7u32;
++    for hand in [Hand::Free, Hand::Plain, Hand::Skilled] {
++        let card = plans::card(species).unwrap();
++        let mut w = World::hunt_of([class; sim::state::MAX_PLAYERS], species)
++            .tempered(0)
++            .seated(2);
++        for beast in w.monsters.iter_mut().flatten() {
++            beast.brain.rng = seed | 1;
++        }
++        w.players.iter_mut().skip(1).for_each(|p| p.health = 0);
++        let mut bot = hunt::Hunter::of(card, 0, seed, hunt::jump_apex(class));
++        bot = match hand {
++            Hand::Free => bot,
++            Hand::Plain => bot.governed_plain(),
++            Hand::Skilled => bot.governed(),
++        };
++        let mut last_health = w.players[0].health;
++        println!("== {hand:?}");
++        let mut shown = 0;
++        while w.frame < 6000 && matches!(w.phase, Phase::Fighting) {
++            let mut inputs = [Input::default(); sim::state::MAX_PLAYERS];
++            bot.watch(&w);
++            inputs[0] = bot.act(&w);
++            w.advance(inputs);
++            let h = w.players[0].health;
++            if std::env::var("FR").is_ok() && w.frame >= 195 && w.frame <= 222 && hand == Hand::Plain {
++                let m = w.monsters.iter().flatten().next().unwrap();
++                println!("f{} want {:04x} sent {:04x} intent {:?} beast {:?} look {:04x}->{:04x}", w.frame, bot.wanted.bits, inputs[0].bits, bot.intent(), m.doing, bot.wanted.aim, inputs[0].aim);
++            }
++            if h < last_health && shown < 14 {
++                shown += 1;
++                let m = w.monsters.iter().flatten().next().unwrap();
++                println!(
++                    "f{} hp {}->{} intent {:?} beast {:?} dist {:.1} bits {:04x} look {:04x}/{}",
++                    w.frame,
++                    last_health,
++                    h,
++                    bot.intent(),
++                    m.doing,
++                    w.players[0].pos.sub(m.pos).flat_len().raw() as f32 / 65536.0,
++                    inputs[0].bits,
++                    inputs[0].aim,
++                    inputs[0].pitch
++                );
++            }
++            last_health = h;
++        }
++        println!("end f{} hp {}", w.frame, w.players[0].health);
++    }
++}
++
++#[test]
++#[ignore]
++fn scratch() {
++    let (species, class) = pick();
++    for seed in [7u32, 11] {
++        for hand in [Hand::Free, Hand::Plain, Hand::Skilled] {
++            let card = plans::card(species).unwrap();
++            let r = hunt::play_card_in_hand(
++                card,
++                None,
++                0,
++                [class; sim::state::MAX_PLAYERS],
++                1,
++                18_000,
++                seed,
++                hand,
++                |_| {},
++            );
++            let starts: Vec<_> = r
++                .starts
++                .iter()
++                .enumerate()
++                .filter(|(_, n)| **n > 0)
++                .map(|(i, n)| format!("{i}:{n}/{}", r.landed[i]))
++                .collect();
++            println!(
++                "{} {} s{seed} {:?} {:?} f{} dealt{} taken{} sw{}/{}\n   moves {}\n   uses {:?}",
++                species.get().name,
++                class.name(),
++                hand,
++                r.outcome,
++                r.frames,
++                r.dealt,
++                r.taken,
++                r.swings,
++                r.connected,
++                starts.join(" "),
++                r.uses
++            );
++        }
++    }
++}
++
++#[test]
++#[ignore]
++fn agg() {
++    let hunts = [
++        (SpeciesId::RIDGEBACK, Class::Champion),
++        (SpeciesId::RIDGEBACK, Class::Bulwark),
++        (SpeciesId::MIREBACK, Class::ShadowReaver),
++        (SpeciesId::MANTIS, Class::Elementalist),
++    ];
++    let n: u32 = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
++    let hands: Vec<Hand> = match std::env::var("H").as_deref() {
++        Ok("free") => vec![Hand::Free],
++        Ok("skilled") => vec![Hand::Skilled],
++        Ok("plain") => vec![Hand::Plain],
++        _ => vec![Hand::Free, Hand::Plain, Hand::Skilled],
++    };
++    for hand in hands {
++        let (mut kills, mut tot) = (0, 0);
++        println!("-- {hand:?}");
++        for (species, class) in hunts {
++            let (mut k, mut dealt, mut taken, mut sw, mut hit, mut fr) = (0, 0i64, 0i64, 0, 0, 0i64);
++            for i in 0..n {
++                let seed = 3 + i * 8;
++                let card = plans::card(species).unwrap();
++                let r = hunt::play_card_in_hand(card, None, 0, [class; sim::state::MAX_PLAYERS], 1, 18_000, seed, hand, |_| {});
++                k += matches!(r.outcome, hunt::Outcome::Killed(_)) as u32;
++                dealt += r.dealt as i64;
++                taken += r.taken as i64;
++                sw += r.swings;
++                hit += r.connected;
++                fr += r.frames as i64;
++            }
++            println!("{:>10} {:<14} kills {}/{} dealt {:>6} taken {:>6} swings {:>5}/{:<5} frames {:>6}", species.get().name, class.name(), k, n, dealt / n as i64, taken / n as i64, sw / n, hit / n, fr / n as i64);
++            kills += k;
++            tot += n;
++        }
++        println!("   kills {kills}/{tot}");
++    }
++}

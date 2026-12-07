@@ -183,9 +183,25 @@ pub struct Sample {
 
 /// The integer square root of a non-negative number, by Newton's method from
 /// a power of two above it.
+///
+/// The floor of the root is one number, so which way it is found cannot change
+/// it: a sum of squares that fits in a `u64` -- every sample's distance to a
+/// way's piece but a far corner of the map's -- is rooted in `u64`, where the
+/// division is one instruction rather than a call.
 fn isqrt(n: u128) -> u128 {
     if n < 2 {
         return n;
+    }
+    if let Ok(n) = u64::try_from(n) {
+        let bits = 64 - n.leading_zeros();
+        let mut x = 1u64 << bits.div_ceil(2);
+        loop {
+            let y = (x + n / x) / 2;
+            if y >= x {
+                return x as u128;
+            }
+            x = y;
+        }
     }
     let bits = 128 - n.leading_zeros();
     let mut x = 1u128 << bits.div_ceil(2);

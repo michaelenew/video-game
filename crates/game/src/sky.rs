@@ -193,7 +193,7 @@ pub fn weather(
     let (Ok((eye, at)), Ok((dome, mesh))) = (camera.single(), domes.single()) else {
         return;
     };
-    let atlas = sim::atlas::valley();
+    let atlas = sim::atlas::of(w.arena);
     let o = w.map_origin();
     let to_fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     let f = |v: sim::Fx| v.to_f32_for_render();

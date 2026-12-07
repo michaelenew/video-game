@@ -1,0 +1,108 @@
+//! **The Underfall, as its own map** -- the Lip, for now.
+//!
+//! The Underfall is not on the valley's map and does not touch it
+//! (`docs/world/decisions/0001_where_the_underfall_lives.md`, option B): it is a
+//! second [`Atlas`](crate::atlas::Atlas), composed from [`plan`] and chosen by
+//! arena id through [`crate::atlas::of`]. A world is on it when its
+//! [`World::arena`](crate::state::World) is one of [`ids`].
+//!
+//! **What is here is the Lip** (decision 0005, `docs/world/lip/balcony.md`):
+//! one place, [`ARENA`], the block of rock the fighters start on, 120 m over
+//! the lake, with its rail; and on the map round it, from [`layout`], the way
+//! down (a spur of eighteen ledges and the chimney that is the way back up),
+//! the land of the basin and the lake, and the Shelf overhead. The rest of the
+//! Underfall is the lead's to add: another [`ArenaId`] in [`ids`] / [`is`], a
+//! [`Place`] in [`place`], a line in [`plan`], and [`START`] if it begins there.
+//!
+//! Nothing here is the valley's content: no valley box, seam or table is used,
+//! and the valley's atlas, hash and versus stages are untouched.
+
+use crate::arena::{Arena, ArenaId, Bounds, Mark, Material, Solid, Spawns};
+use crate::atlas::{Plan, PlanPlace};
+use crate::fixed::Fx;
+use crate::math::V3;
+use crate::valley::{Kind, Place};
+
+pub mod layout;
+
+use Material::{Grass, Rock, Stone};
+
+/// Where `--underfall` starts: the stub's only place.
+pub const START: ArenaId = ArenaId::UNDERFALL;
+
+/// Every arena id that is on the Underfall's map rather than the valley's.
+pub const fn ids() -> &'static [ArenaId] {
+    &[ArenaId::UNDERFALL]
+}
+
+/// Is this arena on the Underfall's map? What [`crate::atlas::of`] decides by.
+pub const fn is(id: ArenaId) -> bool {
+    id.0 == ArenaId::UNDERFALL.0
+}
+
+/// The Lip: a block of the rim, 260 m wide and 95 m deep (`x -130..130`,
+/// `z -70..25`), its top 120 m over the lake, its front a sheer face -- and a
+/// wall round its other three sides, ten metres high, so nobody walks off the
+/// sides or the back (the mountain stands behind it).
+static SOLIDS: [Solid; 4] = [
+    Solid::cm([-13000, -1000, -7000], [13000, 12000, 2500], Grass),
+    Solid::cm([-13000, 12000, -7000], [-12800, 13000, 2500], Rock),
+    Solid::cm([12800, 12000, -7000], [13000, 13000, 2500], Rock),
+    Solid::cm([-13000, 12000, -7000], [13000, 13000, -6800], Rock),
+];
+
+/// **The Lip.** Fighters start at its rail, three metres from the edge,
+/// looking out over the basin.
+pub static ARENA: Arena = Arena {
+    id: ArenaId::UNDERFALL,
+    name: "Underfall",
+    creature: None,
+    bounds: Bounds::cm((-13000, 13000), (-7000, 2500)),
+    floor: Stone,
+    regions: &[],
+    solids: &SOLIDS,
+    spawns: Spawns {
+        versus: [
+            Mark::up_cm(-300, 12000, 2200, (0, 12000)),
+            Mark::up_cm(300, 12000, 2200, (0, 12000)),
+        ],
+        hunt: None,
+    },
+    sites: &[],
+    rim: None,
+};
+
+/// The stub's place record: a reach (peaceful, nobody fights) with no seams,
+/// so it is on a map with nowhere to go.
+pub static PLACE: Place = Place {
+    arena: ArenaId::UNDERFALL,
+    kind: Kind::Reach,
+    seams: &[],
+    vents: &[],
+};
+
+/// The Underfall's place record for an arena id, if it is one of its own.
+pub fn place(id: ArenaId) -> Option<&'static Place> {
+    is(id).then_some(&PLACE)
+}
+
+/// **The Underfall's plan**: the Lip at the map's origin, which keeps the
+/// land (a reach: no floor of its own), and on the map round it the way down
+/// and the basin ([`layout`]). No doors.
+pub fn plan() -> Plan {
+    let land = layout::land();
+    let mut plan = Plan {
+        extras: layout::extras(&land),
+        void: Fx::from_int(-200),
+        ..Plan::default()
+    };
+    plan.places.push(PlanPlace {
+        arena: ArenaId::UNDERFALL,
+        at: V3::ZERO,
+        apron: Fx::ZERO,
+        pad: false,
+        band: None,
+    });
+    plan.land = Some(land);
+    plan
+}
