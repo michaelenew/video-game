@@ -562,6 +562,44 @@ impl Palette {
         .rgb()
     }
 
+    /// **A stem of the Underfall's lid**: a pillar of rock a hundred metres
+    /// tall, seen across a kilometre of air. The crag's colour warmed with
+    /// the soil's and a step darker, so that through the haze it stands as
+    /// rock against the pale underside it runs into, not as grey against
+    /// grey (docs/world/lip/built/r4_*.png: "flat grey stumps").
+    pub fn stem_rock(&self) -> [f32; 3] {
+        let c = Lch::of(tint::mix(self.crag(), self.soil(), 0.6));
+        Lch {
+            l: c.l * 0.95,
+            c: c.c * 2.4,
+            ..c
+        }
+        .rgb()
+        .map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The leaves of a tree on the lid's rim**, which are green. The
+    /// meadow's own green is cool (toward teal), and seen through the haze
+    /// a crown of it was a blue-teal mushroom; a leaf is yellower than
+    /// grass is.
+    pub fn rim_leaf(&self, conifer: bool) -> [f32; 3] {
+        let g = Lch::of(self.of(Material::Grass));
+        let l = if conifer {
+            Lch {
+                l: g.l * 0.7,
+                c: g.c * 1.25,
+                h: g.h - 0.075,
+            }
+        } else {
+            Lch {
+                l: g.l * 1.05,
+                c: g.c * 1.6,
+                h: g.h - 0.115,
+            }
+        };
+        l.rgb().map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Mortar**, between dressed stones: the stone, a good step darker and
     /// greyer -- a joint is a shadow with a little lime in it.
     pub fn mortar(&self) -> [f32; 3] {

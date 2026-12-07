@@ -603,6 +603,95 @@ pub fn round(radii: (f32, f32), hollow: f32, height: f32, material: Material, p:
     kit.build()
 }
 
+/// **A stem of the Underfall's lid** (`sim::underfall::layout::extras`): a
+/// pillar of rock from the lake's floor to the lid's underside, a hundred
+/// and more metres of it overhead, which is how far the lid is -- the eye
+/// measures the lid by these, so they have to be seen to run up into it.
+///
+/// Built in the box's own coordinates (about its middle), as
+/// [`round`] is, but not as a cone on a flat top:
+///
+/// - **beds** of rock, three to nine metres each, a tone apart and
+///   standing a little proud or cut back, finer toward the top;
+/// - **fluting** and, up the head, **ribs** that stand out of it like the
+///   buttress roots of a tree, twisting as they rise;
+/// - a **head** that flares to more than twice the shaft's width, darker
+///   (the lid shuts the sky out of it), and carried on past the box, into
+///   the lid, so no flat top is ever seen and a lifted underside never
+///   leaves a gap.
+///
+/// Facets, not a smooth tube: thirty-six round and a bed every few metres
+/// is about two thousand faces for a pillar.
+pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
+    use look::growth::{STEM_EMBED, STEM_FLARE, STEM_HEAD, STEM_RIB, stem_bed, stem_groove};
+    let (bottom, top) = radii;
+    let rock = p.stem_rock();
+    let moss = p.moss();
+    let warm = look::tint::mix(rock, p.soil(), 0.7);
+    let (y0, y_top) = (-height * 0.5, height * 0.5);
+    let y_end = y_top + STEM_EMBED;
+    let sides = 36usize;
+    let tau = std::f32::consts::TAU;
+    let ribs = 6 + (seed % 4) as usize;
+    let phase = hash01(seed, 1, 201) * tau;
+    let head_of = |y: f32| ((y - (y_top - STEM_HEAD)) / STEM_HEAD).clamp(0.0, 1.25);
+    // The beds' heights, bottom to top.
+    let mut ys = vec![y0];
+    while *ys.last().unwrap_or(&y_end) < y_end {
+        let y = *ys.last().unwrap_or(&y0);
+        let thick = (3.0 + 6.0 * hash01(seed, ys.len() as u32, 202)) * (1.0 - 0.5 * head_of(y));
+        ys.push((y + thick).min(y_end));
+    }
+    // How far out of the cone a ring stands, at an angle: 0..1 is how far
+    // out its rib is, for the colour as well.
+    let rib_at = |a: f32, y: f32| {
+        let h = head_of(y).min(1.0);
+        let c = 0.5 + 0.5 * (ribs as f32 * a + phase + 1.1 * h).cos();
+        c.powf(2.4)
+    };
+    let radius = |a: f32, y: f32, bed: f32| -> f32 {
+        let t = ((y - y0) / height).clamp(0.0, 1.0);
+        let cone = bottom + (top - bottom) * t;
+        let h = head_of(y);
+        let flare = 1.0 + STEM_FLARE * h.powf(2.0);
+        let foot = 1.0 + 0.14 * (-(y - y0) / 14.0).exp();
+        let rib = (0.05 + STEM_RIB * h.min(1.0).powf(1.5)) * rib_at(a, y);
+        let flute = vnoise(seed, a.cos() * 2.5 + y / 13.0, a.sin() * 2.5, 203) - 0.5;
+        (cone * foot * flare * (1.0 + rib) * (1.0 + 0.07 * flute) * (1.0 + 0.05 * (bed - 0.5)))
+            .max(0.5)
+    };
+    let mut kit = Kit::new();
+    let rings = ys.len();
+    let beds: Vec<f32> = (0..rings).map(|j| hash01(seed, j as u32, 204)).collect();
+    let pt = |j: usize, k: usize| {
+        let a = (k % sides) as f32 / sides as f32 * tau;
+        let r = radius(a, ys[j], beds[j]);
+        Vec3::new(a.cos() * r, ys[j], a.sin() * r)
+    };
+    for j in 0..rings - 1 {
+        let ym = (ys[j] + ys[j + 1]) * 0.5;
+        let head = head_of(ym).min(1.0);
+        let tone = (0.7 * beds[j] + 0.3 * vnoise(seed, j as f32 * 0.6, 0.5, 205)).clamp(0.0, 1.0);
+        // Some beds are warmer, an iron-stained rock between the grey ones.
+        let stain = hash01(seed, j as u32, 206);
+        let ground = look::tint::mix(rock, warm, (stain * 1.6 - 0.3).clamp(0.0, 1.0));
+        let bed = stem_bed(ground, tone, head);
+        for k in 0..sides {
+            let a = (k as f32 + 0.5) / sides as f32 * tau;
+            let ridge = rib_at(a, ym);
+            let mut col = stem_groove(bed, ridge);
+            // Where the shaft meets the floor: moss in the foot of it.
+            let low = (1.0 - (ym - y0) / 22.0).clamp(0.0, 1.0);
+            if low > 0.0 {
+                col = look::tint::mix(col, moss, 0.5 * low).map(|v| v.clamp(0.0, 1.0));
+            }
+            let q = [pt(j, k), pt(j, k + 1), pt(j + 1, k + 1), pt(j + 1, k)];
+            kit.poly(&q, Vec3::new(a.cos(), 0.0, a.sin()), col);
+        }
+    }
+    kit.build()
+}
+
 /// **A giant's bark**: pale and grey, as an old redwood's is, and far
 /// lighter than a sapling's (`Palette::bark`). A trunk twenty metres across is
 /// seen mostly from its shaded side, where only the ambient reaches, and the
@@ -1938,19 +2027,24 @@ fn sapling_tree(
             Some(look::growth::tier_floor(ceil1(leaf))),
         );
     } else {
-        kit.tube(base, top(0.62), r0, r0 * 0.5, 4, bark, None);
-        let c = top(0.74);
-        let rad = h * (0.24 + 0.08 * hash01(seed, 1, 140));
-        crown_lo(kit, c, Vec3::new(rad, rad * 0.8, rad), seed, ceil1(leaf));
-        if hash01(seed, 2, 140) < 0.7 {
-            let a = hash01(seed, 3, 140) * std::f32::consts::TAU;
-            crown_lo(
-                kit,
-                c + Vec3::new(a.cos() * rad * 0.9, rad * 0.25, a.sin() * rad * 0.9),
-                Vec3::new(rad * 0.7, rad * 0.55, rad * 0.7),
-                seed ^ 7,
-                ceil1(vary(leaf, hash01(seed, 4, 140), 0.12)),
-            );
+        // A trunk into the crown and lumps round and above it, taller than
+        // wide: a tree, not a cap on a stalk.
+        kit.tube(base, top(0.55), r0, r0 * 0.55, 4, bark, None);
+        let c = top(0.64);
+        let rad = h * (0.2 + 0.06 * hash01(seed, 1, 140));
+        crown_lo(kit, c, Vec3::new(rad, rad * 1.15, rad), seed, ceil1(leaf));
+        for n in 0..2u32 {
+            if hash01(seed, 2 + n, 140) < 0.85 {
+                let a = hash01(seed, 3 + n, 140) * std::f32::consts::TAU;
+                let up = 0.1 + 0.5 * n as f32;
+                crown_lo(
+                    kit,
+                    c + Vec3::new(a.cos() * rad * 0.8, rad * up, a.sin() * rad * 0.8),
+                    Vec3::new(rad * 0.75, rad * 0.8, rad * 0.75),
+                    seed ^ (7 + n),
+                    ceil1(vary(leaf, hash01(seed, 4 + n, 140), 0.12)),
+                );
+            }
         }
     }
 }
@@ -1985,7 +2079,6 @@ fn hair(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
 /// the lip, roots and lumps hanging under the edge. Drawn, not solid: the
 /// box is the ground, and a body walks through the crowns.
 fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: &Palette) {
-    use sim::valley::trees::Kind;
     let rent_x = [
         sim::underfall::layout::RENT.0[0] as f32,
         sim::underfall::layout::RENT.0[1] as f32,
@@ -2185,9 +2278,11 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
         let top_y = |u: f32| h - 3.0 * gate(u) * vnoise(s, u / 9.0, 1.5, 31 + salt);
         let w_of = |u: f32, j: usize, y: f32| {
             let g = gate(u);
+            // Calm: the steps between beds are drawn as ink lines, and
+            // at a metre apiece they were zebra stripes.
             let rough = if j > 0 && j < last {
-                g * (1.6 * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
-                    + 0.3 * hard[j] * (0.6 + 0.8 * vnoise(s, u / 40.0, j as f32, 97 + salt)))
+                g * (0.6 * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
+                    + 0.12 * hard[j] * (0.6 + 0.8 * vnoise(s, u / 40.0, j as f32, 97 + salt)))
             } else {
                 0.0
             };
@@ -2280,9 +2375,11 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
     // The roots are hair, many of them, and a few long vines and ropes of
     // water fall well below the ceiling.
     let bark = p.rent_bark();
-    let broad = p.canopy(Kind::Elder);
-    let needle = p.canopy(Kind::Sentinel);
-    let green = p.canopy(Kind::Elder);
+    // **Green**, which `canopy` is not from here: the meadow's green is
+    // cool, and a crown of it through the haze was a teal mushroom.
+    let broad = p.rim_leaf(false);
+    let needle = p.rim_leaf(true);
+    let green = p.rim_leaf(false);
     let root = look::growth::root(p.soil());
     let vine = p.vine();
     let drip = p.drip();
@@ -2305,7 +2402,7 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
                     return;
                 }
                 let height = (10.0 + 10.0 * j(1)) * clump;
-                let conifer = j(2) < 0.42;
+                let conifer = j(2) < 0.55;
                 let tone = j(3);
                 let leaf = if conifer { needle } else { broad };
                 let leaf =
@@ -2415,10 +2512,13 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
 
     let horizon = look::tint::linear(horizon);
     growth.lift_normals(0, 0.4);
-    for (k, from) in [(&mut *kit, under_end), (growth, 0)] {
+    for (k, from, take) in [
+        (&mut *kit, under_end, 1.0),
+        (growth, 0, look::growth::GROWTH_HAZE),
+    ] {
         k.recolour(from, |at, _, c| {
             let d = (centre + at - eye).length();
-            let a = look::lightwell::haze(d);
+            let a = look::lightwell::haze(d) * take;
             let mix = |v: f32, h: f32| v + (h - v) * a;
             [
                 mix(c[0], horizon[0]),

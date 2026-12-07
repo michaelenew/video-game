@@ -852,6 +852,13 @@ pub fn solid_mesh(
             top,
             hollow,
         } => {
+            // **A stem of the Underfall's lid** is a pillar that runs up
+            // into it (`forms::stem`), not a cone on a flat top.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                let seed = crate::forms::seed_of(at, size);
+                let mesh = crate::forms::stem((fx(bottom), fx(top)), size.y, seed, palette);
+                return Some((mesh, None, at));
+            }
             let mesh = crate::forms::round(
                 (fx(bottom), fx(top)),
                 fx(hollow),
