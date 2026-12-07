@@ -1662,10 +1662,10 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         |kit: &mut Kit, a: Vec3, len: f32, r: f32, sway: Vec3, col: [f32; 3], sides: usize| {
             // Never out of the box's far or near side, whatever its size.
             let room = half.z - r - sway.z.abs();
-            if room <= 0.0 || len < t * 0.05 {
+            let wide = half.x - r - sway.x.abs();
+            if room <= 0.0 || wide <= 0.0 || len < t * 0.05 {
                 return;
             }
-            let wide = half.x - r - sway.x.abs();
             let a = Vec3::new(a.x.clamp(-wide, wide), a.y, a.z.clamp(-room, room));
             // A tilted end cap dips by its radius times the tilt.
             let len = (len - r * 0.5).max(0.0);
@@ -2037,7 +2037,7 @@ mod tests {
                             "a fall's vertex {v} is too wide for its box"
                         );
                         assert!(
-                            v.z.abs() <= 2.0 * size.z + 1.2 * m,
+                            v.z.abs() <= 0.5 * size.z + 1.7 * m,
                             "a fall's vertex {v} leans too far from its cliff"
                         );
                         continue;
