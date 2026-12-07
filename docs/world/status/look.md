@@ -2,6 +2,7 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
+- **Now, PRIORITY (a second developer on it):** the TRUE first frame. Shown on the line together with the Underfall lead's slice (ee87b97), it is white haze from the Lip to the stems: no lake, no lit pool, no herd, and a washed lid. It also has a red bar across mid-screen and the valley HUD lines (morph, "0 beaten"). Find the cause and fix it from the true spawn and camera; hide the HUD lines on the Underfall. From now on every evidence shot is taken from the true spawn and camera, never SHOT_EYE. This fix is offered on its own.
 - **Now (a bigger slice, a developer on it): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL.** The coordinator passed f502740: "90 m against a true ~100: the frame's scale is earned; the still loop is closed". The slice:
   1. A drawn body for the adult and the young, by the families route (skinning-families.md, decision 0106), to the standard of cast-look.md.
   2. Motion read only from the snapshot's moods and clocks. The head-up must read from 30 m as "it has noticed me", and the bolt as fear.
