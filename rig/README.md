@@ -7,35 +7,46 @@ A blind tester is a fresh `blind-playtester` subagent whose only tool is
 
 | File | What |
 | --- | --- |
-| `.claude/agents/blind-playtester.md` | the agent: tools, `omitClaudeMd`, inline `play` MCP server, the fixed brief and report form |
-| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play`, logs every call |
+| `.claude/agents/blind-playtester.md` | the agent: tools, `omitClaudeMd`, the fixed brief and report form |
+| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call, logs every call |
 | `rig/report-form.md` | the report form (also inlined in the agent; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 
-## Before the first run
+## How the server is wired
 
-- Build the game's tool: `cargo build --release -p play` gives
-  `/home/user/video-game/target/release/play` (the path the agent file uses; edit
-  `PLAY_BIN` in the agent's `env` if yours lives elsewhere). Extra play flags
-  (`--shots <dir>`, `--start ...`) go in the server's `args` after the script
-  path, e.g. `args: ["/home/user/video-game/rig/play-mcp.py", "--shots", "/tmp/blind-shots"]`.
-  Pictures the game names by a `.png` path in a reply are found there (or by absolute path) and sent to the tester as images.
-- The agent file uses absolute paths in `/home/user/video-game`; use it from that checkout.
-- Inline servers in `.claude/agents/` load only after the folder is trusted.
+The `play` MCP server is declared at **project scope** in `/.mcp.json`
+(`python3 ${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py`), not inline in the agent file:
+an inline server does not exist yet when the agent's `tools:` list is validated, so
+`tools: mcp__play__command` resolved to nothing and the spawn was refused.
+Consequences:
 
-## Starting a tester
+- **A session started before `.mcp.json` existed on its branch must be restarted**:
+  merge the branch (the file), then start a new session. Cloud sessions load project
+  servers at start without a prompt.
+- The main session also gets `mcp__play__command` now. That is fine; the lead may use
+  it, but a lead's walk is not blind. The blind guarantee is the *subagent's* tool list
+  (`tools: mcp__play__command`, `omitClaudeMd: true`), checked by the audit.
+- Session start never waits for a build. The server answers `initialize` at once and
+  launches the game on the first tool call, one game process per server process (a
+  fresh subagent run is a fresh game; `start <scenario>` also resets the world).
+  If `target/release/play` is missing, that first call runs
+  `cargo build --release -p play` and its reply begins `[rig: the game was not built
+  yet; built it just now ...]`. Set `PLAY_BIN` to use another binary.
+- Logs: `/tmp/blind-logs/play-<time>-<pid>.log` (one file per server process).
+  Extra play flags (`--shots <dir>`) go in `.mcp.json` `args` after the script path;
+  pictures the game names by a `.png` path are sent to the tester as images.
 
-Agent tool, `subagent_type: blind-playtester`, prompt = **only the scenario**, e.g.
+## The one command: a blind walk
 
-    Start the scenario `gnawers` as the champion.
+Agent tool, `subagent_type: blind-playtester`, one-line prompt:
 
-**Nothing else in the prompt.** The prompt is the one channel the lead controls
-into the tester's head; any hint, name, goal, "look out for ..." or description
-of the level spoils the first sight, which is the only thing a blind tester is
-worth. Not even "this is a fight with ..." (the scenario name is already too much
-when the tester can learn it from `help`/`list`; name it only if it must be chosen).
-The audit fails a prompt over 600 characters or mentioning repository text.
-Start a fresh agent every time; never resume one (no memory of earlier runs).
+    start underfall champion
+
+(`start <scenario> [class]`; names from `list`). Then audit it:
+
+    python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl
+
+and read the log in `/tmp/blind-logs/`. Details below.
 
 ## Verifying a run (the coordinator, not the tester's word)
 
@@ -71,7 +82,6 @@ Start a fresh agent every time; never resume one (no memory of earlier runs).
 
 ## Not yet tested end to end
 
-The rig was built without being able to spawn the subagent. See the lead's checklist
-in the hand-off: first run must check that the tester's tool list is exactly the play
+The server is tested by piping JSON-RPC; the subagent spawn needs a fresh session. First run must check that the tester's tool list is exactly the play
 tool, `help` works through the MCP server, an `eye` picture arrives as an image, no
 CLAUDE.md is in its context, and the audit passes.

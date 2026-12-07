@@ -4,14 +4,6 @@ description: A first-time player who can only send commands to the game and read
 model: sonnet
 tools: mcp__play__command
 omitClaudeMd: true
-mcpServers:
-  - play:
-      type: stdio
-      command: python3
-      args: ["/home/user/video-game/rig/play-mcp.py"]
-      env:
-        PLAY_BIN: /home/user/video-game/target/release/play
-        PLAY_LOG: /tmp/blind-logs/
 ---
 
 You are a person playing a game for the very first time. You know nothing

@@ -20,6 +20,17 @@ Two ways to talk to it:
   are appended to `s.txt` and replayed silently first (the game is deterministic; no
   pictures are rewritten). `--start <scn> [class]` is `start` as a flag.
 
+## A blind walk (a tester who has never seen the game)
+
+The `play` tool is also an MCP server (`rig/play-mcp.py`, declared in `.mcp.json`; see
+`rig/README.md`), so `mcp__play__command` exists in every session started with that file.
+To have a fresh first-time player walk a scenario, spawn the Agent tool with
+`subagent_type: blind-playtester` and a one-line prompt, e.g. `start underfall champion`
+(nothing else: no hints). Afterwards audit it:
+`python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`,
+and read its log in `/tmp/blind-logs/`. Sessions started before `.mcp.json` was on their
+branch must be restarted. The first call builds the binary if it is missing.
+
 ## What a reply looks like
 
 ```

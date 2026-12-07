@@ -5,9 +5,14 @@ The tool is `command(line)`: it sends one line to the `play` text game and
 returns the reply. If the reply names a .png the game wrote (an `eye`
 picture), that picture is returned too, as MCP image content.
 
-Usage:   play-mcp.py [PLAY_BIN] [play args...]
-         (if env PLAY_BIN is set, every argument is a play argument)
-Env:     PLAY_BIN      path to the play binary (default: argv[1])
+Usage:   play-mcp.py [play args...]
+         Declared in the project's .mcp.json as server `play`. It starts at once and
+         touches nothing: the game is launched on the FIRST tool call, one game
+         process per server process (so a fresh tester session is a fresh game;
+         the game's own `start <scenario>` resets the world within a session).
+         If the binary is missing, that first call runs `cargo build --release -p play`
+         and says so at the top of its reply.
+Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/play)
          PLAY_LOG      session log file (timestamped record of every call/reply);
                        a directory (or a path ending in /) gets one file per run
          PLAY_TIMEOUT  seconds to wait for one reply (default 120)
@@ -17,7 +22,8 @@ Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 import base64, json, os, queue, re, subprocess, sys, threading, time
 
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
-LOGPATH = os.environ.get("PLAY_LOG")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
     # a directory: one file per server process, so concurrent testers never mix
     LOGPATH = os.path.join(LOGPATH, "play-%s-%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
@@ -134,14 +140,24 @@ def find_images(text, base_dirs):
     return imgs
 
 
+def ensure_binary(binpath):
+    """Return (note, error): build the binary if it is missing. Called lazily."""
+    if os.path.isfile(binpath) and os.access(binpath, os.X_OK):
+        return "", None
+    log("BUILD", "play binary missing at %s; cargo build --release -p play" % binpath)
+    try:
+        r = subprocess.run(["cargo", "build", "--release", "-p", "play"], cwd=ROOT,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    except OSError as e:
+        return "", "[rig: the game is not built and cargo could not run: %s]" % e
+    if r.returncode != 0 or not os.path.isfile(binpath):
+        return "", "[rig: building the game failed]\n" + "\n".join(r.stdout.splitlines()[-15:])
+    return "[rig: the game was not built yet; built it just now (cargo build --release -p play)]\n", None
+
+
 def main():
     argv = sys.argv[1:]
-    binpath = os.environ.get("PLAY_BIN")
-    if not binpath:
-        if not argv:
-            sys.stderr.write("play-mcp: set PLAY_BIN or pass the play binary as argv[1]\n")
-            return 2
-        binpath, argv = argv[0], argv[1:]
+    binpath = os.environ.get("PLAY_BIN") or os.path.join(ROOT, "target", "release", "play")
     shots = None
     for i, a in enumerate(argv):
         if a == "--shots" and i + 1 < len(argv):
@@ -191,11 +207,19 @@ def main():
                 err(id_, -32602, "`line` must be a string")
                 continue
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
+            note = ""
             try:
                 if play is None:
+                    note, berr = ensure_binary(binpath)
+                    if berr:
+                        log("REPLY", berr)
+                        send({"jsonrpc": "2.0", "id": id_, "result": {
+                            "content": [{"type": "text", "text": berr}], "isError": True}})
+                        continue
                     play = Play([binpath] + argv)
                 log("CALL", line)
                 rep, bad = play.send(line)
+                rep = note + rep
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
             log("REPLY", rep)

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "play": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py"],
+      "env": { "PLAY_LOG": "/tmp/blind-logs/" }
+    }
+  }
+}
