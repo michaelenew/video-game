@@ -2,6 +2,12 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
+- **Now (a bigger slice, a developer on it): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL.** The coordinator passed f502740: "90 m against a true ~100: the frame's scale is earned; the still loop is closed". The slice:
+  1. A drawn body for the adult and the young, by the families route (skinning-families.md, decision 0106), to the standard of cast-look.md.
+  2. Motion read only from the snapshot's moods and clocks. The head-up must read from 30 m as "it has noticed me", and the bolt as fear.
+  3. A one-page standard in docs/world/playbook/.
+
+  Evidence: a reel from a fighter's camera (calm, noticing, bolting, returning), one fresh reader per clip, frame time with ten on screen, and the view budget and warm tests.
 - **Offered (2026-12-07), the last still-frame step:** `look/r2-stems` 026a8ab, merged here. The coordinator closes the still-frame loop with this one.
   - The stems are drawn by `forms::stem`: beds, fluting, ribs, and a flared head that runs 16 m into the lid. Underfall Rock rounds only.
   - `FAR_FOG_BEGIN` 0.18 -> 0.4. The stems, a kilometre off in shade, had been greyed out, and the far wall is less washed.
