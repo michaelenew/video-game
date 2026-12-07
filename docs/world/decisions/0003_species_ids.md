@@ -25,3 +25,14 @@ registry line is the creature lead's to keep in order.
 
 **What would change it:** more than 64 world species per tier, or a second seat needing to add species
 on its own. Then (b) is worth its refactor.
+
+## Revision, 2026-12-07 (built and tested)
+
+**Stopgap, in force:** `species::COUNT` 14 → 17 (commit c3691a4). Ids 14, 15, 16 are the creature lead's first three
+species; unregistered ids resolve to `None`. It builds unchanged; oven, knobs, species, determinism, versus, the
+replay/tape tests and `scripts/versus-check.sh` pass; the baked `tuned.rs` is unchanged. Hard ceiling without a
+format change: 32 (`input.rs:120`, `Travel::SPECIES` 5 bits on the input wire and in tapes).
+**The real scheme for ~74+ species** (sparse oven cells, or wider ids with a wire/tape change) is the next engine
+step after this one, decided on a build.
+**Per-kind body cut:** yes -- `CritterKind` (`critter.rs:741`) is static data reached through
+`PackDecl.kinds: &'static [CritterKind]` (`pack.rs:325`), outside `World`, the hash and the snapshot.

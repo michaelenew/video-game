@@ -1,11 +1,13 @@
-# Engine lead -- status (PARKED 2026-12-06, usage limit)
+# Engine lead -- status (2026-12-07)
 
-- Done: decisions 0002 (two kinds of small life, one pack); budgets table in git history (prior version of this file); 0003 WITHDRAWN (no build; COUNT>32 breaks oven/input).
-- Half-done, all in `docs/world/engine-wip/` as patches against claude/world-engine (apply with `git apply`):
-  versus-guard.patch (scripts/versus-check.sh draft; budget doc not yet written; game clean debug build measured at 16 min),
-  spikeA.patch / spikeB.patch (many-lives spikes, unfinished, untested), species-ids.patch (COUNT stopgap, unverified).
-  Designs A, B, the critique and facts: `docs/world/engine-wip/manylives/`.
-- Next small step: species-id stopgap (COUNT 14->17, build + versus tests) -- it blocks the creature line.
-- Then: versus-check.sh green + build budget; finish spike B (hybrid favoured by the critique) and A; 0039.
-- Promised: atlas::of(ArenaId)+--underfall+camcheck (Underfall, critical path), still_for (world-only, unhashed).
-- Needs from others: nothing.
+- Done: `scripts/versus-check.sh` (51 tests, green; 8m18s cold, 30s warm); build budget `docs/world/budgets/build.md`;
+  species COUNT 14->17 stopgap (0003 revised); 0002. Offered to the coordinator at 71e53b1+.
+- Checked at 71e53b1: fmt clean; clippy warnings only, none that block (two seen, in pair.rs and beast.rs, which this change did not touch; the rest not read); cargo test --workspace --no-fail-fast, 203 binaries, 0 failed.
+- Half-done in `docs/world/engine-wip/`: many-lives spikes A/B (patches, unfinished), designs + critique (hybrid B favoured).
+- Next small steps, one at a time: (1) atlas::of(ArenaId)+--underfall+camcheck; (2) still_for (world-only, unhashed);
+  (3) species ids past 32; (4) finish the many-lives spike, note 0039; (5) floors.
+- Budgets for other seats: see this file's history (2026-12-06): 432 B snapshot spare; Monster 216 B / 15-35 us;
+  Critter 60 B / 1-1.5 us; one hunt, one pack, 2 monsters, 32 critters (species ids: 14-16 now, max 32).
+
+## Needs from other seats
+- none
