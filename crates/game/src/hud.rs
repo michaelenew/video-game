@@ -1372,7 +1372,7 @@ pub fn update(
 
     // The creature, if there is one.
     if let Ok(mut visible) = quarry_row.single_mut() {
-        *visible = if sim.cur.hunting() {
+        *visible = if sim.cur.creatures_here() {
             Visibility::Inherited
         } else {
             Visibility::Hidden

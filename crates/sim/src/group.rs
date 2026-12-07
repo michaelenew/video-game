@@ -56,10 +56,10 @@ fn fighters(w: &World) -> impl Iterator<Item = usize> + '_ {
 /// hunts, for two places with no map in common, and for more fighters than
 /// slots.
 pub fn merge(a: &World, b: &World) -> Result<Merged, Refused> {
-    if a.hunting() && b.hunting() {
+    if a.creatures_here() && b.creatures_here() {
         return Err(Refused::BothHunting);
     }
-    let swapped = b.hunting();
+    let swapped = b.creatures_here();
     let (base, other) = if swapped { (b, a) } else { (a, b) };
     // Into the base's coordinates: on the valley's map, the difference of
     // the two frames' origins; in one arena, none.
