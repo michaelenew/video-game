@@ -5,7 +5,7 @@
 //! metres up, the trees on its rim for shrubs and the fall's spray for a
 //! pile of boulders. Every one of those is the same mistake: nothing in the
 //! picture has a size the eye knows. This module puts three things there
-//! and takes one thing out:
+//! and lays one thing on the ground:
 //!
 //! - **Mist** that is mist: soft, translucent cards that fade to nothing at
 //!   their rims, instead of the opaque puffs `forms::skyfall` used to draw
@@ -17,11 +17,9 @@
 //!   drifting in the rent against the sky at 150 to 300 m: a bird is a size
 //!   everybody knows. They run on the simulation's frame, so a rollback puts
 //!   them back where they were rather than popping.
-//! - **A herd of waders**, 3 to 4 m tall, on the lake's shore 300 m from the
-//!   Lip. **A STAND-IN**: the creature lead places the real Lakestilts
-//!   (`docs/world/creatures`); these are renderer-only, not in the
-//!   simulation, and **to be deleted** the day the real herd lands -- delete
-//!   [`standin_waders`], its call in [`spawn`], and nothing else.
+//! - **The herd's sign** (`sim::underfall::signs`): prints, feathers and
+//!   a pale patch on the shore, each one flat quad on the ground, all one
+//!   mesh. The herd itself is the simulation's; this is only what it left.
 //!
 //! Every colour is `look::Palette`'s.
 
@@ -230,7 +228,7 @@ fn bird_mesh() -> Mesh {
 }
 
 /// **What hangs from the lid's strip over the Lip**: the birds in the rent
-/// and the stand-in herd on the shore. `centre` is where the box these hang
+/// and the herd's sign on the shore. `centre` is where the box these hang
 /// from has its middle, as for `lightwell::spawn`.
 pub fn spawn(
     commands: &mut Commands,
@@ -274,7 +272,7 @@ pub fn spawn(
             ));
         }
     }
-    standin_waders(commands, meshes, white, parent, centre, palette);
+    signs(commands, meshes, white, parent, centre, palette);
 }
 
 /// **Each frame**: the birds circle and beat their wings, on the
@@ -298,72 +296,31 @@ pub fn update(sim: Res<crate::Sim>, mut birds: Query<(&Bird, &mut Transform)>) {
         // glides between them.
         let flap = (seconds * 11.0 + b.phase * 3.0).sin();
         let glide = (seconds * 0.7 + b.phase).sin() > 0.35;
-        t.scale = Vec3::new(1.0, if glide { 0.55 } else { 0.15 + 0.85 * flap }, 1.0);
+        t.scale = Vec3::new(
+            1.0,
+            if glide {
+                0.55
+            } else {
+                0.15 + 0.85 * (flap * 0.5 + 0.5)
+            },
+            1.0,
+        );
     }
 }
 
-// ---------------------------------------------------------------------------
-// STAND-IN: delete everything below this line, and the call to
-// `standin_waders` in `spawn`, when the real Lakestilts herd is placed.
-// ---------------------------------------------------------------------------
+/// How far over the ground a sign lies: enough that a quad at three hundred
+/// metres does not fight the land for the depth buffer, little enough that
+/// nothing slides under it.
+const LIFT: f32 = 0.14;
 
-/// Where the stand-in herd wades, in map metres `(x, z)`, on the lake's
-/// shallows 365 to 385 m from the Lip's spawn (nearer is under the Lip's own
-/// edge from every camera that draws the fighter; see the report), and how tall each stands
-/// (3 to 4 m).
-const STAND_IN: [(f32, f32, f32, f32); 8] = [
-    (-70.0, 384.0, 3.6, 0.4),
-    (-56.0, 390.0, 3.2, 1.3),
-    (-42.0, 381.0, 3.9, 2.4),
-    (-26.0, 392.0, 3.4, 3.1),
-    (40.0, 388.0, 3.7, 4.0),
-    (54.0, 380.0, 3.3, 5.1),
-    (68.0, 391.0, 3.8, 5.7),
-    (82.0, 384.0, 3.5, 0.9),
-];
-
-/// One stand-in wader, a metre-scaled heron: legs, body, neck, head and
-/// bill. `feeding` has its bill to the water. About 3.5 m at scale one.
-fn wader(palette: &Palette, feeding: bool) -> Mesh {
-    let (body, legs, bill) = (palette.wader(0), palette.wader(1), palette.wader(2));
-    let mut kit = Kit::new();
-    for side in [-1.0f32, 1.0] {
-        let x = side * 0.16;
-        let foot = Vec3::new(x, 0.0, 0.1);
-        let knee = Vec3::new(x, 1.15, -0.05);
-        let hip = Vec3::new(x, 1.95, 0.0);
-        kit.tube(foot, knee, 0.07, 0.06, 5, legs, Some(legs));
-        kit.tube(knee, hip, 0.08, 0.1, 5, legs, Some(legs));
-    }
-    // The body: long, low and deep at the front.
-    kit.tube(
-        Vec3::new(0.0, 2.05, -0.9),
-        Vec3::new(0.0, 2.2, 0.55),
-        0.14,
-        0.42,
-        8,
-        body,
-        Some(body),
-    );
-    let shoulder = Vec3::new(0.0, 2.3, 0.6);
-    let (mid, head) = if feeding {
-        (Vec3::new(0.0, 2.0, 1.2), Vec3::new(0.0, 1.05, 1.7))
-    } else {
-        (Vec3::new(0.0, 3.0, 0.95), Vec3::new(0.0, 3.4, 0.8))
-    };
-    kit.tube(shoulder, mid, 0.17, 0.12, 6, body, Some(body));
-    kit.tube(mid, head, 0.12, 0.1, 6, body, Some(body));
-    let ahead = (head - mid).normalize_or(Vec3::Z);
-    let forward = Vec3::new(0.0, 0.0, 1.0);
-    let dir = if feeding { ahead } else { forward };
-    kit.tube(head, head + dir * 0.75, 0.07, 0.012, 5, bill, Some(bill));
-    kit.build()
-}
-
-/// **The stand-in herd**: eight waders on the shallows, drawn as
-/// ordinary opaque forms (they are animals, so they have an outline like
-/// everything standing). Renderer-only.
-fn standin_waders(
+/// **The herd's sign laid on the shore**: every entry of
+/// `sim::underfall::signs::SIGNS` as one flat quad at its place, its corners
+/// each on the land under them (so on a slope it lies down with the ground),
+/// turned `yaw`, `size` centimetres across. A print is a trapezoid, broad at
+/// the toes, so that it points the way it walked; a feather is a long thin
+/// leaf; a patch is square. One mesh, one entity, drawn when the lid over
+/// the Lip is. Underfall only: the table belongs to its map.
+fn signs(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     white: &Handle<Paint>,
@@ -371,34 +328,46 @@ fn standin_waders(
     centre: Vec3,
     palette: &Palette,
 ) {
-    use sim::underfall::layout::land;
-    let land = land();
-    let upright = meshes.add(wader(palette, false));
-    let feeding = meshes.add(wader(palette, true));
-    for (i, (x, z, tall, turn)) in STAND_IN.into_iter().enumerate() {
-        let s = land.sample(sim::Fx::from_int(x as i32), sim::Fx::from_int(z as i32));
-        let ground = s.height.to_f32_for_render();
-        let surface = s
-            .water
-            .map_or(ground, |w| w.to_f32_for_render().max(ground));
-        // Their feet are on the bed, knee-deep in the water.
-        let at = Vec3::new(x, ground.min(surface), z) - centre;
-        let k = tall / 3.5;
-        commands.spawn((
-            Mesh3d(if i % 3 == 2 {
-                feeding.clone()
-            } else {
-                upright.clone()
-            }),
-            MeshMaterial3d(white.clone()),
-            Transform {
-                translation: at,
-                rotation: Quat::from_rotation_y(turn),
-                scale: Vec3::splat(k),
-            },
-            bevy::pbr::NotShadowCaster,
-            ChildOf(parent),
-            Name::new("a stand-in wader"),
-        ));
+    use sim::underfall::signs::{Kind, SIGNS};
+    let land = sim::underfall::layout::land();
+    let metres = |m: f32| sim::Fx::from_raw((m * 65536.0) as i32);
+    let mut kit = Kit::new();
+    for sign in SIGNS.iter() {
+        let (x, z) = (sign.x as f32 / 100.0, sign.z as f32 / 100.0);
+        let size = sign.size as f32 / 100.0;
+        // 0 along +x, a quarter turn to +z.
+        let t = sign.yaw as f32 / 65536.0 * std::f32::consts::TAU;
+        let along = Vec3::new(t.cos(), 0.0, t.sin());
+        let across = Vec3::new(-t.sin(), 0.0, t.cos());
+        // (length, width at the back, width at the front), in sizes.
+        let (long, back, front) = match sign.kind {
+            Kind::Print => (1.1, 0.55, 1.0),
+            Kind::Feather => (1.0, 0.2, 0.2),
+            Kind::Patch => (1.0, 1.0, 1.0),
+        };
+        let corner = |f: f32, side: f32, wide: f32| {
+            let flat = Vec3::new(x, 0.0, z) + (along * f + across * side * wide) * size * 0.5;
+            let s = land.sample(metres(flat.x), metres(flat.z));
+            let ground = s.height.to_f32_for_render();
+            let surface = s
+                .water
+                .map_or(ground, |w| w.to_f32_for_render().max(ground));
+            Vec3::new(flat.x, surface + LIFT, flat.z) - centre
+        };
+        let quad = [
+            corner(-long, -1.0, back),
+            corner(-long, 1.0, back),
+            corner(long, 1.0, front),
+            corner(long, -1.0, front),
+        ];
+        kit.poly(&quad, Vec3::Y, palette.sign(sign.kind));
     }
+    commands.spawn((
+        Mesh3d(meshes.add(kit.build())),
+        MeshMaterial3d(white.clone()),
+        Transform::default(),
+        bevy::pbr::NotShadowCaster,
+        ChildOf(parent),
+        Name::new("the herd's sign"),
+    ));
 }
