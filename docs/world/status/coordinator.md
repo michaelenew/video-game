@@ -81,3 +81,24 @@ in that case has grown. No new per-step cost is accepted until this is known.
 
 Active lead: engine (next step: the finding above, then `atlas::of` +
 `--underfall` + camcheck). Everyone else parked.
+
+## 2026-12-07 04:00 — engine's second offer merged (ed0f9e8)
+
+`atlas::of(ArenaId)`, the stub `sim::underfall` (`--underfall`, `?underfall`),
+`docs/world/budgets/frame.md`. Format, lint clean; full suite and
+`versus-check.sh` green **except the step-time test**.
+
+**The step-time test is a real margin, not noise.** On the coordinator's
+machine (Xeon 2.10 GHz, 4 cores) it fails about one run in three *alone, in
+release, best of its repeats*: 391-397 us against 347 us, ShadowReaver "in a
+chase far from home" or "in the valley's cliffs". The engine lead's machine
+passes 10/10 at 185-250 us. So the existing valley chase has 1.4-1.8x headroom
+on a good core and none on a slow one. Consequences:
+
+- `versus-check.sh` cannot be the merge gate while it contains a test that
+  fails on the integrator's machine by the luck of the core.
+- Many lives must come in at no net cost per step, and the chase case wants
+  cutting before anything is added to it.
+
+Engine lead's next step: profile that case, cut it, and make the gate honest
+(not looser). Everyone else parked.
