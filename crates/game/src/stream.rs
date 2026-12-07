@@ -1220,10 +1220,11 @@ impl BoxKit<'_, '_, '_, '_> {
             near || !lod,
         );
         // **The light through the lid's rent** hangs from the piece of the
-        // lid over the Lip, so it is drawn when that is.
-        if crate::forms::form_of(look.id, s, hangs)
-            == crate::forms::Form::Lid(crate::forms::Piece::Strip)
-        {
+        // lid over the Lip, so it is drawn when that is -- and with it the
+        // birds in the rent and the stand-in herd on the shore, the things
+        // of a size the eye knows (`crate::scale`).
+        let form = crate::forms::form_of(look.id, s, hangs);
+        if form == crate::forms::Form::Lid(crate::forms::Piece::Strip) {
             let centre = (v3(s.min) + v3(s.max)) * 0.5;
             crate::lightwell::spawn(
                 self.commands,
@@ -1231,6 +1232,29 @@ impl BoxKit<'_, '_, '_, '_> {
                 self.materials,
                 e,
                 centre,
+                &look.palette,
+            );
+            crate::scale::spawn(
+                self.commands,
+                self.meshes,
+                self.materials,
+                self.white,
+                e,
+                centre,
+                &look.palette,
+            );
+        }
+        // **A fall's mist** is a veil of its own, blended, so that it has no
+        // outline and the water shows through it.
+        if form == crate::forms::Form::Skyfall {
+            let (lo, hi) = (v3(s.min), v3(s.max));
+            crate::scale::mist(
+                self.commands,
+                self.meshes,
+                self.materials,
+                e,
+                hi - lo,
+                crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
                 &look.palette,
             );
         }
@@ -1249,7 +1273,11 @@ fn index_boxes(st: &mut Stream, atlas: &Atlas) {
         .map(|(i, s)| {
             let (lo, hi) = (v3(s.min), v3(s.max));
             let wide = (hi.x - lo.x).max(hi.z - lo.z) > side;
-            if atlas.hidden[i] || crate::land::is_tree(s) || wide {
+            // A fall keeps the veil of mist hung from its own box, which a
+            // merged block would leave behind.
+            let falling = s.material == sim::arena::Material::Water
+                && (hi.y - lo.y) > (hi.x - lo.x).max(hi.z - lo.z);
+            if atlas.hidden[i] || crate::land::is_tree(s) || wide || falling {
                 return None;
             }
             let m = (lo + hi) * 0.5;

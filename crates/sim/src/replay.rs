@@ -88,7 +88,14 @@ impl Start {
     /// some other way (the Pair with a third creature) comes out as the
     /// nearest start, which is what the tape's start checksum is for.
     pub fn of(w: &World) -> Start {
-        let hunt = w.hunted().into_iter().flatten().next();
+        // The Underfall's herd is the place's own (`underfall::stock`), not a
+        // hunt it was started with.
+        let hunt = w
+            .hunted()
+            .into_iter()
+            .flatten()
+            .next()
+            .filter(|_| !crate::underfall::is(w.arena));
         let own = match hunt {
             Some(s) => arena::for_species(s).id,
             None => ArenaId::PROVING_GROUND,

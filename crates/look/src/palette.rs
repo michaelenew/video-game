@@ -679,16 +679,22 @@ impl Palette {
     /// faces the normal that takes the key light, because bounce off the
     /// meadow is what this stands for.
     pub fn rent_bounce(&self, k: f32) -> [f32; 3] {
+        // Bounce is a thing of the open edge: it falls off with the cube of
+        // how near the rent or the Lip's face is, so what is deep in under
+        // the lid is rock and root in shadow -- cool, dark, and not turf.
+        //
+        // **Not darker than the renderer can show.** An albedo under a few
+        // hundredths is lost beside the ambient's own reflection, which is
+        // the arena's green; it came out as turf (docs/world/lip/built/r3_*).
+        // So the shadow here is a slate with some earth in it, dark but
+        // above that floor.
         let k = k.clamp(0.0, 1.0);
-        let earth = Lch::of(tint::mix(self.overhang(), self.soil(), 0.7));
-        let lifted = Lch {
-            l: 0.05 + 0.1 * k,
-            c: earth.c * (0.8 + 0.4 * k),
-            ..earth
-        }
-        .rgb();
-        let warm = tint::mix(self.lit_water(), self.soil(), 0.5);
-        tint::mix(lifted, warm, 0.55 * k).map(|v| v.clamp(0.0, 1.0))
+        let edge = k * k * k;
+        let shadow = tint::mix([0.20, 0.22, 0.27], self.soil().map(|v| v * 0.5), 0.2);
+        // What the lit basin throws up is the warm of sunlit sand and earth,
+        // not of the water or the grass (which came out green).
+        let warm = tint::mix([0.78, 0.58, 0.40], self.soil(), 0.3);
+        tint::mix(shadow, warm, 0.6 * edge).map(|v| v.clamp(0.0, 1.0))
     }
 
     /// **Haze**: a colour taken `amount` of the way to the sky's horizon
@@ -728,6 +734,26 @@ impl Palette {
             ..s
         }
         .rgb()
+    }
+
+    /// **A bird against the sky**, seen from far below: a dark slate, cool,
+    /// a little paler for being far (`haze`, 0..1, toward `horizon`). Never
+    /// above 1.
+    pub fn bird(&self, horizon: [f32; 3], haze: f32) -> [f32; 3] {
+        let slate = tint::mix(self.overhang(), [0.16, 0.2, 0.3], 0.6);
+        tint::mix(slate, horizon, haze.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A wader** (a heron-like animal of the shallows): its body, its legs
+    /// and its bill, `part` 0, 1, 2. Pale grey-blue feathers on dark legs and
+    /// an ochre bill, which is what makes a bird of a pole. Never above 1.
+    pub fn wader(&self, part: usize) -> [f32; 3] {
+        let c = match part {
+            0 => tint::mix(self.foam(), self.of(Material::Rock), 0.45),
+            1 => tint::mix(self.soil(), [0.18, 0.15, 0.14], 0.55),
+            _ => [0.82, 0.62, 0.30],
+        };
+        c.map(|v| v.clamp(0.0, 1.0))
     }
 
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.

@@ -2023,6 +2023,11 @@ impl World {
                     p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
                 }
             }
+            // **The Underfall's herd lives on its lake's rim**, wherever the
+            // world was built from (`crate::underfall::stock`).
+            if crate::underfall::is(w.arena) {
+                crate::underfall::stock(&mut w);
+            }
         }
         w
     }
@@ -3505,6 +3510,17 @@ impl World {
                     // A range beaten rests a while before it is back.
                     if let Some(k) = range {
                         self.valley.rested[k] = self.frame.max(1);
+                    }
+                } else if crate::underfall::is(self.arena) {
+                    // **Down on the Underfall** (a fall off the Lip, a kick
+                    // in the shallows): its herd is not a hunt you lost, it
+                    // lives there, and there is no outside to wake in. Stand
+                    // back up on the cairn as a reach does; the herd stays.
+                    if let Some(place) = crate::valley::place(self.arena) {
+                        let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
+                        for i in 0..seats {
+                            self.stand_back(i, place);
+                        }
                     }
                 } else if range.is_some() || den != self.arena {
                     // **Lost on a range**, or far from the room it began in:

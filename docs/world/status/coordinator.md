@@ -206,3 +206,29 @@ on the software renderer.
 Look's third pass: scale only (true start camera with the fighter solid and
 the rent's edge in frame; things of known size at range — the herd, birds;
 spray as mist).
+
+## 2026-12-07 19:45 — the herd on the Underfall's shore merged (claude/world-creatures @ 587215cc)
+
+Ten Lakestilts in the shallows, seen from the Lip, met at the foot of the
+way; a sign table (prints, feathers) that nothing draws yet. All checks green
+here (217 binaries, versus-check PASS). **Cost: ~35 us a step for ten, 10 %
+of the budget**, 59 % of it uncached land-height lookups — not complete under
+§7f until the engine's fix lands.
+
+Creature lead parked. Active: Look (scale, the true first frame), engine
+(the land-height lookup; then resident pack is not a hunt).
+Look lead owes: drawing the sign table (one flat quad a sign).
+
+## 2026-12-07 21:00 — the scale pass merged (claude/world-picture @ 09941cb), NOT passed
+
+Start camera toward the falls, haze for depth, spray as mist, birds, a
+stand-in herd. All checks green here. Cold read: "a huge floating landmass"
+(the first unprompted "land") but height guessed 40 m against 100+.
+Coordinator's read: the rim trees (40-90 m, shaped like ordinary trees) and
+the giant roots set the scale wrong; a canopy of many small trees and fine
+roots is the scale cue. The Lip's own turf hides the lake at a level camera.
+
+Next: Look — right-size the growth, the stand-in herd out (the real one is on
+the line), draw the sign table. Underfall (third seat when engine offers) —
+spawn at the Lip's edge so a level camera sees the lake; the rent's light
+onto the lake.
