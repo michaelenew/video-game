@@ -4,7 +4,7 @@
 
 | Id | Species | Kind | Page |
 | --- | --- | --- | --- |
-| 14 (was 64) | Lakestilt (adult) | wader family; pack critter kind in Phase 1 | lakestilts.md |
-| 15 (was 65) | Lakestilt (young) | wader family; pack critter kind in Phase 1 | lakestilts.md |
+| 14 (was 64) | Lakestilts (one species, a pack; adult and young are its two kinds) | wader family; pack critter kinds | lakestilts.md |
+| 15 (was 65) | free: the young is a kind of 14, not a species | | |
 | 16 (was 66) | Brackenmaw | low-hunter family; full monster | brackenmaw.md |
 | 67 | Strider | frame-function walker (reserved; may need no species entry) | strider (in draft) |
