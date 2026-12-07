@@ -2,12 +2,17 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
-- **Now (one step, a developer on it; the last still-frame step):** the coordinator merged 1dd872f ("r4_alt reads far bigger than r3 did; the small trees worked"). It is closing the still-frame loop: scale is to be earned in motion and by the Strider. The step:
-  - The stems visibly run up into the lid: less haze on them, flared heads, relief and strata.
-  - The far wall less washed.
-  - The canopy green, reading as trees.
-  - The zebra on the right face calmed.
-  - One reader, with its words and its height guess. No gate: offer regardless.
+- **Offered (2026-12-07), the last still-frame step:** `look/r2-stems` 026a8ab, merged here. The coordinator closes the still-frame loop with this one.
+  - The stems are drawn by `forms::stem`: beds, fluting, ribs, and a flared head that runs 16 m into the lid. Underfall Rock rounds only.
+  - `FAR_FOG_BEGIN` 0.18 -> 0.4. The stems, a kilometre off in shade, had been greyed out, and the far wall is less washed.
+  - The canopy is greener (`rim_leaf`, `GROWTH_HAZE`), and the strata are calmer (1.8-4.2 m).
+
+  Shots: [first](../lip/built/r5_first.png), [alt](../lip/built/r5_alt.png). Cost about 248 -> 228 ms (lavapipe, within noise); GPU mesh 81.9 -> 80.6 MB. All checks pass; the reviewer found no must-fix.
+
+  **One reader (no gate):**
+  - Height: "roughly 90 m (plausible range 60-120 m)". The truth is about 100 m over the eye; every earlier reader said 30-40.
+  - The trees read as "green shrubs and small trees"; the stems as "grey-brown mushroom-shaped pillars".
+  - First want: "walk the meadow toward the waterfall and check what lies past the pool and the pillars". Then the green band (the spawn is moving).
 
   **Next (not started, the coordinator will send it):** the Lakestilt's drawn body and how it moves.
 - **Offered, NOT passed (2026-12-07), fourth pass, growth right-sized:** `look/r2-growth` (86d47cd, 8960b4f), merged here. The changes:
