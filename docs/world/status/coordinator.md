@@ -102,3 +102,17 @@ on a good core and none on a slow one. Consequences:
 
 Engine lead's next step: profile that case, cut it, and make the gate honest
 (not looser). Everyone else parked.
+
+## 2026-12-07 05:00 — engine's third offer merged (b8fb7df); engine parked
+
+The land's square root in u64 where it fits (chase 204 -> 190 us, checksums
+identical) and decision 0004 (time the step on thread CPU time; timing on its
+own line in versus-check). Full suite green (214 binaries). versus-check
+failed here on the timing test alone (370 us, "the spire's foot") — which is
+what 0004 is about. **0004 is with the owner**; coordinator's lean is A + D.
+Until it is made, a versus-check failure that is *only*
+`a_frame_of_simulation_fits_its_budget` on the coordinator's machine is
+rerun, not sent back.
+
+Active lead: creatures (Lakestilts stage 2 on id 14). Engine's next step when
+woken: 0004 A + D if the owner agrees, then `still_for`, then the land lookup.
