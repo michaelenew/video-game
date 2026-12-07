@@ -116,3 +116,21 @@ rerun, not sent back.
 
 Active lead: creatures (Lakestilts stage 2 on id 14). Engine's next step when
 woken: 0004 A + D if the owner agrees, then `still_for`, then the land lookup.
+
+## 2026-12-07 06:50 — the Lip merged (claude/world-underfall @ 6647dde)
+
+`--underfall` now loads the Lip (balcony layout, decision 0005): 120 m over
+the lake, twelve ledges down, a chimney up. Format, lint clean, full suite
+green; versus-check failed on the timing test alone (406 us, a valley chase:
+decision 0004, still with the owner). Coordinator looked at
+`docs/world/lip/built/first_frame_real.png`: walkable grey-box, and it shows
+what is missing — no shelf overhead, no falls, no shade, bare slabs, and the
+old valley's HUD lines ("morph", "0 beaten").
+
+**Creature lead is blocked**: its session refused it permission to start a
+worker (04:42). With the owner. Brief ready in its status file.
+
+Active lead: Look (far view from the Lip: shelf, falls, shade drawn at range,
+frame time measured). Underfall and engine parked.
+Engine asks queued: start camera yaw at spawn (SHOT_YAW), 0004 A + D,
+`still_for`, the land lookup.
