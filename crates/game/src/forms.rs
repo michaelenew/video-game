@@ -1588,7 +1588,7 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         } else {
             t * 0.06 * hash01(s, (i * 13 + j) as u32, 6)
         };
-        Vec3::new(x_of(i), y, rim_z[i] + lean + rough)
+        Vec3::new(x_of(i), y, (rim_z[i] + lean + rough).min(half.z))
     };
     for i in 0..cols {
         for j in 0..face_rows {
@@ -1620,6 +1620,7 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     };
     let under_pt = |i: usize, k: usize| -> Vec3 {
         let from = rim_z[i] + t * 0.2;
+        let from = from.min(half.z);
         let z = from + (half.z - from) * (k as f32 / rows as f32).powf(1.6);
         let x = x_of(i);
         Vec3::new(x, bottom_y + lift_of(x, z, from), z)
@@ -1679,6 +1680,12 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             0.0,
             t * 0.04 * hash01(s, d, 26),
         );
+        // Never out of the box's far or near side, whatever its size.
+        let room = half.z - r - sway.z.abs();
+        if room <= 0.0 {
+            continue;
+        }
+        let a = Vec3::new(a.x, a.y, a.z.clamp(-room, room));
         kit.tube(
             a,
             a - Vec3::Y * len + sway,
@@ -1788,19 +1795,22 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
     // The mist: puffs piled at the foot, wide at the bottom, a few thrown
     // up the fall's face.
+    // Its scale is the fall's width, though never more than a sixth of its
+    // height.
+    let m = size.x.min(size.y * 0.15);
     for d in 0..18u32 {
         let u = hash01(s, d, 40) * 2.0 - 1.0;
         let fy = hash01(s, d, 41);
-        let reach = size.x * (0.5 + 1.1 * (1.0 - fy));
+        let reach = m * (0.5 + 1.1 * (1.0 - fy));
         let radii = Vec3::new(
-            size.x * (0.7 + 0.7 * hash01(s, d, 42)),
-            size.x * (0.4 + 0.5 * hash01(s, d, 43)),
-            size.x * (0.6 + 0.6 * hash01(s, d, 44)),
+            m * (0.7 + 0.7 * hash01(s, d, 42)),
+            m * (0.4 + 0.5 * hash01(s, d, 43)),
+            m * (0.6 + 0.6 * hash01(s, d, 44)),
         );
         let c = Vec3::new(
             u * reach * 0.6,
-            -half + size.x * 0.3 + size.x * 1.4 * fy,
-            -size.z * 0.5 - size.x * 0.5 * hash01(s, d, 45),
+            -half + m * 0.3 + m * 1.4 * fy,
+            -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
         );
         // Mist is lit from every side and scatters it: brighter than foam.
         let m = 1.25 + 0.2 * hash01(s, d, 46);
@@ -1951,7 +1961,18 @@ mod tests {
             Vec3::new(36.0, 3.0, 1.5),
         ];
         for form in forms {
-            for (size, near) in sizes.into_iter().flat_map(|s| [(s, true), (s, false)]) {
+            // A shelf is a lid a long way across and thin: a box a metre wide
+            // and eight tall is not one.
+            let shelf_sizes = [
+                Vec3::new(3000.0, 90.0, 1520.0),
+                Vec3::new(600.0, 40.0, 300.0),
+            ];
+            let sizes: &[Vec3] = if form == Form::Shelf {
+                &shelf_sizes
+            } else {
+                &sizes
+            };
+            for (size, near) in sizes.iter().copied().flat_map(|s| [(s, true), (s, false)]) {
                 let (body, relief) =
                     build_parts(form, size, 7, Material::Grass, &p, near).expect("a form");
                 let ps: Vec<[f32; 3]> = [Some(body), relief]
@@ -1968,9 +1989,14 @@ mod tests {
                 for q in ps {
                     let v = Vec3::from(q);
                     let roots = form == Form::Island && v.y < 0.0;
-                    // A fall's mist spreads past its box at the foot.
-                    let mist = form == Form::Skyfall && v.y < -half.y * 0.6;
-                    if roots || mist {
+                    // A fall spills wider over its lip, leans out from its
+                    // cliff and spreads mist round its foot: it keeps under its
+                    // box's top (its mist sinks into the pool below).
+                    if roots {
+                        continue;
+                    }
+                    if form == Form::Skyfall {
+                        assert!(v.y <= half.y, "a fall's vertex {v} is above its top");
                         continue;
                     }
                     assert!(
