@@ -65,6 +65,7 @@ mod picker;
 mod platform;
 mod pretty;
 mod profile;
+mod scale;
 mod scrape;
 mod settings;
 mod shapes;
@@ -406,6 +407,7 @@ fn main() {
                     stream::stream,
                     valley::update,
                     falls::update,
+                    scale::update,
                     sky::follow,
                     sound::play,
                     sound::setup,
@@ -2089,15 +2091,32 @@ struct Look {
     grabbed: bool,
 }
 
+/// **Where `--underfall` starts looking**: along the Lip's facing, `+z`, out
+/// over the basin to the falls, and level (a hair above the horizon).
+/// The Lip's spawn faces `+z` and the usual start looks toward `+x` and
+/// down at the fighter's feet, which on this map is a wall and a slab of
+/// turf (docs/world/lip/built/r3_before.png). Level is as high as the eye
+/// can look and still leave the fighter drawn: a pitch above the horizon
+/// walks the eye into the head by design (`Zones::first_person`).
+/// Radians; `SHOT_YAW` and `SHOT_PITCH` still win.
+const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2;
+const UNDERFALL_PITCH: f32 = 0.0;
+
 impl Default for Look {
     fn default() -> Self {
+        let underfall = platform::flag("--underfall");
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
-            yaw: env_f32("SHOT_YAW").unwrap_or(0.0),
+            yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
             // Below the horizon, not level, and far enough below it that the
             // eye has ridden out far enough to show your own fighter -- see
-            // `Zones::start_pitch`.
-            pitch: env_f32("SHOT_PITCH").unwrap_or(view::camera::Zones::tuned().start_pitch()),
+            // `Zones::start_pitch`. **`--underfall` starts looking out** over
+            // the basin instead ([`UNDERFALL_PITCH`]).
+            pitch: env_f32("SHOT_PITCH").unwrap_or(if underfall {
+                UNDERFALL_PITCH
+            } else {
+                view::camera::Zones::tuned().start_pitch()
+            }),
             yaw_two: std::f32::consts::PI,
             grabbed: false,
         }
