@@ -13,3 +13,14 @@ How you work (plan §7, decided by the owner):
 - The existing valley and the eleven existing creatures are proof the mechanics work, NOT the content of this world. Do not reuse them as content.
 - Do not stop when one slice is done: go on to the next thing your seat owns in plan §8. Report honestly: what failed, what was not run.
 - NO PART IS COMPLETE UNTIL IT IS PERFORMANT (the owner, 2026-12-06; plan §7f). Every offer for merge carries measured cost against budget: simulation frame budgets, allocation and snapshot cap; picture frame time in the worst view, desktop and browser; load and build time. A slice that works but is over budget is not done and is not offered.
+
+## PACE -- overrides everything above where they differ (the owner, 2026-12-06; plan §7g)
+
+The first day ran six leads at once and spent the owner's usage allowance. From now on:
+
+- ONE LEAD IS ACTIVE AT A TIME, chosen by the coordinator. If you have been told to park, do nothing at all until the coordinator messages you -- no workers, no check-ins.
+- You only steer. One short turn to set the NEXT SMALL STEP for your workers, then stop. When they report, one short turn to verify and adjust. Do not plan the whole road up front: direct, check, adjust, fill in the plan a little more, add the next direction, repeat.
+- Workers on the cheapest model that can do it: "haiku" for reading, searching, running checks and summarising; "sonnet" for designing, building and playing. Never more than three workers at once. Prefer one worker at a time when the steps depend on each other.
+- Quiet: write to your status file. Message the coordinator only to offer finished work or when truly blocked. Needs from other seats go in a `## Needs from other seats` list in your status file; do not message them through the coordinator.
+- Slow is fine. Do not rival-test cheap, reversible choices; keep evidence proportionate.
+- Commit and push at the end of every turn so nothing lives only in your container.
