@@ -62,3 +62,22 @@ with the hand governor, quick eye, `start hunt` and `watch`; then offer.
 **Calls waiting on me (no lead needs waking for them yet):** Funnel (Underfall) vs Whorl
 (Shelf) for where the ride ends -- lean Funnel; the island and funnel picture tests, which
 need the far-view bench.
+
+## Merged into the line, 2026-12-07
+
+- **Rig, play tool** (`claude/world-rig` @ 3c4ab2e): format and lint clean, full suite
+  green but for the step-time test below. Not yet run: a blind tester, real-picture
+  measurements, the browser build.
+- **Engine, species stopgap + versus check** (`claude/world-engine` @ fb2f426): ids
+  14-16 free for the creature lead (ceiling 32 until a wire change);
+  `scripts/versus-check.sh` passes on the merged line (51 tests, 591 s cold).
+
+**Finding for the engine lead:** `sim/tests/budget.rs`
+`a_frame_of_simulation_fits_its_budget` is at its limit on the cloud machines,
+with or without either merge: 349-441 us against 347 us, failing about two runs
+in three ("in a chase far from home", several classes). The budget is meant to
+sit at 5-40x the measured cost, so either these machines are slow or something
+in that case has grown. No new per-step cost is accepted until this is known.
+
+Active lead: engine (next step: the finding above, then `atlas::of` +
+`--underfall` + camcheck). Everyone else parked.
