@@ -2,7 +2,8 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
-- **Now (one step):** the Lip's first frame on `--underfall` carries the far question -- the Shelf overhead on its stems and a skyfall at range, drawn as far silhouettes (renderer only, nothing in sim); before/after picture and frame time. The shade is NOT in this step (its band is an unbuilt patch).
+- **Built (fe3fdbc, under review):** from the Lip on `--underfall`, the Shelf's underside overhead, four stems and the basin to 1.5 km now draw ([before](../lip/built/far_before.png) / [after](../lip/built/far_after.png)); a "far sky" (reach > 1200 m: dome, far plane, wash sky test, stream to 1500 m) gated to the Underfall by a look test. Cost on lavapipe (relative): frame 246 -> 281 ms (+14%), meshes in view 992 -> 1182, GPU mesh 62 -> 74 MB. **Weak:** the fall reads as a thin dark pole; no land past 1.5 km; browser path not looked at.
+- **Was the step:** the Lip's first frame on `--underfall` carries the far question -- the Shelf overhead on its stems and a skyfall at range, drawn as far silhouettes (renderer only, nothing in sim); before/after picture and frame time. The shade is NOT in this step (its band is an unbuilt patch).
 
 Branch `claude/world-picture`. Owns how the world is drawn (`crates/game` renderer, `crates/look`).
 
