@@ -1219,6 +1219,21 @@ impl BoxKit<'_, '_, '_, '_> {
             Under::Parent(self.root),
             near || !lod,
         );
+        // **The light through the lid's rent** hangs from the piece of the
+        // lid over the Lip, so it is drawn when that is.
+        if crate::forms::form_of(look.id, s, hangs)
+            == crate::forms::Form::Lid(crate::forms::Piece::Strip)
+        {
+            let centre = (v3(s.min) + v3(s.max)) * 0.5;
+            crate::lightwell::spawn(
+                self.commands,
+                self.meshes,
+                self.materials,
+                e,
+                centre,
+                &look.palette,
+            );
+        }
         Some((e, lod.then_some(near)))
     }
 }
