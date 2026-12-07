@@ -332,3 +332,129 @@ fn a_death_on_the_underfall_stands_you_back_up_there() {
     assert!(stood, "never stood back up");
     assert!(w.pack.is_some(), "the herd went with the death");
 }
+
+// ---------------------------------------------------------------------------
+// A resident herd is not a hunt (`World::resident`, `World::creatures_here`)
+// ---------------------------------------------------------------------------
+
+/// The herd is a creature here and not a hunt: the place is peaceful to the
+/// fighters, and the herd is still there to be struck.
+#[test]
+fn the_herd_is_creatures_here_and_not_a_hunt() {
+    let w = underfall();
+    assert!(w.pack.is_some() && w.monsters.iter().all(Option::is_none));
+    assert!(w.creatures_here());
+    assert!(w.resident());
+    assert!(!w.hunting(), "a resident herd is not a hunt");
+    assert!(
+        w.peaceful(),
+        "the Underfall is a reach while the herd lives"
+    );
+    assert!(!w.pvp(), "fighters do not hurt each other there");
+    // Still true a while in, with nobody near it.
+    let mut w = w;
+    for _ in 0..120 {
+        w.advance(idle());
+    }
+    assert!(w.resident() && !w.hunting() && w.pack.is_some());
+}
+
+/// Fast travel is not refused for the herd's being there: a cairn asked for is
+/// the seat's checkpoint, as in a reach; in a real hunt it is refused.
+#[test]
+fn travel_works_on_the_underfall_and_not_in_a_hunt() {
+    let k = 0u8;
+    let box_ = sim::valley::cairns()[k as usize] as u16;
+    let go = Input {
+        travel: sim::input::Travel::cairn(k),
+        ..Input::new(0)
+    };
+    let mut w = underfall();
+    w.advance([go, Input::new(0)]);
+    assert_eq!(
+        w.valley.cairn[0],
+        box_ + 1,
+        "the Underfall refused the cairn"
+    );
+    assert!(w.players[0].health > 0 && w.pack.is_some());
+
+    let mut hunt = World::hunt_of([Class::Champion; 2], sim::species::SpeciesId::LAKESTILTS);
+    assert!(hunt.hunting() && !hunt.resident());
+    hunt.valley.on = true;
+    let before = hunt.valley.cairn[0];
+    hunt.advance([go, Input::new(0)]);
+    assert_eq!(hunt.valley.cairn[0], before, "a hunt let somebody travel");
+}
+
+/// A hurt fighter is stood back up and healed nowhere here, but the herd can
+/// be hurt: a blow lands on a wader and takes its health.
+#[test]
+fn the_herd_can_still_be_hurt() {
+    let mut w = underfall();
+    let (idx, c) = w
+        .critters
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.present() && c.alive())
+        .map(|(i, c)| (i, *c))
+        .expect("a live wader");
+    let full = c.health;
+    // Stand a Champion beside the wader, facing it, and swing until it is hurt.
+    let at = c.pos;
+    let mut hurt = false;
+    for slot in 0..4 {
+        let mut w2 = w.clone();
+        w2.players[0].pos = V3::new(at.x.sub(Fx::from_int(2)), at.y, at.z);
+        w2.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+        for f in 0..180 {
+            let mut i = Input::new(0);
+            i.bits = if f % 30 == 0 { 1 << slot } else { 0 };
+            w2.advance([i, Input::new(0)]);
+            if w2.critters.iter().any(|c| c.present() && c.health < full)
+                || w2
+                    .critters
+                    .iter()
+                    .filter(|c| c.present() && c.alive())
+                    .count()
+                    < 10
+            {
+                hurt = true;
+                break;
+            }
+        }
+        if hurt {
+            break;
+        }
+    }
+    let _ = (&mut w, idx);
+    assert!(hurt, "nothing a Champion did hurt the herd");
+}
+
+/// Killing every wader credits no hunt, and nothing ends: no round over.
+#[test]
+fn killing_the_herd_credits_no_hunt() {
+    let mut w = underfall();
+    for c in w.critters.iter_mut() {
+        c.health = 0;
+    }
+    for _ in 0..600 {
+        w.advance(idle());
+        assert_eq!(w.hunt_won(), None, "the herd's death was a hunt won");
+        assert!(!w.hunting());
+        assert!(
+            matches!(w.phase, sim::state::Phase::Fighting),
+            "the round ended on the Underfall"
+        );
+        assert!(underfall::is(w.arena), "left the Underfall");
+    }
+}
+
+/// An ordinary hunt of the same pack, in an ordinary room, is a hunt.
+#[test]
+fn a_hunt_of_the_same_pack_elsewhere_is_still_a_hunt() {
+    let w = World::hunt_of([Class::Champion; 2], sim::species::SpeciesId::LAKESTILTS);
+    assert!(w.pack.is_some() || w.monsters.iter().any(Option::is_some));
+    assert!(w.creatures_here());
+    assert!(!w.resident());
+    assert!(w.hunting());
+}

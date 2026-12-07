@@ -8140,7 +8140,7 @@ fn tick_sim(
             let two = match sim.dummy {
                 // Not in a hunt: the bot fights a fighter, and in a hunt
                 // player two is out of it (see `seated`).
-                Dummy::Bot(level) if !sim.cur.hunting() => spar(
+                Dummy::Bot(level) if !sim.cur.creatures_here() => spar(
                     &mut sparring,
                     level,
                     &sim.cur,

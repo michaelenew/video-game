@@ -2,7 +2,7 @@
 
 **Asked:** the engine lead (2026-12-07), after `sim/tests/budget.rs` `a_frame_of_simulation_fits_its_budget` failed
 about 1 run in 3 alone on a 2.10 GHz Xeon (4 cores): 391-397 µs against 347 µs (`FRAME_NS/48`), worst "in a chase far
-from home" and "in the valley's cliffs". **For the owner.** Nothing here is implemented; `budget.rs` is unchanged.
+from home" and "in the valley's cliffs". **For the owner.** **Status: decided -- A + D, by the coordinator for the owner, 2026-12-07; B in reserve.**
 
 ## What the gate is measuring
 

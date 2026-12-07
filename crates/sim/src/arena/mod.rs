@@ -1393,13 +1393,14 @@ fn resolve_among(
 
         // On land, ground too steep to walk up is a wall: the step that
         // would climb it is taken back, or slid along.
+        let mut known = Known::NOTHING;
         if ground.on_land(pos.x, pos.z) {
-            wall |= too_steep_to_climb(ground, &mut pos, &mut vel);
+            wall |= too_steep_to_climb(ground, &mut pos, &mut vel, &mut known);
         }
 
         // The floor first: its relief under this point ([`relief`]), zero on
         // a flat floor.
-        let floor = ground.relief_at(pos.x, pos.z);
+        let floor = known.floor(ground, pos.x, pos.z);
         if pos.y.raw() <= floor.raw() {
             pos.y = floor;
             if vel.y.raw() < 0 {
@@ -1505,7 +1506,7 @@ fn resolve_among(
         // a mountainside stood on it and never slid.
         let on_it = grounded || (was_grounded && vel.y.raw() <= 0);
         if on_it && ground.on_land(pos.x, pos.z) && pos.y.raw() <= floor.add(SKIN).raw() {
-            if let Some(down) = ground.downhill(pos.x, pos.z) {
+            if let Some(down) = known.downhill(ground, pos.x, pos.z) {
                 let step = t::terrain_slide().mul(crate::DT);
                 pos.x = pos.x.add(down.x.mul(step));
                 pos.z = pos.z.add(down.z.mul(step));
@@ -1537,7 +1538,7 @@ fn resolve_among(
                 // there were hills (the pair's fight changed when this ran
                 // everywhere). Anything further down is a drop, and a drop
                 // is a fall.
-                let floor = ground.relief_at(pos.x, pos.z);
+                let floor = known.floor(ground, pos.x, pos.z);
                 let under = ground_among(ground, pos);
                 let gap = pos.y.sub(under);
                 let run = crate::math::wide_len(V3::new(vel.x, Fx::ZERO, vel.z)).mul(crate::DT);
@@ -1563,6 +1564,41 @@ fn resolve_among(
     }
 }
 
+/// **What a body's resolve already asked of the ground at its point**: the
+/// floor, and which way is down, each with the point it was asked at. The
+/// step onto the land asks both of the arrival, and the rules after it ask
+/// both again of the same point if nothing has moved the body since -- each
+/// being five samples of the land. Kept for as long as the point is the
+/// same, and worked out as it would have been when it is not: a sample is a
+/// function of the point, so the answer is the same either way.
+struct Known {
+    floor: Option<(Fx, Fx, Fx)>,
+    down: Option<(Fx, Fx, Option<V3>)>,
+}
+
+impl Known {
+    const NOTHING: Known = Known {
+        floor: None,
+        down: None,
+    };
+
+    /// [`Terrain::relief_at`] at (x, z).
+    fn floor(&self, ground: &Terrain, x: Fx, z: Fx) -> Fx {
+        match self.floor {
+            Some((kx, kz, h)) if kx == x && kz == z => h,
+            _ => ground.relief_at(x, z),
+        }
+    }
+
+    /// [`Terrain::downhill`] at (x, z).
+    fn downhill(&self, ground: &Terrain, x: Fx, z: Fx) -> Option<V3> {
+        match self.down {
+            Some((kx, kz, d)) if kx == x && kz == z => d,
+            _ => ground.downhill(x, z),
+        }
+    }
+}
+
 /// **Walking up ground too steep to walk up**: a body on the land whose step
 /// this frame (`pos` less `vel` a frame) arrives on ground with no footing --
 /// [`Terrain::downhill`], steeper than `tuning::terrain_steepest` across a
@@ -1579,8 +1615,9 @@ fn resolve_among(
 /// in the land was a cliff to it, which stopped her dead. Now the two rules
 /// are one: where there is footing she walks, wherever her step goes; where
 /// there is none she may cross it and come down it, never go up it.
-fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3) -> bool {
+fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut Known) -> bool {
     let arrived = ground.relief_at(pos.x, pos.z);
+    known.floor = Some((pos.x, pos.z, arrived));
     if pos.y.raw() > arrived.add(SKIN).raw() {
         return false;
     }
@@ -1597,12 +1634,14 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3) -> bool {
     // across a metre, which is how a seam a hand high stopped a fighter
     // dead (2026-10-13) and how one waist high would be walked up.
     let start = ground.relief_at(was.x, was.z);
-    let ledge = |x: Fx, z: Fx| {
+    // `height` is the floor at (x, z), which the arrival already knows.
+    let ledge_over = |x: Fx, z: Fx, height: Fx| {
         let run = crate::math::wide_len(V3::new(x.sub(was.x), Fx::ZERO, z.sub(was.z)));
-        let rise = ground.relief_at(x, z).sub(start);
+        let rise = height.sub(start);
         rise.raw() > t::terrain_steepest().mul(run).add(t::step_over()).raw()
     };
-    if ledge(pos.x, pos.z) {
+    let ledge = |x: Fx, z: Fx| ledge_over(x, z, ground.relief_at(x, z));
+    if ledge_over(pos.x, pos.z, arrived) {
         if !ledge(pos.x, was.z) {
             pos.z = was.z;
             vel.z = Fx::ZERO;
@@ -1619,12 +1658,17 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3) -> bool {
     }
     // How far the step from `was` to (x, z) goes up the ground there, if it
     // has no footing; nothing if it has.
-    let climbs = |x: Fx, z: Fx| -> Option<(V3, Fx)> {
-        let down = ground.downhill(x, z)?;
+    let climbs_down = |x: Fx, z: Fx, down: Option<V3>| -> Option<(V3, Fx)> {
+        let down = down?;
         let up = x.sub(was.x).mul(down.x).add(z.sub(was.z).mul(down.z)).neg();
         (up.raw() > 0).then_some((down, up))
     };
-    let Some((down, up)) = climbs(pos.x, pos.z) else {
+    let climbs = |x: Fx, z: Fx| climbs_down(x, z, ground.downhill(x, z));
+    // Where the step arrived, and what its footing is, is kept for whoever
+    // asks next about this same point (`resolve_among` asks both again).
+    let here = ground.downhill(pos.x, pos.z);
+    known.down = Some((pos.x, pos.z, here));
+    let Some((down, up)) = climbs_down(pos.x, pos.z, here) else {
         return false;
     };
     // Along the slope: the step less its part up it.

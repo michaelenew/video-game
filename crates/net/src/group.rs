@@ -835,7 +835,7 @@ impl<L: Line> Session<L> {
                 leader: self.leader(),
                 at: cm(at),
                 members: members.len() as u8,
-                hunting: self.world.hunting(),
+                hunting: self.world.creatures_here(),
             }
             .encode()
         });
@@ -972,7 +972,7 @@ impl<L: Line> Session<L> {
         }
         if f % SPLIT_EVERY == 0
             && let Some(w) = self.world_at(f)
-            && !w.hunting()
+            && !w.creatures_here()
         {
             let members = self.members_at(&w, f + 1);
             let origin = w.map_origin();
@@ -1062,7 +1062,7 @@ impl<L: Line> Session<L> {
             .map(|k| self.world.players[k].pos.add(origin))
             .collect();
         let near = (MERGE_AT as i64) * (MERGE_AT as i64);
-        let hunting = self.world.hunting();
+        let hunting = self.world.creatures_here();
         let call = self.heard.iter().find(|(id, h)| {
             !members.contains(id)
                 && h.leader != self.me

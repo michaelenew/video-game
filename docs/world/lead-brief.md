@@ -31,3 +31,15 @@ The owner: "We can probably accelerate by 2x." **Two leads may be active at
 a time**, chosen by the coordinator so that neither builds on the other's
 unmerged work. Everything else in PACE stands: leads only steer, workers on
 Sonnet or Haiku, one small step, offer, stop.
+
+## PACE, amended 2026-12-07 (evening): bigger steps, lighter gate
+
+The owner found the day slow and left conservative calls to the coordinator.
+- **A wake delivers a playable slice**, not a tweak: something a tester can
+  walk or fight end to end. Leads still only steer; workers build.
+- **Up to three seats** when their work does not overlap.
+- **The merge gate** is: format, lint, `scripts/versus-check.sh`, and the
+  tests of what changed, on every merge; the full suite once per batch of
+  merges (and by the lead before offering, as now).
+- **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
+  another still picture.

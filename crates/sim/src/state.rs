@@ -2164,7 +2164,7 @@ impl World {
     /// ([`World::park_absent`]) and plays no part in anything.
     pub fn present(&self) -> usize {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
-        let played = if self.hunting() || self.valley.on && self.peaceful() {
+        let played = if self.creatures_here() || self.valley.on && self.peaceful() {
             seats
         } else {
             seats.max(2)
@@ -2803,10 +2803,35 @@ impl World {
         }
     }
 
-    /// Is there anything to hunt? The one condition friendly fire, targets and
-    /// the round's end all read: a creature's presence rather than a flag.
-    pub fn hunting(&self) -> bool {
+    /// **Is a creature here to strike or be struck?** A monster or a pack,
+    /// resident or hunted: what friendly fire, targets, shadows' facing and
+    /// the blows that land on a creature read. Not whether a hunt is on
+    /// ([`World::hunting`]).
+    pub fn creatures_here(&self) -> bool {
         self.monsters.iter().any(Option::is_some) || self.pack.is_some()
+    }
+
+    /// **A pack that lives here and is not a hunt**: the Underfall's herd of
+    /// waders. A pack, no monster, in a place that says its pack is its own.
+    /// Nothing is stored: it is read off the arena. The one place that says
+    /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
+    pub fn resident(&self) -> bool {
+        self.pack.is_some()
+            && self.monsters.iter().all(Option::is_none)
+            && self.place_keeps_a_herd()
+    }
+
+    /// Does the place the world is in keep a herd of its own?
+    fn place_keeps_a_herd(&self) -> bool {
+        crate::underfall::is(self.arena)
+    }
+
+    /// **Is a hunt on?** A creature is here ([`World::creatures_here`]) and it
+    /// is not a resident herd ([`World::resident`]): what the round's end, a
+    /// hunt won, trophies, eggs, the den, the cairn's rest and travel
+    /// ([`World::peaceful`]) and the class pick read.
+    pub fn hunting(&self) -> bool {
+        self.creatures_here() && !self.resident()
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -4615,7 +4640,7 @@ impl World {
             }
         }
 
-        if self.hunting() {
+        if self.creatures_here() {
             self.shields_strike_the_quarry();
             self.trade_with_the_creature();
             self.trade_with_the_pack();
@@ -13751,7 +13776,7 @@ impl World {
             critters: &self.critters,
             arena: &self.terrain(),
         };
-        let facing = aim::shadow_faces(at, owner, reach, !self.hunting(), &scene)
+        let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
             .unwrap_or(self.players[owner].facing);
         shadow::turn_to(&mut self.players[owner], facing);
     }
@@ -13787,7 +13812,7 @@ impl World {
         } else {
             t::shadow_echo_attending()
         };
-        let landed = if self.hunting() {
+        let landed = if self.creatures_here() {
             self.echo_gores_the_creature(owner, &ghost, share, out)
         } else if self.pvp() {
             self.echo_cuts_the_other_fighter(owner, &ghost, share, out)
@@ -13894,7 +13919,7 @@ impl World {
         // The creature, in a hunt. `QUARRY_VICTIM` is the slot the effects
         // already use for "the thing that is not a fighter", and the return
         // cuts it once for the same reason it cuts a fighter once.
-        if self.hunting() {
+        if self.creatures_here() {
             for slot in 0..MAX_MONSTERS {
                 let Some(mut beast) = self.monsters[slot] else {
                     continue;
@@ -14439,7 +14464,7 @@ impl World {
             aim::Targets::none()
                 .terrain()
                 .stones()
-                .quarry(self.hunting()),
+                .quarry(self.creatures_here()),
         );
         let Some(anchor) = found.filter(|c| c.is_an_anchor()) else {
             return;
