@@ -630,6 +630,34 @@ impl Palette {
         tint::mix(pale, self.light, 0.2)
     }
 
+    /// **The Shelf's underside** (`sim::underfall`): land seen from below --
+    /// the place's rock turned to earth and shadowed, a little cold, because
+    /// nothing under it is lit by anything but the basin's bounce.
+    pub fn overhang(&self) -> [f32; 3] {
+        let r = Lch::of(tint::mix(self.of(Material::Rock), self.soil(), 0.45));
+        Lch {
+            l: r.l * 0.82,
+            c: r.c * 0.8,
+            ..r
+        }
+        .rgb()
+    }
+
+    /// **A land's lit rim** (the Shelf's edge): turf and soil with the light
+    /// on them, the one pale line that tells a lid of rock from a ceiling.
+    pub fn lit_rim(&self) -> [f32; 3] {
+        tint::mix(
+            tint::mix(self.of(Material::Grass), self.light, 0.5),
+            [1.0, 1.0, 0.95],
+            0.3,
+        )
+    }
+
+    /// **Mist at the foot of a fall**: foam, with the air's colour in it.
+    pub fn mist(&self) -> [f32; 3] {
+        tint::mix(self.foam(), self.light, 0.35)
+    }
+
     /// **Foam and spray**, where a fall lands: nearly white.
     pub fn foam(&self) -> [f32; 3] {
         tint::mix(self.of(Material::Water), [0.97, 0.98, 1.0], 0.85)
