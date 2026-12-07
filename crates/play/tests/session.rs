@@ -173,3 +173,177 @@ fn a_replayed_log_is_the_same_game() {
     assert_eq!(a.world().state_checksum(), b.world().state_checksum());
     assert_eq!(a.tape().to_text(), b.tape().to_text());
 }
+
+fn shots_dir(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("play-shots-{name}-{}", std::process::id()))
+}
+
+#[test]
+fn every_input_is_a_hands_so_the_tape_audits_clean() {
+    let mut s = Session::new();
+    s.run("start gnawers champion");
+    // Taps, and a look that jumps the whole way round, then an intent, then
+    // more raw: all of it through the seat's governor.
+    for _ in 0..12 {
+        s.run("raw lmb 1");
+        s.run("raw - 1");
+    }
+    s.run("look +170; raw w 20; look -170; raw w+lmb 1; raw w 5");
+    s.run("raw lmb 1; raw lmb 1; raw lmb 1; raw dodge 1; raw w+dodge 1");
+    s.run("wake -windup -new -hit");
+    s.run("do auto 3s");
+    s.run("look 0 -80; raw w 10; look 180 40; raw lmb 1");
+    s.run("do attack near 2s");
+    s.run("raw lmb 1");
+    let tape = s.tape();
+    assert!(tape.len() > 200);
+    let audit = hunt::hand::audit_tape(&tape, 0).expect("the start rebuilds");
+    assert!(audit.clean(), "{}", audit.render());
+    // And the second seat's idle hand is clean too.
+    let other = hunt::hand::audit_tape(&tape, 1).expect("the start rebuilds");
+    assert!(other.clean(), "{}", other.render());
+}
+
+#[test]
+fn a_look_is_turned_at_a_hands_speed() {
+    let mut s = Session::new();
+    s.run("start gnawers champion");
+    s.run("raw - 2");
+    let said = s.run("look +180");
+    assert!(said.contains("a hand turns"), "{said}");
+    let at = s.run("obs");
+    assert!(at.contains("gnawer"), "the screen has not turned yet: {at}");
+    s.run("step 30");
+    let behind = s.run("obs");
+    assert!(behind.contains("view: nothing"), "{behind}");
+}
+
+#[test]
+fn replies_have_one_observation_and_a_woke_line() {
+    let mut s = Session::new();
+    let started = s.run("start gnawers champion");
+    assert!(!started.contains("woke:"), "{started}");
+    assert_eq!(started.matches("t=0 ").count(), 1, "{started}");
+
+    let chain = s.run("step 10; raw w 10; raw - 5");
+    assert_eq!(chain.matches("\nt=").count(), 1, "one observation: {chain}");
+    let last = chain.lines().last().unwrap();
+    assert!(last.starts_with("woke: time t=25 ran=5f"), "{chain}");
+    assert!(chain.matches("woke:").count() == 1, "{chain}");
+
+    let obs = s.run("obs");
+    assert!(obs.starts_with("t=25 "), "{obs}");
+    assert!(!obs.contains("woke:"), "{obs}");
+    // `obs` inside a chain: still just the one at the end.
+    let both = s.run("step 3; obs");
+    assert_eq!(both.matches("\nt=").count(), 1, "{both}");
+}
+
+#[test]
+fn errors_are_one_shaped_line() {
+    let mut s = Session::new();
+    for (line, code) in [
+        ("step 5", "no_scenario"),
+        ("obs", "no_scenario"),
+        ("eye", "no_scenario"),
+        ("frobnicate", "unknown_command"),
+        ("start hunt 77 proving_ground", "no_species"),
+        ("start hunt 200 proving_ground", "no_species"),
+        ("start hunt ridgeback nowhere", "no_arena"),
+        ("start hunt ridgeback commons nobody", "no_class"),
+        ("start nothing", "no_scenario"),
+    ] {
+        let said = s.run(line);
+        assert!(
+            said.starts_with(&format!("error {code}: ")) && said.contains(" -- "),
+            "{line}: {said}"
+        );
+    }
+    s.run("start gnawers champion");
+    for (line, code) in [
+        ("raw nokey 5", "bad_key"),
+        ("do dance", "no_intent"),
+        ("do approach c99 2s", "none"),
+        ("wake +nothing", "no_event"),
+        ("eye 4x4", "usage"),
+        ("watch", "usage"),
+    ] {
+        let said = s.run(line);
+        if code == "none" {
+            continue;
+        }
+        assert!(
+            said.starts_with(&format!("error {code}: ")) && said.contains(" -- "),
+            "{line}: {said}"
+        );
+    }
+}
+
+#[test]
+fn any_species_in_any_arena() {
+    let mut s = Session::new();
+    let said = s.run("start hunt 0 commons reaver");
+    assert!(
+        said.contains("started hunt ridgeback commons Shadow Reaver"),
+        "{said}"
+    );
+    assert_eq!(
+        s.world().arena,
+        sim::arena::named("commons").unwrap().id,
+        "the arena is the one named"
+    );
+    // A species with no hunter plan still starts; `auto` says so.
+    let said = s.run("start hunt 12 proving_ground");
+    assert!(said.contains("started hunt sentinel"), "{said}");
+    let auto = s.run("do auto 1s");
+    assert!(auto.starts_with("error no_plan: "), "{auto}");
+    // The short form still works, and a tape of the long one replays.
+    assert!(s.run("start gnawers champion").contains("started gnawers"));
+    s.run("start hunt hornback mire");
+    s.run("do auto 3s");
+    let tape = s.tape();
+    let judged = hunt::replay::judge(&tape).expect("the start rebuilds");
+    assert_eq!(
+        judged.matched,
+        Some(true),
+        "{}",
+        judged.render(&tape, false)
+    );
+}
+
+#[test]
+fn the_eye_draws_what_was_sent() {
+    let dir = shots_dir("eye");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::new();
+    s.set_shots(&dir);
+    s.run("start gnawers champion");
+    let one = s.run("eye");
+    let path = one.strip_prefix("eye: ").expect(&one).trim().to_string();
+    assert!(std::path::Path::new(&path).is_absolute(), "{path}");
+    assert!(path.ends_with("eye-0001.png"), "{path}");
+    let png = std::fs::read(&path).expect("the picture is there");
+    assert_eq!(&png[1..4], b"PNG");
+    let two = s.run("eye 160x90");
+    assert!(two.contains("eye-0002.png"), "{two}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn watch_idles_takes_pictures_and_logs_what_creatures_did() {
+    let dir = shots_dir("watch");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::new();
+    s.set_shots(&dir);
+    s.run("start gnawers champion");
+    s.run("wake -windup -new -hit");
+    let said = s.run("watch 6s every 2s");
+    let eyes = said.lines().filter(|l| l.contains("eye: ")).count();
+    assert_eq!(eyes, 3, "{said}");
+    assert!(said.contains(" gnawer "), "the log names creatures: {said}");
+    assert!(said.lines().last().unwrap().starts_with("woke: "), "{said}");
+    assert_eq!(said.matches("\nt=").count(), 1, "{said}");
+    // The fighter only stood there: no key was ever pressed.
+    assert!(s.tape().frames.iter().all(|f| f[0].bits == 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}

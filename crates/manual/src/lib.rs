@@ -1021,6 +1021,10 @@ pub const SECTIONS: &[Section] = &[
                 "scripts/play-macos.command [args]",
                 "macOS, from nothing: double-click it. Installs Apple's Command Line Tools and Rust if missing, clones the game into ~/video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
             ),
+            e(
+                "./scripts/play.sh [--shots <dir>] [--log FILE] [command]",
+                "The game from a shell, as text: one process holds a world and answers short command lines (start, obs, eye, step, raw, do, watch, save). Builds the release binary if it is missing. docs/world/playbook/tools/play.md.",
+            ),
             e("./scripts/dev.sh", "The game in full development mode."),
             e("./scripts/help.sh", "This text."),
         ],

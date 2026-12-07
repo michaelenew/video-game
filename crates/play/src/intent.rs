@@ -11,7 +11,7 @@ use sim::fixed::Fx;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
-use crate::{Session, m};
+use crate::{Session, err, m};
 
 /// Who an intent is about.
 #[derive(Clone, Copy, Debug)]
@@ -49,13 +49,23 @@ impl Intent {
     ) -> Result<Intent, String> {
         let tgt = match target {
             None | Some("near") => Tgt::Near,
-            Some(t) => Tgt::Id(Ent::parse(t).ok_or_else(|| format!("no target `{t}`"))?),
+            Some(t) => Tgt::Id(Ent::parse(t).ok_or_else(|| {
+                err(
+                    "no_target",
+                    format!("no target `{t}`"),
+                    "ids come from `obs`: c3, m0, d1",
+                )
+            })?),
         };
         let hands = || Box::new(Hands::new(0, 0x2545_F491));
         let what = match name {
             "auto" | "hunt" => {
                 if s.hunter.is_none() {
-                    return Err("auto needs a creature; this is a hall".into());
+                    return Err(err(
+                        "no_plan",
+                        "auto needs a creature with a hunter plan",
+                        "a hall has none; `list` marks the species that do with *",
+                    ));
                 }
                 What::Auto
             }
@@ -75,13 +85,25 @@ impl Intent {
                 0,
             ),
             "next" | "prev" => {
-                let t = sim::tutorial::of(s.w.arena).ok_or("next/prev walk a hall's rooms")?;
+                let t = sim::tutorial::of(s.w.arena).ok_or_else(|| {
+                    err(
+                        "no_hall",
+                        "next/prev walk a hall's rooms",
+                        "`start hall champion`",
+                    )
+                })?;
                 What::Rooms(
                     if name == "next" { 1 } else { -1 },
                     sim::tutorial::room_at(t, s.w.players[0].pos.x),
                 )
             }
-            other => return Err(format!("no intent `{other}` (help)")),
+            other => {
+                return Err(err(
+                    "no_intent",
+                    format!("no intent `{other}`"),
+                    "`help` lists them",
+                ));
+            }
         };
         Ok(Intent {
             what,
@@ -111,7 +133,7 @@ impl Session {
 
     fn step_intent(&mut self, intent: &mut Intent) -> (Input, Option<String>) {
         let me = self.w.players[0];
-        let idle = Input::looking_at(0, self.aim, self.pitch);
+        let idle = Input::looking_at(0, self.want.0, self.want.1);
         // Going nowhere for a second and a half while trying to.
         let moving_intent = matches!(
             intent.what,
@@ -186,7 +208,7 @@ impl Session {
                 *age += 1;
                 if *age == 1 {
                     return (
-                        Input::looking_at(Input::SHIFT | *key, self.aim, self.pitch),
+                        Input::looking_at(Input::SHIFT | *key, self.want.0, self.want.1),
                         None,
                     );
                 }

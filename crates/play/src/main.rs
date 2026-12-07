@@ -3,6 +3,7 @@
 //!     cargo run --release -p play                       # a conversation; each reply ends in `.`
 //!     cargo run --release -p play -- --log s.txt 'start gnawers champion'
 //!     cargo run --release -p play -- --log s.txt 'do auto 10s'
+//!     (--shots <dir> is where `eye` and `watch` write their pictures)
 //!
 //! With `--log FILE` every call is its own process: the commands that changed
 //! the game are kept in FILE and replayed silently first (the simulation is
@@ -11,8 +12,8 @@
 use std::io::{BufRead, Write};
 
 /// Commands that change the game: the ones a log keeps.
-const MUTATING: [&str; 11] = [
-    "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake",
+const MUTATING: [&str; 12] = [
+    "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch",
 ];
 
 fn mutating(line: &str) -> bool {
@@ -35,6 +36,14 @@ fn main() {
         args.remove(i);
     }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--shots") {
+        if i + 1 >= args.len() {
+            eprintln!("--shots wants a directory");
+            std::process::exit(2);
+        }
+        session.set_shots(args.remove(i + 1));
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--start") {
         let rest: Vec<String> = args.drain(i..).skip(1).collect();
         args.insert(0, format!("start {}", rest.join(" ")));
@@ -44,7 +53,7 @@ fn main() {
         // One command per process: replay the log silently, then run it.
         let past = std::fs::read_to_string(&path).unwrap_or_default();
         for line in past.lines() {
-            session.run(line);
+            session.replay(line);
         }
         let line = args.join(" ");
         if line.is_empty() {
