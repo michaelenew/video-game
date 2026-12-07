@@ -93,6 +93,12 @@ impl World {
     /// somebody has walked into, or the place the first fighter on their
     /// feet is in. A hunt keeps the world in its room while anybody is in it.
     pub(crate) fn reframe(&mut self) {
+        // The Underfall is one place with no door: nothing to move into, and
+        // its herd lives on the rim, which is not a hunt to be held or given
+        // up (`crate::underfall::stock`).
+        if crate::underfall::is(self.arena) {
+            return;
+        }
         let atlas = atlas::of(self.arena);
         let Some(here) = atlas.placed(self.arena).copied() else {
             return;
