@@ -33,3 +33,28 @@ checked under a roof 100 m lower (the funnel's sag is shorter: 230 -> 85 m).
 
 **Would change it:** A-with-an-edge still read as a cave -> try the lid's edge
 directly overhead (half sky, half underside) instead.
+
+## Follow-up 2026-12-07: the rent as the subject (sketches, not built)
+
+Coordinator's call: A, with the opening. Two rents drawn (`lip/rent/`, numbers in
+`lip/rent/numbers.md`): lid underside 230 m, 55 m thick, trees standing on its
+top along the rim, roots hanging under it, a second small fall and drips off
+the edge, the great fall at the rent's far edge, a pale slab for the light.
+- **R1**, over the lake: rent x -160..160, z 230..790. Reader, exactly: "Above
+  me is a grey slab or vault, with green blocky trees along its edges and
+  rust-coloured poles hanging from its underside." First question: "what is
+  the walkway for, and how do I get onto it?" (the light patch read as a walkway).
+- **R2**, near edge almost overhead: rent x -120..120, z 110..420. Reader,
+  exactly: "Above me is a grey slab roof with a band of green box trees on
+  top." First question: "is the overhead slab a floor I can stand on or a
+  ceiling I am under, and can I reach the platform above?"
+**Both fail the strict test** (neither says land/forest/ground up there). R2 is
+the near miss: trees ON TOP, "a floor I can stand on", "can I reach the
+platform above" -- which is the way-on question Q6 wants planted.
+**Geometry limit** (worker's): sky shows through a rent only if its near
+edge's elevation exceeds the far rim top's; with the far rim at z ~790 the
+rent must start at z <= ~230. A bigger or farther rent needs a thinner lid or
+a lower underside.
+**Recommendation:** R2, judged next in the real renderer (flat grey boxes for
+trees are the sketch tool's limit, not the design's), with the light drawn as
+light on the water, never a slab.
