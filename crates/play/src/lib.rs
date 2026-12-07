@@ -419,6 +419,16 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
+        } else if sim::species::named(scn).is_none()
+            && let Some(arena) = sim::arena::named(scn)
+        {
+            // A place on its own, with whatever lives there: `start underfall`.
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            start.arena = Some(arena.id);
+            format!("place {}", arena.slug())
         } else {
             let Some(sp) = sim::species::named(scn) else {
                 return err(

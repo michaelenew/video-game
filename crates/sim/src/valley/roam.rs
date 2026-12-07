@@ -154,7 +154,8 @@ impl World {
     /// **Once a frame, in a valley hunt**: count the time far from home,
     /// give up, walk home, settle.
     pub(crate) fn step_roam(&mut self) {
-        if !self.valley.on || !self.hunting() {
+        // The Underfall's herd lives where it stands: no den to give up for.
+        if !self.valley.on || !self.hunting() || crate::underfall::is(self.arena) {
             return;
         }
         // Its egg is being carried off: it never gives up.

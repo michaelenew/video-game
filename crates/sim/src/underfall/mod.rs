@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod layout;
+pub mod signs;
 
 use Material::{Grass, Rock, Stone};
 
@@ -105,4 +106,33 @@ pub fn plan() -> Plan {
     });
     plan.land = Some(land);
     plan
+}
+
+/// **The herd's home**: the middle of the Lakestilts on the lake's shallow rim,
+/// in map metres. The shallows are knee deep (0.7 m) from `z` 328 to 388
+/// along `x` +-150 m, so a herd that stands twenty metres round this middle,
+/// its sentinel thirty back, is in the water and out of the deep. 335 m from
+/// the Lip's rail and 120 m under it, so it is seen small from the balcony; a
+/// way down that ends at `z` 320 meets it at the foot.
+pub const HERD_HOME: (i32, i32) = (0, 352);
+
+/// **Put the Lakestilts on the rim** (`docs/world/creatures/notes/lakestilts-underfall.md`):
+/// a pack homed in the shallows, facing the way down. Called as a world is
+/// built on the Underfall (`World::arrive`), so every way in -- `--underfall`,
+/// a restart, the play tool -- starts with the herd where it lives.
+///
+/// The pack's own mind wades, drinks, watches and bolts; the world's hunt
+/// machinery does not own it (no den, no monster), so it is the rim's, not a
+/// hunt's.
+pub fn stock(w: &mut crate::state::World) {
+    let species = crate::species::SpeciesId::LAKESTILTS;
+    let (x, z) = HERD_HOME;
+    let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+    let ground = w.terrain();
+    // The shallows are under `y` 0: the floor is the first thing below it.
+    let home = V3::new(x, ground.ground_under(V3::new(x, Fx::ZERO, z)), z);
+    // Facing the Lip: back toward the way down, the sentinel to the lake.
+    let facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg());
+    w.pack = crate::pack::muster(species, home, facing, &mut w.critters);
+    w.lore = crate::lore::Lore::of(species);
 }
