@@ -406,3 +406,61 @@ fn long_times_odd_words_and_bad_numbers_are_refused() {
     }
     assert!(s.run("step 700s").contains("too long"));
 }
+
+/// The distance the tool reports is the distance between the bodies, however
+/// far: `V3::flat_len` saturates at 181 m, and the Underfall's herd is more
+/// than that off the Lip, so the herd once read 181 m whatever the fighter did.
+#[test]
+fn the_underfall_herd_gets_nearer_as_the_fighter_walks_to_it() {
+    let mut s = Session::new();
+    let first = s.run("start underfall");
+    assert!(first.contains("started place underfall"), "{first}");
+
+    let truth = |s: &Session| -> f32 {
+        let w = s.world();
+        let me = w.players[0].pos;
+        let sp = w.critters.sp();
+        // The listed point is the body's middle, the nearest one first.
+        let at = |c: &sim::critter::Critter| c.body(sp).middle();
+        let (mut best, mut far) = (f64::MAX, 0.0);
+        for c in w.critters.iter().filter(|c| c.alive()) {
+            let dx = (at(c).x.to_f32_for_render() - me.x.to_f32_for_render()) as f64;
+            let dz = (at(c).z.to_f32_for_render() - me.z.to_f32_for_render()) as f64;
+            if dx.hypot(dz) < best {
+                best = dx.hypot(dz);
+                far = best;
+            }
+        }
+        let (dx, dz) = (far, 0.0f64);
+        dx.hypot(dz) as f32
+    };
+    let reported = |s: &mut Session| -> f32 {
+        let out = s.run("obs");
+        let line = out
+            .lines()
+            .find(|l| l.starts_with("c"))
+            .unwrap_or_else(|| panic!("no body listed: {out}"));
+        let d = line.split_whitespace().nth(2).expect("distance column");
+        d.trim_start_matches('d').parse().expect("a number")
+    };
+
+    let start = reported(&mut s);
+    assert!(start > 200.0, "the herd is far off, past 181 m: {start}");
+    assert!((start - truth(&s)).abs() < 0.5, "{start} vs {}", truth(&s));
+    let mut last = start;
+    for _ in 0..3 {
+        // Three steps along the Lip, while the shore is still in view.
+        s.run("raw w 20");
+        let d = reported(&mut s);
+        assert!(
+            d < last - 1.0,
+            "walking toward it should close: {last} -> {d}"
+        );
+        assert!(
+            (d - truth(&s)).abs() < 0.5,
+            "reported {d}, true {}",
+            truth(&s)
+        );
+        last = d;
+    }
+}

@@ -151,7 +151,7 @@ impl Session {
             What::Approach(..) | What::Retreat(..) | What::Rooms(..)
         );
         if self.w.frame.saturating_sub(intent.mark.0) >= 90 {
-            let moved = m(me.pos.sub(intent.mark.1).flat_len());
+            let moved = crate::flat_gap(me.pos, intent.mark.1);
             if moving_intent && moved < 0.5 {
                 return (idle, Some("stuck: not getting anywhere".into()));
             }
@@ -255,5 +255,5 @@ impl Session {
 /// How far along the floor `a` is from `b`, metres.
 #[allow(dead_code)]
 fn gap(a: V3, b: V3) -> f32 {
-    m(V3::new(a.x.sub(b.x), Fx::ZERO, a.z.sub(b.z)).flat_len())
+    crate::flat_gap(a, b)
 }

@@ -13,7 +13,7 @@ use sim::monster::Doing;
 use sim::state::{Action, MAX_PLAYERS};
 use sim::{Input, V3, World};
 
-use crate::{Ev, Kind, MEMORY, Session, bearing_text, m};
+use crate::{Ev, Kind, MEMORY, Session, bearing_text, flat_gap, m};
 
 /// Something that can be pointed at, by the label an observation prints.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -98,13 +98,13 @@ impl Session {
                         windup: Option<(u16, u16)>,
                         leader: bool| {
             let to = point.sub(me.pos);
-            let gap = V3::new(to.x, Fx::ZERO, to.z).flat_len();
+            let gap = flat_gap(point, me.pos);
             out.push(View {
                 ent,
                 name,
                 pos,
                 point,
-                gap: m(gap),
+                gap,
                 bearing: self.off_look(to),
                 hp,
                 doing,
@@ -274,13 +274,13 @@ impl Session {
         }
         let me = self.w.players[0].pos;
         let to = point.sub(me);
-        let gap = V3::new(to.x, Fx::ZERO, to.z).flat_len();
+        let gap = flat_gap(point, me);
         Some(View {
             ent: real.ent,
             name: real.name.clone(),
             pos: point,
             point,
-            gap: m(gap),
+            gap,
             bearing: self.off_look(to),
             hp: 0,
             doing: "(last seen)".to_string(),
@@ -637,7 +637,7 @@ impl Session {
                 text: format!("{name} d{d:.0} {}", bearing_text(ang)),
             })
         };
-        let flat = |p: V3| m(V3::new(p.x.sub(me.x), Fx::ZERO, p.z.sub(me.z)).flat_len());
+        let flat = |p: V3| flat_gap(p, me);
         for (i, (b, a)) in before
             .monsters
             .iter()

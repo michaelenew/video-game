@@ -1318,6 +1318,17 @@ pub(crate) fn bearing_text(deg: f32) -> String {
     }
 }
 
+/// How far along the floor `a` is from `b`, metres. **The one distance.**
+/// `V3::flat_len` squares in 16.16 and saturates at 181 m (the root of the
+/// largest `Fx`), so on the valley's map -- where a herd is a few hundred
+/// metres off -- it reads a constant 181. Differences are taken in fixed
+/// point (exact) and the root in `f64`.
+pub(crate) fn flat_gap(a: V3, b: V3) -> f32 {
+    let dx = f64::from(m(a.x.sub(b.x)));
+    let dz = f64::from(m(a.z.sub(b.z)));
+    dx.hypot(dz) as f32
+}
+
 pub(crate) fn m(x: Fx) -> f32 {
     x.to_f32_for_render()
 }
