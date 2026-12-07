@@ -293,6 +293,7 @@ pub fn dress(
     mut fill: Query<&mut DirectionalLight, With<Skylight>>,
     mut ambient: ResMut<AmbientLight>,
     mut camera: Query<Entity, With<crate::MainCamera>>,
+    mut lenses: Query<&mut Projection, With<crate::MainCamera>>,
     looks: Option<Res<crate::ground::Looks>>,
     mut windows: ResMut<crate::window::Windows>,
 ) {
@@ -322,6 +323,10 @@ pub fn dress(
         sun_at,
         Scenery,
     );
+    // How far the eye is let see, which this arena's sky decides.
+    for mut lens in &mut lenses {
+        sky::reach_to(&mut lens, sky);
+    }
     // Fog on the camera rather than on the scene, because it is a property of
     // looking rather than of the things looked at.
     if let Ok(eye) = camera.single_mut() {

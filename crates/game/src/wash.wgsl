@@ -409,7 +409,7 @@ fn brush(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // How much height the ray gains per metre along the view.
     let climb = wash.cam.y * ray.x + wash.cam.z * ray.y - wash.cam.w;
     let metres = z * length(ray);
-    // The sky is a dome a fixed way off (`sky::RADIUS`), not empty depth.
+    // The sky is a dome a fixed way off (`look::sky::sky_from`), not empty depth.
     let sky = is_sky(depth, size, px);
 
     var c = read(at, size);

@@ -45,6 +45,13 @@ const SLACK: f32 = 60.0;
 /// kilometres does not load the whole valley, and one in thick fog still
 /// loads what is round the corner.
 const REACH: (f32, f32) = (160.0, 600.0);
+/// How far a **far sky's** boxes and land are drawn (`look::sky::far`), in
+/// place of [`REACH`] and [`LAND_REACH`]: the Underfall's Shelf leaves its
+/// edge 780 m out and its stems stand back to 1.4 km
+/// (`sim::underfall::layout`), and nothing on that map is further. Short of
+/// where its air reaches (2.6 km), because every frame the stream is behind
+/// pays for the tiles this covers.
+const FAR_REACH: f32 = 1500.0;
 
 /// How far the camera moves before the loaded set is worked out again.
 const RESTREAM: f32 = 6.0;
@@ -461,10 +468,14 @@ pub fn stream(
     }
     st.at = Some(at);
     let reach = w.arena().id;
-    let reach = look::skies::of(reach)
-        .resolved()
-        .reach
-        .clamp(REACH.0, REACH.1);
+    let reach = look::skies::of(reach).resolved().reach;
+    // A far sky (`look::sky::far`) is the Underfall's: its boxes are drawn
+    // well past the valley's 600 m, the Shelf and its stems among them.
+    let reach = if look::sky::far(reach) {
+        FAR_REACH
+    } else {
+        reach.clamp(REACH.0, REACH.1)
+    };
 
     let started = Instant::now();
     // Places: their floors and everything on them. Dropped at once; built
@@ -828,7 +839,6 @@ const TILES_PER_FRAME: usize = 24;
 /// How far the land is drawn: past the sky's reach, at least far enough that
 /// the mountains round a valley are never missing, and never the whole map.
 const LAND_REACH: (f32, f32) = (300.0, 700.0);
-
 /// **How many tiles a side the land far off is drawn as one**: a block of
 /// them, one mesh at the same fineness the tiles would each have had. Far
 /// off, a tile is nine vertices, and what it cost was being one of six
@@ -875,7 +885,13 @@ fn land_tiles(
     if atlas.land.is_none() {
         return false;
     }
-    let reach = (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1);
+    // A far sky's land goes as far as its boxes: under the Shelf, to the
+    // feet of its stems.
+    let reach = if look::sky::far(reach) {
+        FAR_REACH
+    } else {
+        (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1)
+    };
     let size = sim::atlas::TILE_M as f32;
     let centre =
         |t: (i32, i32)| Vec3::new((t.0 as f32 + 0.5) * size, 0.0, (t.1 as f32 + 0.5) * size);

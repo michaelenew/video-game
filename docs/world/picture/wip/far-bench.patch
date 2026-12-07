@@ -1,0 +1,815 @@
+diff --git a/crates/game/src/farbench.rs b/crates/game/src/farbench.rs
+new file mode 100644
+index 0000000..de2b930
+--- /dev/null
++++ b/crates/game/src/farbench.rs
+@@ -0,0 +1,542 @@
++//! **The far-view bench**: a dev-only way to judge how far the picture
++//! draws, on one fixed set of stand-ins, and what it costs.
++//!
++//! `SHOT_FAR=lip|up|animal` (or `--shot-far lip`) puts the camera at a fixed
++//! ledge on the valley's map and spawns stand-in geometry round it at fixed
++//! distances, in the same paint as the world so it goes through the same fog
++//! and haze:
++//!
++//! * a **shelf** 1.2 km wide, its underside 330 m over the lake, its edge
++//!   about 900 m off and irregular, a promontory at the fall;
++//! * a **fall** 330 m tall and 40 m wide off that edge, landing 800 m out;
++//! * a **lake** from 250 m out to the far rim, and a **far rim** at 1.5 km;
++//! * five **waders** 3.5 m tall at 250-350 m (a small thing far off is a
++//!   legibility test);
++//! * a **strider** 60 m tall walking a chord between 650 m and 1.5 km
++//!   (`animal` looks at it);
++//! * in `lip` a **drifting island** (`lip-noisland` is the same without it):
++//!   flat-bottomed, 750 m across, 100 m thick, 3 km out and its underside
++//!   `SHOT_FAR_ISLAND_DEG` (19) degrees up from the eye -- over the shelf
++//!   edge's silhouette (which tops out near 17 degrees) -- sliding 3 m/s
++//!   across, no motion in the body;
++//! * three **marker pillars**, the same size, at 500 m, 1 km and 2 km (red,
++//!   yellow, magenta), so a shot shows what draws at what distance.
++//!
++//! The stand-ins hang off the camera's own height, not the land: the eye is
++//! 120 m over the lake surface, wherever the ledge is. The distances matter,
++//! not the land under them. The camera does not follow the fighter; the
++//! fighter is stood under it so the stream is where the camera is.
++//!
++//! `SHOT_FAR_AT=x,z,yaw_degrees` moves the ledge (default: the basin's west rim,
++//! x -480 z 10, looking east along it: the land never rises over the eye for
++//! the next 1.5 km). `SHOT_FAR_FRAMES=n` is how many frames
++//! are timed (120). `SHOT_FAR_REACH=<m>` raises, for a run, everything that
++//! limits how far the game draws: the stream's reach, the land's, the far
++//! plane, the dome, the wash's sky distance and the fog. Unset, nothing here
++//! does anything.
++//!
++//! When the stream has stopped building, `FARBENCH` lines go to stderr: the
++//! frame time (mean, median, 95th percentile, worst) over the timed frames,
++//! entities, meshes in view and their triangles (with `--profile`).
++//! `scripts/far-bench.sh` collects them and takes the screenshot.
++
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU32, Ordering};
++
++use bevy::pbr::NotShadowCaster;
++use bevy::prelude::*;
++
++use crate::paint::Paint;
++
++/// Which of the three fixed views.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub enum View {
++    /// Level, looking across.
++    Lip,
++    /// Pitched 25 degrees up at the shelf's edge and underside.
++    Up,
++    /// At the strider.
++    Animal,
++    /// `lip` without the drifting island (`SHOT_FAR=lip-noisland`).
++    LipNoIsland,
++}
++
++/// The view asked for, if any.
++pub fn view() -> Option<View> {
++    static VIEW: OnceLock<Option<View>> = OnceLock::new();
++    *VIEW.get_or_init(|| {
++        match crate::platform::env("SHOT_FAR")?.trim().to_lowercase().as_str() {
++            "lip" => Some(View::Lip),
++            "lip-noisland" => Some(View::LipNoIsland),
++            "up" => Some(View::Up),
++            "animal" => Some(View::Animal),
++            other => {
++                eprintln!("SHOT_FAR={other}: lip, up or animal");
++                None
++            }
++        }
++    })
++}
++
++/// `SHOT_FAR_REACH=<m>`: how far everything draws, for a run, in place of
++/// the arena's own.
++pub fn reach() -> Option<f32> {
++    static REACH: OnceLock<Option<f32>> = OnceLock::new();
++    *REACH.get_or_init(|| crate::platform::env_parsed::<f32>("SHOT_FAR_REACH").filter(|r| *r > 0.0))
++}
++
++/// The fog's start and end, or the raised reach's.
++pub fn fog(own: (f32, f32)) -> (f32, f32) {
++    reach().map_or(own, |r| (r * 0.22, r))
++}
++
++/// How far the camera sees before it stops drawing: Bevy's 1 km unless the
++/// reach has been raised past it.
++pub fn far_plane() -> f32 {
++    reach().map_or(1000.0, |r| (r * 1.6).max(1000.0))
++}
++
++/// The ledge, and how the stand-ins hang off it.
++struct Placement {
++    eye: Vec3,
++    /// Flat forward, and flat right.
++    forward: Vec3,
++    right: Vec3,
++    /// The lake's surface.
++    floor: f32,
++}
++
++static PLACEMENT: OnceLock<Placement> = OnceLock::new();
++
++impl Placement {
++    /// A point `ahead` metres along the look, `across` to the right, `up`
++    /// over the lake.
++    fn at(&self, ahead: f32, across: f32, up: f32) -> Vec3 {
++        let flat = self.forward * ahead + self.right * across;
++        Vec3::new(self.eye.x + flat.x, self.floor + up, self.eye.z + flat.z)
++    }
++}
++
++/// Stand the local fighter on the ledge, before frame 0: setup of a dev shot,
++/// the way `SHOT_AT` does it, and the eye is worked out from where she lands.
++pub fn stand(w: &mut sim::World) {
++    if view().is_none() {
++        return;
++    }
++    let spec = crate::platform::env("SHOT_FAR_AT")
++        .map(|s| {
++            s.split(',')
++                .filter_map(|v| v.trim().parse::<f32>().ok())
++                .collect::<Vec<_>>()
++        })
++        .filter(|v| v.len() == 3)
++        .unwrap_or_else(|| vec![-480.0, 10.0, 0.0]);
++    crate::shot_at_seat(w, 0, &format!("{},{}", spec[0], spec[1]));
++    let feet = w.players[0].pos;
++    let y = feet.y.to_f32_for_render() + 1.7;
++    let a = spec[2].to_radians();
++    let forward = Vec3::new(a.cos(), 0.0, a.sin());
++    let right = Vec3::new(-forward.z, 0.0, forward.x);
++    let _ = PLACEMENT.set(Placement {
++        eye: Vec3::new(spec[0], y, spec[1]),
++        forward,
++        right,
++        floor: y - 120.0,
++    });
++}
++
++/// The camera, if a view is asked for: where it is and what it looks at.
++pub fn camera(frame: u32) -> Option<(Vec3, Vec3)> {
++    let p = PLACEMENT.get()?;
++    let at = match view()? {
++        View::Lip | View::LipNoIsland => p.eye + p.forward * 1000.0,
++        View::Up => {
++            let pitch = 25.0_f32.to_radians();
++            p.eye + (p.forward * pitch.cos() + Vec3::Y * pitch.sin()) * 1000.0
++        }
++        View::Animal => {
++            let (a, _) = strider(frame);
++            p.at(a.0, a.1, 30.0)
++        }
++    };
++    Some((p.eye, at))
++}
++
++/// The frame the bench is on, counted by pictures so a run is the same run.
++static FRAME: AtomicU32 = AtomicU32::new(0);
++
++pub fn frame() -> u32 {
++    FRAME.load(Ordering::Relaxed)
++}
++
++/// Where the strider is on its chord, `(ahead, across)`, and which way it
++/// faces as `(ahead, across)` per metre. It walks at 2 m/s from where it is
++/// 1 km away, there and back.
++fn strider(frame: u32) -> ((f32, f32), (f32, f32)) {
++    const A: (f32, f32) = (600.0, -300.0);
++    const B: (f32, f32) = (1400.0, 450.0);
++    let len = ((B.0 - A.0).powi(2) + (B.1 - A.1).powi(2)).sqrt();
++    let dir = ((B.0 - A.0) / len, (B.1 - A.1) / len);
++    let on = |s: f32| (A.0 + dir.0 * s, A.1 + dir.1 * s);
++    // Where on the chord it is 1 km from the eye.
++    let mut start = 0.0;
++    let mut best = f32::MAX;
++    for k in 0..=len as i32 {
++        let p = on(k as f32);
++        let miss = ((p.0.powi(2) + p.1.powi(2)).sqrt() - 1000.0).abs();
++        if miss < best {
++            best = miss;
++            start = k as f32;
++        }
++    }
++    let travelled = start + 2.0 * frame as f32 / 60.0;
++    let lap = travelled.rem_euclid(2.0 * len);
++    if lap <= len {
++        (on(lap), dir)
++    } else {
++        (on(2.0 * len - lap), (-dir.0, -dir.1))
++    }
++}
++
++pub struct FarBenchPlugin;
++
++impl Plugin for FarBenchPlugin {
++    fn build(&self, app: &mut App) {
++        if view().is_none() {
++            return;
++        }
++        app.init_resource::<Timing>()
++            .add_systems(Startup, spawn.after(crate::setup))
++            .add_systems(Update, (walk, measure));
++    }
++}
++
++#[derive(Component)]
++struct Strider;
++
++/// The drifting island, and where it starts across the view.
++#[derive(Component)]
++struct Island;
++const ISLAND_START: f32 = -150.0;
++
++/// A leg: its swing's phase.
++#[derive(Component)]
++struct Leg(f32);
++
++fn spawn(
++    mut commands: Commands,
++    mut meshes: ResMut<Assets<Mesh>>,
++    mut paints: ResMut<Assets<Paint>>,
++) {
++    let Some(p) = PLACEMENT.get() else {
++        return;
++    };
++    let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
++    let mut paint = |rgb: [f32; 3]| paints.add(Paint::srgb(rgb));
++    let yaw = (-p.forward.z).atan2(p.forward.x);
++    // A box `size` metres, its middle at (ahead, across, up over the lake).
++    let mut put = |commands: &mut Commands,
++                   name: &'static str,
++                   mid: (f32, f32, f32),
++                   size: (f32, f32, f32),
++                   colour: &Handle<Paint>| {
++        // Sizes are in the look's own axes: along, up, across.
++        commands.spawn((
++            Name::new(name),
++            Mesh3d(cube.clone()),
++            MeshMaterial3d(colour.clone()),
++            Transform {
++                translation: p.at(mid.0, mid.1, mid.2),
++                rotation: Quat::from_rotation_y(yaw),
++                scale: Vec3::new(size.0, size.1, size.2),
++            },
++            NotShadowCaster,
++        ));
++    };
++
++    // The lake, from 250 m out to the far rim and 1.3 km either side.
++    let lake = paint([0.16, 0.42, 0.62]);
++    put(
++        &mut commands,
++        "far bench: lake",
++        (875.0, 0.0, -2.0),
++        (1250.0, 4.0, 2600.0),
++        &lake,
++    );
++    // The far rim, 1.5 km off.
++    let rim = paint([0.42, 0.44, 0.50]);
++    put(
++        &mut commands,
++        "far bench: far rim",
++        (1530.0, 0.0, 40.0),
++        (60.0, 180.0, 2600.0),
++        &rim,
++    );
++
++    // The shelf: twenty-four columns of an irregular edge, 330 m over the
++    // lake, 60 m thick, running back to 2.4 km; a turf top. The fall's
++    // promontory is two columns standing out to 800 m.
++    let rock = paint([0.52, 0.46, 0.40]);
++    let turf = paint([0.34, 0.50, 0.24]);
++    for i in 0..24 {
++        let across = -575.0 + 50.0 * i as f32;
++        let edge = if i == 11 || i == 12 {
++            800.0
++        } else {
++            900.0 + 45.0 * (i as f32 * 1.7).sin() + 30.0 * (i as f32 * 0.6 + 1.0).sin()
++                - 15.0 * (i as f32 * 4.1).cos()
++        };
++        let depth = 2400.0 - edge;
++        put(
++            &mut commands,
++            "far bench: shelf",
++            (edge + depth * 0.5, across, 330.0 + 30.0),
++            (depth, 60.0, 50.0),
++            &rock,
++        );
++        put(
++            &mut commands,
++            "far bench: shelf turf",
++            (edge + depth * 0.5, across, 330.0 + 61.0),
++            (depth, 2.0, 50.0),
++            &turf,
++        );
++    }
++    // The fall: 330 m, 40 m wide, off the promontory.
++    let water = paint([0.86, 0.93, 1.0]);
++    put(
++        &mut commands,
++        "far bench: fall",
++        (796.0, 0.0, 165.0),
++        (8.0, 330.0, 40.0),
++        &water,
++    );
++
++    // The markers: the same size, 500 m, 1 km and 2 km off.
++    for (name, ahead, across, rgb) in [
++        ("far bench: pillar 500 m", 500.0, -230.0, [0.92, 0.12, 0.08]),
++        ("far bench: pillar 1 km", 1000.0, -330.0, [0.96, 0.86, 0.08]),
++        ("far bench: pillar 2 km", 2000.0, -700.0, [0.85, 0.10, 0.85]),
++    ] {
++        let c = paint(rgb);
++        put(
++            &mut commands,
++            name,
++            (ahead, across, 80.0),
++            (20.0, 160.0, 20.0),
++            &c,
++        );
++    }
++
++    // The drifting island, in `lip` only: a flat bottom and a lumpy top,
++    // 3 km out, its underside at an angle over the eye.
++    if view() == Some(View::Lip) {
++        let deg: f32 = crate::platform::env_parsed("SHOT_FAR_ISLAND_DEG").unwrap_or(19.0);
++        let ahead = 3000.0;
++        // Over the lake: the eye is 120 m up.
++        let under = 120.0 + ahead * deg.to_radians().tan();
++        let rock = paint([0.50, 0.46, 0.42]);
++        let turf = paint([0.34, 0.50, 0.24]);
++        let island = commands
++            .spawn((
++                Name::new("far bench: island"),
++                Island,
++                Transform::from_translation(p.at(ahead, ISLAND_START, under)),
++                Visibility::default(),
++            ))
++            .id();
++        // (along, across, up, long, thick, wide) of each slab, from the
++        // island's own middle and underside.
++        for (a, c, u, l, t, w, colour) in [
++            (0.0, 0.0, 15.0, 600.0, 30.0, 750.0, &rock),
++            (30.0, -60.0, 45.0, 420.0, 30.0, 520.0, &rock),
++            (-40.0, 140.0, 70.0, 260.0, 20.0, 300.0, &rock),
++            (20.0, -40.0, 81.0, 380.0, 2.0, 480.0, &turf),
++        ] {
++            commands.spawn((
++                Name::new("far bench: island"),
++                Mesh3d(cube.clone()),
++                MeshMaterial3d(colour.clone()),
++                Transform {
++                    translation: p.forward * a + p.right * c + Vec3::Y * u,
++                    rotation: Quat::from_rotation_y(yaw),
++                    scale: Vec3::new(l, t, w),
++                },
++                NotShadowCaster,
++                ChildOf(island),
++            ));
++        }
++    }
++
++    // Waders, 3.5 m tall.
++    let wader = paint([0.30, 0.18, 0.10]);
++    for (ahead, across) in [
++        (250.0, -20.0),
++        (280.0, 60.0),
++        (300.0, 150.0),
++        (320.0, -110.0),
++        (350.0, 20.0),
++    ] {
++        put(
++            &mut commands,
++            "far bench: wader",
++            (ahead, across, 1.75),
++            (1.2, 3.5, 1.2),
++            &wader,
++        );
++    }
++
++    // The strider, 60 m tall, a body, a neck and head, a tail, four legs.
++    let hide = paint([0.55, 0.36, 0.20]);
++    let dark = paint([0.30, 0.20, 0.12]);
++    let (at, _) = strider(0);
++    let root = commands
++        .spawn((
++            Name::new("far bench: strider"),
++            Strider,
++            Transform::from_translation(p.at(at.0, at.1, 0.0)),
++            Visibility::default(),
++        ))
++        .id();
++    let part = |commands: &mut Commands, parent: Entity, local: Vec3, size: Vec3, c: &Handle<Paint>| {
++        commands.spawn((
++            Name::new("far bench: strider"),
++            Mesh3d(cube.clone()),
++            MeshMaterial3d(c.clone()),
++            Transform::from_translation(local).with_scale(size),
++            NotShadowCaster,
++            ChildOf(parent),
++        ));
++    };
++    part(&mut commands, root, Vec3::new(0.0, 40.0, 0.0), Vec3::new(64.0, 16.0, 22.0), &hide);
++    part(&mut commands, root, Vec3::new(36.0, 50.0, 0.0), Vec3::new(14.0, 24.0, 9.0), &hide);
++    part(&mut commands, root, Vec3::new(44.0, 58.0, 0.0), Vec3::new(16.0, 8.0, 9.0), &hide);
++    part(&mut commands, root, Vec3::new(-44.0, 42.0, 0.0), Vec3::new(30.0, 6.0, 6.0), &hide);
++    for (k, (x, z)) in [(22.0, 9.0), (22.0, -9.0), (-22.0, 9.0), (-22.0, -9.0)]
++        .into_iter()
++        .enumerate()
++    {
++        let hip = commands
++            .spawn((
++                Leg(if k % 3 == 0 { 0.0 } else { std::f32::consts::PI }),
++                Transform::from_xyz(x, 32.0, z),
++                Visibility::default(),
++                ChildOf(root),
++            ))
++            .id();
++        part(&mut commands, hip, Vec3::new(0.0, -16.0, 0.0), Vec3::new(7.0, 32.0, 7.0), &dark);
++    }
++}
++
++/// The strider walks, and the bench's own clock ticks.
++fn walk(
++    mut island: Query<&mut Transform, (With<Island>, Without<Strider>, Without<Leg>)>,
++    mut strider_at: Query<&mut Transform, (With<Strider>, Without<Leg>)>,
++    mut legs: Query<(&Leg, &mut Transform), Without<Strider>>,
++) {
++    let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
++    // The island slides across at 3 m/s and turns nothing.
++    if let (Some(p), Ok(mut t)) = (PLACEMENT.get(), island.single_mut()) {
++        t.translation += p.right * (3.0 / 60.0);
++    }
++    let (Some(p), Ok(mut t)) = (PLACEMENT.get(), strider_at.single_mut()) else {
++        return;
++    };
++    let (at, dir) = strider(frame);
++    t.translation = p.at(at.0, at.1, 0.0);
++    // Along the chord, in map axes.
++    let flat = p.forward * dir.0 + p.right * dir.1;
++    t.rotation = Quat::from_rotation_y((-flat.z).atan2(flat.x));
++    // A stride every 4 seconds: a 60 m animal does not hurry.
++    let phase = frame as f32 / 60.0 * std::f32::consts::TAU / 4.0;
++    for (leg, mut lt) in &mut legs {
++        lt.rotation = Quat::from_rotation_z(0.35 * (phase + leg.0).sin());
++    }
++}
++
++/// What the frames cost once the stream has stopped building.
++#[derive(Resource, Default)]
++struct Timing {
++    frames: u32,
++    /// Frames since the entity and mesh counts last changed.
++    still: u32,
++    last: (usize, usize),
++    started: Option<std::time::Instant>,
++    settled: Option<(u32, f32)>,
++    samples: Vec<f32>,
++    done: bool,
++}
++
++#[allow(clippy::too_many_arguments)] // A Bevy system: one argument per thing it reads.
++fn measure(
++    mut t: ResMut<Timing>,
++    time: Res<Time<Real>>,
++    everything: Query<Entity>,
++    meshes: Query<(&Mesh3d, &ViewVisibility)>,
++    weights: Option<Res<crate::profile::Weights>>,
++) {
++    if t.done {
++        return;
++    }
++    let started = *t.started.get_or_insert_with(std::time::Instant::now);
++    t.frames += 1;
++    let counts = (everything.iter().count(), meshes.iter().count());
++    if counts == t.last {
++        t.still += 1;
++    } else {
++        t.still = 0;
++        t.last = counts;
++    }
++    let wanted: u32 = crate::platform::env_parsed("SHOT_FAR_FRAMES").unwrap_or(120);
++    if t.settled.is_none() {
++        // Nothing built for forty frames, and a minimum of ninety.
++        if t.still >= 40 && t.frames >= 90 {
++            let at = (t.frames, started.elapsed().as_secs_f32());
++            t.settled = Some(at);
++            eprintln!(
++                "FARBENCH settled after {} frames, {:.1} s (the stream stopped building)",
++                at.0, at.1
++            );
++        }
++        return;
++    }
++    let ms = time.delta_secs() * 1000.0;
++    t.samples.push(ms);
++    if (t.samples.len() as u32) < wanted {
++        return;
++    }
++    t.done = true;
++    let mut s = t.samples.clone();
++    s.sort_by(f32::total_cmp);
++    let mean = s.iter().sum::<f32>() / s.len() as f32;
++    let at = |q: f32| s[((s.len() as f32 * q) as usize).min(s.len() - 1)];
++    let in_view = meshes.iter().filter(|(_, v)| v.get()).count();
++    let tris = weights.as_ref().map(|w| {
++        meshes
++            .iter()
++            .filter(|(_, v)| v.get())
++            .map(|(m, _)| w.0.get(&m.0.id()).map_or(0, |x| x.0))
++            .sum::<usize>()
++    });
++    let view = view().map_or("?", |v| match v {
++        View::Lip => "lip",
++        View::LipNoIsland => "lip-noisland",
++        View::Up => "up",
++        View::Animal => "animal",
++    });
++    eprintln!(
++        "FARBENCH view={view} reach={} frames={} frame_ms_mean={mean:.1} frame_ms_p50={:.1} frame_ms_p95={:.1} frame_ms_max={:.1}",
++        reach().map_or("own".to_string(), |r| format!("{r:.0}")),
++        s.len(),
++        at(0.5),
++        at(0.95),
++        s[s.len() - 1],
++    );
++    eprintln!(
++        "FARBENCH entities={} mesh_entities={} meshes_in_view={in_view} triangles_in_view={}",
++        counts.0,
++        counts.1,
++        tris.map_or("n/a (needs --profile)".to_string(), |n| n.to_string()),
++    );
++    eprintln!("FARBENCH done");
++}
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index f3623bd..24b6960 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -37,6 +37,7 @@ mod critters;
+ mod crosshair;
+ mod debug;
+ mod falls;
++mod farbench;
+ mod forms;
+ mod fx;
+ mod glint;
+@@ -352,6 +353,7 @@ fn main() {
+             wash::follow.after(TransformSystem::TransformPropagate),
+         )
+         .add_plugins(profile::ProfilePlugin)
++        .add_plugins(farbench::FarBenchPlugin)
+         .add_systems(
+             Startup,
+             (
+@@ -553,7 +555,12 @@ fn main() {
+ fn window() -> Window {
+     Window {
+         title: "Arena — prototype".into(),
+-        resolution: (1280.0_f32, 760.0_f32).into(),
++        // The far-view bench is judged at 1280 x 720 (`farbench`).
++        resolution: (
++            1280.0_f32,
++            if platform::env("SHOT_FAR").is_some() { 720.0_f32 } else { 760.0_f32 },
++        )
++            .into(),
+         #[cfg(target_arch = "wasm32")]
+         canvas: Some("#arena".into()),
+         #[cfg(target_arch = "wasm32")]
+@@ -817,6 +824,7 @@ impl Default for Sim {
+         shot_momentum(&mut w);
+         shot_form(&mut w);
+         shot_at(&mut w);
++        farbench::stand(&mut w);
+         shot_move(&mut w);
+         shot_climb(&mut w);
+         shot_blood(&mut w);
+@@ -2677,6 +2685,7 @@ fn setup(
+             // inside. The real value is a setting; this is just the starting point.
+             Projection::Perspective(PerspectiveProjection {
+                 fov: settings.fov_radians(),
++                far: farbench::far_plane(),
+                 ..default()
+             }),
+             Transform::from_xyz(0.0, 6.0, 14.0).looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
+@@ -9111,6 +9120,12 @@ fn drive_camera(
+             tf.translation = eye;
+             tf.look_at(at, Vec3::Y);
+         }
++        // `SHOT_FAR`: the far-view bench's fixed camera (`farbench`).
++        if let Some((eye, at)) = farbench::camera(farbench::frame()) {
++            tf.translation = eye;
++            tf.look_at(at, Vec3::Y);
++            inside.0 = 0.0;
++        }
+         if settings.is_changed() {
+             if let Projection::Perspective(p) = projection.as_mut() {
+                 p.fov = settings.fov_radians();
+diff --git a/crates/game/src/outline.rs b/crates/game/src/outline.rs
+index aeeb07f..f174633 100644
+--- a/crates/game/src/outline.rs
++++ b/crates/game/src/outline.rs
+@@ -146,7 +146,7 @@ impl Outline {
+ 
+     /// The same, wound down over the distance this arena's air reaches.
+     pub fn over(line: look::edge::Line, sky: &look::Sky) -> Outline {
+-        let (start, end) = sky.fog();
++        let (start, end) = crate::farbench::fog(sky.fog());
+         Outline {
+             haze: start,
+             gone: end,
+diff --git a/crates/game/src/profile.rs b/crates/game/src/profile.rs
+index fded767..cbd4d56 100644
+--- a/crates/game/src/profile.rs
++++ b/crates/game/src/profile.rs
+@@ -88,7 +88,7 @@ fn pipelines(
+ /// the graphics card, so after that frame there is nothing left to count it
+ /// by; this is how the census still can.
+ #[derive(Resource, Default)]
+-struct Weights(HashMap<AssetId<Mesh>, (usize, usize)>);
++pub struct Weights(pub HashMap<AssetId<Mesh>, (usize, usize)>);
+ 
+ /// Bytes a mesh holds: its vertices and its indices.
+ fn bytes_of(m: &Mesh) -> usize {
+diff --git a/crates/game/src/sky.rs b/crates/game/src/sky.rs
+index 22252c0..02893a0 100644
+--- a/crates/game/src/sky.rs
++++ b/crates/game/src/sky.rs
+@@ -29,6 +29,12 @@ pub struct Dome;
+ /// spare, and it rides the camera so nothing ever reaches it.
+ const RADIUS: f32 = 480.0;
+ 
++/// The dome's distance: [`RADIUS`], or inside a raised far plane
++/// (`farbench::reach`).
++pub fn radius() -> f32 {
++    crate::farbench::reach().map_or(RADIUS, |r| r * 0.75)
++}
++
+ /// Build the dome for a sky. Rings of vertices, coloured by which way they
+ /// face, wound inward so the inside is what is drawn.
+ pub fn dome(sky: &Sky, sun: Vec3) -> Mesh {
+@@ -55,7 +61,7 @@ pub fn dome(sky: &Sky, sun: Vec3) -> Mesh {
+             let theta = seg as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+             let (sin_t, cos_t) = theta.sin_cos();
+             let dir = Vec3::new(sin_phi * cos_t, cos_phi, sin_phi * sin_t);
+-            positions.push((dir * RADIUS).to_array());
++            positions.push((dir * radius()).to_array());
+             // Facing inward, which is the only side ever seen.
+             normals.push((-dir).to_array());
+             let c = sky.looking(dir.to_array(), sun.to_array());
+@@ -148,7 +154,7 @@ pub fn fog(sky: &Sky) -> DistanceFog {
+     DistanceFog {
+         color: Color::srgb(c[0], c[1], c[2]),
+         falloff: {
+-            let (start, end) = sky.fog();
++            let (start, end) = crate::farbench::fog(sky.fog());
+             FogFalloff::Linear { start, end }
+         },
+         ..default()
+diff --git a/crates/game/src/stream.rs b/crates/game/src/stream.rs
+index d32e10b..575ea37 100644
+--- a/crates/game/src/stream.rs
++++ b/crates/game/src/stream.rs
+@@ -461,10 +461,12 @@ pub fn stream(
+     }
+     st.at = Some(at);
+     let reach = w.arena().id;
+-    let reach = look::skies::of(reach)
+-        .resolved()
+-        .reach
+-        .clamp(REACH.0, REACH.1);
++    let reach = crate::farbench::reach().unwrap_or_else(|| {
++        look::skies::of(reach)
++            .resolved()
++            .reach
++            .clamp(REACH.0, REACH.1)
++    });
+ 
+     let started = Instant::now();
+     // Places: their floors and everything on them. Dropped at once; built
+@@ -875,7 +877,11 @@ fn land_tiles(
+     if atlas.land.is_none() {
+         return false;
+     }
+-    let reach = (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1);
++    let reach = if crate::farbench::reach().is_some() {
++        reach
++    } else {
++        (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1)
++    };
+     let size = sim::atlas::TILE_M as f32;
+     let centre =
+         |t: (i32, i32)| Vec3::new((t.0 as f32 + 0.5) * size, 0.0, (t.1 as f32 + 0.5) * size);
+diff --git a/crates/game/src/wash.rs b/crates/game/src/wash.rs
+index ad59d01..3213548 100644
+--- a/crates/game/src/wash.rs
++++ b/crates/game/src/wash.rs
+@@ -186,7 +186,7 @@ impl Wash {
+             h: Vec4::new(w.dry, w.distort, w.relief, w.turbulence),
+             paper: v3(w.paper, 1.0),
+             cam: Vec4::ZERO,
+-            lens: Vec4::new(0.5, 1.6, 0.1, 450.0),
++            lens: Vec4::new(0.5, 1.6, 0.1, crate::sky::radius() * 450.0 / 480.0),
+             sun: Vec4::ZERO,
+             i: Vec4::new(w.edges, 1.0, 0.0, 0.0),
+             j: Vec4::new(w.crisp, w.painted_from, w.strokes, w.frame),
+@@ -224,7 +224,12 @@ pub fn follow(
+         wash.back = back.extend(0.0);
+         if let Projection::Perspective(p) = projection {
+             // Past this along a ray is the sky's dome (`sky::RADIUS`, 480 m).
+-            wash.lens = Vec4::new((p.fov * 0.5).tan(), p.aspect_ratio, p.near, 450.0);
++            wash.lens = Vec4::new(
++                (p.fov * 0.5).tan(),
++                p.aspect_ratio,
++                p.near,
++                crate::sky::radius() * 450.0 / 480.0,
++            );
+         }
+         wash.sun = Vec4::ZERO;
+         if let Ok(light) = sun.single() {
+diff --git a/scripts/far-bench.sh b/scripts/far-bench.sh
+new file mode 100755
+index 0000000..8115af6
+--- /dev/null
++++ b/scripts/far-bench.sh
+@@ -0,0 +1,76 @@
++#!/usr/bin/env bash
++# The far-view bench: one fixed view, a screenshot, and what the frames cost.
++#
++#   ./scripts/far-bench.sh <lip|up|animal> [out.png]
++#
++# Draws the valley from a fixed ledge with stand-in geometry at fixed
++# distances (crates/game/src/farbench.rs): a shelf with a fall off it, a lake,
++# waders, a 60 m strider, and marker pillars at 500 m, 1 km and 2 km. Runs the
++# release build headlessly under Xvfb and lavapipe at 1280x720, waits until
++# the stream has stopped building, times 120 frames, takes the screenshot, and
++# writes the numbers beside it (out.txt: the FARBENCH lines, then the last
++# --profile census).
++#
++# Knobs, all environment variables:
++#   REACH=1500      SHOT_FAR_REACH: raise the stream, land, far plane, dome,
++#                   wash sky distance and fog together, in metres
++#   GAME_ARGS=...   more game flags, e.g. "--no-wash" or "--look <name>"
++#   FRAMES=120      frames timed
++#   AT=x,z,yawdeg   move the ledge
++#   WAIT=900        give up after this many seconds
++#
++# GPU time on lavapipe is only relative; entities, meshes in view and
++# triangles are the dependable numbers. Needs what `./scripts/setup-tools.sh
++# shot` installs.
++set -uo pipefail
++cd "$(dirname "$0")/.."
++
++VIEW="${1:?usage: far-bench.sh <lip|up|animal> [out.png]}"
++OUT="${2:-target/far-bench/$VIEW.png}"
++WAIT="${WAIT:-900}"
++DISPLAY_NUM="${DISPLAY_NUM:-98}"
++BASE="${OUT%.png}"
++LOG="$BASE.log"
++
++cargo build --release -p game --bin game || exit 1
++mkdir -p "$(dirname "$OUT")"
++
++export WGPU_BACKEND=vulkan
++Xvfb ":$DISPLAY_NUM" -screen 0 1280x720x24 >/dev/null 2>&1 &
++XVFB=$!
++GAME=
++trap 'kill $GAME 2>/dev/null || true; kill $XVFB 2>/dev/null || true' EXIT
++sleep 2
++
++extra=()
++[ -n "${REACH:-}" ] && export SHOT_FAR_REACH="$REACH"
++[ -n "${FRAMES:-}" ] && export SHOT_FAR_FRAMES="$FRAMES"
++[ -n "${AT:-}" ] && export SHOT_FAR_AT="$AT"
++
++DISPLAY=":$DISPLAY_NUM" DEMO=0 SHOT_BARE=1 SHOT_FAR="$VIEW" \
++    ./target/release/game --profile --no-vsync ${GAME_ARGS:-} >"$LOG" 2>&1 &
++GAME=$!
++
++end=$((SECONDS + WAIT))
++until grep -q '^FARBENCH done' "$LOG" 2>/dev/null; do
++    if ! kill -0 "$GAME" 2>/dev/null; then
++        echo "the game exited before the bench finished; see $LOG" >&2
++        exit 1
++    fi
++    if [ "$SECONDS" -gt "$end" ]; then
++        echo "gave up after ${WAIT}s; see $LOG" >&2
++        exit 1
++    fi
++    sleep 3
++done
++sleep 2
++DISPLAY=":$DISPLAY_NUM" import -window root "$OUT"
++
++{
++    grep '^FARBENCH' "$LOG"
++    echo "--- the last census"
++    awk '/^--- /{block=""} {block=block $0 "\n"} END{printf "%s", block}' "$LOG" \
++        | grep -E 'entit|meshes:|mesh memory|streamed|process memory|frame_time|fps|triangles|pass' || true
++} >"$BASE.txt"
++cat "$BASE.txt"
++echo "$OUT"

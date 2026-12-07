@@ -379,6 +379,13 @@ pub enum Form {
     /// **Basalt**: irregular hexagonal columns standing side by side, the
     /// box's top their tops -- the Waterfall (`sim::arena::waterfall`).
     Basalt,
+    /// **A skyfall**: a column of water falling its whole height, spreading
+    /// as it goes -- the Underfall's falls off the Shelf's edge.
+    Skyfall,
+    /// **A shelf of land overhead**: a lid of rock a kilometre across,
+    /// hanging in the air -- the Underfall's Shelf. Seen from under: a
+    /// broken rim with the light on it, an underside with relief, roots.
+    Shelf,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -437,6 +444,14 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
         Material::Wood if size.y >= 2.0 && long >= 3.0 * thin => Form::Cordwood,
         Material::Wood if long >= 2.5 * thin && size.y <= 2.0 => Form::Log,
         Material::Wood if hangs => Form::Deck,
+        // **A column of water taller than it is broad is falling**, not
+        // standing: a pool is wide and shallow, so nothing but a fall ever
+        // comes out this way. The Underfall's skyfalls off the Shelf's edge
+        // (`sim::underfall::layout::extras`).
+        Material::Water if tall => Form::Skyfall,
+        // **A lid of land a long way across** (the Underfall's Shelf): a
+        // slab hundreds of metres broad that hangs, not a stage's slab.
+        Material::Rock if hangs && long >= 400.0 && size.y >= 20.0 => Form::Shelf,
         // A slab of turf in the air, in the valley as on a course: the Sky
         // Road's islands (`sim::arena::heights`).
         Material::Grass if hangs && size.y <= 6.0 => Form::Island,
@@ -683,6 +698,8 @@ pub fn build_parts(
         Form::Drum => drum(&mut kit, size, seed, material, p),
         Form::Deck => deck(&mut kit, size, seed, p),
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
+        Form::Skyfall => skyfall(&mut kit, size, seed, p),
+        Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -1485,6 +1502,354 @@ fn deck(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
 }
 
+/// A smooth value noise in 0..1 over a lattice, for the Shelf's relief.
+fn vnoise(seed: u32, x: f32, z: f32, salt: u32) -> f32 {
+    let (fx, fz) = (x.floor(), z.floor());
+    let (tx, tz) = (x - fx, z - fz);
+    let (tx, tz) = (tx * tx * (3.0 - 2.0 * tx), tz * tz * (3.0 - 2.0 * tz));
+    let h = |i: f32, j: f32| {
+        hash01(
+            seed ^ (i as i32 as u32).wrapping_mul(7919),
+            j as i32 as u32,
+            salt,
+        )
+    };
+    let a = h(fx, fz) + (h(fx + 1.0, fz) - h(fx, fz)) * tx;
+    let b = h(fx, fz + 1.0) + (h(fx + 1.0, fz + 1.0) - h(fx, fz + 1.0)) * tx;
+    a + (b - a) * tz
+}
+
+/// **The Shelf**: land seen from underneath -- a lid of rock hanging in the
+/// air (`sim::underfall::layout::extras`, 3000 m by 1520 m, 90 m thick).
+///
+/// What the eye has of it from the Lip, a kilometre off and above, is three
+/// things, and they are what is built: the **rim**, which is broken -- bays
+/// bitten into it, its top ragged, a mouth cut where the great fall leaves --
+/// and which has the light on it (a turf lip over a soil band, pale, the one
+/// line that says land and not ceiling); the **face** under that, a cliff of
+/// strata that leans in; and the **underside**, a ceiling with relief
+/// (pockets, hanging lobes) darkening away, with roots and drips hanging off
+/// it. Nothing is detail you cannot see at that range: columns a few tens of
+/// metres apart, roots metres thick.
+///
+/// Everything is inside the box, which is the collision: the rim is only ever
+/// pulled *in*, the roots hang into the thickness the underside is lifted
+/// out of.
+fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    let half = size * 0.5;
+    let rock = p.of(Material::Rock);
+    let turf = p.of(Material::Grass);
+    let lit = p.lit_rim();
+    let soil = p.soil();
+    let under = p.overhang();
+    let cols = 96usize;
+    let rows = 9usize;
+    let s = seed % 977;
+    let x_of = |i: usize| -half.x + size.x * i as f32 / cols as f32;
+    // The scale of things, in the Shelf's own thickness.
+    let t = size.y;
+    // Where the rim stands, in `z`, per column: bitten by bays, with the
+    // mouth of the fall (at the middle, where the box's water is) cut in.
+    let rim_z: Vec<f32> = (0..=cols)
+        .map(|i| {
+            let x = x_of(i);
+            let n = 0.7 * vnoise(s, x / (size.x * 0.09), 0.5, 1)
+                + 0.3 * vnoise(s, x / (size.x * 0.022), 0.5, 2);
+            let bay = ((n - 0.38) / 0.62).max(0.0) * size.z * 0.1;
+            let mouth = (1.0 - (x.abs() / (size.x * 0.05)).clamp(0.0, 1.0)).powi(2);
+            let notch = size.z * 0.02;
+            -half.z + bay * (1.0 - mouth) + notch * mouth
+        })
+        .collect();
+    // How high the rim's top stands, per column: ragged, never past the
+    // box's top.
+    let top_y: Vec<f32> = (0..=cols)
+        .map(|i| {
+            let n = vnoise(s, x_of(i) / (size.x * 0.012), 3.5, 3);
+            let crag = if hash01(s, i as u32, 4) > 0.9 {
+                0.0
+            } else {
+                0.12
+            };
+            half.y - t * (crag * n + 0.04 * hash01(s, i as u32, 5))
+        })
+        .collect();
+    // The rim's lower edge, where the cliff turns under into the ceiling.
+    let bottom_y = -t * 0.111;
+    // Face rows, top to bottom: each leans in a little more, and is a
+    // little rough.
+    let face_rows = 5usize;
+    let face = |i: usize, j: usize| -> Vec3 {
+        let f = j as f32 / face_rows as f32;
+        let y = top_y[i] + (bottom_y - top_y[i]) * f;
+        let lean = t * 0.2 * f * f;
+        let rough = if j == 0 || j == face_rows {
+            0.0
+        } else {
+            t * 0.06 * hash01(s, (i * 13 + j) as u32, 6)
+        };
+        Vec3::new(x_of(i), y, (rim_z[i] + lean + rough).min(half.z))
+    };
+    for i in 0..cols {
+        for j in 0..face_rows {
+            let quad = [
+                face(i, j),
+                face(i + 1, j),
+                face(i + 1, j + 1),
+                face(i, j + 1),
+            ];
+            let col = match j {
+                // The turf lip, with the light on it.
+                0 => vary(lit, hash01(s, i as u32, 8), 0.06).map(|c| c.min(1.0)),
+                // Soil under it, torn.
+                1 => vary(soil, hash01(s, i as u32, 9), 0.15),
+                // Strata: rock, banded.
+                _ => vary(rock, hash01(s, (i * 5 + j) as u32, 10), 0.16),
+            };
+            kit.poly(&quad, -Vec3::Z, col);
+        }
+    }
+    // The underside: from the rim's lower edge back to the far side,
+    // rows closer together near the rim (where it is seen).
+    let lift_of = |x: f32, z: f32, from: f32| -> f32 {
+        let ramp = ((z - from) / (size.z * 0.08)).clamp(0.0, 1.0);
+        let n = 0.6 * vnoise(s, x / (size.x * 0.05), z / (size.z * 0.09), 11)
+            + 0.4 * vnoise(s, x / (size.x * 0.016), z / (size.z * 0.03), 12);
+        // Pockets (high) and lobes (low): most of it is lobe.
+        ramp * t * 0.6 * ((n - 0.3).max(0.0) / 0.7)
+    };
+    let under_pt = |i: usize, k: usize| -> Vec3 {
+        let from = rim_z[i] + t * 0.2;
+        let from = from.min(half.z);
+        let z = from + (half.z - from) * (k as f32 / rows as f32).powf(1.6);
+        let x = x_of(i);
+        Vec3::new(x, bottom_y + lift_of(x, z, from), z)
+    };
+    for i in 0..cols {
+        for k in 0..rows {
+            let quad = [
+                under_pt(i, k),
+                under_pt(i + 1, k),
+                under_pt(i + 1, k + 1),
+                under_pt(i, k + 1),
+            ];
+            let mid = (quad[0] + quad[2]) * 0.5;
+            let hung = 1.0 - ((mid.y - bottom_y) / (t * 0.6)).clamp(0.0, 1.0);
+            let col = vary(
+                under,
+                0.35 + 0.65 * hung * hash01(s, (i * 31 + k) as u32, 13),
+                0.3,
+            );
+            kit.poly(&quad, -Vec3::Y, col);
+        }
+    }
+    // The top, flat and turfed: nothing sees it from the Lip, but the
+    // Shelf is land.
+    for i in 0..cols {
+        let (a, b) = (face(i, 0), face(i + 1, 0));
+        let quad = [
+            a,
+            b,
+            Vec3::new(b.x, half.y, half.z),
+            Vec3::new(a.x, half.y, half.z),
+        ];
+        kit.poly(&quad, Vec3::Y, vary(turf, hash01(s, i as u32, 14), 0.1));
+    }
+    // Hanging masses: great blunt lumps of rock let down out of the ceiling
+    // near the rim, which break its lower edge against the sky and overlap
+    // the gap under it -- what says this is overhead and near.
+    let mass =
+        |kit: &mut Kit, a: Vec3, len: f32, r: f32, sway: Vec3, col: [f32; 3], sides: usize| {
+            // Never out of the box's far or near side, whatever its size.
+            let room = half.z - r - sway.z.abs();
+            let wide = half.x - r - sway.x.abs();
+            if room <= 0.0 || wide <= 0.0 || len < t * 0.05 {
+                return;
+            }
+            let a = Vec3::new(a.x.clamp(-wide, wide), a.y, a.z.clamp(-room, room));
+            // A tilted end cap dips by its radius times the tilt.
+            let len = (len - r * 0.5).max(0.0);
+            kit.tube(
+                a,
+                a - Vec3::Y * len + sway,
+                r,
+                r * 0.35,
+                sides,
+                col,
+                Some(col),
+            );
+        };
+    for d in 0..26u32 {
+        let i = (1 + (hash01(s, d, 50) * (cols - 2) as f32) as usize).min(cols - 2);
+        let k = (hash01(s, d, 51) * 2.0) as usize;
+        let a = under_pt(i, k);
+        let a = Vec3::new(a.x, a.y + t * 0.06, a.z + t * 0.1 * hash01(s, d, 52));
+        let len = (a.y + half.y) * (0.6 + 0.4 * hash01(s, d, 53));
+        let r = t * (0.1 + 0.12 * hash01(s, d, 54));
+        let sway = Vec3::new(
+            t * 0.1 * (hash01(s, d, 55) - 0.5),
+            0.0,
+            t * 0.05 * hash01(s, d, 56),
+        );
+        let col = vary(under, hash01(s, d, 57), 0.25);
+        mass(kit, a, len, r, sway, col, 7);
+    }
+    // Roots and drips: tapered cones of earth hanging out of the rim and
+    // the ceiling near it, down to the bottom of the box.
+    for d in 0..70u32 {
+        let i = (1 + (hash01(s, d, 20) * (cols - 2) as f32) as usize).min(cols - 2);
+        let k = if d % 2 == 0 {
+            0
+        } else {
+            1 + (hash01(s, d, 21) * 3.0) as usize
+        };
+        let a = under_pt(i, k);
+        let a = Vec3::new(
+            a.x + 0.5 * size.x / cols as f32,
+            a.y + t * 0.02,
+            a.z + t * 0.04 * hash01(s, d, 22),
+        );
+        let len = (a.y + half.y) * (0.45 + 0.55 * hash01(s, d, 23));
+        let r = t * (0.035 + 0.05 * hash01(s, d, 24));
+        let sway = Vec3::new(
+            t * 0.05 * (hash01(s, d, 25) - 0.5),
+            0.0,
+            t * 0.04 * hash01(s, d, 26),
+        );
+        let col = vary(under, hash01(s, d, 27), 0.25);
+        mass(kit, a, len, r, sway, col, 5);
+    }
+}
+
+/// A soft round puff, smooth-shaded and paler on top: mist.
+fn puff(kit: &mut Kit, at: Vec3, radii: Vec3, rgb: [f32; 3]) {
+    let (rings, segs) = (4usize, 8usize);
+    let point = |j: usize, k: usize| -> (Vec3, Vec3, [f32; 3]) {
+        let v = std::f32::consts::PI * j as f32 / rings as f32;
+        let a = std::f32::consts::TAU * k as f32 / segs as f32;
+        let n = Vec3::new(v.sin() * a.cos(), v.cos(), v.sin() * a.sin());
+        let shade = 0.88 + 0.12 * n.y;
+        (
+            at + n * radii,
+            n,
+            [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade],
+        )
+    };
+    for j in 0..rings {
+        for k in 0..segs {
+            let q = [
+                point(j, k),
+                point(j, k + 1),
+                point(j + 1, k + 1),
+                point(j + 1, k),
+            ];
+            kit.smooth_poly(&q.map(|c| c.0), &q.map(|c| c.1), &q.map(|c| c.2));
+        }
+    }
+}
+
+/// **A skyfall**: a river leaving an edge and falling its whole height --
+/// the Underfall's falls off the Shelf (`docs/world/decisions/0003`). What
+/// the eye has of one from a kilometre off is water, not a beam of light:
+/// a **sheet** of dark water with ragged edges, broken by **ropes** of white
+/// that start and stop at different heights and wander as they fall, a
+/// white band at the foot, and a **plume** of mist where it lands, piled
+/// wide and billowing up the fall's foot, which is where the eye finds a
+/// fall from across a basin. All its colours are `Palette`'s.
+///
+/// Nothing here moves. A fall at this distance is a silhouette in the haze;
+/// the water that runs is `crate::falls`, which is drawn from a table and
+/// close enough to see.
+fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    let half = size.y * 0.5;
+    let wide = size.x * 0.5;
+    let s = seed % 977;
+    let rows = 24usize;
+    let f_of = |j: usize| 1.0 - j as f32 / rows as f32;
+    // It leans out from the cliff as it goes (the front is -z).
+    let lean = |f: f32| -size.z * 0.5 * (1.0 - f);
+    let y_of = |f: f32| -half + size.y * f;
+    // The foam over the last rows.
+    let foot = |j: usize| {
+        if j + 3 >= rows {
+            (j + 4 - rows) as f32 / 3.0
+        } else {
+            0.0
+        }
+    };
+    // The sheet: the same width all the way down but for the ragged edge,
+    // which wanders a different amount at every row.
+    let edge = |j: usize, side: u32| {
+        let f = f_of(j);
+        let w = wide * (0.85 + 0.15 * (1.0 - f));
+        w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
+    };
+    for j in 0..rows {
+        let (f0, f1) = (f_of(j), f_of(j + 1));
+        let q = [
+            Vec3::new(-edge(j, 0), y_of(f0), lean(f0)),
+            Vec3::new(edge(j, 1), y_of(f0), lean(f0)),
+            Vec3::new(edge(j + 1, 1), y_of(f1), lean(f1)),
+            Vec3::new(-edge(j + 1, 0), y_of(f1), lean(f1)),
+        ];
+        let shade = p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35));
+        let c = p.fall_foot(shade, foot(j));
+        kit.poly(&q, -Vec3::Z, c);
+        kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+    }
+    // The ropes: narrow, white, standing a little in front of the sheet,
+    // each starting and stopping where it likes.
+    let ahead = size.x * 0.01;
+    for r in 0..22u32 {
+        let u0 = (hash01(s, r, 36) - 0.5) * 2.0 * wide * 0.78;
+        let wr = wide * (0.07 + 0.12 * hash01(s, r, 37));
+        let j0 = (hash01(s, r, 38) * rows as f32 * 0.55) as usize;
+        let j1 = (rows - (hash01(s, r, 39) * rows as f32 * 0.3) as usize).max(j0 + 4);
+        let white = 0.85 + 0.15 * hash01(s, r, 32);
+        for j in j0..j1.min(rows) {
+            let (f0, f1) = (f_of(j), f_of(j + 1));
+            let sway = |j: usize| wide * 0.05 * (hash01(s, r * 41 + j as u32, 33) - 0.5);
+            let (c0, c1) = (u0 + sway(j), u0 + sway(j + 1));
+            // Tapers where it starts and stops.
+            let (w0, w1) = (
+                wr * if j == j0 { 0.3 } else { 1.0 },
+                wr * if j + 1 == j1 { 0.3 } else { 1.0 },
+            );
+            let q = [
+                Vec3::new(c0 - w0, y_of(f0), lean(f0) - ahead),
+                Vec3::new(c0 + w0, y_of(f0), lean(f0) - ahead),
+                Vec3::new(c1 + w1, y_of(f1), lean(f1) - ahead),
+                Vec3::new(c1 - w1, y_of(f1), lean(f1) - ahead),
+            ];
+            let tone = (white * (0.88 + 0.24 * hash01(s, r * 29 + j as u32, 34))).min(1.0);
+            let c = p.fall_foot(p.fall_shade(tone), foot(j));
+            kit.poly(&q, -Vec3::Z, c);
+            kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+        }
+    }
+    // The mist: puffs piled at the foot, wide at the bottom, billowing up
+    // the fall's face. Its height is the fall's width, though never more
+    // than a sixth of its height; its width is a few times the fall's, wide
+    // enough to be seen round whatever stands in front of the foot.
+    let m = size.x.min(size.y * 0.15);
+    for d in 0..40u32 {
+        let u = hash01(s, d, 40) * 2.0 - 1.0;
+        let fy = hash01(s, d, 41);
+        let reach = wide * (1.2 + 2.0 * (1.0 - fy));
+        let radii = Vec3::new(
+            wide * (0.8 + 0.8 * hash01(s, d, 42)),
+            m * (0.4 + 0.5 * hash01(s, d, 43)),
+            m * (0.6 + 0.6 * hash01(s, d, 44)),
+        );
+        let c = Vec3::new(
+            u * reach,
+            -half + m * 0.25 + m * 2.8 * fy.powf(1.3),
+            -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
+        );
+        puff(kit, c, radii, p.mist_puff(hash01(s, d, 46)));
+    }
+}
+
 /// **Basalt columns** filling the box: a hexagonal grid over its footprint,
 /// each cell's corners pulled about so no two columns are the same, clipped
 /// to the box -- so its faces are the columns cut through and its edge is
@@ -1617,6 +1982,8 @@ mod tests {
             Form::Drum,
             Form::Deck,
             Form::Basalt,
+            Form::Skyfall,
+            Form::Shelf,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),
@@ -1626,7 +1993,18 @@ mod tests {
             Vec3::new(36.0, 3.0, 1.5),
         ];
         for form in forms {
-            for (size, near) in sizes.into_iter().flat_map(|s| [(s, true), (s, false)]) {
+            // A shelf is a lid a long way across and thin: a box a metre wide
+            // and eight tall is not one.
+            let shelf_sizes = [
+                Vec3::new(3000.0, 90.0, 1520.0),
+                Vec3::new(600.0, 40.0, 300.0),
+            ];
+            let sizes: &[Vec3] = if form == Form::Shelf {
+                &shelf_sizes
+            } else {
+                &sizes
+            };
+            for (size, near) in sizes.iter().copied().flat_map(|s| [(s, true), (s, false)]) {
                 let (body, relief) =
                     build_parts(form, size, 7, Material::Grass, &p, near).expect("a form");
                 let ps: Vec<[f32; 3]> = [Some(body), relief]
@@ -1644,6 +2022,24 @@ mod tests {
                     let v = Vec3::from(q);
                     let roots = form == Form::Island && v.y < 0.0;
                     if roots {
+                        // An island's roots hang below its box.
+                        continue;
+                    }
+                    if form == Form::Skyfall {
+                        // A fall leans out from its cliff and spreads mist
+                        // round its foot: it keeps under its box's top, and
+                        // inside bounds a plume could not leave.
+                        let m = size.x.min(size.y * 0.15);
+                        assert!(v.y <= half.y, "a fall's vertex {v} is above its top");
+                        assert!(v.y >= -half.y - m, "a fall's vertex {v} is below its foot");
+                        assert!(
+                            v.x.abs() <= 5.0 * half.x,
+                            "a fall's vertex {v} is too wide for its box"
+                        );
+                        assert!(
+                            v.z.abs() <= 0.5 * size.z + 1.7 * m,
+                            "a fall's vertex {v} leans too far from its cliff"
+                        );
                         continue;
                     }
                     assert!(

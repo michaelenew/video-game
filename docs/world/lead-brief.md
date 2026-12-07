@@ -24,3 +24,10 @@ The first day ran six leads at once and spent the owner's usage allowance. From 
 - Quiet: write to your status file. Message the coordinator only to offer finished work or when truly blocked. Needs from other seats go in a `## Needs from other seats` list in your status file; do not message them through the coordinator.
 - Slow is fine. Do not rival-test cheap, reversible choices; keep evidence proportionate.
 - Commit and push at the end of every turn so nothing lives only in your container.
+
+## PACE, amended 2026-12-07
+
+The owner: "We can probably accelerate by 2x." **Two leads may be active at
+a time**, chosen by the coordinator so that neither builds on the other's
+unmerged work. Everything else in PACE stands: leads only steer, workers on
+Sonnet or Haiku, one small step, offer, stop.

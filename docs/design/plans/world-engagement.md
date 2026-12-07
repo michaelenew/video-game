@@ -588,7 +588,11 @@ the usage allowance: *"At most one lead should ever be executing heavily at a
 time ... you need the foundation built before you can put walls and a roof up."*
 This overrides anything above that reads otherwise.
 
-- **One lead is active at a time.** The coordinator wakes a lead, the lead gets
+- **Two leads are active at a time, since 2026-12-07** (the owner, after a day
+  at one: *"We can probably accelerate by 2x. I am seeing roughly 30% each 5
+  hour window."*). The two must not be building on each other's unmerged
+  work. What follows was written for one and holds for each of the two.
+- **One lead is active at a time** (2026-12-06 to 2026-12-07; now two, above). The coordinator wakes a lead, the lead gets
   its workers set and running, and only then does the coordinator move to the
   next. Every other lead is parked: it does nothing until the coordinator
   messages it.

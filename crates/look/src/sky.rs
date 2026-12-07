@@ -49,6 +49,45 @@ pub struct Sky {
 /// the fight.
 pub const DEFAULT_REACH: f32 = 900.0;
 
+/// Where the sky dome sits for every sky that reaches no further than
+/// [`FAR_ABOVE`]: the distance the whole valley and every fight was tuned
+/// against.
+pub const NEAR_DOME: f32 = 480.0;
+/// The camera's far plane for those skies (Bevy's own default).
+pub const NEAR_FAR_PLANE: f32 = 1000.0;
+/// A sky whose reach is past this is a **far sky**: the eye is meant to see
+/// across kilometres (the Underfall's basin), so the dome, the far plane, the
+/// painted wash's sky test and the stream's reach all move out with it. No
+/// sky of the valley or the versus stages is past it, so none of them changes.
+pub const FAR_ABOVE: f32 = 1200.0;
+
+/// Whether a reach is a far sky's (see [`FAR_ABOVE`]).
+pub fn far(reach: f32) -> bool {
+    reach > FAR_ABOVE
+}
+
+/// How far off the dome stands for a sky of this reach: [`NEAR_DOME`], or for
+/// a far sky just past where the fog has taken everything, so nothing is
+/// hidden behind it before it has faded.
+pub fn dome_radius(reach: f32) -> f32 {
+    if far(reach) { reach * 1.05 } else { NEAR_DOME }
+}
+
+/// The camera's far plane, past the dome with room to spare.
+pub fn far_plane(reach: f32) -> f32 {
+    if far(reach) {
+        reach * 1.5
+    } else {
+        NEAR_FAR_PLANE
+    }
+}
+
+/// Where the painted wash starts calling a pixel sky: a little inside the
+/// dome, as it always was (450 m for 480).
+pub fn sky_from(reach: f32) -> f32 {
+    dome_radius(reach) * (450.0 / NEAR_DOME)
+}
+
 impl Sky {
     /// A whole sky from one colour.
     ///
@@ -170,8 +209,14 @@ impl Sky {
     /// Linear, and only one of the two numbers is worth an arena's attention,
     /// so the near one is a fixed fraction: haze that starts the moment you
     /// look away from your own feet reads as a dirty lens rather than as air.
+    ///
+    /// **A far sky's begins later** ([`far`]): over kilometres a fixed
+    /// fraction hazes everything past the first few hundred metres to one
+    /// grey, and the Shelf overhead stops reading as nearer than the wall
+    /// beyond it. Its fog begins three-quarters of the way out.
     pub fn fog(&self) -> (f32, f32) {
-        (self.reach * 0.22, self.reach)
+        let begin = if far(self.reach) { 0.75 } else { 0.22 };
+        (self.reach * begin, self.reach)
     }
 
     /// The colour of the sky in a direction. `dir` and `sun` are unit vectors,

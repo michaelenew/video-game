@@ -116,3 +116,70 @@ rerun, not sent back.
 
 Active lead: creatures (Lakestilts stage 2 on id 14). Engine's next step when
 woken: 0004 A + D if the owner agrees, then `still_for`, then the land lookup.
+
+## 2026-12-07 06:50 — the Lip merged (claude/world-underfall @ 6647dde)
+
+`--underfall` now loads the Lip (balcony layout, decision 0005): 120 m over
+the lake, twelve ledges down, a chimney up. Format, lint clean, full suite
+green; versus-check failed on the timing test alone (406 us, a valley chase:
+decision 0004, still with the owner). Coordinator looked at
+`docs/world/lip/built/first_frame_real.png`: walkable grey-box, and it shows
+what is missing — no shelf overhead, no falls, no shade, bare slabs, and the
+old valley's HUD lines ("morph", "0 beaten").
+
+**Creature lead is blocked**: its session refused it permission to start a
+worker (04:42). With the owner. Brief ready in its status file.
+
+Active lead: Look (far view from the Lip: shelf, falls, shade drawn at range,
+frame time measured). Underfall and engine parked.
+Engine asks queued: start camera yaw at spawn (SHOT_YAW), 0004 A + D,
+`still_for`, the land lookup.
+
+## 2026-12-07 09:10 — the far view merged (claude/world-picture @ 110db91)
+
+From the Lip, `--underfall` draws the Shelf's underside, four stems, the basin
+to 1.5 km and one fall. All checks green here (versus-check PASS, full suite,
+timing test included this run). Cost: +14 % frame time on the software
+renderer; **no real-GPU number exists, so the piece is not complete** (§7f).
+Coordinator's read of `far_after.png`: right structure, no draw yet — the
+Shelf is a flat grey ceiling, the stems bare posts with no ground at their
+feet, the fall a thin dark pole, no shade, and the character is drawn
+see-through.
+
+Active lead: Look (next: the fall reads as water, the Shelf reads as land
+overhead, the see-through character explained).
+
+## 2026-12-07 13:00 — the legibility step merged (claude/world-picture @ 00ec2be); Look parked
+
+Shelf as a slab with a broken lit rim (`Form::Shelf`), the fall as streaked
+water, far fog from 75 % of reach. Checks green but the known timing test in
+the full suite (versus-check passed). Cost flat on the software renderer.
+
+**Coordinator's read:** better, still no draw. The Shelf is a thin band
+mid-frame with open sky above it, seen edge-on from far off; the cold reader
+said it "sits far off". That is composition before paint: where the Shelf
+stands relative to the spawn. Next: Underfall lead tests, with eye-view
+pictures only, a start or a Shelf placement where the Shelf fills the upper
+frame and is looked up at.
+
+Active lead: Underfall. Look, engine parked; creatures blocked (permission).
+
+## 2026-12-07 14:30 — the Shelf overhead with its rent, as ground (claude/world-underfall @ 456eb59)
+
+Decision 0006 and its follow-up: the lid carried over the Lip (underside
+230 m, top 285 m), a rent at x -120..120, z 110..420, the great fall through
+it, a second small fall. Coordinator called R2 on the cold reader's "is it a
+floor I can stand on ... can I reach the platform above?". All checks green
+here (versus-check, full suite, timing test passed this run). The renderer
+does not draw it yet.
+
+Open, coordinator's: the Funnel under the lower roof (sag 145 m; ~36 deg
+needs a ~220 m run-out) — settle when the Stem is built.
+
+Active lead: Look (draw R2 in the real renderer; cold read; frame time).
+
+## 2026-12-07 15:15 — pace doubled on the owner's word: two leads at a time
+
+Active: Look (R2 in the real renderer) and, second seat, creatures (retry
+starting its worker once; if refused again, the engine takes the seat with
+the start-camera yaw and the land lookup).
