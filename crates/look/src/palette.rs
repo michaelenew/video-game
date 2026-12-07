@@ -658,6 +658,78 @@ impl Palette {
         c.map(|v| (v * 1.2).clamp(0.0, 1.0))
     }
 
+    /// **Water the sun reaches through a rent in the Shelf**: the lake's own
+    /// colour lifted and turned warm, as a pool is where a window of light
+    /// lies on it. Never above 1.
+    pub fn lit_water(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Water), [1.0, 0.9, 0.6], 0.8);
+        c.map(|v| (v * 1.1).clamp(0.0, 1.0))
+    }
+
+    /// **Haze lit by that sun**, the air in a shaft: pale and warm, the
+    /// colour a faint, see-through shaft is drawn in. Never above 1.
+    pub fn shaft(&self) -> [f32; 3] {
+        let c = tint::mix(self.mist(), [1.0, 0.93, 0.72], 0.55);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The Shelf's underside**: earth that the lit basin lights from
+    /// below -- warm and light at an open edge (`k` 1), darker and colder
+    /// deep in under the lid (`k` 0), never black. `game::forms` gives its
+    /// faces the normal that takes the key light, because bounce off the
+    /// meadow is what this stands for.
+    pub fn rent_bounce(&self, k: f32) -> [f32; 3] {
+        let k = k.clamp(0.0, 1.0);
+        let earth = Lch::of(tint::mix(self.overhang(), self.soil(), 0.7));
+        let lifted = Lch {
+            l: 0.05 + 0.1 * k,
+            c: earth.c * (0.8 + 0.4 * k),
+            ..earth
+        }
+        .rgb();
+        let warm = tint::mix(self.lit_water(), self.soil(), 0.5);
+        tint::mix(lifted, warm, 0.55 * k).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Haze**: a colour taken `amount` of the way to the sky's horizon
+    /// (`look::lightwell::haze`), as far things are. Never above 1.
+    pub fn hazed(&self, rgb: [f32; 3], horizon: [f32; 3], amount: f32) -> [f32; 3] {
+        tint::mix(rgb, horizon, amount.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A cloud** in the sky seen through the rent: white, with the horizon
+    /// in it. Never above 1.
+    pub fn cloud(&self, horizon: [f32; 3]) -> [f32; 3] {
+        tint::mix([1.0, 1.0, 1.0], horizon, 0.18).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The face of a rent**, soil at the top (`depth` 0) down to the rock
+    /// the lid is made of (1): a cut in land, which is earth first.
+    pub fn rent_strata(&self, depth: f32) -> [f32; 3] {
+        let c = tint::mix(self.soil(), self.of(Material::Rock), depth.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The turf over a rent's edge**: the place's grass, with the sun on
+    /// it. Green, where the lit rim of the Shelf from afar is the warmth of
+    /// it.
+    pub fn rent_turf(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Grass), self.lit_rim(), 0.3);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Roots, and the trunks over a rent**: soil darkened and greyed, the
+    /// colour of what has grown out of it.
+    pub fn rent_bark(&self) -> [f32; 3] {
+        let s = Lch::of(self.soil());
+        Lch {
+            l: s.l * 0.95,
+            c: s.c * 0.7,
+            ..s
+        }
+        .rgb()
+    }
+
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)

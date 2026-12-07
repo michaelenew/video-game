@@ -54,6 +54,7 @@ mod ink;
 mod inspect;
 mod keep;
 mod land;
+mod lightwell;
 mod menu;
 mod models;
 mod online;
