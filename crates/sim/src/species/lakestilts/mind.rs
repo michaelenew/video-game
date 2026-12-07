@@ -329,8 +329,7 @@ impl PackMind for Mind {
                     };
                 }
                 let gap = post.sub(c.pos).flat_len();
-                let far = knob_fx(Knob::WanderRange).add(knob_fx(Knob::WanderRange));
-                let top = if gap.raw() > far.add(far).raw() {
+                let top = if gap.raw() > knob_fx(Knob::ReturnFar).raw() {
                     knob_fx(Knob::ReturnSpeed)
                 } else {
                     stat_fx(sp, kind, CritterField::Walk)

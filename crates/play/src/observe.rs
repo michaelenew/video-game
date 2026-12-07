@@ -171,18 +171,22 @@ impl Session {
                 cs::ACTIVE => (format!("STRIKING {}", lower(sp.attack(c.act).name)), None),
                 cs::RECOVERY => (format!("recovering {}f (open)", c.timer), None),
                 cs::FLINCH => ("flinch".to_string(), None),
-                // The Lakestilts' life is a mood and a head, not a move: say
-                // both, so a watch logs the first sign, the bolt and the drink.
+                // The Lakestilts' life is a head and a run: say only what the
+                // screen shows (a head up or down, a herd running), never the
+                // mood behind it. Printed only for bodies already seen.
                 _ if sp.id == sim::species::SpeciesId::LAKESTILTS => {
-                    let mood = w
-                        .pack
-                        .map_or("calm", |p| sim::species::lakestilts::mood(&p).name());
-                    let head = if sim::species::lakestilts::head_is_down(c) {
-                        "down"
+                    let running = w.pack.is_some_and(|p| {
+                        sim::species::lakestilts::mood(&p)
+                            == sim::species::lakestilts::Mood::Bolting
+                    });
+                    let text = if running {
+                        "running"
+                    } else if sim::species::lakestilts::head_is_down(c) {
+                        "head-down"
                     } else {
-                        "up"
+                        "head-up"
                     };
-                    (format!("{mood} head-{head}"), None)
+                    (text.to_string(), None)
                 }
                 _ => ("prowl".to_string(), None),
             };

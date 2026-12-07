@@ -9,7 +9,7 @@
 //! critter (`critter::CritterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 165] = [
+pub const KNOBS: [i32; 169] = [
            65536, // lakestilts.size_(x) = 1
             7000, // lakestilts.health = 7000
              500, // lakestilts.breakable_part_health = 500
@@ -73,7 +73,7 @@ pub const KNOBS: [i32; 165] = [
                6, // lakestilts_·_sight.sight_is_looked_for_every = 6
           655360, // lakestilts_·_sight.a_loud_move_is_heard_within = 10
           131072, // lakestilts_·_sight.a_landing_from_more_than_this_is_loud = 2
-          589824, // lakestilts_·_sight.a_fighter_faster_than_this_is_loud = 9
+          786432, // lakestilts_·_sight.a_fighter_faster_than_this_is_loud = 12
              120, // lakestilts_·_startle.alert,_then_the_legs_ripple_for = 120
              180, // lakestilts_·_startle.an_alarm_with_no_startler_holds = 180
              600, // lakestilts_·_startle.uneasy_after,_for = 600
@@ -103,6 +103,10 @@ pub const KNOBS: [i32; 165] = [
              540, // lakestilts_·_sentinel.head_down,_at_the_most = 540
              120, // lakestilts_·_sentinel.head_up,_at_the_least = 120
              420, // lakestilts_·_sentinel.head_up,_at_the_most = 420
+           32768, // lakestilts_·_sight.a_run's_ray_starts_this_far_off_the_floor = 0.5
+              25, // lakestilts_·_startle.straight_away_if_it_has_this_share_of_the_run = 25
+          314573, // lakestilts_·_startle.walks_back_at_its_pace_when_farther_than = 4.8
+              30, // lakestilts_·_heads.a_head_waiting_its_turn_looks_again_in = 30
                0, // lakestilts.bolt.startup = 0
                0, // lakestilts.bolt.active = 0
                0, // lakestilts.bolt.recovery = 0

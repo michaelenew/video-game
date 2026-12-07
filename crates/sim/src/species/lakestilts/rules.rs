@@ -41,11 +41,6 @@ const STRUCK_BLOW: u32 = 1 << 18;
 const HAULING: u32 = 1 << 19;
 const BLIND_AT: u32 = 24;
 
-/// Half a metre, for a ray's start off the floor.
-fn knee() -> Fx {
-    Fx::from_raw(Fx::ONE.raw() >> 1)
-}
-
 /// The species' frame. See the module docs.
 pub fn frame(w: &mut World) {
     let Some(mut pack) = w.pack else { return };
@@ -232,40 +227,50 @@ fn seen(w: &mut World, pack: &mut Pack) {
         if p.health <= 0 {
             continue;
         }
-        let (mut in_field, mut in_blind) = (false, false);
-        // Each adult that has it near enough: where its head is, and whether
-        // the fighter is inside its field.
-        let mut heads: [Option<(Fx, bool)>; MAX_CRITTERS] = [None; MAX_CRITTERS];
-        for (i, c) in w.critters.iter().enumerate() {
-            if !c.alive() || c.kind != ADULT || mind::head_is_down(c) {
-                continue;
-            }
-            let to = p.pos.sub(c.pos);
-            if to.flat_len().raw() > reach.raw() {
-                continue;
-            }
-            let want = crate::math::atan2_turns(to.z, to.x);
-            let off = crate::math::wrap_turns(want.sub(Fx::from_raw(c.yaw as i32))).abs();
-            let ahead = off.raw() <= field.raw();
-            in_field |= ahead;
-            in_blind |= !ahead;
-            heads[i] = Some((c.body(&SPECIES).crown(), ahead));
-        }
-        let mut count = (pack.per[who] >> BLIND_AT) as u8;
-        // Only the blind sector has it: a long neck turns, slowly.
-        let turned = !in_field && in_blind && {
-            count = count.saturating_add(1);
-            count as i32 * every as i32 >= knob(Knob::BlindFrames)
-        };
-        if in_field || !in_blind {
-            count = 0;
-        }
-        pack.per[who] = (pack.per[who] & 0x00FF_FFFF) | (count as u32) << BLIND_AT;
-        if !in_field && !turned {
+        // Near enough to be looked at by an adult with its head up?
+        let near = w.critters.iter().any(|c| {
+            c.alive()
+                && c.kind == ADULT
+                && !mind::head_is_down(c)
+                && p.pos.sub(c.pos).flat_len().raw() <= reach.raw()
+        });
+        if !near {
+            pack.per[who] &= 0x00FF_FFFF;
             continue;
         }
         let chest = aim::origin(p.pos);
+        let mut count = (pack.per[who] >> BLIND_AT) as u8;
         let clear = scene_of(w, |scene| {
+            // Which way each adult looks, and whether the fighter is inside
+            // its field: `aim::off_look`, from the same eye as every other
+            // look the simulation asks about.
+            let mut heads: [Option<(Fx, bool)>; MAX_CRITTERS] = [None; MAX_CRITTERS];
+            let (mut in_field, mut in_blind) = (false, false);
+            for (i, c) in w.critters.iter().enumerate() {
+                if !c.alive()
+                    || c.kind != ADULT
+                    || mind::head_is_down(c)
+                    || p.pos.sub(c.pos).flat_len().raw() > reach.raw()
+                {
+                    continue;
+                }
+                let look = Fx::from_raw(c.yaw as i32);
+                let ahead = aim::off_look(c.pos, Fx::ZERO, look, p.pos, scene).raw() <= field.raw();
+                in_field |= ahead;
+                in_blind |= !ahead;
+                heads[i] = Some((c.body(&SPECIES).crown(), ahead));
+            }
+            // Only the blind sector has it: a long neck turns, slowly.
+            let turned = !in_field && in_blind && {
+                count = count.saturating_add(1);
+                count as i32 * every as i32 >= knob(Knob::BlindFrames)
+            };
+            if in_field || !in_blind {
+                count = 0;
+            }
+            if !in_field && !turned {
+                return false;
+            }
             w.critters.iter().enumerate().any(|(i, c)| {
                 heads[i].is_some_and(|(crown, ahead)| {
                     (ahead || turned)
@@ -273,6 +278,7 @@ fn seen(w: &mut World, pack: &mut Pack) {
                 })
             })
         });
+        pack.per[who] = (pack.per[who] & 0x00FF_FFFF) | (count as u32) << BLIND_AT;
         if clear {
             startle(w, pack, p.pos, true);
             return;
@@ -354,7 +360,7 @@ fn reach_of_shape() -> Fx {
 /// How far a straight run from `from` along `dir` can go: the ground's
 /// room, less the herd's shape at the end, kept inside the place.
 fn run_room(ground: &crate::arena::Terrain, from: V3, dir: V3) -> Fx {
-    let lift = V3::new(from.x, from.y.add(knee()), from.z);
+    let lift = V3::new(from.x, from.y.add(knob_fx(Knob::RayLift)), from.z);
     let shape = reach_of_shape();
     let want = knob_fx(Knob::BoltRun);
     let room = aim::room_along(lift, dir, want, ground).sub(shape);
@@ -367,6 +373,7 @@ fn run_room(ground: &crate::arena::Terrain, from: V3, dir: V3) -> Fx {
         // The most that does: found by halving the gap between a run that
         // fits and one that does not.
         let (mut ok, mut over) = (Fx::ZERO, run);
+        // Eight halvings: a count of steps, not a feel number.
         for _ in 0..8 {
             let mid = ok.add(over).div(Fx::from_raw(Fx::ONE.raw() << 1));
             if fits(mid) {
@@ -399,11 +406,9 @@ fn begin_bolt(w: &mut World, pack: &mut Pack) {
     let side = V3::new(away.z.neg(), Fx::ZERO, away.x);
     // Straight away if there is room to run, or else the way with the most.
     let mut best = (run_room(&ground, centre, away), away);
-    if best.0.raw()
-        < knob_fx(Knob::BoltRun)
-            .div(Fx::from_raw(Fx::ONE.raw() << 2))
-            .raw()
-    {
+    let share = knob(Knob::BoltStraight) as i64;
+    let enough = knob_fx(Knob::BoltRun).raw() as i64 * share / 100;
+    if (best.0.raw() as i64) < enough {
         for d in [side, side.scale(Fx::ONE.neg())] {
             let run = run_room(&ground, centre, d);
             if run.raw() > best.0.raw() {
@@ -532,7 +537,11 @@ fn heads(w: &mut World, pack: &mut Pack) {
             if mind::head_is_down(&c) {
                 set_head(&mut c, false);
             }
-            c.timer = span(pack, up_lo, up_hi);
+            // The timer is the flinch's too: only a body at its ease has its
+            // span rewritten, or a struck wader would never leave its flinch.
+            if c.state == is::PROWL {
+                c.timer = span(pack, up_lo, up_hi);
+            }
         } else if c.state == is::PROWL {
             if c.timer > 0 {
                 c.timer -= 1;
@@ -550,7 +559,7 @@ fn heads(w: &mut World, pack: &mut Pack) {
                 c.timer = span(pack, down_lo, down_hi);
             } else {
                 // Its turn has not come: another is drinking. Try again soon.
-                c.timer = (up_lo / 4).max(1) as u16;
+                c.timer = knob(Knob::RetryFrames).clamp(1, u16::MAX as i32) as u16;
             }
         }
         w.critters[i] = c;
