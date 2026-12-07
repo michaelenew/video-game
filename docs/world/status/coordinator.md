@@ -183,3 +183,13 @@ Active lead: Look (draw R2 in the real renderer; cold read; frame time).
 Active: Look (R2 in the real renderer) and, second seat, creatures (retry
 starting its worker once; if refused again, the engine takes the seat with
 the start-camera yaw and the land lookup).
+
+## 2026-12-07 17:15 — the Lakestilts merged (claude/world-creatures @ 2be18437)
+
+Pack species 14: a herd that stands, walks, drinks in turns, keeps a sentinel,
+startles and bolts and comes back. +9-12 us a step for ten (about 3 % of the
+budget), no allocation. All checks green here (216 test binaries,
+versus-check PASS). The creature lead's worker started without refusal this
+time. Drawn as boxes; no defence, mourning, hunter or sound yet.
+
+Active: Look (R2 drawn), creatures (the herd on the Underfall's shore).
