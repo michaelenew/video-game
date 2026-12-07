@@ -223,7 +223,7 @@ pub fn follow(
         wash.up = up.extend(0.0);
         wash.back = back.extend(0.0);
         if let Projection::Perspective(p) = projection {
-            // Past this along a ray is the sky's dome (`sky::RADIUS`, 480 m).
+            // Past this along a ray is the sky's dome (480 m for a near sky).
             // A far sky's is further out (the fog's end is the sky's reach).
             let sky_from = match fog.map(|f| &f.falloff) {
                 Some(FogFalloff::Linear { end, .. }) => look::sky::sky_from(*end),
