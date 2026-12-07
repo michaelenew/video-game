@@ -303,7 +303,7 @@ impl World {
     /// pack in its calm, until it is roused -- by being hurt, or by somebody
     /// coming too close to a territorial one. Roused, a skittish pack runs.
     pub(crate) fn tend_range(&mut self) {
-        if !self.hunting() {
+        if !self.creatures_here() {
             return;
         }
         let Some(range) = super::ranges::of(self.den_id()) else {
