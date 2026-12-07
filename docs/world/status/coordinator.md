@@ -163,3 +163,17 @@ pictures only, a start or a Shelf placement where the Shelf fills the upper
 frame and is looked up at.
 
 Active lead: Underfall. Look, engine parked; creatures blocked (permission).
+
+## 2026-12-07 14:30 — the Shelf overhead with its rent, as ground (claude/world-underfall @ 456eb59)
+
+Decision 0006 and its follow-up: the lid carried over the Lip (underside
+230 m, top 285 m), a rent at x -120..120, z 110..420, the great fall through
+it, a second small fall. Coordinator called R2 on the cold reader's "is it a
+floor I can stand on ... can I reach the platform above?". All checks green
+here (versus-check, full suite, timing test passed this run). The renderer
+does not draw it yet.
+
+Open, coordinator's: the Funnel under the lower roof (sag 145 m; ~36 deg
+needs a ~220 m run-out) — settle when the Stem is built.
+
+Active lead: Look (draw R2 in the real renderer; cold read; frame time).
