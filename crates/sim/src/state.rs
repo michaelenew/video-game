@@ -2023,6 +2023,11 @@ impl World {
                     p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
                 }
             }
+            // **The Underfall's herd lives on its lake's rim**, wherever the
+            // world was built from (`crate::underfall::stock`).
+            if crate::underfall::is(w.arena) {
+                crate::underfall::stock(&mut w);
+            }
         }
         w
     }

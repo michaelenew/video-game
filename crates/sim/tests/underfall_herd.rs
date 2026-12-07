@@ -1,0 +1,315 @@
+//! **The Lakestilts on the Underfall's lake** (`sim::underfall::stock`,
+//! `docs/world/creatures/notes/lakestilts-underfall.md`): the herd stands on
+//! the shallow rim, homed there, while nobody is near; its trail of signs
+//! leads to it from the foot of the way down; a frame of it allocates nothing;
+//! two runs agree. Also prints what it costs (`cargo test --release -p sim
+//! --test underfall_herd -- --nocapture`).
+
+use sim::arena::ArenaId;
+use sim::critter::{Critters, flag};
+use sim::replay::Start;
+use sim::state::MAX_PLAYERS;
+use sim::underfall::{self, signs};
+use sim::{Class, Fx, Input, V3, World};
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use std::time::Instant;
+
+thread_local! {
+    static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
+}
+
+struct Counting;
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        bump();
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        bump();
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+fn bump() {
+    let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+fn allocations_during(body: impl FnOnce()) -> u64 {
+    let before = ALLOCATIONS.with(Cell::get);
+    body();
+    ALLOCATIONS.with(Cell::get) - before
+}
+
+/// The world `--underfall` starts: the game's own way in (`Start::world`).
+fn underfall() -> World {
+    Start {
+        classes: [Class::Champion; MAX_PLAYERS],
+        hunt: None,
+        arena: Some(ArenaId::UNDERFALL),
+        temper: 0,
+        seats: 1,
+        draft: false,
+    }
+    .tidied()
+    .world()
+}
+
+fn without_herd() -> World {
+    let mut w = underfall();
+    w.pack = None;
+    w.critters = Critters::NONE;
+    w.lore = sim::lore::Lore::NONE;
+    w
+}
+
+fn idle() -> [Input; 2] {
+    [Input::new(0), Input::new(0)]
+}
+
+/// Stand the first fighter at `(x, z)` on the ground.
+fn stand_at(w: &mut World, x: i32, z: i32) {
+    let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+    w.players[0].pos = V3::new(x, y, z);
+}
+
+fn metres(v: Fx) -> f64 {
+    v.raw() as f64 / 65536.0
+}
+
+fn floor_at(w: &World, at: V3) -> Fx {
+    w.terrain()
+        .floor_below(V3::new(at.x, Fx::from_int(1000), at.z))
+}
+
+#[test]
+fn the_herd_is_on_the_rim_and_homed_there() {
+    let w = underfall();
+    let pack = w.pack.expect("the Underfall has its herd");
+    assert_eq!(pack.species, sim::species::SpeciesId::LAKESTILTS);
+    let present = w.critters.iter().filter(|c| c.present()).count();
+    assert_eq!(present, 10, "seven adults and three young");
+    let (hx, hz) = underfall::HERD_HOME;
+    assert_eq!(pack.home.x.to_int(), hx);
+    assert_eq!(pack.home.z.to_int(), hz);
+    // Seen small from the Lip: the herd is in sight of the rail, a few
+    // hundred metres off and a hundred and twenty down.
+    let rail = w.players[0].pos;
+    let (dx, dz) = (
+        (pack.home.x.raw() - rail.x.raw()) as f64 / 65536.0,
+        (pack.home.z.raw() - rail.z.raw()) as f64 / 65536.0,
+    );
+    let far = dx.hypot(dz);
+    assert!((250.0..=350.0).contains(&far), "{far} m from the Lip");
+}
+
+#[test]
+fn it_stays_on_its_rim_and_on_the_ground_with_nobody_near() {
+    let mut w = underfall();
+    let (hx, hz) = underfall::HERD_HOME;
+    let home = V3::new(Fx::from_int(hx), Fx::ZERO, Fx::from_int(hz));
+    for f in 0..1200 {
+        w.advance(idle());
+        if f % 20 != 19 {
+            continue;
+        }
+        assert!(w.pack.is_some(), "frame {f}: the herd is not given up");
+        for (i, c) in w.critters.iter().enumerate().filter(|(_, c)| c.present()) {
+            assert!(c.alive(), "frame {f}: critter {i} died by itself");
+            let off = metres(c.pos.sub(home).flat_len());
+            assert!(
+                off <= 45.0,
+                "frame {f}: critter {i} is {off:.1} m from home"
+            );
+            let floor = floor_at(&w, c.pos);
+            // Wading, not swimming: the shallows are 0.7 m, the deep water 3.
+            assert!(
+                metres(floor) > -1.2,
+                "frame {f}: critter {i} is over deep water ({:.2} m)",
+                metres(floor)
+            );
+            assert!(
+                (metres(c.pos.y) - metres(floor)).abs() < 0.2 && !c.has(flag::AIRBORNE),
+                "frame {f}: critter {i} is off the ground (y {:.2}, floor {:.2})",
+                metres(c.pos.y),
+                metres(floor)
+            );
+        }
+    }
+}
+
+#[test]
+fn the_first_sign_leads_from_the_foot_of_the_way_down_to_the_herd() {
+    let w = underfall();
+    let t = w.terrain();
+    let mut last = None::<(i32, i32)>;
+    for s in signs::SIGNS.iter() {
+        let (x, z) = (Fx::ratio(s.x, 100), Fx::ratio(s.z, 100));
+        let floor = t.floor_below(V3::new(x, Fx::from_int(1000), z));
+        assert!(
+            metres(floor) > -1.0 && metres(floor) < 3.0,
+            "a mark at ({}, {}) m is on {:.1} m ground",
+            s.x / 100,
+            s.z / 100,
+            metres(floor)
+        );
+        if s.kind == signs::Kind::Print {
+            if let Some((_, pz)) = last {
+                assert!(s.z > pz - 150, "the prints go on toward the water");
+            }
+            last = Some((s.x, s.z));
+        }
+    }
+    let first = signs::SIGNS[0];
+    let ledges = underfall::layout::ledges();
+    let foot = ledges.last().expect("a way down");
+    let d = ((first.x / 100 - foot.x).pow(2) + (first.z / 100 - foot.z).pow(2)).isqrt();
+    assert!(d <= 30, "the first print is {d} m from the foot");
+    let (hx, hz) = underfall::HERD_HOME;
+    let end = signs::SIGNS[..signs::SIGNS.len() - 4]
+        .last()
+        .expect("prints");
+    let d = ((end.x / 100 - hx).pow(2) + (end.z / 100 - hz).pow(2)).isqrt();
+    assert!(d <= 40, "the last print is {d} m from the herd");
+}
+
+#[test]
+fn a_frame_of_the_herd_on_the_underfall_allocates_nothing() {
+    let mut w = underfall();
+    // Warm up, then count: quiet, then somebody walking in on it.
+    for _ in 0..60 {
+        w.advance(idle());
+    }
+    let quiet = allocations_during(|| {
+        for _ in 0..600 {
+            w.advance(idle());
+        }
+    });
+    assert_eq!(quiet, 0, "a quiet herd allocates");
+    stand_at(&mut w, 0, 318);
+    let sprint = [
+        Input::looking_at(
+            Input::W,
+            sim::math::atan2_turns(Fx::from_int(34), Fx::ZERO).raw() as u16,
+            0,
+        ),
+        Input::new(0),
+    ];
+    let startled = allocations_during(|| {
+        for _ in 0..900 {
+            w.advance(sprint);
+        }
+    });
+    assert_eq!(startled, 0, "a startled herd allocates");
+}
+
+#[test]
+fn the_underfall_with_its_herd_is_deterministic() {
+    let run = || {
+        let mut w = underfall();
+        for f in 0..900 {
+            if f == 400 {
+                stand_at(&mut w, 0, 330);
+            }
+            w.advance(idle());
+        }
+        w
+    };
+    let (a, b) = (run(), run());
+    assert_eq!(a.checksum(), b.checksum());
+    let moved = a.critters.iter().filter(|c| c.present()).any(|c| {
+        let home = V3::new(
+            Fx::from_int(underfall::HERD_HOME.0),
+            c.pos.y,
+            Fx::from_int(underfall::HERD_HOME.1),
+        );
+        c.pos.sub(home).flat_len().raw() > 0
+    });
+    assert!(moved, "the herd did something");
+}
+
+// ---------------------------------------------------------------------------
+// What it costs
+// ---------------------------------------------------------------------------
+
+fn per_step(build: &dyn Fn() -> World, script: &[[Input; 2]]) -> u128 {
+    let mut best = u128::MAX;
+    for _ in 0..5 {
+        let mut w = build();
+        let started = Instant::now();
+        for inputs in script {
+            w.advance(*inputs);
+        }
+        std::hint::black_box(w.checksum());
+        best = best.min(started.elapsed().as_nanos() / script.len() as u128);
+    }
+    best
+}
+
+/// Printed, not asserted beyond a catastrophe: the per-step cost on the Lip
+/// and at the shore, with the herd and without.
+#[test]
+fn what_the_herd_costs_on_the_underfall() {
+    let script = vec![idle(); 600];
+    let on_lip = |herd: bool| move || if herd { underfall() } else { without_herd() };
+    let at_shore = |herd: bool, z: i32| {
+        move || {
+            let mut w = if herd { underfall() } else { without_herd() };
+            stand_at(&mut w, 0, z);
+            w
+        }
+    };
+    // The herd's pack stepped, but not the species' own frame (its sight,
+    // its moods, its heads): what the generic pack alone costs.
+    let packed = || {
+        let mut w = underfall();
+        w.lore = sim::lore::Lore::NONE;
+        w
+    };
+    println!(
+        "pack only, no species frame: {:.1} us",
+        per_step(&packed, &script) as f64 / 1000.0
+    );
+    let rows: [(&str, u128, u128); 3] = [
+        (
+            "Lip (330 m off)",
+            per_step(&on_lip(true), &script),
+            per_step(&on_lip(false), &script),
+        ),
+        (
+            "shore, 60 m off",
+            per_step(&at_shore(true, 292), &script),
+            per_step(&at_shore(false, 292), &script),
+        ),
+        (
+            "shore, 30 m off (seen)",
+            per_step(&at_shore(true, 322), &script),
+            per_step(&at_shore(false, 322), &script),
+        ),
+    ];
+    let profile = if cfg!(debug_assertions) {
+        "dev"
+    } else {
+        "release"
+    };
+    for (name, with, without) in rows {
+        println!(
+            "{profile:7} {name:24} with {:6.1} us  without {:6.1} us  herd {:6.1} us",
+            with as f64 / 1000.0,
+            without as f64 / 1000.0,
+            (with as f64 - without as f64) / 1000.0
+        );
+        assert!(with < 2_000_000, "a step costs {with} ns");
+    }
+}
