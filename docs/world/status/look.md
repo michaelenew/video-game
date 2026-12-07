@@ -1,4 +1,8 @@
-# Picture lead -- PARKED 2026-12-06
+# Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
+
+Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
+
+- **Now (one step):** the Lip's first frame on `--underfall` carries the far question -- the Shelf overhead on its stems and a skyfall at range, drawn as far silhouettes (renderer only, nothing in sim); before/after picture and frame time. The shade is NOT in this step (its band is an unbuilt patch).
 
 Branch `claude/world-picture`. Owns how the world is drawn (`crates/game` renderer, `crates/look`).
 
