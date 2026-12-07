@@ -246,3 +246,19 @@ onto the lake.
   shore; a blind tester's walk).
 - Queue: creatures (the hunter and the take at the shore) when a seat frees;
   rig (calibration against the owner) when there is ten minutes to play.
+
+## 2026-12-07 23:50
+
+- Merged: engine b6df408 (resident herd is not a hunt; 0004 A + D — timing on
+  thread CPU time, own line in versus-check); Look f502740 (stems into the
+  lid, green canopy: a cold reader now says "roughly 90 m", truth ~100). The
+  still-frame loop is closed.
+- **Many lives, middle tier: the Meadow** (engine decision 0007, both rivals
+  spiked): distant animals kept outside the snapshot, advanced on confirmed
+  frames. 0 mismatches over 20 seeds x 20k frames; herd +1.2 us against
+  +14.5 today; 256 animals +1.6 us; World +16 B; **the 26 KiB cap stays**;
+  costs versus nothing. Needs a new late-join checkpoint message. The
+  in-snapshot rival passed too but cost every versus rollback burst ~7 %.
+- Seats: engine (the Meadow slice: three herds, cost on the Lip), Look (the
+  Lakestilt's drawn body and motion, a reel), Underfall (first ten minutes as
+  ground, a blind tester's walk). Queue: creatures (the hunter and the take).
