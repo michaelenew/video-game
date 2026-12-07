@@ -2,6 +2,14 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
+- **Now (one step, a developer on it; the last still-frame step):** the coordinator merged 1dd872f ("r4_alt reads far bigger than r3 did; the small trees worked"). It is closing the still-frame loop: scale is to be earned in motion and by the Strider. The step:
+  - The stems visibly run up into the lid: less haze on them, flared heads, relief and strata.
+  - The far wall less washed.
+  - The canopy green, reading as trees.
+  - The zebra on the right face calmed.
+  - One reader, with its words and its height guess. No gate: offer regardless.
+
+  **Next (not started, the coordinator will send it):** the Lakestilt's drawn body and how it moves.
 - **Offered, NOT passed (2026-12-07), fourth pass, growth right-sized:** `look/r2-growth` (86d47cd, 8960b4f), merged here. The changes:
   - Hundreds of 10-20 m saplings along the rent's rim and over the top, in the existing growth mesh. Lone giants were tried and dropped: one read as a floating blob, one as a spire.
   - Many fine roots, and long vines and threads of water 55-140 m below the underside.
