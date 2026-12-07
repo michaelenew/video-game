@@ -456,6 +456,11 @@ pub fn place(
         };
         let sp = cur.sp();
         let c = &cur[slot];
+        // The herd of waders is drawn as animals (`crate::waders`).
+        if pool == 0 && crate::waders::draws(cur.species) {
+            *visible = Visibility::Hidden;
+            continue;
+        }
         if !c.present() || (c.state == is::DEAD && c.timer == 0) {
             *visible = Visibility::Hidden;
             continue;
