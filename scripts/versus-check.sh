@@ -3,7 +3,8 @@
 # versus behaved differently (docs/design/plans/world-engagement.md section 6,
 # "no world change may move a versus pin"). The integrator runs it first on
 # every merge. Exit status is non-zero if any test fails or fails to build;
-# the last line is a one-line PASS/FAIL summary.
+# the last line is a one-line PASS/FAIL summary of the pins, and the line
+# before it is TIMING: OK or MISS, which never changes the exit status.
 #
 # Why each test is in (crates/sim unless named):
 #   determinism, match_edits, ggrs_synctest (net), rollback (net),
@@ -12,7 +13,10 @@
 #   no_floats, knobs, oven, one_aim
 #                the structural rules CLAUDE.md enforces on the simulation
 #   budget (sim, net, view)
-#                frame budgets, the no-allocation check and the 26 KiB World cap
+#                the no-allocation checks and the 26 KiB World cap. The three
+#                tests that read a clock are skipped here and run on their
+#                own, below: a timing miss is the machine, not a pin
+#                (docs/world/decisions/0004_an_honest_timing_gate.md)
 #   combat, feel the design decisions and the feel properties of every kit
 #   aiming, midpoints, curve
 #                where abilities go; the arithmetic under frames and shifts
@@ -56,10 +60,29 @@ tests=(determinism match_edits no_floats knobs oven one_aim budget
 args=(-p sim -p net -p view)
 for t in "${tests[@]}"; do args+=(--test "$t"); done
 
+# The clock tests, by name: skipped from the pins, run on their own after.
+timing=(a_frame_of_simulation_fits_its_budget the_worst_rollback_fits_inside_one_frame
+  a_rendered_frame_of_view_work_fits_its_budget)
+skips=()
+for t in "${timing[@]}"; do skips+=(--skip "$t"); done
+
 start=$SECONDS
-if cargo test "${flag[@]}" "${args[@]}"; then
-  echo "versus-check: PASS (${#tests[@]} test names, $((SECONDS - start))s, ${PROFILE})"
+if cargo test "${flag[@]}" "${args[@]}" -- "${skips[@]}"; then
+  pins="PASS"
 else
-  echo "versus-check: FAIL (${#tests[@]} test names, $((SECONDS - start))s, ${PROFILE})"
-  exit 1
+  pins="FAIL"
 fi
+pins_line="versus-check: $pins (${#tests[@]} test names, $((SECONDS - start))s, ${PROFILE})"
+
+# Timing is reported apart from the pins and never changes their exit status.
+tstart=$SECONDS
+if cargo test "${flag[@]}" -p sim -p net -p view --test budget -- \
+  a_frame_of_simulation_fits_its_budget the_worst_rollback_fits_inside_one_frame \
+  a_rendered_frame_of_view_work_fits_its_budget; then
+  echo "TIMING: OK ($((SECONDS - tstart))s, ${PROFILE})"
+else
+  echo "TIMING: MISS (machine timing, not a pin) ($((SECONDS - tstart))s, ${PROFILE})"
+fi
+
+echo "$pins_line"
+if [ "$pins" = FAIL ]; then exit 1; fi

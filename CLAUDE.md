@@ -275,6 +275,7 @@ has to draw. So per-frame cost arrives multiplied, exactly when the connection
 is already struggling. One rollback burst gets a quarter of the frame, one
 `advance` a forty-eighth of it, one frame of `view` an eighth. Enforced by
 `crates/sim/tests/budget.rs`, `view/tests/budget.rs` and `net/tests/budget.rs`.
+The sim frame is timed on the thread's CPU time (wall clock where there is none), so another thread taking the core is not counted, and `scripts/versus-check.sh` reports timing on its own line apart from the pins.
 
 **Add to the `no floats, no deps, no I/O` list: no allocation.** A simulation
 frame, and the whole path from snapshot to screen in `view`, must not touch the
