@@ -2012,7 +2012,7 @@ impl World {
             w.valley.on = true;
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
-            crate::atlas::valley();
+            crate::atlas::of(w.arena);
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2058,7 +2058,7 @@ impl World {
             }
             _ => World::hunt_all(classes, [None; MAX_MONSTERS], to),
         };
-        crate::atlas::valley();
+        crate::atlas::of(to);
         w.valley = crate::valley::Journey {
             on: true,
             beaten: journey.beaten,
@@ -2193,7 +2193,7 @@ impl World {
             return Some((self.arena, pos));
         }
         let feet = pos.add(self.map_origin());
-        let p = crate::atlas::valley().place_for(feet)?;
+        let p = crate::atlas::of(self.arena).place_for(feet)?;
         Some((p.arena, feet.sub(p.at)))
     }
 
@@ -2630,7 +2630,7 @@ impl World {
         // onto the ruins wakes the Galewing: kept to peace, it never counted,
         // and a fall off the dome stood you back up a hundred metres down the
         // stair (2026-10-20, from play).
-        let atlas = crate::atlas::valley();
+        let atlas = crate::atlas::of(self.arena);
         let origin = self.map_origin();
         for i in 0..seats {
             let feet = self.players[i].pos.add(origin);
@@ -2733,7 +2733,7 @@ impl World {
     /// fighter on their feet next frame (`reframe`). Nothing at all for a
     /// place that is not on the map.
     pub(crate) fn go_alone(&mut self, i: usize, to: ArenaId) {
-        let Some(there) = crate::atlas::valley().placed(to) else {
+        let Some(there) = crate::atlas::of(self.arena).placed(to) else {
             return;
         };
         let mark = Mark::seat(&to.get().spawns.versus, i);
@@ -2764,7 +2764,7 @@ impl World {
         let origin = self.map_origin();
         let cairn = self.valley.cairn[i]
             .checked_sub(1)
-            .and_then(|k| crate::atlas::valley().solids.get(k as usize))
+            .and_then(|k| crate::atlas::of(self.arena).solids.get(k as usize))
             .map(|s| Solid {
                 min: s.min.sub(origin),
                 max: s.max.sub(origin),

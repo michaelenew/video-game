@@ -77,7 +77,7 @@ pub fn draw(
     // On the map, the floor under anything here is the land's, in this
     // place's coordinates.
     let ground = match under {
-        Under::Parent(_) => Terrain::placed(sim::atlas::valley(), arena),
+        Under::Parent(_) => Terrain::placed(sim::atlas::of(arena.id), arena),
         Under::Scenery => Terrain::bare(arena),
     };
     let (lit, dark) = (linear(palette.beacon(true)), linear(palette.beacon(false)));
@@ -331,7 +331,7 @@ pub fn text(w: &sim::World, me: usize) -> String {
     // is the nearest place with an origin of its own, not always the one you
     // are in (exploration 0023), and anybody may be anywhere (2026-10-25).
     let feet = w.players[me].pos.add(w.map_origin());
-    let here = sim::atlas::valley()
+    let here = sim::atlas::of(w.arena)
         .place_for(feet)
         .map_or(w.arena, |p| p.arena);
     let Some(place) = valley::place(here).or(valley::place(w.arena)) else {
@@ -424,7 +424,7 @@ pub fn update_text(
     let mut now = self::text(&sim.cur, sim.local_player());
     if crate::dev_mode() && sim.cur.valley.on {
         let (places, boxes, tiles) = stream.loaded();
-        let atlas = sim::atlas::valley();
+        let atlas = sim::atlas::of(sim.cur.arena);
         now.push_str(&format!(
             "\nloaded: {places} of {} places, {boxes} of {} boxes, {tiles} tiles of land",
             atlas.places.len(),

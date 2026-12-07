@@ -1,0 +1,1313 @@
+//! **Protocol A of the playtest rig: terse and token-cheap.**
+//!
+//! A [`Session`] holds a `World` and speaks lines of text: one short command
+//! in, a few compact lines out. An agent thinks in seconds while the game
+//! runs at sixty frames a second, so time only passes when the agent says so
+//! -- a `step`, a `raw` stretch of buttons, or a `do` intent that the reflex
+//! layer plays until something *happens* (a hit taken, a wind-up begun, a new
+//! body on the screen...) and wakes the agent.
+//!
+//! Nothing here decides anything about the game. What the agent sees is
+//! asked of the simulation's own tests (`aim::in_view` for the screen, the
+//! sound crate's cue table for what is heard); what the reflex layer does is
+//! `hunt`'s hands and plans, and every aim is `aim::look_onto_closely`.
+//! Every frame goes onto a `sim::replay::Tape` fed from the region books
+//! (`regions::Ledger::for_tape`), so `save` writes a file the hunter's judge
+//! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
+
+mod intent;
+mod observe;
+
+use std::path::PathBuf;
+
+use hunt::hand::Governor;
+use intent::Intent;
+use sim::fixed::Fx;
+use sim::replay::{Start, Tape};
+use sim::state::{MAX_PLAYERS, Phase, QUARRY};
+use sim::tutorial::Progress;
+use sim::{Class, Input, V3, World};
+
+pub use observe::{Ent, View};
+
+/// The text of `help`: the whole protocol.
+pub const HELP: &str = "\
+play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
+SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
+        kit | save <path> | score | help
+SEE     obs (o) | eye [WxH] | task (hall only)
+TIME    step <n|2s> [wake]        wait, no buttons
+        raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
+        do <intent> [target] [5s] reflex layer, wakes on events (below)
+        watch <N>s [every <k>s]   stand idle N seconds; a picture every k seconds;
+                                  a log of what each visible creature did
+LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
+        look +20 (turn right 20) | look -20 | look at <id|near>
+        a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
+        over the next frames. keys are relative to the look: w=forward a=left s=back d=right
+KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
+        Every button and look goes through a hand governor (hunt::hand): a tap is
+        held at least 2 frames, presses are spaced, rates are capped; one that
+        would break a cap waits (or, if it waits over 10 frames, is dropped).
+INTENTS auto (scripted hunter plan for the creature) | approach | attack |
+        circle-left | circle-right | retreat | wait | dodge [l|r|b|f] |
+        next | prev (hall rooms)
+        target: id from obs (c3, m0, d1) or `near` (default). cap: `8s` (default 8s).
+WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
+        events: hit windup new kill dead task (done/cap/won always wake)
+        a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
+        a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
+REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
+        end of the line (not after each `;` step), then, after any time passed:
+        `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
+        (foes/nearest count only what is on the screen)
+        reasons: time cap done hit windup new kill dead won task stuck
+        errors: `error <code>: <message> -- <hint>`
+OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
+        (R/L degrees, 180=behind) hp doing. Only what is on screen and not behind
+        a rock is listed (aim::in_view). snd: heard cues, by distance and bearing.
+        wall/drop: solid ground ahead f/fr/fl (the screen's width) of the look.
+EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
+        (default ./shots), numbered, and prints `eye: <absolute path>`.
+SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
+STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
+        session across calls (the log is replayed silently; the game is deterministic).
+FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
+
+/// What wakes the agent.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Hit,
+    Windup,
+    /// A sound from off the screen: what a windup is when it cannot be seen.
+    Heard,
+    New,
+    Kill,
+    Dead,
+    Won,
+    Task,
+    Done,
+    Stuck,
+    Cap,
+}
+
+impl Kind {
+    const ALL: [(Kind, &'static str); 11] = [
+        (Kind::Hit, "hit"),
+        (Kind::Windup, "windup"),
+        (Kind::Heard, "heard"),
+        (Kind::New, "new"),
+        (Kind::Kill, "kill"),
+        (Kind::Dead, "dead"),
+        (Kind::Won, "won"),
+        (Kind::Task, "task"),
+        (Kind::Done, "done"),
+        (Kind::Stuck, "stuck"),
+        (Kind::Cap, "cap"),
+    ];
+
+    fn name(self) -> &'static str {
+        Kind::ALL.iter().find(|(k, _)| *k == self).unwrap().1
+    }
+
+    fn bit(self) -> u16 {
+        1 << Kind::ALL.iter().position(|(k, _)| *k == self).unwrap()
+    }
+}
+
+/// One thing that happened, and when (frames into the command).
+#[derive(Clone, Debug)]
+pub struct Ev {
+    pub kind: Kind,
+    pub at: u32,
+    pub text: String,
+}
+
+/// What one line of commands has done: whether time ran, how the last
+/// stretch of it ended, and whether the agent is owed a picture of the end.
+#[derive(Default)]
+struct Chain {
+    woke: Option<String>,
+    need_obs: bool,
+}
+
+/// An error line, the one shape every refusal takes.
+pub(crate) fn err(code: &str, msg: impl std::fmt::Display, hint: &str) -> String {
+    format!("error {code}: {msg} -- {hint}")
+}
+
+/// A sound heard since the last look.
+#[derive(Clone, Debug)]
+struct Heard {
+    frame: u32,
+    name: String,
+    at: [f32; 3],
+}
+
+/// What a scenario is.
+#[derive(Clone, Copy, Debug)]
+pub struct Scenario {
+    pub start: Start,
+}
+
+/// The creatures the scripted hunter has a plan for, with their tier.
+const TIERS: [(&str, u8); 12] = [
+    ("gnawers", 1),
+    ("hornback", 1),
+    ("sandmaw", 2),
+    ("mireback", 2),
+    ("ridgeback", 3),
+    ("pair", 3),
+    ("broodmother", 3),
+    ("galewing", 4),
+    ("veilstalker", 4),
+    ("mantis", 5),
+    ("siegeshell", 5),
+    ("warden", 0),
+];
+
+/// How long the agent remembers where it last saw a body, frames (10 s).
+pub(crate) const MEMORY: u32 = 600;
+
+const BUILD: &str = "play-a";
+
+/// The Oven-free constants of the reflex layer.
+const DEFAULT_CAP: u32 = 8 * 60;
+
+/// A session: the world, the tape of it, and everything the agent has set.
+pub struct Session {
+    pub(crate) w: World,
+    pub(crate) tape: Tape,
+    books: regions::Ledger,
+    pub(crate) class: Class,
+    pub(crate) scn: String,
+    started: bool,
+    /// The crosshair the world has been SENT: yaw as the wire's sixteen
+    /// bits, and pitch. What the screen shows, and what `eye` draws.
+    pub(crate) aim: u16,
+    pub(crate) pitch: i16,
+    /// The look the agent WANTS (`look`, an intent's aim): the governor
+    /// slews the sent look toward it at a hand's speed.
+    pub(crate) want: (u16, i16),
+    /// One hand governor per seat: everything that reaches the world, raw
+    /// buttons and intents alike, goes through its seat's.
+    gov: [Governor; 2],
+    /// Frames governed since the last `start`.
+    governed: u32,
+    /// Where `eye` and `watch` put their pictures.
+    shots: PathBuf,
+    /// Silent replay of a log: no pictures are written.
+    replaying: bool,
+    /// What the line being run has done so far.
+    chain: Chain,
+    progress: Progress,
+    /// Which events wake an intent, as [`Kind::bit`]s.
+    pub(crate) wake: u16,
+    /// How near a creature's wind-up has to be to wake the agent, metres.
+    pub(crate) windup_within: f32,
+    heard: Vec<Heard>,
+    /// For each creature (by label) the last frame it was on the screen.
+    last_seen: Vec<(Ent, u32, V3)>,
+    /// Creature health at the start, for "hp 300/900".
+    pub(crate) max_hp: Vec<(Ent, i32)>,
+    pub(crate) intent: Option<Intent>,
+    /// The creature's scripted hunter, kept watching every frame so that
+    /// `do auto` picks up with its memory of the last quarter second.
+    pub(crate) hunter: Option<hunt::Hunter>,
+    over: Option<String>,
+    /// Frames this command has run, for event offsets.
+    ran: u32,
+}
+
+impl Default for Session {
+    fn default() -> Session {
+        Session::new()
+    }
+}
+
+impl Session {
+    pub fn new() -> Session {
+        let start = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt: None,
+            arena: None,
+            temper: 0,
+            seats: 1,
+            draft: false,
+        };
+        let w = start.world();
+        let tape = Tape::begin(&w, BUILD);
+        let books = regions::Ledger::for_tape(&tape, &w, false);
+        Session {
+            w,
+            tape,
+            books,
+            class: Class::Champion,
+            scn: String::new(),
+            started: false,
+            aim: 0,
+            pitch: 0,
+            want: (0, 0),
+            gov: [Governor::new(); 2],
+            governed: 0,
+            shots: PathBuf::from("shots"),
+            replaying: false,
+            chain: Chain::default(),
+            progress: Progress::default(),
+            wake: Kind::Hit.bit()
+                | Kind::Windup.bit()
+                | Kind::Heard.bit()
+                | Kind::New.bit()
+                | Kind::Kill.bit()
+                | Kind::Dead.bit()
+                | Kind::Won.bit()
+                | Kind::Task.bit()
+                | Kind::Done.bit()
+                | Kind::Stuck.bit()
+                | Kind::Cap.bit(),
+            windup_within: 10.0,
+            heard: Vec::new(),
+            last_seen: Vec::new(),
+            max_hp: Vec::new(),
+            intent: None,
+            hunter: None,
+            over: None,
+            ran: 0,
+        }
+    }
+
+    /// The world, to read.
+    pub fn world(&self) -> &World {
+        &self.w
+    }
+
+    /// The tape so far, finished on the frame the world is at.
+    pub fn tape(&self) -> Tape {
+        let mut t = self.tape.clone();
+        t.finish(&self.w);
+        t
+    }
+
+    // ------------------------------------------------------------------
+    // Scenarios
+    // ------------------------------------------------------------------
+
+    fn list(&self) -> String {
+        let mut out = String::from("fights (tier): ");
+        let fights: Vec<String> = TIERS
+            .iter()
+            .filter(|(n, _)| sim::species::named(n).is_some())
+            .map(|(n, t)| {
+                if *t == 0 {
+                    n.to_string()
+                } else {
+                    format!("{n}({t})")
+                }
+            })
+            .collect();
+        out.push_str(&fights.join(" "));
+        out.push_str("\nspecies (id name, * = has a hunter plan for `do auto`): ");
+        let species: Vec<String> = sim::species::all()
+            .map(|s| {
+                format!(
+                    "{} {}{}",
+                    s.id.0,
+                    s.slug(),
+                    if hunt::plans::card(s.id).is_some() {
+                        "*"
+                    } else {
+                        ""
+                    }
+                )
+            })
+            .collect();
+        out.push_str(&species.join(", "));
+        out.push_str("\narenas: ");
+        let arenas: Vec<String> = sim::arena::all().map(|a| a.slug()).collect();
+        out.push_str(&arenas.join(" "));
+        out.push_str("\nhall: <class>'s tutorial (start hall champion)\nclasses: ");
+        let classes: Vec<String> = sim::class::ALL_CLASSES
+            .iter()
+            .map(|c| sim::replay::class_slug(*c))
+            .collect();
+        out.push_str(&classes.join(" "));
+        out.push_str(
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena",
+        );
+        out
+    }
+
+    fn start(&mut self, args: &[&str]) -> String {
+        let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
+        let Some(&scn) = args.first() else {
+            return err("usage", "start what?", usage);
+        };
+        let class_at = |at: usize| -> Result<Class, String> {
+            match args.get(at) {
+                Some(c) => sim::replay::class_named(c)
+                    .ok_or_else(|| err("no_class", format!("no class `{c}`"), "`list` names them")),
+                None => Ok(Class::Champion),
+            }
+        };
+        let mut start = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt: None,
+            arena: None,
+            temper: 0,
+            seats: 1,
+            draft: false,
+        };
+        let class;
+        let label = if scn == "hall" {
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(t) = sim::tutorial::for_class(class) else {
+                return err(
+                    "no_hall",
+                    format!("{} has no tutorial hall", class.name()),
+                    "try champion, reaver, elementalist, blood, dual",
+                );
+            };
+            start.arena = Some(t.arena);
+            "hall".to_string()
+        } else if scn == "hunt" {
+            let (Some(&sp), Some(&place)) = (args.get(1), args.get(2)) else {
+                return err("usage", "hunt wants a species and an arena", usage);
+            };
+            let species = match sp.parse::<u32>() {
+                Ok(n) if n > 127 => {
+                    return err(
+                        "no_species",
+                        format!("id {n} is out of range"),
+                        "ids run 0-127; `list` shows the ones the sim knows",
+                    );
+                }
+                Ok(n) => match sim::species::lookup(sim::species::SpeciesId(n as u8)) {
+                    Some(s) => s,
+                    None => {
+                        return err(
+                            "no_species",
+                            format!("the sim has no species {n}"),
+                            "`list` shows the ones it knows",
+                        );
+                    }
+                },
+                Err(_) => match sim::species::named(sp) {
+                    Some(s) => s,
+                    None => {
+                        return err(
+                            "no_species",
+                            format!("no species `{sp}`"),
+                            "a name or an id; `list` shows both",
+                        );
+                    }
+                },
+            };
+            let Some(arena) = sim::arena::named(place) else {
+                return err(
+                    "no_arena",
+                    format!("no arena `{place}`"),
+                    "`list` names them",
+                );
+            };
+            class = match class_at(3) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            start.hunt = Some(species.id);
+            start.arena = Some(arena.id);
+            format!("hunt {} {}", species.slug(), arena.slug())
+        } else {
+            let Some(sp) = sim::species::named(scn) else {
+                return err(
+                    "no_scenario",
+                    format!("no scenario `{scn}`"),
+                    "`list`; or `start hunt <species> <arena>`",
+                );
+            };
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            start.hunt = Some(sp.id);
+            scn.to_string()
+        };
+        start.classes = [class; MAX_PLAYERS];
+        let start = start.tidied();
+        self.w = start.world();
+        self.tape = Tape::begin(&self.w, BUILD);
+        self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        self.class = class;
+        self.scn = label.clone();
+        self.started = true;
+        self.progress = Progress::default();
+        self.heard.clear();
+        self.last_seen.clear();
+        self.intent = None;
+        self.gov = [Governor::new(); 2];
+        self.governed = 0;
+        self.hunter = self.w.hunted().into_iter().flatten().next().and_then(|sp| {
+            hunt::plans::card(sp)
+                .map(|card| hunt::Hunter::of(card, 0, 0x2545_F491, hunt::jump_apex(class)))
+        });
+        self.over = None;
+        self.ran = 0;
+        // The opening look is the game's: along the fighter's facing, level
+        // (`Look::default` in the game's main.rs turns to nothing -- not to the
+        // creature, which may be behind a rock or off to a side).
+        let facing = self.w.players[0].facing;
+        self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
+        self.pitch = 0;
+        self.want = (self.aim, 0);
+        self.max_hp = self
+            .w
+            .monsters
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| m.map(|m| (Ent::Monster(i), m.health)))
+            .collect();
+        // A hall's dummy is stood up by the first frame.
+        if scn == "hall" {
+            self.raw(0, 2, false);
+            self.ran = 0;
+            self.heard.clear();
+        }
+        self.chain.need_obs = true;
+        format!(
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
+            class.name(),
+        )
+    }
+
+    fn kit(&self) -> String {
+        let kit = hunt::duel::Kit::learn(self.class);
+        let mut out = format!(
+            "{} buttons (startup/active/recovery frames, dmg, reach m):",
+            self.class.name()
+        );
+        for t in kit.iter() {
+            let m = sim::moves::get(self.class, t.kind);
+            let button = match t.bits {
+                Input::LEFT => "lmb",
+                Input::RIGHT => "rmb",
+                Input::MIDDLE => "mmb",
+                Input::SPECIAL => "q",
+                Input::MECHANIC => "e",
+                _ => "?",
+            };
+            out.push_str(&format!(
+                "\n  {button:<3} {:<20} {}/{}/{} dmg{} reach{:.1}",
+                m.name,
+                m.startup,
+                m.active,
+                m.recovery,
+                m.damage,
+                m.reach.to_f32_for_render()
+            ));
+        }
+        out.push_str("\n  dodge=shift (+w/a/s/d direction)  jump=space  crouch");
+        out
+    }
+
+    // ------------------------------------------------------------------
+    // Time
+    // ------------------------------------------------------------------
+
+    /// **One frame**, wanting these buttons and this look. The want goes
+    /// through the seat's [`Governor`] -- every input, whatever made it --
+    /// and what it sends is what is recorded on the tape and fed the way the
+    /// game feeds it. Returns what happened in it.
+    pub(crate) fn frame(&mut self, want: Input) -> Vec<Ev> {
+        let before = self.w.clone();
+        if let Some(h) = self.hunter.as_mut() {
+            h.watch(&self.w);
+        }
+        self.want = (want.aim, want.pitch);
+        let input = self.gov[0].step(&self.w.players[0], want);
+        let other = self.gov[1].step(&self.w.players[1], Input::default());
+        self.governed += 1;
+        let inputs = [input, other];
+        self.tape.record(self.w.frame, inputs);
+        let mut all = [Input::default(); MAX_PLAYERS];
+        all[0] = input;
+        all[1] = other;
+        self.books.record(&self.w, all);
+        let (due, n) = self.books.due(self.w.frame + 1);
+        self.w.advance_with(inputs, &due[..n]);
+        self.books.confirm_through(self.w.frame, &self.w);
+        self.aim = input.aim;
+        self.pitch = input.pitch;
+        self.ran += 1;
+        let mut cues = sound::cue::Cues::default();
+        sound::cue::cues(&before, &self.w, &mut cues);
+        let mut evs = self.detect(&before, &cues);
+        // Sounds.
+        for c in cues.iter() {
+            self.heard.push(Heard {
+                frame: self.w.frame,
+                name: c.patch.name(),
+                at: c.at,
+            });
+        }
+        if self.heard.len() > 200 {
+            self.heard.drain(..100);
+        }
+        if let Phase::RoundOver { winner, .. } = self.w.phase {
+            let (kind, text) = if winner == QUARRY {
+                (Kind::Dead, "you are dead; the creature won")
+            } else {
+                (Kind::Won, "the hunt is won")
+            };
+            if self.over.is_none() {
+                self.over = Some(text.to_string());
+                evs.push(Ev {
+                    kind,
+                    at: self.ran,
+                    text: text.to_string(),
+                });
+            }
+        }
+        evs
+    }
+
+    fn can_run(&self) -> Result<(), String> {
+        if !self.started {
+            return Err(err(
+                "no_scenario",
+                "no scenario",
+                "`start gnawers champion`, or `list`",
+            ));
+        }
+        if let Some(over) = &self.over {
+            return Err(err(
+                "over",
+                over,
+                "`save <path>`, `score`, or `start` again",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Hold `bits` for `frames`, with the crosshair wanted where it is.
+    fn raw(&mut self, bits: u16, frames: u32, wakeable: bool) -> (Vec<Ev>, u32) {
+        let mut all = Vec::new();
+        let mut ran = 0;
+        self.ran = 0;
+        for _ in 0..frames {
+            let input = Input::looking_at(bits, self.want.0, self.want.1);
+            let evs = self.frame(input);
+            ran += 1;
+            let wake = wakeable && evs.iter().any(|e| self.wake & e.kind.bit() != 0);
+            let over = self.over.is_some();
+            all.extend(evs);
+            if wake || over {
+                break;
+            }
+        }
+        (all, ran)
+    }
+
+    /// The events of a stretch of time, as lines under `+Nf`. The
+    /// observation is not here: a chain prints it once, at its end.
+    fn timed(&mut self, ran: u32, evs: &[Ev]) -> String {
+        let mut out = format!("+{ran}f");
+        for (shown, e) in evs.iter().enumerate() {
+            if shown >= 6 {
+                out.push_str(" ...");
+                break;
+            }
+            out.push_str(&format!("\n  ev +{} {} {}", e.at, e.kind.name(), e.text));
+        }
+        out
+    }
+
+    /// Why a `step`/`raw` stretch stopped: the end of the fight, the event
+    /// that woke it, or just that the time was up.
+    fn stop_reason<'a>(&self, evs: &'a [Ev], wakeable: bool) -> (&'static str, Option<&'a Ev>) {
+        if let Some(e) = evs
+            .iter()
+            .find(|e| matches!(e.kind, Kind::Won | Kind::Dead))
+        {
+            return (e.kind.name(), Some(e));
+        }
+        if wakeable && let Some(e) = evs.iter().find(|e| self.wake & e.kind.bit() != 0) {
+            return (e.kind.name(), Some(e));
+        }
+        ("time", None)
+    }
+
+    /// Record how the stretch just run ended: the line `run` ends the reply
+    /// with. `woke: <reason> <key=value ...>`.
+    fn settle(&mut self, reason: &str, ran: u32, ev: Option<&Ev>, why: Option<&str>) {
+        let me = self.w.players[0];
+        let mut s = format!(
+            "woke: {reason} t={} ran={ran}f hp={}/{}",
+            self.w.frame,
+            me.health,
+            me.full_health()
+        );
+        // Only what the screen shows.
+        let foes: Vec<View> = self.views().into_iter().filter(|v| v.seen).collect();
+        if let Some(n) = foes.first() {
+            s.push_str(&format!(
+                " foes={} nearest={}@{:.1}m",
+                foes.len(),
+                n.ent.label(),
+                n.gap
+            ));
+        }
+        if let Some(why) = why {
+            s.push_str(&format!(" why={}", quoted(why)));
+        }
+        if let Some(e) = ev {
+            s.push_str(&format!(" ev={}", quoted(&e.text)));
+        }
+        self.chain.woke = Some(s);
+        self.chain.need_obs = true;
+    }
+
+    // ------------------------------------------------------------------
+    // The command line
+    // ------------------------------------------------------------------
+
+    /// Run one line (commands joined by `;`) and return the reply: each
+    /// step's events, then -- once, if time ran or a fight began and no `obs`
+    /// closed the line -- the observation, then the `woke:` line.
+    pub fn run(&mut self, line: &str) -> String {
+        self.chain = Chain::default();
+        let mut out = Vec::new();
+        for part in line.split(';') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            let r = self.command(part);
+            if !r.is_empty() {
+                out.push(r);
+            }
+        }
+        if self.chain.need_obs && self.started {
+            out.push(self.observe());
+        }
+        if let Some(w) = self.chain.woke.take() {
+            out.push(w);
+        }
+        out.join("\n")
+    }
+
+    /// [`Session::run`] for a log being replayed: nothing is written to
+    /// disk, so a picture is not taken twice.
+    pub fn replay(&mut self, line: &str) {
+        self.replaying = true;
+        self.run(line);
+        self.replaying = false;
+    }
+
+    /// Where `eye` and `watch` put their pictures.
+    pub fn set_shots(&mut self, dir: impl Into<PathBuf>) {
+        self.shots = dir.into();
+    }
+
+    fn command(&mut self, line: &str) -> String {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let Some((&cmd, args)) = words.split_first() else {
+            return String::new();
+        };
+        match cmd {
+            "help" | "h" | "?" => HELP.to_string(),
+            "list" | "ls" => self.list(),
+            "start" => self.start(args),
+            "kit" => self.kit(),
+            "obs" | "o" | "look?" => match self.can_see() {
+                Err(e) => e,
+                Ok(()) => {
+                    self.chain.need_obs = false;
+                    self.observe()
+                }
+            },
+            "eye" => match self.can_see() {
+                Err(e) => e,
+                Ok(()) => self.eye_cmd(args),
+            },
+            "task" | "tasks" => self.tasks(),
+            "wake" => self.set_wake(args),
+            "look" => self.look_cmd(args),
+            "step" | "s" | "wait" => {
+                if let Err(e) = self.can_run() {
+                    return e;
+                }
+                let n = match args.first().filter(|a| **a != "wake") {
+                    None => 30,
+                    Some(a) => match frames_of(a) {
+                        Some(n) => n,
+                        None => return time_err(a, "step <frames|2s> [wake]"),
+                    },
+                };
+                let wakeable = args.contains(&"wake");
+                let (evs, ran) = self.raw(0, n, wakeable);
+                let (reason, ev) = self.stop_reason(&evs, wakeable);
+                self.settle(reason, ran, ev, None);
+                self.timed(ran, &evs)
+            }
+            "raw" | "hold" | "r" => {
+                if let Err(e) = self.can_run() {
+                    return e;
+                }
+                let usage = "raw <keys> <frames|2s> [wake], e.g. raw w+lmb 30";
+                let (Some(keys), Some(t)) = (args.first(), args.get(1)) else {
+                    return err("usage", "raw wants keys and a time", usage);
+                };
+                let Some(n) = frames_of(t) else {
+                    return time_err(t, usage);
+                };
+                let bits = match keys_of(keys) {
+                    Ok(b) => b,
+                    Err(e) => return e,
+                };
+                let wakeable = args.contains(&"wake");
+                let (evs, ran) = self.raw(bits, n, wakeable);
+                let (reason, ev) = self.stop_reason(&evs, wakeable);
+                self.settle(reason, ran, ev, None);
+                self.timed(ran, &evs)
+            }
+            "do" | "d" => self.do_intent(args),
+            "watch" => self.watch_cmd(args),
+            "save" => match args.first() {
+                None => err("usage", "save wants a path", "save <path>"),
+                Some(path) => {
+                    let text = self.tape().to_text();
+                    match std::fs::write(path, &text) {
+                        Ok(()) => format!(
+                            "saved {path}: {} frames, end t={}. score it: cargo run -p hunt --bin replay -- {path}",
+                            self.tape.len(),
+                            self.w.frame
+                        ),
+                        Err(e) => err(
+                            "io",
+                            format!("could not write {path}: {e}"),
+                            "a directory that exists",
+                        ),
+                    }
+                }
+            },
+            "score" => {
+                let tape = self.tape();
+                match hunt::replay::judge(&tape) {
+                    Ok(j) => j.render(&tape, false),
+                    Err(e) => err("cannot_judge", e, "start a fight first"),
+                }
+            }
+            "quit" | "exit" => "bye".into(),
+            _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
+        }
+    }
+
+    fn can_see(&self) -> Result<(), String> {
+        if self.started {
+            Ok(())
+        } else {
+            Err(err(
+                "no_scenario",
+                "no scenario",
+                "`start gnawers champion`, or `list`",
+            ))
+        }
+    }
+
+    fn set_wake(&mut self, args: &[&str]) -> String {
+        for a in args {
+            if let Some(v) = a.strip_prefix("windup=") {
+                match v.parse::<f32>() {
+                    Ok(m) if m.is_finite() && m >= 0.0 => self.windup_within = m,
+                    _ => {
+                        return err(
+                            "usage",
+                            format!("`{a}` is not a distance"),
+                            "windup=<metres>, a number of 0 or more",
+                        );
+                    }
+                }
+                continue;
+            }
+            let (on, name) = match a.chars().next() {
+                Some('-') => (false, &a[1..]),
+                Some('+') => (true, &a[1..]),
+                _ => (true, *a),
+            };
+            let (name, on) = match name.split_once('=') {
+                Some((n, v)) => (n, v != "off" && v != "0"),
+                None => (name, on),
+            };
+            match Kind::ALL.iter().find(|(_, n)| *n == name) {
+                Some((k, _)) => {
+                    // A windup that cannot be seen is heard: one switch for both.
+                    let bits = match k {
+                        Kind::Windup => Kind::Windup.bit() | Kind::Heard.bit(),
+                        k => k.bit(),
+                    };
+                    if on {
+                        self.wake |= bits;
+                    } else {
+                        self.wake &= !bits;
+                    }
+                }
+                None => {
+                    return err(
+                        "no_event",
+                        format!("no event `{name}`"),
+                        "hit windup new kill dead task (done/cap/won always wake)",
+                    );
+                }
+            }
+        }
+        let on: Vec<&str> = Kind::ALL
+            .iter()
+            .filter(|(k, _)| self.wake & k.bit() != 0)
+            .map(|(_, n)| *n)
+            .collect();
+        format!(
+            "wake: {} (windup within {}m)",
+            on.join(" "),
+            self.windup_within
+        )
+    }
+
+    fn look_cmd(&mut self, args: &[&str]) -> String {
+        if let Err(e) = self.can_see() {
+            return e;
+        }
+        let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
+        match args {
+            [] => {}
+            ["at", rest @ ..] => {
+                let name = rest.first().copied().unwrap_or("near");
+                match self.resolve(name) {
+                    Some(v) => self.want = self.look_onto(v.point),
+                    None => {
+                        return err(
+                            "no_target",
+                            format!("no `{name}` to look at"),
+                            "`obs` lists ids",
+                        );
+                    }
+                }
+            }
+            [yaw, rest @ ..] => {
+                let Ok(d) = yaw.parse::<f32>() else {
+                    return err("usage", format!("`{yaw}` is not an angle"), usage);
+                };
+                let turns = d / 360.0;
+                let raw = (turns * 65536.0).round() as i32;
+                if yaw.starts_with('+') || yaw.starts_with('-') {
+                    self.want.0 = (self.want.0 as i32).wrapping_add(raw) as u16;
+                } else {
+                    self.want.0 = raw as u16;
+                }
+                if let Some(p) = rest.first().and_then(|p| p.parse::<f32>().ok()) {
+                    let (down, up) = sim::camera::limits();
+                    let raw = ((p / 360.0) * 65536.0).round() as i32;
+                    self.want.1 = raw.clamp(down.neg().raw(), up.raw()) as i16;
+                }
+            }
+        }
+        // Before the first frame there is no hand to turn: the look is simply
+        // where it starts.
+        if self.governed == 0 {
+            (self.aim, self.pitch) = self.want;
+        }
+        let show = |(a, p): (u16, i16)| {
+            format!(
+                "{:.0}/{:.0}",
+                observe::deg(a as f32),
+                p as f32 * 360.0 / 65536.0
+            )
+        };
+        if (self.aim, self.pitch) == self.want {
+            format!("look {}", show(self.want))
+        } else {
+            format!(
+                "look {} (a hand turns over time; the screen is at {} until it has)",
+                show(self.want),
+                show((self.aim, self.pitch))
+            )
+        }
+    }
+
+    /// Put the crosshair on a point: the simulation's own model (`aim`).
+    pub(crate) fn look_onto(&self, at: V3) -> (u16, i16) {
+        let me = &self.w.players[0];
+        let to = at.sub(me.pos);
+        let aim = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, at);
+        (aim, pitch)
+    }
+
+    // ------------------------------------------------------------------
+    // The eye
+    // ------------------------------------------------------------------
+
+    /// The next numbered picture's path in the shots directory.
+    fn next_shot(&self) -> Result<PathBuf, String> {
+        std::fs::create_dir_all(&self.shots)
+            .map_err(|e| format!("could not make {}: {e}", self.shots.display()))?;
+        let mut top = 0u32;
+        if let Ok(dir) = std::fs::read_dir(&self.shots) {
+            for f in dir.flatten() {
+                let name = f.file_name().to_string_lossy().into_owned();
+                if let Some(n) = name
+                    .strip_prefix("eye-")
+                    .and_then(|r| r.strip_suffix(".png"))
+                    .and_then(|r| r.parse::<u32>().ok())
+                {
+                    top = top.max(n);
+                }
+            }
+        }
+        let path = self.shots.join(format!("eye-{:04}.png", top + 1));
+        Ok(std::path::absolute(&path).unwrap_or(path))
+    }
+
+    /// One quick-eye picture from the look the governor last SENT.
+    fn shoot(&self, w: usize, h: usize) -> Result<PathBuf, String> {
+        let path = self.next_shot()?;
+        let mut opts = eye::Options::new(w, h);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        let img = eye::draw_with(&self.w, 0, &opts);
+        img.write_png(&path.to_string_lossy())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    fn eye_cmd(&mut self, args: &[&str]) -> String {
+        let usage = "eye [WxH]   e.g. eye 480x270 (default 320x180)";
+        let (w, h) = match args.first() {
+            None => (320, 180),
+            Some(s) => {
+                let parsed = s
+                    .split_once('x')
+                    .and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?)));
+                match parsed {
+                    Some((w, h)) if (16..=1920).contains(&w) && (9..=1080).contains(&h) => (w, h),
+                    _ => {
+                        return err("usage", format!("`{s}` is not a size"), usage);
+                    }
+                }
+            }
+        };
+        match self.shoot(w, h) {
+            Ok(p) => format!("eye: {}", p.display()),
+            Err(e) => err(
+                "io",
+                e,
+                "--shots <dir> names a directory that can be written",
+            ),
+        }
+    }
+
+    /// `watch 10s [every 2s]`: stand idle (governed) while the time runs, a
+    /// picture every `k` seconds, and a log of what the creatures did.
+    fn watch_cmd(&mut self, args: &[&str]) -> String {
+        if let Err(e) = self.can_run() {
+            return e;
+        }
+        let usage = "watch <N>s [every <k>s]";
+        let Some(first) = args.first() else {
+            return err("usage", "watch wants a time", usage);
+        };
+        let Some(n) = frames_of(first).filter(|n| *n > 0) else {
+            return time_err(first, usage);
+        };
+        let every = match args.get(1) {
+            None => None,
+            Some(&"every") => match args.get(2) {
+                None => return err("usage", "`every` wants a time", usage),
+                Some(a) => match frames_of(a).filter(|k| *k > 0) {
+                    Some(k) => Some(k),
+                    None => return time_err(a, usage),
+                },
+            },
+            Some(other) => return err("usage", format!("`{other}` after the time"), usage),
+        };
+        self.ran = 0;
+        let mut log: Vec<String> = Vec::new();
+        let mut dropped_lines = 0;
+        let mut logged: Vec<(Ent, String)> = Vec::new();
+        let mut all = Vec::new();
+        let mut ran = 0;
+        let mut snap = |s: &mut Session, log: &mut Vec<String>, dropped: &mut u32| {
+            let bodies = s.bodies();
+            let changed: Vec<&View> = bodies
+                .iter()
+                .filter(|v| {
+                    let key = state_key(&v.doing);
+                    logged
+                        .iter()
+                        .find(|(e, _)| *e == v.ent)
+                        .is_none_or(|(_, k)| *k != key)
+                })
+                .collect();
+            if changed.is_empty() {
+                return;
+            }
+            let seen: Vec<Ent> = s
+                .views()
+                .into_iter()
+                .filter(|v| v.seen)
+                .map(|v| v.ent)
+                .collect();
+            for v in changed.into_iter().filter(|v| seen.contains(&v.ent)) {
+                let key = state_key(&v.doing);
+                if log.len() < 80 {
+                    log.push(format!(
+                        "  f{} {} {} {} d{:.1} {}",
+                        s.w.frame,
+                        v.ent.label(),
+                        v.name,
+                        v.doing,
+                        v.gap,
+                        bearing_text(v.bearing)
+                    ));
+                } else {
+                    *dropped += 1;
+                }
+                match logged.iter_mut().find(|(e, _)| *e == v.ent) {
+                    Some((_, k)) => *k = key,
+                    None => logged.push((v.ent, key)),
+                }
+            }
+        };
+        // What is on the screen as it begins.
+        snap(self, &mut log, &mut dropped_lines);
+        let mut shots: Vec<String> = Vec::new();
+        let mut stop: Option<Ev> = None;
+        for i in 0..n {
+            let evs = self.frame(Input::looking_at(0, self.want.0, self.want.1));
+            ran += 1;
+            snap(self, &mut log, &mut dropped_lines);
+            if let Some(k) = every
+                && ran % k == 0
+                && !self.replaying
+            {
+                let line = match self.shoot(320, 180) {
+                    Ok(p) => format!("eye: {}", p.display()),
+                    Err(e) => err(
+                        "io",
+                        e,
+                        "--shots <dir> names a directory that can be written",
+                    ),
+                };
+                // In order with the log: the frame it was taken on.
+                log.push(format!("  f{} {line}", self.w.frame));
+                shots.push(line);
+            }
+            let hit = evs
+                .iter()
+                .find(|e| self.wake & e.kind.bit() != 0 || matches!(e.kind, Kind::Won | Kind::Dead))
+                .cloned();
+            all.extend(evs);
+            if hit.is_some() || self.over.is_some() {
+                stop = hit;
+                let _ = i;
+                break;
+            }
+        }
+        let mut out = self.timed(ran, &all);
+        for l in &log {
+            out.push('\n');
+            out.push_str(l);
+        }
+        if dropped_lines > 0 {
+            out.push_str(&format!("\n  ... {dropped_lines} more changes"));
+        }
+        let (reason, ev) = match &stop {
+            Some(e) => (e.kind.name(), Some(e)),
+            None => ("time", None),
+        };
+        self.settle(reason, ran, ev, None);
+        out
+    }
+
+    fn do_intent(&mut self, args: &[&str]) -> String {
+        if let Err(e) = self.can_run() {
+            return e;
+        }
+        let Some((&name, rest)) = args.split_first() else {
+            return err(
+                "usage",
+                "do what?",
+                "do <auto|approach|attack|circle-left|circle-right|retreat|wait|dodge|next|prev> [target] [8s]",
+            );
+        };
+        let mut cap = DEFAULT_CAP;
+        let mut target = None;
+        let mut extra = None;
+        for a in rest {
+            if a.ends_with('s') && uncapped(a).is_some() {
+                match frames_of(a) {
+                    Some(n) => cap = n,
+                    None => return time_err(a, "8s"),
+                }
+            } else if target.is_none() && Ent::parse(a).is_some() || *a == "near" {
+                target = Some(a.to_string());
+            } else if name == "dodge"
+                && extra.is_none()
+                && ["l", "left", "r", "right", "f", "forward", "b", "back"].contains(a)
+            {
+                extra = Some(a.to_string());
+            } else {
+                return err(
+                    "usage",
+                    format!("`{a}` means nothing after `do {name}`"),
+                    "do <intent> [c3|m0|d1|near] [8s]; dodge takes l r f b",
+                );
+            }
+        }
+        let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref()) {
+            Ok(i) => i,
+            Err(e) => return e,
+        };
+        self.intent = Some(intent);
+        self.ran = 0;
+        let mut all = Vec::new();
+        let mut reason = "cap".to_string();
+        let mut why: Option<String> = Some(format!("{}s", cap / 60));
+        let mut hit_ev: Option<Ev> = None;
+        let mut ran = 0;
+        loop {
+            if ran >= cap {
+                break;
+            }
+            let (input, done) = self.intent_frame();
+            if let Some(d) = done {
+                reason = "done".into();
+                why = Some(d);
+                break;
+            }
+            let evs = self.frame(input);
+            ran += 1;
+            let hit = evs
+                .iter()
+                .find(|e| self.wake & e.kind.bit() != 0 || matches!(e.kind, Kind::Won | Kind::Dead))
+                .cloned();
+            all.extend(evs);
+            if let Some(e) = hit {
+                reason = e.kind.name().into();
+                why = None;
+                hit_ev = Some(e);
+                break;
+            }
+            if self.over.is_some() {
+                reason = "over".into();
+                why = None;
+                break;
+            }
+        }
+        self.intent = None;
+        self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
+        self.timed(ran, &all)
+    }
+}
+
+/// A value for a `key=value` pair: bare, or in quotes if it has spaces.
+fn quoted(s: &str) -> String {
+    if s.contains(char::is_whitespace) {
+        format!("\"{s}\"")
+    } else {
+        s.to_string()
+    }
+}
+
+/// A creature's state without its counters: what a change of state is
+/// judged on (`WINDUP lunge 12/18f` is one state for all twelve frames).
+fn state_key(doing: &str) -> String {
+    doing
+        .split(|c: char| c.is_ascii_digit() || c == '{' || c == '(')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+/// `30` frames, or `2s` / `1.5s` seconds.
+/// One command runs at most [`MAX_FRAMES`].
+pub fn frames_of(s: &str) -> Option<u32> {
+    uncapped(s).filter(|n| *n <= MAX_FRAMES)
+}
+
+/// The most frames one command may run: ten minutes.
+pub const MAX_FRAMES: u32 = 36_000;
+
+fn uncapped(s: &str) -> Option<u32> {
+    if let Some(sec) = s.strip_suffix('s') {
+        let v: f32 = sec.parse().ok().filter(|v: &f32| v.is_finite())?;
+        return Some((v * 60.0).round().clamp(0.0, u32::MAX as f32) as u32);
+    }
+    s.parse().ok()
+}
+
+/// Why `s` is not a time one command can run.
+fn time_err(s: &str, usage: &str) -> String {
+    if uncapped(s).is_some_and(|n| n > MAX_FRAMES) {
+        err(
+            "usage",
+            "too long",
+            "at most 600s (36000 frames) in one command",
+        )
+    } else {
+        err("usage", format!("`{s}` is not a time"), usage)
+    }
+}
+
+/// `w+lmb` as the buttons.
+pub fn keys_of(s: &str) -> Result<u16, String> {
+    let mut bits = 0;
+    for k in s.split('+') {
+        bits |= match k {
+            "-" | "none" | "" => 0,
+            "w" => Input::W,
+            "a" => Input::A,
+            "s" => Input::S,
+            "d" => Input::D,
+            "jump" | "space" => Input::SPACE,
+            "dodge" | "shift" => Input::SHIFT,
+            "crouch" | "c" => Input::CROUCH,
+            "lmb" | "l" | "left" => Input::LEFT,
+            "rmb" | "right" => Input::RIGHT,
+            "mmb" | "middle" => Input::MIDDLE,
+            "q" | "special" => Input::SPECIAL,
+            "e" | "mechanic" => Input::MECHANIC,
+            "f" => Input::KEY_F,
+            "r" => Input::KEY_R,
+            "side1" => Input::SIDE_A,
+            "side2" => Input::SIDE_B,
+            other => {
+                return Err(err(
+                    "bad_key",
+                    format!("no key `{other}`"),
+                    "w a s d jump dodge crouch lmb rmb mmb q e f r side1 side2",
+                ));
+            }
+        };
+    }
+    Ok(bits)
+}
+
+/// A bearing in degrees as the text prints it: R25, L40, 180 is behind.
+pub(crate) fn bearing_text(deg: f32) -> String {
+    if deg.abs() < 3.0 {
+        "ahead".to_string()
+    } else if deg > 0.0 {
+        format!("R{:.0}", deg)
+    } else {
+        format!("L{:.0}", -deg)
+    }
+}
+
+pub(crate) fn m(x: Fx) -> f32 {
+    x.to_f32_for_render()
+}

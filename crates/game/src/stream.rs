@@ -315,7 +315,7 @@ pub fn stream(
         st.at = None;
         return;
     }
-    let atlas = atlas::valley();
+    let atlas = atlas::of(w.arena);
     let origin = v3(w.map_origin());
     let root = match st.root {
         Some(root) => root,

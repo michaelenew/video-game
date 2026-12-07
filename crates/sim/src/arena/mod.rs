@@ -236,6 +236,10 @@ impl ArenaId {
     /// **The Kilnworks** (`kilnworks`, `docs/design/versus.md` §3a): the
     /// first five-point map.
     pub const KILNWORKS: ArenaId = ArenaId(90);
+    /// **The Underfall's stub place** (`crate::underfall`, the engine's
+    /// placeholder for the Underfall lead's real plan): the only place on
+    /// its own map, not the valley's.
+    pub const UNDERFALL: ArenaId = ArenaId(91);
 
     /// The table. Every registered id has one; asking for an unregistered one
     /// gets the proving ground rather than a crash in the middle of a rollback.
@@ -355,6 +359,7 @@ pub const fn lookup(id: ArenaId) -> Option<&'static Arena> {
         ArenaId::HALL_BLOOD => Some(&hall::BLOOD),
         ArenaId::HALL_DUAL => Some(&hall::DUAL),
         ArenaId::WARDEN => Some(&warden::ARENA),
+        ArenaId::UNDERFALL => Some(&crate::underfall::ARENA),
         id => match crate::valley::ranges::index(id) {
             Some(k) => Some(&crate::valley::ranges::ARENAS[k]),
             None => None,

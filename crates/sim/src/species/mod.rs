@@ -127,7 +127,7 @@ impl SpeciesId {
 }
 
 /// How many ids there are, registered or not.
-pub const COUNT: usize = 14;
+pub const COUNT: usize = 17;
 
 /// The species registered under an id, if one is.
 pub const fn lookup(id: SpeciesId) -> Option<&'static Species> {

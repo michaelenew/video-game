@@ -5,6 +5,8 @@
 //! cargo run -p view --example camcheck -- <arena> "x,z,from; x,z,from; ..."
 //! ```
 //!
+//! `underfall` is the Underfall's stub, loaded on its own map.
+//!
 //! Walks a fighter along the stops (metres; `from` is the height to look
 //! down from for what is underfoot, as `SHOT_AT`'s third number) with the
 //! fight's camera following, turns the view round at each stop, and prints
@@ -30,7 +32,14 @@ fn main() {
             [v[0], v[1], v.get(2).copied().unwrap_or(1000.0)]
         })
         .collect();
-    let world = World::versus_in([Class::Champion; sim::state::MAX_PLAYERS], arena.id);
+    // A place on the Underfall's own map is walked on that map, as the game
+    // starts it (`--underfall`); anything else is fought on alone, as ever.
+    let classes = [Class::Champion; sim::state::MAX_PLAYERS];
+    let world = if sim::underfall::is(arena.id) {
+        World::arrive(classes, Default::default(), arena.id, None, 1)
+    } else {
+        World::versus_in(classes, arena.id)
+    };
     let report = view::camcheck::walk(&world.terrain(), &stops, &Default::default());
     print!("{}", report.text());
     if !report.passes() {

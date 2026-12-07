@@ -60,7 +60,7 @@ impl World {
             return Den::of(here);
         }
         let id = self.den_id();
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let (Some(home), Some(now)) = (atlas.placed(id), atlas.placed(self.arena)) else {
             return Den::of(here);
         };

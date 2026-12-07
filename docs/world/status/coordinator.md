@@ -9,7 +9,7 @@ The line: `claude/world-engagement-plan-x5amk6`. Coordinator session: `session_0
 | Underfall lead | `claude/world-underfall` | `session_018Vt8Ywx8XTBQgso6614ZAJ` | 2026-12-06 |
 | Shelf lead | `claude/world-shelf` | `session_018Vt8Yyiey5Uz96f9gVcAv8` | 2026-12-06 |
 | Creature lead | `claude/world-creatures` | `session_018Vt8YyvmV6J1ULR2ahCtSm` | 2026-12-06 |
-| Picture lead (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
+| Look lead -- aesthetics and animation, widened from Picture lead on the owner's word (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
 
 ## Merged into the line
 
@@ -28,3 +28,91 @@ Nothing yet.
 ## Housekeeping for the owner
 
 - A stray branch `claude/world-creatures-body-route-1` (a body-pipeline spike pushed by mistake by a creature worker, commit 8dae5d5) can be deleted on GitHub; the fleet cannot delete branches.
+
+## Paced mode (plan §7g) -- one lead active at a time
+
+Queue: rig -> engine base (versus check, second map, species ids) -> one Underfall slice
+(place, three animals, look) -> the Shelf.
+
+To tell the Look lead when it is next woken (do not wake it for this alone): its seat is now
+aesthetics AND animation for both tiers -- art direction and every creature's and place's
+motion -- starting from the game's existing references (painting.md, cast-look.md, forms.md,
+the gallery, crates/anim, crates/look); it holds a look-and-motion gate on every animal and
+place; its status file moves to `look.md`. First small step when woken: a one-page look
+standard for the Underfall and its animals drawn from those references, with the wader as
+the test animal, walking.
+
+## State at 2026-12-07 00:00 UTC
+
+All six leads parked and pushed (work in progress saved as patches on each branch; the
+creature lead's Brackenmaw body and Motes function were in unpushed worktrees and may be lost).
+
+**Active: the rig lead only.** Step: branch sound (fmt, clippy, tests), merged `crates/play`
+with the hand governor, quick eye, `start hunt` and `watch`; then offer.
+
+**Next in the queue, one at a time:**
+1. Engine: species-id stopgap (COUNT 14->17, built and versus-checked) -> `scripts/versus-check.sh`
+   green with a build budget -> `atlas::of` + `--underfall` + camcheck -> `still_for`.
+   Many lives and floors wait behind those.
+2. Creatures: Lakestilts through stage 2 on id 14; Brackenmaw body; Motes function.
+3. Underfall: finish the three Lip layouts, pick one; Funnel numbers for the look seat.
+4. Look: far-view bench builds and takes the Lip still; the look standard on the wader.
+5. Shelf: shelf.md with its conditions. Not before the ground floor's slice exists.
+
+**Calls waiting on me (no lead needs waking for them yet):** Funnel (Underfall) vs Whorl
+(Shelf) for where the ride ends -- lean Funnel; the island and funnel picture tests, which
+need the far-view bench.
+
+## Merged into the line, 2026-12-07
+
+- **Rig, play tool** (`claude/world-rig` @ 3c4ab2e): format and lint clean, full suite
+  green but for the step-time test below. Not yet run: a blind tester, real-picture
+  measurements, the browser build.
+- **Engine, species stopgap + versus check** (`claude/world-engine` @ fb2f426): ids
+  14-16 free for the creature lead (ceiling 32 until a wire change);
+  `scripts/versus-check.sh` passes on the merged line (51 tests, 591 s cold).
+
+**Finding for the engine lead:** `sim/tests/budget.rs`
+`a_frame_of_simulation_fits_its_budget` is at its limit on the cloud machines,
+with or without either merge: 349-441 us against 347 us, failing about two runs
+in three ("in a chase far from home", several classes). The budget is meant to
+sit at 5-40x the measured cost, so either these machines are slow or something
+in that case has grown. No new per-step cost is accepted until this is known.
+
+Active lead: engine (next step: the finding above, then `atlas::of` +
+`--underfall` + camcheck). Everyone else parked.
+
+## 2026-12-07 04:00 — engine's second offer merged (ed0f9e8)
+
+`atlas::of(ArenaId)`, the stub `sim::underfall` (`--underfall`, `?underfall`),
+`docs/world/budgets/frame.md`. Format, lint clean; full suite and
+`versus-check.sh` green **except the step-time test**.
+
+**The step-time test is a real margin, not noise.** On the coordinator's
+machine (Xeon 2.10 GHz, 4 cores) it fails about one run in three *alone, in
+release, best of its repeats*: 391-397 us against 347 us, ShadowReaver "in a
+chase far from home" or "in the valley's cliffs". The engine lead's machine
+passes 10/10 at 185-250 us. So the existing valley chase has 1.4-1.8x headroom
+on a good core and none on a slow one. Consequences:
+
+- `versus-check.sh` cannot be the merge gate while it contains a test that
+  fails on the integrator's machine by the luck of the core.
+- Many lives must come in at no net cost per step, and the chase case wants
+  cutting before anything is added to it.
+
+Engine lead's next step: profile that case, cut it, and make the gate honest
+(not looser). Everyone else parked.
+
+## 2026-12-07 05:00 — engine's third offer merged (b8fb7df); engine parked
+
+The land's square root in u64 where it fits (chase 204 -> 190 us, checksums
+identical) and decision 0004 (time the step on thread CPU time; timing on its
+own line in versus-check). Full suite green (214 binaries). versus-check
+failed here on the timing test alone (370 us, "the spire's foot") — which is
+what 0004 is about. **0004 is with the owner**; coordinator's lean is A + D.
+Until it is made, a versus-check failure that is *only*
+`a_frame_of_simulation_fits_its_budget` on the coordinator's machine is
+rerun, not sent back.
+
+Active lead: creatures (Lakestilts stage 2 on id 14). Engine's next step when
+woken: 0004 A + D if the owner agrees, then `still_for`, then the land lookup.
