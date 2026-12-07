@@ -193,3 +193,16 @@ versus-check PASS). The creature lead's worker started without refusal this
 time. Drawn as boxes; no defence, mourning, hunter or sound yet.
 
 Active: Look (R2 drawn), creatures (the herd on the Underfall's shore).
+
+## 2026-12-07 18:30 — the lid and its rent drawn (claude/world-picture @ 6752e51), NOT passed
+
+`Form::Lid`, rim trees, roots, both falls, sky through the rent. All checks
+green here. The first frame that looks like a place — and it fails its cold
+reads on **scale**: every reader says "tens of metres" (it is 100+). Spray
+reads as boulders; underside as turf; the real start camera looks down and
+may not hold the lid; the rent's light lands on the meadow. +11 % frame time
+on the software renderer.
+
+Look's third pass: scale only (true start camera with the fighter solid and
+the rent's edge in frame; things of known size at range — the herd, birds;
+spray as mist).
