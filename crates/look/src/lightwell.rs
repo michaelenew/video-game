@@ -26,8 +26,14 @@ pub const FEATHER: f32 = 30.0;
 /// metres. The haze on the lid is worked out from here.
 pub const EYE: [f32; 3] = [-3.0, 127.5, 17.0];
 /// How thick the air over the basin is, per metre: a thing 450 m off is
-/// three-tenths of the way to the horizon's colour, one 1 km off over half.
-pub const HAZE_PER_M: f32 = 0.0008;
+/// four-tenths of the way to the horizon's colour, one 1 km off two-thirds.
+/// (It was 0.0008, and a stranger shown the first frame put the lid tens of
+/// metres up: three-tenths at 450 m is not air to look through, docs/world/lip.)
+pub const HAZE_PER_M: f32 = 0.0012;
+/// How much of the colour of the mist at a fall's foot stays when it is seen
+/// through, at the heart of a puff: mist is a veil, not a body, so even its
+/// thickest part lets the fall behind it show.
+pub const MIST_GAIN: f32 = 0.42;
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid

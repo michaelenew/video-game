@@ -2429,41 +2429,14 @@ fn kit_hang(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], sides: u
     );
 }
 
-/// A soft round puff, smooth-shaded and paler on top: mist.
-fn puff(kit: &mut Kit, at: Vec3, radii: Vec3, rgb: [f32; 3]) {
-    let (rings, segs) = (4usize, 8usize);
-    let point = |j: usize, k: usize| -> (Vec3, Vec3, [f32; 3]) {
-        let v = std::f32::consts::PI * j as f32 / rings as f32;
-        let a = std::f32::consts::TAU * k as f32 / segs as f32;
-        let n = Vec3::new(v.sin() * a.cos(), v.cos(), v.sin() * a.sin());
-        let shade = 0.88 + 0.12 * n.y;
-        (
-            at + n * radii,
-            n,
-            [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade],
-        )
-    };
-    for j in 0..rings {
-        for k in 0..segs {
-            let q = [
-                point(j, k),
-                point(j, k + 1),
-                point(j + 1, k + 1),
-                point(j + 1, k),
-            ];
-            kit.smooth_poly(&q.map(|c| c.0), &q.map(|c| c.1), &q.map(|c| c.2));
-        }
-    }
-}
-
 /// **A skyfall**: a river leaving an edge and falling its whole height --
 /// the Underfall's falls off the Shelf (`docs/world/decisions/0003`). What
 /// the eye has of one from a kilometre off is water, not a beam of light:
 /// a **sheet** of dark water with ragged edges, broken by **ropes** of white
 /// that start and stop at different heights and wander as they fall, a
-/// white band at the foot, and a **plume** of mist where it lands, piled
-/// wide and billowing up the fall's foot, which is where the eye finds a
-/// fall from across a basin. All its colours are `Palette`'s.
+/// white band at the foot, and a **plume** of mist where it lands (a veil of
+/// its own, `crate::scale::mist`, not part of this mesh). All its colours are
+/// `Palette`'s.
 ///
 /// Nothing here moves. A fall at this distance is a silhouette in the haze;
 /// the water that runs is `crate::falls`, which is drawn from a table and
@@ -2535,27 +2508,9 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
         }
     }
-    // The mist: puffs piled at the foot, wide at the bottom, billowing up
-    // the fall's face. Its height is the fall's width, though never more
-    // than a sixth of its height; its width is a few times the fall's, wide
-    // enough to be seen round whatever stands in front of the foot.
-    let m = size.x.min(size.y * 0.15);
-    for d in 0..40u32 {
-        let u = hash01(s, d, 40) * 2.0 - 1.0;
-        let fy = hash01(s, d, 41);
-        let reach = wide * (1.2 + 2.0 * (1.0 - fy));
-        let radii = Vec3::new(
-            wide * (0.8 + 0.8 * hash01(s, d, 42)),
-            m * (0.4 + 0.5 * hash01(s, d, 43)),
-            m * (0.6 + 0.6 * hash01(s, d, 44)),
-        );
-        let c = Vec3::new(
-            u * reach,
-            -half + m * 0.25 + m * 2.8 * fy.powf(1.3),
-            -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
-        );
-        puff(kit, c, radii, p.mist_puff(hash01(s, d, 46)));
-    }
+    // **No mist here**: it was solid puffs, and an opaque puff reads as a
+    // boulder with an outline round it. The mist is a translucent veil of its
+    // own (`crate::scale::mist`), hung from this box when it is drawn.
 }
 
 /// **Basalt columns** filling the box: a hexagonal grid over its footprint,
