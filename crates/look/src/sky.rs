@@ -67,8 +67,11 @@ pub const FAR_ABOVE: f32 = 1200.0;
 /// (docs/world/lip/built/r3_*.png): a stranger took a lid 230 m up for a
 /// ceiling. The lid's own colours carry a haze of their own
 /// (`lightwell::haze`), so this is the air between the eye and everything
-/// that is *not* the lid: the far wall, the stems, the far rim.
-pub const FAR_FOG_BEGIN: f32 = 0.18;
+/// that is *not* the lid: the far wall, the stems, the far rim. (It was 0.18
+/// until the stems, a kilometre off and in shade, were a third of the way to
+/// the horizon's grey and lost their beds: 0.4 leaves the first 1 km clear,
+/// and the far wall, 1.6 km and more, still takes half.)
+pub const FAR_FOG_BEGIN: f32 = 0.4;
 
 /// Whether a reach is a far sky's (see [`FAR_ABOVE`]).
 pub fn far(reach: f32) -> bool {
