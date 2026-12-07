@@ -241,6 +241,17 @@ pub fn of(id: ArenaId) -> Sky {
         // The Warden's tower: a warm late afternoon over the top of the shaft.
         ArenaId::WARDEN => Sky::over([0.95, 0.86, 0.74]),
 
+        // The Underfall: a bright day over a basin a kilometre across, under a
+        // Shelf that stands 800 m out and runs back past two. The colour is
+        // the plain day's; what is the Underfall's own is the reach, which is
+        // what makes it a far sky (`sky::far`): the Shelf and its stems
+        // have to be seen to their full distance and faded into the haze, not
+        // lost at the valley's 600 m.
+        ArenaId::UNDERFALL => Sky {
+            reach: 2600.0,
+            ..Sky::over([0.78, 0.87, 0.95])
+        },
+
         _ => Sky::over([0.78, 0.87, 0.95]),
     }
 }
@@ -308,6 +319,26 @@ mod tests {
                 );
             }
             assert!(sky.reach > 50.0, "{name}: you cannot see {} m", sky.reach);
+        }
+    }
+
+    /// **Only the Underfall is a far sky.** A far sky (`crate::sky::far`)
+    /// moves the dome, the camera's far plane, the painted wash's sky test
+    /// and the stream's reach out with it, so it costs what it is worth
+    /// only where the eye is meant to cross a basin. If another arena is
+    /// ever given a reach past `FAR_ABOVE`, that is a decision to take, not
+    /// one to make by raising a number -- and the valley and the versus
+    /// stages are unchanged exactly because none of them is one.
+    #[test]
+    fn the_underfall_is_the_only_sky_the_eye_crosses_a_basin_under() {
+        for arena in sim::arena::all() {
+            let reach = of(arena.id).resolved().reach;
+            assert_eq!(
+                crate::sky::far(reach),
+                arena.id == ArenaId::UNDERFALL,
+                "{}: reaches {reach} m",
+                arena.name
+            );
         }
     }
 

@@ -379,6 +379,9 @@ pub enum Form {
     /// **Basalt**: irregular hexagonal columns standing side by side, the
     /// box's top their tops -- the Waterfall (`sim::arena::waterfall`).
     Basalt,
+    /// **A skyfall**: a column of water falling its whole height, spreading
+    /// as it goes -- the Underfall's falls off the Shelf's edge.
+    Skyfall,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -437,6 +440,11 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
         Material::Wood if size.y >= 2.0 && long >= 3.0 * thin => Form::Cordwood,
         Material::Wood if long >= 2.5 * thin && size.y <= 2.0 => Form::Log,
         Material::Wood if hangs => Form::Deck,
+        // **A column of water taller than it is broad is falling**, not
+        // standing: a pool is wide and shallow, so nothing but a fall ever
+        // comes out this way. The Underfall's skyfalls off the Shelf's edge
+        // (`sim::underfall::layout::extras`).
+        Material::Water if tall => Form::Skyfall,
         // A slab of turf in the air, in the valley as on a course: the Sky
         // Road's islands (`sim::arena::heights`).
         Material::Grass if hangs && size.y <= 6.0 => Form::Island,
@@ -683,6 +691,7 @@ pub fn build_parts(
         Form::Drum => drum(&mut kit, size, seed, material, p),
         Form::Deck => deck(&mut kit, size, seed, p),
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
+        Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -1485,6 +1494,58 @@ fn deck(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
 }
 
+/// **A skyfall**: a river leaving an edge and falling its whole height --
+/// the Underfall's falls off the Shelf (`docs/world/decisions/0003`). A
+/// column rather than a sheet, because what the eye has of one from a
+/// kilometre off is a pale vertical stripe: it leaves the lip at the box's
+/// width and spreads as it goes, is paler than the pool it lands in
+/// (`Palette::falling_water` -- a fall is mostly air), whitest where it
+/// breaks at the foot (`Palette::foam`), and streaked down its length so it
+/// does not read as a painted post.
+///
+/// Nothing here moves. A fall at this distance is a silhouette in the haze;
+/// the water that runs is `crate::falls`, which is drawn from a table and
+/// close enough to see.
+fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    let water = p.falling_water();
+    let foam = p.foam();
+    let half = size.y * 0.5;
+    let r = size.x.min(size.z) * 0.5;
+    let from = kit.len();
+    // Eight sides: round enough at a kilometre, and a fall has no corners.
+    kit.tube(
+        Vec3::new(0.0, half, 0.0),
+        Vec3::new(0.0, -half, 0.0),
+        // It leaves the lip narrower than it lands, because it spreads as it
+        // falls -- the way a fall watched from across a basin does. The
+        // box's width is what it lands at, so the whole of it is inside the
+        // thing the simulation has there.
+        r / SPREAD,
+        r,
+        8,
+        water,
+        Some(foam),
+    );
+    kit.recolour(from, |pos, _, c| {
+        // Streaks down its length: the ropes of water a fall breaks into.
+        let a = (pos.x * 2.7 + pos.z * 1.9 + seed as f32 * 0.01).sin();
+        let streak = 0.94 + 0.12 * (a * 0.5 + 0.5);
+        // White at the foot, where it breaks, over the lowest tenth.
+        let t = ((pos.y + half) / size.y).clamp(0.0, 1.0);
+        let k = (1.0 - t * 10.0).clamp(0.0, 1.0);
+        let f = lin(foam);
+        [
+            c[0] * streak * (1.0 - k) + f[0] * k,
+            c[1] * streak * (1.0 - k) + f[1] * k,
+            c[2] * streak * (1.0 - k) + f[2] * k,
+            1.0,
+        ]
+    });
+}
+
+/// How much wider a skyfall is at its foot than at its lip.
+const SPREAD: f32 = 1.4;
+
 /// **Basalt columns** filling the box: a hexagonal grid over its footprint,
 /// each cell's corners pulled about so no two columns are the same, clipped
 /// to the box -- so its faces are the columns cut through and its edge is
@@ -1617,6 +1678,7 @@ mod tests {
             Form::Drum,
             Form::Deck,
             Form::Basalt,
+            Form::Skyfall,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),

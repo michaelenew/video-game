@@ -25,10 +25,6 @@ pub use look::Sky;
 #[derive(Component)]
 pub struct Dome;
 
-/// How far away the dome sits. Inside the camera's far plane with room to
-/// spare, and it rides the camera so nothing ever reaches it.
-const RADIUS: f32 = 480.0;
-
 /// Build the dome for a sky. Rings of vertices, coloured by which way they
 /// face, wound inward so the inside is what is drawn.
 pub fn dome(sky: &Sky, sun: Vec3) -> Mesh {
@@ -40,6 +36,10 @@ pub fn dome(sky: &Sky, sun: Vec3) -> Mesh {
     const RINGS: usize = 96;
     const SEGMENTS: usize = 72;
 
+    // How far away the dome sits: inside the camera's far plane with room to
+    // spare (`look::sky::dome_radius`), and it rides the camera so nothing
+    // ever reaches it.
+    let radius = look::sky::dome_radius(sky.reach);
     let sky = sky.resolved();
     let sun = sun.normalize_or_zero();
     let mut positions = Vec::with_capacity((RINGS + 1) * (SEGMENTS + 1));
@@ -55,7 +55,7 @@ pub fn dome(sky: &Sky, sun: Vec3) -> Mesh {
             let theta = seg as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
             let (sin_t, cos_t) = theta.sin_cos();
             let dir = Vec3::new(sin_phi * cos_t, cos_phi, sin_phi * sin_t);
-            positions.push((dir * RADIUS).to_array());
+            positions.push((dir * radius).to_array());
             // Facing inward, which is the only side ever seen.
             normals.push((-dir).to_array());
             let c = sky.looking(dir.to_array(), sun.to_array());
@@ -155,6 +155,16 @@ pub fn fog(sky: &Sky) -> DistanceFog {
     }
 }
 
+/// **The far plane follows the sky** (`look::sky::far_plane`). Everything
+/// past it is culled, the dome included, so a sky whose dome stands
+/// kilometres off has to push it out with it; every other sky keeps Bevy's
+/// own 1 km, which is what the valley and the stages have always had.
+pub fn reach_to(lens: &mut Projection, sky: &Sky) {
+    if let Projection::Perspective(p) = lens {
+        p.far = look::sky::far_plane(sky.reach);
+    }
+}
+
 /// How far either side of a doorway the two places' skies blend, in metres.
 const BLEND: f32 = 24.0;
 
@@ -177,6 +187,7 @@ pub fn weather(
     sim: Res<crate::Sim>,
     mut state: Local<Weather>,
     camera: Query<(Entity, &Transform), With<crate::MainCamera>>,
+    mut lenses: Query<&mut Projection, With<crate::MainCamera>>,
     domes: Query<(Entity, &Mesh3d), With<Dome>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut commands: Commands,
@@ -238,6 +249,9 @@ pub fn weather(
     let sun = crate::arenas::sun(home).lerp(crate::arenas::sun(other), t);
     meshes.insert(&mesh.0, self::dome(&sky, sun));
     commands.entity(eye).insert(fog(&sky));
+    for mut lens in &mut lenses {
+        reach_to(&mut lens, &sky);
+    }
     let h = sky.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     let shade = look::palette::Palette::under(&sky).shade;
