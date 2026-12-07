@@ -1,4 +1,4 @@
-# 0005 · The middle tier is the Meadow (records outside the snapshot)
+# 0007 · The middle tier is the Meadow (records outside the snapshot)
 
 **Asked:** the coordinator (2026-12-07): spike both rivals of exploration 0039 to the same bars, measure the bigger
 World where it is paid, recommend one with the table. **Called:** the engine lead, on the coordinator's stated rule:
