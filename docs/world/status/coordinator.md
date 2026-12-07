@@ -134,3 +134,17 @@ Active lead: Look (far view from the Lip: shelf, falls, shade drawn at range,
 frame time measured). Underfall and engine parked.
 Engine asks queued: start camera yaw at spawn (SHOT_YAW), 0004 A + D,
 `still_for`, the land lookup.
+
+## 2026-12-07 09:10 — the far view merged (claude/world-picture @ 110db91)
+
+From the Lip, `--underfall` draws the Shelf's underside, four stems, the basin
+to 1.5 km and one fall. All checks green here (versus-check PASS, full suite,
+timing test included this run). Cost: +14 % frame time on the software
+renderer; **no real-GPU number exists, so the piece is not complete** (§7f).
+Coordinator's read of `far_after.png`: right structure, no draw yet — the
+Shelf is a flat grey ceiling, the stems bare posts with no ground at their
+feet, the fall a thin dark pole, no shade, and the character is drawn
+see-through.
+
+Active lead: Look (next: the fall reads as water, the Shelf reads as land
+overhead, the see-through character explained).
