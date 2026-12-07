@@ -14,7 +14,8 @@
 //!   face and runs out across the slope toward the lake.
 //! - [`land`]: the plain at the foot, the lake (shallows round a deep pool)
 //!   and the mountainside everywhere else.
-//! - The Shelf: a lid of rock 330 m over the lake from 780 m out, on stems.
+//! - The Shelf: a lid of rock 230 m over the lake from 60 m out (over the
+//!   Lip's face), 55 m thick, with a rent in it (decision 0006, variant R2).
 
 use crate::arena::{Material, Shape, Solid};
 use crate::fixed::Fx;
@@ -26,8 +27,18 @@ pub const LIP_Y: i32 = 120;
 /// The Lip's front face, in `z`: the rail the way down starts at.
 pub const FACE: i32 = 25;
 /// Where the Shelf's underside is, and where its edge is (out from the Lip).
-pub const SHELF_UNDER: i32 = 330;
-pub const SHELF_EDGE_Z: i32 = 780;
+pub const SHELF_UNDER: i32 = 230;
+/// The lid's top: 55 m of rock over its underside.
+pub const SHELF_TOP: i32 = 285;
+/// Where the lid starts, in `z`: just past the Lip's face.
+pub const SHELF_EDGE_Z: i32 = 60;
+/// The far end of the lid, in `z`, and its half-width in `x`.
+pub const SHELF_END_Z: i32 = 2300;
+pub const SHELF_HALF: i32 = 1500;
+/// **The rent** (R2, `docs/world/lip/rent/numbers.md`): the lid is cut away
+/// over `x -120..120`, `z 110..420`, and the sky shows through. The great
+/// fall pours off its far edge.
+pub const RENT: ([i32; 2], [i32; 2]) = ([-120, 120], [110, 420]);
 
 /// **One ledge of the way down**: centre of its top, in metres, and its
 /// width (along `x`) and depth (along `z`).
@@ -266,12 +277,21 @@ pub fn extras(land: &Land) -> Vec<Solid> {
     }
     out.extend(aprons(&l));
     out.extend(walls(&l));
-    // The Shelf: a lid of land, its underside 330 m over the lake.
-    out.push(boxm(
-        [-1500, SHELF_UNDER, SHELF_EDGE_Z],
-        [1500, SHELF_UNDER + 90, 2300],
-        Material::Rock,
-    ));
+    // The Shelf: a lid of land, its underside 230 m over the lake, in pieces
+    // round the rent (open sky): the strip over the Lip's face, the two
+    // sides, and the lid beyond.
+    let (rx, rz) = RENT;
+    let lid = |lo: [i32; 2], hi: [i32; 2]| {
+        boxm(
+            [lo[0], SHELF_UNDER, lo[1]],
+            [hi[0], SHELF_TOP, hi[1]],
+            Material::Rock,
+        )
+    };
+    out.push(lid([-SHELF_HALF, SHELF_EDGE_Z], [SHELF_HALF, rz[0]]));
+    out.push(lid([-SHELF_HALF, rz[0]], [rx[0], rz[1]]));
+    out.push(lid([rx[1], rz[0]], [SHELF_HALF, rz[1]]));
+    out.push(lid([-SHELF_HALF, rz[1]], [SHELF_HALF, SHELF_END_Z]));
     // The stems it stands on.
     for (x, z, r) in [
         (-700, 1000, 60),
@@ -290,9 +310,19 @@ pub fn extras(land: &Land) -> Vec<Solid> {
             },
         });
     }
-    // The great fall: a column of water off the Shelf's edge into the pool
-    // (a stand-in: the renderer will draw a falling river).
-    out.push(boxm([-18, 0, 774], [18, SHELF_UNDER, 786], Material::Water));
+    // The great fall: a column of water off the rent's far edge into the
+    // lake (a stand-in: the renderer will draw a falling river), and a
+    // smaller one beside it off the same edge.
+    out.push(boxm(
+        [-18, 0, rz[1] + 2],
+        [18, SHELF_TOP, rz[1] + 14],
+        Material::Water,
+    ));
+    out.push(boxm(
+        [50, 0, rz[1] + 2],
+        [58, SHELF_TOP, rz[1] + 8],
+        Material::Water,
+    ));
     // Boulders on the basin's rim: fallen matter, and the map's extent.
     for (x, z) in [(-1100, -320), (1100, -320), (-1100, 1500), (1100, 1500)] {
         let h = ground(land, x, z);
