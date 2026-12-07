@@ -1221,7 +1221,7 @@ impl BoxKit<'_, '_, '_, '_> {
         );
         // **The light through the lid's rent** hangs from the piece of the
         // lid over the Lip, so it is drawn when that is -- and with it the
-        // birds in the rent and the stand-in herd on the shore, the things
+        // birds in the rent and the herd's signs on the shore, the things
         // of a size the eye knows (`crate::scale`).
         let form = crate::forms::form_of(look.id, s, hangs);
         if form == crate::forms::Form::Lid(crate::forms::Piece::Strip) {

@@ -2,7 +2,25 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
-- **Now (one step, a developer on it):** R2 fourth pass, right-size the growth. The coordinator's read: the trees are the ruler and they lie, so the lid shrinks to fit them. Do: hundreds of small 10-20 m trees on the rim and the top; finer, far more numerous roots, with a few long vines; strata on the cut face that say 55 m. Take out the stand-in herd (the real one is on the shore), draw the herd's sign table, and fix the wing beat. Cold read with the height question on both framings.
+- **Offered, NOT passed (2026-12-07), fourth pass, growth right-sized:** `look/r2-growth` (86d47cd, 8960b4f), merged here. The changes:
+  - Hundreds of 10-20 m saplings along the rent's rim and over the top, in the existing growth mesh. Lone giants were tried and dropped: one read as a floating blob, one as a spire.
+  - Many fine roots, and long vines and threads of water 55-140 m below the underside.
+  - About 25-30 strata of 1-3 m on the cut face.
+  - The stand-in herd is gone; the herd's sign table is drawn as one flat-quad mesh. The wing beat no longer goes negative.
+
+  Shots: [first](../lip/built/r4_first.png), [alt](../lip/built/r4_alt.png). Cost 239 -> 246 ms (+3%, lavapipe, within noise); meshes in view 1529 -> 1522; GPU mesh 82.8 -> 81.9 MB. All checks pass, and the reviewer found no must-fix.
+
+  **The cold reads failed on height:**
+  - First frame: "about 40 m, with a plausible range of 25 to 60 m".
+  - Alt: "about 30 m, plausible range 25 to 40 m".
+  - The truth is about 100 m over the eye. Both readers now measure by the **stems**, as "a few storeys tall". The stems stop in haze with flat tops and never visibly reach the lid, so they are the ruler that lies now.
+
+  Gains:
+  - The trees read as "crystal-like growths" on the lip, small against the lid.
+  - The spray reads as "a white mist".
+  - The alt's reader asked first about the place: "where the water goes after it lands".
+
+  Weak: the right piece's face is zebra-striped; the roots read as hatching; the canopy is blue-teal (mushrooms from below); the green band (the spawn is moving).
 - **Offered, NOT passed (2026-12-07), third pass, scale:** `look/r2-scale` (dbb5f30, 2737234), merged here. The Underfall's start camera now looks out at the falls (yaw pi/2, pitch 0; `--underfall` only). Changes: the spray is a soft mist veil; nine birds in the rent, driven by the frame; a STAND-IN herd of eight 3-4 m waders at 365-385 m (nearer is under the Lip's edge), to delete when the creature lead's Lakestilts land; far fog from 0.18 of reach; the underside is cool slate. The rim item was skipped (the story has nothing built on the rim). Shots: [before](../lip/built/r3_before.png), [first](../lip/built/r3_first.png), [alt, pitch 0.17, no fighter](../lip/built/r3_alt.png). One camera cannot hold the rent's near edge (48 deg up) and the lake (17 deg down) in a 58 deg lens. Cost 254 -> 277 ms (+9%, lavapipe, relative); GPU mesh 76.8 -> 82.8 MB. All checks pass; a reviewer found no must-fix. **Cold read failed:** "a huge floating landmass ... roughly 40 m (plausible range 25-60 m)", true about 100 m over the eye; "nothing in the frame is a known-size object at the same depth". It asked first "why the foreground is a flat dark-green slab" -- the Lip's own turf edge-on fills the bottom 40% and hides the lake. The herd is not in the first frame, and the birds are specks. Review nits: the wing beat's scale goes negative (scale.rs:301); mist keys on any tall water rather than on the arena; meshes are re-added on each stream-in.
 - **Offered, NOT passed (2026-12-07):** R2 in the real renderer, two passes (`look/r2-lid` 537ba0e, 1bd4e57, merged here so the line can see it). The lid is drawn as land: lit underside, root masses, 40-90 m trees, haze, clouds through the rent. Cost 254 -> 283 ms (+11%, lavapipe, relative); GPU mesh 76.8 -> 83.1 MB. All checks pass. **Every cold read failed:** second pass, spawn "a sweeping teal-blue overhang or ledge ... teal bushy trees on top of it ... stalactite-like growths"; up "a ceiling or vault overhead". Every reader put it at "tens of metres", with trees "5 to 10 m". Diagnosis: nothing in the frame gives scale. Found: the see-through fighter was the shot (a pitch above the horizon puts the eye in the head by design); the real start pitch looks down, so a player's first frame may not hold the lid; the sun lands the rent's light on the shore meadow, not the lake; the fall's spray reads as boulders.
 - **Merged (9248bdc), offered:** the Lip's frame legible ([far_legible](../lip/built/far_legible.png), [far_rim](../lip/built/far_rim.png)): `Form::Shelf` (ragged lit rim, dark cool underside, hanging masses), the fall as a ragged sheet with white ropes and spray at its foot, a far sky's fog beginning at 75% of reach (Underfall only). Cold read (fresh reader): "the underside of a cave roof or a plateau held up by those pillars, seen from below", "a thin waterfall" -- partial: overhead and water, but not yet "land". Cost (lavapipe, relative): 261 -> 251 ms, GPU mesh 79.0 -> 76.2 MB. **Weak:** the hanging masses barely show; the fall's spray is behind the fighter in this frame; the Shelf is read as "far off". The fighter's see-through is the normal camera-close fade.

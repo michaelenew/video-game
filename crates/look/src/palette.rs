@@ -744,14 +744,32 @@ impl Palette {
         tint::mix(slate, horizon, haze.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
     }
 
-    /// **A wader** (a heron-like animal of the shallows): its body, its legs
-    /// and its bill, `part` 0, 1, 2. Pale grey-blue feathers on dark legs and
-    /// an ochre bill, which is what makes a bird of a pole. Never above 1.
-    pub fn wader(&self, part: usize) -> [f32; 3] {
-        let c = match part {
-            0 => tint::mix(self.foam(), self.of(Material::Rock), 0.45),
-            1 => tint::mix(self.soil(), [0.18, 0.15, 0.14], 0.55),
-            _ => [0.82, 0.62, 0.30],
+    /// **A rope of water** let down from the lid's underside: foam with the
+    /// sky's light in it, pale against the dark ceiling. Never above 1.
+    pub fn drip(&self) -> [f32; 3] {
+        tint::mix(self.foam(), self.light, 0.25).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A long vine** hanging from the lid: the canopy's green, darkened.
+    /// Never above 1.
+    pub fn vine(&self) -> [f32; 3] {
+        let c = tint::mix(
+            self.canopy(sim::valley::trees::Kind::Elder),
+            self.soil(),
+            0.35,
+        );
+        c.map(|v| (v * 0.85).clamp(0.0, 1.0))
+    }
+
+    /// **A sign of the herd on the ground** (`sim::underfall::signs`): a
+    /// print is the mud darkened, a feather the foam, a patch of trodden
+    /// ground the soil lightened. Never above 1.
+    pub fn sign(&self, kind: sim::underfall::signs::Kind) -> [f32; 3] {
+        use sim::underfall::signs::Kind;
+        let c = match kind {
+            Kind::Print => tint::mix(self.soil(), [0.1, 0.09, 0.08], 0.5),
+            Kind::Feather => tint::mix(self.foam(), [1.0, 1.0, 1.0], 0.5),
+            Kind::Patch => tint::mix(self.soil(), self.foam(), 0.45),
         };
         c.map(|v| v.clamp(0.0, 1.0))
     }

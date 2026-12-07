@@ -1847,10 +1847,44 @@ fn spread(lo: f32, hi: f32, dense: [f32; 2], step: f32, extra: &[f32]) -> Vec<f3
     v
 }
 
+/// **Where each band of a cliff's face begins**, as a share of its height
+/// `total` (metres), 0 to 1: turf, then soil, then strata of
+/// `STRATUM_MIN..STRATUM_MAX` metres, thin ones commoner than thick, so that
+/// the face is a stack of dozens of layers and says how tall it is.
+fn face_bands(seed: u32, total: f32) -> Vec<f32> {
+    use look::growth::{SOIL_DEPTH, STRATUM_MAX, STRATUM_MIN, TURF_DEPTH};
+    let mut out = vec![0.0, TURF_DEPTH, SOIL_DEPTH];
+    let mut d = SOIL_DEPTH;
+    let mut j = 0u32;
+    while d < total - 2.0 * STRATUM_MAX {
+        d += STRATUM_MIN + (STRATUM_MAX - STRATUM_MIN) * hash01(seed, j, 95).powf(1.6);
+        out.push(d);
+        j += 1;
+    }
+    out.push(total);
+    out.iter().map(|m| m / total).collect()
+}
+
 /// A smooth lumpy ball of leaves: a puff whose rings are pulled about by
 /// `seed`, darker under than over.
 fn crown(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
-    let (rings, segs) = (3usize, 7usize);
+    crown_of(kit, at, radii, seed, rgb, (3, 7));
+}
+
+/// A crown of the fewest faces that is still a lump: two rings of six, for a
+/// canopy of hundreds.
+fn crown_lo(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
+    crown_of(kit, at, radii, seed, rgb, (2, 6));
+}
+
+fn crown_of(
+    kit: &mut Kit,
+    at: Vec3,
+    radii: Vec3,
+    seed: u32,
+    rgb: [f32; 3],
+    (rings, segs): (usize, usize),
+) {
     let point = |j: usize, k: usize| -> (Vec3, Vec3, [f32; 3]) {
         let v = std::f32::consts::PI * j as f32 / rings as f32;
         let a = std::f32::consts::TAU * (k % segs) as f32 / segs as f32;
@@ -1875,12 +1909,12 @@ fn crown(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
     }
 }
 
-/// **A tree standing on the lid**, drawn and not solid: a tapering trunk
-/// that leans, a few limbs, and a crown -- clumps of leaves for a broadleaf,
-/// tiers of needles for a conifer. `base` is its foot, `lean` where its
-/// crown's middle is carried from straight over it.
+/// **A small tree of the canopy**, 10 to 20 m: a thin trunk and either one
+/// cone of needles or a crown of two or three lumps -- thirty-odd faces, so
+/// that hundreds of them are one mesh and no cost. `lean` is how far its top
+/// is carried off to the side.
 #[allow(clippy::too_many_arguments)]
-fn grown_tree(
+fn sapling_tree(
     kit: &mut Kit,
     base: Vec3,
     h: f32,
@@ -1890,54 +1924,47 @@ fn grown_tree(
     bark: [f32; 3],
     leaf: [f32; 3],
 ) {
-    let r0 = (h * 0.032).max(0.5);
-    let bark = vary(bark, hash01(seed, 1, 62), look::growth::SPREAD_BARK);
-    let at = |f: f32| base + lean * f * f + Vec3::Y * h * f;
+    let r0 = (h * 0.025).max(0.18);
+    let top = |f: f32| base + lean * f * f + Vec3::Y * h * f;
     if conifer {
-        let trunk_top = at(0.9);
-        kit.tube(base, trunk_top, r0, r0 * 0.25, 6, bark, Some(bark));
-        for k in 0..5u32 {
-            let f = 0.2 + 0.15 * k as f32;
-            let r = h * 0.2 * (1.0 - 0.17 * k as f32);
-            let col = vary(leaf, hash01(seed, k, 63), look::growth::SPREAD_NEEDLE);
-            kit.tube(
-                at(f),
-                at(f + 0.3),
-                r,
-                h * 0.012,
-                8,
-                ceil1(col),
-                Some(look::growth::tier_floor(ceil1(col))),
-            );
-        }
+        kit.tube(base, top(0.4), r0, r0 * 0.6, 4, bark, None);
+        kit.tube(
+            top(0.18),
+            top(1.0),
+            h * (0.15 + 0.06 * hash01(seed, 0, 140)),
+            h * 0.01,
+            5,
+            ceil1(leaf),
+            Some(look::growth::tier_floor(ceil1(leaf))),
+        );
     } else {
-        let c = at(0.72);
-        kit.tube(base, at(0.55), r0, r0 * 0.55, 6, bark, Some(bark));
-        // Limbs up into the crown.
-        for k in 0..3u32 {
-            let a = hash01(seed, k, 64) * std::f32::consts::TAU;
-            let end = c + Vec3::new(a.cos(), 0.1, a.sin()) * h * 0.2;
-            kit.tube(at(0.45), end, r0 * 0.5, r0 * 0.15, 5, bark, None);
-        }
-        for k in 0..8u32 {
-            let a = hash01(seed, k, 65) * std::f32::consts::TAU;
-            let reach = h * 0.17 * (0.4 + hash01(seed, k, 66));
-            let off = Vec3::new(
-                a.cos() * reach,
-                (hash01(seed, k, 67) - 0.35) * h * 0.14,
-                a.sin() * reach,
-            );
-            let rad = h * (0.17 + 0.1 * hash01(seed, k, 68));
-            let col = vary(leaf, hash01(seed, k, 69), look::growth::SPREAD_LEAF);
-            crown(
+        kit.tube(base, top(0.62), r0, r0 * 0.5, 4, bark, None);
+        let c = top(0.74);
+        let rad = h * (0.24 + 0.08 * hash01(seed, 1, 140));
+        crown_lo(kit, c, Vec3::new(rad, rad * 0.8, rad), seed, ceil1(leaf));
+        if hash01(seed, 2, 140) < 0.7 {
+            let a = hash01(seed, 3, 140) * std::f32::consts::TAU;
+            crown_lo(
                 kit,
-                c + off,
-                Vec3::new(rad, rad * 0.78, rad),
-                seed ^ k,
-                ceil1(col),
+                c + Vec3::new(a.cos() * rad * 0.9, rad * 0.25, a.sin() * rad * 0.9),
+                Vec3::new(rad * 0.7, rad * 0.55, rad * 0.7),
+                seed ^ 7,
+                ceil1(vary(leaf, hash01(seed, 4, 140), 0.12)),
             );
         }
     }
+}
+
+/// A fine strand hanging from `from` in two lengths, a little out of the
+/// vertical: a root, a vine, a rope of water. Three sides, thirty-odd
+/// vertices; the point of it is that there are a great many.
+fn hair(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
+    let sway =
+        |k: u32| Vec3::new(hash01(seed, k, 86) - 0.5, 0.0, hash01(seed, k, 87) - 0.5) * len * 0.12;
+    let mid = from - Vec3::Y * len * 0.5 + sway(0);
+    let tip = mid - Vec3::Y * len * 0.5 + sway(1);
+    kit.tube(from, mid, r, r * 0.75, 3, ceil1(rgb), None);
+    kit.tube(mid, tip, r * 0.75, r * 0.2, 3, ceil1(rgb), None);
 }
 
 /// **A piece of the lid** (`sim::underfall::layout::extras`): land, 55 m
@@ -2145,35 +2172,53 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
                 to: f32,
                 salt: u32| {
         let out = (at(0.0, 0.0, 0.0) - at(0.0, dir, 0.0)).normalize();
-        let fr = [0.0f32, 0.05, 0.14, 0.42, 0.72, 1.0];
+        // Where each band of the face begins, as a share of its height: turf,
+        // soil, then strata a metre or three thick all the way down, the same
+        // in every column so that a band runs the whole length of the cliff.
+        let fr = face_bands(s ^ salt, size.y);
+        let last = fr.len() - 1;
+        // Some beds stand out from the face and some are cut back: hard and
+        // soft rock, which is what makes a face of layers read as layers.
+        let hard: Vec<f32> = (0..=last)
+            .map(|j| hash01(s, j as u32, 96 + salt) - 0.5)
+            .collect();
         let top_y = |u: f32| h - 3.0 * gate(u) * vnoise(s, u / 9.0, 1.5, 31 + salt);
         let w_of = |u: f32, j: usize, y: f32| {
             let g = gate(u);
-            let rough = if (2..5).contains(&j) {
-                1.6 * g * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
+            let rough = if j > 0 && j < last {
+                g * (1.6 * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
+                    + 0.3 * hard[j] * (0.6 + 0.8 * vnoise(s, u / 40.0, j as f32, 97 + salt)))
             } else {
                 0.0
             };
             let lip = if j == 0 { 2.6 * g } else { 0.0 };
             base(u) + dir * (lean_by * g * fr[j] * fr[j].sqrt() + rough - lip)
         };
-        let ring = |u: f32| -> [Vec3; 6] {
+        let ring = |u: f32| -> Vec<Vec3> {
             let top = top_y(u);
             let w_bottom = base(u) + dir * lean_by * gate(u);
             let bottom = -h + lift(u, w_bottom);
             let drop = top - bottom;
-            let ys = [0.0, 5.0, 14.0, 0.42 * drop, 0.72 * drop, drop];
-            std::array::from_fn(|j| {
-                let y = top - ys[j].min(drop);
-                at(u, w_of(u, j, y), y)
-            })
+            (0..=last)
+                .map(|j| {
+                    // The bed's top undulates a little along the face, never
+                    // by more than a bed is thick.
+                    let wob = if j > 0 && j < last {
+                        0.6 * (vnoise(s, u / 21.0, j as f32 * 1.9, 33 + salt) - 0.5)
+                    } else {
+                        0.0
+                    };
+                    let y = top - (fr[j] * drop + wob).clamp(0.0, drop);
+                    at(u, w_of(u, j, y), y)
+                })
+                .collect()
         };
         for i in 0..n - 1 {
             if cols[i] < from - 0.01 || cols[i + 1] > to + 0.01 {
                 continue;
             }
             let (a, b) = (ring(cols[i]), ring(cols[i + 1]));
-            for j in 0..5 {
+            for j in 0..last {
                 let quad = [a[j], b[j], b[j + 1], a[j + 1]];
                 let k = hash01(s, (i * 13 + j) as u32, 8 + salt);
                 let um = (cols[i] + cols[i + 1]) * 0.5;
@@ -2184,8 +2229,10 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
                     0 => vary(turf_lip, k, look::growth::SPREAD_TURF),
                     1 => vary(p.rent_strata(0.0), band, look::growth::SPREAD_SOIL),
                     _ => {
-                        let depth = look::growth::STRATA_DEPTH[j];
-                        vary(p.rent_strata(depth), band, look::growth::SPREAD_STRATA)
+                        let depth = (fr[j] + fr[j + 1]) * 0.5;
+                        let tone = 0.75 * hash01(s, j as u32, 98 + salt) + 0.25 * band;
+                        let rock = look::growth::stratum(p.rent_strata(depth), tone);
+                        vary(rock, k, look::growth::SPREAD_STRATA)
                     }
                 };
                 kit.poly(&quad, out, ceil1(col));
@@ -2227,106 +2274,137 @@ fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: 
     }
 
     // ---- What grows ----------------------------------------------------
+    // **A canopy, not a row of trees**: hundreds of small trees, 10 to 20 m,
+    // along the rim and back over the top, so that from the Lip -- a hundred
+    // metres under them -- each is a speck and the lid is the size it is.
+    // The roots are hair, many of them, and a few long vines and ropes of
+    // water fall well below the ceiling.
     let bark = p.rent_bark();
     let broad = p.canopy(Kind::Elder);
     let needle = p.canopy(Kind::Sentinel);
     let green = p.canopy(Kind::Elder);
     let root = look::growth::root(p.soil());
-    let mut u = rent[0] + 6.0;
+    let vine = p.vine();
+    let drip = p.drip();
+    let mut u = rent[0] + 3.0;
     let mut d = 0u32;
-    // Trees: a rank on the rim, some leaning out over the rent against the
-    // sky, and a second rank behind it, taller.
-    while u < rent[1] - 6.0 {
+    while u < rent[1] - 3.0 {
         let k = |salt: u32| hash01(s, d, 100 + salt);
-        let gap = 4.0 + 9.0 * k(0);
+        let gap = 1.8 + 2.4 * k(0);
         let in_mouth = mouth(u) > 0.0
             || MOUTHS
                 .iter()
-                .any(|m| piece == Piece::Beyond && u > m[0] - 12.0 && u < m[1] + 12.0);
+                .any(|m| piece == Piece::Beyond && u > m[0] - 8.0 && u < m[1] + 8.0);
         if !in_mouth {
-            let back = pull(u) + 4.0 + 14.0 * k(1);
-            let height = 40.0 + 50.0 * k(2);
-            let over = if back < 14.0 { 0.2 + 0.35 * k(3) } else { 0.05 };
-            let tree = |kit: &mut Kit, u: f32, w: f32, height: f32, over: f32, salt: u32| {
-                grown_tree(
+            // Clumps: the canopy is taller in places, and has gaps.
+            let clump = 0.7 + 0.6 * vnoise(s, u / 28.0, 0.5, 120);
+            let rim = pull(u);
+            let sapling = |kit: &mut Kit, u: f32, w: f32, salt: u32, lean_k: f32| {
+                let j = |n: u32| hash01(s ^ salt, d, 130 + n);
+                if j(0) < 0.14 {
+                    return;
+                }
+                let height = (10.0 + 10.0 * j(1)) * clump;
+                let conifer = j(2) < 0.42;
+                let tone = j(3);
+                let leaf = if conifer { needle } else { broad };
+                let leaf =
+                    look::growth::canopy_tone(vary(leaf, j(4), look::growth::SPREAD_CANOPY), tone);
+                sapling_tree(
                     kit,
                     at(u, w, h - 1.0),
                     height,
-                    k(4 + salt) < 0.4,
-                    into_rent * height * over,
-                    s ^ d.wrapping_mul(97) ^ salt,
+                    conifer,
+                    into_rent * height * lean_k * j(5),
+                    s ^ salt ^ d.wrapping_mul(97),
                     bark,
-                    if k(4 + salt) < 0.4 { needle } else { broad },
+                    leaf,
                 );
             };
-            tree(growth, u, back, height, over, 0);
-            if k(6) < 0.8 {
-                tree(
-                    growth,
-                    u + 8.0 * (k(7) - 0.5),
-                    back + 26.0 + 40.0 * k(8),
-                    height * 1.3,
-                    0.0,
-                    9,
-                );
+            // The rim itself, leaning out over the rent where it is close.
+            let lean_k = if rim < 14.0 { 0.35 } else { 0.1 };
+            sapling(growth, u, rim + 0.5 + 4.0 * k(1), 1, lean_k);
+            // And the ranks behind, thinner as they go back.
+            for r in 0..3u32 {
+                if k(2 + r) < 0.75 - 0.15 * r as f32 {
+                    sapling(
+                        growth,
+                        u + 3.0 * (k(5 + r) - 0.5),
+                        rim + 5.0 + (6.0 + 9.0 * k(8 + r)) * (r as f32 + 1.0),
+                        2 + r,
+                        0.05,
+                    );
+                }
             }
-            // Scrub between, and leaves over the lip.
-            let rim = pull(u);
-            let rad = 1.6 + 2.4 * k(9);
-            crown(
+            // Scrub on the lip, and leaves over it.
+            let rad = 0.8 + 1.2 * k(9);
+            crown_lo(
                 growth,
-                at(u + 3.0, rim + 1.0, h + rad * 0.3),
-                Vec3::new(rad * 1.4, rad, rad * 1.4),
+                at(u + 1.5, rim + 0.6, h + rad * 0.3),
+                Vec3::new(rad * 1.5, rad, rad * 1.5),
                 s ^ d,
                 vary(green, k(10), 0.2),
             );
-            if k(11) < 0.6 {
-                crown(
-                    growth,
-                    at(u - 2.0, rim - 2.0, h - 4.0 - 2.0 * k(12)),
-                    Vec3::new(rad, rad * 0.8, rad),
-                    s ^ d ^ 5,
-                    vary(green, k(13), 0.2),
-                );
-            }
-            // A vine over the lip, ending in a tuft of leaves.
-            if k(14) < 0.4 {
-                let len = 10.0 + 26.0 * k(15);
-                let a = at(u, rim - 2.2, h - 3.0);
-                let leaf = vary(green, k(16), look::growth::SPREAD_LEAF);
-                kit_hang(growth, a, len, 0.3, leaf, 4);
-                crown(
-                    growth,
-                    a - Vec3::Y * len,
-                    Vec3::new(1.6, 2.6, 1.6),
-                    s ^ d ^ 9,
-                    leaf,
-                );
+            // A long vine over the lip, hanging past the face and the ceiling.
+            if k(14 + 20) < 0.035 {
+                let len = 55.0 + 60.0 * k(35);
+                let a = at(u, rim - 2.4, h - 3.0);
+                hair(growth, a, len, 0.3, vary(vine, k(36), 0.2), s ^ d ^ 13);
             }
         }
-        // A mass of roots out of the ceiling by the edge: thick where it
-        // leaves the earth, branching as it hangs.
-        if k(17) < 0.35 {
-            let rootw = inner(u) + 1.0 + 24.0 * k(18) * k(18);
+        // Roots out of the ceiling by the edge: hair, a few to a slot, and
+        // now and then a branching one.
+        let strands = (4.0 * k(17)) as u32;
+        for r in 0..strands {
+            let kr = |salt: u32| hash01(s ^ r.wrapping_mul(0x9E37), d, 150 + salt);
+            let rootw = inner(u) + 0.5 + 30.0 * kr(0) * kr(0);
+            let y = -h + lift(u, rootw) + 0.5;
+            let len = 5.0 + 30.0 * kr(1) * kr(1);
+            hair(
+                growth,
+                at(u + 2.0 * kr(2), rootw, y),
+                len,
+                0.1 + 0.2 * kr(3),
+                look::growth::rootlet(root, kr(4)),
+                s ^ d ^ r.wrapping_mul(17),
+            );
+        }
+        if k(18) < 0.12 {
+            let rootw = inner(u) + 1.0 + 16.0 * k(19) * k(19);
             let y = -h + lift(u, rootw) + 0.5;
             root_mass(
                 growth,
                 at(u, rootw, y),
-                14.0 + 34.0 * k(19),
-                1.4 + 1.8 * k(20),
-                vary(root, k(21), look::growth::SPREAD_BARK),
+                14.0 + 30.0 * k(20),
+                0.35 + 0.5 * k(21),
+                vary(root, k(22), look::growth::SPREAD_BARK),
                 s ^ d.wrapping_mul(131),
             );
         }
+        // A rope of water let down out of the ceiling, falling a long way
+        // clear of everything: the thing that says how far down it is.
+        if k(23) < 0.02 {
+            let rootw = inner(u) + 3.0 + 30.0 * k(24);
+            let y = -h + lift(u, rootw) + 0.5;
+            let len = 70.0 + 70.0 * k(25);
+            hair(
+                growth,
+                at(u, rootw, y),
+                len,
+                0.35 + 0.25 * k(26),
+                vary(drip, k(27), 0.1),
+                s ^ d ^ 29,
+            );
+        }
         // A lump of turf let down by the edge, grass at its root.
-        if k(22) < 0.2 {
-            let rootw = inner(u) + 2.0 + 14.0 * k(23);
+        if k(28) < 0.08 {
+            let rootw = inner(u) + 2.0 + 14.0 * k(29);
             let y = -h + lift(u, rootw) + 2.0;
             turf_lump(
                 growth,
                 at(u, rootw, y),
-                3.0 + 4.0 * k(24),
-                7.0 + 14.0 * k(26),
+                1.5 + 2.0 * k(30),
+                5.0 + 9.0 * k(31),
                 (root, green),
                 s ^ d.wrapping_mul(71),
             );
@@ -2414,19 +2492,6 @@ fn turf_lump(
             vary(grass, hash01(seed, k, 85), look::growth::SPREAD_LEAF),
         );
     }
-}
-
-/// A strand hanging from `from`, tapering to a point: a vine, a root.
-fn kit_hang(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], sides: usize) {
-    kit.tube(
-        from,
-        from - Vec3::Y * len,
-        r,
-        r * 0.2,
-        sides,
-        ceil1(rgb),
-        None,
-    );
 }
 
 /// **A skyfall**: a river leaving an edge and falling its whole height --
