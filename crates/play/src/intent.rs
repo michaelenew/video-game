@@ -58,6 +58,17 @@ impl Intent {
             })?),
         };
         let hands = || Box::new(Hands::new(0, 0x2545_F491));
+        // An intent that points at something needs it in view, or remembered.
+        let needs = |what: What| -> Result<What, String> {
+            if s.target(tgt).is_none() {
+                return Err(err(
+                    "no_target",
+                    "nothing in view or remembered to aim at",
+                    "turn to find it (`look`, `step`); `obs` lists what is on screen",
+                ));
+            }
+            Ok(what)
+        };
         let what = match name {
             "auto" | "hunt" => {
                 if s.hunter.is_none() {
@@ -69,11 +80,11 @@ impl Intent {
                 }
                 What::Auto
             }
-            "approach" | "go" => What::Approach(tgt, hands()),
-            "attack" | "hit" | "fight" => What::Attack(tgt, hands()),
-            "circle-left" | "circle-l" => What::Circle(true, tgt),
-            "circle-right" | "circle-r" | "circle" => What::Circle(false, tgt),
-            "retreat" | "back" => What::Retreat(tgt),
+            "approach" | "go" => needs(What::Approach(tgt, hands()))?,
+            "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands()))?,
+            "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
+            "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
+            "retreat" | "back" => needs(What::Retreat(tgt))?,
             "wait" => What::Wait(tgt),
             "dodge" => What::Dodge(
                 match extra {
@@ -115,8 +126,8 @@ impl Intent {
 impl Session {
     fn target(&self, t: Tgt) -> Option<View> {
         match t {
-            Tgt::Near => self.bodies().into_iter().next(),
-            Tgt::Id(e) => self.bodies().into_iter().find(|v| v.ent == e),
+            Tgt::Near => self.locate(None),
+            Tgt::Id(e) => self.locate(Some(e)),
         }
     }
 

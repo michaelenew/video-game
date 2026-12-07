@@ -55,15 +55,18 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         target: id from obs (c3, m0, d1) or `near` (default). cap: `8s` (default 8s).
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new kill dead task (done/cap/won always wake)
+        a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
+        a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
 REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
         end of the line (not after each `;` step), then, after any time passed:
-        `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> foes=<n> nearest=<id>@<m>m [why=..] [ev=..]`
+        `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
+        (foes/nearest count only what is on the screen)
         reasons: time cap done hit windup new kill dead won task stuck
         errors: `error <code>: <message> -- <hint>`
 OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
         (R/L degrees, 180=behind) hp doing. Only what is on screen and not behind
         a rock is listed (aim::in_view). snd: heard cues, by distance and bearing.
-        wall/drop: solid ground ahead f/fr/r/br/b/bl/l/fl of the look.
+        wall/drop: solid ground ahead f/fr/fl (the screen's width) of the look.
 EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
         (default ./shots), numbered, and prints `eye: <absolute path>`.
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
@@ -76,6 +79,8 @@ FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 pub enum Kind {
     Hit,
     Windup,
+    /// A sound from off the screen: what a windup is when it cannot be seen.
+    Heard,
     New,
     Kill,
     Dead,
@@ -87,9 +92,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 10] = [
+    const ALL: [(Kind, &'static str); 11] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
+        (Kind::Heard, "heard"),
         (Kind::New, "new"),
         (Kind::Kill, "kill"),
         (Kind::Dead, "dead"),
@@ -160,6 +166,9 @@ const TIERS: [(&str, u8); 12] = [
     ("warden", 0),
 ];
 
+/// How long the agent remembers where it last saw a body, frames (10 s).
+pub(crate) const MEMORY: u32 = 600;
+
 const BUILD: &str = "play-a";
 
 /// The Oven-free constants of the reflex layer.
@@ -198,7 +207,7 @@ pub struct Session {
     pub(crate) windup_within: f32,
     heard: Vec<Heard>,
     /// For each creature (by label) the last frame it was on the screen.
-    last_seen: Vec<(Ent, u32)>,
+    last_seen: Vec<(Ent, u32, V3)>,
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
@@ -247,6 +256,7 @@ impl Session {
             progress: Progress::default(),
             wake: Kind::Hit.bit()
                 | Kind::Windup.bit()
+                | Kind::Heard.bit()
                 | Kind::New.bit()
                 | Kind::Kill.bit()
                 | Kind::Dead.bit()
@@ -444,9 +454,13 @@ impl Session {
         });
         self.over = None;
         self.ran = 0;
-        self.aim = 0;
+        // The opening look is the game's: along the fighter's facing, level
+        // (`Look::default` in the game's main.rs turns to nothing -- not to the
+        // creature, which may be behind a rock or off to a side).
+        let facing = self.w.players[0].facing;
+        self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
         self.pitch = 0;
-        self.want = (0, 0);
+        self.want = (self.aim, 0);
         self.max_hp = self
             .w
             .monsters
@@ -457,40 +471,6 @@ impl Session {
         // A hall's dummy is stood up by the first frame.
         if scn == "hall" {
             self.raw(0, 2, false);
-            self.ran = 0;
-            self.heard.clear();
-        }
-        // Face the nearest thing, as a player who has just loaded in would.
-        // Before the first frame this is the hand's starting look, not a turn.
-        if self.governed == 0 {
-            let views = self.views();
-            if let Some(v) = views
-                .iter()
-                .filter(|v| v.ent != Ent::Fighter(0))
-                .min_by(|a, b| a.gap.total_cmp(&b.gap))
-            {
-                let (a, p) = self.look_onto(v.point);
-                self.aim = a;
-                self.pitch = p;
-                self.want = (a, p);
-            }
-        } else {
-            let views = self.views();
-            if let Some(v) = views
-                .iter()
-                .filter(|v| v.ent != Ent::Fighter(0))
-                .min_by(|a, b| a.gap.total_cmp(&b.gap))
-            {
-                self.want = self.look_onto(v.point);
-            }
-            // A hand turns at a hand's speed: let it finish turning to the
-            // dummy before the agent is handed the screen.
-            for _ in 0..16 {
-                if (self.aim, self.pitch) == self.want {
-                    break;
-                }
-                self.frame(Input::looking_at(0, self.want.0, self.want.1));
-            }
             self.ran = 0;
             self.heard.clear();
         }
@@ -560,10 +540,10 @@ impl Session {
         self.aim = input.aim;
         self.pitch = input.pitch;
         self.ran += 1;
-        let mut evs = self.detect(&before);
-        // Sounds.
         let mut cues = sound::cue::Cues::default();
         sound::cue::cues(&before, &self.w, &mut cues);
+        let mut evs = self.detect(&before, &cues);
+        // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
                 frame: self.w.frame,
@@ -668,7 +648,8 @@ impl Session {
             me.health,
             me.full_health()
         );
-        let foes = self.bodies();
+        // Only what the screen shows.
+        let foes: Vec<View> = self.views().into_iter().filter(|v| v.seen).collect();
         if let Some(n) = foes.first() {
             s.push_str(&format!(
                 " foes={} nearest={}@{:.1}m",
@@ -761,13 +742,7 @@ impl Session {
                     None => 30,
                     Some(a) => match frames_of(a) {
                         Some(n) => n,
-                        None => {
-                            return err(
-                                "usage",
-                                format!("`{a}` is not a time"),
-                                "step <frames|2s> [wake]",
-                            );
-                        }
+                        None => return time_err(a, "step <frames|2s> [wake]"),
                     },
                 };
                 let wakeable = args.contains(&"wake");
@@ -780,13 +755,12 @@ impl Session {
                 if let Err(e) = self.can_run() {
                     return e;
                 }
-                let (Some(keys), Some(n)) = (args.first(), args.get(1).and_then(|a| frames_of(a)))
-                else {
-                    return err(
-                        "usage",
-                        "raw wants keys and a time",
-                        "raw <keys> <frames|2s> [wake], e.g. raw w+lmb 30",
-                    );
+                let usage = "raw <keys> <frames|2s> [wake], e.g. raw w+lmb 30";
+                let (Some(keys), Some(t)) = (args.first(), args.get(1)) else {
+                    return err("usage", "raw wants keys and a time", usage);
+                };
+                let Some(n) = frames_of(t) else {
+                    return time_err(t, usage);
                 };
                 let bits = match keys_of(keys) {
                     Ok(b) => b,
@@ -845,8 +819,15 @@ impl Session {
     fn set_wake(&mut self, args: &[&str]) -> String {
         for a in args {
             if let Some(v) = a.strip_prefix("windup=") {
-                if let Ok(m) = v.parse::<f32>() {
-                    self.windup_within = m;
+                match v.parse::<f32>() {
+                    Ok(m) if m.is_finite() && m >= 0.0 => self.windup_within = m,
+                    _ => {
+                        return err(
+                            "usage",
+                            format!("`{a}` is not a distance"),
+                            "windup=<metres>, a number of 0 or more",
+                        );
+                    }
                 }
                 continue;
             }
@@ -861,10 +842,15 @@ impl Session {
             };
             match Kind::ALL.iter().find(|(_, n)| *n == name) {
                 Some((k, _)) => {
+                    // A windup that cannot be seen is heard: one switch for both.
+                    let bits = match k {
+                        Kind::Windup => Kind::Windup.bit() | Kind::Heard.bit(),
+                        k => k.bit(),
+                    };
                     if on {
-                        self.wake |= k.bit();
+                        self.wake |= bits;
                     } else {
-                        self.wake &= !k.bit();
+                        self.wake &= !bits;
                     }
                 }
                 None => {
@@ -1030,14 +1016,20 @@ impl Session {
             return e;
         }
         let usage = "watch <N>s [every <k>s]";
-        let Some(n) = args.first().and_then(|a| frames_of(a)).filter(|n| *n > 0) else {
+        let Some(first) = args.first() else {
             return err("usage", "watch wants a time", usage);
+        };
+        let Some(n) = frames_of(first).filter(|n| *n > 0) else {
+            return time_err(first, usage);
         };
         let every = match args.get(1) {
             None => None,
-            Some(&"every") => match args.get(2).and_then(|a| frames_of(a)).filter(|k| *k > 0) {
-                Some(k) => Some(k),
+            Some(&"every") => match args.get(2) {
                 None => return err("usage", "`every` wants a time", usage),
+                Some(a) => match frames_of(a).filter(|k| *k > 0) {
+                    Some(k) => Some(k),
+                    None => return time_err(a, usage),
+                },
             },
             Some(other) => return err("usage", format!("`{other}` after the time"), usage),
         };
@@ -1155,12 +1147,24 @@ impl Session {
         let mut target = None;
         let mut extra = None;
         for a in rest {
-            if let Some(n) = frames_of(a).filter(|_| a.ends_with('s')) {
-                cap = n;
+            if a.ends_with('s') && uncapped(a).is_some() {
+                match frames_of(a) {
+                    Some(n) => cap = n,
+                    None => return time_err(a, "8s"),
+                }
             } else if target.is_none() && Ent::parse(a).is_some() || *a == "near" {
                 target = Some(a.to_string());
-            } else {
+            } else if name == "dodge"
+                && extra.is_none()
+                && ["l", "left", "r", "right", "f", "forward", "b", "back"].contains(a)
+            {
                 extra = Some(a.to_string());
+            } else {
+                return err(
+                    "usage",
+                    format!("`{a}` means nothing after `do {name}`"),
+                    "do <intent> [c3|m0|d1|near] [8s]; dodge takes l r f b",
+                );
             }
         }
         let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref()) {
@@ -1230,12 +1234,33 @@ fn state_key(doing: &str) -> String {
 }
 
 /// `30` frames, or `2s` / `1.5s` seconds.
+/// One command runs at most [`MAX_FRAMES`].
 pub fn frames_of(s: &str) -> Option<u32> {
+    uncapped(s).filter(|n| *n <= MAX_FRAMES)
+}
+
+/// The most frames one command may run: ten minutes.
+pub const MAX_FRAMES: u32 = 36_000;
+
+fn uncapped(s: &str) -> Option<u32> {
     if let Some(sec) = s.strip_suffix('s') {
-        let v: f32 = sec.parse().ok()?;
-        return Some((v * 60.0).round().max(0.0) as u32);
+        let v: f32 = sec.parse().ok().filter(|v: &f32| v.is_finite())?;
+        return Some((v * 60.0).round().clamp(0.0, u32::MAX as f32) as u32);
     }
     s.parse().ok()
+}
+
+/// Why `s` is not a time one command can run.
+fn time_err(s: &str, usage: &str) -> String {
+    if uncapped(s).is_some_and(|n| n > MAX_FRAMES) {
+        err(
+            "usage",
+            "too long",
+            "at most 600s (36000 frames) in one command",
+        )
+    } else {
+        err("usage", format!("`{s}` is not a time"), usage)
+    }
 }
 
 /// `w+lmb` as the buttons.

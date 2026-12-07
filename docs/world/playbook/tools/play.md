@@ -36,9 +36,22 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 * After anything that ran time, the last line is `woke: <reason> <key=value ...>`.
   Reasons: `time` (the time you asked for ran out), `cap` (an intent's cap), `done`
   (an intent finished: `why=`), `hit` `windup` `new` `kill` `task` `dead` `won` (events),
-  `stuck`. `foes`/`nearest` are given while anything hostile is left.
+  `stuck`. `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+* **You are told only what the screen shows or the speakers play.** A windup or a kill that
+  happens off the screen is not named: at most `ev +N heard <sound> d<m> <bearing>`, from the
+  sound table (`wake -windup` silences both). `wall:` lists only what is ahead (`f`, `fr`, `fl`,
+  the screen's width), never the sides or behind.
+* **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
+  their `near` resolve only against bodies on screen now or remembered (last seen place, up
+  to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last
+  seen, not where it is.
+* **`start` looks along the fighter's facing**, level, as the game's own opening camera does
+  (`Look::default` in `crates/game/src/main.rs`: yaw 0, the start pitch; it never turns to the
+  creature). The creature may be off the screen; `look` and `obs` find it.
+* One command runs at most 600 s (36,000 frames): `error usage: too long`. Words after an
+  intent that mean nothing (`do auto zz`) are an error.
 * Errors are one line: `error <code>: <message> -- <hint>`. Codes: usage, no_scenario,
-  no_species, no_arena, no_class, no_hall, no_plan, no_intent, no_target, no_event, bad_key,
+  no_species, no_arena, no_target, no_class, no_hall, no_plan, no_intent, no_target, no_event, bad_key,
   unknown_command, over, io, cannot_judge.
 
 ## Commands

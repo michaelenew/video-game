@@ -12,8 +12,9 @@
 use std::io::{BufRead, Write};
 
 /// Commands that change the game: the ones a log keeps.
-const MUTATING: [&str; 12] = [
-    "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch",
+const MUTATING: [&str; 15] = [
+    "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch", "obs",
+    "o", "look?",
 ];
 
 fn mutating(line: &str) -> bool {

@@ -347,3 +347,62 @@ fn watch_idles_takes_pictures_and_logs_what_creatures_did() {
     assert!(s.tape().frames.iter().all(|f| f[0].bits == 0));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn what_is_behind_is_not_named_by_any_reply_line() {
+    let mut s = Session::new();
+    s.run("start ridgeback champion");
+    s.run("raw - 2");
+    s.run("look +180");
+    s.run("step 30");
+    s.run("wake -new");
+    let mut blind = 0;
+    for _ in 0..12 {
+        let r = s.run("step 3s wake");
+        if !r.contains("view: nothing") {
+            continue;
+        }
+        blind += 1;
+        for l in r.lines() {
+            assert!(
+                !l.to_lowercase().contains("ridgeback") && !l.contains("m0"),
+                "a creature behind the camera is named: {l}\n{r}"
+            );
+        }
+        if r.contains("woke: dead") {
+            break;
+        }
+    }
+    assert!(blind > 0, "the creature was never behind");
+    // And nothing can be aimed at that was not seen.
+    let mut t = Session::new();
+    t.run("start ridgeback champion");
+    t.run("raw - 2");
+    t.run("look +180");
+    t.run("step 40");
+    let said = t.run("look at near");
+    assert!(said.starts_with("error no_target: "), "{said}");
+    let said = t.run("do approach near 2s");
+    assert!(said.starts_with("error no_target: "), "{said}");
+}
+
+#[test]
+fn long_times_odd_words_and_bad_numbers_are_refused() {
+    let mut s = Session::new();
+    s.run("start gnawers champion");
+    for (line, code) in [
+        ("step 700s", "usage"),
+        ("raw w 36001", "usage"),
+        ("wake windup=nan", "usage"),
+        ("wake windup=-3", "usage"),
+        ("do auto zz", "usage"),
+        ("do auto 9999s", "usage"),
+    ] {
+        let said = s.run(line);
+        assert!(
+            said.starts_with(&format!("error {code}: ")),
+            "{line}: {said}"
+        );
+    }
+    assert!(s.run("step 700s").contains("too long"));
+}

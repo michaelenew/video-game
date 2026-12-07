@@ -13,7 +13,7 @@ use sim::monster::Doing;
 use sim::state::{Action, MAX_PLAYERS};
 use sim::{Input, V3, World};
 
-use crate::{Ev, Kind, Session, bearing_text, m};
+use crate::{Ev, Kind, MEMORY, Session, bearing_text, m};
 
 /// Something that can be pointed at, by the label an observation prints.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -230,14 +230,81 @@ impl Session {
         v
     }
 
-    /// A body by label, or the nearest.
-    pub(crate) fn resolve(&self, name: &str) -> Option<View> {
-        let bodies = self.bodies();
-        if name == "near" {
-            return bodies.into_iter().next();
+    /// Is this point on the screen now, and not behind anything?
+    pub(crate) fn visible(&self, point: V3) -> bool {
+        let w = &self.w;
+        let stones = sim::stones::gather(&w.players);
+        let ground = w.terrain();
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            arena: &ground,
+        };
+        let look = Input::looking_at(0, self.aim, self.pitch);
+        aim::in_view(0, look, point, sim::tuning::SCREEN_HALF_VIEW, &scene)
+    }
+
+    /// What the agent remembers of a body it has seen: where it was last
+    /// seen, if that was within [`MEMORY`] frames. The view is the stale one:
+    /// the place, not the body as it is now.
+    fn remembered(&self, real: &View) -> Option<View> {
+        let (_, at, point) = *self.last_seen.iter().find(|(e, _, _)| *e == real.ent)?;
+        if self.w.frame.saturating_sub(at) > MEMORY {
+            return None;
         }
-        let ent = Ent::parse(name)?;
-        bodies.into_iter().find(|v| v.ent == ent)
+        let me = self.w.players[0].pos;
+        let to = point.sub(me);
+        let gap = V3::new(to.x, Fx::ZERO, to.z).flat_len();
+        Some(View {
+            ent: real.ent,
+            name: real.name.clone(),
+            pos: point,
+            point,
+            gap: m(gap),
+            bearing: self.off_look(to),
+            hp: 0,
+            doing: "(last seen)".to_string(),
+            windup: None,
+            leader: real.leader,
+            seen: false,
+        })
+    }
+
+    /// **A body the agent may point at**: on the screen now, or remembered
+    /// from when it was (at the place it was last seen). `None` for the
+    /// nearest body means the nearest of those. Never a body nobody saw.
+    pub(crate) fn locate(&self, ent: Option<Ent>) -> Option<View> {
+        let bodies = self.bodies();
+        match ent {
+            Some(e) => {
+                let v = bodies.into_iter().find(|v| v.ent == e)?;
+                if self.visible(v.point) {
+                    Some(v)
+                } else {
+                    self.remembered(&v)
+                }
+            }
+            None => {
+                if let Some(v) = bodies.iter().find(|v| self.visible(v.point)) {
+                    return Some(v.clone());
+                }
+                bodies
+                    .iter()
+                    .filter_map(|v| self.remembered(v))
+                    .min_by(|a, b| a.gap.total_cmp(&b.gap))
+            }
+        }
+    }
+
+    /// [`Session::locate`] by what the agent typed: a label, or `near`.
+    pub(crate) fn resolve(&self, name: &str) -> Option<View> {
+        if name == "near" {
+            return self.locate(None);
+        }
+        self.locate(Some(Ent::parse(name)?))
     }
 
     // ------------------------------------------------------------------
@@ -297,7 +364,7 @@ impl Session {
         }
         // Remember what was on screen, for "new".
         for v in views.iter().filter(|v| v.seen) {
-            self.mark_seen(v.ent);
+            self.mark_seen(v.ent, v.point);
         }
         out.push_str(&self.sounds());
         out.push_str(&self.ground_text());
@@ -305,11 +372,14 @@ impl Session {
         out
     }
 
-    pub(crate) fn mark_seen(&mut self, ent: Ent) {
+    pub(crate) fn mark_seen(&mut self, ent: Ent, point: V3) {
         let now = self.w.frame;
-        match self.last_seen.iter_mut().find(|(e, _)| *e == ent) {
-            Some(s) => s.1 = now,
-            None => self.last_seen.push((ent, now)),
+        match self.last_seen.iter_mut().find(|(e, _, _)| *e == ent) {
+            Some(s) => {
+                s.1 = now;
+                s.2 = point;
+            }
+            None => self.last_seen.push((ent, now, point)),
         }
     }
 
@@ -378,12 +448,15 @@ impl Session {
         let w = &self.w;
         let me = &w.players[0];
         let ground = w.terrain();
+        // Only the directions inside the screen's width (about 90 degrees):
+        // ahead and the two diagonals. Sides and behind are not on it.
         let names = ["f", "fr", "r", "br", "b", "bl", "l", "fl"];
+        let on_screen = |k: usize| matches!(k, 0 | 1 | 7);
         let reach = Fx::from_int(12);
         let from = aim::origin(me.pos);
         let mut walls = Vec::new();
         let mut edges = Vec::new();
-        for (k, name) in names.iter().enumerate() {
+        for (k, name) in names.iter().enumerate().filter(|(k, _)| on_screen(*k)) {
             let turn = Fx::from_raw((self.aim as i32).wrapping_add(k as i32 * 8192));
             let dir = V3::from_turns(turn);
             let room = aim::room_along(from, dir, reach, &ground);
@@ -489,7 +562,7 @@ impl Session {
     // ------------------------------------------------------------------
 
     /// What happened between `before` and the world as it stands.
-    pub(crate) fn detect(&mut self, before: &World) -> Vec<Ev> {
+    pub(crate) fn detect(&mut self, before: &World, cues: &sound::cue::Cues) -> Vec<Ev> {
         let mut evs = Vec::new();
         let at = self.ran;
         let after = &self.w;
@@ -510,6 +583,43 @@ impl Session {
         }
         let within = self.windup_within;
         let me = now.pos;
+        // What is on the screen, asked once and only if something happens.
+        let mut seen: Option<Vec<Ent>> = None;
+        let mut on_screen = |s: &Session, e: Ent| {
+            seen.get_or_insert_with(|| s.views().iter().filter(|v| v.seen).map(|v| v.ent).collect())
+                .contains(&e)
+        };
+        // Off the screen a thing is only what a sound gives: the nearest cue
+        // to where it is, with no id, name or move.
+        let heard = |s: &Session, at: V3| -> Option<Ev> {
+            let (ax, az) = (m(at.x), m(at.z));
+            let c = cues
+                .iter()
+                .map(|c| (c, (c.at[0] - ax).hypot(c.at[2] - az)))
+                .filter(|(_, d)| *d < 4.0)
+                .min_by(|a, b| a.1.total_cmp(&b.1))?
+                .0;
+            let (dx, dz) = (
+                c.at[0] - m(s.w.players[0].pos.x),
+                c.at[2] - m(s.w.players[0].pos.z),
+            );
+            let d = dx.hypot(dz);
+            let ang =
+                (dz.atan2(dx) / std::f32::consts::TAU * 360.0) - (s.aim as f32 * 360.0 / 65536.0);
+            let ang = (ang + 540.0).rem_euclid(360.0) - 180.0;
+            let name: String = c
+                .patch
+                .name()
+                .split(' ')
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(" ");
+            Some(Ev {
+                kind: Kind::Heard,
+                at: s.ran,
+                text: format!("{name} d{d:.0} {}", bearing_text(ang)),
+            })
+        };
         let flat = |p: V3| m(V3::new(p.x.sub(me.x), Fx::ZERO, p.z.sub(me.z)).flat_len());
         for (i, (b, a)) in before
             .monsters
@@ -520,7 +630,7 @@ impl Session {
             let (Some(b), Some(a)) = (b, a) else {
                 continue;
             };
-            if b.alive() && !a.alive() {
+            if b.alive() && !a.alive() && on_screen(self, Ent::Monster(i)) {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
@@ -531,7 +641,10 @@ impl Session {
                 let fresh = !matches!(b.doing, Doing::Startup { kind: k, .. } if k == kind);
                 let atk = a.sp().attack(kind);
                 let d = flat(a.pos);
-                if fresh && atk.damage > 0 && d <= within + 6.0 {
+                if fresh && atk.damage > 0 && d <= within + 6.0 && !on_screen(self, Ent::Monster(i))
+                {
+                    evs.extend(heard(self, a.pos));
+                } else if fresh && atk.damage > 0 && d <= within + 6.0 {
                     evs.push(Ev {
                         kind: Kind::Windup,
                         at,
@@ -553,7 +666,7 @@ impl Session {
             .zip(after.critters.iter())
             .enumerate()
         {
-            if b.alive() && !a.alive() && a.state == cs::DEAD {
+            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(i)) {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
@@ -563,7 +676,9 @@ impl Session {
             if a.alive() && a.state == cs::STARTUP && b.state != cs::STARTUP {
                 let atk = sp.attack(a.act);
                 let d = flat(a.pos);
-                if atk.damage > 0 && d <= within {
+                if atk.damage > 0 && d <= within && !on_screen(self, Ent::Critter(i)) {
+                    evs.extend(heard(self, a.pos));
+                } else if atk.damage > 0 && d <= within {
                     evs.push(Ev {
                         kind: Kind::Windup,
                         at,
@@ -590,18 +705,18 @@ impl Session {
         // Something new on the screen: not seen for a second and a half.
         if self.w.frame % 3 == 0 {
             let frame = self.w.frame;
-            let seen: Vec<Ent> = self
+            let seen: Vec<(Ent, V3)> = self
                 .views()
                 .iter()
                 .filter(|v| v.seen)
-                .map(|v| v.ent)
+                .map(|v| (v.ent, v.point))
                 .collect();
-            for ent in seen {
+            for (ent, point) in seen {
                 let fresh = self
                     .last_seen
                     .iter()
-                    .find(|(e, _)| *e == ent)
-                    .is_none_or(|(_, f)| frame.saturating_sub(*f) > 90);
+                    .find(|(e, _, _)| *e == ent)
+                    .is_none_or(|(_, f, _)| frame.saturating_sub(*f) > 90);
                 if fresh && let Some(v) = self.bodies().into_iter().find(|v| v.ent == ent) {
                     evs.push(Ev {
                         kind: Kind::New,
@@ -615,7 +730,7 @@ impl Session {
                         ),
                     });
                 }
-                self.mark_seen(ent);
+                self.mark_seen(ent, point);
             }
         }
         evs
