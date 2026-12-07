@@ -17,3 +17,4 @@ schedule hangs on this. Times UTC, 2026-12-06 onward. Worker = one Sonnet subage
 | Brackenmaw, Lakestilts, Motes | 1 · blind reading of the final pages | 15:09 | | 2 | |
 | Brackenmaw, Lakestilts, Motes | 1 · revisions: 0105 + level lead's 9 fixes | 15:10 | 15:14 | 1 | ~4 min |
 | Brackenmaw, Lakestilts, Motes | **1 · stage gate passed** (Underfall lead's re-check) | 14:50 | 15:16 | -- | **26 min page-to-passed**, 2 review rounds, ~14 workers in all |
+| Lakestilts | 2+3 · pack species id 14: body as boxes, life, moods, startle; cost; checks; one watch | 15:11 (12-07) | 16:07 | 1 dev + 1 reviewer | ~58 min dev; review found a flinch-lock bug, a hand-rolled sight cone, 5 loose numbers, a play-tool leak -- fixed in ~10 min |
