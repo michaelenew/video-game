@@ -218,3 +218,17 @@ of the budget**, 59 % of it uncached land-height lookups — not complete under
 Creature lead parked. Active: Look (scale, the true first frame), engine
 (the land-height lookup; then resident pack is not a hunt).
 Look lead owes: drawing the sign table (one flat quad a sign).
+
+## 2026-12-07 21:00 — the scale pass merged (claude/world-picture @ 09941cb), NOT passed
+
+Start camera toward the falls, haze for depth, spray as mist, birds, a
+stand-in herd. All checks green here. Cold read: "a huge floating landmass"
+(the first unprompted "land") but height guessed 40 m against 100+.
+Coordinator's read: the rim trees (40-90 m, shaped like ordinary trees) and
+the giant roots set the scale wrong; a canopy of many small trees and fine
+roots is the scale cue. The Lip's own turf hides the lake at a level camera.
+
+Next: Look — right-size the growth, the stand-in herd out (the real one is on
+the line), draw the sign table. Underfall (third seat when engine offers) —
+spawn at the Lip's edge so a level camera sees the lake; the rent's light
+onto the lake.
