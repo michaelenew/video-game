@@ -246,7 +246,7 @@ impl World {
     /// anywhere else none.
     fn drift_list(&self) -> (&'static [Drift], V3) {
         if self.valley.on {
-            (&crate::atlas::valley().drifts, self.map_origin())
+            (&crate::atlas::of(self.arena).drifts, self.map_origin())
         } else {
             (crate::versus::drifts(self.arena), V3::ZERO)
         }

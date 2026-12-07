@@ -579,6 +579,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--underfall, ?underfall",
+                "Start on the Underfall's own map instead of the valley's: a second map, for now a bare stub place with a lip and a few boxes.",
+            ),
+            e(
                 "--arena mouth, ?arena=mouth",
                 "Start somewhere else in the valley by name: hearth, ring, mouth, bank, shelves, pinewood or saddle.",
             ),
@@ -1010,6 +1014,10 @@ pub const SECTIONS: &[Section] = &[
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
             ),
             e(
+                "./scripts/versus-check.sh",
+                "Build versus and run exactly the tests that pin it bit for bit: class kits, combat, versus stages, determinism, the budgets and the sizes. One PASS or FAIL line; the first thing run on every merge of world work.",
+            ),
+            e(
                 "./scripts/setup-tools.sh web|shot|browser|all",
                 "Install, once, the tools a fresh machine lacks: wasm-bindgen for the web build, Xvfb and a software GPU for screenshots, Playwright for the smoke test. The one place those steps are written; start it in the background.",
             ),
@@ -1020,6 +1028,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "scripts/play-macos.command [args]",
                 "macOS, from nothing: double-click it. Installs Apple's Command Line Tools and Rust if missing, clones the game into ~/video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
+            ),
+            e(
+                "./scripts/play.sh [--shots <dir>] [--log FILE] [command]",
+                "The game from a shell, as text: one process holds a world and answers short command lines (start, obs, eye, step, raw, do, watch, save). Builds the release binary if it is missing. docs/world/playbook/tools/play.md.",
             ),
             e("./scripts/dev.sh", "The game in full development mode."),
             e("./scripts/help.sh", "This text."),
