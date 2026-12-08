@@ -98,10 +98,11 @@ fn rehearse_edge(w: &sim::World, at: V3, yaw: u16) -> (i32, bool) {
     w.players[0].pos = at;
     let hp = w.players[0].health;
     for _ in 0..240 {
-        let was = w.players[0].pos;
+        let (was, was_hp) = (w.players[0].pos, w.players[0].health);
         w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
         let me = &w.players[0];
-        if me.health > hp || me.pos.sub(was).flat_len().to_f32_for_render() > 8.0 {
+        // The game's own tell (`observe::detect`): health back, a long way off.
+        if me.health > was_hp && me.pos.sub(was).flat_len().to_f32_for_render() > 8.0 {
             return (0, true);
         }
     }
@@ -113,7 +114,11 @@ fn rehearse_edge(w: &sim::World, at: V3, yaw: u16) -> (i32, bool) {
 /// round the start, the last point of that level before the floor drops away,
 /// with how far it drops a few strides on.
 fn edges(w: &sim::World) -> Vec<(V3, u16, f32)> {
-    let me = w.players[0].pos;
+    edges_from(w, w.players[0].pos)
+}
+
+/// The same, from any standing point `me` (its height is the level).
+fn edges_from(w: &sim::World, me: V3) -> Vec<(V3, u16, f32)> {
     let ground = w.terrain();
     let up = |p: V3| V3::new(p.x, me.y.add(Fx::from_int(2)), p.z);
     let mut out = Vec::new();
@@ -146,76 +151,96 @@ fn edges(w: &sim::World) -> Vec<(V3, u16, f32)> {
     out
 }
 
+/// Places with a drop to rehearse. The Underfall's own start has no fall that
+/// hurts, by design (a stair of terraces, `underfall_catch.rs`), so the
+/// edges are found by the same scan from the start of each of these places
+/// instead -- fights of their own, with nothing hunting the walker.
+///
+/// A fall the game *undoes* (dead in a fall and stood back up where the
+/// fighter came in, `observe::detect`) is only made by the valley's own
+/// ground, and the Underfall has none within reach of its start. So that half
+/// is asked wherever the scan finds one -- the Underfall first -- and it is
+/// dormant while none exists: the fights below end a fall in a death or a
+/// landing, never a put-back.
+const PLACES: [&str; 3] = ["underfall", "cliffs", "lab"];
+
+/// Walk to an edge by `do goto`, step off it facing out: what was said.
+fn walk_off(place: &str, class: sim::Class, at: V3, yaw: u16) -> Option<String> {
+    let mut s = Session::new();
+    s.run(&format!("start {place} {}", slug(class)));
+    let o = s.world().map_origin();
+    let (gx, gz) = (m(at.x.add(o.x)), m(at.z.add(o.z)));
+    let r = s.run(&format!("do goto {gx} {gz} 20s"));
+    if !r.contains("woke: arrived") {
+        return None;
+    }
+    s.run(&format!("look {} 0; step 20", yaw as f32 * 360.0 / 65536.0));
+    let mut said = String::new();
+    for _ in 0..12 {
+        said.push_str(&s.run("raw w 60 wake"));
+        said.push('\n');
+        if said.contains("fell -- put back at") || said.contains("a hard landing") {
+            break;
+        }
+    }
+    Some(said)
+}
+
 #[test]
 fn a_fall_the_game_undoes_is_said_and_a_landing_is_named() {
+    // Hard landing: the mildest edge that hurts and is survived. Undone: the
+    // lowest edge the game puts the fighter back from, if any place has one. Both from the first
+    // place in `PLACES` that has one, for every mover.
     for class in MOVERS {
-        let mut s = Session::new();
-        s.run(&format!("start underfall {}", slug(class)));
-        let o = s.world().map_origin();
-        let found: Vec<(V3, u16, f32, i32, bool)> = edges(s.world())
-            .into_iter()
-            .map(|(at, yaw, drop)| {
-                let (lost, undone) = rehearse_edge(s.world(), at, yaw);
-                (at, yaw, drop, lost, undone)
-            })
-            .collect();
-        // A drop that hurts and is survived, and one the game undoes, if the
-        // terrain round the start has one for this class.
-        let hard = found
-            .iter()
-            .filter(|e| e.3 > 0 && !e.4)
-            .min_by_key(|e| e.3)
-            .unwrap_or_else(|| {
-                panic!(
-                    "{}: no hurting drop off the start's level: {found:?}",
-                    slug(class)
-                )
-            });
-        eprintln!(
-            "{}: {} edges; hard {:?}; worst -{}; undone {}",
-            slug(class),
-            found.len(),
-            (hard.2, hard.3),
-            found.iter().map(|e| e.3).max().unwrap_or(0),
-            found.iter().filter(|e| e.4).count()
-        );
-        let lethal = found
-            .iter()
-            .filter(|e| e.4)
-            .min_by(|a, b| a.2.total_cmp(&b.2));
-        for (case, (at, yaw, _, lost, undone)) in [Some(*hard), lethal.copied()]
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
+        let (mut hard, mut lethal) = (None, None);
+        for place in PLACES {
             let mut s = Session::new();
-            s.run(&format!("start underfall {}", slug(class)));
-            let (gx, gz) = (m(at.x.add(o.x)), m(at.z.add(o.z)));
-            let r = s.run(&format!("do goto {gx} {gz} 20s"));
-            assert!(
-                r.contains("woke: arrived"),
-                "{}: the edge is reached\n{r}",
-                slug(class)
-            );
-            s.run(&format!("look {} 0; step 20", yaw as f32 * 360.0 / 65536.0));
-            let mut said = String::new();
-            for _ in 0..12 {
-                said.push_str(&s.run("raw w 60 wake"));
-                said.push('\n');
-                if said.contains("fell -- put back at") || said.contains("a hard landing") {
-                    break;
-                }
+            s.run(&format!("start {place} {}", slug(class)));
+            let found: Vec<(V3, u16, f32, i32, bool)> = edges(s.world())
+                .into_iter()
+                .map(|(at, yaw, drop)| {
+                    let (lost, undone) = rehearse_edge(s.world(), at, yaw);
+                    (at, yaw, drop, lost, undone)
+                })
+                .collect();
+            if hard.is_none() {
+                hard = found
+                    .iter()
+                    .filter(|e| e.3 > 0 && !e.4)
+                    .min_by_key(|e| e.3)
+                    .map(|e| (place, *e));
             }
+            if lethal.is_none() {
+                lethal = found
+                    .iter()
+                    .filter(|e| e.4)
+                    .min_by(|a, b| a.2.total_cmp(&b.2))
+                    .map(|e| (place, *e));
+            }
+        }
+        let hard = hard.unwrap_or_else(|| panic!("{}: no hurting drop in any place", slug(class)));
+        eprintln!(
+            "{}: hard {} -{}; undone {:?}",
+            slug(class),
+            hard.0,
+            (hard.1).3,
+            lethal.map(|l| l.0)
+        );
+        for (case, (place, (at, yaw, _, lost, undone))) in
+            [Some(hard), lethal].into_iter().flatten().enumerate()
+        {
+            let said = walk_off(place, class, at, yaw)
+                .unwrap_or_else(|| panic!("{}: the edge in {place} is reached", slug(class)));
             if undone {
                 assert!(
                     said.contains("fell -- put back at") && said.contains("woke: fell"),
-                    "{}: a fall the game undoes is said as one (case {case})\n{said}",
+                    "{}: a fall the game undoes is said as one ({place}, case {case})\n{said}",
                     slug(class)
                 );
             } else {
                 assert!(
-                    said.contains("from underfoot, a hard landing (step stone)"),
-                    "{}: a landing that hurts is told as the ground, with its damage (rehearsed -{lost})\n{said}",
+                    said.contains("from underfoot, a hard landing (step "),
+                    "{}: a landing that hurts is told as the ground, with its damage ({place}, rehearsed -{lost})\n{said}",
                     slug(class)
                 );
                 assert!(said.contains("ev +") && said.contains("hit -"), "{said}");
