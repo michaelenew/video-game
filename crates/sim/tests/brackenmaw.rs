@@ -364,4 +364,3 @@ fn cost_at_the_shore_and_the_size_of_the_world() {
         best.as_secs_f64() * 1e6 / 600.0
     );
 }
-
