@@ -555,6 +555,7 @@ const SEATS: [[f32; 3]; 4] = [
     [0.85, 0.40, 0.80],
 ];
 
+#[allow(clippy::too_many_arguments)]
 fn bodies(
     cv: &mut Canvas,
     world: &World,
@@ -669,12 +670,13 @@ fn bodies(
 
     // Critters: one body box each.
     let csp = world.critters.sp();
-    let mut herd = (0u32, [0.0f32; 3], 0.0f32);
+    type Tally = (u32, [f32; 3], f32);
+    let mut herd: Tally = (0, [0.0; 3], 0.0);
     let body = |cv: &mut Canvas,
-                    n: usize,
-                    c: &sim::critter::Critter,
-                    sp: &sim::species::Species,
-                    tally: &mut (u32, [f32; 3], f32)| {
+                n: usize,
+                c: &sim::critter::Critter,
+                sp: &sim::species::Species,
+                tally: &mut Tally| {
         let b = c.body(sp);
         let (cs, sn) = (f(b.cos), f(b.sin));
         let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
@@ -706,7 +708,7 @@ fn bodies(
         }
     }
     // The Meadow's records: the same box, at the place the game draws them.
-    let mut far: Vec<(sim::species::SpeciesId, (u32, [f32; 3], f32))> = Vec::new();
+    let mut far: Vec<(sim::species::SpeciesId, Tally)> = Vec::new();
     for d in distant {
         let at = match far.iter().position(|x| x.0 == d.species) {
             Some(k) => k,
@@ -715,7 +717,13 @@ fn bodies(
                 far.len() - 1
             }
         };
-        body(cv, d.id as usize, &d.critter, d.species.get(), &mut far[at].1);
+        body(
+            cv,
+            d.id as usize,
+            &d.critter,
+            d.species.get(),
+            &mut far[at].1,
+        );
     }
     // One label for the herd, over its middle, with its head count.
     if overlay && herd.0 > 0 {
