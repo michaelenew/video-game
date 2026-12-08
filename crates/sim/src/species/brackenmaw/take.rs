@@ -36,8 +36,10 @@
 //! **Replayable.** The next take is [`Knob::TakeGap`] after one, or
 //! [`Knob::TakeRetry`] after a hunt that was called off, counted only while the
 //! herd is on its near rim and calm; the first is [`Knob::TakeFirst`] after the
-//! place began, so it can be timed to when a player coming down the way can see
-//! it.
+//! place began (0 now), and **the hunter is put [`Knob::FirstOut`] from the
+//! herd, already in its stalk with the alarm spent** (`underfall::stock`), so
+//! the kill lands inside the first ten seconds, where a player coming down the
+//! way sees it (blind testers leave the Lip by frame 900-1800).
 //!
 //! Its state is `Monster::own[3]` and the high half of `own[2]`; no position
 //! is kept (the hunter's own is the body's; the target is a critter slot).
@@ -76,6 +78,10 @@ const APPLIED: i32 = 1 << 12;
 const KILLED: i32 = 1 << 13;
 const BUMPED: i32 = 1 << 14;
 const JABS: u32 = 16;
+/// `Monster::own[1]` bit 20: its next take is the first, begun already under
+/// way. Spent when that take starts (a jab's calm-health write also clears it,
+/// and a jab is a take already begun).
+const FIRST: i32 = 1 << 20;
 
 /// What the frame hook lends the take: the herd's bodies and brain, where the
 /// fighters stand, and the ground a kill is dragged over.
@@ -124,9 +130,17 @@ fn set_timer(m: &mut Monster, frames: i32) {
 }
 
 /// **Its first take is a while off**: set as it is put in its den.
+///
+/// **When it is put out on the shore** ([`Knob::FirstOut`] over nought) its
+/// first stalk is one it has already begun: the herd's heads were brought up
+/// and settled before anybody came, so the first stalk does not wait out its
+/// own alarm ([`FIRST`]). Later takes begin from the loop and do.
 pub fn arm(m: &mut Monster) {
     let first = knob(m, Knob::TakeFirst);
     set_timer(m, first);
+    if knob(m, Knob::FirstOut) > 0 {
+        m.own[super::WAYPOINTS] |= FIRST;
+    }
 }
 
 /// The hunt is off, from whatever it was: home to the den, hungry, to try
@@ -277,6 +291,10 @@ pub fn step(m: &mut Monster, c: &mut Ctx) -> bool {
                 return false;
             };
             m.own[super::TAKE] = STALK | ((t as i32) << TARGET_AT);
+            if m.own[super::WAYPOINTS] & FIRST != 0 {
+                m.own[super::WAYPOINTS] &= !FIRST;
+                set_flag(m, ALERTED, true);
+            }
             super::set_clock(m, 0);
             m.brain.seen = c.critters[t].pos;
             true

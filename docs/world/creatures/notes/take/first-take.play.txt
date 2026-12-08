@@ -1,0 +1,6 @@
+start underfall champion
+look 90 -22
+wake -new -windup -kill
+watch 15s
+watch 20s
+obs

@@ -192,6 +192,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
     (
+        "const FIRST: i32 = 1 << 20",
+        "A flag bit in the Brackenmaw's `Monster::own[1]` word: its next take is the first, begun already under way. An identifier and not a tuning value; the distance it is begun at is `Knob::FirstOut`.",
+    ),
+    (
         "pub const FALL_COST: i32 = 120",
         "Level data, the opening's: what a fall off its island costs, judged with the \
          drop it is a fall into, as a course's pit and gates are its arena's.",

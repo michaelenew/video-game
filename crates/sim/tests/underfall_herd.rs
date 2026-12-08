@@ -127,6 +127,9 @@ fn the_herd_is_on_the_rim_and_homed_there() {
 #[test]
 fn it_stays_on_its_rim_and_on_the_ground_with_nobody_near() {
     let mut w = near();
+    // The herd on its own: the hunter's first take now begins at frame 0
+    // and kills inside this window (`tests/take.rs`).
+    w.monsters[0] = None;
     let (hx, hz) = underfall::HERD_HOME;
     let home = V3::new(Fx::from_int(hx), Fx::ZERO, Fx::from_int(hz));
     for f in 0..1200 {

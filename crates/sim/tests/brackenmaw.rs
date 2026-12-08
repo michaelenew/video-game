@@ -132,15 +132,28 @@ fn it_strikes_from_its_right_but_for_the_two_that_cover_its_left() {
 }
 
 #[test]
-fn it_stands_on_the_underfall_in_its_den() {
-    let w = underfall();
+fn it_stands_on_the_underfall_out_on_the_shore_already_stalking() {
+    let mut w = underfall();
     let m = w.monsters[0].expect("the Brackenmaw is on the shore");
     assert_eq!(m.species, SpeciesId::BRACKENMAW);
     assert!(w.pack.is_some(), "and the herd is still there");
+    // Its first take is already under way: `Knob::FirstOut` from the herd's
+    // home, on the line to its den.
     let (hx, hz) = underfall::HERD_HOME;
     let (dx, dz) = underfall::DEN;
-    assert_eq!(m.pos.x.to_int(), hx + dx);
-    assert_eq!(m.pos.z.to_int(), hz + dz);
+    let out = metres(Fx::from_raw(
+        SpeciesId::BRACKENMAW
+            .get()
+            .own_raw(brackenmaw::Knob::FirstOut as usize),
+    ));
+    assert!(out > 0.0, "a first stalk begun out on the shore");
+    let den = (dx as f64).hypot(dz as f64);
+    let want = (
+        hx as f64 + dx as f64 / den * out,
+        hz as f64 + dz as f64 / den * out,
+    );
+    assert!((metres(m.pos.x) - want.0).abs() < 0.5, "{:?}", m.pos);
+    assert!((metres(m.pos.z) - want.1).abs() < 0.5, "{:?}", m.pos);
     let floor = w
         .terrain()
         .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
@@ -148,7 +161,13 @@ fn it_stands_on_the_underfall_in_its_den() {
         (metres(m.pos.y) - metres(floor)).abs() < 0.2,
         "on the ground"
     );
-    assert!(metres(floor) > -0.2, "dry ground, not the shallows");
+    // The stalk is on by the second frame.
+    w.advance(idle());
+    w.advance(idle());
+    assert_eq!(
+        brackenmaw::looks(&w.monsters[0].unwrap()),
+        Some("stalking low")
+    );
 }
 
 #[test]
@@ -157,7 +176,7 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
     let (hx, hz) = underfall::HERD_HOME;
     let start = w.monsters[0].unwrap().pos;
     let mut farthest = 0.0f64;
-    for f in 0..4000 {
+    for f in 0..6000 {
         w.advance(idle());
         let m = w.monsters[0].expect("not given up");
         assert!(m.alive());
@@ -171,9 +190,10 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
             let floor = w
                 .terrain()
                 .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
-            // Its loop is dry ground; a take (from frame `TakeFirst` on) wades
-            // out to the herd, which stands in the shallows on the dense layout.
-            if brackenmaw::looks(&m).is_none() {
+            // Its loop is dry ground; its first take (frame 0 to the end of
+            // its feed, the first three and a half thousand frames, back from its feed) wades out to the
+            // herd, which stands in the shallows.
+            if f > 3500 && brackenmaw::looks(&m).is_none() {
                 assert!(metres(floor) > -0.2, "frame {f}: in the water");
             }
             farthest = farthest.max(metres(m.pos.sub(start).flat_len()));
@@ -185,14 +205,16 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
 #[test]
 fn a_fighter_near_wakes_it() {
     let mut w = underfall();
-    let (hx, hz) = underfall::HERD_HOME;
-    let (dx, dz) = underfall::DEN;
-    stand_at(&mut w, hx + dx, hz + dz - 30);
+    // It is out on the shore, mid-stalk: stand off it from where it is.
+    let at = w.monsters[0].unwrap().pos;
+    let (x, z) = (at.x.to_int(), at.z.to_int());
+    stand_at(&mut w, x, z - 30);
     for _ in 0..30 {
         w.advance(idle());
     }
     assert!(brackenmaw::at_its_loop(&w.monsters[0].unwrap()), "30 m off");
-    stand_at(&mut w, hx + dx, hz + dz - 8);
+    let at = w.monsters[0].unwrap().pos;
+    stand_at(&mut w, at.x.to_int(), at.z.to_int() - 8);
     for _ in 0..30 {
         w.advance(idle());
     }
