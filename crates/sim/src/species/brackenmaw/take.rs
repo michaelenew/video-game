@@ -13,6 +13,13 @@
 //!   at [`Knob::TakeAlert`] (an alarm, not a bolt), and it waits for the herd
 //!   to settle: it never takes into an Alert herd. It rushes on the sentinel's
 //!   head-down with at least [`Knob::HeadLeft`] of it left.
+//! - **The witness** ([`Knob::WitnessRange`]): the rush waits until a fighter
+//!   has it, or the young, on their screen (`aim::in_view`, asked by the frame
+//!   hook every [`Knob::WitnessEvery`] frames), then goes within
+//!   [`Knob::WitnessWait`] of being at its stop and seen -- the sentinel's head
+//!   or not. Looking away takes the sighting back. Unseen for
+//!   [`Knob::WitnessCap`] it stops waiting and rushes as it always did, on the
+//!   sentinel's next head-down.
 //! - **Startled** (the herd bolts before the rush): the hunt is off. It holds,
 //!   facing the nearest fighter, head up, for [`Knob::BluffFrames`] (the bluff);
 //!   a fighter within its wary range wakes it to fight (the frame hook); if
@@ -77,6 +84,24 @@ const FROZEN: i32 = 1 << 11;
 const APPLIED: i32 = 1 << 12;
 const KILLED: i32 = 1 << 13;
 const BUMPED: i32 = 1 << 14;
+/// A fighter has it on their screen *now* (`Knob::WitnessRange`, as of the
+/// frame hook's last look): lost the moment they look away, and the rush's own
+/// short clock (`timer`) with it.
+const WITNESSED: i32 = 1 << 15;
+/// A test or a tool says the take is seen, whatever the frame hook finds
+/// (`super::note_witness`).
+const PRETEND: i32 = 1 << 18;
+/// **The creep is spent**: it has gone [`Knob::CreepLen`] and lies flat, head
+/// still down, for [`Knob::CreepRest`] before the next.
+const CREPT: i32 = 1 << 19;
+/// What the creep has done: the metres it has gone while the head is down (a
+/// speed's own frames, [`CREEP_PER_METRE`] of them to a metre), or the frames
+/// it has lain since it was spent. Eleven bits.
+const CREEP_AT: u32 = 20;
+const CREEP_MASK: i32 = 0x7FF;
+/// A frame's speed, shifted down 14 bits, summed over a metre of ground:
+/// `speed / 60` metres a frame is `speed * 4` of them, so 240 to the metre.
+const CREEP_PER_METRE: i32 = 240;
 const JABS: u32 = 16;
 /// `Monster::own[1]` bit 20: its next take is the first, begun already under
 /// way. Spent when that take starts (a jab's calm-health write also clears it,
@@ -117,8 +142,18 @@ fn jabs(m: &Monster) -> i32 {
 }
 
 fn go(m: &mut Monster, phase: i32) {
-    m.own[super::TAKE] = (m.own[super::TAKE] & !(PHASE | FROZEN)) | phase;
+    m.own[super::TAKE] =
+        (m.own[super::TAKE] & !(PHASE | FROZEN | CREPT | (CREEP_MASK << CREEP_AT))) | phase;
     super::set_clock(m, 0);
+}
+
+fn creeped(m: &Monster) -> i32 {
+    (m.own[super::TAKE] >> CREEP_AT) & CREEP_MASK
+}
+
+fn set_creeped(m: &mut Monster, v: i32) {
+    m.own[super::TAKE] =
+        (m.own[super::TAKE] & !(CREEP_MASK << CREEP_AT)) | (v.clamp(0, CREEP_MASK) << CREEP_AT);
 }
 
 fn timer(m: &Monster) -> i32 {
@@ -203,6 +238,68 @@ pub fn posture(m: &Monster) -> Option<Fx> {
         RUSH | BLUFF => Some(Fx::ZERO),
         _ => None,
     }
+}
+
+/// **How far down it is**: nought on its feet, one with its belly to the
+/// ground. It goes down over [`Knob::Settle`] frames as the stalk begins and
+/// comes up over as many as the rush begins; the rest of the take is on its
+/// feet (the feed is its own pose).
+pub fn crouch(m: &Monster) -> Fx {
+    let settle = knob(m, Knob::Settle).max(1);
+    let share = |frames: i32| Fx::from_int(frames.min(settle)).div(Fx::from_int(settle));
+    match phase(m) {
+        STALK => share(super::clock(m)),
+        RUSH => Fx::ONE.sub(share(super::clock(m))),
+        _ => Fx::ZERO,
+    }
+}
+
+/// **How far gathered it is**: nought to one. Seen at its stop, it coils over
+/// [`Knob::WitnessWait`] -- the wait the witness gate keeps is the tell -- off
+/// the witness timer the rush already counts, so it is in the snapshot; and
+/// the rush that follows lets it go over [`Knob::Settle`] as it rises, so the
+/// pose does not jump.
+pub fn gather(m: &Monster) -> Fx {
+    let share = |num: i32, den: i32| Fx::from_int(num.clamp(0, den)).div(Fx::from_int(den));
+    match phase(m) {
+        STALK if has(m, WITNESSED) || has(m, PRETEND) => {
+            share(timer(m), knob(m, Knob::WitnessWait).max(1))
+        }
+        RUSH => Fx::ONE.sub(share(super::clock(m), knob(m, Knob::Settle).max(1))),
+        _ => Fx::ZERO,
+    }
+}
+
+/// Is it stalking, with nobody having seen it yet: the frame hook asks.
+pub fn waiting_for_witness(m: &Monster) -> bool {
+    phase(m) == STALK
+}
+
+/// Where the young it stalks is.
+pub fn young_at(m: &Monster, critters: &Critters) -> Option<V3> {
+    critters.get(target(m)).filter(|c| c.alive()).map(|c| c.pos)
+}
+
+/// A fighter has seen the take: the rush may come within
+/// [`Knob::WitnessWait`].
+pub fn witnessed_by(m: &mut Monster, seen: bool) {
+    if phase(m) != STALK {
+        return;
+    }
+    if !seen {
+        set_flag(m, WITNESSED, false);
+        if !has(m, PRETEND) {
+            set_timer(m, 0);
+        }
+    } else {
+        set_flag(m, WITNESSED, true);
+    }
+}
+
+/// Say it is seen, for a test or a tool: the frame hook's look does not
+/// take it back.
+pub fn pretend_witnessed(m: &mut Monster) {
+    set_flag(m, PRETEND, true);
 }
 
 /// Is it at its kill, head down in it?
@@ -334,8 +431,30 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
         go(m, BLUFF);
         return true;
     }
+    // **It waits for a witness** while somebody is in the place: no rush
+    // until a fighter has had it on their screen, then within
+    // `Knob::WitnessWait` -- not before: that wait is the gather
+    // ([`gather`]), the tell -- on the sentinel's next head-down, or
+    // `Knob::WitnessHold` later whatever the head does; or, unseen, once the
+    // stalk has gone on `Knob::WitnessCap`.
+    let watched = c.players.iter().any(Option::is_some);
+    let seen = has(m, WITNESSED) || has(m, PRETEND);
+    let unwatched = watched && !seen && waited < knob(m, Knob::WitnessCap);
     let sentinel = lakestilts::sentinel(c.critters);
     let dist = flat(m.pos, tp);
+    // Counted from when it is at its stop with somebody having seen it: it
+    // has crept the whole way, and now it gathers ([`gather`]); `ready` when
+    // that is done, `hurry` when it has waited on the head long enough.
+    let (ready, hurry) = if seen {
+        let since = timer(m) + (dist.raw() <= knob_fx(m, Knob::StalkStop).raw()) as i32;
+        set_timer(m, since);
+        let wait = knob(m, Knob::WitnessWait);
+        (since > wait, since > wait + knob(m, Knob::WitnessHold))
+    } else {
+        // Unseen to the cap: the gate opens, and the rush is the ordinary
+        // one, on the sentinel's next head-down.
+        (false, false)
+    };
     let stop = knob_fx(m, Knob::StalkStop);
     // Its own approach brings every head up, once.
     if !has(m, ALERTED) {
@@ -350,7 +469,23 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
         }
     }
     let alert = lakestilts::mood(pack) == lakestilts::Mood::Alert;
+    if hurry {
+        // Seen long enough, or never: it goes, clumsily from afar.
+        set_flag(m, CLUMSY, dist.raw() > stop.raw());
+        go(m, RUSH);
+        return true;
+    }
     let Some(s) = sentinel else {
+        if unwatched {
+            set_flag(m, FROZEN, true);
+            return true;
+        }
+        if seen && !ready {
+            // Seen: it goes when the gather is done and not before, and
+            // creeps in until then.
+            set_flag(m, FROZEN, dist.raw() <= stop.raw());
+            return true;
+        }
         // No head to wait on: at once, and clumsy unless it was already close.
         set_flag(m, CLUMSY, dist.raw() > stop.raw());
         go(m, RUSH);
@@ -358,12 +493,43 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
     };
     let head = &c.critters[s];
     let down = lakestilts::head_is_down(head) && !alert;
-    if down && dist.raw() <= stop.raw() && head.timer as i32 >= knob(m, Knob::HeadLeft) {
+    if !unwatched
+        && (!seen || ready)
+        && down
+        && dist.raw() <= stop.raw()
+        && head.timer as i32 >= knob(m, Knob::HeadLeft)
+    {
         go(m, RUSH);
         return true;
     }
-    // Moving only while the lookout's head is down.
-    set_flag(m, FROZEN, !down || dist.raw() <= stop.raw());
+    // **Moving only while the lookout's head is down, in creeps**: a few
+    // metres, then flat and still ([`Knob::CreepRest`]) with the head down
+    // still, then another; the head up and it is flat at once, and the next
+    // head-down is a whole creep again.
+    let mut frozen = !down || dist.raw() <= stop.raw();
+    if !down {
+        set_flag(m, CREPT, false);
+        set_creeped(m, 0);
+    } else if !frozen && has(m, CREPT) {
+        let lain = creeped(m) + 1;
+        if lain >= knob(m, Knob::CreepRest) {
+            set_flag(m, CREPT, false);
+            set_creeped(m, 0);
+        } else {
+            set_creeped(m, lain);
+        }
+        frozen = true;
+    } else if !frozen {
+        let gone = creeped(m) + (m.speed.abs().raw() >> 14);
+        let len = (knob_fx(m, Knob::CreepLen).raw() as i64 * CREEP_PER_METRE as i64) >> 16;
+        if gone as i64 >= len {
+            set_flag(m, CREPT, true);
+            set_creeped(m, 0);
+        } else {
+            set_creeped(m, gone);
+        }
+    }
+    set_flag(m, FROZEN, frozen);
     true
 }
 

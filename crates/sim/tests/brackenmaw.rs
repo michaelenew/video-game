@@ -177,6 +177,12 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
     let start = w.monsters[0].unwrap().pos;
     let mut farthest = 0.0f64;
     let mut home = false;
+    // Its first take waits for a witness (`Knob::WitnessRange`): this test is
+    // about the loop, so the take is seen, as by somebody far off the wake
+    // range; what happens when nobody sees it is `tests/take.rs`.
+    w.advance(idle());
+    w.advance(idle());
+    brackenmaw::note_witness(w.monsters[0].as_mut().expect("the hunter"));
     for f in 0..6000 {
         w.advance(idle());
         let m = w.monsters[0].expect("not given up");
@@ -191,7 +197,7 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
             let floor = w
                 .terrain()
                 .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
-            // Its loop is dry ground. Its first take (from frame 0) wades out
+            // Its loop is dry ground. Its first take wades out
             // to the herd, which stands in the shallows, and it wades home
             // from its feed: once it is back up the bank, it keeps to it.
             let looping = brackenmaw::looks(&m).is_none();

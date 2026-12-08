@@ -2,6 +2,16 @@
 
 Newest first. Who, where (tape and frame if there is one), the wish, and the lead's answer: now, later, or no and why.
 
+## 2026-12-08 -- Underfall blind walk 7: the witnessed take (playtests/2026-12-08_underfall_blind_7.md)
+- Reaver, Champion: "see what the brackenmaw was doing after it left view (fled, or dead?)" / "say keep fighting m0 ... nothing told me where it went" -- rig: NOW (a lost target leaves its last bearing, a sound when heard, "it fled" vs "it fell" when seen); creature lead: the wounded Brackenmaw's way home is the thread they asked for -- make it followable (tracks, blood, a sound).
+- Champion: "too automatic ... I would want to control the swings myself" / "take one swing at a time"; Reaver: "pick which of the four Reaver moves attack uses" -- rig: now (`do attack` shorter by default and naming its move; `do <move> <target>`).
+- Champion, Elementalist: "the reply said when my hit landed (a damage number)" / "your attack missed" -- rig: now (fourth walk; the score's landed count is wrong).
+- Elementalist: "keep my aim level when I use look at" (-69) -- rig: now (fourth walk).
+- Champion, Elementalist: "see how much of my dodge was wasted" / "which direction beats a pounce" -- creature lead / feel (pounce vs a side-dodge), and rig: a hit taken names the move.
+- Elementalist: "jump straight to the fight instead of an 800-frame walk" -- Underfall lead.
+- Champion: "a one-line goal, such as kill the brackenmaw or protect the herd" -- no (plan §2d); note "protect the herd": the take made the herd something to protect.
+- Reaver: "the eye picture showed more than a wide, low view" -- rig: later.
+
 ## 2026-12-08 -- Underfall blind walk 6 (playtests/2026-12-08_underfall_blind_6.md)
 - (lead, from the logs) the take's shore is out of sight and earshot from the arrival route at 9-12 s -- Underfall lead.
 - Champion, Dual mage, Blood mage: "quiet the new wakes" / "chase the brackenmaw without being woken by every herd member" -- rig: NOW, first (every intent, not just goto); fourth walk asking.

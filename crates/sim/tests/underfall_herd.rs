@@ -185,10 +185,14 @@ fn the_first_sign_leads_from_the_foot_of_the_way_down_to_the_herd() {
         }
     }
     let first = signs::SIGNS[0];
-    let ledges = underfall::layout::ledges();
-    let foot = ledges.last().expect("a way down");
-    let d = ((first.x / 100 - foot.x).pow(2) + (first.z / 100 - foot.z).pow(2)).isqrt();
-    assert!(d <= 30, "the first print is {d} m from the foot");
+    // The foot of the way down: the third terrace's front, under the print.
+    let third = &underfall::ledge::ROCKS[underfall::ledge::of_ledge(3)];
+    let (_, front) = underfall::ledge::bounds_cm(third, first.x).expect("a way down");
+    let d = (first.z - front) / 100;
+    assert!(
+        (0..=30).contains(&d),
+        "the first print is {d} m from the foot"
+    );
     let (hx, hz) = underfall::HERD_HOME;
     let end = signs::SIGNS[..signs::SIGNS.len() - 4]
         .last()

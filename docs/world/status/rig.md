@@ -1,9 +1,10 @@
 # Rig lead -- status (2026-12-08)
-- Offered at b5b0bbf2 (on 5ab5cb62): play names creature events seen on screen (lunge, kill, herd bolting) as a wake and in every reply; the stalk said from the body. Gate green.
-- Walk 6 (playtests/2026-12-08_underfall_blind_6.md): no seen line was owed -- at f545-734 nobody had the shore on screen or in earshot (finding for Underfall); nobody killed the Brackenmaw, so "what next" is unanswered; two of three were stopped by the tool.
-- Next (rig, first): `new` wakes for every intent (fourth walk asking); approach/auto path down ledges like goto and say why they stall; the 680 m herd reading; `do attack` uses the class's reach and keeps the look on the target.
+- Offered at 391aa820+: the witness slice (06f5086e) merged on 706009e9; seen tests true of the witnessed take (named iff in view, frames read from the world; the unwatched ~90 s cap path is not named). Gate green.
+- Walk 7 (playtests/2026-12-08_underfall_blind_7.md): all three saw the take, none stopped to watch (next commands: attack x3); two took the Brackenmaw to 2091 and 1038 before it left view and was lost; nobody killed it or died. What they wanted: to know where it went.
+- Next (rig): a lost target leaves a thread (bearing, sound, "it fled"/"it fell"); `do attack` shorter and naming its move, `do <move>`; hit lines with damage; the look level after `look at`/attack; the score's landed count; the missing "goes down" line for the elementalist at f834.
 
 ## Needs from other seats
+- Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
 - Creature + Look leads: the Brackenmaw's stalk does not read on screen. Only skull/neck drop (skull 0.3 m vs 1.2 m); shoulders 1.3, plates 1.6, fan 2.1 m stay; it moves ~1.4 m in f17-f544 and holds still ~360 frames. At 95 m a few red pixels; at 15-38 m a low red sprawl, the same silhouette frozen or creeping (quick-eye pictures, not the game renderer; play obs now says what the body does).
 - Engine: is `aim::in_view` blind to land relief? From the Underfall Lip, looking level, the play tool lists the herd 330 m off as in view, but the real picture shows no basin (the Lip's edge hides it below 6.5 deg down).
 - Engine: `V3::flat_len` saturates at ~181 m (16.16 square overflows); the play tool hit it on the Underfall (herd 330 m off read 181). Any sim code measuring past 181 m is wrong. Play now uses its own `flat_gap`.

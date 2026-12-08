@@ -454,3 +454,33 @@ time.
 - Open: the creature health bar is drawn mid-screen through the fighter
   (asked of Look).
 - Seats (3): Look, creatures, Underfall.
+
+## 2026-12-08 19:30
+
+- Merged as one bundle (rig head, on 706009e9): Underfall 455776d — the way
+  down as three rock terraces, no fall within x ±100 worse than 10 hp /
+  9.9 m (`tests/underfall_catch.rs`, every edge, every mover), the last
+  stretch facing the herd at ~65 m; creatures 06f5086e — the rush waits for
+  a witness (70 m, on screen 1.5 s, cap 90 s), the stalk low and in creeps,
+  a gather before the rush, `TakePhase` public; rig — seen tests true of a
+  witnessed kill, the fall test moved off the Underfall. Full suite green on
+  the sim side of the stack; play/eye rerun on the merged line: green.
+- Blind walk 7: all three saw the take for the first time; one watched the
+  stalk 6 s ("It already felt like a hunt"). None stopped to watch — all
+  three attacked. Two took the Brackenmaw to 2091 and 1038 of 7000, lost
+  sight of it and never found it: "fled, or dead?", "nothing told me where
+  it went". Nobody has killed it or died yet.
+- MEASURED BY THE RIG: the true first frame is not complete. The stream
+  runs on render frames (1 place + 48 boxes a frame); from a cold start the
+  basin is a white void and the view matches the final after ~170 render
+  frames (~3 s fast machine, 40+ s lavapipe). Every "true first frame"
+  picture so far was of the finished view. With the engine lead: first view
+  built before frame 1, a stream-idle wait for the shot rig.
+- Open: the gather does not read (the hunter lies in 0.7 m of water) — next
+  creature slice: what the water cannot hide (the fan up like a fin, a
+  wake), and a wounded hunter's way home as a thread to follow. Step cost
+  on the Lip ~20 µs against 17-19 (engine, with the first frame). L8's hop
+  between pillars is gone from the descent.
+- USAGE: the rig's walk session reported the account's seven-day usage at
+  "allowed_warning". Dropping to two seats and no blind walks until the
+  owner says otherwise.
