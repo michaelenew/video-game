@@ -1921,8 +1921,9 @@ fn shot_at(w: &mut World) {
 /// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
 /// place (metres) facing `degrees` round from `+x` toward `+z`, for a picture of
 /// the Brackenmaw where the Lip's edge does not hide it (it works the shore
-/// 60 m in front of the spawn, which the Lip's rim hides). A screenshot hook
-/// only, as `SHOT_AT` is: nothing in the simulation reads it.
+/// 60 m in front of the spawn, which the Lip's rim hides). **A screenshot hook
+/// only**, as `SHOT_AT` is: nothing in the simulation reads it, and it moves
+/// only a Brackenmaw (any other first creature is left where it is).
 fn shot_bracken(w: &mut World) {
     let Some(spec) = platform::env("SHOT_BRACKEN") else {
         return;
@@ -1938,7 +1939,10 @@ fn shot_bracken(w: &mut World) {
     let at = sim::V3::new(fx(x), sim::Fx::from_int(20), fx(z));
     let y = w.terrain().floor_below(at);
     let deg = v.get(2).copied().unwrap_or(0.0);
-    if let Some(m) = w.monsters[0].as_mut() {
+    if let Some(m) = w.monsters[0]
+        .as_mut()
+        .filter(|m| m.species == sim::species::SpeciesId::BRACKENMAW)
+    {
         m.pos = sim::V3::new(fx(x), y, fx(z));
         m.yaw = fx(deg / 360.0);
         m.brain.seen = m.pos;

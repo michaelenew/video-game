@@ -342,7 +342,11 @@ pub fn paint_parts(
             *visible = hidden();
             continue;
         };
-        if *seen == Visibility::Hidden || !whole || crate::grown::covers(beast.sp(), of.0) {
+        if *seen == Visibility::Hidden
+            || !whole
+            || crate::grown::covers(beast.sp(), of.0)
+            || crate::brackenmaw::covers(limb.0, beast.species)
+        {
             *visible = hidden();
             continue;
         }
@@ -500,7 +504,8 @@ pub fn place(
             continue;
         }
         // **Drawn as the grown body** (`grown`): the part is the body there.
-        if crate::grown::covers(beast.sp(), index) {
+        if crate::grown::covers(beast.sp(), index) || crate::brackenmaw::covers(slot, beast.species)
+        {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -572,7 +577,7 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        if crate::grown::grows(beast.species) || crate::brackenmaw::covers(beast.species) {
+        if crate::grown::grows(beast.species) || crate::brackenmaw::covers(slot, beast.species) {
             *visible = Visibility::Hidden;
             continue;
         }

@@ -20,19 +20,38 @@ pub const MOTTLE: Rgb = [0.11, 0.18, 0.125];
 pub const BONE: Rgb = [0.60, 0.56, 0.46];
 pub const FAN: Rgb = [0.70, 0.66, 0.55];
 
+/// The withered left foreleg: dry, grey-brown, paler than the hide.
+pub const WITHERED: Rgb = [0.34, 0.31, 0.27];
+/// The far shape's head's end.
+pub const FAR_BILL: Rgb = [0.12, 0.14, 0.18];
+/// **The weak points** (the throat and the belly), the colour the box beast
+/// paints them (`game::species::ridgeback`'s weak paint): warm and red against a
+/// blue-black hide, so that they say what they are from across the arena.
+pub const WEAK: Rgb = [0.86, 0.32, 0.22];
+/// The soft places that are not weak points (the left flank, the tail root):
+/// a muted warm, a step toward the weak colour.
+pub const SOFT: Rgb = [0.40, 0.20, 0.17];
+
 /// A part's colour.
 pub fn part_rgb(index: usize) -> Rgb {
     match index {
         p::SKULL => [0.14, 0.165, 0.215],
-        p::THROAT | p::BELLY | p::FLANK | p::TAIL_ROOT => [0.17, 0.16, 0.17],
+        p::THROAT | p::BELLY => WEAK,
+        p::FLANK | p::TAIL_ROOT => SOFT,
         p::PLATE_NECK | p::PLATE_MIDDLE | p::PLATE_TAIL => BONE,
         p::FAN => FAN,
         p::TAIL_KNOB => [0.55, 0.52, 0.43],
         // The withered leg: dry, grey-brown, paler than the hide so it reads.
-        p::FORELEG_L | p::FOREFOOT_L => [0.34, 0.31, 0.27],
+        p::FORELEG_L | p::FOREFOOT_L => WITHERED,
         p::FOREFOOT_R => [0.09, 0.105, 0.14],
         _ => HIDE,
     }
+}
+
+/// Is this part the flesh the weak points and soft places are, painted
+/// plain (no mottle over them: they have to read)?
+pub fn is_flesh(index: usize) -> bool {
+    matches!(index, p::THROAT | p::BELLY | p::FLANK | p::TAIL_ROOT)
 }
 
 /// The hide at a point: `up` is 0 facing down, 1 facing up; `mottle` is the

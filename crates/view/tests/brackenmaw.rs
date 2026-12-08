@@ -127,3 +127,29 @@ fn posing_the_hunter_never_touches_the_heap() {
     assert!(sum.is_finite());
     assert_eq!(after - before, 0, "posing the hunter went to the heap");
 }
+
+/// **The words the drawing reads the take by** (`cue` matches
+/// `species::brackenmaw::looks`): drive every phase of the take and check
+/// each string `cue` listens for is one the simulation really says, and means
+/// what the drawing takes it to. Fails if the sim rewords one.
+#[test]
+fn the_words_the_cue_reads_are_the_words_the_sim_says() {
+    let said = |phase: i32, frozen: bool| {
+        let mut m = monster();
+        m.own[3] = phase | if frozen { 1 << 11 } else { 0 };
+        (sim::species::brackenmaw::looks(&m), bm::cue(&m))
+    };
+    // 1 stalk, 2 rush, 5 feed, 6 bluff: the take's own numbers.
+    assert_eq!(said(1, true).0, Some("frozen flat"));
+    assert!(said(1, true).1.flat, "frozen is flat to the ground");
+    assert_eq!(said(2, false).0, Some("rushing"));
+    assert!(said(2, false).1.loud, "the rush is loud");
+    assert_eq!(said(5, false).0, Some("feeding"));
+    assert!(said(5, false).1.flat, "feeding is flat");
+    assert_eq!(said(6, false).0, Some("head up, facing you"));
+    assert!(said(6, false).1.loud, "the bluff is loud");
+    // And creeping is none of them.
+    assert_eq!(said(1, false).0, Some("stalking low"));
+    let creep = said(1, false).1;
+    assert!(!creep.flat && !creep.loud);
+}

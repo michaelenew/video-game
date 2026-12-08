@@ -54,9 +54,19 @@ pub fn draws() -> bool {
     !grown::off() && !crate::platform::flag("--box-brackenmaw")
 }
 
-/// Is this species' body this module's?
-pub fn covers(id: SpeciesId) -> bool {
-    id == SpeciesId::BRACKENMAW && draws()
+/// Set by `setup` once the pool exists (it can return early, and then
+/// nothing is drawn here and the boxes must be).
+static POOL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// **Is this body drawn by this module** rather than as boxes? Only when its
+/// pool really exists and the body is a world monster's -- a pool slot below
+/// [`MAX_MONSTERS`], not the apparition or a sighted record, which this
+/// module does not draw.
+pub fn covers(slot: usize, id: SpeciesId) -> bool {
+    POOL.load(std::sync::atomic::Ordering::Relaxed)
+        && slot < MAX_MONSTERS
+        && id == SpeciesId::BRACKENMAW
+        && draws()
 }
 
 // ---------------------------------------------------------------------------
@@ -369,6 +379,10 @@ fn colours(g: &grown::Grown) -> Vec<[f32; 4]> {
                 let rgb = if bone {
                     let base = paint::part_rgb(part);
                     [base[0] * s[3], base[1] * s[3], base[2] * s[3]]
+                } else if paint::is_flesh(part) {
+                    let base = paint::part_rgb(part);
+                    let k = 0.9 + 0.2 * s[0];
+                    [base[0] * k, base[1] * k, base[2] * k]
                 } else {
                     paint::shaded(paint::part_rgb(part), s[0], s[3])
                 };
@@ -496,6 +510,7 @@ pub fn setup(
                 .id()
         })
         .collect();
+    POOL.store(true, std::sync::atomic::Ordering::Relaxed);
     commands.insert_resource(Bracken {
         slots,
         far_entities,
@@ -693,7 +708,7 @@ fn far_shape(pose: view::brackenmaw::Far) -> Mesh {
     // two hind.
     let legs: [(f32, f32, f32, [f32; 3], f32); 4] = [
         (1.0, 0.3, 1.0, hide, lift[0]),
-        (1.0, -0.3, 0.45, [0.34, 0.31, 0.27], lift[1]),
+        (1.0, -0.3, 0.45, paint::WITHERED, lift[1]),
         (-0.9, 0.3, 1.0, hide, lift[2]),
         (-0.9, -0.3, 1.0, hide, lift[3]),
     ];
@@ -753,7 +768,7 @@ fn far_shape(pose: view::brackenmaw::Far) -> Mesh {
             ring(v(1.2 + reach + 0.7, hh - 0.1, 0.0), 0.06),
         ],
         5,
-        [0.12, 0.14, 0.18],
+        paint::FAR_BILL,
     );
     // The plates (pale, three along the back) and the fan.
     let bone = look::brackenmaw::BONE;
