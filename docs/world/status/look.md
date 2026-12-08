@@ -36,9 +36,22 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the 14 m wake range means the stalk cannot be watched at fight range;
     - there is no public take phase.
 - **Accepted into the gate (4cf06351): the Brackenmaw's read and the herd's defences.**
-- **Now (one worker):**
-  - the creature's health bar, drawn across the middle of the screen through the fighter (fix it if it is new on the Underfall, propose a place if it has always been there);
-  - then the take's signs: the dry bank and the carcass.
+- **Done (merged, not yet offered): the health bar and the take's signs** (look/bar-and-signs, 5d694da7).
+  - **The health bar.** The creature's bar is not new and not the Underfall's own. QuarryRow is a root child of the HUD column with SpaceBetween, so it lands two thirds down the screen, across the fighter, in every creature fight since at least 413f68a7. The rival's bar was moved into `head` that day; the creature's was missed. Proposal: top right, opposite the fighter's bar (signs-reel/bar_mock_top_right_*.png). Not changed.
+  - **The signs** (`forms::trail`, one mesh built at load): a continuous worn band, clawed prints with heave, a drag furrow (drawn only), curled feathers; the old kill's boxes drawn as vertebrae and ribs (`bone_of`, every carcass box tested); the fresh kill drawn afloat (feet 0.1 m under the surface; the sim has it on the bed, and no aim, sight or hit reads a dead body). The Land is built once at load (OnceLock), so no frame of a take allocates. The colours are in look::Palette. Cost +0.9 ms, inside the spread.
+  - Left:
+    - nothing of the take reads from the true spawn (about 100 m, under the rim);
+    - the bank's shade greys every warm colour;
+    - the ink pass outlines the worn band's margin;
+    - the feathers close up are white shards;
+    - the fresh kill is a speck at 30 m;
+    - the dead pose pops in one frame.
+  - Sim notes:
+    - the signs table ends in water (TO and PATCH are 0.85 m under);
+    - there is no drag data;
+    - the kill lies on the bed;
+    - there is no death clip;
+    - there is no `Terrain::water_at`.
 - **Queued, offer after 1-3:**
   - light and paint the way down from below, once the Underfall lead's rock (forms/ledge.rs, 1cf1ab86 on claude/world-underfall) is on the line; don't touch ledge.rs before then;
   - the follow-ups: the charge's neck snap, the closing pose snap, and the jab against drinking seen from the front.
