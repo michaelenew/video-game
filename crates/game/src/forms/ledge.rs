@@ -74,7 +74,14 @@ pub fn rock(k: usize, centre: Vec3, p: &Palette) -> Mesh {
     let r = &ROCKS[k];
     let seed = 0x1ed6_e000u32 ^ (k as u32).wrapping_mul(0x9e37_79b1);
     let (top, bottom) = (r.top as f32, r.bottom as f32);
-    let depth = top - bottom;
+    // A terrace's face is seen down to the next tier, nine metres, and no
+    // further: under that it is buried in the tier below (and the Lip's
+    // first frame waits on this mesh, so it is built no larger than it shows).
+    let depth = if r.under.is_empty() {
+        top - bottom
+    } else {
+        (top - bottom).min(12.0)
+    };
     let (west, east) = ledge::x_range(r);
     let (west, east) = (west as f32, east as f32);
     let (turf, stone, soil) = (p.lip_turf(), p.lip_rock(), p.lip_soil());

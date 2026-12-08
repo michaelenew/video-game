@@ -143,32 +143,49 @@ fn a_fighter_starts_on_the_lip_and_walks_it() {
 // The play check: every mover walks it
 // ---------------------------------------------------------------------------
 
-/// **A stretch of a rock's top, as a box to run on and land on**
-/// (`sim::underfall::ledge::core`): the pilot below is a box-to-box harness,
-/// and the way down is outlines, so each step is made between the stretches
-/// of the two rocks where the way crosses (`x0` to `x1`, metres), the most of
-/// each that is rock the whole way across. The real edge is further out than
-/// the box's, so the harness takes off early and lands short: it asks more
-/// of the way than a person does.
-fn stretch(rock: usize, x0: f64, x1: f64) -> Solid {
-    ledge::core(
-        &ledge::ROCKS[rock],
-        (x0 * 100.0) as i32,
-        (x1 * 100.0) as i32,
-    )
-    .unwrap_or_else(|| panic!("{}: no stretch at x {x0}..{x1}", ledge::ROCKS[rock].name))
+/// The front of a rock of the way down at `x` metres, in metres.
+fn front(rock: usize, x: i32) -> i32 {
+    ledge::bounds_cm(&ledge::ROCKS[rock], x * 100 + 37)
+        .unwrap_or_else(|| panic!("{}: nothing at x {x}", ledge::ROCKS[rock].name))
+        .1
+        / 100
 }
 
-/// **The way down's steps**, each as the stretches of the two rocks the way
-/// crosses between (the landing's, the three pillars'), by index into
-/// `ledge::ROCKS`: where the gap is four metres.
-fn crossings() -> [(Solid, Solid); 3] {
+/// **The way down's route**: where a body walking straight down it is, tier
+/// by tier. Off the spur at `x` -21 the way bends a few metres west as it
+/// goes, which is where the herd and the hunter's loop are both on the
+/// screen (`the_descent_faces_the_shore`): `(x, z, y)` of the middle of each
+/// tier's stretch, the plain's at the end, in metres.
+fn route() -> Vec<(i32, i32, f32)> {
     let at = ledge::of_ledge;
-    [
-        (stretch(at(0), 9.5, 10.5), stretch(at(1), 10.0, 12.0)),
-        (stretch(at(1), 12.5, 14.5), stretch(at(2), 15.5, 16.5)),
-        (stretch(at(2), 31.5, 33.0), stretch(at(3), 33.0, 35.0)),
+    // The landing: well inside its front; each terrace: three metres past
+    // the front of the one above it; the plain: six past the last.
+    let (a, b, c, d) = (-24, -26, -28, -28);
+    vec![
+        (a, front(at(0), a) - 3, 36.0),
+        (b, front(at(0), b) + 3, 27.0),
+        (c, front(at(1), c) + 3, 18.0),
+        (d, front(at(2), d) + 3, 9.0),
+        (d, front(at(3), d) + 6, 0.9),
     ]
+}
+
+/// **Where a body stands at the front of each tier**, a metre in from the
+/// edge, on the route's line: `(x, z, y)` in metres, the landing's and each
+/// terrace's. From here the plain, and the herd on it, is seen over the edge;
+/// from further back on a tier the tier's own lip is in the way.
+fn edges() -> Vec<(i32, i32, f32)> {
+    let at = ledge::of_ledge;
+    let xs = [-24, -26, -28, -28];
+    (0..4)
+        .map(|k| {
+            (
+                xs[k],
+                front(at(k), xs[k]) - 1,
+                ledge::ROCKS[at(k)].top as f32,
+            )
+        })
+        .collect()
 }
 
 /// The Lip's top, as a box to leave from.
@@ -176,27 +193,10 @@ fn lip() -> Solid {
     layout::boxm([-130, LIP_Y - 5, -70], [130, LIP_Y, FACE], Material::Grass)
 }
 
-/// A small stand on the ground at `(x, z)` metres.
-fn on_the_plain(x: i32, z: i32) -> Solid {
-    // A stand 8 m across: a mover that lands short of the middle is on it.
-    let a = sim::atlas::underfall();
-    let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
-    let ground = a.relief_at(fx, fz);
-    Solid {
-        min: V3::new(
-            fx.sub(Fx::from_int(4)),
-            ground.sub(Fx::ONE),
-            fz.sub(Fx::from_int(4)),
-        ),
-        max: V3::new(fx.add(Fx::from_int(4)), ground, fz.add(Fx::from_int(4))),
-        material: Material::Grass,
-        shape: sim::arena::Shape::Box,
-    }
-}
-
-/// **The way down, for one class**: off the Lip's rail onto the landing,
-/// down every ledge (a miss names the step), and across the plain to the
-/// lake's near shore.
+/// **The way down, for one class**: walked. Off the Lip's spur onto the
+/// landing, off the landing's front onto the first terrace, and so on down
+/// the three of them (each leg names its tier, and what height the body
+/// came to rest at), and across the plain to the lake's near shore.
 fn down(class: Class) -> Result<World, String> {
     let mut w = World::arrive(
         [class, class],
@@ -205,26 +205,27 @@ fn down(class: Class) -> Result<World, String> {
         None,
         1,
     );
-    let cross = crossings();
-    let last = ledge::of_ledge(3);
-    // The Lip to the landing; the landing, pillar to pillar; the last
-    // pillar to the plain, east of it and its apron.
-    let mut route = vec![(
-        "the Lip to the landing".to_string(),
-        lip(),
-        stretch(ledge::of_ledge(0), -20.0, -12.0),
-    )];
-    for (k, (a, b)) in cross.iter().enumerate() {
-        route.push((format!("ledge {k} to {}", k + 1), *a, *b));
-    }
-    route.push((
-        "the last ledge to the plain".to_string(),
-        stretch(last, 36.5, 38.5),
-        on_the_plain(51, 49),
-    ));
-    for (k, (name, from, to)) in route.iter().enumerate() {
-        let (a, b) = (pilot::local(&w, *from), pilot::local(&w, *to));
-        pilot::jump(&mut w, a, b).map_err(|e| format!("step {k} ({name}): {e}"))?;
+    let full = w.players[0].health;
+    for (k, &(x, z, y)) in route().iter().enumerate() {
+        walk(&mut w, (x * 100, z * 100), false, 600);
+        // A moment to settle, if it was a fall.
+        for _ in 0..70 {
+            w.advance([Input::new(0), Input::new(0)]);
+        }
+        let p = &w.players[0];
+        let at = (p.pos.x.to_f32_for_render(), p.pos.y.to_f32_for_render());
+        if (at.1 - y).abs() > 0.3 {
+            return Err(format!(
+                "leg {k} (to {x}, {z}): at height {:.1}, not {y}",
+                at.1
+            ));
+        }
+        if p.health < full {
+            return Err(format!(
+                "leg {k} (to {x}, {z}): hurt, {} of {full}",
+                p.health
+            ));
+        }
     }
     // The plain, to the bank behind the cover: 90 m out, 35 m short of the
     // herd's home.
@@ -408,67 +409,56 @@ fn the_face_is_not_climbed_anywhere_else() {
     }
 }
 
-/// **The spur does not climb**: from every ledge, and from the apron under
-/// it, no mover jumps (or catches and climbs) to the ledge above -- the
-/// reverse of every step down. The way back up is
-/// the chimney, and only the chimney.
+/// **The foot of a wall of the way down, and the top of it**: two stands
+/// for the pilot, at `x0` to `x1`, one on `lower` just out from the front of
+/// `above` and one on `above` just in from it.
+fn wall(above: usize, lower: usize, x0: i32, x1: i32) -> (Solid, Solid) {
+    let f = (x0..=x1).map(|x| front(above, x)).min().unwrap();
+    let (ta, tl) = (ledge::ROCKS[above].top, ledge::ROCKS[lower].top);
+    (
+        layout::boxm([x0, tl - 1, f + 1], [x1, tl, f + 4], Material::Rock),
+        layout::boxm([x0, ta - 1, f - 4], [x1, ta, f - 1], Material::Rock),
+    )
+}
+
+/// **The way down does not climb**: from the foot of each wall, no mover
+/// jumps (or catches and climbs) the nine metres to the tier above -- the
+/// reverse of every step down. The way back up is the chimney, and only the
+/// chimney.
 #[test]
 fn the_spur_is_not_climbed() {
-    let cross = crossings();
-    // Where each gap's apron is (the middle of the gap, `gap_between`).
-    let gaps = [11.0, 17.0, 33.0];
+    let at = ledge::of_ledge;
+    // Where each wall is flat enough for a stand: the landing's front at
+    // `x` -22..-14, and the terraces' fronts at a few places.
+    let walls = [
+        (at(0), at(1), -22, -14),
+        (at(1), at(2), -4, 4),
+        (at(2), at(3), -10, -2),
+        (at(1), at(2), 60, 66),
+        (at(2), at(3), 40, 46),
+    ];
     let mut climbed = Vec::new();
     for class in sim::class::MOVERS {
-        for (k, (above, lower)) in cross.iter().enumerate() {
-            let apron = stretch(ledge::of_apron(k), gaps[k] - 1.0, gaps[k] + 1.0);
-            for (what, from) in [("ledge", *lower), ("apron", apron)] {
-                let mut w = World::arrive(
-                    [class, class],
-                    valley::Journey::default(),
-                    ArenaId::UNDERFALL,
-                    None,
-                    1,
-                );
-                if pilot::jump(&mut w, from, *above).is_ok() {
-                    climbed.push(format!("{}: {what} {} up to {k}", class.name(), k + 1));
-                }
+        for &(above, lower, x0, x1) in walls.iter() {
+            let (foot, top) = wall(above, lower, x0, x1);
+            let mut w = World::arrive(
+                [class, class],
+                valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                1,
+            );
+            if pilot::jump(&mut w, foot, top).is_ok() {
+                climbed.push(format!(
+                    "{}: up from {} to {} at x {x0}",
+                    class.name(),
+                    ledge::ROCKS[lower].name,
+                    ledge::ROCKS[above].name
+                ));
             }
         }
     }
     assert!(climbed.is_empty(), "{}", climbed.join("\n"));
-}
-
-/// The middle of the 4 m gap between a ledge and the next, in metres: along
-/// the straight, or across a turn (wherever the two are further apart).
-fn gap_between(a: &layout::Ledge, b: &layout::Ledge) -> (i32, i32) {
-    let into = |v: i32, c: i32, wide: i32| v.clamp(c - wide / 2 + 1, c + wide / 2 - 1);
-    let apart_z = (b.z - a.z).abs() - (a.deep + b.deep) / 2;
-    let apart_x = (b.x - a.x).abs() - (a.wide + b.wide) / 2;
-    if apart_z >= apart_x {
-        let near = if b.z > a.z {
-            a.z + a.deep / 2
-        } else {
-            a.z - a.deep / 2
-        };
-        let far = if b.z > a.z {
-            b.z - b.deep / 2
-        } else {
-            b.z + b.deep / 2
-        };
-        (into(b.x, a.x, a.wide), (near + far) / 2)
-    } else {
-        let near = if b.x > a.x {
-            a.x + a.wide / 2
-        } else {
-            a.x - a.wide / 2
-        };
-        let far = if b.x > a.x {
-            b.x - b.wide / 2
-        } else {
-            b.x + b.wide / 2
-        };
-        ((near + far) / 2, into(b.z, a.z, a.deep))
-    }
 }
 
 /// Stand fighter one at `(x, y, z)` metres and let them fall for four
@@ -489,11 +479,11 @@ fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
 }
 
 /// **Falls cost what the comments say**: the nine metres off the rail onto
-/// the landing are free; a missed step onto an apron is 10 m (25 of 1000).
+/// the landing are free, and so is each step off a tier's front onto the
+/// next -- nine metres, landed on rock (`tests/underfall_catch.rs` asks it of
+/// every edge there is).
 #[test]
 fn falls_cost_what_the_comments_say() {
-    let ledges = layout::ledges();
-    let aprons = layout::aprons(&ledges);
     // Walked off the rail, as a person does.
     let mut w = on_underfall();
     let p = &mut w.players[0];
@@ -513,22 +503,17 @@ fn falls_cost_what_the_comments_say() {
         "the landing: {at:?}"
     );
     assert_eq!(cost, 0, "the nine metres off the rail cost nothing: {cost}");
-    for (i, apron) in aprons.iter().enumerate() {
-        let (a, b) = (ledges[i], ledges[i + 1]);
-        // Into the gap after a (the middle of the 4 m between the two, along
-        // the straight or across the turn), onto the apron.
-        let (gx, gz) = gap_between(&a, &b);
-        let (cost, at) = dropped_from(gx, a.y, gz);
+    // Off each tier's front, from a metre past it (a step, not a walk).
+    let at = ledge::of_ledge;
+    for k in 0..3 {
+        let x = -8;
+        let y = ledge::ROCKS[at(k)].top;
+        let (cost, to) = dropped_from(x, y, front(at(k), x) + 2);
         assert!(
-            // On its apron, or on the one above it that reaches under it (the
-            // hairpin's two legs overlap) -- never lower.
-            at.y.to_f32_for_render() > apron.max.y.to_f32_for_render() - 0.2
-                && at.y.to_f32_for_render() < a.y as f32,
-            "step {i}: not on its apron: {at:?}"
+            (to.y.to_f32_for_render() - (y - 9) as f32).abs() < 0.1,
+            "step {k}: not on the next tier: {to:?}"
         );
-        let drop = a.y - (b.y - 1);
-        let most = 25 * (drop - 9);
-        assert!(cost <= most, "step {i}: a {drop} m miss cost {cost}");
+        assert_eq!(cost, 0, "step {k}: nine metres cost {cost}");
     }
 }
 
@@ -563,19 +548,10 @@ fn chest(y: Fx) -> Fx {
     y.add(Fx::ratio(125, 100))
 }
 
-/// Whether a ledge is on the way back: 12 m or more nearer the face than the
-/// furthest the way has been before it, so it looks at the Lip, and the ledges
-/// before it stand between it and the herd.
-fn on_the_way_back(l: &[layout::Ledge], i: usize) -> bool {
-    let before = l[..i].iter().map(|l| l.z).max().unwrap_or(0);
-    i > 0 && l[i].z + 12 <= before
-}
-
-/// **Every ledge shows the next question** (Q1/Q2): from the spawn and from
-/// the front edge of each ledge, standing, a straight line to the herd's
+/// **Every tier shows the next question** (Q1/Q2): from the spawn and from
+/// the front edge of each tier, standing, a straight line to the herd's
 /// middle at a wader's chest is clear -- the herd is in sight the whole way
-/// down, animals at 80-100 m -- except on the way back, where
-/// the way turns to face the Lip and the ledges it came down stand in front.
+/// down, animals at 60-100 m.
 #[test]
 fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
     let w = on_underfall();
@@ -586,33 +562,17 @@ fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
         clear_between(&w, V3::new(spawn.x, chest(spawn.y), spawn.z), herd),
         "the herd is not in sight of the spawn"
     );
-    let l = layout::ledges();
     let mut out = Vec::new();
-    for (i, ledge) in l.iter().enumerate() {
-        let from = at_m(
-            ledge.x,
-            chest(Fx::from_int(ledge.y)),
-            ledge.z + ledge.deep / 2 - 1,
-        );
+    for (k, &(x, z, y)) in edges().iter().enumerate() {
+        let from = at_m(x, chest(Fx::ratio((y * 100.0) as i32, 100)), z);
         let seen = clear_between(&w, from, herd);
-        let d = (((ledge.x - hx).pow(2) + (ledge.z - hz).pow(2)) as f64).sqrt();
-        let back = on_the_way_back(&l, i);
+        let d = (((x - hx).pow(2) + (z - hz).pow(2)) as f64).sqrt();
         eprintln!(
-            "ledge {i:2}: y {:3}, herd {d:5.0} m off, {}",
-            ledge.y,
-            if seen {
-                "in sight"
-            } else if back {
-                "behind (on the way back)"
-            } else {
-                "HIDDEN"
-            }
+            "tier {k}: y {y:4.1}, herd {d:5.0} m off, {}",
+            if seen { "in sight" } else { "HIDDEN" }
         );
-        if !seen && !back {
-            out.push(format!(
-                "ledge {i} at ({}, {}, {})",
-                ledge.x, ledge.y, ledge.z
-            ));
+        if !seen {
+            out.push(format!("({x}, {z}) at {y}"));
         }
     }
     assert!(
@@ -622,52 +582,130 @@ fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
     );
 }
 
-/// **The way folds back in sight of the Lip** (Q6): leg B runs back toward
-/// the face, and from every ledge on it the Lip's rim directly above is in
-/// sight (a straight line to the head of a fighter standing at the rim there).
+/// **The descent faces the shore** (the rig, 2026-12-08: at the first take's
+/// frame every mover on the route was on the 17 m ledge facing away from the
+/// water): walking the last of the third terrace and on across the plain the
+/// way the route goes, looking where it walks, the herd's home and the
+/// west end of the hunter's loop along the fern edge are on the screen (the
+/// 40-degree cone, `aim::in_view_from`, from the fighter's eye, with a clear
+/// line to them), and so is the den; the herd is within 70 m of the end of
+/// the third terrace; and the way's heading is never more than 35 degrees off
+/// the herd's. The stretch is printed.
 #[test]
-fn the_way_folds_back_in_sight_of_the_lip() {
-    let l = layout::ledges();
+fn the_descent_faces_the_shore() {
     let w = on_underfall();
-    let mut folded = 0;
-    for (i, ledge) in l.iter().enumerate() {
-        if !on_the_way_back(&l, i) {
-            continue;
-        }
-        folded += 1;
-        let from = at_m(ledge.x, chest(Fx::from_int(ledge.y)), ledge.z - 1);
-        // A head at the very edge: a person leaning over it to look down.
-        let rim = V3::new(
-            Fx::from_int(ledge.x),
-            Fx::from_int(LIP_Y).add(Fx::ratio(17, 10)),
-            Fx::from_int(FACE).add(Fx::ratio(1, 4)),
-        );
-        assert!(
-            clear_between(&w, from, rim),
-            "ledge {i} (z {}) cannot see the rim above it",
-            ledge.z
-        );
+    let ground = w.terrain();
+    let stones = sim::stones::gather(&w.players);
+    let players = w.players;
+    let effects = w.effects;
+    let scene = sim::aim::Scene {
+        stones: &stones,
+        players: &players,
+        effects: &effects,
+        quarry: &w.monsters,
+        critters: &sim::critter::Critters::NONE,
+        arena: &ground,
+    };
+    let (hx, hz) = sim::underfall::HERD_HOME;
+    let (dx, dz) = sim::underfall::DEN;
+    let lp = sim::underfall::LOOP;
+    // The herd at a wader's chest, the loop's west end and the den on the
+    // bank at a fighter's.
+    let herd = at_m(hx, chest(Fx::ratio(-70, 100)), hz);
+    let stalk = at_m(hx + lp[0].0, chest(Fx::ratio(110, 100)), hz + lp[0].1);
+    let den = at_m(hx + dx, chest(Fx::ratio(110, 100)), hz + dz);
+    let cone = Fx::ratio(1, 9);
+    let r = route();
+    let x = r[2].0;
+    let third = ledge::of_ledge(3);
+    // The stretch: the last five metres of the third terrace -- from further
+    // back its own lip hides the water: the herd comes into view five
+    // metres from the edge, the loop and the den, nearer and lower, two --
+    // and the plain on to the cover.
+    let f3 = front(third, x);
+    let mut stretch: Vec<(i32, f32, bool)> = Vec::new();
+    for z in (f3 - 5)..=(f3 - 1) {
+        stretch.push((z, 9.0, true));
     }
-    assert!(folded >= 1, "the way folds back for {folded} ledges");
-    // It ends on the fold: the last ledge is the one that comes back, and
-    // the plain it steps down to runs on out to the herd.
+    for z in (f3 + 2)..=(f3 + 14) {
+        stretch.push((z, 0.9, false));
+    }
+    let mut within_70 = 0;
+    for &(z, y, third) in &stretch {
+        let yfloor = if y > 5.0 {
+            Fx::ratio((y * 100.0) as i32, 100)
+        } else {
+            ground.floor_below(at_m(x, Fx::from_int(500), z))
+        };
+        let pos = V3::new(Fx::from_int(x), yfloor, Fx::from_int(z));
+        // Walking on, down the way: on the terrace, the next point of the
+        // route; on the plain, straight at the herd.
+        let bearing = sim::math::atan2_turns(Fx::from_int(hz - z), Fx::from_int(hx - x));
+        let yaw = if y > 5.0 {
+            sim::math::atan2_turns(Fx::from_int(8), Fx::from_int(-1))
+        } else {
+            bearing
+        };
+        let off = sim::math::wrap_turns(bearing.sub(yaw)).abs();
+        assert!(
+            off.raw() <= Fx::ratio(35, 360).raw(),
+            "at ({x}, {z}) the way is {:.0} degrees off the herd",
+            off.to_f32_for_render() * 360.0
+        );
+        // On the terrace, what is nearer and lower is hidden by its lip until
+        // the last two metres.
+        let near = y < 5.0 || z >= f3 - 2;
+        for (what, at) in [
+            ("the herd", herd),
+            ("the hunter's loop", stalk),
+            ("the den", den),
+        ] {
+            if (!near && what != "the herd") || (what == "the den" && y < 5.0) {
+                // (Walking straight at the herd across the plain, the den is
+                // off to the side: it was on the screen from the terrace.)
+                continue;
+            }
+            assert!(
+                sim::aim::in_view_from(pos, Fx::ZERO, yaw, at, cone, &scene),
+                "at ({x}, {z}, {y}) looking along the way, {what} is not in view"
+            );
+        }
+        let d = (((x - hx).pow(2) + (z - hz).pow(2)) as f64).sqrt();
+        if third && d <= 70.0 {
+            within_70 += 1;
+        }
+    }
+    let (first, last) = (stretch.first().unwrap(), stretch.last().unwrap());
+    eprintln!(
+        "the stretch: from ({x}, {}) at y {} to ({x}, {}) at y {} (the third terrace's last five metres, then the plain), facing {:.0} degrees (from +x toward +z); {within_70} of {} steps of the third terrace within 70 m of the herd",
+        first.0,
+        first.1,
+        last.0,
+        last.1,
+        sim::math::atan2_turns(Fx::from_int(8), Fx::from_int(-1)).to_f32_for_render() * 360.0,
+        stretch.iter().filter(|s| s.2).count(),
+    );
     assert!(
-        on_the_way_back(&l, l.len() - 1),
-        "the last ledge is the fold"
+        within_70 >= 3,
+        "the herd is within 70 m of the end of the third terrace"
     );
 }
 
 /// **The first sign stands at the foot**: the carcass is on the plain beside
-/// the foot of the way down, a few metres from where the prints start.
+/// the foot of the way down -- just out from the third terrace's front -- a
+/// few metres from where the prints start.
 #[test]
 fn the_first_sign_stands_at_the_foot() {
     let land = layout::land();
     let ribs = layout::carcass(&land);
     assert!(ribs.len() >= 6);
-    let foot = *layout::ledges().last().unwrap();
     let first = sim::underfall::signs::SIGNS[0];
     let (cx, cz) = (ribs[0].min.x.to_int(), ribs[0].min.z.to_int());
-    assert!((cx - foot.x).abs() < 20 && (cz - foot.z).abs() < 30);
+    let foot = front(ledge::of_ledge(3), cx);
+    assert!(
+        cz > foot + 2 && cz < foot + 14,
+        "the carcass at z {cz}, the terrace's front at {foot}"
+    );
     assert!((first.x / 100 - cx).abs() < 20 && (first.z / 100 - cz).abs() < 20);
 }
 
@@ -717,65 +755,59 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
 }
 
 /// **The drop table**: every drop a player might take by intent, from the
-/// Lip's face to the plain, and what each costs. A deliberate drop is
-/// nothing at 9 m and at most 25 of 1000 where a step is a metre over it; a miss onto an apron is `falls_cost_what_the_comments_say`.
+/// Lip's face to the plain, and what each costs: nine metres, nothing, down
+/// the whole way (the plain is eight under the third terrace).
 #[test]
 fn the_drop_table() {
-    let ledges = layout::ledges();
+    let at = ledge::of_ledge;
     let mut rows = Vec::new();
     rows.push((
         "Lip to the landing".to_string(),
         9,
         dropped_from(-16, LIP_Y, FACE + 4).0,
     ));
-    for i in 1..ledges.len() {
-        let (a, b) = (ledges[i - 1], ledges[i]);
-        let h = a.y - b.y;
+    for k in 0..3 {
+        let x = -8;
+        let y = ledge::ROCKS[at(k)].top;
         rows.push((
-            format!("ledge {} to {}", i - 1, i),
-            h,
-            dropped_from(b.x, a.y, b.z).0,
+            format!("tier {k} to {}", k + 1),
+            9,
+            dropped_from(x, y, front(at(k), x) + 2).0,
         ));
     }
-    let last = *ledges.last().unwrap();
-    // Off its east end (its south is the hairpin's column).
-    let (ex, ez) = (last.x + last.wide / 2 + 12, last.z);
-    let plain = atlas::underfall().relief_at(Fx::from_int(ex), Fx::from_int(ez));
+    let x = -8;
+    let plain = atlas::underfall().relief_at(Fx::from_int(x), Fx::from_int(front(at(3), x) + 3));
     rows.push((
-        "last ledge to the plain".to_string(),
-        last.y - plain.to_int(),
-        dropped_from(ex, last.y, ez).0,
+        "the third terrace to the plain".to_string(),
+        9 - plain.to_int(),
+        dropped_from(x, 9, front(at(3), x) + 2).0,
     ));
     for (name, h, cost) in &rows {
-        eprintln!("drop {name:26} {h:3} m  costs {cost:3} of 1000");
-        assert!(*cost <= 25 * (h - 9).max(0) + 1, "{name}: {cost}");
-        assert!(*cost <= 25, "{name}: a deliberate drop costs {cost}");
+        eprintln!("drop {name:30} {h:3} m  costs {cost:3} of 1000");
+        assert_eq!(*cost, 0, "{name}: a deliberate drop costs {cost}");
     }
 }
 
 /// **The start is dense** (the owner, 2026-12-08): from the spawn, the herd
 /// is watchable from cover within 30 seconds of walking, for the slowest
-/// mover. The route is the way down's own (the landing's east end, the centre
-/// of each ledge), timed at the class's run speed with a second and a half
-/// for the fall off the rail; the plain, which has no hops in it, is walked
-/// for real from the foot to the bank behind the cover.
+/// mover. The route is the way down's own ([`route`]), timed at the class's
+/// run speed with a second and a half for the falls; the plain is walked for
+/// real from the foot to the bank behind the cover.
 #[test]
 fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
-    let ledges = layout::ledges();
+    let r = route();
     let mut worst = 0.0f64;
     for class in sim::class::MOVERS {
         let v = sim::envelope::run_speed(class).to_f32_for_render() as f64;
         let hop = |a: (f64, f64), b: (f64, f64)| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
-        // Off the rail, across the landing's east end, then every ledge.
-        let mut route = vec![(-21.0, 23.8), (9.0, 38.0)];
-        route.extend(ledges[1..].iter().map(|l| (l.x as f64, l.z as f64)));
+        // Off the rail, then every tier.
+        let mut route: Vec<(f64, f64)> = vec![(-21.0, 23.8)];
+        route.extend(r.iter().map(|&(x, z, _)| (x as f64, z as f64)));
         let mut metres = 0.0;
         for pair in route.windows(2) {
             metres += hop(pair[0], pair[1]);
         }
-        let last = *ledges.last().unwrap();
-        let exit = (last.x as f64 + 17.0, last.z as f64);
-        metres += hop(*route.last().unwrap(), exit);
+        let exit = *route.last().unwrap();
         let up_to = metres / v + 1.5;
         // The plain, walked: from the exit to the bank behind the cover.
         let mut w = World::arrive(
@@ -797,7 +829,7 @@ fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
         let plain = (w.frame - before) as f64 / 60.0;
         let total = up_to + plain;
         eprintln!(
-            "{:14} run {v:4.1} m/s: ledges {up_to:4.1} s, plain {plain:4.1} s, spawn to cover {total:4.1} s",
+            "{:14} run {v:4.1} m/s: the way down {up_to:4.1} s, plain {plain:4.1} s, spawn to cover {total:4.1} s",
             class.name()
         );
         worst = f64::max(worst, total);

@@ -1,32 +1,50 @@
 //! **The way down, as rock** (the owner, 2026-12-08: "natural terrain needs
-//! to have a natural shape to it"). The landing was a flat tan box with a
-//! ruled front, the three pillars boxes with four straight sides, the aprons
-//! under the gaps slabs, the footing along the face an eighty-metre ruled
-//! strip. They are now [`ROCKS`], one outline each, and **nothing else says
-//! what shape they are**: the collision ([`slices`], tiled to the outline as
-//! `lip.rs` tiles the Lip's edge) and the renderer (`game::forms::ledge`,
-//! which draws the top and the rock under it from the same points) both read
-//! the table, as `rent.rs` and `cover.rs` are read.
+//! to have a natural shape to it"; and the rig's route search the same day:
+//! every fall off the way down must be free). The landing was a flat tan box
+//! with a ruled front, the footing along the face an eighty-metre ruled
+//! strip, and under them three pillars and three aprons -- islands in a
+//! void, nearly every edge of which was a twenty- or thirty-metre fall. They
+//! are now [`ROCKS`], one outline each, and **nothing else says what shape
+//! they are**: the collision ([`slices`], tiled to the outline as `lip.rs`
+//! tiles the Lip's edge) and the renderer (`game::forms::ledge`, which draws
+//! the top and the rock under it from the same points) both read the table,
+//! as `rent.rs` and `cover.rs` are read.
+//!
+//! **The way down is a stair of terraces** ([`TERRACE_ONE`] and the two
+//! after it): the landing and the footing at 36, then three terraces, each
+//! nine metres under the last -- which is the fall that costs nothing -- and
+//! each reaching eight metres past the front of the one above, which is as
+//! far as a body walking off an edge is carried in the time it takes to fall
+//! nine (about six; a run with the jump held goes further, and is not asked
+//! to be caught). So nobody walking off the way down, off the spawn's spur or
+//! off the footing anywhere, falls further than nine metres onto rock, and
+//! the third terrace's front is where the plain begins, eight metres under
+//! it. Their ends are rounded off into the mountainside. They were generated
+//! once, from the fronts of the tiers above (dilated by the length of a
+//! fall, lumped by a few metres of noise, each vertex nudged so that no
+//! front runs straight for six metres), and are data now: nothing here
+//! computes them.
 //!
 //! **Data, in whole metres, `x` and `z` only**, a closed polygon each, listed
 //! in order round it. Heights are the ledges' own (`layout::ledges`): a rock
-//! is a top and a bottom and an outline. Like `lip::EDGE` and `rent::OUTLINE`
-//! it is a table and a few integer queries, nothing in the snapshot.
+//! is a top and a bottom and an outline. A terrace's outline starts and ends
+//! on the Lip's face and its back is the face, as far under the rock above
+//! as it goes; its *collision* starts where something can stand
+//! ([`Rock::under`]). Like `lip::EDGE` and `rent::OUTLINE` it is a table and
+//! a few integer queries, nothing in the snapshot.
 //!
 //! **What an outline may be.** It is *monotone in `x`*: a line at any `x`
 //! crosses it twice and no more, so a rock is a span of `z` at every `x` (the
-//! collision is tiled by that, and the drawing's grid). It never runs straight
-//! for more than six metres (`tests/underfall_rocks.rs`: edges that turn by less than a
-//! few degrees are one run), except where it lies on the Lip's face
-//! (`layout::FACE`), which is straight because the cliff is. And it lies
-//! inside the box [`layout::ledges`] gives each ledge, so that the way down is
-//! as far apart as it was: the gaps are still four metres at the places the
-//! way crosses them, and wider elsewhere, as broken rock is.
+//! collision is tiled by that, and the drawing's grid). It never runs
+//! straight for more than six metres (`tests/underfall_rocks.rs`: edges that
+//! turn by less than a few degrees are one run), except where it lies on the
+//! Lip's face (`layout::FACE`), which is straight because the cliff is. And
+//! it lies inside the box [`layout::ledges`] gives each tier.
 //!
 //! **The collision is inside the drawn edge**, by up to a metre where the
-//! edge is steep (a slice is `step` centimetres of `x`, its `z` the least the
-//! outline leaves across it, rounded inward to a quarter metre): a body is
-//! never held up over air.
+//! edge is steep (a slice runs on while the edge stays within
+//! [`TOLERANCE`] of itself, its `z` the least the outline leaves across it,
+//! rounded inward to a quarter metre): a body is never held up over air.
 
 use crate::arena::{Material, Solid};
 
@@ -40,15 +58,24 @@ pub struct Rock {
     /// stands on the ground (`-2`); a shelf hangs on the cliff or is a slab.
     pub top: i32,
     pub bottom: i32,
-    /// How wide a slice of the collision is, in centimetres.
+    /// The widest a slice of the collision may be, in centimetres.
     pub step: i32,
+    /// The rocks this one is under the front of (their indices in
+    /// [`ROCKS`]), or none for a rock that stands against the Lip's face:
+    /// its collision begins two metres under the least their fronts are
+    /// within six metres either way, and the face where there are none
+    /// ([`back_cm`]). The outline of a terrace runs back to the face, under
+    /// the rock above it, where nothing can see or stand; there is nothing
+    /// to tile.
+    pub under: &'static [usize],
     /// The closed outline, `(x, z)` in metres.
     pub outline: &'static [(i32, i32)],
 }
 
 /// **The footing along the face, west of the landing**: a shelf on the
 /// cliff, four to nine metres deep at the landing's level, so that a step off
-/// the Lip's front anywhere lands nine free metres down and not thirty-six.
+/// the Lip's front anywhere lands nine free metres down and not thirty-six --
+/// and from its edge the first terrace is nine metres more.
 const FOOTING_WEST: &[(i32, i32)] = &[
     (-130, 25),
     (-130, 30),
@@ -76,18 +103,20 @@ const FOOTING_WEST: &[(i32, i32)] = &[
     (-50, 25),
 ];
 
-/// **The footing, east of the landing.**
+/// **The footing, east of the landing**: seven metres deep or more where the
+/// small fall's rib stands on the face (`x` 44 to 50), which takes two of the
+/// nine, so that a walk off the Lip there still lands on it.
 const FOOTING_EAST: &[(i32, i32)] = &[
     (21, 25),
     (21, 31),
     (25, 34),
     (29, 31),
     (33, 33),
-    (38, 31),
-    (42, 33),
-    (45, 30),
-    (48, 33),
-    (53, 33),
+    (38, 32),
+    (42, 34),
+    (45, 34),
+    (48, 35),
+    (53, 34),
     (58, 32),
     (61, 34),
     (66, 34),
@@ -111,8 +140,8 @@ const FOOTING_EAST: &[(i32, i32)] = &[
 ];
 
 /// **The landing**: sixteen metres deep at its deepest, bays taken out of
-/// its front, a lobe toward the first pillar where the way crosses (`x` 9 to
-/// 14, `z` 40-41), the chimney's slot (`x` 0 to 12) along its back.
+/// its front, lobes between them, the chimney's slot (`x` 0 to 12) along its
+/// back.
 const LANDING: &[(i32, i32)] = &[
     (-50, 25),
     (-50, 31),
@@ -144,222 +173,304 @@ const LANDING: &[(i32, i32)] = &[
     (21, 25),
 ];
 
-/// **The first pillar**, 12 m by 8: out from the landing, the way crossing
-/// its near side at `x` 9 to 12 and its far side at `x` 12 to 15.
-const PILLAR_ONE: &[(i32, i32)] = &[
-    (6, 48),
-    (7, 46),
-    (9, 45),
-    (12, 45),
-    (14, 46),
-    (16, 46),
-    (18, 48),
-    (18, 50),
-    (17, 52),
-    (15, 53),
-    (12, 53),
-    (10, 52),
-    (8, 52),
-    (6, 50),
-];
-
-/// **The second**, the hairpin, 20 m by 8: its near side meets the first
-/// pillar's far side at `x` 15 to 17, and a lobe at its south-east corner
-/// meets the third's north-west corner at `x` 33.
-const PILLAR_TWO: &[(i32, i32)] = &[
-    (14, 60),
-    (15, 57),
-    (17, 57),
-    (20, 58),
-    (23, 57),
-    (26, 58),
-    (29, 57),
-    (33, 57),
-    (34, 60),
-    (34, 62),
-    (32, 64),
-    (29, 65),
-    (25, 64),
-    (22, 65),
-    (19, 63),
-    (16, 64),
-    (14, 62),
-];
-
-/// **The third**, 8 m by 8: back toward the Lip, over the plain.
-const PILLAR_THREE: &[(i32, i32)] = &[
-    (32, 48),
-    (34, 46),
-    (36, 45),
-    (38, 46),
-    (40, 48),
-    (40, 50),
-    (39, 52),
-    (37, 53),
-    (33, 53),
-    (32, 51),
-];
-
-/// **The catch under the first gap**: a slab a metre under the second
-/// pillar's top (`layout::aprons`), round the landing's front and the first
-/// pillar's foot, so a miss lands on stone ten metres down and not on the
-/// plain thirty-six.
-const APRON_ONE: &[(i32, i32)] = &[
-    (-52, 25),
-    (-52, 31),
-    (-50, 36),
-    (-47, 40),
-    (-43, 43),
-    (-38, 44),
-    (-33, 43),
-    (-28, 45),
-    (-23, 43),
-    (-18, 45),
-    (-13, 44),
-    (-8, 46),
-    (-4, 44),
-    (1, 47),
-    (3, 51),
-    (7, 54),
-    (12, 55),
-    (17, 54),
-    (21, 51),
-    (23, 47),
-    (24, 43),
-    (26, 41),
-    (27, 37),
-    (28, 35),
-    (29, 31),
-    (30, 29),
-    (30, 25),
-];
-
-/// **The catch under the second**.
-const APRON_TWO: &[(i32, i32)] = &[
-    (0, 53),
-    (2, 49),
-    (5, 46),
-    (10, 45),
-    (15, 46),
-    (20, 48),
-    (24, 51),
-    (27, 55),
-    (31, 56),
-    (31, 62),
-    (28, 65),
-    (23, 64),
-    (18, 65),
-    (14, 63),
-    (9, 64),
-    (6, 61),
-    (3, 60),
-    (1, 57),
-];
-
-/// **The catch under the third.**
-const APRON_THREE: &[(i32, i32)] = &[
-    (8, 56),
-    (10, 52),
-    (14, 50),
-    (18, 47),
-    (22, 46),
-    (26, 44),
-    (31, 46),
-    (36, 44),
+/// **The first terrace**, nine metres under the landing (`y` 27) and the
+/// footing: the ground the first fall lands on, from `x` -108 to 108, its front
+/// eight metres out from the front of what is over it (the landing's lobes, the
+/// footing's broken edge) and its ends rounded off into the mountainside.
+const TERRACE_ONE: &[(i32, i32)] = &[
+    (-108, 25),
+    (-106, 30),
+    (-104, 33),
+    (-102, 38),
+    (-100, 41),
+    (-97, 41),
+    (-94, 42),
+    (-90, 45),
+    (-86, 44),
+    (-83, 44),
+    (-80, 44),
+    (-76, 43),
+    (-72, 43),
+    (-68, 45),
+    (-65, 45),
+    (-61, 44),
+    (-57, 45),
+    (-53, 43),
+    (-50, 45),
+    (-47, 48),
+    (-43, 50),
+    (-39, 51),
+    (-35, 50),
+    (-31, 52),
+    (-28, 48),
+    (-25, 49),
+    (-21, 52),
+    (-17, 50),
+    (-13, 51),
+    (-9, 50),
+    (-6, 48),
+    (-2, 48),
+    (1, 50),
+    (5, 50),
+    (9, 52),
+    (12, 51),
+    (15, 51),
+    (19, 48),
+    (21, 47),
+    (24, 44),
+    (28, 45),
+    (32, 43),
+    (36, 43),
     (39, 45),
-    (42, 47),
-    (45, 50),
-    (46, 55),
-    (44, 60),
-    (40, 63),
-    (35, 63),
-    (30, 65),
-    (25, 63),
-    (21, 65),
-    (18, 65),
-    (14, 63),
-    (10, 60),
+    (43, 43),
+    (47, 45),
+    (50, 43),
+    (54, 45),
+    (57, 42),
+    (61, 44),
+    (65, 43),
+    (69, 44),
+    (73, 43),
+    (76, 43),
+    (80, 42),
+    (84, 42),
+    (87, 41),
+    (91, 41),
+    (94, 43),
+    (98, 44),
+    (101, 39),
+    (103, 37),
+    (105, 32),
+    (107, 29),
+    (108, 25),
 ];
 
-/// **Every rock of the way down.** The shelves are eight metres thick,
-/// hung on the face; the landing and the pillars stand on the ground; the
-/// aprons are two metres of slab.
-pub const ROCKS: [Rock; 9] = [
+/// **The second terrace** (`y` 18): eight metres past the first's front.
+const TERRACE_TWO: &[(i32, i32)] = &[
+    (-116, 25),
+    (-114, 30),
+    (-112, 33),
+    (-110, 38),
+    (-108, 41),
+    (-106, 46),
+    (-104, 49),
+    (-100, 51),
+    (-96, 52),
+    (-93, 54),
+    (-89, 54),
+    (-85, 55),
+    (-82, 54),
+    (-78, 55),
+    (-74, 54),
+    (-71, 55),
+    (-67, 55),
+    (-63, 56),
+    (-60, 55),
+    (-56, 55),
+    (-52, 56),
+    (-49, 59),
+    (-46, 60),
+    (-42, 60),
+    (-38, 62),
+    (-35, 61),
+    (-32, 61),
+    (-29, 60),
+    (-26, 60),
+    (-23, 61),
+    (-19, 61),
+    (-16, 59),
+    (-12, 62),
+    (-8, 59),
+    (-5, 58),
+    (-1, 59),
+    (2, 59),
+    (6, 62),
+    (10, 62),
+    (13, 60),
+    (17, 62),
+    (21, 60),
+    (24, 57),
+    (28, 55),
+    (31, 55),
+    (35, 54),
+    (39, 56),
+    (43, 54),
+    (46, 54),
+    (50, 53),
+    (54, 56),
+    (58, 55),
+    (62, 55),
+    (65, 54),
+    (69, 55),
+    (73, 53),
+    (76, 53),
+    (80, 52),
+    (83, 53),
+    (87, 52),
+    (90, 52),
+    (93, 53),
+    (97, 53),
+    (100, 55),
+    (103, 53),
+    (105, 49),
+    (107, 47),
+    (109, 44),
+    (111, 39),
+    (113, 36),
+    (115, 31),
+    (116, 25),
+];
+
+/// **The third** (`y` 9), whose front the plain begins at.
+const TERRACE_THREE: &[(i32, i32)] = &[
+    (-124, 25),
+    (-122, 30),
+    (-120, 33),
+    (-118, 38),
+    (-116, 41),
+    (-114, 46),
+    (-112, 49),
+    (-110, 54),
+    (-108, 57),
+    (-105, 60),
+    (-101, 62),
+    (-98, 62),
+    (-94, 64),
+    (-90, 65),
+    (-86, 65),
+    (-82, 66),
+    (-78, 66),
+    (-74, 65),
+    (-70, 66),
+    (-66, 65),
+    (-62, 67),
+    (-59, 64),
+    (-56, 67),
+    (-53, 68),
+    (-49, 68),
+    (-45, 69),
+    (-42, 71),
+    (-39, 71),
+    (-35, 70),
+    (-32, 71),
+    (-29, 70),
+    (-25, 72),
+    (-21, 72),
+    (-17, 71),
+    (-13, 73),
+    (-10, 72),
+    (-7, 70),
+    (-3, 69),
+    (1, 69),
+    (4, 72),
+    (7, 72),
+    (10, 71),
+    (14, 71),
+    (18, 72),
+    (21, 71),
+    (25, 68),
+    (28, 68),
+    (32, 65),
+    (36, 66),
+    (39, 65),
+    (43, 65),
+    (46, 64),
+    (49, 65),
+    (53, 65),
+    (57, 67),
+    (61, 64),
+    (65, 66),
+    (69, 65),
+    (73, 63),
+    (76, 64),
+    (80, 61),
+    (84, 62),
+    (87, 62),
+    (90, 62),
+    (94, 64),
+    (98, 65),
+    (102, 64),
+    (105, 64),
+    (107, 61),
+    (109, 56),
+    (111, 53),
+    (113, 48),
+    (115, 45),
+    (117, 40),
+    (119, 37),
+    (121, 32),
+    (123, 29),
+    (124, 25),
+];
+
+/// **Every rock of the way down.** The footings and the landing are the top
+/// tier (`y` 36), the terraces the three below it, each nine metres under
+/// the last: **every edge of one drops onto the next, nine metres, which
+/// costs nothing**, and nothing is further from an edge than the walk of a
+/// fall's length (`tests/underfall_catch.rs` walks every edge of every rock,
+/// for every mover, and asks the worst). All of them stand on the ground.
+///
+/// `under` is for the collision only (see [`slices`]): a terrace's outline
+/// runs back to the Lip's face, under the rock above it, where nothing can
+/// see or stand, and its boxes begin under the front of that rock instead --
+/// so there are no boxes where there is nothing but rock, and none of the
+/// terraces' near the spawn.
+pub const ROCKS: [Rock; 6] = [
     Rock {
         name: "the footing, west",
         top: LANDING_Y,
-        bottom: LANDING_Y - 8,
-        step: 100,
+        bottom: -2,
+        step: 300,
+        under: &[],
         outline: FOOTING_WEST,
     },
     Rock {
         name: "the footing, east",
         top: LANDING_Y,
-        bottom: LANDING_Y - 8,
-        step: 100,
+        bottom: -2,
+        step: 300,
+        under: &[],
         outline: FOOTING_EAST,
     },
     Rock {
         name: "the landing",
         top: LANDING_Y,
         bottom: -2,
-        step: 50,
+        step: 200,
+        under: &[],
         outline: LANDING,
     },
     Rock {
-        name: "the first pillar",
+        name: "the first terrace",
         top: LANDING_Y - 9,
         bottom: -2,
-        step: 25,
-        outline: PILLAR_ONE,
+        step: 300,
+        under: &[0, 1, 2],
+        outline: TERRACE_ONE,
     },
     Rock {
-        name: "the second pillar",
+        name: "the second terrace",
         top: LANDING_Y - 18,
         bottom: -2,
-        step: 25,
-        outline: PILLAR_TWO,
+        step: 300,
+        under: &[3],
+        outline: TERRACE_TWO,
     },
     Rock {
-        name: "the third pillar",
+        name: "the third terrace",
         top: LANDING_Y - 27,
         bottom: -2,
-        step: 25,
-        outline: PILLAR_THREE,
-    },
-    Rock {
-        name: "the first apron",
-        top: LANDING_Y - 10,
-        bottom: LANDING_Y - 12,
-        step: 50,
-        outline: APRON_ONE,
-    },
-    Rock {
-        name: "the second apron",
-        top: LANDING_Y - 19,
-        bottom: LANDING_Y - 21,
-        step: 50,
-        outline: APRON_TWO,
-    },
-    Rock {
-        name: "the third apron",
-        top: LANDING_Y - 28,
-        bottom: LANDING_Y - 30,
-        step: 50,
-        outline: APRON_THREE,
+        step: 300,
+        under: &[4],
+        outline: TERRACE_THREE,
     },
 ];
 
-/// Which rocks are the pillars of the way (the landing is the first, the
-/// pillars follow): the index into [`ROCKS`] of ledge `i` of
+/// Which rocks are the tiers of the way (the landing is the first, the
+/// terraces follow): the index into [`ROCKS`] of ledge `i` of
 /// `layout::ledges()`.
 pub const fn of_ledge(i: usize) -> usize {
     2 + i
-}
-
-/// Which rock is the apron under the gap after ledge `i`.
-pub const fn of_apron(i: usize) -> usize {
-    6 + i
 }
 
 /// The least and greatest `x` of a rock's outline, in metres.
@@ -433,67 +544,92 @@ pub fn spans_cm(r: &Rock, x: i32) -> ([(i32, i32); 4], usize) {
     (out, k)
 }
 
-/// **A rock's collision**, tiled to its outline: boxes `step` centimetres of
-/// `x` across, from its foot to its top, each as much of `z` as the outline
-/// leaves across the whole of its slice, rounded in to a quarter metre; level
-/// neighbours joined. A body is never held up over air: the collision is
-/// inside the drawn edge, by a few tenths of a metre, more on a steep wall.
+/// How far the boxes of a rock may be from its outline, in centimetres: a
+/// slice runs on while the edge it follows stays within this of itself
+/// (and no further than the rock's `step`).
+const TOLERANCE: i32 = 75;
+
+/// What a rock's collision starts at in `z` at `x` (centimetres, both): the
+/// face for a rock that stands against it, and for one that is
+/// [`Rock::under`] others, two metres under the least their fronts are
+/// within six metres either way -- a smooth line, not their lumps -- or the
+/// face where none of them is.
+pub fn back_cm(r: &Rock, x: i32) -> i32 {
+    if r.under.is_empty() {
+        return FACE * 100;
+    }
+    let mut least = i32::MAX;
+    for dx in (-600..=600).step_by(150) {
+        let front = r
+            .under
+            .iter()
+            .filter_map(|&u| bounds_cm(&ROCKS[u], x + dx).map(|b| b.1))
+            .max();
+        least = least.min(front.unwrap_or(FACE * 100 + 200));
+    }
+    (least - 200).max(FACE * 100)
+}
+
+/// The span of `z` the collision leaves at `x` (centimetres), or nothing.
+fn span_at(r: &Rock, x: i32) -> Option<(i32, i32)> {
+    let (s, n) = spans_cm(r, x);
+    (n > 0).then(|| (s[0].0.max(back_cm(r, x)), s[0].1))
+}
+
+/// **A rock's collision**, tiled to its outline: boxes from its foot to its
+/// top, each as much of `z` as the outline leaves across the whole of its
+/// slice, in to a quarter metre. **A slice runs on as long as the edge it
+/// follows does not move by more than [`TOLERANCE`]** (up to the rock's
+/// `step`), so a straight stretch is one box and only a slope is fine --
+/// the rock is tiled with few, big boxes, as many as the edge needs and no
+/// more. A body is never held up over air: the collision is inside the
+/// drawn edge, by a few tenths of a metre, more on a steep wall.
 pub fn slices(r: &Rock) -> Vec<Solid> {
     const QUANT: i32 = 25;
+    const GRID: i32 = 25;
     let (west, east) = x_range(r);
+    let (west, east) = (west * 100, east * 100);
     let mut out: Vec<Solid> = Vec::new();
-    let mut run: Option<(i32, i32, (i32, i32))> = None;
-    let flush = |out: &mut Vec<Solid>, run: Option<(i32, i32, (i32, i32))>| {
-        if let Some((x0, x1, (a, b))) = run {
+    let mut x = west;
+    while x < east {
+        // The span at both ends of a cell of the grid, in common.
+        let cell = |x0: i32| -> Option<(i32, i32)> {
+            let x1 = (x0 + GRID).min(east);
+            let (a, b) = (span_at(r, x0)?, span_at(r, x1 - 1)?);
+            Some((a.0.max(b.0), a.1.min(b.1)))
+        };
+        let Some((mut lo, mut hi)) = cell(x) else {
+            x += GRID;
+            continue;
+        };
+        let (mut lo_least, mut hi_most) = (lo, hi);
+        let mut x1 = (x + GRID).min(east);
+        while x1 < east && x1 - x < r.step {
+            let Some((l, h)) = cell(x1) else { break };
+            let (nlo, nhi) = (lo.max(l), hi.min(h));
+            if nlo - lo_least.min(l) > TOLERANCE || hi_most.max(h) - nhi > TOLERANCE || nlo >= nhi {
+                break;
+            }
+            lo = nlo;
+            hi = nhi;
+            lo_least = lo_least.min(l);
+            hi_most = hi_most.max(h);
+            x1 = (x1 + GRID).min(east);
+        }
+        // In to a quarter metre: the low edge up, the high edge down.
+        let (qlo, qhi) = (
+            (lo + QUANT - 1).div_euclid(QUANT) * QUANT,
+            hi.div_euclid(QUANT) * QUANT,
+        );
+        if qlo < qhi {
             out.push(Solid::cm(
-                [x0, r.bottom * 100, a],
-                [x1, r.top * 100, b],
+                [x, r.bottom * 100, qlo],
+                [x1, r.top * 100, qhi],
                 Material::Rock,
             ));
         }
-    };
-    let mut x = west * 100;
-    while x < east * 100 {
-        let x1 = (x + r.step).min(east * 100);
-        // What is open all the way across the slice: the spans at its two
-        // ends and its middle, in common.
-        let (a, an) = spans_cm(r, x);
-        let (b, bn) = spans_cm(r, (x + x1) / 2);
-        let (c, cn) = spans_cm(r, x1 - 1);
-        for &(lo, hi) in &a[..an] {
-            let mut lo = lo;
-            let mut hi = hi;
-            let mut open = true;
-            for (s, sn) in [(&b, bn), (&c, cn)] {
-                match s[..sn]
-                    .iter()
-                    .find(|&&(l, h)| l.max(lo) < h.min(hi))
-                    .copied()
-                {
-                    Some((l, h)) => {
-                        lo = lo.max(l);
-                        hi = hi.min(h);
-                    }
-                    None => open = false,
-                }
-            }
-            // In to a quarter metre: the low edge up, the high edge down.
-            let lo = (lo + QUANT - 1).div_euclid(QUANT) * QUANT;
-            let hi = hi.div_euclid(QUANT) * QUANT;
-            if !open || lo >= hi {
-                continue;
-            }
-            run = match run {
-                Some((x0, rx, span)) if rx == x && span == (lo, hi) => Some((x0, x1, span)),
-                other => {
-                    flush(&mut out, other);
-                    Some((x, x1, (lo, hi)))
-                }
-            };
-        }
         x = x1;
     }
-    flush(&mut out, run);
     out
 }
 

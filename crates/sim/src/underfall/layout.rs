@@ -10,8 +10,9 @@
 //!
 //! - The Lip: a block of the rim, 260 m by 95 m, its top 45 m over the plain
 //!   (its boxes are the place's own table, `super::ARENA`).
-//! - [`ledges`]: the way down, a landing and three ledges that leave the Lip's
-//!   face, turn east and fold back under it.
+//! - [`ledges`]: the way down, a landing and three terraces under it, each
+//!   nine metres lower and wider than the one above, going out from the Lip's
+//!   face toward the herd.
 //! - [`land`]: the plain at the foot, the lake (shallows round a deep pool)
 //!   and the mountainside everywhere else.
 //! - The Shelf: a lid of rock 150 m over the lake from 60 m out (over the
@@ -93,34 +94,36 @@ pub fn boxm(lo: [i32; 3], hi: [i32; 3], material: Material) -> Solid {
     )
 }
 
-/// How far a ledge's apron reaches past its sides, and how far under the
-/// ledge below it lies.
-const APRON_OUT: i32 = 6;
-const APRON_UNDER: i32 = 1;
-const APRON_THICK: i32 = 2;
+/// **The tiers of the way down**: the landing at the top, then three
+/// terraces, each a band along the Lip's face, nine metres under the last and
+/// reaching eight metres out past the front of the one above it
+/// ([`super::ledge`], where the outlines are). `(half the width, the
+/// furthest `z` its front reaches)`: from `x` -108 to 108 and out to 52, -116
+/// to 116 and 62, -124 to 124 and 73 -- so that every edge of every one, the
+/// spawn's spur and the footing along the face included, drops nine metres
+/// onto rock, which costs nothing (`tests/underfall_catch.rs`: a body walking
+/// off an edge is carried about six metres by the time it has fallen nine).
+///
+/// **The way folds no more** (the rig's route search, 2026-12-08): it went
+/// out, turned at a hairpin, and came back toward the Lip over the plain
+/// where the carcass lies, so that a walker following it at the first take's
+/// frame was facing away from the shore. It now goes the way the herd is:
+/// off the landing's front, down the three terraces, and on across the plain,
+/// every leg facing the water, the herd in sight from the second terrace on
+/// (`tests/underfall_catch.rs`).
+const TERRACES: [(i32, i32); 3] = [(108, 52), (116, 62), (124, 73)];
 
-/// **The pillars of the way down**, after the landing: `(x, z, wide)` of each
-/// one's centre in metres. **The way folds back** (Q6): the first (1) runs
-/// straight out from the landing, a hairpin east and further out (2, 20 m
-/// across) turns it, and the third comes *back* toward the Lip -- the face 24 m
-/// behind it and the rim in sight above -- over the plain where the carcass lies. Every step is
-/// a 4 m gap (a plain hop for every mover). The turn is 16 m across so that
-/// the fighter and the camera behind them stand away from the column of the
-/// ledge they have just left (a 4 m gap to a wall that high cuts the camera,
-/// L3/L4).
-const PILLARS: [(i32, i32, i32); 3] =
-    [(12, FACE + 24, 12), (24, FACE + 36, 20), (36, FACE + 24, 8)];
-
-/// **The way down**: the landing, then three pillars, stepping stones leaving
-/// the Lip's face, out, across the turn and back ([`PILLARS`]), from `y = 36`
+/// **The way down**: the landing, then the three terraces, from `y = 36`
 /// -- a nine-metre drop off the Lip, free to fall -- to `y = 9`, eight metres
 /// over the plain.
 ///
 /// Sized from `docs/world/lip/movers.md`: each step is a 9 m drop (a 6 m rise
-/// is climbed by every mover) and a 4 m gap (a plain hop for every mover: the
-/// full held jump is 4.0 m at worst), ledges 8 m across, one landing 56 x 16 m
-/// at the top. (The 12 m drop beside a wall to slide went with the other nine
-/// ledges: nothing here costs a fall but a miss.)
+/// is climbed by every mover), and a tier is never climbed back: the best
+/// jump (Dual mage, 6.0 m) and a catch (2.3 m) reach 8.3 m
+/// (`tests/underfall.rs`). The landing is 56 x 16 m at the top, with the
+/// chimney at its east end. **These are footprints**, the boxes the rocks'
+/// outlines lie inside (`tests/underfall_rocks.rs`); what a body stands on is the
+/// outline.
 pub fn ledges() -> Vec<Ledge> {
     let mut out = Vec::new();
     // The landing: 56 m across, hard under the face, 9 m below the Lip, with
@@ -134,59 +137,20 @@ pub fn ledges() -> Vec<Ledge> {
         walled: true,
     });
     let mut y = LANDING_Y;
-    for &(x, z, wide) in PILLARS.iter() {
-        // Every step is 9 m, the most that costs nothing to fall: the
-        // spur is *not climbed* back, because the best jump (Dual mage,
-        // 6.0 m) and a catch (2.3 m) reach 8.3 m (`tests/underfall.rs`).
+    for &(half, front) in TERRACES.iter() {
+        // Every step is 9 m, the most that costs nothing to fall.
         y -= 9;
+        let deep = front + 1 - FACE;
         out.push(Ledge {
-            x,
+            x: 0,
             y,
-            z,
-            wide,
-            deep: 8,
+            z: FACE + deep / 2,
+            wide: half * 2,
+            deep: deep / 2 * 2,
             walled: false,
         });
     }
     out
-}
-
-/// **The catch aprons, as footprints**: under the gap between each ledge and the next, a
-/// slab wider than both, its top a metre under the lower ledge's -- so a
-/// missed step (into the gap, or off a side) lands on stone, a drop of ten
-/// metres at a step (25 damage of 1000),
-/// not on the plain thirty metres down (fall damage is free to 9 m, 25 a
-/// metre after, deadly at 49). Asserted by `falls_cost_what_the_comments_say`.
-pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
-    l.windows(2)
-        .map(|w| {
-            let (a, b) = (w[0], w[1]);
-            let lo = (a.x - a.wide / 2).min(b.x - b.wide / 2) - APRON_OUT;
-            let hi = (a.x + a.wide / 2).max(b.x + b.wide / 2) + APRON_OUT;
-            let top = b.y - APRON_UNDER;
-            let near = (a.z - a.deep / 2).min(b.z - b.deep / 2);
-            let far = (a.z + a.deep / 2).max(b.z + b.deep / 2);
-            // A slab never roofs a ledge: where the way folds back under its
-            // own hairpin, the apron stops a metre short of the ledge it
-            // would have covered (that ledge has an apron of its own).
-            let (mut lo, mut hi) = (lo, hi);
-            for c in l.iter().filter(|c| c.y < top && c.y != a.y && c.y != b.y) {
-                let across = c.z - c.deep / 2 < far && c.z + c.deep / 2 > near;
-                if across && c.x - c.wide / 2 < hi && c.x + c.wide / 2 > lo {
-                    if c.x > (lo + hi) / 2 {
-                        hi = c.x - c.wide / 2 - 1;
-                    } else {
-                        lo = c.x + c.wide / 2 + 1;
-                    }
-                }
-            }
-            boxm(
-                [lo, top - APRON_THICK, near],
-                [hi, top, far],
-                Material::Stone,
-            )
-        })
-        .collect()
 }
 
 /// The x of the chimney's two ends: the wall stands over the landing's east
@@ -210,9 +174,9 @@ pub const CHIMNEY_GAP: i32 = 4;
 /// ledge reaches the Lip, and one face alone is never wall-jumped (the same
 /// wall needs a metre of drop between kicks, `wall_jump_drop`). The chimney is
 /// two faces 4 m apart, which are climbed kick by kick -- by a player, who
-/// wall-jumps. A creature has no wall jump and the ledges are 4 m apart
-/// across a void, so by design none comes down the spur to the landing or
-/// climbs the chimney -- unverified until the ledge hunter exists.
+/// wall-jumps. A creature has no wall jump and each tier is a 9 m wall
+/// over the next, so by design none climbs the way, or the chimney --
+/// unverified until the ledge hunter exists.
 fn walls() -> Vec<Solid> {
     vec![
         // The chimney: this wall and the face are 4 m apart, 12 m broad, and
@@ -299,7 +263,7 @@ fn ground(land: &Land, x: i32, z: i32) -> i32 {
 }
 
 /// **Everything standing on the land** apart from the Lip itself (the
-/// place's own table): the way down with its walls and aprons, the Shelf and
+/// place's own table): the way down with its walls, the Shelf and
 /// its stems, the great fall, and the boulders that mark the basin's rim.
 pub fn extras(land: &Land) -> Vec<Solid> {
     parts(land).0
@@ -309,9 +273,9 @@ pub fn extras(land: &Land) -> Vec<Solid> {
 /// lid's collision (every box but its last, the lid beyond the rent, which
 /// the renderer draws the whole lid from, `game::forms`).
 pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
-    // **The way down is rock** ([`super::ledge`]): the landing, the three
-    // pillars, the shelves along the face and the aprons under the gaps, each
-    // tiled to its outline. The renderer draws each from the outline as one
+    // **The way down is rock** ([`super::ledge`]): the landing, the footing
+    // along the face and the three terraces under them, each tiled to its
+    // outline. The renderer draws each from the outline as one
     // mesh, hung from the last of its slices (its carrier, which stays in
     // view; the others, `rest`, go with the hidden range below).
     let (carriers, rest) = super::ledge::pieces();
@@ -471,12 +435,12 @@ pub fn shore(land: &Land) -> Vec<Solid> {
 
 /// **The first thing the world gives away** (Q4): a wader's old kill at the
 /// foot of the way down, bleached ribs in a row on the plain, by where
-/// the trail of prints ([`super::signs`]) starts. It is seen from the hairpin
-/// above and before the herd is seen near, and the prints lead from it to the
+/// the trail of prints ([`super::signs`]) starts. It is seen from the third terrace
+/// and the plain before the herd is seen near, and the prints lead from it to the
 /// water. Solid, as everything that looks solid is (L9).
 pub fn carcass(land: &Land) -> Vec<Solid> {
     let mut out = Vec::new();
-    let (x0, z0) = (52, 70);
+    let (x0, z0) = (8, 78);
     let h = ground(land, x0, z0);
     // The spine, low and long, and six ribs standing off it.
     out.push(boxm(

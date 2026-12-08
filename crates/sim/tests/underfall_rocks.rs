@@ -1,14 +1,16 @@
 //! **The way down is rock** (the owner, 2026-12-08: "natural terrain needs to
-//! have a natural shape to it"): the landing, the pillars, the shelves along
-//! the face and the aprons under the gaps are one outline each
+//! have a natural shape to it"): the landing, the footing along the face and
+//! the three terraces under them are one outline each
 //! (`sim::underfall::ledge`), and the collision is tiled to it. What is asked
 //! here: an outline is a span of `z` at every `x` (so a rock can be tiled and
 //! drawn from it), it runs straight for no more than six metres, it lies in
-//! the footprint the way was sized in, the collision stands where the outline
-//! is and nowhere else, a body standing on a rock stands at its top, and no
-//! apron roofs a ledge below it.
+//! the footprint the way was sized in, each terrace reaches past the front of
+//! the tier above it by more than a fall carries a body, the collision stands
+//! where the outline is and nowhere else (the buried back of a terrace
+//! apart), a body standing on a rock stands at its top, and every terrace is
+//! open to the sky where it shows.
 
-use sim::arena::{ArenaId, Solid};
+use sim::arena::ArenaId;
 use sim::underfall::layout::{self, FACE};
 use sim::underfall::ledge::{self, ROCKS, Rock};
 use sim::{Fx, V3, World, valley};
@@ -123,10 +125,8 @@ fn no_edge_runs_straight_for_more_than_six_metres() {
     }
 }
 
-/// **The pillars and the landing lie in the footprint the way was sized in**
-/// (`layout::ledges`): a metre of slack at most, and every pillar reaches the
-/// footprint's sides at the places the way crosses (so the gaps are where
-/// they were: `the_gaps_are_where_they_were`).
+/// **The tiers lie in the footprint the way was sized in**
+/// (`layout::ledges`): the landing's 56 m, the terraces' bands.
 #[test]
 fn a_rock_lies_in_its_footprint() {
     let l = layout::ledges();
@@ -148,43 +148,40 @@ fn a_rock_lies_in_its_footprint() {
     }
 }
 
-/// **The way down is as far apart as it was**: from each ledge to the next,
-/// the nearest the two outlines come is about the four metres the gap was
-/// sized at -- at the place the way crosses -- and the gap is never
-/// narrower than three (so a body is not wedged).
+/// **Each tier reaches past the one above it**: at every `x` along the way
+/// the front of the terrace is further out than the front of what it is
+/// under by more than a body is carried while it falls the nine metres
+/// (about six: `tests/underfall_catch.rs` walks it, this is the same thing
+/// asked of the outlines). The footing and the landing are the first tier.
 #[test]
-fn the_gaps_are_where_they_were() {
-    let l = layout::ledges();
-    let samples = |r: &Rock| -> Vec<(f64, f64)> {
-        let n = r.outline.len();
-        let mut out = Vec::new();
-        for i in 0..n {
-            let (a, b) = (r.outline[i], r.outline[(i + 1) % n]);
-            for k in 0..40 {
-                let t = k as f64 / 40.0;
-                out.push((
-                    a.0 as f64 + (b.0 - a.0) as f64 * t,
-                    a.1 as f64 + (b.1 - a.1) as f64 * t,
-                ));
-            }
-        }
-        out
+fn each_tier_reaches_past_the_one_above() {
+    let front = |rocks: &[usize], x: i32| -> Option<i32> {
+        rocks
+            .iter()
+            .filter_map(|&k| ledge::bounds_cm(&ROCKS[k], x * 100 + 37).map(|b| b.1))
+            .max()
     };
-    for i in 0..l.len() - 1 {
-        let (a, b) = (
-            samples(&ROCKS[ledge::of_ledge(i)]),
-            samples(&ROCKS[ledge::of_ledge(i + 1)]),
-        );
-        let mut gap = f64::MAX;
-        for p in &a {
-            for q in &b {
-                gap = gap.min(((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2)).sqrt());
-            }
+    let tiers: [&[usize]; 4] = [&[0, 1, 2], &[3], &[4], &[5]];
+    let mut least = [i32::MAX; 3];
+    for x in -100..=100 {
+        for k in 0..3 {
+            let (Some(above), Some(this)) = (front(tiers[k], x), front(tiers[k + 1], x)) else {
+                continue;
+            };
+            least[k] = least[k].min(this - above);
         }
+    }
+    for (k, &l) in least.iter().enumerate() {
+        eprintln!(
+            "tier {} reaches at least {:.1} m past the tier above",
+            k + 1,
+            l as f64 / 100.0
+        );
         assert!(
-            (3.0..=4.2).contains(&gap),
-            "ledge {i} to {}: the nearest the outlines come is {gap:.2} m",
-            i + 1
+            l >= 650,
+            "tier {} reaches only {:.1} m past the one above",
+            k + 1,
+            l as f64 / 100.0
         );
     }
 }
@@ -210,7 +207,10 @@ fn the_collision_follows_the_outline() {
                     );
                     x >= lo.0 && x <= hi.0 && z >= lo.1 && z <= hi.1
                 });
-                if is_in && d >= 1.2 {
+                // A terrace's collision begins where something can stand: its
+                // back is buried under the rock above it.
+                let buried = z * 100.0 < ledge::back_cm(r, (x * 100.0) as i32) as f64 + 120.0;
+                if is_in && d >= 1.2 && !buried {
                     inside += 1;
                     assert!(
                         covered,
@@ -243,27 +243,25 @@ fn the_collision_follows_the_outline() {
     }
 }
 
-/// **A body stands on the outline's rock**: in the world, at the middle of
-/// each rock's core, the floor under a fighter is the rock's top; a metre
-/// off the outline, it is not.
+/// **A body stands on the outline's rock**: in the world, a metre and a half
+/// in from the front at the widest stretch of each rock, the floor under a
+/// fighter is the rock's top. (The back of a terrace is under the rock above
+/// it, so it is the front that is asked.)
 #[test]
 fn a_body_stands_at_the_top() {
     let w = world();
     let ground = w.terrain();
-    // (An apron is under a ledge or the footing: `tests/underfall.rs` drops
-    // a body onto each.)
-    for r in ROCKS.iter().filter(|r| !r.name.contains("apron")) {
+    for r in ROCKS.iter() {
         let (west, east) = ledge::x_range(r);
-        // The middle of the widest stretch.
-        let (x, (lo, hi)) = (west..east)
+        // The widest stretch.
+        let (x, (_, hi)) = (west..east)
             .map(|x| (x, ledge::bounds_cm(r, x * 100 + 37).unwrap()))
             .max_by_key(|(_, (lo, hi))| hi - lo)
             .unwrap();
-        let z = (lo + hi) / 2;
         let at = V3::new(
             Fx::ratio(x * 100 + 37, 100),
             Fx::from_int(r.top + 1),
-            Fx::ratio(z, 100),
+            Fx::ratio(hi - 150, 100),
         );
         let floor = ground.ground_under(at);
         assert_eq!(
@@ -271,37 +269,45 @@ fn a_body_stands_at_the_top() {
             r.top as f32,
             "{}: the floor at ({x}.37, {}) is not its top",
             r.name,
-            z as f32 / 100.0
+            (hi - 150) as f32 / 100.0
         );
     }
 }
 
-/// **No apron roofs a ledge below it**: an apron is a catch under a gap, not a
-/// ceiling over the next ledge.
+/// **Every terrace is open to the sky where it shows**: between the front of
+/// the tier above it (and two metres beyond, where a fighter has room) and
+/// its own front, the floor from above is the terrace's top -- nothing is
+/// built over it.
 #[test]
-fn no_apron_roofs_a_ledge() {
-    for apron in ROCKS.iter().filter(|r| r.name.contains("apron")) {
-        for other in ROCKS
-            .iter()
-            .filter(|r| r.top < apron.top && !r.name.contains("apron"))
-        {
-            let (a, b): (Vec<Solid>, Vec<Solid>) = (ledge::slices(apron), ledge::slices(other));
-            for s in &a {
-                for t in &b {
-                    let over = s.min.x.raw() < t.max.x.raw()
-                        && t.min.x.raw() < s.max.x.raw()
-                        && s.min.z.raw() < t.max.z.raw()
-                        && t.min.z.raw() < s.max.z.raw();
-                    assert!(
-                        !over,
-                        "{} is over {} at x {}",
-                        apron.name,
-                        other.name,
-                        s.min.x.to_f32_for_render()
-                    );
-                }
+fn a_terrace_is_open_to_the_sky_where_it_shows() {
+    let w = world();
+    let ground = w.terrain();
+    let front = |k: usize, x: i32| ledge::bounds_cm(&ROCKS[k], x * 100 + 37).map(|b| b.1);
+    for (k, above) in [(3, [0, 1, 2]), (4, [3, 3, 3]), (5, [4, 4, 4])] {
+        let r = &ROCKS[k];
+        let mut tried = 0;
+        for x in (-95..=95).step_by(3) {
+            let top = above.iter().filter_map(|&u| front(u, x)).max().unwrap();
+            let Some(hi) = front(k, x) else { continue };
+            let mut z = top + 200;
+            while z < hi - 150 {
+                let at = V3::new(
+                    Fx::ratio(x * 100 + 37, 100),
+                    Fx::from_int(r.top + 1),
+                    Fx::ratio(z, 100),
+                );
+                assert_eq!(
+                    ground.ground_under(at).to_f32_for_render(),
+                    r.top as f32,
+                    "{}: ({x}.37, {}) is not open to the sky",
+                    r.name,
+                    z as f32 / 100.0
+                );
+                tried += 1;
+                z += 200;
             }
         }
+        assert!(tried > 100, "{}: {tried} places looked at", r.name);
     }
 }
 
@@ -339,7 +345,7 @@ fn step_cost() {
     use sim::underfall::cover::SPOTS;
     let (carriers, rest) = ledge::pieces();
     eprintln!(
-        "the way down is {} boxes (it was 3 ledge columns, 3 aprons and 2 footing slabs: 8); the lid {}; all of the map's extras {}",
+        "the way down is {} boxes (574 on 2c6f628); the lid {}; all of the map's extras {}",
         carriers.len() + rest.len(),
         layout::lid().len(),
         layout::extras(&layout::land()).len()
