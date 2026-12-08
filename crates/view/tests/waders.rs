@@ -489,6 +489,9 @@ mod stepped {
             l::KICK,
             startup(&w, l::KICK),
         );
+    }
+}
+
 /// The highest point of anything in the body, head, bill, legs and wings
 /// included, metres over the floor.
 fn top(cue: &Cue) -> f32 {
