@@ -227,6 +227,11 @@ pub struct Session {
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
+    /// A `goto` a wake cut short: the frame it stopped on, and the walk in
+    /// hand (`intent::Intent::park`). The same `goto` on that very frame
+    /// carries on with it, rather than replanning from wherever a wake caught
+    /// the body -- in the air, mid-jump, there is nothing to plan from.
+    pub(crate) parked: Option<(u32, V3, path::Path)>,
     /// The creature's scripted hunter, kept watching every frame so that
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
@@ -287,6 +292,7 @@ impl Session {
             last_seen: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
+            parked: None,
             hunter: None,
             over: None,
             ran: 0,
@@ -1282,6 +1288,11 @@ impl Session {
                 reason = "over".into();
                 why = None;
                 break;
+            }
+        }
+        if reason != "arrived" && reason != "stuck" {
+            if let Some(i) = self.intent.take() {
+                self.parked = i.park(self.w.frame);
             }
         }
         self.intent = None;

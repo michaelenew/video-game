@@ -148,6 +148,62 @@ const EXEMPT: &[(&str, &str)] = &[
         "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
     ),
     (
+        "pub const NONE: i32 = 0",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STALK: i32 = 1",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const RUSH: i32 = 2",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STRIKE: i32 = 3",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const DRAG: i32 = 4",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const FEED: i32 = 5",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const BLUFF: i32 = 6",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PHASE: i32 = 0xF",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const ALERTED: i32 = 1 << 9",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CLUMSY: i32 = 1 << 10",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FROZEN: i32 = 1 << 11",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const APPLIED: i32 = 1 << 12",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const KILLED: i32 = 1 << 13",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const BUMPED: i32 = 1 << 14",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
         "pub const FALL_COST: i32 = 120",
         "Level data, the opening's: what a fall off its island costs, judged with the \
          drop it is a fall into, as a course's pit and gates are its arena's.",

@@ -27,6 +27,7 @@ use crate::math::{self, V3};
 use crate::species::Species;
 
 pub mod entries;
+pub mod hound;
 
 /// The bones, by index. The same in every cut of the family.
 pub mod b {

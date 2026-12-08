@@ -17,7 +17,7 @@ pub const FLOOR: f32 = 1.0;
 /// What the sun adds where it gets through: the patch of ground, as a share
 /// of its colour, and the haze above it. Light is added to the picture
 /// rather than laid over it (`game::lightwell`), so these are small.
-pub const PATCH_GAIN: f32 = 0.8;
+pub const PATCH_GAIN: f32 = 0.36;
 pub const SHAFT_GAIN: f32 = 0.3;
 /// How far in from its edge the lit ground fades, in metres: a pool of light
 /// has no edge to stand on.

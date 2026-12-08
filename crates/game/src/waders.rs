@@ -107,6 +107,11 @@ pub struct Far {
     pub yaw: f32,
     pub young: bool,
     pub slot: usize,
+    /// Which of the far shape's poses it is in (`view::waders::far`), from
+    /// the same cue the skinned body would have been posed from.
+    pub pose: view::waders::Far,
+    /// The skinned body's own uniform scale (`view::waders::scale`).
+    pub scale: f32,
 }
 
 #[derive(Resource)]
@@ -402,11 +407,16 @@ pub fn place(
         let kind = usize::from(c.kind == sim::species::lakestilts::YOUNG);
         // Past the hand-over the far shape has it, and no skin is drawn.
         let far = shown && far_shape && beyond(slot.far.is_some(), d, HAND_OVER);
-        slot.far = far.then_some(Far {
-            at,
-            yaw,
-            young: kind == 1,
-            slot: i,
+        slot.far = far.then(|| {
+            let cue = view::waders::cue(c, sp, mood, alpha, i);
+            Far {
+                at,
+                yaw,
+                young: kind == 1,
+                slot: i,
+                pose: view::waders::far(&cue),
+                scale: view::waders::scale(c, sp, i),
+            }
         });
         if shown {
             slot.lod = grid(slot.lod, d);

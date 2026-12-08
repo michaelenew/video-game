@@ -1,8 +1,7 @@
 # Rig lead -- status (2026-12-08)
-- Done: blind play from any lead's session (slots play1-3, `blind-playtester-1..3`, audit script); play/eye see Meadow animals continuously across the tier line (same source as the renderer, ids kept); `goto` is a search over rehearsed landings (fold-backs). Offered at f34e7e44.
-- Walks: docs/world/playtests/ -- walk 1 void; walk 2 and 3 reached the herd and fought; every tester asks for a goal; no tester has used `eye`.
-- Next (rig, from walk 3): a crowd's arrivals wake once; score's "landed" wrong in herd fights; the 650-690 m reading after a fall; `do <move> <target>`; a run summary on the woke line; Q1's questions at pauses; the exam and ladder; skilled governed hands.
-- Costs: fight 7-10k frames/s; obs 0.06 ms with herds; eye ~3 ms; goto plan ~0.65 s; real picture ~40 s a look.
+- Offered at 9a0b99a9: the creature slice (1a72214d) merged with the rig's goto fix (a goto cut short by a wake carries on with its rehearsed way; the Brackenmaw's wakes had stranded the Elementalist mid-jump).
+- Walk 4 (docs/world/playtests/2026-12-08_underfall_blind_4.md): the herd answers and the Brackenmaw is fought; first plain "Yes" to going on; nobody saw the take (testers stop at f1300-3900).
+- Next (rig): attack/auto walk off lethal drops; hit source "from nowhere"; look pitched down after attack; `do attack` uses the class's reach; score's "landed"; kill/lost-sight lines; crowd `new` wakes for every intent; offer `eye` at arrival; Q1 at pauses; the exam and ladder.
 
 ## Needs from other seats
 - Engine: is `aim::in_view` blind to land relief? From the Underfall Lip, looking level, the play tool lists the herd 330 m off as in view, but the real picture shows no basin (the Lip's edge hides it below 6.5 deg down).

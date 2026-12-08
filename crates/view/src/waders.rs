@@ -469,3 +469,124 @@ pub fn scale(c: &Critter, sp: &Species, slot: usize) -> f32 {
         spread
     }
 }
+
+// ---------------------------------------------------------------------------
+// The far shape's poses
+// ---------------------------------------------------------------------------
+
+/// **Which of the far shape's poses a body is in** (`game::far_waders`): the
+/// herd past seventy metres is one unskinned shape, and a few fixed poses of
+/// its legs and neck, swapped by the clock, are all the walking and bolting
+/// a body twelve pixels high can show. The same inputs as the skinned body's
+/// ([`cue`]), and the same gait: a cycle is two steps, as long as
+/// [`period`] says, and no two bodies keep the same time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Far {
+    /// Both feet down, head up.
+    Stand,
+    /// Both feet down, head to the water.
+    Drink,
+    /// A walk's four beats: the left foot forward, the left foot passing,
+    /// the right foot forward, the right passing.
+    StepL,
+    PassL,
+    StepR,
+    PassR,
+    /// A bolt's two beats: the legs thrown wide, then the other way, the
+    /// neck out level and the body low.
+    RunL,
+    RunR,
+}
+
+/// How many poses there are.
+pub const FAR_POSES: usize = 8;
+
+impl Far {
+    /// Every pose, in the order the shapes are made.
+    pub const ALL: [Far; FAR_POSES] = [
+        Far::Stand,
+        Far::Drink,
+        Far::StepL,
+        Far::PassL,
+        Far::StepR,
+        Far::PassR,
+        Far::RunL,
+        Far::RunR,
+    ];
+}
+
+/// **The far shape's pose for a cue**: standing still it is up or drinking
+/// by how high the head is; moving it is a walk of four beats a cycle or a
+/// bolt of two, by speed and mood, in the skinned body's own gait
+/// ([`period`]) and with its phase (`slot` offsets it).
+pub fn far(cue: &Cue) -> Far {
+    let bolting = cue.mood == Mood::Bolting && cue.speed > 3.0;
+    if cue.down > 0.0 || cue.speed < 0.2 {
+        return if cue.head < 0.5 && cue.down == 0.0 {
+            Far::Drink
+        } else {
+            Far::Stand
+        };
+    }
+    let per = period(cue.young, cue.speed);
+    let phase = ((cue.clock + cue.slot as f32 * 13.0) / per).rem_euclid(1.0);
+    if bolting || cue.speed >= 5.5 {
+        return if phase < 0.5 { Far::RunL } else { Far::RunR };
+    }
+    match (phase * 4.0) as u32 {
+        0 => Far::StepL,
+        1 => Far::PassL,
+        2 => Far::StepR,
+        _ => Far::PassR,
+    }
+}
+
+#[cfg(test)]
+mod far_tests {
+    use super::*;
+
+    fn cue(speed: f32, clock: f32, mood: Mood) -> Cue {
+        Cue {
+            young: false,
+            mood,
+            speed,
+            clock,
+            head: 1.0,
+            flinch: 0.0,
+            down: 0.0,
+            sentinel: false,
+            slot: 0,
+        }
+    }
+
+    #[test]
+    fn a_standing_body_is_up_or_drinking() {
+        assert_eq!(far(&cue(0.0, 5.0, Mood::Calm)), Far::Stand);
+        let mut c = cue(0.0, 5.0, Mood::Calm);
+        c.head = 0.0;
+        assert_eq!(far(&c), Far::Drink);
+    }
+
+    #[test]
+    fn a_walk_runs_through_its_four_beats_and_a_run_through_two() {
+        let beats: Vec<Far> = (0..4)
+            .map(|k| far(&cue(1.0, k as f32 * 32.0 + 1.0, Mood::Calm)))
+            .collect();
+        assert_eq!(
+            beats,
+            [Far::StepL, Far::PassL, Far::StepR, Far::PassR],
+            "a walk's cycle is 128 frames"
+        );
+        assert_eq!(far(&cue(8.0, 1.0, Mood::Bolting)), Far::RunL);
+        assert_eq!(far(&cue(8.0, 20.0, Mood::Bolting)), Far::RunR);
+    }
+
+    #[test]
+    fn no_two_bodies_keep_step() {
+        let mut a = cue(1.0, 0.0, Mood::Calm);
+        let mut b = a;
+        b.slot = 3;
+        a.slot = 0;
+        assert_ne!(far(&a), far(&b));
+    }
+}
