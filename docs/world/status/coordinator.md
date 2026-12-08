@@ -279,3 +279,27 @@ onto the lake.
   on the shore for the heal test; next district, the Plunge).
 - To re-measure when the Meadow lands: the herd's step cost (Underfall lead
   saw 38-39 us; engine saw 15).
+
+## 2026-12-08 03:10 — usage limit hit at 02:00; resumed at three seats
+
+Five seats ran at once from ~00:30 (engine, Look, Underfall, creatures, rig)
+and spent the owner's 5-hour allowance by 02:00; every lead's turn and
+workers died. That was the coordinator's error: the stated cap was three.
+**Hard rule now: three seats, counted before every wake; a fourth lead is
+woken only when one has offered and stopped.** Leads restart one worker at a
+time.
+
+- Merged since last note: Look 1b80593 (true first frame: the low sun was the
+  haze; red bar and valley HUD gone), engine b836cc0 (the Meadow: three herds
+  on the Underfall for the cost of none while far; 26 KiB cap unchanged).
+- Sent back twice: rig 119efe23 (goto over fold-backs is done; the play tool
+  cannot see Meadow animals — must read the middle tier).
+- Owner's rules added: natural terrain has a natural shape; start dense;
+  send screenshots into the thread as work lands.
+- Seats now: Underfall (dense rebuild + the rent's outline), creatures (the
+  take, the herd answering, the hunter), Look (the Lakestilt's body, motion,
+  and drawing Meadow animals).
+- Queue, in order: rig (play tool sees the Meadow; unblocks blind play),
+  engine (Meadow safe for real play: place change, disconnect, browser late
+  join, group sessions; flat_len at 181 m; in_view through ground; near-tier
+  ceiling).
