@@ -303,24 +303,30 @@ fn the_place_answers_the_same_with_the_herd_in_or_out() {
         assert!(!w.hunting(), "{label}: hunting()");
         assert!(w.peaceful(), "{label}: peaceful()");
         assert!(!w.pvp(), "{label}: pvp()");
+        // The shore's hunter, calm on its loop, is in the world at every
+        // tier; nothing else is hunted with the herd out.
         assert!(
-            w.hunted().iter().all(Option::is_none) || w.pack.is_some(),
+            w.hunted()
+                .iter()
+                .flatten()
+                .all(|&s| s == sim::species::SpeciesId::BRACKENMAW)
+                || w.pack.is_some(),
             "{label}: hunted()"
         );
     };
     ask(&w, "all records");
-    assert!(!w.creatures_here());
+    assert!(w.pack.is_none());
     stand_at(&mut w, 0, 300);
     for _ in 0..120 {
         make(&mut w, &mut m, idle());
     }
-    assert!(w.creatures_here());
+    assert!(w.pack.is_some());
     ask(&w, "herd in");
     stand_at(&mut w, 0, 60);
     for _ in 0..1500 {
         make(&mut w, &mut m, idle());
     }
-    assert!(!w.creatures_here() && w.pack.is_none());
+    assert!(w.pack.is_none());
     ask(&w, "herd back out");
     // Cairn travel is on, and no hunt is credited by any of it.
     assert!(w.valley.on && w.peaceful());

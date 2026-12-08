@@ -53,7 +53,7 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 }
 
 fn underfall() -> World {
-    Start {
+    let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
         arena: Some(ArenaId::UNDERFALL),
@@ -62,7 +62,12 @@ fn underfall() -> World {
         draft: false,
     }
     .tidied()
-    .world()
+    .world();
+    // The herd as a pack in the world, with no Meadow, so the hunter has its
+    // herd to keep near whatever the distance (`underfall::stock_whole`).
+    w.meadow = sim::meadow::Link::OFF;
+    sim::underfall::stock_whole(&mut w);
+    w
 }
 
 fn idle() -> [Input; 2] {

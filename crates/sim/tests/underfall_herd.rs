@@ -490,7 +490,7 @@ fn a_hunt_of_the_same_pack_elsewhere_is_still_a_hunt() {
 /// hunt, and killing it ends that hunt without taking the waders with it.
 #[test]
 fn beating_the_hunter_leaves_the_herd() {
-    let mut w = underfall();
+    let mut w = near();
     let m = w.monsters[0].expect("the hunter is stocked");
     // Stand beside it: it wakes, and the shore is a hunt.
     let at = V3::new(m.pos.x.add(Fx::from_int(4)), m.pos.y, m.pos.z);
