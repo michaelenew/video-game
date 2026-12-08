@@ -346,3 +346,15 @@ time.
   conflicts in tests/meadow.rs. Hunter wins 83 % for the governed hunter
   against the page's ~66 % — too easy, to tune after the blind run.
 - Seats (2 working): Look, creatures. Rig parked until creatures merges.
+
+## 2026-12-08 06:50
+
+- Merged: Look 84e7e5d — the Lakestilt at the cost of a box (+1 % / +3 %
+  against boxes on lavapipe, from +17 % / +19 %), the bolt pose, far herds
+  drawn as one shared bird shape. Gate: fmt, clippy, game/view/look tests.
+  The body now meets §7f on the software renderer; no real-GPU number yet.
+- Call: yes to distance haze on the Underfall's own sky (fog from
+  ~150-200 m, ink fading first, gradient down fall and stems), judged from
+  the true first frame only.
+- Seats (3): Look (backdrop; herd legible from the Lip), creatures (onto
+  the dense layout), engine (the Meadow safe for real play). Rig parked.
