@@ -29,6 +29,7 @@ pub mod sky;
 pub mod strokes;
 pub mod swatch;
 pub mod tint;
+pub mod waders;
 pub mod wash;
 
 pub use edge::Edge;

@@ -1,0 +1,2607 @@
+From 4ae5de1d1954e6827a0f5a446e94a096e238e33d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 01:43:17 +0000
+Subject: [PATCH 1/2] Underfall: the rent torn, not cut -- one outline for
+ picture and collision
+
+The rent in the Shelf is one closed, irregular outline (sim::underfall::rent:
+78 points, a tongue toward the Lip, bays, lobes, a fallen-in corner, and a
+notch for each fall), and the lid's collision, the lid's drawing and the
+pool of light on the lake all follow it. The lid's near rim is a ragged line
+from data too. Every height stays on the SHELF_* constants.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Ywx8XTBQgso6614ZAJ
+---
+ crates/game/src/arenas/mod.rs      |   2 +-
+ crates/game/src/forms.rs           | 698 ++++-------------------------
+ crates/game/src/forms/lid.rs       | 635 ++++++++++++++++++++++++++
+ crates/game/src/lightwell.rs       | 155 +++----
+ crates/game/src/stream.rs          |   2 +-
+ crates/look/src/lightwell.rs       |  96 ++--
+ crates/sim/src/underfall/layout.rs | 119 +++--
+ crates/sim/src/underfall/mod.rs    |   7 +-
+ crates/sim/src/underfall/rent.rs   | 386 ++++++++++++++++
+ crates/sim/tests/rent.rs           | 151 +++++++
+ 10 files changed, 1505 insertions(+), 746 deletions(-)
+ create mode 100644 crates/game/src/forms/lid.rs
+ create mode 100644 crates/sim/src/underfall/rent.rs
+ create mode 100644 crates/sim/tests/rent.rs
+
+diff --git a/crates/game/src/arenas/mod.rs b/crates/game/src/arenas/mod.rs
+index bf113ef..d9e63a9 100644
+--- a/crates/game/src/arenas/mod.rs
++++ b/crates/game/src/arenas/mod.rs
+@@ -172,7 +172,7 @@ pub fn sun(id: ArenaId) -> Vec3 {
+         // Down the Warden's shaft: high enough to light its floor.
+         ArenaId::WARDEN => Vec3::new(2.0, 20.0, 1.0),
+         // **Behind the Lip, over the viewer's shoulder** (the rent's light,
+-        // `look::lightwell`): to throw the rent's rectangle out over the
++        // `look::lightwell`): to throw the rent's shape out over the
+         // lake, where the great fall lands, the light has to travel *toward*
+         // +z, 0.9 m for each metre it falls. Through the rent (z 110..420,
+         // lid 230..285) that lights z 366..626, x -120..120: the lake from
+diff --git a/crates/game/src/forms.rs b/crates/game/src/forms.rs
+index cf1656d..c380256 100644
+--- a/crates/game/src/forms.rs
++++ b/crates/game/src/forms.rs
+@@ -28,6 +28,8 @@ use sim::arena::{ArenaId, Material, Solid};
+ 
+ use crate::shapes::hash01;
+ 
++mod lid;
++
+ /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
+ /// into one list of triangles.
+ #[derive(Default)]
+@@ -409,54 +411,32 @@ pub enum Form {
+     /// hanging in the air -- the Underfall's Shelf. Seen from under: a
+     /// broken rim with the light on it, an underside with relief, roots.
+     Shelf,
+-    /// **A piece of the Underfall's lid over the Lip**, which has a rent in
+-    /// it: land with edges you can see from below -- turf over soil over
+-    /// strata, a ragged underside, roots -- and growth standing on it
+-    /// against the sky. See [`lid`].
+-    Lid(Piece),
++    /// **The Underfall's lid over the Lip**, which has a rent in it: land
++    /// with edges you can see from below -- turf over soil over strata, a
++    /// ragged underside, roots -- and growth standing on it against the sky,
++    /// all of it drawn from the rent's outline (`sim::underfall::rent`), as
++    /// one mesh hung from the lid's last box. See [`lid`].
++    Lid,
+     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
+     /// a cliff, a soft mound.
+     Plain,
+ }
+ 
+-/// **Which piece of the Underfall's lid** (`sim::underfall::layout::extras`):
+-/// the lid is four boxes round the rent, and each is drawn knowing which of
+-/// its faces is the rent's edge.
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub enum Piece {
+-    /// Over the Lip's face, from its near edge to the rent's near edge.
+-    Strip,
+-    /// Beside the rent on its `-x` side.
+-    Left,
+-    /// Beside the rent on its `+x` side.
+-    Right,
+-    /// Beyond the rent: from its far edge out to the lid's end, where the
+-    /// falls leave.
+-    Beyond,
+-}
+-
+-/// Which piece of the lid a box is, if the arena is the Underfall and the
+-/// box is where its lid's pieces are.
+-fn lid_piece(arena: ArenaId, s: &Solid) -> Option<Piece> {
+-    use sim::underfall::layout::{RENT, SHELF_EDGE_Z};
++/// **Is this the box the Underfall's whole lid is drawn from?** The lid's
++/// collision is a great many boxes tiled to the rent's outline
++/// (`sim::underfall::layout::lid`), none of which is drawn as a box; the one
++/// beyond the rent, out to the lid's end, carries the mesh.
++fn is_lid(arena: ArenaId, s: &Solid) -> bool {
++    use sim::underfall::layout::{SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
+     if arena != ArenaId::UNDERFALL {
+-        return None;
++        return false;
+     }
+     let f = |v: sim::Fx| v.to_f32_for_render();
+-    let (rx, rz) = RENT;
+-    let at = |v: f32, m: i32| (v - m as f32).abs() < 0.5;
+-    let (x0, x1, z0, z1) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+-    if at(z0, SHELF_EDGE_Z) && at(z1, rz[0]) {
+-        Some(Piece::Strip)
+-    } else if at(z0, rz[0]) && at(z1, rz[1]) && at(x1, rx[0]) {
+-        Some(Piece::Left)
+-    } else if at(z0, rz[0]) && at(z1, rz[1]) && at(x0, rx[1]) {
+-        Some(Piece::Right)
+-    } else if at(z0, rz[1]) {
+-        Some(Piece::Beyond)
+-    } else {
+-        None
+-    }
++    f(s.min.y) == SHELF_UNDER as f32
++        && f(s.max.y) == SHELF_TOP as f32
++        && f(s.max.z) == SHELF_END_Z as f32
++        && f(s.min.x) == -(SHELF_HALF as f32)
++        && f(s.max.x) == SHELF_HALF as f32
+ }
+ 
+ /// Is this arena a jump course?
+@@ -520,7 +500,11 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
+         // **A lid of land a long way across** (the Underfall's Shelf): a
+         // slab hundreds of metres broad that hangs, not a stage's slab.
+         Material::Rock if hangs && long >= 400.0 && size.y >= 20.0 => {
+-            lid_piece(arena, s).map_or(Form::Shelf, Form::Lid)
++            if is_lid(arena, s) {
++                Form::Lid
++            } else {
++                Form::Shelf
++            }
+         }
+         // A slab of turf in the air, in the valley as on a course: the Sky
+         // Road's islands (`sim::arena::heights`).
+@@ -859,7 +843,7 @@ pub fn build_parts(
+         Form::Basalt => basalt(&mut kit, size, seed, material, p),
+         Form::Skyfall => skyfall(&mut kit, size, seed, p),
+         Form::Shelf => shelf(&mut kit, size, seed, p),
+-        Form::Lid(piece) => lid(&mut kit, &mut relief, piece, size, seed, p),
++        Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+         Form::Plain => return None,
+     }
+     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
+@@ -1885,14 +1869,6 @@ fn shelf(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+ // The lid over the Lip
+ // ---------------------------------------------------------------------------
+ 
+-/// The falls' mouths along the lid's far edge, as `x` ranges in the lid's
+-/// own coordinates (`sim::underfall::layout::extras`: the great fall, and
+-/// the second beside it). `tests::the_lids_mouths_are_the_falls` holds them
+-/// to the simulation's.
+-const MOUTHS: [[f32; 2]; 2] = [[-18.0, 18.0], [50.0, 58.0]];
+-/// How far back from the lid's edge a fall's mouth is cut: past its box.
+-const MOUTH_DEPTH: f32 = 16.0;
+-
+ fn smooth(x: f32) -> f32 {
+     let x = x.clamp(0.0, 1.0);
+     x * x * (3.0 - 2.0 * x)
+@@ -1902,40 +1878,6 @@ fn ceil1(c: [f32; 3]) -> [f32; 3] {
+     c.map(|v| v.clamp(0.0, 1.0))
+ }
+ 
+-/// Breakpoints along `lo..hi`: every `step` through the `dense` range,
+-/// spreading outward from its ends, and wherever `extra` says.
+-fn spread(lo: f32, hi: f32, dense: [f32; 2], step: f32, extra: &[f32]) -> Vec<f32> {
+-    let mut v = vec![lo, hi];
+-    let mut u = dense[0].max(lo);
+-    while u < dense[1].min(hi) {
+-        v.push(u);
+-        u += step;
+-    }
+-    v.push(dense[1].min(hi));
+-    for (from, dir) in [(dense[0], -1.0f32), (dense[1], 1.0)] {
+-        let (mut d, mut s) = (step, step * 1.35);
+-        loop {
+-            let u = from + dir * d;
+-            if u <= lo || u >= hi {
+-                break;
+-            }
+-            v.push(u);
+-            d += s;
+-            s *= 1.35;
+-        }
+-    }
+-    v.extend(extra.iter().copied().filter(|e| *e > lo && *e < hi));
+-    v.sort_by(|a, b| a.total_cmp(b));
+-    v.dedup_by(|a, b| (*a - *b).abs() < 0.9);
+-    if let Some(first) = v.first_mut() {
+-        *first = lo;
+-    }
+-    if let Some(last) = v.last_mut() {
+-        *last = hi;
+-    }
+-    v
+-}
+-
+ /// **Where each band of a cliff's face begins**, as a share of its height
+ /// `total` (metres), 0 to 1: turf, then soil, then strata of
+ /// `STRATUM_MIN..STRATUM_MAX` metres, thin ones commoner than thick, so that
+@@ -2061,475 +2003,6 @@ fn hair(kit: &mut Kit, from: Vec3, len: f32, r: f32, rgb: [f32; 3], seed: u32) {
+     kit.tube(mid, tip, r * 0.75, r * 0.2, 3, ceil1(rgb), None);
+ }
+ 
+-/// **A piece of the lid** (`sim::underfall::layout::extras`): land, 55 m
+-/// thick, hanging 230 m over the lake, with the rent in it. Every piece is
+-/// built in one frame -- `u` along its rent edge, `w` back from that edge --
+-/// so that the four share one way of being land:
+-///
+-/// - the **edge**, a face of turf draped over soil over strata, pulled back
+-///   in bays and cut down to the rock where the falls leave, with its
+-///   corners flush so the pieces meet;
+-/// - the **underside**, with relief that is flat along every joint, and
+-///   warm near the rent, where the lit lake lights it;
+-/// - the **top**, turfed.
+-///
+-/// What the body draws stays in the box but for the turf's lip, a few metres
+-/// over its edge. **What grows on it is the second mesh** (`growth`, no
+-/// shadow): trees and scrub standing on the rim against the sky, vines over
+-/// the lip, roots and lumps hanging under the edge. Drawn, not solid: the
+-/// box is the ground, and a body walks through the crowns.
+-fn lid(kit: &mut Kit, growth: &mut Kit, piece: Piece, size: Vec3, seed: u32, p: &Palette) {
+-    let rent_x = [
+-        sim::underfall::layout::RENT.0[0] as f32,
+-        sim::underfall::layout::RENT.0[1] as f32,
+-    ];
+-    let s = seed % 977;
+-    let half = size * 0.5;
+-    let h = half.y;
+-    let sideways = matches!(piece, Piece::Left | Piece::Right);
+-    // `u` along the rent's edge, `w` back from it; the rent's own range of
+-    // `u`; and whether there is a second edge, over the Lip.
+-    let (u_lo, u_hi, depth, rent, front) = match piece {
+-        Piece::Strip => (-half.x, half.x, size.z, rent_x, true),
+-        Piece::Left | Piece::Right => (-half.z, half.z, size.x, [-half.z, half.z], false),
+-        Piece::Beyond => (-half.x, half.x, size.z, rent_x, false),
+-    };
+-    let at = |u: f32, w: f32, y: f32| match piece {
+-        Piece::Strip => Vec3::new(u, y, half.z - w),
+-        Piece::Left => Vec3::new(half.x - w, y, u),
+-        Piece::Right => Vec3::new(-half.x + w, y, u),
+-        Piece::Beyond => Vec3::new(u, y, -half.z + w),
+-    };
+-    // Which way is out of the lid, into the rent.
+-    let into_rent = (at(0.0, 0.0, 0.0) - at(0.0, 1.0, 0.0)).normalize();
+-    let in_rent = |u: f32| u >= rent[0] && u <= rent[1];
+-    // Zero at the rent's corners, where the pieces meet, one through its
+-    // middle.
+-    let taper = |u: f32| {
+-        if in_rent(u) {
+-            smooth((u - rent[0]) / 14.0) * smooth((rent[1] - u) / 14.0)
+-        } else {
+-            0.0
+-        }
+-    };
+-    let mouth = |u: f32| {
+-        if piece != Piece::Beyond {
+-            return 0.0;
+-        }
+-        MOUTHS
+-            .iter()
+-            .map(|m| {
+-                MOUTH_DEPTH * smooth((u - (m[0] - 4.0)) / 3.0) * smooth(((m[1] + 4.0) - u) / 3.0)
+-            })
+-            .fold(0.0, f32::max)
+-    };
+-    let bay = |u: f32| {
+-        let n = 0.65 * vnoise(s, u / 46.0, 0.5, 21) + 0.35 * vnoise(s, u / 13.0, 0.5, 22);
+-        ((n - 0.25) / 0.75).max(0.0)
+-    };
+-    let pull = |u: f32| taper(u) * (2.0 + 11.0 * bay(u)) + mouth(u);
+-    let lean = |u: f32| 6.0 * taper(u);
+-    let inner = |u: f32| pull(u) + lean(u);
+-    // The front edge, over the Lip.
+-    let fbay = |u: f32| {
+-        let n = 0.7 * vnoise(s, u / 60.0, 3.5, 23) + 0.3 * vnoise(s, u / 15.0, 3.5, 24);
+-        ((n - 0.25) / 0.75).max(0.0)
+-    };
+-    let fpull = |u: f32| if front { 2.0 + 9.0 * fbay(u) } else { 0.0 };
+-    let flean = if front { 6.0 } else { 0.0 };
+-    let far = |u: f32| depth - fpull(u) - flean;
+-    // How far from where the pieces meet: relief is flat there, so they
+-    // meet without a crack.
+-    let seam = |u: f32, w: f32| {
+-        if sideways {
+-            (u - u_lo).min(u_hi - u)
+-        } else if in_rent(u) {
+-            (u - rent[0]).min(rent[1] - u).hypot(w)
+-        } else {
+-            w
+-        }
+-    };
+-    let lift = |u: f32, w: f32| {
+-        let n = 0.6 * vnoise(s, u / 70.0, w / 70.0, 11) + 0.4 * vnoise(s, u / 22.0, w / 22.0, 12);
+-        smooth(seam(u, w) / 16.0) * 9.0 * ((n - 0.3).max(0.0) / 0.7)
+-    };
+-    // How near the rent, 0..1: the warm light off the lit water is there.
+-    let near = |u: f32, w: f32| {
+-        let along = if sideways {
+-            0.0
+-        } else {
+-            (u.abs() - rent[1]).max(0.0)
+-        };
+-        let rent_k = 1.0 - (along.hypot(w) / 220.0).clamp(0.0, 1.0);
+-        // The front edge over the Lip is open air too.
+-        let front_k = if front {
+-            1.0 - ((depth - w) / 220.0).clamp(0.0, 1.0)
+-        } else {
+-            0.0
+-        };
+-        rent_k.max(front_k)
+-    };
+-    let mouths: Vec<f32> = if piece == Piece::Beyond {
+-        MOUTHS
+-            .iter()
+-            .flat_map(|m| [m[0] - 4.0, m[0] - 1.0, m[1] + 1.0, m[1] + 4.0])
+-            .collect()
+-    } else {
+-        Vec::new()
+-    };
+-    let cols = spread(u_lo, u_hi, rent, 5.0, &mouths);
+-    let n = cols.len();
+-    let turf = p.of(Material::Grass);
+-    let turf_lip = p.rent_turf();
+-
+-    // ---- Distance --------------------------------------------------------
+-    // Aerial perspective, laid into the colours from the Lip's spawn: the far
+-    // rim and its trees are paler and bluer than the near edge.
+-    use sim::underfall::layout::{
+-        RENT, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER,
+-    };
+-    let mid = |a: i32, b: i32| (a + b) as f32 * 0.5;
+-    let centre = Vec3::new(
+-        match piece {
+-            Piece::Left => mid(-SHELF_HALF, RENT.0[0]),
+-            Piece::Right => mid(RENT.0[1], SHELF_HALF),
+-            _ => 0.0,
+-        },
+-        mid(SHELF_UNDER, SHELF_TOP),
+-        match piece {
+-            Piece::Strip => mid(SHELF_EDGE_Z, RENT.1[0]),
+-            Piece::Beyond => mid(RENT.1[1], SHELF_END_Z),
+-            _ => mid(RENT.1[0], RENT.1[1]),
+-        },
+-    );
+-    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
+-    let eye = Vec3::from(look::lightwell::EYE);
+-    // ---- The underside ------------------------------------------------
+-    let rows = match piece {
+-        Piece::Strip => 4usize,
+-        Piece::Beyond => 12,
+-        _ => 10,
+-    };
+-    let under_pt = |i: usize, k: usize| -> Vec3 {
+-        let u = cols[i];
+-        let (w0, w1) = (inner(u), far(u));
+-        let w = w0 + (w1 - w0) * (k as f32 / rows as f32).powf(1.8);
+-        at(u, w, -h + lift(u, w))
+-    };
+-    for i in 0..n - 1 {
+-        for k in 0..rows {
+-            let quad = [
+-                under_pt(i, k),
+-                under_pt(i + 1, k),
+-                under_pt(i + 1, k + 1),
+-                under_pt(i, k + 1),
+-            ];
+-            let mid = (quad[0] + quad[2]) * 0.5;
+-            let (um, wm) = match piece {
+-                Piece::Strip | Piece::Beyond => (
+-                    mid.x,
+-                    if piece == Piece::Strip {
+-                        half.z - mid.z
+-                    } else {
+-                        mid.z + half.z
+-                    },
+-                ),
+-                Piece::Left => (mid.z, half.x - mid.x),
+-                Piece::Right => (mid.z, mid.x + half.x),
+-            };
+-            let col = vary(
+-                p.rent_bounce(near(um, wm)),
+-                hash01(s, (i * 31 + k) as u32, 13),
+-                0.22,
+-            );
+-            // Far parts of it take the horizon's colour, dimmed: what is lit
+-            // from below is not lit by the sky.
+-            let far = look::lightwell::haze((centre + mid - eye).length());
+-            let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
+-            // Lit from below by the meadow: it takes the light a top does.
+-            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
+-        }
+-    }
+-
+-    let under_end = kit.len();
+-    // ---- The edges ----------------------------------------------------
+-    // One edge: `base(u)` is where its top stands in `w`, `dir` which way
+-    // is back into the land (+1 from the rent, -1 from the front), `gate`
+-    // how much of its relief it has (none at a corner).
+-    let edge = |kit: &mut Kit,
+-                base: &dyn Fn(f32) -> f32,
+-                dir: f32,
+-                gate: &dyn Fn(f32) -> f32,
+-                lean_by: f32,
+-                from: f32,
+-                to: f32,
+-                salt: u32| {
+-        let out = (at(0.0, 0.0, 0.0) - at(0.0, dir, 0.0)).normalize();
+-        // Where each band of the face begins, as a share of its height: turf,
+-        // soil, then strata a metre or three thick all the way down, the same
+-        // in every column so that a band runs the whole length of the cliff.
+-        let fr = face_bands(s ^ salt, size.y);
+-        let last = fr.len() - 1;
+-        // Some beds stand out from the face and some are cut back: hard and
+-        // soft rock, which is what makes a face of layers read as layers.
+-        let hard: Vec<f32> = (0..=last)
+-            .map(|j| hash01(s, j as u32, 96 + salt) - 0.5)
+-            .collect();
+-        let top_y = |u: f32| h - 3.0 * gate(u) * vnoise(s, u / 9.0, 1.5, 31 + salt);
+-        let w_of = |u: f32, j: usize, y: f32| {
+-            let g = gate(u);
+-            // Calm: the steps between beds are drawn as ink lines, and
+-            // at a metre apiece they were zebra stripes.
+-            let rough = if j > 0 && j < last {
+-                g * (0.6 * (vnoise(s, u / 7.0, y / 9.0, 32 + salt) - 0.5)
+-                    + 0.12 * hard[j] * (0.6 + 0.8 * vnoise(s, u / 40.0, j as f32, 97 + salt)))
+-            } else {
+-                0.0
+-            };
+-            let lip = if j == 0 { 2.6 * g } else { 0.0 };
+-            base(u) + dir * (lean_by * g * fr[j] * fr[j].sqrt() + rough - lip)
+-        };
+-        let ring = |u: f32| -> Vec<Vec3> {
+-            let top = top_y(u);
+-            let w_bottom = base(u) + dir * lean_by * gate(u);
+-            let bottom = -h + lift(u, w_bottom);
+-            let drop = top - bottom;
+-            (0..=last)
+-                .map(|j| {
+-                    // The bed's top undulates a little along the face, never
+-                    // by more than a bed is thick.
+-                    let wob = if j > 0 && j < last {
+-                        0.6 * (vnoise(s, u / 21.0, j as f32 * 1.9, 33 + salt) - 0.5)
+-                    } else {
+-                        0.0
+-                    };
+-                    let y = top - (fr[j] * drop + wob).clamp(0.0, drop);
+-                    at(u, w_of(u, j, y), y)
+-                })
+-                .collect()
+-        };
+-        for i in 0..n - 1 {
+-            if cols[i] < from - 0.01 || cols[i + 1] > to + 0.01 {
+-                continue;
+-            }
+-            let (a, b) = (ring(cols[i]), ring(cols[i + 1]));
+-            for j in 0..last {
+-                let quad = [a[j], b[j], b[j + 1], a[j + 1]];
+-                let k = hash01(s, (i * 13 + j) as u32, 8 + salt);
+-                let um = (cols[i] + cols[i + 1]) * 0.5;
+-                // Strata run along the cliff: one tone for a long way, and
+-                // bands that differ from each other, rather than a tile each.
+-                let band = vnoise(s, um / 26.0, j as f32 * 3.7, 90 + salt);
+-                let col = match j {
+-                    0 => vary(turf_lip, k, look::growth::SPREAD_TURF),
+-                    1 => vary(p.rent_strata(0.0), band, look::growth::SPREAD_SOIL),
+-                    _ => {
+-                        let depth = (fr[j] + fr[j + 1]) * 0.5;
+-                        let tone = 0.75 * hash01(s, j as u32, 98 + salt) + 0.25 * band;
+-                        let rock = look::growth::stratum(p.rent_strata(depth), tone);
+-                        vary(rock, k, look::growth::SPREAD_STRATA)
+-                    }
+-                };
+-                kit.poly(&quad, out, ceil1(col));
+-            }
+-            // The turf over the top: from the lip back to level ground.
+-            let w_in = |u: f32| base(u) + dir * 18.0;
+-            let quad = [
+-                a[0],
+-                b[0],
+-                at(cols[i + 1], w_in(cols[i + 1]), h),
+-                at(cols[i], w_in(cols[i]), h),
+-            ];
+-            kit.poly(
+-                &quad,
+-                Vec3::Y,
+-                ceil1(vary(turf, hash01(s, i as u32, 14 + salt), 0.1)),
+-            );
+-        }
+-    };
+-    let rent_base = |u: f32| pull(u);
+-    edge(kit, &rent_base, 1.0, &taper, 6.0, rent[0], rent[1], 0);
+-    if front {
+-        let front_base = |u: f32| depth - fpull(u);
+-        edge(kit, &front_base, -1.0, &|_| 1.0, flean, u_lo, u_hi, 40);
+-    }
+-
+-    // ---- The top ------------------------------------------------------
+-    // Level, flat, turfed; the edges' strips run up to it.
+-    let w_in = 18.0;
+-    let w_out = if front { depth - 12.0 } else { depth };
+-    let flat = |kit: &mut Kit, u0: f32, u1: f32, w0: f32, w1: f32, k: u32| {
+-        let q = [at(u0, w0, h), at(u1, w0, h), at(u1, w1, h), at(u0, w1, h)];
+-        kit.poly(&q, Vec3::Y, ceil1(vary(turf, hash01(s, k, 15), 0.08)));
+-    };
+-    flat(kit, u_lo, u_hi, w_in, w_out, 1);
+-    if !sideways {
+-        flat(kit, u_lo, rent[0], 0.0, w_in, 2);
+-        flat(kit, rent[1], u_hi, 0.0, w_in, 3);
+-    }
+-
+-    // ---- What grows ----------------------------------------------------
+-    // **A canopy, not a row of trees**: hundreds of small trees, 10 to 20 m,
+-    // along the rim and back over the top, so that from the Lip -- a hundred
+-    // metres under them -- each is a speck and the lid is the size it is.
+-    // The roots are hair, many of them, and a few long vines and ropes of
+-    // water fall well below the ceiling.
+-    let bark = p.rent_bark();
+-    // **Green**, which `canopy` is not from here: the meadow's green is
+-    // cool, and a crown of it through the haze was a teal mushroom.
+-    let broad = p.rim_leaf(false);
+-    let needle = p.rim_leaf(true);
+-    let green = p.rim_leaf(false);
+-    let root = look::growth::root(p.soil());
+-    let vine = p.vine();
+-    let drip = p.drip();
+-    let mut u = rent[0] + 3.0;
+-    let mut d = 0u32;
+-    while u < rent[1] - 3.0 {
+-        let k = |salt: u32| hash01(s, d, 100 + salt);
+-        let gap = 1.8 + 2.4 * k(0);
+-        let in_mouth = mouth(u) > 0.0
+-            || MOUTHS
+-                .iter()
+-                .any(|m| piece == Piece::Beyond && u > m[0] - 8.0 && u < m[1] + 8.0);
+-        if !in_mouth {
+-            // Clumps: the canopy is taller in places, and has gaps.
+-            let clump = 0.7 + 0.6 * vnoise(s, u / 28.0, 0.5, 120);
+-            let rim = pull(u);
+-            let sapling = |kit: &mut Kit, u: f32, w: f32, salt: u32, lean_k: f32| {
+-                let j = |n: u32| hash01(s ^ salt, d, 130 + n);
+-                if j(0) < 0.14 {
+-                    return;
+-                }
+-                let height = (10.0 + 10.0 * j(1)) * clump;
+-                let conifer = j(2) < 0.55;
+-                let tone = j(3);
+-                let leaf = if conifer { needle } else { broad };
+-                let leaf =
+-                    look::growth::canopy_tone(vary(leaf, j(4), look::growth::SPREAD_CANOPY), tone);
+-                sapling_tree(
+-                    kit,
+-                    at(u, w, h - 1.0),
+-                    height,
+-                    conifer,
+-                    into_rent * height * lean_k * j(5),
+-                    s ^ salt ^ d.wrapping_mul(97),
+-                    bark,
+-                    leaf,
+-                );
+-            };
+-            // The rim itself, leaning out over the rent where it is close.
+-            let lean_k = if rim < 14.0 { 0.35 } else { 0.1 };
+-            sapling(growth, u, rim + 0.5 + 4.0 * k(1), 1, lean_k);
+-            // And the ranks behind, thinner as they go back.
+-            for r in 0..3u32 {
+-                if k(2 + r) < 0.75 - 0.15 * r as f32 {
+-                    sapling(
+-                        growth,
+-                        u + 3.0 * (k(5 + r) - 0.5),
+-                        rim + 5.0 + (6.0 + 9.0 * k(8 + r)) * (r as f32 + 1.0),
+-                        2 + r,
+-                        0.05,
+-                    );
+-                }
+-            }
+-            // Scrub on the lip, and leaves over it.
+-            let rad = 0.8 + 1.2 * k(9);
+-            crown_lo(
+-                growth,
+-                at(u + 1.5, rim + 0.6, h + rad * 0.3),
+-                Vec3::new(rad * 1.5, rad, rad * 1.5),
+-                s ^ d,
+-                vary(green, k(10), 0.2),
+-            );
+-            // A long vine over the lip, hanging past the face and the ceiling.
+-            if k(14 + 20) < 0.035 {
+-                let len = 55.0 + 60.0 * k(35);
+-                let a = at(u, rim - 2.4, h - 3.0);
+-                hair(growth, a, len, 0.3, vary(vine, k(36), 0.2), s ^ d ^ 13);
+-            }
+-        }
+-        // Roots out of the ceiling by the edge: hair, a few to a slot, and
+-        // now and then a branching one.
+-        let strands = (4.0 * k(17)) as u32;
+-        for r in 0..strands {
+-            let kr = |salt: u32| hash01(s ^ r.wrapping_mul(0x9E37), d, 150 + salt);
+-            let rootw = inner(u) + 0.5 + 30.0 * kr(0) * kr(0);
+-            let y = -h + lift(u, rootw) + 0.5;
+-            let len = 5.0 + 30.0 * kr(1) * kr(1);
+-            hair(
+-                growth,
+-                at(u + 2.0 * kr(2), rootw, y),
+-                len,
+-                0.1 + 0.2 * kr(3),
+-                look::growth::rootlet(root, kr(4)),
+-                s ^ d ^ r.wrapping_mul(17),
+-            );
+-        }
+-        if k(18) < 0.12 {
+-            let rootw = inner(u) + 1.0 + 16.0 * k(19) * k(19);
+-            let y = -h + lift(u, rootw) + 0.5;
+-            root_mass(
+-                growth,
+-                at(u, rootw, y),
+-                14.0 + 30.0 * k(20),
+-                0.35 + 0.5 * k(21),
+-                vary(root, k(22), look::growth::SPREAD_BARK),
+-                s ^ d.wrapping_mul(131),
+-            );
+-        }
+-        // A rope of water let down out of the ceiling, falling a long way
+-        // clear of everything: the thing that says how far down it is.
+-        if k(23) < 0.02 {
+-            let rootw = inner(u) + 3.0 + 30.0 * k(24);
+-            let y = -h + lift(u, rootw) + 0.5;
+-            let len = 70.0 + 70.0 * k(25);
+-            hair(
+-                growth,
+-                at(u, rootw, y),
+-                len,
+-                0.35 + 0.25 * k(26),
+-                vary(drip, k(27), 0.1),
+-                s ^ d ^ 29,
+-            );
+-        }
+-        // A lump of turf let down by the edge, grass at its root.
+-        if k(28) < 0.08 {
+-            let rootw = inner(u) + 2.0 + 14.0 * k(29);
+-            let y = -h + lift(u, rootw) + 2.0;
+-            turf_lump(
+-                growth,
+-                at(u, rootw, y),
+-                1.5 + 2.0 * k(30),
+-                5.0 + 9.0 * k(31),
+-                (root, green),
+-                s ^ d.wrapping_mul(71),
+-            );
+-        }
+-        u += gap;
+-        d += 1;
+-    }
+-
+-    let horizon = look::tint::linear(horizon);
+-    growth.lift_normals(0, 0.4);
+-    for (k, from, take) in [
+-        (&mut *kit, under_end, 1.0),
+-        (growth, 0, look::growth::GROWTH_HAZE),
+-    ] {
+-        k.recolour(from, |at, _, c| {
+-            let d = (centre + at - eye).length();
+-            let a = look::lightwell::haze(d) * take;
+-            let mix = |v: f32, h: f32| v + (h - v) * a;
+-            [
+-                mix(c[0], horizon[0]),
+-                mix(c[1], horizon[1]),
+-                mix(c[2], horizon[2]),
+-                c[3],
+-            ]
+-        });
+-    }
+-}
+-
+ /// **A mass of roots** hanging from `from`: a thick trunk of root that
+ /// leaves the earth and tapers, three branches off it, a rootlet or two off
+ /// each, none of them straight.
+@@ -2879,7 +2352,7 @@ mod tests {
+         }
+     }
+ 
+-    /// The lid's four boxes (`sim::underfall::layout::extras`): the ones of
++    /// The lid's boxes (`sim::underfall::layout::extras`): the ones of
+     /// rock between its underside and top.
+     fn lid_boxes() -> Vec<Solid> {
+         use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER, extras, land};
+@@ -2894,71 +2367,80 @@ mod tests {
+             .collect()
+     }
+ 
+-    /// Each of the lid's four boxes is found as its own piece, and each
+-    /// piece once.
++    /// Of the lid's many boxes exactly one carries the lid's mesh: the one
++    /// beyond the rent.
+     #[test]
+-    fn the_lids_pieces_are_found() {
++    fn one_box_carries_the_lid() {
+         let boxes = lid_boxes();
+-        assert_eq!(boxes.len(), 4, "the lid is four boxes round the rent");
+-        let found: Vec<Piece> = boxes
++        assert!(boxes.len() > 20, "the lid is tiled to the rent");
++        let carriers: Vec<_> = boxes
+             .iter()
+-            .map(|s| match form_of(ArenaId::UNDERFALL, s, true) {
+-                Form::Lid(piece) => piece,
+-                other => panic!("a lid box is drawn as {other:?}"),
+-            })
++            .filter(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
+             .collect();
+-        for piece in [Piece::Strip, Piece::Left, Piece::Right, Piece::Beyond] {
+-            assert_eq!(
+-                found.iter().filter(|p| **p == piece).count(),
+-                1,
+-                "{piece:?}"
+-            );
+-        }
++        assert_eq!(carriers.len(), 1);
++        assert_eq!(
++            carriers[0].max.z.to_f32_for_render(),
++            sim::underfall::layout::SHELF_END_Z as f32
++        );
++        // And the plan leaves out every other one.
++        let (all, unseen) = sim::underfall::layout::parts(&sim::underfall::layout::land());
++        assert_eq!(unseen.len(), boxes.len() - 1);
++        assert!(unseen.end <= all.len());
+     }
+ 
+-    /// The lid's body stays in its box, but for the turf's lip over each edge
+-    /// -- a few metres -- and is drawn from the box's own bottom to its
+-    /// top. What grows on it (the second mesh) is drawn, not solid, and goes
+-    /// where it likes.
++    /// The lid is drawn from the rent's outline: its underside and top have
++    /// no vertex over the rent but the edge's own lean and growth, which is
++    /// a few metres, and every vertex of the body stays in the lid's volume.
+     #[test]
+-    fn the_lid_stays_in_its_box_but_for_its_lip_and_growth() {
++    fn the_lid_is_cut_to_the_outline_and_stays_in_its_volume() {
++        use sim::underfall::layout::{SHELF_END_Z, SHELF_TOP, SHELF_UNDER, extras, land};
+         let p = look::palette::of(ArenaId::UNDERFALL);
+-        for s in lid_boxes() {
+-            let Form::Lid(piece) = form_of(ArenaId::UNDERFALL, &s, true) else {
+-                panic!("not a lid");
+-            };
+-            let f = |v: sim::Fx| v.to_f32_for_render();
+-            let size = Vec3::new(
+-                f(s.max.x) - f(s.min.x),
+-                f(s.max.y) - f(s.min.y),
+-                f(s.max.z) - f(s.min.z),
++        let carrier = lid_boxes()
++            .into_iter()
++            .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
++            .expect("a carrier");
++        let f = |v: sim::Fx| v.to_f32_for_render();
++        let size = Vec3::new(
++            f(carrier.max.x) - f(carrier.min.x),
++            f(carrier.max.y) - f(carrier.min.y),
++            f(carrier.max.z) - f(carrier.min.z),
++        );
++        let (body, growth) =
++            build_parts(Form::Lid, size, 7, Material::Rock, &p, true).expect("a form");
++        let o = lid::origin(size);
++        assert_eq!(o.z, SHELF_END_Z as f32 - size.z * 0.5);
++        let ps = body
++            .attribute(Mesh::ATTRIBUTE_POSITION)
++            .and_then(|a| a.as_float3())
++            .expect("positions")
++            .to_vec();
++        assert!(ps.len() > 1000, "{} vertices", ps.len());
++        let outline: Vec<[f32; 2]> = sim::underfall::rent::OUTLINE
++            .iter()
++            .map(|&(x, z)| [x as f32, z as f32])
++            .collect();
++        let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
++        let mut deepest = 0.0f32;
++        for q in &ps {
++            let v = Vec3::from(*q);
++            assert!(
++                v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
++                "a vertex at {v} is outside the lid's thickness"
+             );
+-            let (body, growth) =
+-                build_parts(Form::Lid(piece), size, 7, Material::Rock, &p, true).expect("a form");
+-            let ps = body
+-                .attribute(Mesh::ATTRIBUTE_POSITION)
+-                .and_then(|a| a.as_float3())
+-                .expect("positions")
+-                .to_vec();
+-            assert!(!ps.is_empty());
+-            let half = size * 0.5;
+-            for q in ps {
+-                let v = Vec3::from(q);
+-                assert!(
+-                    v.x.abs() <= half.x + 3.0
+-                        && v.z.abs() <= half.z + 3.0
+-                        && v.y.abs() <= half.y + 1e-3,
+-                    "{piece:?}: a vertex at {v} is outside its box"
+-                );
++            // Over the rent: only by the lean and the lip.
++            let d = look::lightwell::depth_in(&outline, v.x, v.z + o.z);
++            deepest = deepest.max(-d.min(0.0)).max(0.0);
++            if d > 0.0 {
++                assert!(d < 9.5, "a vertex at {v} is {d} m into the rent");
+             }
+-            assert!(growth.is_some(), "{piece:?} has nothing growing on it");
+         }
++        assert!(growth.is_some(), "nothing grows on the lid");
++        let _ = extras(&land());
+     }
+ 
+-    /// The mouths cut in the lid's far edge are where the simulation's falls
+-    /// are.
++    /// The falls' water stands at the notches of the outline.
+     #[test]
+-    fn the_lids_mouths_are_the_falls() {
++    fn the_lids_falls_are_at_the_notches() {
+         use sim::underfall::layout::{extras, land};
+         let f = |v: sim::Fx| v.to_f32_for_render();
+         let mut falls: Vec<[f32; 2]> = extras(&land())
+@@ -2967,7 +2449,11 @@ mod tests {
+             .map(|s| [f(s.min.x), f(s.max.x)])
+             .collect();
+         falls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+-        assert_eq!(falls, MOUTHS.to_vec());
++        let notches: Vec<[f32; 2]> = sim::underfall::rent::FALLS
++            .iter()
++            .map(|n| [n.x[0] as f32, n.x[1] as f32])
++            .collect();
++        assert_eq!(falls, notches);
+     }
+ 
+     #[test]
+diff --git a/crates/game/src/forms/lid.rs b/crates/game/src/forms/lid.rs
+new file mode 100644
+index 0000000..f0ddc4b
+--- /dev/null
++++ b/crates/game/src/forms/lid.rs
+@@ -0,0 +1,635 @@
++//! **The Underfall's lid, drawn from the rent's outline**
++//! (`sim::underfall::rent`, the owner 2026-12-08: "natural terrain needs to
++//! have a natural shape to it").
++//!
++//! The lid is land, 55 m thick, hanging over the lake with a torn rent in it,
++//! and it is **one mesh**, drawn from the same outline the lid's collision is
++//! tiled from -- not from the collision's boxes, which are only the right
++//! size to within a few metres. The mesh is a grid over the whole lid (fine
++//! round the rent, coarse far off, cut at the lid's ragged near rim,
++//! `rent::FRONT`), and where the grid is over the rent:
++//!
++//! - a cell wholly inside it is left out, and a corner of any other cell that
++//!   is inside is **moved onto the nearest point of the outline** (which is
++//!   sampled every few metres and shaken a little), so the lid's underside,
++//!   its top and the torn face between them all meet along one line and have
++//!   no crack;
++//! - that line -- every side of a drawn cell that has no drawn cell beyond --
++//!   is **the edge**: a face of turf over soil over strata, leaning out at
++//!   the top, with the same bands all the way round, and with the lid's
++//!   canopy, roots, vines and hanging turf along it;
++//! - the same goes for the lid's near rim over the Lip.
++//!
++//! It is built in the frame of the box it hangs from (the lid beyond the
++//! rent, the last of `layout::lid`'s boxes), and stays inside the whole lid's
++//! volume but for the turf's lip and what grows.
++
++use super::*;
++use look::lightwell::depth_in;
++use sim::underfall::layout::{SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
++use sim::underfall::rent;
++
++/// How far the face leans out over the underside's edge at the top, and the
++/// turf's lip past that.
++const LEAN: f32 = 5.0;
++const LIP: f32 = 2.2;
++/// How far the outline is shaken, along its normal, in metres, and how far
++/// apart it is sampled.
++const SHAKE: f32 = 1.2;
++const SAMPLE: f32 = 5.0;
++/// The grid's cell near the rent.
++const CELL: f32 = 8.0;
++
++/// A point on the ground, `x` and `z` in map metres.
++type P2 = [f32; 2];
++
++/// The carrier's frame: the middle of the box the lid is built in, in map
++/// metres, from its size (the lid beyond the rent runs to the lid's end).
++pub(super) fn origin(size: Vec3) -> Vec3 {
++    Vec3::new(
++        0.0,
++        (SHELF_UNDER + SHELF_TOP) as f32 * 0.5,
++        SHELF_END_Z as f32 - size.z * 0.5,
++    )
++}
++
++/// Where the lid's near rim is at `x`: the data's, a little shaken.
++fn front(s: u32, x: f32) -> f32 {
++    let xi = x.round() as i32;
++    rent::front_z(xi) as f32 + 2.0 * (vnoise(s, x / 9.0, 0.5, 41) - 0.5)
++}
++
++/// The outline, sampled every few metres and shaken: where the lid ends over
++/// the rent.
++fn samples(s: u32, outline: &[P2]) -> Vec<P2> {
++    let n = outline.len();
++    let mut out = Vec::new();
++    for i in 0..n {
++        let (a, b) = (outline[i], outline[(i + 1) % n]);
++        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
++        let len = dx.hypot(dz);
++        let k = (len / SAMPLE).ceil().max(1.0) as usize;
++        let (nx, nz) = (-dz / len, dx / len);
++        for t in 0..k {
++            let f = t as f32 / k as f32;
++            let (x, z) = (a[0] + dx * f, a[1] + dz * f);
++            let shake = SHAKE * 2.0 * (vnoise(s, x / 11.0, z / 11.0, 42) - 0.5);
++            out.push([x + nx * shake, z + nz * shake]);
++        }
++    }
++    out
++}
++
++/// The grid's lines along one axis: `fine` metres apart across `dense`, a
++/// third as often again a step wider as it goes out, to the ends, and at
++/// every `extra` the data asks for.
++fn lines(lo: f32, hi: f32, dense: [f32; 2], extra: &[f32]) -> Vec<f32> {
++    let mut v = vec![lo, hi];
++    let mut u = dense[0];
++    while u < dense[1] {
++        v.push(u);
++        u += CELL;
++    }
++    for dir in [-1.0f32, 1.0] {
++        let mut at = if dir < 0.0 { dense[0] } else { dense[1] };
++        let mut step = CELL * 1.4;
++        loop {
++            at += dir * step;
++            if at <= lo + 1.0 || at >= hi - 1.0 {
++                break;
++            }
++            v.push(at);
++            step *= 1.4;
++        }
++    }
++    v.extend(extra.iter().copied().filter(|e| *e > lo && *e < hi));
++    v.sort_by(|a, b| a.total_cmp(b));
++    v.dedup_by(|a, b| (*a - *b).abs() < 1.5);
++    v
++}
++
++/// A grid vertex.
++#[derive(Clone, Copy)]
++struct Vert {
++    at: P2,
++    /// Was over the rent, and moved onto its outline.
++    cut: bool,
++    /// How far from the rent's edge or the near rim, in metres.
++    edge: f32,
++}
++
++/// A face of the edge: two vertices of the grid, and the way out of the lid
++/// (into the rent, or over the Lip).
++struct Side {
++    a: usize,
++    b: usize,
++    out: P2,
++    /// Is it the rent's edge (and not the near rim)?
++    rent: bool,
++}
++
++fn unit(v: P2) -> P2 {
++    let l = v[0].hypot(v[1]).max(1e-6);
++    [v[0] / l, v[1] / l]
++}
++
++pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
++    let s = seed % 977;
++    let o = origin(size);
++    let h = (SHELF_TOP - SHELF_UNDER) as f32 * 0.5;
++    let local = |x: f32, y: f32, z: f32| Vec3::new(x - o.x, y, z - o.z);
++    let outline: Vec<P2> = rent::OUTLINE
++        .iter()
++        .map(|&(x, z)| [x as f32, z as f32])
++        .collect();
++    let shaken = samples(s, &outline);
++    let (rx, rz) = look::lightwell::bounds(&outline);
++
++    // ---- The grid ---------------------------------------------------------
++    let half_w = SHELF_HALF as f32;
++    let front_xs: Vec<f32> = rent::FRONT.iter().map(|f| f.0 as f32).collect();
++    let xs = lines(-half_w, half_w, [rx[0] - 20.0, rx[1] + 20.0], &front_xs);
++    let zs = lines(
++        SHELF_EDGE_Z as f32,
++        SHELF_END_Z as f32,
++        [SHELF_EDGE_Z as f32, rz[1] + 25.0],
++        &[],
++    );
++    let (nx, nz) = (xs.len(), zs.len());
++    let mut grid: Vec<Vert> = Vec::with_capacity(nx * nz);
++    for &zj in &zs {
++        for &x in &xs {
++            let mut at = [x, zj.max(front(s, x))];
++            let mut cut = false;
++            let (in_box, mut depth) = if at[0] > rx[0] - 1.0
++                && at[0] < rx[1] + 1.0
++                && at[1] > rz[0] - 1.0
++                && at[1] < rz[1] + 1.0
++            {
++                let d = depth_in(&outline, at[0], at[1]);
++                (d > 0.0, d)
++            } else {
++                (false, f32::MIN)
++            };
++            if in_box {
++                // Onto the nearest point of the outline.
++                let mut best = (f32::MAX, at);
++                for q in &shaken {
++                    let d = (q[0] - at[0]).hypot(q[1] - at[1]);
++                    if d < best.0 {
++                        best = (d, *q);
++                    }
++                }
++                at = best.1;
++                cut = true;
++                depth = 0.0;
++            }
++            // How far it is from the rent's edge (the outline's, on the
++            // ground) and from the lid's near rim.
++            let to_rent = if depth == f32::MIN {
++                // Far from the box of the rent: the box's own distance is
++                // a good enough underestimate there.
++                let dx = (rx[0] - at[0]).max(at[0] - rx[1]).max(0.0);
++                let dz = (rz[0] - at[1]).max(at[1] - rz[1]).max(0.0);
++                dx.hypot(dz)
++            } else if cut {
++                0.0
++            } else {
++                -depth
++            };
++            let to_front = (at[1] - front(s, at[0])).max(0.0);
++            grid.push(Vert {
++                at,
++                cut,
++                edge: to_rent.min(to_front),
++            });
++        }
++    }
++    let vert = |i: usize, j: usize| grid[j * nx + i];
++    // A cell is drawn unless it is wholly over the rent or has no area (the
++    // grid's rows below the near rim are all pressed onto it).
++    let drawn = |i: usize, j: usize| -> bool {
++        let q = [
++            vert(i, j),
++            vert(i + 1, j),
++            vert(i + 1, j + 1),
++            vert(i, j + 1),
++        ];
++        if q.iter().all(|v| v.cut) {
++            return false;
++        }
++        let mut area = 0.0;
++        for k in 0..4 {
++            let (a, b) = (q[k].at, q[(k + 1) % 4].at);
++            area += a[0] * b[1] - b[0] * a[1];
++        }
++        area.abs() > 0.02
++    };
++    let mut is_drawn = vec![false; (nx - 1) * (nz - 1)];
++    for j in 0..nz - 1 {
++        for i in 0..nx - 1 {
++            is_drawn[j * (nx - 1) + i] = drawn(i, j);
++        }
++    }
++    let cell = |i: isize, j: isize| -> Option<bool> {
++        if i < 0 || j < 0 || i >= nx as isize - 1 || j >= nz as isize - 1 {
++            None
++        } else {
++            Some(is_drawn[j as usize * (nx - 1) + i as usize])
++        }
++    };
++
++    // ---- The edge: every side of a drawn cell with none beyond ------------
++    let mut sides: Vec<Side> = Vec::new();
++    let mut vnormal: Vec<P2> = vec![[0.0, 0.0]; nx * nz];
++    for j in 0..nz - 1 {
++        for i in 0..nx - 1 {
++            if !is_drawn[j * (nx - 1) + i] {
++                continue;
++            }
++            let (ii, jj) = (i as isize, j as isize);
++            let q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
++            let mid = q.iter().fold([0.0, 0.0], |m, &(a, b)| {
++                let at = vert(a, b).at;
++                [m[0] + at[0] * 0.25, m[1] + at[1] * 0.25]
++            });
++            // (neighbour, the side's two corners). Beyond the grid's ends is
++            // the lid's own far edge, which is not drawn; beyond its first
++            // row is the near rim.
++            let nbrs = [
++                (cell(ii, jj - 1).unwrap_or(false), q[0], q[1]),
++                (cell(ii + 1, jj).unwrap_or(true), q[1], q[2]),
++                (cell(ii, jj + 1).unwrap_or(true), q[2], q[3]),
++                (cell(ii - 1, jj).unwrap_or(true), q[3], q[0]),
++            ];
++            for (beyond, a, b) in nbrs {
++                if beyond {
++                    continue;
++                }
++                let (va, vb) = (vert(a.0, a.1), vert(b.0, b.1));
++                let d = [vb.at[0] - va.at[0], vb.at[1] - va.at[1]];
++                if d[0].hypot(d[1]) < 0.05 {
++                    continue;
++                }
++                let mut n = unit([-d[1], d[0]]);
++                let m = [(va.at[0] + vb.at[0]) * 0.5, (va.at[1] + vb.at[1]) * 0.5];
++                if n[0] * (m[0] - mid[0]) + n[1] * (m[1] - mid[1]) < 0.0 {
++                    n = [-n[0], -n[1]];
++                }
++                for (vi, vj) in [a, b] {
++                    let k = vj * nx + vi;
++                    vnormal[k] = [vnormal[k][0] + n[0], vnormal[k][1] + n[1]];
++                }
++                sides.push(Side {
++                    a: a.1 * nx + a.0,
++                    b: b.1 * nx + b.0,
++                    out: n,
++                    rent: va.cut && vb.cut,
++                });
++            }
++        }
++    }
++    for n in &mut vnormal {
++        *n = unit(*n);
++    }
++    let on_edge = |k: usize| vnormal[k] != [0.0, 0.0];
++
++    // ---- Heights ------------------------------------------------------------
++    // The underside's relief: flat along the edge, up to nine metres of rock
++    // standing proud of the ceiling further in.
++    let lift = |x: f32, z: f32, edge: f32| {
++        let n = 0.6 * vnoise(s, x / 70.0, z / 70.0, 11) + 0.4 * vnoise(s, x / 22.0, z / 22.0, 12);
++        smooth(edge / 16.0) * 9.0 * ((n - 0.3).max(0.0) / 0.7)
++    };
++    let under = |k: usize| {
++        let v = grid[k];
++        -h + lift(v.at[0], v.at[1], v.edge)
++    };
++    let top_y = |x: f32, z: f32| h - 3.0 * vnoise(s, x / 9.0, z / 9.0, 31);
++    // Where a vertex of the top is: the grid's, but at the edge out where
++    // the face's top leans to.
++    let top = |k: usize| {
++        let v = grid[k];
++        if on_edge(k) {
++            let n = vnormal[k];
++            let r = LEAN + LIP;
++            let (x, z) = (v.at[0] + n[0] * r, v.at[1] + n[1] * r);
++            local(x, top_y(v.at[0], v.at[1]), z)
++        } else {
++            local(v.at[0], h, v.at[1])
++        }
++    };
++
++    let turf = p.of(Material::Grass);
++    let turf_lip = p.rent_turf();
++    let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
++    let eye = Vec3::from(look::lightwell::EYE);
++
++    // ---- The underside and the top ----------------------------------------
++    for j in 0..nz - 1 {
++        for i in 0..nx - 1 {
++            if !is_drawn[j * (nx - 1) + i] {
++                continue;
++            }
++            let ks = [
++                j * nx + i,
++                j * nx + i + 1,
++                (j + 1) * nx + i + 1,
++                (j + 1) * nx + i,
++            ];
++            let quad = ks.map(|k| {
++                let a = grid[k].at;
++                local(a[0], under(k), a[1])
++            });
++            let mid = (quad[0] + quad[2]) * 0.5;
++            let edge = ks.iter().map(|&k| grid[k].edge).sum::<f32>() * 0.25;
++            let col = vary(
++                p.rent_bounce(1.0 - (edge / 220.0).clamp(0.0, 1.0)),
++                // Stains in patches tens of metres across, a little broken
++                // up by cell: not a chessboard.
++                0.7 * vnoise(s, (o.x + mid.x) / 38.0, (o.z + mid.z) / 38.0, 16)
++                    + 0.3 * hash01(s, (i * 131 + j) as u32, 13),
++                0.22,
++            );
++            // Far parts of it take the horizon's colour, dimmed: what is lit
++            // from below is not lit by the sky.
++            let far = look::lightwell::haze((o + mid - eye).length());
++            let col = p.hazed(col, horizon.map(|v| v * look::growth::UNDERSIDE_HAZE), far);
++            // Lit from below by the meadow: it takes the light a top does.
++            kit.poly_lit(&quad, -Vec3::Y, Vec3::new(0.0, 1.0, 0.0), ceil1(col));
++        }
++    }
++    let under_end = kit.len();
++    for j in 0..nz - 1 {
++        for i in 0..nx - 1 {
++            if !is_drawn[j * (nx - 1) + i] {
++                continue;
++            }
++            let ks = [
++                j * nx + i,
++                j * nx + i + 1,
++                (j + 1) * nx + i + 1,
++                (j + 1) * nx + i,
++            ];
++            let quad = ks.map(top);
++            let c = grid[ks[0]].at;
++            // Turf in drifts a hundred metres across, not a tile a cell.
++            let k = vnoise(s, c[0] / 80.0, c[1] / 80.0, 15);
++            kit.poly(&quad, Vec3::Y, ceil1(vary(turf, k, 0.1)));
++        }
++    }
++
++    // ---- The torn face ------------------------------------------------------
++    let fr = face_bands(s, (SHELF_TOP - SHELF_UNDER) as f32);
++    let last = fr.len() - 1;
++    // Some beds stand out from the face and some are cut back: hard and soft
++    // rock, which is what makes a face of layers read as layers.
++    let hard: Vec<f32> = (0..=last).map(|j| hash01(s, j as u32, 96) - 0.5).collect();
++    let ring = |k: usize| -> Vec<Vec3> {
++        let v = grid[k];
++        let n = vnormal[k];
++        let (x, z) = (v.at[0], v.at[1]);
++        let top = top_y(x, z);
++        let bottom = under(k);
++        let drop = top - bottom;
++        let across = x + 0.57 * z;
++        (0..=last)
++            .map(|j| {
++                let wob = if j > 0 && j < last {
++                    0.6 * (vnoise(s, across / 21.0, j as f32 * 1.9, 33) - 0.5)
++                } else {
++                    0.0
++                };
++                let y = top - (fr[j] * drop + wob).clamp(0.0, drop);
++                // Out from the underside's edge: the whole lean at the top,
++                // none at the bottom, beds standing out or cut back between.
++                let rough = if j > 0 && j < last {
++                    0.6 * (vnoise(s, across / 7.0, y / 9.0, 32) - 0.5)
++                        + 0.12 * hard[j] * (0.6 + 0.8 * vnoise(s, across / 40.0, j as f32, 97))
++                } else {
++                    0.0
++                };
++                let lip = if j == 0 { LIP } else { 0.0 };
++                let r = LEAN * (1.0 - fr[j] * fr[j].sqrt()) + rough + lip;
++                local(x + n[0] * r, y, z + n[1] * r)
++            })
++            .collect()
++    };
++    for (e, side) in sides.iter().enumerate() {
++        let (a, b) = (ring(side.a), ring(side.b));
++        let out = Vec3::new(side.out[0], -0.35, side.out[1]);
++        let um = grid[side.a].at[0] + 0.57 * grid[side.a].at[1];
++        for j in 0..last {
++            let quad = [a[j], b[j], b[j + 1], a[j + 1]];
++            let k = hash01(s, (e * 13 + j) as u32, 8);
++            // Strata run along the cliff: one tone for a long way, and bands
++            // that differ from each other, rather than a tile each.
++            let band = vnoise(s, um / 26.0, j as f32 * 3.7, 90);
++            let col = match j {
++                0 => vary(turf_lip, k, look::growth::SPREAD_TURF),
++                1 => vary(p.rent_strata(0.0), band, look::growth::SPREAD_SOIL),
++                _ => {
++                    let depth = (fr[j] + fr[j + 1]) * 0.5;
++                    let tone = 0.75 * hash01(s, j as u32, 98) + 0.25 * band;
++                    let rock = look::growth::stratum(p.rent_strata(depth), tone);
++                    vary(rock, k, look::growth::SPREAD_STRATA)
++                }
++            };
++            kit.poly(&quad, out, ceil1(col));
++        }
++    }
++
++    // ---- What grows -----------------------------------------------------------
++    // **A canopy, not a row of trees**: hundreds of small trees, 10 to 20 m,
++    // along the rim and back over the top, so that from the Lip -- a hundred
++    // metres under them -- each is a speck and the lid is the size it is.
++    // The roots are hair, many of them, and a few long vines and ropes of
++    // water fall well below the ceiling. All of it along the rent's edge;
++    // the torn line decides where it stands.
++    let bark = p.rent_bark();
++    let broad = p.rim_leaf(false);
++    let needle = p.rim_leaf(true);
++    let green = p.rim_leaf(false);
++    let root = look::growth::root(p.soil());
++    let vine = p.vine();
++    let drip = p.drip();
++    // Land, and not the rent (a point in the rent is air).
++    let on_lid = |x: f32, z: f32| depth_in(&outline, x, z) < -1.0;
++    // Where the water leaves, nothing grows.
++    let in_notch = |x: f32, z: f32| {
++        rent::FALLS.iter().any(|f| {
++            x > f.x[0] as f32 - 10.0 && x < f.x[1] as f32 + 10.0 && z > f.tip as f32 - 26.0
++        })
++    };
++    let mut d = 0u32;
++    for side in sides.iter().filter(|s| s.rent) {
++        let (pa, pb) = (grid[side.a].at, grid[side.b].at);
++        let len = (pb[0] - pa[0]).hypot(pb[1] - pa[1]);
++        let out = side.out;
++        let mut u = 0.0;
++        while u < len {
++            let f = u / len;
++            let (x, z) = (pa[0] + (pb[0] - pa[0]) * f, pa[1] + (pb[1] - pa[1]) * f);
++            let k = |salt: u32| hash01(s, d, 100 + salt);
++            let gap = 1.8 + 2.4 * k(0);
++            let toward = Vec3::new(out[0], 0.0, out[1]);
++            // The top's lip, and `w` metres back into the land from it.
++            let rim = LEAN + LIP;
++            let back = |w: f32| (x - out[0] * (w - rim), z - out[1] * (w - rim));
++            let at = |w: f32, y: f32| {
++                let (bx, bz) = back(w);
++                local(bx, y, bz)
++            };
++            if !in_notch(x, z) {
++                // Clumps: the canopy is taller in places, and has gaps.
++                let clump = 0.7 + 0.6 * vnoise(s, x / 28.0, z / 28.0, 120);
++                let sapling = |kit: &mut Kit, w: f32, du: f32, salt: u32, lean_k: f32| {
++                    let j = |n: u32| hash01(s ^ salt, d, 130 + n);
++                    let (bx, bz) = back(w);
++                    if j(0) < 0.14 || !on_lid(bx + du, bz) {
++                        return;
++                    }
++                    let height = (10.0 + 10.0 * j(1)) * clump;
++                    let conifer = j(2) < 0.55;
++                    let tone = j(3);
++                    let leaf = if conifer { needle } else { broad };
++                    let leaf = look::growth::canopy_tone(
++                        vary(leaf, j(4), look::growth::SPREAD_CANOPY),
++                        tone,
++                    );
++                    sapling_tree(
++                        kit,
++                        local(bx + du, h - 1.0, bz),
++                        height,
++                        conifer,
++                        toward * height * lean_k * j(5),
++                        s ^ salt ^ d.wrapping_mul(97),
++                        bark,
++                        leaf,
++                    );
++                };
++                // The rim itself, leaning out over the rent.
++                sapling(growth, 0.5 + 4.0 * k(1), 0.0, 1, 0.3);
++                // And the ranks behind, thinner as they go back.
++                for r in 0..3u32 {
++                    if k(2 + r) < 0.75 - 0.15 * r as f32 {
++                        sapling(
++                            growth,
++                            5.0 + (6.0 + 9.0 * k(8 + r)) * (r as f32 + 1.0),
++                            3.0 * (k(5 + r) - 0.5),
++                            2 + r,
++                            0.05,
++                        );
++                    }
++                }
++                // Scrub on the lip, and leaves over it.
++                let rad = 0.8 + 1.2 * k(9);
++                crown_lo(
++                    growth,
++                    at(0.6, h + rad * 0.3),
++                    Vec3::new(rad * 1.5, rad, rad * 1.5),
++                    s ^ d,
++                    vary(green, k(10), 0.2),
++                );
++                // A long vine over the lip, hanging past the face and the ceiling.
++                if k(14 + 20) < 0.035 {
++                    let l = 55.0 + 60.0 * k(35);
++                    hair(
++                        growth,
++                        at(-2.4, h - 3.0),
++                        l,
++                        0.3,
++                        vary(vine, k(36), 0.2),
++                        s ^ d ^ 13,
++                    );
++                }
++            }
++            // Roots out of the ceiling by the edge: hair, a few to a slot,
++            // and now and then a branching one -- only where there is a
++            // ceiling.
++            let ceiling = |w: f32| {
++                let (cx, cz) = (x - out[0] * w, z - out[1] * w);
++                on_lid(cx, cz).then(|| {
++                    let e = (-depth_in(&outline, cx, cz)).max(0.0);
++                    (cx, cz, -h + lift(cx, cz, e) + 0.5)
++                })
++            };
++            let strands = (4.0 * k(17)) as u32;
++            for r in 0..strands {
++                let kr = |salt: u32| hash01(s ^ r.wrapping_mul(0x9E37), d, 150 + salt);
++                if let Some((cx, cz, y)) = ceiling(0.5 + 30.0 * kr(0) * kr(0)) {
++                    let l = 5.0 + 30.0 * kr(1) * kr(1);
++                    hair(
++                        growth,
++                        local(cx + 2.0 * kr(2), y, cz),
++                        l,
++                        0.1 + 0.2 * kr(3),
++                        look::growth::rootlet(root, kr(4)),
++                        s ^ d ^ r.wrapping_mul(17),
++                    );
++                }
++            }
++            if k(18) < 0.12 {
++                if let Some((cx, cz, y)) = ceiling(1.0 + 16.0 * k(19) * k(19)) {
++                    root_mass(
++                        growth,
++                        local(cx, y, cz),
++                        14.0 + 30.0 * k(20),
++                        0.35 + 0.5 * k(21),
++                        vary(root, k(22), look::growth::SPREAD_BARK),
++                        s ^ d.wrapping_mul(131),
++                    );
++                }
++            }
++            // A rope of water let down out of the ceiling, falling a long way
++            // clear of everything: the thing that says how far down it is.
++            if k(23) < 0.02 {
++                if let Some((cx, cz, y)) = ceiling(3.0 + 30.0 * k(24)) {
++                    let l = 70.0 + 70.0 * k(25);
++                    hair(
++                        growth,
++                        local(cx, y, cz),
++                        l,
++                        0.35 + 0.25 * k(26),
++                        vary(drip, k(27), 0.1),
++                        s ^ d ^ 29,
++                    );
++                }
++            }
++            // A lump of turf let down by the edge, grass at its root.
++            if k(28) < 0.08 {
++                if let Some((cx, cz, y)) = ceiling(2.0 + 14.0 * k(29)) {
++                    turf_lump(
++                        growth,
++                        local(cx, y + 1.5, cz),
++                        1.5 + 2.0 * k(30),
++                        5.0 + 9.0 * k(31),
++                        (root, green),
++                        s ^ d.wrapping_mul(71),
++                    );
++                }
++            }
++            u += gap;
++            d += 1;
++        }
++    }
++
++    let horizon = look::tint::linear(horizon);
++    growth.lift_normals(0, 0.4);
++    for (k, from, take) in [
++        (&mut *kit, under_end, 1.0),
++        (growth, 0, look::growth::GROWTH_HAZE),
++    ] {
++        k.recolour(from, |at, _, c| {
++            let d = (o + at - eye).length();
++            let a = look::lightwell::haze(d) * take;
++            let mix = |v: f32, h: f32| v + (h - v) * a;
++            [
++                mix(c[0], horizon[0]),
++                mix(c[1], horizon[1]),
++                mix(c[2], horizon[2]),
++                c[3],
++            ]
++        });
++    }
++}
+diff --git a/crates/game/src/lightwell.rs b/crates/game/src/lightwell.rs
+index 91e44f7..08d61b4 100644
+--- a/crates/game/src/lightwell.rs
++++ b/crates/game/src/lightwell.rs
+@@ -37,35 +37,6 @@ impl Sheet {
+         self.c.push([c[0], c[1], c[2], strength]);
+     }
+ 
+-    /// A grid of `cols` by `rows` cells between four corners.
+-    #[allow(clippy::too_many_arguments)]
+-    fn grid(
+-        &mut self,
+-        corners: [Vec3; 4],
+-        normal: Vec3,
+-        (cols, rows): (usize, usize),
+-        rgb: [f32; 3],
+-        strength: &dyn Fn(f32, f32) -> f32,
+-    ) {
+-        let base = self.p.len() as u32;
+-        for r in 0..=rows {
+-            for c in 0..=cols {
+-                let (u, v) = (c as f32 / cols as f32, r as f32 / rows as f32);
+-                let low = corners[0].lerp(corners[1], u);
+-                let high = corners[3].lerp(corners[2], u);
+-                self.vertex(low.lerp(high, v), normal, rgb, strength(u, v));
+-            }
+-        }
+-        let w = cols as u32 + 1;
+-        for r in 0..rows as u32 {
+-            for c in 0..cols as u32 {
+-                let a = base + r * w + c;
+-                self.i
+-                    .extend_from_slice(&[a, a + 1, a + w + 1, a, a + w + 1, a + w]);
+-            }
+-        }
+-    }
+-
+     fn build(self) -> Mesh {
+         Mesh::new(
+             PrimitiveTopology::TriangleList,
+@@ -78,18 +49,35 @@ impl Sheet {
+     }
+ }
+ 
++/// **The rent's outline**, in map metres: the points the lid is cut from
++/// (`sim::underfall::rent`), as the lightwell reads them.
++pub fn outline() -> Vec<[f32; 2]> {
++    sim::underfall::rent::OUTLINE
++        .iter()
++        .map(|&(x, z)| [x as f32, z as f32])
++        .collect()
++}
++
+ /// **The lit ground**: the basin's floor round the patch, one cell a dozen
+ /// metres, each vertex on the ground there (the land's own height, or the
+ /// lake's surface) and as bright as the sun reaches it -- `look::lightwell`
+-/// says how far inside the light it is, so the pool bends over the slope at
+-/// its edge as the light does. Feathered all round and a little uneven, so
+-/// it is a pool of light and not a tile. Where nothing is lit the cells are
+-/// dark and add nothing.
+-fn pool(sun: Vec3, rent: ([f32; 2], [f32; 2]), under: f32, top: f32, rgb: [f32; 3]) -> Mesh {
++/// says how far inside the light it is, **through the rent's own outline**,
++/// so the pool is that torn shape slid along the sun and bends over the
++/// slope at its edge as the light does. Feathered all round and a little
++/// uneven, so it is a pool of light and not a tile. Where nothing is lit the
++/// cells are dark and add nothing. The grid covers `patch`, and the feather
++/// round it.
++fn pool(sun: Vec3, rent: &[[f32; 2]], patch: Patch, under: f32, top: f32, rgb: [f32; 3]) -> Mesh {
+     use sim::underfall::layout::land;
+     let land = land();
+-    let (x0, z0, cell) = (-276i32, -12i32, 12i32);
+-    let (nx, nz) = (28usize, 32usize);
++    let cell = 12i32;
++    let pad = FEATHER;
++    let (x0, z0) = (
++        ((patch.x[0] - pad) / cell as f32).floor() as i32 * cell,
++        ((patch.z[0] - pad) / cell as f32).floor() as i32 * cell,
++    );
++    let nx = (((patch.x[1] + pad) - x0 as f32) / cell as f32).ceil() as usize;
++    let nz = (((patch.z[1] + pad) - z0 as f32) / cell as f32).ceil() as usize;
+     let mut sheet = Sheet::default();
+     for r in 0..=nz {
+         for c in 0..=nx {
+@@ -125,44 +113,59 @@ fn pool(sun: Vec3, rent: ([f32; 2], [f32; 2]), under: f32, top: f32, rgb: [f32;
+     sheet.build()
+ }
+ 
+-/// **The shaft**: the lit ground's footprint carried up along the sun to the
+-/// roof's underside, drawn as one shell of haze, faded at its corners,
+-/// thickest low down and thinning where it leaves the rent. Open at both
+-/// ends: it is air, not a pipe. **One shell**, because haze is paid for in
+-/// every pixel it covers and three shells of it cost a frame and a half of
+-/// overdraw (3.7 M fragments, measured), and its faces are culled so it is one layer deep.
+-fn shaft(patch: Patch, floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) -> Mesh {
++/// **The shaft**: the rent's outline carried down along the sun to the
++/// floor, drawn as one shell of haze, thickest low down and thinning where
++/// it leaves the rent. Open at both ends: it is air, not a pipe. **One
++/// shell**, because haze is paid for in every pixel it covers and three
++/// shells of it cost a frame and a half of overdraw (3.7 M fragments,
++/// measured): its faces are wound inward and culled from behind, so it is
++/// one layer deep from wherever it is seen.
++fn shaft(rent: &[[f32; 2]], floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) -> Mesh {
+     let mut sheet = Sheet::default();
+-    let mid = |a: [f32; 2]| (a[0] + a[1]) * 0.5;
+-    let (cx, cz) = (mid(patch.x), mid(patch.z));
+-    let (hx, hz) = (
+-        (patch.x[1] - patch.x[0]) * 0.5,
+-        (patch.z[1] - patch.z[0]) * 0.5,
+-    );
+-    let low = |sx: f32, sz: f32| Vec3::new(cx + sx * hx, floor, cz + sz * hz);
+-    let high = |sx: f32, sz: f32| {
++    let n = rent.len();
++    // Which way round the outline goes, so the faces can face in.
++    let area: f32 = (0..n)
++        .map(|i| {
++            let (a, b) = (rent[i], rent[(i + 1) % n]);
++            a[0] * b[1] - b[0] * a[1]
++        })
++        .sum();
++    let turn = if area >= 0.0 { 1.0 } else { -1.0 };
++    let levels = 6usize;
++    let at = |i: usize, v: f32| {
++        let p = rent[i % n];
++        // At the roof (v = 1) the rent itself; at the floor, slid back.
+         Vec3::new(
+-            cx + slide[0] + sx * hx,
+-            floor + height,
+-            cz + slide[1] + sz * hz,
++            p[0] - slide[0] * (1.0 - v),
++            floor + height * v,
++            p[1] - slide[1] * (1.0 - v),
+         )
+     };
+     let gain = SHAFT_GAIN;
+-    // Four faces: for each, its low edge and its high edge.
+-    let faces = [
+-        ((-1.0, -1.0), (1.0, -1.0)),
+-        ((1.0, -1.0), (1.0, 1.0)),
+-        ((1.0, 1.0), (-1.0, 1.0)),
+-        ((-1.0, 1.0), (-1.0, -1.0)),
+-    ];
+-    for (a, b) in faces {
+-        let corners = [low(a.0, a.1), low(b.0, b.1), high(b.0, b.1), high(a.0, a.1)];
+-        sheet.grid(corners, Vec3::Y, (4, 6), rgb, &|u, v| {
+-            // Soft at the corners, thickest near the floor, gone at the
+-            // roof.
+-            let side = (u.min(1.0 - u) * 4.0).clamp(0.0, 1.0);
+-            gain * side * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v))
+-        });
++    let strength = |v: f32| gain * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v));
++    for i in 0..n {
++        let (a, b) = (rent[i], rent[(i + 1) % n]);
++        // Inward, in the ground's plane, for a counter-clockwise outline.
++        let inward = Vec3::new(-(b[1] - a[1]) * turn, 0.0, (b[0] - a[0]) * turn);
++        for l in 0..levels {
++            let (v0, v1) = (l as f32 / levels as f32, (l + 1) as f32 / levels as f32);
++            let q = [at(i, v0), at(i + 1, v0), at(i + 1, v1), at(i, v1)];
++            let base = sheet.p.len() as u32;
++            for (k, p) in q.iter().enumerate() {
++                let v = if k < 2 { v0 } else { v1 };
++                sheet.vertex(*p, Vec3::Y, rgb, strength(v));
++            }
++            let facing = (q[1] - q[0]).cross(q[3] - q[0]).dot(inward);
++            if facing >= 0.0 {
++                sheet
++                    .i
++                    .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
++            } else {
++                sheet
++                    .i
++                    .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
++            }
++        }
+     }
+     sheet.build()
+ }
+@@ -206,16 +209,13 @@ pub fn spawn(
+     centre: Vec3,
+     palette: &Palette,
+ ) {
+-    use sim::underfall::layout::{RENT, SHELF_TOP, SHELF_UNDER};
++    use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
+     let sun = crate::arenas::sun(sim::arena::ArenaId::UNDERFALL);
+-    let rent = (
+-        [RENT.0[0] as f32, RENT.0[1] as f32],
+-        [RENT.1[0] as f32, RENT.1[1] as f32],
+-    );
++    let rent = outline();
+     let floor = look::lightwell::FLOOR;
+     let Some(patch) = look::lightwell::patch(
+         sun.to_array(),
+-        rent,
++        look::lightwell::bounds(&rent),
+         SHELF_UNDER as f32,
+         SHELF_TOP as f32,
+         floor,
+@@ -244,13 +244,14 @@ pub fn spawn(
+     let local = Transform::from_translation(-centre);
+     let ground = meshes.add(pool(
+         sun,
+-        rent,
++        &rent,
++        patch,
+         SHELF_UNDER as f32,
+         SHELF_TOP as f32,
+         palette.lit_water(),
+     ));
+     let air = meshes.add(shaft(
+-        patch,
++        &rent,
+         floor + 0.6,
+         slide,
+         SHELF_UNDER as f32 - floor,
+diff --git a/crates/game/src/stream.rs b/crates/game/src/stream.rs
+index c297aa2..33a248c 100644
+--- a/crates/game/src/stream.rs
++++ b/crates/game/src/stream.rs
+@@ -1224,7 +1224,7 @@ impl BoxKit<'_, '_, '_, '_> {
+         // birds in the rent and the herd's signs on the shore, the things
+         // of a size the eye knows (`crate::scale`).
+         let form = crate::forms::form_of(look.id, s, hangs);
+-        if form == crate::forms::Form::Lid(crate::forms::Piece::Strip) {
++        if form == crate::forms::Form::Lid {
+             let centre = (v3(s.min) + v3(s.max)) * 0.5;
+             crate::lightwell::spawn(
+                 self.commands,
+diff --git a/crates/look/src/lightwell.rs b/crates/look/src/lightwell.rs
+index 9fb5cd1..448cffc 100644
+--- a/crates/look/src/lightwell.rs
++++ b/crates/look/src/lightwell.rs
+@@ -1,14 +1,15 @@
+ //! **Where the sun gets through a hole in a roof**, as a pure function: a
+-//! rent in the Underfall's Shelf (`sim::underfall::layout::RENT`) and the
+-//! direction of the sun give the rectangle of lake that is lit, and how
+-//! strongly each part of it is.
++//! rent in the Underfall's Shelf (the outline `sim::underfall::rent::OUTLINE`)
++//! and the direction of the sun give the patch of lake that is lit, in the
++//! rent's own shape, and how strongly each part of it is.
+ //!
+-//! The renderer draws that rectangle as lit water and as a faint shaft of
+-//! lit haze above it (`game::forms`, `game::stream`); it decides nothing
++//! The renderer draws that patch as lit water and as a faint shaft of
++//! lit haze above it (`game::lightwell`); it decides nothing
+ //! about where it goes. A ray down to the floor must pass through the rent
+ //! at the roof's underside **and** at its top, so the lit ground is the
+-//! rent's rectangle slid toward the sun's shadow by the roof's height and
+-//! clipped by its thickness: a thick lid leaves less.
++//! rent's outline slid toward the sun's shadow by the roof's height and
++//! clipped by its thickness: a thick lid leaves less. [`margin`] is that
++//! for one point; [`patch`] is the rectangle that holds all of it.
+ 
+ /// Where the lit ground is drawn from: the basin's floor under the rent, in
+ /// metres over the lake.
+@@ -93,20 +94,46 @@ pub fn patch(
+     (out.x[0] < out.x[1] && out.z[0] < out.z[1]).then_some(out)
+ }
+ 
++/// **How far a point is inside a closed outline** on the ground, in metres:
++/// positive inside, negative outside, the distance to the nearest edge either
++/// way. `poly` is the outline's `(x, z)` points in order.
++pub fn depth_in(poly: &[[f32; 2]], x: f32, z: f32) -> f32 {
++    let n = poly.len();
++    let mut inside = false;
++    let mut least = f32::MAX;
++    let mut j = n - 1;
++    for i in 0..n {
++        let (a, b) = (poly[j], poly[i]);
++        if (a[1] > z) != (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
++            inside = !inside;
++        }
++        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
++        let t = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
++        least = least.min((x - a[0] - t * dx).hypot(z - a[1] - t * dz));
++        j = i;
++    }
++    if inside { least } else { -least }
++}
++
++/// The `x` and `z` ranges an outline spans: the rectangle [`patch`] reasons
++/// in.
++pub fn bounds(poly: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {
++    let mut out = ([f32::MAX, f32::MIN], [f32::MAX, f32::MIN]);
++    for p in poly {
++        out.0 = [out.0[0].min(p[0]), out.0[1].max(p[0])];
++        out.1 = [out.1[0].min(p[1]), out.1[1].max(p[1])];
++    }
++    out
++}
++
+ /// **How far inside the light a point is**, in metres, counted the way a
+-/// ray goes: from the point toward the sun, it must cross the rent at the
+-/// lid's underside and again at its top, and this is the least of its
+-/// distances from the rent's edges at those two crossings. Positive is lit,
+-/// negative is shaded; a point above the lid's underside is shaded by
+-/// definition. Works on a slope, which a [`Patch`] on a flat floor does not:
+-/// the ground is wherever `at` is.
+-pub fn margin(
+-    to_sun: [f32; 3],
+-    rent: ([f32; 2], [f32; 2]),
+-    under: f32,
+-    top: f32,
+-    at: [f32; 3],
+-) -> f32 {
++/// ray goes: from the point toward the sun, it must cross the rent (the
++/// outline `rent`, the rent's own shape) at the lid's underside and again at
++/// its top, and this is the least of its distances from the outline's edge
++/// at those two crossings. Positive is lit, negative is shaded; a point above
++/// the lid's underside is shaded by definition. Works on a slope, which a
++/// [`Patch`] on a flat floor does not: the ground is wherever `at` is.
++pub fn margin(to_sun: [f32; 3], rent: &[[f32; 2]], under: f32, top: f32, at: [f32; 3]) -> f32 {
+     if to_sun[1] <= 1e-3 || at[1] >= under {
+         return f32::MIN;
+     }
+@@ -114,11 +141,7 @@ pub fn margin(
+     for h in [under, top] {
+         let k = (h - at[1]) / to_sun[1];
+         let (x, z) = (at[0] + to_sun[0] * k, at[2] + to_sun[2] * k);
+-        least = least
+-            .min(x - rent.0[0])
+-            .min(rent.0[1] - x)
+-            .min(z - rent.1[0])
+-            .min(rent.1[1] - z);
++        least = least.min(depth_in(rent, x, z));
+     }
+     least
+ }
+@@ -176,12 +199,17 @@ mod tests {
+         );
+     }
+ 
++    fn rect(x: [f32; 2], z: [f32; 2]) -> Vec<[f32; 2]> {
++        vec![[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]
++    }
++
+     #[test]
+     fn the_margin_agrees_with_the_patch() {
+-        let rent = ([-100.0, 100.0], [0.0, 40.0]);
++        let rent = rect([-100.0, 100.0], [0.0, 40.0]);
++        let bb = bounds(&rent);
+         let sun = [1.0, 1.0, 0.0];
+-        let at = |x: f32, y: f32, z: f32| margin(sun, rent, 100.0, 130.0, [x, y, z]);
+-        let p = patch(sun, rent, 100.0, 130.0, 0.0).expect("lit");
++        let at = |x: f32, y: f32, z: f32| margin(sun, &rent, 100.0, 130.0, [x, y, z]);
++        let p = patch(sun, bb, 100.0, 130.0, 0.0).expect("lit");
+         let (mx, mz) = ((p.x[0] + p.x[1]) * 0.5, (p.z[0] + p.z[1]) * 0.5);
+         assert!(at(mx, 0.0, mz) > 0.0);
+         assert!(at(p.x[1] + 5.0, 0.0, mz) < 0.0);
+@@ -193,6 +221,18 @@ mod tests {
+         assert!(at(mx, 150.0, mz) < 0.0);
+     }
+ 
++    #[test]
++    fn the_light_has_the_rents_shape() {
++        // A triangle of rent: the corner of its bounding box is not lit.
++        let tri = vec![[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]];
++        let up = [0.0, 1.0, 0.0];
++        let at = |x: f32, z: f32| margin(up, &tri, 100.0, 130.0, [x, 0.0, z]);
++        assert!(at(20.0, 20.0) > 0.0);
++        assert!(at(90.0, 90.0) < 0.0);
++        assert!((at(20.0, 20.0) - 20.0).abs() < 1e-3);
++        assert!(depth_in(&tri, 1.0, 1.0) > 0.0 && depth_in(&tri, -1.0, 1.0) < 0.0);
++    }
++
+     #[test]
+     fn a_sun_on_the_horizon_lights_nothing() {
+         assert!(patch([1.0, 0.0, 0.0], ([0.0, 1.0], [0.0, 1.0]), 10.0, 20.0, 0.0).is_none());
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+index 2a1d8f2..baad45c 100644
+--- a/crates/sim/src/underfall/layout.rs
++++ b/crates/sim/src/underfall/layout.rs
+@@ -35,10 +35,15 @@ pub const SHELF_EDGE_Z: i32 = 60;
+ /// The far end of the lid, in `z`, and its half-width in `x`.
+ pub const SHELF_END_Z: i32 = 2300;
+ pub const SHELF_HALF: i32 = 1500;
+-/// **The rent** (R2, `docs/world/lip/rent/numbers.md`): the lid is cut away
+-/// over `x -120..120`, `z 110..420`, and the sky shows through. The great
+-/// fall pours off its far edge.
+-pub const RENT: ([i32; 2], [i32; 2]) = ([-120, 120], [110, 420]);
++/// **The rent** is [`super::rent::OUTLINE`]: the lid is cut away over that
++/// closed, irregular outline (a torn, lobed break, not a rectangle) and the
++/// sky shows through. The great fall and the small one pour off notches in
++/// it ([`super::rent::FALLS`]).
++///
++/// How finely the lid's collision follows the outline: the lid is cut in
++/// slices this deep along `z`, each as long as the rent leaves it, so a box
++/// is never further than this from where the outline is.
++pub const SLICE: i32 = 5;
+ 
+ /// **One ledge of the way down**: centre of its top, in metres, and its
+ /// width (along `x`) and depth (along `z`).
+@@ -285,6 +290,13 @@ fn ground(land: &Land, x: i32, z: i32) -> i32 {
+ /// place's own table): the way down with its walls and aprons, the Shelf and
+ /// its stems, the great fall, and the boulders that mark the basin's rim.
+ pub fn extras(land: &Land) -> Vec<Solid> {
++    parts(land).0
++}
++
++/// [`extras`], and which of them the renderer does not draw as boxes: the
++/// lid's collision (every box but its last, the lid beyond the rent, which
++/// the renderer draws the whole lid from, `game::forms`).
++pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
+     let l = ledges();
+     let mut out = Vec::new();
+     // Each ledge stands on a column of its own, to the ground.
+@@ -297,21 +309,9 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+     }
+     out.extend(aprons(&l));
+     out.extend(walls(&l));
+-    // The Shelf: a lid of land, its underside 230 m over the lake, in pieces
+-    // round the rent (open sky): the strip over the Lip's face, the two
+-    // sides, and the lid beyond.
+-    let (rx, rz) = RENT;
+-    let lid = |lo: [i32; 2], hi: [i32; 2]| {
+-        boxm(
+-            [lo[0], SHELF_UNDER, lo[1]],
+-            [hi[0], SHELF_TOP, hi[1]],
+-            Material::Rock,
+-        )
+-    };
+-    out.push(lid([-SHELF_HALF, SHELF_EDGE_Z], [SHELF_HALF, rz[0]]));
+-    out.push(lid([-SHELF_HALF, rz[0]], [rx[0], rz[1]]));
+-    out.push(lid([rx[1], rz[0]], [SHELF_HALF, rz[1]]));
+-    out.push(lid([-SHELF_HALF, rz[1]], [SHELF_HALF, SHELF_END_Z]));
++    let first = out.len();
++    out.extend(lid());
++    let unseen = first..out.len() - 1;
+     // The stems it stands on.
+     for (x, z, r) in [
+         (-700, 1000, 60),
+@@ -330,19 +330,16 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+             },
+         });
+     }
+-    // The great fall: a column of water off the rent's far edge into the
+-    // lake (a stand-in: the renderer will draw a falling river), and a
+-    // smaller one beside it off the same edge.
+-    out.push(boxm(
+-        [-18, 0, rz[1] + 2],
+-        [18, SHELF_TOP, rz[1] + 14],
+-        Material::Water,
+-    ));
+-    out.push(boxm(
+-        [50, 0, rz[1] + 2],
+-        [58, SHELF_TOP, rz[1] + 8],
+-        Material::Water,
+-    ));
++    // The great fall and the small one: a column of water off the tip of
++    // each notch in the rent (a stand-in: the renderer draws a falling
++    // river), a couple of metres past it.
++    for (f, depth) in super::rent::FALLS.iter().zip([12, 6]) {
++        out.push(boxm(
++            [f.x[0], 0, f.tip + 2],
++            [f.x[1], SHELF_TOP, f.tip + 2 + depth],
++            Material::Water,
++        ));
++    }
+     out.extend(shore(land));
+     out.extend(carcass(land));
+     // Boulders on the basin's rim: fallen matter, and the map's extent.
+@@ -354,6 +351,64 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+             Material::Rock,
+         ));
+     }
++    (out, unseen)
++}
++
++/// **The Shelf: a lid of land**, its underside [`SHELF_UNDER`] over the lake
++/// and its top [`SHELF_TOP`], from a ragged near rim ([`super::rent::FRONT`])
++/// to [`SHELF_END_Z`], cut away over the rent's outline. Boxes that tile what
++/// the outline leaves, to within [`SLICE`] metres: a row of columns over the
++/// Lip's face, slices across the rent's own reach (each leaves the rent's
++/// spans between its boxes), and the lid beyond.
++pub fn lid() -> Vec<Solid> {
++    use super::rent::{self, Z_FAR, Z_NEAR};
++    let mut out = Vec::new();
++    let b = |x0: i32, x1: i32, z0: i32, z1: i32| {
++        boxm([x0, SHELF_UNDER, z0], [x1, SHELF_TOP, z1], Material::Rock)
++    };
++    // The near rim: columns between the rim's points, each as deep as the
++    // rim is at its furthest in the column and no more than `SLICE` out of
++    // true.
++    for w in rent::FRONT.windows(2) {
++        let ((x0, z0), (x1, z1)) = (w[0], w[1]);
++        let cols = ((z1 - z0).abs() + SLICE - 2) / (SLICE - 1);
++        let cols = cols.max(1);
++        for c in 0..cols {
++            let (xa, xb) = (x0 + (x1 - x0) * c / cols, x0 + (x1 - x0) * (c + 1) / cols);
++            let rim = rent::front_z(xa).max(rent::front_z(xb));
++            out.push(b(xa, xb, rim, Z_NEAR));
++        }
++    }
++    // The rent's reach: a slice at a time, the lid on either side of what the
++    // outline leaves open, a slice that is the same as the last joined to it.
++    let mut run: Option<(i32, i32, rent::Spans)> = None;
++    let flush = |out: &mut Vec<Solid>, run: Option<(i32, i32, rent::Spans)>| {
++        if let Some((z0, z1, s)) = run {
++            let mut from = -SHELF_HALF;
++            for &(a, c) in &s.x[..s.n] {
++                out.push(b(from, a, z0, z1));
++                from = c;
++            }
++            out.push(b(from, SHELF_HALF, z0, z1));
++        }
++    };
++    let mut z = Z_NEAR;
++    while z < Z_FAR {
++        let z1 = (z + SLICE).min(Z_FAR);
++        let s = rent::spans(z + (z1 - z) / 2);
++        let same = |r: &rent::Spans| r.n == s.n && r.x[..r.n] == s.x[..s.n];
++        match run {
++            Some((z0, _, ref r)) if same(r) => run = Some((z0, z1, s)),
++            _ => {
++                flush(&mut out, run.take());
++                run = Some((z, z1, s));
++            }
++        }
++        z = z1;
++    }
++    flush(&mut out, run.take());
++    // Beyond the rent, to the lid's end, where the falls leave.
++    out.push(b(-SHELF_HALF, SHELF_HALF, Z_FAR, SHELF_END_Z));
+     out
+ }
+ 
+diff --git a/crates/sim/src/underfall/mod.rs b/crates/sim/src/underfall/mod.rs
+index 03d8466..40e1ba8 100644
+--- a/crates/sim/src/underfall/mod.rs
++++ b/crates/sim/src/underfall/mod.rs
+@@ -24,6 +24,7 @@ use crate::math::V3;
+ use crate::valley::{Kind, Place};
+ 
+ pub mod layout;
++pub mod rent;
+ pub mod signs;
+ 
+ use Material::{Grass, Rock, Stone};
+@@ -92,8 +93,12 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
+ /// and the basin ([`layout`]). No doors.
+ pub fn plan() -> Plan {
+     let land = layout::land();
++    let (extras, unseen) = layout::parts(&land);
+     let mut plan = Plan {
+-        extras: layout::extras(&land),
++        extras,
++        // The lid's collision is not drawn as boxes: one mesh is drawn from
++        // the rent's outline (`game::forms`), hung from the last of them.
++        hidden: vec![unseen],
+         void: Fx::from_int(-200),
+         ..Plan::default()
+     };
+diff --git a/crates/sim/src/underfall/rent.rs b/crates/sim/src/underfall/rent.rs
+new file mode 100644
+index 0000000..fb38ecf
+--- /dev/null
++++ b/crates/sim/src/underfall/rent.rs
+@@ -0,0 +1,386 @@
++//! **The rent in the Underfall's Shelf, as one outline** (the owner,
++//! 2026-12-08: "natural terrain needs to have a natural shape to it"). The
++//! lid is cut away over this closed, irregular curve and nowhere else: the
++//! lid's collision (`super::layout::extras`) is tiled from it, and the
++//! renderer (`game::forms`) and the pool of light on the lake
++//! (`look::lightwell`) are drawn from the same points. Nothing else says
++//! where the hole is.
++//!
++//! **Data, in whole metres on the map, in `x` and `z` only**: the heights of
++//! the lid are `layout::SHELF_*`, and nothing here knows them. Like
++//! [`super::signs`], a table and a few pure integer queries, nothing in the
++//! snapshot.
++//!
++//! **The shape** is a collapse, not a cut: a tongue of sky reaching toward
++//! the Lip, a bay and a shoulder on each side of it, a wide mouth with a lobe
++//! a side, a fallen-in corner (the stepped break in the far east), and in the
++//! far edge two notches where the water runs over: a wide one for the great
++//! fall and a narrow one for the small one ([`FALLS`]).
++
++/// The outline, clockwise seen from above with `+x` right and `+z` away from
++/// the Lip: the tongue's tip, round the east side, along the far edge with
++/// its two notches, and back up the west side. It closes on its first point.
++pub const OUTLINE: &[(i32, i32)] = &[
++    // The tongue toward the Lip.
++    (5, 110),
++    (15, 111),
++    (24, 114),
++    (31, 122),
++    (35, 134),
++    (38, 150),
++    // A bay, then a shoulder, going out east.
++    (48, 160),
++    (62, 164),
++    (78, 170),
++    (94, 180),
++    (108, 194),
++    (116, 212),
++    (121, 234),
++    (118, 254),
++    // A bite in the east side.
++    (106, 266),
++    (99, 281),
++    (101, 296),
++    (111, 310),
++    // The east lobe.
++    (120, 328),
++    (123, 348),
++    (116, 366),
++    (104, 378),
++    // The fallen-in corner: a block that came down, stepped.
++    (101, 388),
++    (91, 391),
++    (89, 400),
++    (80, 402),
++    (77, 411),
++    // The small fall's notch (box x 50..58).
++    (67, 414),
++    (66, 424),
++    (63, 431),
++    (55, 434),
++    (46, 431),
++    (43, 423),
++    (42, 413),
++    // The far edge between the falls, lobed.
++    (35, 408),
++    (27, 411),
++    // The great fall's notch (box x -18..18).
++    (23, 421),
++    (21, 432),
++    (15, 439),
++    (6, 441),
++    (-6, 441),
++    (-15, 439),
++    (-21, 432),
++    (-24, 420),
++    // The far edge, west of it, and the west lobe.
++    (-33, 409),
++    (-47, 403),
++    (-63, 407),
++    (-78, 404),
++    (-92, 394),
++    (-102, 380),
++    (-108, 364),
++    // A bay in the west side.
++    (-114, 350),
++    (-117, 334),
++    (-112, 318),
++    (-102, 307),
++    (-99, 293),
++    // A bite, where an arm of the lid reaches in.
++    (-106, 279),
++    (-116, 268),
++    (-121, 250),
++    (-120, 230),
++    (-113, 212),
++    // Back toward the tongue, in three bays.
++    (-101, 199),
++    (-87, 190),
++    (-79, 178),
++    (-66, 170),
++    (-54, 166),
++    (-46, 156),
++    (-40, 144),
++    (-36, 134),
++    (-31, 124),
++    (-23, 117),
++    (-14, 113),
++    (-5, 111),
++];
++
++/// **A fall's notch**: the water's box spans `x` (its two ends, in metres) and
++/// stands just past the notch's tip, `tip` the notch's furthest `z`.
++#[derive(Clone, Copy, Debug)]
++pub struct Fall {
++    pub x: [i32; 2],
++    pub tip: i32,
++}
++
++/// The two falls: the great one, and the small one beside it.
++pub const FALLS: [Fall; 2] = [
++    Fall {
++        x: [-18, 18],
++        tip: 441,
++    },
++    Fall {
++        x: [50, 58],
++        tip: 434,
++    },
++];
++
++/// The least and greatest `z` of the outline, and the least and greatest `x`.
++pub const Z_NEAR: i32 = 110;
++pub const Z_FAR: i32 = 441;
++pub const X_WEST: i32 = -121;
++pub const X_EAST: i32 = 123;
++
++/// **The lid's near rim, over the Lip's face**: a ragged line, `(x, z)` in
++/// metres from one side of the lid to the other, never nearer than
++/// `layout::SHELF_EDGE_Z` (60). Bays of up to twenty metres, a few hundred
++/// metres across; the lid is solid beyond it.
++pub const FRONT: &[(i32, i32)] = &[
++    (-1500, 61),
++    (-1380, 70),
++    (-1260, 64),
++    (-1140, 78),
++    (-1020, 66),
++    (-900, 74),
++    (-780, 62),
++    (-660, 72),
++    (-540, 80),
++    (-440, 68),
++    (-360, 76),
++    (-290, 63),
++    (-220, 70),
++    (-160, 82),
++    (-110, 71),
++    (-70, 64),
++    (-30, 74),
++    (10, 84),
++    (50, 72),
++    (90, 66),
++    (130, 76),
++    (180, 63),
++    (230, 72),
++    (290, 80),
++    (350, 69),
++    (410, 62),
++    (480, 73),
++    (560, 79),
++    (650, 65),
++    (740, 72),
++    (830, 62),
++    (920, 76),
++    (1010, 68),
++    (1100, 80),
++    (1190, 66),
++    (1260, 73),
++    (1330, 62),
++    (1400, 71),
++    (1450, 66),
++    (1480, 74),
++    (1500, 62),
++];
++
++/// **Is this point in the rent?** Whole metres; pure integers.
++pub fn contains(x: i32, z: i32) -> bool {
++    inside(x as i64, z as i64, 1)
++}
++
++/// The same for a point in centimetres (a fighter's, a render's).
++pub fn contains_cm(x: i32, z: i32) -> bool {
++    inside(x as i64, z as i64, 100)
++}
++
++/// Crossing-number test against the outline scaled by `scale`.
++fn inside(x: i64, z: i64, scale: i64) -> bool {
++    let n = OUTLINE.len();
++    let mut inside = false;
++    let mut j = n - 1;
++    for &(oxi, ozi) in OUTLINE {
++        let (xi, zi) = (oxi as i64 * scale, ozi as i64 * scale);
++        let (xj, zj) = (OUTLINE[j].0 as i64 * scale, OUTLINE[j].1 as i64 * scale);
++        if (zi > z) != (zj > z) {
++            // Is the point left of the edge, at this z? Compared without
++            // dividing.
++            let lhs = (x - xi) * (zj - zi);
++            let rhs = (xj - xi) * (z - zi);
++            if (zj > zi && lhs < rhs) || (zj < zi && lhs > rhs) {
++                inside = !inside;
++            }
++        }
++        j = (j + 1) % n;
++    }
++    inside
++}
++
++/// The most intervals a scanline of the rent can have.
++pub const MAX_SPANS: usize = 6;
++
++/// **The rent along one line of constant `z`**: its `x` intervals in metres,
++/// west to east, as far as `n`; each end is rounded to the whole metre
++/// outward of the rent.
++#[derive(Clone, Copy, Debug)]
++pub struct Spans {
++    pub n: usize,
++    pub x: [(i32, i32); MAX_SPANS],
++}
++
++pub fn spans(z: i32) -> Spans {
++    let n = OUTLINE.len();
++    let mut cross = [0i32; 16];
++    let mut k = 0;
++    let mut j = n - 1;
++    let z = z as i64;
++    for &(oxi, ozi) in OUTLINE {
++        let (xi, zi) = (oxi as i64, ozi as i64);
++        let (xj, zj) = (OUTLINE[j].0 as i64, OUTLINE[j].1 as i64);
++        if (zi > z) != (zj > z) && k < cross.len() {
++            // Floored: a span's west end is right (it is the rent's), its
++            // east end is one short and is made up below.
++            cross[k] = (xi + ((xj - xi) * (z - zi)).div_euclid(zj - zi)) as i32;
++            k += 1;
++        }
++        j = (j + 1) % n;
++    }
++    cross[..k].sort_unstable();
++    let mut out = Spans {
++        n: 0,
++        x: [(0, 0); MAX_SPANS],
++    };
++    let mut a = 0;
++    while a + 1 < k && out.n < MAX_SPANS {
++        out.x[out.n] = (cross[a], cross[a + 1] + 1);
++        out.n += 1;
++        a += 2;
++    }
++    out
++}
++
++/// **The lid's near rim at `x`**, in metres of `z`, by the straight lines
++/// between [`FRONT`]'s points. The lid is solid from this out.
++pub fn front_z(x: i32) -> i32 {
++    let x = x.clamp(FRONT[0].0, FRONT[FRONT.len() - 1].0);
++    for w in FRONT.windows(2) {
++        let ((x0, z0), (x1, z1)) = (w[0], w[1]);
++        if x <= x1 {
++            return z0 + (z1 - z0) * (x - x0) / (x1 - x0);
++        }
++    }
++    FRONT[FRONT.len() - 1].1
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn cross(o: (i32, i32), a: (i32, i32), b: (i32, i32)) -> i64 {
++        (a.0 - o.0) as i64 * (b.1 - o.1) as i64 - (a.1 - o.1) as i64 * (b.0 - o.0) as i64
++    }
++
++    /// Do two segments properly cross (sharing an end is not crossing)?
++    fn cuts(a: (i32, i32), b: (i32, i32), c: (i32, i32), d: (i32, i32)) -> bool {
++        let (d1, d2, d3, d4) = (
++            cross(a, b, c),
++            cross(a, b, d),
++            cross(c, d, a),
++            cross(c, d, b),
++        );
++        d1 != 0 && d2 != 0 && d3 != 0 && d4 != 0 && ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0))
++    }
++
++    #[test]
++    fn the_outline_is_a_simple_closed_curve() {
++        let n = OUTLINE.len();
++        assert!((24..=96).contains(&n), "{n} points");
++        for i in 0..n {
++            for j in i + 2..n {
++                if i == 0 && j == n - 1 {
++                    continue;
++                }
++                let (a, b) = (OUTLINE[i], OUTLINE[(i + 1) % n]);
++                let (c, d) = (OUTLINE[j], OUTLINE[(j + 1) % n]);
++                assert!(!cuts(a, b, c, d), "edges {i} and {j} cross");
++            }
++        }
++    }
++
++    #[test]
++    fn nothing_is_a_cut_edge() {
++        let n = OUTLINE.len();
++        for i in 0..n {
++            let (a, b, c) = (OUTLINE[i], OUTLINE[(i + 1) % n], OUTLINE[(i + 2) % n]);
++            assert_ne!(a, b, "point {i} repeats");
++            assert_ne!(cross(a, b, c), 0, "points {i}.. are on one line");
++            let (dx, dz) = ((b.0 - a.0) as i64, (b.1 - a.1) as i64);
++            assert!(
++                dx * dx + dz * dz <= 30 * 30,
++                "edge {i} is a long straight run"
++            );
++        }
++    }
++
++    #[test]
++    fn the_extent_is_what_it_says() {
++        let pick = |f: fn(i32, i32) -> i32, v: i32, axis: usize| {
++            OUTLINE
++                .iter()
++                .fold(v, |m, p| f(m, if axis == 0 { p.0 } else { p.1 }))
++        };
++        assert_eq!(pick(i32::min, i32::MAX, 1), Z_NEAR);
++        assert_eq!(pick(i32::max, i32::MIN, 1), Z_FAR);
++        assert_eq!(pick(i32::min, i32::MAX, 0), X_WEST);
++        assert_eq!(pick(i32::max, i32::MIN, 0), X_EAST);
++    }
++
++    #[test]
++    fn the_middle_is_sky_and_the_outside_is_lid() {
++        assert!(contains(0, 300));
++        assert!(!contains(0, 100));
++        assert!(!contains(0, 450));
++        assert!(!contains(-130, 300));
++        assert!(!contains(130, 300));
++        assert!(contains_cm(0, 30000));
++        assert!(!contains_cm(0, 10000));
++    }
++
++    #[test]
++    fn spans_agree_with_contains() {
++        for z in (Z_NEAR - 3)..=(Z_FAR + 3) {
++            let s = spans(z);
++            for x in (X_WEST - 5)..=(X_EAST + 5) {
++                let in_span = s.x[..s.n].iter().any(|&(a, b)| x >= a && x <= b);
++                if contains(x, z) {
++                    assert!(in_span, "({x}, {z}) is in the rent but in no span");
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn each_fall_leaves_from_a_notch() {
++        for f in FALLS {
++            let mid = (f.x[0] + f.x[1]) / 2;
++            assert!(contains(mid, f.tip - 4), "{f:?}: no notch at the tip");
++            assert!(!contains(mid, f.tip + 2), "{f:?}: rent goes past the tip");
++            assert!(contains(f.x[0] + 3, f.tip - 12) && contains(f.x[1] - 3, f.tip - 12));
++        }
++        // The great fall's notch is a bite below the far edge round it.
++        assert!(contains(0, 436) && !contains(30, 436));
++    }
++
++    #[test]
++    fn the_front_rim_is_ragged_and_never_nearer_than_the_lid() {
++        use super::super::layout::{SHELF_EDGE_Z, SHELF_HALF};
++        assert_eq!(FRONT[0].0, -SHELF_HALF);
++        assert_eq!(FRONT[FRONT.len() - 1].0, SHELF_HALF);
++        for w in FRONT.windows(2) {
++            assert!(w[1].0 > w[0].0);
++        }
++        for &(x, z) in FRONT {
++            assert!(z >= SHELF_EDGE_Z, "{x}");
++            assert!(z < Z_NEAR - 20);
++        }
++        assert_eq!(front_z(10), 84);
++    }
++}
+diff --git a/crates/sim/tests/rent.rs b/crates/sim/tests/rent.rs
+new file mode 100644
+index 0000000..7021bb4
+--- /dev/null
++++ b/crates/sim/tests/rent.rs
+@@ -0,0 +1,151 @@
++//! **The rent is one outline** (the owner, 2026-12-08): the lid's boxes tile
++//! what `sim::underfall::rent::OUTLINE` leaves, to within `layout::SLICE`
++//! metres, and the water of each fall stands at its notch.
++
++use sim::arena::Material;
++use sim::underfall::layout::{self, SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
++use sim::underfall::rent;
++
++/// The lid's boxes, in whole metres: `[x0, x1, z0, z1]`.
++fn lid() -> Vec<[i32; 4]> {
++    let m = |v: sim::Fx| v.raw() >> 16;
++    layout::extras(&layout::land())
++        .iter()
++        .filter(|s| {
++            s.material == Material::Rock
++                && matches!(s.shape, sim::arena::Shape::Box)
++                && m(s.min.y) == SHELF_UNDER
++                && m(s.max.y) == SHELF_TOP
++        })
++        .map(|s| [m(s.min.x), m(s.max.x), m(s.min.z), m(s.max.z)])
++        .collect()
++}
++
++fn covered(boxes: &[[i32; 4]], x: i32, z: i32) -> bool {
++    boxes
++        .iter()
++        .any(|b| x >= b[0] && x < b[1] && z >= b[2] && z < b[3])
++}
++
++/// Distance in metres from a point to the outline.
++fn off_the_outline(x: i32, z: i32) -> i32 {
++    let n = rent::OUTLINE.len();
++    let mut least = i64::MAX;
++    for i in 0..n {
++        let (a, b) = (rent::OUTLINE[i], rent::OUTLINE[(i + 1) % n]);
++        let (ax, az, bx, bz) = (a.0 as i64, a.1 as i64, b.0 as i64, b.1 as i64);
++        let (px, pz) = (x as i64, z as i64);
++        let (dx, dz) = (bx - ax, bz - az);
++        let len2 = dx * dx + dz * dz;
++        // The nearest point on the segment, in tenths of a metre.
++        let t = (((px - ax) * dx + (pz - az) * dz) * 10 / len2).clamp(0, 10);
++        let (qx, qz) = (ax * 10 + dx * t, az * 10 + dz * t);
++        let (ex, ez) = (px * 10 - qx, pz * 10 - qz);
++        least = least.min(ex * ex + ez * ez);
++    }
++    ((least as f64).sqrt() / 10.0).ceil() as i32
++}
++
++#[test]
++fn the_lids_boxes_follow_the_outline_to_within_a_slice() {
++    let boxes = lid();
++    let tol = layout::SLICE;
++    let mut checked = 0;
++    for z in rent::Z_NEAR - 20..rent::Z_FAR + 30 {
++        for x in -170..=170 {
++            let (inside, solid) = (rent::contains(x, z), covered(&boxes, x, z));
++            if inside == solid {
++                // Covered where it should not be, or open where it should
++                // not be, is allowed only at the edge.
++                if inside && solid {
++                    assert!(
++                        off_the_outline(x, z) <= tol,
++                        "({x}, {z}) is in the rent but covered, {} m in",
++                        off_the_outline(x, z)
++                    );
++                }
++                if !inside && !solid {
++                    assert!(
++                        off_the_outline(x, z) <= tol,
++                        "({x}, {z}) is lid but open, {} m out",
++                        off_the_outline(x, z)
++                    );
++                }
++            }
++            checked += 1;
++        }
++    }
++    assert!(checked > 100_000);
++}
++
++#[test]
++fn the_near_rim_follows_the_front_line() {
++    let boxes = lid();
++    let tol = layout::SLICE;
++    for x in (-SHELF_HALF..SHELF_HALF).step_by(3) {
++        let front = rent::front_z(x);
++        for z in (SHELF_EDGE_Z - 5)..rent::Z_NEAR {
++            let solid = covered(&boxes, x, z);
++            if z >= front + tol {
++                assert!(solid, "({x}, {z}) is behind the rim and open");
++            }
++            if z < front - tol {
++                assert!(!solid, "({x}, {z}) is in front of the rim and covered");
++            }
++        }
++    }
++}
++
++#[test]
++fn the_lid_ends_where_it_did_and_is_made_of_few_boxes() {
++    let boxes = lid();
++    assert_eq!(boxes.iter().map(|b| b[1]).max(), Some(SHELF_HALF));
++    assert_eq!(boxes.iter().map(|b| b[0]).min(), Some(-SHELF_HALF));
++    assert_eq!(boxes.iter().map(|b| b[3]).max(), Some(SHELF_END_Z));
++    assert!(covered(&boxes, 0, 1000) && covered(&boxes, 1400, rent::Z_FAR + 1));
++    eprintln!("the lid is {} boxes", boxes.len());
++    assert!(boxes.len() < 400, "{} boxes", boxes.len());
++}
++
++#[test]
++fn each_fall_stands_at_its_notch() {
++    let m = |v: sim::Fx| v.raw() >> 16;
++    let water: Vec<[i32; 3]> = layout::extras(&layout::land())
++        .iter()
++        .filter(|s| s.material == Material::Water)
++        .map(|s| [m(s.min.x), m(s.max.x), m(s.min.z)])
++        .collect();
++    assert_eq!(water.len(), rent::FALLS.len());
++    for f in rent::FALLS {
++        assert!(
++            water.contains(&[f.x[0], f.x[1], f.tip + 2]),
++            "no water at {f:?}"
++        );
++    }
++}
++
++/// **What a step costs on the Lip** (run with `--release --ignored
++/// --nocapture`): idle on the Lip, microseconds an `advance`, best of five
++/// runs of 2000. The lid's many boxes are on the map; this is what they cost.
++#[test]
++#[ignore]
++fn step_cost_on_the_lip() {
++    use sim::arena::ArenaId;
++    use sim::{Class, Input, World};
++    let mut best = u128::MAX;
++    for _ in 0..5 {
++        let mut w = World::arrive(
++            [Class::Champion, Class::Elementalist],
++            sim::valley::Journey::default(),
++            ArenaId::UNDERFALL,
++            None,
++            1,
++        );
++        let t = std::time::Instant::now();
++        for _ in 0..2000 {
++            w.advance([Input::new(0), Input::new(0)]);
++        }
++        best = best.min(t.elapsed().as_nanos() / 2000);
++    }
++    eprintln!("step cost on the Lip: {} ns per advance", best);
++}
+-- 
+2.43.0
+
+
+From 7b086738e65d7f2721aa872dd872bf40dda736ba Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 03:04:47 +0000
+Subject: [PATCH 2/2] WIP rentshape (stopped at the usage limit)
+
+---
+ crates/sim/tests/knobs.rs | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/crates/sim/tests/knobs.rs b/crates/sim/tests/knobs.rs
+index cffe1de..cd14311 100644
+--- a/crates/sim/tests/knobs.rs
++++ b/crates/sim/tests/knobs.rs
+@@ -86,6 +86,9 @@ const LEVEL_DATA: &[&str] = &[
+     "land.rs",
+     "dragon.rs",
+     "layout.rs",
++    // The Underfall's rent: one outline of points, level data like its
++    // layout, judged by `tests/rent.rs`.
++    "rent.rs",
+     "rim.rs",
+     "hearth.rs",
+     "waterfall.rs",
+-- 
+2.43.0
+

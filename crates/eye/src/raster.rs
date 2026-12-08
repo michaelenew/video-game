@@ -54,6 +54,10 @@ pub struct Canvas {
     pub col: Vec<[u8; 3]>,
     /// The direction of the sun (pointing at it).
     pub sun: V,
+    /// Bodies to mark: a world point and a colour. Drawn over the fog, once,
+    /// as a few solid pixels, for whatever stands too far off to be more than
+    /// a fraction of a pixel (see [`Canvas::finish`]).
+    pub marks: Vec<(V, [u8; 3])>,
 }
 
 impl Canvas {
@@ -78,6 +82,7 @@ impl Canvas {
             inv: vec![0.0; w * h],
             col: vec![[0; 3]; w * h],
             sun: unit([-0.45, 0.8, -0.4]),
+            marks: Vec::new(),
         }
     }
 
@@ -267,7 +272,54 @@ impl Canvas {
                 self.col[i] = out;
             }
         }
+        self.mark_bodies(&inv_depth);
         self.col
+    }
+
+    /// **A marker for each body too small to see**: a 3x3 blot with a dark
+    /// ring, at the body's head, drawn over the fog. At 320x180 a creature
+    /// of a metre and a half is under a pixel from forty metres on, and the
+    /// fog has taken most of its colour. The marker is not a bigger body: it
+    /// is where one is, and it is skipped when something nearer stands over
+    /// it in the picture (the nearest depth in the 3x3 round it is the
+    /// body's own, or nothing else is in front), so it never shows what the
+    /// player could not see.
+    fn mark_bodies(&mut self, inv: &[f32]) {
+        let marks = std::mem::take(&mut self.marks);
+        for (p, rgb) in marks {
+            let Some((x, y, z)) = self.project(p) else {
+                continue;
+            };
+            let (cx, cy) = (x.floor() as i32, y.floor() as i32);
+            if cx < 1 || cy < 1 || cx >= self.w as i32 - 1 || cy >= self.h as i32 - 1 {
+                continue;
+            }
+            // Not hidden: nothing in the 3x3 is much nearer than the body.
+            let mut nearest = 0.0f32;
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let i = (cy + dy) as usize * self.w + (cx + dx) as usize;
+                    nearest = nearest.max(inv[i]);
+                }
+            }
+            if nearest > 1.06 / z {
+                continue;
+            }
+            for dy in -2..=2i32 {
+                for dx in -2..=2i32 {
+                    let (px, py) = (cx + dx, cy + dy);
+                    if px < 0 || py < 0 || px >= self.w as i32 || py >= self.h as i32 {
+                        continue;
+                    }
+                    let ring = dx.abs() == 2 || dy.abs() == 2;
+                    if ring && dx.abs() == dy.abs() {
+                        continue;
+                    }
+                    let i = py as usize * self.w + px as usize;
+                    self.col[i] = if ring { [24, 20, 28] } else { rgb };
+                }
+            }
+        }
     }
 }
 

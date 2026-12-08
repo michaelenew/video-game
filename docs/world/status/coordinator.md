@@ -279,3 +279,70 @@ onto the lake.
   on the shore for the heal test; next district, the Plunge).
 - To re-measure when the Meadow lands: the herd's step cost (Underfall lead
   saw 38-39 us; engine saw 15).
+
+## 2026-12-08 03:10 — usage limit hit at 02:00; resumed at three seats
+
+Five seats ran at once from ~00:30 (engine, Look, Underfall, creatures, rig)
+and spent the owner's 5-hour allowance by 02:00; every lead's turn and
+workers died. That was the coordinator's error: the stated cap was three.
+**Hard rule now: three seats, counted before every wake; a fourth lead is
+woken only when one has offered and stopped.** Leads restart one worker at a
+time.
+
+- Merged since last note: Look 1b80593 (true first frame: the low sun was the
+  haze; red bar and valley HUD gone), engine b836cc0 (the Meadow: three herds
+  on the Underfall for the cost of none while far; 26 KiB cap unchanged).
+- Sent back twice: rig 119efe23 (goto over fold-backs is done; the play tool
+  cannot see Meadow animals — must read the middle tier).
+- Owner's rules added: natural terrain has a natural shape; start dense;
+  send screenshots into the thread as work lands.
+- Seats now: Underfall (dense rebuild + the rent's outline), creatures (the
+  take, the herd answering, the hunter), Look (the Lakestilt's body, motion,
+  and drawing Meadow animals).
+- Queue, in order: rig (play tool sees the Meadow; unblocks blind play),
+  engine (Meadow safe for real play: place change, disconnect, browser late
+  join, group sessions; flat_len at 181 m; in_view through ground; near-tier
+  ceiling).
+
+## 2026-12-08 05:00
+
+- Merged: Underfall 8c14839 (start dense: Lip at 45 m, three drops and a
+  fold-back, herd at 101 m in the first frame, cover in 22.7 s); Look 1e55eae
+  (the Lakestilt's drawn body and motion, the animal look-and-motion standard
+  in the playbook). Full suite green on the line (223 binaries, versus-check
+  PASS, TIMING OK).
+- Not complete (§7f): ten drawn bodies cost +41 % frame time on the software
+  renderer — Look lead fixing to "within a few percent of boxes".
+- Seats (3): Underfall (the torn rent; sky back in the first frame; stems
+  told apart), Look (body cost; far herds drawn; lid follows the outline),
+  creatures (the take, the herd answering, the hunter).
+- Queue: rig (play tool sees the Meadow), engine (Meadow safe for real play).
+
+## 2026-12-08 05:45
+
+- Merged: Underfall c816817 — the rent torn (one outline as data,
+  `underfall/rent.rs`; collision, drawing and the light pool follow it), lid
+  lowered to 135 m so the sky is in the true first frame, five unlike stems,
+  soft meadow shadow. Gate: fmt, clippy, versus-check PASS, sim tests green.
+  Pictures sent to the owner. Open on it: thin sky strip, box ledges, the
+  spill's water undrawn, Strider clearance under the lid is arithmetic only.
+- Seats (3): Look, creatures, rig (play tool sees the Meadow; then two blind
+  playtests from the true spawn). Underfall parked. Engine next in queue.
+
+## 2026-12-08 06:20
+
+- Line fix by the coordinator: `meadow::stamp` wrapped (39793c76), found by
+  the rig — a Meadow record read at frames 0-2 panicked a debug build.
+- Merged: rig 28a0df4c — play/eye read Meadow animals from the renderer's
+  source, goto on the dense fold-back, blind walk 3. Gate: fmt, clippy,
+  play+eye tests. Note: it adds a background `cargo build --release -p play`
+  to the session-start hook and a project `.mcp.json` (play1-3); told the owner.
+- Blind walk 3 (dense, true spawn): both testers reached the herd in ~1800
+  frames (was ~3000); both: no goal, no danger, "the herd only ran"; would go
+  on "only a little"/"somewhat". Three walks, every tester asks for a goal.
+  The creature slice (the take, herd answering, the hunter) is the answer
+  being tested next: re-run the blind walk once it merges.
+- Creature offer fce83e28 sent back once: built on the sparse layout,
+  conflicts in tests/meadow.rs. Hunter wins 83 % for the governed hunter
+  against the page's ~66 % — too easy, to tune after the blind run.
+- Seats (2 working): Look, creatures. Rig parked until creatures merges.

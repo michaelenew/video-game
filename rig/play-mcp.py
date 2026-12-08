@@ -5,11 +5,19 @@ The tool is `command(line)`: it sends one line to the `play` text game and
 returns the reply. If the reply names a .png the game wrote (an `eye`
 picture), that picture is returned too, as MCP image content.
 
-Usage:   play-mcp.py [PLAY_BIN] [play args...]
-         (if env PLAY_BIN is set, every argument is a play argument)
-Env:     PLAY_BIN      path to the play binary (default: argv[1])
+Usage:   play-mcp.py [play args...]
+         Declared in the project's .mcp.json as servers `play1`..`play3` (PLAY_SLOT=N). It starts at once and
+         touches nothing: the game is launched on the FIRST tool call, one game
+         process per server process (so a fresh tester session is a fresh game;
+         the game's own `start <scenario>` resets the world within a session).
+         If the binary is missing, that call starts `cargo build --release -p play`
+         detached (log: target/play-build.log; the cloud session-start hook starts
+         it too), waits up to ~40 s, and if not ready replies (not an error) that the
+         game is still being built so the tester sends the same command again.
+Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/play)
          PLAY_LOG      session log file (timestamped record of every call/reply);
                        a directory (or a path ending in /) gets one file per run
+         PLAY_SLOT     slot number N: the log is slotN-<time>-<pid>.log
          PLAY_TIMEOUT  seconds to wait for one reply (default 120)
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
@@ -17,10 +25,14 @@ Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 import base64, json, os, queue, re, subprocess, sys, threading, time
 
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
-LOGPATH = os.environ.get("PLAY_LOG")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
     # a directory: one file per server process, so concurrent testers never mix
-    LOGPATH = os.path.join(LOGPATH, "play-%s-%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
+    # PLAY_SLOT=N names it slotN-<time>.log (one tester per slot, see rig/README.md)
+    _slot = os.environ.get("PLAY_SLOT")
+    LOGPATH = os.path.join(LOGPATH, "%s-%s-%d.log" % ("slot" + _slot if _slot else "play",
+                                                      time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -134,14 +146,60 @@ def find_images(text, base_dirs):
     return imgs
 
 
+BUILD_CMD = ["cargo", "build", "--release", "-p", "play"]
+BUILD_WAIT = float(os.environ.get("PLAY_BUILD_WAIT", "40"))
+STILL_BUILDING = "[rig: the game is still being built -- send the same command again in a minute]"
+
+
+def build_running():
+    """Is a `cargo build --release -p play` alive (ours, or the session-start hook's)?"""
+    try:
+        r = subprocess.run(["pgrep", "-f", "cargo build --release -p play"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return r.returncode == 0
+    except OSError:
+        return False
+
+
+def ensure_binary(binpath):
+    """Return (note, error): wait up to BUILD_WAIT s for a missing binary, starting
+    the build (detached, so it outlives this call) if none runs. Never blocks past
+    the tool-call timeout: if not ready, error is STILL_BUILDING (a plain reply)."""
+    if os.path.isfile(binpath) and os.access(binpath, os.X_OK) and not build_running():
+        return "", None
+    if os.path.isfile(binpath) and os.access(binpath, os.X_OK):
+        return "", None  # a rebuild is under way; the existing binary is good enough
+    if not build_running():
+        log("BUILD", "play binary missing at %s; starting cargo build --release -p play" % binpath)
+        try:
+            os.makedirs(os.path.join(ROOT, "target"), exist_ok=True)
+            lf = open(os.path.join(ROOT, "target", "play-build.log"), "ab")
+            subprocess.Popen(["nice", "-n", "10"] + BUILD_CMD, cwd=ROOT, stdin=subprocess.DEVNULL,
+                             stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
+        except OSError as e:
+            return "", "[rig: the game is not built and cargo could not run: %s]" % e
+    end = time.time() + BUILD_WAIT
+    while time.time() < end:
+        if os.path.isfile(binpath) and os.access(binpath, os.X_OK) and not build_running():
+            return "[rig: the game was not built yet; it has been built now]\n", None
+        if not build_running() and not os.path.isfile(binpath):
+            time.sleep(1)  # let a just-spawned build show up in pgrep
+            if not build_running() and not os.path.isfile(binpath):
+                tail = ""
+                try:
+                    with open(os.path.join(ROOT, "target", "play-build.log"), errors="replace") as f:
+                        tail = "\n".join(f.read().splitlines()[-15:])
+                except OSError:
+                    pass
+                return "", "[rig: building the game failed]\n" + tail
+        time.sleep(1)
+    log("BUILD", "still building after %ds" % BUILD_WAIT)
+    return "", STILL_BUILDING
+
+
 def main():
     argv = sys.argv[1:]
-    binpath = os.environ.get("PLAY_BIN")
-    if not binpath:
-        if not argv:
-            sys.stderr.write("play-mcp: set PLAY_BIN or pass the play binary as argv[1]\n")
-            return 2
-        binpath, argv = argv[0], argv[1:]
+    binpath = os.environ.get("PLAY_BIN") or os.path.join(ROOT, "target", "release", "play")
     shots = None
     for i, a in enumerate(argv):
         if a == "--shots" and i + 1 < len(argv):
@@ -150,6 +208,11 @@ def main():
             shots = a.split("=", 1)[1]
     base_dirs = [d for d in (shots, os.environ.get("PLAY_CWD"), os.getcwd(),
                              os.path.dirname(os.path.abspath(binpath))) if d]
+    if shots:
+        try:
+            os.makedirs(shots, exist_ok=True)
+        except OSError:
+            pass
     play = None
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
@@ -191,11 +254,20 @@ def main():
                 err(id_, -32602, "`line` must be a string")
                 continue
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
+            note = ""
             try:
                 if play is None:
+                    note, berr = ensure_binary(binpath)
+                    if berr:
+                        log("REPLY", berr)
+                        send({"jsonrpc": "2.0", "id": id_, "result": {
+                            "content": [{"type": "text", "text": berr}],
+                            "isError": berr != STILL_BUILDING}})
+                        continue
                     play = Play([binpath] + argv)
                 log("CALL", line)
                 rep, bad = play.send(line)
+                rep = note + rep
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
             log("REPLY", rep)

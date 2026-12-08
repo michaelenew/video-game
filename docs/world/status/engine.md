@@ -21,3 +21,7 @@
 ## Needs from other seats
 - Underfall lead: a cairn on the level (so its heal can be tested), and delete the now-unreached "Down on the Underfall" branch in `World::step` (state.rs ~3538) or tell me to.
 - Underfall lead: replace the stub -- rewrite `plan()` in `crates/sim/src/underfall/mod.rs`, add its arena tables/PLACEs and register them in `ids()`, `is()`, `place()`, add the ids to `arena::lookup`, set `START`. The stub is in `arena::all()`, so the sweeps (spawns, relief, rim, four, skies) will test the real level too.
+
+## Slice now (2026-12-08): the Meadow safe for real play
+One worker at a time (coordinator, 2026-12-08). Order: (1) one shared Meadow read for play/eye/renderer, open at frame 0, hp/mood bits on a record; (2) the hunter counts as an asker in `Meadow::confirm`; (3) `V3::flat_len` 181 m saturation and `aim::in_view` seeing through the Lip -- IN PROGRESS (worker, local branch `fix-distance`); (4) place change / disconnect / replay / groups carrying a Meadow.
+Parked, kept for later: pictures from the Lip are in `docs/world/pictures/` (ff2b0a8; not yet reviewed); item (4)'s half-written work is in the worktree branch `meadow-paths` (unpushed, unreviewed); browser late-join and the near-tier ceiling are not this wake.

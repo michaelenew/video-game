@@ -71,6 +71,9 @@ impl Style {
     }
 }
 
+/// How far a far sky is drawn, in metres.
+const FAR_RANGE: f32 = 1800.0;
+
 pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     let seat = seat.min(world.players.len() - 1);
     let player = world.players[seat];
@@ -102,9 +105,16 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         },
     );
     let mut cv = Canvas::new(opts.w, opts.h, vfov, framing.eye, framing.look_at);
-    let range = opts.range.min(sky.reach.max(60.0));
+    // A far sky (the Underfall's, 2600 m) is drawn out to where the place
+    // is, not to the valley's 300 m: the basin is a kilometre across and the
+    // herd stands 335 m off.
+    let range = if sky.reach >= 1000.0 {
+        opts.range.max(sky.reach.min(FAR_RANGE))
+    } else {
+        opts.range.min(sky.reach.max(60.0))
+    };
 
-    land(&mut cv, &ground, &style, range);
+    land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range);
 
     let mut labels = Vec::new();
@@ -116,6 +126,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         &style,
         &mut labels,
         opts.overlay,
+        &opts.distant,
     );
 
     let mut px = cv.finish(&sky, range);
@@ -184,7 +195,10 @@ fn middle_of(m: &sim::Monster) -> V {
 
 // ---- the land ---------------------------------------------------------------
 
-fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
+fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::arena::ArenaId) {
+    // The Underfall's plain is turf in the game's own picture, but its place
+    // record says stone (the Lip's floor), so its land would read as grey.
+    let turf = sim::underfall::is(id);
     const NEAREST: f32 = 1.5;
     const RINGS: usize = 58;
     const SECTORS: usize = 96;
@@ -253,7 +267,19 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             );
             let r = NEAREST * ratio.powf(kc);
             let a = jc * step;
-            ground.floor_at(fx(ex + r * a.cos()), fx(ez + r * a.sin()))
+            let (x, z) = (ex + r * a.cos(), ez + r * a.sin());
+            let m = ground.floor_at(fx(x), fx(z));
+            if turf && m == Material::Rock {
+                // Off the map's places the land is "rock" whatever its lie:
+                // the gentle part is the basin's turf.
+                let h = |dx: f32, dz: f32| f(ground.relief_at(fx(x + dx), fx(z + dz)));
+                let rise = (h(6.0, 0.0) - h(-6.0, 0.0))
+                    .abs()
+                    .max((h(0.0, 6.0) - h(0.0, -6.0)).abs());
+                if rise < 5.0 { Material::Grass } else { m }
+            } else {
+                m
+            }
         })
     };
     for k in 0..RINGS {
@@ -529,6 +555,7 @@ const SEATS: [[f32; 3]; 4] = [
     [0.85, 0.40, 0.80],
 ];
 
+#[allow(clippy::too_many_arguments)]
 fn bodies(
     cv: &mut Canvas,
     world: &World,
@@ -537,6 +564,7 @@ fn bodies(
     style: &Style,
     labels: &mut Vec<Label>,
     overlay: bool,
+    distant: &[crate::Distant],
 ) {
     // Fighters.
     let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
@@ -550,6 +578,9 @@ fn bodies(
             c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
         }
         prism(cv, base, height, radius, radius, 0.0, 8, c);
+        if i != seat {
+            mark(cv, base, height, c);
+        }
         // A nose on the chest toward the facing, so a back reads as a back.
         let fa = v3(p.facing);
         let fa = unit([fa[0], 0.0, fa[2]]);
@@ -619,6 +650,10 @@ fn bodies(
                 top = Some(crown);
             }
         }
+        if let Some(at) = top {
+            let foot = v3(m.pos);
+            mark(cv, foot, (at[1] - foot[1]).max(1.0), hue);
+        }
         if overlay && let Some(at) = head.or(top) {
             let hp = if m.alive() {
                 String::new()
@@ -635,11 +670,14 @@ fn bodies(
 
     // Critters: one body box each.
     let csp = world.critters.sp();
-    for (n, c) in world.critters.iter().enumerate() {
-        if !c.present() {
-            continue;
-        }
-        let b = c.body(csp);
+    type Tally = (u32, [f32; 3], f32);
+    let mut herd: Tally = (0, [0.0; 3], 0.0);
+    let body = |cv: &mut Canvas,
+                n: usize,
+                c: &sim::critter::Critter,
+                sp: &sim::species::Species,
+                tally: &mut Tally| {
+        let b = c.body(sp);
         let (cs, sn) = (f(b.cos), f(b.sin));
         let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
         let foot = v3(b.foot);
@@ -657,6 +695,74 @@ fn bodies(
             [-sn * hw, 0.0, cs * hw],
             col,
         );
+        if c.alive() {
+            mark(cv, foot, ht.max(hl), col);
+            tally.0 += 1;
+            tally.1 = add(tally.1, foot);
+            tally.2 = tally.2.max(ht);
+        }
+    };
+    for (n, c) in world.critters.iter().enumerate() {
+        if c.present() {
+            body(cv, n, c, csp, &mut herd);
+        }
+    }
+    // The Meadow's records: the same box, at the place the game draws them.
+    let mut far: Vec<(sim::species::SpeciesId, Tally)> = Vec::new();
+    for d in distant {
+        let at = match far.iter().position(|x| x.0 == d.species) {
+            Some(k) => k,
+            None => {
+                far.push((d.species, (0, [0.0; 3], 0.0)));
+                far.len() - 1
+            }
+        };
+        body(
+            cv,
+            d.id as usize,
+            &d.critter,
+            d.species.get(),
+            &mut far[at].1,
+        );
+    }
+    // One label for the herd, over its middle, with its head count.
+    if overlay && herd.0 > 0 {
+        let at = scale(herd.1, 1.0 / herd.0 as f32);
+        labels.push(label(
+            cv,
+            format!("{} x{}", csp.name, herd.0),
+            add(at, [0.0, herd.2 + 1.0, 0.0]),
+        ));
+    }
+    if overlay {
+        for (sp, (n, sum, h)) in far {
+            if n > 0 {
+                let at = scale(sum, 1.0 / n as f32);
+                labels.push(label(
+                    cv,
+                    format!("{} x{} (far)", sp.get().name, n),
+                    add(at, [0.0, h + 1.0, 0.0]),
+                ));
+            }
+        }
+    }
+}
+
+/// Mark a body if it would come out under four pixels tall: where it is, in a
+/// colour that holds against the haze.
+fn mark(cv: &mut Canvas, foot: V, height: f32, rgb: [f32; 3]) {
+    let d = sub(foot, cv.eye);
+    let dist = dot(d, d).sqrt().max(0.1);
+    if height / dist * cv.focal < 4.0 {
+        let c = [
+            (rgb[0] * 0.6 + 0.4).min(1.0),
+            (rgb[1] * 0.6 + 0.25).min(1.0),
+            (rgb[2] * 0.3).min(1.0),
+        ];
+        cv.marks.push((
+            [foot[0], foot[1] + height * 0.6, foot[2]],
+            look::sheet::byte(c),
+        ));
     }
 }
 

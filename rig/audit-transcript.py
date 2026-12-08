@@ -3,6 +3,9 @@
 
 Usage: audit-transcript.py TRANSCRIPT.jsonl [--allow-skills] [--max-prompt N]
 
+A tester is `blind-playtester-N`; its only tool is `mcp__playN__command` (same N, from the
+meta agentType). Any other tool, including another slot's, fails.
+
 TRANSCRIPT is a subagent transcript, as Claude Code 2.1.337 writes it:
   ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl
 Next to it are agent-<id>.meta.json (agentType, description) and, usually,
@@ -25,7 +28,10 @@ void). Exit 2: unreadable input.
 """
 import json, os, sys
 
-PLAY_TOOL = "mcp__play__command"
+SLOTS = (1, 2, 3)
+# The one tool a tester may use is mcp__playN__command, and N is the slot in the
+# agentType `blind-playtester-N`; any other slot's tool, or any other tool, fails.
+PLAY_TOOL = None  # set in main from the agentType
 # The harness adds this to every subagent in cloud sessions: it only hands the
 # final report back and reads nothing. Tolerated, but noted.
 HANDBACK = "SubagentHandback"
@@ -71,6 +77,15 @@ def main(argv):
     fails, warns, notes = [], [], []
     base = path[:-len(".jsonl")] if path.endswith(".jsonl") else path
 
+    global PLAY_TOOL
+    meta = load_json(base + ".meta.json")
+    atype = (meta or {}).get("agentType")
+    slot = None
+    for n in SLOTS:
+        if atype == "blind-playtester-%d" % n:
+            slot = n
+    PLAY_TOOL = "mcp__play%d__command" % slot if slot else "mcp__playN__command"
+
     # 1. tool_use names
     used = {}
     for d in lines:
@@ -90,13 +105,12 @@ def main(argv):
             fails.append("tool_use of `%s` (only `%s` is allowed)" % (n, PLAY_TOOL))
 
     # 2. the agent's identity
-    meta = load_json(base + ".meta.json")
     if meta is None:
         warns.append("no %s.meta.json: cannot confirm the agent type" % os.path.basename(base))
     else:
         notes.append("agentType=%s model=%s" % (meta.get("agentType"), meta.get("model")))
-        if meta.get("agentType") != "blind-playtester":
-            fails.append("agentType is `%s`, not blind-playtester" % meta.get("agentType"))
+        if slot is None:
+            fails.append("agentType is `%s`, not blind-playtester-N (N in %s)" % (atype, list(SLOTS)))
 
     # 3. the tools the agent started with
     pre = load_json(base + ".prefix.json")
