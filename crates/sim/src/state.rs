@@ -6105,7 +6105,9 @@ fn purge_the_creature(beast: &mut monster::Monster, by: &mut Player, power: Fx) 
     }
     beast.curse = dual::NO_CURSE;
     beast.curse_clock = 0;
-    let dealt = dual::purge_damage(n, power).min(beast.health).max(0);
+    let dealt = t::creature_worth(by.class, dual::purge_damage(n, power))
+        .min(beast.health)
+        .max(0);
     beast.health -= dealt;
     if dealt > 0 {
         dual::landed_a_hit(by);
@@ -19917,9 +19919,12 @@ impl World {
             let n = dual::stacks(beast.curse);
             if n > 0 && ticks && beast.alive() {
                 let by = dual::cursed_by(beast.curse).min(MAX_PLAYERS - 1);
-                let hurt = dual::curse_tick_damage(n, dual::curse_power(&self.players[by]))
-                    .min(beast.health)
-                    .max(0);
+                let hurt = t::creature_worth(
+                    self.players[by].class,
+                    dual::curse_tick_damage(n, dual::curse_power(&self.players[by])),
+                )
+                .min(beast.health)
+                .max(0);
                 beast.health -= hurt;
                 self.players[by].heal(hurt * t::curse_drains() / 100);
             }
@@ -19963,7 +19968,7 @@ impl World {
             }
             beast.bleeding -= 1;
             let ticks = beast.bleeding % t::bleed_tick() == 0;
-            let tick = self.bleed_tick_of(owner);
+            let tick = t::creature_worth(self.players[owner].class, self.bleed_tick_of(owner));
             let dealt = if ticks {
                 let dealt = tick.min(beast.health).max(0);
                 beast.health -= dealt;
@@ -20336,7 +20341,10 @@ impl World {
         }
         for beast in self.monsters.iter_mut().flatten() {
             if beast.alive() && beast.part_struck(foot, radius, height).is_some() {
-                beast.scorch(damage);
+                beast.scorch(t::creature_worth(
+                    self.players[owner as usize % MAX_PLAYERS].class,
+                    damage,
+                ));
             }
         }
         for i in 0..crate::critter::MAX_CRITTERS {
@@ -20384,7 +20392,10 @@ impl World {
             effect.take_hit(2, effect.owner as usize);
             for beast in self.monsters.iter_mut().flatten() {
                 if beast.alive() && beast.part_struck(foot, slab.radius, tall).is_some() {
-                    beast.scorch(t::draft_fire_burn());
+                    beast.scorch(t::creature_worth(
+                        self.players[effect.owner as usize % MAX_PLAYERS].class,
+                        t::draft_fire_burn(),
+                    ));
                 }
             }
         }

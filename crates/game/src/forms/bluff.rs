@@ -3,10 +3,18 @@
 //! over the plain, which was a grass box -- one flat dark slab with a ruled
 //! edge, the whole bottom third of the first frame.
 //!
-//! It is natural terrain, so it has a natural shape. **The box is what a body
-//! collides against and nothing here moves it**, so every vertex is inside it
-//! and every change of height is a dip *down* from the walking surface, never
-//! a rise over it:
+//! It is natural terrain, so it has a natural shape. **The edge is
+//! `sim::underfall::lip::EDGE`** -- bays that have fallen in and the spurs
+//! between them -- and the collision is tiled to the same points, so the
+//! drawing follows what a body can walk to. (This file is the Look lead's;
+//! the edit is the Underfall lead's, 2026-12-08, and is the Lip's edge only:
+//! where a bay has fallen in, the top tier ends at the edge and a ledge at
+//! the landing's level lies under it, drawn here as the terrace.) It is drawn
+//! from the carrier box (the first of `ARENA`'s solids), in the Lip's own
+//! coordinates less that box's middle. **The collision is what a body
+//! collides against and nothing here moves it**, so every vertex is inside
+//! it and every change of height is a dip *down* from the walking surface,
+//! never a rise over it:
 //!
 //! - **the top** is turf in patches over pale weathered rock and dry earth,
 //!   cracked along joints, with a low swell to it; **under the spawn it is
@@ -28,6 +36,29 @@ use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
 
 use crate::shapes::hash01;
+use sim::underfall::layout::{FACE, LANDING_Y, LIP_Y};
+use sim::underfall::lip;
+
+/// The Lip's extent in its own coordinates, metres: the side walls, the back
+/// and the foot (it stands in the plain 10 m below the lake's level).
+const HALF_X: f32 = 130.0;
+const BACK: f32 = -70.0;
+const FOOT: f32 = -10.0;
+
+/// **The edge's `z` at `x`**, metres: [`lip::EDGE`], as the collision has it.
+fn edge(x: f32) -> f32 {
+    lip::edge_z_cm((x * 100.0).round() as i32) as f32 / 100.0
+}
+
+/// The middle of the carrier box (`sim::underfall::ARENA`'s first solid),
+/// which every vertex is taken from.
+fn carrier_middle() -> Vec3 {
+    Vec3::new(
+        0.0,
+        (LIP_Y as f32 + FOOT) * 0.5,
+        (BACK + lip::BACK_Z as f32) * 0.5,
+    )
+}
 
 /// Smooth value noise in two dimensions, 0..1: a hash at each whole step,
 /// blended with a smoothstep.
@@ -110,9 +141,21 @@ impl Sheet {
             }
         }
         let row = a.len() as u32;
+        // Which way the grid winds, read off the first cell that has an
+        // area (a cell at the edge's own end may be a line).
         let flip = {
-            let (p0, p1, p2) = (at(a[0], b[0]), at(a[1], b[0]), at(a[0], b[1]));
-            (p1 - p0).cross(p2 - p0).dot(out) < 0.0
+            let mut turn = 0.0;
+            'cells: for j in 0..b.len() - 1 {
+                for i in 0..a.len() - 1 {
+                    let (p0, p1, p2) = (at(a[i], b[j]), at(a[i + 1], b[j]), at(a[i], b[j + 1]));
+                    let n = (p1 - p0).cross(p2 - p0);
+                    if n.length_squared() > 1e-8 {
+                        turn = n.dot(out);
+                        break 'cells;
+                    }
+                }
+            }
+            turn < 0.0
         };
         for j in 0..b.len() as u32 - 1 {
             for i in 0..a.len() as u32 - 1 {
@@ -160,12 +203,18 @@ fn slab(seed: u32, x: f32, f: f32) -> (u32, f32) {
     (id, (second - first) * 0.5)
 }
 
-/// How far down from the box's top the walking surface is drawn, `f` metres
-/// from the front edge and `x` along it: nought under the fighters' feet,
-/// swells and joints a little further out, and the broken lip.
-fn dip(seed: u32, x: f32, f: f32, size: Vec3) -> f32 {
-    // Flat round the spawn (x -3..3, one metre and a quarter from the edge).
-    let spawn = smooth(2.5, 8.0, (x * x + (f - 1.2) * (f - 1.2)).sqrt());
+/// How far down from the top the walking surface is drawn, `f` metres back
+/// from the edge and `x` along it: nought under the fighters' feet, swells
+/// and joints a little further out, and the broken lip. `back` is how far
+/// the block goes behind the edge there.
+fn dip(seed: u32, x: f32, f: f32, back: f32) -> f32 {
+    // Flat round each spawn (`lip::SPAWN_X`, one metre and a quarter from
+    // the edge).
+    let from_spawn = lip::SPAWN_X
+        .iter()
+        .map(|&sx| ((x - sx as f32).powi(2) + (f - 1.2).powi(2)).sqrt())
+        .fold(f32::MAX, f32::min);
+    let spawn = smooth(2.5, 8.0, from_spawn);
     let swell = 0.26 * fbm(seed, x / 11.0, f / 8.0);
     // Each slab sits a little lower or higher than the next, and the joints
     // between them are open.
@@ -174,8 +223,7 @@ fn dip(seed: u32, x: f32, f: f32, size: Vec3) -> f32 {
     let groove = 0.2 * (1.0 - smooth(0.0, 0.3, edge));
     let joint = joint(seed, x, f) + (step + groove) * 1.6;
     // Not at the sides or the back: the walls stand on those.
-    let (hx, d) = (size.x * 0.5, size.z);
-    let wall = smooth(0.0, 3.0, (hx - x.abs()).min(d - f));
+    let wall = smooth(0.0, 3.0, (HALF_X - x.abs()).min(back - f));
     let rim = 1.0 - smooth(0.0, 1.5, f);
     let crumble = smooth(0.40, 0.68, fbm(seed ^ 0x77, x / 4.2, 3.0)) * rim * rim;
     ((swell + 0.2 * joint) * spawn + 0.85 * crumble) * wall
@@ -191,9 +239,16 @@ fn joint(seed: u32, x: f32, f: f32) -> f32 {
     smooth(0.86, 0.97, r.max(r2)) * near
 }
 
-/// The Lip's mesh, in the box's own coordinates.
-pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
-    let half = size * 0.5;
+/// The Lip's mesh, in the carrier box's own coordinates (`_size` is that
+/// box's, which the frame is known from).
+pub fn bluff(_size: Vec3, seed: u32, p: &Palette) -> Mesh {
+    let c = carrier_middle();
+    let top_y = LIP_Y as f32;
+    let landing_y = LANDING_Y as f32;
+    let face = FACE as f32;
+    // How far the block goes back from the face to the back wall.
+    let reach = face - BACK;
+    let depth = top_y - FOOT;
     let (turf, rock, soil) = (p.lip_turf(), p.lip_rock(), p.lip_soil());
     let mut sheet = Sheet {
         p: Vec::new(),
@@ -201,15 +256,18 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         i: Vec::new(),
     };
 
-    // ---- The top: `a` is x, `b` is the distance from the front edge.
-    let xs = {
-        // Symmetric about the middle: fine under the spawn, wide at the ends.
-        let side = lines(0.0, half.x, [(18.0, 0.5), (50.0, 1.5), (f32::MAX, 6.0)]);
-        let mut all: Vec<f32> = side.iter().rev().skip(1).map(|v| -v).collect();
-        all.extend(side);
-        all
-    };
-    let fs = lines(0.0, size.z, [(14.0, 0.5), (40.0, 1.5), (f32::MAX, 5.0)]);
+    // ---- The top: `a` is x, `b` is the distance back from the edge there.
+    let xs = lines(
+        -HALF_X,
+        HALF_X,
+        [(-40.0, 1.0), (40.0, 0.5), (f32::MAX, 1.0)],
+    );
+    let fs = lines(0.0, reach, [(14.0, 0.5), (40.0, 1.5), (f32::MAX, 5.0)]);
+    // Where the ledge under a bay ends, drawn: back from the face (the box
+    // the collision has is to the face) by up to two metres and a quarter,
+    // in the same slow lumps along the edge, so the ledge's own front is not
+    // a ruled line either. Never behind the top tier's edge.
+    let foot = |x: f32| -> f32 { face - 2.25 * smooth(0.3, 0.7, fbm(seed ^ 0x99, x / 5.0, 1.7)) };
     let colour_top = |x: f32, f: f32| -> [f32; 3] {
         let m = fbm(seed ^ 0x11, x / 7.0 + 3.0, f / 6.0 + 9.0);
         let (id, edge) = slab(seed, x, f);
@@ -235,22 +293,42 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         &xs,
         &fs,
         Vec3::Y,
-        |x, f| Vec3::new(x, half.y - dip(seed, x, f, size), half.z - f),
+        |x, f| {
+            let z = (edge(x) - f).max(BACK);
+            Vec3::new(x, top_y - dip(seed, x, f, edge(x) - BACK) - c.y, z - c.z)
+        },
         |x, f, _| colour_top(x, f),
+    );
+
+    // ---- The terrace: where a bay has fallen in, the ledge at the
+    // landing's level under it, from the edge out to the face. `b` is how
+    // far out from the edge, as a share of the way.
+    sheet.grid(
+        &xs,
+        &[0.0, 1.0],
+        Vec3::Y,
+        |x, t| {
+            let e = edge(x);
+            let front = foot(x).max(e);
+            Vec3::new(x, landing_y - 0.02 - c.y, e + (front - e) * t - c.z)
+        },
+        |x, t, _| colour_top(x, 3.0 + (foot(x) - edge(x)).max(0.0) * (1.0 - t)),
     );
 
     // ---- The front: strata. `a` is x, `b` is how far down from the top.
     // The face is a metre or two behind its box in slow bulges, so it is not
-    // a wall, and has a ledge here and there.
-    let depth = size.y;
+    // a wall, and has a ledge here and there. The top tier's face follows
+    // the edge (nine metres of it, to the terrace); the block's, from the
+    // terrace down, stands at the face.
     // Where a body of the face lies, `d` metres down from the top: the first
     // `LIP` metres follow the broken edge (so the face is closed under it,
     // column by column, on the top's own fine lines), and from there down it
     // hangs straight.
     const LIP: f32 = 1.2;
+    let tier = top_y - landing_y;
     let inset = |x: f32, d: f32| -> f32 {
         let k =
-            smooth(0.0, 6.0, half.x - x.abs()) * smooth(0.0, 4.0, depth - d) * smooth(0.0, 2.5, d);
+            smooth(0.0, 6.0, HALF_X - x.abs()) * smooth(0.0, 4.0, depth - d) * smooth(0.0, 2.5, d);
         let bulge = 1.4 * fbm(seed ^ 0x41, x / 9.0, d / 7.0);
         // Ledges: where a band of rock stands out of the one over it.
         let band = (d / 5.5 + 1.7 * fbm(seed ^ 0x42, x / 24.0, 0.0)).floor();
@@ -270,19 +348,37 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         let c = mix(soil, c, under);
         mix(c, turf, 0.8 * skin)
     };
-    let hang = |x: f32, d: f32| -> Vec3 {
-        let drop = dip(seed, x, 0.0, size) * (1.0 - d / LIP).max(0.0);
-        Vec3::new(x, half.y - d - drop, half.z - inset(x, d))
+    // The top tier: down to the terrace, drawn on the edge. The bulge is
+    // let go before the terrace so the face meets it.
+    let hang_top = |x: f32, d: f32| -> Vec3 {
+        let drop = dip(seed, x, 0.0, edge(x) - BACK) * (1.0 - d / LIP).max(0.0);
+        let held = 1.0 - smooth(tier - 4.0, tier, d);
+        Vec3::new(
+            x,
+            top_y - d - drop - c.y,
+            edge(x) - inset(x, d) * held - c.z,
+        )
+    };
+    // The block, from the terrace down.
+    let hang_low = |x: f32, d: f32| -> Vec3 {
+        let grown = smooth(tier, tier + 3.0, d);
+        Vec3::new(
+            x,
+            top_y - d - c.y,
+            foot(x).max(edge(x)) - inset(x, d) * grown - c.z,
+        )
     };
     let strip = [0.0, LIP * 0.5, LIP];
-    sheet.grid(&xs, &strip, Vec3::Z, hang, |x, d, _| face_rgb(x, d));
-    let down = lines(LIP, depth, [(10.0, 1.0), (30.0, 2.0), (f32::MAX, 3.0)]);
+    sheet.grid(&xs, &strip, Vec3::Z, hang_top, |x, d, _| face_rgb(x, d));
+    let upper = lines(LIP, tier, [(10.0, 1.0), (30.0, 2.0), (f32::MAX, 3.0)]);
+    sheet.grid(&xs, &upper, Vec3::Z, hang_top, |x, d, _| face_rgb(x, d));
+    let down = lines(tier, depth, [(20.0, 1.0), (30.0, 2.0), (f32::MAX, 3.0)]);
     let across = lines(
-        -half.x,
-        half.x,
-        [(-half.x + 60.0, 4.0), (half.x - 60.0, 2.5), (f32::MAX, 4.0)],
+        -HALF_X,
+        HALF_X,
+        [(-HALF_X + 60.0, 4.0), (HALF_X - 60.0, 2.5), (f32::MAX, 4.0)],
     );
-    sheet.grid(&across, &down, Vec3::Z, hang, |x, d, _| face_rgb(x, d));
+    sheet.grid(&across, &down, Vec3::Z, hang_low, |x, d, _| face_rgb(x, d));
 
     // ---- The sides and the back, which nobody sees, are the same stuff.
     let rows = lines(
@@ -292,12 +388,12 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
     );
     let along = lines(
         0.0,
-        size.z,
+        reach,
         [(f32::MAX, 8.0), (f32::MAX, 8.0), (f32::MAX, 8.0)],
     );
     let across_back = lines(
         0.0,
-        size.x,
+        2.0 * HALF_X,
         [(f32::MAX, 8.0), (f32::MAX, 8.0), (f32::MAX, 8.0)],
     );
     for sign in [-1.0f32, 1.0] {
@@ -305,7 +401,7 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
             &along,
             &rows,
             Vec3::X * sign,
-            |u, d| Vec3::new(sign * half.x, half.y - d, half.z - u),
+            |u, d| Vec3::new(sign * HALF_X - c.x, top_y - d - c.y, face - u - c.z),
             |u, d, _| face_rgb(u * 1.3 + 40.0 * sign, d),
         );
     }
@@ -313,7 +409,7 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         &across_back,
         &rows,
         Vec3::NEG_Z,
-        |u, d| Vec3::new(-half.x + u, half.y - d, -half.z),
+        |u, d| Vec3::new(-HALF_X + u - c.x, top_y - d - c.y, BACK - c.z),
         |u, d, _| face_rgb(u, d),
     );
 
@@ -333,29 +429,38 @@ pub fn bluff(size: Vec3, seed: u32, p: &Palette) -> Mesh {
 mod tests {
     use super::*;
 
-    /// The fighters' feet are at the box's top, so the drawn ground must be
-    /// there under the spawns (`sim::underfall::ARENA`: x -3 and 3, 1.2 m
-    /// from the edge) whatever the seed.
+    /// The fighters' feet are at the top, so the drawn ground must be there
+    /// under the spawns (`lip::SPAWN_X`, 1.2 m from the edge) whatever the
+    /// seed.
     #[test]
     fn the_ground_is_where_the_feet_are_under_the_spawns() {
-        let size = Vec3::new(260.0, 55.0, 95.0);
         for seed in 0..64u32 {
-            for x in [-3.0, 3.0, -1.0, 0.0, 1.0] {
-                let d = dip(seed.wrapping_mul(2_654_435_761), x, 1.2, size);
-                assert!(d < 0.03, "seed {seed}: the ground is {d} m under x {x}");
+            for sx in lip::SPAWN_X {
+                for dx in [-2.0, -1.0, 0.0, 1.0, 2.0] {
+                    let x = sx as f32 + dx;
+                    let d = dip(seed.wrapping_mul(2_654_435_761), x, 1.2, edge(x) - BACK);
+                    assert!(d < 0.03, "seed {seed}: the ground is {d} m under x {x}");
+                }
             }
         }
     }
 
-    /// And the walking surface only ever goes down from the box's top: the
-    /// box is what bodies collide against.
+    /// And the walking surface only ever goes down from the top: the
+    /// collision is what bodies stand on.
     #[test]
-    fn the_ground_never_rises_over_the_box() {
-        let size = Vec3::new(260.0, 55.0, 95.0);
+    fn the_ground_never_rises_over_the_top() {
         for k in 0..4000u32 {
             let x = (k % 80) as f32 * 3.2 - 128.0;
             let f = (k / 80) as f32 * 1.9;
-            assert!(dip(7, x, f, size) >= 0.0);
+            assert!(dip(7, x, f, edge(x) - BACK) >= 0.0);
+        }
+    }
+
+    /// The edge drawn is the edge the collision is tiled to.
+    #[test]
+    fn the_edge_is_the_data() {
+        for (x, z) in lip::EDGE.iter().copied() {
+            assert_eq!(edge(x as f32), z as f32);
         }
     }
 }

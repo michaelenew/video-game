@@ -216,14 +216,18 @@ const PINNED: [(Class, u64); 6] = [
     // `air_drift_floor`, a lip is landed on, a ledge is caught out of a
     // move's recovery, and the Updraft pushes once by its tilt
     // (feel-log.md, 2026-11-03).
+    // The Reaver, Blood mage, Dual mage and Elementalist moved 2026-12-08,
+    // deliberately: what their damage is worth on a creature
+    // (`tuning::creature_worth`, feel-log.md 2026-12-08). The Champion's and
+    // the Bulwark's, at a hundred percent, did not.
     (Class::Champion, 0x306e4c7fc94aa235),
     (Class::Bulwark, 0x0514478fd7c7f116),
-    (Class::ShadowReaver, 0xc0d87b3b2be42fd0),
+    (Class::ShadowReaver, 0x2467d7dd975e8993),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red
     // claw, the charge-jump (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 0xcac00fb9ca318464),
+    (Class::BloodMage, 0x6e697d3b7e09c023),
     // The Dual mage moved again 2026-11-04, deliberately: her kit is new --
     // both clicks at once annihilate, the holds are the storm and the lance,
     // middle click is the chain, and nothing she moves with reads a bar
@@ -231,10 +235,10 @@ const PINNED: [(Class, u64); 6] = [
     // And 2026-11-08, from a replay: Q and E are gone on the press, the hop
     // is a push, the annihilation a disengage, and she slips past bodies in
     // her moves (feel-log.md, 2026-11-08).
-    (Class::DualMage, 0x8e5494a0e7c8ded2),
+    (Class::DualMage, 0x7b7e75660b34286b),
     // Moved 2026-11-08 with no change of hers: `Q` on a creature's back is
     // her weak push, as on the floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 0xc02986bfb2c569d8),
+    (Class::Elementalist, 0x9cd3460860b01790),
 ];
 
 #[test]

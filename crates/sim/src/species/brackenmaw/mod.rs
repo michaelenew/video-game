@@ -161,6 +161,7 @@ crate::species_knobs! {
     RightBias,    "mind", "A move from its right, target on its left (%)", Percent, 0, 100;
     LeftBias,     "mind", "A move that covers its left, target on its right (%)", Percent, 0, 100;
     TakeFirst,    "take", "The first take is possible after (from the place's start)", Frames, 0, 36000;
+    FirstOut,     "take", "The first stalk is already under way, this far from the herd's home (0: from the den)", Fixed, 0, fx(120,1);
     TakeGap,      "take", "After a take, the next is possible after", Frames, 0, 60000;
     TakeRetry,    "take", "After a hunt called off, it tries again after", Frames, 0, 60000;
     TakeAlert,    "take", "Its approach brings every head up within", Fixed, 0, fx(60,1);
@@ -243,6 +244,15 @@ fn set_calm_health(m: &mut Monster, h: i32) {
 /// Is it on its loop, not fighting?
 pub fn at_its_loop(m: &Monster) -> bool {
     m.own[AWAKE] == 0
+}
+
+/// **Is it after somebody?** Awake on a fighter, or in a take (stalk, rush,
+/// strike, drag, feed). Not while calm on its loop. What the Meadow reads to
+/// decide the creature asks for the animals round it
+/// (`crate::meadow::Meadow::confirm`); `World::resident` draws the loop
+/// side of the same line with [`at_its_loop`].
+pub fn hunting(m: &Monster) -> bool {
+    !at_its_loop(m) || take::phase(m) != take::NONE
 }
 
 /// Where its loop is in the world, as waypoint `i` of [`crate::underfall::LOOP`]
@@ -627,6 +637,12 @@ pub fn feeding_at(w: &World) -> Option<crate::math::V3> {
 /// takes: `None` on its loop or in a fight.
 pub fn looks(m: &Monster) -> Option<&'static str> {
     take::looks(m)
+}
+
+/// **Its hunt is off**, from whatever it was: home to its loop, to try again
+/// after `retry` frames. What a test or a tool asks to have it calm.
+pub fn call_off(m: &mut Monster, retry: i32) {
+    take::call_off(m, retry);
 }
 
 /// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in

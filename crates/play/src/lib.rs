@@ -60,7 +60,10 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         left. Default cap 60s. Wakes: arrived, stuck (with why), hit, new. `approach`
         from over 25 m goes the same way, with the look level on the way.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
-        events: hit windup new kill dead task (done/cap/won always wake)
+        events: hit windup new seen kill dead task (done/cap/won always wake)
+        seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
+        bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
+        and every `do` reply lists the ones seen on the way (the last six), woken by them or not
         a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
         a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
 REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
@@ -93,6 +96,9 @@ pub enum Kind {
     /// A sound from off the screen: what a windup is when it cannot be seen.
     Heard,
     New,
+    /// What a creature in view does to another body: a rush at it, a blow, a
+    /// kill, a herd bolting. Said as the screen shows it, with the frame.
+    Seen,
     Kill,
     Dead,
     /// A fall the game undid: stood back up where the fighter came in.
@@ -105,11 +111,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 12] = [
+    const ALL: [(Kind, &'static str); 13] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
         (Kind::New, "new"),
+        (Kind::Seen, "seen"),
         (Kind::Kill, "kill"),
         (Kind::Dead, "dead"),
         (Kind::Fell, "fell"),
@@ -195,10 +202,6 @@ pub struct Session {
     pub(crate) w: World,
     pub(crate) tape: Tape,
     books: regions::Ledger,
-    /// The Meadow as the start opens it (`Meadow::open`): the ledger keeps
-    /// none until the first frame is confirmed, and the tester is shown the
-    /// herd from the first look.
-    opened: sim::meadow::Meadow,
     pub(crate) class: Class,
     pub(crate) scn: String,
     started: bool,
@@ -226,6 +229,8 @@ pub struct Session {
     /// How near a creature's wind-up has to be to wake the agent, metres.
     pub(crate) windup_within: f32,
     heard: Vec<Heard>,
+    /// Whether most of the far herds on the screen were running at the last look.
+    pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
     /// Creature health at the start, for "hp 300/900".
@@ -264,7 +269,6 @@ impl Session {
         let tape = Tape::begin(&w, BUILD);
         let books = regions::Ledger::for_tape(&tape, &w, false);
         Session {
-            opened: sim::meadow::Meadow::open(&w),
             w,
             tape,
             books,
@@ -284,6 +288,7 @@ impl Session {
                 | Kind::Windup.bit()
                 | Kind::Heard.bit()
                 | Kind::New.bit()
+                | Kind::Seen.bit()
                 | Kind::Kill.bit()
                 | Kind::Dead.bit()
                 | Kind::Fell.bit()
@@ -294,6 +299,7 @@ impl Session {
                 | Kind::Cap.bit(),
             windup_within: 10.0,
             heard: Vec::new(),
+            bolted: false,
             last_seen: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -305,6 +311,12 @@ impl Session {
     }
 
     /// The world, to read.
+    /// Is this point on the screen now, and not behind anything: the
+    /// simulation's own `aim::in_view` from the look the hand has sent.
+    pub fn sees(&self, point: V3) -> bool {
+        self.visible(point)
+    }
+
     pub fn world(&self) -> &World {
         &self.w
     }
@@ -312,12 +324,7 @@ impl Session {
     /// The Meadow, to read: the distant herds the quick eye and `obs` list
     /// (`sim::meadow`; confirmed every frame here).
     pub fn meadow(&self) -> &sim::meadow::Meadow {
-        let kept = self.books.meadow();
-        if kept.live || !self.opened.live || self.opened.through != self.w.frame {
-            kept
-        } else {
-            &self.opened
-        }
+        self.books.meadow()
     }
 
     /// Where every animal of the place is, in the map's metres, with the id
@@ -339,7 +346,7 @@ impl Session {
             }
         }
         for (i, r) in m.animals[..m.n].iter().enumerate() {
-            if eye::is_record(m, r, w.frame) {
+            if m.is_record(r, w.frame) {
                 let (x, z) = m.drawn(i, w.frame);
                 out.push((r.id as usize, (x as f32 / 100.0, z as f32 / 100.0)));
             }
@@ -515,12 +522,12 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
-        self.opened = sim::meadow::Meadow::open(&self.w);
         self.class = class;
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
         self.heard.clear();
+        self.bolted = false;
         self.last_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
@@ -689,12 +696,30 @@ impl Session {
     /// observation is not here: a chain prints it once, at its end.
     fn timed(&mut self, ran: u32, evs: &[Ev]) -> String {
         let mut out = format!("+{ran}f");
-        for (shown, e) in evs.iter().enumerate() {
-            if shown >= 6 {
-                out.push_str(" ...");
-                break;
+        // What was seen of one creature acting on another is never crowded out
+        // by the rest: the last six are always listed, in their place in time.
+        let seen = evs.iter().filter(|e| e.kind == Kind::Seen).count();
+        let skip_seen = seen.saturating_sub(6);
+        let (mut shown, mut passed, mut more) = (0, 0, false);
+        let start = self.w.frame.saturating_sub(ran);
+        for e in evs {
+            if e.kind == Kind::Seen {
+                if passed < skip_seen {
+                    passed += 1;
+                    continue;
+                }
+                out.push_str(&format!("\n  ev f{} {}", start + e.at, e.text));
+                continue;
             }
+            if shown >= 6 {
+                more = true;
+                continue;
+            }
+            shown += 1;
             out.push_str(&format!("\n  ev +{} {} {}", e.at, e.kind.name(), e.text));
+        }
+        if more {
+            out.push_str(" ...");
         }
         out
     }
@@ -933,7 +958,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new kill fell dead task (done/cap/won always wake)",
+                        "hit windup new seen kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }
@@ -1412,15 +1437,10 @@ pub(crate) fn bearing_text(deg: f32) -> String {
     }
 }
 
-/// How far along the floor `a` is from `b`, metres. **The one distance.**
-/// `V3::flat_len` squares in 16.16 and saturates at 181 m (the root of the
-/// largest `Fx`), so on the valley's map -- where a herd is a few hundred
-/// metres off -- it reads a constant 181. Differences are taken in fixed
-/// point (exact) and the root in `f64`.
+/// How far along the floor `a` is from `b`, metres. **The one distance**:
+/// `V3::flat_len`, which is right at any distance the map has.
 pub(crate) fn flat_gap(a: V3, b: V3) -> f32 {
-    let dx = f64::from(m(a.x.sub(b.x)));
-    let dz = f64::from(m(a.z.sub(b.z)));
-    dx.hypot(dz) as f32
+    m(a.sub(b).flat_len())
 }
 
 pub(crate) fn m(x: Fx) -> f32 {

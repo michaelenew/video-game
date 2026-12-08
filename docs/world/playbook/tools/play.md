@@ -49,7 +49,15 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 * After anything that ran time, the last line is `woke: <reason> <key=value ...>`.
   Reasons: `time` (the time you asked for ran out), `cap` (an intent's cap), `done`
   (an intent finished: `why=`), `arrived` and `stuck` (a `goto`/far `approach` got there, or
-  could not: `why=` says how far and why), `hit` `windup` `new` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+  could not: `why=` says how far and why), `hit` `windup` `new` `seen` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+* **What a creature on the screen does to another body is an event too** (`seen`, a wake on
+  by default, `wake -seen` to silence): `ev f544 the brackenmaw lunges at a young lakestilt 99 m
+  ahead`, `ev f614 a young lakestilt goes down under the brackenmaw, 99 m ahead`, `ev f733 the
+  herd bolts away to the left, 104 m ahead`. Written with the world frame (`f614`), not an offset.
+  **Every `do`/`step`/`raw` reply lists the last six seen on the way**, woken by them or not, so
+  a long `goto` with `wake -seen` still says what happened in front of it. Off the screen they
+  are not named (only `heard`). A stalk is described from the body: `head down on the ground,
+  standing still, facing the herd` / `creeping at the herd, head carried at the ground`.
 * **You are told only what the screen shows or the speakers play.** A windup or a kill that
   happens off the screen is not named: at most `ev +N heard <sound> d<m> <bearing>`, from the
   sound table (`wake -windup` silences both). `wall:` lists only what is ahead (`f`, `fr`, `fl`,
@@ -91,7 +99,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | `do <intent> [target] [8s]` | reflex layer: `auto` (the creature's scripted hunter plan; species marked `*`), `approach` `attack` `circle-left` `circle-right` `retreat` `wait` `dodge [l\|r\|b\|f]` `next` `prev` (hall rooms). Target `c3`, `m0`, `d1` or `near` |
 | `watch <N>s [every <k>s]` | stand idle N seconds; with `every`, a picture each k seconds (`f123 eye: path` in the log); one log line per change of a visible creature's move or state, with the frame; wake events stop it |
 | `look <yaw> [pitch]` / `look +20` / `look at <id>` | set the WANTED look (degrees; yaw 0 = +x, 90 = +z; pitch < 0 is down) |
-| `wake [+hit -windup new=on windup=10]` | which events stop `do`/`watch`/`step ... wake` (done, cap, won, dead always do) |
+| `wake [+hit -windup new=on seen windup=10]` | which events stop `do`/`watch`/`step ... wake` (done, cap, won, dead always do) |
 | `save <path>` / `score` | write the tape; the hunter's judge's report |
 | `help` | the full text |
 

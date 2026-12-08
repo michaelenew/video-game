@@ -868,6 +868,18 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
+    // the Underfall's bank, drawn as a stalk with a head of blades.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Grass
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && size.x <= 0.7
+        && size.z <= 0.7
+        && size.y >= 1.0
+    {
+        let mesh = crate::forms::shore::reed(size, crate::forms::seed_of(at, size), palette);
+        return Some((mesh, None, at));
+    }
     // **A round or turned solid** (`sim::arena::Shape`): drawn as the shape
     // the simulation collides against, not as its box.
     match solid.shape {
@@ -879,6 +891,18 @@ pub fn solid_mesh(
         } => {
             // **A stem of the Underfall's lid** is a pillar that runs up
             // into it (`forms::stem`), not a cone on a flat top.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
+                // **A layer of a shore boulder** (`sim::underfall::cover`),
+                // not a stem: lumpy, worn, its lumps those of its height.
+                let mesh = crate::forms::shore::boulder(
+                    (fx(bottom), fx(top)),
+                    size.y,
+                    at.y,
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
+                    palette,
+                );
+                return Some((mesh, None, at));
+            }
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
                 let seed = crate::forms::seed_of(at, size);
                 let mesh = crate::forms::stem((fx(bottom), fx(top)), size.y, seed, palette);

@@ -2147,18 +2147,19 @@ struct Look {
 /// frame turf (r4_first.png); 0.07 rad down (4 degrees) brings the edge to the
 /// bottom fifth and the shallows, 20 degrees below the horizon, into the frame
 /// -- and no more, because the camera's own zone pulls the eye in at about
-/// 0.1 (a fighter filling the frame, `Zones::first_person`). The herd is dead
-/// ahead of the spawn, which is behind the fighter's own legs, so the look
-/// turns 0.12 rad (7 degrees) left of straight out and the herd stands
-/// clear of the body, to its right. Radians; `SHOT_YAW` and `SHOT_PITCH`
-/// still win.
+/// 0.1 (a fighter filling the frame, `Zones::first_person`). **The spawn is on
+/// the spur at x -21** (`sim::underfall::lip::SPAWN_X`), not dead in line with
+/// the herd's home at x 0, so the look is straight out and the herd stands 10
+/// degrees to one side of the fighter's body and the hunter's den 12 to the other
+/// (it was behind the fighter's own legs, and a 7 degree turn left of the
+/// line did not clear it). Radians; `SHOT_YAW` and `SHOT_PITCH` still win.
 ///
 /// **Start dense (2026-12-08)**: the Lip is 45 m up and the herd 100 m off,
 /// 24 degrees below the level, which the Lip's own turf edge hides at the old
 /// 0.07 (a *negative* pitch looks down). At -0.18 the lake, the herd at its
 /// near end and the great fall's lit pool are in the one frame, with the lid
 /// and the fall above them.
-const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2 - 0.12;
+const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2;
 const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {

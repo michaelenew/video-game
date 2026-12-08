@@ -119,19 +119,12 @@ pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
 }
 
 /// **The records of the Meadow as sighted herds**: one pool a herd, each
-/// animal at its record's place carried to the frame being drawn, walking if
-/// it is moving. An animal is a record while it is not a body: not once the
-/// report that brings it in is due, and again once the report that takes it
-/// back is.
+/// animal where `Meadow::records` has it (the one read), walking if it is
+/// moving.
 fn meadow_herds(sim: &crate::Sim, sighted: &mut Sighted, k: &mut usize) {
-    use sim::meadow::{HERD, MAX_HERDS, herds_of, tier};
+    use sim::meadow::{MAX_HERDS, herds_of};
     let (world, m) = (&sim.cur, sim.ledger.meadow());
-    if !world.meadow.on || !m.live {
-        return;
-    }
     let herds = herds_of(world.arena);
-    let origin = world.map_origin();
-    let ground = world.terrain();
     for (hi, herd) in herds.iter().enumerate().take(MAX_HERDS) {
         if *k >= PACKS {
             break;
@@ -143,32 +136,11 @@ fn meadow_herds(sim: &crate::Sim, sighted: &mut Sighted, k: &mut usize) {
             all: [sim::critter::Critter::EMPTY; sim::critter::MAX_CRITTERS],
         };
         let mut any = false;
-        for (i, r) in m.animals[..m.n].iter().enumerate() {
-            if r.herd as usize != hi || r.slot as usize >= HERD {
-                continue;
-            }
-            let due = m.through + r.aux as u32;
-            let record = match r.tier {
-                tier::MID => true,
-                tier::PROMOTING => due > world.frame,
-                tier::DEMOTING => due <= world.frame,
-                _ => false,
-            };
-            if !record {
-                continue;
-            }
-            let (x, z) = m.drawn(i, world.frame);
-            let (x, z) = (
-                sim::arena::cm(x).sub(origin.x),
-                sim::arena::cm(z).sub(origin.z),
-            );
-            let y = ground.ground_under(sim::V3::new(x, sim::Fx::ZERO, z));
-            let mut c = sim::critter::Critter::new(sp, r.kind, sim::V3::new(x, y, z), r.yaw);
-            // A record's step, in metres a second: it walks as it moves.
-            let per_second = |v: i16| sim::Fx::from_raw(v as i32 * 60 * 65536 / 100);
-            c.vel = sim::V3::new(per_second(r.vx), sim::Fx::ZERO, per_second(r.vz));
+        for s in m.records(world).filter(|s| s.herd as usize == hi) {
+            let mut c = sim::critter::Critter::new(sp, s.kind, s.pos, s.yaw);
+            c.vel = s.vel;
             c.clock = world.frame as u16;
-            pool.all[r.slot as usize] = c;
+            pool.all[s.slot as usize] = c;
             any = true;
         }
         if any {

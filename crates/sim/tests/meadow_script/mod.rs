@@ -43,7 +43,21 @@ pub struct Scenario {
 /// 226 m from the first herd): the dense start put that herd 101 m from the
 /// spawn, inside the near line, so a world started at the spawn has it in the
 /// world at once. A test that wants the herd near moves a fighter to it.
+///
+/// **Without the place's hunter**: the Brackenmaw the Underfall stocks may be
+/// in a take from its first frames, and a hunting creature asks for the herd
+/// round it (`Meadow::confirm`), which is a different question from the one
+/// these scripts ask (a walker brings a herd in and it goes back). It is
+/// taken out here, explicitly; [`world_hunted`] is the same place with it.
 pub fn world() -> (World, Meadow) {
+    let mut w = world_hunted().0;
+    w.monsters = Default::default();
+    let m = Meadow::open(&w);
+    (w, m)
+}
+
+/// The same place as [`world`], with whatever hunter the Underfall stocks.
+pub fn world_hunted() -> (World, Meadow) {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         sim::valley::Journey::default(),
