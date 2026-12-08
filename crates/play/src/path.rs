@@ -73,6 +73,9 @@ pub(crate) struct Leg {
     back: Option<V3>,
     jumped: bool,
     aloft: bool,
+    /// The way faced while the target was still ahead: held over it, so the
+    /// look does not whip round when the body passes above the point.
+    face: Option<u16>,
     age: u16,
     /// Frames after which the leg is given up.
     cap: u16,
@@ -87,6 +90,7 @@ impl Leg {
             back: None,
             jumped: false,
             aloft: false,
+            face: None,
             age: 0,
             cap: 140,
         }
@@ -124,14 +128,22 @@ impl Leg {
             self.age = 0;
         }
         let to = self.to.sub(o);
-        let aim = Leg::yaw(to.sub(me.pos));
+        let mut aim = Leg::yaw(to.sub(me.pos));
+        if !me.grounded && flat_gap(me.pos, to) < 2.0 {
+            aim = self.face.unwrap_or(aim);
+        } else {
+            self.face = Some(aim);
+        }
         let ground = w.terrain();
         if self.jump && !self.jumped && me.grounded {
             // At the edge: the ground a stride on is under the feet.
             let dir = V3::from_turns(Fx::from_raw(aim as i32));
             let at = me.pos.add(dir.scale(Fx::ratio(45, 100)));
             let below = ground.ground_under(V3::new(at.x, me.pos.y.add(Fx::ratio(1, 10)), at.z));
-            if m(me.pos.y.sub(below)) > 0.8 || self.age > 150 {
+            // A top above the feet is jumped for from the first stride: the
+            // face it will meet is not always under the point a stride on.
+            let up = m(to.y.sub(me.pos.y)) > 0.6;
+            if m(me.pos.y.sub(below)) > 0.8 || up || self.age > 150 {
                 self.jumped = true;
             }
         }
@@ -437,6 +449,11 @@ fn legs_to(w: &World, there: V3, gap: bool) -> Vec<Leg> {
     let ground = w.terrain();
     let to = there.add(o);
     if !gap {
+        // A step up a person cannot walk is a hop, on a ragged edge as on a
+        // ledge: try the walk first, the jump after.
+        if m(there.y.sub(me.pos.y)) > 0.6 {
+            return vec![Leg::walk(to), Leg::hop(to, false, None)];
+        }
         return vec![Leg::walk(to)];
     }
     let back = |far: f32| {
