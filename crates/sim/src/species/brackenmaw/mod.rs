@@ -184,6 +184,20 @@ crate::species_knobs! {
     BodyLies,     "take", "What it leaves lies for",         Frames, 0, 30000;
     MouthAhead,   "take", "The kill is held this far ahead of its chest", Fixed, 0, fx(5,1);
     FlatNeck,     "take", "Frozen or feeding, its head is carried this low (x creep)", Fixed, 0, fx(3,1);
+    CreepLen,     "take", "A creep, head down, goes this far before it lies flat", Fixed, fx(1,1), fx(8,1);
+    CreepRest,    "take", "...and lies flat for, before the next creep (the head still down)", Frames, 0, 600;
+    StalkDrop,    "take", "Stalking, its body is carried this far lower, belly to the ground", Fixed, 0, fx(2,1);
+    Settle,       "take", "It goes down into the stalk, and up out of it, in", Frames, 1, 120;
+    WitnessRange, "take", "A fighter sees the take only with it or the young this near", Fixed, 0, fx(200,1);
+    WitnessWait,  "take", "Seen at its stop, it gathers this long (the tell), then rushes on a head-down", Frames, 0, 3600;
+    WitnessCap,   "take", "Nobody sees it: it rushes anyway after this long a stalk", Frames, 0, 36000;
+    WitnessEvery, "take", "It looks for a watcher every", Frames, 1, 60;
+    GatherRise,   "take", "Seen, it gathers: the hips come up this far out of the stalk, over the wait", Fixed, 0, fx(2,1);
+    GatherUnfold, "take", "...the hind legs unfold this much of their fold (haunches up)", Fixed, 0, fx(1,1);
+    GatherDraw,   "take", "...and the neck is drawn back into an S, by this many turns", Fixed, 0, fx(1,4);
+    GatherShuffle,"take", "...and the haunches work from side to side by this much", Fixed, 0, fx(1,2);
+    GatherBeat,   "take", "...once in this many frames", Frames, 1, 120;
+    WitnessHold,  "take", "Gathered, it rushes this much later, head down or not", Frames, 0, 3600;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -496,6 +510,73 @@ fn turns(milli: i32) -> Fx {
     Fx::ratio(milli, 1000)
 }
 
+/// **Belly to the ground**, as `(bone, pitch)` in thousandths of a turn at
+/// full depth ([`take::crouch`]): the forelegs forward and folded under the
+/// shoulders, the hind legs gathered under the haunches, the fan laid down
+/// along the back, the tail trailing. Added to whatever the gait has put there.
+const LOW: &[(usize, i32)] = &[
+    (b::SHOULDER_R, 150),
+    (b::FOREARM_R, -300),
+    (b::THIGH_L, 180),
+    (b::SHIN_L, -330),
+    (b::THIGH_R, 180),
+    (b::SHIN_R, -330),
+    (b::FAN, 380),
+    (b::TAIL1, 30),
+];
+
+/// Put `pose` down by `depth` (nought on its feet, one belly to the ground):
+/// the legs' stride shortens to a creeping one and they fold ([`LOW`]), and
+/// the hips sink by [`Knob::StalkDrop`].
+///
+/// `gather` (nought to one, [`take::gather`]) is the coil that comes before the
+/// rush, on top of that: the hips rise out of the stalk ([`Knob::GatherRise`]),
+/// the hind legs unfold under them ([`Knob::GatherUnfold`]), the neck draws
+/// back into an S with the head still down on its mark ([`Knob::GatherDraw`]),
+/// and the haunches work from side to side ([`Knob::GatherShuffle`], once in
+/// [`Knob::GatherBeat`] frames).
+fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx, gather: Fx) -> crate::beast::Pose {
+    if depth.raw() <= 0 {
+        return pose;
+    }
+    let short = Fx::ONE.sub(crate::math::half(depth));
+    for leg in [
+        b::SHOULDER_R,
+        b::FOREARM_R,
+        b::THIGH_L,
+        b::SHIN_L,
+        b::THIGH_R,
+        b::SHIN_R,
+    ] {
+        pose.bone[leg].x = pose.bone[leg].x.mul(short);
+    }
+    let unfold = knob_fx(m, Knob::GatherUnfold).mul(gather);
+    for &(bone, milli) in LOW {
+        let hind = matches!(bone, b::THIGH_L | b::SHIN_L | b::THIGH_R | b::SHIN_R);
+        let fold = if hind { Fx::ONE.sub(unfold) } else { Fx::ONE };
+        pose.bone[bone].x = pose.bone[bone].x.add(turns(milli).mul(depth).mul(fold));
+    }
+    let drop = knob_fx(m, Knob::StalkDrop)
+        .sub(knob_fx(m, Knob::GatherRise).mul(gather))
+        .max(Fx::ZERO)
+        .mul(depth);
+    let beat = knob(m, Knob::GatherBeat).max(1) as i64;
+    let at = Fx::from_raw((((m.beat as i64) * 65536 / beat) & 0xFFFF) as i32);
+    let shuffle = knob_fx(m, Knob::GatherShuffle)
+        .mul(gather)
+        .mul(crate::fixed::sin_turns(at));
+    pose.hips = pose
+        .hips
+        .sub(crate::math::V3::new(Fx::ZERO, drop, Fx::ZERO))
+        .add(crate::math::V3::new(Fx::ZERO, Fx::ZERO, shuffle));
+    // The neck draws back into an S: the root of it up, the head down on its
+    // mark.
+    let draw = knob_fx(m, Knob::GatherDraw).mul(gather);
+    pose.bone[b::NECK1].x = pose.bone[b::NECK1].x.add(draw);
+    pose.bone[b::NECK2].x = pose.bone[b::NECK2].x.sub(draw);
+    pose
+}
+
 /// **What it looks like**: a walk when it moves, standing with its head low
 /// when it works its loop and a little higher when it does not, and each move
 /// wound up, struck and let go. `None` for what the shared poses (flinch,
@@ -511,6 +592,8 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                 None if at_its_loop(m) => Fx::ONE,
                 None => crate::math::half(Fx::ONE),
             };
+            let depth = take::crouch(m);
+            let gather = take::gather(m);
             if m.speed.abs().raw() <= 0 {
                 let mut stand = hound::stand(&CUT, low);
                 // A breath: the neck rises and falls a little; at the carcass
@@ -522,12 +605,12 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                         .add(turns(swing).mul(crate::fixed::sin_turns(Fx::from_raw(
                             (m.beat as i32).wrapping_mul(rate),
                         ))));
-                return Some(stand);
+                return Some(lower(m, stand, depth, gather));
             }
             let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
             walk.bone[b::NECK1].x = walk.bone[b::NECK1].x.add(turns(-60).mul(low));
             walk.bone[b::NECK2].x = walk.bone[b::NECK2].x.add(turns(-90).mul(low));
-            Some(walk)
+            Some(lower(m, walk, depth, gather))
         }
         Doing::Startup { kind, left }
         | Doing::Active { kind, left }
@@ -633,10 +716,103 @@ pub fn feeding_at(w: &World) -> Option<crate::math::V3> {
         .find_map(take::feeder)
 }
 
+/// **Does anybody see the take?** Every [`Knob::WitnessEvery`] frames, for a
+/// hunter that is stalking and not yet seen: a fighter on their feet, within
+/// [`Knob::WitnessRange`] of the hunter or the young, with either on their
+/// screen (`aim::in_view`, from the look they are sending). Kept on the
+/// hunter ([`take::witnessed_by`], and taken back at the next look that finds
+/// nobody); the rush reads it.
+pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PLAYERS]) {
+    let present = w.present();
+    let waiting =
+        w.monsters.iter().flatten().any(|m| {
+            m.species == SpeciesId::BRACKENMAW && m.alive() && take::waiting_for_witness(m)
+        });
+    if !waiting {
+        return;
+    }
+    let every = w.monsters.iter().flatten().find_map(|m| {
+        (m.species == SpeciesId::BRACKENMAW).then(|| knob(m, Knob::WitnessEvery).max(1))
+    });
+    if every.is_none_or(|e| w.frame % e as u32 != 0) {
+        return;
+    }
+    let field = crate::stones::gather(&w.players);
+    let ground = w.terrain();
+    let scene = crate::aim::Scene {
+        stones: &field,
+        players: &w.players,
+        effects: &w.effects,
+        quarry: &w.monsters,
+        critters: &w.critters,
+        arena: &ground,
+    };
+    let mut seen = [false; crate::monster::MAX_MONSTERS];
+    let mut asked = [false; crate::monster::MAX_MONSTERS];
+    for (slot, m) in w.monsters.iter().enumerate() {
+        let Some(m) = m.as_ref().filter(|m| {
+            m.species == SpeciesId::BRACKENMAW && m.alive() && take::waiting_for_witness(m)
+        }) else {
+            continue;
+        };
+        asked[slot] = true;
+        let Some(young) = take::young_at(m, &w.critters) else {
+            continue;
+        };
+        let reach = knob_fx(m, Knob::WitnessRange);
+        let up = crate::math::V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+        let points = [m.pos.add(up), young.add(up)];
+        seen[slot] = w.players[..present].iter().enumerate().any(|(who, p)| {
+            p.health > 0
+                && points.iter().any(|at| {
+                    crate::math::wide_flat_dist(p.pos, *at).raw() <= reach.raw()
+                        && crate::aim::in_view(
+                            who,
+                            looks[who],
+                            *at,
+                            crate::tuning::SCREEN_HALF_VIEW,
+                            &scene,
+                        )
+                })
+        });
+    }
+    for (slot, m) in w.monsters.iter_mut().enumerate() {
+        if let Some(m) = m.as_mut().filter(|_| asked[slot]) {
+            take::witnessed_by(m, seen[slot]);
+        }
+    }
+}
+
 /// **What a watcher would see it doing**, in the screen's words, while it
 /// takes: `None` on its loop or in a fight.
 pub fn looks(m: &Monster) -> Option<&'static str> {
     take::looks(m)
+}
+
+/// Where it is in the take, for whatever draws or tells it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TakePhase {
+    /// On its loop, or in a fight.
+    None,
+    Stalk,
+    Rush,
+    Strike,
+    Drag,
+    Feed,
+    Bluff,
+}
+
+/// **The phase of the take** the hunter is in.
+pub fn take_phase(m: &Monster) -> TakePhase {
+    match take::phase(m) {
+        take::STALK => TakePhase::Stalk,
+        take::RUSH => TakePhase::Rush,
+        take::STRIKE => TakePhase::Strike,
+        take::DRAG => TakePhase::Drag,
+        take::FEED => TakePhase::Feed,
+        take::BLUFF => TakePhase::Bluff,
+        _ => TakePhase::None,
+    }
 }
 
 /// **Its hunt is off**, from whatever it was: home to its loop, to try again
@@ -645,8 +821,20 @@ pub fn call_off(m: &mut Monster, retry: i32) {
     take::call_off(m, retry);
 }
 
+/// **A fighter has it on their screen**, as the frame hook finds it: what a
+/// test that is not about the watching asks, to have a stalk go on to its rush.
+pub fn note_witness(m: &mut Monster) {
+    take::pretend_witnessed(m);
+}
+
 /// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in
 /// its den.
 pub fn arm(m: &mut Monster) {
     take::arm(m);
+}
+
+/// **How far gathered it is for the rush** (nought to one): what the tell has
+/// done to its pose.
+pub fn gathered(m: &Monster) -> Fx {
+    take::gather(m)
 }

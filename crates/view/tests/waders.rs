@@ -272,3 +272,48 @@ fn no_wind_up_lifts_the_head_past_the_box() {
         );
     }
 }
+
+/// The highest point of anything in the body, head, bill, legs and wings
+/// included, metres over the floor.
+fn top(cue: &Cue) -> f32 {
+    let (sp, _) = waders::of(cue.young);
+    let rig = Rig::build(sp, V3::ZERO, sim::Fx::ZERO, &waders::pose(cue));
+    let mut top = f32::MIN;
+    for part in 0..sp.parts.len() {
+        let s = sp.shape(part);
+        for x in [s.min.x, s.max.x] {
+            for y in [s.min.y, s.max.y] {
+                for z in [s.min.z, s.max.z] {
+                    let w = rig.part_to_world(part, V3::new(x, y, z));
+                    top = top.max(w.y.to_f32_for_render());
+                }
+            }
+        }
+    }
+    top
+}
+
+/// **A young one the hunter has taken lies on the ground**: dead, nothing of
+/// it stands -- head, bill, legs and wings all within a young one's own
+/// body's depth of the floor -- whatever its mood was or its head was doing
+/// when it fell, and the same dragged along as lying still.
+#[test]
+fn a_dead_young_one_lies_low() {
+    let standing = top(&base(true));
+    for mood in [Mood::Calm, Mood::Alert, Mood::Bolting, Mood::Mourning] {
+        for head in [0.0, 1.0] {
+            let dead = Cue {
+                mood,
+                head,
+                down: 1.0,
+                ..base(true)
+            };
+            let lying = top(&dead);
+            println!("young dead {mood:?} head {head}: {lying:.2} m (standing {standing:.2})");
+            assert!(
+                lying <= 0.6,
+                "{mood:?} head {head}: dead it still reaches {lying:.2} m"
+            );
+        }
+    }
+}
