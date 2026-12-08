@@ -72,6 +72,14 @@ the level, with a map position (§4d).
 
 *Names here are placeholders. The geography is the proposal.*
 
+> **Two rules from the owner after the first build (2026-12-08), which
+> override any distance or shape written below.** *Start dense:* "330 m is
+> far too many, there's no reason the world should start so sparse. Start
+> dense, give space when things are too on top of each other." *Natural
+> terrain has a natural shape:* no box edges, straight lines or perfect
+> discs in anything meant to be natural. Both are in
+> `docs/world/lead-brief.md`.
+
 ### 2a · The premise: everything falls here
 
 The world is stacked, and the base level is the bottom of the stack that has
