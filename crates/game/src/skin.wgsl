@@ -199,6 +199,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let share = sun / max(sun + rest, 1e-4);
         out.color = vec4<f32>(out.color.rgb * (1.0 - share * (1.0 - s)), out.color.a);
     }
+    // A fill proportional to the surface's own colour (`detail.on.z`, 0 for
+    // everything but a body that asks): the Underfall's floor is in shade
+    // with no sun in it, and a very dark hide under the fill light alone came
+    // out near black. Added after the shade above, and by colour rather than
+    // as a glow, so a pale plate stays several times a dark hide.
+    // **It is added in the sun too, not only in shade**: a sunlit Brackenmaw is
+    // a little brighter than it needs to be, and one that is lit more often
+    // than not would want this scaled by how little sun it has.
+    out.color = vec4<f32>(out.color.rgb + pbr_input.material.base_color.rgb * detail.on.z, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
