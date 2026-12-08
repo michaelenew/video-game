@@ -118,3 +118,13 @@ figure above.)
 
 Reading the numbers: an agent thinks in seconds; a ten-second `do auto` is about 600
 frames, about 70 ms. Pictures are the dearest thing, and still milliseconds.
+
+## What a tester can see on the Underfall (measured 2026-12-08)
+
+| Sight | What it shows from the Lip | Cost |
+| --- | --- | --- |
+| Words (`obs`) | Only bodies on screen and not behind anything (`aim::in_view`); sounds by kind, distance and bearing; the ground ahead | < 0.02 ms |
+| Quick eye (`eye`) | Lake, cliffs, stems, falls, plain; animals too small to see are a 3x3 marker (as small as the real game draws them, magnified, and only if not hidden); one label per herd ("Lakestilts x10 361M"). Not the way down (it starts below the rail), flat shading | 2.6-4 ms at 320x180 |
+| Real picture | The game itself under a software driver: from the Lip looking 17 deg down, the lake, cliffs, falls and stems, the herd as 3-4 dark pixels | ~40 s per look (one launch each; land streams in for 20-40 s), ~40 ms per simulated frame after; a rebuild after source changes is ~7.5 min. Rationed to key moments |
+
+A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg down): a tester has to look down.
