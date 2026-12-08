@@ -37,35 +37,6 @@ impl Sheet {
         self.c.push([c[0], c[1], c[2], strength]);
     }
 
-    /// A grid of `cols` by `rows` cells between four corners.
-    #[allow(clippy::too_many_arguments)]
-    fn grid(
-        &mut self,
-        corners: [Vec3; 4],
-        normal: Vec3,
-        (cols, rows): (usize, usize),
-        rgb: [f32; 3],
-        strength: &dyn Fn(f32, f32) -> f32,
-    ) {
-        let base = self.p.len() as u32;
-        for r in 0..=rows {
-            for c in 0..=cols {
-                let (u, v) = (c as f32 / cols as f32, r as f32 / rows as f32);
-                let low = corners[0].lerp(corners[1], u);
-                let high = corners[3].lerp(corners[2], u);
-                self.vertex(low.lerp(high, v), normal, rgb, strength(u, v));
-            }
-        }
-        let w = cols as u32 + 1;
-        for r in 0..rows as u32 {
-            for c in 0..cols as u32 {
-                let a = base + r * w + c;
-                self.i
-                    .extend_from_slice(&[a, a + 1, a + w + 1, a, a + w + 1, a + w]);
-            }
-        }
-    }
-
     fn build(self) -> Mesh {
         Mesh::new(
             PrimitiveTopology::TriangleList,
@@ -78,18 +49,35 @@ impl Sheet {
     }
 }
 
+/// **The rent's outline**, in map metres: the points the lid is cut from
+/// (`sim::underfall::rent`), as the lightwell reads them.
+pub fn outline() -> Vec<[f32; 2]> {
+    sim::underfall::rent::OUTLINE
+        .iter()
+        .map(|&(x, z)| [x as f32, z as f32])
+        .collect()
+}
+
 /// **The lit ground**: the basin's floor round the patch, one cell a dozen
 /// metres, each vertex on the ground there (the land's own height, or the
 /// lake's surface) and as bright as the sun reaches it -- `look::lightwell`
-/// says how far inside the light it is, so the pool bends over the slope at
-/// its edge as the light does. Feathered all round and a little uneven, so
-/// it is a pool of light and not a tile. Where nothing is lit the cells are
-/// dark and add nothing.
-fn pool(sun: Vec3, rent: ([f32; 2], [f32; 2]), under: f32, top: f32, rgb: [f32; 3]) -> Mesh {
+/// says how far inside the light it is, **through the rent's own outline**,
+/// so the pool is that torn shape slid along the sun and bends over the
+/// slope at its edge as the light does. Feathered all round and a little
+/// uneven, so it is a pool of light and not a tile. Where nothing is lit the
+/// cells are dark and add nothing. The grid covers `patch`, and the feather
+/// round it.
+fn pool(sun: Vec3, rent: &[[f32; 2]], patch: Patch, under: f32, top: f32, rgb: [f32; 3]) -> Mesh {
     use sim::underfall::layout::land;
     let land = land();
-    let (x0, z0, cell) = (-276i32, -12i32, 12i32);
-    let (nx, nz) = (28usize, 32usize);
+    let cell = 12i32;
+    let pad = FEATHER;
+    let (x0, z0) = (
+        ((patch.x[0] - pad) / cell as f32).floor() as i32 * cell,
+        ((patch.z[0] - pad) / cell as f32).floor() as i32 * cell,
+    );
+    let nx = (((patch.x[1] + pad) - x0 as f32) / cell as f32).ceil() as usize;
+    let nz = (((patch.z[1] + pad) - z0 as f32) / cell as f32).ceil() as usize;
     let mut sheet = Sheet::default();
     for r in 0..=nz {
         for c in 0..=nx {
@@ -125,44 +113,59 @@ fn pool(sun: Vec3, rent: ([f32; 2], [f32; 2]), under: f32, top: f32, rgb: [f32; 
     sheet.build()
 }
 
-/// **The shaft**: the lit ground's footprint carried up along the sun to the
-/// roof's underside, drawn as one shell of haze, faded at its corners,
-/// thickest low down and thinning where it leaves the rent. Open at both
-/// ends: it is air, not a pipe. **One shell**, because haze is paid for in
-/// every pixel it covers and three shells of it cost a frame and a half of
-/// overdraw (3.7 M fragments, measured), and its faces are culled so it is one layer deep.
-fn shaft(patch: Patch, floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) -> Mesh {
+/// **The shaft**: the rent's outline carried down along the sun to the
+/// floor, drawn as one shell of haze, thickest low down and thinning where
+/// it leaves the rent. Open at both ends: it is air, not a pipe. **One
+/// shell**, because haze is paid for in every pixel it covers and three
+/// shells of it cost a frame and a half of overdraw (3.7 M fragments,
+/// measured): its faces are wound inward and culled from behind, so it is
+/// one layer deep from wherever it is seen.
+fn shaft(rent: &[[f32; 2]], floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) -> Mesh {
     let mut sheet = Sheet::default();
-    let mid = |a: [f32; 2]| (a[0] + a[1]) * 0.5;
-    let (cx, cz) = (mid(patch.x), mid(patch.z));
-    let (hx, hz) = (
-        (patch.x[1] - patch.x[0]) * 0.5,
-        (patch.z[1] - patch.z[0]) * 0.5,
-    );
-    let low = |sx: f32, sz: f32| Vec3::new(cx + sx * hx, floor, cz + sz * hz);
-    let high = |sx: f32, sz: f32| {
+    let n = rent.len();
+    // Which way round the outline goes, so the faces can face in.
+    let area: f32 = (0..n)
+        .map(|i| {
+            let (a, b) = (rent[i], rent[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    let turn = if area >= 0.0 { 1.0 } else { -1.0 };
+    let levels = 6usize;
+    let at = |i: usize, v: f32| {
+        let p = rent[i % n];
+        // At the roof (v = 1) the rent itself; at the floor, slid back.
         Vec3::new(
-            cx + slide[0] + sx * hx,
-            floor + height,
-            cz + slide[1] + sz * hz,
+            p[0] - slide[0] * (1.0 - v),
+            floor + height * v,
+            p[1] - slide[1] * (1.0 - v),
         )
     };
     let gain = SHAFT_GAIN;
-    // Four faces: for each, its low edge and its high edge.
-    let faces = [
-        ((-1.0, -1.0), (1.0, -1.0)),
-        ((1.0, -1.0), (1.0, 1.0)),
-        ((1.0, 1.0), (-1.0, 1.0)),
-        ((-1.0, 1.0), (-1.0, -1.0)),
-    ];
-    for (a, b) in faces {
-        let corners = [low(a.0, a.1), low(b.0, b.1), high(b.0, b.1), high(a.0, a.1)];
-        sheet.grid(corners, Vec3::Y, (4, 6), rgb, &|u, v| {
-            // Soft at the corners, thickest near the floor, gone at the
-            // roof.
-            let side = (u.min(1.0 - u) * 4.0).clamp(0.0, 1.0);
-            gain * side * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v))
-        });
+    let strength = |v: f32| gain * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v));
+    for i in 0..n {
+        let (a, b) = (rent[i], rent[(i + 1) % n]);
+        // Inward, in the ground's plane, for a counter-clockwise outline.
+        let inward = Vec3::new(-(b[1] - a[1]) * turn, 0.0, (b[0] - a[0]) * turn);
+        for l in 0..levels {
+            let (v0, v1) = (l as f32 / levels as f32, (l + 1) as f32 / levels as f32);
+            let q = [at(i, v0), at(i + 1, v0), at(i + 1, v1), at(i, v1)];
+            let base = sheet.p.len() as u32;
+            for (k, p) in q.iter().enumerate() {
+                let v = if k < 2 { v0 } else { v1 };
+                sheet.vertex(*p, Vec3::Y, rgb, strength(v));
+            }
+            let facing = (q[1] - q[0]).cross(q[3] - q[0]).dot(inward);
+            if facing >= 0.0 {
+                sheet
+                    .i
+                    .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+            } else {
+                sheet
+                    .i
+                    .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+            }
+        }
     }
     sheet.build()
 }
@@ -206,16 +209,13 @@ pub fn spawn(
     centre: Vec3,
     palette: &Palette,
 ) {
-    use sim::underfall::layout::{RENT, SHELF_TOP, SHELF_UNDER};
+    use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
     let sun = crate::arenas::sun(sim::arena::ArenaId::UNDERFALL);
-    let rent = (
-        [RENT.0[0] as f32, RENT.0[1] as f32],
-        [RENT.1[0] as f32, RENT.1[1] as f32],
-    );
+    let rent = outline();
     let floor = look::lightwell::FLOOR;
     let Some(patch) = look::lightwell::patch(
         sun.to_array(),
-        rent,
+        look::lightwell::bounds(&rent),
         SHELF_UNDER as f32,
         SHELF_TOP as f32,
         floor,
@@ -244,13 +244,14 @@ pub fn spawn(
     let local = Transform::from_translation(-centre);
     let ground = meshes.add(pool(
         sun,
-        rent,
+        &rent,
+        patch,
         SHELF_UNDER as f32,
         SHELF_TOP as f32,
         palette.lit_water(),
     ));
     let air = meshes.add(shaft(
-        patch,
+        &rent,
         floor + 0.6,
         slide,
         SHELF_UNDER as f32 - floor,

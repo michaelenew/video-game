@@ -87,6 +87,7 @@ mod trophies;
 mod tutorial;
 mod valley;
 mod veil;
+mod waders;
 mod warm;
 mod wash;
 mod window;
@@ -369,6 +370,7 @@ fn main() {
                 beast::setup_bodies,
                 beast::setup_signs,
                 critters::setup,
+                waders::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,
@@ -488,6 +490,7 @@ fn main() {
         // The small bodies, after the creatures: placed from the snapshot,
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
+        .add_systems(Update, waders::place.after(sighted::update))
         .add_systems(
             Update,
             (
@@ -2105,8 +2108,14 @@ struct Look {
 /// turns 0.12 rad (7 degrees) left of straight out and the herd stands
 /// clear of the body, to its right. Radians; `SHOT_YAW` and `SHOT_PITCH`
 /// still win.
+///
+/// **Start dense (2026-12-08)**: the Lip is 45 m up and the herd 100 m off,
+/// 24 degrees below the level, which the Lip's own turf edge hides at the old
+/// 0.07 (a *negative* pitch looks down). At -0.18 the lake, the herd at its
+/// near end and the great fall's lit pool are in the one frame, with the lid
+/// and the fall above them.
 const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2 - 0.12;
-const UNDERFALL_PITCH: f32 = 0.07;
+const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {

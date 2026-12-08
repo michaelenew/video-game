@@ -86,6 +86,9 @@ const LEVEL_DATA: &[&str] = &[
     "land.rs",
     "dragon.rs",
     "layout.rs",
+    // The Underfall's rent: one outline of points, level data like its
+    // layout, judged by `tests/rent.rs`.
+    "rent.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

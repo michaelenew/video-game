@@ -9,6 +9,38 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
 
   Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Offered (2026-12-08): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL**, `look/lakestilt` (d3eb495, 8d1315d, 59fc674), merged here.
+  - **Body:** a family cut grown at runtime, with no Blender (skinning-families route (i)). Adult 3.6 m, young 1.8 m.
+  - **Poses,** read only from the snapshot: head up and down follow the hit box's height; the drink is the neck down with the legs under the body; alert is a rigid post with a warm bill; the walk's stride matches its speed; the bolt is low, neck thrown forward, at 8 m/s; then flinch, the sentinel's sweep, and dead. Slow clocks run on power-of-two periods, so the wrap is seamless.
+  - **Standard:** [animal-look-and-motion.md](../playbook/animal-look-and-motion.md).
+  - **Reel:** [lakestilt-reel](../creatures/lakestilt-reel/). All four clips are from the follow camera, with the fighter in frame, walking in from 40 m.
+  - **Readers,** one per still, fresh. Three of them were shown neutral file names; the first noticing reader saw the name and was discarded.
+    - Calm: "calm and unhurried, perhaps mildly curious about the player".
+    - Noticing: "still and upright with their heads raised and turned toward the player, so they seem alert and watchful, perhaps wary".
+    - Bolting: "heads forward and bodies low, as if travelling together or fleeing something off-screen; a single still cannot show whether they are alarmed".
+    - Returning: "calm to wary at most".
+  - **Cost:** +41%. With ten on screen, boxes 181 ms against bodies 254 ms (lavapipe medians of three alternating runs). The time goes in about 9k vertices a body, skinned in six passes (four of them shadow cascades). Cheaper, not built: no shadow beyond about 40 m, a 70-cell LOD at range, frustum culling for skinned bodies.
+  - **Checks:** all pass (view budget and no-allocation, warm, wasm).
+  - **Needs sim:** Alert's frames-left and the bolt bit are not public, so there is no ripple before the bolt; `DownAdult` 1.2 m.
+  - **Next:**
+    - the cost fix;
+    - the Meadow's far herds drawn as far shapes;
+    - the body judged at 20-40 m;
+    - `Form::Lid` following the rent's outline as data.
+- **Offered (2026-12-08): the true first frame fixed**, `look/first-frame` fb10089, merged here.
+  - **Cause:** the Underfall's low sun (0,14,-12.6), which the Underfall lead's slice added, sits behind the viewer and front-lit every face in the first frame. With the old sun and nothing else changed, the frame went dark and blue again. Fog, haze, shaft, mist and camera were not the cause. On our growth work the lake already drew: `slice_both.png` predates it.
+  - **Fix:** `arenas::key(id)` lights the scene and the sky with the ordinary sun on the Underfall. The lightwell still reads `arenas::sun`, so the rent's patch lands where their slice puts it, and none of their lines is edited.
+  - **The red bar** was the HUD's quarry row drawn for the resident herd. It is now hidden when `resident()`; b6df408 was docs only.
+  - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
+
+  Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **2026-12-08, after the usage limit:** the developer's work survived on `look/lakestilt` (d3eb495, 8d1315d, plus uncommitted edits it is finishing). It is the only worker. Merged the line at da62d71.
+  - **This round:** reshoot the reel from a fighter's camera with the fighter in frame; alternate cost runs (the first measure was +27% under load); the drink pose; and the reviewer's two nits (a vanishing herd if `grow_at` fails; overflow past 16).
+  - **Next round, added by the coordinator:**
+    - The Meadow's far herds (`regions::Ledger`, three herds on the Underfall, outside World past about 150 m) drawn cheaply as far shapes, if nothing draws them yet.
+    - The body judged at 20-40 m: start dense, the herd is moving in close.
+    - `Form::Lid` to follow the rent's outline given as data (natural terrain has a natural shape), once the Underfall lead gives it.
+  - The offer carries a true-camera picture or the reel.
 - **Now (a bigger slice, a developer on it): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL.** The coordinator passed f502740: "90 m against a true ~100: the frame's scale is earned; the still loop is closed". The slice:
   1. A drawn body for the adult and the young, by the families route (skinning-families.md, decision 0106), to the standard of cast-look.md.
   2. Motion read only from the snapshot's moods and clocks. The head-up must read from 30 m as "it has noticed me", and the bolt as fear.

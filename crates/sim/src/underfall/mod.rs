@@ -7,9 +7,9 @@
 //! [`World::arena`](crate::state::World) is one of [`ids`].
 //!
 //! **What is here is the Lip** (decision 0005, `docs/world/lip/balcony.md`):
-//! one place, [`ARENA`], the block of rock the fighters start on, 120 m over
-//! the lake, with its rail; and on the map round it, from [`layout`], the way
-//! down (a spur of eighteen ledges and the chimney that is the way back up),
+//! one place, [`ARENA`], the block of rock the fighters start on, 45 m over
+//! the plain, with its rail; and on the map round it, from [`layout`], the way
+//! down (a landing, three ledges and the chimney that is the way back up),
 //! the land of the basin and the lake, and the Shelf overhead. The rest of the
 //! Underfall is the lead's to add: another [`ArenaId`] in [`ids`] / [`is`], a
 //! [`Place`] in [`place`], a line in [`plan`], and [`START`] if it begins there.
@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod layout;
+pub mod rent;
 pub mod signs;
 
 use Material::{Grass, Rock, Stone};
@@ -42,14 +43,30 @@ pub const fn is(id: ArenaId) -> bool {
 }
 
 /// The Lip: a block of the rim, 260 m wide and 95 m deep (`x -130..130`,
-/// `z -70..25`), its top 120 m over the lake, its front a sheer face -- and a
+/// `z -70..25`), its top 45 m over the plain, its front a sheer face -- and a
 /// wall round its other three sides, ten metres high, so nobody walks off the
 /// sides or the back (the mountain stands behind it).
 static SOLIDS: [Solid; 4] = [
-    Solid::cm([-13000, -1000, -7000], [13000, 12000, 2500], Grass),
-    Solid::cm([-13000, 12000, -7000], [-12800, 13000, 2500], Rock),
-    Solid::cm([12800, 12000, -7000], [13000, 13000, 2500], Rock),
-    Solid::cm([-13000, 12000, -7000], [13000, 13000, -6800], Rock),
+    Solid::cm(
+        [-13000, -1000, -7000],
+        [13000, layout::LIP_Y * 100, 2500],
+        Grass,
+    ),
+    Solid::cm(
+        [-13000, layout::LIP_Y * 100, -7000],
+        [-12800, layout::LIP_Y * 100 + 1000, 2500],
+        Rock,
+    ),
+    Solid::cm(
+        [12800, layout::LIP_Y * 100, -7000],
+        [13000, layout::LIP_Y * 100 + 1000, 2500],
+        Rock,
+    ),
+    Solid::cm(
+        [-13000, layout::LIP_Y * 100, -7000],
+        [13000, layout::LIP_Y * 100 + 1000, -6800],
+        Rock,
+    ),
 ];
 
 /// **The Lip.** Fighters start at the edge of its face, a metre and a quarter from it (nine free metres to the landing),
@@ -64,8 +81,8 @@ pub static ARENA: Arena = Arena {
     solids: &SOLIDS,
     spawns: Spawns {
         versus: [
-            Mark::up_cm(-300, 12000, 2380, (0, 12000)),
-            Mark::up_cm(300, 12000, 2380, (0, 12000)),
+            Mark::up_cm(-300, layout::LIP_Y * 100, 2380, (0, 12500)),
+            Mark::up_cm(300, layout::LIP_Y * 100, 2380, (0, 12500)),
         ],
         hunt: None,
     },
@@ -92,8 +109,12 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
 /// and the basin ([`layout`]). No doors.
 pub fn plan() -> Plan {
     let land = layout::land();
+    let (extras, unseen) = layout::parts(&land);
     let mut plan = Plan {
-        extras: layout::extras(&land),
+        extras,
+        // The lid's collision is not drawn as boxes: one mesh is drawn from
+        // the rent's outline (`game::forms`), hung from the last of them.
+        hidden: vec![unseen],
         void: Fx::from_int(-200),
         ..Plan::default()
     };
@@ -108,13 +129,14 @@ pub fn plan() -> Plan {
     plan
 }
 
-/// **The herd's home**: the middle of the Lakestilts on the lake's shallow rim,
-/// in map metres. The shallows are knee deep (0.7 m) from `z` 328 to 388
-/// along `x` +-150 m, so a herd that stands twenty metres round this middle,
-/// its sentinel thirty back, is in the water and out of the deep. 335 m from
-/// the Lip's rail and 120 m under it, so it is seen small from the balcony; a
-/// way down that ends at `z` 320 meets it at the foot.
-pub const HERD_HOME: (i32, i32) = (0, 352);
+/// **The herd's home**: the middle of the Lakestilts in the near shallows
+/// (`layout::land`), in map metres. The bowl is knee deep (0.7 m) from `z` 100
+/// out to the lake, 70 m across at this middle, so a herd that stands twenty
+/// metres round it, its sentinel thirty back, is in the water and out of the
+/// deep. 101 m from the Lip's rail and 45 m under it (24 degrees below the
+/// level), so it is seen as animals and not specks from the balcony; the way
+/// down ends 60 m short of it.
+pub const HERD_HOME: (i32, i32) = (0, 125);
 
 /// **The Brackenmaw's den**, as an offset from [`HERD_HOME`] in map metres:
 /// at the back of the fern edge, on the dry bank above the shore (the bank

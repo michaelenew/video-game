@@ -1,14 +1,15 @@
 //! **Where the sun gets through a hole in a roof**, as a pure function: a
-//! rent in the Underfall's Shelf (`sim::underfall::layout::RENT`) and the
-//! direction of the sun give the rectangle of lake that is lit, and how
-//! strongly each part of it is.
+//! rent in the Underfall's Shelf (the outline `sim::underfall::rent::OUTLINE`)
+//! and the direction of the sun give the patch of lake that is lit, in the
+//! rent's own shape, and how strongly each part of it is.
 //!
-//! The renderer draws that rectangle as lit water and as a faint shaft of
-//! lit haze above it (`game::forms`, `game::stream`); it decides nothing
+//! The renderer draws that patch as lit water and as a faint shaft of
+//! lit haze above it (`game::lightwell`); it decides nothing
 //! about where it goes. A ray down to the floor must pass through the rent
 //! at the roof's underside **and** at its top, so the lit ground is the
-//! rent's rectangle slid toward the sun's shadow by the roof's height and
-//! clipped by its thickness: a thick lid leaves less.
+//! rent's outline slid toward the sun's shadow by the roof's height and
+//! clipped by its thickness: a thick lid leaves less. [`margin`] is that
+//! for one point; [`patch`] is the rectangle that holds all of it.
 
 /// Where the lit ground is drawn from: the basin's floor under the rent, in
 /// metres over the lake.
@@ -93,20 +94,46 @@ pub fn patch(
     (out.x[0] < out.x[1] && out.z[0] < out.z[1]).then_some(out)
 }
 
+/// **How far a point is inside a closed outline** on the ground, in metres:
+/// positive inside, negative outside, the distance to the nearest edge either
+/// way. `poly` is the outline's `(x, z)` points in order.
+pub fn depth_in(poly: &[[f32; 2]], x: f32, z: f32) -> f32 {
+    let n = poly.len();
+    let mut inside = false;
+    let mut least = f32::MAX;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (a, b) = (poly[j], poly[i]);
+        if (a[1] > z) != (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+            inside = !inside;
+        }
+        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+        let t = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
+        least = least.min((x - a[0] - t * dx).hypot(z - a[1] - t * dz));
+        j = i;
+    }
+    if inside { least } else { -least }
+}
+
+/// The `x` and `z` ranges an outline spans: the rectangle [`patch`] reasons
+/// in.
+pub fn bounds(poly: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {
+    let mut out = ([f32::MAX, f32::MIN], [f32::MAX, f32::MIN]);
+    for p in poly {
+        out.0 = [out.0[0].min(p[0]), out.0[1].max(p[0])];
+        out.1 = [out.1[0].min(p[1]), out.1[1].max(p[1])];
+    }
+    out
+}
+
 /// **How far inside the light a point is**, in metres, counted the way a
-/// ray goes: from the point toward the sun, it must cross the rent at the
-/// lid's underside and again at its top, and this is the least of its
-/// distances from the rent's edges at those two crossings. Positive is lit,
-/// negative is shaded; a point above the lid's underside is shaded by
-/// definition. Works on a slope, which a [`Patch`] on a flat floor does not:
-/// the ground is wherever `at` is.
-pub fn margin(
-    to_sun: [f32; 3],
-    rent: ([f32; 2], [f32; 2]),
-    under: f32,
-    top: f32,
-    at: [f32; 3],
-) -> f32 {
+/// ray goes: from the point toward the sun, it must cross the rent (the
+/// outline `rent`, the rent's own shape) at the lid's underside and again at
+/// its top, and this is the least of its distances from the outline's edge
+/// at those two crossings. Positive is lit, negative is shaded; a point above
+/// the lid's underside is shaded by definition. Works on a slope, which a
+/// [`Patch`] on a flat floor does not: the ground is wherever `at` is.
+pub fn margin(to_sun: [f32; 3], rent: &[[f32; 2]], under: f32, top: f32, at: [f32; 3]) -> f32 {
     if to_sun[1] <= 1e-3 || at[1] >= under {
         return f32::MIN;
     }
@@ -114,11 +141,7 @@ pub fn margin(
     for h in [under, top] {
         let k = (h - at[1]) / to_sun[1];
         let (x, z) = (at[0] + to_sun[0] * k, at[2] + to_sun[2] * k);
-        least = least
-            .min(x - rent.0[0])
-            .min(rent.0[1] - x)
-            .min(z - rent.1[0])
-            .min(rent.1[1] - z);
+        least = least.min(depth_in(rent, x, z));
     }
     least
 }
@@ -176,12 +199,17 @@ mod tests {
         );
     }
 
+    fn rect(x: [f32; 2], z: [f32; 2]) -> Vec<[f32; 2]> {
+        vec![[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]
+    }
+
     #[test]
     fn the_margin_agrees_with_the_patch() {
-        let rent = ([-100.0, 100.0], [0.0, 40.0]);
+        let rent = rect([-100.0, 100.0], [0.0, 40.0]);
+        let bb = bounds(&rent);
         let sun = [1.0, 1.0, 0.0];
-        let at = |x: f32, y: f32, z: f32| margin(sun, rent, 100.0, 130.0, [x, y, z]);
-        let p = patch(sun, rent, 100.0, 130.0, 0.0).expect("lit");
+        let at = |x: f32, y: f32, z: f32| margin(sun, &rent, 100.0, 130.0, [x, y, z]);
+        let p = patch(sun, bb, 100.0, 130.0, 0.0).expect("lit");
         let (mx, mz) = ((p.x[0] + p.x[1]) * 0.5, (p.z[0] + p.z[1]) * 0.5);
         assert!(at(mx, 0.0, mz) > 0.0);
         assert!(at(p.x[1] + 5.0, 0.0, mz) < 0.0);
@@ -191,6 +219,18 @@ mod tests {
         assert!(at(p.x[0] + 5.0, 20.0, mz) < at(p.x[0] + 5.0, 0.0, mz));
         // A point over the lid's underside is in its shade.
         assert!(at(mx, 150.0, mz) < 0.0);
+    }
+
+    #[test]
+    fn the_light_has_the_rents_shape() {
+        // A triangle of rent: the corner of its bounding box is not lit.
+        let tri = vec![[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]];
+        let up = [0.0, 1.0, 0.0];
+        let at = |x: f32, z: f32| margin(up, &tri, 100.0, 130.0, [x, 0.0, z]);
+        assert!(at(20.0, 20.0) > 0.0);
+        assert!(at(90.0, 90.0) < 0.0);
+        assert!((at(20.0, 20.0) - 20.0).abs() < 1e-3);
+        assert!(depth_in(&tri, 1.0, 1.0) > 0.0 && depth_in(&tri, -1.0, 1.0) < 0.0);
     }
 
     #[test]
