@@ -167,7 +167,10 @@ impl Contour {
     /// cross-section, multiplied; kept apart so the ends can be rounded off
     /// the profile alone.
     pub fn surface(&self, t: f32, theta: f32) -> (f32, f32) {
-        // Where along the chain this point is.
+        // Where along the part itself this point is (what `ends` is measured
+        // on: a trunk is drawn in at *its* ends, not at its chain's), and
+        // where along the chain.
+        let own = t;
         let t = self.span.0 + (self.span.1 - self.span.0) * t;
         let w = self.weights();
         let (mut r, mut s) = (0.0, 0.0);
@@ -181,7 +184,7 @@ impl Contour {
         }
         if self.ends > 0.0 {
             // Drawn in toward a point at both ends, as an egg is.
-            let u = (t * 2.0 - 1.0).abs();
+            let u = (own * 2.0 - 1.0).abs();
             r *= 1.0 - self.ends * (1.0 - (1.0 - u * u).max(0.0).sqrt());
         }
         (r, s)

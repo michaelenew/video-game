@@ -225,7 +225,7 @@ fn plate(piece: &mut Piece, frame: Mat4, lo: Vec3, hi: Vec3, sink: f32, tilt: f3
     let mid_x = (lo.x + hi.x) * 0.5 + len * 0.04;
     let base = lo.y - sink;
     let (nu, nv) = (13, 9);
-    piece.grid(nu, nv, false, |i, j| {
+    piece.grid(nu, nv, true, |i, j| {
         let u = i as f32 / (nu - 1) as f32;
         let v = j as f32 / (nv - 1) as f32 * 2.0 - 1.0;
         // The outline: a lozenge, blunt at the rear, pointed at the front.
@@ -298,12 +298,16 @@ fn adorn(g: &mut grown::Grown, a: &grown::Anatomy) {
     }
     for (part, bone, pc) in pieces {
         let base = g.paints.len() as u32;
-        let mut norms = pc.normals();
-        if part != p::FAN {
-            for n in norms.iter_mut() {
-                *n = -*n;
-            }
-        }
+        // **One convention for every piece: a vertex normal is the normal of
+        // the winding, and the winding is the face Bevy draws.** The plates are
+        // wound with `grid(.., true)`, which puts the dome's top toward `+y`
+        // (a right-handed `frame()`, determinant 1, so nothing mirrors it); the
+        // fan is two sheets wound opposite ways, each drawn from the other's
+        // side, and its normals are the same cross products. A plate wound the
+        // other way has its top culled (seen from above, only the underside of
+        // its far wall is drawn); `a_plate_is_drawn_from_above` pins it, and
+        // `brackenmaw-reel/plates_from_above.png` shows it.
+        let norms = pc.normals();
         let (mut pos, mut nrm, mut uv0, mut uv1, mut joints, mut weights) =
             (vec![], vec![], vec![], vec![], vec![], vec![]);
         for ((p, n), t) in pc.at.iter().zip(&norms).zip(&pc.tone) {
@@ -388,10 +392,15 @@ fn colours(g: &grown::Grown, a: &grown::Anatomy) -> Vec<[f32; 4]> {
         Some(VertexAttributeValues::Float32x3(v)) => v.iter().map(|p| Vec3::from(*p)).collect(),
         _ => Vec::new(),
     };
-    // The belly band and the flank patch, in their own boxes' frames.
-    let (belly_lo, belly_hi) = local_box(a, p::BELLY);
+    // The weak boxes (belly, throat) and the flank patch, in their own frames.
+    let weak_boxes: Vec<(Mat4, Vec3, Vec3)> = [p::BELLY, p::THROAT]
+        .iter()
+        .map(|&i| {
+            let (lo, hi) = local_box(a, i);
+            (a.frames[i].inverse(), lo, hi)
+        })
+        .collect();
     let (flank_lo, flank_hi) = local_box(a, p::FLANK);
-    let belly_to = a.frames[p::BELLY].inverse();
     let flank_to = a.frames[p::FLANK].inverse();
     g.paints
         .iter()
@@ -400,14 +409,13 @@ fn colours(g: &grown::Grown, a: &grown::Anatomy) -> Vec<[f32; 4]> {
         .map(|(vi, (pick, s))| {
             let mut c = [0.0f32; 3];
             let mut sum = 0.0;
-            let mut weak = 0.0;
             for &(i, w) in pick {
                 if w <= 0.0 {
                     continue;
                 }
                 let part = i as usize;
+                // A weak part's own paint is laid by position, below.
                 if matches!(part, p::THROAT | p::BELLY) {
-                    weak += w;
                     continue;
                 }
                 let bone = matches!(
@@ -434,33 +442,36 @@ fn colours(g: &grown::Grown, a: &grown::Anatomy) -> Vec<[f32; 4]> {
             } else {
                 paint::shaded(paint::HIDE, s[0], s[3])
             };
-            // Two places on the trunk, by where they are: **the belly band**
-            // (the weak point, carried up the trunk's side so that it is
-            // seen from the fight camera, not only from underneath) and
-            // **the left flank** (soft, a muted warm).
-            let trunk = pick.iter().any(|&(i, w)| {
-                w > 0.4 && matches!(i as usize, p::BARREL | p::SHOULDERS | p::BELLY)
-            });
+            // **The weak points are painted exactly where their boxes are**:
+            // a rounded rectangle of the box's own x/y extent, and no further
+            // across (z), found from where the vertex is in the box's frame,
+            // with its dark ring outside that edge. The painted target must not
+            // promise a hit the box refuses. (A vertex's colour is blended to its
+            // neighbours across a triangle, so the edge is a cell soft: 2.6 cm
+            // on the fine grid.) Only the trunk, neck and head are asked, so a
+            // leg that hangs through a box's span is not.
+            let skin = matches!(
+                pick[0].0 as usize,
+                p::BARREL | p::SHOULDERS | p::BELLY | p::NECK | p::THROAT | p::SKULL
+            );
+            let mut weak = 0.0f32;
             let mut soft = 0.0f32;
-            if trunk {
+            if skin {
                 if let Some(&pos) = at.get(vi) {
-                    let q = belly_to.transform_point3(pos);
-                    // An oval, not a rectangle: a patch with corners is a
-                    // label stuck on.
-                    let oval = |q: Vec3, lo: Vec3, hi: Vec3, grow: Vec2| {
-                        let c = (lo + hi) * 0.5;
-                        let h = (hi - lo) * 0.5 + grow.extend(0.0);
-                        let r = ((q.x - c.x) / h.x).powi(2) + ((q.y - c.y) / h.y).powi(2);
-                        (1.0 - r.sqrt()) * h.x.min(h.y)
-                    };
-                    // From the belly's floor up the trunk's side a hand's breadth.
-                    let band_hi = Vec3::new(belly_hi.x, belly_hi.y + 0.08, belly_hi.z);
-                    let band = oval(q, belly_lo, band_hi, Vec2::new(0.03, 0.02));
-                    weak = weak.max((0.33 + band * 3.0).clamp(0.0, 1.0));
+                    for (to, lo, hi) in &weak_boxes {
+                        weak = weak.max(paint::patch_at(
+                            to.transform_point3(pos).to_array(),
+                            lo.to_array(),
+                            hi.to_array(),
+                        ));
+                    }
+                    // The left flank: soft, an oval, not a weak point.
                     let f = flank_to.transform_point3(pos);
                     if f.z < 0.0 {
-                        let ef = oval(f, flank_lo, flank_hi, Vec2::ZERO);
-                        soft = (ef / 0.12).clamp(0.0, 1.0);
+                        let c = (flank_lo + flank_hi) * 0.5;
+                        let h = (flank_hi - flank_lo) * 0.5;
+                        let r = ((f.x - c.x) / h.x).powi(2) + ((f.y - c.y) / h.y).powi(2);
+                        soft = ((1.0 - r.sqrt()) * h.x.min(h.y) / 0.12).clamp(0.0, 1.0);
                     }
                 }
             }
@@ -938,14 +949,101 @@ mod tests {
         assert!(darkest < hide * 0.9, "a ring round the weak patch");
     }
 
-    /// The trunk is an egg: its depth falls away at both ends, so it is not
-    /// the can it was.
+    /// The depth of the grown barrel in a slice
+    /// across it: the middle, and 6% of its length in from each end. **Read
+    /// off the body as built** -- `grown::contour_of` swaps a part's own
+    /// span for its chain's, so the contour alone says nothing.
+    fn trunk_depths(a: &grown::Anatomy) -> (f32, f32, f32) {
+        let g = grown::grow_at(a, 100.0).expect("a body grows");
+        let Some(VertexAttributeValues::Float32x3(pos)) =
+            g.mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("no positions");
+        };
+        let trunk: Vec<Vec3> = g
+            .paints
+            .iter()
+            .zip(pos)
+            .filter(|(k, _)| k[0].1 > 0.5 && k[0].0 as usize == p::BARREL)
+            .map(|(_, p)| Vec3::from(*p))
+            .collect();
+        let (x0, x1) = trunk
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v.x), b.max(v.x)));
+        let span = x1 - x0;
+        let depth = |x: f32| {
+            let s: Vec<f32> = trunk
+                .iter()
+                .filter(|v| (v.x - x).abs() < 0.03 * span)
+                .map(|v| v.y)
+                .collect();
+            assert!(!s.is_empty(), "a slice at {x}");
+            s.iter().cloned().fold(f32::MIN, f32::max) - s.iter().cloned().fold(f32::MAX, f32::min)
+        };
+        (
+            depth((x0 + x1) * 0.5),
+            depth(x0 + 0.06 * span),
+            depth(x1 - 0.06 * span),
+        )
+    }
+
+    /// The trunk is an egg, as built: the barrel's rear end falls away more
+    /// than it did as a can. (Its front end lies inside the shoulders, which
+    /// are drawn in at theirs, so only the rear is a free end to measure.)
     #[test]
     fn the_trunk_is_drawn_in_at_its_ends() {
+        use crate::contour::{Contour, Kind};
         let a = anatomy();
-        let barrel = a.shapes[p::BARREL].expect("the barrel has its say");
-        assert!(barrel.ends > 0.2 && barrel.round.is_some_and(|r| r > 0.8));
-        let (mid, end) = (barrel.surface(0.5, 1.0).0, barrel.surface(0.02, 1.0).0);
-        assert!(end < 0.8 * mid, "{end} against {mid}");
+        let (mid, _, rear) = trunk_depths(&a);
+        let mut can = anatomy();
+        can.shapes[p::BARREL] = Some(Contour::of(Kind::Barrel).fat(0.55));
+        can.shapes[p::SHOULDERS] = Some(Contour::of(Kind::Barrel).fat(0.6));
+        can.shapes[p::BELLY] = None;
+        let (cmid, _, crear) = trunk_depths(&can);
+        let (egg, old) = (rear / mid, crear / cmid);
+        assert!(egg < 0.45, "the egg's rear is {egg} of its middle");
+        assert!(egg < old - 0.05, "{egg} against the can's {old}");
+    }
+
+    /// A plate is drawn from above: the topmost vertex of each plate has a
+    /// lighting normal toward `+y` and is wound with its top toward `+y`, so
+    /// the dome's top is the face Bevy draws and not the underside of its far
+    /// wall.
+    #[test]
+    fn a_plate_is_drawn_from_above() {
+        let a = anatomy();
+        let mut g = grown::grow_at(&a, 60.0).expect("a body grows");
+        let before = g.paints.len();
+        adorn(&mut g, &a);
+        let Some(VertexAttributeValues::Float32x3(pos)) =
+            g.mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("no positions");
+        };
+        let Some(VertexAttributeValues::Float32x3(nrm)) = g.mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+        else {
+            panic!("no normals");
+        };
+        let Some(Indices::U32(ix)) = g.mesh.indices() else {
+            panic!("no indices");
+        };
+        for part in [p::PLATE_NECK, p::PLATE_MIDDLE, p::PLATE_TAIL] {
+            let mine: Vec<usize> = (before..g.paints.len())
+                .filter(|&i| g.paints[i][0].0 as usize == part)
+                .collect();
+            let top = *mine
+                .iter()
+                .max_by(|&&i, &&j| pos[i][1].total_cmp(&pos[j][1]))
+                .expect("a plate has vertices");
+            assert!(nrm[top][1] > 0.5, "plate {part}: normal {:?}", nrm[top]);
+            // The triangle's own winding, as the rasteriser sees it.
+            let t = ix
+                .chunks(3)
+                .find(|t| t.contains(&(top as u32)))
+                .expect("the top is in a triangle");
+            let v = |k: usize| Vec3::from(pos[t[k] as usize]);
+            let face = (v(1) - v(0)).cross(v(2) - v(0));
+            assert!(face.y > 0.0, "plate {part} is wound top-down: {face:?}");
+        }
     }
 }

@@ -22,7 +22,8 @@ use sim::family::hound::p;
 /// How much of its own colour the hide is lit by in addition to the scene's
 /// light, a share of its albedo (`game::brackenmaw`, `skin.wgsl`): the
 /// floor's shade has no sun in it, so the fill light and the ambient are
-/// all a creature there has.
+/// all a creature there has. (It is added in the sun too, which a sunlit
+/// body would want scaled.)
 pub const FILL: f32 = 0.30;
 /// The hide's roughness and reflectance: some sheen, so a dark body models.
 pub const ROUGHNESS: f32 = 0.62;
@@ -86,13 +87,13 @@ pub fn shaded(base: Rgb, up: f32, mottle: f32) -> Rgb {
     out
 }
 
-/// **A weak point's patch, with an edge**: `w` is how much of a vertex's
-/// paint is the weak part (nought to one, blended softly across the join of
-/// two boxes); the answer is `(share, rim)`, how much of the weak colour to
-/// lay and how much to darken the hide round it. A hard step at about a
-/// third, and a dark ring just outside it, so the patch reads by *value and
-/// shape* at thirty metres -- bright inside, darker than the hide round it --
-/// where a soft blend of two colours of the same lightness is lost.
+/// **A weak point's patch, with an edge**: `w` is a vertex's standing against
+/// the patch (nought outside, one inside, about 0.33 at the edge itself); the
+/// answer is `(share, rim)`, how much of the weak colour to lay and how much
+/// to darken the hide round it. A hard step at the edge and a dark ring just
+/// outside it, so the patch reads by *value and shape* at thirty metres --
+/// bright inside, darker than the hide round it -- where a soft blend of two
+/// colours of the same lightness is lost.
 pub fn patch(w: f32) -> (f32, f32) {
     let step = |a: f32, b: f32, x: f32| {
         let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -102,6 +103,35 @@ pub fn patch(w: f32) -> (f32, f32) {
     let ring = step(0.04, 0.16, w) * (1.0 - step(0.26, 0.34, w));
     (share, ring)
 }
+
+/// **Where a point stands against a weak box**, as [`patch`]'s `w`: `q` is the
+/// point in the box's own frame, `lo` and `hi` its corners, all in metres.
+/// A rounded rectangle of the box's own x/y extent (corners a hand's width
+/// across at most, never more than a third of the box), and no further across
+/// it than its z (`Z_SLACK` for the skin's own curve): full 2.3 cm
+/// inside the edge and nothing at it, so the painted patch ends within the
+/// box and its ring lies outside it.
+pub fn patch_at(q: [f32; 3], lo: [f32; 3], hi: [f32; 3]) -> f32 {
+    if q[2] < lo[2] - Z_SLACK || q[2] > hi[2] + Z_SLACK {
+        return 0.0;
+    }
+    let half = [(hi[0] - lo[0]) * 0.5, (hi[1] - lo[1]) * 0.5];
+    let mid = [(hi[0] + lo[0]) * 0.5, (hi[1] + lo[1]) * 0.5];
+    let corner = (0.08f32).min(half[0].min(half[1]) * 0.33);
+    let d = [
+        (q[0] - mid[0]).abs() - (half[0] - corner),
+        (q[1] - mid[1]).abs() - (half[1] - corner),
+    ];
+    let outside = (d[0].max(0.0).powi(2) + d[1].max(0.0).powi(2)).sqrt();
+    let sdf = outside + d[0].max(d[1]).min(0.0) - corner;
+    // Negative inside: nothing of the weak colour at the edge itself, all of
+    // it 2.3 cm in, so the patch is never larger than the box; the ring is
+    // the 3.7 cm outside the edge.
+    (0.26 - sdf * 6.0).clamp(0.0, 1.0)
+}
+
+/// How far past a weak box's z the skin's own curve may carry the patch.
+pub const Z_SLACK: f32 = 0.03;
 
 /// How much darker the hide is on the ring round a weak patch.
 pub const RIM: f32 = 0.45;
@@ -128,6 +158,21 @@ mod tests {
         let (outside, ring) = patch(0.0);
         assert!(inside > 0.99 && outside == 0.0 && ring == 0.0);
         assert!(patch(0.2).1 > 0.5, "a ring just outside the patch");
+        // The box in metres: x +-0.45, y -0.80..-0.35, z +-0.22.
+        let (lo, hi) = ([-0.45, -0.80, -0.22], [0.45, -0.35, 0.22]);
+        let share = |q: [f32; 3]| patch(patch_at(q, lo, hi)).0;
+        assert!(share([0.0, -0.575, 0.0]) > 0.99, "the middle of the box");
+        assert!(share([0.0, -0.30, 0.0]) == 0.0, "above the box (no raise)");
+        assert!(share([0.47, -0.575, 0.0]) == 0.0, "past its end");
+        assert!(
+            share([0.0, -0.575, 0.40]) == 0.0,
+            "round the flank, past its z"
+        );
+        assert!(share([0.44, -0.36, 0.0]) < 0.5, "the corner is rounded off");
+        assert!(
+            patch(patch_at([0.0, -0.33, 0.0], lo, hi)).1 > 0.3,
+            "ring outside"
+        );
         // Luminance of the light a colour sends back, so in linear terms.
         let lin = |x: f32| {
             if x <= 0.04045 {
