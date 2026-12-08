@@ -270,6 +270,15 @@ fn what_the_herd_costs_on_the_underfall() {
             w
         }
     };
+    // Half way down: on the hairpin's wide ledge (`x` 32, `z` 97, 54 m up),
+    // 255 m from the herd with the way folded back under the Lip.
+    let mid_way = |herd: bool| {
+        move || {
+            let mut w = if herd { underfall() } else { without_herd() };
+            w.players[0].pos = V3::new(Fx::from_int(32), Fx::from_int(54), Fx::from_int(97));
+            w
+        }
+    };
     // The herd's pack stepped, but not the species' own frame (its sight,
     // its moods, its heads): what the generic pack alone costs.
     let packed = || {
@@ -281,11 +290,16 @@ fn what_the_herd_costs_on_the_underfall() {
         "pack only, no species frame: {:.1} us",
         per_step(&packed, &script) as f64 / 1000.0
     );
-    let rows: [(&str, u128, u128); 3] = [
+    let rows: [(&str, u128, u128); 4] = [
         (
             "Lip (330 m off)",
             per_step(&on_lip(true), &script),
             per_step(&on_lip(false), &script),
+        ),
+        (
+            "mid-way down (255 m off)",
+            per_step(&mid_way(true), &script),
+            per_step(&mid_way(false), &script),
         ),
         (
             "shore, 60 m off",
