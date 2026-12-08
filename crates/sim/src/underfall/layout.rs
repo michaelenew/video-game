@@ -23,7 +23,7 @@
 //! way down, the carcass and its prints, the cover on the bank, the herd in
 //! the shallows 100 m off -- and what is far stays far as a sight: the lid,
 //! the falls, the stems, the lake's deep water. The lid came down with the
-//! Lip (`SHELF_UNDER` is `LIP_Y` plus 105), so it still reads about 100 m
+//! Lip (`SHELF_UNDER` is `LIP_Y` plus 90), so it still reads about 100 m
 //! over the eye.
 
 use crate::arena::{Material, Shape, Solid};
@@ -40,8 +40,10 @@ pub const LANDING_Y: i32 = LIP_Y - 9;
 /// The Lip's front face, in `z`: the rail the way down starts at.
 pub const FACE: i32 = 25;
 /// Where the Shelf's underside is, and where its edge is (out from the Lip).
-/// 105 m over the Lip, as before; 65 m over the Strider's head (85 m).
-pub const SHELF_UNDER: i32 = LIP_Y + 105;
+/// 90 m over the Lip (it was 105: lowered so the far edge of the rent is under
+/// the top of the first frame and the sky shows over it); 50 m over the
+/// Strider's head (85 m), the least it may clear.
+pub const SHELF_UNDER: i32 = LIP_Y + 90;
 /// The lid's top: 55 m of rock over its underside.
 pub const SHELF_TOP: i32 = SHELF_UNDER + 55;
 /// Where the lid starts, in `z`: just past the Lip's face.
@@ -49,10 +51,15 @@ pub const SHELF_EDGE_Z: i32 = 60;
 /// The far end of the lid, in `z`, and its half-width in `x`.
 pub const SHELF_END_Z: i32 = 2300;
 pub const SHELF_HALF: i32 = 1500;
-/// **The rent** (R2, `docs/world/lip/rent/numbers.md`): the lid is cut away
-/// over `x -120..120`, `z 110..420`, and the sky shows through. The great
-/// fall pours off its far edge.
-pub const RENT: ([i32; 2], [i32; 2]) = ([-120, 120], [110, 420]);
+/// **The rent** is [`super::rent::OUTLINE`]: the lid is cut away over that
+/// closed, irregular outline (a torn, lobed break, not a rectangle) and the
+/// sky shows through. The great fall and the small one pour off notches in
+/// it ([`super::rent::FALLS`]).
+///
+/// How finely the lid's collision follows the outline: the lid is cut in
+/// slices this deep along `z`, each as long as the rent leaves it, so a box
+/// is never further than this from where the outline is.
+pub const SLICE: i32 = 5;
 
 /// **One ledge of the way down**: centre of its top, in metres, and its
 /// width (along `x`) and depth (along `z`).
@@ -299,6 +306,13 @@ fn ground(land: &Land, x: i32, z: i32) -> i32 {
 /// place's own table): the way down with its walls and aprons, the Shelf and
 /// its stems, the great fall, and the boulders that mark the basin's rim.
 pub fn extras(land: &Land) -> Vec<Solid> {
+    parts(land).0
+}
+
+/// [`extras`], and which of them the renderer does not draw as boxes: the
+/// lid's collision (every box but its last, the lid beyond the rent, which
+/// the renderer draws the whole lid from, `game::forms`).
+pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     let l = ledges();
     let mut out = Vec::new();
     // Each ledge stands on a column of its own, to the ground.
@@ -311,27 +325,19 @@ pub fn extras(land: &Land) -> Vec<Solid> {
     }
     out.extend(aprons(&l));
     out.extend(walls(&l));
-    // The Shelf: a lid of land, its underside 230 m over the lake, in pieces
-    // round the rent (open sky): the strip over the Lip's face, the two
-    // sides, and the lid beyond.
-    let (rx, rz) = RENT;
-    let lid = |lo: [i32; 2], hi: [i32; 2]| {
-        boxm(
-            [lo[0], SHELF_UNDER, lo[1]],
-            [hi[0], SHELF_TOP, hi[1]],
-            Material::Rock,
-        )
-    };
-    out.push(lid([-SHELF_HALF, SHELF_EDGE_Z], [SHELF_HALF, rz[0]]));
-    out.push(lid([-SHELF_HALF, rz[0]], [rx[0], rz[1]]));
-    out.push(lid([rx[1], rz[0]], [SHELF_HALF, rz[1]]));
-    out.push(lid([-SHELF_HALF, rz[1]], [SHELF_HALF, SHELF_END_Z]));
-    // The stems it stands on.
-    for (x, z, r) in [
-        (-700, 1000, 60),
-        (650, 1100, 55),
-        (150, 1350, 70),
-        (-300, 1280, 50),
+    let first = out.len();
+    out.extend(lid());
+    let unseen = first..out.len() - 1;
+    // The stems it stands on: no two alike in girth, in how far they flare
+    // to the lid (percent of the foot's radius at the top), or in how they
+    // are spaced; one stands much nearer than the rest, out on the lake's
+    // shoulder, so the others are seen to be far.
+    for (x, z, r, flare) in [
+        (-250, 640, 95, 42),
+        (-780, 1040, 38, 85),
+        (690, 1180, 82, 55),
+        (230, 1300, 46, 70),
+        (-340, 1210, 64, 48),
     ] {
         out.push(Solid {
             min: V3::new(m(x - r), m(-5), m(z - r)),
@@ -339,24 +345,21 @@ pub fn extras(land: &Land) -> Vec<Solid> {
             material: Material::Rock,
             shape: Shape::Round {
                 bottom: m(r),
-                top: m(r * 3 / 5),
+                top: m(r * flare / 100),
                 hollow: Fx::ZERO,
             },
         });
     }
-    // The great fall: a column of water off the rent's far edge into the
-    // lake (a stand-in: the renderer will draw a falling river), and a
-    // smaller one beside it off the same edge.
-    out.push(boxm(
-        [-18, 0, rz[1] + 2],
-        [18, SHELF_TOP, rz[1] + 14],
-        Material::Water,
-    ));
-    out.push(boxm(
-        [50, 0, rz[1] + 2],
-        [58, SHELF_TOP, rz[1] + 8],
-        Material::Water,
-    ));
+    // The great fall and the small one: a column of water off the tip of
+    // each notch in the rent (a stand-in: the renderer draws a falling
+    // river), a couple of metres past it.
+    for (f, depth) in super::rent::FALLS.iter().zip([12, 6]) {
+        out.push(boxm(
+            [f.x[0], 0, f.tip + 2],
+            [f.x[1], SHELF_TOP, f.tip + 2 + depth],
+            Material::Water,
+        ));
+    }
     // **The spill**: the channel a small fall will run down, 6 m wide, cut
     // in the Lip's own face at the foot of the way (x 44..50), 45 m into the
     // plain: a rib of wet rock for now. Not `Material::Water`: the renderer
@@ -374,6 +377,64 @@ pub fn extras(land: &Land) -> Vec<Solid> {
             Material::Rock,
         ));
     }
+    (out, unseen)
+}
+
+/// **The Shelf: a lid of land**, its underside [`SHELF_UNDER`] over the lake
+/// and its top [`SHELF_TOP`], from a ragged near rim ([`super::rent::FRONT`])
+/// to [`SHELF_END_Z`], cut away over the rent's outline. Boxes that tile what
+/// the outline leaves, to within [`SLICE`] metres: a row of columns over the
+/// Lip's face, slices across the rent's own reach (each leaves the rent's
+/// spans between its boxes), and the lid beyond.
+pub fn lid() -> Vec<Solid> {
+    use super::rent::{self, Z_FAR, Z_NEAR};
+    let mut out = Vec::new();
+    let b = |x0: i32, x1: i32, z0: i32, z1: i32| {
+        boxm([x0, SHELF_UNDER, z0], [x1, SHELF_TOP, z1], Material::Rock)
+    };
+    // The near rim: columns between the rim's points, each as deep as the
+    // rim is at its furthest in the column and no more than `SLICE` out of
+    // true.
+    for w in rent::FRONT.windows(2) {
+        let ((x0, z0), (x1, z1)) = (w[0], w[1]);
+        let cols = ((z1 - z0).abs() + SLICE - 2) / (SLICE - 1);
+        let cols = cols.max(1);
+        for c in 0..cols {
+            let (xa, xb) = (x0 + (x1 - x0) * c / cols, x0 + (x1 - x0) * (c + 1) / cols);
+            let rim = rent::front_z(xa).max(rent::front_z(xb));
+            out.push(b(xa, xb, rim, Z_NEAR));
+        }
+    }
+    // The rent's reach: a slice at a time, the lid on either side of what the
+    // outline leaves open, a slice that is the same as the last joined to it.
+    let mut run: Option<(i32, i32, rent::Spans)> = None;
+    let flush = |out: &mut Vec<Solid>, run: Option<(i32, i32, rent::Spans)>| {
+        if let Some((z0, z1, s)) = run {
+            let mut from = -SHELF_HALF;
+            for &(a, c) in &s.x[..s.n] {
+                out.push(b(from, a, z0, z1));
+                from = c;
+            }
+            out.push(b(from, SHELF_HALF, z0, z1));
+        }
+    };
+    let mut z = Z_NEAR;
+    while z < Z_FAR {
+        let z1 = (z + SLICE).min(Z_FAR);
+        let s = rent::spans(z + (z1 - z) / 2);
+        let same = |r: &rent::Spans| r.n == s.n && r.x[..r.n] == s.x[..s.n];
+        match run {
+            Some((z0, _, ref r)) if same(r) => run = Some((z0, z1, s)),
+            _ => {
+                flush(&mut out, run.take());
+                run = Some((z, z1, s));
+            }
+        }
+        z = z1;
+    }
+    flush(&mut out, run.take());
+    // Beyond the rent, to the lid's end, where the falls leave.
+    out.push(b(-SHELF_HALF, SHELF_HALF, Z_FAR, SHELF_END_Z));
     out
 }
 

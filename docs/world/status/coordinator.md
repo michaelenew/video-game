@@ -317,3 +317,14 @@ time.
   told apart), Look (body cost; far herds drawn; lid follows the outline),
   creatures (the take, the herd answering, the hunter).
 - Queue: rig (play tool sees the Meadow), engine (Meadow safe for real play).
+
+## 2026-12-08 05:45
+
+- Merged: Underfall c816817 — the rent torn (one outline as data,
+  `underfall/rent.rs`; collision, drawing and the light pool follow it), lid
+  lowered to 135 m so the sky is in the true first frame, five unlike stems,
+  soft meadow shadow. Gate: fmt, clippy, versus-check PASS, sim tests green.
+  Pictures sent to the owner. Open on it: thin sky strip, box ledges, the
+  spill's water undrawn, Strider clearance under the lid is arithmetic only.
+- Seats (3): Look, creatures, rig (play tool sees the Meadow; then two blind
+  playtests from the true spawn). Underfall parked. Engine next in queue.
