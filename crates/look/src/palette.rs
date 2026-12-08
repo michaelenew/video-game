@@ -869,6 +869,29 @@ impl Palette {
         tint::mix(self.of(Material::Water), [0.97, 0.98, 1.0], 0.85)
     }
 
+    /// **The turf on the Underfall's Lip**: the rim of the basin seen from
+    /// above, in the light the place has -- olive and a little yellow, a
+    /// step lighter than the meadow's own dark green (`of(Grass)` drew the
+    /// Lip as one flat dark slab, docs/world/lip/built/air_first.png). Never
+    /// above 1.
+    pub fn lip_turf(&self) -> [f32; 3] {
+        self.surface([0.55, 0.72, 0.30]).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The weathered rock of the Lip**: pale and warm, the rim rock where
+    /// the turf has worn through, lighter than the crag so a top that is
+    /// mostly turf still has bone in it. Never above 1.
+    pub fn lip_rock(&self) -> [f32; 3] {
+        tint::mix(self.surface([0.95, 0.90, 0.76]), [1.0, 0.93, 0.76], 0.6)
+            .map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The dry earth of the Lip**: where the turf is thin and in the
+    /// cracks, the trodden road's brown a step warmer. Never above 1.
+    pub fn lip_soil(&self) -> [f32; 3] {
+        self.surface([0.85, 0.58, 0.36]).map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Moss**, on the tops of old stone and the north of a trunk: the
     /// place's grass, darker and a touch yellower.
     pub fn moss(&self) -> [f32; 3] {
