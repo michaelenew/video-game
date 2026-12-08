@@ -52,6 +52,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the kill lies on the bed;
     - there is no death clip;
     - there is no `Terrain::water_at`.
+- **Now (one worker): the motion follow-ups** (the charge neck, the closing pose, the jab from the front, a test stepping a real herd through `cue()`). Checks on the merged signs are green (tests, wasm on the second try: the first was killed for memory).
 - **Queued, offer after 1-3:**
   - light and paint the way down from below, once the Underfall lead's rock (forms/ledge.rs, 1cf1ab86 on claude/world-underfall) is on the line; don't touch ledge.rs before then;
   - the follow-ups: the charge's neck snap, the closing pose snap, and the jab against drinking seen from the front.
