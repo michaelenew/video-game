@@ -72,25 +72,46 @@ const APRON_OUT: i32 = 6;
 const APRON_UNDER: i32 = 1;
 const APRON_THICK: i32 = 2;
 
-/// Which ledge of the spur is reached by the 12 m drop beside a wall.
-const STEP_WALLED: usize = 6;
+/// Which ledge of the spur is reached by the 12 m drop beside a wall. It is
+/// on the first leg, which runs straight out, so the slide wall runs along
+/// the drop.
+pub const STEP_WALLED: usize = 3;
 
-/// The sideways offset of each of the eleven ledges after the landing,
-/// from the line `x = 0`: a slalom, so the spur is seen from the rail as a
-/// zigzag. No two neighbours are more than 6 m apart, so their 8 m tops
-/// always overlap by 2 m in `x`.
-const SLALOM: [i32; 11] = [6, 11, 15, 17, 18, 16, 13, 8, 3, -3, -9];
+/// **The pillars of the way down**, after the landing: `(x, z, wide)` of each
+/// one's centre in metres. **The way folds back** (Q6, `docs/design/plans/
+/// world-engagement.md`): leg A runs out over the slope (1-5), a hairpin
+/// east (6, 16 m across) turns it round, leg B (7-8) comes *back* toward the
+/// Lip -- the face 48 m behind it, and the rail you started on 80 m over your
+/// head, in sight the whole way -- and a second turn east (9, 16 m across)
+/// sends leg C (10-11) out again toward the lake, leaning east toward the
+/// small fall's noise (`x` 50-58). Every step is a 4 m gap (a plain hop for
+/// every mover). The two turns are 16 m across so that the fighter and the
+/// camera behind them stand away from the 9 m column of the ledge they have
+/// just left (a 4 m gap to a wall that high cuts the camera, L3/L4).
+const PILLARS: [(i32, i32, i32); 11] = [
+    (6, FACE + 24, 8),
+    (10, FACE + 36, 8),
+    (14, FACE + 48, 8),
+    (16, FACE + 60, 8),
+    (16, FACE + 72, 8),
+    (32, FACE + 72, 16),
+    (34, FACE + 60, 8),
+    (34, FACE + 48, 8),
+    (50, FACE + 48, 16),
+    (50, FACE + 60, 8),
+    (50, FACE + 72, 8),
+];
 
 /// **The way down**: the landing, then eleven pillars, a spur of stepping
-/// stones leaving the Lip's face and running *outward* across the slope (a
-/// face that fell straight down would hide every ledge under its own edge),
-/// from `y = 111` -- a nine-metre drop off the Lip, free to fall -- to `y = 3`.
+/// stones leaving the Lip's face, running *outward* across the slope (a face
+/// that fell straight down would hide every ledge under its own edge), turning
+/// back under the Lip at the hairpin ([`PILLARS`]) and out again, from `y =
+/// 111` -- a nine-metre drop off the Lip, free to fall -- to `y = 9`.
 ///
-/// Sized from `docs/world/lip/movers.md`: each step is a 9 m drop (a 6 m rise is climbed by every mover) and a 4 m
-/// gap in `z` (a plain hop for every mover: the full held jump is 4.0 m at
-/// worst), ledges 8 m across, a sideways shift of at most 6 m a step, one
-/// landing 56 x 16 m at the top, and one 12 m drop beside a wall to slide
-/// (free fall is 9 m).
+/// Sized from `docs/world/lip/movers.md`: each step is a 9 m drop (a 6 m rise
+/// is climbed by every mover) and a 4 m gap (a plain hop for every mover: the
+/// full held jump is 4.0 m at worst), ledges 8 m across, one landing 56 x 16 m
+/// at the top, and one 12 m drop beside a wall to slide (free fall is 9 m).
 pub fn ledges() -> Vec<Ledge> {
     let mut out = Vec::new();
     // The landing: 56 m across, hard under the face, 9 m below the Lip, with
@@ -103,12 +124,10 @@ pub fn ledges() -> Vec<Ledge> {
         deep: 16,
         walled: true,
     });
-    // `z` is the outer edge of the last ledge.
-    let mut z = FACE + 16;
     let mut y = 111;
-    for (i, &x) in SLALOM.iter().enumerate() {
+    for (i, &(x, z, wide)) in PILLARS.iter().enumerate() {
         let k = i + 1;
-        // A 12 m drop at the sixth, and a wall to slide beside it. Every
+        // A 12 m drop at the third, and a wall to slide beside it. Every
         // other step is 9 m, the most that costs nothing to fall: the
         // spur is *not climbed* back, because the best jump (Dual mage,
         // 6.0 m) and a catch (2.3 m) reach 8.3 m, and a 6 m step was
@@ -117,12 +136,11 @@ pub fn ledges() -> Vec<Ledge> {
         out.push(Ledge {
             x,
             y,
-            z: z + 8,
-            wide: 8,
+            z,
+            wide,
             deep: 8,
             walled: k == STEP_WALLED,
         });
-        z += 12;
     }
     out
 }
@@ -140,9 +158,11 @@ pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
             let lo = (a.x - a.wide / 2).min(b.x - b.wide / 2) - APRON_OUT;
             let hi = (a.x + a.wide / 2).max(b.x + b.wide / 2) + APRON_OUT;
             let top = b.y - APRON_UNDER;
+            let near = (a.z - a.deep / 2).min(b.z - b.deep / 2);
+            let far = (a.z + a.deep / 2).max(b.z + b.deep / 2);
             boxm(
-                [lo, top - APRON_THICK, a.z - a.deep / 2],
-                [hi, top, b.z + b.deep / 2],
+                [lo, top - APRON_THICK, near],
+                [hi, top, far],
                 Material::Stone,
             )
         })
@@ -182,8 +202,8 @@ fn walls(l: &[Ledge]) -> Vec<Solid> {
         // The slide: 2 m thick, 16 m long, running along the 12 m drop's
         // east side, flush with the ledges' edges.
         boxm(
-            [east, after.y - 2, before.z - 4],
-            [east + 2, before.y + 4, after.z + 4],
+            [east, after.y - 2, before.z.min(after.z) - 4],
+            [east + 2, before.y + 4, before.z.max(after.z) + 4],
             Material::Rock,
         ),
     ];
@@ -323,6 +343,8 @@ pub fn extras(land: &Land) -> Vec<Solid> {
         [58, SHELF_TOP, rz[1] + 8],
         Material::Water,
     ));
+    out.extend(shore(land));
+    out.extend(carcass(land));
     // Boulders on the basin's rim: fallen matter, and the map's extent.
     for (x, z) in [(-1100, -320), (1100, -320), (-1100, 1500), (1100, 1500)] {
         let h = ground(land, x, z);
@@ -330,6 +352,59 @@ pub fn extras(land: &Land) -> Vec<Solid> {
             [x - 8, h - 4, z - 8],
             [x + 8, h + 9, z + 8],
             Material::Rock,
+        ));
+    }
+    out
+}
+
+/// **Where to stand and watch the herd from cover** (`docs/world/lip/
+/// lake-edge-needs.md` 4): two outcrops of bare rock and a stand of reeds on
+/// the dry bank, 30-36 m from the herd's home ([`super::HERD_HOME`]) and a
+/// dozen metres behind its nearest shallows (the herd wades `x` +-24,
+/// `z` 332-372, so none of it stands in its room). Each is taller than a
+/// fighter's chest (2.2 m rock, 2.6 m reed), so a fighter behind one is out
+/// of the herd's sight and sees it over nothing; the reeds are separate stalks
+/// with gaps a body walks through, so it is cover and not a wall (L13: a
+/// wall with room round both ends is a step dressed as a barrier -- here
+/// nothing pretends to bar a way).
+pub fn shore(land: &Land) -> Vec<Solid> {
+    let mut out = Vec::new();
+    let on = |x0: i32, x1: i32, z0: i32, z1: i32, tall: i32, material: Material| {
+        let h = ground(land, (x0 + x1) / 2, (z0 + z1) / 2);
+        boxm([x0, h - 2, z0], [x1, h + tall, z1], material)
+    };
+    // Two outcrops: one just west of the herd's middle line, one east.
+    out.push(on(-9, -2, 321, 327, 2, Material::Rock));
+    out.push(on(11, 19, 318, 323, 2, Material::Rock));
+    // The reeds, west: clumps of stalks 1.2 m wide with 2 m between.
+    for k in 0..5 {
+        let x = -28 + k * 3;
+        out.push(on(x, x + 1, 324, 326, 3, Material::Grass));
+    }
+    out
+}
+
+/// **The first thing the world gives away** (Q4): a wader's old kill at the
+/// foot of the way down, bleached ribs in a row on the plain, east of where
+/// the trail of prints ([`super::signs`]) starts. It is seen from the hairpin
+/// above and before the herd is seen near, and the prints lead from it to the
+/// water. Solid, as everything that looks solid is (L9).
+pub fn carcass(land: &Land) -> Vec<Solid> {
+    let mut out = Vec::new();
+    let (x0, z0) = (58, 112);
+    let h = ground(land, x0, z0);
+    // The spine, low and long, and six ribs standing off it.
+    out.push(boxm(
+        [x0, h - 1, z0],
+        [x0 + 6, h + 1, z0 + 1],
+        Material::Sand,
+    ));
+    for k in 0..6 {
+        let x = x0 + k;
+        out.push(Solid::cm(
+            [x * 100, (h - 1) * 100, (z0 + 1) * 100],
+            [x * 100 + 30, (h + 2) * 100, (z0 + 1) * 100 + 40],
+            Material::Sand,
         ));
     }
     out
