@@ -2818,15 +2818,20 @@ impl World {
     }
 
     /// **A pack that lives here and is not a hunt**: the Underfall's herd of
-    /// waders. A pack (or the Meadow's records of one), no monster, in a place that says its pack is its own.
+    /// waders (or the Meadow's records of them), and its hunter while it is
+    /// on its loop and nobody has woken it.
     /// Nothing is stored: it is read off the arena. The one place that says
     /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
     pub fn resident(&self) -> bool {
         // **The herd is the place's at every tier**: a pack in the world, or
-        // its animals out in the Meadow (`crate::meadow`) -- a herd that has
-        // gone back to being records is not a place with no herd.
+        // its animals out in the Meadow (`crate::meadow`).
         (self.pack.is_some() || self.meadow.on)
-            && self.monsters.iter().all(Option::is_none)
+            && self.monsters.iter().flatten().all(|m| {
+                // The Brackenmaw working its loop is the place's too; woken,
+                // it is a hunt until it settles back onto it.
+                m.species == crate::species::SpeciesId::BRACKENMAW
+                    && crate::species::brackenmaw::at_its_loop(m)
+            })
             && self.place_keeps_a_herd()
     }
 
@@ -3715,6 +3720,11 @@ impl World {
         // and anything the species put down this frame is on the floor for the
         // fighters' step below -- and the floor does what it does to whoever
         // is standing in it.
+        // The Underfall's hunter is stepped here, not by the herd's hook: the
+        // herd may be out in the Meadow while the hunter works its loop.
+        if crate::underfall::is(self.arena) {
+            crate::species::brackenmaw::frame(self);
+        }
         if let Some(hook) = self.lore.owner.and_then(|s| s.get().fight.frame) {
             hook(self);
         }

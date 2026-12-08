@@ -13,9 +13,10 @@
 //! startled. A startle is: seen by an adult with its head up within 16 m, a
 //! blow on a wader, or a loud move within 10 m. It is **Alert** (every head
 //! up, all turned to the startler: the first sign), then two seconds of leg
-//! ripple, then it **bolts** away from whoever startled it. It has no defences
-//! yet: the stamp, the jab and the shove-back, the lane's shove and the
-//! hunter's reading of the heads are later stages.
+//! ripple, then it **bolts** away from whoever startled it. Its defences are a
+//! first pass (the page's C6): the kick, the jab and the charge. The
+//! shove-back, the lane's shove and the hunter's reading of the heads are
+//! later stages.
 //!
 //! - **The table** (this file): kinds, the pack, the knobs, the species.
 //! - **The mind** ([`mind`]): where each body stands, steps and runs, how tall
@@ -23,15 +24,24 @@
 //!   and what a blow does to the herd's mood.
 //! - **The rules** ([`rules`]): the species' frame over the world -- who is
 //!   seen, who is loud, the heads' rhythm, the moods and their clocks.
+//! - **The defences** ([`defence`]): an adult cornered kicks; adults near a
+//!   threatened young mob, jabbing; the sentinel charges a fighter who stays
+//!   near the young. And **mourning**, in the rules: a Lakestilt that dies is
+//!   fled from, and then the herd comes back to stand round it, heads low.
 //!
 //! Its own state is the pack's memo ([`mind::word`]) and each fighter's
 //! `Pack::per` word: nothing is added to the world.
 
+mod defence;
 mod mind;
 pub mod rules;
 mod tuned;
 
-pub use mind::{Mood, head_is_down, mood, startler};
+pub use mind::{
+    Duty, Mood, at_rim, bolting, duty, head_is_down, mood, mourning_at, note_body_at, sentinel,
+    startler,
+};
+pub use rules::alarm;
 
 use crate::critter::{CritterKind, CritterMove, pose};
 use crate::oven::KnobDecl;
@@ -42,17 +52,33 @@ use crate::species::{FightDecl, MoveDecl, Species, SpeciesId};
 pub const ADULT: u8 = 0;
 pub const YOUNG: u8 = 1;
 
-/// The one row of the move table: **the bolt**. Nobody throws it -- no kind
+/// The first row of the move table: **the bolt**. Nobody throws it -- no kind
 /// lists it, and its damage is nought -- because a bolt is a mood and not a
 /// move; it is here because the shared machinery reads a move row for any
 /// critter's windup (`Critter::telegraph`) and a species with none would have
-/// nothing to read. The stamp, the jab and the shove-back come after it.
+/// nothing to read. It is also what a body's `act` is when it has thrown
+/// nothing for its duty yet ([`defence`]).
 pub const BOLT: u8 = 0;
+/// **The kick** (the page's stamp): a cornered adult lifts a leg, 42 frames,
+/// and a ring round it knocks off the feet. Out of the ring, or over it.
+pub const KICK: u8 = 1;
+/// **The jab**: the adults that mob a threatened young. The neck coils with
+/// the beak lowered at the fighter, 36 frames; the beak reaches 3.5 m.
+pub const JAB: u8 = 2;
+/// **The charge**: the sentinel at a fighter who stays near the young. Head
+/// down and pawing, 48 frames; then it runs the line it faced.
+pub const CHARGE: u8 = 3;
 
-pub const MOVES: [MoveDecl; 1] = [MoveDecl::new("Bolt", pose::GALLOP)];
+pub const MOVES: [MoveDecl; 4] = [
+    MoveDecl::new("Bolt", pose::GALLOP),
+    MoveDecl::new("Kick", pose::KICK),
+    MoveDecl::new("Jab", pose::HOOK),
+    MoveDecl::new("Charge", pose::PAW),
+];
 
-/// No move yet: this stage is the herd living. Its three defences and the
-/// young's two are the next one.
+/// No kind lists a move: the herd's defences are thrown by its own rules
+/// ([`defence`]), not chosen by a body, so they take no token and no
+/// appetite.
 pub const KINDS: [CritterKind; 2] = [
     CritterKind {
         name: "Adult",
@@ -127,6 +153,29 @@ crate::species_knobs! {
     BoltStraight,   "startle",  "Straight away if it has this share of the run", Percent, 0, 100;
     ReturnFar,      "startle",  "Walks back at its pace when farther than", Fixed,  0,  fx(20,1);
     RetryFrames,    "heads",    "A head waiting its turn looks again in",  Frames,  1,  600;
+    KickNear,       "kick",     "A cornered adult kicks a fighter within", Fixed,   0,  fx(8,1);
+    CornerRoom,     "kick",     "Cornered: no room behind it for",         Fixed,   0,  fx(10,1);
+    YoungThreat,    "mob",      "A fighter this near a young is a threat", Fixed,   0,  fx(20,1);
+    MobReach,       "mob",      "Adults this near the young answer",       Fixed,   0,  fx(40,1);
+    MobFrames,      "mob",      "A threat is answered for",                Frames,  0,  3600;
+    MobLeash,       "mob",      "A fighter this far from every young is let go", Fixed, 0, fx(60,1);
+    MobSpeed,       "mob",      "A mobbing adult closes at",               Fixed,   0,  fx(20,1);
+    MobHold,        "mob",      "...and stops this short of the fighter",  Fixed,   0,  fx(8,1);
+    JabFrom,        "mob",      "It jabs a fighter within",                Fixed,   0,  fx(8,1);
+    DefenceMost,    "mob",      "Attacks out at once, at most",            Int,     0,  4;
+    DefenceGap,     "mob",      "Between one attack's start and the next", Frames,  0,  600;
+    ChargeNear,     "charge",   "A fighter this near a young...",          Fixed,   0,  fx(30,1);
+    ChargeAfter,    "charge",   "...for this long draws the sentinel",     Frames,  0,  240;
+    ChargeLeash,    "charge",   "It lets go a fighter this far from it",   Fixed,   0,  fx(60,1);
+    ChargeSpeed,    "charge",   "It closes at",                            Fixed,   0,  fx(20,1);
+    ChargeFrom,     "charge",   "...and winds up within",                  Fixed,   0,  fx(20,1);
+    MournClear,     "mourn",    "It goes back to a body nobody is within", Fixed,   0,  fx(80,1);
+    MournQuiet,     "mourn",    "...for this long, calm",                  Frames,  0,  3600;
+    MournNear,      "mourn",    "It is round the body within",             Fixed,   0,  fx(20,1);
+    MournStay,      "mourn",    "It stands round the body for",            Frames,  0,  7200;
+    MournLimit,     "mourn",    "It gives up getting there after",         Frames,  0,  14400;
+    CornerPress,    "kick",     "...or another of the herd pressed this near", Fixed, 0, fx(4,1);
+    ChargeHold,     "charge",   "It runs to this far from a fighter and stops", Fixed, 0, fx(20,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
