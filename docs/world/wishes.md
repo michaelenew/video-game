@@ -2,6 +2,16 @@
 
 Newest first. Who, where (tape and frame if there is one), the wish, and the lead's answer: now, later, or no and why.
 
+## 2026-12-08 -- Underfall blind walk 2 (playtests/2026-12-08_underfall_blind_2.md)
+- Champion f0: "Know the goal" -- no (no text or marker, plan §2d); Underfall lead: the Lip must make the goal felt. Two testers in two walks asked.
+- Champion: "See the herd without walking 330 m" / Dual mage: "the start put me nearer the herd" -- Underfall lead's call; the walk was "boring" to both (~3000 frames of `goto`).
+- Champion: "Tell which of my hits landed" (score: 0 of 13 Sword landed while health fell) -- rig: now, check the score's "landed" for herd fights.
+- Champion: "the creatures reacted to me" -- creature lead (the herd only ran).
+- Dual mage f5077: "Know whether a target died or only left view" -- rig: now, partly: a kill seen or heard is an event; a body that leaves view says "lost sight of".
+- Dual mage: "Use the buttons myself instead of only `do attack`" -- rig: later; raw keys exist, `kit` and help should make casting a named move obvious.
+- Dual mage: "See the 39 Storm throws land" -- rig: now, with the score check above.
+- Dual mage f600: "I woke up in mid-air with no idea how I got there" -- rig: now, an approach that steps off a ledge says so.
+
 ## 2026-12-08 -- Underfall blind walk 1 (void as level evidence: two testers shared one game; see playtests/2026-12-08_underfall_blind_1.md)
 - A: "know why I seem to fall or bounce back when I walk forward" -- rig: now (fall/respawn event line).
 - A: "see a map or a compass pointing at the enemies" -- later; the level must show the way (Underfall lead); a compass would tell what the screen does not.
