@@ -488,6 +488,7 @@ fn a_checkpoint_comes_back_as_it_went_and_nothing_else_does() {
 #[test]
 fn what_the_snapshot_gains_is_sixteen_bytes() {
     assert_eq!(std::mem::size_of::<meadow::Link>(), 16);
+    println!("size_of::<World>() = {} B", std::mem::size_of::<World>());
     let (w, _) = world();
     // Hashed only when on: the same place with the link off hashes as it did.
     let mut off = w.clone();
