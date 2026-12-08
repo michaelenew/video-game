@@ -837,6 +837,60 @@ impl Palette {
         c.map(|v| v.clamp(0.0, 1.0))
     }
 
+    /// **What the herd and its hunter left on the dry bank**, one named colour
+    /// each (`game::forms::trail`). All are the bank's own earth and the
+    /// water's foam, mixed -- nothing is a second palette -- and all are held
+    /// well off the turf's lightness and hue: the bank lies in the Lip's
+    /// shade, lit by cold sky, which takes a mid brown to a slate no darker
+    /// than the grass round it. A mark there reads by being **light and warm**
+    /// (ochre, straw, bone), the only warm things on a cold ground
+    /// (`docs/world/creatures/signs-reel/`).
+    ///
+    /// Trodden earth: bare soil where the turf is scuffed away. Never above 1.
+    pub fn bank_trodden(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.97, 0.80, 0.52], 0.62);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The hollow of a print: wet mud, the darkest thing on the bank and
+    /// still brown, not black.
+    pub fn bank_hollow(&self) -> [f32; 3] {
+        let c = tint::mix(self.soil(), [0.34, 0.20, 0.10], 0.6);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The heave of mud round a print: crumbling, drier, lighter than the
+    /// earth round it, so it catches the light the hollow does not.
+    pub fn bank_heave(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [1.0, 0.90, 0.66], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Turf that was lain on and has dried: pale straw, the colour a
+    /// flattened patch shows against the green round it.
+    pub fn bank_flattened(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.98, 0.92, 0.60], 0.7);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// A down feather: white, warmed a little so it is not the water's.
+    pub fn down(&self) -> [f32; 3] {
+        let c = tint::mix(self.foam(), [1.0, 0.98, 0.90], 0.7);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Bone, long bleached: sand taken most of the way to white.
+    pub fn bone(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Sand), [1.0, 0.95, 0.80], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Where bone met the ground: stained to the soil.
+    pub fn bone_stain(&self) -> [f32; 3] {
+        let c = tint::mix(self.bone(), [0.62, 0.46, 0.28], 0.5);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)
@@ -1182,5 +1236,30 @@ mod tests {
             apart > 0.03,
             "grass is the same everywhere: {meadow:?} {dusk:?}"
         );
+    }
+    #[test]
+    fn the_bank_s_marks_are_held_below_one_and_off_the_turf() {
+        for arena in sim::arena::all() {
+            let p = of(arena.id);
+            for (name, c) in [
+                ("trodden", p.bank_trodden()),
+                ("hollow", p.bank_hollow()),
+                ("heave", p.bank_heave()),
+                ("flattened", p.bank_flattened()),
+                ("down", p.down()),
+                ("bone", p.bone()),
+                ("stain", p.bone_stain()),
+            ] {
+                assert!(
+                    c.iter().all(|v| (0.0..=1.0).contains(v)),
+                    "{} {name}: {c:?}",
+                    arena.name
+                );
+            }
+            let l = |c: [f32; 3]| Lch::of(c).l;
+            assert!(l(p.bank_hollow()) < l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.down()) > l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.bone()) > l(p.bone_stain()), "{}", arena.name);
+        }
     }
 }

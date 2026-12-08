@@ -360,6 +360,34 @@ fn between(prev: &sim::critter::Critter, cur: &sim::critter::Critter, alpha: f32
     (at(prev).lerp(to, alpha), yaw(prev) + turn * alpha)
 }
 
+/// **A body that is dead in the shallows is drawn afloat**: the simulation
+/// leaves a killed wader where it fell or was dragged, on the lake bed
+/// (`take::carry` puts it at the ground under the hunter's mouth), and the
+/// near shallows are ninety centimetres deep, so a young one lying there is
+/// under the water's face and not drawn at all -- the take left no body
+/// anyone could see. A drowned bird floats: its back breaks the surface.
+/// The height is the water's at that point less [`AFLOAT`], never lower than
+/// the bed; it is look only, read from the snapshot's position and the
+/// land's own surface, and the simulation's body is where it was.
+///
+/// `land` is the Underfall's, built the first time a body is dead there.
+fn afloat(land: &mut Option<sim::valley::land::Land>, at: Vec3) -> f32 {
+    let land = land.get_or_insert_with(sim::underfall::layout::land);
+    let m = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let surface = land
+        .sample(m(at.x), m(at.z))
+        .water
+        .map(|w| w.to_f32_for_render());
+    match surface {
+        Some(top) => at.y.max(top - AFLOAT),
+        None => at.y,
+    }
+}
+
+/// How far under the surface a dead body's feet hang: the lowest the
+/// lying pose reaches, so its back is a hand above the water.
+const AFLOAT: f32 = 0.4;
+
 /// Past `at`, with the gap that keeps a body standing on the line from
 /// flickering: on past it, and off only inside `at` by [`HOLD`] of it.
 fn beyond(was: bool, d: f32, at: f32) -> bool {
@@ -392,6 +420,7 @@ pub fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
+    mut land: Local<Option<sim::valley::land::Land>>,
 ) {
     let Some(mut waders) = waders else { return };
     let show = |seen: &mut Query<&mut Visibility>, e: Entity, on: bool| {
@@ -427,7 +456,11 @@ pub fn place(
         let c = &sim.cur.critters[i];
         let shown = c.present() && !(c.state == is::DEAD && c.timer == 0);
         let (at, yaw) = if shown {
-            between(&sim.prev.critters[i], c, alpha)
+            let (mut at, yaw) = between(&sim.prev.critters[i], c, alpha);
+            if c.state == is::DEAD && sim::underfall::is(sim.cur.arena) {
+                at.y = afloat(&mut land, at);
+            }
+            (at, yaw)
         } else {
             (Vec3::ZERO, 0.0)
         };
