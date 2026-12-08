@@ -117,14 +117,25 @@ pub fn plan() -> Plan {
 pub const HERD_HOME: (i32, i32) = (0, 352);
 
 /// **Put the Lakestilts on the rim** (`docs/world/creatures/notes/lakestilts-underfall.md`):
-/// a pack homed in the shallows, facing the way down. Called as a world is
-/// built on the Underfall (`World::arrive`), so every way in -- `--underfall`,
-/// a restart, the play tool -- starts with the herd where it lives.
+/// the place's herds go to the Meadow (`crate::meadow`, decision 0007), the
+/// middle tier held outside the snapshot, and a herd comes into the world as
+/// a pack homed in the shallows, facing the way down, when a fighter comes
+/// within the Oven's near line of it. Called as a world is built on the
+/// Underfall (`World::arrive`), so every way in -- `--underfall`, a restart,
+/// the play tool -- starts with the herds where they live.
 ///
-/// The pack's own mind wades, drinks, watches and bolts; the world's hunt
-/// machinery does not own it (no den, no monster), so it is the rim's, not a
-/// hunt's.
+/// The pack's own mind wades, drinks, watches and bolts once it is in the
+/// world; the world's hunt machinery does not own it (no den, no monster), so
+/// it is the rim's, not a hunt's. **Nothing is mustered here**: a world with no
+/// Meadow driving it (`regions::Ledger`, which every driver keeps) has no
+/// herd, which is [`stock_whole`] for a test of the herd itself.
 pub fn stock(w: &mut crate::state::World) {
+    w.meadow = crate::meadow::Link { on: true, fed: 0 };
+}
+
+/// **The first herd as a pack in the world**, the way `stock` put it before
+/// the Meadow: for a test of the near tier on its own, with no Meadow.
+pub fn stock_whole(w: &mut crate::state::World) {
     let species = crate::species::SpeciesId::LAKESTILTS;
     let (x, z) = HERD_HOME;
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
