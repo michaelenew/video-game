@@ -25,6 +25,7 @@ mod bag;
 mod bake;
 mod beast;
 mod blades;
+mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
 mod brushwork;
@@ -372,6 +373,7 @@ fn main() {
                 beast::setup_signs,
                 critters::setup,
                 waders::setup,
+                brackenmaw::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,
@@ -492,6 +494,7 @@ fn main() {
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
+        .add_systems(Update, brackenmaw::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)
         .add_systems(
@@ -839,6 +842,7 @@ impl Default for Sim {
         shot_momentum(&mut w);
         shot_form(&mut w);
         shot_at(&mut w);
+        shot_bracken(&mut w);
         shot_move(&mut w);
         shot_climb(&mut w);
         shot_blood(&mut w);
@@ -1911,6 +1915,37 @@ fn shot_at(w: &mut World) {
                 w.players[seat].facing = sim::V3::new(fx(c), sim::Fx::ZERO, fx(s));
             }
         }
+    }
+}
+
+/// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
+/// place (metres) facing `degrees` round from `+x` toward `+z`, for a picture of
+/// the Brackenmaw where the Lip's edge does not hide it (it works the shore
+/// 60 m in front of the spawn, which the Lip's rim hides). **A screenshot hook
+/// only**, as `SHOT_AT` is: nothing in the simulation reads it, and it moves
+/// only a Brackenmaw (any other first creature is left where it is).
+fn shot_bracken(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_BRACKEN") else {
+        return;
+    };
+    let v: Vec<f32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let (Some(&x), Some(&z)) = (v.first(), v.get(1)) else {
+        return;
+    };
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let at = sim::V3::new(fx(x), sim::Fx::from_int(20), fx(z));
+    let y = w.terrain().floor_below(at);
+    let deg = v.get(2).copied().unwrap_or(0.0);
+    if let Some(m) = w.monsters[0]
+        .as_mut()
+        .filter(|m| m.species == sim::species::SpeciesId::BRACKENMAW)
+    {
+        m.pos = sim::V3::new(fx(x), y, fx(z));
+        m.yaw = fx(deg / 360.0);
+        m.brain.seen = m.pos;
     }
 }
 

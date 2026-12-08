@@ -403,3 +403,54 @@ time.
   ledges as natural rock; the spill's water.
 - Seats (3): Look (Brackenmaw and young bodies, defence moves, signs),
   engine, creatures (first take in the first ~10 s; hunter per class).
+
+## 2026-12-08 12:40
+
+- Merged as one stack, full suite green (fmt, clippy, versus-check PASS,
+  TIMING OK, workspace tests): creatures 5ab5cb62 (the first take at f0 of a
+  visit, kill at f613 from the true start; per-class "Creature worth"
+  scalars; the Dual hand's `pair_open` fix), engine 6abde8f2 (one shared
+  Meadow read, records carry hp/mood, a hunting Brackenmaw is an asker,
+  `flat_len` true past 181 m, sight asks the land), Underfall 97df386 (spawn
+  on a spur at x -21, the Lip's edge an outline as data, natural shore
+  cover), Look a79e4a3 (the Brackenmaw's and the young's bodies, at parity
+  with boxes on lavapipe), rig (play names creature events in view; walks 5
+  and 6). Play/eye tests rerun on the merged line: green.
+- Calls: accepted the per-class creature-damage scalars as a first pass
+  (Oven, never between fighters); told the owner it is a design choice and
+  that it moves every creature fight (Ridgeback: Elementalist and Dual mage
+  still 0 %). Champion still 92 % on the Brackenmaw against ~66 %.
+- Blind walks: 5 — 3 of 3 would go on, the Brackenmaw became the goal.
+  6 — nobody saw the kill and no tool is to blame: at f545-734 every tester
+  was on the upper ledges, shore out of view. A clock is the wrong trigger.
+  The stalk does not read on screen (only skull and neck drop).
+- Creature lead's slice: the first take's rush waits for a witness
+  (`aim::in_view_of`, ~70 m, with a cap); the stalk as a whole-body creep in
+  pulses; public take phase; a dead clip.
+- Open: the Brackenmaw is a near-black silhouette (Look's next slice); a
+  dark pagoda-like building in fight_near.png, asked of Look; "feet 190 m"
+  in shore_cover_1.png, asked of Underfall; what testers want once the
+  hunter is dead — unanswered, nobody has killed it or died.
+- Seats (3): Look, Underfall, creatures. Rig next (new-wake spam, stalls
+  with no reason), then engine item 4.
+
+## 2026-12-08 15:20
+
+- Merged: Look 4cf06351 — the Brackenmaw readable at 8-30 m (hide lifted
+  off black, cream plates, weak points painted exactly at their boxes, the
+  flank slab gone), the herd's defence wind-ups read off the critter's own
+  move clock, real game frames. Cost at parity (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- Held: Underfall 7b141e2 (the way down as rock). The rig's route search
+  found, and the Underfall lead confirmed, a ~25 m sheer fall off the spur
+  (-651 hp; was one 10 m drop), a 1 m strip mismatch at (17.7,64.2), and a
+  last leg that faces away from the herd. The lead is fixing it on the
+  rig's head (planner fix + tests that no longer pin coordinates) under a
+  property test: no fall off any edge of the way down costs more than the
+  old free drop. Step cost to come back toward 17 µs.
+- For the creature lead, from Look: the kick never fires in play
+  (CornerPress 1.5 m vs ~2 m spacing); the snap's 20-frame startup is too
+  short to be a tell; the rush has no wind-up; 14 m wake range.
+- Open: the creature health bar is drawn mid-screen through the fighter
+  (asked of Look).
+- Seats (3): Look, creatures, Underfall.

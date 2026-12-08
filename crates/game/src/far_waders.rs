@@ -71,14 +71,14 @@ pub struct FarWaders {
 }
 
 /// A ring of a tube: where its middle is and how wide it is.
-struct Ring {
-    at: Vec3,
-    radius: f32,
+pub(crate) struct Ring {
+    pub at: Vec3,
+    pub radius: f32,
 }
 
 /// The shape's pieces, accumulated.
 #[derive(Default)]
-struct Build {
+pub(crate) struct Build {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     colours: Vec<[f32; 4]>,
@@ -86,9 +86,22 @@ struct Build {
 }
 
 impl Build {
+    /// The accumulated pieces as one mesh.
+    pub(crate) fn into_mesh(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colours);
+        mesh.insert_indices(Indices::U32(self.indices));
+        mesh
+    }
+
     /// A tube through `rings`, `sides` round, closed at both ends with a
     /// point, coloured `rgb` (sRGB, as `look` writes it).
-    fn tube(&mut self, rings: &[Ring], sides: usize, rgb: [f32; 3]) {
+    pub(crate) fn tube(&mut self, rings: &[Ring], sides: usize, rgb: [f32; 3]) {
         let lin = LinearRgba::from(Color::srgb(rgb[0], rgb[1], rgb[2]));
         let colour = [lin.red, lin.green, lin.blue, 1.0];
         let first = self.positions.len() as u32;
@@ -164,8 +177,6 @@ enum Neck {
     Out,
     /// Hooked down, the bill in the water.
     Down,
-    /// Let go: along the ground, the head on it.
-    Slack,
 }
 
 /// What each pose of [`view::waders::Far`] puts the legs and neck to. A step
@@ -214,12 +225,11 @@ fn stance(pose: Far) -> Stance {
             drop: 0.25,
             neck: Neck::Out,
         },
-        // Dead: the body on the ground, the legs folded under it and out to
-        // the side as far as the shape's two posts go.
+        // Never read: a killed bird is its own shape (`lying`).
         Far::Down => Stance {
-            feet: [(-0.5, 0.2), (-0.7, 0.3)],
-            drop: 1.4,
-            neck: Neck::Slack,
+            feet: [stood, stood],
+            drop: 0.0,
+            neck: Neck::Down,
         },
     }
 }
@@ -233,6 +243,9 @@ fn shape(pose: Far) -> Mesh {
         |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
     let mut b = Build::default();
     let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    if pose == Far::Down {
+        return lying();
+    }
     let st = stance(pose);
     let d = st.drop;
     // Legs: two dark posts from the hip to where the foot is, thicker than
@@ -302,11 +315,6 @@ fn shape(pose: Far) -> Mesh {
             [(0.98, 3.42, 0.24), (1.15, 3.44, 0.21)],
             [(1.1, 3.43, 0.15), (1.75, 3.36, 0.03)],
         ),
-        Neck::Slack => (
-            &[(0.7, 0.55, 0.34), (1.4, 0.32, 0.27), (2.0, 0.24, 0.23)],
-            [(1.95, 0.24, 0.24), (2.15, 0.2, 0.21)],
-            [(2.1, 0.2, 0.15), (2.85, 0.1, 0.03)],
-        ),
         Neck::Out => (
             &[
                 (0.7, 2.0 - d, 0.34),
@@ -343,6 +351,70 @@ fn shape(pose: Far) -> Mesh {
     mesh
 }
 
+/// **A killed bird**, seen from a long way: on its side on the floor, the
+/// body a pale egg lying along it, the neck let go in front and curled, the
+/// legs stuck out stiff behind. Low and pale, so that it reads as something
+/// that was one of the herd and no longer is, and a long way from an animal
+/// standing.
+fn lying() -> Mesh {
+    use look::waders::part;
+    let rgb =
+        |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
+    let mut b = Build::default();
+    let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    let ring = |at: Vec3, radius: f32| Ring { at, radius };
+    b.tube(
+        &[
+            ring(v(-1.0, 0.35, 0.0), 0.05),
+            ring(v(-0.6, 0.42, 0.0), 0.38),
+            ring(v(0.0, 0.48, 0.0), 0.52),
+            ring(v(0.7, 0.45, 0.0), 0.44),
+            ring(v(1.0, 0.38, 0.0), 0.2),
+        ],
+        7,
+        rgb(part::BODY),
+    );
+    // The neck let go, curled along the floor, and the head and bill.
+    b.tube(
+        &[
+            ring(v(0.8, 0.4, 0.0), 0.3),
+            ring(v(1.5, 0.28, 0.35), 0.24),
+            ring(v(2.2, 0.2, 0.6), 0.2),
+        ],
+        6,
+        rgb(part::NECK1),
+    );
+    b.tube(
+        &[
+            ring(v(2.2, 0.2, 0.6), 0.22),
+            ring(v(2.45, 0.18, 0.68), 0.18),
+        ],
+        6,
+        rgb(part::HEAD),
+    );
+    b.tube(
+        &[
+            ring(v(2.45, 0.18, 0.68), 0.13),
+            ring(v(3.0, 0.12, 0.8), 0.03),
+        ],
+        5,
+        rgb(part::BILL),
+    );
+    // Two legs stuck out stiff behind it.
+    for z in [-0.15f32, 0.25] {
+        b.tube(
+            &[
+                ring(v(-0.8, 0.4, z), 0.17),
+                ring(v(-1.5, 0.6, z - 0.1), 0.15),
+                ring(v(-2.3, 0.75, z - 0.2), 0.13),
+            ],
+            5,
+            rgb(part::SHANK_L),
+        );
+    }
+    b.into_mesh()
+}
+
 pub fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -352,7 +424,7 @@ pub fn setup(
         return;
     }
     // Every pose is the same layout on the same material, so the pipeline
-    // `crate::warm` asks for with the first is the pipeline of all of them; a
+    // `crate::warm` asks for with the first is the pipeline of all eight; a
     // body changing its mesh asks for nothing new.
     let poses = Far::ALL.map(|pose| meshes.add(shape(pose)));
     let mesh = poses[0].clone();

@@ -11,7 +11,7 @@ use sim::beast::Rig;
 use sim::family::p;
 use sim::math::V3;
 use sim::species::lakestilts::Mood;
-use view::waders::{self, Cue};
+use view::waders::{self, Answer, Cue, Defence, Stage};
 
 thread_local! {
     static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
@@ -49,6 +49,7 @@ fn base(young: bool) -> Cue {
         down: 0.0,
         sentinel: false,
         slot: 0,
+        defence: Defence::NONE,
     }
 }
 
@@ -169,6 +170,107 @@ fn a_herd_posed_and_placed_never_touches_the_heap() {
     let after = ALLOCATIONS.with(Cell::get);
     assert!(sum.is_finite());
     assert_eq!(after - before, 0, "posing a herd went to the heap");
+}
+
+#[test]
+fn a_young_one_is_not_a_scaled_adult() {
+    // A bigger head for its height, a shorter leg and a shorter neck, a
+    // blunter bill: the proportions that say young from forty metres.
+    let (_, adult) = waders::of(false);
+    let (_, young) = waders::of(true);
+    let (ac, yc) = (crown(&base(false)), crown(&base(true)));
+    assert!(yc < ac * 0.55, "young {yc} against adult {ac}");
+    let share = |n: i32, c: f32| n as f32 / (c * 100.0);
+    assert!(share(young.head, yc) > share(adult.head, ac) * 1.25, "head");
+    assert!(
+        share(young.thigh + young.shank, yc) < share(adult.thigh + adult.shank, ac) * 0.95,
+        "leg"
+    );
+    // The neck against the body it grows from.
+    let long = |c: &sim::family::Cut| c.neck.iter().sum::<i32>() as f32 / c.body_len as f32;
+    assert!(long(young) < long(adult) * 0.98, "neck");
+    assert!(share(young.bill, yc) < share(adult.bill, ac) * 0.5, "bill");
+}
+
+#[test]
+fn a_killed_bird_lies_at_range_too() {
+    use waders::Far;
+    for young in [false, true] {
+        let c = Cue {
+            down: 1.0,
+            ..base(young)
+        };
+        assert_eq!(waders::far(&c), Far::Down);
+        // And not when it only has its head down.
+        let drinking = Cue {
+            head: 0.0,
+            ..base(young)
+        };
+        assert_eq!(waders::far(&drinking), Far::Drink);
+    }
+}
+
+fn winding(answer: Answer, t: f32) -> Cue {
+    Cue {
+        defence: Defence {
+            answer,
+            stage: Stage::Wind,
+            t,
+            closing: false,
+        },
+        ..base(false)
+    }
+}
+
+/// **A wind-up is a warning**: from the wind-up's first frame the pose differs
+/// from the calm one, the full pose is reached well before the startup ends
+/// and held to its last frame, and the blow and the recovery are not it.
+#[test]
+fn each_answers_wind_up_is_on_the_body_for_its_whole_startup() {
+    for answer in [Answer::Kick, Answer::Jab, Answer::Charge] {
+        let calm = waders::pose(&base(false));
+        let early = waders::pose(&winding(answer, 0.3));
+        let last = waders::pose(&winding(answer, 1.0));
+        assert_ne!(
+            calm, early,
+            "{answer:?}: nothing shows by a third of the startup"
+        );
+        assert_eq!(
+            early, last,
+            "{answer:?}: the pose is held to the last frame"
+        );
+        let (w, thrust) = Defence {
+            answer,
+            stage: Stage::Wind,
+            t: 1.0,
+            closing: false,
+        }
+        .weights();
+        assert!((w - 1.0).abs() < 1e-6 && thrust == 0.0);
+        let (w_after, _) = Defence {
+            answer,
+            stage: Stage::Recover,
+            t: 1.0,
+            closing: false,
+        }
+        .weights();
+        assert!(
+            w_after < 1e-6,
+            "{answer:?}: the recovery ends in the calm pose"
+        );
+    }
+}
+
+/// No wind-up draws a head above the box it is hit in.
+#[test]
+fn no_wind_up_lifts_the_head_past_the_box() {
+    for answer in [Answer::Kick, Answer::Jab, Answer::Charge] {
+        let up = crown(&winding(answer, 1.0));
+        assert!(
+            up <= 3.65,
+            "{answer:?}: head at {up:.2} m, the box is 3.6 m"
+        );
+    }
 }
 
 /// The highest point of anything in the body, head, bill, legs and wings
