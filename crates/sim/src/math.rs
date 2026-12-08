@@ -1331,6 +1331,35 @@ fn sat(v: i64) -> i32 {
 }
 
 #[cfg(test)]
+mod long_length_tests {
+    use super::V3;
+    use crate::Fx;
+
+    /// The valley is 1.5 km across: `flat_len` and `len` must not saturate at
+    /// 181 m (the square of it no longer fits 16.16).
+    #[test]
+    fn lengths_are_right_past_181_metres() {
+        for metres in [100i64, 181, 182, 400, 1_500, 3_000] {
+            let m = Fx::from_int(metres as i32);
+            let raw = metres << 16;
+            // The exact roots, in raw 16.16.
+            let want2 = super::isqrt_wide((2 * raw * raw) as u128) as i64;
+            let want3 = super::isqrt_wide((3 * raw * raw) as u128) as i64;
+            let flat = V3::new(m, Fx::ZERO, m).flat_len().raw() as i64;
+            let all = V3::new(m, m, m).len().raw() as i64;
+            assert!(
+                (flat - want2).abs() <= want2 / 65536 + 1,
+                "flat_len {metres}"
+            );
+            assert!((all - want3).abs() <= want3 / 65536 + 1, "len {metres}");
+        }
+        let along = V3::new(Fx::from_int(1_500), Fx::ZERO, Fx::ZERO);
+        assert_eq!(along.flat_len(), Fx::from_int(1_500));
+        assert_eq!(along.len(), Fx::from_int(1_500));
+    }
+}
+
+#[cfg(test)]
 mod isqrt_tests {
     use super::{isqrt, isqrt_by_steps};
 
