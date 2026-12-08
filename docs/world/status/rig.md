@@ -1,7 +1,7 @@
 # Rig lead -- status (2026-12-08)
-- Offered at b5b0bbf2 (on 5ab5cb62): play names creature events seen on screen (lunge, kill, herd bolting) as a wake and in every reply; the stalk said from the body. Gate green.
-- Walk 6 (playtests/2026-12-08_underfall_blind_6.md): no seen line was owed -- at f545-734 nobody had the shore on screen or in earshot (finding for Underfall); nobody killed the Brackenmaw, so "what next" is unanswered; two of three were stopped by the tool.
-- Next (rig, first): `new` wakes for every intent (fourth walk asking); approach/auto path down ledges like goto and say why they stall; the 680 m herd reading; `do attack` uses the class's reach and keeps the look on the target.
+- Offered at 01e24c0a (= line c3d510a9 + Underfall 7b141e2 + rig): goto hops onto steps up on the rock ledges (planner fault, fixed); seen/fall tests read the world, not the layout; approach/auto/attack keep to goto's drop limits (13 m / 120 hp), say why they stall, go to a lost target's last-seen place; a seen-before body no longer wakes every intent. Gate green.
+- Ground findings sent to the Underfall lead (straight walk off the spur: 25 m face, -651; a 16 m only-walk-down at (17.7,64.2); the route faces away from the kill at f600-614).
+- Next: walk 7 once the creature lead's witnessed take lands; the 680 m herd reading; `do attack` uses the class's reach and keeps the look on the target; the exam and ladder.
 
 ## Needs from other seats
 - Creature + Look leads: the Brackenmaw's stalk does not read on screen. Only skull/neck drop (skull 0.3 m vs 1.2 m); shoulders 1.3, plates 1.6, fan 2.1 m stay; it moves ~1.4 m in f17-f544 and holds still ~360 frames. At 95 m a few red pixels; at 15-38 m a low red sprawl, the same silhouette frozen or creeping (quick-eye pictures, not the game renderer; play obs now says what the body does).
