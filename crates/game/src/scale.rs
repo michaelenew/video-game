@@ -29,7 +29,6 @@ use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
 use look::lightwell::MIST_GAIN;
 
-use crate::forms::Kit;
 use crate::paint::{Materials, Paint};
 use crate::shapes::hash01;
 
@@ -308,18 +307,11 @@ pub fn update(sim: Res<crate::Sim>, mut birds: Query<(&Bird, &mut Transform)>) {
     }
 }
 
-/// How far over the ground a sign lies: enough that a quad at three hundred
-/// metres does not fight the land for the depth buffer, little enough that
-/// nothing slides under it.
-const LIFT: f32 = 0.14;
-
-/// **The herd's sign laid on the shore**: every entry of
-/// `sim::underfall::signs::SIGNS` as one flat quad at its place, its corners
-/// each on the land under them (so on a slope it lies down with the ground),
-/// turned `yaw`, `size` centimetres across. A print is a trapezoid, broad at
-/// the toes, so that it points the way it walked; a feather is a long thin
-/// leaf; a patch is square. One mesh, one entity, drawn when the lid over
-/// the Lip is. Underfall only: the table belongs to its map.
+/// **The herd's sign laid on the bank** (`sim::underfall::signs`, drawn by
+/// [`crate::forms::trail`]): the trodden path, prints, drifts of down, the
+/// patch and the drag, as one mesh on one entity, drawn when the lid over
+/// the Lip is. Underfall only: the table belongs to its map. Nothing is laid
+/// where water stands.
 fn signs(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -328,42 +320,9 @@ fn signs(
     centre: Vec3,
     palette: &Palette,
 ) {
-    use sim::underfall::signs::{Kind, SIGNS};
-    let land = sim::underfall::layout::land();
-    let metres = |m: f32| sim::Fx::from_raw((m * 65536.0) as i32);
-    let mut kit = Kit::new();
-    for sign in SIGNS.iter() {
-        let (x, z) = (sign.x as f32 / 100.0, sign.z as f32 / 100.0);
-        let size = sign.size as f32 / 100.0;
-        // 0 along +x, a quarter turn to +z.
-        let t = sign.yaw as f32 / 65536.0 * std::f32::consts::TAU;
-        let along = Vec3::new(t.cos(), 0.0, t.sin());
-        let across = Vec3::new(-t.sin(), 0.0, t.cos());
-        // (length, width at the back, width at the front), in sizes.
-        let (long, back, front) = match sign.kind {
-            Kind::Print => (1.1, 0.55, 1.0),
-            Kind::Feather => (1.0, 0.2, 0.2),
-            Kind::Patch => (1.0, 1.0, 1.0),
-        };
-        let corner = |f: f32, side: f32, wide: f32| {
-            let flat = Vec3::new(x, 0.0, z) + (along * f + across * side * wide) * size * 0.5;
-            let s = land.sample(metres(flat.x), metres(flat.z));
-            let ground = s.height.to_f32_for_render();
-            let surface = s
-                .water
-                .map_or(ground, |w| w.to_f32_for_render().max(ground));
-            Vec3::new(flat.x, surface + LIFT, flat.z) - centre
-        };
-        let quad = [
-            corner(-long, -1.0, back),
-            corner(-long, 1.0, back),
-            corner(long, 1.0, front),
-            corner(long, -1.0, front),
-        ];
-        kit.poly(&quad, Vec3::Y, palette.sign(sign.kind));
-    }
+    let mesh = crate::forms::trail::signs(crate::forms::trail::land(), centre, palette);
     commands.spawn((
-        Mesh3d(meshes.add(kit.build())),
+        Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(white.clone()),
         Transform::default(),
         bevy::pbr::NotShadowCaster,

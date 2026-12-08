@@ -868,6 +868,24 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **The old kill on the Underfall's plain** (`sim::underfall::layout::
+    // carcass`): a spine six metres long and six ribs standing off it, all
+    // Sand boxes, drawn as bleached bone built inside the boxes.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Sand
+        && matches!(solid.shape, sim::arena::Shape::Box)
+    {
+        let seed = crate::forms::seed_of(at, size);
+        match crate::forms::trail::bone_of(size) {
+            Some(crate::forms::trail::Bone::Rib) => {
+                return Some((crate::forms::trail::rib(size, seed, palette), None, at));
+            }
+            Some(crate::forms::trail::Bone::Spine) => {
+                return Some((crate::forms::trail::spine(size, seed, palette), None, at));
+            }
+            None => {}
+        }
+    }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
     if look.id == ArenaId::UNDERFALL
