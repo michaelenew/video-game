@@ -1,7 +1,8 @@
 # Rig lead -- status (2026-12-08)
-- Offered at 9a0b99a9: the creature slice (1a72214d) merged with the rig's goto fix (a goto cut short by a wake carries on with its rehearsed way; the Brackenmaw's wakes had stranded the Elementalist mid-jump).
-- Walk 4 (docs/world/playtests/2026-12-08_underfall_blind_4.md): the herd answers and the Brackenmaw is fought; first plain "Yes" to going on; nobody saw the take (testers stop at f1300-3900).
-- Next (rig): attack/auto walk off lethal drops; hit source "from nowhere"; look pitched down after attack; `do attack` uses the class's reach; score's "landed"; kill/lost-sight lines; crowd `new` wakes for every intent; offer `eye` at arrival; Q1 at pauses; the exam and ladder.
+- Bundle built at ae4d7d40: line f40e531e + creatures 48fc3a0c + engine 6abde8f2 + Underfall 97df386 + rig 4d831f2c (play/eye tests true of the hunted herd; far animals show hp/mood; one flat distance).
+- Walk 5 (playtests/2026-12-08_underfall_blind_5.md): nobody saw the kill -- it fell inside long intents and nothing wakes a player for creature-on-creature events (rig fault, first next); the Brackenmaw became the goal; 3 of 3 would go on.
+- Gate: fmt OK, clippy no new warnings, versus-check PASS, play/eye/hunt green; sim test brackenmaw.rs it_works_its_loop_and_keeps_to_the_shore_with_nobody_near FAILS on the stack ("frame 3519: in the water", tests/brackenmaw.rs:197) -- not rig code; sent to the coordinator.
+- Next (rig): wake on creature events in view + events seen during an intent; fall warning for attack/auto/approach; the "-1 from nowhere"; died vs left; approach to last-seen.
 
 ## Needs from other seats
 - Engine: is `aim::in_view` blind to land relief? From the Underfall Lip, looking level, the play tool lists the herd 330 m off as in view, but the real picture shows no basin (the Lip's edge hides it below 6.5 deg down).
