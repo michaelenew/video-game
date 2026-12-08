@@ -25,3 +25,9 @@
 ## Slice now (2026-12-08): the Meadow safe for real play
 One worker at a time (coordinator, 2026-12-08). Order: (1) one shared Meadow read for play/eye/renderer, open at frame 0, hp/mood bits on a record; (2) the hunter counts as an asker in `Meadow::confirm`; (3) `V3::flat_len` 181 m saturation and `aim::in_view` seeing through the Lip -- IN PROGRESS (worker, local branch `fix-distance`); (4) place change / disconnect / replay / groups carrying a Meadow.
 Parked, kept for later: pictures from the Lip are in `docs/world/pictures/` (ff2b0a8; not yet reviewed); item (4)'s half-written work is in the worktree branch `meadow-paths` (unpushed, unreviewed); browser late-join and the near-tier ceiling are not this wake.
+
+### Progress (2026-12-08, later)
+- Item 3 done and merged (fix-distance): `V3::flat_len`/`len` sum squares in 64 bits; correct to 3,000 m. 132 of 138 checksum runs identical; the 6 that moved are the valley-at-the-wall Siegeshell hunt, which measures past 181 m (expected). versus-check PASS.
+- The Lip sight: not a leak with today's ground (the line to every herd body stays >= 0.98 m above the land), pinned by `tests/sight_over_the_lip.rs`. But `aim::sight_clear` never asks the land at all -- being fixed with items 1 and 2.
+- The "650-690 m" herd was the far third herd (homes (-243,545), (160,700)), measured in f64 by play: not saturation, not a tier misread.
+- Now: one worker on items 1 (shared Meadow read, open at frame 0, hp/mood bits), 2 (hunter as asker), and the land check in sight.
