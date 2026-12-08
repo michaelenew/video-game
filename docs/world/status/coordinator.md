@@ -390,3 +390,16 @@ time.
 - Creature lead's next slice: the first take of a visit inside the first
   ~10 s at the Lip; the hunter fight per class brought into a band.
 - Seats (3): Look, engine, creatures. Rig and Underfall parked.
+
+## 2026-12-08 09:00
+
+- Merged: Look 0aa3fa6 — the far herd walks and bolts (eight poses, no
+  skinning), the Lip drawn as rock (`Form::Bluff`, collision unchanged), the
+  lit pool keeps its colour. +1.7 % first frame (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- For the Underfall seat when it opens: the herd sits behind the fighter's
+  own body in the true first frame; the Lip's edge is a ruled line at z=25
+  in the collision; shore cover as boulders, reeds, driftwood (Look's list);
+  ledges as natural rock; the spill's water.
+- Seats (3): Look (Brackenmaw and young bodies, defence moves, signs),
+  engine, creatures (first take in the first ~10 s; hunter per class).
