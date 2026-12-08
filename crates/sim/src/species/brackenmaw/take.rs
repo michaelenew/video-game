@@ -13,6 +13,13 @@
 //!   at [`Knob::TakeAlert`] (an alarm, not a bolt), and it waits for the herd
 //!   to settle: it never takes into an Alert herd. It rushes on the sentinel's
 //!   head-down with at least [`Knob::HeadLeft`] of it left.
+//! - **The witness** ([`Knob::WitnessRange`]): the rush waits until a fighter
+//!   has it, or the young, on their screen (`aim::in_view`, asked by the frame
+//!   hook every [`Knob::WitnessEvery`] frames), then goes within
+//!   [`Knob::WitnessWait`] of being at its stop and seen -- the sentinel's head
+//!   or not. Looking away takes the sighting back. Unseen for
+//!   [`Knob::WitnessCap`] it stops waiting and rushes as it always did, on the
+//!   sentinel's next head-down.
 //! - **Startled** (the herd bolts before the rush): the hunt is off. It holds,
 //!   facing the nearest fighter, head up, for [`Knob::BluffFrames`] (the bluff);
 //!   a fighter within its wary range wakes it to fight (the frame hook); if
@@ -77,9 +84,13 @@ const FROZEN: i32 = 1 << 11;
 const APPLIED: i32 = 1 << 12;
 const KILLED: i32 = 1 << 13;
 const BUMPED: i32 = 1 << 14;
-/// A fighter has had it on their screen (`Knob::WitnessRange`); the rush's
-/// own short clock (`timer`) counts from here.
+/// A fighter has it on their screen *now* (`Knob::WitnessRange`, as of the
+/// frame hook's last look): lost the moment they look away, and the rush's own
+/// short clock (`timer`) with it.
 const WITNESSED: i32 = 1 << 15;
+/// A test or a tool says the take is seen, whatever the frame hook finds
+/// (`super::note_witness`).
+const PRETEND: i32 = 1 << 18;
 const JABS: u32 = 16;
 /// `Monster::own[1]` bit 20: its next take is the first, begun already under
 /// way. Spent when that take starts (a jab's calm-health write also clears it,
@@ -210,7 +221,7 @@ pub fn posture(m: &Monster) -> Option<Fx> {
 
 /// Is it stalking, with nobody having seen it yet: the frame hook asks.
 pub fn waiting_for_witness(m: &Monster) -> bool {
-    phase(m) == STALK && !has(m, WITNESSED)
+    phase(m) == STALK
 }
 
 /// Where the young it stalks is.
@@ -220,11 +231,22 @@ pub fn young_at(m: &Monster, critters: &Critters) -> Option<V3> {
 
 /// A fighter has seen the take: the rush may come within
 /// [`Knob::WitnessWait`].
-pub fn witnessed_by(m: &mut Monster) {
-    if phase(m) == STALK {
-        set_flag(m, WITNESSED, true);
-        set_timer(m, 0);
+pub fn witnessed_by(m: &mut Monster, seen: bool) {
+    if phase(m) != STALK {
+        return;
     }
+    if !seen {
+        set_flag(m, WITNESSED, false);
+        set_timer(m, 0);
+    } else {
+        set_flag(m, WITNESSED, true);
+    }
+}
+
+/// Say it is seen, for a test or a tool: the frame hook's look does not
+/// take it back.
+pub fn pretend_witnessed(m: &mut Monster) {
+    set_flag(m, PRETEND, true);
 }
 
 /// Is it at its kill, head down in it?
@@ -361,10 +383,11 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
     // `Knob::WitnessWait` whatever the sentinel's head does; or, unseen, once
     // the stalk has gone on `Knob::WitnessCap`.
     let watched = c.players.iter().any(Option::is_some);
-    let unwatched = watched && !has(m, WITNESSED) && waited < knob(m, Knob::WitnessCap);
+    let seen = has(m, WITNESSED) || has(m, PRETEND);
+    let unwatched = watched && !seen && waited < knob(m, Knob::WitnessCap);
     let sentinel = lakestilts::sentinel(c.critters);
     let dist = flat(m.pos, tp);
-    let hurry = if has(m, WITNESSED) {
+    let hurry = if seen {
         // Counted from when it is at its stop with somebody having seen it:
         // it has crept the whole way, and now it goes.
         let since = timer(m) + (dist.raw() <= knob_fx(m, Knob::StalkStop).raw()) as i32;

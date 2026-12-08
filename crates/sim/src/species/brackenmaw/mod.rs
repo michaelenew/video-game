@@ -640,8 +640,9 @@ pub fn feeding_at(w: &World) -> Option<crate::math::V3> {
 /// **Does anybody see the take?** Every [`Knob::WitnessEvery`] frames, for a
 /// hunter that is stalking and not yet seen: a fighter on their feet, within
 /// [`Knob::WitnessRange`] of the hunter or the young, with either on their
-/// screen (`aim::in_view`, from the look they are sending). Latched on the
-/// hunter ([`take::witnessed_by`]); the rush reads it.
+/// screen (`aim::in_view`, from the look they are sending). Kept on the
+/// hunter ([`take::witnessed_by`], and taken back at the next look that finds
+/// nobody); the rush reads it.
 pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PLAYERS]) {
     let present = w.present();
     let waiting =
@@ -668,12 +669,14 @@ pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PL
         arena: &ground,
     };
     let mut seen = [false; crate::monster::MAX_MONSTERS];
+    let mut asked = [false; crate::monster::MAX_MONSTERS];
     for (slot, m) in w.monsters.iter().enumerate() {
         let Some(m) = m.as_ref().filter(|m| {
             m.species == SpeciesId::BRACKENMAW && m.alive() && take::waiting_for_witness(m)
         }) else {
             continue;
         };
+        asked[slot] = true;
         let Some(young) = take::young_at(m, &w.critters) else {
             continue;
         };
@@ -695,8 +698,8 @@ pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PL
         });
     }
     for (slot, m) in w.monsters.iter_mut().enumerate() {
-        if let Some(m) = m.as_mut().filter(|_| seen[slot]) {
-            take::witnessed_by(m);
+        if let Some(m) = m.as_mut().filter(|_| asked[slot]) {
+            take::witnessed_by(m, seen[slot]);
         }
     }
 }
@@ -742,7 +745,7 @@ pub fn call_off(m: &mut Monster, retry: i32) {
 /// **A fighter has it on their screen**, as the frame hook finds it: what a
 /// test that is not about the watching asks, to have a stalk go on to its rush.
 pub fn note_witness(m: &mut Monster) {
-    take::witnessed_by(m);
+    take::pretend_witnessed(m);
 }
 
 /// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in
