@@ -89,30 +89,32 @@ sim::cut_species!(
     "Lakestilt young",
     Cut {
         name: "Lakestilt young",
-        thigh: 31,
-        shank: 35,
+        // Young proportions, not an adult at half size: a short leg and a
+        // short neck under a big round head, a stub of a bill, a plump body.
+        thigh: 27,
+        shank: 31,
         ankle: 6,
-        girth: 3,
-        hip_span: 8,
+        girth: 4,
+        hip_span: 9,
         hip_drop: 5,
-        toe: 20,
+        toe: 19,
         toe_wide: 4,
         stand: 96,
-        body_len: 50,
-        body_deep: 36,
-        body_wide: 28,
-        tail: 10,
-        wing: 18,
-        neck: [30, 30, 28],
-        neck_girth: 8,
+        body_len: 52,
+        body_deep: 42,
+        body_wide: 34,
+        tail: 8,
+        wing: 16,
+        neck: [27, 27, 25],
+        neck_girth: 9,
         neck_pitch: [165, 75, -110],
-        head: 14,
-        head_deep: 10,
-        head_wide: 9,
+        head: 18,
+        head_deep: 13,
+        head_wide: 12,
         head_pitch: -150,
-        bill: 16,
-        bill_deep: 5,
-        bill_wide: 5,
+        bill: 11,
+        bill_deep: 6,
+        bill_wide: 6,
         bill_pitch: -40,
         cycle: 117,
         duty: 60,
@@ -496,10 +498,12 @@ pub enum Far {
     /// neck out level and the body low.
     RunL,
     RunR,
+    /// Killed: on its side on the floor, the neck let go.
+    Down,
 }
 
 /// How many poses there are.
-pub const FAR_POSES: usize = 8;
+pub const FAR_POSES: usize = 9;
 
 impl Far {
     /// Every pose, in the order the shapes are made.
@@ -512,6 +516,7 @@ impl Far {
         Far::PassR,
         Far::RunL,
         Far::RunR,
+        Far::Down,
     ];
 }
 
@@ -521,8 +526,11 @@ impl Far {
 /// ([`period`]) and with its phase (`slot` offsets it).
 pub fn far(cue: &Cue) -> Far {
     let bolting = cue.mood == Mood::Bolting && cue.speed > 3.0;
-    if cue.down > 0.0 || cue.speed < 0.2 {
-        return if cue.head < 0.5 && cue.down == 0.0 {
+    if cue.down > 0.0 {
+        return Far::Down;
+    }
+    if cue.speed < 0.2 {
+        return if cue.head < 0.5 {
             Far::Drink
         } else {
             Far::Stand

@@ -170,3 +170,41 @@ fn a_herd_posed_and_placed_never_touches_the_heap() {
     assert!(sum.is_finite());
     assert_eq!(after - before, 0, "posing a herd went to the heap");
 }
+
+#[test]
+fn a_young_one_is_not_a_scaled_adult() {
+    // A bigger head for its height, a shorter leg and a shorter neck, a
+    // blunter bill: the proportions that say young from forty metres.
+    let (_, adult) = waders::of(false);
+    let (_, young) = waders::of(true);
+    let (ac, yc) = (crown(&base(false)), crown(&base(true)));
+    assert!(yc < ac * 0.55, "young {yc} against adult {ac}");
+    let share = |n: i32, c: f32| n as f32 / (c * 100.0);
+    assert!(share(young.head, yc) > share(adult.head, ac) * 1.25, "head");
+    assert!(
+        share(young.thigh + young.shank, yc) < share(adult.thigh + adult.shank, ac) * 0.95,
+        "leg"
+    );
+    // The neck against the body it grows from.
+    let long = |c: &sim::family::Cut| c.neck.iter().sum::<i32>() as f32 / c.body_len as f32;
+    assert!(long(young) < long(adult) * 0.98, "neck");
+    assert!(share(young.bill, yc) < share(adult.bill, ac) * 0.5, "bill");
+}
+
+#[test]
+fn a_killed_bird_lies_at_range_too() {
+    use waders::Far;
+    for young in [false, true] {
+        let c = Cue {
+            down: 1.0,
+            ..base(young)
+        };
+        assert_eq!(waders::far(&c), Far::Down);
+        // And not when it only has its head down.
+        let drinking = Cue {
+            head: 0.0,
+            ..base(young)
+        };
+        assert_eq!(waders::far(&drinking), Far::Drink);
+    }
+}

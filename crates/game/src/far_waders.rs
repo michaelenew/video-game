@@ -225,6 +225,12 @@ fn stance(pose: Far) -> Stance {
             drop: 0.25,
             neck: Neck::Out,
         },
+        // Never read: a killed bird is its own shape (`lying`).
+        Far::Down => Stance {
+            feet: [stood, stood],
+            drop: 0.0,
+            neck: Neck::Down,
+        },
     }
 }
 
@@ -237,6 +243,9 @@ fn shape(pose: Far) -> Mesh {
         |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
     let mut b = Build::default();
     let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    if pose == Far::Down {
+        return lying();
+    }
     let st = stance(pose);
     let d = st.drop;
     // Legs: two dark posts from the hip to where the foot is, thicker than
@@ -340,6 +349,64 @@ fn shape(pose: Far) -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, b.colours);
     mesh.insert_indices(Indices::U32(b.indices));
     mesh
+}
+
+/// **A killed bird**, seen from a long way: on its side on the floor, the
+/// body a pale egg lying along it, the neck let go in front and curled, the
+/// legs stuck out stiff behind. Low and pale, so that it reads as something
+/// that was one of the herd and no longer is, and a long way from an animal
+/// standing.
+fn lying() -> Mesh {
+    use look::waders::part;
+    let rgb =
+        |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
+    let mut b = Build::default();
+    let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    let ring = |at: Vec3, radius: f32| Ring { at, radius };
+    b.tube(
+        &[
+            ring(v(-1.0, 0.35, 0.0), 0.05),
+            ring(v(-0.6, 0.42, 0.0), 0.38),
+            ring(v(0.0, 0.48, 0.0), 0.52),
+            ring(v(0.7, 0.45, 0.0), 0.44),
+            ring(v(1.0, 0.38, 0.0), 0.2),
+        ],
+        7,
+        rgb(part::BODY),
+    );
+    // The neck let go, curled along the floor, and the head and bill.
+    b.tube(
+        &[
+            ring(v(0.8, 0.4, 0.0), 0.3),
+            ring(v(1.5, 0.28, 0.35), 0.24),
+            ring(v(2.2, 0.2, 0.6), 0.2),
+        ],
+        6,
+        rgb(part::NECK1),
+    );
+    b.tube(
+        &[ring(v(2.2, 0.2, 0.6), 0.22), ring(v(2.45, 0.18, 0.68), 0.18)],
+        6,
+        rgb(part::HEAD),
+    );
+    b.tube(
+        &[ring(v(2.45, 0.18, 0.68), 0.13), ring(v(3.0, 0.12, 0.8), 0.03)],
+        5,
+        rgb(part::BILL),
+    );
+    // Two legs stuck out stiff behind it.
+    for z in [-0.15f32, 0.25] {
+        b.tube(
+            &[
+                ring(v(-0.8, 0.4, z), 0.17),
+                ring(v(-1.5, 0.6, z - 0.1), 0.15),
+                ring(v(-2.3, 0.75, z - 0.2), 0.13),
+            ],
+            5,
+            rgb(part::SHANK_L),
+        );
+    }
+    b.into_mesh()
 }
 
 pub fn setup(
