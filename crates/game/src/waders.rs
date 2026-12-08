@@ -196,6 +196,28 @@ fn anatomy(young: bool) -> grown::Anatomy {
         belly: 0.05,
         ..crate::species::Build::DEFAULT
     };
+    if young {
+        // Fluffier: a fuller, rounder body (down is a coat of air), a deeper
+        // breast, and the head a thick ball.
+        for i in [
+            look::waders::part::BODY,
+            sim::family::p::HEAD,
+            a.parts.len() - 1,
+            a.parts.len() - 2,
+        ] {
+            let sh = &mut a.parts[i].shape;
+            let mid = sh.max.add(sh.min).scale(Fx::ratio(1, 2));
+            let half = sh
+                .max
+                .sub(sh.min)
+                .scale(Fx::ratio(1, 2))
+                .scale(Fx::ratio(118, 100));
+            sh.min = mid.sub(half);
+            sh.max = mid.add(half);
+        }
+        a.build.belly = 0.2;
+        a.build.fat = 1.0;
+    }
     a.look.head = sim::family::p::HEAD;
     // The Ridgeback's volley of quills is a tail of its own; this is not it.
     a.look.spikes = None;
@@ -216,7 +238,13 @@ fn plumage(g: &grown::Grown, young: bool) -> Vec<[f32; 4]> {
                 if w <= 0.0 {
                     continue;
                 }
-                let rgb = look::waders::shaded(look::waders::part_rgb(i as usize, young), s[0]);
+                let mut rgb = look::waders::shaded(look::waders::part_rgb(i as usize, young), s[0]);
+                // Down is mottled: dark and pale tufts, where an adult's
+                // plumage is smooth.
+                if young {
+                    let k = 0.86 + 0.28 * s[3].clamp(0.0, 1.0);
+                    rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+                }
                 for k in 0..3 {
                     c[k] += rgb[k] * w;
                 }

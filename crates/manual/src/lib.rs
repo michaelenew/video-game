@@ -133,6 +133,10 @@ pub const SECTIONS: &[Section] = &[
                 "Draw every creature as the boxes the simulation collides against, as they were before the Ridgeback's body was grown over its skeleton: one smooth skinned body from its parts, a hide painted by rule (a darker back, a paler belly, bands, armour plates), and its weak points left glowing on it. Its boxes are what you hit and stand on either way; F1 draws them.",
             ),
             e(
+                "cargo run -p game --release -- --underfall --box-brackenmaw",
+                "Draw the Brackenmaw as the boxes the simulation collides against, as it was before its body was grown (docs/world/creatures/brackenmaw.md; crates/game/src/brackenmaw.rs): to compare, and to measure what the body costs. --box-creatures does it for every creature, the herd's waders too.",
+            ),
+            e(
                 "cargo run -p manual",
                 "This text, without building the game.",
             ),
@@ -1110,6 +1114,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_FALL=1",
                 "With SHOT_AT, leave player one in the air at that point and height, falling, rather than on whatever is under it -- a capture of a ledge being caught: SHOT_AT=20,6.55,10.4 SHOT_FALL=1 SHOT_FRAME=40 SHOT_YAW=-1.57 DEMO=0 with --arena range lands on the hang from the tower's north face. SHOT_FALL=2 does the same for player two (with SHOT_AT2), and SHOT_FALL=12 for both.",
+            ),
+            e(
+                "SHOT_BRACKEN=x,z[,degrees]",
+                "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
             ),
             e(
                 "SHOT_MOVE=<move>",

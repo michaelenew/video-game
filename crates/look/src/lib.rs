@@ -17,6 +17,7 @@
 //! they change by hand is a tweak. What the tweak turns out to be *generally*
 //! true about is moved into the derivation, so the next arena starts closer.
 
+pub mod brackenmaw;
 pub mod edge;
 pub mod eyeview;
 pub mod growth;
