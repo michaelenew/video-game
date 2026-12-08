@@ -40,3 +40,8 @@ Not done: hp/mood not yet in play's `obs` (rig-side, `Distant` carries them); ga
 
 ### Sent back once, fixed (2026-12-08)
 The line's Brackenmaw lives in monsters[0] at the Underfall, and "any live monster asks" kept the home herd as bodies forever. Now a Brackenmaw asks only while hunting: `brackenmaw::hunting` = awake on a fighter (`!at_its_loop`, the same per-monster piece `World::resident` uses) or in a take. `resident` itself is untouched; it ignores the take phase, so the two differ during a sleeping take -- the creature lead's call whether `resident` should check it too. Meadow test worlds clear the hunter (`world()`), with `world_hunted()` for the hunting tests, so no test depends on the home herd demoting inside the first take.
+
+### Next (2026-12-08 evening)
+The Meadow slice is on the line. Now, one worker at a time:
+1. The first frame is complete: the Underfall streams by render frame and the first shown frame is a white void (~170 frames to match the final). Build the spawn view before frame 1 is presented; same for a place change; a "wait for stream idle" for the shot rig. Worker running.
+2. Then: the Lip's step cost crept 17.3 -> ~20-21 us; suspect `Atlas::near` returning every box for a query touching >64 tiles. Profile, fix, numbers by alternating runs.
