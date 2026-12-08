@@ -1,7 +1,7 @@
 # Rig lead -- status (2026-12-08)
-- Carry-in: Underfall 455776d (the three-terrace stair) + rig e8c99181 (the fall test finds a hurting edge on other places by the terrain scan: a hard landing on `cliffs`, 12 m / -18; no undoable fall is reachable anywhere, so that half is dormant, not faked).
-- Measured: the true first frame of `--underfall` is NOT complete. Streaming is driven by RENDER frames (1 place + up to 48 boxes a frame, 3 ms cap), so "f60" (a sim frame) says nothing. On this box (lavapipe, 4 cores): black for ~20 s, at f60/22 s the basin is a white void (no lake, right cliff, shore); complete at ~43-45 s from launch. Quick eye has no streaming (complete at f60). Pictures: rig container scratchpad/first/.
-- Next: walk 7 when the creature lead's witness slice lands (held, as asked); the 680 m herd reading; `do attack` reach and look; the exam and ladder.
+- Offered at 391aa820+: the witness slice (06f5086e) merged on 706009e9; seen tests true of the witnessed take (named iff in view, frames read from the world; the unwatched ~90 s cap path is not named). Gate green.
+- Walk 7 (playtests/2026-12-08_underfall_blind_7.md): all three saw the take, none stopped to watch (next commands: attack x3); two took the Brackenmaw to 2091 and 1038 before it left view and was lost; nobody killed it or died. What they wanted: to know where it went.
+- Next (rig): a lost target leaves a thread (bearing, sound, "it fled"/"it fell"); `do attack` shorter and naming its move, `do <move>`; hit lines with damage; the look level after `look at`/attack; the score's landed count; the missing "goes down" line for the elementalist at f834.
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
