@@ -147,6 +147,17 @@ pub const CHROMA: (f32, f32) = (0.060, 0.225);
 /// [`Palette::height_tone`] (see [`Palette::down_the_height`]).
 pub const HEIGHT_FOOT: f32 = 0.38;
 
+/// What a face that only the ambient lights is multiplied by
+/// ([`Palette::bounce`]), in the green channel; and a top, which the fill
+/// light reaches as well.
+pub const BOUNCE_FACE: f32 = 20.0;
+pub const BOUNCE_TOP: f32 = 2.6;
+/// How much of the shade's cast the bounce takes out, 0 to 1.
+pub const BOUNCE_CAST: f32 = 0.85;
+/// And for a top, which the fill light has already tinted: less, or the
+/// weathered rock turns to sand.
+pub const BOUNCE_CAST_TOP: f32 = 0.45;
+
 impl Palette {
     /// The palette under a sky.
     ///
@@ -211,6 +222,37 @@ impl Palette {
         let ease = t * t * (3.0 - 2.0 * t);
         let k = 1.0 - self.height_tone * HEIGHT_FOOT * (1.0 - ease);
         rgb.map(|v| (v * k).clamp(0.0, 1.0))
+    }
+
+    /// **The light a rock in the shade is not given**, per channel, as a
+    /// multiplier for a vertex colour (linear): what `forms::ledge` and the
+    /// Lip's face are drawn through.
+    ///
+    /// The way down and the Lip's face stand under the Shelf, where the key
+    /// never reaches (the lid shades everything on the dry side of the rent),
+    /// and face the open basin, away from the fill light, which stands behind
+    /// the cliff: so all that lights them is the ambient term, 130 against the
+    /// sun's 11 000, in the shade's own blue. Measured (2026-12-08): a face
+    /// whose albedo was white drew as `(22, 39, 60)`, so every albedo the
+    /// palette has drew as near-black, and a top, which the fill reaches, was
+    /// seven times brighter. Albedo cannot repair that -- it stops at one --
+    /// so the rock is drawn through the light the shade lacks: the basin's
+    /// bounce, a sunlit lake and shore under a bright sky, which an ambient
+    /// of one flat colour has no way to say.
+    ///
+    /// `up` is how much the surface looks at the sky, 0 (a face, which only
+    /// the ambient reaches) to 1 (a top, which the fill also lights, and which
+    /// takes [`BOUNCE_TOP`] rather than [`BOUNCE_FACE`]). The shade's blue is
+    /// taken out [`BOUNCE_CAST`] of the way (towards a rock that is cool, not
+    /// a rock that is blue), by dividing by the ambient's own channels.
+    /// **This is light, not colour**: the colours the palette hands out stay
+    /// at or under one, and this multiplies what the lamps would have said.
+    pub fn bounce(&self, up: f32) -> [f32; 3] {
+        let amb = tint::linear(self.shade);
+        let lift = BOUNCE_FACE + (BOUNCE_TOP - BOUNCE_FACE) * up.clamp(0.0, 1.0);
+        let reference = amb[1].max(1e-3);
+        let cast = BOUNCE_CAST + (BOUNCE_CAST_TOP - BOUNCE_CAST) * up.clamp(0.0, 1.0);
+        amb.map(|a| lift * (reference / a.max(1e-3)).powf(cast))
     }
 
     /// **Any colour, brought into this arena's scheme.**
@@ -1060,6 +1102,22 @@ pub fn relief_shade(height: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The light a rock in the shade is lent: a face (which only the ambient
+    /// reaches) more than a top, never less than none, and the shade's blue
+    /// partly taken out.
+    #[test]
+    fn the_bounce_is_a_lift_that_warms() {
+        let p = of(ArenaId::UNDERFALL);
+        let (face, top) = (p.bounce(0.0), p.bounce(1.0));
+        for c in 0..3 {
+            assert!(face[c].is_finite() && face[c] >= 1.0, "{c}: {}", face[c]);
+            assert!(top[c].is_finite() && top[c] >= 1.0, "{c}: {}", top[c]);
+            assert!(face[c] > top[c], "{c}: face {} top {}", face[c], top[c]);
+        }
+        // The shade is blue, so red gets the most and blue the least.
+        assert!(face[0] > face[1] && face[1] > face[2], "{face:?}");
+    }
+
     use super::*;
 
     #[test]
