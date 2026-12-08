@@ -1224,7 +1224,7 @@ impl BoxKit<'_, '_, '_, '_> {
         // birds in the rent and the herd's signs on the shore, the things
         // of a size the eye knows (`crate::scale`).
         let form = crate::forms::form_of(look.id, s, hangs);
-        if form == crate::forms::Form::Lid(crate::forms::Piece::Strip) {
+        if form == crate::forms::Form::Lid {
             let centre = (v3(s.min) + v3(s.max)) * 0.5;
             crate::lightwell::spawn(
                 self.commands,

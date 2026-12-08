@@ -38,14 +38,22 @@ pub struct Scenario {
 
 /// The Underfall, two seats on the Lip, its three herds in the Meadow: the
 /// world as the game builds it, and the Meadow a driver opens for it.
+///
+/// **Both fighters are parked at the Lip's far back corners** (x +-130, z -60,
+/// 226 m from the first herd): the dense start put that herd 101 m from the
+/// spawn, inside the near line, so a world started at the spawn has it in the
+/// world at once. A test that wants the herd near moves a fighter to it.
 pub fn world() -> (World, Meadow) {
-    let w = World::arrive(
+    let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         sim::valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         2,
     );
+    for (i, side) in [(0usize, 130), (1, -130)] {
+        w.players[i].pos = V3::new(Fx::from_int(side), w.players[i].pos.y, Fx::from_int(-60));
+    }
     let m = Meadow::open(&w);
     (w, m)
 }
@@ -85,7 +93,7 @@ impl Scenario {
                 (rng.next() % 3) as usize
             };
             let (start, target) = match herd {
-                0 => ((rng.range(-8, 8), 186), (rng.range(-15, 15), 318)),
+                0 => ((rng.range(30, 45), 80), (rng.range(-15, 15), 100)),
                 h => {
                     let home = sim::meadow::herds_of(ArenaId::UNDERFALL)[h].home;
                     (

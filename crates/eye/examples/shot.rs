@@ -9,6 +9,7 @@
 //! Scenario (one of):
 //!   --hunt <species>     a hunt in the creature's own arena (default ridgeback)
 //!   --valley <place>     the valley, arriving at that place (`sim::World::arrive`)
+//!   --underfall          the Underfall, from the Lip (`--at x,z` stands elsewhere)
 //!   --arena <name>       with --hunt: fight somewhere else
 //! Fighter:
 //!   --class <name>       default champion
@@ -28,7 +29,7 @@
 use std::time::Instant;
 
 use sim::input::Input;
-use sim::{Class, World};
+use sim::{Class, Fx, World};
 
 fn arg(flag: &str) -> Option<String> {
     let mut args = std::env::args().skip(1);
@@ -65,7 +66,15 @@ fn main() {
         })
         .unwrap_or(Class::Champion);
 
-    let mut world = if let Some(place) = arg("--valley") {
+    let mut world = if has("--underfall") {
+        World::arrive(
+            [class],
+            sim::valley::Journey::default(),
+            sim::underfall::START,
+            None,
+            1,
+        )
+    } else if let Some(place) = arg("--valley") {
         let arena = sim::arena::named(&place).unwrap_or_else(|| {
             eprintln!("no arena is called {place} (try --list)");
             std::process::exit(2);
@@ -90,6 +99,19 @@ fn main() {
             None => World::hunt_of([class], sp.id),
         }
     };
+
+    if let Some(at) = arg("--at") {
+        let v: Vec<i32> = at
+            .split(',')
+            .filter_map(|n| n.trim().parse().ok())
+            .collect();
+        if let [x, z] = v[..] {
+            let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+            let ground = world.terrain();
+            let y = ground.ground_under(sim::V3::new(x, Fx::from_int(400), z));
+            world.players[0].pos = sim::V3::new(x, y, z);
+        }
+    }
 
     let look = match (arg("--yaw"), arg("--pitch")) {
         (None, None) => None,

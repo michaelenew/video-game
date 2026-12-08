@@ -406,3 +406,79 @@ fn long_times_odd_words_and_bad_numbers_are_refused() {
     }
     assert!(s.run("step 700s").contains("too long"));
 }
+
+/// The distance the tool reports is the distance between the bodies, however
+/// far: `V3::flat_len` saturates at 181 m, and the Underfall's herd is more
+/// than that off the Lip, so the herd once read 181 m whatever the fighter did.
+/// Whether the herd is in view from the spawn is the layout's business, so this
+/// walks toward it (by `do goto`, to where the world says it is) and, from the
+/// first frame it is listed, holds the report to the truth and to falling.
+#[test]
+fn the_underfall_herd_gets_nearer_once_it_is_seen() {
+    let mut s = Session::new();
+    let first = s.run("start underfall");
+    assert!(first.contains("started place underfall"), "{first}");
+
+    // An animal's flat distance from the fighter and where it is in the map's
+    // metres, by the id the listing names: bodies and the Meadow's records
+    // alike (`Session::animals`), which is where the herd lives past the tier line.
+    let at = |s: &Session, id: usize| -> (f32, (f32, f32)) {
+        let w = s.world();
+        let o = w.map_origin();
+        let me = w.players[0].pos;
+        let f = |x: sim::fixed::Fx| x.to_f32_for_render();
+        let (_, p) = s
+            .animals()
+            .into_iter()
+            .find(|(i, _)| *i == id)
+            .expect("a listed animal exists");
+        let d = f64::from(p.0 - (f(me.x) + f(o.x))).hypot(f64::from(p.1 - (f(me.z) + f(o.z))));
+        (d as f32, p)
+    };
+    let nearest = |s: &Session| -> usize {
+        s.animals()
+            .into_iter()
+            .map(|(i, _)| i)
+            .min_by(|&a, &b| at(s, a).0.total_cmp(&at(s, b).0))
+            .expect("the start has a herd")
+    };
+    let reported = |s: &mut Session| -> Option<(usize, f32)> {
+        let out = s.run("obs");
+        let line = out.lines().find(|l| l.starts_with("c"))?;
+        let mut cols = line.split_whitespace();
+        let id = cols.next()?.trim_start_matches('c').parse().ok()?;
+        let d = cols.nth(1).expect("distance column");
+        Some((id, d.trim_start_matches('d').parse().expect("a number")))
+    };
+
+    let mut first: Option<f32> = None;
+    let mut last: Option<(usize, f32)> = None;
+    let mut listed = 0;
+    let mut chase = nearest(&s);
+    for _ in 0..90 {
+        let said = s.run(&format!(
+            "do goto {} {} 4s",
+            at(&s, chase).1.0,
+            at(&s, chase).1.1
+        ));
+        assert!(!said.contains("woke: dead"), "{said}");
+        let Some((id, d)) = reported(&mut s) else {
+            // Behind a ledge again, as a fold in the way can put it.
+            continue;
+        };
+        let truth = at(&s, id).0;
+        assert!((d - truth).abs() < 0.5, "c{id}: reported {d}, true {truth}");
+        chase = id;
+        first.get_or_insert(d);
+        last = Some((id, d));
+        listed += 1;
+        if d < 40.0 {
+            break;
+        }
+    }
+    let (_, end) = last.expect("the herd was never listed on the way to it");
+    assert!(
+        listed >= 2 && end < 40.0,
+        "listed {listed} times, ended {end} m off"
+    );
+}
