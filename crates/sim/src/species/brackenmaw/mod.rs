@@ -184,6 +184,10 @@ crate::species_knobs! {
     BodyLies,     "take", "What it leaves lies for",         Frames, 0, 30000;
     MouthAhead,   "take", "The kill is held this far ahead of its chest", Fixed, 0, fx(5,1);
     FlatNeck,     "take", "Frozen or feeding, its head is carried this low (x creep)", Fixed, 0, fx(3,1);
+    WitnessRange, "take", "A fighter sees the take only with it or the young this near", Fixed, 0, fx(200,1);
+    WitnessWait,  "take", "Seen, it rushes within this, head down or not", Frames, 0, 3600;
+    WitnessCap,   "take", "Nobody sees it: it rushes anyway after this long a stalk", Frames, 0, 36000;
+    WitnessEvery, "take", "It looks for a watcher every", Frames, 1, 60;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -633,16 +637,112 @@ pub fn feeding_at(w: &World) -> Option<crate::math::V3> {
         .find_map(take::feeder)
 }
 
+/// **Does anybody see the take?** Every [`Knob::WitnessEvery`] frames, for a
+/// hunter that is stalking and not yet seen: a fighter on their feet, within
+/// [`Knob::WitnessRange`] of the hunter or the young, with either on their
+/// screen (`aim::in_view`, from the look they are sending). Latched on the
+/// hunter ([`take::witnessed_by`]); the rush reads it.
+pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PLAYERS]) {
+    let present = w.present();
+    let waiting =
+        w.monsters.iter().flatten().any(|m| {
+            m.species == SpeciesId::BRACKENMAW && m.alive() && take::waiting_for_witness(m)
+        });
+    if !waiting {
+        return;
+    }
+    let every = w.monsters.iter().flatten().find_map(|m| {
+        (m.species == SpeciesId::BRACKENMAW).then(|| knob(m, Knob::WitnessEvery).max(1))
+    });
+    if every.is_none_or(|e| w.frame % e as u32 != 0) {
+        return;
+    }
+    let field = crate::stones::gather(&w.players);
+    let ground = w.terrain();
+    let scene = crate::aim::Scene {
+        stones: &field,
+        players: &w.players,
+        effects: &w.effects,
+        quarry: &w.monsters,
+        critters: &w.critters,
+        arena: &ground,
+    };
+    let mut seen = [false; crate::monster::MAX_MONSTERS];
+    for (slot, m) in w.monsters.iter().enumerate() {
+        let Some(m) = m.as_ref().filter(|m| {
+            m.species == SpeciesId::BRACKENMAW && m.alive() && take::waiting_for_witness(m)
+        }) else {
+            continue;
+        };
+        let Some(young) = take::young_at(m, &w.critters) else {
+            continue;
+        };
+        let reach = knob_fx(m, Knob::WitnessRange);
+        let up = crate::math::V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+        let points = [m.pos.add(up), young.add(up)];
+        seen[slot] = w.players[..present].iter().enumerate().any(|(who, p)| {
+            p.health > 0
+                && points.iter().any(|at| {
+                    crate::math::wide_flat_dist(p.pos, *at).raw() <= reach.raw()
+                        && crate::aim::in_view(
+                            who,
+                            looks[who],
+                            *at,
+                            crate::tuning::SCREEN_HALF_VIEW,
+                            &scene,
+                        )
+                })
+        });
+    }
+    for (slot, m) in w.monsters.iter_mut().enumerate() {
+        if let Some(m) = m.as_mut().filter(|_| seen[slot]) {
+            take::witnessed_by(m);
+        }
+    }
+}
+
 /// **What a watcher would see it doing**, in the screen's words, while it
 /// takes: `None` on its loop or in a fight.
 pub fn looks(m: &Monster) -> Option<&'static str> {
     take::looks(m)
 }
 
+/// Where it is in the take, for whatever draws or tells it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TakePhase {
+    /// On its loop, or in a fight.
+    None,
+    Stalk,
+    Rush,
+    Strike,
+    Drag,
+    Feed,
+    Bluff,
+}
+
+/// **The phase of the take** the hunter is in.
+pub fn take_phase(m: &Monster) -> TakePhase {
+    match take::phase(m) {
+        take::STALK => TakePhase::Stalk,
+        take::RUSH => TakePhase::Rush,
+        take::STRIKE => TakePhase::Strike,
+        take::DRAG => TakePhase::Drag,
+        take::FEED => TakePhase::Feed,
+        take::BLUFF => TakePhase::Bluff,
+        _ => TakePhase::None,
+    }
+}
+
 /// **Its hunt is off**, from whatever it was: home to its loop, to try again
 /// after `retry` frames. What a test or a tool asks to have it calm.
 pub fn call_off(m: &mut Monster, retry: i32) {
     take::call_off(m, retry);
+}
+
+/// **A fighter has it on their screen**, as the frame hook finds it: what a
+/// test that is not about the watching asks, to have a stalk go on to its rush.
+pub fn note_witness(m: &mut Monster) {
+    take::witnessed_by(m);
 }
 
 /// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in

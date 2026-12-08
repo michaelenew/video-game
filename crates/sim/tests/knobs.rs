@@ -191,6 +191,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
     (
+        "const WITNESSED: i32 = 1 << 15",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
         "const CLUMSY: i32 = 1 << 10",
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),

@@ -43,7 +43,8 @@ fn bump() {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-fn underfall() -> World {
+/// The shore with nobody watching: the stalk waits for a witness.
+fn unwatched() -> World {
     let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
@@ -59,6 +60,17 @@ fn underfall() -> World {
     // `a_herd_that_goes_back_to_the_meadow_ends_the_hunt`).
     w.meadow = sim::meadow::Link::OFF;
     sim::underfall::stock_whole(&mut w);
+    w
+}
+
+/// The shore with the take already seen (the tests that are about the rest
+/// of it): in its stalk by the second frame, a fighter having had it on
+/// their screen.
+fn underfall() -> World {
+    let mut w = unwatched();
+    w.advance(idle());
+    w.advance(idle());
+    brackenmaw::note_witness(w.monsters[0].as_mut().expect("the hunter"));
     w
 }
 
@@ -113,49 +125,122 @@ fn the_first_take_is_under_way_from_the_start_and_kills_in_the_first_ten_seconds
     let mut w = underfall();
     assert_eq!(brackenmaw::SPECIES.own_raw(Knob::TakeFirst as usize), 0);
     assert!(brackenmaw::SPECIES.own_raw(Knob::FirstOut as usize) > 0);
-    // Already in the stalk by the second frame, on a chosen young.
-    w.advance(idle());
-    w.advance(idle());
+    // Already in the stalk by the second frame (`underfall` has stepped two),
+    // on a chosen young.
     assert_eq!(looks(&w), "stalking low");
     let at = until(&mut w, FIRST_KILL, |w| dead(w) == 1).expect("a kill");
     assert_eq!(lost(&w), 1);
     println!("underfall, whole herd: the kill at frame {}", at + 1);
 }
 
-/// The same from the world a player at the true spawn gets: the Meadow
-/// driving it, the herd promoted into the world on the first frames.
+/// The rest of the file asks its fighters to look at the take; these are the
+/// asks. The yaw that puts `at` dead ahead of a fighter standing at `from`.
+fn toward(from: V3, at: V3) -> Input {
+    let to = at.sub(from);
+    let yaw = sim::math::atan2_turns(to.z, to.x);
+    Input::aimed(0, (yaw.raw() as u32 & 0xFFFF) as u16)
+}
+
+/// The frame of the first rush with player 0 held at `stand` (or where the
+/// spawn put them) looking where `look` says, and the frame it was first
+/// seen. Gives up at `limit`.
+fn first_rush(w: &mut World, limit: u32, look: impl Fn(&World) -> Input) -> Option<u32> {
+    for f in 0..limit {
+        let l = look(w);
+        w.advance([l, Input::new(0)]);
+        if matches!(
+            brackenmaw::take_phase(&hunter(w)),
+            brackenmaw::TakePhase::Rush
+        ) {
+            return Some(f);
+        }
+    }
+    None
+}
+
+/// **The rush waits for a witness.** Nobody in view: it stalks, it
+/// creeps up and freezes at its stop, and it does not rush before the cap;
+/// at the cap it goes anyway.
 #[test]
-fn the_first_take_from_the_true_start_kills_before_frame_seven_hundred() {
-    let (mut w, _) = meadow_script::world_hunted();
-    // The true spawn, not the far ends the Meadow's own scripts start from.
-    let spawn = World::arrive(
-        [Class::Champion; 2],
-        sim::valley::Journey::default(),
-        ArenaId::UNDERFALL,
-        None,
-        2,
+fn nobody_in_view_it_waits_for_the_cap_and_then_goes() {
+    let cap = brackenmaw::SPECIES.own_raw(Knob::WitnessCap as usize) as u32;
+    let mut w = unwatched();
+    // The fighter stays at the Lip, 95 m off, looking at the sky.
+    let at = first_rush(&mut w, cap + 1500, |_| Input::aimed(0, 0)).expect("it goes after the cap");
+    println!("unseen: the rush at frame {at} (cap {cap})");
+    assert!(at + 1 >= cap, "rushed at {at}, before the cap {cap}");
+    // On the sentinel's next head-down, as any rush is.
+    assert!(at < cap + 1200, "rushed at {at}, long after the cap {cap}");
+}
+
+/// A fighter close enough but facing the other way does not witness it.
+#[test]
+fn a_fighter_looking_away_does_not_witness_it() {
+    let cap = brackenmaw::SPECIES.own_raw(Knob::WitnessCap as usize) as u32;
+    let mut w = unwatched();
+    let (hx, hz) = sim::underfall::HERD_HOME;
+    let _ = (hx, hz);
+    stand_off(&mut w);
+    let h = hunter(&w).pos;
+    let away = |w: &World| {
+        let p = w.players[0].pos;
+        toward(h, p) // the way the hunter is not
+    };
+    let at = first_rush(&mut w, cap + 1500, away).expect("it goes after the cap");
+    assert!(at + 1 >= cap, "rushed at {at}: seen from behind");
+}
+
+/// Put player 0 on the shore ~65 m from the hunter (inside the witness range,
+/// outside its wake range), on the ground.
+fn stand_off(w: &mut World) {
+    w.advance(idle());
+    let h = hunter(w).pos;
+    let spot = V3::new(
+        h.x.sub(Fx::from_int(2)),
+        Fx::ZERO,
+        h.z.sub(Fx::from_int(65)),
     );
-    for i in 0..2 {
-        w.players[i].pos = spawn.players[i].pos;
+    let y = w
+        .terrain()
+        .ground_under(V3::new(spot.x, Fx::from_int(200), spot.z));
+    w.players[0].pos = V3::new(spot.x, y, spot.z);
+    w.players[0].vel = V3::ZERO;
+}
+
+/// **A fighter who looks at the herd gets the rush within about two
+/// seconds of first seeing it**, long before the cap.
+#[test]
+fn a_fighter_who_looks_gets_the_rush_within_two_seconds() {
+    let mut w = unwatched();
+    stand_off(&mut w);
+    let wait = brackenmaw::SPECIES.own_raw(Knob::WitnessWait as usize) as u32;
+    // Let it settle at its stop with nobody looking (facing away).
+    let h = hunter(&w).pos;
+    for _ in 0..1200 {
+        let p = w.players[0].pos;
+        w.advance([toward(h, p), Input::new(0)]);
+        assert!(
+            !matches!(
+                brackenmaw::take_phase(&hunter(&w)),
+                brackenmaw::TakePhase::Rush
+            ),
+            "it rushed with nobody looking"
+        );
+        w.players[0].pos = V3::new(p.x, p.y, p.z);
     }
-    let mut m = sim::meadow::Meadow::open(&w);
-    let (mut stalk, mut rush, mut kill) = (None, None, None);
-    for f in 0..FIRST_KILL {
-        meadow_script::make(&mut w, &mut m, idle());
-        match looks(&w) {
-            "stalking low" if stalk.is_none() => stalk = Some(f),
-            "rushing" if rush.is_none() => rush = Some(f),
-            _ => {}
-        }
-        if dead(&w) == 1 && kill.is_none() {
-            kill = Some(f);
-            break;
-        }
+    // Now turn and look at it.
+    let at = first_rush(&mut w, 600, |w| toward(w.players[0].pos, hunter(w).pos))
+        .expect("it rushes once seen");
+    println!("seen: the rush {at} frames after the fighter turned (wait {wait})");
+    assert!(at <= wait + 20, "rushed {at} frames after being seen");
+    assert!(at < 150, "and inside about two seconds ({at})");
+    // And it is a take: the young is dead a few seconds on.
+    for _ in 0..400 {
+        let p = w.players[0].pos;
+        w.advance([toward(p, hunter(&w).pos), Input::new(0)]);
     }
-    println!("true start: stalk {stalk:?} rush {rush:?} kill {kill:?}");
-    assert!(stalk.is_some_and(|f| f < 60), "stalking from the start");
-    assert!(rush.is_some_and(|f| f <= 600), "rush by frame 600");
-    assert!(kill.is_some(), "a kill before frame {FIRST_KILL}");
+    println!("after the long wait: lost {} dead {}", lost(&w), dead(&w));
+    assert_eq!(lost(&w), 1, "the long wait spoiled the take");
 }
 
 #[test]
@@ -354,6 +439,30 @@ fn one_jab_hurts_the_young_and_it_lives_and_two_make_the_take_fail() {
 fn cost_through_the_stalk_and_the_feed() {
     let bytes = std::mem::size_of::<World>();
     assert!(bytes <= 26 * 1024, "World is {bytes} bytes");
+    // The wait for a witness, with the fighter looking straight at it (the
+    // look is asked every `WitnessEvery` frames, in view).
+    {
+        let mut best = std::time::Duration::MAX;
+        for _ in 0..5 {
+            let mut w = unwatched();
+            stand_off(&mut w);
+            let h = hunter(&w).pos;
+            for _ in 0..300 {
+                let p = w.players[0].pos;
+                w.advance([toward(p, h), Input::new(0)]);
+            }
+            let start = std::time::Instant::now();
+            for _ in 0..600 {
+                let p = w.players[0].pos;
+                w.advance([toward(p, h), Input::new(0)]);
+            }
+            best = best.min(start.elapsed());
+        }
+        println!(
+            "advance during the wait for a witness: {:.1} us",
+            best.as_secs_f64() * 1e6 / 600.0
+        );
+    }
     for (name, until_looks) in [("stalk", "stalking low"), ("feed", "feeding")] {
         let mut best = std::time::Duration::MAX;
         for _ in 0..5 {

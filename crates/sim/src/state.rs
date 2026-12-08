@@ -3723,6 +3723,10 @@ impl World {
         // The Underfall's hunter is stepped here, not by the herd's hook: the
         // herd may be out in the Meadow while the hunter works its loop.
         if crate::underfall::is(self.arena) {
+            // Where each fighter is looking, as the frame will have it.
+            let looks: [Input; MAX_PLAYERS] =
+                std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+            crate::species::brackenmaw::witness(self, &looks);
             crate::species::brackenmaw::frame(self);
         }
         if let Some(hook) = self.lore.owner.and_then(|s| s.get().fight.frame) {

@@ -77,6 +77,9 @@ const FROZEN: i32 = 1 << 11;
 const APPLIED: i32 = 1 << 12;
 const KILLED: i32 = 1 << 13;
 const BUMPED: i32 = 1 << 14;
+/// A fighter has had it on their screen (`Knob::WitnessRange`); the rush's
+/// own short clock (`timer`) counts from here.
+const WITNESSED: i32 = 1 << 15;
 const JABS: u32 = 16;
 /// `Monster::own[1]` bit 20: its next take is the first, begun already under
 /// way. Spent when that take starts (a jab's calm-health write also clears it,
@@ -202,6 +205,25 @@ pub fn posture(m: &Monster) -> Option<Fx> {
         FEED => Some(knob_fx(m, Knob::FlatNeck)),
         RUSH | BLUFF => Some(Fx::ZERO),
         _ => None,
+    }
+}
+
+/// Is it stalking, with nobody having seen it yet: the frame hook asks.
+pub fn waiting_for_witness(m: &Monster) -> bool {
+    phase(m) == STALK && !has(m, WITNESSED)
+}
+
+/// Where the young it stalks is.
+pub fn young_at(m: &Monster, critters: &Critters) -> Option<V3> {
+    critters.get(target(m)).filter(|c| c.alive()).map(|c| c.pos)
+}
+
+/// A fighter has seen the take: the rush may come within
+/// [`Knob::WitnessWait`].
+pub fn witnessed_by(m: &mut Monster) {
+    if phase(m) == STALK {
+        set_flag(m, WITNESSED, true);
+        set_timer(m, 0);
     }
 }
 
@@ -334,8 +356,25 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
         go(m, BLUFF);
         return true;
     }
+    // **It waits for a witness** while somebody is in the place: no rush
+    // until a fighter has had it on their screen, then within
+    // `Knob::WitnessWait` whatever the sentinel's head does; or, unseen, once
+    // the stalk has gone on `Knob::WitnessCap`.
+    let watched = c.players.iter().any(Option::is_some);
+    let unwatched = watched && !has(m, WITNESSED) && waited < knob(m, Knob::WitnessCap);
     let sentinel = lakestilts::sentinel(c.critters);
     let dist = flat(m.pos, tp);
+    let hurry = if has(m, WITNESSED) {
+        // Counted from when it is at its stop with somebody having seen it:
+        // it has crept the whole way, and now it goes.
+        let since = timer(m) + (dist.raw() <= knob_fx(m, Knob::StalkStop).raw()) as i32;
+        set_timer(m, since);
+        since > knob(m, Knob::WitnessWait)
+    } else {
+        // Unseen to the cap: the gate opens, and the rush is the ordinary
+        // one, on the sentinel's next head-down.
+        false
+    };
     let stop = knob_fx(m, Knob::StalkStop);
     // Its own approach brings every head up, once.
     if !has(m, ALERTED) {
@@ -350,7 +389,17 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
         }
     }
     let alert = lakestilts::mood(pack) == lakestilts::Mood::Alert;
+    if hurry {
+        // Seen long enough, or never: it goes, clumsily from afar.
+        set_flag(m, CLUMSY, dist.raw() > stop.raw());
+        go(m, RUSH);
+        return true;
+    }
     let Some(s) = sentinel else {
+        if unwatched {
+            set_flag(m, FROZEN, true);
+            return true;
+        }
         // No head to wait on: at once, and clumsy unless it was already close.
         set_flag(m, CLUMSY, dist.raw() > stop.raw());
         go(m, RUSH);
@@ -358,7 +407,11 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
     };
     let head = &c.critters[s];
     let down = lakestilts::head_is_down(head) && !alert;
-    if down && dist.raw() <= stop.raw() && head.timer as i32 >= knob(m, Knob::HeadLeft) {
+    if !unwatched
+        && down
+        && dist.raw() <= stop.raw()
+        && head.timer as i32 >= knob(m, Knob::HeadLeft)
+    {
         go(m, RUSH);
         return true;
     }
