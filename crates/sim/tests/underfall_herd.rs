@@ -356,7 +356,10 @@ fn a_death_on_the_underfall_stands_you_back_up_there() {
 #[test]
 fn the_herd_is_creatures_here_and_not_a_hunt() {
     let w = underfall();
-    assert!(w.pack.is_some() && w.monsters.iter().all(Option::is_none));
+    // The herd, and its hunter on its loop in slot 0: both the place's own.
+    assert!(w.pack.is_some());
+    assert!(w.monsters[0].is_some_and(|m| m.species == sim::species::SpeciesId::BRACKENMAW));
+    assert!(w.monsters[1..].iter().all(Option::is_none));
     assert!(w.creatures_here());
     assert!(w.resident());
     assert!(!w.hunting(), "a resident herd is not a hunt");
@@ -471,4 +474,29 @@ fn a_hunt_of_the_same_pack_elsewhere_is_still_a_hunt() {
     assert!(w.creatures_here());
     assert!(!w.resident());
     assert!(w.hunting());
+}
+
+/// **Beating the shore's hunter leaves its herd**: a woken Brackenmaw is a
+/// hunt, and killing it ends that hunt without taking the waders with it.
+#[test]
+fn beating_the_hunter_leaves_the_herd() {
+    let mut w = underfall();
+    let m = w.monsters[0].expect("the hunter is stocked");
+    // Stand beside it: it wakes, and the shore is a hunt.
+    let at = V3::new(m.pos.x.add(Fx::from_int(4)), m.pos.y, m.pos.z);
+    w.players[0].pos = at;
+    let mut woke = false;
+    for _ in 0..240 {
+        w.advance(idle());
+        woke |= w.hunting();
+    }
+    assert!(woke, "the hunter never woke with a fighter at 4 m");
+    if let Some(m) = w.monsters[0].as_mut() {
+        m.health = 0;
+    }
+    for _ in 0..600 {
+        w.advance(idle());
+    }
+    assert!(underfall::is(w.arena));
+    assert!(w.pack.is_some(), "the herd went with the hunter");
 }

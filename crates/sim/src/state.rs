@@ -2812,12 +2812,17 @@ impl World {
     }
 
     /// **A pack that lives here and is not a hunt**: the Underfall's herd of
-    /// waders. A pack, no monster, in a place that says its pack is its own.
+    /// waders, and its hunter while it is on its loop and nobody has woken it.
     /// Nothing is stored: it is read off the arena. The one place that says
     /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
     pub fn resident(&self) -> bool {
         self.pack.is_some()
-            && self.monsters.iter().all(Option::is_none)
+            && self.monsters.iter().flatten().all(|m| {
+                // The Brackenmaw working its loop is the place's too; woken,
+                // it is a hunt until it settles back onto it.
+                m.species == crate::species::SpeciesId::BRACKENMAW
+                    && crate::species::brackenmaw::at_its_loop(m)
+            })
             && self.place_keeps_a_herd()
     }
 
