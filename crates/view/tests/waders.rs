@@ -11,7 +11,7 @@ use sim::beast::Rig;
 use sim::family::p;
 use sim::math::V3;
 use sim::species::lakestilts::Mood;
-use view::waders::{self, Cue};
+use view::waders::{self, Answer, Cue, Defence, Stage};
 
 thread_local! {
     static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
@@ -49,6 +49,7 @@ fn base(young: bool) -> Cue {
         down: 0.0,
         sentinel: false,
         slot: 0,
+        defence: Defence::NONE,
     }
 }
 
@@ -206,5 +207,68 @@ fn a_killed_bird_lies_at_range_too() {
             ..base(young)
         };
         assert_eq!(waders::far(&drinking), Far::Drink);
+    }
+}
+
+fn winding(answer: Answer, t: f32) -> Cue {
+    Cue {
+        defence: Defence {
+            answer,
+            stage: Stage::Wind,
+            t,
+            closing: false,
+        },
+        ..base(false)
+    }
+}
+
+/// **A wind-up is a warning**: from the wind-up's first frame the pose differs
+/// from the calm one, the full pose is reached well before the startup ends
+/// and held to its last frame, and the blow and the recovery are not it.
+#[test]
+fn each_answers_wind_up_is_on_the_body_for_its_whole_startup() {
+    for answer in [Answer::Kick, Answer::Jab, Answer::Charge] {
+        let calm = waders::pose(&base(false));
+        let early = waders::pose(&winding(answer, 0.3));
+        let last = waders::pose(&winding(answer, 1.0));
+        assert_ne!(
+            calm, early,
+            "{answer:?}: nothing shows by a third of the startup"
+        );
+        assert_eq!(
+            early, last,
+            "{answer:?}: the pose is held to the last frame"
+        );
+        let (w, thrust) = Defence {
+            answer,
+            stage: Stage::Wind,
+            t: 1.0,
+            closing: false,
+        }
+        .weights();
+        assert!((w - 1.0).abs() < 1e-6 && thrust == 0.0);
+        let (w_after, _) = Defence {
+            answer,
+            stage: Stage::Recover,
+            t: 1.0,
+            closing: false,
+        }
+        .weights();
+        assert!(
+            w_after < 1e-6,
+            "{answer:?}: the recovery ends in the calm pose"
+        );
+    }
+}
+
+/// No wind-up draws a head above the box it is hit in.
+#[test]
+fn no_wind_up_lifts_the_head_past_the_box() {
+    for answer in [Answer::Kick, Answer::Jab, Answer::Charge] {
+        let up = crown(&winding(answer, 1.0));
+        assert!(
+            up <= 3.65,
+            "{answer:?}: head at {up:.2} m, the box is 3.6 m"
+        );
     }
 }
