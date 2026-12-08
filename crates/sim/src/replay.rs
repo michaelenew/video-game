@@ -347,6 +347,17 @@ pub trait Feed {
         before: &World,
         inputs: [Input; MAX_PLAYERS],
     ) -> ([Aggregate; MAX_STREAMS], usize);
+    /// What the Meadow has due at frame `before.frame + 1` (`crate::meadow`),
+    /// asked after [`Feed::due`]. Nothing, for a feed with no Meadow.
+    fn reports(
+        &mut self,
+        _before: &World,
+    ) -> ([crate::meadow::Report; crate::meadow::PER_DUE], usize) {
+        (
+            [crate::meadow::Report::default(); crate::meadow::PER_DUE],
+            0,
+        )
+    }
     /// The frame was made: `after` is the world it made.
     fn kept(&mut self, after: &World);
 }
@@ -535,7 +546,8 @@ impl Tape {
             }
             let before = w.clone();
             let (due, n) = feed.due(&before, *inputs);
-            w.advance_with(*inputs, &due[..n]);
+            let (reports, m) = feed.reports(&before);
+            w.advance_fed(*inputs, &due[..n], &reports[..m]);
             feed.kept(&w);
             watch(&before, *inputs, &w);
         }

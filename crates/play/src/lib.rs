@@ -561,8 +561,7 @@ impl Session {
         all[0] = input;
         all[1] = other;
         self.books.record(&self.w, all);
-        let (due, n) = self.books.due(self.w.frame + 1);
-        self.w.advance_with(inputs, &due[..n]);
+        self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
         self.aim = input.aim;
         self.pitch = input.pitch;
