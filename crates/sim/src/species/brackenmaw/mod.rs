@@ -1,0 +1,515 @@
+//! **The Brackenmaw** (id 16): a long, low, blue-black hunter with a withered
+//! left foreleg, the first full creature on the Underfall's lake shore
+//! (`docs/world/creatures/brackenmaw.md`).
+//!
+//! **The fight in one line**: it strikes only from its right, it turns fast
+//! to its right and slowly to its left, so the fight is getting to its left
+//! -- and the left is not a safe place (a Flank Snap and a Haunch Swing cover
+//! it).
+//!
+//! - **Its body** is a cut of the low-hunter family ([`crate::family::hound`]):
+//!   the bones, parts and legs are functions of [`CUT`]; nothing is baked, and
+//!   its gait and its moves' poses are solved ([`pose`]).
+//! - **The withered leg** is the left forefoot, a breakable foot that is
+//!   *already broken*: the shared turn rule (a broken leg on a side slows a
+//!   turn toward that side, `Monster::steer`) then makes it slow to the left
+//!   and fast to the right, and the lame layer carries the leg tucked. The
+//!   frame hook keeps it broken ([`frame`]).
+//! - **It strikes from its right**: every move's volume sits at a positive
+//!   `Hit, sideways` (its right) except the two that cover the left
+//!   ([`FLANK_SNAP`], [`HAUNCH_SWING`]); the appetite hook ([`appetite`]) keeps
+//!   the right-hand moves for a target on its right.
+//! - **One breakable part**: the neck plate. Broken, the Snap reaches
+//!   [`Knob::SnapCut`] less ([`radius`]) and the plate stops being a roof
+//!   over the neck.
+//! - **Its life** ([`frame`], `prowl_to`, `pace`): until woken it works a loop
+//!   along the lake's fern edge and back to its den, at a walk
+//!   ([`crate::underfall::DEN`], [`crate::underfall::LOOP`], offsets from the
+//!   herd's home). A fighter within [`Knob::WakeRange`], or a blow, wakes it;
+//!   with nobody near for [`Knob::CalmFrames`] it goes back to the loop. It is
+//!   left so a later step can aim it at a critter: its target is
+//!   `brain.seen`, which nothing here assumes is a fighter.
+//!
+//! Its state is `Monster::own`: word 0 awake, word 1 the loop's waypoint,
+//! word 2 a dwell or calm clock. No position is kept, so `World::shift` has
+//! nothing to move.
+//!
+//! Not built yet (the page's, a later step): the take of a Lakestilt, the
+//! stalk, the musk screen and its glands, the spore puff, the fed mood and its
+//! moves, Wounded and Defending.
+
+mod tuned;
+
+use crate::family::hound::{self, Cut, Vulns, b, p};
+use crate::fixed::Fx;
+use crate::monster::{Doing, Monster};
+use crate::oven::KnobDecl;
+use crate::species::{FightDecl, MoveDecl, Species, SpeciesId, Stock};
+use crate::state::World;
+
+/// Raw helper for the knob bounds below.
+const fn fx(num: i32, den: i32) -> i32 {
+    Fx::ratio(num, den).raw()
+}
+
+/// **The cut**: 5.5 m nose to tail knob (neck 1.4 m, tail 1.6 m), 1.5 m at the
+/// shoulder, plates 1.6 to 2.0 m and the fan to 2.4 m (the page's table).
+pub const CUT: Cut = Cut {
+    name: "Brackenmaw",
+    hips: 135,
+    back: [85, 85],
+    wide: 28,
+    fore: [60, 50, 25],
+    hind: [55, 45, 25],
+    neck: [55, 55, 50],
+    neck_girth: 9,
+    tail: [80, 80],
+    plates: [172, 157, 155],
+    plate_thick: 22,
+    fan: 42,
+    fan_span: 38,
+    swing: 110,
+    lift: 160,
+};
+
+pub static BONES: [crate::beast::Bone; b::COUNT] = hound::bones(&CUT);
+
+const VULNS: Vulns = Vulns {
+    skull: Knob::VulnSkull as u16,
+    throat: Knob::VulnThroat as u16,
+    neck: Knob::VulnNeck as u16,
+    plate: Knob::VulnPlate as u16,
+    fan: Knob::VulnFan as u16,
+    body: Knob::VulnBody as u16,
+    flank: Knob::VulnFlank as u16,
+    belly: Knob::VulnBelly as u16,
+    tail_root: Knob::VulnTailRoot as u16,
+    tail_knob: Knob::VulnTailKnob as u16,
+    leg: Knob::VulnLeg as u16,
+    wrist: Knob::VulnWrist as u16,
+};
+
+pub static PARTS: [crate::beast::Part; p::COUNT] = hound::parts(&CUT, &VULNS);
+
+/// The moves, by index. Each strikes from its right but the two that cover
+/// its left.
+pub const RAKE: u8 = 0;
+pub const RAKE_SECOND: u8 = 1;
+pub const SHOULDER_CHECK: u8 = 2;
+pub const SNAP: u8 = 3;
+pub const POUNCE: u8 = 4;
+pub const REAR_UP_STOMP: u8 = 5;
+pub const FLANK_SNAP: u8 = 6;
+pub const HAUNCH_SWING: u8 = 7;
+pub const MOVE_COUNT: usize = 8;
+
+/// The moves it throws from its right (a target on its left is the wrong
+/// side for them), and the ones that cover its left.
+const fn from_right(kind: u8) -> bool {
+    !matches!(kind, FLANK_SNAP | HAUNCH_SWING | REAR_UP_STOMP)
+}
+
+const fn covers_left(kind: u8) -> bool {
+    matches!(kind, FLANK_SNAP | HAUNCH_SWING)
+}
+
+/// Every move's clip is the one that is not there: nothing is baked, the pose
+/// is solved from the move's phase ([`pose`]).
+pub const MOVES: [MoveDecl; MOVE_COUNT] = [
+    MoveDecl::new("Rake", 0).then(RAKE_SECOND),
+    MoveDecl::new("Second rake", 0).never_chosen(),
+    MoveDecl::new("Shoulder check", 0),
+    MoveDecl::new("Snap", 0),
+    MoveDecl::new("Pounce", 0).lobbed(),
+    MoveDecl::new("Rear-up stomp", 0),
+    MoveDecl::new("Flank snap", 0),
+    MoveDecl::new("Haunch swing", 0),
+];
+
+/// The one clip every move names: a phased attack that was never baked, so it
+/// reads as the rest pose and the pose is solved from the move's phase
+/// ([`pose`]). It is here so a move's clip is a clip, as the table check asks.
+pub const CLIPS: [crate::beast::ClipDecl; 1] = [crate::beast::ClipDecl {
+    name: "Solved",
+    looping: false,
+    phased: true,
+}];
+
+crate::species_knobs! {
+    /// What is its own: its hide, and how it lives.
+    pub enum Knob;
+    VulnSkull,    "hide", "Skull (x damage)",        Fixed,   0, fx(3,1);
+    VulnThroat,   "hide", "Throat (x damage)",       Fixed,   0, fx(4,1);
+    VulnNeck,     "hide", "Neck (x damage)",         Fixed,   0, fx(3,1);
+    VulnPlate,    "hide", "Plates (x damage)",       Fixed,   0, fx(3,1);
+    VulnFan,      "hide", "Fan (x damage)",          Fixed,   0, fx(3,1);
+    VulnBody,     "hide", "Shoulders and barrel (x damage)", Fixed, 0, fx(3,1);
+    VulnFlank,    "hide", "Left flank (x damage)",   Fixed,   0, fx(4,1);
+    VulnBelly,    "hide", "Belly (x damage)",        Fixed,   0, fx(4,1);
+    VulnTailRoot, "hide", "Tail root (x damage)",    Fixed,   0, fx(4,1);
+    VulnTailKnob, "hide", "Tail knob (x damage)",    Fixed,   0, fx(3,1);
+    VulnLeg,      "hide", "Legs (x damage)",         Fixed,   0, fx(3,1);
+    VulnWrist,    "hide", "Right wrist (x damage)",  Fixed,   0, fx(3,1);
+    WakeRange,    "life", "A fighter this near wakes it",   Fixed,  0, fx(60,1);
+    CalmFrames,   "life", "Nobody near this long: back to its loop", Frames, 0, 7200;
+    LoopPace,     "life", "Its loop's pace (x walk)",       Fixed,  0, fx(1,1);
+    LoopArrive,   "life", "Arrived at a waypoint within",   Fixed,  fx(1,2), fx(10,1);
+    LoopDwell,    "life", "Rests at each waypoint for",     Frames, 0, 3600;
+    DenDwell,     "life", "Rests at its den for",           Frames, 0, 7200;
+    SnapCut,      "parts", "A broken neck plate shortens the Snap by", Fixed, 0, fx(3,1);
+    RightBias,    "mind", "A move from its right, target on its left (%)", Percent, 0, 100;
+    LeftBias,     "mind", "A move that covers its left, target on its right (%)", Percent, 0, 100;
+}
+
+const OWN: &[KnobDecl] = Knob::DECLS;
+
+/// One of its own knobs, live.
+pub fn knob(m: &Monster, k: Knob) -> i32 {
+    m.sp().own_raw(k as usize)
+}
+
+fn knob_fx(m: &Monster, k: Knob) -> Fx {
+    Fx::from_raw(knob(m, k))
+}
+
+// ---------------------------------------------------------------------------
+// Its state
+// ---------------------------------------------------------------------------
+
+/// `Monster::own[0]`: awake (fighting) rather than working its loop.
+const AWAKE: usize = 0;
+/// `Monster::own[1]`: the loop's waypoint it is walking to.
+const WAYPOINT: usize = 1;
+/// `Monster::own[2]`: frames rested at a waypoint, or frames of calm.
+const CLOCK: usize = 2;
+
+/// Is it on its loop, not fighting?
+pub fn at_its_loop(m: &Monster) -> bool {
+    m.own[AWAKE] == 0
+}
+
+/// Where its loop is in the world, as waypoint `i` of [`crate::underfall::LOOP`]
+/// beyond the den: index 0 is the den.
+fn waypoint(i: i32) -> crate::math::V3 {
+    let (hx, hz) = crate::underfall::HERD_HOME;
+    let (dx, dz) = if i <= 0 {
+        crate::underfall::DEN
+    } else {
+        crate::underfall::LOOP[(i as usize - 1).min(crate::underfall::LOOP.len() - 1)]
+    };
+    crate::math::V3::new(Fx::from_int(hx + dx), Fx::ZERO, Fx::from_int(hz + dz))
+}
+
+fn waypoints() -> i32 {
+    crate::underfall::LOOP.len() as i32 + 1
+}
+
+/// **What it does to the place every frame**: it keeps its left foreleg
+/// withered, wakes when somebody is near or it has been struck, works its loop
+/// until then, and goes back to the loop when nobody has been near for a
+/// while. Called by the lore's owner's frame (a hunt of its own) or by the
+/// Lakestilts' (the lake's shore): see [`crate::species::lakestilts::rules`].
+pub fn frame(w: &mut World) {
+    let present = w.present();
+    let on_shore = crate::underfall::is(w.arena);
+    // The fighters on their feet, as flat points.
+    let mut near_of = [None; crate::state::MAX_PLAYERS];
+    for (i, p) in w.players[..present].iter().enumerate() {
+        if p.health > 0 {
+            near_of[i] = Some(p.pos);
+        }
+    }
+    for m in w.monsters.iter_mut().flatten() {
+        if m.species != SpeciesId::BRACKENMAW || !m.alive() {
+            continue;
+        }
+        // The withered foreleg is a foot that never had any health.
+        if let Some(slot) = m.sp().break_slot(p::FOREFOOT_L) {
+            m.breaks[slot] = 0;
+        }
+        let wake = knob_fx(m, Knob::WakeRange);
+        let nearest = near_of
+            .iter()
+            .flatten()
+            .map(|at| crate::math::wide_flat_dist(*at, m.pos))
+            .min_by_key(|d| d.raw());
+        if at_its_loop(m) {
+            let struck = m.health < m.sp().health();
+            if struck || nearest.is_some_and(|d| d.raw() <= wake.raw()) {
+                m.own[AWAKE] = 1;
+                m.own[CLOCK] = 0;
+                m.brain.grace = m.sp().hunt_grace();
+                continue;
+            }
+            // Nobody is its target: its attention is where it stands.
+            m.brain.seen = m.pos;
+            m.brain.seen_vel = crate::math::V3::ZERO;
+            m.brain.grace = 0;
+            if !on_shore {
+                continue;
+            }
+            let at = waypoint(m.own[WAYPOINT]);
+            let arrive = knob_fx(m, Knob::LoopArrive);
+            if crate::math::wide_flat_dist(at, m.pos).raw() > arrive.raw() {
+                continue;
+            }
+            let rest = if m.own[WAYPOINT] == 0 {
+                knob(m, Knob::DenDwell)
+            } else {
+                knob(m, Knob::LoopDwell)
+            };
+            m.own[CLOCK] += 1;
+            if m.own[CLOCK] >= rest {
+                m.own[CLOCK] = 0;
+                m.own[WAYPOINT] = (m.own[WAYPOINT] + 1) % waypoints();
+            }
+        } else {
+            // Awake: nobody within twice the waking distance for a while, and
+            // it goes back to its loop -- to the nearest of its waypoints.
+            let far = wake.add(wake);
+            if nearest.is_none_or(|d| d.raw() > far.raw()) {
+                m.own[CLOCK] += 1;
+                if on_shore && m.own[CLOCK] >= knob(m, Knob::CalmFrames) {
+                    m.own[AWAKE] = 0;
+                    m.own[CLOCK] = 0;
+                    m.own[WAYPOINT] = nearest_waypoint(m.pos);
+                }
+            } else {
+                m.own[CLOCK] = 0;
+            }
+        }
+    }
+}
+
+fn nearest_waypoint(at: crate::math::V3) -> i32 {
+    (0..waypoints())
+        .min_by_key(|i| crate::math::wide_flat_dist(waypoint(*i), at).raw())
+        .unwrap_or(0)
+}
+
+/// **It sees nobody while it works its loop**: the fighters are not its
+/// business until it is woken (by [`frame`]).
+fn perceives(p: &crate::perception::Perceiver) -> bool {
+    !at_its_loop(p.monster)
+}
+
+/// **Where it walks when it is free**: along its loop, until it is woken.
+fn prowl_to(m: &Monster, mind: &crate::monster::Mind) -> Option<crate::math::V3> {
+    if !at_its_loop(m) || !crate::underfall::is(mind.ground.den.arena.id) {
+        return None;
+    }
+    Some(waypoint(m.own[WAYPOINT]))
+}
+
+/// **Its pace**: a walk on its loop, its own when awake.
+fn pace(m: &Monster) -> Fx {
+    if at_its_loop(m) {
+        knob_fx(m, Knob::LoopPace)
+    } else {
+        Fx::ONE
+    }
+}
+
+/// **Which side**: positive when what it is after is on its right, negative
+/// on its left, nought within a quarter of the way to either hand (about
+/// fifteen degrees) of dead ahead.
+fn side_of(m: &Monster) -> i32 {
+    let to = m.brain.seen.sub(m.pos);
+    let right = crate::math::V3::from_turns(m.yaw.add(crate::math::QUARTER_TURN));
+    let across = to.dot(right);
+    let dead = to
+        .flat_len()
+        .mul(crate::math::half(crate::math::half(Fx::ONE)));
+    if across.abs().raw() <= dead.raw() {
+        0
+    } else {
+        across.raw().signum()
+    }
+}
+
+/// **Its appetite**: none on its loop; a move from its right is for a target
+/// on its right, and the two that cover its left are for a target there.
+fn appetite(m: &Monster, kind: u8, score: i32, _: &crate::monster::Mind) -> i32 {
+    if at_its_loop(m) {
+        return 0;
+    }
+    let side = side_of(m);
+    if from_right(kind) && side < 0 {
+        score * knob(m, Knob::RightBias) / 100
+    } else if covers_left(kind) && side > 0 {
+        score * knob(m, Knob::LeftBias) / 100
+    } else {
+        score
+    }
+}
+
+/// **What a hit did to a breakable part**: the neck plate takes it and goes,
+/// with no stumble (a plate is not a leg); anything else is the shared
+/// ladder's.
+fn struck(m: &mut Monster, part: usize, dealt: i32) -> bool {
+    if part != p::PLATE_NECK {
+        return false;
+    }
+    if let Some(slot) = m.sp().break_slot(part) {
+        m.breaks[slot] = (m.breaks[slot] - dealt).max(0);
+    }
+    true
+}
+
+/// Is the neck plate gone?
+pub fn plate_broken(m: &Monster) -> bool {
+    m.broken(p::PLATE_NECK)
+}
+
+/// **The Snap's reach**: shorter by [`Knob::SnapCut`] with the neck plate
+/// broken, in the hit and in the telegraph.
+fn radius(m: &Monster, kind: u8, r: Fx) -> Fx {
+    if kind == SNAP && plate_broken(m) {
+        r.sub(knob_fx(m, Knob::SnapCut)).max(Fx::ZERO)
+    } else {
+        r
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The pose
+// ---------------------------------------------------------------------------
+
+/// A move's pose: for each move, the bones it winds and strikes, as
+/// `(bone, pitch at the end of the wind-up, pitch at the end of the strike)`
+/// in thousandths of a turn.
+const STRIKES: [&[(usize, i32, i32)]; MOVE_COUNT] = [
+    // Rake: the right paw lifts and cocks, then sweeps.
+    &[(b::SHOULDER_R, 220, -120), (b::FOREARM_R, 160, -60)],
+    &[(b::SHOULDER_R, 220, -120), (b::FOREARM_R, 160, -60)],
+    // Shoulder check: the shoulder leans in.
+    &[(b::CHEST, 0, 0), (b::SHOULDER_R, -60, 80)],
+    // Snap: the neck coils into an S and throws out.
+    &[
+        (b::NECK1, 180, -140),
+        (b::NECK2, -260, 60),
+        (b::HEAD, 160, -120),
+    ],
+    // Pounce: crouched, then the hind legs drive.
+    &[(b::THIGH_L, -160, 120), (b::THIGH_R, -160, 120)],
+    // Rear-up: the whole front comes up.
+    &[(b::ROOT, 150, 220), (b::NECK1, 120, 100)],
+    // Flank snap: the head curls back along the left.
+    &[(b::NECK1, 40, 0), (b::NECK2, 60, 30)],
+    // Haunch swing: the quarters swing round.
+    &[(b::THIGH_L, 40, -80), (b::THIGH_R, 40, -80)],
+];
+
+fn turns(milli: i32) -> Fx {
+    Fx::ratio(milli, 1000)
+}
+
+/// **What it looks like**: a walk when it moves, standing with its head low
+/// when it works its loop and a little higher when it does not, and each move
+/// wound up, struck and let go. `None` for what the shared poses (flinch,
+/// topple, dead) answer.
+fn pose(m: &Monster) -> Option<crate::beast::Pose> {
+    let sp = m.sp();
+    let breath = Fx::from_raw(m.beat as i32);
+    match m.doing {
+        Doing::Prowl => {
+            let low = if at_its_loop(m) {
+                Fx::ONE
+            } else {
+                crate::math::half(Fx::ONE)
+            };
+            if m.speed.abs().raw() <= 0 {
+                let mut stand = hound::stand(&CUT, low);
+                // A breath: the neck rises and falls a little.
+                stand.bone[b::NECK1].x = stand.bone[b::NECK1]
+                    .x
+                    .add(turns(12).mul(crate::fixed::sin_turns(breath)));
+                return Some(stand);
+            }
+            let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
+            walk.bone[b::NECK1].x = walk.bone[b::NECK1].x.add(turns(-60).mul(low));
+            walk.bone[b::NECK2].x = walk.bone[b::NECK2].x.add(turns(-90).mul(low));
+            Some(walk)
+        }
+        Doing::Startup { kind, left }
+        | Doing::Active { kind, left }
+        | Doing::Recovery { kind, left } => {
+            let a = sp.attack(kind);
+            let (which, span) = match m.doing {
+                Doing::Startup { .. } => (0, a.startup),
+                Doing::Active { .. } => (1, a.active),
+                _ => (2, a.recovery),
+            };
+            let done = if span == 0 {
+                Fx::ONE
+            } else {
+                Fx::from_int(span.saturating_sub(left) as i32).div(Fx::from_int(span as i32))
+            };
+            let mut pose = hound::stand(&CUT, Fx::ZERO);
+            for &(bone, wind, strike) in STRIKES[(kind as usize).min(MOVE_COUNT - 1)] {
+                let (wind, strike) = (turns(wind), turns(strike));
+                // Wound up through the startup, struck through the active,
+                // let go through the recovery.
+                let at = match which {
+                    0 => wind.mul(done),
+                    1 => wind.add(strike.sub(wind).mul(done)),
+                    _ => strike.mul(Fx::ONE.sub(done)),
+                };
+                pose.bone[bone].x = pose.bone[bone].x.add(at);
+            }
+            Some(pose)
+        }
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The table
+// ---------------------------------------------------------------------------
+
+pub static SPECIES: Species = Species {
+    id: SpeciesId::BRACKENMAW,
+    name: "Brackenmaw",
+    bones: &BONES,
+    mirror: &hound::MIRROR,
+    neck: &hound::NECK_CHAIN,
+    follows: &hound::FOLLOWS,
+    parts: &PARTS,
+    breakable: crate::beast::breakables(&PARTS),
+    legs: &hound::LEGS,
+    moves: &MOVES,
+    clips: &CLIPS,
+    stock: Stock {
+        idle: 0,
+        walk: 0,
+        gallop: 0,
+        flinch: 0,
+        stumble: 0,
+        topple: 0,
+        dead: 0,
+    },
+    span: &[(0, 0)],
+    rows: 0,
+    row: |_| &[],
+    own: OWN,
+    tuned: &tuned::KNOBS,
+    tuned_path: "crates/sim/src/species/brackenmaw/tuned.rs",
+    pack: None,
+    fight: &FIGHT,
+};
+
+/// A body against the solids, awake or on its loop, its own sight and its own
+/// appetite.
+pub static FIGHT: FightDecl = FightDecl {
+    row: true,
+    collides: true,
+    perceives,
+    frame: Some(frame),
+    prowl_to: Some(prowl_to),
+    pace: Some(pace),
+    appetite: Some(appetite),
+    struck: Some(struck),
+    radius: Some(radius),
+    clip: Some(pose),
+    ..FightDecl::PLAIN
+};
