@@ -325,7 +325,9 @@ fn step_mid(r: &mut Record, h: &HerdCm, frame: u32) {
 
 /// The frame an animal's record was last stepped at, as of `frame`.
 fn stamp(id: u16, frame: u32) -> u32 {
-    frame - (frame.wrapping_add(id as u32) & 3)
+    // Wrapping: in the first three frames the last step was "before frame 0",
+    // and `at` subtracts wrapping too, so the difference comes out right.
+    frame.wrapping_sub(frame.wrapping_add(id as u32) & 3)
 }
 
 /// **Where a middle animal is at `at`**, given its record as of `frame`: the
