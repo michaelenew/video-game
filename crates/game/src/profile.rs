@@ -181,6 +181,8 @@ fn census(
         mb(gpu),
         mb(kept_bytes)
     );
+    let (n, mean, max) = crate::stream::cost();
+    eprintln!("stream cost: {n} frames since the first view, mean {mean:.3} ms, max {max:.3} ms");
     let s = stream.census();
     eprintln!(
         "streamed: {} places, {} boxes and {} blocks of them in {} meshes, {} land tiles and {} blocks, {} giants drawn, their {} meshes {:.1} MB",
