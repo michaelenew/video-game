@@ -375,3 +375,18 @@ time.
   then young + Brackenmaw bodies), engine, rig. Underfall and creatures
   parked. Next for Underfall: the shore (bare, slab cover blocks the view
   of the body), ledges as natural rock, the spill's water.
+
+## 2026-12-08 08:20
+
+- Merged as one bundle (rig 3f685a34): the creature slice 1a72214d — the
+  take, the herd answering, the Brackenmaw as a fight — and the rig's goto
+  fix (a goto stopped by a wake resumes its path; the fault was the planner).
+  Full suite green on the merged line, versus-check PASS, TIMING OK.
+- Blind walk 4 (three testers): the answer changed on danger. Champion:
+  "the leader fight had some tension". Blood mage: 7000->65 on the
+  Brackenmaw, the first plain "Yes" in four walks. Dual mage: "hopeless"
+  (38 of 7000 a hit). Nobody saw the take: it starts at ~f4800 and testers
+  play 20-65 s.
+- Creature lead's next slice: the first take of a visit inside the first
+  ~10 s at the Lip; the hunter fight per class brought into a band.
+- Seats (3): Look, engine, creatures. Rig and Underfall parked.
