@@ -3,6 +3,8 @@
 //! is near, and the herd answers. Printed with
 //! `cargo test --release -p sim --test take -- --nocapture`.
 
+mod meadow_script;
+
 use sim::arena::ArenaId;
 use sim::critter::is;
 use sim::replay::Start;
@@ -95,22 +97,65 @@ fn until(w: &mut World, limit: u32, mut done: impl FnMut(&World) -> bool) -> Opt
     None
 }
 
+/// A window that holds the first take from the start (it is begun at frame
+/// 0, see [`FIRST_KILL`]); the tests that step to a phase search inside it.
 fn first_take() -> u32 {
-    SPECIES_FIRST + 6000
+    1500
 }
 
-const SPECIES_FIRST: u32 = 3600;
+/// **The first take is the first thing that happens**: blind players stay
+/// 20-65 s on the Underfall and leave the Lip by frame 900-1800, so the kill
+/// is in the first ten seconds.
+const FIRST_KILL: u32 = 700;
 
 #[test]
-fn the_take_happens_with_nobody_near_within_the_first_knobs_time() {
+fn the_first_take_is_under_way_from_the_start_and_kills_in_the_first_ten_seconds() {
     let mut w = underfall();
-    assert_eq!(
-        brackenmaw::SPECIES.own_raw(Knob::TakeFirst as usize),
-        SPECIES_FIRST as i32
-    );
-    let at = until(&mut w, first_take(), |w| dead(w) == 1).expect("a take");
-    assert!(at > SPECIES_FIRST, "not before its time ({at})");
+    assert_eq!(brackenmaw::SPECIES.own_raw(Knob::TakeFirst as usize), 0);
+    assert!(brackenmaw::SPECIES.own_raw(Knob::FirstOut as usize) > 0);
+    // Already in the stalk by the second frame, on a chosen young.
+    w.advance(idle());
+    w.advance(idle());
+    assert_eq!(looks(&w), "stalking low");
+    let at = until(&mut w, FIRST_KILL, |w| dead(w) == 1).expect("a kill");
     assert_eq!(lost(&w), 1);
+    println!("underfall, whole herd: the kill at frame {}", at + 1);
+}
+
+/// The same from the world a player at the true spawn gets: the Meadow
+/// driving it, the herd promoted into the world on the first frames.
+#[test]
+fn the_first_take_from_the_true_start_kills_before_frame_seven_hundred() {
+    let (mut w, _) = meadow_script::world();
+    // The true spawn, not the far ends the Meadow's own scripts start from.
+    let spawn = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    for i in 0..2 {
+        w.players[i].pos = spawn.players[i].pos;
+    }
+    let mut m = sim::meadow::Meadow::open(&w);
+    let (mut stalk, mut rush, mut kill) = (None, None, None);
+    for f in 0..FIRST_KILL {
+        meadow_script::make(&mut w, &mut m, idle());
+        match looks(&w) {
+            "stalking low" if stalk.is_none() => stalk = Some(f),
+            "rushing" if rush.is_none() => rush = Some(f),
+            _ => {}
+        }
+        if dead(&w) == 1 && kill.is_none() {
+            kill = Some(f);
+            break;
+        }
+    }
+    println!("true start: stalk {stalk:?} rush {rush:?} kill {kill:?}");
+    assert!(stalk.is_some_and(|f| f < 60), "stalking from the start");
+    assert!(rush.is_some_and(|f| f <= 600), "rush by frame 600");
+    assert!(kill.is_some(), "a kill before frame {FIRST_KILL}");
 }
 
 #[test]

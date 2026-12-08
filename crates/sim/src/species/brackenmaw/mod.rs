@@ -161,6 +161,7 @@ crate::species_knobs! {
     RightBias,    "mind", "A move from its right, target on its left (%)", Percent, 0, 100;
     LeftBias,     "mind", "A move that covers its left, target on its right (%)", Percent, 0, 100;
     TakeFirst,    "take", "The first take is possible after (from the place's start)", Frames, 0, 36000;
+    FirstOut,     "take", "The first stalk is already under way, this far from the herd's home (0: from the den)", Fixed, 0, fx(120,1);
     TakeGap,      "take", "After a take, the next is possible after", Frames, 0, 60000;
     TakeRetry,    "take", "After a hunt called off, it tries again after", Frames, 0, 60000;
     TakeAlert,    "take", "Its approach brings every head up within", Fixed, 0, fx(60,1);
