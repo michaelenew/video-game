@@ -27,11 +27,17 @@ use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
+use sim::critter::is;
 use sim::species::SpeciesId;
+use sim::species::lakestilts::YOUNG;
 
 /// Entities in the pool: a sighted pack's slots, for as many packs as are
 /// sighted at once.
 const POOL: usize = crate::sighted::PACKS * sim::critter::MAX_CRITTERS;
+/// And one more pack's worth, for the herd the world has (`sim.cur.critters`)
+/// once it is past [`crate::waders::HAND_OVER`]: the skinned bodies stop
+/// there and these take the animals on.
+const WORLD: usize = sim::critter::MAX_CRITTERS;
 
 /// Past this far from the camera nothing is drawn: the fog has it already
 /// (the Underfall's air reaches 2600 m), and a pale post a pixel across is
@@ -42,7 +48,7 @@ const FAR_LIMIT: f32 = 1500.0;
 /// (3.6): how thick a neck is drawn is more than the bird's own -- a pale
 /// post a quarter of a metre through is under a pixel at 400 m, and the whole
 /// sign of a herd from there is that it is a row of them.
-const CROWN: f32 = 3.6;
+const CROWN: f32 = look::waders::ADULT_HEIGHT;
 
 /// Is this the place the shape is for: the Underfall, with bodies on?
 pub fn draws(arena: sim::arena::ArenaId) -> bool {
@@ -132,7 +138,8 @@ impl Build {
 /// `+x` (a critter's yaw zero), its crown [`CROWN`] up.
 fn shape() -> Mesh {
     use look::waders::part;
-    let rgb = |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), 0.85);
+    let rgb =
+        |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
     let mut b = Build::default();
     let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
     // Legs: two dark posts, a little forward of the middle, thicker than a
@@ -142,15 +149,15 @@ fn shape() -> Mesh {
             &[
                 Ring {
                     at: v(0.05, 0.0, z),
-                    radius: 0.10,
+                    radius: 0.16,
                 },
                 Ring {
                     at: v(0.05, 1.5, z),
-                    radius: 0.12,
+                    radius: 0.19,
                 },
                 Ring {
                     at: v(0.0, 1.7, z),
-                    radius: 0.10,
+                    radius: 0.16,
                 },
             ],
             5,
@@ -190,15 +197,15 @@ fn shape() -> Mesh {
         &[
             Ring {
                 at: v(0.7, 2.0, 0.0),
-                radius: 0.22,
+                radius: 0.34,
             },
             Ring {
                 at: v(0.95, 2.8, 0.0),
-                radius: 0.17,
+                radius: 0.27,
             },
             Ring {
                 at: v(1.05, 3.45, 0.0),
-                radius: 0.15,
+                radius: 0.23,
             },
         ],
         6,
@@ -210,11 +217,11 @@ fn shape() -> Mesh {
         &[
             Ring {
                 at: v(0.98, 3.42, 0.0),
-                radius: 0.16,
+                radius: 0.24,
             },
             Ring {
                 at: v(1.15, 3.44, 0.0),
-                radius: 0.14,
+                radius: 0.21,
             },
         ],
         6,
@@ -224,7 +231,7 @@ fn shape() -> Mesh {
         &[
             Ring {
                 at: v(1.1, 3.43, 0.0),
-                radius: 0.11,
+                radius: 0.15,
             },
             Ring {
                 at: v(1.75, 3.36, 0.0),
@@ -260,10 +267,13 @@ pub fn setup(
         base_color: Color::WHITE,
         perceptual_roughness: 0.9,
         reflectance: 0.1,
-        emissive: LinearRgba::rgb(0.17, 0.18, 0.20),
+        emissive: {
+            let [r, g, b] = look::waders::EMISSIVE;
+            LinearRgba::rgb(r, g, b)
+        },
         ..default()
     });
-    let all = (0..POOL)
+    let all = (0..POOL + WORLD)
         .map(|_| {
             commands
                 .spawn((
@@ -284,6 +294,7 @@ pub fn place(
     sim: Res<crate::Sim>,
     sighted: Res<crate::sighted::Sighted>,
     far: Option<Res<FarWaders>>,
+    waders: Option<Res<crate::waders::Waders>>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut bodies: Query<(&mut Transform, &mut Visibility)>,
 ) {
@@ -293,47 +304,74 @@ pub fn place(
         .map(|c| c.translation())
         .unwrap_or(Vec3::ZERO);
     let on = draws(sim.cur.arena);
+    // The world's herd, past the skinned bodies' reach, slot by slot.
+    let mut handed = [None; WORLD];
+    if let Some(w) = waders.as_deref().filter(|_| on) {
+        for f in w.far() {
+            handed[f.slot] = Some(f);
+        }
+    }
     for (k, entity) in far.all.iter().enumerate() {
-        let (pack, slot) = (
-            k / sim::critter::MAX_CRITTERS,
-            k % sim::critter::MAX_CRITTERS,
-        );
         let Ok((mut t, mut v)) = bodies.get_mut(*entity) else {
             continue;
         };
-        let critter = match &sighted.packs[pack] {
-            Some(p) if on && p.species == SpeciesId::LAKESTILTS => Some(&p[slot]),
-            _ => None,
+        // Where this entity's animal is, how it faces, how it is built.
+        let placed = if k < POOL {
+            let (pack, slot) = (
+                k / sim::critter::MAX_CRITTERS,
+                k % sim::critter::MAX_CRITTERS,
+            );
+            let critter = match &sighted.packs[pack] {
+                Some(p) if on && p.species == SpeciesId::LAKESTILTS => Some(&p[slot]),
+                _ => None,
+            };
+            // Present, and not dead and done with (the box creatures' own
+            // test, `critters.rs`): a corpse that has finished its fall is
+            // gone.
+            critter
+                .filter(|c| c.present() && !(c.state == is::DEAD && c.timer == 0))
+                .map(|c| {
+                    let at = Vec3::new(
+                        c.pos.x.to_f32_for_render(),
+                        c.pos.y.to_f32_for_render(),
+                        c.pos.z.to_f32_for_render(),
+                    );
+                    (
+                        at,
+                        c.yaw as f32 / 65536.0 * std::f32::consts::TAU,
+                        c.kind == YOUNG,
+                        slot,
+                    )
+                })
+        } else {
+            handed[k - POOL].map(|f| (f.at, f.yaw, f.young, f.slot))
         };
-        let Some(c) = critter.filter(|c| c.present()) else {
+        let Some((at, yaw, young, slot)) = placed else {
             if *v != Visibility::Hidden {
                 *v = Visibility::Hidden;
             }
             continue;
         };
-        let at = Vec3::new(
-            c.pos.x.to_f32_for_render(),
-            c.pos.y.to_f32_for_render(),
-            c.pos.z.to_f32_for_render(),
-        );
         if at.distance(eye) > FAR_LIMIT {
             if *v != Visibility::Hidden {
                 *v = Visibility::Hidden;
             }
             continue;
         }
-        let yaw = c.yaw as f32 / 65536.0 * std::f32::consts::TAU;
         // A young one is half an adult's height; no two adults are the same.
-        let height = if c.kind == sim::species::lakestilts::YOUNG {
-            1.8
+        let height = if young {
+            look::waders::YOUNG_HEIGHT
         } else {
-            3.6 - 0.1 * ((slot * 37) % 7) as f32 / 6.0
+            look::waders::ADULT_HEIGHT - look::waders::ADULT_SPREAD * ((slot * 37) % 7) as f32 / 6.0
         };
         let s = height / CROWN;
+        // Wider than true the further off it is, so a post is not all ink
+        // (`look::waders::far_width`); the height stays the animal's own.
+        let w = s * look::waders::far_width(at.distance(eye));
         *t = Transform {
             translation: at,
             rotation: Quat::from_rotation_y(-yaw),
-            scale: Vec3::splat(s),
+            scale: Vec3::new(w, s, w),
         };
         if *v != Visibility::Inherited {
             *v = Visibility::Inherited;

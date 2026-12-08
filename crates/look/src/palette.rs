@@ -78,6 +78,13 @@ pub struct Palette {
     /// How far a surface is turned toward the light's hue, 0 to 1. Zero is ten
     /// materials that have never met; one is a monochrome.
     pub unify: f32,
+    /// **How much a tall thing seen from a long way is shaded down its
+    /// height** (0 none, 1 the full gradient): the Underfall's falls and
+    /// stems, which stand in a basin whose floor is in shade and whose upper
+    /// air is lit. Zero for every arena but a sky that fogs near
+    /// ([`Sky::fog_from`]), so no other arena's falls change. See
+    /// [`Palette::down_the_height`].
+    pub height_tone: f32,
 }
 
 /// How far toward the light, when nothing says otherwise.
@@ -136,6 +143,10 @@ pub const BAND: (f32, f32) = (0.30, 0.90);
 /// accent.
 pub const CHROMA: (f32, f32) = (0.060, 0.225);
 
+/// How much darker the foot of a tall thing is than its top, at full
+/// [`Palette::height_tone`] (see [`Palette::down_the_height`]).
+pub const HEIGHT_FOOT: f32 = 0.38;
+
 impl Palette {
     /// The palette under a sky.
     ///
@@ -185,7 +196,21 @@ impl Palette {
                 Lch::new(0.66, z.c.clamp(0.075, 0.115), z.h).rgb()
             },
             unify: UNIFY,
+            height_tone: if sky.fog_from > 0.0 { 1.0 } else { 0.0 },
         }
+    }
+
+    /// **A tall thing's colour at a height**: `f` runs 0 at its foot to 1 at
+    /// its top. The top keeps the colour it was given, the foot is
+    /// [`HEIGHT_FOOT`] of it darker (scaled by [`Palette::height_tone`]), and
+    /// between the two it eases, so a fall or a stem is one light-to-dark
+    /// gradient rather than a flat tone a row -- the depth cue a kilometre of
+    /// air otherwise has nothing to hang on. Never above the colour given.
+    pub fn down_the_height(&self, rgb: [f32; 3], f: f32) -> [f32; 3] {
+        let t = f.clamp(0.0, 1.0);
+        let ease = t * t * (3.0 - 2.0 * t);
+        let k = 1.0 - self.height_tone * HEIGHT_FOOT * (1.0 - ease);
+        rgb.map(|v| (v * k).clamp(0.0, 1.0))
     }
 
     /// **Any colour, brought into this arena's scheme.**
@@ -934,6 +959,22 @@ pub fn relief_shade(height: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fall_is_shaded_down_its_height_in_the_underfall_and_nowhere_else() {
+        let c = [0.8, 0.85, 0.9];
+        for arena in sim::arena::all() {
+            let p = of(arena.id);
+            let (foot, top) = (p.down_the_height(c, 0.0), p.down_the_height(c, 1.0));
+            assert_eq!(top, c, "{}", arena.name);
+            if arena.id == ArenaId::UNDERFALL {
+                assert!(foot[0] < top[0] * 0.7, "the foot is darker");
+                assert!(foot.iter().all(|v| (0.0..=1.0).contains(v)));
+            } else {
+                assert_eq!(foot, c, "{}: a flat fall", arena.name);
+            }
+        }
+    }
 
     const EVERY: [Material; 10] = [
         Material::Ground,

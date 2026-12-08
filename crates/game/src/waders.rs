@@ -51,6 +51,14 @@ const LOD_AT: [f32; LODS - 1] = [14.0, 60.0];
 const SHADOW_AT: f32 = 40.0;
 /// The share of a line's distance a body must come back inside it by.
 const HOLD: f32 = 0.12;
+/// **On the Underfall, past this far a body is the far shape's**
+/// (`crate::far_waders`), not a skinned one: at a hundred metres a leg is a
+/// pixel or two, and a skeleton-posed grid the ink line has eaten reads as
+/// a stick with a blue outline. The far shape is built for that distance
+/// (its limbs are drawn wider, `look::waders::far_width`), and one
+/// instanced batch for the whole herd costs less than the skin does.
+/// Coming back it keeps the far shape until [`HOLD`] inside the line.
+pub const HAND_OVER: f32 = 70.0;
 
 /// A body's culling box, in its own frame (its feet at the origin): every
 /// pose a body takes -- a neck thrown forward, a wing out, the sentinel's
@@ -86,11 +94,31 @@ struct Slot {
     bodies: [[Body; LODS]; 2],
     /// Which grid this slot is drawn from now.
     lod: usize,
+    /// Where this slot's animal is, when it is past [`HAND_OVER`] and the
+    /// far shape draws it (`crate::far_waders`): its place, its bearing,
+    /// whether it is young, and which slot it is.
+    pub far: Option<Far>,
+}
+
+/// One animal handed to the far shape this frame.
+#[derive(Clone, Copy)]
+pub struct Far {
+    pub at: Vec3,
+    pub yaw: f32,
+    pub young: bool,
+    pub slot: usize,
 }
 
 #[derive(Resource)]
 pub struct Waders {
     slots: Vec<Slot>,
+}
+
+impl Waders {
+    /// The animals the far shape is drawing this frame.
+    pub fn far(&self) -> impl Iterator<Item = Far> + '_ {
+        self.slots.iter().filter_map(|s| s.far)
+    }
 }
 
 /// The anatomy of a kind: the family's species table, boxes made into flesh.
@@ -236,7 +264,10 @@ pub fn setup(
         // sees is in shade. A pale post against the water is the whole sign
         // of the heads (the page), so the plumage keeps a little light of its
         // own, as the creatures' own glow does (`Paint::glow`).
-        emissive: LinearRgba::rgb(0.17, 0.18, 0.20),
+        emissive: {
+            let [r, g, b] = look::waders::EMISSIVE;
+            LinearRgba::rgb(r, g, b)
+        },
         ..default()
     }));
     let bones = view::waders::of(false).0.bones.len();
@@ -271,6 +302,7 @@ pub fn setup(
             joints,
             bodies,
             lod: 0,
+            far: None,
         });
     }
     commands.insert_resource(Waders { slots });
@@ -342,7 +374,8 @@ pub fn place(
         }
     };
     let (Some(pack), true) = (sim.cur.pack, draws(sim.cur.critters.species)) else {
-        for slot in &waders.slots {
+        for slot in &mut waders.slots {
+            slot.far = None;
             for e in slot.bodies.iter().flatten() {
                 show(&mut seen, e.entity, false);
             }
@@ -355,6 +388,7 @@ pub fn place(
         .unwrap_or(Vec3::splat(f32::MAX));
     let alpha = sim.clock.alpha();
     let sp = sim.cur.critters.sp();
+    let far_shape = crate::far_waders::draws(sim.cur.arena);
     let mood = sim::species::lakestilts::mood(&pack);
     for (i, slot) in waders.slots.iter_mut().enumerate() {
         let c = &sim.cur.critters[i];
@@ -365,10 +399,19 @@ pub fn place(
             (Vec3::ZERO, 0.0)
         };
         let d = eye.distance(at);
+        let kind = usize::from(c.kind == sim::species::lakestilts::YOUNG);
+        // Past the hand-over the far shape has it, and no skin is drawn.
+        let far = shown && far_shape && beyond(slot.far.is_some(), d, HAND_OVER);
+        slot.far = far.then_some(Far {
+            at,
+            yaw,
+            young: kind == 1,
+            slot: i,
+        });
         if shown {
             slot.lod = grid(slot.lod, d);
         }
-        let kind = usize::from(c.kind == sim::species::lakestilts::YOUNG);
+        let shown = shown && !far;
         for (k, pair) in slot.bodies.iter_mut().enumerate() {
             for (g, body) in pair.iter_mut().enumerate() {
                 let on = shown && k == kind && g == slot.lod;

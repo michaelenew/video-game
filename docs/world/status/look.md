@@ -9,6 +9,14 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
 
   Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Offered (2026-12-08): THE UNDERFALL'S AIR AND THE HERD AT 100 M**, `look/underfall-air` (0030672), merged here on the line head.
+  - **Air, Underfall only:** fog from 174 m (`Sky::fog_from`, 0 for every other sky); ink fades 70-420 m (`Sky::ink`); fall and stems shaded light to dark down their height (`Palette::down_the_height`, a no-op elsewhere); stems smooth, 48 round, beds 1.5-4 m. Skies sheet diff: only the Underfall's own cell changes (`skies_before.png`, `skies_after.png`). Caveat: in the 24 m doorway blend a neighbour's fog moves slightly toward the Underfall's.
+  - **Herd:** the purple marks were the old sighted boxes in the Ridgeback's colour, and the stale `rent_first.png` predated the far shape. At 100 m the world's own pack was a skinned body thinner than its ink. Now past 70 m (12% hold) the far shape draws it, with thicker limbs. `air_first.png`, `air_herd_zoom.png`: long-necked pale birds with orange bills, about 12 px tall.
+  - **Literals:** into `look::waders`; dead-and-faded hidden in the far shape.
+  - **Rent:** the lid already follows `rent.rs` (checked, not rebuilt).
+  - **Cost:** +3.5% on the first frame (231 vs 239 ms medians, inside noise).
+  - **Still bad:** the ledge underfoot is a flat dark slab; the far wall is soft shapes with no detail; the far shape does not walk (a walking herd past 70 m glides); the sentinel shrinks a little at the hand-over; the lit pool by the fall is very white.
+- Cost fix accepted (+1% / +3%), in the coordinator's gate.
 - **Offered (2026-12-08): THE LAKESTILT AT THE COST OF A BOX**, `look/lakestilt-cost` (3c1fa5d, b2ee071, 3b833fb), merged here.
   - **Cost:** three grids by camera distance (6.6k verts under 14 m, 1.6k to 60 m, 0.7k beyond, 12% hold); no shadow cast past 40 m; our own fixed box for culling, the body moved to the bird each frame. Lavapipe, three alternating runs each, medians, boxes / old bodies / new bodies: herd 30-40 m off 238 / 279 / 241 ms (+1%); herd 18-26 m off 214 / 254 / 220 ms (+3%).
   - **Bolt:** body level, neck straight out, legs reaching (`bolt_sheet.png`, poses 7-8 and 19-20).
