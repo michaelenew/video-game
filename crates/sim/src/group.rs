@@ -34,6 +34,10 @@ pub enum Refused {
     NotOneMap,
     /// More fighters between them than a world has slots.
     Full,
+    /// Either place keeps a Meadow (`crate::meadow`): the middle tier is one
+    /// session's confirmed history, outside the snapshot, and two worlds'
+    /// cannot be made one by merging the snapshots.
+    Meadow,
 }
 
 /// Two worlds made one, and where each one's fighters went: `from_a[j]` is
@@ -56,6 +60,9 @@ fn fighters(w: &World) -> impl Iterator<Item = usize> + '_ {
 /// hunts, for two places with no map in common, and for more fighters than
 /// slots.
 pub fn merge(a: &World, b: &World) -> Result<Merged, Refused> {
+    if a.meadow.on || b.meadow.on {
+        return Err(Refused::Meadow);
+    }
     if a.creatures_here() && b.creatures_here() {
         return Err(Refused::BothHunting);
     }
