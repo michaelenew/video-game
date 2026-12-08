@@ -161,6 +161,50 @@ pub struct Build {
     pub tail: Fx,
 }
 
+/// **What a registered species' body comes to against the ledges**, worked
+/// out once for the Oven's edit count it was worked out under: [`build`],
+/// [`footprint`], [`discs`] and [`probe`], which every climbing creature asks
+/// several times a frame (about a fifth of a creature's step, before it was
+/// kept) and which are functions of nothing but the species and the tuning.
+#[derive(Clone, Copy)]
+struct Held {
+    build: Build,
+    footprint: Fx,
+    discs: ([(Fx, Fx); MAX_DISCS], usize),
+    probe: Fx,
+}
+
+/// One answer for `sp`, from the thread's memory of it. A species that is not
+/// the registered one of its id (a body built by a tool, say) is worked out
+/// every time, since the id would say nothing of what is in it.
+fn held<T>(sp: &Species, pick: impl Fn(&Held) -> T, direct: impl FnOnce() -> T) -> T {
+    use std::cell::RefCell;
+    thread_local! {
+        static HELD: RefCell<[Option<(u32, Held)>; crate::species::COUNT]> =
+            const { RefCell::new([None; crate::species::COUNT]) };
+    }
+    let slot = sp.id.0 as usize;
+    let registered = crate::species::lookup(sp.id).is_some_and(|r| std::ptr::eq(r, sp));
+    if !registered || slot >= crate::species::COUNT {
+        return direct();
+    }
+    let edits = crate::oven::edits();
+    if let Some(v) = HELD.with_borrow(|kept| match &kept[slot] {
+        Some((e, h)) if *e == edits => Some(pick(h)),
+        _ => None,
+    }) {
+        return v;
+    }
+    let h = Held {
+        build: build_raw(sp),
+        footprint: footprint_raw(sp),
+        discs: discs_raw(sp),
+        probe: probe_raw(sp),
+    };
+    HELD.with_borrow_mut(|kept| kept[slot] = Some((edits, h)));
+    pick(&h)
+}
+
 /// A bone's place at rest, from the root's foot, summed up its chain.
 fn rest_of(sp: &Species, bone: usize) -> V3 {
     let mut at = V3::ZERO;
@@ -176,7 +220,15 @@ fn rest_of(sp: &Species, bone: usize) -> V3 {
 }
 
 /// [`Build`], for a species.
+///
+/// **Remembered** ([`held`]): a pure function of the species and the tuning,
+/// asked several times a frame by every creature that climbs.
 pub fn build(sp: &Species) -> Build {
+    held(sp, |h| h.build, || build_raw(sp))
+}
+
+/// [`build`], worked out.
+fn build_raw(sp: &Species) -> Build {
     let root = sp.rest(0);
     let (mut front, mut rear) = (None::<V3>, None::<V3>);
     for leg in sp.legs {
@@ -247,17 +299,23 @@ pub fn frames_at(rise: Fx, frames: i32, per_metre: i32, down: Fx) -> u16 {
 /// here. A Ridgeback's head is carried over anything it gets up, so its
 /// forelegs meet the ledge; a Broodmother's head is low, and meets it first.
 pub fn probe(sp: &Species) -> Fx {
-    let b = build(sp);
+    held(sp, |h| h.probe, || probe_raw(sp))
+}
+
+/// [`probe`], worked out.
+fn probe_raw(sp: &Species) -> Fx {
+    let b = build_raw(sp);
     let step = sp.fight_fx(crate::species::FightField::StepOver);
-    let low_enough = reach(sp).max(step);
-    let (discs, n) = discs(sp);
+    let reach = sp.climb_fx(ClimbField::Reach).mul(b.shoulder);
+    let low_enough = reach.max(step);
+    let (discs, n) = discs_raw(sp);
     let front = discs
         .iter()
         .take(n)
         .filter(|(_, low)| low.raw() <= low_enough.raw())
         .map(|(x, _)| *x)
         .fold(b.front, Fx::max);
-    front.add(footprint(sp)).add(Fx::ratio(1, 4))
+    front.add(footprint_raw(sp)).add(Fx::ratio(1, 4))
 }
 
 /// **How far forward a body goes getting up or down**, with the lip `lip`
@@ -276,11 +334,16 @@ pub fn advance(sp: &Species) -> Fx {
 /// **How wide it is against the solids**: its senses row's body radius, for a
 /// species that has one; a quarter of its shoulder for one that does not.
 pub fn footprint(sp: &Species) -> Fx {
+    held(sp, |h| h.footprint, || footprint_raw(sp))
+}
+
+/// [`footprint`], worked out.
+fn footprint_raw(sp: &Species) -> Fx {
     let r = sp.fight_fx(crate::species::FightField::BodyRadius);
     if r.raw() > 0 {
         r
     } else {
-        Fx::from_raw(build(sp).shoulder.raw() / 4)
+        Fx::from_raw(build_raw(sp).shoulder.raw() / 4)
     }
 }
 
@@ -293,8 +356,13 @@ pub const MAX_DISCS: usize = 8;
 /// metres along the facing, and over its feet. A single cylinder round its
 /// middle let a Ridgeback's head and forelegs into anything it walked at.
 pub fn discs(sp: &Species) -> ([(Fx, Fx); MAX_DISCS], usize) {
-    let b = build(sp);
-    let r = footprint(sp);
+    held(sp, |h| h.discs, || discs_raw(sp))
+}
+
+/// [`discs`], worked out.
+fn discs_raw(sp: &Species) -> ([(Fx, Fx); MAX_DISCS], usize) {
+    let b = build_raw(sp);
+    let r = footprint_raw(sp);
     let from = b.rear.min(b.front);
     let to = b.nose.sub(r).max(from);
     let span = to.sub(from);

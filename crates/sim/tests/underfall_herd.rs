@@ -533,3 +533,17 @@ fn beating_the_hunter_leaves_the_herd() {
     assert!(underfall::is(w.arena));
     assert!(w.pack.is_some(), "the herd went with the hunter");
 }
+
+/// **The Lip with no herd, alone** (run with `--release --ignored
+/// --nocapture`): the number the herd test's first row prints, without the
+/// rest of its rows. Best of nine runs of 600.
+#[test]
+#[ignore]
+fn step_cost_on_the_lip_without_the_herd() {
+    let script = vec![idle(); 600];
+    let mut best = u128::MAX;
+    for _ in 0..9 {
+        best = best.min(per_step(&without_herd, &script));
+    }
+    println!("lip no herd: {:.2} us", best as f64 / 1000.0);
+}
