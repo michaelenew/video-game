@@ -30,7 +30,7 @@ fn in_world(s: &Session, id: usize) -> bool {
     m.animals[..m.n]
         .iter()
         .find(|r| r.id as usize == id)
-        .is_some_and(|r| !eye::is_record(m, r, s.world().frame))
+        .is_some_and(|r| !m.is_record(r, s.world().frame))
 }
 
 #[test]

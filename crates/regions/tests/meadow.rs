@@ -214,3 +214,20 @@ fn a_frame_through_the_ledger_allocates_nothing() {
     assert!(m.promoted > 0 && m.demoted > 0);
     assert_eq!(n, 0);
 }
+
+/// **Every reader sees the herd from the start**: a ledger begun (or just
+/// made) at frame 0 already holds its Meadow, and `Meadow::records` lists
+/// every animal, on the ground, the same ones the rule calls records.
+#[test]
+fn a_new_ledger_has_its_meadow_open_and_records_lists_the_herd() {
+    let (w, _) = world();
+    let ledger = Ledger::new(&w, 0, false);
+    let m = ledger.meadow();
+    assert!(m.live && m.through == w.frame);
+    let seen: Vec<_> = m.records(&w).collect();
+    assert_eq!(seen.len(), m.n);
+    for s in &seen {
+        assert_eq!(s.hp, 100);
+        assert_eq!(s.pos.y, w.terrain().ground_under(s.pos));
+    }
+}

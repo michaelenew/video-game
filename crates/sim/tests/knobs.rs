@@ -136,6 +136,18 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const LAND_STEP: i32 = 4",
+        "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
+    ),
+    (
+        "const LAND_SAMPLES: i32 = 64",
+        "A cost cap on the same: the most looks one line takes, so a line across the valley costs what a short one does, within a factor.",
+    ),
+    (
+        "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
+        "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
         "pub const NONE: i32 = 0",
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),

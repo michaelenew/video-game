@@ -526,3 +526,90 @@ fn what_the_snapshot_gains_is_sixteen_bytes() {
     v2.meadow = meadow::Link::OFF;
     assert_eq!(v.checksum(), v2.checksum());
 }
+
+/// A record that is a body is not listed by `records`, and one that is not is.
+#[test]
+fn records_lists_exactly_what_is_not_a_body() {
+    let (w, m) = world();
+    assert_eq!(m.records(&w).count(), m.n);
+    let mut m2 = m.clone();
+    m2.animals[0].tier = sim::meadow::tier::NEAR;
+    assert_eq!(m2.records(&w).count(), m.n - 1);
+    assert!(m2.records(&w).all(|s| s.id != 0));
+}
+
+/// **A hunter is an asker**: a herd with a creature at it stays a body when
+/// every fighter is past the far line, and comes in for it with nobody near;
+/// the same herd with no hunter goes back.
+#[test]
+fn a_hunted_herd_stays_a_body_and_an_unhunted_one_goes_back() {
+    let home = meadow::herds_of(sim::arena::ArenaId::UNDERFALL)[0].home;
+    let hunter = |w: &mut World| {
+        let mut mon = sim::monster::Monster::new(sim::species::SpeciesId(0));
+        let (x, z) = (Fx::from_int(home.0), Fx::from_int(home.1));
+        let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+        mon.pos = V3::new(x, y, z);
+        w.monsters[0] = Some(mon);
+    };
+    let run = |hunted: bool| {
+        let (mut w, mut m) = world();
+        near(&mut w);
+        for _ in 0..200 {
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(bodies(&w), 10, "the herd came in for the fighter");
+        away(&mut w);
+        for _ in 0..1800 {
+            if hunted {
+                hunter(&mut w);
+            }
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(m.violations, 0);
+        bodies(&w)
+    };
+    assert_eq!(run(true), 10, "a hunted herd is kept");
+    assert_eq!(run(false), 0, "an unhunted one goes back");
+
+    // And a hunter alone, with every fighter far, brings the herd in.
+    let (mut w, mut m) = world();
+    away(&mut w);
+    for _ in 0..200 {
+        hunter(&mut w);
+        make(&mut w, &mut m, idle());
+    }
+    assert!(bodies(&w) > 0, "a hunter at the herd asks for it");
+}
+
+/// **Only a hunting Brackenmaw asks**: the one the Underfall stocks, calm on
+/// its loop, is the place's own and the herd goes back to records with every
+/// fighter far; the same creature in a take (stalk, phase 1 of
+/// `Monster::own[3]`) or awake on a fighter keeps it a body.
+#[test]
+fn a_calm_brackenmaw_asks_for_nothing_and_a_hunting_one_keeps_the_herd() {
+    let run = |own0: i32, own3: i32| {
+        let (mut w, mut m) = world_hunted();
+        assert!(
+            w.monsters[0].is_some_and(|mon| mon.species == sim::species::SpeciesId::BRACKENMAW),
+            "the Underfall stocks its Brackenmaw"
+        );
+        near(&mut w);
+        for _ in 0..200 {
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(bodies(&w), 10, "the herd came in for the fighter");
+        away(&mut w);
+        for _ in 0..1800 {
+            if let Some(mon) = w.monsters[0].as_mut() {
+                mon.own[0] = own0;
+                mon.own[3] = own3;
+            }
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(m.violations, 0);
+        bodies(&w)
+    };
+    assert_eq!(run(0, 0), 0, "calm on its loop it asks for nothing");
+    assert_eq!(run(0, 1), 10, "in a take it keeps the herd");
+    assert_eq!(run(1, 0), 10, "awake on a fighter it keeps the herd");
+}

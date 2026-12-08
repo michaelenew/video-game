@@ -156,11 +156,30 @@ pub struct Record {
     pub slot: u8,
     pub kind: u8,
     pub tier: u8,
+    /// Health, a whole percent of its species' (a body that is handed back
+    /// is whole, so a record's is 100 today; carried so a reader never has
+    /// to assume it).
+    pub hp: u8,
+    /// What it is doing, coarsely: [`mood`].
+    pub mood: u8,
     /// **The report in flight**, when `tier` is promoting or demoting: where
     /// a promoted animal is to stand when it is due (`aux` frames after
     /// `Meadow::through`). Map centimetres.
     pub px: i32,
     pub pz: i32,
+}
+
+/// **A record's mood**, the coarsest honest version of the Lakestilts'
+/// head-up and bolting: set by the Meadow as it steps, from nothing but
+/// confirmed positions.
+pub mod mood {
+    /// Nobody asking anywhere near: head down.
+    pub const CALM: u8 = 0;
+    /// An asker (a fighter, a hunter) inside twice the promote line: head up.
+    pub const ALERT: u8 = 1;
+    /// Walking back to its place at more than the sway asks, as a herd that
+    /// has just been handed back does: moving off in a hurry.
+    pub const FLEEING: u8 = 2;
 }
 
 const _: () = assert!(std::mem::size_of::<Record>() <= 32);
@@ -246,6 +265,26 @@ fn kind_of(herd: &Herd, slot: usize) -> u8 {
         }
     }
     0
+}
+
+/// **One record as a reader sees it** ([`Meadow::records`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Seen {
+    /// The record's id: stable across promotion and demotion.
+    pub id: u16,
+    pub herd: u8,
+    pub slot: u8,
+    pub kind: u8,
+    pub species: SpeciesId,
+    /// Feet, in the world's coordinates, on the ground.
+    pub pos: V3,
+    /// Metres a second, flat.
+    pub vel: V3,
+    pub yaw: u16,
+    /// Whole percent of its health.
+    pub hp: u8,
+    /// [`mood`].
+    pub mood: u8,
 }
 
 /// The Meadow, held beside `regions::Ledger` (in it), outside the snapshot.
@@ -411,6 +450,8 @@ impl Meadow {
                     tier: tier::MID,
                     px: 0,
                     pz: 0,
+                    hp: 100,
+                    mood: mood::CALM,
                 };
                 m.n += 1;
             }
@@ -462,8 +503,23 @@ impl Meadow {
             tuning::meadow_rest(),
         );
         let origin = w.map_origin();
-        let mut fighters = [(0i64, 0i64); MAX_PLAYERS];
+        let mut fighters = [(0i64, 0i64); MAX_PLAYERS + crate::monster::MAX_MONSTERS];
         let mut nf = 0;
+        // **A hunter is an asker too**: a creature of the world, alive, asks
+        // for the animals round it exactly as a fighter does, so a herd it is
+        // hunting is stepped in full wherever the players are. **Only while
+        // it hunts**: the Brackenmaw calm on its loop is the place's
+        // (`World::resident`) and asks for nothing, or the home herd would
+        // never go back to records.
+        for mon in w.monsters.iter().flatten() {
+            let hunting = mon.species != crate::species::SpeciesId::BRACKENMAW
+                || crate::species::brackenmaw::hunting(mon);
+            if mon.alive() && hunting {
+                let q = mon.pos.add(origin);
+                fighters[nf] = (cm(q.x), cm(q.z));
+                nf += 1;
+            }
+        }
         for (i, p) in w.players.iter().enumerate() {
             if w.is_present(i) {
                 let q = p.pos.add(origin);
@@ -516,6 +572,15 @@ impl Meadow {
             match r.tier {
                 tier::MID => {
                     step_mid(r, h, frame);
+                    if (frame.wrapping_add(r.id as u32)) & 3 == 0 {
+                        r.mood = if nearest(r.x as i64, r.z as i64) < 4 * near * near {
+                            mood::ALERT
+                        } else if r.vx.abs().max(r.vz.abs()) > 6 {
+                            mood::FLEEING
+                        } else {
+                            mood::CALM
+                        };
+                    }
                     if wake == Some(r.herd) {
                         // Where this record will stand when the body does: run
                         // the same rule on a copy over the frames between.
@@ -612,6 +677,8 @@ impl Meadow {
                 r.yaw = c.yaw;
                 r.vx = 0;
                 r.vz = 0;
+                r.hp = 100;
+                r.mood = mood::CALM;
                 r.tier = tier::DEMOTING;
                 r.aux = LAG as u16;
                 self.demoted += 1;
@@ -664,6 +731,63 @@ impl Meadow {
         at(&self.animals[i], self.through, g)
     }
 
+    /// **Is this animal a record, not a body, at `frame`?** The one rule:
+    /// not once the report that brings it in is due, and again once the
+    /// report that takes it back is.
+    pub fn is_record(&self, r: &Record, frame: u32) -> bool {
+        let due = self.through + r.aux as u32;
+        match r.tier {
+            tier::MID => true,
+            tier::PROMOTING => due > frame,
+            tier::DEMOTING => due <= frame,
+            _ => false,
+        }
+    }
+
+    /// **Every animal that is a record now, as a reader sees it** (the
+    /// renderer, the rig's eye, `obs`): in the world's coordinates, carried to
+    /// the world's frame, set on the ground, with its step as a velocity. The
+    /// one source; nothing allocates.
+    pub fn records<'a>(&'a self, w: &'a World) -> impl Iterator<Item = Seen> + 'a {
+        let herds = herds_of(w.arena);
+        let live = self.live && w.meadow.on;
+        let origin = w.map_origin();
+        let ground = w.terrain();
+        let frame = w.frame;
+        let n = if live { self.n } else { 0 };
+        self.animals[..n]
+            .iter()
+            .enumerate()
+            .filter_map(move |(i, r)| {
+                if r.herd as usize >= MAX_HERDS.min(herds.len())
+                    || r.slot as usize >= HERD
+                    || !self.is_record(r, frame)
+                {
+                    return None;
+                }
+                let (x, z) = self.drawn(i, frame);
+                let (x, z) = (
+                    crate::arena::cm(x).sub(origin.x),
+                    crate::arena::cm(z).sub(origin.z),
+                );
+                let y = ground.ground_under(V3::new(x, Fx::ZERO, z));
+                // A record's step, in metres a second.
+                let per_second = |v: i16| Fx::from_raw(v as i32 * 60 * 65536 / 100);
+                Some(Seen {
+                    id: r.id,
+                    herd: r.herd,
+                    slot: r.slot,
+                    kind: r.kind,
+                    species: herds[r.herd as usize].species,
+                    pos: V3::new(x, y, z),
+                    vel: V3::new(per_second(r.vx), Fx::ZERO, per_second(r.vz)),
+                    yaw: r.yaw,
+                    hp: r.hp,
+                    mood: r.mood,
+                })
+            })
+    }
+
     /// A hash of everything the Meadow holds that peers must agree on.
     pub fn digest(&self) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -690,6 +814,7 @@ impl Meadow {
                 | (r.kind as u64) << 48
                 | (r.tier as u64) << 56);
             put(r.px as u32 as u64 | (r.pz as u32 as u64) << 32);
+            put(r.hp as u64 | (r.mood as u64) << 8);
         }
         h
     }
@@ -724,6 +849,7 @@ impl Meadow {
             out.extend_from_slice(&[r.herd, r.slot, r.kind, r.tier]);
             out.extend_from_slice(&r.px.to_le_bytes());
             out.extend_from_slice(&r.pz.to_le_bytes());
+            out.extend_from_slice(&[r.hp, r.mood]);
         }
         out.extend_from_slice(&self.digest().to_le_bytes());
     }
@@ -776,6 +902,8 @@ impl Meadow {
             (r.herd, r.slot, r.kind, r.tier) = (t[0], t[1], t[2], t[3]);
             r.px = i32::from_le_bytes(take(4)?.try_into().ok()?);
             r.pz = i32::from_le_bytes(take(4)?.try_into().ok()?);
+            let hm = take(2)?;
+            (r.hp, r.mood) = (hm[0], hm[1]);
             if r.herd as usize >= m.herd_count.max(1) || r.slot as usize >= HERD {
                 return None;
             }
