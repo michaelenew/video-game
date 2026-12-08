@@ -403,3 +403,33 @@ time.
   ledges as natural rock; the spill's water.
 - Seats (3): Look (Brackenmaw and young bodies, defence moves, signs),
   engine, creatures (first take in the first ~10 s; hunter per class).
+
+## 2026-12-08 12:40
+
+- Merged as one stack, full suite green (fmt, clippy, versus-check PASS,
+  TIMING OK, workspace tests): creatures 5ab5cb62 (the first take at f0 of a
+  visit, kill at f613 from the true start; per-class "Creature worth"
+  scalars; the Dual hand's `pair_open` fix), engine 6abde8f2 (one shared
+  Meadow read, records carry hp/mood, a hunting Brackenmaw is an asker,
+  `flat_len` true past 181 m, sight asks the land), Underfall 97df386 (spawn
+  on a spur at x -21, the Lip's edge an outline as data, natural shore
+  cover), Look a79e4a3 (the Brackenmaw's and the young's bodies, at parity
+  with boxes on lavapipe), rig (play names creature events in view; walks 5
+  and 6). Play/eye tests rerun on the merged line: green.
+- Calls: accepted the per-class creature-damage scalars as a first pass
+  (Oven, never between fighters); told the owner it is a design choice and
+  that it moves every creature fight (Ridgeback: Elementalist and Dual mage
+  still 0 %). Champion still 92 % on the Brackenmaw against ~66 %.
+- Blind walks: 5 — 3 of 3 would go on, the Brackenmaw became the goal.
+  6 — nobody saw the kill and no tool is to blame: at f545-734 every tester
+  was on the upper ledges, shore out of view. A clock is the wrong trigger.
+  The stalk does not read on screen (only skull and neck drop).
+- Creature lead's slice: the first take's rush waits for a witness
+  (`aim::in_view_of`, ~70 m, with a cap); the stalk as a whole-body creep in
+  pulses; public take phase; a dead clip.
+- Open: the Brackenmaw is a near-black silhouette (Look's next slice); a
+  dark pagoda-like building in fight_near.png, asked of Look; "feet 190 m"
+  in shore_cover_1.png, asked of Underfall; what testers want once the
+  hunter is dead — unanswered, nobody has killed it or died.
+- Seats (3): Look, Underfall, creatures. Rig next (new-wake spam, stalls
+  with no reason), then engine item 4.

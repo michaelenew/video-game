@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 325] = [
+pub const KNOBS: [i32; 326] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -86,7 +86,8 @@ pub const KNOBS: [i32; 325] = [
            52429, // brackenmaw_·_parts.a_broken_neck_plate_shortens_the_snap_by = 0.8
               12, // brackenmaw_·_mind.a_move_from_its_right,_target_on_its_left_(%) = 12
               20, // brackenmaw_·_mind.a_move_that_covers_its_left,_target_on_its_right_(%) = 20
-            3600, // brackenmaw_·_take.the_first_take_is_possible_after_(from_the_place's_start) = 3600
+               0, // brackenmaw_·_take.the_first_take_is_possible_after_(from_the_place's_start) = 0
+          917504, // brackenmaw_·_take.the_first_stalk_is_already_under_way,_this_far_from_the_herd's_home_(0:_from_the_den) = 14
            14400, // brackenmaw_·_take.after_a_take,_the_next_is_possible_after = 14400
             5400, // brackenmaw_·_take.after_a_hunt_called_off,_it_tries_again_after = 5400
          1638400, // brackenmaw_·_take.its_approach_brings_every_head_up_within = 25

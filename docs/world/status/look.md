@@ -9,6 +9,14 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
 
   Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
+  - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
+  - **Young:** their own cut (bigger head, stub bill, shorter neck and legs, plump, duller mottled down); a lying far pose for a killed bird.
+  - **Cost:** at parity with boxes (first frame -0.6%, close -1.5%).
+  - **Pictures** (`docs/world/creatures/brackenmaw-reel/`): take_first, take_herd_zoom (staged: the Lip hides nearer than ~98 m and the take was not reached in a run), fight_near, weak_points_near, young_near, brackenmaw_near, the sheets.
+  - **Still bad:** the weak red is faint at 30 m (colour only, the skin can't glow); the barrel is boxy and the plates read as hoods; the near body is nearly black on its shadow side; the withered leg is too thin to read at 20 m; no take or telegraph caught in a game frame.
+  - **Sim needs (not changed):** a public take phase (the drawing matches `looks()` strings, now pinned by a test); a real dead clip; a longer neck in the cut if "heron-like" is wanted.
+- Far walk, Lip and pool accepted, in the coordinator's gate.
 - **Offered (2026-12-08): THE FAR HERD WALKS; THE LIP IS ROCK; THE POOL KEEPS ITS COLOUR**, `look/underfall-motion` (920ed95, 81dda51, 509f8ba, aa6d481, eb0c41f), merged here, review fixes on top.
   - **Walk:** the far shape has eight poses on one material (stand, drink, four walk beats, two bolt beats), chosen by `view::waders::far` from the snapshot with the skinned body's own gait and phase. The far height is `view::waders::scale`, so the leader no longer shrinks at 70 m. `motion_herd.png`/`.gif` show frames 60-124 walking and 140-200 bolting, from the true spawn.
   - **Lip:** `Form::Bluff`, drawing only: jointed slabs, turf and bare rock, a crumbled scalloped lip, a stratified face. Collision is unchanged (flat to 3 cm under the spawns). `ledge_before.png`, `ledge_after.png`, `motion_first.png`.

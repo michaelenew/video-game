@@ -227,7 +227,7 @@ impl Ledger {
     /// Books starting at `world`, kept for the fighter in seat `me`.
     /// `watch` turns the watchdog on: dev mode.
     pub fn new(world: &World, me: usize, watch: bool) -> Ledger {
-        Ledger {
+        let mut ledger = Ledger {
             grid: Grid::tuned(),
             tape: Box::new(Tape::new()),
             confirmed: None,
@@ -263,6 +263,19 @@ impl Ledger {
             meadow: Box::new(Meadow::blank()),
             snaps: (0..SNAPS).map(|_| Meadow::blank()).collect(),
             head: world.frame,
+        };
+        ledger.open_meadow(world);
+        ledger
+    }
+
+    /// **Open the Meadow at `world`'s own frame**, if the place has one, so
+    /// every reader sees the herd from the start rather than from the first
+    /// frame confirmed after it.
+    fn open_meadow(&mut self, world: &World) {
+        let m = Meadow::open(world);
+        if m.live {
+            self.snaps[world.frame as usize % SNAPS].clone_from(&m);
+            *self.meadow = m;
         }
     }
 
@@ -643,6 +656,7 @@ impl Ledger {
         self.held_since = None;
         *self.meadow = Meadow::blank();
         self.snaps.iter_mut().for_each(|s| s.live = false);
+        self.open_meadow(now);
         if let Some(w) = self.watch.as_deref_mut() {
             w.forget();
         }

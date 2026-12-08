@@ -21,3 +21,22 @@
 ## Needs from other seats
 - Underfall lead: a cairn on the level (so its heal can be tested), and delete the now-unreached "Down on the Underfall" branch in `World::step` (state.rs ~3538) or tell me to.
 - Underfall lead: replace the stub -- rewrite `plan()` in `crates/sim/src/underfall/mod.rs`, add its arena tables/PLACEs and register them in `ids()`, `is()`, `place()`, add the ids to `arena::lookup`, set `START`. The stub is in `arena::all()`, so the sweeps (spawns, relief, rim, four, skies) will test the real level too.
+
+## Slice now (2026-12-08): the Meadow safe for real play
+One worker at a time (coordinator, 2026-12-08). Order: (1) one shared Meadow read for play/eye/renderer, open at frame 0, hp/mood bits on a record; (2) the hunter counts as an asker in `Meadow::confirm`; (3) `V3::flat_len` 181 m saturation and `aim::in_view` seeing through the Lip -- IN PROGRESS (worker, local branch `fix-distance`); (4) place change / disconnect / replay / groups carrying a Meadow.
+Parked, kept for later: pictures from the Lip are in `docs/world/pictures/` (ff2b0a8; not yet reviewed); item (4)'s half-written work is in the worktree branch `meadow-paths` (unpushed, unreviewed); browser late-join and the near-tier ceiling are not this wake.
+
+### Progress (2026-12-08, later)
+- Item 3 done and merged (fix-distance): `V3::flat_len`/`len` sum squares in 64 bits; correct to 3,000 m. 132 of 138 checksum runs identical; the 6 that moved are the valley-at-the-wall Siegeshell hunt, which measures past 181 m (expected). versus-check PASS.
+- The Lip sight: not a leak with today's ground (the line to every herd body stays >= 0.98 m above the land), pinned by `tests/sight_over_the_lip.rs`. But `aim::sight_clear` never asks the land at all -- being fixed with items 1 and 2.
+- The "650-690 m" herd was the far third herd (homes (-243,545), (160,700)), measured in f64 by play: not saturation, not a tier misread.
+- Now: one worker on items 1 (shared Meadow read, open at frame 0, hp/mood bits), 2 (hunter as asker), and the land check in sight.
+
+### Items 1-3 done (2026-12-08) -- offered
+1. `Meadow::records(&World)` -- one read for sighted.rs and the rig's eye (their copies deleted); `Meadow::is_record` is the one promote rule; the ledger opens its Meadow at frame 0 (new and restart). Record gains `hp` (whole percent; always 100 today, since only whole herds return) and `mood` (calm / alert: an asker within twice the near line / fleeing: walking home fast) -- inside existing padding, still 32 B; World unchanged at 26,208 B.
+2. Any live monster is an asker in `Meadow::confirm`, read from the confirmed world: a herd near a hunter stays bodies with every player far. Reading "hunter" as the creature is a judgment call -- the sim has no hunt-target mark.
+3. `aim::sight_clear` now asks the land (`land_clear`, a look every 4 m, at most 64, 0.25 m skin): +0.3 us a call on a 20 m line, +1.2 us at 330 m; budget.rs means within noise (worst frame ~160-190 us of 347). versus-check PASS. A 330 m Underfall line that read as seen now reads hidden.
+Not done: hp/mood not yet in play's `obs` (rig-side, `Distant` carries them); game binary not run.
+
+### Sent back once, fixed (2026-12-08)
+The line's Brackenmaw lives in monsters[0] at the Underfall, and "any live monster asks" kept the home herd as bodies forever. Now a Brackenmaw asks only while hunting: `brackenmaw::hunting` = awake on a fighter (`!at_its_loop`, the same per-monster piece `World::resident` uses) or in a take. `resident` itself is untouched; it ignores the take phase, so the two differ during a sleeping take -- the creature lead's call whether `resident` should check it too. Meadow test worlds clear the hunter (`world()`), with `world_hunted()` for the hunting tests, so no test depends on the home herd demoting inside the first take.

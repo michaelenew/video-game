@@ -1632,6 +1632,29 @@ pub fn weight_of(class: crate::class::Class) -> Fx {
     Fx::from_raw(oven::scalar(knob)).max(Fx::ratio(1, 10))
 }
 
+/// **What a fighter's damage is worth on a creature** (the creature band,
+/// feel log 2026-12-08): the move's damage, times its class's share, which is
+/// one hundred percent unless the Oven says otherwise. Asked wherever a
+/// fighter's blow, bleed, curse or purge takes health from a creature, and
+/// never between fighters -- versus damage does not pass through here. A blow
+/// that dealt anything still deals at least one while the share is not nought.
+pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
+    use crate::class::Class;
+    let knob = match class {
+        Class::Bulwark => Scalar::CreatureWorthBulwark,
+        Class::Champion => Scalar::CreatureWorthChampion,
+        Class::ShadowReaver => Scalar::CreatureWorthReaver,
+        Class::Elementalist => Scalar::CreatureWorthElementalist,
+        Class::BloodMage => Scalar::CreatureWorthBloodMage,
+        Class::DualMage => Scalar::CreatureWorthDualMage,
+    };
+    let share = oven::scalar(knob).max(0);
+    if damage <= 0 || share == 100 {
+        return damage;
+    }
+    (damage * share / 100).max(i32::from(share > 0))
+}
+
 /// **The swell**: how much a fighter's knockback grows by the time their bar
 /// is empty. One plus this, at death; one at full health. Smash's percent, for
 /// a bar that counts down.

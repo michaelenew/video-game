@@ -30,7 +30,7 @@ fn in_world(s: &Session, id: usize) -> bool {
     m.animals[..m.n]
         .iter()
         .find(|r| r.id as usize == id)
-        .is_some_and(|r| !eye::is_record(m, r, s.world().frame))
+        .is_some_and(|r| !m.is_record(r, s.world().frame))
 }
 
 #[test]
@@ -46,14 +46,13 @@ fn a_herd_walked_up_to_is_reported_continuously_across_the_tier_line() {
         s.world().critters.iter().all(|c| !c.alive()),
         "from the Lip the herd is the Meadow's, not the world's"
     );
-    let near = |s: &Session| {
-        s.animals()
-            .into_iter()
-            .map(|(i, _)| i)
-            .min_by(|&a, &b| truth(s, a).unwrap().0.total_cmp(&truth(s, b).unwrap().0))
-            .unwrap()
-    };
-    let id = near(&s);
+    // Not the very nearest: the herd's hunter takes an animal within the
+    // first seconds (the creature's first take starts at frame 0), and the
+    // one watched across the hand-over has to be one that is still there.
+    // The second-nearest is still among the eight lines `obs` lists.
+    let mut by_gap: Vec<usize> = s.animals().into_iter().map(|(i, _)| i).collect();
+    by_gap.sort_by(|&a, &b| truth(&s, a).unwrap().0.total_cmp(&truth(&s, b).unwrap().0));
+    let id = by_gap[1];
     let begins = truth(&s, id).unwrap().0;
     // The herd begins as a record (the tier line is the Oven's, not written
     // here) and a good way off.
@@ -63,6 +62,7 @@ fn a_herd_walked_up_to_is_reported_continuously_across_the_tier_line() {
     // time, and between those walk on a frame at a time with `obs` after
     // each, so a jump in what is reported cannot hide inside a stride.
     let mut prev: Option<f32> = None;
+    let mut goal: Option<(f32, f32)> = None;
     let mut went_in = None;
     let (mut first_listed, mut reports) = (None, 0);
     let mut log: Vec<(u32, bool)> = Vec::new();
@@ -71,6 +71,13 @@ fn a_herd_walked_up_to_is_reported_continuously_across_the_tier_line() {
         if d < 12.0 {
             break;
         }
+        // A goal that holds still while the animal hardly moves, so the way
+        // `goto` has rehearsed is walked on and not re-planned every half
+        // second; a bolting herd drags the goal after it.
+        if goal.is_none_or(|g: (f32, f32)| (g.0 - at.0).hypot(g.1 - at.1) > 15.0) {
+            goal = Some(at);
+        }
+        let at = goal.unwrap();
         // Fine steps first, so the very first frames are watched too.
         for _ in 0..30 {
             s.run("raw w 1");

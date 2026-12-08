@@ -37,15 +37,18 @@ pub mod part {
 pub fn part_rgb(index: usize, young: bool) -> Rgb {
     use part::*;
     if young {
+        // Down, not plumage: duller and greyer than the adult is pale, a dusty
+        // buff with a darker, smoky head, so a young one is never a small
+        // adult and never as bright as one (`game::waders` mottles it).
         return match index {
-            BODY => [0.80, 0.72, 0.58],
-            NECK1..=NECK3 => [0.84, 0.77, 0.64],
-            HEAD => [0.88, 0.80, 0.66],
-            BILL => [0.52, 0.46, 0.36],
-            TAIL => [0.64, 0.56, 0.44],
-            WING_L | WING_R => [0.70, 0.62, 0.50],
-            THIGH_L | THIGH_R | SHANK_L | SHANK_R | TOES_L | TOES_R => [0.52, 0.47, 0.40],
-            _ => [0.80, 0.72, 0.58],
+            BODY => [0.66, 0.60, 0.50],
+            NECK1..=NECK3 => [0.70, 0.64, 0.54],
+            HEAD => [0.58, 0.53, 0.45],
+            BILL => [0.46, 0.41, 0.33],
+            TAIL => [0.52, 0.47, 0.39],
+            WING_L | WING_R => [0.58, 0.52, 0.43],
+            THIGH_L | THIGH_R | SHANK_L | SHANK_R | TOES_L | TOES_R => [0.45, 0.41, 0.35],
+            _ => [0.66, 0.60, 0.50],
         };
     }
     match index {
