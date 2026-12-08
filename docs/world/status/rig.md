@@ -6,7 +6,6 @@
 - Gate at the offer: fmt, clippy (no new warnings), versus-check pass, tests of play/eye/hunt/manual pass.
 
 ## Needs from other seats
-- Engine (BLOCKING play tests): `sim::meadow::stamp` (meadow.rs:328) subtracts with overflow when frame < 3; debug builds panic. `saturating_sub`/`wrapping_sub` would do.
 - Engine: is `aim::in_view` blind to land relief? From the Underfall Lip, looking level, the play tool lists the herd 330 m off as in view, but the real picture shows no basin (the Lip's edge hides it below 6.5 deg down).
 - Engine: `V3::flat_len` saturates at ~181 m (16.16 square overflows); the play tool hit it on the Underfall (herd 330 m off read 181). Any sim code measuring past 181 m is wrong. Play now uses its own `flat_gap`.
 - Coordinator: decision numbers clash across seats (two 0001s, two 0002s); a per-seat prefix or one counter on the line?
