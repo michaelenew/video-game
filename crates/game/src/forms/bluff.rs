@@ -105,7 +105,7 @@ impl Sheet {
             for &ai in a {
                 let p = at(ai, bj);
                 self.p.push(p.to_array());
-                let c = look::tint::linear(rgb(ai, bj, p));
+                let c = look::tint::linear(rgb(ai, bj, p).map(|v| v.clamp(0.0, 1.0)));
                 self.c.push([c[0], c[1], c[2], 1.0]);
             }
         }

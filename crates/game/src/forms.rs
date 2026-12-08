@@ -2423,8 +2423,6 @@ mod tests {
             .collect()
     }
 
-    /// Of the lid's many boxes exactly one carries the lid's mesh: the one
-    /// beyond the rent.
     /// The Underfall's Lip is the one block of its own table that is a bluff.
     #[test]
     fn the_lip_is_a_bluff() {
@@ -2437,6 +2435,8 @@ mod tests {
         assert!(forms[1..].iter().all(|f| *f != Form::Bluff), "{forms:?}");
     }
 
+    /// Of the lid's many boxes exactly one carries the lid's mesh: the one
+    /// beyond the rent.
     #[test]
     fn one_box_carries_the_lid() {
         let boxes = lid_boxes();

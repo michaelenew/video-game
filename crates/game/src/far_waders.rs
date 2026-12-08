@@ -363,6 +363,10 @@ pub fn setup(
                     Transform::default(),
                     Visibility::Hidden,
                     NotShadowCaster,
+                    // The bounds Bevy works out once are the standing pose's,
+                    // and the bolt reaches past them: a tiny shape, never
+                    // worth culling early at the screen's edge.
+                    bevy::render::view::NoFrustumCulling,
                 ))
                 .id()
         })
