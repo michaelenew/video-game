@@ -42,7 +42,7 @@ fn bump() {
 static ALLOCATOR: Counting = Counting;
 
 fn underfall() -> World {
-    Start {
+    let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
         arena: Some(ArenaId::UNDERFALL),
@@ -51,7 +51,13 @@ fn underfall() -> World {
         draft: false,
     }
     .tidied()
-    .world()
+    .world();
+    // The near tier on its own: the herd a pack in the world, with no Meadow
+    // to keep it (decision 0007; the take across the tier line is
+    // `a_herd_that_goes_back_to_the_meadow_ends_the_hunt`).
+    w.meadow = sim::meadow::Link::OFF;
+    sim::underfall::stock_whole(&mut w);
+    w
 }
 
 fn idle() -> [Input; 2] {
@@ -216,6 +222,20 @@ fn the_killed_wader_lies_dead_and_the_herd_mourns_after_the_hunter_leaves() {
     assert!(!mourned_while_feeding);
     assert!(brackenmaw::feeding_at(&w).is_none(), "the hunter has left");
     assert!(dead(&w) == 1);
+}
+
+#[test]
+fn a_herd_that_goes_back_to_the_meadow_ends_the_hunt() {
+    let mut w = underfall();
+    until(&mut w, first_take(), |w| looks(w) == "stalking low").expect("a stalk");
+    // The herd is gone from the world (the Meadow has it back); the hunter
+    // is still the place's, and the hunt is off.
+    w.pack = None;
+    w.critters = sim::critter::Critters::NONE;
+    w.lore = sim::lore::Lore::NONE;
+    w.advance(idle());
+    w.advance(idle());
+    assert!(brackenmaw::looks(&hunter(&w)).is_none(), "the hunt is off");
 }
 
 #[test]

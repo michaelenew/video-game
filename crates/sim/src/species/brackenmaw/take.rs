@@ -251,6 +251,12 @@ pub fn step(m: &mut Monster, c: &mut Ctx) -> bool {
         .as_ref()
         .filter(|p| p.species == SpeciesId::LAKESTILTS)
     else {
+        // **The herd is out in the Meadow** (`crate::meadow`, decision 0007):
+        // there is nothing in the world to stalk, and a hunt that was on is
+        // off. The timer does not run while there is no herd to take from.
+        if phase(m) != NONE {
+            call_off(m, knob(m, Knob::TakeRetry));
+        }
         return false;
     };
     let mood = lakestilts::mood(pack);
