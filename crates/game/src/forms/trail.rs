@@ -120,6 +120,13 @@ fn off(rgb: [f32; 3], k: f32, by: f32) -> [f32; 3] {
     ]
 }
 
+/// A colour for `Kit::nugget`, which lights its upper faces eight per cent
+/// brighter than the one it is given: held down by as much, so a pale bone
+/// still comes out at or below one.
+fn for_nugget(rgb: [f32; 3]) -> [f32; 3] {
+    rgb.map(|v| (v / 1.08).min(1.0))
+}
+
 /// A smooth irregular radius: `base` metres, a few harmonics of `amount`
 /// each with a phase and weight from `seed`. Never below a quarter of base.
 fn ragged(seed: u32, base: f32, amount: f32) -> impl Fn(f32) -> f32 {
@@ -553,7 +560,7 @@ fn bones(kit: &mut Kit, bank: &Bank, p: &Palette, (x, z): (f32, f32)) {
     // The skull: a cranium (a squashed nugget) and a bill of two long
     // wedges, upper over lower, a gap between.
     let cranium = at(0.0, 0.0, 0.14);
-    kit.nugget(cranium, Vec3::new(0.34, 0.22, 0.26), 7, bone);
+    kit.nugget(cranium, Vec3::new(0.34, 0.22, 0.26), 7, for_nugget(bone));
     let (c, s) = (0.5f32.cos(), 0.5f32.sin());
     let dir = Vec3::new(c, 0.0, s);
     let across = Vec3::new(-s, 0.0, c);
@@ -582,8 +589,18 @@ fn bones(kit: &mut Kit, bank: &Bank, p: &Palette, (x, z): (f32, f32)) {
         let a = at(dx, dz, 0.05);
         let d = Vec3::new(yaw.cos(), 0.04, yaw.sin()) * long;
         kit.tube(a, a + d, 0.032, 0.026, 6, bone, Some(bone));
-        kit.nugget(a, Vec3::new(0.1, 0.09, 0.09), 20 + k as u32, bone);
-        kit.nugget(a + d, Vec3::new(0.09, 0.08, 0.08), 30 + k as u32, bone);
+        kit.nugget(
+            a,
+            Vec3::new(0.1, 0.09, 0.09),
+            20 + k as u32,
+            for_nugget(bone),
+        );
+        kit.nugget(
+            a + d,
+            Vec3::new(0.09, 0.08, 0.08),
+            30 + k as u32,
+            for_nugget(bone),
+        );
     }
 }
 
@@ -739,4 +756,67 @@ pub fn spine(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         );
     }
     kit.build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::render::mesh::VertexAttributeValues;
+
+    /// **Nothing is drawn where water stands** (the Underfall lead's rule: a
+    /// mark under the shallows is not a mark a player reads, and one laid on
+    /// the water's face read as a hole in the lake), and nothing is brighter
+    /// than the palette's one.
+    #[test]
+    fn the_bank_s_sign_is_dry_and_held_below_one() {
+        let land = sim::underfall::layout::land();
+        let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let centre = Vec3::new(10.0, 0.0, 80.0);
+        let mesh = signs(&land, centre, &palette);
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("no positions");
+        };
+        assert!(positions.len() > 2000, "{} vertices", positions.len());
+        let bank = Bank {
+            land: &land,
+            centre,
+        };
+        for v in positions {
+            let (_, wet) = bank.at(v[0] + centre.x, v[2] + centre.z);
+            assert!(
+                !wet,
+                "a mark under water at ({:.1}, {:.1})",
+                v[0] + centre.x,
+                v[2] + centre.z
+            );
+        }
+        let Some(VertexAttributeValues::Float32x4(colours)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("no colours");
+        };
+        assert!(
+            colours
+                .iter()
+                .all(|c| c[..3].iter().all(|v| *v <= 1.0 + 1e-4))
+        );
+    }
+
+    /// Two builds of it are the same mesh: it is a function of the table
+    /// and the land, with no clock in it.
+    #[test]
+    fn the_bank_s_sign_is_the_same_every_time() {
+        let land = sim::underfall::layout::land();
+        let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let c = Vec3::new(10.0, 0.0, 80.0);
+        let (a, b) = (signs(&land, c, &palette), signs(&land, c, &palette));
+        let first = |m: &Mesh| -> Vec<[f32; 3]> {
+            match m.attribute(Mesh::ATTRIBUTE_POSITION) {
+                Some(VertexAttributeValues::Float32x3(p)) => p.clone(),
+                _ => Vec::new(),
+            }
+        };
+        assert_eq!(first(&a), first(&b));
+    }
 }
