@@ -52,10 +52,21 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the kill lies on the bed;
     - there is no death clip;
     - there is no `Terrain::water_at`.
-- **Now (one worker): the motion follow-ups** (the charge neck, the closing pose, the jab from the front, a test stepping a real herd through `cue()`). Checks on the merged signs are green (tests, wasm on the second try: the first was killed for memory).
+- **Done (merged): the motion follow-ups** (b463323f, 6a735bfd).
+  - `Defence::weights()` (lead, wind, thrust, run) are pure functions of state, act, timer and speed.
+  - The charge's run-up eases in over 6 frames and out over 12.
+  - The closing stance eases with the body's speed and hands over to the wind-up from the closing line.
+  - The jab rears, with the head high and cocked sideways, so from the front it is no longer a drink.
+  - The test `stepped` drives real herds through `cue()`: worst step 0.124 against a cap of 0.15, and the wind-up is exactly the startup.
+  - Cost: parity.
+  - Left:
+    - a flinch or a fear abort mid-tell still cuts the pose in one frame (as before);
+    - the stance drops if the duty is lost or a wall stops the body;
+    - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
+    - the crown test allows 3.65 m against a 3.6 m box;
+    - the wings are still small from the front.
 - **Queued, offer after 1-3:**
   - light and paint the way down from below, once the Underfall lead's rock (forms/ledge.rs, 1cf1ab86 on claude/world-underfall) is on the line; don't touch ledge.rs before then;
-  - the follow-ups: the charge's neck snap, the closing pose snap, and the jab against drinking seen from the front.
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
