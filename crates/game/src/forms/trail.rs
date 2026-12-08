@@ -890,4 +890,45 @@ mod tests {
         };
         assert_eq!(first(&a), first(&b));
     }
+
+    /// The bones the arena draws in the boxes are held at or below one too.
+    #[test]
+    fn the_bones_are_held_below_one() {
+        let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+        for bone in [
+            rib(Vec3::new(0.3, 3.0, 0.4), 3, &palette),
+            spine(Vec3::new(6.0, 2.0, 1.0), 3, &palette),
+        ] {
+            let Some(VertexAttributeValues::Float32x4(colours)) =
+                bone.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("no colours");
+            };
+            assert!(!colours.is_empty());
+            assert!(
+                colours
+                    .iter()
+                    .all(|c| c[..3].iter().all(|v| *v <= 1.0 + 1e-4))
+            );
+        }
+    }
+
+    /// **Every box of the old kill is drawn as a bone**: a carcass reshaped
+    /// in the simulation fails here, and does not fall back to plain sand.
+    #[test]
+    fn every_box_of_the_old_kill_is_a_bone() {
+        let land = sim::underfall::layout::land();
+        let boxes = sim::underfall::layout::carcass(&land);
+        assert!(boxes.len() >= 7, "{} boxes", boxes.len());
+        let m = |v: sim::Fx| v.to_f32_for_render();
+        for s in &boxes {
+            let size = Vec3::new(
+                m(s.max.x) - m(s.min.x),
+                m(s.max.y) - m(s.min.y),
+                m(s.max.z) - m(s.min.z),
+            );
+            assert!(bone_of(size).is_some(), "a box of {size:?} is no bone");
+        }
+        assert!(carcass_spine(&land).is_some());
+    }
 }
