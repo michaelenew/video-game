@@ -358,3 +358,20 @@ time.
   the true first frame only.
 - Seats (3): Look (backdrop; herd legible from the Lip), creatures (onto
   the dense layout), engine (the Meadow safe for real play). Rig parked.
+
+## 2026-12-08 07:30
+
+- Merged: Look 8c95f3a — the Underfall's air (fog from 174 m, ink fading
+  70-420 m, gradient down fall and stems), smooth stems, the herd at 100 m
+  drawn by the far shape so it reads as birds from the true spawn. +3.5 %
+  on the first frame (lavapipe, inside noise). Gate: fmt, clippy,
+  game/view/look tests.
+- Held: creatures 1a72214d (the take on the dense layout). Passes the whole
+  gate but one play test: the Elementalist's goto sticks at (31.6,49.4) with
+  the creature slice merged, passes on the line alone. With the rig: find
+  which side is wrong, rerun the blind walk with three testers, offer the
+  bundle.
+- Seats (3): Look (far shape walks; the ledge underfoot; the white pool;
+  then young + Brackenmaw bodies), engine, rig. Underfall and creatures
+  parked. Next for Underfall: the shore (bare, slab cover blocks the view
+  of the body), ledges as natural rock, the spill's water.
