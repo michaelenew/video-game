@@ -1,4 +1,4 @@
-# Underfall lead -- status (ACTIVE: start dense; the rent torn)
+# Underfall lead -- status (PARKED: start dense and the rent torn, WIP saved)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
@@ -24,7 +24,7 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 
 **Slice offered (12-07, 8eb73f9):** walkable end to end Lip -> fold -> carcass -> shore cover in the sim (every mover, tests). Combined first frame (new spawn + sun behind the Lip): `lip/built/slice_both.png` -- the basin is still haze-white (it was before the sun moved too, `slice_first.png`), so the lake, the lit pool and the herd are not seen; and a red bar crosses the middle of the frame at the horizon. **The blind playtest did not run**: the `blind-playtester` agent was refused at spawn ("zero tools: unrecognized [mcp__play__command]") -- the rig's inline `play` server does not load here.
 
-**Now (12-08, building):** two owner rules. (1) Start dense (ahead of everything): a much lower Lip, a few ledges, the lid lowered to stay ~100 m over the eye, the herd's home and shallows brought to the foot of the way, cover/carcass/tracks/small fall/chimney foot/first fold inside a 20-30 s walk; the herd's new home will be posted here for the Creature lead. (2) The rent as one torn outline in `sim::underfall` (data), the lid's collision and drawing following it, the falls from notches, the light pool the same shape -- touches `game::forms`/`stream`/`lightwell` and `look::lightwell` (the Look lead's files), kept to the lid and the pool. The sweep for boxes/lines/discs waits until the dense layout lands.
+**Parked (12-08 03:05, usage limit; resets 02:30 UTC next window):** both builders stopped mid-work, untested. WIP kept as `lip/wip/dense.patch` (start dense: low Lip, herd at the foot; game test `forms::the_lids_mouths_are_the_falls` was failing at the stop) and `lip/wip/rentshape.patch` (the rent as one torn outline, `underfall/rent.rs`, lid boxes and light pool following it, `tests/rent.rs`). Their worktrees (branches `dense`, `rentshape`) are intact; resume them, then merge dense first and the rent onto it.
 
 ## Needs from other seats
 
