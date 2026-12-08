@@ -37,6 +37,7 @@ mod critters;
 mod crosshair;
 mod debug;
 mod falls;
+mod far_waders;
 mod forms;
 mod fx;
 mod glint;
@@ -491,6 +492,9 @@ fn main() {
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
+        // The Meadow's far herds, one shape each (`far_waders`).
+        .add_systems(Startup, far_waders::setup)
+        .add_systems(Update, far_waders::place.after(sighted::update))
         .add_systems(
             Update,
             (
