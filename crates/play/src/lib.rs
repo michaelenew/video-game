@@ -60,7 +60,10 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         left. Default cap 60s. Wakes: arrived, stuck (with why), hit, new. `approach`
         from over 25 m goes the same way, with the look level on the way.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
-        events: hit windup new kill dead task (done/cap/won always wake)
+        events: hit windup new seen kill dead task (done/cap/won always wake)
+        seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
+        bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
+        and every `do` reply lists the ones seen on the way (the last six), woken by them or not
         a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
         a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
 REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
@@ -93,6 +96,9 @@ pub enum Kind {
     /// A sound from off the screen: what a windup is when it cannot be seen.
     Heard,
     New,
+    /// What a creature in view does to another body: a rush at it, a blow, a
+    /// kill, a herd bolting. Said as the screen shows it, with the frame.
+    Seen,
     Kill,
     Dead,
     /// A fall the game undid: stood back up where the fighter came in.
@@ -105,11 +111,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 12] = [
+    const ALL: [(Kind, &'static str); 13] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
         (Kind::New, "new"),
+        (Kind::Seen, "seen"),
         (Kind::Kill, "kill"),
         (Kind::Dead, "dead"),
         (Kind::Fell, "fell"),
@@ -222,6 +229,8 @@ pub struct Session {
     /// How near a creature's wind-up has to be to wake the agent, metres.
     pub(crate) windup_within: f32,
     heard: Vec<Heard>,
+    /// Whether most of the far herds on the screen were running at the last look.
+    pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
     /// Creature health at the start, for "hp 300/900".
@@ -279,6 +288,7 @@ impl Session {
                 | Kind::Windup.bit()
                 | Kind::Heard.bit()
                 | Kind::New.bit()
+                | Kind::Seen.bit()
                 | Kind::Kill.bit()
                 | Kind::Dead.bit()
                 | Kind::Fell.bit()
@@ -289,6 +299,7 @@ impl Session {
                 | Kind::Cap.bit(),
             windup_within: 10.0,
             heard: Vec::new(),
+            bolted: false,
             last_seen: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -300,6 +311,12 @@ impl Session {
     }
 
     /// The world, to read.
+    /// Is this point on the screen now, and not behind anything: the
+    /// simulation's own `aim::in_view` from the look the hand has sent.
+    pub fn sees(&self, point: V3) -> bool {
+        self.visible(point)
+    }
+
     pub fn world(&self) -> &World {
         &self.w
     }
@@ -510,6 +527,7 @@ impl Session {
         self.started = true;
         self.progress = Progress::default();
         self.heard.clear();
+        self.bolted = false;
         self.last_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
@@ -678,12 +696,30 @@ impl Session {
     /// observation is not here: a chain prints it once, at its end.
     fn timed(&mut self, ran: u32, evs: &[Ev]) -> String {
         let mut out = format!("+{ran}f");
-        for (shown, e) in evs.iter().enumerate() {
-            if shown >= 6 {
-                out.push_str(" ...");
-                break;
+        // What was seen of one creature acting on another is never crowded out
+        // by the rest: the last six are always listed, in their place in time.
+        let seen = evs.iter().filter(|e| e.kind == Kind::Seen).count();
+        let skip_seen = seen.saturating_sub(6);
+        let (mut shown, mut passed, mut more) = (0, 0, false);
+        let start = self.w.frame.saturating_sub(ran);
+        for e in evs {
+            if e.kind == Kind::Seen {
+                if passed < skip_seen {
+                    passed += 1;
+                    continue;
+                }
+                out.push_str(&format!("\n  ev f{} {}", start + e.at, e.text));
+                continue;
             }
+            if shown >= 6 {
+                more = true;
+                continue;
+            }
+            shown += 1;
             out.push_str(&format!("\n  ev +{} {} {}", e.at, e.kind.name(), e.text));
+        }
+        if more {
+            out.push_str(" ...");
         }
         out
     }
@@ -922,7 +958,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new kill fell dead task (done/cap/won always wake)",
+                        "hit windup new seen kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }

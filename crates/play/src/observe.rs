@@ -89,6 +89,106 @@ impl Session {
         m(wrap_turns(want.sub(self.aim_turns()))) * 360.0
     }
 
+    /// **How low a creature carries its head, and how tall it stands**, off
+    /// the parts the renderer draws at the pose it is in: the skull's middle
+    /// and the highest crown, in metres over its feet. `None` for a body with
+    /// no skull or head part.
+    fn head_and_top(mon: &sim::monster::Monster) -> Option<(f32, f32)> {
+        let sp = mon.sp();
+        let rig = mon.rig();
+        let (mut head, mut top) = (None, f32::MIN);
+        for part in 0..sp.part_count() {
+            let sh = sp.shape(part);
+            if sh.hollow {
+                continue;
+            }
+            let half = Fx::ratio(1, 2);
+            let mid = V3::new(
+                sh.min.x.add(sh.max.x).mul(half),
+                sh.min.y.add(sh.max.y).mul(half),
+                sh.min.z.add(sh.max.z).mul(half),
+            );
+            let y = m(rig.part_to_world(part, mid).y) - m(mon.pos.y);
+            let name = lower(sp.parts[part].name);
+            if name.contains("skull") || name.contains("head") {
+                head = Some(y);
+            }
+            top = top.max(y + m(sh.max.y.sub(sh.min.y)) * 0.5);
+        }
+        head.map(|h| (h, top))
+    }
+
+    /// The body a creature is facing and could be going for: the nearest
+    /// living small body within `reach` metres in front of it.
+    fn facing_critter(&self, mon: &sim::monster::Monster, reach: f32) -> Option<usize> {
+        let w = &self.w;
+        let sp = w.critters.sp();
+        let mut best: Option<(f32, usize)> = None;
+        for (i, c) in w.critters.iter().enumerate() {
+            if !c.alive() || c.state == cs::DEAD {
+                continue;
+            }
+            let to = c.body(sp).middle().sub(mon.pos);
+            let gap = m(to.flat_len());
+            let off = m(wrap_turns(atan2_turns(to.z, to.x).sub(mon.yaw))) * 360.0;
+            if gap <= reach && off.abs() <= 50.0 && best.is_none_or(|(g, _)| gap < g) {
+                best = Some((gap, i));
+            }
+        }
+        best.map(|(_, i)| i)
+    }
+
+    /// **What the screen shows of a stalk**, said from the body: where the head
+    /// is, whether it moves, and what it faces. Nothing of what is behind it.
+    fn stalk_text(&self, mon: &sim::monster::Monster) -> String {
+        let moving = mon.speed.abs().raw() > Fx::ratio(1, 20).raw();
+        let low = Self::head_and_top(mon).is_some_and(|(h, top)| h < 0.4 * top);
+        let toward = self.facing_critter(mon, 120.0).map(|i| {
+            if self.w.critters.sp().id == sim::species::SpeciesId::LAKESTILTS {
+                "the herd".to_string()
+            } else {
+                format!("a {}", self.critter_name(i))
+            }
+        });
+        let at = toward
+            .as_ref()
+            .map_or(String::new(), |t| format!(" at {t}"));
+        let facing = toward.map_or(String::new(), |t| format!(", facing {t}"));
+        match (low, moving) {
+            (true, false) => format!("head down on the ground, standing still{facing}"),
+            (true, true) => format!("creeping{at}, head carried at the ground"),
+            (false, false) => format!("standing still, head up{facing}"),
+            (false, true) => format!("walking{at}, head up"),
+        }
+    }
+
+    /// A small body, as a sentence names it: `young lakestilt`.
+    fn critter_name(&self, i: usize) -> String {
+        let sp = self.w.critters.sp();
+        let name = lower(sp.name).trim_end_matches('s').to_string();
+        if sp.id == sim::species::SpeciesId::LAKESTILTS && self.w.critters[i].kind != 0 {
+            format!("young {name}")
+        } else {
+            name
+        }
+    }
+
+    /// Where a point is, as a sentence has it: `64 m ahead`, `30 m to the left`.
+    fn where_text(&self, point: V3) -> String {
+        let me = self.w.players[0].pos;
+        let b = self.off_look(point.sub(me));
+        let side = if b.abs() <= 20.0 {
+            "ahead"
+        } else if b.abs() > 110.0 {
+            "behind you"
+        } else if b > 0.0 {
+            "to the right"
+        } else {
+            "to the left"
+        };
+        format!("{:.0} m {side}", flat_gap(point, me))
+    }
+
     /// Every body in the fight that can be hurt, nearest first, with whether
     /// it is on the screen.
     pub(crate) fn bodies(&self) -> Vec<View> {
@@ -132,9 +232,11 @@ impl Session {
                 // it (the Brackenmaw's stalk, rush and feed): the pose and the
                 // pace, never the intent behind them.
                 Doing::Prowl => (
-                    sim::species::brackenmaw::looks(&mon)
-                        .unwrap_or("prowl")
-                        .to_string(),
+                    match sim::species::brackenmaw::looks(&mon) {
+                        Some("frozen flat" | "stalking low") => self.stalk_text(&mon),
+                        Some(words) => words.to_string(),
+                        None => "prowl".to_string(),
+                    },
                     None,
                 ),
                 Doing::Startup { kind, left } => {
@@ -854,6 +956,56 @@ impl Session {
                     text: format!("m{i} {} dead", lower(a.sp().name)),
                 });
             }
+            let name = lower(a.sp().name);
+            // **A creature on the screen going for another body**: the
+            // Brackenmaw's rush at what it has chosen, and any far wind-up
+            // aimed at a small body in front of it (a near one is the
+            // player's own windup, below).
+            if a.alive()
+                && sim::species::brackenmaw::looks(a) == Some("rushing")
+                && sim::species::brackenmaw::looks(b) != Some("rushing")
+                && on_screen(self, Ent::Monster(i))
+            {
+                let target = self.facing_critter(a, 60.0);
+                let text = match target {
+                    Some(t) => {
+                        let c = &after.critters[t];
+                        let at = c.body(after.critters.sp()).middle();
+                        format!(
+                            "the {name} lunges at a {} {}",
+                            self.critter_name(t),
+                            self.where_text(at)
+                        )
+                    }
+                    None => format!("the {name} lunges forward, {}", self.where_text(a.pos)),
+                };
+                evs.push(Ev {
+                    kind: Kind::Seen,
+                    at,
+                    text,
+                });
+            }
+            if a.alive()
+                && a.species != sim::species::SpeciesId::BRACKENMAW
+                && flat(a.pos) > within + 6.0
+                && let Doing::Startup { kind, .. } | Doing::Active { kind, .. } = a.doing
+                && !matches!(b.doing, Doing::Startup { kind: k, .. } | Doing::Active { kind: k, .. } if k == kind)
+                && a.sp().attack(kind).damage > 0
+                && let Some(t) = self.facing_critter(a, 14.0)
+                && on_screen(self, Ent::Monster(i))
+            {
+                let c = &after.critters[t];
+                let target = c.body(after.critters.sp()).middle();
+                evs.push(Ev {
+                    kind: Kind::Seen,
+                    at,
+                    text: format!(
+                        "the {name} goes for a {} {}",
+                        self.critter_name(t),
+                        self.where_text(target)
+                    ),
+                });
+            }
             if let Doing::Startup { kind, left } = a.doing {
                 let fresh = !matches!(b.doing, Doing::Startup { kind: k, .. } if k == kind);
                 let atk = a.sp().attack(kind);
@@ -884,12 +1036,43 @@ impl Session {
             .enumerate()
         {
             let id = eye::id_of_critter(after, self.meadow(), i);
-            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(id)) {
-                evs.push(Ev {
-                    kind: Kind::Kill,
-                    at,
-                    text: format!("c{id} dead"),
-                });
+            if b.alive() && !a.alive() && a.state == cs::DEAD {
+                // Dying under a creature, and not by the fighter's hand: said
+                // as what the screen shows, if the body or its killer is on it.
+                let killer = after
+                    .monsters
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(k, x)| x.as_ref().map(|x| (k, x)))
+                    .find(|(_, x)| {
+                        x.alive()
+                            && m(x.pos.sub(a.pos).flat_len()) <= 12.0
+                            && !matches!(x.doing, Doing::Prowl)
+                    });
+                let victim = on_screen(self, Ent::Critter(id));
+                match killer {
+                    Some((k, x)) if flat(a.pos) > 12.0 => {
+                        if victim || on_screen(self, Ent::Monster(k)) {
+                            let at_it = a.body(sp).middle();
+                            evs.push(Ev {
+                                kind: Kind::Seen,
+                                at,
+                                text: format!(
+                                    "a {} goes down under the {}, {}",
+                                    self.critter_name(i),
+                                    lower(x.sp().name),
+                                    self.where_text(at_it)
+                                ),
+                            });
+                        }
+                    }
+                    _ if victim => evs.push(Ev {
+                        kind: Kind::Kill,
+                        at,
+                        text: format!("c{id} dead"),
+                    }),
+                    _ => {}
+                }
             }
             if a.alive() && a.state == cs::STARTUP && b.state != cs::STARTUP {
                 let atk = sp.attack(a.act);
@@ -903,6 +1086,50 @@ impl Session {
                         text: format!("c{id} {} {}f d{:.0}", lower(atk.name), a.timer, d),
                     });
                 }
+            }
+        }
+        // **A herd on the screen bolting**: the pack's mood goes to running,
+        // and some of its bodies are in view. Which way it runs, from the
+        // screen: away from where the startler stood.
+        if let (Some(pb), Some(pa)) = (before.pack, after.pack)
+            && sp.id == sim::species::SpeciesId::LAKESTILTS
+            && sim::species::lakestilts::mood(&pb) != sim::species::lakestilts::Mood::Bolting
+            && sim::species::lakestilts::mood(&pa) == sim::species::lakestilts::Mood::Bolting
+        {
+            let mut centre = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+            let (mut n, mut shown) = (0, 0);
+            for (i, c) in after.critters.iter().enumerate() {
+                if !c.alive() || c.state == cs::DEAD {
+                    continue;
+                }
+                n += 1;
+                centre = centre.add(c.pos);
+                let id = eye::id_of_critter(after, self.meadow(), i);
+                if on_screen(self, Ent::Critter(id)) {
+                    shown += 1;
+                }
+            }
+            if shown > 0 {
+                let centre = centre.scale(Fx::ratio(1, n));
+                let run = centre.sub(sim::species::lakestilts::startler(&pa));
+                let rel = self.off_look(V3::new(run.x, Fx::ZERO, run.z));
+                let way = if rel.abs() <= 30.0 {
+                    "away from you".to_string()
+                } else if rel.abs() >= 150.0 {
+                    "toward you".to_string()
+                } else {
+                    let side = if rel > 0.0 { "right" } else { "left" };
+                    if rel.abs() < 90.0 {
+                        format!("away to the {side}")
+                    } else {
+                        format!("back to the {side}")
+                    }
+                };
+                evs.push(Ev {
+                    kind: Kind::Seen,
+                    at,
+                    text: format!("the herd bolts {way}, {}", self.where_text(centre)),
+                });
             }
         }
         if let Some(word) = self.progress.observe(before, &self.w, 0) {
@@ -923,8 +1150,27 @@ impl Session {
         // Something new on the screen: not seen for a second and a half.
         if self.w.frame % 3 == 0 {
             let frame = self.w.frame;
-            let seen: Vec<(Ent, V3, bool)> = self
-                .views()
+            let views = self.views();
+            // Far herds (the Meadow's records) that are running: most of the
+            // ones on the screen, newly.
+            let far: Vec<&View> = views.iter().filter(|v| v.seen && v.far).collect();
+            let running = far.iter().filter(|v| v.doing.contains("fleeing")).count();
+            let bolted = running >= 2 && running * 2 >= far.len();
+            if bolted && !self.bolted {
+                let at_it = far
+                    .iter()
+                    .filter(|v| v.doing.contains("fleeing"))
+                    .map(|v| v.point)
+                    .fold(V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO), |a, p| a.add(p))
+                    .scale(Fx::ratio(1, running as i32));
+                evs.push(Ev {
+                    kind: Kind::Seen,
+                    at,
+                    text: format!("a far herd bolts, {}", self.where_text(at_it)),
+                });
+            }
+            self.bolted = bolted;
+            let seen: Vec<(Ent, V3, bool)> = views
                 .iter()
                 .filter(|v| v.seen)
                 .map(|v| (v.ent, v.point, v.far))
