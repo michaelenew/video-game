@@ -22,14 +22,16 @@ Two ways to talk to it:
 
 ## A blind walk (a tester who has never seen the game)
 
-The `play` tool is also an MCP server (`rig/play-mcp.py`, declared in `.mcp.json`; see
-`rig/README.md`), so `mcp__play__command` exists in every session started with that file.
-To have a fresh first-time player walk a scenario, spawn the Agent tool with
-`subagent_type: blind-playtester` and a one-line prompt, e.g. `start underfall champion`
-(nothing else: no hints). Afterwards audit it:
+The `play` tool is also three MCP servers (`rig/play-mcp.py`, declared in `.mcp.json` as `play1`..`play3`; see
+`rig/README.md`), so `mcp__play1__command` .. `mcp__play3__command` exist in every session started with that file.
+To have fresh first-time players walk scenarios, spawn up to three Agent tools at once, one per slot:
+`subagent_type: blind-playtester-1` (`-2`, `-3`), each with a one-line prompt only, e.g. `start underfall champion`
+(`start <scenario> <class>`; nothing else: no hints). **Never two testers on the same slot at once** (they would share
+one game and one log). Afterwards audit each transcript:
 `python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`,
-and read its log in `/tmp/blind-logs/`. Sessions started before `.mcp.json` was on their
-branch must be restarted. If the binary is not built yet (a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
+and read each slot's log with `ls -t /tmp/blind-logs/slotN-*` (pictures in `/tmp/blind-shots/slotN/`). Sessions started
+before this landed must be restarted: the servers and agents exist only in new sessions. If the binary is not built yet
+(a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
 
 ## What a reply looks like
 

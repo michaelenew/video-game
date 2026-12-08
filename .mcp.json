@@ -1,10 +1,43 @@
 {
   "mcpServers": {
-    "play": {
+    "play1": {
       "type": "stdio",
       "command": "python3",
-      "args": ["${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py"],
-      "env": { "PLAY_LOG": "/tmp/blind-logs/" }
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py",
+        "--shots",
+        "/tmp/blind-shots/slot1"
+      ],
+      "env": {
+        "PLAY_LOG": "/tmp/blind-logs/",
+        "PLAY_SLOT": "1"
+      }
+    },
+    "play2": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py",
+        "--shots",
+        "/tmp/blind-shots/slot2"
+      ],
+      "env": {
+        "PLAY_LOG": "/tmp/blind-logs/",
+        "PLAY_SLOT": "2"
+      }
+    },
+    "play3": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py",
+        "--shots",
+        "/tmp/blind-shots/slot3"
+      ],
+      "env": {
+        "PLAY_LOG": "/tmp/blind-logs/",
+        "PLAY_SLOT": "3"
+      }
     }
   }
 }

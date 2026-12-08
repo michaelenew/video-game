@@ -6,7 +6,7 @@ returns the reply. If the reply names a .png the game wrote (an `eye`
 picture), that picture is returned too, as MCP image content.
 
 Usage:   play-mcp.py [play args...]
-         Declared in the project's .mcp.json as server `play`. It starts at once and
+         Declared in the project's .mcp.json as servers `play1`..`play3` (PLAY_SLOT=N). It starts at once and
          touches nothing: the game is launched on the FIRST tool call, one game
          process per server process (so a fresh tester session is a fresh game;
          the game's own `start <scenario>` resets the world within a session).
@@ -17,6 +17,7 @@ Usage:   play-mcp.py [play args...]
 Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/play)
          PLAY_LOG      session log file (timestamped record of every call/reply);
                        a directory (or a path ending in /) gets one file per run
+         PLAY_SLOT     slot number N: the log is slotN-<time>-<pid>.log
          PLAY_TIMEOUT  seconds to wait for one reply (default 120)
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
@@ -28,7 +29,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
     # a directory: one file per server process, so concurrent testers never mix
-    LOGPATH = os.path.join(LOGPATH, "play-%s-%d.log" % (time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
+    # PLAY_SLOT=N names it slotN-<time>.log (one tester per slot, see rig/README.md)
+    _slot = os.environ.get("PLAY_SLOT")
+    LOGPATH = os.path.join(LOGPATH, "%s-%s-%d.log" % ("slot" + _slot if _slot else "play",
+                                                      time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -204,6 +208,11 @@ def main():
             shots = a.split("=", 1)[1]
     base_dirs = [d for d in (shots, os.environ.get("PLAY_CWD"), os.getcwd(),
                              os.path.dirname(os.path.abspath(binpath))) if d]
+    if shots:
+        try:
+            os.makedirs(shots, exist_ok=True)
+        except OSError:
+            pass
     play = None
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
