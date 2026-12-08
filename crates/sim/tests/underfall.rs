@@ -8,7 +8,7 @@
 
 use sim::arena::{ArenaId, COUNT, Material, Solid};
 use sim::atlas;
-use sim::underfall::layout::{self, FACE, LIP_Y};
+use sim::underfall::layout::{self, FACE, LANDING_Y, LIP_Y};
 use sim::valley;
 use sim::{Class, Fx, Input, V3, World};
 
@@ -101,7 +101,10 @@ fn a_fighter_starts_on_the_lip_and_walks_it() {
         p.pos.y.to_f32_for_render(),
         p.pos.z.to_f32_for_render(),
     );
-    assert!((y - LIP_Y as f32).abs() < 0.1, "on the Lip, 120 m up: {y}");
+    assert!(
+        (y - LIP_Y as f32).abs() < 0.1,
+        "on the Lip, {LIP_Y} m up: {y}"
+    );
     assert!(
         z > 20.0 && z < FACE as f32 && x.abs() < 5.0,
         "at the rail: {x}, {z}"
@@ -152,12 +155,17 @@ fn lip() -> Solid {
 
 /// A small stand on the ground at `(x, z)` metres.
 fn on_the_plain(x: i32, z: i32) -> Solid {
+    // A stand 8 m across: a mover that lands short of the middle is on it.
     let a = sim::atlas::underfall();
     let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
     let ground = a.relief_at(fx, fz);
     Solid {
-        min: V3::new(fx.sub(Fx::ONE), ground.sub(Fx::ONE), fz.sub(Fx::ONE)),
-        max: V3::new(fx.add(Fx::ONE), ground, fz.add(Fx::ONE)),
+        min: V3::new(
+            fx.sub(Fx::from_int(4)),
+            ground.sub(Fx::ONE),
+            fz.sub(Fx::from_int(4)),
+        ),
+        max: V3::new(fx.add(Fx::from_int(4)), ground, fz.add(Fx::from_int(4))),
         material: Material::Grass,
         shape: sim::arena::Shape::Box,
     }
@@ -178,7 +186,8 @@ fn down(class: Class) -> Result<World, String> {
     let last = *ledges.last().unwrap();
     let mut route = vec![lip()];
     route.extend(ledges.iter().map(top));
-    route.push(on_the_plain(last.x, last.z + last.deep / 2 + 6));
+    // East of the last ledge and its apron, onto the plain.
+    route.push(on_the_plain(last.x + last.wide / 2 + 13, last.z));
     for (k, pair) in route.windows(2).enumerate() {
         let (a, b) = (pilot::local(&w, pair[0]), pilot::local(&w, pair[1]));
         let name = match k {
@@ -188,10 +197,11 @@ fn down(class: Class) -> Result<World, String> {
         };
         pilot::jump(&mut w, a, b).map_err(|e| format!("step {k} ({name}): {e}"))?;
     }
-    // The plain, to the lake's near shore: 330 m out, the shallows' edge.
-    walk(&mut w, (0, 32500), false, 3000);
+    // The plain, to the bank behind the cover: 90 m out, 35 m short of the
+    // herd's home.
+    walk(&mut w, (0, 9000), false, 3000);
     let at = w.players[0].pos;
-    if at.z.to_f32_for_render() < 322.0 || at.y.to_f32_for_render() > 3.0 {
+    if at.z.to_f32_for_render() < 88.0 || at.y.to_f32_for_render() > 3.0 {
         return Err(format!("walking to the shore: stopped at {at:?}"));
     }
     eprintln!("{}: down to {at:?}", class.name());
@@ -220,7 +230,7 @@ fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
         let p = &mut w.players[0];
         p.pos = V3::new(
             Fx::from_int(x + side),
-            Fx::from_int(LIP_Y - 9),
+            Fx::from_int(LANDING_Y),
             Fx::from_int(FACE + 2),
         );
         p.vel = V3::ZERO;
@@ -253,7 +263,7 @@ fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
         if y > LIP_Y as f32 - 1.0 {
             dir = -1;
         }
-        if y < (LIP_Y - 12) as f32 {
+        if y < (LANDING_Y - 3) as f32 {
             return Err(format!("fell to {y:.1} m at {z:.1}"));
         }
         let touching = p.wall_since <= 2 && f >= last + wait;
@@ -355,7 +365,11 @@ fn the_face_is_not_climbed_anywhere_else() {
                 None,
                 1,
             );
-            let footing = layout::boxm([x - 4, 107, FACE], [x + 4, 111, FACE + 4], Material::Stone);
+            let footing = layout::boxm(
+                [x - 4, LANDING_Y - 4, FACE],
+                [x + 4, LANDING_Y, FACE + 4],
+                Material::Stone,
+            );
             assert!(
                 pilot::jump(&mut w, footing, lip()).is_err(),
                 "{} jumped from the footing at x = {x} to the Lip",
@@ -367,7 +381,7 @@ fn the_face_is_not_climbed_anywhere_else() {
 
 /// **The spur does not climb**: from every ledge, and from the apron under
 /// it, no mover jumps (or catches and climbs) to the ledge above -- the
-/// reverse of every step down, the 12 m drop's included. The way back up is
+/// reverse of every step down. The way back up is
 /// the chimney, and only the chimney.
 #[test]
 fn the_spur_is_not_climbed() {
@@ -430,11 +444,6 @@ fn gap_between(a: &layout::Ledge, b: &layout::Ledge) -> (i32, i32) {
 /// Stand fighter one at `(x, y, z)` metres and let them fall for four
 /// seconds; what it cost, and where they came to rest.
 fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
-    dropped_with(x, y, z, 0, 0)
-}
-
-/// The same, holding `keys` looking along `aim` the whole way down.
-fn dropped_with(x: i32, y: i32, z: i32, keys: u16, aim: u16) -> (i32, V3) {
     let mut w = on_underfall();
     let p = &mut w.players[0];
     p.pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
@@ -443,15 +452,14 @@ fn dropped_with(x: i32, y: i32, z: i32, keys: u16, aim: u16) -> (i32, V3) {
     p.fall_over = p.pos.y.sub(sim::tuning::fall_free());
     p.health = 1000;
     for _ in 0..240 {
-        w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
+        w.advance([Input::new(0), Input::new(0)]);
     }
     let p = &w.players[0];
     (1000 - p.health, p.pos)
 }
 
 /// **Falls cost what the comments say**: the nine metres off the rail onto
-/// the landing are free; a missed step onto an apron is 10 m (25 of 1000)
-/// at the usual step and 13 m (100) at the 12 m drop.
+/// the landing are free; a missed step onto an apron is 10 m (25 of 1000).
 #[test]
 fn falls_cost_what_the_comments_say() {
     let ledges = layout::ledges();
@@ -471,7 +479,7 @@ fn falls_cost_what_the_comments_say() {
     }
     let (cost, at) = (1000 - w.players[0].health, w.players[0].pos);
     assert!(
-        (at.y.to_f32_for_render() - 111.0).abs() < 0.1,
+        (at.y.to_f32_for_render() - LANDING_Y as f32).abs() < 0.1,
         "the landing: {at:?}"
     );
     assert_eq!(cost, 0, "the nine metres off the rail cost nothing: {cost}");
@@ -536,7 +544,7 @@ fn on_the_way_back(l: &[layout::Ledge], i: usize) -> bool {
 /// **Every ledge shows the next question** (Q1/Q2): from the spawn and from
 /// the front edge of each ledge, standing, a straight line to the herd's
 /// middle at a wader's chest is clear -- the herd is in sight the whole way
-/// down, a speck at 330 m and a body at 250 -- except on the way back, where
+/// down, animals at 80-100 m -- except on the way back, where
 /// the way turns to face the Lip and the ledges it came down stand in front.
 #[test]
 fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
@@ -602,7 +610,7 @@ fn the_way_folds_back_in_sight_of_the_lip() {
         let rim = V3::new(
             Fx::from_int(ledge.x),
             Fx::from_int(LIP_Y).add(Fx::ratio(17, 10)),
-            Fx::from_int(FACE).sub(Fx::ratio(1, 2)),
+            Fx::from_int(FACE).add(Fx::ratio(1, 4)),
         );
         assert!(
             clear_between(&w, from, rim),
@@ -610,11 +618,13 @@ fn the_way_folds_back_in_sight_of_the_lip() {
             ledge.z
         );
     }
-    assert!(folded >= 2, "the way folds back for {folded} ledges");
-    // It goes on out after the fold: the last ledge is further out than the
-    // one the way turned back from.
-    let turn = l.iter().map(|l| l.z).max().unwrap();
-    assert!(l.last().unwrap().z >= turn - 1, "and goes on out after it");
+    assert!(folded >= 1, "the way folds back for {folded} ledges");
+    // It ends on the fold: the last ledge is the one that comes back, and
+    // the plain it steps down to runs on out to the herd.
+    assert!(
+        on_the_way_back(&l, l.len() - 1),
+        "the last ledge is the fold"
+    );
 }
 
 /// **The first sign stands at the foot**: the carcass is on the plain beside
@@ -644,7 +654,7 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
     let mut covered = 0;
     let mut open = 0;
     for x in -60..=60 {
-        for z in 280..=340 {
+        for z in (hz - 50)..=(hz - 10) {
             let d = (((x - hx).pow(2) + (z - hz).pow(2)) as f64).sqrt();
             if !(25.0..=40.0).contains(&d) {
                 continue;
@@ -677,8 +687,7 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
 
 /// **The drop table**: every drop a player might take by intent, from the
 /// Lip's face to the plain, and what each costs. A deliberate drop is
-/// nothing at 9 m and at most 75 of 1000 at the 12 m one (less beside its
-/// wall); a miss onto an apron is `falls_cost_what_the_comments_say`.
+/// nothing at 9 m and at most 25 of 1000 where a step is a metre over it; a miss onto an apron is `falls_cost_what_the_comments_say`.
 #[test]
 fn the_drop_table() {
     let ledges = layout::ledges();
@@ -698,20 +707,69 @@ fn the_drop_table() {
         ));
     }
     let last = *ledges.last().unwrap();
-    let plain = atlas::underfall().relief_at(Fx::from_int(last.x), Fx::from_int(last.z + 8));
+    // Off its east end (its south is the hairpin's column).
+    let (ex, ez) = (last.x + last.wide / 2 + 12, last.z);
+    let plain = atlas::underfall().relief_at(Fx::from_int(ex), Fx::from_int(ez));
     rows.push((
         "last ledge to the plain".to_string(),
         last.y - plain.to_int(),
-        dropped_from(last.x, last.y, last.z + 8).0,
+        dropped_from(ex, last.y, ez).0,
     ));
     for (name, h, cost) in &rows {
         eprintln!("drop {name:26} {h:3} m  costs {cost:3} of 1000");
         assert!(*cost <= 25 * (h - 9).max(0) + 1, "{name}: {cost}");
-        assert!(*cost <= 75, "{name}: a deliberate drop costs {cost}");
+        assert!(*cost <= 25, "{name}: a deliberate drop costs {cost}");
     }
-    // The 12 m drop with its wall to slide on: held into the wall.
-    let (a, b) = (ledges[layout::STEP_WALLED - 1], ledges[layout::STEP_WALLED]);
-    let east = sim::math::atan2_turns(Fx::ZERO, Fx::ONE).raw() as u16;
-    let slid = dropped_with(b.x + 3, a.y, b.z, Input::W, east).0;
-    eprintln!("12 m drop, held into its slide wall: costs {slid}");
+}
+
+/// **The start is dense** (the owner, 2026-12-08): from the spawn, the herd
+/// is watchable from cover within 30 seconds of walking, for the slowest
+/// mover. The route is the way down's own (the landing's east end, the centre
+/// of each ledge), timed at the class's run speed with a second and a half
+/// for the fall off the rail; the plain, which has no hops in it, is walked
+/// for real from the foot to the bank behind the cover.
+#[test]
+fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
+    let ledges = layout::ledges();
+    let mut worst = 0.0f64;
+    for class in sim::class::MOVERS {
+        let v = sim::envelope::run_speed(class).to_f32_for_render() as f64;
+        let hop = |a: (f64, f64), b: (f64, f64)| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
+        // Off the rail, across the landing's east end, then every ledge.
+        let mut route = vec![(-3.0, 23.8), (9.0, 38.0)];
+        route.extend(ledges[1..].iter().map(|l| (l.x as f64, l.z as f64)));
+        let mut metres = 0.0;
+        for pair in route.windows(2) {
+            metres += hop(pair[0], pair[1]);
+        }
+        let last = *ledges.last().unwrap();
+        let exit = (last.x as f64 + 17.0, last.z as f64);
+        metres += hop(*route.last().unwrap(), exit);
+        let up_to = metres / v + 1.5;
+        // The plain, walked: from the exit to the bank behind the cover.
+        let mut w = World::arrive(
+            [class, class],
+            valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let at = (exit.0 as i32, exit.1 as i32);
+        let y = w.terrain().floor_below(V3::new(
+            Fx::from_int(at.0),
+            Fx::from_int(500),
+            Fx::from_int(at.1),
+        ));
+        w.players[0].pos = V3::new(Fx::from_int(at.0), y, Fx::from_int(at.1));
+        let before = w.frame;
+        walk(&mut w, (0, 9000), false, 3000);
+        let plain = (w.frame - before) as f64 / 60.0;
+        let total = up_to + plain;
+        eprintln!(
+            "{:14} run {v:4.1} m/s: ledges {up_to:4.1} s, plain {plain:4.1} s, spawn to cover {total:4.1} s",
+            class.name()
+        );
+        worst = f64::max(worst, total);
+    }
+    assert!(worst <= 30.0, "{worst:.1} s from the spawn to the cover");
 }

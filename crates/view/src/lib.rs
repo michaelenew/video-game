@@ -22,6 +22,7 @@ pub mod pose;
 pub mod scythe;
 pub mod skeleton;
 pub mod trail;
+pub mod waders;
 pub mod wings;
 
 pub use camera::{CameraRig, Framing, Surroundings};

@@ -1,7 +1,7 @@
 # The blind tester's report form
 
 Plan 4e. The same form ends every session. It is also written inline in
-`.claude/agents/blind-playtester.md`, because the tester cannot read files:
+`rig/blind-playtester.body.md` (-> the three agent files), because the tester cannot read files:
 **if you change this file, change that one to match.**
 
 ```

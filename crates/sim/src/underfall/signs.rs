@@ -39,14 +39,14 @@ pub struct Sign {
 }
 
 /// Where the trail starts: a few metres past the foot of the way down (the
-/// last ledge, `x` 50, ends at `z` 101), by the carcass, in metres.
-pub const FROM: (i32, i32) = (50, 110);
+/// last ledge, `x` 36, ends at `z` 53), by the carcass, in metres.
+pub const FROM: (i32, i32) = (46, 74);
 /// Where it ends: the edge of the shallows, at the herd's near rim.
-pub const TO: (i32, i32) = (0, 324);
+pub const TO: (i32, i32) = (-2, 100);
 
-const PRINTS: usize = 29;
-const FEATHERS: [(i32, i32); 3] = [(-3, 246), (4, 291), (-2, 318)];
-const PATCH: (i32, i32) = (3, 326);
+const PRINTS: usize = 12;
+const FEATHERS: [(i32, i32); 3] = [(30, 82), (17, 90), (6, 97)];
+const PATCH: (i32, i32) = (1, 102);
 
 /// A small number in `-range..=range` from a slot: the trail wanders a little
 /// and the two feet of a stride are not on one line.

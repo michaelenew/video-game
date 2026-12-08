@@ -13,7 +13,7 @@ use sim::monster::Doing;
 use sim::state::{Action, MAX_PLAYERS};
 use sim::{Input, V3, World};
 
-use crate::{Ev, Kind, MEMORY, Session, bearing_text, m};
+use crate::{Ev, Kind, MEMORY, Session, bearing_text, flat_gap, m};
 
 /// Something that can be pointed at, by the label an observation prints.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,6 +66,8 @@ pub struct View {
     pub leader: bool,
     /// On the screen and not behind anything.
     pub seen: bool,
+    /// A record in the Meadow, not a body in the world: nothing of its hp.
+    pub far: bool,
 }
 
 fn lower(s: &str) -> String {
@@ -96,21 +98,23 @@ impl Session {
                         hp: i32,
                         doing: String,
                         windup: Option<(u16, u16)>,
-                        leader: bool| {
+                        leader: bool,
+                        far: bool| {
             let to = point.sub(me.pos);
-            let gap = V3::new(to.x, Fx::ZERO, to.z).flat_len();
+            let gap = flat_gap(point, me.pos);
             out.push(View {
                 ent,
                 name,
                 pos,
                 point,
-                gap: m(gap),
+                gap,
                 bearing: self.off_look(to),
                 hp,
                 doing,
                 windup,
                 leader,
                 seen: false,
+                far,
             });
         };
         for (i, mon) in w.monsters.iter().enumerate() {
@@ -152,6 +156,7 @@ impl Session {
                 mon.health,
                 doing,
                 windup,
+                false,
                 false,
             );
         }
@@ -197,7 +202,7 @@ impl Session {
                 lower(sp.name).trim_end_matches('s').to_string()
             };
             push(
-                Ent::Critter(i),
+                Ent::Critter(eye::id_of_critter(w, self.meadow(), i)),
                 name,
                 c.pos,
                 c.body(sp).middle(),
@@ -205,6 +210,33 @@ impl Session {
                 doing,
                 windup,
                 leader,
+                false,
+            );
+        }
+        // **The Meadow's herds**: the records the renderer draws (`eye::distant`
+        // reads them as `game::sighted` does), listed under the id they keep
+        // when they come into the world. What a record shows of what it is
+        // doing is its step: walking or standing.
+        for d in eye::distant(w, self.meadow()) {
+            let sp = d.species.get();
+            let c = &d.critter;
+            let point = c.body(sp).middle();
+            let name = lower(sp.name).trim_end_matches('s').to_string();
+            let doing = if d.moving {
+                "far (walking)"
+            } else {
+                "far (standing)"
+            };
+            push(
+                Ent::Critter(d.id as usize),
+                name,
+                c.pos,
+                point,
+                0,
+                doing.to_string(),
+                None,
+                false,
+                true,
             );
         }
         for i in 1..MAX_PLAYERS {
@@ -218,6 +250,7 @@ impl Session {
                     p.health,
                     action_text(p),
                     None,
+                    false,
                     false,
                 );
             }
@@ -274,19 +307,20 @@ impl Session {
         }
         let me = self.w.players[0].pos;
         let to = point.sub(me);
-        let gap = V3::new(to.x, Fx::ZERO, to.z).flat_len();
+        let gap = flat_gap(point, me);
         Some(View {
             ent: real.ent,
             name: real.name.clone(),
             pos: point,
             point,
-            gap: m(gap),
+            gap,
             bearing: self.off_look(to),
             hp: 0,
             doing: "(last seen)".to_string(),
             windup: None,
             leader: real.leader,
             seen: false,
+            far: real.far,
         })
     }
 
@@ -362,6 +396,17 @@ impl Session {
                 .iter()
                 .find(|(e, _)| *e == v.ent)
                 .map(|(_, h)| *h);
+            if v.far {
+                out.push_str(&format!(
+                    "\n{} {} d{:.1} {} {}",
+                    v.ent.label(),
+                    v.name,
+                    v.gap,
+                    bearing_text(v.bearing),
+                    v.doing
+                ));
+                continue;
+            }
             out.push_str(&format!(
                 "\n{} {} d{:.1} {} hp{}{} {}",
                 v.ent.label(),
@@ -460,7 +505,12 @@ impl Session {
         format!("\nsnd: {}", parts.join(" | "))
     }
 
-    /// Solid ground round the fighter, relative to the look.
+    /// Solid ground round the fighter, relative to the look: what is solid
+    /// (`f9`: nine metres to a wall), and where the ground ahead changes, in
+    /// words a player reads off the screen: `ledge 9m` (a drop with nothing
+    /// to stand on beyond it at this height), `gap 4m` (a drop with the same
+    /// level on its far side, so a bridge is a bridge and a gap a gap),
+    /// `climb 2m` (the ground steps up), each with how far off it begins.
     fn ground_text(&self) -> String {
         let w = &self.w;
         let me = &w.players[0];
@@ -480,26 +530,57 @@ impl Session {
             if room.raw() < reach.raw() {
                 walls.push(format!("{name}{:.0}", m(room)));
             }
-            if k % 2 == 0 {
-                let probe = me.pos.add(dir.scale(Fx::ratio(5, 2)));
-                let probe = V3::new(probe.x, me.pos.y, probe.z);
-                let y = ground.ground_under(probe);
-                let dy = m(y.sub(me.pos.y));
-                if dy < -1.0 {
-                    edges.push(format!("drop-{name}{:.0}", -dy));
-                } else if dy > 0.6 {
-                    edges.push(format!("up-{name}{:.1}", dy));
-                }
+            if let Some(change) = self.ground_ahead(&ground, dir) {
+                edges.push(format!("{name} {change}"));
             }
         }
-        let mut out = String::new();
+        let mut parts = Vec::new();
         if !walls.is_empty() {
-            out.push_str(&format!("\nwall: {}", walls.join(" ")));
+            parts.push(walls.join(" "));
         }
         if !edges.is_empty() {
-            out.push_str(&format!(" {}", edges.join(" ")));
+            parts.push(edges.join(", "));
         }
-        out
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!("\nwall: {}", parts.join(" | "))
+    }
+
+    /// The first change of the ground along `dir` within sixteen metres, as
+    /// words, or nothing if it stays level (a slope is not a change).
+    fn ground_ahead(&self, ground: &sim::arena::Terrain, dir: V3) -> Option<String> {
+        let me = &self.w.players[0];
+        let y0 = me.pos.y;
+        let probe = |d: f32| {
+            let p = me.pos.add(dir.scale(Fx::ratio((d * 100.0) as i32, 100)));
+            m(ground
+                .ground_under(V3::new(p.x, y0.add(Fx::ratio(1, 10)), p.z))
+                .sub(y0))
+        };
+        let mut last = 0.0f32;
+        let mut d = 0.5f32;
+        while d <= 16.0 {
+            let h = probe(d);
+            if h - last > 0.7 && h > 0.7 {
+                return Some(format!("climb {:.0}m in {:.0}m", h.max(1.0).round(), d));
+            }
+            if h < -1.0 && last - h > 0.7 {
+                // A drop. Is there the same level again within sixteen metres
+                // of the edge? Then it is a gap, and its width is the void.
+                let mut e = d + 0.5;
+                while e <= d + 14.0 && e <= 30.0 {
+                    if probe(e) >= -1.5 {
+                        return Some(format!("gap {:.0}m in {:.0}m", e - d, d));
+                    }
+                    e += 0.5;
+                }
+                return Some(format!("ledge {:.0}m in {:.0}m", -probe(d + 0.5), d));
+            }
+            last = h;
+            d += 0.5;
+        }
+        None
     }
 
     fn hall_text(&self) -> String {
@@ -578,6 +659,61 @@ impl Session {
     // Events
     // ------------------------------------------------------------------
 
+    /// **What a blow taken sounded like**, as a player would know it: how
+    /// much, from where (a bearing off the look, `underfoot` for the ground
+    /// coming up), and the sound of it -- never a name or an id, because the
+    /// screen may not show the thing. A fall is `underfoot`: the landing's own
+    /// footfall is what the speakers play.
+    fn hit_text(
+        &self,
+        was: &sim::state::Player,
+        now: &sim::state::Player,
+        cues: &sound::cue::Cues,
+    ) -> String {
+        let lost = was.health - now.health;
+        let (mx, mz) = (m(now.pos.x), m(now.pos.z));
+        let at = |c: &sound::cue::Cue| (c.at[0] - mx).hypot(c.at[2] - mz);
+        let bearing = |c: &sound::cue::Cue| {
+            let ang = ((c.at[2] - mz).atan2(c.at[0] - mx) / std::f32::consts::TAU * 360.0)
+                - (self.aim as f32 * 360.0 / 65536.0);
+            bearing_text((ang + 540.0).rem_euclid(360.0) - 180.0)
+        };
+        let short = |c: &sound::cue::Cue| {
+            c.patch
+                .name()
+                .split(' ')
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let landed = !was.grounded && now.grounded;
+        // The thing's own sound, away from the fighter, if there is one.
+        let away = cues
+            .iter()
+            .filter(|c| at(c) > 1.5 && at(c) < 40.0)
+            .min_by(|a, b| at(a).total_cmp(&at(b)));
+        // The sound at the fighter: a blow's strike, or a landing's step.
+        let here = cues.iter().filter(|c| at(c) <= 1.5).find(|c| {
+            let n = c.patch.name();
+            n.starts_with("strike") || n.starts_with("step")
+        });
+        let hp = now.health;
+        if landed && away.is_none() {
+            let what = here.map_or("a landing".to_string(), short);
+            return format!("-{lost} from underfoot, a hard landing ({what}) hp{hp}");
+        }
+        match (away, here) {
+            (Some(c), h) => format!(
+                "-{lost} from {} {}{} hp{hp}",
+                bearing(c),
+                short(c),
+                h.map_or(String::new(), |h| format!(", struck {}", short(h))),
+            ),
+            (None, Some(h)) => format!("-{lost} from nowhere you can place, {} hp{hp}", short(h)),
+            (None, None) => format!("-{lost} from nowhere you can place, silently hp{hp}"),
+        }
+    }
+
     /// What happened between `before` and the world as it stands.
     pub(crate) fn detect(&mut self, before: &World, cues: &sound::cue::Cues) -> Vec<Ev> {
         let mut evs = Vec::new();
@@ -588,7 +724,17 @@ impl Session {
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: format!("-{} hp{}", was.health - now.health, now.health),
+                text: self.hit_text(&was, &now, cues),
+            });
+        }
+        // **A fall the game undid**: dead on the ground, stood back up where
+        // the fighter came in, in the same frame -- health back and a long
+        // way off. Said as it is, since the screen only jumps.
+        if now.health > was.health && flat_gap(now.pos, was.pos) > 8.0 {
+            evs.push(Ev {
+                kind: Kind::Fell,
+                at,
+                text: format!("-- put back at {:.1},{:.1}", m(now.pos.x), m(now.pos.z)),
             });
         }
         if now.health <= 0 && was.health > 0 {
@@ -637,7 +783,7 @@ impl Session {
                 text: format!("{name} d{d:.0} {}", bearing_text(ang)),
             })
         };
-        let flat = |p: V3| m(V3::new(p.x.sub(me.x), Fx::ZERO, p.z.sub(me.z)).flat_len());
+        let flat = |p: V3| flat_gap(p, me);
         for (i, (b, a)) in before
             .monsters
             .iter()
@@ -683,23 +829,24 @@ impl Session {
             .zip(after.critters.iter())
             .enumerate()
         {
-            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(i)) {
+            let id = eye::id_of_critter(after, self.meadow(), i);
+            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(id)) {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
-                    text: format!("c{i} dead"),
+                    text: format!("c{id} dead"),
                 });
             }
             if a.alive() && a.state == cs::STARTUP && b.state != cs::STARTUP {
                 let atk = sp.attack(a.act);
                 let d = flat(a.pos);
-                if atk.damage > 0 && d <= within && !on_screen(self, Ent::Critter(i)) {
+                if atk.damage > 0 && d <= within && !on_screen(self, Ent::Critter(id)) {
                     evs.extend(heard(self, a.pos));
                 } else if atk.damage > 0 && d <= within {
                     evs.push(Ev {
                         kind: Kind::Windup,
                         at,
-                        text: format!("c{i} {} {}f d{:.0}", lower(atk.name), a.timer, d),
+                        text: format!("c{id} {} {}f d{:.0}", lower(atk.name), a.timer, d),
                     });
                 }
             }
@@ -722,18 +869,20 @@ impl Session {
         // Something new on the screen: not seen for a second and a half.
         if self.w.frame % 3 == 0 {
             let frame = self.w.frame;
-            let seen: Vec<(Ent, V3)> = self
+            let seen: Vec<(Ent, V3, bool)> = self
                 .views()
                 .iter()
                 .filter(|v| v.seen)
-                .map(|v| (v.ent, v.point))
+                .map(|v| (v.ent, v.point, v.far))
                 .collect();
-            for (ent, point) in seen {
+            for (ent, point, far) in seen {
+                // A far animal turning in and out of the screen as the look
+                // swings is not news a second time: it wakes an intent once.
                 let fresh = self
                     .last_seen
                     .iter()
                     .find(|(e, _, _)| *e == ent)
-                    .is_none_or(|(_, f, _)| frame.saturating_sub(*f) > 90);
+                    .is_none_or(|(_, f, _)| !far && frame.saturating_sub(*f) > 90);
                 if fresh && let Some(v) = self.bodies().into_iter().find(|v| v.ent == ent) {
                     evs.push(Ev {
                         kind: Kind::New,

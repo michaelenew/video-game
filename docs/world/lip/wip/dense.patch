@@ -1,0 +1,967 @@
+From a90bed735ced5adda66302a3f96ff2a7fb7d295d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 01:32:49 +0000
+Subject: [PATCH 1/2] Underfall: start dense -- a low Lip, the herd at the foot
+ of the way
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Ywx8XTBQgso6614ZAJ
+---
+ crates/game/src/arenas/mod.rs      |   7 +-
+ crates/game/src/main.rs            |   8 +-
+ crates/sim/src/underfall/layout.rs | 210 +++++++++++++++++------------
+ crates/sim/src/underfall/mod.rs    |  38 +++---
+ crates/sim/src/underfall/signs.rs  |  12 +-
+ crates/sim/tests/underfall.rs      | 136 +++++++++++++------
+ crates/sim/tests/underfall_herd.rs |  32 ++---
+ docs/world/status/underfall.md     |   4 +
+ 8 files changed, 278 insertions(+), 169 deletions(-)
+
+diff --git a/crates/game/src/arenas/mod.rs b/crates/game/src/arenas/mod.rs
+index bf113ef..e4112a0 100644
+--- a/crates/game/src/arenas/mod.rs
++++ b/crates/game/src/arenas/mod.rs
+@@ -175,9 +175,10 @@ pub fn sun(id: ArenaId) -> Vec3 {
+         // `look::lightwell`): to throw the rent's rectangle out over the
+         // lake, where the great fall lands, the light has to travel *toward*
+         // +z, 0.9 m for each metre it falls. Through the rent (z 110..420,
+-        // lid 230..285) that lights z 366..626, x -120..120: the lake from
+-        // its shore (z 330) to the edge of the deep pool. The old sun, from
+-        // the basin side, threw it back onto the shore meadow (z 28..317).
++        // lid 150..205 since the dense start) that lights z 295..555,
++        // x -120..120: the lake's wading water and the deep, with the great
++        // fall's foot (z 422..434) inside. (Lid 230..285 lit z 366..626; the
++        // old sun, from the basin side, threw it onto the shore meadow.)
+         ArenaId::UNDERFALL => Vec3::new(0.0, 14.0, -12.6),
+         _ => Vec3::new(6.0, 14.0, 5.0),
+     }
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index 9a1f62a..8cb12f5 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -2105,8 +2105,14 @@ struct Look {
+ /// turns 0.12 rad (7 degrees) left of straight out and the herd stands
+ /// clear of the body, to its right. Radians; `SHOT_YAW` and `SHOT_PITCH`
+ /// still win.
++///
++/// **Start dense (2026-12-08)**: the Lip is 45 m up and the herd 100 m off,
++/// 24 degrees below the level, which the Lip's own turf edge hides at the old
++/// 0.07 (a *negative* pitch looks down). At -0.18 the lake, the herd at its
++/// near end and the great fall's lit pool are in the one frame, with the lid
++/// and the fall above them.
+ const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2 - 0.12;
+-const UNDERFALL_PITCH: f32 = 0.07;
++const UNDERFALL_PITCH: f32 = -0.18;
+ 
+ impl Default for Look {
+     fn default() -> Self {
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+index 2a1d8f2..4feb984 100644
+--- a/crates/sim/src/underfall/layout.rs
++++ b/crates/sim/src/underfall/layout.rs
+@@ -8,28 +8,42 @@
+ //! **Coordinates** are map metres: `+z` is out across the basin from the Lip,
+ //! `+x` to the Lip's right, `+y` up, and the lake's surface is `y = 0`.
+ //!
+-//! - The Lip: a block of the rim, 260 m by 95 m, its top 120 m over the lake
++//! - The Lip: a block of the rim, 260 m by 95 m, its top 45 m over the plain
+ //!   (its boxes are the place's own table, `super::ARENA`).
+-//! - [`ledges`]: the way down, a spur of twelve ledges that leaves the Lip's
+-//!   face and runs out across the slope toward the lake.
++//! - [`ledges`]: the way down, a landing and three ledges that leave the Lip's
++//!   face, turn east and fold back under it.
+ //! - [`land`]: the plain at the foot, the lake (shallows round a deep pool)
+ //!   and the mountainside everywhere else.
+-//! - The Shelf: a lid of rock 230 m over the lake from 60 m out (over the
++//! - The Shelf: a lid of rock 150 m over the lake from 60 m out (over the
+ //!   Lip's face), 55 m thick, with a rent in it (decision 0006, variant R2).
++//!
++//! **Start dense** (the owner, 2026-12-08: "330 m is far too many ... start
++//! dense, give space when things are too on top of each other"): everything
++//! that can be reached is within about a hundred metres of the spawn -- the
++//! way down, the carcass and its prints, the cover on the bank, the herd in
++//! the shallows 100 m off -- and what is far stays far as a sight: the lid,
++//! the falls, the stems, the lake's deep water. The lid came down with the
++//! Lip (`SHELF_UNDER` is `LIP_Y` plus 105), so it still reads about 100 m
++//! over the eye.
+ 
+ use crate::arena::{Material, Shape, Solid};
+ use crate::fixed::Fx;
+ use crate::math::V3;
+ use crate::valley::land::{Land, Point, Way, at};
+ 
+-/// The Lip's floor, in metres over the lake.
+-pub const LIP_Y: i32 = 120;
++/// The Lip's floor, in metres over the lake. **45**: the first frame looks
++/// down about 24 degrees onto the herd 100 m off (it was 120 m, a herd 330 m
++/// away at 20 degrees: a speck). Five nine-metre drops to the plain.
++pub const LIP_Y: i32 = 45;
++/// The landing: nine metres under the Lip, the most a fall costs nothing from.
++pub const LANDING_Y: i32 = LIP_Y - 9;
+ /// The Lip's front face, in `z`: the rail the way down starts at.
+ pub const FACE: i32 = 25;
+ /// Where the Shelf's underside is, and where its edge is (out from the Lip).
+-pub const SHELF_UNDER: i32 = 230;
++/// 105 m over the Lip, as before; 65 m over the Strider's head (85 m).
++pub const SHELF_UNDER: i32 = LIP_Y + 105;
+ /// The lid's top: 55 m of rock over its underside.
+-pub const SHELF_TOP: i32 = 285;
++pub const SHELF_TOP: i32 = SHELF_UNDER + 55;
+ /// Where the lid starts, in `z`: just past the Lip's face.
+ pub const SHELF_EDGE_Z: i32 = 60;
+ /// The far end of the lid, in `z`, and its half-width in `x`.
+@@ -72,74 +86,53 @@ const APRON_OUT: i32 = 6;
+ const APRON_UNDER: i32 = 1;
+ const APRON_THICK: i32 = 2;
+ 
+-/// Which ledge of the spur is reached by the 12 m drop beside a wall. It is
+-/// on the first leg, which runs straight out, so the slide wall runs along
+-/// the drop.
+-pub const STEP_WALLED: usize = 3;
+-
+ /// **The pillars of the way down**, after the landing: `(x, z, wide)` of each
+-/// one's centre in metres. **The way folds back** (Q6, `docs/design/plans/
+-/// world-engagement.md`): leg A runs out over the slope (1-5), a hairpin
+-/// east (6, 16 m across) turns it round, leg B (7-8) comes *back* toward the
+-/// Lip -- the face 48 m behind it, and the rail you started on 80 m over your
+-/// head, in sight the whole way -- and a second turn east (9, 16 m across)
+-/// sends leg C (10-11) out again toward the lake, leaning east toward the
+-/// small fall's noise (`x` 50-58). Every step is a 4 m gap (a plain hop for
+-/// every mover). The two turns are 16 m across so that the fighter and the
+-/// camera behind them stand away from the 9 m column of the ledge they have
+-/// just left (a 4 m gap to a wall that high cuts the camera, L3/L4).
+-const PILLARS: [(i32, i32, i32); 11] = [
+-    (6, FACE + 24, 8),
+-    (10, FACE + 36, 8),
+-    (14, FACE + 48, 8),
+-    (16, FACE + 60, 8),
+-    (16, FACE + 72, 8),
+-    (32, FACE + 72, 16),
+-    (34, FACE + 60, 8),
+-    (34, FACE + 48, 8),
+-    (50, FACE + 48, 16),
+-    (50, FACE + 60, 8),
+-    (50, FACE + 72, 8),
+-];
++/// one's centre in metres. **The way folds back** (Q6): the first (1) runs
++/// straight out from the landing, a hairpin east and further out (2, 20 m
++/// across) turns it, and the third comes *back* toward the Lip -- the face 24 m
++/// behind it and the rim in sight above -- over the plain where the carcass lies. Every step is
++/// a 4 m gap (a plain hop for every mover). The turn is 16 m across so that
++/// the fighter and the camera behind them stand away from the column of the
++/// ledge they have just left (a 4 m gap to a wall that high cuts the camera,
++/// L3/L4).
++const PILLARS: [(i32, i32, i32); 3] =
++    [(12, FACE + 24, 12), (24, FACE + 36, 20), (36, FACE + 24, 8)];
+ 
+-/// **The way down**: the landing, then eleven pillars, a spur of stepping
+-/// stones leaving the Lip's face, running *outward* across the slope (a face
+-/// that fell straight down would hide every ledge under its own edge), turning
+-/// back under the Lip at the hairpin ([`PILLARS`]) and out again, from `y =
+-/// 111` -- a nine-metre drop off the Lip, free to fall -- to `y = 9`.
++/// **The way down**: the landing, then three pillars, stepping stones leaving
++/// the Lip's face, out, across the turn and back ([`PILLARS`]), from `y = 36`
++/// -- a nine-metre drop off the Lip, free to fall -- to `y = 9`, eight metres
++/// over the plain.
+ ///
+ /// Sized from `docs/world/lip/movers.md`: each step is a 9 m drop (a 6 m rise
+ /// is climbed by every mover) and a 4 m gap (a plain hop for every mover: the
+ /// full held jump is 4.0 m at worst), ledges 8 m across, one landing 56 x 16 m
+-/// at the top, and one 12 m drop beside a wall to slide (free fall is 9 m).
++/// at the top. (The 12 m drop beside a wall to slide went with the other nine
++/// ledges: nothing here costs a fall but a miss.)
+ pub fn ledges() -> Vec<Ledge> {
+     let mut out = Vec::new();
+     // The landing: 56 m across, hard under the face, 9 m below the Lip, with
+     // the chimney at its west end.
+     out.push(Ledge {
+         x: -16,
+-        y: 111,
++        y: LANDING_Y,
+         z: FACE + 8,
+         wide: 56,
+         deep: 16,
+         walled: true,
+     });
+-    let mut y = 111;
+-    for (i, &(x, z, wide)) in PILLARS.iter().enumerate() {
+-        let k = i + 1;
+-        // A 12 m drop at the third, and a wall to slide beside it. Every
+-        // other step is 9 m, the most that costs nothing to fall: the
++    let mut y = LANDING_Y;
++    for &(x, z, wide) in PILLARS.iter() {
++        // Every step is 9 m, the most that costs nothing to fall: the
+         // spur is *not climbed* back, because the best jump (Dual mage,
+-        // 6.0 m) and a catch (2.3 m) reach 8.3 m, and a 6 m step was
+-        // climbed by every mover (`tests/underfall.rs`).
+-        y -= if k == STEP_WALLED { 12 } else { 9 };
++        // 6.0 m) and a catch (2.3 m) reach 8.3 m (`tests/underfall.rs`).
++        y -= 9;
+         out.push(Ledge {
+             x,
+             y,
+             z,
+             wide,
+             deep: 8,
+-            walled: k == STEP_WALLED,
++            walled: false,
+         });
+     }
+     out
+@@ -148,8 +141,8 @@ pub fn ledges() -> Vec<Ledge> {
+ /// **The catch aprons**: under the gap between each ledge and the next, a
+ /// slab wider than both, its top a metre under the lower ledge's -- so a
+ /// missed step (into the gap, or off a side) lands on stone, a drop of ten
+-/// metres at the usual step (25 damage of 1000) and 13 at the 12 m drop (100),
+-/// not on the plain a hundred metres down (fall damage is free to 9 m, 25 a
++/// metres at a step (25 damage of 1000),
++/// not on the plain thirty metres down (fall damage is free to 9 m, 25 a
+ /// metre after, deadly at 49). Asserted by `falls_cost_what_the_comments_say`.
+ pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
+     l.windows(2)
+@@ -160,6 +153,20 @@ pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
+             let top = b.y - APRON_UNDER;
+             let near = (a.z - a.deep / 2).min(b.z - b.deep / 2);
+             let far = (a.z + a.deep / 2).max(b.z + b.deep / 2);
++            // A slab never roofs a ledge: where the way folds back under its
++            // own hairpin, the apron stops a metre short of the ledge it
++            // would have covered (that ledge has an apron of its own).
++            let (mut lo, mut hi) = (lo, hi);
++            for c in l.iter().filter(|c| c.y < top && c.y != a.y && c.y != b.y) {
++                let across = c.z - c.deep / 2 < far && c.z + c.deep / 2 > near;
++                if across && c.x - c.wide / 2 < hi && c.x + c.wide / 2 > lo {
++                    if c.x > (lo + hi) / 2 {
++                        hi = c.x - c.wide / 2 - 1;
++                    } else {
++                        lo = c.x + c.wide / 2 + 1;
++                    }
++                }
++            }
+             boxm(
+                 [lo, top - APRON_THICK, near],
+                 [hi, top, far],
+@@ -176,7 +183,7 @@ pub const CHIMNEY: (i32, i32) = (-44, -32);
+ pub const CHIMNEY_GAP: i32 = 4;
+ 
+ /// The walls of the way down: the chimney that is the way back up (the face
+-/// is one side of it), the slide beside the 12 m drop, and the footing along
++/// is one side of it) and the footing along
+ /// the rest of the face.
+ ///
+ /// **Why only the chimney leads back up, and a hunter cannot take it**: the
+@@ -189,36 +196,27 @@ pub const CHIMNEY_GAP: i32 = 4;
+ /// across a void, so by design none comes down the spur to the landing or
+ /// climbs the chimney -- unverified until the ledge hunter exists.
+ fn walls(l: &[Ledge]) -> Vec<Solid> {
+-    let (before, after) = (l[STEP_WALLED - 1], l[STEP_WALLED]);
+-    let east = before.x.max(after.x) + 4;
+     let mut out = vec![
+         // The chimney: this wall and the face are 4 m apart, 12 m broad, and
+         // it stands 3 m over the Lip, so a wall-jump up it ends on a catch.
+         boxm(
+-            [CHIMNEY.0, 105, FACE + CHIMNEY_GAP],
++            [CHIMNEY.0, LIP_Y - 15, FACE + CHIMNEY_GAP],
+             [CHIMNEY.1, LIP_Y + 3, FACE + CHIMNEY_GAP + 2],
+             Material::Rock,
+         ),
+-        // The slide: 2 m thick, 16 m long, running along the 12 m drop's
+-        // east side, flush with the ledges' edges.
+-        boxm(
+-            [east, after.y - 2, before.z.min(after.z) - 4],
+-            [east + 2, before.y + 4, before.z.max(after.z) + 4],
+-            Material::Rock,
+-        ),
+     ];
+     // The footing: the landing's level, four metres deep, along the rest of
+     // the face -- a step off the Lip's front anywhere else lands on it (nine
+-    // metres, free) and not on the plain 111 m down.
++    // metres, free) and not on the plain 36 m down.
+     let landing = l[0];
+     out.push(boxm(
+-        [-130, 107, FACE],
+-        [landing.x - landing.wide / 2, 111, FACE + 4],
++        [-130, LANDING_Y - 4, FACE],
++        [landing.x - landing.wide / 2, LANDING_Y, FACE + 4],
+         Material::Stone,
+     ));
+     out.push(boxm(
+-        [landing.x + landing.wide / 2, 107, FACE],
+-        [130, 111, FACE + 4],
++        [landing.x + landing.wide / 2, LANDING_Y - 4, FACE],
++        [130, LANDING_Y, FACE + 4],
+         Material::Stone,
+     ));
+     out
+@@ -228,7 +226,7 @@ fn walls(l: &[Ledge]) -> Vec<Solid> {
+ /// and the deep pool) and the far plain under the Shelf. Everywhere else is
+ /// mountainside to the land's own ceiling. (The Lip is a block of rock on top
+ /// of the land: land is the lowest of what is near it, so it cannot hold a
+-/// ledge 120 m over its neighbour.)
++/// ledge 45 m over its neighbour.)
+ pub fn land() -> Land {
+     let way = |points: Vec<Point>, water: Option<i32>| Way {
+         points,
+@@ -237,17 +235,33 @@ pub fn land() -> Land {
+     };
+     Land::new(
+         &[
+-            // The foot of the headwall and the shore plain, widening toward
+-            // the lake.
++            // The foot of the headwall and the shore plain: 110 m across at
++            // the face (room for the way down's foot and the carcass),
++            // widening toward the lake.
+             way(
+                 vec![
+-                    at(0, 2500, 100, 3000),
+-                    at(0, 10000, 100, 8000),
++                    at(0, 2500, 100, 5500),
++                    at(0, 10000, 100, 9000),
+                     at(0, 30000, 100, 14000),
+                     at(0, 36000, 100, 20000),
+                 ],
+                 None,
+             ),
++            // The near shallows: a bowl that opens off the plain 100 m from
++            // the face and runs out to meet the lake. 0.7 m, knee deep,
++            // where the waders stand; the herd has 48 x 40 m of it at
++            // `HERD_HOME`. Wandering on purpose: no two widths alike.
++            way(
++                vec![
++                    at(-400, 12800, -70, 3000),
++                    at(400, 14200, -70, 3800),
++                    at(-400, 16000, -70, 4600),
++                    at(800, 18600, -70, 6000),
++                    at(-600, 22200, -70, 8200),
++                    at(400, 26200, -70, 11000),
++                ],
++                Some(70),
++            ),
+             // The lake's shallows: 0.7 m, knee deep, where the waders stand.
+             way(
+                 vec![at(-6000, 54500, -70, 21500), at(6000, 54500, -70, 21500)],
+@@ -343,6 +357,11 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+         [58, SHELF_TOP, rz[1] + 8],
+         Material::Water,
+     ));
++    // **The spill**: a small fall off the Lip's own face, 6 m wide, at the
++    // foot of the way (x 44..50), pouring 45 m into the plain: heard from the
++    // spawn, and what the prints' trail passes. A stand-in like the great
++    // fall; the Picture lead draws it.
++    out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Water));
+     out.extend(shore(land));
+     out.extend(carcass(land));
+     // Boulders on the basin's rim: fallen matter, and the map's extent.
+@@ -359,39 +378,56 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+ 
+ /// **Where to stand and watch the herd from cover** (`docs/world/lip/
+ /// lake-edge-needs.md` 4): two outcrops of bare rock and a stand of reeds on
+-/// the dry bank, 30-36 m from the herd's home ([`super::HERD_HOME`]) and a
++/// the dry bank, 29-37 m from the herd's home ([`super::HERD_HOME`]) and a
+ /// dozen metres behind its nearest shallows (the herd wades `x` +-24,
+-/// `z` 332-372, so none of it stands in its room). Each is taller than a
++/// `z` 105-145, so none of it stands in its room). Each is taller than a
+ /// fighter's chest (2.2 m rock, 2.6 m reed), so a fighter behind one is out
+ /// of the herd's sight and sees it over nothing; the reeds are separate stalks
+ /// with gaps a body walks through, so it is cover and not a wall (L13: a
+ /// wall with room round both ends is a step dressed as a barrier -- here
+-/// nothing pretends to bar a way).
++/// nothing pretends to bar a way). **Irregular on purpose**: each outcrop is
++/// two or three overlapping boxes of different heights, and the stalks stand
++/// where they fell, no two the same.
+ pub fn shore(land: &Land) -> Vec<Solid> {
+     let mut out = Vec::new();
+     let on = |x0: i32, x1: i32, z0: i32, z1: i32, tall: i32, material: Material| {
+         let h = ground(land, (x0 + x1) / 2, (z0 + z1) / 2);
+         boxm([x0, h - 2, z0], [x1, h + tall, z1], material)
+     };
+-    // Two outcrops: one just west of the herd's middle line, one east.
+-    out.push(on(-9, -2, 321, 327, 2, Material::Rock));
+-    out.push(on(11, 19, 318, 323, 2, Material::Rock));
+-    // The reeds, west: clumps of stalks 1.2 m wide with 2 m between.
+-    for k in 0..5 {
+-        let x = -28 + k * 3;
+-        out.push(on(x, x + 1, 324, 326, 3, Material::Grass));
++    // West outcrop, a slab and a heap against it; the east one, longer, with
++    // a boulder fallen off its end.
++    for (x0, x1, z0, z1, tall) in [
++        (-11, -3, 91, 96, 2),
++        (-8, -2, 94, 99, 3),
++        (-13, -9, 95, 98, 1),
++        (10, 19, 89, 93, 2),
++        (14, 20, 92, 96, 3),
++        (21, 23, 94, 97, 2),
++    ] {
++        out.push(on(x0, x1, z0, z1, tall, Material::Rock));
++    }
++    // The reeds, west: stalks 1-2 m wide, a body's width or more between.
++    for (x, z, w, d) in [
++        (-31, 93, 1, 2),
++        (-28, 91, 2, 1),
++        (-25, 95, 1, 1),
++        (-22, 92, 1, 2),
++        (-20, 97, 2, 1),
++        (-17, 94, 1, 1),
++    ] {
++        out.push(on(x, x + w, z, z + d, 3, Material::Grass));
+     }
+     out
+ }
+ 
+ /// **The first thing the world gives away** (Q4): a wader's old kill at the
+-/// foot of the way down, bleached ribs in a row on the plain, east of where
++/// foot of the way down, bleached ribs in a row on the plain, by where
+ /// the trail of prints ([`super::signs`]) starts. It is seen from the hairpin
+ /// above and before the herd is seen near, and the prints lead from it to the
+ /// water. Solid, as everything that looks solid is (L9).
+ pub fn carcass(land: &Land) -> Vec<Solid> {
+     let mut out = Vec::new();
+-    let (x0, z0) = (58, 112);
++    let (x0, z0) = (52, 70);
+     let h = ground(land, x0, z0);
+     // The spine, low and long, and six ribs standing off it.
+     out.push(boxm(
+diff --git a/crates/sim/src/underfall/mod.rs b/crates/sim/src/underfall/mod.rs
+index 03d8466..3fd1d46 100644
+--- a/crates/sim/src/underfall/mod.rs
++++ b/crates/sim/src/underfall/mod.rs
+@@ -7,9 +7,9 @@
+ //! [`World::arena`](crate::state::World) is one of [`ids`].
+ //!
+ //! **What is here is the Lip** (decision 0005, `docs/world/lip/balcony.md`):
+-//! one place, [`ARENA`], the block of rock the fighters start on, 120 m over
+-//! the lake, with its rail; and on the map round it, from [`layout`], the way
+-//! down (a spur of eighteen ledges and the chimney that is the way back up),
++//! one place, [`ARENA`], the block of rock the fighters start on, 45 m over
++//! the plain, with its rail; and on the map round it, from [`layout`], the way
++//! down (a landing, three ledges and the chimney that is the way back up),
+ //! the land of the basin and the lake, and the Shelf overhead. The rest of the
+ //! Underfall is the lead's to add: another [`ArenaId`] in [`ids`] / [`is`], a
+ //! [`Place`] in [`place`], a line in [`plan`], and [`START`] if it begins there.
+@@ -41,15 +41,18 @@ pub const fn is(id: ArenaId) -> bool {
+     id.0 == ArenaId::UNDERFALL.0
+ }
+ 
++/// The Lip's top, in centimetres.
++const TOP: i32 = layout::LIP_Y * 100;
++
+ /// The Lip: a block of the rim, 260 m wide and 95 m deep (`x -130..130`,
+-/// `z -70..25`), its top 120 m over the lake, its front a sheer face -- and a
++/// `z -70..25`), its top 45 m over the plain, its front a sheer face -- and a
+ /// wall round its other three sides, ten metres high, so nobody walks off the
+ /// sides or the back (the mountain stands behind it).
+ static SOLIDS: [Solid; 4] = [
+-    Solid::cm([-13000, -1000, -7000], [13000, 12000, 2500], Grass),
+-    Solid::cm([-13000, 12000, -7000], [-12800, 13000, 2500], Rock),
+-    Solid::cm([12800, 12000, -7000], [13000, 13000, 2500], Rock),
+-    Solid::cm([-13000, 12000, -7000], [13000, 13000, -6800], Rock),
++    Solid::cm([-13000, -1000, -7000], [13000, TOP, 2500], Grass),
++    Solid::cm([-13000, TOP, -7000], [-12800, TOP + 1000, 2500], Rock),
++    Solid::cm([12800, TOP, -7000], [13000, TOP + 1000, 2500], Rock),
++    Solid::cm([-13000, TOP, -7000], [13000, TOP + 1000, -6800], Rock),
+ ];
+ 
+ /// **The Lip.** Fighters start at the edge of its face, a metre and a quarter from it (nine free metres to the landing),
+@@ -64,8 +67,8 @@ pub static ARENA: Arena = Arena {
+     solids: &SOLIDS,
+     spawns: Spawns {
+         versus: [
+-            Mark::up_cm(-300, 12000, 2380, (0, 12000)),
+-            Mark::up_cm(300, 12000, 2380, (0, 12000)),
++            Mark::up_cm(-300, TOP, 2380, (0, 12500)),
++            Mark::up_cm(300, TOP, 2380, (0, 12500)),
+         ],
+         hunt: None,
+     },
+@@ -108,13 +111,14 @@ pub fn plan() -> Plan {
+     plan
+ }
+ 
+-/// **The herd's home**: the middle of the Lakestilts on the lake's shallow rim,
+-/// in map metres. The shallows are knee deep (0.7 m) from `z` 328 to 388
+-/// along `x` +-150 m, so a herd that stands twenty metres round this middle,
+-/// its sentinel thirty back, is in the water and out of the deep. 335 m from
+-/// the Lip's rail and 120 m under it, so it is seen small from the balcony; a
+-/// way down that ends at `z` 320 meets it at the foot.
+-pub const HERD_HOME: (i32, i32) = (0, 352);
++/// **The herd's home**: the middle of the Lakestilts in the near shallows
++/// (`layout::land`), in map metres. The bowl is knee deep (0.7 m) from `z` 100
++/// out to the lake, 70 m across at this middle, so a herd that stands twenty
++/// metres round it, its sentinel thirty back, is in the water and out of the
++/// deep. 101 m from the Lip's rail and 45 m under it (24 degrees below the
++/// level), so it is seen as animals and not specks from the balcony; the way
++/// down ends 60 m short of it.
++pub const HERD_HOME: (i32, i32) = (0, 125);
+ 
+ /// **Put the Lakestilts on the rim** (`docs/world/creatures/notes/lakestilts-underfall.md`):
+ /// a pack homed in the shallows, facing the way down. Called as a world is
+diff --git a/crates/sim/src/underfall/signs.rs b/crates/sim/src/underfall/signs.rs
+index b425d78..69f02d6 100644
+--- a/crates/sim/src/underfall/signs.rs
++++ b/crates/sim/src/underfall/signs.rs
+@@ -39,14 +39,14 @@ pub struct Sign {
+ }
+ 
+ /// Where the trail starts: a few metres past the foot of the way down (the
+-/// last ledge, `x` 50, ends at `z` 101), by the carcass, in metres.
+-pub const FROM: (i32, i32) = (50, 110);
++/// last ledge, `x` 36, ends at `z` 53), by the carcass, in metres.
++pub const FROM: (i32, i32) = (46, 74);
+ /// Where it ends: the edge of the shallows, at the herd's near rim.
+-pub const TO: (i32, i32) = (0, 324);
++pub const TO: (i32, i32) = (-2, 100);
+ 
+-const PRINTS: usize = 29;
+-const FEATHERS: [(i32, i32); 3] = [(-3, 246), (4, 291), (-2, 318)];
+-const PATCH: (i32, i32) = (3, 326);
++const PRINTS: usize = 12;
++const FEATHERS: [(i32, i32); 3] = [(30, 82), (17, 90), (6, 97)];
++const PATCH: (i32, i32) = (1, 102);
+ 
+ /// A small number in `-range..=range` from a slot: the trail wanders a little
+ /// and the two feet of a stride are not on one line.
+diff --git a/crates/sim/tests/underfall.rs b/crates/sim/tests/underfall.rs
+index 24ecb10..486268e 100644
+--- a/crates/sim/tests/underfall.rs
++++ b/crates/sim/tests/underfall.rs
+@@ -8,7 +8,7 @@
+ 
+ use sim::arena::{ArenaId, COUNT, Material, Solid};
+ use sim::atlas;
+-use sim::underfall::layout::{self, FACE, LIP_Y};
++use sim::underfall::layout::{self, FACE, LANDING_Y, LIP_Y};
+ use sim::valley;
+ use sim::{Class, Fx, Input, V3, World};
+ 
+@@ -101,7 +101,10 @@ fn a_fighter_starts_on_the_lip_and_walks_it() {
+         p.pos.y.to_f32_for_render(),
+         p.pos.z.to_f32_for_render(),
+     );
+-    assert!((y - LIP_Y as f32).abs() < 0.1, "on the Lip, 120 m up: {y}");
++    assert!(
++        (y - LIP_Y as f32).abs() < 0.1,
++        "on the Lip, {LIP_Y} m up: {y}"
++    );
+     assert!(
+         z > 20.0 && z < FACE as f32 && x.abs() < 5.0,
+         "at the rail: {x}, {z}"
+@@ -152,12 +155,17 @@ fn lip() -> Solid {
+ 
+ /// A small stand on the ground at `(x, z)` metres.
+ fn on_the_plain(x: i32, z: i32) -> Solid {
++    // A stand 8 m across: a mover that lands short of the middle is on it.
+     let a = sim::atlas::underfall();
+     let (fx, fz) = (Fx::from_int(x), Fx::from_int(z));
+     let ground = a.relief_at(fx, fz);
+     Solid {
+-        min: V3::new(fx.sub(Fx::ONE), ground.sub(Fx::ONE), fz.sub(Fx::ONE)),
+-        max: V3::new(fx.add(Fx::ONE), ground, fz.add(Fx::ONE)),
++        min: V3::new(
++            fx.sub(Fx::from_int(4)),
++            ground.sub(Fx::ONE),
++            fz.sub(Fx::from_int(4)),
++        ),
++        max: V3::new(fx.add(Fx::from_int(4)), ground, fz.add(Fx::from_int(4))),
+         material: Material::Grass,
+         shape: sim::arena::Shape::Box,
+     }
+@@ -178,7 +186,8 @@ fn down(class: Class) -> Result<World, String> {
+     let last = *ledges.last().unwrap();
+     let mut route = vec![lip()];
+     route.extend(ledges.iter().map(top));
+-    route.push(on_the_plain(last.x, last.z + last.deep / 2 + 6));
++    // East of the last ledge and its apron, onto the plain.
++    route.push(on_the_plain(last.x + last.wide / 2 + 13, last.z));
+     for (k, pair) in route.windows(2).enumerate() {
+         let (a, b) = (pilot::local(&w, pair[0]), pilot::local(&w, pair[1]));
+         let name = match k {
+@@ -188,10 +197,11 @@ fn down(class: Class) -> Result<World, String> {
+         };
+         pilot::jump(&mut w, a, b).map_err(|e| format!("step {k} ({name}): {e}"))?;
+     }
+-    // The plain, to the lake's near shore: 330 m out, the shallows' edge.
+-    walk(&mut w, (0, 32500), false, 3000);
++    // The plain, to the bank behind the cover: 90 m out, 35 m short of the
++    // herd's home.
++    walk(&mut w, (0, 9000), false, 3000);
+     let at = w.players[0].pos;
+-    if at.z.to_f32_for_render() < 322.0 || at.y.to_f32_for_render() > 3.0 {
++    if at.z.to_f32_for_render() < 88.0 || at.y.to_f32_for_render() > 3.0 {
+         return Err(format!("walking to the shore: stopped at {at:?}"));
+     }
+     eprintln!("{}: down to {at:?}", class.name());
+@@ -220,7 +230,7 @@ fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
+         let p = &mut w.players[0];
+         p.pos = V3::new(
+             Fx::from_int(x + side),
+-            Fx::from_int(LIP_Y - 9),
++            Fx::from_int(LANDING_Y),
+             Fx::from_int(FACE + 2),
+         );
+         p.vel = V3::ZERO;
+@@ -253,7 +263,7 @@ fn kick_up(w: &mut World, x: i32, hold: u32, wait: u32) -> Result<(), String> {
+         if y > LIP_Y as f32 - 1.0 {
+             dir = -1;
+         }
+-        if y < (LIP_Y - 12) as f32 {
++        if y < (LANDING_Y - 3) as f32 {
+             return Err(format!("fell to {y:.1} m at {z:.1}"));
+         }
+         let touching = p.wall_since <= 2 && f >= last + wait;
+@@ -355,7 +365,11 @@ fn the_face_is_not_climbed_anywhere_else() {
+                 None,
+                 1,
+             );
+-            let footing = layout::boxm([x - 4, 107, FACE], [x + 4, 111, FACE + 4], Material::Stone);
++            let footing = layout::boxm(
++                [x - 4, LANDING_Y - 4, FACE],
++                [x + 4, LANDING_Y, FACE + 4],
++                Material::Stone,
++            );
+             assert!(
+                 pilot::jump(&mut w, footing, lip()).is_err(),
+                 "{} jumped from the footing at x = {x} to the Lip",
+@@ -367,7 +381,7 @@ fn the_face_is_not_climbed_anywhere_else() {
+ 
+ /// **The spur does not climb**: from every ledge, and from the apron under
+ /// it, no mover jumps (or catches and climbs) to the ledge above -- the
+-/// reverse of every step down, the 12 m drop's included. The way back up is
++/// reverse of every step down. The way back up is
+ /// the chimney, and only the chimney.
+ #[test]
+ fn the_spur_is_not_climbed() {
+@@ -430,11 +444,6 @@ fn gap_between(a: &layout::Ledge, b: &layout::Ledge) -> (i32, i32) {
+ /// Stand fighter one at `(x, y, z)` metres and let them fall for four
+ /// seconds; what it cost, and where they came to rest.
+ fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
+-    dropped_with(x, y, z, 0, 0)
+-}
+-
+-/// The same, holding `keys` looking along `aim` the whole way down.
+-fn dropped_with(x: i32, y: i32, z: i32, keys: u16, aim: u16) -> (i32, V3) {
+     let mut w = on_underfall();
+     let p = &mut w.players[0];
+     p.pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
+@@ -443,15 +452,14 @@ fn dropped_with(x: i32, y: i32, z: i32, keys: u16, aim: u16) -> (i32, V3) {
+     p.fall_over = p.pos.y.sub(sim::tuning::fall_free());
+     p.health = 1000;
+     for _ in 0..240 {
+-        w.advance([Input::looking_at(keys, aim, 0), Input::new(0)]);
++        w.advance([Input::new(0), Input::new(0)]);
+     }
+     let p = &w.players[0];
+     (1000 - p.health, p.pos)
+ }
+ 
+ /// **Falls cost what the comments say**: the nine metres off the rail onto
+-/// the landing are free; a missed step onto an apron is 10 m (25 of 1000)
+-/// at the usual step and 13 m (100) at the 12 m drop.
++/// the landing are free; a missed step onto an apron is 10 m (25 of 1000).
+ #[test]
+ fn falls_cost_what_the_comments_say() {
+     let ledges = layout::ledges();
+@@ -471,7 +479,7 @@ fn falls_cost_what_the_comments_say() {
+     }
+     let (cost, at) = (1000 - w.players[0].health, w.players[0].pos);
+     assert!(
+-        (at.y.to_f32_for_render() - 111.0).abs() < 0.1,
++        (at.y.to_f32_for_render() - LANDING_Y as f32).abs() < 0.1,
+         "the landing: {at:?}"
+     );
+     assert_eq!(cost, 0, "the nine metres off the rail cost nothing: {cost}");
+@@ -536,7 +544,7 @@ fn on_the_way_back(l: &[layout::Ledge], i: usize) -> bool {
+ /// **Every ledge shows the next question** (Q1/Q2): from the spawn and from
+ /// the front edge of each ledge, standing, a straight line to the herd's
+ /// middle at a wader's chest is clear -- the herd is in sight the whole way
+-/// down, a speck at 330 m and a body at 250 -- except on the way back, where
++/// down, animals at 80-100 m -- except on the way back, where
+ /// the way turns to face the Lip and the ledges it came down stand in front.
+ #[test]
+ fn the_herd_is_in_sight_from_the_spawn_and_every_ledge() {
+@@ -602,7 +610,7 @@ fn the_way_folds_back_in_sight_of_the_lip() {
+         let rim = V3::new(
+             Fx::from_int(ledge.x),
+             Fx::from_int(LIP_Y).add(Fx::ratio(17, 10)),
+-            Fx::from_int(FACE).sub(Fx::ratio(1, 2)),
++            Fx::from_int(FACE).add(Fx::ratio(1, 4)),
+         );
+         assert!(
+             clear_between(&w, from, rim),
+@@ -610,11 +618,13 @@ fn the_way_folds_back_in_sight_of_the_lip() {
+             ledge.z
+         );
+     }
+-    assert!(folded >= 2, "the way folds back for {folded} ledges");
+-    // It goes on out after the fold: the last ledge is further out than the
+-    // one the way turned back from.
+-    let turn = l.iter().map(|l| l.z).max().unwrap();
+-    assert!(l.last().unwrap().z >= turn - 1, "and goes on out after it");
++    assert!(folded >= 1, "the way folds back for {folded} ledges");
++    // It ends on the fold: the last ledge is the one that comes back, and
++    // the plain it steps down to runs on out to the herd.
++    assert!(
++        on_the_way_back(&l, l.len() - 1),
++        "the last ledge is the fold"
++    );
+ }
+ 
+ /// **The first sign stands at the foot**: the carcass is on the plain beside
+@@ -644,7 +654,7 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
+     let mut covered = 0;
+     let mut open = 0;
+     for x in -60..=60 {
+-        for z in 280..=340 {
++        for z in (hz - 50)..=(hz - 10) {
+             let d = (((x - hx).pow(2) + (z - hz).pow(2)) as f64).sqrt();
+             if !(25.0..=40.0).contains(&d) {
+                 continue;
+@@ -677,8 +687,7 @@ fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
+ 
+ /// **The drop table**: every drop a player might take by intent, from the
+ /// Lip's face to the plain, and what each costs. A deliberate drop is
+-/// nothing at 9 m and at most 75 of 1000 at the 12 m one (less beside its
+-/// wall); a miss onto an apron is `falls_cost_what_the_comments_say`.
++/// nothing at 9 m and at most 25 of 1000 where a step is a metre over it; a miss onto an apron is `falls_cost_what_the_comments_say`.
+ #[test]
+ fn the_drop_table() {
+     let ledges = layout::ledges();
+@@ -698,20 +707,69 @@ fn the_drop_table() {
+         ));
+     }
+     let last = *ledges.last().unwrap();
+-    let plain = atlas::underfall().relief_at(Fx::from_int(last.x), Fx::from_int(last.z + 8));
++    // Off its east end (its south is the hairpin's column).
++    let (ex, ez) = (last.x + last.wide / 2 + 12, last.z);
++    let plain = atlas::underfall().relief_at(Fx::from_int(ex), Fx::from_int(ez));
+     rows.push((
+         "last ledge to the plain".to_string(),
+         last.y - plain.to_int(),
+-        dropped_from(last.x, last.y, last.z + 8).0,
++        dropped_from(ex, last.y, ez).0,
+     ));
+     for (name, h, cost) in &rows {
+         eprintln!("drop {name:26} {h:3} m  costs {cost:3} of 1000");
+         assert!(*cost <= 25 * (h - 9).max(0) + 1, "{name}: {cost}");
+-        assert!(*cost <= 75, "{name}: a deliberate drop costs {cost}");
++        assert!(*cost <= 25, "{name}: a deliberate drop costs {cost}");
++    }
++}
++
++/// **The start is dense** (the owner, 2026-12-08): from the spawn, the herd
++/// is watchable from cover within 30 seconds of walking, for the slowest
++/// mover. The route is the way down's own (the landing's east end, the centre
++/// of each ledge), timed at the class's run speed with a second and a half
++/// for the fall off the rail; the plain, which has no hops in it, is walked
++/// for real from the foot to the bank behind the cover.
++#[test]
++fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
++    let ledges = layout::ledges();
++    let mut worst = 0.0f64;
++    for class in sim::class::MOVERS {
++        let v = sim::envelope::run_speed(class).to_f32_for_render() as f64;
++        let hop = |a: (f64, f64), b: (f64, f64)| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
++        // Off the rail, across the landing's east end, then every ledge.
++        let mut route = vec![(-3.0, 23.8), (9.0, 38.0)];
++        route.extend(ledges[1..].iter().map(|l| (l.x as f64, l.z as f64)));
++        let mut metres = 0.0;
++        for pair in route.windows(2) {
++            metres += hop(pair[0], pair[1]);
++        }
++        let last = *ledges.last().unwrap();
++        let exit = (last.x as f64 + 17.0, last.z as f64);
++        metres += hop(*route.last().unwrap(), exit);
++        let up_to = metres / v + 1.5;
++        // The plain, walked: from the exit to the bank behind the cover.
++        let mut w = World::arrive(
++            [class, class],
++            valley::Journey::default(),
++            ArenaId::UNDERFALL,
++            None,
++            1,
++        );
++        let at = (exit.0 as i32, exit.1 as i32);
++        let y = w.terrain().floor_below(V3::new(
++            Fx::from_int(at.0),
++            Fx::from_int(500),
++            Fx::from_int(at.1),
++        ));
++        w.players[0].pos = V3::new(Fx::from_int(at.0), y, Fx::from_int(at.1));
++        let before = w.frame;
++        walk(&mut w, (0, 9000), false, 3000);
++        let plain = (w.frame - before) as f64 / 60.0;
++        let total = up_to + plain;
++        eprintln!(
++            "{:14} run {v:4.1} m/s: ledges {up_to:4.1} s, plain {plain:4.1} s, spawn to cover {total:4.1} s",
++            class.name()
++        );
++        worst = f64::max(worst, total);
+     }
+-    // The 12 m drop with its wall to slide on: held into the wall.
+-    let (a, b) = (ledges[layout::STEP_WALLED - 1], ledges[layout::STEP_WALLED]);
+-    let east = sim::math::atan2_turns(Fx::ZERO, Fx::ONE).raw() as u16;
+-    let slid = dropped_with(b.x + 3, a.y, b.z, Input::W, east).0;
+-    eprintln!("12 m drop, held into its slide wall: costs {slid}");
++    assert!(worst <= 30.0, "{worst:.1} s from the spawn to the cover");
+ }
+diff --git a/crates/sim/tests/underfall_herd.rs b/crates/sim/tests/underfall_herd.rs
+index f67afba..3c82d6a 100644
+--- a/crates/sim/tests/underfall_herd.rs
++++ b/crates/sim/tests/underfall_herd.rs
+@@ -103,15 +103,15 @@ fn the_herd_is_on_the_rim_and_homed_there() {
+     let (hx, hz) = underfall::HERD_HOME;
+     assert_eq!(pack.home.x.to_int(), hx);
+     assert_eq!(pack.home.z.to_int(), hz);
+-    // Seen small from the Lip: the herd is in sight of the rail, a few
+-    // hundred metres off and a hundred and twenty down.
++    // Seen as animals from the Lip, not specks: the herd is 60-120 m off
++    // the rail and forty-five down.
+     let rail = w.players[0].pos;
+     let (dx, dz) = (
+         (pack.home.x.raw() - rail.x.raw()) as f64 / 65536.0,
+         (pack.home.z.raw() - rail.z.raw()) as f64 / 65536.0,
+     );
+     let far = dx.hypot(dz);
+-    assert!((250.0..=350.0).contains(&far), "{far} m from the Lip");
++    assert!((60.0..=120.0).contains(&far), "{far} m from the Lip");
+ }
+ 
+ #[test]
+@@ -197,7 +197,7 @@ fn a_frame_of_the_herd_on_the_underfall_allocates_nothing() {
+         }
+     });
+     assert_eq!(quiet, 0, "a quiet herd allocates");
+-    stand_at(&mut w, 0, 318);
++    stand_at(&mut w, 0, 98);
+     let sprint = [
+         Input::looking_at(
+             Input::W,
+@@ -220,7 +220,7 @@ fn the_underfall_with_its_herd_is_deterministic() {
+         let mut w = underfall();
+         for f in 0..900 {
+             if f == 400 {
+-                stand_at(&mut w, 0, 330);
++                stand_at(&mut w, 0, 100);
+             }
+             w.advance(idle());
+         }
+@@ -270,12 +270,12 @@ fn what_the_herd_costs_on_the_underfall() {
+             w
+         }
+     };
+-    // Half way down: on the hairpin's wide ledge (`x` 32, `z` 97, 54 m up),
+-    // 255 m from the herd with the way folded back under the Lip.
++    // Half way down: on the hairpin's wide ledge (`x` 22, `z` 49, 18 m up),
++    // 85 m from the herd with the way folded back under the Lip.
+     let mid_way = |herd: bool| {
+         move || {
+             let mut w = if herd { underfall() } else { without_herd() };
+-            w.players[0].pos = V3::new(Fx::from_int(32), Fx::from_int(54), Fx::from_int(97));
++            w.players[0].pos = V3::new(Fx::from_int(22), Fx::from_int(18), Fx::from_int(49));
+             w
+         }
+     };
+@@ -292,24 +292,24 @@ fn what_the_herd_costs_on_the_underfall() {
+     );
+     let rows: [(&str, u128, u128); 4] = [
+         (
+-            "Lip (330 m off)",
++            "Lip (101 m off)",
+             per_step(&on_lip(true), &script),
+             per_step(&on_lip(false), &script),
+         ),
+         (
+-            "mid-way down (255 m off)",
++            "mid-way down (80 m off)",
+             per_step(&mid_way(true), &script),
+             per_step(&mid_way(false), &script),
+         ),
+         (
+-            "shore, 60 m off",
+-            per_step(&at_shore(true, 292), &script),
+-            per_step(&at_shore(false, 292), &script),
++            "cover, 40 m off",
++            per_step(&at_shore(true, 85), &script),
++            per_step(&at_shore(false, 85), &script),
+         ),
+         (
+-            "shore, 30 m off (seen)",
+-            per_step(&at_shore(true, 322), &script),
+-            per_step(&at_shore(false, 322), &script),
++            "shore, 25 m off (seen)",
++            per_step(&at_shore(true, 100), &script),
++            per_step(&at_shore(false, 100), &script),
+         ),
+     ];
+     let profile = if cfg!(debug_assertions) {
+diff --git a/docs/world/status/underfall.md b/docs/world/status/underfall.md
+index a3be5ba..071c2dd 100644
+--- a/docs/world/status/underfall.md
++++ b/docs/world/status/underfall.md
+@@ -22,12 +22,16 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
+ **Slice built (12-07, "the first ten minutes as ground, Lip to herd"):** spawn moved to z 23.8 (1.2 m from the face; the camera starts 7 degrees left of straight out and 0.07 rad down so the herd is not behind the fighter's legs and the turf is the bottom fifth, `slice_first.png`; in the real frame the basin is haze-white and no herd is drawn -- fog, a Look call). The way folds back (Q6): leg A out (1-5), a 16 m hairpin ledge east (6), leg B back toward the face (7-8, the rim above in sight, the herd behind the ledges you came down), a 16 m turn east (9), leg C out toward the small fall (10-11); the foot is at (50, 97), the carcass (ribs, solid) at (58, 112) is the first sign and the prints start by it. Shore: two 2 m outcrops and five reed stalks 30-36 m from the herd's home, outside its room; 196 covered stand points at 25-40 m (`tests/underfall.rs`). Drops: all 9 m (free) but the 12 m at ledge 3 (75 of 1000, 0 held into its slide wall). camcheck PASS (0 jumps, 0 snaps, 0 walls cut, 0 eye in land, cramped 2.5%). Step cost, release: Lip 45.6 us, mid-way 44.8, shore 47-48 (herd alone 38-39).
+ **Sun behind the Lip (12-07, merged 4778dfa, not passed by eye):** the rent's light was landing on the meadow (x -218..-2, z 28..319). Giving the Underfall its own sun (0,14,-12.6) in `game::arenas::sun` moves the lit patch onto the lake (x -120..120, z 366..626, the fall's foot inside); the other two fixes (move the rent 340 m, flood the meadow) cost the first frame or the herd's shore. Nothing in the sim changes. But the real frame (`lip/built/sun_behind.png`) shows the basin as a white haze: the lake and the lit pool cannot be seen, and the Lip's turf goes bright. To judge again after the new spawn; the Look lead's eye wanted.
+ 
++**Start dense (12-08, branch `dense`, not pushed):** the owner's rule, "330 m is far too many". The Lip is 45 m over the plain (was 120), the way down is a landing and three ledges (was twelve; drops 9/9/9/9/8 m, all free; the 12 m slide drop went), the lid came down with it (`SHELF_UNDER` 150, top 205: 105 m over the Lip, 65 m over the Strider's head; the Funnel's sag is 65 m, not 145), the herd is homed at (0, 125) in a new near-shallows bowl (lake grows toward the foot, the deep water and the great fall are where they were), carcass (52, 70), prints (46,74) -> (-2,100), cover (outcrops and reeds at z 89-99), a small fall ("the spill", x 44..50) off the Lip's face. Run speed 7.0 m/s; spawn to the cover ~23 s for every mover. First frame: the lake, the lit pool and the herd (101 m, 24 degrees down) are in the one picture; start pitch is now -0.18 (negative looks down; at the old 0.07 the Lip's turf edge hides the herd). Light: sun unchanged; lid 150..205 through the rent lights z 295..555, x -120..120. Not done: the ledges are still boxes; the spill is a water box like the great fall; the rent outline is the other worker's.
++
+ **Slice offered (12-07, 8eb73f9):** walkable end to end Lip -> fold -> carcass -> shore cover in the sim (every mover, tests). Combined first frame (new spawn + sun behind the Lip): `lip/built/slice_both.png` -- the basin is still haze-white (it was before the sun moved too, `slice_first.png`), so the lake, the lit pool and the herd are not seen; and a red bar crosses the middle of the frame at the horizon. **The blind playtest did not run**: the `blind-playtester` agent was refused at spawn ("zero tools: unrecognized [mcp__play__command]") -- the rig's inline `play` server does not load here.
+ 
+ **Now (12-08, building):** the owner's rule (natural terrain has a natural shape). (1) The rent as one torn outline in `sim::underfall` (data), the lid's collision and drawing following it, the falls from notches, the light pool the same shape -- this touches `game::forms`/`stream`/`lightwell` and `look::lightwell` (the Look lead's files), kept to the lid and the pool. (2) A sweep of the first frame and the way down for boxes, lines and discs, `lip/natural.md`; ground fixed here (shoreline, meadow edge, stems), drawing listed for the Look lead. (3) A proposal for the walk (`lip/walk.md`), not built.
+ 
+ ## Needs from other seats
+ 
++- **Creature lead (start dense, 12-08):** `HERD_HOME` is now **map (0, 125)** (was (0, 352)): `sim::underfall::HERD_HOME`, used by `stock`. The herd's room is the near-shallows bowl, knee deep (0.7 m), about x -30..30 by z 100..160 (48 x 40 m round home, open water, no solid in it); dry bank behind it from z 100 back to the foot, with cover (rock outcrops x -13..-2 and 10..23, reed stalks x -31..-16) at z 89-99, 26-37 m from home, outside the room. **The hunter's take should happen in the shallows round (0, 125)**: 101 m and 24 degrees below from the Lip's spawn (reads as animals, not specks), 77-93 m from the landing and the first ledge, ~25 m from the cover. The stampede along the near shore runs z 100..160 with the bank to the east (x 30..) and west; deep water starts z ~395. Nothing else in sim refers to 352 now (tests use `HERD_HOME`).
++
+ - **Rig:** `blind-playtester` cannot be spawned from the Underfall session: its tool `mcp__play__command` is not recognised (the inline server in `.claude/agents/` did not load). `target/release/play` is built.
+ - **Look lead:** the basin below the horizon is white haze in the real first frame with or without the new sun (`slice_first.png`, `slice_both.png`); r4_first (before the growth pass) showed the lake. The lake, the lit pool and the herd must read from the Lip.
+ - **Picture/HUD:** a red bar with a black underline spans the middle of the `--underfall` first frame at the horizon (x 254..1026, y 495..515 at 1280x760). What is it? It hides the shore.
+-- 
+2.43.0
+
+
+From 996ee140e3765d754c1a31268c56d92c7b5ff083 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 03:04:48 +0000
+Subject: [PATCH 2/2] WIP dense (stopped at the usage limit)
+
+---
+ crates/sim/src/underfall/layout.rs | 11 ++++++-----
+ docs/world/status/underfall.md     |  2 +-
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+index 4feb984..601a333 100644
+--- a/crates/sim/src/underfall/layout.rs
++++ b/crates/sim/src/underfall/layout.rs
+@@ -357,11 +357,12 @@ pub fn extras(land: &Land) -> Vec<Solid> {
+         [58, SHELF_TOP, rz[1] + 8],
+         Material::Water,
+     ));
+-    // **The spill**: a small fall off the Lip's own face, 6 m wide, at the
+-    // foot of the way (x 44..50), pouring 45 m into the plain: heard from the
+-    // spawn, and what the prints' trail passes. A stand-in like the great
+-    // fall; the Picture lead draws it.
+-    out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Water));
++    // **The spill**: the channel a small fall will run down, 6 m wide, cut
++    // in the Lip's own face at the foot of the way (x 44..50), 45 m into the
++    // plain: a rib of wet rock for now. Not `Material::Water`: the renderer
++    // draws every water box as a fall off the lid's edge
++    // (`game::forms::MOUTHS`); the Picture lead draws this one's water.
++    out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Rock));
+     out.extend(shore(land));
+     out.extend(carcass(land));
+     // Boulders on the basin's rim: fallen matter, and the map's extent.
+diff --git a/docs/world/status/underfall.md b/docs/world/status/underfall.md
+index 071c2dd..3f95422 100644
+--- a/docs/world/status/underfall.md
++++ b/docs/world/status/underfall.md
+@@ -22,7 +22,7 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
+ **Slice built (12-07, "the first ten minutes as ground, Lip to herd"):** spawn moved to z 23.8 (1.2 m from the face; the camera starts 7 degrees left of straight out and 0.07 rad down so the herd is not behind the fighter's legs and the turf is the bottom fifth, `slice_first.png`; in the real frame the basin is haze-white and no herd is drawn -- fog, a Look call). The way folds back (Q6): leg A out (1-5), a 16 m hairpin ledge east (6), leg B back toward the face (7-8, the rim above in sight, the herd behind the ledges you came down), a 16 m turn east (9), leg C out toward the small fall (10-11); the foot is at (50, 97), the carcass (ribs, solid) at (58, 112) is the first sign and the prints start by it. Shore: two 2 m outcrops and five reed stalks 30-36 m from the herd's home, outside its room; 196 covered stand points at 25-40 m (`tests/underfall.rs`). Drops: all 9 m (free) but the 12 m at ledge 3 (75 of 1000, 0 held into its slide wall). camcheck PASS (0 jumps, 0 snaps, 0 walls cut, 0 eye in land, cramped 2.5%). Step cost, release: Lip 45.6 us, mid-way 44.8, shore 47-48 (herd alone 38-39).
+ **Sun behind the Lip (12-07, merged 4778dfa, not passed by eye):** the rent's light was landing on the meadow (x -218..-2, z 28..319). Giving the Underfall its own sun (0,14,-12.6) in `game::arenas::sun` moves the lit patch onto the lake (x -120..120, z 366..626, the fall's foot inside); the other two fixes (move the rent 340 m, flood the meadow) cost the first frame or the herd's shore. Nothing in the sim changes. But the real frame (`lip/built/sun_behind.png`) shows the basin as a white haze: the lake and the lit pool cannot be seen, and the Lip's turf goes bright. To judge again after the new spawn; the Look lead's eye wanted.
+ 
+-**Start dense (12-08, branch `dense`, not pushed):** the owner's rule, "330 m is far too many". The Lip is 45 m over the plain (was 120), the way down is a landing and three ledges (was twelve; drops 9/9/9/9/8 m, all free; the 12 m slide drop went), the lid came down with it (`SHELF_UNDER` 150, top 205: 105 m over the Lip, 65 m over the Strider's head; the Funnel's sag is 65 m, not 145), the herd is homed at (0, 125) in a new near-shallows bowl (lake grows toward the foot, the deep water and the great fall are where they were), carcass (52, 70), prints (46,74) -> (-2,100), cover (outcrops and reeds at z 89-99), a small fall ("the spill", x 44..50) off the Lip's face. Run speed 7.0 m/s; spawn to the cover ~23 s for every mover. First frame: the lake, the lit pool and the herd (101 m, 24 degrees down) are in the one picture; start pitch is now -0.18 (negative looks down; at the old 0.07 the Lip's turf edge hides the herd). Light: sun unchanged; lid 150..205 through the rent lights z 295..555, x -120..120. Not done: the ledges are still boxes; the spill is a water box like the great fall; the rent outline is the other worker's.
++**Start dense (12-08, branch `dense`, not pushed):** the owner's rule, "330 m is far too many". The Lip is 45 m over the plain (was 120), the way down is a landing and three ledges (was twelve; drops 9/9/9/9/8 m, all free; the 12 m slide drop went), the lid came down with it (`SHELF_UNDER` 150, top 205: 105 m over the Lip, 65 m over the Strider's head; the Funnel's sag is 65 m, not 145), the herd is homed at (0, 125) in a new near-shallows bowl (lake grows toward the foot, the deep water and the great fall are where they were), carcass (52, 70), prints (46,74) -> (-2,100), cover (outcrops and reeds at z 89-99), a small fall site ("the spill", a rock rib x 44..50 on the Lip face, water to be drawn). Run speed 7.0 m/s; spawn to the cover ~23 s for every mover. First frame: the lake, the lit pool and the herd (101 m, 24 degrees down) are in the one picture; start pitch is now -0.18 (negative looks down; at the old 0.07 the Lip's turf edge hides the herd). Light: sun unchanged; lid 150..205 through the rent lights z 295..555, x -120..120. Not done: the ledges are still boxes; the spill is a water box like the great fall; the rent outline is the other worker's.
+ 
+ **Slice offered (12-07, 8eb73f9):** walkable end to end Lip -> fold -> carcass -> shore cover in the sim (every mover, tests). Combined first frame (new spawn + sun behind the Lip): `lip/built/slice_both.png` -- the basin is still haze-white (it was before the sun moved too, `slice_first.png`), so the lake, the lit pool and the herd are not seen; and a red bar crosses the middle of the frame at the horizon. **The blind playtest did not run**: the `blind-playtester` agent was refused at spawn ("zero tools: unrecognized [mcp__play__command]") -- the rig's inline `play` server does not load here.
+ 
+-- 
+2.43.0
+

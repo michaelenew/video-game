@@ -1,0 +1,64 @@
+"""A contact sheet of a creature's poses, side view, from a `.parts` file
+(`cargo run -p view --example wader_poses -- out.parts`): each pose is the
+convex hull of every part's box, so what is judged is the silhouette and
+nothing else. Usage: python3 wader_sheet.py IN.parts OUT.png [columns]
+"""
+import collections
+import sys
+
+from PIL import Image, ImageDraw
+
+
+def hull(pts):
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+
+    def cr(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lo = []
+    for p in pts:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    up = []
+    for p in reversed(pts):
+        while len(up) >= 2 and cr(up[-2], up[-1], p) <= 0:
+            up.pop()
+        up.append(p)
+    return lo[:-1] + up[:-1]
+
+
+def load(fn):
+    frames = collections.defaultdict(list)
+    for line in open(fn):
+        k, _, rest = line.split(' ', 2)
+        c = [tuple(map(float, q.split(','))) for q in rest.strip().split(';') if q]
+        frames[int(k)].append(c)
+    return frames
+
+
+def main():
+    fr = load(sys.argv[1])
+    cols = int(sys.argv[3]) if len(sys.argv) > 3 else 6
+    s = 70
+    cw, ch = int(5.2 * s), int(4.4 * s)
+    rows = (len(fr) + cols - 1) // cols
+    im = Image.new('RGB', (cols * cw, rows * ch), 'white')
+    d = ImageDraw.Draw(im)
+    for k in sorted(fr):
+        gx, gy = (k % cols) * cw, (k // cols) * ch
+        ox, oy = gx + cw * 0.45, gy + ch - 18
+        d.line([(gx, oy), (gx + cw, oy)], fill=(160, 160, 160))
+        d.line([(gx, oy - 3.6 * s), (gx + cw, oy - 3.6 * s)], fill=(235, 200, 200))
+        d.line([(gx, oy - 1.8 * s), (gx + cw, oy - 1.8 * s)], fill=(200, 200, 235))
+        d.text((gx + 4, gy + 3), str(k), fill='black')
+        for c in fr[k]:
+            h = hull([(round(p[0], 3), round(p[1], 3)) for p in c])
+            d.polygon([(ox + p[0] * s, oy - p[1] * s) for p in h],
+                      fill=(190, 215, 205), outline=(30, 50, 80))
+    im.save(sys.argv[2])
+
+
+main()

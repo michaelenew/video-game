@@ -17,6 +17,7 @@
 
 mod intent;
 mod observe;
+mod path;
 
 use std::path::PathBuf;
 
@@ -51,8 +52,13 @@ KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = 
         would break a cap waits (or, if it waits over 10 frames, is dropped).
 INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         circle-left | circle-right | retreat | wait | dodge [l|r|b|f] |
-        next | prev (hall rooms)
+        next | prev (hall rooms) | goto <x> <z>
         target: id from obs (c3, m0, d1) or `near` (default). cap: `8s` (default 8s).
+        goto <x> <z> [cap]: walk to that place (the numbers after @ in obs), down and
+        across the level's ledges and gaps as a player would: a drop of 9 m or less is
+        free, a gap is run and jumped, a longer fall is only taken if nothing else is
+        left. Default cap 60s. Wakes: arrived, stuck (with why), hit, new. `approach`
+        from over 25 m goes the same way, with the look level on the way.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new kill dead task (done/cap/won always wake)
         a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
@@ -61,12 +67,17 @@ REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at 
         end of the line (not after each `;` step), then, after any time passed:
         `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
         (foes/nearest count only what is on the screen)
-        reasons: time cap done hit windup new kill dead won task stuck
+        reasons: time cap done arrived hit windup new kill fell dead won task stuck
         errors: `error <code>: <message> -- <hint>`
 OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
         (R/L degrees, 180=behind) hp doing. Only what is on screen and not behind
         a rock is listed (aim::in_view). snd: heard cues, by distance and bearing.
-        wall/drop: solid ground ahead f/fr/fl (the screen's width) of the look.
+        wall: solid ground ahead f/fr/fl (the screen's width) of the look, and where
+        the ground ahead changes: `f ledge 9m in 3m` (a drop, nothing at this level
+        beyond), `fl gap 4m in 5m` (a drop with the same level across it), `fr climb
+        2m in 6m` (it steps up).
+        ev hit -25 from <bearing|underfoot> <sound>: what a blow sounded like; a fall
+        is `underfoot, a hard landing`. ev fell -- put back at x,z: a fall the game undid.
 EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
         (default ./shots), numbered, and prints `eye: <absolute path>`.
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
@@ -84,6 +95,8 @@ pub enum Kind {
     New,
     Kill,
     Dead,
+    /// A fall the game undid: stood back up where the fighter came in.
+    Fell,
     Won,
     Task,
     Done,
@@ -92,13 +105,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 11] = [
+    const ALL: [(Kind, &'static str); 12] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
         (Kind::New, "new"),
         (Kind::Kill, "kill"),
         (Kind::Dead, "dead"),
+        (Kind::Fell, "fell"),
         (Kind::Won, "won"),
         (Kind::Task, "task"),
         (Kind::Done, "done"),
@@ -173,12 +187,18 @@ const BUILD: &str = "play-a";
 
 /// The Oven-free constants of the reflex layer.
 const DEFAULT_CAP: u32 = 8 * 60;
+/// A `goto` crosses a level: a minute unless told.
+const GOTO_CAP: u32 = 60 * 60;
 
 /// A session: the world, the tape of it, and everything the agent has set.
 pub struct Session {
     pub(crate) w: World,
     pub(crate) tape: Tape,
     books: regions::Ledger,
+    /// The Meadow as the start opens it (`Meadow::open`): the ledger keeps
+    /// none until the first frame is confirmed, and the tester is shown the
+    /// herd from the first look.
+    opened: sim::meadow::Meadow,
     pub(crate) class: Class,
     pub(crate) scn: String,
     started: bool,
@@ -239,6 +259,7 @@ impl Session {
         let tape = Tape::begin(&w, BUILD);
         let books = regions::Ledger::for_tape(&tape, &w, false);
         Session {
+            opened: sim::meadow::Meadow::open(&w),
             w,
             tape,
             books,
@@ -260,6 +281,7 @@ impl Session {
                 | Kind::New.bit()
                 | Kind::Kill.bit()
                 | Kind::Dead.bit()
+                | Kind::Fell.bit()
                 | Kind::Won.bit()
                 | Kind::Task.bit()
                 | Kind::Done.bit()
@@ -279,6 +301,44 @@ impl Session {
     /// The world, to read.
     pub fn world(&self) -> &World {
         &self.w
+    }
+
+    /// The Meadow, to read: the distant herds the quick eye and `obs` list
+    /// (`sim::meadow`; confirmed every frame here).
+    pub fn meadow(&self) -> &sim::meadow::Meadow {
+        let kept = self.books.meadow();
+        if kept.live || !self.opened.live || self.opened.through != self.w.frame {
+            kept
+        } else {
+            &self.opened
+        }
+    }
+
+    /// Where every animal of the place is, in the map's metres, with the id
+    /// `obs` calls it: bodies in the world and records in the Meadow alike.
+    /// For tests and tools that ask the truth the listing is held to.
+    pub fn animals(&self) -> Vec<(usize, (f32, f32))> {
+        let (w, m) = (&self.w, self.meadow());
+        let o = w.map_origin();
+        let f = |x: sim::fixed::Fx| x.to_f32_for_render();
+        let sp = w.critters.sp();
+        let mut out: Vec<(usize, (f32, f32))> = Vec::new();
+        for (i, c) in w.critters.iter().enumerate() {
+            if c.present() && c.alive() {
+                let p = c.body(sp).middle();
+                out.push((
+                    eye::id_of_critter(w, m, i),
+                    (f(p.x) + f(o.x), f(p.z) + f(o.z)),
+                ));
+            }
+        }
+        for (i, r) in m.animals[..m.n].iter().enumerate() {
+            if eye::is_record(m, r, w.frame) {
+                let (x, z) = m.drawn(i, w.frame);
+                out.push((r.id as usize, (x as f32 / 100.0, z as f32 / 100.0)));
+            }
+        }
+        out
     }
 
     /// The tape so far, finished on the frame the world is at.
@@ -449,6 +509,7 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        self.opened = sim::meadow::Meadow::open(&self.w);
         self.class = class;
         self.scn = label.clone();
         self.started = true;
@@ -866,7 +927,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new kill dead task (done/cap/won always wake)",
+                        "hit windup new kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }
@@ -986,6 +1047,7 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())
             .map_err(|e| format!("could not write {}: {e}", path.display()))?;
@@ -1149,14 +1211,25 @@ impl Session {
             return err(
                 "usage",
                 "do what?",
-                "do <auto|approach|attack|circle-left|circle-right|retreat|wait|dodge|next|prev> [target] [8s]",
+                "do <auto|approach|goto|attack|circle-left|circle-right|retreat|wait|dodge|next|prev> [target] [8s]; goto takes <x> <z>",
             );
         };
-        let mut cap = DEFAULT_CAP;
+        let mut cap = if name == "goto" {
+            GOTO_CAP
+        } else {
+            DEFAULT_CAP
+        };
         let mut target = None;
         let mut extra = None;
+        let mut goal: Vec<f32> = Vec::new();
         for a in rest {
-            if a.ends_with('s') && uncapped(a).is_some() {
+            if name == "goto"
+                && goal.len() < 2
+                && let Ok(v) = a.parse::<f32>()
+                && v.is_finite()
+            {
+                goal.push(v);
+            } else if a.ends_with('s') && uncapped(a).is_some() {
                 match frames_of(a) {
                     Some(n) => cap = n,
                     None => return time_err(a, "8s"),
@@ -1176,7 +1249,8 @@ impl Session {
                 );
             }
         }
-        let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref()) {
+        let goal = (goal.len() == 2).then(|| (goal[0], goal[1]));
+        let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref(), goal) {
             Ok(i) => i,
             Err(e) => return e,
         };
@@ -1193,7 +1267,12 @@ impl Session {
             }
             let (input, done) = self.intent_frame();
             if let Some(d) = done {
-                reason = "done".into();
+                reason = match d.split([' ', ':']).next() {
+                    Some("arrived") => "arrived",
+                    Some("stuck") => "stuck",
+                    _ => "done",
+                }
+                .into();
                 why = Some(d);
                 break;
             }
@@ -1217,6 +1296,11 @@ impl Session {
             }
         }
         self.intent = None;
+        // Leave the look level unless something is on the screen in reach: a
+        // far target below is not looked down at.
+        if !self.views().iter().any(|v| v.seen && v.gap <= 15.0) {
+            self.want.1 = 0;
+        }
         self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
         self.timed(ran, &all)
     }
@@ -1315,6 +1399,17 @@ pub(crate) fn bearing_text(deg: f32) -> String {
     } else {
         format!("L{:.0}", -deg)
     }
+}
+
+/// How far along the floor `a` is from `b`, metres. **The one distance.**
+/// `V3::flat_len` squares in 16.16 and saturates at 181 m (the root of the
+/// largest `Fx`), so on the valley's map -- where a herd is a few hundred
+/// metres off -- it reads a constant 181. Differences are taken in fixed
+/// point (exact) and the root in `f64`.
+pub(crate) fn flat_gap(a: V3, b: V3) -> f32 {
+    let dx = f64::from(m(a.x.sub(b.x)));
+    let dz = f64::from(m(a.z.sub(b.z)));
+    dx.hypot(dz) as f32
 }
 
 pub(crate) fn m(x: Fx) -> f32 {
