@@ -2,6 +2,22 @@
 
 Newest first. Who, where (tape and frame if there is one), the wish, and the lead's answer: now, later, or no and why.
 
+## 2026-12-08 -- Underfall blind walk 4: hunter, herd that answers (playtests/2026-12-08_underfall_blind_4.md)
+- Blood mage, Dual mage: "be warned before `do auto`/`attack` walks me off a drop" (-398 each) -- rig: now (attack/auto must path like goto, or stop at a lethal-ish edge and say so).
+- Champion: "know where a hit came from" ("from nowhere you can place, silently") -- rig: now.
+- Champion: "control the attack direction ... the look was pointing at the ground" -- rig: now.
+- Champion, Dual mage: "know why a swing missed" / "a hit confirmation or damage number" (score 0 of 10 landed) -- rig: now; third walk running.
+- Blood mage: "a plain m0 dead message" -- rig: now (a body that dies out of view: a kill seen, or "lost sight of").
+- Blood mage: "do attack use Black spike by default for a blood mage" -- rig: now (`do attack` uses the class's best reach, or `do <move>`).
+- Blood mage: "see my own healing and hp change per action" -- rig: later.
+- Blood mage: "the reply said ... TOPPLED (open!) and what the best follow-up was" -- no for the follow-up (that is the player's to learn); the TOPPLED line stays.
+- Champion: "a dodge that works against a charge" (dodged back, still hit) -- creature lead / feel: check the charge against a back-dodge.
+- Champion: "the leader's death came with some kind of moment" -- creature/Underfall leads.
+- Dual mage: each hit "about 38 of 7000 hp, so it felt hopeless" -- creature lead (Brackenmaw's health against a newcomer), and rig (the Dual mage's aim through `look at` is slow).
+- Dual mage: "know that a route to the herd was blocked" -- rig: now (approach says stuck and why).
+- Dual mage: "the lakestilts did something" in a 5 s watch -- creature lead.
+- Champion: "see a picture or a map" -- rig: later; `eye` exists and nobody used it in four walks: help should offer it at arrival.
+
 ## 2026-12-08 -- Underfall blind walk 3, dense layout (playtests/2026-12-08_underfall_blind_3.md)
 - Elementalist, Reaver: a goal / "what winning looks like" -- no (plan §2d: no text); third walk running that every tester asks. Underfall and creature leads: the place and the herd have to make a purpose felt (danger, a hunt to watch).
 - Elementalist: "could not tell whether they were prey, scenery or enemies" -- creature lead (the herd only runs; nothing hunts it yet).

@@ -346,3 +346,47 @@ time.
   conflicts in tests/meadow.rs. Hunter wins 83 % for the governed hunter
   against the page's ~66 % — too easy, to tune after the blind run.
 - Seats (2 working): Look, creatures. Rig parked until creatures merges.
+
+## 2026-12-08 06:50
+
+- Merged: Look 84e7e5d — the Lakestilt at the cost of a box (+1 % / +3 %
+  against boxes on lavapipe, from +17 % / +19 %), the bolt pose, far herds
+  drawn as one shared bird shape. Gate: fmt, clippy, game/view/look tests.
+  The body now meets §7f on the software renderer; no real-GPU number yet.
+- Call: yes to distance haze on the Underfall's own sky (fog from
+  ~150-200 m, ink fading first, gradient down fall and stems), judged from
+  the true first frame only.
+- Seats (3): Look (backdrop; herd legible from the Lip), creatures (onto
+  the dense layout), engine (the Meadow safe for real play). Rig parked.
+
+## 2026-12-08 07:30
+
+- Merged: Look 8c95f3a — the Underfall's air (fog from 174 m, ink fading
+  70-420 m, gradient down fall and stems), smooth stems, the herd at 100 m
+  drawn by the far shape so it reads as birds from the true spawn. +3.5 %
+  on the first frame (lavapipe, inside noise). Gate: fmt, clippy,
+  game/view/look tests.
+- Held: creatures 1a72214d (the take on the dense layout). Passes the whole
+  gate but one play test: the Elementalist's goto sticks at (31.6,49.4) with
+  the creature slice merged, passes on the line alone. With the rig: find
+  which side is wrong, rerun the blind walk with three testers, offer the
+  bundle.
+- Seats (3): Look (far shape walks; the ledge underfoot; the white pool;
+  then young + Brackenmaw bodies), engine, rig. Underfall and creatures
+  parked. Next for Underfall: the shore (bare, slab cover blocks the view
+  of the body), ledges as natural rock, the spill's water.
+
+## 2026-12-08 08:20
+
+- Merged as one bundle (rig 3f685a34): the creature slice 1a72214d — the
+  take, the herd answering, the Brackenmaw as a fight — and the rig's goto
+  fix (a goto stopped by a wake resumes its path; the fault was the planner).
+  Full suite green on the merged line, versus-check PASS, TIMING OK.
+- Blind walk 4 (three testers): the answer changed on danger. Champion:
+  "the leader fight had some tension". Blood mage: 7000->65 on the
+  Brackenmaw, the first plain "Yes" in four walks. Dual mage: "hopeless"
+  (38 of 7000 a hit). Nobody saw the take: it starts at ~f4800 and testers
+  play 20-65 s.
+- Creature lead's next slice: the first take of a visit inside the first
+  ~10 s at the Lip; the hunter fight per class brought into a band.
+- Seats (3): Look, engine, creatures. Rig and Underfall parked.

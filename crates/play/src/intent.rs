@@ -47,6 +47,14 @@ pub(crate) struct Intent {
 }
 
 impl Intent {
+    /// What a woken `goto` keeps for the next one (`Session::parked`).
+    pub(crate) fn park(self, frame: u32) -> Option<(u32, V3, Path)> {
+        match self.what {
+            What::Goto(goal, path) if path.active() => Some((frame, goal, path)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn make(
         s: &Session,
         name: &str,
@@ -98,7 +106,14 @@ impl Intent {
                 };
                 let o = s.w.map_origin();
                 let at = |v: f32| Fx::from_raw((v * 65536.0) as i32);
-                What::Goto(V3::new(at(x), Fx::ZERO, at(z)).add(o), Path::default())
+                let goal = V3::new(at(x), Fx::ZERO, at(z)).add(o);
+                // Cut short by a wake and asked again on the same frame: the
+                // same walk, with its rehearsed way and the leg in hand.
+                let path = match &s.parked {
+                    Some((frame, at, path)) if *frame == s.w.frame && *at == goal => path.clone(),
+                    _ => Path::default(),
+                };
+                What::Goto(goal, path)
             }
             "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands()))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
