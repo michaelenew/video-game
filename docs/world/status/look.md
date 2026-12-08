@@ -65,8 +65,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
-- **Queued, offer after 1-3:**
-  - light and paint the way down from below, once the Underfall lead's rock (forms/ledge.rs, 1cf1ab86 on claude/world-underfall) is on the line; don't touch ledge.rs before then;
+- **Now (one worker): the way down's rock, lit and painted** (item 3, the last before the offer). The Underfall lead's rock (forms/ledge.rs) is on the line and merged (18e06326, the test seam fixed in 60175d66; all checks green).
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
