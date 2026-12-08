@@ -207,7 +207,11 @@ fn anatomy(young: bool) -> grown::Anatomy {
         ] {
             let sh = &mut a.parts[i].shape;
             let mid = sh.max.add(sh.min).scale(Fx::ratio(1, 2));
-            let half = sh.max.sub(sh.min).scale(Fx::ratio(1, 2)).scale(Fx::ratio(118, 100));
+            let half = sh
+                .max
+                .sub(sh.min)
+                .scale(Fx::ratio(1, 2))
+                .scale(Fx::ratio(118, 100));
             sh.min = mid.sub(half);
             sh.max = mid.add(half);
         }
@@ -234,8 +238,7 @@ fn plumage(g: &grown::Grown, young: bool) -> Vec<[f32; 4]> {
                 if w <= 0.0 {
                     continue;
                 }
-                let mut rgb =
-                    look::waders::shaded(look::waders::part_rgb(i as usize, young), s[0]);
+                let mut rgb = look::waders::shaded(look::waders::part_rgb(i as usize, young), s[0]);
                 // Down is mottled: dark and pale tufts, where an adult's
                 // plumage is smooth.
                 if young {

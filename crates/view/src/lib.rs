@@ -8,8 +8,8 @@
 //! because determinism demands it; nothing here feeds back into the simulation.
 
 pub mod arms;
-pub mod brackenmaw;
 pub mod baked;
+pub mod brackenmaw;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;

@@ -97,15 +97,9 @@ fn main() {
             moving(taking(awake(), 1, false), 1.5, 8192),
         ),
         ("stalk, frozen flat".into(), taking(awake(), 1, true)),
-        (
-            "rush".into(),
-            moving(taking(awake(), 2, false), 9.0, 16384),
-        ),
+        ("rush".into(), moving(taking(awake(), 2, false), 9.0, 16384)),
         ("feeding".into(), taking(awake(), 5, false)),
-        (
-            "bluff, head up".into(),
-            taking(awake(), 6, false),
-        ),
+        ("bluff, head up".into(), taking(awake(), 6, false)),
     ];
     for (name, kind) in [
         ("rake", bm::RAKE),

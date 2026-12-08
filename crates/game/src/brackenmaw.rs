@@ -141,7 +141,13 @@ impl Piece {
 
     /// A `nu` by `nv` grid of points, wound so the outside faces the way
     /// `flip` says.
-    fn grid(&mut self, nu: usize, nv: usize, flip: bool, mut at: impl FnMut(usize, usize) -> (Vec3, f32)) {
+    fn grid(
+        &mut self,
+        nu: usize,
+        nv: usize,
+        flip: bool,
+        mut at: impl FnMut(usize, usize) -> (Vec3, f32),
+    ) {
         let first = self.at.len() as u32;
         for i in 0..nu {
             for j in 0..nv {
@@ -165,7 +171,11 @@ impl Piece {
     fn normals(&self) -> Vec<Vec3> {
         let mut n = vec![Vec3::ZERO; self.at.len()];
         for t in self.tris.chunks(3) {
-            let (a, b, c) = (self.at[t[0] as usize], self.at[t[1] as usize], self.at[t[2] as usize]);
+            let (a, b, c) = (
+                self.at[t[0] as usize],
+                self.at[t[1] as usize],
+                self.at[t[2] as usize],
+            );
             let face = (b - a).cross(c - a);
             for &i in t {
                 n[i as usize] += face;
@@ -210,7 +220,10 @@ fn plate(piece: &mut Piece, frame: Mat4, lo: Vec3, hi: Vec3, sink: f32, tilt: f3
         let y = base + h + tilt * (u - 0.5) * len * (rim.min(1.0) * 0.0 + 1.0);
         // Growth lines: bands across it, darker where one tucks under.
         let lines = 0.88 + 0.12 * (u * 9.0 * std::f32::consts::PI).sin();
-        (frame.transform_point3(Vec3::new(x, y, z)), lines * (0.8 + 0.2 * rim))
+        (
+            frame.transform_point3(Vec3::new(x, y, z)),
+            lines * (0.8 + 0.2 * rim),
+        )
     });
 }
 
@@ -277,12 +290,36 @@ fn adorn(g: &mut grown::Grown, a: &grown::Anatomy) {
             g.region.push([0.0; 4]);
             g.stone.push([9.0, 0.0, 1.0, 0.0]);
         }
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_POSITION, VertexAttributeValues::Float32x3(pos));
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_NORMAL, VertexAttributeValues::Float32x3(nrm));
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_UV_0, VertexAttributeValues::Float32x2(uv0));
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_UV_1, VertexAttributeValues::Float32x2(uv1));
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_JOINT_INDEX, VertexAttributeValues::Uint16x4(joints));
-        extend(&mut g.mesh, Mesh::ATTRIBUTE_JOINT_WEIGHT, VertexAttributeValues::Float32x4(weights));
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_POSITION,
+            VertexAttributeValues::Float32x3(pos),
+        );
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_NORMAL,
+            VertexAttributeValues::Float32x3(nrm),
+        );
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_UV_0,
+            VertexAttributeValues::Float32x2(uv0),
+        );
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_UV_1,
+            VertexAttributeValues::Float32x2(uv1),
+        );
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_JOINT_INDEX,
+            VertexAttributeValues::Uint16x4(joints),
+        );
+        extend(
+            &mut g.mesh,
+            Mesh::ATTRIBUTE_JOINT_WEIGHT,
+            VertexAttributeValues::Float32x4(weights),
+        );
         if let Some(Indices::U32(ix)) = g.mesh.indices_mut() {
             ix.extend(pc.tris.iter().map(|t| t + base));
         }
@@ -290,12 +327,24 @@ fn adorn(g: &mut grown::Grown, a: &grown::Anatomy) {
 }
 
 /// Append `more` to a mesh's attribute of the same layout.
-fn extend(mesh: &mut Mesh, id: bevy::render::mesh::MeshVertexAttribute, more: VertexAttributeValues) {
+fn extend(
+    mesh: &mut Mesh,
+    id: bevy::render::mesh::MeshVertexAttribute,
+    more: VertexAttributeValues,
+) {
     match (mesh.attribute_mut(id), more) {
-        (Some(VertexAttributeValues::Float32x3(a)), VertexAttributeValues::Float32x3(b)) => a.extend(b),
-        (Some(VertexAttributeValues::Float32x2(a)), VertexAttributeValues::Float32x2(b)) => a.extend(b),
-        (Some(VertexAttributeValues::Float32x4(a)), VertexAttributeValues::Float32x4(b)) => a.extend(b),
-        (Some(VertexAttributeValues::Uint16x4(a)), VertexAttributeValues::Uint16x4(b)) => a.extend(b),
+        (Some(VertexAttributeValues::Float32x3(a)), VertexAttributeValues::Float32x3(b)) => {
+            a.extend(b)
+        }
+        (Some(VertexAttributeValues::Float32x2(a)), VertexAttributeValues::Float32x2(b)) => {
+            a.extend(b)
+        }
+        (Some(VertexAttributeValues::Float32x4(a)), VertexAttributeValues::Float32x4(b)) => {
+            a.extend(b)
+        }
+        (Some(VertexAttributeValues::Uint16x4(a)), VertexAttributeValues::Uint16x4(b)) => {
+            a.extend(b)
+        }
         _ => {}
     }
 }
@@ -313,7 +362,10 @@ fn colours(g: &grown::Grown) -> Vec<[f32; 4]> {
                     continue;
                 }
                 let part = i as usize;
-                let bone = matches!(part, p::PLATE_NECK | p::PLATE_MIDDLE | p::PLATE_TAIL | p::FAN);
+                let bone = matches!(
+                    part,
+                    p::PLATE_NECK | p::PLATE_MIDDLE | p::PLATE_TAIL | p::FAN
+                );
                 let rgb = if bone {
                     let base = paint::part_rgb(part);
                     [base[0] * s[3], base[1] * s[3], base[2] * s[3]]
@@ -522,7 +574,8 @@ pub fn place(
         let (place, turn) = match sim.prev.monsters[i].filter(|p| p.species == m.species) {
             Some(prev) if at(&prev).distance(at(&m)) < 3.0 => {
                 let mut d = yaw(&m) - yaw(&prev);
-                d = (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                d = (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                    - std::f32::consts::PI;
                 (at(&prev).lerp(at(&m), alpha), yaw(&prev) + d * alpha)
             }
             _ => (at(&m), yaw(&m)),
@@ -615,11 +668,24 @@ fn far_shape(pose: view::brackenmaw::Far) -> Mesh {
     if pose == Far::Down {
         // On its side: a long dark lump on the floor, the neck let go.
         bld.tube(
-            &[ring(v(-1.4, 0.45, 0.0), 0.12), ring(v(-0.4, 0.55, 0.0), 0.5), ring(v(1.0, 0.5, 0.0), 0.45), ring(v(1.6, 0.35, 0.0), 0.1)],
+            &[
+                ring(v(-1.4, 0.45, 0.0), 0.12),
+                ring(v(-0.4, 0.55, 0.0), 0.5),
+                ring(v(1.0, 0.5, 0.0), 0.45),
+                ring(v(1.6, 0.35, 0.0), 0.1),
+            ],
             7,
             hide,
         );
-        bld.tube(&[ring(v(1.0, 0.4, 0.0), 0.2), ring(v(2.1, 0.2, 0.3), 0.17), ring(v(2.7, 0.15, 0.4), 0.1)], 6, hide);
+        bld.tube(
+            &[
+                ring(v(1.0, 0.4, 0.0), 0.2),
+                ring(v(2.1, 0.2, 0.3), 0.17),
+                ring(v(2.7, 0.15, 0.4), 0.1),
+            ],
+            6,
+            hide,
+        );
         return bld.into_mesh();
     }
     let top = 1.42 - drop;
@@ -634,7 +700,15 @@ fn far_shape(pose: view::brackenmaw::Far) -> Mesh {
     for (x, z, len, rgb, up) in legs {
         let hip = v(x, top - 0.1, z);
         let foot = v(x + 0.3 * up, (up).max(if len < 1.0 { 0.6 } else { 0.0 }), z);
-        bld.tube(&[ring(foot, 0.14 * len.max(0.6)), ring(hip.lerp(foot, 0.5), 0.2 * len.max(0.6)), ring(hip, 0.24)], 5, rgb);
+        bld.tube(
+            &[
+                ring(foot, 0.14 * len.max(0.6)),
+                ring(hip.lerp(foot, 0.5), 0.2 * len.max(0.6)),
+                ring(hip, 0.24),
+            ],
+            5,
+            rgb,
+        );
     }
     // The body.
     bld.tube(
@@ -648,17 +722,59 @@ fn far_shape(pose: view::brackenmaw::Far) -> Mesh {
         hide,
     );
     // The tail and its knob.
-    bld.tube(&[ring(v(-1.0, top - 0.2, 0.0), 0.12), ring(v(-2.2, top - 0.5, 0.0), 0.1), ring(v(-2.7, top - 0.5, 0.0), 0.17)], 5, hide);
+    bld.tube(
+        &[
+            ring(v(-1.0, top - 0.2, 0.0), 0.12),
+            ring(v(-2.2, top - 0.5, 0.0), 0.1),
+            ring(v(-2.7, top - 0.5, 0.0), 0.17),
+        ],
+        5,
+        hide,
+    );
     // The neck and head, carried low.
     let nh = top + 0.15 + neck_up;
-    let (reach, hh) = if pose == Far::Rush { (2.4, nh + 0.1) } else { (2.1, (top - 0.6 + neck_up).max(0.3)) };
-    bld.tube(&[ring(v(1.2, top + 0.15, 0.0), 0.3), ring(v(1.2 + reach * 0.5, (nh + hh) * 0.5, 0.0), 0.2), ring(v(1.2 + reach, hh, 0.0), 0.16)], 6, hide);
-    bld.tube(&[ring(v(1.2 + reach, hh, 0.0), 0.17), ring(v(1.2 + reach + 0.7, hh - 0.1, 0.0), 0.06)], 5, [0.12, 0.14, 0.18]);
+    let (reach, hh) = if pose == Far::Rush {
+        (2.4, nh + 0.1)
+    } else {
+        (2.1, (top - 0.6 + neck_up).max(0.3))
+    };
+    bld.tube(
+        &[
+            ring(v(1.2, top + 0.15, 0.0), 0.3),
+            ring(v(1.2 + reach * 0.5, (nh + hh) * 0.5, 0.0), 0.2),
+            ring(v(1.2 + reach, hh, 0.0), 0.16),
+        ],
+        6,
+        hide,
+    );
+    bld.tube(
+        &[
+            ring(v(1.2 + reach, hh, 0.0), 0.17),
+            ring(v(1.2 + reach + 0.7, hh - 0.1, 0.0), 0.06),
+        ],
+        5,
+        [0.12, 0.14, 0.18],
+    );
     // The plates (pale, three along the back) and the fan.
     let bone = look::brackenmaw::BONE;
     for x in [-0.6f32, 0.45, 1.35] {
-        bld.tube(&[ring(v(x - 0.28, top + 0.42, 0.0), 0.22), ring(v(x, top + 0.5, 0.0), 0.3), ring(v(x + 0.28, top + 0.42, 0.0), 0.22)], 5, bone);
+        bld.tube(
+            &[
+                ring(v(x - 0.28, top + 0.42, 0.0), 0.22),
+                ring(v(x, top + 0.5, 0.0), 0.3),
+                ring(v(x + 0.28, top + 0.42, 0.0), 0.22),
+            ],
+            5,
+            bone,
+        );
     }
-    bld.tube(&[ring(v(1.1, top + 0.45, 0.0), 0.3), ring(v(1.1, top + 0.95, 0.0), 0.3)], 6, look::brackenmaw::FAN);
+    bld.tube(
+        &[
+            ring(v(1.1, top + 0.45, 0.0), 0.3),
+            ring(v(1.1, top + 0.95, 0.0), 0.3),
+        ],
+        6,
+        look::brackenmaw::FAN,
+    );
     bld.into_mesh()
 }

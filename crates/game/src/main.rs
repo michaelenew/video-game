@@ -25,6 +25,7 @@ mod bag;
 mod bake;
 mod beast;
 mod blades;
+mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
 mod brushwork;
@@ -37,7 +38,6 @@ mod critters;
 mod crosshair;
 mod debug;
 mod falls;
-mod brackenmaw;
 mod far_waders;
 mod forms;
 mod fx;
@@ -1927,7 +1927,10 @@ fn shot_bracken(w: &mut World) {
     let Some(spec) = platform::env("SHOT_BRACKEN") else {
         return;
     };
-    let v: Vec<f32> = spec.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    let v: Vec<f32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
     let (Some(&x), Some(&z)) = (v.first(), v.get(1)) else {
         return;
     };
