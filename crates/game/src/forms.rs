@@ -604,8 +604,8 @@ pub fn round(radii: (f32, f32), hollow: f32, height: f32, material: Material, p:
 ///   the lid, so no flat top is ever seen and a lifted underside never
 ///   leaves a gap.
 ///
-/// Facets, not a smooth tube: thirty-six round and a bed every few metres
-/// is about two thousand faces for a pillar.
+/// Smooth-shaded, forty-eight round, a bed every 1.5-4 m: a few tens of
+/// thousands of faces for the tallest pillar, and there are five.
 pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
     use look::growth::{STEM_EMBED, STEM_FLARE, STEM_HEAD, STEM_RIB, stem_bed, stem_groove};
     let (bottom, top) = radii;
@@ -658,7 +658,7 @@ pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
     // from one to the next, not a flat tone a facet: the bed's tone (a slow
     // noise up the height, a little of each bed's own), the iron stain, the
     // groove between ribs, moss at the foot, and the gradient down the
-    // height (`Palette::down_the_height`), the head left to its own dark.
+    // height (`Palette::down_the_height`), the head too (where the gradient is already at its top).
     let shaft = (height - STEM_HEAD).max(1.0);
     let colour_at = |j: usize, k: usize| {
         let y = ys[j];
