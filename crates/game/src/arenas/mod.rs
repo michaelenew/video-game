@@ -172,7 +172,7 @@ pub fn sun(id: ArenaId) -> Vec3 {
         // Down the Warden's shaft: high enough to light its floor.
         ArenaId::WARDEN => Vec3::new(2.0, 20.0, 1.0),
         // **Behind the Lip, over the viewer's shoulder** (the rent's light,
-        // `look::lightwell`): to throw the rent's rectangle out over the
+        // `look::lightwell`): to throw the rent's shape out over the
         // lake, where the great fall lands, the light has to travel *toward*
         // +z, 0.9 m for each metre it falls. Through the rent (z 110..420,
         // lid 150..205 since the dense start) that lights z 295..555,

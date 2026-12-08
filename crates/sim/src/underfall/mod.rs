@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod layout;
+pub mod rent;
 pub mod signs;
 
 use Material::{Grass, Rock, Stone};
@@ -108,8 +109,12 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
 /// and the basin ([`layout`]). No doors.
 pub fn plan() -> Plan {
     let land = layout::land();
+    let (extras, unseen) = layout::parts(&land);
     let mut plan = Plan {
-        extras: layout::extras(&land),
+        extras,
+        // The lid's collision is not drawn as boxes: one mesh is drawn from
+        // the rent's outline (`game::forms`), hung from the last of them.
+        hidden: vec![unseen],
         void: Fx::from_int(-200),
         ..Plan::default()
     };

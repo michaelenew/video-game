@@ -2112,7 +2112,7 @@ struct Look {
 /// near end and the great fall's lit pool are in the one frame, with the lid
 /// and the fall above them.
 const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2 - 0.12;
-const UNDERFALL_PITCH: f32 = -0.18;
+const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
