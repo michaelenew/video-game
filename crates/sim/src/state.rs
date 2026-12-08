@@ -3720,6 +3720,11 @@ impl World {
         // and anything the species put down this frame is on the floor for the
         // fighters' step below -- and the floor does what it does to whoever
         // is standing in it.
+        // The Underfall's hunter is stepped here, not by the herd's hook: the
+        // herd may be out in the Meadow while the hunter works its loop.
+        if crate::underfall::is(self.arena) {
+            crate::species::brackenmaw::frame(self);
+        }
         if let Some(hook) = self.lore.owner.and_then(|s| s.get().fight.frame) {
             hook(self);
         }

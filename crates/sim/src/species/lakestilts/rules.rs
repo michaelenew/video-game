@@ -45,10 +45,6 @@ const BLIND_AT: u32 = 24;
 
 /// The species' frame. See the module docs.
 pub fn frame(w: &mut World) {
-    // The shore's other life, the Brackenmaw, keeps its own state in its own
-    // body and is stepped from the one frame hook a place with a herd has
-    // (`underfall::stock`).
-    crate::species::brackenmaw::frame(w);
     let Some(mut pack) = w.pack else { return };
     if pack.species != SPECIES.id {
         return;
