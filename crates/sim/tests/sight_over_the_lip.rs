@@ -65,3 +65,59 @@ fn the_herd_is_seen_from_the_lip_and_the_foot_of_the_face_is_not() {
         "the Lip's rock hides its own foot"
     );
 }
+
+/// **A rise of land hides what is behind it.** From a standing eye on the
+/// Underfall's land, every point whose straight line to the eye runs under
+/// the ground by three metres or more is not in view; and there are such
+/// points.
+#[test]
+fn a_point_behind_a_rise_of_land_is_not_in_view() {
+    let w = world();
+    let stones = sim::stones::gather(&w.players);
+    let t = w.terrain();
+    let scene = aim::Scene {
+        stones: &stones,
+        players: &w.players,
+        effects: &w.effects,
+        quarry: &w.monsters,
+        critters: &w.critters,
+        arena: &t,
+    };
+    let (mut hidden, mut seen) = (0, 0);
+    for (ox, oz) in [(0, 60), (0, 200), (-80, 150), (80, 300)] {
+        let (ox, oz) = (Fx::from_int(ox), Fx::from_int(oz));
+        let eye = V3::new(ox, t.relief_at(ox, oz).add(Fx::from_int(2)), oz);
+        for dir in 0..16i32 {
+            let (s, c) = (
+                sim::fixed::sin_turns(Fx::from_raw(dir * 4096)),
+                sim::fixed::cos_turns(Fx::from_raw(dir * 4096)),
+            );
+            for dist in (40..=400).step_by(20) {
+                let (x, z) = (
+                    ox.add(s.mul(Fx::from_int(dist))),
+                    oz.add(c.mul(Fx::from_int(dist))),
+                );
+                let at = V3::new(x, t.relief_at(x, z).add(Fx::ONE), z);
+                let mut deepest = Fx::from_int(1000);
+                for i in 1..dist * 2 {
+                    let k = Fx::from_raw(i * 65536 / (dist * 2));
+                    let (px, pz) = (ox.add(x.sub(ox).mul(k)), oz.add(z.sub(oz).mul(k)));
+                    let py = eye.y.add(at.y.sub(eye.y).mul(k));
+                    deepest = deepest.min(py.sub(t.relief_at(px, pz)));
+                }
+                if deepest.raw() < -Fx::from_int(3).raw() {
+                    hidden += 1;
+                    assert!(
+                        !aim::sight_clear(eye, at, &scene),
+                        "a point {dist} m off, {} m under the land's line, is seen",
+                        -deepest.raw() / 65536
+                    );
+                } else if deepest.raw() > 0 {
+                    seen += 1;
+                }
+            }
+        }
+    }
+    assert!(hidden > 20, "the scan found only {hidden} hidden points");
+    assert!(seen > 20, "the scan found only {seen} open lines");
+}

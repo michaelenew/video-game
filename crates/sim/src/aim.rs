@@ -1725,8 +1725,37 @@ fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
             return false;
         }
     }
+    land_clear(a, dir, reach, scene.arena)
+}
+
+/// **Is the line over the land all the way?** The floor is never a thing
+/// between two bodies standing on it, but a rise of land is: from the Lip
+/// the basin below is hidden by the edge. The line is sampled every
+/// [`LAND_STEP`] metres (wider on a very long line, so never more than
+/// [`LAND_SAMPLES`] looks), and stopped where it runs under the land's height
+/// by more than the skin; the first and last metre are the bodies' own
+/// footing and are not asked.
+fn land_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    let step = Fx::from_int(LAND_STEP).max(Fx::from_raw(reach.raw() / LAND_SAMPLES));
+    let end = reach.sub(Fx::ONE);
+    let mut d = Fx::ONE;
+    while d.raw() < end.raw() {
+        let p = a.add(dir.scale(d));
+        if p.y.raw() < terrain.relief_at(p.x, p.z).raw() - LAND_SKIN.raw() {
+            return false;
+        }
+        d = d.add(step);
+    }
     true
 }
+
+/// Metres between looks along a line over the land.
+const LAND_STEP: i32 = 4;
+/// The most looks one line takes.
+const LAND_SAMPLES: i32 = 64;
+/// How far under the land a line may run before it is stopped: a body's feet
+/// are in the ground by a skin.
+const LAND_SKIN: Fx = Fx::from_raw(65536 / 4);
 
 /// Where the class mechanic is standing.
 ///
