@@ -1842,6 +1842,11 @@ pub struct World {
     /// something: a fight that has not hashes as it did before there was a
     /// field.
     pub crowd: crate::crowd::Field,
+    /// **What the snapshot holds of the Meadow** (`crate::meadow`): that the
+    /// place keeps animals outside it, and a fold of every report taken from
+    /// it. Sixteen bytes, hashed only when on: a place with no Meadow hashes
+    /// exactly as it did before there was one.
+    pub meadow: crate::meadow::Link,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
     /// What each seat picked up this frame, or was given (`crate::keep`):
@@ -1914,6 +1919,7 @@ impl World {
             away: Fighters::EMPTY,
             starting: Fighters::EMPTY,
             crowd: crate::crowd::Field::NONE,
+            meadow: crate::meadow::Link::OFF,
             loose: [None; crate::keep::LOOSE],
             picked: [None; MAX_PLAYERS],
             hill: crate::versus::Koth::NONE,
@@ -2812,11 +2818,14 @@ impl World {
     }
 
     /// **A pack that lives here and is not a hunt**: the Underfall's herd of
-    /// waders, and its hunter while it is on its loop and nobody has woken it.
+    /// waders (or the Meadow's records of them), and its hunter while it is
+    /// on its loop and nobody has woken it.
     /// Nothing is stored: it is read off the arena. The one place that says
     /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
     pub fn resident(&self) -> bool {
-        self.pack.is_some()
+        // **The herd is the place's at every tier**: a pack in the world, or
+        // its animals out in the Meadow (`crate::meadow`).
+        (self.pack.is_some() || self.meadow.on)
             && self.monsters.iter().flatten().all(|m| {
                 // The Brackenmaw working its loop is the place's too; woken,
                 // it is a hunt until it settles back onto it.
@@ -5227,6 +5236,11 @@ impl World {
                 h.write_u32(r.started);
                 h.write_u32(r.time);
             }
+        }
+        // The Meadow's link, only when the place keeps one.
+        if self.meadow.on {
+            h.write_u32(0x4d45_4144);
+            h.write_u64(self.meadow.fed);
         }
         // The pack and its bodies, last, and only when there is one: a fight
         // without small bodies hashes exactly as it did before there were any.

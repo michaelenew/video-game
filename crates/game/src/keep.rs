@@ -916,7 +916,9 @@ pub fn update_text(
         return;
     };
     let w = &sim.cur;
-    if !w.valley.on {
+    // **Not on the Underfall**: it is not the valley's hunt, and a morph to
+    // feed and a bag to fill have no place in its first frame.
+    if !w.valley.on || w.arena == sim::arena::ArenaId::UNDERFALL {
         if shown.take().is_some() {
             *t = Text::new("");
         }
