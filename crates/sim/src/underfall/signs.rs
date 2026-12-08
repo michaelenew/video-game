@@ -40,7 +40,7 @@ pub struct Sign {
 
 /// Where the trail starts: a few metres past the foot of the way down (the
 /// last ledge, `x` 36, ends at `z` 53), by the carcass, in metres.
-pub const FROM: (i32, i32) = (46, 74);
+pub const FROM: (i32, i32) = (18, 82);
 /// Where it ends: the edge of the shallows, at the herd's near rim.
 pub const TO: (i32, i32) = (-2, 100);
 
