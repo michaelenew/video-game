@@ -156,7 +156,11 @@ fn main() {
             let tip = rig
                 .part_to_world(
                     sim::family::p::BILL,
-                    V3::new(sp.shape(sim::family::p::BILL).max.x, sim::Fx::ZERO, sim::Fx::ZERO),
+                    V3::new(
+                        sp.shape(sim::family::p::BILL).max.x,
+                        sim::Fx::ZERO,
+                        sim::Fx::ZERO,
+                    ),
                 )
                 .y
                 .to_f32_for_render();

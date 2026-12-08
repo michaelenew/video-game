@@ -27,11 +27,11 @@
 //! (a [`Pose`] is a few hundred bytes on the stack).
 
 use sim::beast::Pose;
-use sim::species::Species;
 use sim::critter::{Critter, flag, is};
 use sim::family::{self, Cut, b};
 use sim::fixed::Fx;
 use sim::math::V3;
+use sim::species::Species;
 use sim::species::lakestilts::{self, Mood};
 
 // ---------------------------------------------------------------------------
@@ -60,7 +60,7 @@ sim::cut_species!(
         body_wide: 42,
         tail: 36,
         wing: 52,
-        neck: [58, 58, 54],
+        neck: [54, 54, 50],
         neck_girth: 11,
         neck_pitch: [150, 90, -120],
         head: 22,
@@ -247,6 +247,13 @@ fn blend(a: Line, b: Line, t: f32) -> Line {
     o
 }
 
+/// A sine of `period` frames, a power of two, so the clock's wrap at 65536 is
+/// a whole number of them and a body that has lived eighteen minutes does not
+/// jump; `offset` is a share of a period.
+fn wave(tick: f32, period: f32, offset: f32) -> f32 {
+    ((tick / period + offset).fract() * std::f32::consts::TAU).sin()
+}
+
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -317,7 +324,7 @@ pub fn pose(cue: &Cue) -> Pose {
     // The head's up line: easy when the herd is at ease, taut when it is not.
     let up_line = if alert { TAUT } else { easy };
     // Slow life in a standing neck: a sway, and the sentinel's looking about.
-    let sway = 0.012 * ((tick / 150.0) + slot * 1.7).sin();
+    let sway = 0.012 * wave(tick, 512.0, slot * 0.27);
     let mut up_line = up_line;
     if !alert {
         up_line[0] += sway;
@@ -377,7 +384,7 @@ pub fn pose(cue: &Cue) -> Pose {
 
     // **Flinch**: the body snaps back and the neck kinks away from the blow.
     let f = cue.flinch;
-    let jerk = f * (tick * 1.3).sin();
+    let jerk = f * wave(tick, 16.0, 0.0);
     s.pitch += 0.05 * f;
     s.wings = s.wings.max(0.14 * f);
 
@@ -416,9 +423,9 @@ pub fn pose(cue: &Cue) -> Pose {
     let look = if cue.mood == Mood::Alert || bolting || cue.head < 0.6 {
         0.0
     } else if cue.sentinel {
-        0.13 * ((tick / 210.0).sin() + 0.5 * (tick / 97.0 + 1.3).sin())
+        0.13 * (wave(tick, 1024.0, 0.0) + 0.5 * wave(tick, 256.0, 0.2))
     } else {
-        0.05 * ((tick / 260.0 + slot * 2.3).sin() + 0.4 * (tick / 71.0 + slot).sin())
+        0.05 * (wave(tick, 2048.0, slot * 0.37) + 0.4 * wave(tick, 256.0, slot * 0.11))
     } + 0.07 * jerk;
     for bone in [b::NECK2, b::NECK3, b::HEAD] {
         p.bone[bone] = V3::new(p.bone[bone].x, fx(look / 3.0), Fx::ZERO);
@@ -432,7 +439,11 @@ pub fn pose(cue: &Cue) -> Pose {
     // Down: on its side, the neck let go.
     if cue.down > 0.0 {
         p.bone[b::ROOT] = V3::new(Fx::ZERO, Fx::ZERO, fx(0.25 * cue.down));
-        p.hips = V3::new(Fx::ZERO, fx(-(cut.hips_at() as f32 / 100.0) * 0.82 * cue.down), Fx::ZERO);
+        p.hips = V3::new(
+            Fx::ZERO,
+            fx(-(cut.hips_at() as f32 / 100.0) * 0.82 * cue.down),
+            Fx::ZERO,
+        );
         for bone in [b::NECK1, b::NECK2, b::NECK3] {
             p.bone[bone] = V3::new(fx(-0.04), Fx::ZERO, Fx::ZERO);
         }

@@ -27,6 +27,10 @@ use crate::grown;
 /// How many herd slots are drawn: the near herd is ten at most.
 const POOL: usize = 16;
 
+/// The grid a wader is grown on, across its longest side: its legs are a
+/// few centimetres through, and a herd of ten pays for every vertex ten times.
+const CELLS: f32 = 140.0;
+
 /// Is this species' pack drawn as an animal rather than as boxes?
 pub fn draws(id: SpeciesId) -> bool {
     id == SpeciesId::LAKESTILTS && !grown::off()
@@ -165,7 +169,7 @@ pub fn setup(
     }
     let mut kinds = Vec::new();
     for young in [false, true] {
-        let Some(mut g) = grown::grow(&anatomy(young)) else {
+        let Some(mut g) = grown::grow_at(&anatomy(young), CELLS) else {
             return;
         };
         let colours = plumage(&g, young);
