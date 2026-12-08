@@ -28,6 +28,7 @@ use sim::arena::{ArenaId, Material, Solid};
 
 use crate::shapes::hash01;
 
+mod bluff;
 mod lid;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
@@ -417,6 +418,11 @@ pub enum Form {
     /// all of it drawn from the rent's outline (`sim::underfall::rent`), as
     /// one mesh hung from the lid's last box. See [`lid`].
     Lid,
+    /// **The Underfall's Lip**, the block of rim rock the fighters start on:
+    /// turf and weathered rock with joints in it, a broken lip, a face of
+    /// strata. Natural, so no ruled line; its top is exactly where the box's
+    /// is under the spawn and only ever dips below it (see [`bluff`]).
+    Bluff,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -439,6 +445,17 @@ fn is_lid(arena: ArenaId, s: &Solid) -> bool {
         && f(s.max.x) == SHELF_HALF as f32
 }
 
+/// **Is this the Underfall's Lip?** The one block of the place's own table
+/// that is grass over rock, 260 m across (`sim::underfall::ARENA`).
+fn is_lip(arena: ArenaId, s: &Solid) -> bool {
+    use sim::underfall::layout::LIP_Y;
+    if arena != ArenaId::UNDERFALL || s.material != Material::Grass {
+        return false;
+    }
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    f(s.max.y) == LIP_Y as f32 && f(s.max.x) - f(s.min.x) == 260.0
+}
+
 /// Is this arena a jump course?
 fn course(id: ArenaId) -> bool {
     (ArenaId::CLIMB_STAIR.0..=ArenaId::CLIMB_REACH.0).contains(&id.0)
@@ -457,6 +474,10 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
     );
     let (long, thin) = (size.x.max(size.z), size.x.min(size.z));
     let tall = size.y >= 2.5 && size.y >= 1.4 * long;
+    // The Underfall's Lip is rim rock, not a block of turf.
+    if is_lip(arena, s) {
+        return Form::Bluff;
+    }
     // The Waterfall is basalt, wherever it is put down.
     if sim::arena::waterfall::part_of(s) {
         return Form::Basalt;
@@ -864,6 +885,8 @@ pub fn build_parts(
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        // Whole, with its own normals and no settling at its foot.
+        Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -2313,6 +2336,7 @@ mod tests {
             Form::Basalt,
             Form::Skyfall,
             Form::Shelf,
+            Form::Bluff,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),
@@ -2328,8 +2352,12 @@ mod tests {
                 Vec3::new(3000.0, 90.0, 1520.0),
                 Vec3::new(600.0, 40.0, 300.0),
             ];
+            // The Lip is a block 260 m across.
+            let lip_sizes = [Vec3::new(260.0, 55.0, 95.0)];
             let sizes: &[Vec3] = if form == Form::Shelf {
                 &shelf_sizes
+            } else if form == Form::Bluff {
+                &lip_sizes
             } else {
                 &sizes
             };
@@ -2397,6 +2425,18 @@ mod tests {
 
     /// Of the lid's many boxes exactly one carries the lid's mesh: the one
     /// beyond the rent.
+    /// The Underfall's Lip is the one block of its own table that is a bluff.
+    #[test]
+    fn the_lip_is_a_bluff() {
+        let table = &sim::underfall::ARENA.solids;
+        let forms: Vec<Form> = table
+            .iter()
+            .map(|s| form_of(ArenaId::UNDERFALL, s, false))
+            .collect();
+        assert_eq!(forms[0], Form::Bluff, "{forms:?}");
+        assert!(forms[1..].iter().all(|f| *f != Form::Bluff), "{forms:?}");
+    }
+
     #[test]
     fn one_box_carries_the_lid() {
         let boxes = lid_boxes();
