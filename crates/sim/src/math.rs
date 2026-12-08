@@ -56,8 +56,12 @@ impl V3 {
         self.dot(self)
     }
 
+    /// The length, worked out in 64 bits so that it is right past 181 m,
+    /// where the squares no longer fit an `Fx`. Each square is rounded
+    /// exactly as `Fx::mul` rounds it, so under 181 m it is the same number
+    /// as `len_sq().sqrt()` always gave.
     pub const fn len(self) -> Fx {
-        self.len_sq().sqrt()
+        Fx::sqrt_raw(sq_raw(self.x) + sq_raw(self.y) + sq_raw(self.z))
     }
 
     /// Zero-length input returns zero rather than NaN-equivalent nonsense.
@@ -81,9 +85,18 @@ impl V3 {
     }
 
     /// Horizontal plane only. Most gameplay distance checks want this.
+    ///
+    /// Right at any distance the map has (the valley is 1.5 km across): the
+    /// squares are summed in 64 bits, each rounded as `Fx::mul` rounds it,
+    /// so under 181 m it is the number it always was.
     pub const fn flat_len(self) -> Fx {
-        self.x.mul(self.x).add(self.z.mul(self.z)).sqrt()
+        Fx::sqrt_raw(sq_raw(self.x) + sq_raw(self.z))
     }
+}
+
+/// `x * x` in 16.16, as `Fx::mul` makes it, but not clipped to `Fx::MAX`.
+const fn sq_raw(x: Fx) -> i64 {
+    (x.raw() as i64 * x.raw() as i64) >> 16
 }
 
 /// Distance along a ray to an upright cylinder standing on its base, or
