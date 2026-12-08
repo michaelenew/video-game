@@ -62,6 +62,50 @@ pub fn part_rgb(index: usize, young: bool) -> Rgb {
     }
 }
 
+/// The light a Lakestilt's body is given on top of what falls on it, linear
+/// RGB: the fall is behind the herd and the side seen is in shade, so a
+/// pale bird would arrive grey against pale water without it. The near
+/// bodies (`game::waders`) and the far shape (`game::far_waders`) keep the
+/// same one.
+pub const EMISSIVE: [f32; 3] = [0.17, 0.18, 0.20];
+
+/// How much of its colour the far shape keeps (`shaded`'s `up` is not
+/// known for a tube: this is the one share for all of it).
+pub const FAR_SHADE: f32 = 0.85;
+
+/// How tall an adult is drawn, crown to foot, in metres: a head's height
+/// is the whole sign of the herd from across the lake. The far shape is
+/// built to it and scaled from it.
+pub const ADULT_HEIGHT: f32 = 3.6;
+/// How much the tallest adult stands over the shortest: no two adults are the
+/// same.
+pub const ADULT_SPREAD: f32 = 0.1;
+/// A young one's height: half an adult's.
+pub const YOUNG_HEIGHT: f32 = 1.8;
+
+/// **How much wider than true the far shape is drawn at a distance**, a
+/// factor on its width and depth (never its height): 1 inside
+/// [`FAR_WIDEN_FROM`] metres, then growing by one for every
+/// [`FAR_WIDEN_PER`] metres, to at most [`FAR_WIDEN_MOST`].
+///
+/// A neck is a quarter of a metre through, which at 100 m is two pixels, and
+/// the ink line on either side of a two-pixel post is all the post there
+/// is: the herd arrived as a row of blue-outlined sticks. What reads a
+/// herd as animals from a long way is the body's width against its height
+/// and the row of them, so the width is kept up as the distance takes it
+/// down, and the height is the true one. Modest, because a body grown wide
+/// stops being a bird and becomes a plate: the far shape's own limbs are
+/// drawn thick for the first hundred metres (`game::far_waders`).
+pub fn far_width(distance: f32) -> f32 {
+    (1.0 + (distance - FAR_WIDEN_FROM) / FAR_WIDEN_PER).clamp(1.0, FAR_WIDEN_MOST)
+}
+/// See [`far_width`].
+pub const FAR_WIDEN_FROM: f32 = 80.0;
+/// See [`far_width`].
+pub const FAR_WIDEN_PER: f32 = 250.0;
+/// See [`far_width`].
+pub const FAR_WIDEN_MOST: f32 = 1.7;
+
 /// The plumage at a point: the part's colour, darker where the surface faces
 /// down (`up` is 0 straight down, 1 straight up). Countershading, so a pale
 /// animal still has a form.
@@ -73,6 +117,13 @@ pub fn shaded(base: Rgb, up: f32) -> Rgb {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_far_shape_widens_with_distance_and_stops() {
+        assert_eq!(far_width(0.0), 1.0);
+        assert!(far_width(100.0) > far_width(60.0));
+        assert_eq!(far_width(5000.0), FAR_WIDEN_MOST);
+    }
 
     #[test]
     fn every_part_is_a_colour() {

@@ -494,7 +494,12 @@ fn main() {
         .add_systems(Update, waders::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)
-        .add_systems(Update, far_waders::place.after(sighted::update))
+        .add_systems(
+            Update,
+            far_waders::place
+                .after(sighted::update)
+                .after(waders::place),
+        )
         .add_systems(
             Update,
             (

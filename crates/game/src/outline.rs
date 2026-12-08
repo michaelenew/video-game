@@ -146,7 +146,7 @@ impl Outline {
 
     /// The same, wound down over the distance this arena's air reaches.
     pub fn over(line: look::edge::Line, sky: &look::Sky) -> Outline {
-        let (start, end) = sky.fog();
+        let (start, end) = sky.ink();
         Outline {
             haze: start,
             gone: end,
