@@ -262,3 +262,20 @@ onto the lake.
 - Seats: engine (the Meadow slice: three herds, cost on the Lip), Look (the
   Lakestilt's drawn body and motion, a reel), Underfall (first ten minutes as
   ground, a blind tester's walk). Queue: creatures (the hunter and the take).
+
+## 2026-12-08 00:15
+
+- Merged: Underfall ee87b97 — the Lip to the herd, walkable end to end
+  (spawn at the edge, the folding way down, the carcass and tracks, cover on
+  the shore, the Underfall's own sun). Lighter gate green.
+- **The real first frame is white haze** (true spawn and camera): Look lead
+  fixing it first, and taking all evidence from the true spawn from now on;
+  also the red bar and the valley's HUD lines.
+- **Blind play did not run from a lead's session** (play server not loaded):
+  rig lead has the third seat to fix it and run the first blind walk.
+- Seats: engine (the Meadow slice), Look (haze fix; then the Lakestilt's body
+  and motion), rig (blind play for every lead; first walk).
+- Queue: creatures (the hunter and the take at the shore), Underfall (a cairn
+  on the shore for the heal test; next district, the Plunge).
+- To re-measure when the Meadow lands: the herd's step cost (Underfall lead
+  saw 38-39 us; engine saw 15).
