@@ -245,6 +245,15 @@ pub fn at_its_loop(m: &Monster) -> bool {
     m.own[AWAKE] == 0
 }
 
+/// **Is it after somebody?** Awake on a fighter, or in a take (stalk, rush,
+/// strike, drag, feed). Not while calm on its loop. What the Meadow reads to
+/// decide the creature asks for the animals round it
+/// (`crate::meadow::Meadow::confirm`); `World::resident` draws the loop
+/// side of the same line with [`at_its_loop`].
+pub fn hunting(m: &Monster) -> bool {
+    !at_its_loop(m) || take::phase(m) != take::NONE
+}
+
 /// Where its loop is in the world, as waypoint `i` of [`crate::underfall::LOOP`]
 /// beyond the den: index 0 is the den.
 fn waypoint(i: i32) -> crate::math::V3 {

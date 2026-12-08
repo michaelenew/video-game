@@ -507,9 +507,14 @@ impl Meadow {
         let mut nf = 0;
         // **A hunter is an asker too**: a creature of the world, alive, asks
         // for the animals round it exactly as a fighter does, so a herd it is
-        // hunting is stepped in full wherever the players are.
+        // hunting is stepped in full wherever the players are. **Only while
+        // it hunts**: the Brackenmaw calm on its loop is the place's
+        // (`World::resident`) and asks for nothing, or the home herd would
+        // never go back to records.
         for mon in w.monsters.iter().flatten() {
-            if mon.alive() {
+            let hunting = mon.species != crate::species::SpeciesId::BRACKENMAW
+                || crate::species::brackenmaw::hunting(mon);
+            if mon.alive() && hunting {
                 let q = mon.pos.add(origin);
                 fighters[nf] = (cm(q.x), cm(q.z));
                 nf += 1;
