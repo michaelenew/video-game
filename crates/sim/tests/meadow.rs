@@ -63,6 +63,18 @@ fn stand_at(w: &mut World, x: i32, z: i32) {
     p.health = p.health.max(1000);
 }
 
+/// **Where nobody is near any herd**: the far east end of the Lip's back
+/// (226 m from the first herd, which the dense start put 101 m from the
+/// spawn), past the Oven's far line.
+fn away(w: &mut World) {
+    stand_at(w, 130, -60);
+}
+
+/// Near the first herd: on the Lip's rail, 65 m from it.
+fn near(w: &mut World) {
+    stand_at(w, 0, 60);
+}
+
 fn bodies(w: &World) -> usize {
     w.critters.iter().filter(|c| c.present()).count()
 }
@@ -103,7 +115,12 @@ fn the_underfall_keeps_three_herds_in_the_meadow_and_none_in_the_world() {
         );
     }
     for (i, a) in herds.iter().enumerate() {
-        assert!(a.home.1 > 300, "a herd within sight of the Lip's rail");
+        // The first herd is the one the way down ends at (the dense start);
+        // the others are far from the Lip.
+        assert!(
+            i == 0 || a.home.1 > 300,
+            "a herd within sight of the Lip's rail"
+        );
         for b in &herds[i + 1..] {
             let (dx, dz) = ((a.home.0 - b.home.0) as f64, (a.home.1 - b.home.1) as f64);
             assert!(
@@ -119,6 +136,7 @@ fn the_underfall_keeps_three_herds_in_the_meadow_and_none_in_the_world() {
 #[test]
 fn nobody_near_nothing_comes_in() {
     let (mut w, mut m) = world();
+    away(&mut w);
     for _ in 0..3600 {
         make(&mut w, &mut m, idle());
     }
@@ -161,7 +179,7 @@ fn a_walker_brings_a_herd_in_and_it_goes_back() {
     let (mut w, mut m) = world();
     let (sc, mut promoted_at, mut in_at) = (Scenario::new(1, 10, &w), None, None);
     let _ = sc;
-    stand_at(&mut w, 0, 300);
+    near(&mut w);
     for _ in 0..200 {
         let (items, n) = make(&mut w, &mut m, idle());
         if n > 0 && promoted_at.is_none() {
@@ -191,7 +209,7 @@ fn a_walker_brings_a_herd_in_and_it_goes_back() {
     );
     // Away: the far side of the line, and let them rest. A herd goes back
     // only once one of its bodies has stood at rest for the Oven's rest.
-    stand_at(&mut w, 0, 60);
+    away(&mut w);
     let gone_from = w.frame;
     let rest = sim::tuning::meadow_rest();
     let mut gone_at = None;
@@ -228,7 +246,7 @@ fn the_near_line_is_the_knob() {
     assert_eq!(near_m, 150);
     assert_eq!(sim::tuning::meadow_far_cm() / 100, 210);
     assert_eq!(sim::tuning::meadow_rest(), 180);
-    for (z, comes) in [(352 - 175, false), (352 - 125, true)] {
+    for (z, comes) in [(125 - 175, false), (125 - 125, true)] {
         let (mut w, mut m) = world();
         stand_at(&mut w, 0, z);
         for _ in 0..120 {
@@ -242,14 +260,14 @@ fn the_near_line_is_the_knob() {
 #[test]
 fn a_hurt_body_stays_in_the_world() {
     let (mut w, mut m) = world();
-    stand_at(&mut w, 0, 300);
+    near(&mut w);
     for _ in 0..120 {
         make(&mut w, &mut m, idle());
     }
     assert_eq!(bodies(&w), 10);
     let hurt = w.critters.iter().position(|c| c.present()).unwrap();
     w.critters[hurt].health -= 1;
-    stand_at(&mut w, 0, 60);
+    away(&mut w);
     for _ in 0..2000 {
         make(&mut w, &mut m, idle());
     }
@@ -263,7 +281,7 @@ fn a_hurt_body_stays_in_the_world() {
 #[test]
 fn a_second_herd_waits_for_the_first() {
     let (mut w, mut m) = world();
-    stand_at(&mut w, 0, 300);
+    near(&mut w);
     for _ in 0..120 {
         make(&mut w, &mut m, idle());
     }
@@ -284,7 +302,7 @@ fn a_second_herd_waits_for_the_first() {
         assert!(
             w.pack
                 .as_ref()
-                .is_none_or(|p| (p.home.z.raw() >> 16) == 352)
+                .is_none_or(|p| (p.home.z.raw() >> 16) == 125)
         );
     }
     assert!(m.deferred > 0, "the second herd was never turned away");
@@ -310,13 +328,13 @@ fn the_place_answers_the_same_with_the_herd_in_or_out() {
     };
     ask(&w, "all records");
     assert!(!w.creatures_here());
-    stand_at(&mut w, 0, 300);
+    near(&mut w);
     for _ in 0..120 {
         make(&mut w, &mut m, idle());
     }
     assert!(w.creatures_here());
     ask(&w, "herd in");
-    stand_at(&mut w, 0, 60);
+    away(&mut w);
     for _ in 0..1500 {
         make(&mut w, &mut m, idle());
     }
@@ -455,7 +473,7 @@ fn zero_allocations_over_ten_thousand_frames() {
 #[test]
 fn a_checkpoint_comes_back_as_it_went_and_nothing_else_does() {
     let (mut w, mut m) = world();
-    stand_at(&mut w, 0, 300);
+    near(&mut w);
     // Mid hand-over: reports in flight.
     for _ in 0..6 {
         make(&mut w, &mut m, idle());

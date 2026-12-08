@@ -1,0 +1,172 @@
+//! **The Lakestilts' poses keep their promises** (`view::waders`): the head
+//! is where the hit box says it is at both ends of a rise, an alert head is
+//! the tallest thing at the lake and a bolting one the lowest, a pose is a
+//! function of its cue and nothing else, and drawing a whole herd of them
+//! touches the heap not once.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
+use sim::beast::Rig;
+use sim::family::p;
+use sim::math::V3;
+use sim::species::lakestilts::Mood;
+use view::waders::{self, Cue};
+
+thread_local! {
+    static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
+}
+
+struct Counting;
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+fn base(young: bool) -> Cue {
+    Cue {
+        young,
+        mood: Mood::Calm,
+        speed: 0.0,
+        clock: 0.0,
+        head: 1.0,
+        flinch: 0.0,
+        down: 0.0,
+        sentinel: false,
+        slot: 0,
+    }
+}
+
+/// The highest point of the head and its bill, metres over the floor.
+fn crown(cue: &Cue) -> f32 {
+    let (sp, _) = waders::of(cue.young);
+    let rig = Rig::build(sp, V3::ZERO, sim::Fx::ZERO, &waders::pose(cue));
+    let mut top = f32::MIN;
+    for part in [p::HEAD, p::BILL] {
+        let s = sp.shape(part);
+        for x in [s.min.x, s.max.x] {
+            for y in [s.min.y, s.max.y] {
+                for z in [s.min.z, s.max.z] {
+                    let w = rig.part_to_world(part, V3::new(x, y, z));
+                    top = top.max(w.y.to_f32_for_render());
+                }
+            }
+        }
+    }
+    top
+}
+
+#[test]
+fn the_head_up_is_the_top_of_the_box_and_no_more() {
+    // The box's own tops: an adult 3.6 m, a young one 1.8 m.
+    for (young, box_top) in [(false, 3.6), (true, 1.8)] {
+        for mood in [Mood::Calm, Mood::Uneasy, Mood::Alert] {
+            let c = Cue {
+                mood,
+                ..base(young)
+            };
+            let up = crown(&c);
+            assert!(
+                up <= box_top + 0.05 && up >= box_top - 0.3,
+                "young {young} {mood:?}: head up reaches {up:.2} m, the box is {box_top} m"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_noticing_head_is_taller_than_a_resting_one_and_a_bolting_head_the_lowest() {
+    for young in [false, true] {
+        let calm = crown(&base(young));
+        let alert = crown(&Cue {
+            mood: Mood::Alert,
+            ..base(young)
+        });
+        let bolt = crown(&Cue {
+            mood: Mood::Bolting,
+            speed: 8.0,
+            ..base(young)
+        });
+        let drink = crown(&Cue {
+            head: 0.0,
+            ..base(young)
+        });
+        assert!(alert > calm, "alert {alert} calm {calm}");
+        assert!(bolt < calm * 0.7, "a bolt runs low: {bolt} against {calm}");
+        assert!(
+            drink < bolt,
+            "a drinking head is lowest: {drink} against {bolt}"
+        );
+    }
+}
+
+#[test]
+fn a_pose_is_a_function_of_its_cue() {
+    let cue = Cue {
+        mood: Mood::Bolting,
+        speed: 6.5,
+        clock: 1234.5,
+        flinch: 0.3,
+        slot: 4,
+        ..base(false)
+    };
+    assert_eq!(waders::pose(&cue), waders::pose(&cue));
+    // And the clock's wrap at 65536 is a whole number of strides, so a body
+    // that has been alive for eighteen minutes does not jump.
+    let a = Cue {
+        clock: 0.0,
+        speed: 1.0,
+        ..base(false)
+    };
+    let b = Cue {
+        clock: 65536.0,
+        ..a
+    };
+    assert_eq!(waders::pose(&a), waders::pose(&b));
+}
+
+#[test]
+fn a_herd_posed_and_placed_never_touches_the_heap() {
+    let cues: Vec<Cue> = (0..10)
+        .map(|i| Cue {
+            young: i >= 7,
+            mood: [Mood::Calm, Mood::Uneasy, Mood::Alert, Mood::Bolting][i % 4],
+            speed: i as f32,
+            head: (i % 3) as f32 / 2.0,
+            sentinel: i == 0,
+            slot: i,
+            ..base(false)
+        })
+        .collect();
+    let before = ALLOCATIONS.with(Cell::get);
+    let mut sum = 0.0f32;
+    for frame in 0..600 {
+        for cue in &cues {
+            let cue = Cue {
+                clock: frame as f32,
+                ..*cue
+            };
+            let (sp, _) = waders::of(cue.young);
+            let rig = Rig::build(sp, V3::ZERO, sim::Fx::ZERO, &waders::pose(&cue));
+            sum += rig.bone[0].at.y.to_f32_for_render();
+        }
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert!(sum.is_finite());
+    assert_eq!(after - before, 0, "posing a herd went to the heap");
+}
