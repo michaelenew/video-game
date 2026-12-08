@@ -246,7 +246,7 @@ pub fn weather(
     state.shown = Some(key);
     let t = step as f32 / 50.0;
     let sky = look::skies::of(home).toward(look::skies::of(other), t);
-    let sun = crate::arenas::sun(home).lerp(crate::arenas::sun(other), t);
+    let sun = crate::arenas::key(home).lerp(crate::arenas::key(other), t);
     meshes.insert(&mesh.0, self::dome(&sky, sun));
     commands.entity(eye).insert(fog(&sky));
     for mut lens in &mut lenses {

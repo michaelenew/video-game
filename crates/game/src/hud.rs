@@ -1370,9 +1370,11 @@ pub fn update(
         };
     }
 
-    // The creature, if there is one.
+    // The creature, if there is one. **Not a resident herd**: the Underfall's
+    // waders are not a hunt, and a bar for "what is left of the pack" drawn
+    // across the middle of its first frame is a fight that has not begun.
     if let Ok(mut visible) = quarry_row.single_mut() {
-        *visible = if sim.cur.creatures_here() {
+        *visible = if sim.cur.creatures_here() && !sim.cur.resident() {
             Visibility::Inherited
         } else {
             Visibility::Hidden

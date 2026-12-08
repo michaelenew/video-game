@@ -175,6 +175,22 @@ pub fn sun(id: ArenaId) -> Vec3 {
     }
 }
 
+/// **What lights the scene and the sky's glow**: `sun`, except on the Underfall.
+///
+/// The Underfall's `sun` is placed to throw the rent's light onto the lake, and
+/// that is a place for light to *land* (`game::lightwell` draws it), not a
+/// direction to *light by*: behind the viewer it front-lights every face the
+/// first frame looks at -- the turf, the lid's face, the fall -- and washes the
+/// whole picture pale (docs/world/lip/built/true_before.png). So the directional
+/// light and the sky take the ordinary afternoon sun there, and only the
+/// lightwell reads `sun`.
+pub fn key(id: ArenaId) -> Vec3 {
+    match id {
+        ArenaId::UNDERFALL => Vec3::new(6.0, 14.0, 5.0),
+        _ => sun(id),
+    }
+}
+
 /// **The fill light**, which is the sky rather than the sun.
 ///
 /// Nothing outdoors is lit by one light. The sun is one and the whole sky is
@@ -308,7 +324,7 @@ pub fn dress(
     }
     let look = PlaceLook::of(arena);
     let sky = &look.sky;
-    let sun_at = sun(arena.id);
+    let sun_at = key(arena.id);
 
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
