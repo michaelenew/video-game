@@ -614,16 +614,18 @@ pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
     let warm = look::tint::mix(rock, p.soil(), 0.7);
     let (y0, y_top) = (-height * 0.5, height * 0.5);
     let y_end = y_top + STEM_EMBED;
-    let sides = 36usize;
+    let sides = 48usize;
     let tau = std::f32::consts::TAU;
     let ribs = 6 + (seed % 4) as usize;
     let phase = hash01(seed, 1, 201) * tau;
     let head_of = |y: f32| ((y - (y_top - STEM_HEAD)) / STEM_HEAD).clamp(0.0, 1.25);
-    // The beds' heights, bottom to top.
+    // The beds' heights, bottom to top: thin ones (a metre and a half to four),
+    // so that a stem seen from across the basin is one rising shaft with a
+    // grain, not a stack of slabs.
     let mut ys = vec![y0];
     while *ys.last().unwrap_or(&y_end) < y_end {
         let y = *ys.last().unwrap_or(&y0);
-        let thick = (3.0 + 6.0 * hash01(seed, ys.len() as u32, 202)) * (1.0 - 0.5 * head_of(y));
+        let thick = (1.5 + 2.5 * hash01(seed, ys.len() as u32, 202)) * (1.0 - 0.5 * head_of(y));
         ys.push((y + thick).min(y_end));
     }
     // How far out of the cone a ring stands, at an angle: 0..1 is how far
@@ -641,7 +643,7 @@ pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
         let foot = 1.0 + 0.14 * (-(y - y0) / 14.0).exp();
         let rib = (0.05 + STEM_RIB * h.min(1.0).powf(1.5)) * rib_at(a, y);
         let flute = vnoise(seed, a.cos() * 2.5 + y / 13.0, a.sin() * 2.5, 203) - 0.5;
-        (cone * foot * flare * (1.0 + rib) * (1.0 + 0.07 * flute) * (1.0 + 0.05 * (bed - 0.5)))
+        (cone * foot * flare * (1.0 + rib) * (1.0 + 0.07 * flute) * (1.0 + 0.03 * (bed - 0.5)))
             .max(0.5)
     };
     let mut kit = Kit::new();
@@ -652,25 +654,43 @@ pub fn stem(radii: (f32, f32), height: f32, seed: u32, p: &Palette) -> Mesh {
         let r = radius(a, ys[j], beds[j]);
         Vec3::new(a.cos() * r, ys[j], a.sin() * r)
     };
-    for j in 0..rings - 1 {
-        let ym = (ys[j] + ys[j + 1]) * 0.5;
-        let head = head_of(ym).min(1.0);
-        let tone = (0.7 * beds[j] + 0.3 * vnoise(seed, j as f32 * 0.6, 0.5, 205)).clamp(0.0, 1.0);
-        // Some beds are warmer, an iron-stained rock between the grey ones.
-        let stain = hash01(seed, j as u32, 206);
+    // **A colour at each vertex**, so the shaft is shaded across a bed and
+    // from one to the next, not a flat tone a facet: the bed's tone (a slow
+    // noise up the height, a little of each bed's own), the iron stain, the
+    // groove between ribs, moss at the foot, and the gradient down the
+    // height (`Palette::down_the_height`), the head left to its own dark.
+    let shaft = (height - STEM_HEAD).max(1.0);
+    let colour_at = |j: usize, k: usize| {
+        let y = ys[j];
+        let a = (k % sides) as f32 / sides as f32 * tau;
+        let head = head_of(y).min(1.0);
+        let tone = (0.5 * beds[j] + 0.5 * vnoise(seed, y * 0.11, 0.5, 205)).clamp(0.0, 1.0);
+        let stain = vnoise(seed, y * 0.045, 1.5, 206);
         let ground = look::tint::mix(rock, warm, (stain * 1.6 - 0.3).clamp(0.0, 1.0));
         let bed = stem_bed(ground, tone, head);
+        let mut col = stem_groove(bed, rib_at(a, y));
+        col = p.down_the_height(col, (y - y0) / shaft);
+        let low = (1.0 - (y - y0) / 22.0).clamp(0.0, 1.0);
+        if low > 0.0 {
+            col = look::tint::mix(col, moss, 0.5 * low).map(|v| v.clamp(0.0, 1.0));
+        }
+        col
+    };
+    let out = |k: usize| {
+        let a = (k % sides) as f32 / sides as f32 * tau;
+        Vec3::new(a.cos(), 0.0, a.sin())
+    };
+    for j in 0..rings - 1 {
         for k in 0..sides {
-            let a = (k as f32 + 0.5) / sides as f32 * tau;
-            let ridge = rib_at(a, ym);
-            let mut col = stem_groove(bed, ridge);
-            // Where the shaft meets the floor: moss in the foot of it.
-            let low = (1.0 - (ym - y0) / 22.0).clamp(0.0, 1.0);
-            if low > 0.0 {
-                col = look::tint::mix(col, moss, 0.5 * low).map(|v| v.clamp(0.0, 1.0));
-            }
             let q = [pt(j, k), pt(j, k + 1), pt(j + 1, k + 1), pt(j + 1, k)];
-            kit.poly(&q, Vec3::new(a.cos(), 0.0, a.sin()), col);
+            let n = [out(k), out(k + 1), out(k + 1), out(k)];
+            let c = [
+                colour_at(j, k),
+                colour_at(j, k + 1),
+                colour_at(j + 1, k + 1),
+                colour_at(j + 1, k),
+            ];
+            kit.smooth_poly(&q, &n, &c);
         }
     }
     kit.build()
@@ -2111,7 +2131,12 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             Vec3::new(edge(j + 1, 1), y_of(f1), lean(f1)),
             Vec3::new(-edge(j + 1, 0), y_of(f1), lean(f1)),
         ];
-        let shade = p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35));
+        // Lighter at the top than at the foot (`Palette::down_the_height`:
+        // nothing for any arena but the Underfall's).
+        let shade = p.down_the_height(
+            p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35)),
+            (f0 + f1) * 0.5,
+        );
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
         kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
@@ -2141,7 +2166,10 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
                 Vec3::new(c1 - w1, y_of(f1), lean(f1) - ahead),
             ];
             let tone = (white * (0.88 + 0.24 * hash01(s, r * 29 + j as u32, 34))).min(1.0);
-            let c = p.fall_foot(p.fall_shade(tone), foot(j));
+            let c = p.fall_foot(
+                p.down_the_height(p.fall_shade(tone), (f0 + f1) * 0.5),
+                foot(j),
+            );
             kit.poly(&q, -Vec3::Z, c);
             kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
         }

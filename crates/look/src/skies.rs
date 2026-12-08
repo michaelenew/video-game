@@ -91,6 +91,7 @@ pub fn of(id: ArenaId) -> Sky {
             ground: [0.06, 0.05, 0.09],
             glow: None,
             reach: 110.0,
+            fog_from: 0.0,
         },
         // Ashwood under snow: almost white, and cold -- the blue has to stay in
         // it or the snow reads as paper.
@@ -249,6 +250,12 @@ pub fn of(id: ArenaId) -> Sky {
         // lost at the valley's 600 m.
         ArenaId::UNDERFALL => Sky {
             reach: 2600.0,
+            // **The air begins at 175 m**, not at 0.4 of the reach (1 km): the
+            // far wall, the falls and the stems are 300 to 800 m off and were
+            // drawn as crisply as the ledge underfoot, with a full ink line
+            // round each (`Sky::ink` winds that down ahead of the fog). The
+            // herd at 100 m and the lake at 150 are clear of it.
+            fog_from: 0.067,
             // Paler and bluer overhead than the derivation's: the sky seen
             // through a rent in the lid is 20 to 60 degrees up, and must be
             // obviously sky, bright toward the horizon, not a grey-blue lid.
@@ -287,6 +294,7 @@ pub const ALOFT: Sky = Sky {
     ground: [0.73, 0.76, 0.93],
     glow: Some([0.92, 0.42, 0.20]),
     reach: 520.0,
+    fog_from: 0.0,
 };
 
 /// `ALOFT`, turned round the wheel.
@@ -309,6 +317,26 @@ fn aloft(turns: f32) -> Sky {
 mod tests {
     use super::*;
     use crate::tint::Lch;
+
+    #[test]
+    fn only_the_underfall_brings_its_air_in_close() {
+        // The Underfall's air begins at 175 m and its ink is gone before the
+        // fog is much past that; every other arena's fog is what it was, and
+        // its ink fades over the fog's own distances.
+        for arena in sim::arena::all() {
+            let sky = of(arena.id);
+            if arena.id == ArenaId::UNDERFALL {
+                let (begin, end) = sky.fog();
+                let (from, gone) = sky.ink();
+                assert!((150.0..=200.0).contains(&begin), "fog begins {begin} m");
+                assert_eq!(end, 2600.0);
+                assert!(from < begin && gone < 4.0 * begin, "ink {from}..{gone}");
+                continue;
+            }
+            assert_eq!(sky.fog_from, 0.0, "{}", arena.name);
+            assert_eq!(sky.ink(), sky.fog(), "{}", arena.name);
+        }
+    }
 
     #[test]
     fn every_registered_arena_has_a_sky_worth_looking_at() {

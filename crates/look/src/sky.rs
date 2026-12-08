@@ -42,6 +42,12 @@ pub struct Sky {
     /// a twenty-eight metre proving ground wants its far wall as crisp as its
     /// near one, so it puts this well past anything in it.
     pub reach: f32,
+    /// **Where the fog begins, as a share of the reach**, for a sky that
+    /// wants it nearer than its kind's default ([`FAR_FOG_BEGIN`], or 0.22).
+    /// Zero says nothing: every sky but the Underfall's leaves it so, and is
+    /// fogged exactly as before. It also winds the ink down earlier than the
+    /// fog ([`Sky::ink`]).
+    pub fog_from: f32,
 }
 
 /// How far the eye reaches when nothing says otherwise. Comfortably past any
@@ -72,6 +78,11 @@ pub const FAR_ABOVE: f32 = 1200.0;
 /// the horizon's grey and lost their beds: 0.4 leaves the first 1 km clear,
 /// and the far wall, 1.6 km and more, still takes half.)
 pub const FAR_FOG_BEGIN: f32 = 0.4;
+
+/// Where the ink starts fading, and where it is gone, for a sky that fogs
+/// near ([`Sky::ink`]), as multiples of where its fog begins.
+pub const INK_FROM: f32 = 0.4;
+pub const INK_GONE: f32 = 2.4;
 
 /// Whether a reach is a far sky's (see [`FAR_ABOVE`]).
 pub fn far(reach: f32) -> bool {
@@ -121,6 +132,7 @@ impl Sky {
             ground: [f32::NAN; 3],
             glow: None,
             reach: DEFAULT_REACH,
+            fog_from: 0.0,
         }
     }
 
@@ -190,6 +202,7 @@ impl Sky {
             ground: turn(sky.ground),
             glow: sky.glow.map(turn),
             reach: sky.reach,
+            fog_from: sky.fog_from,
         }
     }
 
@@ -213,6 +226,11 @@ impl Sky {
                 (x, y) => Some(m(x.unwrap_or(a.horizon), y.unwrap_or(b.horizon))),
             },
             reach: a.reach + (b.reach - a.reach) * t,
+            fog_from: if a.fog_from == 0.0 && b.fog_from == 0.0 {
+                0.0
+            } else {
+                a.begins() + (b.begins() - a.begins()) * t
+            },
         }
     }
 
@@ -227,8 +245,36 @@ impl Sky {
     /// grey, and the Shelf overhead stops reading as nearer than the wall
     /// beyond it. Its fog begins [`FAR_FOG_BEGIN`] of the way out.
     pub fn fog(&self) -> (f32, f32) {
-        let begin = if far(self.reach) { FAR_FOG_BEGIN } else { 0.22 };
-        (self.reach * begin, self.reach)
+        (self.reach * self.begins(), self.reach)
+    }
+
+    /// The share of the reach at which the fog begins.
+    fn begins(&self) -> f32 {
+        if self.fog_from > 0.0 {
+            self.fog_from
+        } else if far(self.reach) {
+            FAR_FOG_BEGIN
+        } else {
+            0.22
+        }
+    }
+
+    /// **Where the ink starts fading and where it is gone**, in metres.
+    ///
+    /// The fog's own distances for every sky that does not ask for more
+    /// ([`Sky::fog_from`] zero). A sky that brings its fog in close
+    /// (the Underfall's: air from 175 m) winds its line down *ahead* of the
+    /// fog -- from [`INK_FROM`] to [`INK_GONE`] times where the fog begins --
+    /// because a line is the one thing in the picture that does not haze, and
+    /// a full-strength stroke round a stem at 500 m is the drawing's nearest
+    /// thing, where the air says it is the farthest.
+    pub fn ink(&self) -> (f32, f32) {
+        if self.fog_from > 0.0 {
+            let begin = self.reach * self.fog_from;
+            (begin * INK_FROM, begin * INK_GONE)
+        } else {
+            self.fog()
+        }
     }
 
     /// The colour of the sky in a direction. `dir` and `sun` are unit vectors,
