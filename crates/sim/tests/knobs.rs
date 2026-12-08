@@ -89,6 +89,13 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's rent: one outline of points, level data like its
     // layout, judged by `tests/rent.rs`.
     "rent.rs",
+    // The Underfall's Lip edge (`lip.rs`: one outline of points the
+    // collision is tiled to, judged by `tests/lip.rs`) and its shore's
+    // cover (`cover.rs`: one table of boulders, leaning slabs, reeds and
+    // logs, judged by `tests/shore.rs` seeing the herd and the fallen body
+    // from each named spot).
+    "lip.rs",
+    "cover.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

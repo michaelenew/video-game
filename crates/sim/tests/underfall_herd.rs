@@ -300,7 +300,17 @@ fn what_the_herd_costs_on_the_underfall() {
         "pack only, no species frame: {:.1} us",
         per_step(&packed, &script) as f64 / 1000.0
     );
-    let rows: [(&str, u128, u128); 4] = [
+    // Standing among the shore's cover, the named spots of
+    // `sim::underfall::cover::SPOTS` (boulders, leaning slabs, reeds, logs in
+    // reach of the broad phase).
+    let at_spot = |herd: bool, x: i32, z: i32| {
+        move || {
+            let mut w = if herd { near() } else { without_herd() };
+            stand_at(&mut w, x, z);
+            w
+        }
+    };
+    let rows: [(&str, u128, u128); 6] = [
         (
             "Lip (101 m off)",
             per_step(&on_lip(true), &script),
@@ -315,6 +325,16 @@ fn what_the_herd_costs_on_the_underfall() {
             "cover, 40 m off",
             per_step(&at_shore(true, 85), &script),
             per_step(&at_shore(false, 85), &script),
+        ),
+        (
+            "east heap (cover table)",
+            per_step(&at_spot(true, 19, 94), &script),
+            per_step(&at_spot(false, 19, 94), &script),
+        ),
+        (
+            "west heap (cover table)",
+            per_step(&at_spot(true, -17, 95), &script),
+            per_step(&at_spot(false, -17, 95), &script),
         ),
         (
             "shore, 25 m off (seen)",

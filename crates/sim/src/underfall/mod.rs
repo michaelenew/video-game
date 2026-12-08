@@ -23,7 +23,9 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod cover;
 pub mod layout;
+pub mod lip;
 pub mod rent;
 pub mod signs;
 
@@ -46,10 +48,15 @@ pub const fn is(id: ArenaId) -> bool {
 /// `z -70..25`), its top 45 m over the plain, its front a sheer face -- and a
 /// wall round its other three sides, ten metres high, so nobody walks off the
 /// sides or the back (the mountain stands behind it).
+///
+/// **This table holds the back of it**, to `z` [`lip::BACK_Z`] (the whole
+/// height, the carrier the renderer draws the whole Lip from); from there to
+/// the face the block and the broken edge of its top tier are
+/// [`lip::pieces`], in `layout::extras`, tiled to [`lip::EDGE`].
 static SOLIDS: [Solid; 4] = [
     Solid::cm(
         [-13000, -1000, -7000],
-        [13000, layout::LIP_Y * 100, 2500],
+        [13000, layout::LIP_Y * 100, lip::BACK_Z * 100],
         Grass,
     ),
     Solid::cm(
@@ -69,7 +76,7 @@ static SOLIDS: [Solid; 4] = [
     ),
 ];
 
-/// **The Lip.** Fighters start at the edge of its face, a metre and a quarter from it (nine free metres to the landing),
+/// **The Lip.** Fighters start on the spur at the edge of its face ([`lip::SPAWN_X`]), a metre and a quarter from it (nine free metres to the landing),
 /// looking out over the basin.
 pub static ARENA: Arena = Arena {
     id: ArenaId::UNDERFALL,
@@ -81,8 +88,8 @@ pub static ARENA: Arena = Arena {
     solids: &SOLIDS,
     spawns: Spawns {
         versus: [
-            Mark::up_cm(-300, layout::LIP_Y * 100, 2380, (0, 12500)),
-            Mark::up_cm(300, layout::LIP_Y * 100, 2380, (0, 12500)),
+            Mark::up_cm(lip::SPAWN_X[0] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
+            Mark::up_cm(lip::SPAWN_X[1] * 100, layout::LIP_Y * 100, 2380, (0, 12500)),
         ],
         hunt: None,
     },
