@@ -71,14 +71,14 @@ pub struct FarWaders {
 }
 
 /// A ring of a tube: where its middle is and how wide it is.
-struct Ring {
-    at: Vec3,
-    radius: f32,
+pub(crate) struct Ring {
+    pub at: Vec3,
+    pub radius: f32,
 }
 
 /// The shape's pieces, accumulated.
 #[derive(Default)]
-struct Build {
+pub(crate) struct Build {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     colours: Vec<[f32; 4]>,
@@ -86,9 +86,22 @@ struct Build {
 }
 
 impl Build {
+    /// The accumulated pieces as one mesh.
+    pub(crate) fn into_mesh(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colours);
+        mesh.insert_indices(Indices::U32(self.indices));
+        mesh
+    }
+
     /// A tube through `rings`, `sides` round, closed at both ends with a
     /// point, coloured `rgb` (sRGB, as `look` writes it).
-    fn tube(&mut self, rings: &[Ring], sides: usize, rgb: [f32; 3]) {
+    pub(crate) fn tube(&mut self, rings: &[Ring], sides: usize, rgb: [f32; 3]) {
         let lin = LinearRgba::from(Color::srgb(rgb[0], rgb[1], rgb[2]));
         let colour = [lin.red, lin.green, lin.blue, 1.0];
         let first = self.positions.len() as u32;

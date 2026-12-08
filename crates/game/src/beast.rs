@@ -572,7 +572,7 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        if crate::grown::grows(beast.species) {
+        if crate::grown::grows(beast.species) || crate::brackenmaw::covers(beast.species) {
             *visible = Visibility::Hidden;
             continue;
         }

@@ -202,7 +202,7 @@ pub fn grows(id: sim::species::SpeciesId) -> bool {
 pub fn covers(sp: &Species, index: usize) -> bool {
     // Weak points too: a grown body stands them out of its skin as glowing
     // flesh (exploration 0030), and a formed one paints them so.
-    grows(sp.id) && !sp.parts[index].shape.hollow
+    (grows(sp.id) || crate::brackenmaw::covers(sp.id)) && !sp.parts[index].shape.hollow
 }
 
 /// Which parts make the body: everything with a body of its own, but the
