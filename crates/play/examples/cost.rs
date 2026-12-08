@@ -128,6 +128,29 @@ fn main() {
         );
     }
 
+    // 3b. The Meadow's herds in view: the Underfall from the Lip, three herds
+    // of records (`eye::distant`), listed by `obs` and drawn by `eye`.
+    s.run("start underfall champion");
+    s.run("step 1");
+    let t = Instant::now();
+    for _ in 0..200 {
+        std::hint::black_box(s.run("obs"));
+    }
+    let sample = s.run("obs");
+    println!(
+        "obs (command, Underfall Lip, Meadow herds, {} lines): {:.3} ms",
+        sample.lines().count(),
+        ms(t, 200)
+    );
+    let t = Instant::now();
+    for _ in 0..30 {
+        std::hint::black_box(s.run("eye"));
+    }
+    println!(
+        "eye 320x180 (command: draw + PNG + write), Underfall Lip with herds: {:.2} ms",
+        ms(t, 30)
+    );
+
     // 4. Allocation: the world's step, hunter and governor outside the count's
     // reach only for what they themselves do (they are counted separately).
     let mut w = World::hunt_of([Class::Champion], sim::species::SpeciesId::RIDGEBACK);

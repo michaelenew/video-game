@@ -66,6 +66,8 @@ pub struct View {
     pub leader: bool,
     /// On the screen and not behind anything.
     pub seen: bool,
+    /// A record in the Meadow, not a body in the world: nothing of its hp.
+    pub far: bool,
 }
 
 fn lower(s: &str) -> String {
@@ -96,7 +98,8 @@ impl Session {
                         hp: i32,
                         doing: String,
                         windup: Option<(u16, u16)>,
-                        leader: bool| {
+                        leader: bool,
+                        far: bool| {
             let to = point.sub(me.pos);
             let gap = flat_gap(point, me.pos);
             out.push(View {
@@ -111,6 +114,7 @@ impl Session {
                 windup,
                 leader,
                 seen: false,
+                far,
             });
         };
         for (i, mon) in w.monsters.iter().enumerate() {
@@ -152,6 +156,7 @@ impl Session {
                 mon.health,
                 doing,
                 windup,
+                false,
                 false,
             );
         }
@@ -197,7 +202,7 @@ impl Session {
                 lower(sp.name).trim_end_matches('s').to_string()
             };
             push(
-                Ent::Critter(i),
+                Ent::Critter(eye::id_of_critter(w, self.meadow(), i)),
                 name,
                 c.pos,
                 c.body(sp).middle(),
@@ -205,6 +210,33 @@ impl Session {
                 doing,
                 windup,
                 leader,
+                false,
+            );
+        }
+        // **The Meadow's herds**: the records the renderer draws (`eye::distant`
+        // reads them as `game::sighted` does), listed under the id they keep
+        // when they come into the world. What a record shows of what it is
+        // doing is its step: walking or standing.
+        for d in eye::distant(w, self.meadow()) {
+            let sp = d.species.get();
+            let c = &d.critter;
+            let point = c.body(sp).middle();
+            let name = lower(sp.name).trim_end_matches('s').to_string();
+            let doing = if d.moving {
+                "far (walking)"
+            } else {
+                "far (standing)"
+            };
+            push(
+                Ent::Critter(d.id as usize),
+                name,
+                c.pos,
+                point,
+                0,
+                doing.to_string(),
+                None,
+                false,
+                true,
             );
         }
         for i in 1..MAX_PLAYERS {
@@ -218,6 +250,7 @@ impl Session {
                     p.health,
                     action_text(p),
                     None,
+                    false,
                     false,
                 );
             }
@@ -287,6 +320,7 @@ impl Session {
             windup: None,
             leader: real.leader,
             seen: false,
+            far: real.far,
         })
     }
 
@@ -362,6 +396,17 @@ impl Session {
                 .iter()
                 .find(|(e, _)| *e == v.ent)
                 .map(|(_, h)| *h);
+            if v.far {
+                out.push_str(&format!(
+                    "\n{} {} d{:.1} {} {}",
+                    v.ent.label(),
+                    v.name,
+                    v.gap,
+                    bearing_text(v.bearing),
+                    v.doing
+                ));
+                continue;
+            }
             out.push_str(&format!(
                 "\n{} {} d{:.1} {} hp{}{} {}",
                 v.ent.label(),
@@ -784,23 +829,24 @@ impl Session {
             .zip(after.critters.iter())
             .enumerate()
         {
-            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(i)) {
+            let id = eye::id_of_critter(after, self.meadow(), i);
+            if b.alive() && !a.alive() && a.state == cs::DEAD && on_screen(self, Ent::Critter(id)) {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
-                    text: format!("c{i} dead"),
+                    text: format!("c{id} dead"),
                 });
             }
             if a.alive() && a.state == cs::STARTUP && b.state != cs::STARTUP {
                 let atk = sp.attack(a.act);
                 let d = flat(a.pos);
-                if atk.damage > 0 && d <= within && !on_screen(self, Ent::Critter(i)) {
+                if atk.damage > 0 && d <= within && !on_screen(self, Ent::Critter(id)) {
                     evs.extend(heard(self, a.pos));
                 } else if atk.damage > 0 && d <= within {
                     evs.push(Ev {
                         kind: Kind::Windup,
                         at,
-                        text: format!("c{i} {} {}f d{:.0}", lower(atk.name), a.timer, d),
+                        text: format!("c{id} {} {}f d{:.0}", lower(atk.name), a.timer, d),
                     });
                 }
             }

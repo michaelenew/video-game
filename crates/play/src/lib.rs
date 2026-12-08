@@ -195,6 +195,10 @@ pub struct Session {
     pub(crate) w: World,
     pub(crate) tape: Tape,
     books: regions::Ledger,
+    /// The Meadow as the start opens it (`Meadow::open`): the ledger keeps
+    /// none until the first frame is confirmed, and the tester is shown the
+    /// herd from the first look.
+    opened: sim::meadow::Meadow,
     pub(crate) class: Class,
     pub(crate) scn: String,
     started: bool,
@@ -255,6 +259,7 @@ impl Session {
         let tape = Tape::begin(&w, BUILD);
         let books = regions::Ledger::for_tape(&tape, &w, false);
         Session {
+            opened: sim::meadow::Meadow::open(&w),
             w,
             tape,
             books,
@@ -296,6 +301,44 @@ impl Session {
     /// The world, to read.
     pub fn world(&self) -> &World {
         &self.w
+    }
+
+    /// The Meadow, to read: the distant herds the quick eye and `obs` list
+    /// (`sim::meadow`; confirmed every frame here).
+    pub fn meadow(&self) -> &sim::meadow::Meadow {
+        let kept = self.books.meadow();
+        if kept.live || !self.opened.live || self.opened.through != self.w.frame {
+            kept
+        } else {
+            &self.opened
+        }
+    }
+
+    /// Where every animal of the place is, in the map's metres, with the id
+    /// `obs` calls it: bodies in the world and records in the Meadow alike.
+    /// For tests and tools that ask the truth the listing is held to.
+    pub fn animals(&self) -> Vec<(usize, (f32, f32))> {
+        let (w, m) = (&self.w, self.meadow());
+        let o = w.map_origin();
+        let f = |x: sim::fixed::Fx| x.to_f32_for_render();
+        let sp = w.critters.sp();
+        let mut out: Vec<(usize, (f32, f32))> = Vec::new();
+        for (i, c) in w.critters.iter().enumerate() {
+            if c.present() && c.alive() {
+                let p = c.body(sp).middle();
+                out.push((
+                    eye::id_of_critter(w, m, i),
+                    (f(p.x) + f(o.x), f(p.z) + f(o.z)),
+                ));
+            }
+        }
+        for (i, r) in m.animals[..m.n].iter().enumerate() {
+            if eye::is_record(m, r, w.frame) {
+                let (x, z) = m.drawn(i, w.frame);
+                out.push((r.id as usize, (x as f32 / 100.0, z as f32 / 100.0)));
+            }
+        }
+        out
     }
 
     /// The tape so far, finished on the frame the world is at.
@@ -466,6 +509,7 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        self.opened = sim::meadow::Meadow::open(&self.w);
         self.class = class;
         self.scn = label.clone();
         self.started = true;
@@ -1003,6 +1047,7 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())
             .map_err(|e| format!("could not write {}: {e}", path.display()))?;

@@ -126,6 +126,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         &style,
         &mut labels,
         opts.overlay,
+        &opts.distant,
     );
 
     let mut px = cv.finish(&sky, range);
@@ -562,6 +563,7 @@ fn bodies(
     style: &Style,
     labels: &mut Vec<Label>,
     overlay: bool,
+    distant: &[crate::Distant],
 ) {
     // Fighters.
     let (radius, height) = (f(sim::tuning::body_radius()), f(sim::tuning::body_height()));
@@ -668,11 +670,12 @@ fn bodies(
     // Critters: one body box each.
     let csp = world.critters.sp();
     let mut herd = (0u32, [0.0f32; 3], 0.0f32);
-    for (n, c) in world.critters.iter().enumerate() {
-        if !c.present() {
-            continue;
-        }
-        let b = c.body(csp);
+    let body = |cv: &mut Canvas,
+                    n: usize,
+                    c: &sim::critter::Critter,
+                    sp: &sim::species::Species,
+                    tally: &mut (u32, [f32; 3], f32)| {
+        let b = c.body(sp);
         let (cs, sn) = (f(b.cos), f(b.sin));
         let (hl, hw, ht) = (f(b.half_len), f(b.half_wid), f(b.height));
         let foot = v3(b.foot);
@@ -692,10 +695,27 @@ fn bodies(
         );
         if c.alive() {
             mark(cv, foot, ht.max(hl), col);
-            herd.0 += 1;
-            herd.1 = add(herd.1, foot);
-            herd.2 = herd.2.max(ht);
+            tally.0 += 1;
+            tally.1 = add(tally.1, foot);
+            tally.2 = tally.2.max(ht);
         }
+    };
+    for (n, c) in world.critters.iter().enumerate() {
+        if c.present() {
+            body(cv, n, c, csp, &mut herd);
+        }
+    }
+    // The Meadow's records: the same box, at the place the game draws them.
+    let mut far: Vec<(sim::species::SpeciesId, (u32, [f32; 3], f32))> = Vec::new();
+    for d in distant {
+        let at = match far.iter().position(|x| x.0 == d.species) {
+            Some(k) => k,
+            None => {
+                far.push((d.species, (0, [0.0; 3], 0.0)));
+                far.len() - 1
+            }
+        };
+        body(cv, d.id as usize, &d.critter, d.species.get(), &mut far[at].1);
     }
     // One label for the herd, over its middle, with its head count.
     if overlay && herd.0 > 0 {
@@ -705,6 +725,18 @@ fn bodies(
             format!("{} x{}", csp.name, herd.0),
             add(at, [0.0, herd.2 + 1.0, 0.0]),
         ));
+    }
+    if overlay {
+        for (sp, (n, sum, h)) in far {
+            if n > 0 {
+                let at = scale(sum, 1.0 / n as f32);
+                labels.push(label(
+                    cv,
+                    format!("{} x{} (far)", sp.get().name, n),
+                    add(at, [0.0, h + 1.0, 0.0]),
+                ));
+            }
+        }
     }
 }
 

@@ -419,34 +419,26 @@ fn the_underfall_herd_gets_nearer_once_it_is_seen() {
     let first = s.run("start underfall");
     assert!(first.contains("started place underfall"), "{first}");
 
-    // A critter's middle, by the index the listing's `cN` names: its flat
-    // distance from the fighter, and where it is in the map's metres.
-    let at = |s: &Session, i: usize| -> (f32, (f32, f32)) {
+    // An animal's flat distance from the fighter and where it is in the map's
+    // metres, by the id the listing names: bodies and the Meadow's records
+    // alike (`Session::animals`), which is where the herd lives past the tier line.
+    let at = |s: &Session, id: usize| -> (f32, (f32, f32)) {
         let w = s.world();
         let o = w.map_origin();
         let me = w.players[0].pos;
-        let sp = w.critters.sp();
         let f = |x: sim::fixed::Fx| x.to_f32_for_render();
-        let c = w
-            .critters
-            .iter()
-            .enumerate()
-            .find_map(|(k, c)| (k == i).then_some(c))
-            .expect("a listed critter exists");
-        let p = c.body(sp).middle();
-        let d = f64::from(f(p.x) - f(me.x)).hypot(f64::from(f(p.z) - f(me.z)));
-        (d as f32, (f(p.x) + f(o.x), f(p.z) + f(o.z)))
+        let (_, p) = s
+            .animals()
+            .into_iter()
+            .find(|(i, _)| *i == id)
+            .expect("a listed animal exists");
+        let d = f64::from(p.0 - (f(me.x) + f(o.x))).hypot(f64::from(p.1 - (f(me.z) + f(o.z))));
+        (d as f32, p)
     };
     let nearest = |s: &Session| -> usize {
-        let n = s.world().critters.iter().count();
-        (0..n)
-            .filter(|&i| {
-                s.world()
-                    .critters
-                    .iter()
-                    .enumerate()
-                    .any(|(k, c)| k == i && c.alive())
-            })
+        s.animals()
+            .into_iter()
+            .map(|(i, _)| i)
             .min_by(|&a, &b| at(s, a).0.total_cmp(&at(s, b).0))
             .expect("the start has a herd")
     };

@@ -4,31 +4,21 @@
 use play::Session;
 use sim::class::MOVERS;
 
-/// Where the herd is, in the map's metres, read off the world: the middle of
-/// the nearest living critter. No coordinates of any layout are written here.
+/// Where the herd is, in the map's metres, read off the world and the
+/// Meadow: the nearest animal, body or record (`Session::animals`). No
+/// coordinates of any layout are written here.
 fn herd_at(s: &Session) -> (f32, f32) {
-    let w = s.world();
-    let o = w.map_origin();
-    let sp = w.critters.sp();
-    let me = w.players[0].pos;
-    let c = w
-        .critters
-        .iter()
-        .filter(|c| c.alive())
-        .min_by(|a, b| {
-            let d = |c: &sim::critter::Critter| {
-                let p = c.body(sp).middle();
-                (p.x.to_f32_for_render() - me.x.to_f32_for_render())
-                    .hypot(p.z.to_f32_for_render() - me.z.to_f32_for_render())
-            };
-            d(a).total_cmp(&d(b))
-        })
-        .expect("the start has a herd");
-    let p = c.body(sp).middle();
-    (
-        p.x.to_f32_for_render() + o.x.to_f32_for_render(),
-        p.z.to_f32_for_render() + o.z.to_f32_for_render(),
-    )
+    let me = s.world().players[0].pos;
+    let o = s.world().map_origin();
+    let (mx, mz) = (
+        me.x.to_f32_for_render() + o.x.to_f32_for_render(),
+        me.z.to_f32_for_render() + o.z.to_f32_for_render(),
+    );
+    s.animals()
+        .into_iter()
+        .map(|(_, p)| p)
+        .min_by(|a, b| (a.0 - mx).hypot(a.1 - mz).total_cmp(&(b.0 - mx).hypot(b.1 - mz)))
+        .expect("the start has a herd")
 }
 
 fn slug(c: sim::Class) -> &'static str {
@@ -51,9 +41,11 @@ fn every_mover_goes_to_the_herds_shore_by_goto() {
         let mut s = Session::new();
         s.run(&format!("start underfall {}", slug(class)));
         let shore = herd_at(&s);
+        eprintln!("{}: shore {shore:?}", slug(class));
         let mut last = String::new();
         while s.world().frame < CAP_FRAMES {
             last = s.run(&format!("do goto {} {} 120s", shore.0, shore.1));
+            for l in last.lines().filter(|l| l.starts_with("woke") || l.starts_with("t=")) { eprintln!("{}: {}", slug(class), &l[..l.len().min(170)]); }
             if last.contains("woke: arrived") || last.contains("woke: stuck") {
                 break;
             }

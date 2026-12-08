@@ -25,8 +25,11 @@
 //! `Terrain::around`, and a drift is a raised solid like any other. Creatures
 //! are their species' part boxes at the rig's pose; critters their body box.
 
+mod distant;
 mod raster;
 mod scene;
+
+pub use distant::{Distant, distant, id_of_critter, is_record};
 
 pub use scene::Label;
 
@@ -76,7 +79,7 @@ impl Look {
 }
 
 /// How to draw.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Options {
     pub w: usize,
     pub h: usize,
@@ -90,6 +93,8 @@ pub struct Options {
     pub overlay: bool,
     /// How far out the land and boxes are drawn, in metres.
     pub range: f32,
+    /// The Meadow's records, drawn as the herd they are (`eye::distant`).
+    pub distant: Vec<Distant>,
 }
 
 impl Options {
@@ -101,6 +106,7 @@ impl Options {
             fov_degrees: 58.0,
             overlay: true,
             range: 300.0,
+            distant: Vec::new(),
         }
     }
 }
