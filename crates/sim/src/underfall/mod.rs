@@ -25,6 +25,7 @@ use crate::valley::{Kind, Place};
 
 pub mod cover;
 pub mod layout;
+pub mod ledge;
 pub mod lip;
 pub mod rent;
 pub mod signs;
