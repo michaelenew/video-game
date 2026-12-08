@@ -1,4 +1,4 @@
-# Underfall lead -- status (PARKED: start dense and the rent torn, WIP saved)
+# Underfall lead -- status (ACTIVE: start dense offered; the rent torn next)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
@@ -26,7 +26,7 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 
 **Slice offered (12-07, 8eb73f9):** walkable end to end Lip -> fold -> carcass -> shore cover in the sim (every mover, tests). Combined first frame (new spawn + sun behind the Lip): `lip/built/slice_both.png` -- the basin is still haze-white (it was before the sun moved too, `slice_first.png`), so the lake, the lit pool and the herd are not seen; and a red bar crosses the middle of the frame at the horizon. **The blind playtest did not run**: the `blind-playtester` agent was refused at spawn ("zero tools: unrecognized [mcp__play__command]") -- the rig's inline `play` server does not load here.
 
-**Parked (12-08 03:05, usage limit; resets 02:30 UTC next window):** both builders stopped mid-work, untested. WIP kept as `lip/wip/dense.patch` (start dense: low Lip, herd at the foot; game test `forms::the_lids_mouths_are_the_falls` was failing at the stop) and `lip/wip/rentshape.patch` (the rent as one torn outline, `underfall/rent.rs`, lid boxes and light pool following it, `tests/rent.rs`). Their worktrees (branches `dense`, `rentshape`) are intact; resume them, then merge dense first and the rent onto it.
+**Start dense (12-08, offered, e0d760f):** the Lip lowered to y 45; three 9 m drops and a fold-back to the plain; the chimney back up (L13 control kept); the lid at 150/205 (`LIP_Y`+105), so ~100 m over the eye; the herd's home (Meadow herd 0) at (0,125) in a new irregular shallows, 101 m from the spawn; the carcass (52,70) and prints to the herd; cover at z 89-99, 150 covered points at 25-40 m. Spawn to cover 22.7 s at run speed (7 m/s), something every 5-10 s. Drops all 8-9 m and free; a miss 25 of 1000. Strider head clears the lid by 65 m (arithmetic, not walked); the Funnel's sag is 65 m (~9 degrees). The light lands z 295..555 (the wading water, the fall's foot). camcheck PASS (cramped 1.2%). Step cost 26 us with the herd, 6.5 without. Workspace green, versus-check PASS. True first frame `lip/built/dense_first.png` (before: `dense_before.png`): the lake, the lit pool, the falls and the herd from the spawn. Not done: ledges are still boxes; the spill (small fall) is a rock rib, its water undrawn; the stems are still four alike; the torn rent (WIP `lip/wip/rentshape.patch`, worktree `rentshape`) is next, rebased onto this.
 
 ## Needs from other seats
 
