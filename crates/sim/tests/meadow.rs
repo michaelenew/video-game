@@ -531,3 +531,46 @@ fn records_lists_exactly_what_is_not_a_body() {
     assert_eq!(m2.records(&w).count(), m.n - 1);
     assert!(m2.records(&w).all(|s| s.id != 0));
 }
+
+/// **A hunter is an asker**: a herd with a creature at it stays a body when
+/// every fighter is past the far line, and comes in for it with nobody near;
+/// the same herd with no hunter goes back.
+#[test]
+fn a_hunted_herd_stays_a_body_and_an_unhunted_one_goes_back() {
+    let home = meadow::herds_of(sim::arena::ArenaId::UNDERFALL)[0].home;
+    let hunter = |w: &mut World| {
+        let mut mon = sim::monster::Monster::new(sim::species::SpeciesId(0));
+        let (x, z) = (Fx::from_int(home.0), Fx::from_int(home.1));
+        let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+        mon.pos = V3::new(x, y, z);
+        w.monsters[0] = Some(mon);
+    };
+    let run = |hunted: bool| {
+        let (mut w, mut m) = world();
+        near(&mut w);
+        for _ in 0..200 {
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(bodies(&w), 10, "the herd came in for the fighter");
+        away(&mut w);
+        for _ in 0..1800 {
+            if hunted {
+                hunter(&mut w);
+            }
+            make(&mut w, &mut m, idle());
+        }
+        assert_eq!(m.violations, 0);
+        bodies(&w)
+    };
+    assert_eq!(run(true), 10, "a hunted herd is kept");
+    assert_eq!(run(false), 0, "an unhunted one goes back");
+
+    // And a hunter alone, with every fighter far, brings the herd in.
+    let (mut w, mut m) = world();
+    away(&mut w);
+    for _ in 0..200 {
+        hunter(&mut w);
+        make(&mut w, &mut m, idle());
+    }
+    assert!(bodies(&w) > 0, "a hunter at the herd asks for it");
+}

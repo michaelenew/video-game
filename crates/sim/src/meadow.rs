@@ -503,8 +503,18 @@ impl Meadow {
             tuning::meadow_rest(),
         );
         let origin = w.map_origin();
-        let mut fighters = [(0i64, 0i64); MAX_PLAYERS];
+        let mut fighters = [(0i64, 0i64); MAX_PLAYERS + crate::monster::MAX_MONSTERS];
         let mut nf = 0;
+        // **A hunter is an asker too**: a creature of the world, alive, asks
+        // for the animals round it exactly as a fighter does, so a herd it is
+        // hunting is stepped in full wherever the players are.
+        for mon in w.monsters.iter().flatten() {
+            if mon.alive() {
+                let q = mon.pos.add(origin);
+                fighters[nf] = (cm(q.x), cm(q.z));
+                nf += 1;
+            }
+        }
         for (i, p) in w.players.iter().enumerate() {
             if w.is_present(i) {
                 let q = p.pos.add(origin);
