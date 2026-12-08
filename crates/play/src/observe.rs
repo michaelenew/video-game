@@ -869,18 +869,20 @@ impl Session {
         // Something new on the screen: not seen for a second and a half.
         if self.w.frame % 3 == 0 {
             let frame = self.w.frame;
-            let seen: Vec<(Ent, V3)> = self
+            let seen: Vec<(Ent, V3, bool)> = self
                 .views()
                 .iter()
                 .filter(|v| v.seen)
-                .map(|v| (v.ent, v.point))
+                .map(|v| (v.ent, v.point, v.far))
                 .collect();
-            for (ent, point) in seen {
+            for (ent, point, far) in seen {
+                // A far animal turning in and out of the screen as the look
+                // swings is not news a second time: it wakes an intent once.
                 let fresh = self
                     .last_seen
                     .iter()
                     .find(|(e, _, _)| *e == ent)
-                    .is_none_or(|(_, f, _)| frame.saturating_sub(*f) > 90);
+                    .is_none_or(|(_, f, _)| !far && frame.saturating_sub(*f) > 90);
                 if fresh && let Some(v) = self.bodies().into_iter().find(|v| v.ent == ent) {
                     evs.push(Ev {
                         kind: Kind::New,

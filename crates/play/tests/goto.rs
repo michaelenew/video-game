@@ -41,11 +41,9 @@ fn every_mover_goes_to_the_herds_shore_by_goto() {
         let mut s = Session::new();
         s.run(&format!("start underfall {}", slug(class)));
         let shore = herd_at(&s);
-        eprintln!("{}: shore {shore:?}", slug(class));
         let mut last = String::new();
         while s.world().frame < CAP_FRAMES {
             last = s.run(&format!("do goto {} {} 120s", shore.0, shore.1));
-            for l in last.lines().filter(|l| l.starts_with("woke") || l.starts_with("t=")) { eprintln!("{}: {}", slug(class), &l[..l.len().min(170)]); }
             if last.contains("woke: arrived") || last.contains("woke: stuck") {
                 break;
             }
