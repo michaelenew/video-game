@@ -35,7 +35,13 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the rush has no wind-up;
     - the 14 m wake range means the stalk cannot be watched at fight range;
     - there is no public take phase.
-- **Offered (2026-12-08): the Brackenmaw readable at fight range, and the herd's defences.** Next: the take's signs.
+- **Accepted into the gate (4cf06351): the Brackenmaw's read and the herd's defences.**
+- **Now (one worker):**
+  - the creature's health bar, drawn across the middle of the screen through the fighter (fix it if it is new on the Underfall, propose a place if it has always been there);
+  - then the take's signs: the dry bank and the carcass.
+- **Queued, offer after 1-3:**
+  - light and paint the way down from below, once the Underfall lead's rock (forms/ledge.rs, 1cf1ab86 on claude/world-underfall) is on the line; don't touch ledge.rs before then;
+  - the follow-ups: the charge's neck snap, the closing pose snap, and the jab against drinking seen from the front.
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
