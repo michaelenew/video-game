@@ -42,7 +42,19 @@ Blend between a few absolute neck lines (world pitches of the five links) and re
 
 ## 5. Cost
 
-Per body per frame: one `Pose` (a few hundred bytes of stack), one `Rig::build` (about 1.5 us), sixteen `Transform`s. Nothing allocates (`a_herd_posed_and_placed_never_touches_the_heap`). Draw cost is the issue, not logic: ten waders on screen cost about +41% frame time on lavapipe (median of three alternating runs, boxes 181 ms, bodies 254 ms). Each body is about 9k vertices and is skinned in six passes (prepass, main, four shadow cascades), so about 550k skinned vertex invocations a frame; the four shadow cascades alone are +23 ms GPU. Cheaper options, not built: no shadow cast beyond ~40 m, a 70-cell grid (about 2.5k vertices) as an LOD at range, frustum culling (off for skinned bodies today), a far tier of unposed bodies.
+Per body per frame: one `Pose` (a few hundred bytes of stack), one `Rig::build` (about 1.5 us), sixteen `Transform`s. Nothing allocates (`a_herd_posed_and_placed_never_touches_the_heap`). **Draw cost is the issue, not logic.** A body is skinned in six passes (prepass, main, four shadow cascades), so a vertex costs six, and about 0.065 ms of lavapipe per thousand invocations: ten 6.6k-vertex bodies added +41% (boxes 181 ms, bodies 254 ms, the first measure).
+
+What worked (`game::waders`, medians of three alternating runs, dev-opt build, lavapipe, ten on screen, same view; boxes / old bodies / new bodies):
+
+- herd 30-40 m off: 238 / 279 / 241 ms (+17% -> +1%);
+- herd 18-26 m off, the worst a player gets: 214 / 254 / 220 ms (+19% -> +3%).
+
+1. **Three grids, by distance from the camera**: 140 cells (6.6k vertices) inside 14 m, 70 (1.6k) to 60 m, 50 (0.7k) beyond, with a 12% gap coming back so a bird on a line does not flicker. Two grids (140/70 at 32 m) only got the 30 m view to parity; the close view stayed +12% until the fine grid was held to 14 m.
+2. **No shadow cast past 40 m** (`NotShadowCaster`, a command only on the frame it flips; the state is kept in the pool, so nothing allocates).
+3. **Culling with our own box.** Bevy computes no `Aabb` for a skinned mesh, so `NoFrustumCulling` was the only way it drew. Insert an `Aabb` and drop `NoFrustumCulling`; the vertices come from the joints and ignore the entity's transform, so **move the entity to the body each frame** or the box stays at the origin and culls the herd. The box is generous and fixed (7.2 x 5.4 x 7.2 m).
+4. Measure with `--profile` (frame_time, mean of the last five readings of a 70 s run) and alternate the configurations; load on the machine moves a run by 10%.
+
+Not done: a shadow-only coarse mesh (Bevy has no shadow-only flag), a far tier of unposed bodies (the Meadow's far herds are `game::far_waders`: one shared 100-triangle mesh, no skin, from the sighted records).
 
 ## 6. The loop
 

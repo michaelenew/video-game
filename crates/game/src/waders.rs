@@ -16,8 +16,10 @@
 //! What is done each frame allocates nothing: a pose, a rig and sixteen
 //! transforms a body.
 
+use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
+use bevy::render::primitives::Aabb;
 use sim::critter::is;
 use sim::fixed::Fx;
 use sim::species::SpeciesId;
@@ -28,26 +30,62 @@ use crate::grown;
 /// of the herd is ever drawn as neither animal nor box.
 const POOL: usize = sim::critter::MAX_CRITTERS;
 
-/// The grid a wader is grown on, across its longest side: its legs are a
-/// few centimetres through, and a herd of ten pays for every vertex ten times.
-const CELLS: f32 = 140.0;
+/// The grids a wader is grown on, across its longest side: its legs are a
+/// few centimetres through, and a herd of ten pays for every vertex ten
+/// times. Fine, 140 cells (about 6.6k vertices); middle, 70 (about 1.6k);
+/// far, 50 (about 0.7k), which at sixty metres is the same bird. A body is
+/// skinned in six passes (the prepass, the picture and four cascades), so
+/// a vertex costs six.
+const CELLS: [f32; LODS] = [140.0, 70.0, 50.0];
+const LODS: usize = 3;
+
+/// How far from the camera each grid gives way to the next: the middle grid
+/// past fourteen metres (a bird that close is a fight's, and rare), the far
+/// one past sixty. Coming back, a body keeps its coarser grid until it is
+/// [`HOLD`] of its distance inside the line, so that a bird standing on one
+/// does not flicker between the two.
+const LOD_AT: [f32; LODS - 1] = [14.0, 60.0];
+/// Past this far from the camera a body casts no shadow into the cascades
+/// (and back inside it by [`HOLD`] it does): a shadow of a bird that is a few
+/// pixels high is not seen, and each cascade skins it again.
+const SHADOW_AT: f32 = 40.0;
+/// The share of a line's distance a body must come back inside it by.
+const HOLD: f32 = 0.12;
+
+/// A body's culling box, in its own frame (its feet at the origin): every
+/// pose a body takes -- a neck thrown forward, a wing out, the sentinel's
+/// extra height -- lies well inside it. A skinned mesh's own bounds are of
+/// its bind pose, which is why Bevy does not cull one without being given a
+/// box; this is given, and generous.
+const CULL_MIN: Vec3 = Vec3::new(-3.6, -0.6, -3.6);
+const CULL_MAX: Vec3 = Vec3::new(3.6, 4.8, 3.6);
 
 /// Is this species' pack drawn as an animal rather than as boxes?
 pub fn draws(id: SpeciesId) -> bool {
     id == SpeciesId::LAKESTILTS && !grown::off()
 }
 
-/// One kind's grown body.
+/// One kind's grown body, at each level of detail.
 struct Kind {
-    mesh: Handle<Mesh>,
+    mesh: [Handle<Mesh>; LODS],
     binds: Handle<SkinnedMeshInverseBindposes>,
+}
+
+/// One body: its entity, and whether it is casting shadows now.
+#[derive(Clone, Copy)]
+struct Body {
+    entity: Entity,
+    casting: bool,
 }
 
 /// One herd slot's entities.
 struct Slot {
     joints: Vec<Entity>,
-    /// The adult's body and the young's, one shown at a time.
-    bodies: [Entity; 2],
+    /// The adult's body and the young's, each at every grid: one shown at a
+    /// time. `[kind][grid]`.
+    bodies: [[Body; LODS]; 2],
+    /// Which grid this slot is drawn from now.
+    lod: usize,
 }
 
 #[derive(Resource)]
@@ -170,14 +208,23 @@ pub fn setup(
     }
     let mut kinds = Vec::new();
     for young in [false, true] {
-        let Some(mut g) = grown::grow_at(&anatomy(young), CELLS) else {
+        let mut handles = Vec::new();
+        let mut inverse: Vec<Mat4> = Vec::new();
+        for cells in CELLS {
+            let Some(mut g) = grown::grow_at(&anatomy(young), cells) else {
+                return;
+            };
+            let colours = plumage(&g, young);
+            g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+            // Every grid is over the same skeleton: one set of bind poses.
+            inverse = g.rest.iter().map(|m| m.inverse()).collect();
+            handles.push(meshes.add(g.mesh));
+        }
+        let Ok(mesh) = <[Handle<Mesh>; LODS]>::try_from(handles) else {
             return;
         };
-        let colours = plumage(&g, young);
-        g.mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-        let inverse: Vec<Mat4> = g.rest.iter().map(|m| m.inverse()).collect();
         kinds.push(Kind {
-            mesh: meshes.add(g.mesh),
+            mesh,
             binds: binds.add(inverse),
         });
     }
@@ -198,23 +245,33 @@ pub fn setup(
         let joints: Vec<Entity> = (0..bones)
             .map(|_| commands.spawn(Transform::default()).id())
             .collect();
-        let mut bodies = [Entity::PLACEHOLDER; 2];
+        let mut bodies = [[Body {
+            entity: Entity::PLACEHOLDER,
+            casting: true,
+        }; LODS]; 2];
         for (k, kind) in kinds.iter().enumerate() {
-            bodies[k] = commands
-                .spawn((
-                    Mesh3d(kind.mesh.clone()),
-                    MeshMaterial3d(hide.clone()),
-                    SkinnedMesh {
-                        inverse_bindposes: kind.binds.clone(),
-                        joints: joints.clone(),
-                    },
-                    Transform::default(),
-                    Visibility::Hidden,
-                    bevy::render::view::NoFrustumCulling,
-                ))
-                .id();
+            for (grid, mesh) in kind.mesh.iter().enumerate() {
+                bodies[k][grid].entity = commands
+                    .spawn((
+                        Mesh3d(mesh.clone()),
+                        MeshMaterial3d(hide.clone()),
+                        SkinnedMesh {
+                            inverse_bindposes: kind.binds.clone(),
+                            joints: joints.clone(),
+                        },
+                        Transform::default(),
+                        Visibility::Hidden,
+                        // Culled by a box of our own (see `CULL_MIN`).
+                        Aabb::from_min_max(CULL_MIN, CULL_MAX),
+                    ))
+                    .id();
+            }
         }
-        slots.push(Slot { joints, bodies });
+        slots.push(Slot {
+            joints,
+            bodies,
+            lod: 0,
+        });
     }
     commands.insert_resource(Waders { slots });
 }
@@ -238,44 +295,106 @@ fn between(prev: &sim::critter::Critter, cur: &sim::critter::Critter, alpha: f32
     (at(prev).lerp(to, alpha), yaw(prev) + turn * alpha)
 }
 
+/// Past `at`, with the gap that keeps a body standing on the line from
+/// flickering: on past it, and off only inside `at` by [`HOLD`] of it.
+fn beyond(was: bool, d: f32, at: f32) -> bool {
+    if was { d > at * (1.0 - HOLD) } else { d > at }
+}
+
+/// Which grid a body at `d` metres is drawn from, given the one it had.
+fn grid(was: usize, d: f32) -> usize {
+    let mut g = was;
+    while g < LODS - 1 && d > LOD_AT[g] {
+        g += 1;
+    }
+    while g > 0 && !beyond(true, d, LOD_AT[g - 1]) {
+        g -= 1;
+    }
+    g
+}
+
 /// Pose every herd body from the snapshot.
+///
+/// A body is drawn from a grid that coarsens with its distance from the
+/// camera ([`LOD_AT`]), and casts into the cascades only inside [`SHADOW_AT`];
+/// it is culled by its own box (`CULL_MIN`), which moves with it. Nothing
+/// here allocates: the shadow marker is a command only on the frame it
+/// flips, and a body past forty metres does not flip.
 pub fn place(
+    mut commands: Commands,
     sim: Res<crate::Sim>,
-    waders: Option<Res<Waders>>,
+    waders: Option<ResMut<Waders>>,
+    camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
 ) {
-    let Some(waders) = waders else { return };
+    let Some(mut waders) = waders else { return };
+    let show = |seen: &mut Query<&mut Visibility>, e: Entity, on: bool| {
+        if let Ok(mut v) = seen.get_mut(e) {
+            let want = if on {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+            if *v != want {
+                *v = want;
+            }
+        }
+    };
     let (Some(pack), true) = (sim.cur.pack, draws(sim.cur.critters.species)) else {
         for slot in &waders.slots {
-            for e in slot.bodies {
-                if let Ok(mut v) = seen.get_mut(e) {
-                    *v = Visibility::Hidden;
-                }
+            for e in slot.bodies.iter().flatten() {
+                show(&mut seen, e.entity, false);
             }
         }
         return;
     };
+    let eye = camera
+        .single()
+        .map(|c| c.translation())
+        .unwrap_or(Vec3::splat(f32::MAX));
     let alpha = sim.clock.alpha();
     let sp = sim.cur.critters.sp();
     let mood = sim::species::lakestilts::mood(&pack);
-    for (i, slot) in waders.slots.iter().enumerate() {
+    for (i, slot) in waders.slots.iter_mut().enumerate() {
         let c = &sim.cur.critters[i];
         let shown = c.present() && !(c.state == is::DEAD && c.timer == 0);
-        for (k, e) in slot.bodies.iter().enumerate() {
-            let on = shown && (k == 1) == (c.kind == sim::species::lakestilts::YOUNG);
-            if let Ok(mut v) = seen.get_mut(*e) {
-                *v = if on {
-                    Visibility::Inherited
-                } else {
-                    Visibility::Hidden
-                };
+        let (at, yaw) = if shown {
+            between(&sim.prev.critters[i], c, alpha)
+        } else {
+            (Vec3::ZERO, 0.0)
+        };
+        let d = eye.distance(at);
+        if shown {
+            slot.lod = grid(slot.lod, d);
+        }
+        let kind = usize::from(c.kind == sim::species::lakestilts::YOUNG);
+        for (k, pair) in slot.bodies.iter_mut().enumerate() {
+            for (g, body) in pair.iter_mut().enumerate() {
+                let on = shown && k == kind && g == slot.lod;
+                show(&mut seen, body.entity, on);
+                if !on {
+                    continue;
+                }
+                // The body's box rides with it; its vertices come from the
+                // joints and ignore this.
+                if let Ok(mut t) = transforms.get_mut(body.entity) {
+                    t.translation = at;
+                }
+                let cast = !beyond(!body.casting, d, SHADOW_AT);
+                if cast != body.casting {
+                    body.casting = cast;
+                    if cast {
+                        commands.entity(body.entity).remove::<NotShadowCaster>();
+                    } else {
+                        commands.entity(body.entity).insert(NotShadowCaster);
+                    }
+                }
             }
         }
         if !shown {
             continue;
         }
-        let (at, yaw) = between(&sim.prev.critters[i], c, alpha);
         let cue = view::waders::cue(c, sp, mood, alpha, i);
         let pose = view::waders::pose(&cue);
         let (species, _) = view::waders::of(cue.young);

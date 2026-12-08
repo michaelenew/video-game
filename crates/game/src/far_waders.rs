@@ -1,0 +1,342 @@
+//! **The Lakestilts a long way off, drawn cheaply**: the Meadow's herds
+//! (`sim::meadow`, decision 0007) -- records outside the snapshot, three of
+//! them on the Underfall -- as one small unskinned shape each.
+//!
+//! `crate::sighted` already asks the Meadow's records where they are this
+//! frame (carried forward, on the ground) and lays them out as sighted
+//! packs, which `crate::critters` drew as ten grey boxes an animal: about
+//! four hundred entities for three herds, seen from the Lip as nothing. A
+//! herd at two hundred to five hundred metres is read by two things, as the
+//! reel's readers found of the near herd: **the line of the neck, a pale post
+//! against the water**, and a darker foot of legs under a pale body. This is
+//! that and no more: a post, an egg, two legs and a warm bill, in about a
+//! hundred triangles, **one mesh and one material for every animal there
+//! is**, so the renderer draws all of them as one instanced batch.
+//!
+//! Nothing here reads the Ledger itself, and nothing in `sim` or `regions`
+//! changed: a record's place is the sighted pack's, which is the record's.
+//! No clock of the renderer's own is read; a body is a function of its
+//! critter's place and the frame the sighting was made at. Nothing is
+//! allocated in a frame: a pool of entities is made once, at start, and a
+//! frame sets transforms and visibility.
+//!
+//! The near herd's own bodies (`crate::waders`) take over where the Meadow
+//! brings an animal into the world, at about 150 m.
+
+use bevy::pbr::NotShadowCaster;
+use bevy::prelude::*;
+use bevy::render::mesh::{Indices, PrimitiveTopology};
+use bevy::render::render_asset::RenderAssetUsages;
+use sim::species::SpeciesId;
+
+/// Entities in the pool: a sighted pack's slots, for as many packs as are
+/// sighted at once.
+const POOL: usize = crate::sighted::PACKS * sim::critter::MAX_CRITTERS;
+
+/// Past this far from the camera nothing is drawn: the fog has it already
+/// (the Underfall's air reaches 2600 m), and a pale post a pixel across is
+/// not worth a batch entry.
+const FAR_LIMIT: f32 = 1500.0;
+
+/// What the shape is built from, in metres, an adult's crown at the box's top
+/// (3.6): how thick a neck is drawn is more than the bird's own -- a pale
+/// post a quarter of a metre through is under a pixel at 400 m, and the whole
+/// sign of a herd from there is that it is a row of them.
+const CROWN: f32 = 3.6;
+
+/// Is this the place the shape is for: the Underfall, with bodies on?
+pub fn draws(arena: sim::arena::ArenaId) -> bool {
+    sim::underfall::is(arena) && !crate::grown::off()
+}
+
+/// One animal's entity, one a sighted pack's slot.
+#[derive(Resource)]
+pub struct FarWaders {
+    all: Vec<Entity>,
+}
+
+/// A ring of a tube: where its middle is and how wide it is.
+struct Ring {
+    at: Vec3,
+    radius: f32,
+}
+
+/// The shape's pieces, accumulated.
+#[derive(Default)]
+struct Build {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    colours: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+impl Build {
+    /// A tube through `rings`, `sides` round, closed at both ends with a
+    /// point, coloured `rgb` (sRGB, as `look` writes it).
+    fn tube(&mut self, rings: &[Ring], sides: usize, rgb: [f32; 3]) {
+        let lin = LinearRgba::from(Color::srgb(rgb[0], rgb[1], rgb[2]));
+        let colour = [lin.red, lin.green, lin.blue, 1.0];
+        let first = self.positions.len() as u32;
+        for (i, ring) in rings.iter().enumerate() {
+            let before = rings[i.saturating_sub(1)].at;
+            let after = rings[(i + 1).min(rings.len() - 1)].at;
+            let axis = (after - before).normalize_or_zero();
+            let side = axis.cross(Vec3::Y).normalize_or_zero();
+            let side = if side == Vec3::ZERO { Vec3::Z } else { side };
+            let up = side.cross(axis).normalize_or_zero();
+            for k in 0..sides {
+                let a = k as f32 / sides as f32 * std::f32::consts::TAU;
+                let out = side * a.cos() + up * a.sin();
+                self.positions
+                    .push((ring.at + out * ring.radius).to_array());
+                self.normals.push(out.to_array());
+                self.colours.push(colour);
+            }
+        }
+        let n = sides as u32;
+        for i in 0..rings.len() as u32 - 1 {
+            for k in 0..n {
+                let (a, b) = (first + i * n + k, first + i * n + (k + 1) % n);
+                let (c, d) = (a + n, b + n);
+                self.indices.extend_from_slice(&[a, c, b, b, c, d]);
+            }
+        }
+        // The two ends, each a point on the axis.
+        for (end, ring_at, flip) in [
+            (&rings[0], 0u32, true),
+            (&rings[rings.len() - 1], rings.len() as u32 - 1, false),
+        ] {
+            let axis = if flip {
+                rings[0].at - rings[1].at
+            } else {
+                rings[rings.len() - 1].at - rings[rings.len() - 2].at
+            }
+            .normalize_or_zero();
+            let tip = self.positions.len() as u32;
+            self.positions.push(end.at.to_array());
+            self.normals.push(axis.to_array());
+            self.colours.push(colour);
+            for k in 0..n {
+                let (a, b) = (first + ring_at * n + k, first + ring_at * n + (k + 1) % n);
+                if flip {
+                    self.indices.extend_from_slice(&[tip, a, b]);
+                } else {
+                    self.indices.extend_from_slice(&[tip, b, a]);
+                }
+            }
+        }
+    }
+}
+
+/// The far shape of a Lakestilt, feet on the floor at the origin, bill toward
+/// `+x` (a critter's yaw zero), its crown [`CROWN`] up.
+fn shape() -> Mesh {
+    use look::waders::part;
+    let rgb = |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), 0.85);
+    let mut b = Build::default();
+    let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    // Legs: two dark posts, a little forward of the middle, thicker than a
+    // leg is for the same reason the neck is.
+    for z in [-0.2, 0.2] {
+        b.tube(
+            &[
+                Ring {
+                    at: v(0.05, 0.0, z),
+                    radius: 0.10,
+                },
+                Ring {
+                    at: v(0.05, 1.5, z),
+                    radius: 0.12,
+                },
+                Ring {
+                    at: v(0.0, 1.7, z),
+                    radius: 0.10,
+                },
+            ],
+            5,
+            rgb(part::SHANK_L),
+        );
+    }
+    // The body: an egg along the bird, deep at the breast.
+    b.tube(
+        &[
+            Ring {
+                at: v(-1.05, 1.95, 0.0),
+                radius: 0.02,
+            },
+            Ring {
+                at: v(-0.75, 1.9, 0.0),
+                radius: 0.36,
+            },
+            Ring {
+                at: v(-0.1, 1.85, 0.0),
+                radius: 0.55,
+            },
+            Ring {
+                at: v(0.55, 1.9, 0.0),
+                radius: 0.50,
+            },
+            Ring {
+                at: v(0.95, 2.0, 0.0),
+                radius: 0.25,
+            },
+        ],
+        7,
+        rgb(part::BODY),
+    );
+    // The neck: a post, leaning forward a little, drawn thicker than a
+    // neck is.
+    b.tube(
+        &[
+            Ring {
+                at: v(0.7, 2.0, 0.0),
+                radius: 0.22,
+            },
+            Ring {
+                at: v(0.95, 2.8, 0.0),
+                radius: 0.17,
+            },
+            Ring {
+                at: v(1.05, 3.45, 0.0),
+                radius: 0.15,
+            },
+        ],
+        6,
+        rgb(part::NECK1),
+    );
+    // The head and the bill: the one warm note, pointed along the line the
+    // animal looks.
+    b.tube(
+        &[
+            Ring {
+                at: v(0.98, 3.42, 0.0),
+                radius: 0.16,
+            },
+            Ring {
+                at: v(1.15, 3.44, 0.0),
+                radius: 0.14,
+            },
+        ],
+        6,
+        rgb(part::HEAD),
+    );
+    b.tube(
+        &[
+            Ring {
+                at: v(1.1, 3.43, 0.0),
+                radius: 0.11,
+            },
+            Ring {
+                at: v(1.75, 3.36, 0.0),
+                radius: 0.03,
+            },
+        ],
+        5,
+        rgb(part::BILL),
+    );
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, b.positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, b.normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, b.colours);
+    mesh.insert_indices(Indices::U32(b.indices));
+    mesh
+}
+
+pub fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    if crate::grown::off() {
+        return;
+    }
+    let mesh = meshes.add(shape());
+    // The same plumage light the near bodies keep (`crate::waders`): the
+    // fall is behind the herd, and the side seen is in shade.
+    let material = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        perceptual_roughness: 0.9,
+        reflectance: 0.1,
+        emissive: LinearRgba::rgb(0.17, 0.18, 0.20),
+        ..default()
+    });
+    let all = (0..POOL)
+        .map(|_| {
+            commands
+                .spawn((
+                    Mesh3d(mesh.clone()),
+                    MeshMaterial3d(material.clone()),
+                    Transform::default(),
+                    Visibility::Hidden,
+                    NotShadowCaster,
+                ))
+                .id()
+        })
+        .collect();
+    commands.insert_resource(FarWaders { all });
+}
+
+/// Stand every sighted Lakestilt of the Meadow where its record has it.
+pub fn place(
+    sim: Res<crate::Sim>,
+    sighted: Res<crate::sighted::Sighted>,
+    far: Option<Res<FarWaders>>,
+    camera: Query<&GlobalTransform, With<crate::MainCamera>>,
+    mut bodies: Query<(&mut Transform, &mut Visibility)>,
+) {
+    let Some(far) = far else { return };
+    let eye = camera
+        .single()
+        .map(|c| c.translation())
+        .unwrap_or(Vec3::ZERO);
+    let on = draws(sim.cur.arena);
+    for (k, entity) in far.all.iter().enumerate() {
+        let (pack, slot) = (
+            k / sim::critter::MAX_CRITTERS,
+            k % sim::critter::MAX_CRITTERS,
+        );
+        let Ok((mut t, mut v)) = bodies.get_mut(*entity) else {
+            continue;
+        };
+        let critter = match &sighted.packs[pack] {
+            Some(p) if on && p.species == SpeciesId::LAKESTILTS => Some(&p[slot]),
+            _ => None,
+        };
+        let Some(c) = critter.filter(|c| c.present()) else {
+            if *v != Visibility::Hidden {
+                *v = Visibility::Hidden;
+            }
+            continue;
+        };
+        let at = Vec3::new(
+            c.pos.x.to_f32_for_render(),
+            c.pos.y.to_f32_for_render(),
+            c.pos.z.to_f32_for_render(),
+        );
+        if at.distance(eye) > FAR_LIMIT {
+            if *v != Visibility::Hidden {
+                *v = Visibility::Hidden;
+            }
+            continue;
+        }
+        let yaw = c.yaw as f32 / 65536.0 * std::f32::consts::TAU;
+        // A young one is half an adult's height; no two adults are the same.
+        let height = if c.kind == sim::species::lakestilts::YOUNG {
+            1.8
+        } else {
+            3.6 - 0.1 * ((slot * 37) % 7) as f32 / 6.0
+        };
+        let s = height / CROWN;
+        *t = Transform {
+            translation: at,
+            rotation: Quat::from_rotation_y(-yaw),
+            scale: Vec3::splat(s),
+        };
+        if *v != Visibility::Inherited {
+            *v = Visibility::Inherited;
+        }
+    }
+}

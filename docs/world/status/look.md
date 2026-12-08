@@ -9,6 +9,13 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
 
   Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Offered (2026-12-08): THE LAKESTILT AT THE COST OF A BOX**, `look/lakestilt-cost` (3c1fa5d, b2ee071, 3b833fb), merged here.
+  - **Cost:** three grids by camera distance (6.6k verts under 14 m, 1.6k to 60 m, 0.7k beyond, 12% hold); no shadow cast past 40 m; our own fixed box for culling, the body moved to the bird each frame. Lavapipe, three alternating runs each, medians, boxes / old bodies / new bodies: herd 30-40 m off 238 / 279 / 241 ms (+1%); herd 18-26 m off 214 / 254 / 220 ms (+3%).
+  - **Bolt:** body level, neck straight out, legs reaching (`bolt_sheet.png`, poses 7-8 and 19-20).
+  - **Far herds:** `far_waders.rs`, one shared ~100-triangle unskinned shape drawn from the sighted Meadow records in place of the grey boxes, Underfall only; no sim change needed (`far_herds.png`).
+  - **Backdrop note:** fog begins at 1040 m and the ink fades with it, so the fall and stems at 300-800 m get full ink and no air; `forms::skyfall` is one flat tone a row. Needs: fog from about 150-200 m on this sky, ink fading before the fog, a light-to-dark gradient down the fall and stems. Not built.
+  - **Review nits left:** the far shape's emissive and 0.85 shade are literals in `game` (belong in `look::waders`); a dead faded record would draw standing (cannot arise from sleeping packs).
+  - **Later:** the body judged from the dense layout (8c14839: the Lip at 45 m, the herd at (0,125), 101 m from the spawn), with stills from the true spawn and from cover at 25-35 m; and `Form::Lid` following the rent's outline once that data lands.
 - **Offered (2026-12-08): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL**, `look/lakestilt` (d3eb495, 8d1315d, 59fc674), merged here.
   - **Body:** a family cut grown at runtime, with no Blender (skinning-families route (i)). Adult 3.6 m, young 1.8 m.
   - **Poses,** read only from the snapshot: head up and down follow the hit box's height; the drink is the neck down with the legs under the body; alert is a rigid post with a warm bill; the walk's stride matches its speed; the bolt is low, neck thrown forward, at 8 m/s; then flinch, the sentinel's sweep, and dead. Slow clocks run on power-of-two periods, so the wrap is seamless.
