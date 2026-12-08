@@ -316,7 +316,8 @@ const LIFT: f32 = 0.14;
 /// **The herd's sign laid on the shore**: every entry of
 /// `sim::underfall::signs::SIGNS` as one flat quad at its place, its corners
 /// each on the land under them (so on a slope it lies down with the ground),
-/// turned `yaw`, `size` centimetres across. A print is a trapezoid, broad at
+/// turned `yaw`, `size` centimetres across. **Dry ground only**: a mark in the
+/// water is not drawn (see the loop). A print is a trapezoid, broad at
 /// the toes, so that it points the way it walked; a feather is a long thin
 /// leaf; a patch is square. One mesh, one entity, drawn when the lid over
 /// the Lip is. Underfall only: the table belongs to its map.
@@ -334,6 +335,19 @@ fn signs(
     let mut kit = Kit::new();
     for sign in SIGNS.iter() {
         let (x, z) = (sign.x as f32 / 100.0, sign.z as f32 / 100.0);
+        // **Not under the water**: a mark in the shallows is on the bed, under
+        // it, and the drawing of the water has no way to show one -- laid on
+        // the surface (it was) it is a dark slab floating on the lake
+        // (`lip/built/cover1_slabs_before.png`: the trodden patch and a print
+        // right of the herd), and laid on the bed it is its own outline,
+        // through the water. The trail stops where the water starts.
+        let here = land.sample(metres(x), metres(z));
+        if here
+            .water
+            .is_some_and(|w| w.to_f32_for_render() > here.height.to_f32_for_render())
+        {
+            continue;
+        }
         let size = sign.size as f32 / 100.0;
         // 0 along +x, a quarter turn to +z.
         let t = sign.yaw as f32 / 65536.0 * std::f32::consts::TAU;
@@ -349,10 +363,7 @@ fn signs(
             let flat = Vec3::new(x, 0.0, z) + (along * f + across * side * wide) * size * 0.5;
             let s = land.sample(metres(flat.x), metres(flat.z));
             let ground = s.height.to_f32_for_render();
-            let surface = s
-                .water
-                .map_or(ground, |w| w.to_f32_for_render().max(ground));
-            Vec3::new(flat.x, surface + LIFT, flat.z) - centre
+            Vec3::new(flat.x, ground + LIFT, flat.z) - centre
         };
         let quad = [
             corner(-long, -1.0, back),

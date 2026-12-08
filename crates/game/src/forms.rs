@@ -29,6 +29,7 @@ use sim::arena::{ArenaId, Material, Solid};
 use crate::shapes::hash01;
 
 mod bluff;
+pub mod ledge;
 mod lid;
 pub mod shore;
 
@@ -2481,7 +2482,9 @@ mod tests {
         let (all, unseen) = sim::underfall::layout::parts(&sim::underfall::layout::land());
         assert_eq!(
             unseen.len(),
-            boxes.len() - 1 + sim::underfall::lip::pieces().len()
+            boxes.len() - 1
+                + sim::underfall::lip::pieces().len()
+                + sim::underfall::ledge::pieces().1.len()
         );
         assert!(unseen.end <= all.len());
     }

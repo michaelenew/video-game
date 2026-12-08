@@ -9,6 +9,7 @@
 use sim::arena::{ArenaId, COUNT, Material, Solid};
 use sim::atlas;
 use sim::underfall::layout::{self, FACE, LANDING_Y, LIP_Y};
+use sim::underfall::ledge;
 use sim::valley;
 use sim::{Class, Fx, Input, V3, World};
 
@@ -142,13 +143,32 @@ fn a_fighter_starts_on_the_lip_and_walks_it() {
 // The play check: every mover walks it
 // ---------------------------------------------------------------------------
 
-/// A ledge's top, as a box to land on.
-fn top(l: &layout::Ledge) -> Solid {
-    layout::boxm(
-        [l.x - l.wide / 2, l.y - 2, l.z - l.deep / 2],
-        [l.x + l.wide / 2, l.y, l.z + l.deep / 2],
-        Material::Sand,
+/// **A stretch of a rock's top, as a box to run on and land on**
+/// (`sim::underfall::ledge::core`): the pilot below is a box-to-box harness,
+/// and the way down is outlines, so each step is made between the stretches
+/// of the two rocks where the way crosses (`x0` to `x1`, metres), the most of
+/// each that is rock the whole way across. The real edge is further out than
+/// the box's, so the harness takes off early and lands short: it asks more
+/// of the way than a person does.
+fn stretch(rock: usize, x0: f64, x1: f64) -> Solid {
+    ledge::core(
+        &ledge::ROCKS[rock],
+        (x0 * 100.0) as i32,
+        (x1 * 100.0) as i32,
     )
+    .unwrap_or_else(|| panic!("{}: no stretch at x {x0}..{x1}", ledge::ROCKS[rock].name))
+}
+
+/// **The way down's steps**, each as the stretches of the two rocks the way
+/// crosses between (the landing's, the three pillars'), by index into
+/// `ledge::ROCKS`: where the gap is four metres.
+fn crossings() -> [(Solid, Solid); 3] {
+    let at = ledge::of_ledge;
+    [
+        (stretch(at(0), 9.5, 10.5), stretch(at(1), 10.0, 12.0)),
+        (stretch(at(1), 12.5, 14.5), stretch(at(2), 15.5, 16.5)),
+        (stretch(at(2), 31.5, 33.0), stretch(at(3), 33.0, 35.0)),
+    ]
 }
 
 /// The Lip's top, as a box to leave from.
@@ -185,19 +205,25 @@ fn down(class: Class) -> Result<World, String> {
         None,
         1,
     );
-    let ledges = layout::ledges();
-    let last = *ledges.last().unwrap();
-    let mut route = vec![lip()];
-    route.extend(ledges.iter().map(top));
-    // East of the last ledge and its apron, onto the plain.
-    route.push(on_the_plain(last.x + last.wide / 2 + 13, last.z));
-    for (k, pair) in route.windows(2).enumerate() {
-        let (a, b) = (pilot::local(&w, pair[0]), pilot::local(&w, pair[1]));
-        let name = match k {
-            0 => "the Lip to the landing".to_string(),
-            k if k == route.len() - 2 => "the last ledge to the plain".to_string(),
-            k => format!("ledge {} to {}", k - 1, k),
-        };
+    let cross = crossings();
+    let last = ledge::of_ledge(3);
+    // The Lip to the landing; the landing, pillar to pillar; the last
+    // pillar to the plain, east of it and its apron.
+    let mut route = vec![(
+        "the Lip to the landing".to_string(),
+        lip(),
+        stretch(ledge::of_ledge(0), -20.0, -12.0),
+    )];
+    for (k, (a, b)) in cross.iter().enumerate() {
+        route.push((format!("ledge {k} to {}", k + 1), *a, *b));
+    }
+    route.push((
+        "the last ledge to the plain".to_string(),
+        stretch(last, 36.5, 38.5),
+        on_the_plain(51, 49),
+    ));
+    for (k, (name, from, to)) in route.iter().enumerate() {
+        let (a, b) = (pilot::local(&w, *from), pilot::local(&w, *to));
         pilot::jump(&mut w, a, b).map_err(|e| format!("step {k} ({name}): {e}"))?;
     }
     // The plain, to the bank behind the cover: 90 m out, 35 m short of the
@@ -388,13 +414,14 @@ fn the_face_is_not_climbed_anywhere_else() {
 /// the chimney, and only the chimney.
 #[test]
 fn the_spur_is_not_climbed() {
-    let ledges = layout::ledges();
-    let aprons = layout::aprons(&ledges);
+    let cross = crossings();
+    // Where each gap's apron is (the middle of the gap, `gap_between`).
+    let gaps = [11.0, 17.0, 33.0];
     let mut climbed = Vec::new();
     for class in sim::class::MOVERS {
-        for i in 1..ledges.len() {
-            let above = top(&ledges[i - 1]);
-            for (what, from) in [("ledge", top(&ledges[i])), ("apron", aprons[i - 1])] {
+        for (k, (above, lower)) in cross.iter().enumerate() {
+            let apron = stretch(ledge::of_apron(k), gaps[k] - 1.0, gaps[k] + 1.0);
+            for (what, from) in [("ledge", *lower), ("apron", apron)] {
                 let mut w = World::arrive(
                     [class, class],
                     valley::Journey::default(),
@@ -402,8 +429,8 @@ fn the_spur_is_not_climbed() {
                     None,
                     1,
                 );
-                if pilot::jump(&mut w, from, above).is_ok() {
-                    climbed.push(format!("{}: {what} {i} up to {}", class.name(), i - 1));
+                if pilot::jump(&mut w, from, *above).is_ok() {
+                    climbed.push(format!("{}: {what} {} up to {k}", class.name(), k + 1));
                 }
             }
         }
@@ -776,4 +803,62 @@ fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
         worst = f64::max(worst, total);
     }
     assert!(worst <= 30.0, "{worst:.1} s from the spawn to the cover");
+}
+
+/// **What is on a point under the lid is the shore, from anywhere.** The
+/// lid's near rim is ragged, from z 60, and the rent's tongue only reaches
+/// z 110 (`rent::OUTLINE`), so some of the dry bank, and the ground west and
+/// east of the herd's room, is under rock 135 m up. Asked the floor under such a
+/// point from far overhead -- `SHOT_AT` without its height, a creature settled
+/// from y 1000 -- the answer is the lid's top, 190 m: that is the lid, and a
+/// capture or a placing must ask from under it (a third number, `SHOT_AT=x,z,100`).
+/// **But asked from under it, the answer is the shore** -- and it was not at
+/// `z` 110..115, west and east of the tongue's tip: the lid's slice over it was a
+/// box 1490 m across, whose *middle* is on the mountainside (190 m up), so the
+/// terrain read it as a mass standing on the mountain and not a roof
+/// (`Terrain::hangs` asks the land under a box's middle), and set a creature
+/// placed there on its top whatever height it was asked from. `layout::lid`
+/// now runs its slices only to `LID_INNER`.
+#[test]
+fn what_is_under_the_lid_is_the_shore_from_under_it() {
+    let w = on_underfall();
+    let ground = w.terrain();
+    let from = |x: i32, z: i32, y: i32| {
+        ground
+            .ground_under(V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z)))
+            .to_f32_for_render()
+    };
+    // The strip that was wrong: the lid's first slice past the tongue's tip,
+    // across the basin's flat floor.
+    for x in (-100..=-12).chain(22..=100) {
+        for z in [111, 112, 114] {
+            let shore = from(x, z, 100);
+            assert!(shore < 12.0, "from under the lid at ({x}, {z}): {shore}");
+            assert_eq!(
+                from(x, z, 1000),
+                layout::SHELF_TOP as f32,
+                "from the sky at ({x}, {z}) is the lid's top"
+            );
+        }
+    }
+    // The cover's spots, the herd's room and the bank: from under the lid,
+    // always the ground; from the sky, the lid's top where it roofs and the
+    // ground where it does not.
+    let (hx, hz) = sim::underfall::HERD_HOME;
+    let spots = sim::underfall::cover::SPOTS
+        .iter()
+        .map(|&(_, x, z)| (x / 100, z / 100));
+    for (x, z) in spots.chain([(hx, hz), (10, 90), (-3, 90)]) {
+        assert!(from(x, z, 100) < 3.0, "from under the lid at ({x}, {z})");
+        let sky = from(x, z, 1000);
+        assert!(
+            sky < 3.0 || sky == layout::SHELF_TOP as f32,
+            "from the sky at ({x}, {z}): {sky}"
+        );
+    }
+    // The herd's own room is the rent's tongue: open sky.
+    assert!(
+        from(hx, hz, 1000) < 3.0,
+        "the herd's room is open to the sky"
+    );
 }

@@ -62,7 +62,7 @@ fn carrier_middle() -> Vec3 {
 
 /// Smooth value noise in two dimensions, 0..1: a hash at each whole step,
 /// blended with a smoothstep.
-fn noise(seed: u32, x: f32, y: f32) -> f32 {
+pub(super) fn noise(seed: u32, x: f32, y: f32) -> f32 {
     let (fx, fy) = (x.floor(), y.floor());
     let (tx, ty) = (x - fx, y - fy);
     let at = |i: f32, j: f32| hash01(seed, (i as i32 + 8192) as u32, (j as i32 + 8192) as u32);
@@ -73,18 +73,18 @@ fn noise(seed: u32, x: f32, y: f32) -> f32 {
 }
 
 /// Three octaves, 0..1.
-fn fbm(seed: u32, x: f32, y: f32) -> f32 {
+pub(super) fn fbm(seed: u32, x: f32, y: f32) -> f32 {
     0.6 * noise(seed, x, y)
         + 0.3 * noise(seed ^ 0x51, x * 2.1 + 5.0, y * 2.1 + 3.0)
         + 0.1 * noise(seed ^ 0xa3, x * 4.3 + 1.0, y * 4.3 + 7.0)
 }
 
-fn smooth(lo: f32, hi: f32, v: f32) -> f32 {
+pub(super) fn smooth(lo: f32, hi: f32, v: f32) -> f32 {
     let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+pub(super) fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
@@ -92,7 +92,7 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
-fn scale(a: [f32; 3], k: f32) -> [f32; 3] {
+pub(super) fn scale(a: [f32; 3], k: f32) -> [f32; 3] {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
@@ -114,16 +114,31 @@ fn lines(from: f32, to: f32, steps: [(f32, f32); 3]) -> Vec<f32> {
 }
 
 /// What a grid is built from.
-struct Sheet {
-    p: Vec<[f32; 3]>,
-    c: Vec<[f32; 4]>,
-    i: Vec<u32>,
+pub(super) struct Sheet {
+    pub(super) p: Vec<[f32; 3]>,
+    pub(super) c: Vec<[f32; 4]>,
+    pub(super) i: Vec<u32>,
 }
 
 impl Sheet {
+    /// **The mesh of what has been laid**, smooth-lit and laid natural, as the
+    /// Lip's is (`forms::ledge` draws the way down the same way).
+    pub(super) fn into_mesh(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.p)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
+        .with_inserted_indices(Indices::U32(self.i));
+        mesh.compute_smooth_normals();
+        crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
+        mesh
+    }
+
     /// One grid face: `a` and `b` are its lines, `at` where a pair of them
     /// is in space and `rgb` what colour it is, `out` the way it faces.
-    fn grid(
+    pub(super) fn grid(
         &mut self,
         a: &[f32],
         b: &[f32],

@@ -96,6 +96,9 @@ const LEVEL_DATA: &[&str] = &[
     // from each named spot).
     "lip.rs",
     "cover.rs",
+    // The Underfall's way down (`ledge.rs`: one outline a rock, the
+    // collision tiled to it, judged by `tests/underfall_rocks.rs`).
+    "ledge.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
