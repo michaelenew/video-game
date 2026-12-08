@@ -31,6 +31,8 @@ struct Tally {
     dealt_left: u32,
     taken: u32,
     taken_left: u32,
+    /// Health it lost to the fighter, over every run.
+    harm: u64,
 }
 
 /// Is the fighter on the creature's left half?
@@ -61,6 +63,7 @@ fn measure(class: Class, governed: bool) -> Tally {
                 if let Some(was) = last {
                     if now.0 < was.0 {
                         t.dealt += 1;
+                        t.harm += (was.0 - now.0) as u64;
                         t.dealt_left += on_left(w, 0) as u32;
                     }
                     if now.1 < was.1 {
@@ -133,4 +136,33 @@ fn the_ungoverned_hunter_for_comparison() {
     let t = measure(Class::Champion, false);
     print("Champion, plain hunter", &t);
     assert_eq!(t.unresolved, 0, "every fight ends");
+}
+
+/// **Every mover against it**, the same hand: the band the classes sit in.
+/// Printed, not asserted (the fight's numbers live in the feel log).
+#[test]
+fn every_mover_against_the_brackenmaw() {
+    println!("class | won | died | unresolved | won fight s | hits | mean a hit | from left");
+    for class in sim::class::MOVERS {
+        let t = measure(class, true);
+        let secs = if t.won_frames.is_empty() {
+            0.0
+        } else {
+            t.won_frames.iter().sum::<u32>() as f64 / t.won_frames.len() as f64 / 60.0
+        };
+        let mean = if t.dealt == 0 {
+            0.0
+        } else {
+            t.harm as f64 / t.dealt as f64
+        };
+        println!(
+            "{class:?} | {:.0}% | {} | {} | {secs:.0} | {} | {mean:.0} | {:.0}%",
+            share(t.won, t.runs),
+            t.died,
+            t.unresolved,
+            t.dealt,
+            share(t.dealt_left, t.dealt)
+        );
+        assert_eq!(t.runs, SEEDS);
+    }
 }
