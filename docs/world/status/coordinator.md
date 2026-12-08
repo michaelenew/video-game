@@ -328,3 +328,21 @@ time.
   spill's water undrawn, Strider clearance under the lid is arithmetic only.
 - Seats (3): Look, creatures, rig (play tool sees the Meadow; then two blind
   playtests from the true spawn). Underfall parked. Engine next in queue.
+
+## 2026-12-08 06:20
+
+- Line fix by the coordinator: `meadow::stamp` wrapped (39793c76), found by
+  the rig — a Meadow record read at frames 0-2 panicked a debug build.
+- Merged: rig 28a0df4c — play/eye read Meadow animals from the renderer's
+  source, goto on the dense fold-back, blind walk 3. Gate: fmt, clippy,
+  play+eye tests. Note: it adds a background `cargo build --release -p play`
+  to the session-start hook and a project `.mcp.json` (play1-3); told the owner.
+- Blind walk 3 (dense, true spawn): both testers reached the herd in ~1800
+  frames (was ~3000); both: no goal, no danger, "the herd only ran"; would go
+  on "only a little"/"somewhat". Three walks, every tester asks for a goal.
+  The creature slice (the take, herd answering, the hunter) is the answer
+  being tested next: re-run the blind walk once it merges.
+- Creature offer fce83e28 sent back once: built on the sparse layout,
+  conflicts in tests/meadow.rs. Hunter wins 83 % for the governed hunter
+  against the page's ~66 % — too easy, to tune after the blind run.
+- Seats (2 working): Look, creatures. Rig parked until creatures merges.
