@@ -13,6 +13,7 @@
 //! bit  17      it was dodging last frame
 //! bit  18      its blow had landed last frame
 //! bit  19      it was being hauled (a blink, a grapple) last frame
+//! bits 20..24  sixteen-frame stretches it has stayed near a young (`defence`)
 //! bits 24..32  looks in a row it was seen only through the blind sector
 //! ```
 //!
@@ -22,9 +23,10 @@
 //! game has no shout or ping, so none counts. Walking, running and a short hop
 //! are not loud.
 
+use super::defence::{self, DWELL};
 use super::mind::{
-    self, Mood, bits, has_bit, set_bit, set_half, set_head, set_mood, set_point, settle_head,
-    tick_head, word,
+    self, Duty, Mood, bits, duty, has_bit, set_bit, set_half, set_head, set_mood, set_point,
+    settle_head, tick_head, word,
 };
 use super::{ADULT, Knob, SPECIES, YOUNG, knob, knob_fx};
 use crate::aim;
@@ -59,11 +61,12 @@ pub fn frame(w: &mut World) {
     seen(w, &mut pack);
     clocks(w, &mut pack);
     heads(w, &mut pack);
+    defence::defend(w, &mut pack);
     w.pack = Some(pack);
 }
 
 /// **Move what the herd keeps of its own** by `d` (`FightDecl::shift`): the
-/// three points in the memo, and the heights the fighters last fell from.
+/// four points in the memo, and the heights the fighters last fell from.
 pub fn shift(w: &mut World, d: V3) {
     let Some(pack) = w.pack.as_mut().filter(|p| p.species == SPECIES.id) else {
         return;
@@ -72,6 +75,7 @@ pub fn shift(w: &mut World, d: V3) {
         (word::ORIGIN_X, word::ORIGIN_Z),
         (word::SHOUT_X, word::SHOUT_Z),
         (word::END_X, word::END_Z),
+        (word::FALL_X, word::FALL_Z),
     ] {
         pack.memo[x] = pack.memo[x].wrapping_add(d.x.raw());
         pack.memo[z] = pack.memo[z].wrapping_add(d.z.raw());
@@ -111,6 +115,10 @@ fn lay(w: &mut World, pack: &mut Pack) {
 /// who did it. The sentinel is apart, so a blow on it is an alarm and not a
 /// bolt; any other wader's is the bolt.
 fn blows(w: &mut World, pack: &mut Pack) {
+    // A death is the one thing a startle must not undo: the herd that is
+    // frightened off its mourning still has a body to come back to.
+    let fell = has_bit(pack, bits::NEWFALL);
+    set_bit(pack, bits::NEWFALL, false);
     for (bit, bolt) in [(bits::SENTINEL, false), (bits::STRUCK, true)] {
         if !has_bit(pack, bit) {
             continue;
@@ -119,6 +127,9 @@ fn blows(w: &mut World, pack: &mut Pack) {
         let at = w.critters[(mind_struck(pack)).min(MAX_CRITTERS - 1)].pos;
         let from = nearest_fighter(w, at).unwrap_or_else(|| mind::startler(pack));
         startle(w, pack, from, bolt);
+    }
+    if fell {
+        set_bit(pack, bits::FALLEN, true);
     }
 }
 
@@ -181,7 +192,7 @@ fn loud(w: &mut World, pack: &mut Pack) {
             next |= STRUCK_BLOW;
             made |= was & STRUCK_BLOW == 0;
         }
-        pack.per[who] = (was & (0xFF << BLIND_AT)) | next | apex as u16 as u32;
+        pack.per[who] = (was & (0xFF << BLIND_AT | DWELL)) | next | apex as u16 as u32;
         if made && adult_within(w, p.pos, knob_fx(Knob::LoudRadius)) {
             startle(w, pack, p.pos, true);
         }
@@ -299,6 +310,10 @@ fn startle(w: &mut World, pack: &mut Pack, from: V3, bolt: bool) {
         Mood::Alert if has_bit(pack, bits::BOLT) || !bolt => return,
         _ => {}
     }
+    // Frightened off its mourning: the body is left, and not come back to.
+    if mind::mood(pack) == Mood::Mourning {
+        set_bit(pack, bits::FALLEN, false);
+    }
     set_point(pack, word::SHOUT_X, word::SHOUT_Z, from);
     set_mood(pack, Mood::Alert);
     set_bit(pack, bits::BOLT, bolt);
@@ -341,8 +356,73 @@ fn clocks(w: &mut World, pack: &mut Pack) {
             }
         }
         Mood::Uneasy if left == 0 => set_mood(pack, Mood::Calm),
-        Mood::Calm | Mood::Uneasy => come_back(w, pack),
+        Mood::Calm if has_bit(pack, bits::FALLEN) => wait_to_mourn(w, pack),
+        Mood::Calm | Mood::Uneasy if !has_bit(pack, bits::FALLEN) => come_back(w, pack),
+        Mood::Mourning => mourn(w, pack, left),
         _ => {}
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mourning
+// ---------------------------------------------------------------------------
+
+/// **Calm again, with a body out there**: when nobody has been within
+/// [`Knob::MournClear`] of it for [`Knob::MournQuiet`], the herd goes back and
+/// stands round it. Where it was drinking is kept as the far water, for it to
+/// leave to after.
+fn wait_to_mourn(w: &World, pack: &mut Pack) {
+    let at = mind::point(pack, word::FALL_X, word::FALL_Z);
+    let watched = w
+        .players
+        .iter()
+        .any(|p| p.health > 0 && p.pos.sub(at).flat_len().raw() <= knob_fx(Knob::MournClear).raw());
+    let quiet = if watched {
+        0
+    } else {
+        mind::half(pack, word::MOURN, 1).saturating_add(1)
+    };
+    set_half(pack, word::MOURN, 1, quiet);
+    if (quiet as i32) < knob(Knob::MournQuiet) {
+        return;
+    }
+    set_point(pack, word::END_X, word::END_Z, pack.home);
+    pack.home = V3::new(at.x, pack.home.y, at.z);
+    set_mood(pack, Mood::Mourning);
+    set_half(pack, word::MOURN, 0, 0);
+    set_half(pack, word::MOURN, 1, 0);
+    let limit = knob(Knob::MournLimit).clamp(1, u16::MAX as i32) as u16;
+    set_half(pack, word::CLOCK, 0, limit);
+}
+
+/// **Standing round the body**: the frames count while at least half of the
+/// herd (the sentinel keeps its watch apart) is within [`Knob::MournNear`] of
+/// it, and when [`Knob::MournStay`] of them have gone the herd leaves for the
+/// far water. It gives up if it cannot get there at all.
+fn mourn(w: &World, pack: &mut Pack, left: u16) {
+    let at = mind::point(pack, word::FALL_X, word::FALL_Z);
+    let near = knob_fx(Knob::MournNear);
+    let (mut there, mut herd) = (0, 0);
+    for c in w
+        .critters
+        .iter()
+        .filter(|c| c.alive() && !c.has(flag::LEADER))
+    {
+        herd += 1;
+        there += (c.pos.sub(at).flat_len().raw() <= near.raw()) as i32;
+    }
+    let mut stood = mind::half(pack, word::MOURN, 0);
+    if herd > 0 && there * 2 >= herd {
+        stood = stood.saturating_add(1);
+    }
+    set_half(pack, word::MOURN, 0, stood);
+    if stood as i32 >= knob(Knob::MournStay) || left == 0 {
+        // Away, to where it was drinking.
+        let far = mind::point(pack, word::END_X, word::END_Z);
+        pack.home = V3::new(far.x, pack.home.y, far.z);
+        set_bit(pack, bits::FALLEN, false);
+        set_mood(pack, Mood::Calm);
+        set_half(pack, word::CLOCK, 1, 0);
     }
 }
 
@@ -522,6 +602,25 @@ fn heads(w: &mut World, pack: &mut Pack) {
         }
         tick_head(&mut c);
         let sentinel = c.has(flag::LEADER) && c.kind == ADULT;
+        // On a job, the head is up and the span is not run.
+        if duty(&c) != Duty::None {
+            if mind::head_is_down(&c) {
+                set_head(&mut c, false);
+            }
+            w.critters[i] = c;
+            continue;
+        }
+        // Mourning, a body at the fallen one has its head low over it, and one
+        // still coming has it up: the one pose the rest of the life has not.
+        if m == Mood::Mourning && !sentinel && c.state == is::PROWL {
+            let at = mind::point(pack, word::FALL_X, word::FALL_Z);
+            let there = c.pos.sub(at).flat_len().raw() <= knob_fx(Knob::MournNear).raw();
+            if there != mind::head_is_down(&c) {
+                set_head(&mut c, there);
+            }
+            w.critters[i] = c;
+            continue;
+        }
         let (up_lo, up_hi, down_lo, down_hi) = if sentinel {
             (
                 knob(Knob::SentinelUpLo),

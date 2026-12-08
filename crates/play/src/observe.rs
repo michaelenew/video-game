@@ -68,6 +68,11 @@ pub struct View {
     pub seen: bool,
 }
 
+/// Whose small bodies the world holds, if it holds any.
+fn w_critters_species(w: &sim::World) -> Option<sim::species::SpeciesId> {
+    w.critters.any().then_some(w.critters.species)
+}
+
 fn lower(s: &str) -> String {
     s.to_lowercase()
 }
@@ -179,8 +184,20 @@ impl Session {
                         sim::species::lakestilts::mood(&p)
                             == sim::species::lakestilts::Mood::Bolting
                     });
+                    // Back at a fallen one, a head down beside the body is
+                    // low over it: the one thing the herd does that is not
+                    // drinking.
+                    let over = w
+                        .pack
+                        .and_then(|p| sim::species::lakestilts::mourning_at(&p))
+                        .is_some_and(|at| {
+                            sim::species::lakestilts::head_is_down(c)
+                                && c.pos.sub(at).flat_len().raw() <= Fx::from_int(9).raw()
+                        });
                     let text = if running {
                         "running"
+                    } else if over {
+                        "head-low-over-the-fallen"
                     } else if sim::species::lakestilts::head_is_down(c) {
                         "head-down"
                     } else {
@@ -373,9 +390,35 @@ impl Session {
                 v.doing
             ));
         }
-        if shown == 0 {
+        // **A body that has fallen stays where it fell**, lying, for long enough
+        // to be told from one that has gone: said for the Lakestilts, which are
+        // what a walker comes to a lake to look at. It is not a thing that can
+        // be pointed at, so it has a line and no label to aim by.
+        let sp = w_critters_species(&self.w);
+        let mut fallen = String::new();
+        for (i, c) in self.w.critters.iter().enumerate() {
+            if sp != Some(sim::species::SpeciesId::LAKESTILTS)
+                || c.state != cs::DEAD
+                || c.timer == 0
+            {
+                continue;
+            }
+            let at = c.body(self.w.critters.sp()).middle();
+            if !self.visible(at) {
+                continue;
+            }
+            let to = at.sub(self.w.players[0].pos);
+            fallen.push_str(&format!(
+                "\nc{i} {} d{:.1} {} LYING DEAD",
+                if c.kind == 0 { "adult" } else { "young" },
+                m(V3::new(to.x, Fx::ZERO, to.z).flat_len()),
+                bearing_text(self.off_look(to)),
+            ));
+        }
+        if shown == 0 && fallen.is_empty() {
             out.push_str("\nview: nothing");
         }
+        out.push_str(&fallen);
         if hidden > 0 && shown > 0 {
             // No count: the agent only knows what it has seen or heard.
         }
