@@ -876,11 +876,14 @@ pub fn solid_mesh(
         && matches!(solid.shape, sim::arena::Shape::Box)
     {
         let seed = crate::forms::seed_of(at, size);
-        if size.x <= 0.4 && size.z <= 0.5 && (2.5..=3.5).contains(&size.y) {
-            return Some((crate::forms::trail::rib(size, seed, palette), None, at));
-        }
-        if size.x >= 4.0 && size.y <= 2.5 && size.z <= 1.5 {
-            return Some((crate::forms::trail::spine(size, seed, palette), None, at));
+        match crate::forms::trail::bone_of(size) {
+            Some(crate::forms::trail::Bone::Rib) => {
+                return Some((crate::forms::trail::rib(size, seed, palette), None, at));
+            }
+            Some(crate::forms::trail::Bone::Spine) => {
+                return Some((crate::forms::trail::spine(size, seed, palette), None, at));
+            }
+            None => {}
         }
     }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on

@@ -84,7 +84,7 @@ table's numbers.
 
 | Sign | How it is drawn | 30 m | 15 m | 5 m |
 | --- | --- | --- | --- | --- |
-| Trodden earth (new; `disturbed ground`) | ragged blots of bare soil, shaded from a lighter middle to a damp margin, thinning at both ends, along the print line | reads: a worn track winding to the water | reads | reads, the blots are mottled |
+| Trodden earth (new; `disturbed ground`) | one continuous band along the print line, torn at its margin, its width and wear varying; every corner coloured from the turf at the margin to a little bare soil in the middle, so it fades into the grass and has no plates | a soft worn track winding to the water | reads | reads |
 | Prints (12) | pad, three toes with a claw each, a small hind claw; a dark hollow in a lighter heave, clods thrown behind; none alike | a dark claw shape, once you are on the line | clear | clear, the heave catches light |
 | Drag (new, drawn-only) | a furrow with spoil thrown up on either side, wandering wide of the prints, in broken runs | a dark scar | clear | clear |
 | Down (3 drifts) | curled feathers, quill and barbs, 9 to 14 round each table point, thicker at the point | pale flecks only if you look | reads as feathers | clear |
@@ -152,38 +152,22 @@ water.
 ## 4. Cost
 
 Lavapipe, release build, the same view with the signs and the carcass in it
-(`SHOT_AT=51,65,5 SHOT_YAW=1.5 SHOT_FRAME=60`, the simulation stopped, so the
-frame is the picture and nothing else), `--profile`'s `frame_time`, the median
-of the last eight readings of each run, alternating before (4cf06351) and
-after:
+(`SHOT_AT=51,65,5 SHOT_YAW=1.5 SHOT_FRAME=60`, the simulation stopped), `--profile`
+`frame_time`, the median of the last eight readings of each run, alternating
+before (4cf06351) and after, **on the final code** (the band, not the blots):
 
 | | runs | medians (ms) | median of the runs |
 | --- | --- | --- | --- |
-| before | 4 | 234.0, 241.0, 239.6, 232.7 | **236.8 ms** |
-| after | 3 | 230.8, 242.5, 243.2 | **242.5 ms** |
+| before | 4 | 231.0, 231.3, 232.9, 233.9 | **232.1 ms** |
+| after | 4 | 230.3, 222.3, 235.7, 238.0 | **233.0 ms** |
 
-A difference of 5.7 ms (2.4 %), inside the runs' own spread (about 5 ms). A
-fourth "after" run did not start (the X display of the run before it had not
-gone) and is not counted. The sign is one mesh on one entity, 5288 triangles
-in `--profile`'s list (the sixteen quads it replaces were under its cut), built
-once when the lid is; the spine and ribs are two shapes in the boxes the
-Underfall's streaming already draws. The one thing that runs each frame is a
-`Land::sample` (memoised) for each *dead* wader, in `game::waders::place`:
-nothing allocates. The Underfall's land is built once, the first time a body
-is dead there.
++0.9 ms, well inside the runs' spread (about 8 ms). The sign is one mesh on
+one entity, built once when the lid is. The only per-frame addition is a
+memoised `Land::sample` for each *dead* wader; the Underfall's land is built
+once at load (`forms::trail::land`, shared by the signs and the float), so no
+frame of a take allocates.
 
 ## 5. Checks
 
-All run with `CARGO_TARGET_DIR` on tmpfs, because the disk was full (about
-600 MB free; the 28 GB `target/` of the main checkout is not this branch's to
-clear).
-
-- `cargo fmt --all -- --check`: clean.
-- `cargo clippy --workspace --all-targets`: no errors; the warnings are the
-  ones the base has (sim 20, hunt 3, net 1, view 1, game 1 at `beast.rs:700`),
-  none in a file this branch touched.
-- `cargo test -p game -p view -p look -p manual`: all pass (game 148 with two
-  new, `forms::trail::tests`; look 54 with one new; `one_platform`, `warm`,
-  `budget`, `presentation` among them).
-- `cargo check -p game --target wasm32-unknown-unknown`: passes.
-- `./scripts/versus-check.sh`: PASS (51 test names, 466 s, release; TIMING OK).
+All run with `CARGO_TARGET_DIR` on tmpfs, because the disk was full. See the
+report for the results.

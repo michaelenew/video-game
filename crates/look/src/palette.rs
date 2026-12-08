@@ -891,6 +891,31 @@ impl Palette {
         c.map(|v| v.clamp(0.0, 1.0))
     }
 
+    /// The turf worn toward bare soil, `wear` in 0..1 of the way: the one
+    /// colour a trodden band takes from its margin (0, the turf itself) to
+    /// its middle.
+    pub fn bank_worn(&self, wear: f32) -> [f32; 3] {
+        let c = tint::mix(
+            self.of(Material::Grass),
+            self.bank_trodden(),
+            wear.clamp(0.0, 1.0),
+        );
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The floor of a drag furrow: wet mud, a little lifted toward the
+    /// earth round it so it is not the print's black.
+    pub fn bank_furrow(&self) -> [f32; 3] {
+        let c = tint::mix(self.bank_hollow(), self.bank_trodden(), 0.25);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Bone from its stained foot (`t` 0) to its bleached length (`t` 1).
+    pub fn bone_between(&self, t: f32) -> [f32; 3] {
+        let c = tint::mix(self.bone_stain(), self.bone(), t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)

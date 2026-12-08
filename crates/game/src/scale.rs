@@ -320,8 +320,7 @@ fn signs(
     centre: Vec3,
     palette: &Palette,
 ) {
-    let land = sim::underfall::layout::land();
-    let mesh = crate::forms::trail::signs(&land, centre, palette);
+    let mesh = crate::forms::trail::signs(crate::forms::trail::land(), centre, palette);
     commands.spawn((
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(white.clone()),

@@ -212,33 +212,60 @@ fn along(t: f32, side: f32) -> (f32, f32) {
     )
 }
 
-/// **The path**: bare soil in ragged blots along the walked line, thinning at
-/// both ends.
+/// **The worn ground**: one continuous ragged band along the walked line,
+/// not a row of marks. Cross-sections every half metre, six lanes across,
+/// every corner coloured from the bank's own turf at the margin to a little
+/// bare soil in the middle, so it has no edge to see: it fades over a span.
+/// Its width and its depth of wear vary along its length, its margin is torn
+/// (corners pushed in and out),
+/// and the ends thin to nothing. The prints and the drag carry the hard
+/// marks; this only says the ground was crossed.
 fn trodden(kit: &mut Kit, bank: &Bank, p: &Palette) {
-    let soil = p.bank_trodden();
     let (_, _, len) = line();
-    let blots = (len * 2.6) as u32;
-    for i in 0..blots {
-        let t = (i as f32 + hash01(11, i, 1)) / blots as f32;
-        // Thin out: the middle is worn through, the ends are a few blots.
-        let worn = (t * (1.0 - t) * 4.0).min(1.0).powf(0.7);
-        if hash01(11, i, 2) > 0.25 + 0.75 * worn {
-            continue;
+    let rows = (len / 0.5) as u32;
+    const LANES: u32 = 7;
+    // The line's own sway, the same as the drag's idea of wandering.
+    let centre = |t: f32| along(t, 0.9 * (t * 9.3 + 1.1).sin() + 0.5 * (t * 23.0).sin());
+    // One corner: where it lies, and how worn it is there (0 turf, 1 worn).
+    let corner = |i: u32, j: u32| -> Option<(Vec3, [f32; 3])> {
+        let t = (i as f32 / rows as f32).clamp(0.0, 1.0);
+        let (cx, cz) = centre(t);
+        let (nx, nz) = {
+            let (ax, az) = centre((t - 0.01).max(0.0));
+            let (bx, bz) = centre((t + 0.01).min(1.0));
+            let (dx, dz) = (bx - ax, bz - az);
+            let l = (dx * dx + dz * dz).sqrt().max(1e-4);
+            (-dz / l, dx / l)
+        };
+        let ends = (t * (1.0 - t) * 4.0).clamp(0.0, 1.0).powf(0.8);
+        // Wide and narrow reaches, and a ragged margin.
+        let width =
+            (0.7 + 1.0 * (0.5 + 0.5 * (t * 6.3 + 0.4).sin()) + 0.45 * (t * 17.0).sin().abs())
+                * (0.25 + 0.75 * ends);
+        let u = (j as f32 / (LANES - 1) as f32) * 2.0 - 1.0;
+        let tear = 1.0 + 0.35 * (hash01(31, i, j) - 0.5) * u.abs() * 2.0;
+        let sideways = u * width * tear + (hash01(31, i, 99) - 0.5) * 0.12;
+        let at = (cx + nx * sideways, cz + nz * sideways);
+        let v = bank.pt(at.0, at.1, LIFT - 0.06)?;
+        // Wear: deepest down the middle, patchy along it, gentle overall.
+        let patchy = 0.55 + 0.45 * (t * 31.0 + hash01(31, i / 3, 7) * 6.0).sin();
+        let wear = (1.0 - u.abs()).powf(1.3) * ends * (0.45 + 0.55 * patchy);
+        let c = p.bank_worn(0.5 * wear);
+        Some((v, c))
+    };
+    for i in 0..rows {
+        for j in 0..LANES - 1 {
+            let q = [
+                corner(i, j),
+                corner(i, j + 1),
+                corner(i + 1, j + 1),
+                corner(i + 1, j),
+            ];
+            let (Some(a), Some(b), Some(c), Some(d)) = (q[0], q[1], q[2], q[3]) else {
+                continue;
+            };
+            kit.smooth_poly(&[a.0, b.0, c.0, d.0], &[Vec3::Y; 4], &[a.1, b.1, c.1, d.1]);
         }
-        let side = 0.9 * (t * 9.3 + 1.1).sin()
-            + 0.5 * (t * 23.0).sin()
-            + (hash01(11, i, 3) - 0.5) * 1.8 * (0.4 + worn);
-        let at = along(t, side);
-        let radius = 0.28 + 0.5 * hash01(11, i, 4) * (0.5 + 0.5 * worn);
-        blot(
-            kit,
-            bank,
-            at,
-            radius,
-            i + 100,
-            LIFT + 0.0005 * i as f32,
-            off(soil, hash01(11, i, 5), 0.12),
-        );
     }
 }
 
@@ -486,7 +513,7 @@ fn patch(kit: &mut Kit, bank: &Bank, p: &Palette, (x, z): (f32, f32), size: f32,
 /// over a root or a stone the furrow is not there, and the runs are of
 /// no two lengths.
 fn drag(kit: &mut Kit, bank: &Bank, p: &Palette) {
-    let furrow = look::tint::mix(p.bank_hollow(), p.bank_trodden(), 0.25);
+    let furrow = p.bank_furrow();
     let spoil = p.bank_heave();
     let (_, _, len) = line();
     let steps = (len / 0.55) as u32;
@@ -604,6 +631,47 @@ fn bones(kit: &mut Kit, bank: &Bank, p: &Palette, (x, z): (f32, f32)) {
     }
 }
 
+/// **What a Sand box of the old kill is drawn as.**
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bone {
+    Spine,
+    Rib,
+}
+
+/// Which bone a box of `layout::carcass` is, by its size in metres; nothing
+/// for a box that is neither. The one place that says so, read by the
+/// arena's drawing and by the test that every box of the carcass is a bone.
+pub fn bone_of(size: Vec3) -> Option<Bone> {
+    if size.x <= 0.4 && size.z <= 0.5 && (2.5..=3.5).contains(&size.y) {
+        Some(Bone::Rib)
+    } else if size.x >= 4.0 && size.y <= 2.5 && size.z <= 1.5 {
+        Some(Bone::Spine)
+    } else {
+        None
+    }
+}
+
+/// The Underfall's land, built once and shared: by the signs when the place
+/// is set up and by a dead wader's float, so no frame of a take builds it.
+pub fn land() -> &'static Land {
+    static LAND: std::sync::OnceLock<Land> = std::sync::OnceLock::new();
+    LAND.get_or_init(sim::underfall::layout::land)
+}
+
+/// The spine of the old kill, from the simulation's boxes: its near `x`, its
+/// near `z` and its far `x`, in metres.
+fn carcass_spine(land: &Land) -> Option<(f32, f32, f32)> {
+    sim::underfall::layout::carcass(land).iter().find_map(|s| {
+        let m = |v: sim::Fx| v.to_f32_for_render();
+        let size = Vec3::new(
+            m(s.max.x) - m(s.min.x),
+            m(s.max.y) - m(s.min.y),
+            m(s.max.z) - m(s.min.z),
+        );
+        (bone_of(size) == Some(Bone::Spine)).then(|| (m(s.min.x), m(s.min.z), m(s.max.x)))
+    })
+}
+
 /// **Everything of the bank's sign as one mesh**, in coordinates about
 /// `centre`.
 pub fn signs(land: &Land, centre: Vec3, p: &Palette) -> Mesh {
@@ -611,22 +679,26 @@ pub fn signs(land: &Land, centre: Vec3, p: &Palette) -> Mesh {
     let mut kit = Kit::new();
     trodden(&mut kit, &bank, p);
     drag(&mut kit, &bank, p);
-    // The carcass's bones, beside the boxes (the spine is
-    // `layout::carcass`' (52, 70)).
-    bones(&mut kit, &bank, p, (50.6, 71.4));
-    // Bare earth round it, where the turf died under what was left.
-    for k in 0..9u32 {
-        let a = TAU * hash01(77, k, 1);
-        let r = 0.5 + 3.4 * hash01(77, k, 2).sqrt();
-        blot(
-            &mut kit,
-            &bank,
-            (55.0 + a.cos() * r * 1.5, 71.3 + a.sin() * r * 0.8),
-            0.7 + 0.9 * hash01(77, k, 3),
-            400 + k,
-            LIFT + 0.0005 * k as f32,
-            off(p.bank_trodden(), hash01(77, k, 4), 0.12),
-        );
+    // The old kill: its bones lie about the spine's far end, and the turf is
+    // dead under the whole of it. Both are read off the simulation's own
+    // boxes (`layout::carcass`), never written down here, so a carcass moved
+    // or reshaped there moves its bones with it.
+    if let Some((x0, z0, x1)) = carcass_spine(land) {
+        bones(&mut kit, &bank, p, (x0 - 1.4, z0 + 1.4));
+        let middle = (x0 + x1) * 0.5;
+        for k in 0..9u32 {
+            let a = TAU * hash01(77, k, 1);
+            let r = 0.5 + 3.4 * hash01(77, k, 2).sqrt();
+            blot(
+                &mut kit,
+                &bank,
+                (middle + a.cos() * r * 1.5, z0 + 1.3 + a.sin() * r * 0.8),
+                0.7 + 0.9 * hash01(77, k, 3),
+                400 + k,
+                LIFT + 0.0005 * k as f32,
+                off(p.bank_trodden(), hash01(77, k, 4), 0.12),
+            );
+        }
     }
     for (i, sign) in SIGNS.iter().enumerate() {
         let at = (sign.x as f32 / 100.0, sign.z as f32 / 100.0);
@@ -653,7 +725,6 @@ pub fn signs(land: &Land, centre: Vec3, p: &Palette) -> Mesh {
 /// at the foot. Built inside the box the simulation holds.
 pub fn rib(size: Vec3, seed: u32, p: &Palette) -> Mesh {
     let bone = p.bone();
-    let stain = p.bone_stain();
     let (w, d, h) = (size.x * 0.5, size.z * 0.5, size.y);
     // A broken one stops short.
     let top = 0.7 + 0.3 * hash01(seed, 1, 51);
@@ -685,7 +756,7 @@ pub fn rib(size: Vec3, seed: u32, p: &Palette) -> Mesh {
     let mut kit = Kit::new();
     for r in 0..rings - 1 {
         let t = (r as f32 + 0.5) / (rings - 1) as f32;
-        let shade = look::tint::mix(stain, bone, (t * 3.2).min(1.0));
+        let shade = p.bone_between(t * 3.2);
         for k in 0..sides {
             let (a0, a1) = (ring(r, k), ring(r, k + 1));
             let (b0, b1) = (ring(r + 1, k), ring(r + 1, k + 1));
@@ -718,7 +789,7 @@ pub fn spine(size: Vec3, seed: u32, p: &Palette) -> Mesh {
         let rise = 0.12 + 0.5 * (PI * (0.12 + 0.76 * t)).sin();
         let r = 0.2 + 0.06 * hash01(seed, i as u32, 61);
         let sway = (hash01(seed, 30 + i as u32, 61) - 0.5) * 0.16;
-        let col = look::tint::mix(stain, bone, 0.5 + 0.45 * hash01(seed, 60 + i as u32, 61));
+        let col = p.bone_between(0.5 + 0.45 * hash01(seed, 60 + i as u32, 61));
         // The drum: a short fat cylinder lying along the spine.
         let c = Vec3::new(x, rise, sway);
         let half = Vec3::new(0.2, 0.0, 0.0);

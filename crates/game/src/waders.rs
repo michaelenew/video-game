@@ -370,9 +370,12 @@ fn between(prev: &sim::critter::Critter, cur: &sim::critter::Critter, alpha: f32
 /// the bed; it is look only, read from the snapshot's position and the
 /// land's own surface, and the simulation's body is where it was.
 ///
-/// `land` is the Underfall's, built the first time a body is dead there.
-fn afloat(land: &mut Option<sim::valley::land::Land>, at: Vec3) -> f32 {
-    let land = land.get_or_insert_with(sim::underfall::layout::land);
+/// The water is read from `valley::land::Land`, not `Terrain`, which has no
+/// water query (a sim note). The land is the one the signs were set up with
+/// (`forms::trail::land`, built when the place loads), so no frame of a take
+/// allocates.
+fn afloat(at: Vec3) -> f32 {
+    let land = crate::forms::trail::land();
     let m = |v: f32| Fx::from_raw((v * 65536.0) as i32);
     let surface = land
         .sample(m(at.x), m(at.z))
@@ -423,7 +426,6 @@ pub fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut seen: Query<&mut Visibility>,
-    mut land: Local<Option<sim::valley::land::Land>>,
 ) {
     let Some(mut waders) = waders else { return };
     let show = |seen: &mut Query<&mut Visibility>, e: Entity, on: bool| {
@@ -461,7 +463,7 @@ pub fn place(
         let (at, yaw) = if shown {
             let (mut at, yaw) = between(&sim.prev.critters[i], c, alpha);
             if c.state == is::DEAD && sim::underfall::is(sim.cur.arena) {
-                at.y = afloat(&mut land, at);
+                at.y = afloat(at);
             }
             (at, yaw)
         } else {
