@@ -484,3 +484,21 @@ time.
 - USAGE: the rig's walk session reported the account's seven-day usage at
   "allowed_warning". Dropping to two seats and no blind walks until the
   owner says otherwise.
+
+## 2026-12-08 22:30
+
+- Merged: engine c0e98ba8 — the first frame is whole (the first view built
+  at world open with no cap; a dark cover, `opening.rs`, holds until the
+  view is built, no pipeline is pending and the still shadow map has drawn;
+  ~9 s on lavapipe, real GPU unmeasured), `SHOT_IDLE` / `SHOT_OPEN` /
+  `SHOT_RENDER` for true evidence pictures, and the resident Brackenmaw's
+  footing shapes remembered per species (the Lip 22.1 -> 14.5 µs, budget's
+  worst frame 140 -> 101 µs, 132 of 132 checksum worlds identical). Full
+  suite green but one: the manual's "every environment variable is
+  documented" — the coordinator added the five entries to the manual.
+- The step-cost "creep" on the Lip was mostly build-layout noise (the same
+  HEAD measures 17 or 22 µs by build); compare only alternating runs of
+  one tree.
+- From here every evidence picture is `SHOT_IDLE` or `SHOT_OPEN`.
+- Seats: Look only (usage warning). Parked: creatures, Underfall, rig,
+  engine.
