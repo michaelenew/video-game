@@ -1,4 +1,4 @@
-# Underfall lead -- status (ACTIVE: the rent torn, offered)
+# Underfall lead -- status (ACTIVE: the first frame and the shore as natural ground)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
@@ -31,6 +31,8 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 **The rent torn, not cut (12-08, offered):** the rent is one 78-point outline, `sim::underfall::rent` (x/z only; heights stay on `SHELF_*`): a tongue toward the Lip, bays, lobes, a stepped fallen-in corner, a notch for each fall; z 110..584 now, so the far edge sits under the top of the dense first frame and the sky shows over it with the rim's growth (`lip/built/rent_after.png`, up through it `rent_after_up.png`). The lid's collision is tiled to it (`layout::lid`, slices of 5 m; `tests/rent.rs`), the lid is drawn as one mesh from the same points (`game::forms::lid`, hung from the lid beyond the rent; the other lid boxes are `Plan::hidden`), the light pool and shaft are the outline slid along the sun (`look::lightwell::margin`): with the lid at 135/190 the lit patch's box is z 280..705 (x about -130..130 slid not at all), in the outline's shape. The lid's near rim is a ragged line from data (`rent::FRONT`). Lid underside is now `LIP_Y`+90 (135 m: 50 m over the Strider's 85 m head, the least allowed) and the start pitch -0.15. Five stems, no two alike, one nearer and bigger.
 
 **The rent torn (12-08, offered, 57a468b):** one outline (`underfall/rent.rs`, 78 points, x/z) that the lid's 308 collision boxes, its drawing (`game::forms::lid`) and the light pool all follow; the falls leave from notches; the near rim ragged (`FRONT`). Lid lowered to `LIP_Y`+90 (underside 135, top 190) so the far edge sits in frame: the Strider's head clears it by exactly 50 m (arithmetic). Start pitch -0.15. Five stems, unequal, one near and big at (-250,640). The meadow's straight shadow edge is gone. True first frame `lip/built/rent_first.png` (herd, lit water, fall, a thin strip of sky with rim growth); up through the rent `rent_after_up.png`. Workspace 2302 pass, 0 fail; versus-check PASS (worker); camcheck on the dense route PASS (cramped 1.2%); step cost on the Lip unchanged (5.9 us without the herd).
+
+**Now (12-08, building, one worker):** the herd off the fighter's silhouette (spawn/yaw moved, HERD_HOME kept for the take); the Lip's edge as natural rock in collision, one outline as data (`underfall/lip.rs`) that `Form::Bluff` reads too (the Look lead's file, kept to the edge); shore cover as natural props (boulders, leaning slabs, reeds, driftwood) from one table, each cover spot seeing the carcass ground and the herd, 26-37 m off, the dry bank's height untouched. Then, if budget: ledges as rock; the Strider walked under the lid.
 
 ## Needs from other seats
 
