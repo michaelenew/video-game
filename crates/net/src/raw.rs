@@ -14,6 +14,7 @@
 //! lands in padding, which nothing reads.
 
 use sim::World;
+use sim::meadow::Meadow;
 use sim::state::Player;
 
 pub const PLAYER: usize = std::mem::size_of::<Player>();
@@ -41,8 +42,12 @@ pub fn player_from(bytes: &[u8]) -> Option<Player> {
     Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const Player) })
 }
 
-/// A whole world as bytes: a newcomer's snapshot.
+/// A whole world as bytes: a newcomer's snapshot. **Not for a world whose
+/// place keeps a Meadow** (`sim::meadow`): its animals are outside these
+/// bytes, and a newcomer given them alone begins with a herd that is not the
+/// one everybody else has. [`carry_bytes`] is every path's way of sending one.
 pub fn world_bytes(w: &World) -> Vec<u8> {
+    debug_assert!(!w.meadow.on, "a Meadow world sent without its Meadow");
     let mut out = vec![0u8; WORLD];
     // SAFETY: as for a player. `World` holds fixed arrays and scalars only
     // (`sim/tests/budget.rs`: a snapshot is a flat copy).
@@ -52,12 +57,70 @@ pub fn world_bytes(w: &World) -> Vec<u8> {
     out
 }
 
+/// A world back from [`world_bytes`]; `None` if it is not that many bytes, or
+/// is a world whose place keeps a Meadow, which [`carry_from`] reads.
 pub fn world_from(bytes: &[u8]) -> Option<World> {
+    read_world(bytes).filter(|w| !w.meadow.on)
+}
+
+fn read_world(bytes: &[u8]) -> Option<World> {
     if bytes.len() != WORLD {
         return None;
     }
     // SAFETY: as for a player.
     Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const World) })
+}
+
+/// **What a newcomer is sent**: a world and, when its place keeps a Meadow,
+/// the Meadow's checkpoint at the world's frame -- the one message a late
+/// join, a restarted lineup and a merge each need beside the world, since the
+/// middle tier is outside the snapshot (`sim::meadow`, decision 0007).
+pub struct Carried {
+    pub world: World,
+    pub meadow: Option<Meadow>,
+}
+
+/// A world and its Meadow as bytes: the world's own, then (only if the world
+/// says it has a Meadow) the Meadow's checkpoint, which carries its own
+/// digest. `None` -- nothing to send -- if the world has a Meadow and none is
+/// given, or the one given is not the Meadow of the world's frame: a
+/// newcomer must never be sent half of what it needs.
+pub fn carry_bytes(w: &World, meadow: Option<&Meadow>) -> Option<Vec<u8>> {
+    let mut out = vec![0u8; WORLD];
+    // SAFETY: as for `world_bytes`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(w as *const World as *const u8, out.as_mut_ptr(), WORLD);
+    }
+    if w.meadow.on {
+        let m = meadow.filter(|m| m.live && m.through == w.frame)?;
+        let mut cp = Vec::new();
+        m.checkpoint(&mut cp);
+        out.extend_from_slice(&cp);
+    }
+    Some(out)
+}
+
+/// The other end of [`carry_bytes`]. `None` for anything else: a Meadow world
+/// with no Meadow, a Meadow with no world that wants one, a checkpoint whose
+/// digest is not what it says, or one of another frame.
+pub fn carry_from(bytes: &[u8]) -> Option<Carried> {
+    if bytes.len() < WORLD {
+        return None;
+    }
+    let world = read_world(&bytes[..WORLD])?;
+    let rest = &bytes[WORLD..];
+    let meadow = if world.meadow.on {
+        let m = Meadow::from_checkpoint(rest)?;
+        if !m.live || m.through != world.frame {
+            return None;
+        }
+        Some(m)
+    } else if rest.is_empty() {
+        None
+    } else {
+        return None;
+    };
+    Some(Carried { world, meadow })
 }
 
 #[cfg(test)]

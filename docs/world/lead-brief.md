@@ -43,3 +43,24 @@ The owner found the day slow and left conservative calls to the coordinator.
   merges (and by the lead before offering, as now).
 - **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
   another still picture.
+
+## Standing rule, 2026-12-08: natural terrain has a natural shape
+
+The owner, on the first frame: *"if it's supposed to be natural that's a big
+square hole I don't know fits. Natural terrain needs to have a natural shape
+to it."* Nothing meant to be natural shows a box's edge, a ruler-straight
+line, a perfect disc or a row of identical props. A natural outline is
+defined once, as data, and both the drawing and the collision follow it.
+Every evidence picture is checked for this before it is offered; a cold
+reader is asked "what made this shape?".
+
+## Standing rule, 2026-12-08: start dense
+
+The owner, on the 330 m from the Lip to the first herd: *"330 m is far too
+many, there's no reason the world should start so sparse. Start dense, give
+space when things are too on top of each other."* Far things stay far as
+sights. Everything that can be reached and done is laid out close together
+first; distance is added only where a tester says two things crowd each
+other. Working targets (the coordinator's, to be adjusted with evidence):
+something to notice or do about every ten seconds of travel; the first
+animals watchable within twenty to thirty seconds of the start.

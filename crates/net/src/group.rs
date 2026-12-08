@@ -1082,7 +1082,11 @@ impl<L: Line> Session<L> {
     /// Hand my group's world over to `base`'s group: in chunks, to every
     /// peer whose heartbeat says it is in that group.
     fn hand_over(&mut self, base: u64) {
-        let bytes = raw::world_bytes(&self.world);
+        // A group's session keeps no Meadow, so a place that has one cannot be
+        // handed over (`sim::group::merge` refuses it before this is asked).
+        let Some(bytes) = raw::carry_bytes(&self.world, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         let to: Vec<u64> = self
             .heard
@@ -1113,7 +1117,9 @@ impl<L: Line> Session<L> {
         let Some((w, to, _)) = self.merged_out.clone() else {
             return;
         };
-        let bytes = raw::world_bytes(&w);
+        let Some(bytes) = raw::carry_bytes(&w, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         for (index, part) in bytes.chunks(CHUNK).enumerate() {
             let p = Packet::Chunk {

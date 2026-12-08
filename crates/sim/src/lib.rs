@@ -39,6 +39,7 @@ pub mod input;
 pub mod keep;
 pub mod lore;
 pub mod math;
+pub mod meadow;
 pub mod monster;
 pub mod moves;
 pub mod noise;
