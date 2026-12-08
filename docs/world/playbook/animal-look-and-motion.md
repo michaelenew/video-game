@@ -21,7 +21,7 @@ Tall wader: legs about 42% of crown height, body an egg riding at 45% of it, nec
 
 ## 3. The poses each mood needs (and nothing else)
 
-Blend between a few absolute neck lines (world pitches of the five links) and read the blend from the snapshot. For a wader: **easy** (long loose S, head level, a slow sway), **taut** (neck a straight post, bill level and pointed), **drink** (neck hooked in front of the chest, body pitched down, knees bent), **flee** (neck thrown level and forward, body low, legs reaching, wings a little off the body).
+Blend between a few absolute neck lines (world pitches of the five links) and read the blend from the snapshot. For a wader: **easy** (long loose S, head level, a slow sway), **taut** (neck a straight post, bill level and pointed), **drink** (neck bent down to the water in front of the chest; the legs stay straight under the body, because a crouch with the body pitched splayed them like a spider), **flee** (neck thrown level and forward, body low, legs reaching, wings a little off the body).
 
 | Sim fact | Shown as |
 | --- | --- |
@@ -42,7 +42,7 @@ Blend between a few absolute neck lines (world pitches of the five links) and re
 
 ## 5. Cost
 
-Per body per frame: one `Pose` (a few hundred bytes of stack), one `Rig::build` (about 1.5 us), sixteen `Transform`s. Nothing allocates (`a_herd_posed_and_placed_never_touches_the_heap`). Draw cost is the issue, not logic: ten waders on screen cost about +27% frame time on lavapipe (see the lakestilt report), mostly skinned vertices through prepass, shadow and main. Next levers: frustum culling (off for skinned bodies today), a lower grid for the young, a far tier of unposed bodies.
+Per body per frame: one `Pose` (a few hundred bytes of stack), one `Rig::build` (about 1.5 us), sixteen `Transform`s. Nothing allocates (`a_herd_posed_and_placed_never_touches_the_heap`). Draw cost is the issue, not logic: ten waders on screen cost about +41% frame time on lavapipe (median of three alternating runs, boxes 181 ms, bodies 254 ms). Each body is about 9k vertices and is skinned in six passes (prepass, main, four shadow cascades), so about 550k skinned vertex invocations a frame; the four shadow cascades alone are +23 ms GPU. Cheaper options, not built: no shadow cast beyond ~40 m, a 70-cell grid (about 2.5k vertices) as an LOD at range, frustum culling (off for skinned bodies today), a far tier of unposed bodies.
 
 ## 6. The loop
 

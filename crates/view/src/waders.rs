@@ -232,7 +232,7 @@ const EASY: Line = [0.195, 0.29, 0.215, -0.02, -0.10];
 const TAUT: Line = [0.225, 0.26, 0.25, 0.0, -0.02];
 /// Head down, drinking: the neck hooked tight in front of the chest, the
 /// bill into the water.
-const DRINK: Line = [0.05, -0.04, -0.12, -0.15, -0.13];
+const DRINK: Line = [0.02, -0.08, -0.17, -0.17, -0.14];
 /// Running: the neck thrown forward and low, level with the back, the head
 /// stretched out in front -- the line of a bird that is not looking, but going.
 const FLEE: Line = [0.065, 0.015, 0.0, -0.02, -0.04];
@@ -347,8 +347,8 @@ pub fn pose(cue: &Cue) -> Pose {
     // Drinking is a crouch, the body pitched down over its legs.
     let drinking = 1.0 - cue.head;
     let mut s = up;
-    s.stand = lerp(up.stand as f32, 84.0, drinking) as i32;
-    s.pitch = lerp(0.0, -0.05, drinking);
+    s.stand = lerp(up.stand as f32, 94.0, drinking) as i32;
+    s.pitch = lerp(0.0, -0.02, drinking);
     s.tail = lerp(0.0, 0.07, drinking);
     // Tension: alert holds the legs straight and the body a little back.
     if alert && cue.head > 0.5 {

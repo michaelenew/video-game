@@ -24,8 +24,9 @@ use sim::species::SpeciesId;
 
 use crate::grown;
 
-/// How many herd slots are drawn: the near herd is ten at most.
-const POOL: usize = 16;
+/// How many herd slots are drawn: every critter slot there is, so no body
+/// of the herd is ever drawn as neither animal nor box.
+const POOL: usize = sim::critter::MAX_CRITTERS;
 
 /// The grid a wader is grown on, across its longest side: its legs are a
 /// few centimetres through, and a herd of ten pays for every vertex ten times.
