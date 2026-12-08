@@ -1183,7 +1183,9 @@ impl Session {
                     .iter()
                     .find(|(e, _, _)| *e == ent)
                     .is_none_or(|(_, f, _)| !far && frame.saturating_sub(*f) > 90);
+                let first = !self.last_seen.iter().any(|(e, _, _)| *e == ent);
                 if fresh && let Some(v) = self.bodies().into_iter().find(|v| v.ent == ent) {
+                    self.newcomers.push((ent, first));
                     evs.push(Ev {
                         kind: Kind::New,
                         at,

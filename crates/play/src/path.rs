@@ -395,7 +395,7 @@ fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
             let p = along(me.pos, ring(k, 24), r);
             let y = ground.ground_under(up(p, 2.0));
             let dy = m(y.sub(me.pos.y));
-            if !(-13.0..=2.3).contains(&dy) {
+            if !(-FALL_LIMIT..=2.3).contains(&dy) {
                 continue;
             }
             let there = V3::new(p.x, y, p.z);
@@ -587,7 +587,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
             }
             if !landed
                 && let Some((lost, t, leg)) = hurt
-                && lost <= 120
+                && lost <= HURT_LIMIT
                 && nme.health - lost >= nme.full_health() / 2
             {
                 expand(
@@ -700,4 +700,63 @@ fn expand(
         left,
         high,
     });
+}
+
+/// The deepest fall `goto` plans: a longer drop is not taken by any intent.
+pub(crate) const FALL_LIMIT: f32 = 13.0;
+/// The most health a planned landing may cost.
+pub(crate) const HURT_LIMIT: i32 = 120;
+
+/// Would holding `input` carry the body off a drop the planner refuses (more
+/// than [`FALL_LIMIT`] m, or more than [`HURT_LIMIT`] health)? Asked of the
+/// terrain first -- the ground a few strides along the way -- and, only when it
+/// drops past what is free, of a rehearsal of the same input.
+pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
+    let me = &w.players[0];
+    if !me.grounded {
+        return false;
+    }
+    let mut dir = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+    let turn = |k: i32| V3::from_turns(Fx::from_raw((input.aim as i32 + k) & 0xFFFF));
+    if input.bits & Input::W != 0 {
+        dir = dir.add(turn(0));
+    }
+    if input.bits & Input::S != 0 {
+        dir = dir.sub(turn(0));
+    }
+    if input.bits & Input::D != 0 {
+        dir = dir.add(turn(0x4000));
+    }
+    if input.bits & Input::A != 0 {
+        dir = dir.add(turn(-0x4000));
+    }
+    if dir.flat_len().raw() == 0 {
+        return false;
+    }
+    let dir = dir.normalized();
+    let ground = w.terrain();
+    let mut deepest = 0.0f32;
+    for i in 1..=8 {
+        let p = along(me.pos, dir, i as f32 * 0.75);
+        let y = ground.ground_under(V3::new(p.x, me.pos.y.add(Fx::from_int(2)), p.z));
+        deepest = deepest.max(m(me.pos.y.sub(y)));
+    }
+    if deepest <= FREE_DROP {
+        return false;
+    }
+    if deepest > FALL_LIMIT {
+        return true;
+    }
+    let mut w = Box::new(w.clone());
+    let mut gov = *gov;
+    let hp = w.players[0].health;
+    for _ in 0..120 {
+        let sent = gov.step(&w.players[0], input);
+        w.advance([sent, Input::default()]);
+        let me = &w.players[0];
+        if hp - me.health > HURT_LIMIT || me.health > hp {
+            return true;
+        }
+    }
+    false
 }
