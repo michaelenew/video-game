@@ -361,10 +361,14 @@ pub fn text(w: &sim::World, me: usize) -> String {
         Kind::Room(_) => format!("The {name} -- quiet now. Walk out the way you came."),
         Kind::Hall => format!("The {name} -- V takes you back to Hearth."),
     };
-    let beaten = sim::species::shown()
-        .filter(|s| w.valley.has_beaten(s.id))
-        .count();
-    out.push_str(&format!("   ({beaten} beaten)"));
+    // The Underfall keeps no count of what has been beaten: it is not the
+    // valley's hunt.
+    if place.arena != ArenaId::UNDERFALL {
+        let beaten = sim::species::shown()
+            .filter(|s| w.valley.has_beaten(s.id))
+            .count();
+        out.push_str(&format!("   ({beaten} beaten)"));
+    }
     let seats = (w.seats as usize).clamp(1, sim::state::MAX_PLAYERS);
     let standing = (0..seats).find_map(|i| {
         let p = &w.players[i];

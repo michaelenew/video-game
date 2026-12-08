@@ -2,6 +2,19 @@
 
 Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
 
+- **Offered (2026-12-08): the true first frame fixed**, `look/first-frame` fb10089, merged here.
+  - **Cause:** the Underfall's low sun (0,14,-12.6), which the Underfall lead's slice added, sits behind the viewer and front-lit every face in the first frame. With the old sun and nothing else changed, the frame went dark and blue again. Fog, haze, shaft, mist and camera were not the cause. On our growth work the lake already drew: `slice_both.png` predates it.
+  - **Fix:** `arenas::key(id)` lights the scene and the sky with the ordinary sun on the Underfall. The lightwell still reads `arenas::sun`, so the rent's patch lands where their slice puts it, and none of their lines is edited.
+  - **The red bar** was the HUD's quarry row drawn for the resident herd. It is now hidden when `resident()`; b6df408 was docs only.
+  - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
+
+  Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Now (a bigger slice, a developer on it): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL.** The coordinator passed f502740: "90 m against a true ~100: the frame's scale is earned; the still loop is closed". The slice:
+  1. A drawn body for the adult and the young, by the families route (skinning-families.md, decision 0106), to the standard of cast-look.md.
+  2. Motion read only from the snapshot's moods and clocks. The head-up must read from 30 m as "it has noticed me", and the bolt as fear.
+  3. A one-page standard in docs/world/playbook/.
+
+  Evidence: a reel from a fighter's camera (calm, noticing, bolting, returning), one fresh reader per clip, frame time with ten on screen, and the view budget and warm tests.
 - **Offered (2026-12-07), the last still-frame step:** `look/r2-stems` 026a8ab, merged here. The coordinator closes the still-frame loop with this one.
   - The stems are drawn by `forms::stem`: beds, fluting, ribs, and a flared head that runs 16 m into the lid. Underfall Rock rounds only.
   - `FAR_FOG_BEGIN` 0.18 -> 0.4. The stems, a kilometre off in shade, had been greyed out, and the far wall is less washed.
