@@ -20,6 +20,11 @@
 //! * **No aiming.** Nothing here points an ability; the crosshair is only the
 //!   direction of travel, level.
 //!
+//! **The way is searched, not guessed**: `plan` is a best-first search over
+//! rehearsed landings (cost = frames + health, heuristic = distance and height
+//! still to come down), so a fold-back or a switchback, which first goes away
+//! from the goal, is found as readily as a straight way down.
+//!
 //! The rehearsals are the play tool's cost, not the simulation's: they clone
 //! a `World` and advance it, and a plan's list of candidates is a `Vec`. The
 //! live frames allocate nothing here. See `docs/world/playbook/tools/play.md`.
@@ -30,16 +35,29 @@ use sim::{Input, V3, World};
 
 use crate::{flat_gap, m};
 
-/// Frames of rehearsal one plan may spend.
-const BUDGET: u32 = 9_000;
+/// Frames of rehearsal one plan may spend, over the whole search.
+const BUDGET: u32 = 90_000;
+/// Nodes (rehearsed landings) one plan may expand.
+const NODES: usize = 60;
+/// Tops tried from one node: the best of each direction first, then the rest.
+const FANOUT: usize = 14;
+/// What a lost point of health is worth in frames of walking.
+const HURT: f32 = 4.0;
+/// What a metre of height still to come down is worth in frames: the way
+/// down is not shorter for being straight, and a fold-back is not further
+/// from it.
+const PER_DROP: f32 = 6.0;
+/// Frames of walking a metre of the straight distance is worth (the
+/// heuristic: a run is about eight metres a second).
+const PER_METRE: f32 = 7.5;
 /// How far a straight run is planned at once, metres.
 const STRAIGHT: f32 = 24.0;
 /// The rings round the fighter the next top is looked for on, metres.
 const RINGS: [f32; 5] = [2.5, 4.0, 5.5, 7.0, 9.0];
 /// A drop that costs nothing (`Oven::FallFree`), metres, with a margin.
 const FREE_DROP: f32 = 8.5;
-/// No progress for this long is "stuck": ten seconds.
-const PATIENCE: u32 = 600;
+/// No progress for this long is "stuck": twenty-five seconds.
+const PATIENCE: u32 = 1500;
 
 /// One stretch of the way: a walk to a point, or a hop to a top.
 #[derive(Clone, Copy, Debug)]
@@ -56,6 +74,8 @@ pub(crate) struct Leg {
     jumped: bool,
     aloft: bool,
     age: u16,
+    /// Frames after which the leg is given up.
+    cap: u16,
 }
 
 impl Leg {
@@ -68,6 +88,7 @@ impl Leg {
             jumped: false,
             aloft: false,
             age: 0,
+            cap: 140,
         }
     }
 
@@ -132,7 +153,7 @@ impl Leg {
     /// `Some(true)` arrived, `Some(false)` it will not be, `None` going on.
     fn status(&self, w: &World) -> Option<bool> {
         let me = &w.players[0];
-        if me.health <= 0 || self.age > 330 {
+        if me.health <= 0 || self.age > self.cap {
             return Some(false);
         }
         if !me.grounded || self.back.is_some() {
@@ -153,23 +174,33 @@ impl Leg {
     }
 }
 
-/// How a rehearsal ended.
+/// How a rehearsal ended, and where it left the body: the world and the hand
+/// as they are the frame it finished, which is where the next leg starts.
 struct Tried {
     ok: bool,
     lost: i32,
+    frames: u32,
+    end: Option<(Box<World>, Governor)>,
 }
 
 /// Play `leg` on a clone of the world, through a clone of the hand.
 fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32) -> Tried {
-    let mut w = w.clone();
+    let mut w = Box::new(w.clone());
     let mut gov = *gov;
     let mut leg = leg;
+    let mut frames = 0;
     let hp = w.players[0].health;
     loop {
         if *budget == 0 {
-            return Tried { ok: false, lost: 0 };
+            return Tried {
+                ok: false,
+                lost: 0,
+                frames,
+                end: None,
+            };
         }
         *budget -= 1;
+        frames += 1;
         let want = leg.step(&w);
         let sent = gov.step(&w.players[0], want);
         let was = w.players[0].pos;
@@ -181,18 +212,27 @@ fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32) -> Tried {
             return Tried {
                 ok: false,
                 lost: 1000,
+                frames,
+                end: None,
             };
         }
         if let Some(ok) = leg.status(&w) {
-            return Tried { ok, lost };
+            return Tried {
+                ok,
+                lost,
+                frames,
+                end: ok.then_some((w, gov)),
+            };
         }
     }
 }
 
 /// A walk's state across frames: the leg in hand and how the goal is going.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Path {
     leg: Option<Leg>,
+    /// The rest of the planned way, in the order it is walked.
+    queue: std::collections::VecDeque<Leg>,
     best: f32,
     mark: u32,
     started: bool,
@@ -249,13 +289,26 @@ impl Path {
                 return Ok(input);
             }
             self.leg = None;
+            if leg.status(w) == Some(false) {
+                // It did not land as rehearsed: the rest of the way is void.
+                self.queue.clear();
+            }
+        }
+        if me.grounded
+            && let Some(mut leg) = self.queue.pop_front()
+        {
+            let input = leg.step(w);
+            self.leg = Some(leg);
+            return Ok(input);
         }
         let aim = Leg::yaw(goal.sub(me.pos));
         if !me.grounded {
             // Between legs in the air (a push, a fall): nothing to plan from.
             return Ok(Input::looking_at(0, aim, 0));
         }
-        let mut leg = plan(w, gov, goal)?;
+        let mut legs = plan(w, gov, goal)?;
+        let mut leg = legs.remove(0);
+        self.queue = legs.into();
         let input = leg.step(w);
         self.leg = Some(leg);
         Ok(input)
@@ -287,43 +340,44 @@ fn toward(a: V3, b: V3) -> V3 {
     )
 }
 
-/// Choose the next leg, by rehearsal.
-fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Leg, Stop> {
+/// Where a search has been: a body's landing, the way to it, and its cost.
+struct Node {
+    world: Box<World>,
+    gov: Governor,
+    parent: usize,
+    leg: Option<Leg>,
+    /// Frames spent and health priced in frames, from the start.
+    g: f32,
+    /// Straight distance to the goal, metres.
+    left: f32,
+    /// Height still to come down to the goal's ground, metres.
+    high: f32,
+}
+
+impl Node {
+    /// Cost so far plus the guess at what is left.
+    fn cost(&self) -> f32 {
+        self.g + self.left * PER_METRE + self.high * PER_DROP
+    }
+}
+
+/// A cell of the map's top surfaces: where a body can have been.
+fn cell(p: V3) -> (i32, i32, i32) {
+    (
+        (m(p.x) / 3.0).floor() as i32,
+        (m(p.z) / 3.0).floor() as i32,
+        (m(p.y) / 2.0).floor() as i32,
+    )
+}
+
+/// The tops a body at `at` might go to next: on rings, each with whether a
+/// void lies between, a direction at a time so the search has somewhere
+/// away from the goal to go as well as toward it.
+fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
     let me = &w.players[0];
-    let o = w.map_origin();
     let ground = w.terrain();
-    let here = flat_gap(me.pos, goal);
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
-    let mut budget = BUDGET;
-
-    // 1. Straight on, as far as the ground stays level.
-    let dir = toward(me.pos, goal);
-    let mut reach = 0.0f32;
-    let mut last = me.pos.y;
-    let limit = STRAIGHT.min(here);
-    while reach < limit {
-        let next = reach + 1.0;
-        let p = along(me.pos, dir, next);
-        let g = ground.ground_under(up(p, 0.6));
-        if m(g.sub(last)).abs() > 0.7 {
-            break;
-        }
-        last = g;
-        reach = next;
-    }
-    let reach = if reach >= limit { limit } else { reach - 1.0 };
-    if reach >= 1.5 {
-        let p = along(me.pos, dir, reach);
-        let to = V3::new(p.x, ground.ground_under(up(p, 0.6)), p.z).add(o);
-        let tried = rehearse(w, gov, Leg::walk(to), &mut budget);
-        if tried.ok && tried.lost == 0 {
-            return Ok(Leg::walk(to));
-        }
-    }
-
-    // 2. The next top: sample the rings for places to stand that are nearer
-    // the goal, and rehearse a walk or a hop to each, best first.
-    let mut spots: Vec<(f32, V3, bool)> = Vec::new();
+    let mut spots: Vec<(f32, usize, V3, bool)> = Vec::new();
     for r in RINGS {
         for k in 0..24 {
             let p = along(me.pos, ring(k, 24), r);
@@ -333,13 +387,9 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Leg, Stop> {
                 continue;
             }
             let there = V3::new(p.x, y, p.z);
-            let left = flat_gap(there, goal);
-            if left > here - 0.8 {
-                continue;
-            }
             if spots
                 .iter()
-                .any(|(_, s, _)| flat_gap(*s, there) < 2.0 && m(s.y.sub(y)).abs() < 0.5)
+                .any(|(_, _, s, _)| flat_gap(*s, there) < 2.0 && m(s.y.sub(y)).abs() < 0.5)
             {
                 continue;
             }
@@ -355,58 +405,282 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Leg, Stop> {
                 }
             }
             let drop = (-dy - FREE_DROP).max(0.0);
-            let score = left + drop * 1.5 + dy.max(0.0);
-            spots.push((score, there, gap));
+            let score = flat_gap(there, goal) + drop * 1.5 + dy.max(0.0);
+            spots.push((score, (k * 16 / 24) as usize % 16, there, gap));
         }
     }
     spots.sort_by(|a, b| a.0.total_cmp(&b.0));
-    spots.truncate(40);
-
-    let mut hurt: Option<(i32, Leg)> = None;
-    for (_, there, gap) in &spots {
-        let to = there.add(o);
-        let mut legs: Vec<Leg> = Vec::new();
-        if *gap {
-            let back = |far: f32| {
-                let b = along(me.pos, toward(*there, me.pos), far);
-                let level = ground.ground_under(up(b, 0.1)).sub(me.pos.y).abs();
-                (level.raw() < Fx::ratio(1, 2).raw()).then(|| V3::new(b.x, me.pos.y, b.z).add(o))
-            };
-            legs.push(Leg::hop(to, false, None));
-            legs.push(Leg::hop(to, true, None));
-            if let Some(b) = back(3.0) {
-                legs.push(Leg::hop(to, false, Some(b)));
-                legs.push(Leg::hop(to, true, Some(b)));
-            }
-            if let Some(b) = back(6.0) {
-                legs.push(Leg::hop(to, false, Some(b)));
-            }
-        } else {
-            legs.push(Leg::walk(to));
+    let mut taken = [false; 16];
+    let mut out: Vec<(V3, bool)> = Vec::new();
+    for (_, sector, there, gap) in &spots {
+        if !taken[*sector] {
+            taken[*sector] = true;
+            out.push((*there, *gap));
         }
-        for leg in legs {
-            let tried = rehearse(w, gov, leg, &mut budget);
-            if tried.ok && tried.lost == 0 {
-                return Ok(leg);
-            }
-            if tried.ok && hurt.is_none_or(|(l, _)| tried.lost < l) {
-                hurt = Some((tried.lost, leg));
-            }
-        }
-        if budget == 0 {
+    }
+    for (_, _, there, gap) in &spots {
+        if out.len() >= FANOUT {
             break;
         }
+        if !out.iter().any(|(t, _)| t.x == there.x && t.z == there.z) {
+            out.push((*there, *gap));
+        }
     }
-    // A step that costs a little, if nothing is free and health can spare it.
-    if let Some((lost, leg)) = hurt
-        && lost <= 120
-        && me.health - lost >= me.full_health() / 2
-    {
-        return Ok(leg);
+    out.truncate(FANOUT);
+    out
+}
+
+/// The legs that might reach `there` from `me`, cheapest first.
+fn legs_to(w: &World, there: V3, gap: bool) -> Vec<Leg> {
+    let me = &w.players[0];
+    let o = w.map_origin();
+    let ground = w.terrain();
+    let to = there.add(o);
+    if !gap {
+        return vec![Leg::walk(to)];
     }
-    Err(Stop::Stuck(format!(
-        "no way on from here: {} tops nearer the goal within 9 m, none a walk or a jump reaches whole{}",
-        spots.len(),
-        if budget == 0 { " (out of search)" } else { "" }
-    )))
+    let back = |far: f32| {
+        let b = along(me.pos, toward(there, me.pos), far);
+        let p = V3::new(b.x, me.pos.y.add(Fx::ratio(1, 10)), b.z);
+        let level = ground.ground_under(p).sub(me.pos.y).abs();
+        (level.raw() < Fx::ratio(1, 2).raw()).then(|| V3::new(b.x, me.pos.y, b.z).add(o))
+    };
+    let mut legs = vec![Leg::hop(to, false, None), Leg::hop(to, true, None)];
+    if let Some(b) = back(3.0) {
+        legs.push(Leg::hop(to, false, Some(b)));
+        legs.push(Leg::hop(to, true, Some(b)));
+    }
+    if let Some(b) = back(6.0) {
+        legs.push(Leg::hop(to, false, Some(b)));
+    }
+    legs
+}
+
+/// The straight run toward the goal, as far as the ground stays level.
+fn straight(w: &World, goal: V3) -> Option<V3> {
+    let me = &w.players[0];
+    let ground = w.terrain();
+    let here = flat_gap(me.pos, goal);
+    let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
+    let dir = toward(me.pos, goal);
+    let mut reach = 0.0f32;
+    let mut last = me.pos.y;
+    let limit = STRAIGHT.min(here);
+    while reach < limit {
+        let next = reach + 1.0;
+        let p = along(me.pos, dir, next);
+        let g = ground.ground_under(up(p, 0.6));
+        if m(g.sub(last)).abs() > 0.7 {
+            break;
+        }
+        last = g;
+        reach = next;
+    }
+    let reach = if reach >= limit { limit } else { reach - 1.0 };
+    (reach >= 1.5).then(|| {
+        let p = along(me.pos, dir, reach);
+        V3::new(p.x, ground.ground_under(up(p, 0.6)), p.z).add(w.map_origin())
+    })
+}
+
+/// Choose the way on: a best-first search over rehearsed landings.
+///
+/// Each node is a body standing where a rehearsed leg left it (the world and
+/// the hand as they were that frame). A node is expanded by trying the straight
+/// run toward the goal and the tops round it in every direction -- not only
+/// the nearer ones, which is what a fold-back needs -- and keeping those whose
+/// rehearsal lands whole. Cost is frames walked plus health lost; the
+/// heuristic is the straight distance at a run. Caps: `NODES` expansions and
+/// `BUDGET` rehearsal frames per plan, `FANOUT` tops per node, a 2.5 m by
+/// 1.5 m cell closed once reached. The whole chain of legs is returned, to be
+/// walked as rehearsed and replanned when a leg fails.
+fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
+    let me = &w.players[0];
+    let start = flat_gap(me.pos, goal);
+    let mut budget = BUDGET;
+    let low = m(w
+        .terrain()
+        .ground_under(V3::new(goal.x, me.pos.y.add(Fx::from_int(3)), goal.z)));
+    let mut nodes: Vec<Node> = vec![Node {
+        world: Box::new(w.clone()),
+        gov: *gov,
+        parent: 0,
+        leg: None,
+        g: 0.0,
+        left: start,
+        high: (m(me.pos.y) - low).max(0.0),
+    }];
+    let mut open: Vec<usize> = vec![0];
+    let mut closed: std::collections::HashMap<(i32, i32, i32), f32> = Default::default();
+    closed.insert(cell(me.pos), 0.0);
+    let mut expanded = 0;
+    let mut goal_node = None;
+    'search: while expanded < NODES && budget > 0 {
+        // Lowest estimated total cost first.
+        let Some(at) = (0..open.len()).min_by(|&a, &b| {
+            let f = |i: usize| nodes[open[i]].cost();
+            f(a).total_cmp(&f(b))
+        }) else {
+            break;
+        };
+        let id = open.swap_remove(at);
+        expanded += 1;
+        let (nw, ngov, ng) = {
+            let n = &nodes[id];
+            (n.world.clone(), n.gov, n.g)
+        };
+        let nme = &nw.players[0];
+        let mut tries: Vec<Leg> = Vec::new();
+        if let Some(to) = straight(&nw, goal) {
+            tries.push(Leg {
+                cap: 330,
+                ..Leg::walk(to)
+            });
+        }
+        for (there, gap) in candidates(&nw, goal) {
+            if closed.contains_key(&cell(there)) {
+                continue;
+            }
+            // One landing a top: the cheapest variant that comes down whole.
+            let mut hurt: Option<(i32, Tried, Leg)> = None;
+            let mut landed = false;
+            for leg in legs_to(&nw, there, gap) {
+                let t = rehearse(&nw, &ngov, leg, &mut budget);
+                if t.ok && t.lost == 0 {
+                    expand(
+                        &mut nodes,
+                        &mut open,
+                        &mut closed,
+                        id,
+                        ng,
+                        leg,
+                        t,
+                        goal,
+                        low,
+                    );
+                    landed = true;
+                    break;
+                }
+                if t.ok && hurt.as_ref().is_none_or(|(l, _, _)| t.lost < *l) {
+                    hurt = Some((t.lost, t, leg));
+                }
+                if budget == 0 {
+                    break;
+                }
+            }
+            if !landed
+                && let Some((lost, t, leg)) = hurt
+                && lost <= 120
+                && nme.health - lost >= nme.full_health() / 2
+            {
+                expand(
+                    &mut nodes,
+                    &mut open,
+                    &mut closed,
+                    id,
+                    ng,
+                    leg,
+                    t,
+                    goal,
+                    low,
+                );
+            }
+            if budget == 0 {
+                break;
+            }
+        }
+        for leg in tries {
+            let t = rehearse(&nw, &ngov, leg, &mut budget);
+            if t.ok && t.lost == 0 {
+                expand(
+                    &mut nodes,
+                    &mut open,
+                    &mut closed,
+                    id,
+                    ng,
+                    leg,
+                    t,
+                    goal,
+                    low,
+                );
+            }
+        }
+        if let Some(n) = (1..nodes.len()).find(|&i| nodes[i].left <= ARRIVE_AT) {
+            goal_node = Some(n);
+            break 'search;
+        }
+    }
+    // The goal; failing that the most promising landing still open (lowest
+    // cost-so-far plus distance left), which the next plan carries on from;
+    // and if nothing is open, the landing nearest the goal if that is nearer
+    // than the start.
+    let best = goal_node
+        .or_else(|| {
+            open.iter().copied().min_by(|&a, &b| {
+                let f = |i: usize| nodes[i].cost();
+                f(a).total_cmp(&f(b))
+            })
+        })
+        .or_else(|| {
+            (1..nodes.len())
+                .min_by(|&a, &b| nodes[a].left.total_cmp(&nodes[b].left))
+                .filter(|&i| nodes[i].left < start - 1.0)
+        });
+    let Some(mut i) = best else {
+        return Err(Stop::Stuck(format!(
+            "no way on from here: {} landings tried from {} places, no open landing left{}",
+            nodes.len() - 1,
+            expanded,
+            if budget == 0 || expanded >= NODES {
+                " (out of search)"
+            } else {
+                ""
+            }
+        )));
+    };
+    let mut legs = Vec::new();
+    while i != 0 {
+        legs.push(nodes[i].leg.expect("a landing has its leg"));
+        i = nodes[i].parent;
+    }
+    legs.reverse();
+    Ok(legs)
+}
+
+/// How near the goal a landing is the goal's, metres.
+const ARRIVE_AT: f32 = 2.0;
+
+/// Take a rehearsed landing into the search, if it is the cheapest to its cell.
+#[allow(clippy::too_many_arguments)]
+fn expand(
+    nodes: &mut Vec<Node>,
+    open: &mut Vec<usize>,
+    closed: &mut std::collections::HashMap<(i32, i32, i32), f32>,
+    parent: usize,
+    g: f32,
+    leg: Leg,
+    t: Tried,
+    goal: V3,
+    low: f32,
+) {
+    let Some((world, gov)) = t.end else { return };
+    let g = g + t.frames as f32 + t.lost as f32 * HURT;
+    let pos = world.players[0].pos;
+    let key = cell(pos);
+    if closed.get(&key).is_some_and(|&c| c <= g) {
+        return;
+    }
+    closed.insert(key, g);
+    open.push(nodes.len());
+    let left = flat_gap(pos, goal);
+    let high = (m(pos.y) - low).max(0.0);
+    nodes.push(Node {
+        world,
+        gov,
+        parent,
+        leg: Some(leg),
+        g,
+        left,
+        high,
+    });
 }

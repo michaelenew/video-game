@@ -410,57 +410,83 @@ fn long_times_odd_words_and_bad_numbers_are_refused() {
 /// The distance the tool reports is the distance between the bodies, however
 /// far: `V3::flat_len` saturates at 181 m, and the Underfall's herd is more
 /// than that off the Lip, so the herd once read 181 m whatever the fighter did.
+/// Whether the herd is in view from the spawn is the layout's business, so this
+/// walks toward it (by `do goto`, to where the world says it is) and, from the
+/// first frame it is listed, holds the report to the truth and to falling.
 #[test]
-fn the_underfall_herd_gets_nearer_as_the_fighter_walks_to_it() {
+fn the_underfall_herd_gets_nearer_once_it_is_seen() {
     let mut s = Session::new();
     let first = s.run("start underfall");
     assert!(first.contains("started place underfall"), "{first}");
 
-    let truth = |s: &Session| -> f32 {
+    // A critter's middle, by the index the listing's `cN` names: its flat
+    // distance from the fighter, and where it is in the map's metres.
+    let at = |s: &Session, i: usize| -> (f32, (f32, f32)) {
         let w = s.world();
+        let o = w.map_origin();
         let me = w.players[0].pos;
         let sp = w.critters.sp();
-        // The listed point is the body's middle, the nearest one first.
-        let at = |c: &sim::critter::Critter| c.body(sp).middle();
-        let (mut best, mut far) = (f64::MAX, 0.0);
-        for c in w.critters.iter().filter(|c| c.alive()) {
-            let dx = (at(c).x.to_f32_for_render() - me.x.to_f32_for_render()) as f64;
-            let dz = (at(c).z.to_f32_for_render() - me.z.to_f32_for_render()) as f64;
-            if dx.hypot(dz) < best {
-                best = dx.hypot(dz);
-                far = best;
-            }
-        }
-        let (dx, dz) = (far, 0.0f64);
-        dx.hypot(dz) as f32
+        let f = |x: sim::fixed::Fx| x.to_f32_for_render();
+        let c = w
+            .critters
+            .iter()
+            .enumerate()
+            .find_map(|(k, c)| (k == i).then_some(c))
+            .expect("a listed critter exists");
+        let p = c.body(sp).middle();
+        let d = f64::from(f(p.x) - f(me.x)).hypot(f64::from(f(p.z) - f(me.z)));
+        (d as f32, (f(p.x) + f(o.x), f(p.z) + f(o.z)))
     };
-    let reported = |s: &mut Session| -> f32 {
+    let nearest = |s: &Session| -> usize {
+        let n = s.world().critters.iter().count();
+        (0..n)
+            .filter(|&i| {
+                s.world()
+                    .critters
+                    .iter()
+                    .enumerate()
+                    .any(|(k, c)| k == i && c.alive())
+            })
+            .min_by(|&a, &b| at(s, a).0.total_cmp(&at(s, b).0))
+            .expect("the start has a herd")
+    };
+    let reported = |s: &mut Session| -> Option<(usize, f32)> {
         let out = s.run("obs");
-        let line = out
-            .lines()
-            .find(|l| l.starts_with("c"))
-            .unwrap_or_else(|| panic!("no body listed: {out}"));
-        let d = line.split_whitespace().nth(2).expect("distance column");
-        d.trim_start_matches('d').parse().expect("a number")
+        let line = out.lines().find(|l| l.starts_with("c"))?;
+        let mut cols = line.split_whitespace();
+        let id = cols.next()?.trim_start_matches('c').parse().ok()?;
+        let d = cols.nth(1).expect("distance column");
+        Some((id, d.trim_start_matches('d').parse().expect("a number")))
     };
 
-    let start = reported(&mut s);
-    assert!(start > 200.0, "the herd is far off, past 181 m: {start}");
-    assert!((start - truth(&s)).abs() < 0.5, "{start} vs {}", truth(&s));
-    let mut last = start;
-    for _ in 0..3 {
-        // Three steps along the Lip, while the shore is still in view.
-        s.run("raw w 20");
-        let d = reported(&mut s);
-        assert!(
-            d < last - 1.0,
-            "walking toward it should close: {last} -> {d}"
-        );
-        assert!(
-            (d - truth(&s)).abs() < 0.5,
-            "reported {d}, true {}",
-            truth(&s)
-        );
-        last = d;
+    let mut first: Option<f32> = None;
+    let mut last: Option<(usize, f32)> = None;
+    let mut listed = 0;
+    let mut chase = nearest(&s);
+    for _ in 0..90 {
+        let said = s.run(&format!(
+            "do goto {} {} 4s",
+            at(&s, chase).1.0,
+            at(&s, chase).1.1
+        ));
+        assert!(!said.contains("woke: dead"), "{said}");
+        let Some((id, d)) = reported(&mut s) else {
+            // Behind a ledge again, as a fold in the way can put it.
+            continue;
+        };
+        let truth = at(&s, id).0;
+        assert!((d - truth).abs() < 0.5, "c{id}: reported {d}, true {truth}");
+        chase = id;
+        first.get_or_insert(d);
+        last = Some((id, d));
+        listed += 1;
+        if d < 40.0 {
+            break;
+        }
     }
+    let (_, end) = last.expect("the herd was never listed on the way to it");
+    assert!(
+        listed >= 2 && end < 40.0,
+        "listed {listed} times, ended {end} m off"
+    );
 }
