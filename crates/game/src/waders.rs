@@ -384,9 +384,12 @@ fn afloat(land: &mut Option<sim::valley::land::Land>, at: Vec3) -> f32 {
     }
 }
 
-/// How far under the surface a dead body's feet hang: the lowest the
-/// lying pose reaches, so its back is a hand above the water.
-const AFLOAT: f32 = 0.4;
+/// How far under the surface a dead body's feet hang. The lying pose is a
+/// third of a metre deep from its feet up (`view::waders`, "dead"), so with
+/// its feet a tenth under, its back is a quarter of a metre over the water: a
+/// body that shows. At four tenths it was still under the face of the lake,
+/// and what showed was its outline.
+const AFLOAT: f32 = 0.1;
 
 /// Past `at`, with the gap that keeps a body standing on the line from
 /// flickering: on past it, and off only inside `at` by [`HOLD`] of it.
