@@ -218,6 +218,19 @@ pub struct Maps {
     /// climbs while nothing moves is something asking for a redraw every
     /// frame.
     pub finished: u32,
+    /// Whether this build draws a map at all (`bakes_shadows`).
+    baked: bool,
+}
+
+impl Maps {
+    /// Whether the map being read is up to date: drawn, nothing being
+    /// redrawn and nothing waiting to be. True where no map is drawn. The
+    /// opening's cover waits on it (`crate::opening`): the map is sixteen
+    /// frames of tiles, and a picture before it is finished is one with
+    /// the shadows missing.
+    pub fn is_current(&self) -> bool {
+        !self.baked || (self.read.is_some() && self.drawing.is_none() && !self.stale)
+    }
 }
 
 pub struct StillPlugin;
@@ -241,7 +254,10 @@ impl Plugin for StillPlugin {
             images.insert(map(which).id(), map_image(drawn));
         }
         app.add_plugins(MaterialPlugin::<SkinMaterial>::default())
-            .init_resource::<Maps>();
+            .insert_resource(Maps {
+                baked: drawn,
+                ..default()
+            });
         if !drawn {
             return;
         }
@@ -444,6 +460,7 @@ fn draw(
             stamp: maps.stamp,
             target: maps.target,
             finished: maps.finished,
+            baked: maps.baked,
             ..default()
         };
         cam.is_active = false;
