@@ -165,7 +165,8 @@ fn main() {
                             answer,
                             stage,
                             t,
-                            closing: false,
+                            done: t * 36.0,
+                            ..Defence::NONE
                         },
                         ..base(young)
                     },
@@ -180,7 +181,7 @@ fn main() {
             Cue {
                 speed: 6.0,
                 defence: Defence {
-                    closing: true,
+                    lead: 1.0,
                     ..Defence::NONE
                 },
                 ..base(young)
