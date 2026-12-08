@@ -2,6 +2,18 @@
 
 Newest first. Who, where (tape and frame if there is one), the wish, and the lead's answer: now, later, or no and why.
 
+## 2026-12-08 -- Underfall blind walk 6 (playtests/2026-12-08_underfall_blind_6.md)
+- (lead, from the logs) the take's shore is out of sight and earshot from the arrival route at 9-12 s -- Underfall lead.
+- Champion, Dual mage, Blood mage: "quiet the new wakes" / "chase the brackenmaw without being woken by every herd member" -- rig: NOW, first (every intent, not just goto); fourth walk asking.
+- Champion, Dual mage, Blood mage: "approach say why it stopped" / "know whether the monster is actually reachable" -- rig: now.
+- Champion: "which ledge to drop from" -- rig: now (approach/auto path like goto).
+- Champion: "herd distances stayed sensible, instead of jumping to 680 m" -- rig: now, find it (third walk).
+- Blood mage: "fire Black spike from range and kite" -- rig: now (do attack uses the class's reach).
+- Blood mage: "keep my look level on the monster while fighting" -- rig: now (third walk).
+- Blood mage: "a way to auto-dodge on windup" -- no: a reflex that dodges for you plays the game for you; a windup already wakes you with its frames.
+- Blood mage: "eye screenshots showed the monster clearly" -- rig: later (the eye marks small far bodies; a near one should be drawn larger).
+- Champion, Dual mage: "a short line on what the scenario is" -- no (plan §2d).
+
 ## 2026-12-08 -- Underfall blind walk 5: the kill in front of them (playtests/2026-12-08_underfall_blind_5.md)
 - (lead, from the logs) nobody saw the kill: it fell inside long intents that printed nothing and nothing wakes a player for creature-on-creature events -- rig: NOW, first (wake on a rush/kill/bolt in view; an intent's reply carries the events seen on the way).
 - Reaver: "know whether a target died or left" / "m0 died" -- rig: now (third walk asking).
