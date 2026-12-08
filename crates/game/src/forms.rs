@@ -30,6 +30,7 @@ use crate::shapes::hash01;
 
 mod bluff;
 mod lid;
+pub mod shore;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.
@@ -2399,6 +2400,31 @@ mod tests {
                         );
                         continue;
                     }
+                    if form == Form::Bluff {
+                        // **The Lip is drawn from its carrier**, the back of
+                        // it (`sim::underfall::lip::BACK_Z`); the mesh
+                        // stands in the Lip's whole block, 260 m by 55 m by
+                        // 95 m, in the carrier's coordinates.
+                        use sim::underfall::{
+                            layout::{FACE, LIP_Y},
+                            lip,
+                        };
+                        let c = Vec3::new(
+                            0.0,
+                            (LIP_Y as f32 - 10.0) * 0.5,
+                            (-70.0 + lip::BACK_Z as f32) * 0.5,
+                        );
+                        let (lo, hi) = (
+                            Vec3::new(-130.0, -10.0, -70.0) - c,
+                            Vec3::new(130.0, LIP_Y as f32, FACE as f32) - c,
+                        );
+                        let e = Vec3::splat(1e-3);
+                        assert!(
+                            v.cmpge(lo - e).all() && v.cmple(hi + e).all(),
+                            "Bluff: a vertex at {v} is outside the Lip's block {lo}..{hi}"
+                        );
+                        continue;
+                    }
                     assert!(
                         v.x.abs() <= half.x && v.y.abs() <= half.y && v.z.abs() <= half.z,
                         "{form:?} at {size} (near: {near}): a vertex at {v} is outside its box"
@@ -2450,9 +2476,13 @@ mod tests {
             carriers[0].max.z.to_f32_for_render(),
             sim::underfall::layout::SHELF_END_Z as f32
         );
-        // And the plan leaves out every other one.
+        // And the plan leaves out every other one, and the pieces of the
+        // Lip's block and edge that go before them.
         let (all, unseen) = sim::underfall::layout::parts(&sim::underfall::layout::land());
-        assert_eq!(unseen.len(), boxes.len() - 1);
+        assert_eq!(
+            unseen.len(),
+            boxes.len() - 1 + sim::underfall::lip::pieces().len()
+        );
         assert!(unseen.end <= all.len());
     }
 

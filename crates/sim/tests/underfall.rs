@@ -106,14 +106,17 @@ fn a_fighter_starts_on_the_lip_and_walks_it() {
         "on the Lip, {LIP_Y} m up: {y}"
     );
     assert!(
-        z > 20.0 && z < FACE as f32 && x.abs() < 5.0,
-        "at the rail: {x}, {z}"
+        z > 20.0 && z < FACE as f32 && (x + 21.0).abs() < 5.0,
+        "at the rail, on the spur: {x}, {z}"
     );
     assert_eq!(w.place_of(0).map(|(id, _)| id), Some(ArenaId::UNDERFALL));
 
-    // Along the rail to the far side and back: level the whole way, and the
-    // walls at the sides and the back hold.
-    walk(&mut w, (11000, 2000), false, 1800);
+    // Back from the broken edge, then along the Lip to the far side and
+    // back: level the whole way, and the walls at the sides and the back
+    // hold. (Along the rim itself is the bays, which are `tests/lip.rs`.)
+    walk(&mut w, (-2100, 500), false, 600);
+    walk(&mut w, (8500, 500), false, 1800);
+    walk(&mut w, (11000, 2200), false, 600);
     assert!(w.players[0].pos.x.to_f32_for_render() > 105.0);
     walk(&mut w, (11000, -6000), false, 1200);
     for _ in 0..90 {
@@ -644,7 +647,8 @@ fn the_first_sign_stands_at_the_foot() {
 /// **A place to stand and watch the herd from cover**: dry points 25-40 m from
 /// the herd's home, on foot, with a solid between them and the herd at chest
 /// height (`aim::line_clear` false), and none of the cover standing in the
-/// herd's own room (48 x 40 m round home).
+/// herd's own room (48 x 40 m round home). The named spots, and what is seen
+/// from each, are `tests/shore.rs`.
 #[test]
 fn there_is_cover_to_watch_the_herd_from_at_25_to_40_m() {
     let w = on_underfall();
@@ -736,7 +740,7 @@ fn the_herd_is_watchable_from_cover_within_thirty_seconds() {
         let v = sim::envelope::run_speed(class).to_f32_for_render() as f64;
         let hop = |a: (f64, f64), b: (f64, f64)| ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
         // Off the rail, across the landing's east end, then every ledge.
-        let mut route = vec![(-3.0, 23.8), (9.0, 38.0)];
+        let mut route = vec![(-21.0, 23.8), (9.0, 38.0)];
         route.extend(ledges[1..].iter().map(|l| (l.x as f64, l.z as f64)));
         let mut metres = 0.0;
         for pair in route.windows(2) {

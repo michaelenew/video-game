@@ -118,7 +118,7 @@ const PILLARS: [(i32, i32, i32); 3] =
 pub fn ledges() -> Vec<Ledge> {
     let mut out = Vec::new();
     // The landing: 56 m across, hard under the face, 9 m below the Lip, with
-    // the chimney at its west end.
+    // the chimney at its east end.
     out.push(Ledge {
         x: -16,
         y: LANDING_Y,
@@ -183,9 +183,14 @@ pub fn aprons(l: &[Ledge]) -> Vec<Solid> {
         .collect()
 }
 
-/// The x of the chimney's two ends: the wall stands over the landing's west
-/// end, 4 m off the face.
-pub const CHIMNEY: (i32, i32) = (-44, -32);
+/// The x of the chimney's two ends: the wall stands over the landing's east
+/// end, 4 m off the face. **It was at the west end (`x` -44..-32), and the
+/// spawn was moved off the herd's line to `x` -21** (2026-12-08, the first
+/// frame): twelve metres to one side of the fighter, a three-metre dark wall
+/// 18 m tall filled the right fifth of the picture. At the east end it is
+/// out of the frame, and the Lip's edge is straight over it
+/// (`super::lip`).
+pub const CHIMNEY: (i32, i32) = (0, 12);
 /// How far the chimney's wall stands off the Lip's face.
 pub const CHIMNEY_GAP: i32 = 4;
 
@@ -326,6 +331,9 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     out.extend(aprons(&l));
     out.extend(walls(&l));
     let first = out.len();
+    // The Lip's block and the tiles of its broken edge, then the lid: all
+    // of it drawn as meshes from the boxes after it, not as boxes.
+    out.extend(super::lip::pieces());
     out.extend(lid());
     let unseen = first..out.len() - 1;
     // The stems it stands on: no two alike in girth, in how far they flare
@@ -439,47 +447,13 @@ pub fn lid() -> Vec<Solid> {
 }
 
 /// **Where to stand and watch the herd from cover** (`docs/world/lip/
-/// lake-edge-needs.md` 4): two outcrops of bare rock and a stand of reeds on
-/// the dry bank, 29-37 m from the herd's home ([`super::HERD_HOME`]) and a
-/// dozen metres behind its nearest shallows (the herd wades `x` +-24,
-/// `z` 105-145, so none of it stands in its room). Each is taller than a
-/// fighter's chest (2.2 m rock, 2.6 m reed), so a fighter behind one is out
-/// of the herd's sight and sees it over nothing; the reeds are separate stalks
-/// with gaps a body walks through, so it is cover and not a wall (L13: a
-/// wall with room round both ends is a step dressed as a barrier -- here
-/// nothing pretends to bar a way). **Irregular on purpose**: each outcrop is
-/// two or three overlapping boxes of different heights, and the stalks stand
-/// where they fell, no two the same.
+/// lake-edge-needs.md` 4): the bank's boulders, leaning slabs, reed beds and
+/// driftwood, 26-37 m from the herd's home ([`super::HERD_HOME`]) and out of
+/// its room. All of it is [`super::cover::PROPS`], one table that the
+/// collision here and the drawing (`game::arenas`) both read; the places to
+/// stand are [`super::cover::SPOTS`].
 pub fn shore(land: &Land) -> Vec<Solid> {
-    let mut out = Vec::new();
-    let on = |x0: i32, x1: i32, z0: i32, z1: i32, tall: i32, material: Material| {
-        let h = ground(land, (x0 + x1) / 2, (z0 + z1) / 2);
-        boxm([x0, h - 2, z0], [x1, h + tall, z1], material)
-    };
-    // West outcrop, a slab and a heap against it; the east one, longer, with
-    // a boulder fallen off its end.
-    for (x0, x1, z0, z1, tall) in [
-        (-11, -3, 91, 96, 2),
-        (-8, -2, 94, 99, 3),
-        (-13, -9, 95, 98, 1),
-        (10, 19, 89, 93, 2),
-        (14, 20, 92, 96, 3),
-        (21, 23, 94, 97, 2),
-    ] {
-        out.push(on(x0, x1, z0, z1, tall, Material::Rock));
-    }
-    // The reeds, west: stalks 1-2 m wide, a body's width or more between.
-    for (x, z, w, d) in [
-        (-31, 93, 1, 2),
-        (-28, 91, 2, 1),
-        (-25, 95, 1, 1),
-        (-22, 92, 1, 2),
-        (-20, 97, 2, 1),
-        (-17, 94, 1, 1),
-    ] {
-        out.push(on(x, x + w, z, z + d, 3, Material::Grass));
-    }
-    out
+    super::cover::solids(land)
 }
 
 /// **The first thing the world gives away** (Q4): a wader's old kill at the
