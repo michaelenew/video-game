@@ -153,5 +153,40 @@ fn main() {
     println!(
         "allocations over {n} frames: World::advance_with {step_allocs}, Governor::step {gov_allocs}, Hunter {hunter_allocs}"
     );
+
+    // 5. `do goto` down the Underfall to the herd's shore (planning included):
+    // frames a second, the search's own allocations, and whether the world's
+    // step allocates inside it (it must not: counted around `advance_with`
+    // in section 4's identical loop, and here as the whole-run total).
+    let mut s = play::Session::new();
+    s.run("start underfall champion");
+    s.run("obs");
+    let (a0, t) = (ALLOCS.load(Ordering::Relaxed), Instant::now());
+    let mut frames = 0;
+    for _ in 0..30 {
+        let before = s.world().frame;
+        let r = s.run("do goto 0 330 120s");
+        frames += s.world().frame - before;
+        if r.contains("woke: arrived") || r.contains("woke: stuck") {
+            break;
+        }
+    }
+    let allocs = ALLOCS.load(Ordering::Relaxed) - a0;
+    println!(
+        "do goto, Underfall start to the shore: {frames} frames in {:.0} ms = {:.0} frames/s ({:.3} ms a frame, planning and rehearsals included); {allocs} allocations over the run ({:.1} a frame; the session's event strings and the search's candidate lists)",
+        t.elapsed().as_secs_f64() * 1000.0,
+        frames as f64 / t.elapsed().as_secs_f64(),
+        ms(t, frames),
+        allocs as f64 / frames as f64
+    );
+    // The same walk with no planning: raw `w` for as many frames, for the ratio.
+    let mut s = play::Session::new();
+    s.run("start underfall champion");
+    let t = Instant::now();
+    s.run("raw w 600");
+    println!(
+        "raw w, same session layer, no planning: {:.0} frames/s",
+        600.0 / t.elapsed().as_secs_f64()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

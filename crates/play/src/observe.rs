@@ -460,7 +460,12 @@ impl Session {
         format!("\nsnd: {}", parts.join(" | "))
     }
 
-    /// Solid ground round the fighter, relative to the look.
+    /// Solid ground round the fighter, relative to the look: what is solid
+    /// (`f9`: nine metres to a wall), and where the ground ahead changes, in
+    /// words a player reads off the screen: `ledge 9m` (a drop with nothing
+    /// to stand on beyond it at this height), `gap 4m` (a drop with the same
+    /// level on its far side, so a bridge is a bridge and a gap a gap),
+    /// `climb 2m` (the ground steps up), each with how far off it begins.
     fn ground_text(&self) -> String {
         let w = &self.w;
         let me = &w.players[0];
@@ -480,26 +485,57 @@ impl Session {
             if room.raw() < reach.raw() {
                 walls.push(format!("{name}{:.0}", m(room)));
             }
-            if k % 2 == 0 {
-                let probe = me.pos.add(dir.scale(Fx::ratio(5, 2)));
-                let probe = V3::new(probe.x, me.pos.y, probe.z);
-                let y = ground.ground_under(probe);
-                let dy = m(y.sub(me.pos.y));
-                if dy < -1.0 {
-                    edges.push(format!("drop-{name}{:.0}", -dy));
-                } else if dy > 0.6 {
-                    edges.push(format!("up-{name}{:.1}", dy));
-                }
+            if let Some(change) = self.ground_ahead(&ground, dir) {
+                edges.push(format!("{name} {change}"));
             }
         }
-        let mut out = String::new();
+        let mut parts = Vec::new();
         if !walls.is_empty() {
-            out.push_str(&format!("\nwall: {}", walls.join(" ")));
+            parts.push(walls.join(" "));
         }
         if !edges.is_empty() {
-            out.push_str(&format!(" {}", edges.join(" ")));
+            parts.push(edges.join(", "));
         }
-        out
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!("\nwall: {}", parts.join(" | "))
+    }
+
+    /// The first change of the ground along `dir` within sixteen metres, as
+    /// words, or nothing if it stays level (a slope is not a change).
+    fn ground_ahead(&self, ground: &sim::arena::Terrain, dir: V3) -> Option<String> {
+        let me = &self.w.players[0];
+        let y0 = me.pos.y;
+        let probe = |d: f32| {
+            let p = me.pos.add(dir.scale(Fx::ratio((d * 100.0) as i32, 100)));
+            m(ground
+                .ground_under(V3::new(p.x, y0.add(Fx::ratio(1, 10)), p.z))
+                .sub(y0))
+        };
+        let mut last = 0.0f32;
+        let mut d = 0.5f32;
+        while d <= 16.0 {
+            let h = probe(d);
+            if h - last > 0.7 && h > 0.7 {
+                return Some(format!("climb {:.0}m in {:.0}m", h.max(1.0).round(), d));
+            }
+            if h < -1.0 && last - h > 0.7 {
+                // A drop. Is there the same level again within sixteen metres
+                // of the edge? Then it is a gap, and its width is the void.
+                let mut e = d + 0.5;
+                while e <= d + 14.0 && e <= 30.0 {
+                    if probe(e) >= -1.5 {
+                        return Some(format!("gap {:.0}m in {:.0}m", e - d, d));
+                    }
+                    e += 0.5;
+                }
+                return Some(format!("ledge {:.0}m in {:.0}m", -probe(d + 0.5), d));
+            }
+            last = h;
+            d += 0.5;
+        }
+        None
     }
 
     fn hall_text(&self) -> String {
@@ -578,6 +614,61 @@ impl Session {
     // Events
     // ------------------------------------------------------------------
 
+    /// **What a blow taken sounded like**, as a player would know it: how
+    /// much, from where (a bearing off the look, `underfoot` for the ground
+    /// coming up), and the sound of it -- never a name or an id, because the
+    /// screen may not show the thing. A fall is `underfoot`: the landing's own
+    /// footfall is what the speakers play.
+    fn hit_text(
+        &self,
+        was: &sim::state::Player,
+        now: &sim::state::Player,
+        cues: &sound::cue::Cues,
+    ) -> String {
+        let lost = was.health - now.health;
+        let (mx, mz) = (m(now.pos.x), m(now.pos.z));
+        let at = |c: &sound::cue::Cue| (c.at[0] - mx).hypot(c.at[2] - mz);
+        let bearing = |c: &sound::cue::Cue| {
+            let ang = ((c.at[2] - mz).atan2(c.at[0] - mx) / std::f32::consts::TAU * 360.0)
+                - (self.aim as f32 * 360.0 / 65536.0);
+            bearing_text((ang + 540.0).rem_euclid(360.0) - 180.0)
+        };
+        let short = |c: &sound::cue::Cue| {
+            c.patch
+                .name()
+                .split(' ')
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let landed = !was.grounded && now.grounded;
+        // The thing's own sound, away from the fighter, if there is one.
+        let away = cues
+            .iter()
+            .filter(|c| at(c) > 1.5 && at(c) < 40.0)
+            .min_by(|a, b| at(a).total_cmp(&at(b)));
+        // The sound at the fighter: a blow's strike, or a landing's step.
+        let here = cues.iter().filter(|c| at(c) <= 1.5).find(|c| {
+            let n = c.patch.name();
+            n.starts_with("strike") || n.starts_with("step")
+        });
+        let hp = now.health;
+        if landed && away.is_none() {
+            let what = here.map_or("a landing".to_string(), short);
+            return format!("-{lost} from underfoot, a hard landing ({what}) hp{hp}");
+        }
+        match (away, here) {
+            (Some(c), h) => format!(
+                "-{lost} from {} {}{} hp{hp}",
+                bearing(c),
+                short(c),
+                h.map_or(String::new(), |h| format!(", struck {}", short(h))),
+            ),
+            (None, Some(h)) => format!("-{lost} from nowhere you can place, {} hp{hp}", short(h)),
+            (None, None) => format!("-{lost} from nowhere you can place, silently hp{hp}"),
+        }
+    }
+
     /// What happened between `before` and the world as it stands.
     pub(crate) fn detect(&mut self, before: &World, cues: &sound::cue::Cues) -> Vec<Ev> {
         let mut evs = Vec::new();
@@ -588,7 +679,17 @@ impl Session {
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: format!("-{} hp{}", was.health - now.health, now.health),
+                text: self.hit_text(&was, &now, cues),
+            });
+        }
+        // **A fall the game undid**: dead on the ground, stood back up where
+        // the fighter came in, in the same frame -- health back and a long
+        // way off. Said as it is, since the screen only jumps.
+        if now.health > was.health && flat_gap(now.pos, was.pos) > 8.0 {
+            evs.push(Ev {
+                kind: Kind::Fell,
+                at,
+                text: format!("-- put back at {:.1},{:.1}", m(now.pos.x), m(now.pos.z)),
             });
         }
         if now.health <= 0 && was.health > 0 {

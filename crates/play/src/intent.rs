@@ -11,6 +11,7 @@ use sim::fixed::Fx;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
+use crate::path::{Path, Stop};
 use crate::{Session, err, m};
 
 /// Who an intent is about.
@@ -23,7 +24,12 @@ pub(crate) enum Tgt {
 pub(crate) enum What {
     /// The creature's scripted hunter, plan and all (`Session::hunter`).
     Auto,
-    Approach(Tgt, Box<Hands>),
+    /// Walk to the target; from far, along a path down and across the
+    /// level's ledges and gaps (`crate::path`).
+    Approach(Tgt, Box<Hands>, Path),
+    /// Go to a place on the floor (`goto <x> <z>`), by the same path. The
+    /// goal is in the map's coordinates.
+    Goto(V3, Path),
     Attack(Tgt, Box<Hands>),
     Circle(bool, Tgt),
     Retreat(Tgt),
@@ -46,6 +52,7 @@ impl Intent {
         name: &str,
         target: Option<&str>,
         extra: Option<&str>,
+        goal: Option<(f32, f32)>,
     ) -> Result<Intent, String> {
         let tgt = match target {
             None | Some("near") => Tgt::Near,
@@ -80,7 +87,19 @@ impl Intent {
                 }
                 What::Auto
             }
-            "approach" | "go" => needs(What::Approach(tgt, hands()))?,
+            "approach" | "go" => needs(What::Approach(tgt, hands(), Path::default()))?,
+            "goto" => {
+                let Some((x, z)) = goal else {
+                    return Err(err(
+                        "usage",
+                        "goto wants a place",
+                        "do goto <x> <z> [60s]: the numbers `obs` prints after @",
+                    ));
+                };
+                let o = s.w.map_origin();
+                let at = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+                What::Goto(V3::new(at(x), Fx::ZERO, at(z)).add(o), Path::default())
+            }
             "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands()))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
             "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
@@ -146,10 +165,12 @@ impl Session {
         let me = self.w.players[0];
         let idle = Input::looking_at(0, self.want.0, self.want.1);
         // Going nowhere for a second and a half while trying to.
-        let moving_intent = matches!(
-            intent.what,
-            What::Approach(..) | What::Retreat(..) | What::Rooms(..)
-        );
+        let moving_intent = match &intent.what {
+            // On a path it is the path that knows whether it is getting on.
+            What::Approach(_, _, path) => !path.active(),
+            What::Retreat(..) | What::Rooms(..) => true,
+            _ => false,
+        };
         if self.w.frame.saturating_sub(intent.mark.0) >= 90 {
             let moved = crate::flat_gap(me.pos, intent.mark.1);
             if moving_intent && moved < 0.5 {
@@ -168,18 +189,48 @@ impl Session {
                 };
                 (hunter.act(&self.w), None)
             }
-            What::Approach(t, hands) => {
+            What::Approach(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
                     return (idle, Some("no target".into()));
                 };
-                if v.gap <= m(hands.reach(&me)) * 0.8 {
+                let reach = m(hands.reach(&me));
+                if v.gap <= reach * 0.8 {
                     return (
                         facing(self, &v, 0),
                         Some(format!("in reach of {}", v.ent.label())),
                     );
                 }
-                (facing(self, &v, Input::W), None)
+                // From far, the way there is a path; near, a walk at it.
+                if v.gap > 25.0 || (path.active() && v.gap > 20.0) {
+                    let arrive = reach * 0.8;
+                    return match path.frame(&self.w, &self.gov[0], v.point, arrive) {
+                        Ok(input) => (input, None),
+                        Err(Stop::Arrived(_)) => (
+                            facing(self, &v, 0),
+                            Some(format!("in reach of {}", v.ent.label())),
+                        ),
+                        Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                    };
+                }
+                *path = Path::default();
+                (level_or_onto(self, &v, Input::W, reach), None)
             }
+            What::Goto(goal, path) => match path.frame(&self.w, &self.gov[0], *goal, ARRIVE) {
+                Ok(input) => (input, None),
+                Err(Stop::Arrived(d)) => {
+                    let at = *goal;
+                    let o = self.w.map_origin();
+                    (
+                        idle,
+                        Some(format!(
+                            "arrived at {:.1},{:.1} ({d:.1} m off)",
+                            m(at.x.sub(o.x)),
+                            m(at.z.sub(o.z))
+                        )),
+                    )
+                }
+                Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+            },
             What::Attack(t, hands) => {
                 let Some(v) = self.target(*t) else {
                     return (idle, Some("target gone".into()));
@@ -252,8 +303,18 @@ impl Session {
     }
 }
 
-/// How far along the floor `a` is from `b`, metres.
-#[allow(dead_code)]
-fn gap(a: V3, b: V3) -> f32 {
-    crate::flat_gap(a, b)
+/// How near a `goto` counts as there, metres.
+const ARRIVE: f32 = 2.5;
+
+/// Walking at something: the crosshair on it if it is in reach, otherwise
+/// along the way there with the look level (a target far below is not looked
+/// down at: the tester's -31 degrees).
+fn level_or_onto(s: &Session, v: &View, bits: u16, reach: f32) -> Input {
+    if v.gap <= reach * 1.5 {
+        let (a, p) = s.look_onto(v.point);
+        return Input::looking_at(bits, a, p);
+    }
+    let to = v.point.sub(s.w.players[0].pos);
+    let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    Input::looking_at(bits, yaw, 0)
 }

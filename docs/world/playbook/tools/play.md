@@ -48,12 +48,20 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   after the last one (or where you wrote `obs`). `obs` alone prints only the observation.
 * After anything that ran time, the last line is `woke: <reason> <key=value ...>`.
   Reasons: `time` (the time you asked for ran out), `cap` (an intent's cap), `done`
-  (an intent finished: `why=`), `hit` `windup` `new` `kill` `task` `dead` `won` (events),
-  `stuck`. `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+  (an intent finished: `why=`), `arrived` and `stuck` (a `goto`/far `approach` got there, or
+  could not: `why=` says how far and why), `hit` `windup` `new` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
 * **You are told only what the screen shows or the speakers play.** A windup or a kill that
   happens off the screen is not named: at most `ev +N heard <sound> d<m> <bearing>`, from the
   sound table (`wake -windup` silences both). `wall:` lists only what is ahead (`f`, `fr`, `fl`,
-  the screen's width), never the sides or behind.
+  the screen's width), never the sides or behind: what is solid (`f9`, nine metres to a wall) and
+  where the ground ahead changes, `|`-separated: `f ledge 9m in 3m` (a drop with nothing at this
+  level beyond it), `fl gap 4m in 5m` (a drop with the same level again across it: a gap, where a
+  bridge would show no change at all), `fr climb 2m in 6m` (it steps up).
+* **A blow taken says what a player would know**: `ev hit -25 from L40 swing 10f hp975` (a bearing
+  off the look and the sound; no id or name, the thing may be off the screen) and a fall is
+  `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
+  (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
+  at -3.0,22.0` and wakes (`woke: fell`).
 * **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
   their `near` resolve only against bodies on screen now or remembered (last seen place, up
   to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last
@@ -87,6 +95,41 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | `save <path>` / `score` | write the tape; the hunter's judge's report |
 | `help` | the full text |
 
+## `goto`: taking the way a player would
+
+`do goto <x> <z>` (and `do approach <id>` while the target is over 25 m off) plays the level the
+way a skilled player does, in `crates/play/src/path.rs`: straight on while the ground stays level;
+at an edge, the next top that is nearer the goal (looked for on rings round the body with
+`Terrain::ground_under`, nothing walks the box tables), reached by **a walk off the edge** (nine
+metres or less costs nothing) **or a run and a jump** (with a run-up backed off first, or braking
+once over the top). Every leg is **rehearsed first on a clone of the world with a clone of the
+hand**, and taken only if the clone stands on the top with no health lost (if nothing is free,
+the cheapest step that leaves half the health: the 12 m drop on the Underfall's spur costs 50 to
+75 for most). That is the recipe of `sim/tests/pilot` (what the level checks walk their routes
+with: `hunt` has no movement search of its own), played live from where the body stands.
+Every frame goes through the hand. The look is level along the direction of travel; a target is
+looked at only when in reach (and after any intent the pitch is left level unless a body is on
+the screen within 15 m). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
+top nearer the goal that a walk or jump reaches: `why=` says which), `hit`, `fell`, `new`.
+
+Proof: `crates/play/tests/goto.rs` sends every mover (`sim::class::MOVERS`) from the Underfall's
+start to `0 330` within two minutes of game time, and each ends within 21 m of the herd's home
+(about 3000 frames, 50 s), with a tape the hand audit passes. Not done: a wall to kick up, a
+catch to climb above a jump's height, a ledge only a wall slide makes free (the 12 m drop's slide
+is not used, so that step hurts), a way that must go *away* from the goal first (the search is
+greedy by distance to the goal, with ten seconds' patience).
+
+## What hit the blind testers on the Underfall (2026-12-08)
+
+Nothing alive. Reproduced with one session (`raw w`, and the dual mage's own buttons): the -25 is
+**fall damage**, a ten-metre drop off a spur ledge onto the catch apron under the next one (free
+to nine metres, 25 a metre after); a fall off the spur's end is death and the game stands you
+back on the Lip with full health (the "reset"). The "swings and windups heard at 16-19 m behind"
+are **the tester's own** `lmb`/`rmb`: the Dual mage's lance and chain leave from behind her
+(`aim::behind`), and the cue is placed where the effect starts, so her own casts sound behind
+her. (The first walk was also two testers in one game, void as evidence.) Own casts are not yet
+told apart from other sounds in the `snd:` line.
+
 ## Every input is a hand's
 
 Everything that reaches the world, raw buttons and intents alike, passes through one
@@ -107,6 +150,7 @@ Measured in release on this machine (`cargo run --release -p play --example cost
 | `obs` | 0.007 ms (ridgeback), 0.016 ms (gnawer pack) |
 | `eye` 320x180 in an arena (draw 2.7 ms; the command with the PNG written 2.7 to 3.8 ms) | about 3 ms |
 | `eye` 320x180 in the valley (draw alone) | 4.8 ms at the hearth, 2.8 ms at the commons |
+| `do goto` down the Underfall, start to the shore, planning and rehearsals included (`cost` example) | about 6,700 frames/s (0.148 ms a frame) against 9,800 for the same session layer walking raw: planning is about a third of the time. 3,000 frames, 450 ms |
 | A start | one `World` build; not measured per call |
 
 The per-frame stepping path allocates nothing: the example runs a counting global
@@ -115,6 +159,11 @@ hunter's `watch`/`act` over 2,000 frames of a ridgeback fight: all three count z
 session layer around them builds event strings and a `World` clone for event detection
 every frame; that is the play tool's cost, not the simulation's, and is within the
 figure above.)
+
+`do goto`'s rehearsals clone a `World` and advance it (a plan tries at most 9,000 rehearsal
+frames and keeps a `Vec` of at most 40 candidate tops): that is the play tool's allocation, about
+12 a frame over a whole goto (the session's event strings are most of it), and happens at the
+start of a leg, not per frame of a leg. `World::advance_with` still counts zero allocations.
 
 Reading the numbers: an agent thinks in seconds; a ten-second `do auto` is about 600
 frames, about 70 ms. Pictures are the dearest thing, and still milliseconds.
