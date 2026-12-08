@@ -43,3 +43,13 @@ The owner found the day slow and left conservative calls to the coordinator.
   merges (and by the lead before offering, as now).
 - **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
   another still picture.
+
+## Standing rule, 2026-12-08: natural terrain has a natural shape
+
+The owner, on the first frame: *"if it's supposed to be natural that's a big
+square hole I don't know fits. Natural terrain needs to have a natural shape
+to it."* Nothing meant to be natural shows a box's edge, a ruler-straight
+line, a perfect disc or a row of identical props. A natural outline is
+defined once, as data, and both the drawing and the collision follow it.
+Every evidence picture is checked for this before it is offered; a cold
+reader is asked "what made this shape?".
