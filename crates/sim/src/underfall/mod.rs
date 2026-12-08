@@ -138,6 +138,20 @@ pub fn plan() -> Plan {
 /// down ends 60 m short of it.
 pub const HERD_HOME: (i32, i32) = (0, 125);
 
+/// **The Brackenmaw's den**, as an offset from [`HERD_HOME`] in map metres:
+/// at the back of the fern edge, on the dry bank above the shore (the bank
+/// is 1.1 m up from `z` 318 back; it runs down into the shallows by 328, which
+/// the herd wades, `z` 332-372), 44 m along the shore from the herd's middle
+/// line and 40 m behind it, clear of the outcrops and reeds
+/// ([`layout::shore`]). It is an offset so that moving the herd moves the
+/// hunter with it.
+pub const DEN: (i32, i32) = (-44, -40);
+
+/// **Its loop along the fern edge**, offsets from [`HERD_HOME`], walked in
+/// order from the den and back to it: the dry bank behind the outcrops,
+/// east along the shore and home again by the same line.
+pub const LOOP: [(i32, i32); 5] = [(-30, -36), (-10, -35), (10, -35), (30, -36), (12, -35)];
+
 /// **Put the Lakestilts on the rim** (`docs/world/creatures/notes/lakestilts-underfall.md`):
 /// the place's herds go to the Meadow (`crate::meadow`, decision 0007), the
 /// middle tier held outside the snapshot, and a herd comes into the world as
@@ -153,6 +167,9 @@ pub const HERD_HOME: (i32, i32) = (0, 125);
 /// herd, which is [`stock_whole`] for a test of the herd itself.
 pub fn stock(w: &mut crate::state::World) {
     w.meadow = crate::meadow::Link { on: true, fed: 0 };
+    // The hunter is one body, in the world from the start: its loop and its
+    // den are the shore's whether or not a fighter is near the herds.
+    brackenmaw(w);
 }
 
 /// **The first herd as a pack in the world**, the way `stock` put it before
@@ -168,4 +185,30 @@ pub fn stock_whole(w: &mut crate::state::World) {
     let facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg());
     w.pack = crate::pack::muster(species, home, facing, &mut w.critters);
     w.lore = crate::lore::Lore::of(species);
+    brackenmaw(w);
+}
+
+/// **Put the Brackenmaw in its den**, asleep to the world: it is on its loop
+/// until a fighter comes near or a blow lands
+/// ([`crate::species::brackenmaw::frame`]). The slot after the herd's: the
+/// herd is a pack, not a body, so the first slot is free.
+fn brackenmaw(w: &mut crate::state::World) {
+    let species = crate::species::SpeciesId::BRACKENMAW;
+    let (hx, hz) = HERD_HOME;
+    let (x, z) = (Fx::from_int(hx + DEN.0), Fx::from_int(hz + DEN.1));
+    let ground = w.terrain();
+    let mut m = crate::monster::Monster::new(species);
+    m.pos = V3::new(x, ground.ground_under(V3::new(x, Fx::ZERO, z)), z);
+    // Facing the first of its loop.
+    let (lx, lz) = LOOP[0];
+    m.yaw = crate::math::atan2_turns(Fx::from_int(hz + lz).sub(z), Fx::from_int(hx + lx).sub(x));
+    m.brain.seen = m.pos;
+    if let Some(slot) = species
+        .get()
+        .break_slot(crate::family::hound::p::FOREFOOT_L)
+    {
+        m.breaks[slot] = 0;
+    }
+    crate::species::brackenmaw::arm(&mut m);
+    w.monsters[0] = Some(m);
 }
