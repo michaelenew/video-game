@@ -332,7 +332,14 @@ fn a_loud_move_within_ten_metres_startles_it_and_it_bolts_away() {
     let from = V3::new(centre.x.add(Fx::from_int(14)), Fx::ZERO, centre.z);
     let a = nearest_adult(&w, from);
     let near = w.critters[a].pos;
-    let at = V3::new(near.x, Fx::ZERO, near.z.sub(Fx::from_int(9)));
+    // Out on the far side of the adult from the middle, so the fighter is never near a young: one
+    // who stays within the charge's reach of one draws the sentinel instead.
+    let side = if near.z.raw() >= centre.z.raw() {
+        9
+    } else {
+        -9
+    };
+    let at = V3::new(near.x, Fx::ZERO, near.z.add(Fx::from_int(side)));
     stand_at(&mut w, at);
     let before: Vec<V3> = (0..MAX_CRITTERS).map(|i| w.critters[i].pos).collect();
     w.players[0].action = Action::Dodge { left: 20 };
@@ -556,6 +563,592 @@ fn it_comes_back_to_the_near_rim_when_the_lake_has_been_quiet() {
     let _ = sp;
     let c = middle(&w);
     assert!(flat(c, home) < 6.0, "the herd is back: {} m", flat(c, home));
+}
+
+// ---------------------------------------------------------------------------
+// The herd answers
+// ---------------------------------------------------------------------------
+
+use sim::critter::{CritterField, stat};
+use sim::species::lakestilts::{Duty, duty};
+
+/// Watches the herd's three defences begin and land: when each windup began,
+/// and how many frames its tell ran before the hit came out.
+#[derive(Default)]
+struct Tells {
+    began: [Option<u32>; MAX_CRITTERS],
+    last: [u8; MAX_CRITTERS],
+    /// `(frame, body, move)` as each one began.
+    starts: Vec<(u32, usize, u8)>,
+    /// `(move, frames from the first frame of the tell to the first of the hit)`.
+    tells: Vec<(u8, u32)>,
+    most_at_once: usize,
+}
+
+impl Tells {
+    fn see(&mut self, w: &World) {
+        let sp = w.critters.sp();
+        let mut out = 0;
+        for i in 0..MAX_CRITTERS {
+            let c = &w.critters[i];
+            let hurts = c.alive() && sp.attack(c.act).damage > 0;
+            if hurts && c.state == is::STARTUP && self.last[i] != is::STARTUP {
+                self.began[i] = Some(w.frame);
+                self.starts.push((w.frame, i, c.act));
+            }
+            if hurts && c.state == is::ACTIVE && self.last[i] == is::STARTUP {
+                if let Some(at) = self.began[i].take() {
+                    self.tells.push((c.act, w.frame - at));
+                }
+            }
+            if hurts && matches!(c.state, is::STARTUP | is::ACTIVE | is::RECOVERY) {
+                out += 1;
+            }
+            self.last[i] = c.state;
+        }
+        self.most_at_once = self.most_at_once.max(out);
+    }
+
+    fn began(&self, act: u8) -> bool {
+        self.starts.iter().any(|s| s.2 == act)
+    }
+}
+
+/// A point `d` metres from a young, straight out from the herd's middle.
+fn out_from_a_young(w: &World, d: i32) -> (usize, V3) {
+    let y = young(w)[0];
+    let centre = middle(w);
+    let off = w.critters[y].pos.sub(centre);
+    let dir = if off.flat_len().raw() == 0 {
+        V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)
+    } else {
+        V3::new(off.x, Fx::ZERO, off.z).normalized()
+    };
+    let at = w.critters[y].pos.add(dir.scale(Fx::from_int(d)));
+    (y, V3::new(at.x, Fx::ZERO, at.z))
+}
+
+#[test]
+fn every_defence_is_announced_for_at_least_sixteen_frames() {
+    let w = herd();
+    let sp = w.critters.sp();
+    for act in [l::KICK, l::JAB, l::CHARGE] {
+        let a = sp.attack(act);
+        assert!(a.damage > 0, "{} hurts", a.name);
+        assert!(
+            a.startup >= 16,
+            "{}: a tell of {} frames",
+            a.name,
+            a.startup
+        );
+        assert!(a.hit_radius.raw() > 0, "{} has a volume to draw", a.name);
+    }
+    // And a windup stops following its fighter well before the hit, so a
+    // step aside inside the last frames is a step it cannot answer.
+    let lock = stat(sp, l::ADULT, CritterField::Lock) as u16;
+    for act in [l::JAB, l::CHARGE] {
+        let a = sp.attack(act);
+        assert!(lock > 0 && a.startup > lock, "{} locks its line", a.name);
+        assert!(
+            a.startup - lock >= 8,
+            "{} tracks long enough to be a tell",
+            a.name
+        );
+    }
+}
+
+/// An adult against the east edge, a fighter two metres in front of it.
+fn cornered_adult() -> (World, usize, V3) {
+    let mut w = quiet_herd();
+    let b = w.arena.get().bounds;
+    let s = sentinel(&w);
+    let a = adults(&w).into_iter().find(|i| *i != s).unwrap();
+    // Far from the herd, in the corner of the place away from it.
+    let z = if middle(&w).z.raw() < 0 {
+        b.hi_z.sub(Fx::from_int(8))
+    } else {
+        b.lo_z.add(Fx::from_int(8))
+    };
+    let at = V3::new(b.hi_x.sub(Fx::ONE), Fx::ZERO, z);
+    w.critters[a].pos = at;
+    w.critters[a].vel = V3::ZERO;
+    let me = V3::new(at.x.sub(Fx::from_int(2)), Fx::ZERO, z);
+    stand_at(&mut w, me);
+    (w, a, me)
+}
+
+#[test]
+fn a_cornered_adult_kicks_after_its_tell() {
+    let (mut w, a, _) = cornered_adult();
+    let before = w.players[0].health;
+    let mut tells = Tells::default();
+    for _ in 0..240 {
+        w.advance(idle());
+        tells.see(&w);
+    }
+    assert!(
+        tells.starts.iter().any(|s| s.1 == a && s.2 == l::KICK),
+        "the adult against the wall kicked: {:?}",
+        tells.starts
+    );
+    let kick = tells
+        .tells
+        .iter()
+        .find(|t| t.0 == l::KICK)
+        .expect("a kick landed");
+    assert!(kick.1 >= 16, "a tell of {} frames", kick.1);
+    assert!(
+        w.players[0].health < before,
+        "the kick landed on somebody who stood in it"
+    );
+}
+
+#[test]
+fn stepping_out_of_the_kick_is_the_answer_and_a_fighter_not_cornering_is_let_alone() {
+    // Out of the ring when the leg lifts: nothing lands.
+    let (mut w, _, me) = cornered_adult();
+    let before = w.players[0].health;
+    let mut tells = Tells::default();
+    let mut stepped = false;
+    for _ in 0..300 {
+        w.advance(idle());
+        tells.see(&w);
+        if tells.began(l::KICK) && !stepped {
+            stepped = true;
+            // Along the wall and out of the ring, not back toward the herd.
+            let side = if me.z.raw() < 0 { 6 } else { -6 };
+            stand_at(
+                &mut w,
+                V3::new(me.x, Fx::ZERO, me.z.add(Fx::from_int(side))),
+            );
+        }
+    }
+    assert!(stepped, "it kicked");
+    assert_eq!(w.players[0].health, before, "out of the ring, untouched");
+    // A fighter close to an adult with the whole meadow behind it corners
+    // nobody: it is startled, and goes.
+    let mut w = quiet_herd();
+    let s = sentinel(&w);
+    let a = adults(&w).into_iter().find(|i| *i != s).unwrap();
+    let c = w.critters[a];
+    let spot = along(c.pos, c.yaw, 2);
+    stand_at(&mut w, V3::new(spot.x, Fx::ZERO, spot.z));
+    let mut tells = Tells::default();
+    for _ in 0..200 {
+        w.advance(idle());
+        tells.see(&w);
+    }
+    assert!(
+        !tells.began(l::KICK),
+        "it kicked with room to run: {:?}",
+        tells.starts
+    );
+}
+
+#[test]
+fn adults_mob_a_fighter_who_stays_by_a_young_two_at_a_time_and_jab_after_a_tell() {
+    let mut w = quiet_herd();
+    let (_, at) = out_from_a_young(&w, 4);
+    let before = w.players[0].health;
+    let mut tells = Tells::default();
+    let mut mobbed = false;
+    for _ in 0..400 {
+        stand_at(&mut w, at);
+        w.advance(idle());
+        tells.see(&w);
+        mobbed |= adults(&w)
+            .iter()
+            .any(|i| duty(&w.critters[*i]) == Duty::Mob);
+    }
+    assert!(mobbed, "adults came for the fighter");
+    assert!(tells.began(l::JAB), "and jabbed: {:?}", tells.starts);
+    let jab = tells
+        .tells
+        .iter()
+        .find(|t| t.0 == l::JAB)
+        .expect("a jab landed");
+    assert!(jab.1 >= 16, "a tell of {} frames", jab.1);
+    assert!(w.players[0].health < before, "a jab took something");
+    assert!(
+        tells.most_at_once <= l::knob(Knob::DefenceMost) as usize,
+        "{} at once",
+        tells.most_at_once
+    );
+}
+
+#[test]
+fn a_blow_on_a_young_brings_the_adults_even_from_a_way_off() {
+    let mut w = quiet_herd();
+    let y = young(&w)[0];
+    // The hunter ten metres out, which is beyond the mere nearness of a young.
+    let (_, at) = out_from_a_young(&w, 10);
+    stand_at(&mut w, at);
+    let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    pack::hurt(&mut w.pack, &mut w.critters, y, 10, dir, Fx::ZERO, Fx::ZERO);
+    let mut mobbed = false;
+    for _ in 0..90 {
+        stand_at(&mut w, at);
+        w.advance(idle());
+        mobbed |= adults(&w)
+            .iter()
+            .any(|i| duty(&w.critters[*i]) == Duty::Mob);
+    }
+    assert!(mobbed, "the adults answered a blow on a young");
+}
+
+#[test]
+fn a_fighter_who_walks_away_is_let_go() {
+    let mut w = quiet_herd();
+    let (_, mut at) = out_from_a_young(&w, 4);
+    let start = at;
+    let centre = middle(&w);
+    let away = {
+        let d = at.sub(centre);
+        V3::new(d.x, Fx::ZERO, d.z).normalized()
+    };
+    let mut tells = Tells::default();
+    // Stand and be mobbed for a while, then walk off at a run.
+    for _ in 0..150 {
+        stand_at(&mut w, at);
+        w.advance(idle());
+        tells.see(&w);
+    }
+    let mut furthest = 0.0f32;
+    let mut late = 0;
+    for f in 0..900 {
+        let step = at.add(away.scale(Fx::ratio(7, 60)));
+        let b = w.arena.get().bounds;
+        let inside = step.x.raw() > b.lo_x.raw() + Fx::from_int(2).raw()
+            && step.x.raw() < b.hi_x.raw() - Fx::from_int(2).raw()
+            && step.z.raw() > b.lo_z.raw() + Fx::from_int(2).raw()
+            && step.z.raw() < b.hi_z.raw() - Fx::from_int(2).raw();
+        if inside {
+            at = step;
+        }
+        stand_at(&mut w, at);
+        let n = tells.starts.len();
+        w.advance(idle());
+        tells.see(&w);
+        let to_young = young(&w)
+            .iter()
+            .map(|i| flat(w.critters[*i].pos, at))
+            .fold(f32::MAX, f32::min);
+        if tells.starts.len() > n && to_young > 20.0 {
+            late += 1;
+        }
+        for i in adults(&w) {
+            if duty(&w.critters[i]) != Duty::None {
+                furthest = furthest.max(flat(w.critters[i].pos, start));
+            }
+        }
+        if f > 700 {
+            for i in adults(&w) {
+                assert_eq!(
+                    duty(&w.critters[i]),
+                    Duty::None,
+                    "frame {f}: body {i} is still after a fighter who left"
+                );
+            }
+        }
+    }
+    assert_eq!(late, 0, "a new attack begun on a fighter well out of reach");
+    assert!(furthest < 28.0, "they chased {furthest} m");
+}
+
+#[test]
+fn the_sentinel_charges_a_fighter_who_stays_near_the_young_and_a_step_aside_beats_it() {
+    for answer in ["stand", "aside at the last", "back away"] {
+        let mut w = quiet_herd();
+        let (_, at) = out_from_a_young(&w, 7);
+        let before = w.players[0].health;
+        let s = sentinel(&w);
+        let mut tells = Tells::default();
+        let mut sent = false;
+        let mut dodged = false;
+        for _ in 0..500 {
+            if !dodged {
+                stand_at(&mut w, at);
+            }
+            w.advance(idle());
+            tells.see(&w);
+            sent |= duty(&w.critters[s]) == Duty::Charge;
+            let c = w.critters[s];
+            let lock = stat(w.critters.sp(), l::ADULT, CritterField::Lock) as u16;
+            if answer != "stand" && !dodged && c.state == is::STARTUP && c.act == l::CHARGE {
+                let face = c.facing();
+                if answer == "back away" {
+                    // Out of its reach, straight back along its line.
+                    let p = w.players[0].pos.add(face.scale(Fx::from_int(9)));
+                    stand_at(&mut w, p);
+                    dodged = true;
+                } else if c.timer <= lock {
+                    // The line is locked: four metres across it.
+                    let side = V3::new(face.z.neg(), Fx::ZERO, face.x).scale(Fx::from_int(4));
+                    let p = w.players[0].pos.add(side);
+                    stand_at(&mut w, p);
+                    dodged = true;
+                }
+            }
+        }
+        assert!(sent, "the sentinel took the job");
+        assert!(
+            tells.starts.iter().any(|s| s.2 == l::CHARGE),
+            "{:?}",
+            tells.starts
+        );
+        let charge = tells
+            .tells
+            .iter()
+            .find(|t| t.0 == l::CHARGE)
+            .expect("it charged");
+        assert!(charge.1 >= 16, "a tell of {} frames", charge.1);
+        if answer != "stand" {
+            assert!(dodged, "{answer}");
+            assert_eq!(w.players[0].health, before, "{answer}: the line was empty");
+        } else {
+            assert!(
+                w.players[0].health < before,
+                "it hit somebody who stood in the line"
+            );
+        }
+    }
+}
+
+#[test]
+fn nobody_is_defended_against_who_is_only_looking() {
+    // Twenty-four metres out, quiet: nothing is thrown.
+    let mut w = quiet_herd();
+    let centre = middle(&w);
+    let at = V3::new(centre.x.sub(Fx::from_int(24)), Fx::ZERO, centre.z);
+    let mut tells = Tells::default();
+    for _ in 0..600 {
+        stand_at(&mut w, at);
+        w.advance(idle());
+        tells.see(&w);
+    }
+    assert!(tells.starts.is_empty(), "{:?}", tells.starts);
+}
+
+// ---------------------------------------------------------------------------
+// Mourning
+// ---------------------------------------------------------------------------
+
+/// Kill an adult with the hunter far off: the world, the dead one's index and
+/// the place it fell.
+fn a_death() -> (World, usize, V3) {
+    let mut w = quiet_herd();
+    let b = w.arena.get().bounds;
+    let s = sentinel(&w);
+    let dead = adults(&w).into_iter().find(|i| *i != s).unwrap();
+    let body = w.critters[dead].pos;
+    // As far from the body as the place allows, on its longer side.
+    let far_x = if body.x.raw() - b.lo_x.raw() > b.hi_x.raw() - body.x.raw() {
+        b.lo_x.add(Fx::from_int(3))
+    } else {
+        b.hi_x.sub(Fx::from_int(3))
+    };
+    let far_z = if body.z.raw() > 0 {
+        b.lo_z.add(Fx::from_int(3))
+    } else {
+        b.hi_z.sub(Fx::from_int(3))
+    };
+    stand_at(&mut w, V3::new(far_x, Fx::ZERO, far_z));
+    assert!(
+        flat(w.players[0].pos, body) > 30.0,
+        "the hunter is well away"
+    );
+    let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    pack::hurt(
+        &mut w.pack,
+        &mut w.critters,
+        dead,
+        10_000,
+        dir,
+        Fx::ZERO,
+        Fx::ZERO,
+    );
+    assert!(!w.critters[dead].alive());
+    (w, dead, body)
+}
+
+#[test]
+fn a_dead_one_lies_there_long_enough_to_tell_dead_from_gone() {
+    let (mut w, dead, body) = a_death();
+    for f in 0..1700 {
+        w.advance(idle());
+        keep_up(&mut w);
+        let c = &w.critters[dead];
+        assert_eq!(c.state, is::DEAD, "frame {f}: still lying there");
+        assert!(c.timer > 0, "frame {f}: not faded yet");
+        assert!(flat(c.pos, body) < 0.5, "frame {f}: it has not moved");
+    }
+}
+
+#[test]
+fn the_herd_bolts_then_comes_back_to_stand_round_a_fallen_one_and_then_leaves() {
+    let (mut w, dead, body) = a_death();
+    let mut order = Vec::new();
+    let mut stood_round = 0;
+    let mut round = 0;
+    let mut began_at = 0;
+    let mut ended_at = 0;
+    let mut home_during = 0.0f32;
+    let mut left_to = 0.0f32;
+    for f in 0..14_000u32 {
+        w.advance(idle());
+        keep_up(&mut w);
+        let m = mood(&w);
+        if order.last() != Some(&m) {
+            order.push(m);
+            if m == Mood::Mourning {
+                began_at = f;
+            }
+            if ended_at == 0 && began_at > 0 && m != Mood::Mourning {
+                ended_at = f;
+                // The moment it leaves: its place is the far water again.
+                left_to = flat(w.pack.unwrap().home, body);
+            }
+        }
+        if m == Mood::Mourning {
+            home_during = home_during.max(flat(w.pack.unwrap().home, body));
+            let low: usize = (0..MAX_CRITTERS)
+                .filter(|i| {
+                    let c = &w.critters[*i];
+                    c.alive()
+                        && !c.has(flag::LEADER)
+                        && flat(c.pos, body) <= 8.5
+                        && l::head_is_down(c)
+                })
+                .count();
+            round = round.max(low);
+            stood_round += (low >= 4) as u32;
+            assert_eq!(
+                l::mourning_at(&w.pack.unwrap()).map(|p| flat(p, body) < 0.1),
+                Some(true)
+            );
+        }
+        // However long it takes, the body stays as it fell until it fades.
+        let c = &w.critters[dead];
+        assert!(
+            c.state == is::DEAD || f > 1700,
+            "frame {f}: the body went early"
+        );
+        if ended_at > 0 && f > ended_at + 1200 {
+            break;
+        }
+    }
+    let bolted = order.iter().position(|m| *m == Mood::Bolting);
+    let mourned = order.iter().position(|m| *m == Mood::Mourning);
+    assert!(bolted.is_some() && mourned.is_some(), "{order:?}");
+    assert!(
+        bolted < mourned,
+        "it bolted first, then came back: {order:?}"
+    );
+    assert!(round >= 4, "{round} bodies had their heads low over it");
+    assert!(
+        stood_round > l::knob(Knob::MournStay) as u32 / 2,
+        "stood round it for {stood_round} frames"
+    );
+    assert!(
+        home_during < 0.5,
+        "while mourning the herd's place is the body's"
+    );
+    assert!(ended_at > began_at, "mourning ended");
+    // It ends: calm, and the herd's place is the far water again.
+    assert_ne!(mood(&w), Mood::Mourning);
+    assert!(
+        left_to > 10.0,
+        "it left for the far water: {left_to} m from the body"
+    );
+    // And it does not come back a second time.
+    for _ in 0..7_000 {
+        w.advance(idle());
+        keep_up(&mut w);
+        assert_ne!(mood(&w), Mood::Mourning, "it mourned twice");
+    }
+}
+
+#[test]
+fn a_fighter_who_comes_to_the_mourning_herd_frightens_it_off_for_good() {
+    let (mut w, _, body) = a_death();
+    let mut came = false;
+    for _ in 0..14_000 {
+        w.advance(idle());
+        keep_up(&mut w);
+        if mood(&w) == Mood::Mourning {
+            came = true;
+            break;
+        }
+    }
+    assert!(came, "it came back");
+    // Somebody walks up to the herd round the body, and is seen.
+    let near = adults(&w)
+        .into_iter()
+        .find(|i| !w.critters[*i].has(flag::LEADER))
+        .unwrap();
+    let c = w.critters[near];
+    let spot = along(c.pos, c.yaw, 9);
+    let spot = V3::new(spot.x, Fx::ZERO, spot.z);
+    let mut again = false;
+    let mut bolted = false;
+    for f in 0..9_000 {
+        if f < 5 {
+            stand_at(&mut w, spot);
+        }
+        if f == 5 {
+            // And off again, to the far side of the place.
+            let b = w.arena.get().bounds;
+            stand_at(
+                &mut w,
+                V3::new(b.lo_x.add(Fx::from_int(3)), Fx::ZERO, body.z),
+            );
+        }
+        w.advance(idle());
+        keep_up(&mut w);
+        bolted |= mood(&w) == Mood::Bolting;
+        again |= f > 10 && mood(&w) == Mood::Mourning;
+    }
+    assert!(bolted, "it was frightened off");
+    assert!(!again, "and did not go back to the body");
+}
+
+#[test]
+fn the_defences_and_the_mourning_allocate_nothing_and_agree_bit_for_bit() {
+    let run = || {
+        let mut w = quiet_herd();
+        let (_, at) = out_from_a_young(&w, 4);
+        let y = young(&w)[1];
+        let mut sums = Vec::with_capacity(64);
+        let n = allocations_during(|| {
+            for f in 0..2_000u32 {
+                if f < 600 {
+                    stand_at(&mut w, at);
+                }
+                if f == 300 {
+                    let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+                    pack::hurt(
+                        &mut w.pack,
+                        &mut w.critters,
+                        y,
+                        10_000,
+                        dir,
+                        Fx::ZERO,
+                        Fx::ZERO,
+                    );
+                }
+                w.players[0].health = w.players[0].full_health();
+                w.advance(idle());
+                if f % 100 == 0 {
+                    sums.push(w.checksum());
+                }
+            }
+        });
+        (n, sums)
+    };
+    let (n, a) = run();
+    let (_, b) = run();
+    assert_eq!(n, 0, "the defences went to the heap");
+    assert_eq!(a, b);
 }
 
 // ---------------------------------------------------------------------------

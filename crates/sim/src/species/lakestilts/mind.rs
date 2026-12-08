@@ -8,7 +8,8 @@
 //! **No state of its own beyond the pack's.** The mood and its clock, the
 //! startler's place and the bolt's end are memo words ([`word`]); a body's
 //! head is its [`Critter::role`] and the frames left in its span its
-//! `timer`, neither of which anything else reads for a body at its ease.
+//! `timer`, neither of which anything else reads for a body at its ease. Its
+//! two high bits are its **duty** ([`Duty`]): the job a defence has given it.
 
 use super::{ADULT, Knob, YOUNG, knob, knob_fx};
 use crate::critter::{Body, Critter, CritterField, Critters, flag, is, stat_fx};
@@ -16,7 +17,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::pack::{Look, Pack, PackMind, Steer};
 
-/// The pack's memo, word by word. Nine words.
+/// The pack's memo, word by word. Thirteen words.
 pub mod word {
     /// Bytes: the mood ([`super::Mood`]); [`super::bits`]; the index of the
     /// body that was struck, for the rules to read once.
@@ -37,6 +38,15 @@ pub mod word {
     /// Two bearings, sixteen bits of a turn each: the way the herd faces,
     /// and the way it ran.
     pub const YAW: usize = 8;
+    /// Where a Lakestilt fell, which the herd comes back to.
+    pub const FALL_X: usize = 9;
+    pub const FALL_Z: usize = 10;
+    /// Two clocks: frames the herd has stood round the body, and frames the
+    /// lake has been quiet round it.
+    pub const MOURN: usize = 11;
+    /// Two clocks: frames left in the answer to a threat on a young, and
+    /// frames until the herd may start another attack.
+    pub const DEFENCE: usize = 12;
 }
 
 /// Bits of the memo's second byte ([`word::MOOD`]).
@@ -50,9 +60,16 @@ pub mod bits {
     pub const STRUCK: u8 = 4;
     /// The sentinel was struck and lives, or died: an alarm, not a bolt.
     pub const SENTINEL: u8 = 8;
+    /// A Lakestilt has died and the herd has not yet stood round it: the
+    /// spot is in the memo.
+    pub const FALLEN: u8 = 16;
+    /// The fall is new this frame: the rules read it once.
+    pub const NEWFALL: u8 = 32;
+    /// A young was struck, or died: the adults answer.
+    pub const YOUNGHIT: u8 = 64;
 }
 
-/// The herd's mood: calm and drinking, uneasy, alert, bolting.
+/// The herd's mood: calm and drinking, uneasy, alert, bolting, mourning.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mood {
     /// Standing, wading a slow step, heads going down in turns.
@@ -65,6 +82,8 @@ pub enum Mood {
     Alert,
     /// Running away from the startler, in the shape it stood in.
     Bolting,
+    /// Back at a body, standing round it with heads low, for a while.
+    Mourning,
 }
 
 impl Mood {
@@ -74,6 +93,7 @@ impl Mood {
             Mood::Uneasy => 1,
             Mood::Alert => 2,
             Mood::Bolting => 3,
+            Mood::Mourning => 4,
         }
     }
 
@@ -82,6 +102,7 @@ impl Mood {
             1 => Mood::Uneasy,
             2 => Mood::Alert,
             3 => Mood::Bolting,
+            4 => Mood::Mourning,
             _ => Mood::Calm,
         }
     }
@@ -92,6 +113,7 @@ impl Mood {
             Mood::Uneasy => "uneasy",
             Mood::Alert => "alert",
             Mood::Bolting => "bolting",
+            Mood::Mourning => "mourning",
         }
     }
 }
@@ -165,6 +187,38 @@ pub fn startler(pack: &Pack) -> V3 {
 const DOWN: u8 = 1;
 /// Bits 1..=4: frames left in a rise or a drop; zero is settled.
 const LEFT: u8 = 0x1E;
+/// Bits 5..=6: the body's duty.
+const DUTY: u8 = 0x60;
+
+/// **A job a defence has given a body**, read off its role: it is closing on
+/// a fighter instead of standing its post, until it has thrown its move or
+/// the fighter has been let go.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Duty {
+    None,
+    /// An adult mobbing a threat to a young: closes, then jabs.
+    Mob,
+    /// The sentinel at a fighter who stays near the young: closes, then charges.
+    Charge,
+}
+
+/// What a body is on duty for.
+pub fn duty(c: &Critter) -> Duty {
+    match (c.role & DUTY) >> 5 {
+        1 => Duty::Mob,
+        2 => Duty::Charge,
+        _ => Duty::None,
+    }
+}
+
+pub(super) fn set_duty(c: &mut Critter, d: Duty) {
+    let v = match d {
+        Duty::None => 0,
+        Duty::Mob => 1,
+        Duty::Charge => 2,
+    };
+    c.role = (c.role & !DUTY) | (v << 5);
+}
 
 /// Is this body's head down, or on its way?
 pub fn head_is_down(c: &Critter) -> bool {
@@ -296,6 +350,19 @@ impl PackMind for Mind {
         let yaws = pack.memo[word::YAW] as u32;
         let (face_yaw, bolt_yaw) = (yaws as u16, (yaws >> 16) as u16);
         let kind = c.kind;
+        // A body with a job closes on its fighter whatever the herd is doing.
+        match duty(c) {
+            Duty::Mob => return close_on(look, c, knob_fx(Knob::MobSpeed), knob_fx(Knob::MobHold)),
+            Duty::Charge => {
+                return close_on(
+                    look,
+                    c,
+                    knob_fx(Knob::ChargeSpeed),
+                    knob_fx(Knob::ChargeHold),
+                );
+            }
+            Duty::None => {}
+        }
         match mood(pack) {
             // Every head up and every body still, turned the way the trouble is.
             Mood::Alert => Steer {
@@ -312,7 +379,7 @@ impl PackMind for Mind {
                     face: None,
                 }
             }
-            Mood::Calm | Mood::Uneasy => {
+            Mood::Calm | Mood::Uneasy | Mood::Mourning => {
                 let post = pack
                     .home
                     .add(offset(i, c, face_yaw))
@@ -320,6 +387,12 @@ impl PackMind for Mind {
                 let ahead = c.pos.add(
                     V3::from_turns(Fx::from_raw(face_yaw as i32)).scale(knob_fx(Knob::YoungRing)),
                 );
+                // Mourning, it looks at what it came back to.
+                let ahead = if mood(pack) == Mood::Mourning {
+                    point(pack, word::FALL_X, word::FALL_Z)
+                } else {
+                    ahead
+                };
                 // A head down is a body standing still in the water.
                 if head_is_down(c) {
                     return Steer {
@@ -364,10 +437,45 @@ impl PackMind for Mind {
 
     fn died(&self, pack: &mut Pack, critters: &mut Critters, i: usize) {
         note_blow(pack, critters, i);
+        // Where it fell, for the herd to come back to.
+        set_point(pack, word::FALL_X, word::FALL_Z, critters[i].pos);
+        set_bit(pack, bits::FALLEN, true);
+        set_bit(pack, bits::NEWFALL, true);
     }
 }
 
+/// **Close on the fighter it is after**: toward the pack's reckoning of where
+/// they will be, and stopping `hold` short of it; looking at them all the way.
+fn close_on(look: &Look, c: &Critter, speed: Fx, hold: Fx) -> Steer {
+    let at = look.lead(c.target as usize);
+    let d = at.sub(c.pos);
+    let gap = V3::new(d.x, Fx::ZERO, d.z).flat_len();
+    if gap.raw() <= hold.raw() {
+        return Steer {
+            to: c.pos,
+            speed: Fx::ZERO,
+            face: Some(at),
+        };
+    }
+    let dir = V3::new(d.x, Fx::ZERO, d.z).normalized();
+    let to = at.sub(dir.scale(hold));
+    Steer {
+        to,
+        // Slowing to stop there, not running past it onto the fighter.
+        speed: arriving(look.sp, c, to, speed),
+        face: Some(at),
+    }
+}
+
+/// Where the herd is standing round a body, if it is mourning.
+pub fn mourning_at(pack: &Pack) -> Option<V3> {
+    (mood(pack) == Mood::Mourning).then(|| point(pack, word::FALL_X, word::FALL_Z))
+}
+
 fn note_blow(pack: &mut Pack, critters: &Critters, i: usize) {
+    if critters[i].kind == YOUNG {
+        set_bit(pack, bits::YOUNGHIT, true);
+    }
     let sentinel = critters[i].has(flag::LEADER) && critters[i].kind == ADULT;
     set_bit(
         pack,
