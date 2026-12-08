@@ -125,8 +125,12 @@ fn blows(w: &mut World, pack: &mut Pack) {
         }
         set_bit(pack, bit, false);
         let at = w.critters[(mind_struck(pack)).min(MAX_CRITTERS - 1)].pos;
-        let from = nearest_fighter(w, at).unwrap_or_else(|| mind::startler(pack));
-        startle(w, pack, from, bolt);
+        // A death the hunter made is a startle from the hunter, not from
+        // whoever happens to be nearest.
+        let from = crate::species::brackenmaw::killer_at(w)
+            .or_else(|| nearest_fighter(w, at))
+            .unwrap_or_else(|| mind::startler(pack));
+        startle(&mut w.critters, pack, from, bolt);
     }
     if fell {
         set_bit(pack, bits::FALLEN, true);
@@ -194,7 +198,7 @@ fn loud(w: &mut World, pack: &mut Pack) {
         }
         pack.per[who] = (was & (0xFF << BLIND_AT | DWELL)) | next | apex as u16 as u32;
         if made && adult_within(w, p.pos, knob_fx(Knob::LoudRadius)) {
-            startle(w, pack, p.pos, true);
+            startle(&mut w.critters, pack, p.pos, true);
         }
     }
 }
@@ -295,7 +299,7 @@ fn seen(w: &mut World, pack: &mut Pack) {
         });
         pack.per[who] = (pack.per[who] & 0x00FF_FFFF) | (count as u32) << BLIND_AT;
         if clear {
-            startle(w, pack, p.pos, true);
+            startle(&mut w.critters, pack, p.pos, true);
             return;
         }
     }
@@ -304,7 +308,7 @@ fn seen(w: &mut World, pack: &mut Pack) {
 /// **The first sign**: every head up, every body still and turned to
 /// `from`, the startler. A bolt follows after the ripple; an alarm settles
 /// to uneasy. Nothing while it is already bolting, or already on its way to.
-fn startle(w: &mut World, pack: &mut Pack, from: V3, bolt: bool) {
+fn startle(critters: &mut crate::critter::Critters, pack: &mut Pack, from: V3, bolt: bool) {
     match mind::mood(pack) {
         Mood::Bolting => return,
         Mood::Alert if has_bit(pack, bits::BOLT) || !bolt => return,
@@ -328,11 +332,19 @@ fn startle(w: &mut World, pack: &mut Pack, from: V3, bolt: bool) {
         0,
         frames.clamp(1, u16::MAX as i32) as u16,
     );
-    for c in w.critters.iter_mut().filter(|c| c.alive()) {
+    for c in critters.iter_mut().filter(|c| c.alive()) {
         if mind::head_is_down(c) {
             set_head(c, false);
         }
     }
+}
+
+/// **The herd's alarm at something that is not a fighter**: every head up and
+/// turned to `from`, an alert that settles to uneasy and does not bolt. What
+/// the hunter's own approach does at 25 m (the page's C4: "every head comes up
+/// together"), asked of the herd by the hunter's frame.
+pub fn alarm(critters: &mut crate::critter::Critters, pack: &mut Pack, from: V3) {
+    startle(critters, pack, from, false);
 }
 
 // ---------------------------------------------------------------------------
@@ -373,10 +385,12 @@ fn clocks(w: &mut World, pack: &mut Pack) {
 /// leave to after.
 fn wait_to_mourn(w: &World, pack: &mut Pack) {
     let at = mind::point(pack, word::FALL_X, word::FALL_Z);
-    let watched = w
-        .players
-        .iter()
-        .any(|p| p.health > 0 && p.pos.sub(at).flat_len().raw() <= knob_fx(Knob::MournClear).raw());
+    // The hunter at its kill is somebody near the body too: the herd does not
+    // go back to it while it feeds.
+    let watched = crate::species::brackenmaw::feeding_at(w).is_some()
+        || w.players.iter().any(|p| {
+            p.health > 0 && p.pos.sub(at).flat_len().raw() <= knob_fx(Knob::MournClear).raw()
+        });
     let quiet = if watched {
         0
     } else {
@@ -489,10 +503,16 @@ fn begin_bolt(w: &mut World, pack: &mut Pack) {
     };
     let side = V3::new(away.z.neg(), Fx::ZERO, away.x);
     // Straight away if there is room to run, or else the way with the most.
-    let mut best = (run_room(&ground, centre, away), away);
+    // Away from the hunter it goes along the shore, not out into the lake.
+    let hunter = crate::species::brackenmaw::killer_at(w).is_some();
+    let mut best = if hunter {
+        (Fx::ZERO, away)
+    } else {
+        (run_room(&ground, centre, away), away)
+    };
     let share = knob(Knob::BoltStraight) as i64;
     let enough = knob_fx(Knob::BoltRun).raw() as i64 * share / 100;
-    if (best.0.raw() as i64) < enough {
+    if hunter || (best.0.raw() as i64) < enough {
         for d in [side, side.scale(Fx::ONE.neg())] {
             let run = run_room(&ground, centre, d);
             if run.raw() > best.0.raw() {

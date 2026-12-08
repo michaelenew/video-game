@@ -38,6 +38,7 @@
 //! stalk, the musk screen and its glands, the spore puff, the fed mood and its
 //! moves, Wounded and Defending.
 
+mod take;
 mod tuned;
 
 use crate::family::hound::{self, Cut, Vulns, b, p};
@@ -159,6 +160,28 @@ crate::species_knobs! {
     SnapCut,      "parts", "A broken neck plate shortens the Snap by", Fixed, 0, fx(3,1);
     RightBias,    "mind", "A move from its right, target on its left (%)", Percent, 0, 100;
     LeftBias,     "mind", "A move that covers its left, target on its right (%)", Percent, 0, 100;
+    TakeFirst,    "take", "The first take is possible after (from the place's start)", Frames, 0, 36000;
+    TakeGap,      "take", "After a take, the next is possible after", Frames, 0, 60000;
+    TakeRetry,    "take", "After a hunt called off, it tries again after", Frames, 0, 60000;
+    TakeAlert,    "take", "Its approach brings every head up within", Fixed, 0, fx(60,1);
+    StalkPace,    "take", "Its stalk's pace (x gallop)",     Fixed,  0, fx(1,1);
+    StalkStop,    "take", "It stops creeping this far from the young", Fixed, 0, fx(30,1);
+    StalkLimit,   "take", "A stalk that has not got there in this gives up", Frames, 0, 14400;
+    HeadLeft,     "take", "It rushes on a head-down with at least this left", Frames, 0, 600;
+    RushPace,     "take", "Its rush's pace (x gallop)",      Fixed,  0, fx(1,1);
+    RushRange,    "take", "It strikes from this near",       Fixed,  0, fx(10,1);
+    SnapReach,    "take", "The Snap takes a young within",   Fixed,  0, fx(10,1);
+    ClumsyTell,   "take", "A rush with no clock: the tell is longer by", Frames, 0, 120;
+    ClumsyRecover,"take", "...and the recovery is longer by", Frames, 0, 120;
+    JabReach,     "take", "An adult this near the strike jabs it", Fixed, 0, fx(10,1);
+    JabPercent,   "take", "...and each jab takes (% of its health)", Percent, 0, 100;
+    JabStagger,   "take", "Two jabs and the Snap misses; it staggers for", Frames, 0, 240;
+    BluffFrames,  "take", "A called-off hunt holds, facing the fighter, for", Frames, 0, 3600;
+    DragFrames,   "take", "It drags the kill toward its fern line for", Frames, 0, 3600;
+    DragPace,     "take", "...at a pace (x gallop) of",      Fixed,  0, fx(1,1);
+    FeedFrames,   "take", "It feeds for",                    Frames, 0, 14400;
+    BodyLies,     "take", "What it leaves lies for",         Frames, 0, 30000;
+    MouthAhead,   "take", "The kill is held this far ahead of its chest", Fixed, 0, fx(5,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -178,10 +201,43 @@ fn knob_fx(m: &Monster, k: Knob) -> Fx {
 
 /// `Monster::own[0]`: awake (fighting) rather than working its loop.
 const AWAKE: usize = 0;
-/// `Monster::own[1]`: the loop's waypoint it is walking to.
-const WAYPOINT: usize = 1;
-/// `Monster::own[2]`: frames rested at a waypoint, or frames of calm.
-const CLOCK: usize = 2;
+/// `Monster::own[1]`: bits 0..4 the loop's waypoint it is walking to, bits
+/// 4..20 the health it is calm at (nought: its full health), which a jab at
+/// a take moves down with it so a jab is not a blow that wakes it.
+const WAYPOINTS: usize = 1;
+/// `Monster::own[2]`: bits 0..16 frames rested at a waypoint, frames of calm
+/// or frames in a phase of the take; bits 16..32 frames until it may take.
+const CLOCKS: usize = 2;
+/// `Monster::own[3]`: the take ([`take`]).
+const TAKE: usize = 3;
+
+fn waypoint_of(m: &Monster) -> i32 {
+    m.own[WAYPOINTS] & 15
+}
+
+fn set_waypoint(m: &mut Monster, i: i32) {
+    m.own[WAYPOINTS] = (m.own[WAYPOINTS] & !15) | (i & 15);
+}
+
+fn clock(m: &Monster) -> i32 {
+    m.own[CLOCKS] & 0xFFFF
+}
+
+fn set_clock(m: &mut Monster, v: i32) {
+    m.own[CLOCKS] = (m.own[CLOCKS] & !0xFFFF) | v.clamp(0, 0xFFFF);
+}
+
+/// The health it is calm at: below it, something has struck it.
+fn calm_health(m: &Monster) -> i32 {
+    match (m.own[WAYPOINTS] >> 4) & 0xFFFF {
+        0 => m.sp().health(),
+        h => h,
+    }
+}
+
+fn set_calm_health(m: &mut Monster, h: i32) {
+    m.own[WAYPOINTS] = (m.own[WAYPOINTS] & 15) | (h.clamp(1, 0xFFFF) << 4);
+}
 
 /// Is it on its loop, not fighting?
 pub fn at_its_loop(m: &Monster) -> bool {
@@ -219,7 +275,15 @@ pub fn frame(w: &mut World) {
             near_of[i] = Some(p.pos);
         }
     }
-    for m in w.monsters.iter_mut().flatten() {
+    // The ground only when it is dragging a kill over it.
+    let ground = (on_shore && take::needs_ground(&w.monsters)).then(|| w.terrain());
+    let World {
+        monsters,
+        critters,
+        pack,
+        ..
+    } = &mut *w;
+    for m in monsters.iter_mut().flatten() {
         if m.species != SpeciesId::BRACKENMAW || !m.alive() {
             continue;
         }
@@ -234,10 +298,13 @@ pub fn frame(w: &mut World) {
             .map(|at| crate::math::wide_flat_dist(*at, m.pos))
             .min_by_key(|d| d.raw());
         if at_its_loop(m) {
-            let struck = m.health < m.sp().health();
+            let struck = m.health < calm_health(m);
             if struck || nearest.is_some_and(|d| d.raw() <= wake.raw()) {
+                // Struck, or a fighter within the wary distance: the hunt is
+                // off, whatever it was doing, and the fight is on.
+                take::call_off(m, knob(m, Knob::TakeRetry));
                 m.own[AWAKE] = 1;
-                m.own[CLOCK] = 0;
+                set_clock(m, 0);
                 m.brain.grace = m.sp().hunt_grace();
                 continue;
             }
@@ -248,34 +315,48 @@ pub fn frame(w: &mut World) {
             if !on_shore {
                 continue;
             }
-            let at = waypoint(m.own[WAYPOINT]);
+            let mut ctx = take::Ctx {
+                critters,
+                pack,
+                players: &near_of,
+                ground: ground.as_ref(),
+            };
+            if take::step(m, &mut ctx) {
+                continue;
+            }
+            let at = waypoint(waypoint_of(m));
             let arrive = knob_fx(m, Knob::LoopArrive);
             if crate::math::wide_flat_dist(at, m.pos).raw() > arrive.raw() {
                 continue;
             }
-            let rest = if m.own[WAYPOINT] == 0 {
+            let rest = if waypoint_of(m) == 0 {
                 knob(m, Knob::DenDwell)
             } else {
                 knob(m, Knob::LoopDwell)
             };
-            m.own[CLOCK] += 1;
-            if m.own[CLOCK] >= rest {
-                m.own[CLOCK] = 0;
-                m.own[WAYPOINT] = (m.own[WAYPOINT] + 1) % waypoints();
+            let c = clock(m) + 1;
+            set_clock(m, c);
+            if c >= rest {
+                set_clock(m, 0);
+                set_waypoint(m, (waypoint_of(m) + 1) % waypoints());
             }
         } else {
             // Awake: nobody within twice the waking distance for a while, and
             // it goes back to its loop -- to the nearest of its waypoints.
             let far = wake.add(wake);
             if nearest.is_none_or(|d| d.raw() > far.raw()) {
-                m.own[CLOCK] += 1;
-                if on_shore && m.own[CLOCK] >= knob(m, Knob::CalmFrames) {
+                let c = clock(m) + 1;
+                set_clock(m, c);
+                if on_shore && c >= knob(m, Knob::CalmFrames) {
                     m.own[AWAKE] = 0;
-                    m.own[CLOCK] = 0;
-                    m.own[WAYPOINT] = nearest_waypoint(m.pos);
+                    set_clock(m, 0);
+                    set_waypoint(m, nearest_waypoint(m.pos));
+                    // Calm at the health it has: a fight's wounds are not a
+                    // blow to wake to.
+                    set_calm_health(m, m.health);
                 }
             } else {
-                m.own[CLOCK] = 0;
+                set_clock(m, 0);
             }
         }
     }
@@ -298,13 +379,13 @@ fn prowl_to(m: &Monster, mind: &crate::monster::Mind) -> Option<crate::math::V3>
     if !at_its_loop(m) || !crate::underfall::is(mind.ground.den.arena.id) {
         return None;
     }
-    Some(waypoint(m.own[WAYPOINT]))
+    Some(take::goal(m).unwrap_or_else(|| waypoint(waypoint_of(m))))
 }
 
 /// **Its pace**: a walk on its loop, its own when awake.
 fn pace(m: &Monster) -> Fx {
     if at_its_loop(m) {
-        knob_fx(m, Knob::LoopPace)
+        take::pace(m).unwrap_or_else(|| knob_fx(m, Knob::LoopPace))
     } else {
         Fx::ONE
     }
@@ -410,20 +491,26 @@ fn turns(milli: i32) -> Fx {
 /// topple, dead) answer.
 fn pose(m: &Monster) -> Option<crate::beast::Pose> {
     let sp = m.sp();
-    let breath = Fx::from_raw(m.beat as i32);
     match m.doing {
         Doing::Prowl => {
-            let low = if at_its_loop(m) {
-                Fx::ONE
-            } else {
-                crate::math::half(Fx::ONE)
+            // How low the head is carried: the loop's walk, the creep and
+            // the feed at the ground, the rush and the bluff up.
+            let low = match take::posture(m) {
+                Some(carry) => carry,
+                None if at_its_loop(m) => Fx::ONE,
+                None => crate::math::half(Fx::ONE),
             };
             if m.speed.abs().raw() <= 0 {
                 let mut stand = hound::stand(&CUT, low);
-                // A breath: the neck rises and falls a little.
-                stand.bone[b::NECK1].x = stand.bone[b::NECK1]
-                    .x
-                    .add(turns(12).mul(crate::fixed::sin_turns(breath)));
+                // A breath: the neck rises and falls a little; at the carcass
+                // it is the tearing.
+                let (swing, rate) = if take::feeding(m) { (60, 5) } else { (12, 1) };
+                stand.bone[b::NECK1].x =
+                    stand.bone[b::NECK1]
+                        .x
+                        .add(turns(swing).mul(crate::fixed::sin_turns(Fx::from_raw(
+                            (m.beat as i32).wrapping_mul(rate),
+                        ))));
                 return Some(stand);
             }
             let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
@@ -513,3 +600,36 @@ pub static FIGHT: FightDecl = FightDecl {
     clip: Some(pose),
     ..FightDecl::PLAIN
 };
+
+/// **Where the hunter stands, if it has just killed or is at its kill**: what
+/// the herd's startle is from (`lakestilts::rules`), so it bolts away from the
+/// hunter and not from whoever stands nearest.
+pub fn killer_at(w: &World) -> Option<crate::math::V3> {
+    w.monsters
+        .iter()
+        .flatten()
+        .filter(|m| m.species == SpeciesId::BRACKENMAW && m.alive())
+        .find_map(take::killer)
+}
+
+/// **Where the hunter is feeding**, dragging its kill or at it: the herd does
+/// not go back to the body while it is there.
+pub fn feeding_at(w: &World) -> Option<crate::math::V3> {
+    w.monsters
+        .iter()
+        .flatten()
+        .filter(|m| m.species == SpeciesId::BRACKENMAW && m.alive())
+        .find_map(take::feeder)
+}
+
+/// **What a watcher would see it doing**, in the screen's words, while it
+/// takes: `None` on its loop or in a fight.
+pub fn looks(m: &Monster) -> Option<&'static str> {
+    take::looks(m)
+}
+
+/// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in
+/// its den.
+pub fn arm(m: &mut Monster) {
+    take::arm(m);
+}

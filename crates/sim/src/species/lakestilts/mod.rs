@@ -37,7 +37,11 @@ mod mind;
 pub mod rules;
 mod tuned;
 
-pub use mind::{Duty, Mood, duty, head_is_down, mood, mourning_at, startler};
+pub use mind::{
+    Duty, Mood, at_rim, bolting, duty, head_is_down, mood, mourning_at, note_body_at, sentinel,
+    startler,
+};
+pub use rules::alarm;
 
 use crate::critter::{CritterKind, CritterMove, pose};
 use crate::oven::KnobDecl;

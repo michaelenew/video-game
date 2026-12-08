@@ -173,5 +173,6 @@ fn brackenmaw(w: &mut crate::state::World) {
     {
         m.breaks[slot] = 0;
     }
+    crate::species::brackenmaw::arm(&mut m);
     w.monsters[0] = Some(m);
 }

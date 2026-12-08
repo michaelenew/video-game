@@ -494,3 +494,34 @@ fn note_blow(pack: &mut Pack, critters: &Critters, i: usize) {
 pub(super) fn post_of(i: usize, c: &Critter, centre: V3, yaw: u16) -> V3 {
     centre.add(offset(i, c, yaw))
 }
+
+/// **Has the herd bolted, or is it about to**: the legs rippling before the
+/// run, or the run. What the hunter's stalk is called off by.
+pub fn bolting(pack: &Pack) -> bool {
+    match mood(pack) {
+        Mood::Bolting => true,
+        Mood::Alert => has_bit(pack, bits::BOLT),
+        _ => false,
+    }
+}
+
+/// Is the herd where it lives, the near rim, rather than off at the far water?
+pub fn at_rim(pack: &Pack) -> bool {
+    let origin = point(pack, word::ORIGIN_X, word::ORIGIN_Z);
+    pack.home.sub(origin).flat_len().raw() <= knob_fx(Knob::BoltArrive).raw()
+}
+
+/// The sentinel's slot, if it is alive: the first adult, the pack's leader.
+pub fn sentinel(critters: &Critters) -> Option<usize> {
+    critters
+        .iter()
+        .position(|c| c.alive() && c.kind == ADULT && c.has(flag::LEADER))
+}
+
+/// **The fallen one has been moved** (dragged): where the herd comes back to
+/// stand round it is where it lies now.
+pub fn note_body_at(pack: &mut Pack, at: V3) {
+    if has_bit(pack, bits::FALLEN) {
+        set_point(pack, word::FALL_X, word::FALL_Z, at);
+    }
+}

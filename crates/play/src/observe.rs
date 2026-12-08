@@ -124,7 +124,15 @@ impl Session {
             };
             let sp = mon.sp();
             let (doing, windup) = match mon.doing {
-                Doing::Prowl => ("prowl".to_string(), None),
+                // What the screen shows it doing, where its life has words for
+                // it (the Brackenmaw's stalk, rush and feed): the pose and the
+                // pace, never the intent behind them.
+                Doing::Prowl => (
+                    sim::species::brackenmaw::looks(&mon)
+                        .unwrap_or("prowl")
+                        .to_string(),
+                    None,
+                ),
                 Doing::Startup { kind, left } => {
                     let a = sp.attack(kind);
                     (

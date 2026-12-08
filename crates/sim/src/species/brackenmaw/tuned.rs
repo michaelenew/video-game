@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 302] = [
+pub const KNOBS: [i32; 324] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -86,6 +86,28 @@ pub const KNOBS: [i32; 302] = [
            52429, // brackenmaw_·_parts.a_broken_neck_plate_shortens_the_snap_by = 0.8
               12, // brackenmaw_·_mind.a_move_from_its_right,_target_on_its_left_(%) = 12
               20, // brackenmaw_·_mind.a_move_that_covers_its_left,_target_on_its_right_(%) = 20
+            3600, // brackenmaw_·_take.the_first_take_is_possible_after_(from_the_place's_start) = 3600
+           14400, // brackenmaw_·_take.after_a_take,_the_next_is_possible_after = 14400
+            5400, // brackenmaw_·_take.after_a_hunt_called_off,_it_tries_again_after = 5400
+         1638400, // brackenmaw_·_take.its_approach_brings_every_head_up_within = 25
+           19661, // brackenmaw_·_take.its_stalk's_pace_(x_gallop) = 0.3
+          589824, // brackenmaw_·_take.it_stops_creeping_this_far_from_the_young = 9
+            5400, // brackenmaw_·_take.a_stalk_that_has_not_got_there_in_this_gives_up = 5400
+             150, // brackenmaw_·_take.it_rushes_on_a_head-down_with_at_least_this_left = 150
+           65536, // brackenmaw_·_take.its_rush's_pace_(x_gallop) = 1
+          262144, // brackenmaw_·_take.it_strikes_from_this_near = 4
+          360448, // brackenmaw_·_take.the_snap_takes_a_young_within = 5.5
+              16, // brackenmaw_·_take.a_rush_with_no_clock:_the_tell_is_longer_by = 16
+              30, // brackenmaw_·_take....and_the_recovery_is_longer_by = 30
+          98304, // brackenmaw_·_take.an_adult_this_near_the_strike_jabs_it = 1.5
+               3, // brackenmaw_·_take....and_each_jab_takes_(%_of_its_health) = 3
+              30, // brackenmaw_·_take.two_jabs_and_the_snap_misses;_it_staggers_for = 30
+            1200, // brackenmaw_·_take.a_called-off_hunt_holds,_facing_the_fighter,_for = 1200
+             600, // brackenmaw_·_take.it_drags_the_kill_toward_its_fern_line_for = 600
+            9830, // brackenmaw_·_take....at_a_pace_(x_gallop)_of = 0.15
+            1800, // brackenmaw_·_take.it_feeds_for = 1800
+            5400, // brackenmaw_·_take.what_it_leaves_lies_for = 5400
+          157286, // brackenmaw_·_take.the_kill_is_held_this_far_ahead_of_its_chest = 2.4
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12
