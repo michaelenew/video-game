@@ -148,3 +148,42 @@ water.
 - **A pretty small thing**: the Underfall's HUD hides the creature's bar for a
   resident herd, so the bar first shows when the Brackenmaw is woken; nothing
   to change.
+
+## 4. Cost
+
+Lavapipe, release build, the same view with the signs and the carcass in it
+(`SHOT_AT=51,65,5 SHOT_YAW=1.5 SHOT_FRAME=60`, the simulation stopped, so the
+frame is the picture and nothing else), `--profile`'s `frame_time`, the median
+of the last eight readings of each run, alternating before (4cf06351) and
+after:
+
+| | runs | medians (ms) | median of the runs |
+| --- | --- | --- | --- |
+| before | 4 | 234.0, 241.0, 239.6, 232.7 | **236.8 ms** |
+| after | 3 | 230.8, 242.5, 243.2 | **242.5 ms** |
+
+A difference of 5.7 ms (2.4 %), inside the runs' own spread (about 5 ms). A
+fourth "after" run did not start (the X display of the run before it had not
+gone) and is not counted. The sign is one mesh on one entity, 5288 triangles
+in `--profile`'s list (the sixteen quads it replaces were under its cut), built
+once when the lid is; the spine and ribs are two shapes in the boxes the
+Underfall's streaming already draws. The one thing that runs each frame is a
+`Land::sample` (memoised) for each *dead* wader, in `game::waders::place`:
+nothing allocates. The Underfall's land is built once, the first time a body
+is dead there.
+
+## 5. Checks
+
+All run with `CARGO_TARGET_DIR` on tmpfs, because the disk was full (about
+600 MB free; the 28 GB `target/` of the main checkout is not this branch's to
+clear).
+
+- `cargo fmt --all -- --check`: clean.
+- `cargo clippy --workspace --all-targets`: no errors; the warnings are the
+  ones the base has (sim 20, hunt 3, net 1, view 1, game 1 at `beast.rs:700`),
+  none in a file this branch touched.
+- `cargo test -p game -p view -p look -p manual`: all pass (game 148 with two
+  new, `forms::trail::tests`; look 54 with one new; `one_platform`, `warm`,
+  `budget`, `presentation` among them).
+- `cargo check -p game --target wasm32-unknown-unknown`: passes.
+- `./scripts/versus-check.sh`: PASS (51 test names, 466 s, release; TIMING OK).
