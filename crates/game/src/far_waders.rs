@@ -282,11 +282,12 @@ fn shape(pose: Far) -> Mesh {
     // The neck, drawn thicker than a neck is; and the head and the bill, the
     // one warm note, pointed along the line the animal looks. Each is a
     // list of ring centres `[x, y]` (in the bird's own plane) and a radius.
-    let (neck, head, bill): (
-        &[(f32, f32, f32)],
+    type Rings<'a> = (
+        &'a [(f32, f32, f32)],
         [(f32, f32, f32); 2],
         [(f32, f32, f32); 2],
-    ) = match st.neck {
+    );
+    let (neck, head, bill): Rings = match st.neck {
         Neck::Up => (
             &[(0.7, 2.0, 0.34), (0.95, 2.8, 0.27), (1.05, 3.45, 0.23)],
             [(0.98, 3.42, 0.24), (1.15, 3.44, 0.21)],
