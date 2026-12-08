@@ -10,8 +10,13 @@
 //! reel's readers found of the near herd: **the line of the neck, a pale post
 //! against the water**, and a darker foot of legs under a pale body. This is
 //! that and no more: a post, an egg, two legs and a warm bill, in about a
-//! hundred triangles, **one mesh and one material for every animal there
-//! is**, so the renderer draws all of them as one instanced batch.
+//! hundred triangles, **one material for every animal there is** and one
+//! mesh a pose: standing, drinking, the four beats of a walk and the two of a
+//! bolt (`view::waders::far`, from the same cue the skinned body is posed
+//! from, so a herd that walks past the hand-over keeps walking). The poses
+//! are the same layout on the same material, so the pipeline `crate::warm`
+//! primes for one is the pipeline of all eight, and a body only swaps which
+//! mesh it points at.
 //!
 //! Nothing here reads the Ledger itself, and nothing in `sim` or `regions`
 //! changed: a record's place is the sighted pack's, which is the record's.
@@ -29,7 +34,8 @@ use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use sim::critter::is;
 use sim::species::SpeciesId;
-use sim::species::lakestilts::YOUNG;
+use sim::species::lakestilts::{Mood, YOUNG};
+use view::waders::{FAR_POSES, Far};
 
 /// Entities in the pool: a sighted pack's slots, for as many packs as are
 /// sighted at once.
@@ -59,6 +65,9 @@ pub fn draws(arena: sim::arena::ArenaId) -> bool {
 #[derive(Resource)]
 pub struct FarWaders {
     all: Vec<Entity>,
+    /// The shape in each of its poses, by [`Far`]'s order: one material, and
+    /// an entity takes the mesh its animal's pose asks for each frame.
+    poses: [Handle<Mesh>; FAR_POSES],
 }
 
 /// A ring of a tube: where its middle is and how wide it is.
@@ -134,29 +143,108 @@ impl Build {
     }
 }
 
-/// The far shape of a Lakestilt, feet on the floor at the origin, bill toward
-/// `+x` (a critter's yaw zero), its crown [`CROWN`] up.
-fn shape() -> Mesh {
+/// Where the legs and the neck are in one of the shape's poses: each
+/// foot's place (forward of the hip, and how high off the floor), how far the
+/// body is dropped, and how the neck is held.
+struct Stance {
+    /// The left foot's and the right's: `(x, y)` in metres.
+    feet: [(f32, f32); 2],
+    /// How far the body sits lower than standing: a bolt crouches.
+    drop: f32,
+    neck: Neck,
+}
+
+/// How the neck is carried.
+#[derive(Clone, Copy)]
+enum Neck {
+    /// A post, leaning forward a little.
+    Up,
+    /// Thrown straight out in front, level with the back: a bird that is
+    /// going, not looking.
+    Out,
+    /// Hooked down, the bill in the water.
+    Down,
+}
+
+/// What each pose of [`view::waders::Far`] puts the legs and neck to. A step
+/// has one foot reaching and one trailing, a pass has one picked up under the
+/// body, a bolt has both thrown wide and the body low.
+fn stance(pose: Far) -> Stance {
+    let stood = (0.05, 0.0);
+    match pose {
+        Far::Stand => Stance {
+            feet: [stood, stood],
+            drop: 0.0,
+            neck: Neck::Up,
+        },
+        Far::Drink => Stance {
+            feet: [stood, stood],
+            drop: 0.0,
+            neck: Neck::Down,
+        },
+        Far::StepL => Stance {
+            feet: [(0.55, 0.0), (-0.45, 0.14)],
+            drop: 0.0,
+            neck: Neck::Up,
+        },
+        Far::StepR => Stance {
+            feet: [(-0.45, 0.14), (0.55, 0.0)],
+            drop: 0.0,
+            neck: Neck::Up,
+        },
+        Far::PassL => Stance {
+            feet: [(0.2, 0.5), stood],
+            drop: 0.0,
+            neck: Neck::Up,
+        },
+        Far::PassR => Stance {
+            feet: [stood, (0.2, 0.5)],
+            drop: 0.0,
+            neck: Neck::Up,
+        },
+        Far::RunL => Stance {
+            feet: [(1.0, 0.55), (-0.9, 0.45)],
+            drop: 0.25,
+            neck: Neck::Out,
+        },
+        Far::RunR => Stance {
+            feet: [(-0.9, 0.45), (1.0, 0.55)],
+            drop: 0.25,
+            neck: Neck::Out,
+        },
+    }
+}
+
+/// The far shape of a Lakestilt in one pose, feet on the floor at the
+/// origin, bill toward `+x` (a critter's yaw zero), its crown [`CROWN`] up
+/// when it stands.
+fn shape(pose: Far) -> Mesh {
     use look::waders::part;
     let rgb =
         |p: usize| look::waders::shaded(look::waders::part_rgb(p, false), look::waders::FAR_SHADE);
     let mut b = Build::default();
     let v = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
-    // Legs: two dark posts, a little forward of the middle, thicker than a
-    // leg is for the same reason the neck is.
-    for z in [-0.2, 0.2] {
+    let st = stance(pose);
+    let d = st.drop;
+    // Legs: two dark posts from the hip to where the foot is, thicker than
+    // a leg is for the same reason the neck is, bent back at the knee when
+    // the foot is reaching or lifted.
+    for (z, (fx, fy)) in [-0.2, 0.2].into_iter().zip(st.feet) {
+        let hip = v(0.0, 1.7 - d, z);
+        let foot = v(fx, fy, z);
+        let mid = hip.lerp(foot, 0.5) + v(-0.12 - 0.2 * fy, 0.0, 0.0);
         b.tube(
             &[
                 Ring {
-                    at: v(0.05, 0.0, z),
+                    at: foot,
                     radius: 0.16,
                 },
                 Ring {
-                    at: v(0.05, 1.5, z),
+                    at: mid,
                     radius: 0.19,
                 },
                 Ring {
-                    at: v(0.0, 1.7, z),
+                    at: hip,
                     radius: 0.16,
                 },
             ],
@@ -168,79 +256,67 @@ fn shape() -> Mesh {
     b.tube(
         &[
             Ring {
-                at: v(-1.05, 1.95, 0.0),
+                at: v(-1.05, 1.95 - d, 0.0),
                 radius: 0.02,
             },
             Ring {
-                at: v(-0.75, 1.9, 0.0),
+                at: v(-0.75, 1.9 - d, 0.0),
                 radius: 0.36,
             },
             Ring {
-                at: v(-0.1, 1.85, 0.0),
+                at: v(-0.1, 1.85 - d, 0.0),
                 radius: 0.55,
             },
             Ring {
-                at: v(0.55, 1.9, 0.0),
+                at: v(0.55, 1.9 - d, 0.0),
                 radius: 0.50,
             },
             Ring {
-                at: v(0.95, 2.0, 0.0),
+                at: v(0.95, 2.0 - d, 0.0),
                 radius: 0.25,
             },
         ],
         7,
         rgb(part::BODY),
     );
-    // The neck: a post, leaning forward a little, drawn thicker than a
-    // neck is.
-    b.tube(
-        &[
-            Ring {
-                at: v(0.7, 2.0, 0.0),
-                radius: 0.34,
-            },
-            Ring {
-                at: v(0.95, 2.8, 0.0),
-                radius: 0.27,
-            },
-            Ring {
-                at: v(1.05, 3.45, 0.0),
-                radius: 0.23,
-            },
-        ],
-        6,
-        rgb(part::NECK1),
-    );
-    // The head and the bill: the one warm note, pointed along the line the
-    // animal looks.
-    b.tube(
-        &[
-            Ring {
-                at: v(0.98, 3.42, 0.0),
-                radius: 0.24,
-            },
-            Ring {
-                at: v(1.15, 3.44, 0.0),
-                radius: 0.21,
-            },
-        ],
-        6,
-        rgb(part::HEAD),
-    );
-    b.tube(
-        &[
-            Ring {
-                at: v(1.1, 3.43, 0.0),
-                radius: 0.15,
-            },
-            Ring {
-                at: v(1.75, 3.36, 0.0),
-                radius: 0.03,
-            },
-        ],
-        5,
-        rgb(part::BILL),
-    );
+    // The neck, drawn thicker than a neck is; and the head and the bill, the
+    // one warm note, pointed along the line the animal looks. Each is a
+    // list of ring centres `[x, y]` (in the bird's own plane) and a radius.
+    let (neck, head, bill): (
+        &[(f32, f32, f32)],
+        [(f32, f32, f32); 2],
+        [(f32, f32, f32); 2],
+    ) = match st.neck {
+        Neck::Up => (
+            &[(0.7, 2.0, 0.34), (0.95, 2.8, 0.27), (1.05, 3.45, 0.23)],
+            [(0.98, 3.42, 0.24), (1.15, 3.44, 0.21)],
+            [(1.1, 3.43, 0.15), (1.75, 3.36, 0.03)],
+        ),
+        Neck::Out => (
+            &[
+                (0.7, 2.0 - d, 0.34),
+                (1.4, 2.15 - d, 0.27),
+                (2.0, 2.25 - d, 0.23),
+            ],
+            [(1.95, 2.25 - d, 0.24), (2.15, 2.25 - d, 0.21)],
+            [(2.1, 2.25 - d, 0.15), (2.85, 2.15 - d, 0.03)],
+        ),
+        Neck::Down => (
+            &[(0.7, 2.0, 0.34), (1.1, 1.45, 0.27), (1.3, 0.75, 0.23)],
+            [(1.25, 0.8, 0.24), (1.35, 0.55, 0.21)],
+            [(1.32, 0.6, 0.15), (1.5, 0.1, 0.03)],
+        ),
+    };
+    let ring = |&(x, y, r): &(f32, f32, f32)| Ring {
+        at: v(x, y, 0.0),
+        radius: r,
+    };
+    let rings: Vec<Ring> = neck.iter().map(ring).collect();
+    b.tube(&rings, 6, rgb(part::NECK1));
+    let rings: Vec<Ring> = head.iter().map(ring).collect();
+    b.tube(&rings, 6, rgb(part::HEAD));
+    let rings: Vec<Ring> = bill.iter().map(ring).collect();
+    b.tube(&rings, 5, rgb(part::BILL));
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
@@ -260,7 +336,11 @@ pub fn setup(
     if crate::grown::off() {
         return;
     }
-    let mesh = meshes.add(shape());
+    // Every pose is the same layout on the same material, so the pipeline
+    // `crate::warm` asks for with the first is the pipeline of all eight; a
+    // body changing its mesh asks for nothing new.
+    let poses = Far::ALL.map(|pose| meshes.add(shape(pose)));
+    let mesh = poses[0].clone();
     // The same plumage light the near bodies keep (`crate::waders`): the
     // fall is behind the herd, and the side seen is in shade.
     let material = materials.add(StandardMaterial {
@@ -286,7 +366,7 @@ pub fn setup(
                 .id()
         })
         .collect();
-    commands.insert_resource(FarWaders { all });
+    commands.insert_resource(FarWaders { all, poses });
 }
 
 /// Stand every sighted Lakestilt of the Meadow where its record has it.
@@ -296,7 +376,7 @@ pub fn place(
     far: Option<Res<FarWaders>>,
     waders: Option<Res<crate::waders::Waders>>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
-    mut bodies: Query<(&mut Transform, &mut Visibility)>,
+    mut bodies: Query<(&mut Transform, &mut Visibility, &mut Mesh3d)>,
 ) {
     let Some(far) = far else { return };
     let eye = camera
@@ -304,6 +384,8 @@ pub fn place(
         .map(|c| c.translation())
         .unwrap_or(Vec3::ZERO);
     let on = draws(sim.cur.arena);
+    let alpha = sim.clock.alpha();
+    let lakestilts = SpeciesId::LAKESTILTS.get();
     // The world's herd, past the skinned bodies' reach, slot by slot.
     let mut handed = [None; WORLD];
     if let Some(w) = waders.as_deref().filter(|_| on) {
@@ -312,7 +394,7 @@ pub fn place(
         }
     }
     for (k, entity) in far.all.iter().enumerate() {
-        let Ok((mut t, mut v)) = bodies.get_mut(*entity) else {
+        let Ok((mut t, mut v, mut mesh)) = bodies.get_mut(*entity) else {
             continue;
         };
         // Where this entity's animal is, how it faces, how it is built.
@@ -336,17 +418,21 @@ pub fn place(
                         c.pos.y.to_f32_for_render(),
                         c.pos.z.to_f32_for_render(),
                     );
+                    // A record knows where it is going, not what it feels.
+                    let cue = view::waders::cue(c, lakestilts, Mood::Calm, alpha, slot);
+                    let size = view::waders::scale(c, lakestilts, slot);
                     (
                         at,
                         c.yaw as f32 / 65536.0 * std::f32::consts::TAU,
                         c.kind == YOUNG,
-                        slot,
+                        view::waders::far(&cue),
+                        size,
                     )
                 })
         } else {
-            handed[k - POOL].map(|f| (f.at, f.yaw, f.young, f.slot))
+            handed[k - POOL].map(|f| (f.at, f.yaw, f.young, f.pose, f.scale))
         };
-        let Some((at, yaw, young, slot)) = placed else {
+        let Some((at, yaw, young, pose, size)) = placed else {
             if *v != Visibility::Hidden {
                 *v = Visibility::Hidden;
             }
@@ -358,13 +444,16 @@ pub fn place(
             }
             continue;
         }
-        // A young one is half an adult's height; no two adults are the same.
-        let height = if young {
+        // The skinned body's own height: a young one is half an adult's,
+        // no two adults are the same, and the sentinel stands taller by its
+        // knob (`view::waders::scale`), so a body does not change height at
+        // the hand-over.
+        let kind = if young {
             look::waders::YOUNG_HEIGHT
         } else {
-            look::waders::ADULT_HEIGHT - look::waders::ADULT_SPREAD * ((slot * 37) % 7) as f32 / 6.0
+            look::waders::ADULT_HEIGHT
         };
-        let s = height / CROWN;
+        let s = kind * size / CROWN;
         // Wider than true the further off it is, so a post is not all ink
         // (`look::waders::far_width`); the height stays the animal's own.
         let w = s * look::waders::far_width(at.distance(eye));
@@ -373,6 +462,10 @@ pub fn place(
             rotation: Quat::from_rotation_y(-yaw),
             scale: Vec3::new(w, s, w),
         };
+        let want = &far.poses[pose as usize];
+        if mesh.0 != *want {
+            mesh.0 = want.clone();
+        }
         if *v != Visibility::Inherited {
             *v = Visibility::Inherited;
         }
