@@ -35,12 +35,12 @@ fn fallen(s: &Session) -> Option<V3> {
 
 #[test]
 fn a_kill_in_view_is_told_in_a_long_walk_and_listed_in_the_reply() {
-    let mut s = Session::new();
-    s.run("start underfall dualmage");
-    // The player looks at the Brackenmaw and waits: the whole take is on screen.
-    s.run("look at m0; step 30; wake -new");
+    // A fighter walks down to the shore (inside the witness's seventy metres)
+    // as far as f400, turns to the Brackenmaw and waits: the take waits on that look, and the
+    // whole of it is on screen.
+    let mut s = watching_from("dualmage", 400);
     let mut told = Vec::new();
-    while s.world().frame < 900 {
+    while s.world().frame < 1500 {
         let r = s.run("do wait 20s");
         for l in r.lines().filter(|l| l.contains("  ev f")) {
             told.push((s.world().frame, l.trim().to_string(), r.clone()));
@@ -52,15 +52,16 @@ fn a_kill_in_view_is_told_in_a_long_walk_and_listed_in_the_reply() {
     let text: Vec<&str> = told.iter().map(|t| t.1.as_str()).collect();
     assert!(
         text.iter().any(|l| l.contains("lunges at")),
-        "the rush is told: {text:?}"
+        "the rush is told (the hunter is on the screen as it begins): {text:?}"
     );
     let kill = told
         .iter()
         .find(|t| t.1.contains("goes down under the brackenmaw"))
         .unwrap_or_else(|| panic!("the kill is told: {text:?}"));
     assert!(
-        kill.1.starts_with(&format!("ev f{}", kill.0)),
-        "it carries the frame it happened on: {kill:?}"
+        kill.1
+            .starts_with(&format!("ev f{} ", the_take("dualmage", 400).kill.0)),
+        "it carries the frame the world's kill happened on: {kill:?}"
     );
     assert!(
         text.iter().any(|l| l.contains("the herd bolts")),
@@ -68,87 +69,140 @@ fn a_kill_in_view_is_told_in_a_long_walk_and_listed_in_the_reply() {
     );
 }
 
-/// The Brackenmaw's body: where a watcher would look for it.
-fn killer_at(s: &Session) -> Option<V3> {
-    s.world().monsters.iter().flatten().next().map(|m| {
-        m.pos
-            .add(V3::new(sim::Fx::ZERO, sim::Fx::ONE, sim::Fx::ZERO))
-    })
-}
-
-/// One long `goto` toward the herd with the wakes that would stop it off: the
-/// events it lists are the ones seen on the way. Every line it printed.
-fn one_long_walk(class: &str) -> (Session, String) {
+/// A fighter some way down the route, then turned to the Brackenmaw and held
+/// there: wherever the way has taken it, the take is on its screen. (Where the
+/// route is at the kill's frame is the ground's business, not this tool's: the
+/// property is about what is in view, so it is put in view.)
+fn watching_from(class: &str, until: u32) -> Session {
     let mut s = Session::new();
     s.run(&format!("start underfall {class}"));
     let shore = herd_at(&s);
     s.run("wake -seen -new");
-    let mut all = String::new();
-    while s.world().frame < 900 {
-        let r = s.run(&format!("do goto {} {} 15s", shore.0, shore.1));
-        all.push_str(&r);
-        all.push('\n');
-        if r.contains("woke: arrived") || r.contains("woke: stuck") || r.contains("woke: dead") {
-            break;
-        }
-    }
-    (s, all)
-}
-
-/// The same walk, stopped a few frames short of the kill, then one frame at a
-/// time: was it on the screen the frame it landed, by the simulation's own
-/// `aim::in_view`, and did that frame's reply say so?
-fn the_kill_frame(class: &str) -> (bool, bool) {
-    let mut s = Session::new();
-    s.run(&format!("start underfall {class}"));
-    let shore = herd_at(&s);
-    s.run("wake -seen -new");
-    while s.world().frame < 590 {
-        let left = (600 - s.world().frame) as f32 / 60.0;
+    while s.world().frame < until {
+        let left = (until - s.world().frame) as f32 / 60.0;
         let r = s.run(&format!("do goto {} {} {left}s", shore.0, shore.1));
         if r.contains("woke: arrived") || r.contains("woke: stuck") || r.contains("woke: dead") {
             break;
         }
     }
-    while s.world().frame < 700 {
+    let r = s.run("look at m0; step 20");
+    assert!(
+        !r.contains("error"),
+        "{class}: the Brackenmaw is in sight: {r}"
+    );
+    s
+}
+
+/// What the take did on one fighter's screen, read from the world frame by
+/// frame (the simulation's own `aim::in_view`) beside what the reply said.
+struct Take {
+    /// The frame the rush began, whether the hunter was on the screen then,
+    /// and whether that frame's reply named the lunge.
+    rush: (u32, bool, bool),
+    /// The same for the kill: the frame the young fell.
+    kill: (u32, bool, bool),
+}
+
+/// Walk a fighter to the shore, turn it to the Brackenmaw and step a frame at
+/// a time until a body has fallen (the witnessed take is over by about f600;
+/// a fighter who cannot see it waits out the cap, about ninety seconds).
+fn the_take(class: &str, until: u32) -> Take {
+    let mut s = watching_from(class, until);
+    let (mut rush, mut kill) = (None, None);
+    let mut was_rushing = false;
+    while s.world().frame < 7000 {
         let r = s.run("step 1");
-        if fallen(&s).is_some() {
-            let on_screen =
-                fallen(&s).is_some_and(|p| s.sees(p)) || killer_at(&s).is_some_and(|p| s.sees(p));
-            return (on_screen, r.contains("goes down under"));
+        let w = s.world();
+        let hunter = w.monsters.iter().flatten().next().expect("the hunter");
+        let rushing = sim::species::brackenmaw::looks(hunter) == Some("rushing");
+        if rushing && !was_rushing {
+            let point = hunter.nearest_to(sim::aim::origin(w.players[0].pos));
+            rush = Some((w.frame, s.sees(point), r.contains("lunges at")));
+        }
+        was_rushing = rushing;
+        if let Some(body) = fallen(&s) {
+            let w = s.world();
+            let sp = w.critters.sp();
+            let middle = w
+                .critters
+                .iter()
+                .find(|c| c.present() && !c.alive() && c.timer > 0)
+                .map_or(body, |c| c.body(sp).middle());
+            kill = Some((w.frame, s.sees(middle), r.contains("goes down under")));
+            break;
         }
     }
-    panic!("{class}: nobody was killed by f700");
+    Take {
+        rush: rush.unwrap_or_else(|| panic!("{class}: it never rushed")),
+        kill: kill.unwrap_or_else(|| panic!("{class}: nobody was killed by f7000")),
+    }
+}
+
+/// One long walk's reply, every line: the same fighter held on the take
+/// through one long `do wait`, which lists what was seen on the way.
+fn one_long_walk(class: &str, from: u32, until: u32) -> String {
+    let mut s = watching_from(class, from);
+    let mut all = String::new();
+    while s.world().frame < until {
+        all.push_str(&s.run("do wait m0 15s"));
+        all.push('\n');
+    }
+    all
 }
 
 #[test]
 fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
-    let mut in_view = 0;
+    let (mut rushes_seen, mut kills_seen) = (0, 0);
     for class in ["dualmage", "elementalist", "champion"] {
-        let (on_screen, said) = the_kill_frame(class);
-        assert_eq!(
-            on_screen, said,
-            "{class}: the screen showed it: {on_screen}, the reply said it: {said}"
-        );
-        let (_, long) = one_long_walk(class);
-        assert_eq!(
-            long.contains("goes down under the brackenmaw"),
-            on_screen,
-            "{class}: one long goto lists the kill if it was in view, and not if it was not:\n{long}"
-        );
-        if on_screen {
-            in_view += 1;
-            // The walk was not woken by it (the wake is off), and still says when.
-            let line = long
-                .lines()
-                .find(|l| l.contains("goes down under"))
-                .unwrap();
-            assert!(line.trim().starts_with("ev f614 "), "{line}");
+        for until in [300, 400] {
+            let take = the_take(class, until);
+            let ((rf, rush_on, rush_said), (kf, kill_on, kill_said)) = (take.rush, take.kill);
+            eprintln!("{class} {until}: rush {:?} kill {:?}", take.rush, take.kill);
+            assert_eq!(
+                rush_on, rush_said,
+                "{class}: the lunge (f{rf}) on the screen: {rush_on}, the reply said it: {rush_said}"
+            );
+            assert_eq!(
+                kill_on, kill_said,
+                "{class}: the kill (f{kf}) on the screen: {kill_on}, the reply said it: {kill_said}"
+            );
+            // A whole run in one reply lists what was in view, and only that.
+            let long = one_long_walk(class, until, kf + 20);
+            assert_eq!(
+                long.contains("lunges at"),
+                rush_on,
+                "{class}: one long reply lists the lunge if it was in view:\n{long}"
+            );
+            assert_eq!(
+                long.contains("goes down under the brackenmaw"),
+                kill_on,
+                "{class}: one long reply lists the kill if it was in view, and not if it was not:\n{long}"
+            );
+            if kill_on {
+                // The run was not woken by it (the wake is off), and still says when.
+                let line = long
+                    .lines()
+                    .find(|l| l.contains("goes down under"))
+                    .unwrap();
+                assert!(
+                    line.trim().starts_with(&format!("ev f{kf} ")),
+                    "{class}: the kill landed on f{kf}: {line}"
+                );
+            }
+            if rush_on {
+                let line = long.lines().find(|l| l.contains("lunges at")).unwrap();
+                assert!(
+                    line.trim().starts_with(&format!("ev f{rf} ")),
+                    "{class}: the rush began on f{rf}: {line}"
+                );
+            }
+            rushes_seen += rush_on as u32;
+            kills_seen += kill_on as u32;
         }
     }
     assert!(
-        in_view > 0,
-        "some class has the kill in view on the way down"
+        rushes_seen > 0 && kills_seen > 0,
+        "a fighter turned to the take has its rush and its kill in view"
     );
 }
 
@@ -156,15 +210,18 @@ fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
 fn a_kill_off_the_screen_is_not_named() {
     let mut s = Session::new();
     s.run("start underfall dualmage");
-    // Turn away from the shore and stay: the herd is behind the camera.
+    // Turn away from the shore and stay: the herd is behind the camera, and
+    // a hundred metres off, so nobody witnesses the stalk and the rush waits
+    // out its cap (about ninety seconds) before it goes.
     s.run("look 270 0; step 40");
     let mut all = String::new();
-    while s.world().frame < 900 {
+    while fallen(&s).is_none() && s.world().frame < 9000 {
         all.push_str(&s.run("step 100"));
     }
     assert!(
         fallen(&s).is_some(),
-        "the take happened behind the player's back"
+        "the unwatched take went on to its kill behind the player's back (f{})",
+        s.world().frame
     );
     for words in ["lunges", "goes down under", "the herd bolts"] {
         assert!(

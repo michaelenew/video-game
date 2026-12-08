@@ -886,6 +886,19 @@ pub fn solid_mesh(
             None => {}
         }
     }
+    // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
+    // pillar, a shelf or an apron is drawn whole from its outline, hung from
+    // the last slice of its collision, which is the one box of it in view.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(k) = sim::underfall::ledge::carrier(solid)
+    {
+        let centre = Vec3::new(
+            (fx(solid.min.x) + fx(solid.max.x)) * 0.5,
+            (fx(solid.min.y) + fx(solid.max.y)) * 0.5,
+            (fx(solid.min.z) + fx(solid.max.z)) * 0.5,
+        );
+        return Some((crate::forms::ledge::rock(k, centre, palette), None, at));
+    }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
     if look.id == ArenaId::UNDERFALL

@@ -433,3 +433,54 @@ time.
   hunter is dead — unanswered, nobody has killed it or died.
 - Seats (3): Look, Underfall, creatures. Rig next (new-wake spam, stalls
   with no reason), then engine item 4.
+
+## 2026-12-08 15:20
+
+- Merged: Look 4cf06351 — the Brackenmaw readable at 8-30 m (hide lifted
+  off black, cream plates, weak points painted exactly at their boxes, the
+  flank slab gone), the herd's defence wind-ups read off the critter's own
+  move clock, real game frames. Cost at parity (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- Held: Underfall 7b141e2 (the way down as rock). The rig's route search
+  found, and the Underfall lead confirmed, a ~25 m sheer fall off the spur
+  (-651 hp; was one 10 m drop), a 1 m strip mismatch at (17.7,64.2), and a
+  last leg that faces away from the herd. The lead is fixing it on the
+  rig's head (planner fix + tests that no longer pin coordinates) under a
+  property test: no fall off any edge of the way down costs more than the
+  old free drop. Step cost to come back toward 17 µs.
+- For the creature lead, from Look: the kick never fires in play
+  (CornerPress 1.5 m vs ~2 m spacing); the snap's 20-frame startup is too
+  short to be a tell; the rush has no wind-up; 14 m wake range.
+- Open: the creature health bar is drawn mid-screen through the fighter
+  (asked of Look).
+- Seats (3): Look, creatures, Underfall.
+
+## 2026-12-08 19:30
+
+- Merged as one bundle (rig head, on 706009e9): Underfall 455776d — the way
+  down as three rock terraces, no fall within x ±100 worse than 10 hp /
+  9.9 m (`tests/underfall_catch.rs`, every edge, every mover), the last
+  stretch facing the herd at ~65 m; creatures 06f5086e — the rush waits for
+  a witness (70 m, on screen 1.5 s, cap 90 s), the stalk low and in creeps,
+  a gather before the rush, `TakePhase` public; rig — seen tests true of a
+  witnessed kill, the fall test moved off the Underfall. Full suite green on
+  the sim side of the stack; play/eye rerun on the merged line: green.
+- Blind walk 7: all three saw the take for the first time; one watched the
+  stalk 6 s ("It already felt like a hunt"). None stopped to watch — all
+  three attacked. Two took the Brackenmaw to 2091 and 1038 of 7000, lost
+  sight of it and never found it: "fled, or dead?", "nothing told me where
+  it went". Nobody has killed it or died yet.
+- MEASURED BY THE RIG: the true first frame is not complete. The stream
+  runs on render frames (1 place + 48 boxes a frame); from a cold start the
+  basin is a white void and the view matches the final after ~170 render
+  frames (~3 s fast machine, 40+ s lavapipe). Every "true first frame"
+  picture so far was of the finished view. With the engine lead: first view
+  built before frame 1, a stream-idle wait for the shot rig.
+- Open: the gather does not read (the hunter lies in 0.7 m of water) — next
+  creature slice: what the water cannot hide (the fan up like a fin, a
+  wake), and a wounded hunter's way home as a thread to follow. Step cost
+  on the Lip ~20 µs against 17-19 (engine, with the first frame). L8's hop
+  between pillars is gone from the descent.
+- USAGE: the rig's walk session reported the account's seven-day usage at
+  "allowed_warning". Dropping to two seats and no blind walks until the
+  owner says otherwise.

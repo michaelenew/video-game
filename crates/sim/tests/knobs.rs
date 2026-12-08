@@ -96,6 +96,9 @@ const LEVEL_DATA: &[&str] = &[
     // from each named spot).
     "lip.rs",
     "cover.rs",
+    // The Underfall's way down (`ledge.rs`: one outline a rock, the
+    // collision tiled to it, judged by `tests/underfall_rocks.rs`).
+    "ledge.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -191,6 +194,14 @@ const EXEMPT: &[(&str, &str)] = &[
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
     (
+        "const WITNESSED: i32 = 1 << 15",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PRETEND: i32 = 1 << 18",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
         "const CLUMSY: i32 = 1 << 10",
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
@@ -209,6 +220,18 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const BUMPED: i32 = 1 << 14",
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CREPT: i32 = 1 << 19",
+        "A flag bit in the Brackenmaw take's packed state word (`Monster::own[3]`): this creep is spent and it lies flat. An identifier and not a tuning value; the creep is `Knob::CreepLen` and the lying `Knob::CreepRest`.",
+    ),
+    (
+        "const CREEP_MASK: i32 = 0x7FF",
+        "The width of the creep counter's field in the Brackenmaw take's packed state word: eleven bits, a layout and not a tuning value.",
+    ),
+    (
+        "const CREEP_PER_METRE: i32 = 240",
+        "A unit conversion, not a tuning value: a frame's speed shifted down 14 bits, summed, is 240 to the metre (`speed / 60` a frame, times 4). The length of a creep is `Knob::CreepLen`.",
     ),
     (
         "const FIRST: i32 = 1 << 20",
