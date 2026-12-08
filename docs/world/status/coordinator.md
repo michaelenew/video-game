@@ -433,3 +433,24 @@ time.
   hunter is dead — unanswered, nobody has killed it or died.
 - Seats (3): Look, Underfall, creatures. Rig next (new-wake spam, stalls
   with no reason), then engine item 4.
+
+## 2026-12-08 15:20
+
+- Merged: Look 4cf06351 — the Brackenmaw readable at 8-30 m (hide lifted
+  off black, cream plates, weak points painted exactly at their boxes, the
+  flank slab gone), the herd's defence wind-ups read off the critter's own
+  move clock, real game frames. Cost at parity (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- Held: Underfall 7b141e2 (the way down as rock). The rig's route search
+  found, and the Underfall lead confirmed, a ~25 m sheer fall off the spur
+  (-651 hp; was one 10 m drop), a 1 m strip mismatch at (17.7,64.2), and a
+  last leg that faces away from the herd. The lead is fixing it on the
+  rig's head (planner fix + tests that no longer pin coordinates) under a
+  property test: no fall off any edge of the way down costs more than the
+  old free drop. Step cost to come back toward 17 µs.
+- For the creature lead, from Look: the kick never fires in play
+  (CornerPress 1.5 m vs ~2 m spacing); the snap's 20-frame startup is too
+  short to be a tell; the rush has no wind-up; 14 m wake range.
+- Open: the creature health bar is drawn mid-screen through the fighter
+  (asked of Look).
+- Seats (3): Look, creatures, Underfall.
