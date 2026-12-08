@@ -599,6 +599,14 @@ fn a_calm_brackenmaw_asks_for_nothing_and_a_hunting_one_keeps_the_herd() {
         }
         assert_eq!(bodies(&w), 10, "the herd came in for the fighter");
         away(&mut w);
+        // Calm is its hunt called off with its next a long way off: its
+        // first take starts at once (`Knob::TakeFirst`), so a take state
+        // cleared each frame would only begin again the same frame.
+        if own0 == 0 && own3 == 0 {
+            if let Some(mon) = w.monsters[0].as_mut() {
+                sim::species::brackenmaw::call_off(mon, 36_000);
+            }
+        }
         for _ in 0..1800 {
             if let Some(mon) = w.monsters[0].as_mut() {
                 mon.own[0] = own0;

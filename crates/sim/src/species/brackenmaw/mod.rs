@@ -639,6 +639,12 @@ pub fn looks(m: &Monster) -> Option<&'static str> {
     take::looks(m)
 }
 
+/// **Its hunt is off**, from whatever it was: home to its loop, to try again
+/// after `retry` frames. What a test or a tool asks to have it calm.
+pub fn call_off(m: &mut Monster, retry: i32) {
+    take::call_off(m, retry);
+}
+
 /// Its first take is a while off ([`Knob::TakeFirst`]): set as it is put in
 /// its den.
 pub fn arm(m: &mut Monster) {

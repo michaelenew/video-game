@@ -126,7 +126,7 @@ fn the_first_take_is_under_way_from_the_start_and_kills_in_the_first_ten_seconds
 /// driving it, the herd promoted into the world on the first frames.
 #[test]
 fn the_first_take_from_the_true_start_kills_before_frame_seven_hundred() {
-    let (mut w, _) = meadow_script::world();
+    let (mut w, _) = meadow_script::world_hunted();
     // The true spawn, not the far ends the Meadow's own scripts start from.
     let spawn = World::arrive(
         [Class::Champion; 2],

@@ -176,6 +176,7 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
     let (hx, hz) = underfall::HERD_HOME;
     let start = w.monsters[0].unwrap().pos;
     let mut farthest = 0.0f64;
+    let mut home = false;
     for f in 0..6000 {
         w.advance(idle());
         let m = w.monsters[0].expect("not given up");
@@ -190,15 +191,20 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
             let floor = w
                 .terrain()
                 .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
-            // Its loop is dry ground; its first take (frame 0 to the end of
-            // its feed, the first three and a half thousand frames, back from its feed) wades out to the
-            // herd, which stands in the shallows.
-            if f > 3500 && brackenmaw::looks(&m).is_none() {
+            // Its loop is dry ground. Its first take (from frame 0) wades out
+            // to the herd, which stands in the shallows, and it wades home
+            // from its feed: once it is back up the bank, it keeps to it.
+            let looping = brackenmaw::looks(&m).is_none();
+            if looping && metres(floor) > 0.0 {
+                home = true;
+            }
+            if home && looping {
                 assert!(metres(floor) > -0.2, "frame {f}: in the water");
             }
             farthest = farthest.max(metres(m.pos.sub(start).flat_len()));
         }
     }
+    assert!(home, "it came home from its first take");
     assert!(farthest > 10.0, "it walked its loop ({farthest:.1} m out)");
 }
 
