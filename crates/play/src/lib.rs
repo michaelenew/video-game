@@ -59,6 +59,12 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         free, a gap is run and jumped, a longer fall is only taken if nothing else is
         left. Default cap 60s. Wakes: arrived, stuck (with why), hit, new. `approach`
         from over 25 m goes the same way, with the look level on the way.
+        approach/attack/auto never walk off a drop goto would refuse (over 13 m or 120
+        health): approach and attack take goto's path round it, auto stands. When the
+        target leaves view, approach goes to where it was last seen; when they stop
+        they say why (`stuck: ...`). A body come back into view wakes an intent only
+        if it is the one named; a creature never seen before still wakes; the rest
+        are listed in the reply.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake)
         seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
@@ -233,6 +239,8 @@ pub struct Session {
     pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
+    /// Who came into view this frame, and whether it was the first time.
+    newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
@@ -301,6 +309,7 @@ impl Session {
             heard: Vec::new(),
             bolted: false,
             last_seen: Vec::new(),
+            newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
             parked: None,
@@ -625,6 +634,7 @@ impl Session {
         self.ran += 1;
         let mut cues = sound::cue::Cues::default();
         sound::cue::cues(&before, &self.w, &mut cues);
+        self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
         // Sounds.
         for c in cues.iter() {
@@ -653,6 +663,25 @@ impl Session {
             }
         }
         evs
+    }
+
+    /// Does this event wake a running intent (or a watch)? What it is told by
+    /// is the wake set; except that a body come back into view -- one seen
+    /// before -- wakes it only if it is the one the intent is about: a flood
+    /// of arrivals is listed in the reply, not each a stop.
+    fn wakes_run(&self, e: &Ev, target: Option<Ent>) -> bool {
+        if matches!(e.kind, Kind::Won | Kind::Dead) {
+            return true;
+        }
+        if self.wake & e.kind.bit() == 0 {
+            return false;
+        }
+        if e.kind != Kind::New {
+            return true;
+        }
+        self.newcomers.iter().any(|(ent, first)| {
+            e.text.starts_with(&format!("{} ", ent.label())) && (*first || target == Some(*ent))
+        })
     }
 
     fn can_run(&self) -> Result<(), String> {
@@ -1207,10 +1236,7 @@ impl Session {
                 log.push(format!("  f{} {line}", self.w.frame));
                 shots.push(line);
             }
-            let hit = evs
-                .iter()
-                .find(|e| self.wake & e.kind.bit() != 0 || matches!(e.kind, Kind::Won | Kind::Dead))
-                .cloned();
+            let hit = evs.iter().find(|e| self.wakes_run(e, None)).cloned();
             all.extend(evs);
             if hit.is_some() || self.over.is_some() {
                 stop = hit;
@@ -1309,10 +1335,8 @@ impl Session {
             }
             let evs = self.frame(input);
             ran += 1;
-            let hit = evs
-                .iter()
-                .find(|e| self.wake & e.kind.bit() != 0 || matches!(e.kind, Kind::Won | Kind::Dead))
-                .cloned();
+            let aimed = self.intent.as_ref().and_then(|i| i.target_ent());
+            let hit = evs.iter().find(|e| self.wakes_run(e, aimed)).cloned();
             all.extend(evs);
             if let Some(e) = hit {
                 reason = e.kind.name().into();

@@ -11,7 +11,7 @@ use sim::fixed::Fx;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
-use crate::path::{Path, Stop};
+use crate::path::{FALL_LIMIT, Path, Stop, walks_off};
 use crate::{Session, err, m};
 
 /// Who an intent is about.
@@ -26,11 +26,12 @@ pub(crate) enum What {
     Auto,
     /// Walk to the target; from far, along a path down and across the
     /// level's ledges and gaps (`crate::path`).
-    Approach(Tgt, Box<Hands>, Path),
+    /// The last place the target was seen is kept, for when it is not.
+    Approach(Tgt, Box<Hands>, Path, Option<V3>),
     /// Go to a place on the floor (`goto <x> <z>`), by the same path. The
     /// goal is in the map's coordinates.
     Goto(V3, Path),
-    Attack(Tgt, Box<Hands>),
+    Attack(Tgt, Box<Hands>, Path),
     Circle(bool, Tgt),
     Retreat(Tgt),
     Wait(Tgt),
@@ -47,6 +48,18 @@ pub(crate) struct Intent {
 }
 
 impl Intent {
+    /// The body this intent is about, if one was named.
+    pub(crate) fn target_ent(&self) -> Option<Ent> {
+        match &self.what {
+            What::Approach(Tgt::Id(e), ..)
+            | What::Attack(Tgt::Id(e), ..)
+            | What::Circle(_, Tgt::Id(e))
+            | What::Retreat(Tgt::Id(e))
+            | What::Wait(Tgt::Id(e)) => Some(*e),
+            _ => None,
+        }
+    }
+
     /// What a woken `goto` keeps for the next one (`Session::parked`).
     pub(crate) fn park(self, frame: u32) -> Option<(u32, V3, Path)> {
         match self.what {
@@ -95,7 +108,7 @@ impl Intent {
                 }
                 What::Auto
             }
-            "approach" | "go" => needs(What::Approach(tgt, hands(), Path::default()))?,
+            "approach" | "go" => needs(What::Approach(tgt, hands(), Path::default(), None))?,
             "goto" => {
                 let Some((x, z)) = goal else {
                     return Err(err(
@@ -115,7 +128,7 @@ impl Intent {
                 };
                 What::Goto(goal, path)
             }
-            "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands()))?,
+            "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands(), Path::default()))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
             "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
             "retreat" | "back" => needs(What::Retreat(tgt))?,
@@ -158,6 +171,21 @@ impl Intent {
 }
 
 impl Session {
+    /// Why a walk at a target is going nowhere, from where the body stands.
+    fn why_not(&self, v: Option<&View>) -> String {
+        let Some(v) = v else {
+            return "lost sight of it".into();
+        };
+        let dy = m(v.point.y.sub(self.w.players[0].pos.y));
+        if dy > 4.0 {
+            format!("target out of reach above ({dy:.0} m up)")
+        } else if dy < -FALL_LIMIT {
+            format!("no way down within reach (target {:.0} m below)", -dy)
+        } else {
+            "no way on from here".into()
+        }
+    }
+
     fn target(&self, t: Tgt) -> Option<View> {
         match t {
             Tgt::Near => self.locate(None),
@@ -182,14 +210,33 @@ impl Session {
         // Going nowhere for a second and a half while trying to.
         let moving_intent = match &intent.what {
             // On a path it is the path that knows whether it is getting on.
-            What::Approach(_, _, path) => !path.active(),
+            What::Approach(_, _, path, _) => !path.active(),
+            What::Auto => true,
             What::Retreat(..) | What::Rooms(..) => true,
             _ => false,
         };
         if self.w.frame.saturating_sub(intent.mark.0) >= 90 {
             let moved = crate::flat_gap(me.pos, intent.mark.1);
             if moving_intent && moved < 0.5 {
-                return (idle, Some("stuck: not getting anywhere".into()));
+                // Auto stands still in a fight on purpose: only from afar is
+                // standing still going nowhere.
+                let tgt = match &intent.what {
+                    What::Approach(t, ..) => Some(*t),
+                    What::Auto => Some(Tgt::Near),
+                    _ => None,
+                };
+                let v = tgt.and_then(|t| self.target(t));
+                let far =
+                    !matches!(intent.what, What::Auto) || v.as_ref().is_none_or(|v| v.gap > 12.0);
+                if far {
+                    return (
+                        idle,
+                        Some(format!(
+                            "stuck: not getting anywhere: {}",
+                            self.why_not(v.as_ref())
+                        )),
+                    );
+                }
             }
             intent.mark = (self.w.frame, me.pos);
         }
@@ -202,12 +249,48 @@ impl Session {
                 let Some(hunter) = self.hunter.as_mut() else {
                     return (idle, Some("no hunter".into()));
                 };
-                (hunter.act(&self.w), None)
+                let input = hunter.act(&self.w);
+                // Never off a drop the planner would not take.
+                if walks_off(&self.w, &self.gov[0], input) {
+                    let held = input.bits & !(Input::W | Input::A | Input::S | Input::D);
+                    return (
+                        Input {
+                            bits: held,
+                            ..input
+                        },
+                        None,
+                    );
+                }
+                (input, None)
             }
-            What::Approach(t, hands, path) => {
+            What::Approach(t, hands, path, last) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("no target".into()));
+                    // Out of view and out of memory: where it was last seen.
+                    let Some(at) = *last else {
+                        return (
+                            idle,
+                            Some("stuck: lost sight of it, and never saw where".into()),
+                        );
+                    };
+                    let o = self.w.map_origin();
+                    let place = format!("{:.1},{:.1}", m(at.x.add(o.x)), m(at.z.add(o.z)));
+                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE) {
+                        Ok(input) => (input, None),
+                        Err(Stop::Arrived(_)) => (
+                            idle,
+                            Some(format!(
+                                "stuck: lost sight -- went to where it was last seen, {place}, and it is not there"
+                            )),
+                        ),
+                        Err(Stop::Stuck(why)) => (
+                            idle,
+                            Some(format!(
+                                "stuck: lost sight -- going to last seen at {place}: {why}"
+                            )),
+                        ),
+                    };
                 };
+                *last = Some(v.point);
                 let reach = m(hands.reach(&me));
                 if v.gap <= reach * 0.8 {
                     return (
@@ -215,8 +298,13 @@ impl Session {
                         Some(format!("in reach of {}", v.ent.label())),
                     );
                 }
-                // From far, the way there is a path; near, a walk at it.
-                if v.gap > 25.0 || (path.active() && v.gap > 20.0) {
+                // From far, the way there is a path; near, a walk at it, unless
+                // the walk goes off a drop the planner would not take.
+                let straight = level_or_onto(self, &v, Input::W, reach);
+                if v.gap > 25.0
+                    || (path.active() && v.gap > 20.0)
+                    || walks_off(&self.w, &self.gov[0], straight)
+                {
                     let arrive = reach * 0.8;
                     return match path.frame(&self.w, &self.gov[0], v.point, arrive) {
                         Ok(input) => (input, None),
@@ -228,7 +316,7 @@ impl Session {
                     };
                 }
                 *path = Path::default();
-                (level_or_onto(self, &v, Input::W, reach), None)
+                (straight, None)
             }
             What::Goto(goal, path) => match path.frame(&self.w, &self.gov[0], *goal, ARRIVE) {
                 Ok(input) => (input, None),
@@ -246,9 +334,9 @@ impl Session {
                 }
                 Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
             },
-            What::Attack(t, hands) => {
+            What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("target gone".into()));
+                    return (idle, Some("stuck: target gone: lost sight of it".into()));
                 };
                 let reach = m(hands.reach(&me));
                 let bits = if v.gap > reach * 0.85 {
@@ -257,6 +345,15 @@ impl Session {
                     Input::LEFT
                 };
                 let plan = facing(self, &v, bits);
+                // The walk to it goes the planner's way where the straight
+                // one is off a drop.
+                if bits == Input::W && walks_off(&self.w, &self.gov[0], plan) {
+                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8) {
+                        Ok(input) => (input, None),
+                        Err(Stop::Arrived(_)) => (idle, None),
+                        Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                    };
+                }
                 let out = hands.hit(&self.w, &me, v.point, plan, None);
                 (hands.finish(&self.w, &me, out), None)
             }

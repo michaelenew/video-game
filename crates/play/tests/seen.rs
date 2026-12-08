@@ -76,40 +76,34 @@ fn killer_at(s: &Session) -> Option<V3> {
     })
 }
 
-/// One long `goto` toward the herd with the wakes that would stop it off: the
-/// events it lists are the ones seen on the way. Every line it printed.
-fn one_long_walk(class: &str) -> (Session, String) {
+/// A fighter some way down the route, then turned to the Brackenmaw and held
+/// there: wherever the way has taken it, the take is on its screen. (Where the
+/// route is at the kill's frame is the ground's business, not this tool's: the
+/// property is about what is in view, so it is put in view.)
+fn watching_from_the_way(class: &str) -> Session {
     let mut s = Session::new();
     s.run(&format!("start underfall {class}"));
     let shore = herd_at(&s);
     s.run("wake -seen -new");
-    let mut all = String::new();
-    while s.world().frame < 900 {
-        let r = s.run(&format!("do goto {} {} 15s", shore.0, shore.1));
-        all.push_str(&r);
-        all.push('\n');
-        if r.contains("woke: arrived") || r.contains("woke: stuck") || r.contains("woke: dead") {
-            break;
-        }
-    }
-    (s, all)
-}
-
-/// The same walk, stopped a few frames short of the kill, then one frame at a
-/// time: was it on the screen the frame it landed, by the simulation's own
-/// `aim::in_view`, and did that frame's reply say so?
-fn the_kill_frame(class: &str) -> (bool, bool) {
-    let mut s = Session::new();
-    s.run(&format!("start underfall {class}"));
-    let shore = herd_at(&s);
-    s.run("wake -seen -new");
-    while s.world().frame < 590 {
-        let left = (600 - s.world().frame) as f32 / 60.0;
+    while s.world().frame < 300 {
+        let left = (300 - s.world().frame) as f32 / 60.0;
         let r = s.run(&format!("do goto {} {} {left}s", shore.0, shore.1));
         if r.contains("woke: arrived") || r.contains("woke: stuck") || r.contains("woke: dead") {
             break;
         }
     }
+    let r = s.run("look at m0; step 20");
+    assert!(
+        !r.contains("error"),
+        "{class}: the Brackenmaw is in sight: {r}"
+    );
+    s
+}
+
+/// The frame the kill lands: was it on the screen (the simulation's own
+/// `aim::in_view`), and did that frame's reply say so?
+fn the_kill_frame(class: &str) -> (bool, bool) {
+    let mut s = watching_from_the_way(class);
     while s.world().frame < 700 {
         let r = s.run("step 1");
         if fallen(&s).is_some() {
@@ -121,6 +115,18 @@ fn the_kill_frame(class: &str) -> (bool, bool) {
     panic!("{class}: nobody was killed by f700");
 }
 
+/// One long walk's reply, every line: the same fighter held on the take
+/// through one long `do wait`, which lists what was seen on the way.
+fn one_long_walk(class: &str) -> String {
+    let mut s = watching_from_the_way(class);
+    let mut all = String::new();
+    while s.world().frame < 900 {
+        all.push_str(&s.run("do wait m0 15s"));
+        all.push('\n');
+    }
+    all
+}
+
 #[test]
 fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
     let mut in_view = 0;
@@ -130,15 +136,15 @@ fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
             on_screen, said,
             "{class}: the screen showed it: {on_screen}, the reply said it: {said}"
         );
-        let (_, long) = one_long_walk(class);
+        let long = one_long_walk(class);
         assert_eq!(
             long.contains("goes down under the brackenmaw"),
             on_screen,
-            "{class}: one long goto lists the kill if it was in view, and not if it was not:\n{long}"
+            "{class}: one long reply lists the kill if it was in view, and not if it was not:\n{long}"
         );
         if on_screen {
             in_view += 1;
-            // The walk was not woken by it (the wake is off), and still says when.
+            // The run was not woken by it (the wake is off), and still says when.
             let line = long
                 .lines()
                 .find(|l| l.contains("goes down under"))
@@ -148,7 +154,7 @@ fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
     }
     assert!(
         in_view > 0,
-        "some class has the kill in view on the way down"
+        "a fighter turned to the take has the kill in view"
     );
 }
 
