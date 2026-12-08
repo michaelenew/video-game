@@ -65,8 +65,18 @@ fn underfall() -> World {
     .world()
 }
 
-fn without_herd() -> World {
+/// The herd as a pack in the world, as the near tier alone runs it: the
+/// Meadow (`tests/meadow.rs`) is what brings it in in the game, and these are
+/// about the pack once it is in.
+fn near() -> World {
     let mut w = underfall();
+    w.meadow = sim::meadow::Link::OFF;
+    underfall::stock_whole(&mut w);
+    w
+}
+
+fn without_herd() -> World {
+    let mut w = near();
     w.pack = None;
     w.critters = Critters::NONE;
     w.lore = sim::lore::Lore::NONE;
@@ -95,7 +105,7 @@ fn floor_at(w: &World, at: V3) -> Fx {
 
 #[test]
 fn the_herd_is_on_the_rim_and_homed_there() {
-    let w = underfall();
+    let w = near();
     let pack = w.pack.expect("the Underfall has its herd");
     assert_eq!(pack.species, sim::species::SpeciesId::LAKESTILTS);
     let present = w.critters.iter().filter(|c| c.present()).count();
@@ -116,7 +126,7 @@ fn the_herd_is_on_the_rim_and_homed_there() {
 
 #[test]
 fn it_stays_on_its_rim_and_on_the_ground_with_nobody_near() {
-    let mut w = underfall();
+    let mut w = near();
     let (hx, hz) = underfall::HERD_HOME;
     let home = V3::new(Fx::from_int(hx), Fx::ZERO, Fx::from_int(hz));
     for f in 0..1200 {
@@ -151,7 +161,7 @@ fn it_stays_on_its_rim_and_on_the_ground_with_nobody_near() {
 
 #[test]
 fn the_first_sign_leads_from_the_foot_of_the_way_down_to_the_herd() {
-    let w = underfall();
+    let w = near();
     let t = w.terrain();
     let mut last = None::<(i32, i32)>;
     for s in signs::SIGNS.iter() {
@@ -186,7 +196,7 @@ fn the_first_sign_leads_from_the_foot_of_the_way_down_to_the_herd() {
 
 #[test]
 fn a_frame_of_the_herd_on_the_underfall_allocates_nothing() {
-    let mut w = underfall();
+    let mut w = near();
     // Warm up, then count: quiet, then somebody walking in on it.
     for _ in 0..60 {
         w.advance(idle());
@@ -217,7 +227,7 @@ fn a_frame_of_the_herd_on_the_underfall_allocates_nothing() {
 #[test]
 fn the_underfall_with_its_herd_is_deterministic() {
     let run = || {
-        let mut w = underfall();
+        let mut w = near();
         for f in 0..900 {
             if f == 400 {
                 stand_at(&mut w, 0, 330);
@@ -262,10 +272,10 @@ fn per_step(build: &dyn Fn() -> World, script: &[[Input; 2]]) -> u128 {
 #[test]
 fn what_the_herd_costs_on_the_underfall() {
     let script = vec![idle(); 600];
-    let on_lip = |herd: bool| move || if herd { underfall() } else { without_herd() };
+    let on_lip = |herd: bool| move || if herd { near() } else { without_herd() };
     let at_shore = |herd: bool, z: i32| {
         move || {
-            let mut w = if herd { underfall() } else { without_herd() };
+            let mut w = if herd { near() } else { without_herd() };
             stand_at(&mut w, 0, z);
             w
         }
@@ -282,7 +292,7 @@ fn what_the_herd_costs_on_the_underfall() {
     // The herd's pack stepped, but not the species' own frame (its sight,
     // its moods, its heads): what the generic pack alone costs.
     let packed = || {
-        let mut w = underfall();
+        let mut w = near();
         w.lore = sim::lore::Lore::NONE;
         w
     };
@@ -332,7 +342,7 @@ fn what_the_herd_costs_on_the_underfall() {
 /// hunt you lost, so nobody wakes in Hearth and the herd is still on its rim.
 #[test]
 fn a_death_on_the_underfall_stands_you_back_up_there() {
-    let mut w = underfall();
+    let mut w = near();
     w.players[0].health = 0;
     let mut stood = false;
     for _ in 0..1200 {
@@ -355,7 +365,7 @@ fn a_death_on_the_underfall_stands_you_back_up_there() {
 /// fighters, and the herd is still there to be struck.
 #[test]
 fn the_herd_is_creatures_here_and_not_a_hunt() {
-    let w = underfall();
+    let w = near();
     assert!(w.pack.is_some() && w.monsters.iter().all(Option::is_none));
     assert!(w.creatures_here());
     assert!(w.resident());
@@ -383,7 +393,7 @@ fn travel_works_on_the_underfall_and_not_in_a_hunt() {
         travel: sim::input::Travel::cairn(k),
         ..Input::new(0)
     };
-    let mut w = underfall();
+    let mut w = near();
     w.advance([go, Input::new(0)]);
     assert_eq!(
         w.valley.cairn[0],
@@ -404,7 +414,7 @@ fn travel_works_on_the_underfall_and_not_in_a_hunt() {
 /// be hurt: a blow lands on a wader and takes its health.
 #[test]
 fn the_herd_can_still_be_hurt() {
-    let mut w = underfall();
+    let mut w = near();
     let (idx, c) = w
         .critters
         .iter()
@@ -447,7 +457,7 @@ fn the_herd_can_still_be_hurt() {
 /// Killing every wader credits no hunt, and nothing ends: no round over.
 #[test]
 fn killing_the_herd_credits_no_hunt() {
-    let mut w = underfall();
+    let mut w = near();
     for c in w.critters.iter_mut() {
         c.health = 0;
     }

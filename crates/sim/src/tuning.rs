@@ -282,6 +282,25 @@ pub fn region_neighbour_lag() -> u32 {
     oven::scalar(Scalar::RegionNeighbourLag).max(0) as u32
 }
 
+/// **The Meadow's near line** (`crate::meadow`): a middle animal is brought
+/// into the world when a fighter is nearer than this, in centimetres.
+pub fn meadow_near_cm() -> i64 {
+    (oven::scalar(Scalar::MeadowNear).max(0) as i64 * 100) >> 16
+}
+
+/// **The Meadow's far line**: a body goes back to the Meadow only when every
+/// fighter is further than this, in centimetres. Never less than the near
+/// line, so the two cannot cross.
+pub fn meadow_far_cm() -> i64 {
+    ((oven::scalar(Scalar::MeadowFar).max(0) as i64 * 100) >> 16).max(meadow_near_cm())
+}
+
+/// How long a body stands at rest, unhurt, before the Meadow may take it
+/// back.
+pub fn meadow_rest() -> u32 {
+    oven::scalar(Scalar::MeadowRest).max(0) as u32
+}
+
 /// Frames between one region aggregate and the next (`crate::crowd`).
 pub fn crowd_epoch() -> u32 {
     oven::scalar(Scalar::CrowdEpoch).max(1) as u32

@@ -653,8 +653,9 @@ impl<L: Line> Session<L> {
                     // missing of a frame I still have on the tape.
                     let again = !missing.is_empty() && frame <= self.confirmed;
                     let at = if again { frame } else { self.confirmed };
-                    if let Some(w) = self.world_at(at) {
-                        let bytes = raw::world_bytes(&w);
+                    if let Some(w) = self.world_at(at)
+                        && let Some(bytes) = raw::carry_bytes(&w, None)
+                    {
                         let total = bytes.len().div_ceil(CHUNK) as u16;
                         for (index, chunk) in bytes.chunks(CHUNK).enumerate() {
                             if again && !missing.contains(&(index as u16)) {

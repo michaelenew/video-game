@@ -8214,10 +8214,13 @@ fn tick_sim(
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
-            // The crowd field's aggregates due this frame, off the ledger.
-            let (fed, n) = ledger.due(cur.frame.wrapping_add(1));
+            // The crowd field's aggregates and the Meadow's reports due this
+            // frame, off the ledger.
             sim.prev = sim.cur.clone();
-            sim.cur.advance_with(pair, &fed[..n]);
+            {
+                let Sim { cur, ledger, .. } = &mut *sim;
+                ledger.advance(cur, pair);
+            }
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.confirm_through(cur.frame, cur);
