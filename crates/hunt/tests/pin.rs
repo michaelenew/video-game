@@ -102,6 +102,10 @@ fn hashed(class: Class, seed: u32, frames: u32) -> u64 {
 // least `air_drift_floor`, a lip is landed on, and a ledge is caught out of a
 // move's recovery (feel-log.md). Every scripted hunter jumps and steers.
 const PINNED: [(Class, u32, u64); 7] = [
+    // The Reaver, Blood mage, Dual mage and Elementalist moved 2026-12-08,
+    // deliberately: their damage on a creature (`tuning::creature_worth`), and
+    // the Dual mage's hand throwing her majors with both bars full
+    // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
     (Class::Champion, 0x2545_F491, 0x2ac87545cef89d96),
     (Class::Champion, 7, 0x9f615d4cb681ef56),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
@@ -134,7 +138,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // annihilation where it was a second jump on a tier.
     // Moved 2026-11-08: Q and E on the press, the hop a push, the
     // annihilation a disengage, slipping past bodies.
-    (Class::DualMage, 2_222, 0xe68f402b7b25e0c8),
+    (Class::DualMage, 2_222, 0x3b5d2f9e733e6aa6),
     // Added 2026-10-01 with the class layer, so that what it does with the
     // shadow, the fire and the pools is pinned as the plan's moves are.
     // Moved 2026-10-09, deliberately: her clicks in the air and off the
@@ -142,7 +146,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-12 with no change to her fight: an effect is hashed by
     // its kind's number, and the Dual mage's retired Shade bolt sat before
     // her shadow's blades in the list (0015).
-    (Class::ShadowReaver, 31, 0x96c615cdd9597736),
+    (Class::ShadowReaver, 31, 0x229b7e49f8ce8503),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -155,7 +159,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // wind, a higher Updraft). Nobody else's moved.
     // And 2026-11-08: `Q` on a creature's back is her weak push, as on the
     // floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 59, 0x7331ab1f350b13ad),
+    (Class::Elementalist, 59, 0xc740f83d00361511),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks
     // (the class layer presses her scythe and her Grasp through the buttons
     // it learns), and creatures bleed. See feel-log.md. Again the same day
@@ -194,7 +198,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // (feel-log.md, 2026-11-06).
     // Moved again 2026-11-08, deliberately: a held click is the held move,
     // never the tap first, and does not repeat (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 83, 0x4dcde50257abd8e6),
+    (Class::BloodMage, 83, 0x49d7d3511dba289b),
 ];
 
 #[test]

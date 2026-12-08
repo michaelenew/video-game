@@ -10475,3 +10475,101 @@ Her movement-search lines re-recorded. Whole kit, by lane, against 11-07's: 34.7
 39.0/51.4, 34.9/61.2, 65.6/39.1, 30.7/42.1, 29.2/23.5, 42.4/34.6, 35.5/31.9, 36.5/31.8,
 14.8/19.8, 44.8/25.0, 18.2/51.0, 29.3/13.2, 27.2/24.1, 31.2/33.2 -- as much search noise as
 anything (the search is random and a lower bound), so read nothing into one lane.
+
+## 2026-12-08 — The creature band: what a fighter's damage is worth on a creature
+
+**Why** Blind testers fighting the Brackenmaw (7000 health) called the Dual mage
+hopeless: 38 of 7000 a hit. The governed hunter agreed (24 seeds a class,
+`cargo test --release -p hunt --test brackenmaw every_mover -- --nocapture`):
+
+| class | won | won fight s | mean a hit | dealt/s | taken/s |
+| --- | --- | --- | --- | --- | --- |
+| Champion | 92% | 214 | 112 | 32.3 | 2.6 |
+| Shadow Reaver | 8% | 211 | 90 | 32.9 | 5.9 |
+| Elementalist | 100% | 76 | 58 | 92.3 | 4.4 |
+| Blood mage | 21% | 126 | 53 | 18.6 | 9.7 |
+| Dual mage | 0% | - | 37 | 1.7 | 4.5 |
+
+The page's target is "wins about two in three, a won fight of two to four
+minutes" (`docs/world/creatures/brackenmaw.md`).
+
+**The Dual mage's number was mostly an instrument fault.** Traced frame by
+frame: she landed her first autos, both bars climbed to 100/100, and from then
+on she stood in reach and threw nothing for the rest of the fight (9 hits in
+170 s). With both bars full no auto "keeps her level" (`keeps`), so
+`Hands::hands_level` stripped the attack; the Judgement or Abyss `punch` had
+asked for instead (it lets the pair through on "both majors affordable") was
+stripped by the same function, which only let through a cast that `keeps`. 43
+finishers were counted and not one started. Fixed in the hand
+(`pair_open`, `crates/hunt/src/class.rs`): the level hand lets the pair
+through on the condition `punch` presses it on. Dual mage alone, no other
+change: 0% -> 29% won, 1.7 -> 40 dealt/s (Champion's 32). Her autos at 19 a
+hit are still a third of the sword's 64; it is the majors (200) that carry her.
+
+**Changed** One mechanism: `tuning::creature_worth(class, damage)`, six Oven
+knobs `Creature worth / <class>, damage on a creature (%)` (default 100),
+applied where a fighter's damage reaches a *creature*: `Monster::take_blow`
+(every blow, bolt, shard, gust; not for a blow with no fighter behind it), the
+bleed tick, the curse tick, the purge, and the Elementalist's fire scorch.
+Never between fighters (versus does not pass through it: `versus-check`
+holds). **Not applied to critters** (nine separate call sites through
+`pack::hurt` / `pack::struck`, not touched: a pack's small bodies are as they
+were).
+
+**Tried** (Brackenmaw, 24 seeds; Champion 100 throughout; Reaver / Elementalist
+/ Blood / Dual):
+
+| try | Reaver | Elementalist | Blood | Dual | read |
+| --- | --- | --- | --- | --- | --- |
+| 150 / 40 / 150 / 100 | 25% | 29% | 29% | 29% | Elementalist too low (31/s, 214 s); the rest limited by what they take, not by what they deal |
+| 150 / 55 / 280 / 130 | 25% | 75% | 79% | 46% | **reverted**: Blood 280 is 109/s -- her bleeds and pools feed on a faster fight, so her share is far from linear (a won fight 40 s) |
+| 150 / 55 / 170 / 130 | 25% | 75% | 62% | 46% | |
+| 180 / 55 / 140 / 150 | 50% | 75% | 29% | 88% | **reverted**: Reaver 76/s (2.4x) is outside the band; Dual 57/s overshoots |
+| **160 / 55 / 160 / 140** | 42% | 75% | 50% | 75% | kept |
+
+**Kept** Champion 100, Reaver 160, Elementalist 55, Blood mage 160, Dual mage
+140 (Bulwark 100, not a mover). Against the Brackenmaw, 24 seeds:
+
+| class | won | died | won fight s | mean a hit | dealt/s | taken/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Champion | 92% | 2 | 214 | 112 | 32.3 | 2.6 |
+| Shadow Reaver | 42% | 14 | 90 | 144 | 65.2 | 7.5 |
+| Elementalist | 75% | 6 | 147 | 31 | 46.7 | 4.5 |
+| Blood mage | 50% | 12 | 80 | 120 | 38.7 | 9.6 |
+| Dual mage | 75% | 6 | 123 | 57 | 54.4 | 7.2 |
+
+Four of five sit in 0.6x-1.6x of the Champion's dealt/s; the Reaver is 2.0x
+(65/s) -- taking it to 150 puts her at 52/s and 25% won, so the choice was
+between the band and the win rate, and the win rate was taken. Mean a hit is
+a per-frame figure (a bleed or a held ability counts every frame it hurts), so
+the Elementalist's 31 and the Dual's 57 are not comparable with a sword's.
+Win rates are not 2/3 for the Reaver and Blood mage because they are limited by
+what they *take* (7.5 and 9.6 a second against 1000 health: 100-130 s to live),
+which a damage share only trades against: it is the hunter's hand and the
+kits' defence to look at, not this knob. Won fights run 80-215 s: the page's
+two to four minutes holds for the Champion and Elementalist only.
+
+**Ridgeback** (12 seeds, the same hand; before = hand fixed, knobs 100;
+the lead's original hand lost 12/12 for all three mages, and the Dual mage's
+hand fix does not change that there):
+
+| class | before won | after won | before dealt/s | after dealt/s |
+| --- | --- | --- | --- | --- |
+| Champion | 33% | 33% | 57.1 | 57.1 |
+| Shadow Reaver | 50% | 67% | 102.6 | 138.6 |
+| Elementalist | 0% | 0% (2 fights unresolved in 10 min) | 9.3 | 8.2 |
+| Blood mage | 0% | 50% | 11.7 | 82.2 |
+| Dual mage | 0% | 0% | 11.4 | 19.8 |
+
+The Ridgeback is a different shape of fight (a small beast the Champion kills
+in 65 s) and the classes' relative strength there is not the Brackenmaw's: the
+Elementalist gets worse (the 55% that brings her down to 75% against the
+Brackenmaw leaves her with nothing against the Ridgeback), the Dual mage
+better and still losing. **A per-class share on every creature is a blunt
+tool: it fits one beast and moves the others.** If the band is to hold across
+the bestiary the next step is a share per species (a species' own row) or
+the kits' damage, not a bigger knob here.
+
+**Verdict** kept, open. The Dual mage's complaint was the hand first and
+the damage second; the knobs bring the five movers inside one band on the
+Brackenmaw, not onto one win rate.

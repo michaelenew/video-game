@@ -31,6 +31,12 @@ struct Tally {
     dealt_left: u32,
     taken: u32,
     taken_left: u32,
+    /// Health it lost to the fighter, over every run.
+    harm: u64,
+    /// Frames fought, over every run.
+    frames: u64,
+    /// Health the fighter lost, over every run.
+    hurt: u64,
 }
 
 /// Is the fighter on the creature's left half?
@@ -58,13 +64,16 @@ fn measure(class: Class, governed: bool) -> Tally {
             |w| {
                 let beast = w.monsters[0].unwrap();
                 let now = (beast.health, w.players[0].health);
+                t.frames += 1;
                 if let Some(was) = last {
                     if now.0 < was.0 {
                         t.dealt += 1;
+                        t.harm += (was.0 - now.0) as u64;
                         t.dealt_left += on_left(w, 0) as u32;
                     }
                     if now.1 < was.1 {
                         t.taken += 1;
+                        t.hurt += (was.1 - now.1) as u64;
                         t.taken_left += on_left(w, 0) as u32;
                     }
                 }
@@ -133,4 +142,47 @@ fn the_ungoverned_hunter_for_comparison() {
     let t = measure(Class::Champion, false);
     print("Champion, plain hunter", &t);
     assert_eq!(t.unresolved, 0, "every fight ends");
+}
+
+/// **Every mover against it**, the same hand: the band the classes sit in.
+/// Printed, not asserted (the fight's numbers live in the feel log).
+#[test]
+fn every_mover_against_the_brackenmaw() {
+    println!(
+        "class | won | died | unresolved | won fight s | hits | mean a hit | from left | fight s | dealt/s | taken/s"
+    );
+    for class in sim::class::MOVERS {
+        let t = measure(class, true);
+        let secs = if t.won_frames.is_empty() {
+            0.0
+        } else {
+            t.won_frames.iter().sum::<u32>() as f64 / t.won_frames.len() as f64 / 60.0
+        };
+        let mean = if t.dealt == 0 {
+            0.0
+        } else {
+            t.harm as f64 / t.dealt as f64
+        };
+        println!(
+            "{class:?} | {:.0}% | {} | {} | {secs:.0} | {} | {mean:.0} | {:.0}% | {:.0} | {:.1} | {:.1}",
+            share(t.won, t.runs),
+            t.died,
+            t.unresolved,
+            t.dealt,
+            share(t.dealt_left, t.dealt),
+            t.frames as f64 / 60.0 / t.runs as f64,
+            t.harm as f64 * 60.0 / t.frames.max(1) as f64,
+            t.hurt as f64 * 60.0 / t.frames.max(1) as f64,
+        );
+        assert_eq!(t.runs, SEEDS);
+        // The Dual mage's hand once threw nothing from the moment both her
+        // bars were full (`hands_level` refused the pair of majors `punch`
+        // asked for): 1.7 a second, where the others land tens.
+        if class == Class::DualMage {
+            assert!(
+                t.harm * 60 / t.frames.max(1) >= 15,
+                "the Dual mage's hand throws her majors"
+            );
+        }
+    }
 }

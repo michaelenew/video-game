@@ -196,8 +196,26 @@ fn brackenmaw(w: &mut crate::state::World) {
     let species = crate::species::SpeciesId::BRACKENMAW;
     let (hx, hz) = HERD_HOME;
     let (x, z) = (Fx::from_int(hx + DEN.0), Fx::from_int(hz + DEN.1));
-    let ground = w.terrain();
     let mut m = crate::monster::Monster::new(species);
+    // **The first take is under way as the place begins**
+    // (`Knob::FirstOut`): the hunter stands that far from the herd's home on
+    // the line to its den, so it is already creeping at the herd when a
+    // fighter comes down the way. Later takes begin from the loop as ever.
+    let out = Fx::from_raw(
+        species
+            .get()
+            .own_raw(crate::species::brackenmaw::Knob::FirstOut as usize),
+    );
+    let (x, z) = if out.raw() > 0 {
+        let dir = V3::new(Fx::from_int(DEN.0), Fx::ZERO, Fx::from_int(DEN.1)).normalized();
+        (
+            Fx::from_int(hx).add(dir.x.mul(out)),
+            Fx::from_int(hz).add(dir.z.mul(out)),
+        )
+    } else {
+        (x, z)
+    };
+    let ground = w.terrain();
     m.pos = V3::new(x, ground.ground_under(V3::new(x, Fx::ZERO, z)), z);
     // Facing the first of its loop.
     let (lx, lz) = LOOP[0];
