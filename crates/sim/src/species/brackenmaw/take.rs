@@ -183,9 +183,9 @@ pub fn pace(m: &Monster) -> Option<Fx> {
 /// frozen and at the carcass, level creeping, up in the rush and the bluff.
 pub fn posture(m: &Monster) -> Option<Fx> {
     match phase(m) {
-        STALK if has(m, FROZEN) => Some(Fx::ratio(13, 10)),
+        STALK if has(m, FROZEN) => Some(knob_fx(m, Knob::FlatNeck)),
         STALK | DRAG => Some(Fx::ONE),
-        FEED => Some(Fx::ratio(13, 10)),
+        FEED => Some(knob_fx(m, Knob::FlatNeck)),
         RUSH | BLUFF => Some(Fx::ZERO),
         _ => None,
     }

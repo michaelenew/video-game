@@ -182,6 +182,7 @@ crate::species_knobs! {
     FeedFrames,   "take", "It feeds for",                    Frames, 0, 14400;
     BodyLies,     "take", "What it leaves lies for",         Frames, 0, 30000;
     MouthAhead,   "take", "The kill is held this far ahead of its chest", Fixed, 0, fx(5,1);
+    FlatNeck,     "take", "Frozen or feeding, its head is carried this low (x creep)", Fixed, 0, fx(3,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;

@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 324] = [
+pub const KNOBS: [i32; 325] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -99,7 +99,7 @@ pub const KNOBS: [i32; 324] = [
           360448, // brackenmaw_·_take.the_snap_takes_a_young_within = 5.5
               16, // brackenmaw_·_take.a_rush_with_no_clock:_the_tell_is_longer_by = 16
               30, // brackenmaw_·_take....and_the_recovery_is_longer_by = 30
-          98304, // brackenmaw_·_take.an_adult_this_near_the_strike_jabs_it = 1.5
+           98304, // brackenmaw_·_take.an_adult_this_near_the_strike_jabs_it = 1.5
                3, // brackenmaw_·_take....and_each_jab_takes_(%_of_its_health) = 3
               30, // brackenmaw_·_take.two_jabs_and_the_snap_misses;_it_staggers_for = 30
             1200, // brackenmaw_·_take.a_called-off_hunt_holds,_facing_the_fighter,_for = 1200
@@ -108,6 +108,7 @@ pub const KNOBS: [i32; 324] = [
             1800, // brackenmaw_·_take.it_feeds_for = 1800
             5400, // brackenmaw_·_take.what_it_leaves_lies_for = 5400
           157286, // brackenmaw_·_take.the_kill_is_held_this_far_ahead_of_its_chest = 2.4
+           85197, // brackenmaw_·_take.frozen_or_feeding,_its_head_is_carried_this_low_(x_creep) = 1.3
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12
