@@ -184,6 +184,10 @@ crate::species_knobs! {
     BodyLies,     "take", "What it leaves lies for",         Frames, 0, 30000;
     MouthAhead,   "take", "The kill is held this far ahead of its chest", Fixed, 0, fx(5,1);
     FlatNeck,     "take", "Frozen or feeding, its head is carried this low (x creep)", Fixed, 0, fx(3,1);
+    CreepLen,     "take", "A creep, head down, goes this far before it lies flat", Fixed, fx(1,1), fx(8,1);
+    CreepRest,    "take", "...and lies flat for, before the next creep (the head still down)", Frames, 0, 600;
+    StalkDrop,    "take", "Stalking, its body is carried this far lower, belly to the ground", Fixed, 0, fx(2,1);
+    Settle,       "take", "It goes down into the stalk, and up out of it, in", Frames, 1, 120;
     WitnessRange, "take", "A fighter sees the take only with it or the young this near", Fixed, 0, fx(200,1);
     WitnessWait,  "take", "Seen, it rushes within this, head down or not", Frames, 0, 3600;
     WitnessCap,   "take", "Nobody sees it: it rushes anyway after this long a stalk", Frames, 0, 36000;
@@ -500,6 +504,49 @@ fn turns(milli: i32) -> Fx {
     Fx::ratio(milli, 1000)
 }
 
+/// **Belly to the ground**, as `(bone, pitch)` in thousandths of a turn at
+/// full depth ([`take::crouch`]): the forelegs forward and folded under the
+/// shoulders, the hind legs gathered under the haunches, the fan laid down
+/// along the back, the tail trailing. Added to whatever the gait has put there.
+const LOW: &[(usize, i32)] = &[
+    (b::SHOULDER_R, 150),
+    (b::FOREARM_R, -300),
+    (b::THIGH_L, 180),
+    (b::SHIN_L, -330),
+    (b::THIGH_R, 180),
+    (b::SHIN_R, -330),
+    (b::FAN, 380),
+    (b::TAIL1, 30),
+];
+
+/// Put `pose` down by `depth` (nought on its feet, one belly to the ground):
+/// the legs' stride shortens to a creeping one and they fold ([`LOW`]), and
+/// the hips sink by [`Knob::StalkDrop`].
+fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx) -> crate::beast::Pose {
+    if depth.raw() <= 0 {
+        return pose;
+    }
+    let short = Fx::ONE.sub(crate::math::half(depth));
+    for leg in [
+        b::SHOULDER_R,
+        b::FOREARM_R,
+        b::THIGH_L,
+        b::SHIN_L,
+        b::THIGH_R,
+        b::SHIN_R,
+    ] {
+        pose.bone[leg].x = pose.bone[leg].x.mul(short);
+    }
+    for &(bone, milli) in LOW {
+        pose.bone[bone].x = pose.bone[bone].x.add(turns(milli).mul(depth));
+    }
+    let drop = knob_fx(m, Knob::StalkDrop).mul(depth);
+    pose.hips = pose
+        .hips
+        .sub(crate::math::V3::new(Fx::ZERO, drop, Fx::ZERO));
+    pose
+}
+
 /// **What it looks like**: a walk when it moves, standing with its head low
 /// when it works its loop and a little higher when it does not, and each move
 /// wound up, struck and let go. `None` for what the shared poses (flinch,
@@ -515,6 +562,7 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                 None if at_its_loop(m) => Fx::ONE,
                 None => crate::math::half(Fx::ONE),
             };
+            let depth = take::crouch(m);
             if m.speed.abs().raw() <= 0 {
                 let mut stand = hound::stand(&CUT, low);
                 // A breath: the neck rises and falls a little; at the carcass
@@ -526,12 +574,12 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                         .add(turns(swing).mul(crate::fixed::sin_turns(Fx::from_raw(
                             (m.beat as i32).wrapping_mul(rate),
                         ))));
-                return Some(stand);
+                return Some(lower(m, stand, depth));
             }
             let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
             walk.bone[b::NECK1].x = walk.bone[b::NECK1].x.add(turns(-60).mul(low));
             walk.bone[b::NECK2].x = walk.bone[b::NECK2].x.add(turns(-90).mul(low));
-            Some(walk)
+            Some(lower(m, walk, depth))
         }
         Doing::Startup { kind, left }
         | Doing::Active { kind, left }

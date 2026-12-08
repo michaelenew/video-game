@@ -164,6 +164,8 @@ enum Neck {
     Out,
     /// Hooked down, the bill in the water.
     Down,
+    /// Let go: along the ground, the head on it.
+    Slack,
 }
 
 /// What each pose of [`view::waders::Far`] puts the legs and neck to. A step
@@ -211,6 +213,13 @@ fn stance(pose: Far) -> Stance {
             feet: [(-0.9, 0.45), (1.0, 0.55)],
             drop: 0.25,
             neck: Neck::Out,
+        },
+        // Dead: the body on the ground, the legs folded under it and out to
+        // the side as far as the shape's two posts go.
+        Far::Down => Stance {
+            feet: [(-0.5, 0.2), (-0.7, 0.3)],
+            drop: 1.4,
+            neck: Neck::Slack,
         },
     }
 }
@@ -293,6 +302,11 @@ fn shape(pose: Far) -> Mesh {
             [(0.98, 3.42, 0.24), (1.15, 3.44, 0.21)],
             [(1.1, 3.43, 0.15), (1.75, 3.36, 0.03)],
         ),
+        Neck::Slack => (
+            &[(0.7, 0.55, 0.34), (1.4, 0.32, 0.27), (2.0, 0.24, 0.23)],
+            [(1.95, 0.24, 0.24), (2.15, 0.2, 0.21)],
+            [(2.1, 0.2, 0.15), (2.85, 0.1, 0.03)],
+        ),
         Neck::Out => (
             &[
                 (0.7, 2.0 - d, 0.34),
@@ -338,7 +352,7 @@ pub fn setup(
         return;
     }
     // Every pose is the same layout on the same material, so the pipeline
-    // `crate::warm` asks for with the first is the pipeline of all eight; a
+    // `crate::warm` asks for with the first is the pipeline of all of them; a
     // body changing its mesh asks for nothing new.
     let poses = Far::ALL.map(|pose| meshes.add(shape(pose)));
     let mesh = poses[0].clone();

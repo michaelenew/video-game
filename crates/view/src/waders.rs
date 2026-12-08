@@ -496,10 +496,14 @@ pub enum Far {
     /// neck out level and the body low.
     RunL,
     RunR,
+    /// Dead: on its belly on the floor, the legs folded under it, the neck
+    /// let go along the ground. What the hunter's kill looks like from the
+    /// far side of the lake.
+    Down,
 }
 
 /// How many poses there are.
-pub const FAR_POSES: usize = 8;
+pub const FAR_POSES: usize = 9;
 
 impl Far {
     /// Every pose, in the order the shapes are made.
@@ -512,6 +516,7 @@ impl Far {
         Far::PassR,
         Far::RunL,
         Far::RunR,
+        Far::Down,
     ];
 }
 
@@ -521,8 +526,11 @@ impl Far {
 /// ([`period`]) and with its phase (`slot` offsets it).
 pub fn far(cue: &Cue) -> Far {
     let bolting = cue.mood == Mood::Bolting && cue.speed > 3.0;
-    if cue.down > 0.0 || cue.speed < 0.2 {
-        return if cue.head < 0.5 && cue.down == 0.0 {
+    if cue.down > 0.0 {
+        return Far::Down;
+    }
+    if cue.speed < 0.2 {
+        return if cue.head < 0.5 {
             Far::Drink
         } else {
             Far::Stand
@@ -565,6 +573,16 @@ mod far_tests {
         let mut c = cue(0.0, 5.0, Mood::Calm);
         c.head = 0.0;
         assert_eq!(far(&c), Far::Drink);
+    }
+
+    #[test]
+    fn a_dead_body_is_down_whatever_it_was_doing() {
+        for (speed, mood, head) in [(0.0, Mood::Calm, 1.0), (8.0, Mood::Bolting, 0.0)] {
+            let mut c = cue(speed, 5.0, mood);
+            c.head = head;
+            c.down = 1.0;
+            assert_eq!(far(&c), Far::Down);
+        }
     }
 
     #[test]

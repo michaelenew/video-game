@@ -198,7 +198,7 @@ fn stand_off(w: &mut World) {
     let spot = V3::new(
         h.x.sub(Fx::from_int(2)),
         Fx::ZERO,
-        h.z.sub(Fx::from_int(65)),
+        h.z.sub(Fx::from_int(55)),
     );
     let y = w
         .terrain()
@@ -480,4 +480,143 @@ fn cost_through_the_stalk_and_the_feed() {
             best.as_secs_f64() * 1e6 / 600.0
         );
     }
+}
+
+/// **How tall the hunter stands**: the top of its highest part, from the
+/// skeleton it is posed in this frame (`Monster::rig`), over the floor
+/// under its feet.
+fn top_of(m: &sim::monster::Monster) -> f32 {
+    let rig = m.rig();
+    let sp = m.sp();
+    let mut top = f32::MIN;
+    for part in 0..sp.parts.len() {
+        if !rig.there(part) {
+            continue;
+        }
+        let s = sp.shape(part);
+        for x in [s.min.x, s.max.x] {
+            for y in [s.min.y, s.max.y] {
+                for z in [s.min.z, s.max.z] {
+                    let w = rig.part_to_world(part, V3::new(x, y, z));
+                    top = top.max(w.y.sub(m.pos.y).to_f32_for_render());
+                }
+            }
+        }
+    }
+    top
+}
+
+/// What a stalk looked like from outside: how tall it stood at its tallest
+/// once it had settled, each creep as `(metres gone, frames)`, and the frames
+/// of each stillness between two creeps.
+struct Stalk {
+    frames: u32,
+    tallest: f32,
+    creeps: Vec<(f32, u32)>,
+    gaps: Vec<u32>,
+}
+
+/// Watch the hunter through the stalk it is in (or begins), until it is not
+/// stalking any more or `limit` frames have gone.
+fn watched_stalk(w: &mut World, limit: u32) -> Stalk {
+    let settle = brackenmaw::SPECIES.own_raw(Knob::Settle as usize) as u32;
+    let mut s = Stalk {
+        frames: 0,
+        tallest: 0.0,
+        creeps: Vec::new(),
+        gaps: Vec::new(),
+    };
+    let (mut moving, mut run, mut from) = (false, 0u32, hunter(w).pos);
+    for _ in 0..limit {
+        if !matches!(looks(w), "stalking low" | "frozen flat") {
+            break;
+        }
+        let m = hunter(w);
+        if s.frames > settle {
+            s.tallest = s.tallest.max(top_of(&m));
+        }
+        s.frames += 1;
+        let now = m.speed.abs().to_f32_for_render() > 0.3;
+        if now != moving {
+            let gone = m.pos.sub(from).flat_len().to_f32_for_render();
+            if moving {
+                s.creeps.push((gone, run));
+            } else if !s.creeps.is_empty() {
+                s.gaps.push(run);
+            }
+            (moving, run, from) = (now, 0, m.pos);
+        }
+        run += 1;
+        w.advance(idle());
+    }
+    s
+}
+
+/// Under a metre of anything standing, against 2.3 m on its feet.
+const LOW: f32 = 0.8;
+
+/// **The stalk reads as a stalk from a distance**: the whole body low (its
+/// highest part, plates and fan too, from the posed skeleton) and the
+/// approach in creeps -- several metres at a go, then flat and still --
+/// rather than a crawl nobody can see. The first take of the place, the one
+/// a player sees, is a short approach: one creep of several metres and the
+/// rest.
+#[test]
+fn the_first_stalk_is_low_and_creeps_several_metres_then_lies_flat() {
+    let mut w = underfall();
+    let s = watched_stalk(&mut w, first_take());
+    println!(
+        "first stalk: {} frames, tallest {:.2} m; creeps (m, frames) {:?}; still between {:?}",
+        s.frames, s.tallest, s.creeps, s.gaps
+    );
+    assert!(s.frames > 300, "a stalk of only {} frames", s.frames);
+    assert!(
+        s.tallest <= LOW,
+        "stalking it stands {:.2} m tall",
+        s.tallest
+    );
+    assert!(
+        s.creeps.iter().any(|(m, _)| *m >= 2.5),
+        "a creep of several metres: {:?}",
+        s.creeps
+    );
+    assert!(
+        !s.gaps.is_empty(),
+        "and it lies still after it: {:?}",
+        s.gaps
+    );
+}
+
+/// **Later takes begin from its loop, a long way off**: the approach is the
+/// creep over and over, every one of them several metres, each followed by
+/// the body flat and still ([`Knob::CreepRest`]) while the head stays down,
+/// or by the head's lifting.
+#[test]
+fn a_long_stalk_is_creeps_with_still_gaps_between_them() {
+    let mut w = underfall();
+    until(&mut w, 40000, |w| lost(w) >= 1).expect("the first take");
+    // Home, and then the next stalk, from the loop.
+    until(&mut w, 40000, |w| looks(w) == "stalking low").expect("a second stalk");
+    let rest = brackenmaw::SPECIES.own_raw(Knob::CreepRest as usize) as u32;
+    let s = watched_stalk(&mut w, 3000);
+    println!(
+        "long stalk: {} frames, tallest {:.2} m; creeps (m, frames) {:?}; still between {:?}",
+        s.frames, s.tallest, s.creeps, s.gaps
+    );
+    assert!(
+        s.tallest <= LOW,
+        "stalking it stands {:.2} m tall",
+        s.tallest
+    );
+    let long = s.creeps.iter().filter(|(m, _)| *m >= 2.5).count();
+    assert!(
+        long >= 3,
+        "creeps of several metres, over and over: {:?}",
+        s.creeps
+    );
+    assert!(
+        s.gaps.iter().filter(|g| **g + 2 >= rest).count() >= 2,
+        "flat and still between them: {:?}",
+        s.gaps
+    );
 }

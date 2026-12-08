@@ -91,6 +91,17 @@ const WITNESSED: i32 = 1 << 15;
 /// A test or a tool says the take is seen, whatever the frame hook finds
 /// (`super::note_witness`).
 const PRETEND: i32 = 1 << 18;
+/// **The creep is spent**: it has gone [`Knob::CreepLen`] and lies flat, head
+/// still down, for [`Knob::CreepRest`] before the next.
+const CREPT: i32 = 1 << 19;
+/// What the creep has done: the metres it has gone while the head is down (a
+/// speed's own frames, [`CREEP_PER_METRE`] of them to a metre), or the frames
+/// it has lain since it was spent. Eleven bits.
+const CREEP_AT: u32 = 20;
+const CREEP_MASK: i32 = 0x7FF;
+/// A frame's speed, shifted down 14 bits, summed over a metre of ground:
+/// `speed / 60` metres a frame is `speed * 4` of them, so 240 to the metre.
+const CREEP_PER_METRE: i32 = 240;
 const JABS: u32 = 16;
 /// `Monster::own[1]` bit 20: its next take is the first, begun already under
 /// way. Spent when that take starts (a jab's calm-health write also clears it,
@@ -131,8 +142,18 @@ fn jabs(m: &Monster) -> i32 {
 }
 
 fn go(m: &mut Monster, phase: i32) {
-    m.own[super::TAKE] = (m.own[super::TAKE] & !(PHASE | FROZEN)) | phase;
+    m.own[super::TAKE] =
+        (m.own[super::TAKE] & !(PHASE | FROZEN | CREPT | (CREEP_MASK << CREEP_AT))) | phase;
     super::set_clock(m, 0);
+}
+
+fn creeped(m: &Monster) -> i32 {
+    (m.own[super::TAKE] >> CREEP_AT) & CREEP_MASK
+}
+
+fn set_creeped(m: &mut Monster, v: i32) {
+    m.own[super::TAKE] =
+        (m.own[super::TAKE] & !(CREEP_MASK << CREEP_AT)) | (v.clamp(0, CREEP_MASK) << CREEP_AT);
 }
 
 fn timer(m: &Monster) -> i32 {
@@ -216,6 +237,20 @@ pub fn posture(m: &Monster) -> Option<Fx> {
         FEED => Some(knob_fx(m, Knob::FlatNeck)),
         RUSH | BLUFF => Some(Fx::ZERO),
         _ => None,
+    }
+}
+
+/// **How far down it is**: nought on its feet, one with its belly to the
+/// ground. It goes down over [`Knob::Settle`] frames as the stalk begins and
+/// comes up over as many as the rush begins; the rest of the take is on its
+/// feet (the feed is its own pose).
+pub fn crouch(m: &Monster) -> Fx {
+    let settle = knob(m, Knob::Settle).max(1);
+    let share = |frames: i32| Fx::from_int(frames.min(settle)).div(Fx::from_int(settle));
+    match phase(m) {
+        STALK => share(super::clock(m)),
+        RUSH => Fx::ONE.sub(share(super::clock(m))),
+        _ => Fx::ZERO,
     }
 }
 
@@ -438,8 +473,34 @@ fn stalk(m: &mut Monster, c: &mut Ctx) -> bool {
         go(m, RUSH);
         return true;
     }
-    // Moving only while the lookout's head is down.
-    set_flag(m, FROZEN, !down || dist.raw() <= stop.raw());
+    // **Moving only while the lookout's head is down, in creeps**: a few
+    // metres, then flat and still ([`Knob::CreepRest`]) with the head down
+    // still, then another; the head up and it is flat at once, and the next
+    // head-down is a whole creep again.
+    let mut frozen = !down || dist.raw() <= stop.raw();
+    if !down {
+        set_flag(m, CREPT, false);
+        set_creeped(m, 0);
+    } else if !frozen && has(m, CREPT) {
+        let lain = creeped(m) + 1;
+        if lain >= knob(m, Knob::CreepRest) {
+            set_flag(m, CREPT, false);
+            set_creeped(m, 0);
+        } else {
+            set_creeped(m, lain);
+        }
+        frozen = true;
+    } else if !frozen {
+        let gone = creeped(m) + (m.speed.abs().raw() >> 14);
+        let len = (knob_fx(m, Knob::CreepLen).raw() as i64 * CREEP_PER_METRE as i64) >> 16;
+        if gone as i64 >= len {
+            set_flag(m, CREPT, true);
+            set_creeped(m, 0);
+        } else {
+            set_creeped(m, gone);
+        }
+    }
+    set_flag(m, FROZEN, frozen);
     true
 }
 
