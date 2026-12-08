@@ -2,7 +2,7 @@
 //! `docs/world/decisions/0007_the_middle_tier_is_the_meadow.md`).
 //!
 //! An animal further than [`tuning::meadow_near_cm`] from every fighter is not
-//! a body in the world: it is a [`Record`] of twenty-odd bytes in a [`Meadow`]
+//! a body in the world: it is a [`Record`] of thirty-two bytes in a [`Meadow`]
 //! that is **not in the snapshot**. The snapshot holds one [`Link`], sixteen
 //! bytes, hashed only when it is on.
 //!
@@ -30,7 +30,10 @@
 //! **What the middle rule is**: one shared sway per herd, and every animal an
 //! offset in the herd's formation, so a herd keeps its spacing however it
 //! drifts (a free sway per animal popped a body 0.85-0.92 m when promoted; the
-//! shared one 0.21 m).
+//! shared one 0.21 m). **A herd comes in whole and goes back whole**: when one
+//! of its animals is near every record of it is promoted on the same frame,
+//! standing in formation; one at a time they came in among bodies that had
+//! wandered, and the near pack's keep-apart shoved the new one.
 //!
 //! **The near tier's limit stands**: the world has one `Pack` of one species
 //! (`docs/design/exploration/0039_many_lives.md` section 5). A second herd
@@ -385,7 +388,7 @@ impl Meadow {
                 sway: herd.sway,
                 yaw: pack::yaw_of(facing),
                 count: count_of(herd) as u8,
-                species: herd.species.0 as u8,
+                species: herd.species.0,
             };
             m.herd_count = hi + 1;
             for slot in 0..count_of(herd) {

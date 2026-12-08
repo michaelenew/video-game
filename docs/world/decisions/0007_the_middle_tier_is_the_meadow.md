@@ -39,3 +39,15 @@ versus nothing, which plan §6 asks for and the coordinator named as the decidin
 
 The Meadow failing agreement or late join on the real send paths, or the owner choosing simpler netcode over
 versus cost -- then design 2, with the cap at 29 KiB, is measured and ready.
+
+## Built (2026-12-08)
+
+The slice is on `claude/world-engine`: `crates/sim/src/meadow.rs`, the ledger's Meadow (`crates/regions/src/lib.rs`), the
+checkpoint on the lobby's send path (`crates/net/src/raw.rs`, `lobby.rs`, `drop_in.rs`), three herds on the Underfall, the
+knobs in the Oven. Two things the spike did not say and the build found:
+
+- **A herd comes in whole and goes back whole.** One animal at a time came into a herd of bodies that had wandered, and
+  the near pack's keep-apart shoved the new body up to 0.9 m; a herd promoted on one frame, standing in formation, pops
+  0.04 m at the median, 0.12 m at p99.
+- **A restarted lineup needs the Meadow at its own frame**, not the newest: `DropIn` restarts every peer's session at the
+  frame somebody is seated, which is behind the confirmed frame. The ledger keeps the Meadow for each of the last 32 frames.

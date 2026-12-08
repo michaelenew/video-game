@@ -12,6 +12,32 @@ use regions::Ledger;
 use sim::Input;
 use sim::meadow::Meadow;
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
+thread_local! {
+    static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
+}
+
+struct Counting;
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
 /// Two seats' inputs as the ledger's tape keeps them, one per seat.
 fn seats(sc: &Scenario, f: u32) -> [Input; sim::state::MAX_PLAYERS] {
     let mut all = [Input::default(); sim::state::MAX_PLAYERS];
@@ -159,4 +185,32 @@ fn ledger_clone_at(sc: &Scenario, frame: u32) -> Ledger {
         local(&mut ledger, &mut w, sc);
     }
     ledger
+}
+
+/// **The books keep the Meadow without a heap**: a frame made and confirmed
+/// through the ledger -- the tape, the ring of Meadows, the step, the reports
+/// -- allocates nothing, with herds coming in and going back inside the loop.
+#[test]
+fn a_frame_through_the_ledger_allocates_nothing() {
+    let (w0, _) = world();
+    let sc = Scenario::new(5, 10_000, &w0);
+    let (mut w, _) = world();
+    let mut ledger = Ledger::new(&w, 0, false);
+    ledger.begin(&w);
+    // The tape fills its slots the first time round.
+    for _ in 0..100 {
+        local(&mut ledger, &mut w, &sc);
+    }
+    let before = ALLOCATIONS.with(|n| n.get());
+    for _ in 0..10_000 {
+        local(&mut ledger, &mut w, &sc);
+    }
+    let n = ALLOCATIONS.with(|n| n.get()) - before;
+    let m = ledger.meadow();
+    println!(
+        "allocations over 10,000 ledger frames ({} promotions, {} demotions): {n}",
+        m.promoted, m.demoted
+    );
+    assert!(m.promoted > 0 && m.demoted > 0);
+    assert_eq!(n, 0);
 }
