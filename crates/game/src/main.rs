@@ -87,6 +87,7 @@ mod trophies;
 mod tutorial;
 mod valley;
 mod veil;
+mod waders;
 mod warm;
 mod wash;
 mod window;
@@ -369,6 +370,7 @@ fn main() {
                 beast::setup_bodies,
                 beast::setup_signs,
                 critters::setup,
+                waders::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,
@@ -488,6 +490,7 @@ fn main() {
         // The small bodies, after the creatures: placed from the snapshot,
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
+        .add_systems(Update, waders::place.after(sighted::update))
         .add_systems(
             Update,
             (

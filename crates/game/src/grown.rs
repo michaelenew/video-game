@@ -563,6 +563,14 @@ fn longest(half: Vec3) -> usize {
 
 /// Grow `sp`'s body. `None` for a species with no part that makes one.
 pub fn grow(sp: &Anatomy) -> Option<Grown> {
+    grow_at(sp, CELLS)
+}
+
+/// [`grow`] at a grid of `cells` across the body's longest side: the detail
+/// the body is cut at. A herd of ten is drawn at a hundred and fifty, a
+/// creature that fills the screen at the full [`CELLS`] -- the cost of a body
+/// is its vertices, and a herd pays it ten times.
+pub fn grow_at(sp: &Anatomy, cells: f32) -> Option<Grown> {
     let rest = sp.rest.clone();
     let indices: Vec<usize> = (0..sp.parts.len()).filter(|&i| in_body(sp, i)).collect();
     if indices.is_empty() {
@@ -1054,7 +1062,7 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
     }
     let margin = Vec3::splat(blend * 2.0 + build.armour * 3.0 + 0.3);
     let (lo, hi) = (lo - margin, hi + margin);
-    let cell = (hi - lo).max_element() / CELLS;
+    let cell = (hi - lo).max_element() / cells;
     let n = ((hi - lo) / cell).ceil().as_uvec3() + UVec3::ONE;
     let (nx, ny, nz) = (n.x as usize, n.y as usize, n.z as usize);
     let at = |i: usize, j: usize, k: usize| lo + Vec3::new(i as f32, j as f32, k as f32) * cell;
