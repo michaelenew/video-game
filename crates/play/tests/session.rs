@@ -455,11 +455,23 @@ fn the_underfall_herd_gets_nearer_once_it_is_seen() {
     let mut last: Option<(usize, f32)> = None;
     let mut listed = 0;
     let mut chase = nearest(&s);
+    let mut goal: Option<(f32, f32)> = None;
     for _ in 0..90 {
+        // The place's hunter takes an animal early; follow the nearest left.
+        if !s.animals().iter().any(|(i, _)| *i == chase) {
+            chase = nearest(&s);
+            goal = None;
+        }
+        // A goal that holds still while the animal hardly moves, so the way
+        // `goto` rehearsed is walked on; a bolting herd drags it after it.
+        let here = at(&s, chase).1;
+        if goal.is_none_or(|g| (g.0 - here.0).hypot(g.1 - here.1) > 15.0) {
+            goal = Some(here);
+        }
         let said = s.run(&format!(
             "do goto {} {} 4s",
-            at(&s, chase).1.0,
-            at(&s, chase).1.1
+            goal.unwrap().0,
+            goal.unwrap().1
         ));
         assert!(!said.contains("woke: dead"), "{said}");
         let Some((id, d)) = reported(&mut s) else {

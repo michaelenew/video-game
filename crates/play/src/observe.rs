@@ -66,7 +66,7 @@ pub struct View {
     pub leader: bool,
     /// On the screen and not behind anything.
     pub seen: bool,
-    /// A record in the Meadow, not a body in the world: nothing of its hp.
+    /// A record in the Meadow, not a body in the world: its hp is a whole percent.
     pub far: bool,
 }
 
@@ -247,18 +247,20 @@ impl Session {
             let c = &d.critter;
             let point = c.body(sp).middle();
             let name = lower(sp.name).trim_end_matches('s').to_string();
-            let doing = if d.moving {
-                "far (walking)"
-            } else {
-                "far (standing)"
+            let step = if d.moving { "walking" } else { "standing" };
+            let mood = match d.mood {
+                sim::meadow::mood::ALERT => ", alert",
+                sim::meadow::mood::FLEEING => ", fleeing",
+                _ => "",
             };
+            let doing = format!("far ({step}{mood})");
             push(
                 Ent::Critter(d.id as usize),
                 name,
                 c.pos,
                 point,
-                0,
-                doing.to_string(),
+                i32::from(d.hp),
+                doing,
                 None,
                 false,
                 true,
@@ -423,11 +425,12 @@ impl Session {
                 .map(|(_, h)| *h);
             if v.far {
                 out.push_str(&format!(
-                    "\n{} {} d{:.1} {} {}",
+                    "\n{} {} d{:.1} {} hp{}% {}",
                     v.ent.label(),
                     v.name,
                     v.gap,
                     bearing_text(v.bearing),
+                    v.hp,
                     v.doing
                 ));
                 continue;
