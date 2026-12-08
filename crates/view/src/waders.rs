@@ -233,9 +233,11 @@ const TAUT: Line = [0.225, 0.26, 0.25, 0.0, -0.02];
 /// Head down, drinking: the neck hooked tight in front of the chest, the
 /// bill into the water.
 const DRINK: Line = [0.02, -0.08, -0.17, -0.17, -0.14];
-/// Running: the neck thrown forward and low, level with the back, the head
-/// stretched out in front -- the line of a bird that is not looking, but going.
-const FLEE: Line = [0.065, 0.015, 0.0, -0.02, -0.04];
+/// Running: the neck thrown straight out forward and low, level with the
+/// back, the head and bill stretched on in front -- the line of a bird that
+/// is not looking, but going. (The first line rose off the shoulders and bent
+/// back down: a hump, and a crouching monkey.)
+const FLEE: Line = [0.03, 0.0, -0.01, -0.03, -0.05];
 /// The young's easy line, a little shorter in the neck and rounder.
 const EASY_YOUNG: Line = [0.205, 0.29, 0.21, -0.03, -0.09];
 
@@ -356,14 +358,16 @@ pub fn pose(cue: &Cue) -> Pose {
         s.pitch = 0.012;
         s.tail = -0.02;
     }
-    // Running: low, long-striding, wings opened.
+    // Running: the body level and a little forward on long straight legs
+    // (a crouch bent the knees and read as a monkey), reaching and
+    // airborne between strides, the wings half open for balance.
     if run > 0.0 {
-        s.stand = lerp(s.stand as f32, 82.0, run) as i32;
-        s.duty = lerp(s.duty as f32, 38.0, run) as i32;
-        s.lift = lerp(s.lift as f32, cut.lift as f32 * 2.0, run) as i32;
-        s.pitch = lerp(s.pitch, -0.07, run);
-        s.tail = lerp(s.tail, 0.10, run);
-        s.wings = lerp(s.wings, 0.11, run);
+        s.stand = lerp(s.stand as f32, 93.0, run) as i32;
+        s.duty = lerp(s.duty as f32, 34.0, run) as i32;
+        s.lift = lerp(s.lift as f32, cut.lift as f32 * 2.3, run) as i32;
+        s.pitch = lerp(s.pitch, -0.03, run);
+        s.tail = lerp(s.tail, 0.03, run);
+        s.wings = lerp(s.wings, 0.16, run);
     }
 
     // The legs: the family's walk, cut to the style, a cycle of ground long.
