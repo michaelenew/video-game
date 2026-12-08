@@ -199,6 +199,55 @@ struct Grown {
 /// does not rebuild it.
 const LEVEL_SLACK: f32 = 12.0;
 
+/// **What the stream costs a frame, for `--profile`**: the whole system's
+/// time each frame once the first view is in, so the passes that do work and
+/// the many that return at once are both in the mean. Nothing is timed
+/// without the flag.
+mod cost {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+
+    use bevy::platform::time::Instant;
+
+    pub static WARM: AtomicBool = AtomicBool::new(false);
+    static FRAMES: AtomicU64 = AtomicU64::new(0);
+    static SUM_US: AtomicU64 = AtomicU64::new(0);
+    static MAX_US: AtomicU64 = AtomicU64::new(0);
+
+    pub struct Timed(Option<Instant>, bool);
+
+    pub fn start() -> Timed {
+        static ON: OnceLock<bool> = OnceLock::new();
+        let on = *ON.get_or_init(|| crate::platform::flag("--profile"));
+        Timed(on.then(Instant::now), WARM.load(Relaxed))
+    }
+
+    impl Drop for Timed {
+        fn drop(&mut self) {
+            if let Some(t) = self.0
+                && self.1
+            {
+                let us = t.elapsed().as_micros() as u64;
+                FRAMES.fetch_add(1, Relaxed);
+                SUM_US.fetch_add(us, Relaxed);
+                MAX_US.fetch_max(us, Relaxed);
+            }
+        }
+    }
+
+    /// Frames timed, mean and worst, in milliseconds.
+    pub fn read() -> (u64, f64, f64) {
+        let n = FRAMES.load(Relaxed).max(1);
+        (
+            FRAMES.load(Relaxed),
+            SUM_US.load(Relaxed) as f64 / n as f64 / 1000.0,
+            MAX_US.load(Relaxed) as f64 / 1000.0,
+        )
+    }
+}
+
+pub use cost::read as cost;
+
 /// What is streamed in, for `--profile`'s census.
 pub struct Census {
     pub places: usize,
@@ -349,6 +398,7 @@ pub fn stream(
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
 ) {
+    let _timed = cost::start();
     let mut materials = Materials {
         standard: &mut standard,
         paint: &mut paints,
@@ -691,6 +741,7 @@ pub fn stream(
         st.at = None;
     } else {
         st.settled = true;
+        cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
             let ms = st
