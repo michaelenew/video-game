@@ -29,7 +29,7 @@ mod distant;
 mod raster;
 mod scene;
 
-pub use distant::{Distant, distant, id_of_critter, is_record};
+pub use distant::{Distant, distant, id_of_critter};
 
 pub use scene::Label;
 

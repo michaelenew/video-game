@@ -520,3 +520,14 @@ fn what_the_snapshot_gains_is_sixteen_bytes() {
     v2.meadow = meadow::Link::OFF;
     assert_eq!(v.checksum(), v2.checksum());
 }
+
+/// A record that is a body is not listed by `records`, and one that is not is.
+#[test]
+fn records_lists_exactly_what_is_not_a_body() {
+    let (w, m) = world();
+    assert_eq!(m.records(&w).count(), m.n);
+    let mut m2 = m.clone();
+    m2.animals[0].tier = sim::meadow::tier::NEAR;
+    assert_eq!(m2.records(&w).count(), m.n - 1);
+    assert!(m2.records(&w).all(|s| s.id != 0));
+}

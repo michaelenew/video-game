@@ -195,10 +195,6 @@ pub struct Session {
     pub(crate) w: World,
     pub(crate) tape: Tape,
     books: regions::Ledger,
-    /// The Meadow as the start opens it (`Meadow::open`): the ledger keeps
-    /// none until the first frame is confirmed, and the tester is shown the
-    /// herd from the first look.
-    opened: sim::meadow::Meadow,
     pub(crate) class: Class,
     pub(crate) scn: String,
     started: bool,
@@ -259,7 +255,6 @@ impl Session {
         let tape = Tape::begin(&w, BUILD);
         let books = regions::Ledger::for_tape(&tape, &w, false);
         Session {
-            opened: sim::meadow::Meadow::open(&w),
             w,
             tape,
             books,
@@ -306,12 +301,7 @@ impl Session {
     /// The Meadow, to read: the distant herds the quick eye and `obs` list
     /// (`sim::meadow`; confirmed every frame here).
     pub fn meadow(&self) -> &sim::meadow::Meadow {
-        let kept = self.books.meadow();
-        if kept.live || !self.opened.live || self.opened.through != self.w.frame {
-            kept
-        } else {
-            &self.opened
-        }
+        self.books.meadow()
     }
 
     /// Where every animal of the place is, in the map's metres, with the id
@@ -333,7 +323,7 @@ impl Session {
             }
         }
         for (i, r) in m.animals[..m.n].iter().enumerate() {
-            if eye::is_record(m, r, w.frame) {
+            if m.is_record(r, w.frame) {
                 let (x, z) = m.drawn(i, w.frame);
                 out.push((r.id as usize, (x as f32 / 100.0, z as f32 / 100.0)));
             }
@@ -509,7 +499,6 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
-        self.opened = sim::meadow::Meadow::open(&self.w);
         self.class = class;
         self.scn = label.clone();
         self.started = true;
