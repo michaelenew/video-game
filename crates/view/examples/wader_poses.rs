@@ -9,7 +9,7 @@ use std::io::Write;
 use sim::beast::{Pose, Rig};
 use sim::math::V3;
 use sim::species::lakestilts::Mood;
-use view::waders::{self, Cue};
+use view::waders::{self, Answer, Cue, Defence, Stage};
 
 fn corners(sp: &'static sim::species::Species, rig: &Rig, part: usize) -> (String, f32) {
     let s = sp.shape(part);
@@ -43,6 +43,7 @@ fn base(young: bool) -> Cue {
         down: 0.0,
         sentinel: false,
         slot: 0,
+        defence: Defence::NONE,
     }
 }
 
@@ -141,6 +142,50 @@ fn main() {
                 },
             ),
         ];
+        // The herd's answers, through each stage: the wind-up at its first
+        // frame, a sixth, a third and its last; the blow halfway; the
+        // recovery a third of the way. Held in the same stance a body is in
+        // when it throws one (standing, calm).
+        let mut poses = poses;
+        let mut answers = |name: &'static str, answer: Answer| {
+            for (label, stage, t) in [
+                ("wind 0", Stage::Wind, 0.0),
+                ("wind .15", Stage::Wind, 0.15),
+                ("wind .3", Stage::Wind, 0.3),
+                ("wind 1", Stage::Wind, 1.0),
+                ("blow .5", Stage::Strike, 0.5),
+                ("recover .3", Stage::Recover, 0.3),
+            ] {
+                let label: &'static str = Box::leak(format!("{name} {label}").into_boxed_str());
+                poses.push((
+                    label,
+                    Cue {
+                        clock: 4.0 + t * 32.0,
+                        defence: Defence {
+                            answer,
+                            stage,
+                            t,
+                            closing: false,
+                        },
+                        ..base(young)
+                    },
+                ));
+            }
+        };
+        answers("kick", Answer::Kick);
+        answers("jab", Answer::Jab);
+        answers("charge", Answer::Charge);
+        poses.push((
+            "closing",
+            Cue {
+                speed: 6.0,
+                defence: Defence {
+                    closing: true,
+                    ..Defence::NONE
+                },
+                ..base(young)
+            },
+        ));
         for (name, cue) in poses {
             let pose: Pose = waders::pose(&cue);
             let rig = Rig::build(sp, V3::ZERO, sim::Fx::ZERO, &pose);

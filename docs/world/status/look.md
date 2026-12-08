@@ -9,6 +9,34 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
 
   Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Done (not yet offered): the Brackenmaw readable at fight range** (8ca11b3 + 61b60c94, merged f17e0424). Cause: the hide albedo was 1-3% linear in a sunless shade. Fixes:
+  - The hide is lifted, with a fill term for this body only (`detail.on.z`, zero for every other body).
+  - The plates are cream, and they are drawn from above (`a_plate_is_drawn_from_above`). The worker's first "winding fix" was wrong and has been reverted.
+  - The weak points are painted exactly at their boxes, as a rounded rectangle with a dark ring (`look::brackenmaw::patch_at`), never bigger than the hit.
+  - The flank slab is gone, and the trunk is drawn in at its ends, measured on the built body.
+  - Cost is at parity: 186.0 to 185.6 ms medians.
+  - Still weak: the withered leg is not clearly thinner at 20 m; the back is flat, with no hump; the head does not read at 30 m; at 30 m the weak points are specks.
+  - The pagoda is the Underfall's way down (Sand pillars fall to Form::Plain under Stone aprons drawn as Masonry); it goes to the Underfall lead.
+- **Done: the herd's defences read** (34f02523, merged a39f3db3).
+  - `view::waders` reads the critter's own move clock (`Defence`). The wind-up eases in over the first 30% of the startup and holds to its last frame; the startup is the sim's own row, so the warning lasts exactly as long. Jab: neck coiled, bill drawn back. Charge: head low, body pitched, one foot pawing. Kick: leg cocked. The mob and the sentinel also hold a lowered "closing" neck as they come.
+  - In real frames: the jab reads at 4-10 m and the charge at 6-10 m. The kick never fires in the stage (nobody can corner an adult), so it is judged on sheets only.
+  - The Brackenmaw's attack wind-ups were already readable from the sim's poses (pounce crouch, rear-up, snap), so nothing changed there.
+  - The rim: from the spur, the stalk is not hidden. The Brackenmaw is a dark low shape beside the herd at about 95 m (f450, f545, f600).
+  - Cost at parity (314.5 to 308 ms medians).
+  - Follow-ups:
+    - the charge's neck snaps at its stage changes;
+    - the "closing" pose snaps in and out;
+    - no test steps a real herd through `cue()`;
+    - the wing flare does not show from the front;
+    - from the front, the jab is close to drinking.
+  - Sim notes for the creature lead:
+    - the kick never fires (CornerPress 1.5 m against about 2 m spacing, and no solid near the herd);
+    - the snap's 20-frame startup is too short to be a tell;
+    - the rush has no wind-up;
+    - the 14 m wake range means the stalk cannot be watched at fight range;
+    - there is no public take phase.
+- **Offered (2026-12-08): the Brackenmaw readable at fight range, and the herd's defences.** Next: the take's signs.
+- Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
   - **Young:** their own cut (bigger head, stub bill, shorter neck and legs, plump, duller mottled down); a lying far pose for a killed bird.

@@ -117,6 +117,10 @@ mod shade {
     /// crust's fissures glow (`ember`). Read off the rest-pose position and
     /// the region a grown body carries in its texture coordinates
     /// (`grown::grow`); off for everything else.
+    /// `on.z` is a fill added in proportion to the surface's own colour
+    /// after the lighting (nought for everything that does not ask): what
+    /// the Brackenmaw's hide needs in the Underfall's shade
+    /// (`look::brackenmaw::FILL`).
     #[derive(ShaderType, Reflect, Clone, Copy, Debug, Default, PartialEq)]
     pub struct Detail {
         pub ember: Vec4,
