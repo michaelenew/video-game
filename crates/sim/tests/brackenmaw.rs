@@ -171,7 +171,11 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
             let floor = w
                 .terrain()
                 .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
-            assert!(metres(floor) > -0.2, "frame {f}: in the water");
+            // Its loop is dry ground; a take (from frame `TakeFirst` on) wades
+            // out to the herd, which stands in the shallows on the dense layout.
+            if brackenmaw::looks(&m).is_none() {
+                assert!(metres(floor) > -0.2, "frame {f}: in the water");
+            }
             farthest = farthest.max(metres(m.pos.sub(start).flat_len()));
         }
     }
@@ -360,3 +364,4 @@ fn cost_at_the_shore_and_the_size_of_the_world() {
         best.as_secs_f64() * 1e6 / 600.0
     );
 }
+
