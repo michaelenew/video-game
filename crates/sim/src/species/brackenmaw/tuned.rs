@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 334] = [
+pub const KNOBS: [i32; 340] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -115,9 +115,15 @@ pub const KNOBS: [i32; 334] = [
            81920, // brackenmaw_·_take.stalking,_its_body_is_carried_this_far_lower,_belly_to_the_ground = 1.25
               30, // brackenmaw_·_take.it_goes_down_into_the_stalk,_and_up_out_of_it,_in = 30
          4587520, // brackenmaw_·_take.a_fighter_sees_the_take_only_with_it_or_the_young_this_near = 70
-              90, // brackenmaw_·_take.seen,_it_rushes_within_this,_head_down_or_not = 90
+              90, // brackenmaw_·_take.seen_at_its_stop,_it_gathers_this_long_(the_tell),_then_rushes_on_a_head-down = 90
             5400, // brackenmaw_·_take.nobody_sees_it:_it_rushes_anyway_after_this_long_a_stalk = 5400
                6, // brackenmaw_·_take.it_looks_for_a_watcher_every = 6
+           39322, // brackenmaw_·_take.seen,_it_gathers:_the_hips_come_up_this_far_out_of_the_stalk,_over_the_wait = 0.6
+           39322, // brackenmaw_·_take....the_hind_legs_unfold_this_much_of_their_fold_(haunches_up) = 0.6
+            5243, // brackenmaw_·_take....and_the_neck_is_drawn_back_into_an_s,_by_this_many_turns = 0.08
+            5243, // brackenmaw_·_take....and_the_haunches_work_from_side_to_side_by_this_much = 0.08
+              24, // brackenmaw_·_take....once_in_this_many_frames = 24
+             120, // brackenmaw_·_take.gathered,_it_rushes_this_much_later,_head_down_or_not = 120
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12

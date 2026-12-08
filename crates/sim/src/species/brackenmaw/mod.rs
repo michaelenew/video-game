@@ -189,9 +189,15 @@ crate::species_knobs! {
     StalkDrop,    "take", "Stalking, its body is carried this far lower, belly to the ground", Fixed, 0, fx(2,1);
     Settle,       "take", "It goes down into the stalk, and up out of it, in", Frames, 1, 120;
     WitnessRange, "take", "A fighter sees the take only with it or the young this near", Fixed, 0, fx(200,1);
-    WitnessWait,  "take", "Seen, it rushes within this, head down or not", Frames, 0, 3600;
+    WitnessWait,  "take", "Seen at its stop, it gathers this long (the tell), then rushes on a head-down", Frames, 0, 3600;
     WitnessCap,   "take", "Nobody sees it: it rushes anyway after this long a stalk", Frames, 0, 36000;
     WitnessEvery, "take", "It looks for a watcher every", Frames, 1, 60;
+    GatherRise,   "take", "Seen, it gathers: the hips come up this far out of the stalk, over the wait", Fixed, 0, fx(2,1);
+    GatherUnfold, "take", "...the hind legs unfold this much of their fold (haunches up)", Fixed, 0, fx(1,1);
+    GatherDraw,   "take", "...and the neck is drawn back into an S, by this many turns", Fixed, 0, fx(1,4);
+    GatherShuffle,"take", "...and the haunches work from side to side by this much", Fixed, 0, fx(1,2);
+    GatherBeat,   "take", "...once in this many frames", Frames, 1, 120;
+    WitnessHold,  "take", "Gathered, it rushes this much later, head down or not", Frames, 0, 3600;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -522,7 +528,14 @@ const LOW: &[(usize, i32)] = &[
 /// Put `pose` down by `depth` (nought on its feet, one belly to the ground):
 /// the legs' stride shortens to a creeping one and they fold ([`LOW`]), and
 /// the hips sink by [`Knob::StalkDrop`].
-fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx) -> crate::beast::Pose {
+///
+/// `gather` (nought to one, [`take::gather`]) is the coil that comes before the
+/// rush, on top of that: the hips rise out of the stalk ([`Knob::GatherRise`]),
+/// the hind legs unfold under them ([`Knob::GatherUnfold`]), the neck draws
+/// back into an S with the head still down on its mark ([`Knob::GatherDraw`]),
+/// and the haunches work from side to side ([`Knob::GatherShuffle`], once in
+/// [`Knob::GatherBeat`] frames).
+fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx, gather: Fx) -> crate::beast::Pose {
     if depth.raw() <= 0 {
         return pose;
     }
@@ -537,13 +550,30 @@ fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx) -> crate::beast::
     ] {
         pose.bone[leg].x = pose.bone[leg].x.mul(short);
     }
+    let unfold = knob_fx(m, Knob::GatherUnfold).mul(gather);
     for &(bone, milli) in LOW {
-        pose.bone[bone].x = pose.bone[bone].x.add(turns(milli).mul(depth));
+        let hind = matches!(bone, b::THIGH_L | b::SHIN_L | b::THIGH_R | b::SHIN_R);
+        let fold = if hind { Fx::ONE.sub(unfold) } else { Fx::ONE };
+        pose.bone[bone].x = pose.bone[bone].x.add(turns(milli).mul(depth).mul(fold));
     }
-    let drop = knob_fx(m, Knob::StalkDrop).mul(depth);
+    let drop = knob_fx(m, Knob::StalkDrop)
+        .sub(knob_fx(m, Knob::GatherRise).mul(gather))
+        .max(Fx::ZERO)
+        .mul(depth);
+    let beat = knob(m, Knob::GatherBeat).max(1) as i64;
+    let at = Fx::from_raw((((m.beat as i64) * 65536 / beat) & 0xFFFF) as i32);
+    let shuffle = knob_fx(m, Knob::GatherShuffle)
+        .mul(gather)
+        .mul(crate::fixed::sin_turns(at));
     pose.hips = pose
         .hips
-        .sub(crate::math::V3::new(Fx::ZERO, drop, Fx::ZERO));
+        .sub(crate::math::V3::new(Fx::ZERO, drop, Fx::ZERO))
+        .add(crate::math::V3::new(Fx::ZERO, Fx::ZERO, shuffle));
+    // The neck draws back into an S: the root of it up, the head down on its
+    // mark.
+    let draw = knob_fx(m, Knob::GatherDraw).mul(gather);
+    pose.bone[b::NECK1].x = pose.bone[b::NECK1].x.add(draw);
+    pose.bone[b::NECK2].x = pose.bone[b::NECK2].x.sub(draw);
     pose
 }
 
@@ -563,6 +593,7 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                 None => crate::math::half(Fx::ONE),
             };
             let depth = take::crouch(m);
+            let gather = take::gather(m);
             if m.speed.abs().raw() <= 0 {
                 let mut stand = hound::stand(&CUT, low);
                 // A breath: the neck rises and falls a little; at the carcass
@@ -574,12 +605,12 @@ fn pose(m: &Monster) -> Option<crate::beast::Pose> {
                         .add(turns(swing).mul(crate::fixed::sin_turns(Fx::from_raw(
                             (m.beat as i32).wrapping_mul(rate),
                         ))));
-                return Some(lower(m, stand, depth));
+                return Some(lower(m, stand, depth, gather));
             }
             let mut walk = hound::walk(&CUT, Fx::from_raw(m.stride as i32));
             walk.bone[b::NECK1].x = walk.bone[b::NECK1].x.add(turns(-60).mul(low));
             walk.bone[b::NECK2].x = walk.bone[b::NECK2].x.add(turns(-90).mul(low));
-            Some(lower(m, walk, depth))
+            Some(lower(m, walk, depth, gather))
         }
         Doing::Startup { kind, left }
         | Doing::Active { kind, left }
@@ -800,4 +831,10 @@ pub fn note_witness(m: &mut Monster) {
 /// its den.
 pub fn arm(m: &mut Monster) {
     take::arm(m);
+}
+
+/// **How far gathered it is for the rush** (nought to one): what the tell has
+/// done to its pose.
+pub fn gathered(m: &Monster) -> Fx {
+    take::gather(m)
 }

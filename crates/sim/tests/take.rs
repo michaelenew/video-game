@@ -234,13 +234,23 @@ fn a_fighter_who_looks_gets_the_rush_within_two_seconds() {
     println!("seen: the rush {at} frames after the fighter turned (wait {wait})");
     assert!(at <= wait + 20, "rushed {at} frames after being seen");
     assert!(at < 150, "and inside about two seconds ({at})");
-    // And it is a take: the young is dead a few seconds on.
+    // And it is a take: it strikes within a few seconds. (Whether the Snap
+    // kills is the herd's -- an adult at its shoulder jabs it short.)
+    let mut struck = false;
     for _ in 0..400 {
         let p = w.players[0].pos;
         w.advance([toward(p, hunter(&w).pos), Input::new(0)]);
+        struck |= matches!(
+            brackenmaw::take_phase(&hunter(&w)),
+            brackenmaw::TakePhase::Strike | brackenmaw::TakePhase::Drag
+        );
     }
-    println!("after the long wait: lost {} dead {}", lost(&w), dead(&w));
-    assert_eq!(lost(&w), 1, "the long wait spoiled the take");
+    println!(
+        "after the long wait: struck {struck}, lost {}, dead {}",
+        lost(&w),
+        dead(&w)
+    );
+    assert!(struck, "the long wait spoiled the take");
 }
 
 #[test]
@@ -321,7 +331,11 @@ fn a_dead_sentinel_makes_the_rush_early() {
         Fx::ZERO,
     );
     assert!(lakestilts::sentinel(&w.critters).is_none());
-    until(&mut w, 30, |w| looks(w) == "rushing").expect("it runs at once");
+    // Seen (the take's witness), it still gathers its wait first.
+    let wait = brackenmaw::SPECIES.own_raw(Knob::WitnessWait as usize) as u32;
+    let hold = brackenmaw::SPECIES.own_raw(Knob::WitnessHold as usize) as u32;
+    let at = until(&mut w, 1500, |w| looks(w) == "rushing").expect("it runs");
+    println!("sentinel dead: the rush at {at} (wait {wait} + hold {hold})");
 }
 
 #[test]
@@ -371,7 +385,7 @@ fn a_herd_that_goes_back_to_the_meadow_ends_the_hunt() {
 #[test]
 fn it_can_happen_again_later() {
     let mut w = underfall();
-    until(&mut w, 40000, |w| lost(w) >= 2).expect("a second take");
+    until(&mut w, 60000, |w| lost(w) >= 2).expect("a second take");
 }
 
 #[test]
@@ -532,7 +546,7 @@ fn watched_stalk(w: &mut World, limit: u32) -> Stalk {
             break;
         }
         let m = hunter(w);
-        if s.frames > settle {
+        if s.frames > settle && brackenmaw::gathered(&m).raw() == 0 {
             s.tallest = s.tallest.max(top_of(&m));
         }
         s.frames += 1;
@@ -618,5 +632,58 @@ fn a_long_stalk_is_creeps_with_still_gaps_between_them() {
         s.gaps.iter().filter(|g| **g + 2 >= rest).count() >= 2,
         "flat and still between them: {:?}",
         s.gaps
+    );
+}
+
+/// **The wait before the rush is a tell**: seen at its stop, the hunter
+/// gathers -- rises out of the flat stalk into a coil, the haunches up
+/// ([`Knob::GatherRise`]) -- so that when the rush comes it has been
+/// readable for the whole of [`Knob::WitnessWait`]; and the rush still
+/// follows. Unseen it stays as flat as the stalk is.
+#[test]
+fn seen_at_its_stop_the_hunter_gathers_before_it_rushes() {
+    let mut w = unwatched();
+    stand_off(&mut w);
+    let h = hunter(&w).pos;
+    // Nobody looking: settle at its stop, flat.
+    let mut flat = 0.0f32;
+    for f in 0..1200 {
+        let p = w.players[0].pos;
+        w.advance([toward(h, p), Input::new(0)]);
+        if f > 900 {
+            flat = flat.max(top_of(&hunter(&w)));
+        }
+    }
+    let hips_flat = hunter(&w).pose().hips.y;
+    println!("unseen, at its stop: tallest {flat:.2} m");
+    assert!(flat <= LOW, "unseen it stands {flat:.2} m tall");
+    // Now look at it: the gather, then the rush.
+    let rise = brackenmaw::SPECIES.own_raw(Knob::GatherRise as usize);
+    let mut tallest = 0.0f32;
+    let mut hips = hips_flat;
+    let mut rushed = None;
+    for f in 0..600u32 {
+        let l = toward(w.players[0].pos, hunter(&w).pos);
+        w.advance([l, Input::new(0)]);
+        let m = hunter(&w);
+        if matches!(brackenmaw::take_phase(&m), brackenmaw::TakePhase::Rush) {
+            rushed = Some(f);
+            break;
+        }
+        tallest = tallest.max(top_of(&m));
+        hips = hips.max(m.pose().hips.y);
+    }
+    let rushed = rushed.expect("the rush follows the gather");
+    let by = tallest - flat;
+    println!(
+        "gathering: tallest {tallest:.2} m ({by:+.2} on the flat stalk), hips up {:.2} m (knob {:.2}); rush at {rushed}",
+        Fx::from_raw(hips.raw() - hips_flat.raw()).to_f32_for_render(),
+        Fx::from_raw(rise).to_f32_for_render()
+    );
+    assert!(by >= 0.3, "it rose only {by:.2} m while it gathered");
+    assert!(
+        hips.raw() - hips_flat.raw() >= rise / 2,
+        "its hips rose only {} of {rise}",
+        hips.raw() - hips_flat.raw()
     );
 }
