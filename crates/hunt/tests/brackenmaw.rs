@@ -175,5 +175,14 @@ fn every_mover_against_the_brackenmaw() {
             t.hurt as f64 * 60.0 / t.frames.max(1) as f64,
         );
         assert_eq!(t.runs, SEEDS);
+        // The Dual mage's hand once threw nothing from the moment both her
+        // bars were full (`hands_level` refused the pair of majors `punch`
+        // asked for): 1.7 a second, where the others land tens.
+        if class == Class::DualMage {
+            assert!(
+                t.harm * 60 / t.frames.max(1) >= 15,
+                "the Dual mage's hand throws her majors"
+            );
+        }
     }
 }

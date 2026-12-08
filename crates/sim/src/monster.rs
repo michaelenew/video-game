@@ -2020,6 +2020,12 @@ impl Monster {
             self.brain.grace = 0;
             return (0, guarded);
         }
+        // What the class's damage is worth on a creature (the creature band).
+        let raw = if blow.who == crate::state::NOBODY {
+            raw
+        } else {
+            t::creature_worth(blow.class, raw)
+        };
         (self.take_hit(part, raw), guarded)
     }
 
