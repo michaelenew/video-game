@@ -113,15 +113,15 @@ fn the_herd_is_on_the_rim_and_homed_there() {
     let (hx, hz) = underfall::HERD_HOME;
     assert_eq!(pack.home.x.to_int(), hx);
     assert_eq!(pack.home.z.to_int(), hz);
-    // Seen small from the Lip: the herd is in sight of the rail, a few
-    // hundred metres off and a hundred and twenty down.
+    // Seen as animals from the Lip, not specks: the herd is 60-120 m off
+    // the rail and forty-five down.
     let rail = w.players[0].pos;
     let (dx, dz) = (
         (pack.home.x.raw() - rail.x.raw()) as f64 / 65536.0,
         (pack.home.z.raw() - rail.z.raw()) as f64 / 65536.0,
     );
     let far = dx.hypot(dz);
-    assert!((250.0..=350.0).contains(&far), "{far} m from the Lip");
+    assert!((60.0..=120.0).contains(&far), "{far} m from the Lip");
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn a_frame_of_the_herd_on_the_underfall_allocates_nothing() {
         }
     });
     assert_eq!(quiet, 0, "a quiet herd allocates");
-    stand_at(&mut w, 0, 318);
+    stand_at(&mut w, 0, 98);
     let sprint = [
         Input::looking_at(
             Input::W,
@@ -230,7 +230,7 @@ fn the_underfall_with_its_herd_is_deterministic() {
         let mut w = near();
         for f in 0..900 {
             if f == 400 {
-                stand_at(&mut w, 0, 330);
+                stand_at(&mut w, 0, 100);
             }
             w.advance(idle());
         }
@@ -280,12 +280,12 @@ fn what_the_herd_costs_on_the_underfall() {
             w
         }
     };
-    // Half way down: on the hairpin's wide ledge (`x` 32, `z` 97, 54 m up),
-    // 255 m from the herd with the way folded back under the Lip.
+    // Half way down: on the hairpin's wide ledge (`x` 22, `z` 49, 18 m up),
+    // 85 m from the herd with the way folded back under the Lip.
     let mid_way = |herd: bool| {
         move || {
             let mut w = if herd { underfall() } else { without_herd() };
-            w.players[0].pos = V3::new(Fx::from_int(32), Fx::from_int(54), Fx::from_int(97));
+            w.players[0].pos = V3::new(Fx::from_int(22), Fx::from_int(18), Fx::from_int(49));
             w
         }
     };
@@ -302,24 +302,24 @@ fn what_the_herd_costs_on_the_underfall() {
     );
     let rows: [(&str, u128, u128); 4] = [
         (
-            "Lip (330 m off)",
+            "Lip (101 m off)",
             per_step(&on_lip(true), &script),
             per_step(&on_lip(false), &script),
         ),
         (
-            "mid-way down (255 m off)",
+            "mid-way down (80 m off)",
             per_step(&mid_way(true), &script),
             per_step(&mid_way(false), &script),
         ),
         (
-            "shore, 60 m off",
-            per_step(&at_shore(true, 292), &script),
-            per_step(&at_shore(false, 292), &script),
+            "cover, 40 m off",
+            per_step(&at_shore(true, 85), &script),
+            per_step(&at_shore(false, 85), &script),
         ),
         (
-            "shore, 30 m off (seen)",
-            per_step(&at_shore(true, 322), &script),
-            per_step(&at_shore(false, 322), &script),
+            "shore, 25 m off (seen)",
+            per_step(&at_shore(true, 100), &script),
+            per_step(&at_shore(false, 100), &script),
         ),
     ];
     let profile = if cfg!(debug_assertions) {
