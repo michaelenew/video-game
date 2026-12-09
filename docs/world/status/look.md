@@ -65,6 +65,14 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
+- **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
+  - After the rock worker, the order is:
+    1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
+    2. Forms for the Underfall lead's placements: trees at 5 m and at 300 m, water-worn boulders, logs, thickets.
+  - Budget before building: distance bands, culling, no per-frame allocation, measured against the bare ground.
+  - Pictures by SHOT_OPEN and SHOT_IDLE only.
+  - The habitat field is proposed to the Underfall lead (2026-12-09): their table of what collides, in sim; my cover field from the land, that table, the signs and the rock faces.
+  - The health bar and the signs drop below this.
 - **Now (one worker): the way down's rock, lit and painted** (item 3, the last before the offer). The Underfall lead's rock (forms/ledge.rs) is on the line and merged (18e06326, the test seam fixed in 60175d66; all checks green).
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
