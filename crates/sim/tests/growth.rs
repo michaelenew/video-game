@@ -304,3 +304,49 @@ fn the_counts() {
     }
     eprintln!("{} entries, {} solids", t.len(), growth::solids().len());
 }
+
+/// **Trodden is the paths, not the bank**: the dry ground within sixty metres
+/// of the herd's home is mostly not trodden (the grass grows there), while the
+/// walking line, the loop, the carcass and the prints are.
+#[test]
+fn trodden_is_the_paths_not_the_bank() {
+    let land = layout::land();
+    let (hx, hz) = HERD_HOME;
+    let (cx, cz) = (hx * 100, hz * 100);
+    let (mut dry, mut worn) = (0, 0);
+    for z in ((cz - 6000)..=(cz + 6000)).step_by(100) {
+        for x in ((cx - 6000)..=(cx + 6000)).step_by(100) {
+            if land
+                .sample(sim::Fx::ratio(x, 100), sim::Fx::ratio(z, 100))
+                .water
+                .is_some()
+            {
+                continue;
+            }
+            dry += 1;
+            worn += (growth::trodden(x, z) > 500) as i32;
+        }
+    }
+    eprintln!("bank share trodden: {worn} of {dry}");
+    assert!(dry > 3000);
+    assert!(
+        worn * 100 / dry < 25,
+        "{worn} of {dry} dry bank points are trodden"
+    );
+    for (dx, dz) in LOOP {
+        assert!(growth::trodden((hx + dx) * 100, (hz + dz) * 100) >= 800);
+    }
+    for p in growth::walking_line().windows(2) {
+        let (x, z) = ((p[0].0 + p[1].0) / 2, (p[0].1 + p[1].1) / 2);
+        assert!(growth::trodden(x, z) >= 800, "walking line at ({x}, {z})");
+    }
+    assert!(growth::trodden(1400, 7850) >= 800, "carcass");
+    let (f, t) = (sim::underfall::signs::FROM, sim::underfall::signs::TO);
+    for i in 0..=4 {
+        let (x, z) = (f.0 + (t.0 - f.0) * i / 4, f.1 + (t.1 - f.1) * i / 4);
+        assert!(
+            growth::trodden(x * 100, z * 100) >= 800,
+            "prints at ({x}, {z})"
+        );
+    }
+}

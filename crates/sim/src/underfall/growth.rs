@@ -31,8 +31,9 @@
 //!   the lid's shade where it covers the ground and the rent does not. What
 //!   collects: moss, ferns, litter, bushes, deep grass.
 //! - [`trodden`]: the herd's loop and its drag, the herd's wallow at the
-//!   water, the way down's walking line, the carcass and the prints, the
-//!   named places to stand. **Held bare or low on purpose** (see below).
+//!   water, the way down's walking line, the carcass and the prints
+//!   (the places to stand are not worn, nor the bank between). **Held bare or
+//!   low on purpose** (see below).
 //! - [`rock`]: bare stone -- steep ground, the terraces' own tops (thin soil
 //!   in the lee of their backs, none at their edges), and what the table's
 //!   boulders and scree lie on.
@@ -222,7 +223,8 @@ pub fn walking_line() -> Vec<(i32, i32)> {
 
 /// The herd's and the hunter's ground, as segments with a half-width, in map
 /// centimetres: the loop along the bank, the den's lead-in, the drag from
-/// the water to the body, the herd's wallow and the trail of prints.
+/// the water to the body, the herd's wallow and the trail of prints. A
+/// path is two and a half to three metres wide; only the wallow is broad.
 type Track = ((i32, i32), (i32, i32), i32);
 
 fn tracks() -> Vec<Track> {
@@ -233,10 +235,10 @@ fn tracks() -> Vec<Track> {
     let c = |p: (i32, i32)| (p.0 * 100, p.1 * 100);
     let mut out = Vec::new();
     for w in pts.windows(2) {
-        out.push((c(w[0]), c(w[1]), 700));
+        out.push((c(w[0]), c(w[1]), 280));
     }
     // The drag: from the water's edge down to the body, which lies by the loop.
-    out.push(((hx * 100, (hz - 24) * 100), c((hx + 10, hz - 35)), 600));
+    out.push(((hx * 100, (hz - 24) * 100), c((hx + 10, hz - 35)), 280));
     // The herd's wallow at the water: a broad low oval walked flat.
     out.push((
         ((hx - 14) * 100, (hz - 14) * 100),
@@ -616,28 +618,29 @@ pub fn lee(x: i32, z: i32) -> i32 {
 }
 
 /// **How trodden**, `0..=1000`: the herd's and the hunter's ground, the way
-/// down's walking line, the carcass, the places to stand and the prints.
+/// down's walking line, the carcass and the prints, and nothing else: the bank between is grass.
 pub fn trodden(x: i32, z: i32) -> i32 {
     let gr = g();
     trodden_in(&gr.tracks, &gr.line, x, z)
 }
 
+/// How far past a path's edge it fades to grass, centimetres.
+const FADE: i32 = 175;
+
 fn trodden_in(tracks: &[Track], line: &[(i32, i32)], x: i32, z: i32) -> i32 {
     let mut t = 0i32;
     for &(a, b, w) in tracks {
         let d = seg_dist(x, z, a, b);
-        t = t.max(clamp1000(1000 - (d - w / 2).max(0) * 1000 / (w + 300)));
+        // Full within the path's half-width, gone a path's width beyond it.
+        t = t.max(clamp1000(1000 - (d - w / 2).max(0) * 1000 / FADE));
     }
     for p in line.windows(2) {
         let d = seg_dist(x, z, p[0], p[1]);
-        t = t.max(clamp1000(1100 - d * 1000 / 450));
+        t = t.max(clamp1000(1000 - (d - 150).max(0) * 1000 / FADE));
     }
     let d = dist(x, z, CARCASS.0 + 300, CARCASS.1);
     t = t.max(clamp1000(1000 - (d - 300).max(0) * 1000 / CARCASS.2) * 8 / 10);
-    for &(_, sx, sz) in cover::SPOTS {
-        let d = dist(x, z, sx, sz);
-        t = t.max(clamp1000(900 - d * 900 / 350));
-    }
+    // The named places to stand are not worn: nobody paces there.
     clamp1000(t)
 }
 
