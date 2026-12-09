@@ -793,10 +793,10 @@ pub fn stream(
                 crate::platform::log(&st.cover.report());
             }
             let v = st.growth.verts;
-            if v != [0; 2] {
+            if v != [0; 4] {
                 crate::platform::log(&format!(
-                    "growth: vertices built {} trees, {} low",
-                    v[0], v[1]
+                    "growth: vertices built {} trees, {} far trees, {} low, {} far low",
+                    v[0], v[1], v[2], v[3]
                 ));
             }
             crate::platform::log(&format!(

@@ -28,43 +28,83 @@ use crate::forms::Kit;
 use crate::paint::Paint;
 use crate::stream::{Pace, drawn_only};
 
+/// **Two forms of everything that is seen far off** (2026-12-09, measured
+/// in docs/world/ground/cover-budget.md: the growth added 15-24 % to a frame,
+/// all of it vertices, 400,000 of trees and 515,000 of bushes and reeds):
+/// the near form (`forms::growth::draw`) within [`TREE_NEAR`] / [`LOW_NEAR`],
+/// a far form of a fifth of the vertices (`forms::growth::draw_far`: a crown
+/// of two lumps on a thin trunk, two cones; one lump for a bush; three
+/// stalks for a clump) beyond. The two overlap by a band, so nothing is
+/// missing at the hand-over: the far form is drawn from [`TREE_FAR_FROM`], the
+/// near form until [`TREE_NEAR`], and a tree is in both between.
 /// A tree chunk's side, and how far from the camera trees are drawn.
-const TREE_CHUNK: i32 = 80;
+const TREE_CHUNK: i32 = 48;
 const TREE_REACH: f32 = 420.0;
+const TREE_NEAR: f32 = 175.0;
+const TREE_FAR_FROM: f32 = 150.0;
 /// A low chunk's side, and how far from the camera the low growth is drawn.
-const LOW_CHUNK: i32 = 32;
+const LOW_CHUNK: i32 = 24;
 const LOW_REACH: f32 = 130.0;
-/// How much further than the reach a chunk is kept.
-const SLACK: f32 = 30.0;
+const LOW_NEAR: f32 = 50.0;
+const LOW_FAR_FROM: f32 = 40.0;
+/// How much further than the band a chunk is kept.
+const SLACK: f32 = 20.0;
 /// Chunks built a frame, after the opening.
 const PER_FRAME: usize = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Layer {
+    /// Trees as they are, near.
     Trees,
+    /// Trees as a crown and a trunk, far.
+    TreesFar,
+    /// Bushes, reeds, sedge, stones and wood as they are, near.
     Low,
+    /// Bushes, reeds and sedge as one lump or a few stalks, far.
+    LowFar,
 }
 
 impl Layer {
     fn side(self) -> i32 {
         match self {
-            Layer::Trees => TREE_CHUNK,
-            Layer::Low => LOW_CHUNK,
+            Layer::Trees | Layer::TreesFar => TREE_CHUNK,
+            Layer::Low | Layer::LowFar => LOW_CHUNK,
         }
     }
 
-    fn reach(self) -> f32 {
+    /// From how far to how far from the camera this layer is drawn.
+    fn band(self) -> (f32, f32) {
         match self {
-            Layer::Trees => TREE_REACH,
-            Layer::Low => LOW_REACH,
+            Layer::Trees => (0.0, TREE_NEAR),
+            Layer::TreesFar => (TREE_FAR_FROM, TREE_REACH),
+            Layer::Low => (0.0, LOW_NEAR),
+            Layer::LowFar => (LOW_FAR_FROM, LOW_REACH),
         }
+    }
+
+    fn far(self) -> bool {
+        matches!(self, Layer::TreesFar | Layer::LowFar)
+    }
+
+    /// Whether a chunk this far (nearest, farthest point) is in the band, as
+    /// loaded and as kept.
+    fn wants(self, near: f32, far: f32) -> bool {
+        let (from, to) = self.band();
+        near <= to && far >= from
+    }
+
+    fn keeps(self, near: f32, far: f32) -> bool {
+        let (from, to) = self.band();
+        near <= to + SLACK && far >= from - SLACK
     }
 
     fn has(self, k: &growth::Plant) -> bool {
         match self {
-            Layer::Trees => k.kind == Kind::Tree,
+            Layer::Trees | Layer::TreesFar => k.kind == Kind::Tree,
             // A log that collides is drawn from its solid.
             Layer::Low => !matches!(k.kind, Kind::Tree | Kind::Boulder) && !k.hard,
+            // Only what is big enough to be seen from 40 m.
+            Layer::LowFar => matches!(k.kind, Kind::Bush | Kind::Reed | Kind::Sedge),
         }
     }
 }
@@ -78,7 +118,7 @@ pub struct Layers {
     /// The chunks drawn.
     drawn: HashMap<(Layer, i32, i32), Entity>,
     /// Vertices built so far, by layer (trees, low): for the log.
-    pub verts: [usize; 2],
+    pub verts: [usize; 4],
 }
 
 /// The chunk a map point (metres) is in.
@@ -87,19 +127,22 @@ fn chunk_of(layer: Layer, x: f32, z: f32) -> (i32, i32) {
     ((x / s).floor() as i32, (z / s).floor() as i32)
 }
 
-/// The flat distance from `at` to the nearest point of a chunk, metres.
-fn distance(layer: Layer, c: (i32, i32), at: Vec3) -> f32 {
+/// The flat distances from `at` to the nearest and the farthest point of a
+/// chunk, metres.
+fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
     let s = layer.side() as f32;
     let (x0, z0) = (c.0 as f32 * s, c.1 as f32 * s);
     let dx = (x0 - at.x).max(at.x - (x0 + s)).max(0.0);
     let dz = (z0 - at.z).max(at.z - (z0 + s)).max(0.0);
-    (dx * dx + dz * dz).sqrt()
+    let fx = (x0 - at.x).abs().max((x0 + s - at.x).abs());
+    let fz = (z0 - at.z).abs().max((z0 + s - at.z).abs());
+    ((dx * dx + dz * dz).sqrt(), (fx * fx + fz * fz).sqrt())
 }
 
 fn make_index(l: &mut Layers) {
     l.made = true;
     for (i, p) in growth::table().iter().enumerate() {
-        for layer in [Layer::Trees, Layer::Low] {
+        for layer in [Layer::Trees, Layer::TreesFar, Layer::Low, Layer::LowFar] {
             if layer.has(p) {
                 let c = chunk_of(layer, p.x as f32 / 100.0, p.z as f32 / 100.0);
                 l.index.entry((layer, c.0, c.1)).or_default().push(i as u32);
@@ -130,7 +173,10 @@ pub fn update(
         .drawn
         .keys()
         .copied()
-        .filter(|&(layer, cx, cz)| distance(layer, (cx, cz), at) > layer.reach() + SLACK)
+        .filter(|&(layer, cx, cz)| {
+            let (near, far) = distances(layer, (cx, cz), at);
+            !layer.keeps(near, far)
+        })
         .collect();
     for k in gone {
         if let Some(e) = l.drawn.remove(&k) {
@@ -143,8 +189,8 @@ pub fn update(
         .keys()
         .filter(|k| !l.drawn.contains_key(k))
         .filter_map(|&(layer, cx, cz)| {
-            let d = distance(layer, (cx, cz), at);
-            (d <= layer.reach()).then_some((d, (layer, cx, cz)))
+            let (near, far) = distances(layer, (cx, cz), at);
+            layer.wants(near, far).then_some((near, (layer, cx, cz)))
         })
         .collect();
     wanted.sort_by(|a, b| {
@@ -167,7 +213,11 @@ pub fn update(
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
         for &i in &l.index[&key] {
-            crate::forms::growth::draw(&mut kit, origin, &table[i as usize], &palette);
+            if layer.far() {
+                crate::forms::growth::draw_far(&mut kit, origin, &table[i as usize], &palette);
+            } else {
+                crate::forms::growth::draw(&mut kit, origin, &table[i as usize], &palette);
+            }
         }
         let mut mesh = kit.build();
         l.verts[layer as usize] += mesh.count_vertices();
@@ -182,10 +232,14 @@ pub fn update(
             ChildOf(root),
             Name::new(match layer {
                 Layer::Trees => "growth: trees",
+                Layer::TreesFar => "growth: far trees",
                 Layer::Low => "growth: low",
+                Layer::LowFar => "growth: far low",
             }),
         ));
-        if layer == Layer::Low {
+        // Only the near trees cast into the sun's maps: the still world's map
+        // is 400 m across and the far ones are in the haze.
+        if layer != Layer::Trees {
             e.insert(bevy::pbr::NotShadowCaster);
         }
         l.drawn.insert(key, e.id());
