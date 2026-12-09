@@ -14,7 +14,8 @@
 //! bit  18      its blow had landed last frame
 //! bit  19      it was being hauled (a blink, a grapple) last frame
 //! bits 20..24  sixteen-frame stretches it has stayed near a young (`defence`)
-//! bits 24..32  looks in a row it was seen only through the blind sector
+//! bits 24..31  looks in a row it was seen only through the blind sector
+//! bit  31      it was there when the hunter fell (`at_ease`)
 //! ```
 //!
 //! **A loud move** is the page's one definition (lakestilts.md, C3): a landing
@@ -42,6 +43,13 @@ const DODGING: u32 = 1 << 17;
 const STRUCK_BLOW: u32 = 1 << 18;
 const HAULING: u32 = 1 << 19;
 const BLIND_AT: u32 = 24;
+/// Seven bits of the blind count; the eighth is [`KNOWN`].
+const BLIND_MASK: u32 = 0x7F;
+/// **It was there when the hunter fell** ([`at_ease`]): the herd watched it
+/// do so, and lets it come nearer before it shies ([`Knob::SawSight`]).
+const KNOWN: u32 = 1 << 31;
+/// Everything in a fighter's word that a frame without a sighting keeps.
+const KEPT: u32 = 0xFF << BLIND_AT;
 
 /// The species' frame. See the module docs.
 pub fn frame(w: &mut World) {
@@ -53,6 +61,7 @@ pub fn frame(w: &mut World) {
         lay(w, &mut pack);
     }
     blows(w, &mut pack);
+    at_ease(w, &mut pack);
     loud(w, &mut pack);
     seen(w, &mut pack);
     clocks(w, &mut pack);
@@ -133,6 +142,63 @@ fn blows(w: &mut World, pack: &mut Pack) {
     }
 }
 
+/// **The herd stands down** when the hunter is dead, or lies hurt at its den
+/// ([`crate::species::brackenmaw::standing`]): at ease, and kept so
+/// ([`bits::EASED`]) when the body has gone and nothing hunts. Abroad again,
+/// it is the herd it was. Uneasy settles to calm at once. And on the frame
+/// the hunter is first found fallen, the fighters the herd could see
+/// ([`Knob::SawReach`], an adult's crown to the chest, nothing solid between)
+/// are marked [`KNOWN`]: it was brought down in front of them, and they are
+/// let nearer before they are shied from ([`Knob::SawSight`]). Nothing here is
+/// a new word of state: a bit in the memo and a bit in each fighter's.
+fn at_ease(w: &mut World, pack: &mut Pack) {
+    use crate::species::brackenmaw::{Standing, standing};
+    let now = standing(w);
+    let was = has_bit(pack, bits::EASED);
+    let eased = match now {
+        Standing::Abroad => false,
+        Standing::Resting | Standing::Fallen { .. } => true,
+        Standing::Absent => was,
+    };
+    if eased != was {
+        set_bit(pack, bits::EASED, eased);
+        for per in pack.per.iter_mut() {
+            *per &= !KNOWN;
+        }
+        if eased && mind::mood(pack) == Mood::Uneasy {
+            set_mood(pack, Mood::Calm);
+            set_half(pack, word::CLOCK, 0, 0);
+        }
+    }
+    if now == (Standing::Fallen { just: true }) {
+        for who in 0..MAX_PLAYERS {
+            if w.players[who].health > 0 && saw_it(w, who) {
+                pack.per[who] |= KNOWN;
+            }
+        }
+    }
+}
+
+/// Could the herd see fighter `who`: an adult within [`Knob::SawReach`], its
+/// crown clear of the fighter's chest. Head up or down: a fall lifts them all.
+fn saw_it(w: &World, who: usize) -> bool {
+    let p = w.players[who];
+    let reach = knob_fx(Knob::SawReach);
+    let chest = aim::origin(p.pos);
+    scene_of(w, |scene| {
+        w.critters.iter().any(|c| {
+            c.alive()
+                && c.kind == ADULT
+                && p.pos.sub(c.pos).flat_len().raw() <= reach.raw()
+                && aim::sight_clear(
+                    V3::new(c.pos.x, c.body(&SPECIES).crown(), c.pos.z),
+                    chest,
+                    scene,
+                )
+        })
+    })
+}
+
 fn mind_struck(pack: &Pack) -> usize {
     ((pack.memo[word::MOOD] as u32) >> 16) as u8 as usize
 }
@@ -192,7 +258,7 @@ fn loud(w: &mut World, pack: &mut Pack) {
             next |= STRUCK_BLOW;
             made |= was & STRUCK_BLOW == 0;
         }
-        pack.per[who] = (was & (0xFF << BLIND_AT | DWELL)) | next | apex as u16 as u32;
+        pack.per[who] = (was & (KEPT | DWELL)) | next | apex as u16 as u32;
         if made && adult_within(w, p.pos, knob_fx(Knob::LoudRadius)) {
             startle(&mut w.critters, pack, p.pos, true);
         }
@@ -235,13 +301,18 @@ fn seen(w: &mut World, pack: &mut Pack) {
     if bolting {
         return;
     }
-    let reach = knob_fx(Knob::SeeRadius);
     let field = knob_fx(Knob::FieldHalf);
     for who in 0..MAX_PLAYERS {
         let p = w.players[who];
         if p.health <= 0 {
             continue;
         }
+        // **One it watched bring the hunter down** is let come nearer.
+        let reach = if has_bit(pack, bits::EASED) && pack.per[who] & KNOWN != 0 {
+            knob_fx(Knob::SeeRadius).mul(Fx::ratio(knob(Knob::SawSight), 100))
+        } else {
+            knob_fx(Knob::SeeRadius)
+        };
         // Near enough to be looked at by an adult with its head up?
         let near = w.critters.iter().any(|c| {
             c.alive()
@@ -250,11 +321,11 @@ fn seen(w: &mut World, pack: &mut Pack) {
                 && p.pos.sub(c.pos).flat_len().raw() <= reach.raw()
         });
         if !near {
-            pack.per[who] &= 0x00FF_FFFF;
+            pack.per[who] &= 0x00FF_FFFF | KNOWN;
             continue;
         }
         let chest = aim::origin(p.pos);
-        let mut count = (pack.per[who] >> BLIND_AT) as u8;
+        let mut count = ((pack.per[who] >> BLIND_AT) & BLIND_MASK) as u8;
         let clear = scene_of(w, |scene| {
             // Which way each adult looks, and whether the fighter is inside
             // its field: `aim::off_look`, from the same eye as every other
@@ -277,7 +348,7 @@ fn seen(w: &mut World, pack: &mut Pack) {
             }
             // Only the blind sector has it: a long neck turns, slowly.
             let turned = !in_field && in_blind && {
-                count = count.saturating_add(1);
+                count = count.saturating_add(1).min(BLIND_MASK as u8);
                 count as i32 * every as i32 >= knob(Knob::BlindFrames)
             };
             if in_field || !in_blind {
@@ -293,7 +364,7 @@ fn seen(w: &mut World, pack: &mut Pack) {
                 })
             })
         });
-        pack.per[who] = (pack.per[who] & 0x00FF_FFFF) | (count as u32) << BLIND_AT;
+        pack.per[who] = (pack.per[who] & (0x00FF_FFFF | KNOWN)) | (count as u32) << BLIND_AT;
         if clear {
             startle(&mut w.critters, pack, p.pos, true);
             return;
@@ -439,6 +510,13 @@ fn mourn(w: &World, pack: &mut Pack, left: u16) {
 /// Uneasy: settled back, and not trusting it.
 fn settle(pack: &mut Pack) {
     set_bit(pack, bits::BOLT, false);
+    // At ease there is nothing to be uneasy about: the herd goes straight
+    // back to its water.
+    if has_bit(pack, bits::EASED) {
+        set_mood(pack, Mood::Calm);
+        set_half(pack, word::CLOCK, 0, 0);
+        return;
+    }
     set_mood(pack, Mood::Uneasy);
     let frames = knob(Knob::UneasyFrames).clamp(1, u16::MAX as i32) as u16;
     set_half(pack, word::CLOCK, 0, frames);
@@ -599,8 +677,10 @@ fn span(pack: &mut Pack, lo: i32, hi: i32) -> u16 {
 fn heads(w: &mut World, pack: &mut Pack) {
     let m = mind::mood(pack);
     let afraid = matches!(m, Mood::Alert | Mood::Bolting);
+    let eased = has_bit(pack, bits::EASED);
     let share = match m {
         Mood::Uneasy => knob(Knob::UneasyShare),
+        _ if eased => knob(Knob::EaseShare),
         _ => knob(Knob::DownShare),
     };
     let herd = |c: &crate::critter::Critter| c.alive() && c.kind == ADULT && !c.has(flag::LEADER);
@@ -638,9 +718,11 @@ fn heads(w: &mut World, pack: &mut Pack) {
             continue;
         }
         let (up_lo, up_hi, down_lo, down_hi) = if sentinel {
+            // At ease it watches less: its head is up for a share of the time.
+            let watch = if eased { knob(Knob::EaseWatch) } else { 100 };
             (
-                knob(Knob::SentinelUpLo),
-                knob(Knob::SentinelUpHi),
+                knob(Knob::SentinelUpLo) * watch / 100,
+                knob(Knob::SentinelUpHi) * watch / 100,
                 knob(Knob::SentinelDownLo),
                 knob(Knob::SentinelDownHi),
             )

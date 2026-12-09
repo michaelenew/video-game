@@ -67,6 +67,11 @@ pub mod bits {
     pub const NEWFALL: u8 = 32;
     /// A young was struck, or died: the adults answer.
     pub const YOUNGHIT: u8 = 64;
+    /// **At ease**: the hunter is dead or lies hurt at its den
+    /// (`rules::at_ease`), and the herd has stood down: settled, not uneasy,
+    /// more heads down, a sentinel that watches less. Kept, because a hunter
+    /// that fell and was cleared away still has not come back.
+    pub const EASED: u8 = 128;
 }
 
 /// The herd's mood: calm and drinking, uneasy, alert, bolting, mourning.

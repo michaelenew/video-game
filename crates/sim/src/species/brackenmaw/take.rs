@@ -80,6 +80,10 @@ pub const BLUFF: i32 = 6;
 pub const HOME: i32 = 7;
 /// **At its den, resting**, alive, to be found.
 pub const REST: i32 = 8;
+/// **Dead, lying where it fell**, for [`Knob::FallenLies`]: the word is
+/// overwritten whole the first frame it is found dead, and the clock counts
+/// the frames it has lain.
+pub const FALLEN: i32 = 9;
 
 const PHASE: i32 = 0xF;
 const TARGET_AT: u32 = 4;
@@ -121,6 +125,21 @@ pub struct Ctx<'a> {
     pub players: &'a [Option<V3>; crate::state::MAX_PLAYERS],
     pub ground: Option<&'a Terrain>,
     pub trail: &'a mut crate::underfall::trail::Trail,
+}
+
+/// **A dead hunter's frame**: found dead, it becomes [`FALLEN`] with its clock
+/// at nought; after that the clock counts, and this says `true` once it has
+/// lain `lies` frames (never, if `lies` is nought) and the body is to go.
+pub fn lie(m: &mut Monster, lies: i32) -> bool {
+    if phase(m) != FALLEN {
+        m.own[super::TAKE] = FALLEN;
+        super::set_clock(m, 0);
+        set_timer(m, 0);
+        return false;
+    }
+    let lain = super::clock(m) + 1;
+    super::set_clock(m, lain);
+    lies > 0 && lain >= lies
 }
 
 pub fn phase(m: &Monster) -> i32 {
