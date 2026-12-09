@@ -741,7 +741,7 @@ pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] 
     // grass does where it is thick and thin.
     let k = 0.94 + 0.12 * drift_v;
     c = [c[0] * k, c[1] * k, c[2] * k];
-    c = tint::mix(c, p.trodden(), 0.55 * s.trodden * (1.0 - s.rock));
+    c = tint::mix(c, tint::mix(p.trodden(), base, 0.5), 0.35 * s.trodden * (1.0 - s.rock));
     clamp1(c)
 }
 
