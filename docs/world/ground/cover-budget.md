@@ -75,6 +75,35 @@ one (the depth prepass settles which, and the cover is in the prepass), so the c
 - **WebGL2** has no depth prepass here (`platform::draws_outlines`): blades overdraw the ground in the colour pass,
   one shade each. Not measured; the near band's size is the knob (`look::cover::NEAR_FADE`).
 
-## Measured (filled in once built)
+## Measured (built, 2026-12-09)
 
-*(see the bottom of this file)*
+Release, lavapipe, 1280 x 760, `--profile`, median of the readings after the first five of a 50 s run; alternating
+before (92411203) and after, three runs each. The machine drifts (later runs are faster for both), so read the pairs.
+
+| Scene | Before (ms) | After (ms) | Pairs |
+| --- | --- | --- | --- |
+| First frame (`SHOT_OPEN`, no `SHOT_AT`) | 279.8 | 286.5 | +9.0 %, +2.4 %, +1.8 % |
+| Dry bank in a fight (`SHOT_AT=-6,88,100`, facing the herd) | 282.3 | 284.2 | +8.8 %, +0.7 %, +3.7 % |
+| Far shore looking back (`SHOT_AT=40,300,100`, in the shallows 60 m off the dry shore) | 265.1 | 252.6 | -5.3 %, -4.7 %, -3.6 % |
+
+The first pair of each scene is the cold one; the spread between runs of the *same* binary is +-8 %, so what these say
+is **no cost that stands out of the noise**: +0 to +3 % at the first frame and on the bank, none at the far shore. The
+budget's targets (<= +4 %, <= +12 %, <= +6 %) are met, but not by a margin the machine can resolve.
+
+What is resident (from the log line `cover:` printed when the first view is built):
+
+| View | Near (meshes, triangles) | Mid | Tufts built | Vertex memory | Build |
+| --- | --- | --- | --- | --- | --- |
+| Dry bank | 14, 37,935 | 80, 7,289 | 4,837 | 6.5 MB | 64 ms for the whole opening, 4 ms a tile at most |
+| First frame | 0 | 47, 3,222 | 1,436 | 0.5 MB | 15 ms |
+| Far shore | 0 | 40, 3,380 | 1,505 | 0.5 MB | 41 ms |
+
+Against the budget: near 38 k of 80 k triangles, mid 7 k of 12 k, tufts 4.8 k of 8.5 k, memory 6.5 MB of 13 MB. Draws: 14 near
++ 80 mid = 94 of 145. Pipelines: 2 vertex variants x (colour, prepass) = 4, asked for by `Warm for Paint`'s key.
+
+The field (`look::cover::Field`): 64 chunks (a 640 x 512 m map) in 22 ms release, 0.35 ms a chunk, worked out the first
+time a tile or a far-land vertex in it asks.
+
+**Not measured, and what it would take:** a real GPU (the lavapipe numbers above are a software rasteriser's, where a
+triangle is cheap and a fragment dear); the browser (WebGL2, no depth prepass); a Mac (Metal, no per-pass times). The
+sub-pixel blade stretch (17 to 27 m) is where a GPU would show it first; `look::cover::NEAR_FADE` is the knob.

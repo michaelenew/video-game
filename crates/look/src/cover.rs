@@ -415,7 +415,13 @@ fn trodden_here(x: f32, z: f32) -> f32 {
         0.0
     };
     let ragged = 0.75 + 0.5 * noise(x, z, 2.7, 91);
-    (line.max(body * 0.95).max(prints * 0.9).max(shore * 0.7).max(hunter) * ragged).clamp(0.0, 1.0)
+    (line
+        .max(body * 0.95)
+        .max(prints * 0.9)
+        .max(shore * 0.7)
+        .max(hunter)
+        * ragged)
+        .clamp(0.0, 1.0)
 }
 
 /// A point carried off its place by up to `by` metres, smoothly: what keeps
@@ -552,7 +558,10 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
             // Thrown into the cell and pushed up to nearly a cell either way.
             let jx = (hash(gi, gj, 1) - 0.5) * 1.9;
             let jz = (hash(gi, gj, 2) - 0.5) * 1.9;
-            let (x, z) = (x0 + (i as f32 + 0.5 + jx) * cell, z0 + (j as f32 + 0.5 + jz) * cell);
+            let (x, z) = (
+                x0 + (i as f32 + 0.5 + jx) * cell,
+                z0 + (j as f32 + 0.5 + jz) * cell,
+            );
             // A candidate pushed out of its tile belongs to the neighbour's
             // own cell throws: keep only what lands inside.
             if x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE {
@@ -665,11 +674,17 @@ pub fn blade(p: &Palette, kind: Kind, damp: f32, tone: f32) -> ([f32; 3], [f32; 
         }
         Kind::Sedge => {
             let body = tint::mix(grass, deep, 0.45 + 0.3 * tone);
-            (scale(body, 0.55), scale(tint::mix(body, p.moss(), 0.5), 1.45))
+            (
+                scale(body, 0.55),
+                scale(tint::mix(body, p.moss(), 0.5), 1.45),
+            )
         }
         Kind::Reed => {
             let body = tint::mix(grass, straw, 0.45 + 0.3 * tone);
-            (scale(body, 0.55), scale(tint::mix(body, [0.9, 0.78, 0.5], 0.5), 1.15))
+            (
+                scale(body, 0.55),
+                scale(tint::mix(body, [0.9, 0.78, 0.5], 0.5), 1.15),
+            )
         }
         Kind::Flower => (scale(grass, 0.55), scale(grass, 1.0)),
     };
@@ -748,7 +763,10 @@ mod tests {
     fn every_tuft_is_in_its_own_tile() {
         for band in [Band::Near, Band::Mid] {
             for t in tufts((2, 7), band) {
-                assert!(t.x >= 32.0 && t.x < 48.0 && t.z >= 112.0 && t.z < 128.0, "{t:?}");
+                assert!(
+                    t.x >= 32.0 && t.x < 48.0 && t.z >= 112.0 && t.z < 128.0,
+                    "{t:?}"
+                );
             }
         }
     }
@@ -781,7 +799,12 @@ mod tests {
         }
         let mean = ds.iter().sum::<f32>() / ds.len() as f32;
         let var = ds.iter().map(|d| (d - mean).powi(2)).sum::<f32>() / ds.len() as f32;
-        assert!(var.sqrt() / mean > 0.45, "spread {} of {}", var.sqrt(), mean);
+        assert!(
+            var.sqrt() / mean > 0.45,
+            "spread {} of {}",
+            var.sqrt(),
+            mean
+        );
     }
 
     #[test]
@@ -793,10 +816,13 @@ mod tests {
         assert!(soil(&mut f, &Flat, 8.0, 78.0).trodden > 0.7);
         // And the grass is thin there against the meadow beside it.
         let count = |x0: f32, z0: f32| {
-            tufts(((x0 / TILE).floor() as i32, (z0 / TILE).floor() as i32), Band::Near)
-                .iter()
-                .filter(|t| t.kind == Kind::Grass)
-                .count()
+            tufts(
+                ((x0 / TILE).floor() as i32, (z0 / TILE).floor() as i32),
+                Band::Near,
+            )
+            .iter()
+            .filter(|t| t.kind == Kind::Grass)
+            .count()
         };
         let worn = count(8.0, 78.0);
         let meadow = count(60.0, 90.0);
@@ -817,7 +843,13 @@ mod tests {
                         for s in spots {
                             for m in marks {
                                 let d = to_segment(t.x, t.z, s, m);
-                                assert!(d > 1.3, "{:?} at {:.1},{:.1} is {d:.2} m off a sightline", t.kind, t.x, t.z);
+                                assert!(
+                                    d > 1.3,
+                                    "{:?} at {:.1},{:.1} is {d:.2} m off a sightline",
+                                    t.kind,
+                                    t.x,
+                                    t.z
+                                );
                             }
                         }
                     }
@@ -875,9 +907,15 @@ mod tests {
         // Wet, sheltered ground is darker than dry, open ground.
         let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
         let base = p.of(sim::arena::Material::Grass);
-        let wet = Soil { damp: 1.0, lee: 1.0, ..Soil::default() };
+        let wet = Soil {
+            damp: 1.0,
+            lee: 1.0,
+            ..Soil::default()
+        };
         let dry = Soil::default();
         let l = |c: [f32; 3]| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
-        assert!(l(ground(&p, base, &wet, 10.0, 10.0)) < l(ground(&p, base, &dry, 10.0, 10.0)) + 0.2);
+        assert!(
+            l(ground(&p, base, &wet, 10.0, 10.0)) < l(ground(&p, base, &dry, 10.0, 10.0)) + 0.2
+        );
     }
 }

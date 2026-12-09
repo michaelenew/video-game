@@ -44,7 +44,12 @@ fn main() {
     let started = std::time::Instant::now();
     for cz in 0..8 {
         for cx in -4..4 {
-            let _ = cover::soil(&mut field, &g, cx as f32 * 64.0 + 1.0, cz as f32 * 64.0 + 1.0);
+            let _ = cover::soil(
+                &mut field,
+                &g,
+                cx as f32 * 64.0 + 1.0,
+                cz as f32 * 64.0 + 1.0,
+            );
         }
     }
     println!(

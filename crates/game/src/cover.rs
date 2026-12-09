@@ -34,8 +34,8 @@ use bevy::prelude::*;
 use bevy::render::mesh::{MeshTag, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use look::cover::{self, Band, Field, Ground, Kind, Tuft};
-use sim::atlas::Atlas;
 use sim::arena::Material;
+use sim::atlas::Atlas;
 
 use crate::paint::{Materials, Paint, Sway};
 
@@ -148,7 +148,11 @@ const CLASS_SCALE: [f32; 3] = [1.0, 1.55, 2.2];
 fn class_of(d: f32, was: Option<u8>) -> u8 {
     let nominal = CLASS_EDGES.iter().filter(|&&e| d > e).count() as u8;
     let Some(w) = was else { return nominal };
-    let lo = if w == 0 { f32::MIN } else { CLASS_EDGES[w as usize - 1] - 8.0 };
+    let lo = if w == 0 {
+        f32::MIN
+    } else {
+        CLASS_EDGES[w as usize - 1] - 8.0
+    };
     let hi = CLASS_EDGES.get(w as usize).map_or(f32::MAX, |e| e + 8.0);
     if d >= lo && d <= hi { w } else { nominal }
 }
@@ -223,10 +227,9 @@ pub fn tiles(
             )
         })
         .clone();
-    let palette = cover
+    let palette = *cover
         .palette
-        .get_or_insert_with(|| look::palette::of(sim::arena::ArenaId::UNDERFALL))
-        .clone();
+        .get_or_insert_with(|| look::palette::of(sim::arena::ArenaId::UNDERFALL));
     let ground = Land { atlas };
 
     // How far a tile's nearest and farthest points are from the camera, flat.
@@ -569,7 +572,10 @@ fn build(
             (root_c, tip_c)
         };
         // Fewer, the further they are: the ground's colour carries the rest.
-        if band == Band::Mid && scale > 1.0 && cover::hash(t.seed as i32, 5, 5) < 0.22 * (scale - 1.0) / 0.55 {
+        if band == Band::Mid
+            && scale > 1.0
+            && cover::hash(t.seed as i32, 5, 5) < 0.22 * (scale - 1.0) / 0.55
+        {
             continue;
         }
         let hs = |salt: i32| cover::hash(t.seed as i32, salt, 77);
