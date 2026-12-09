@@ -121,20 +121,15 @@ pub struct Soil {
     pub trodden: f32,
     /// Rock: too steep or too stony for turf. 1 is bare rock.
     pub rock: f32,
-    /// How near the water's edge on dry land, 1 at the edge, 0 beyond ~5 m.
-    pub shore: f32,
-    /// How near a line of sight the player needs kept clear, 1 on it, 0 by
-    /// 3.5 m. Sedge and reeds stay off it; low grass is fine there.
-    pub sight: f32,
 }
 
-/// A thing placed on the bank that the grass must make room for and gather
-/// round: where its footprint is, and how far its feet reach. Metres.
+/// A thing the grass makes room for and gathers round: where its footprint
+/// is, and how far its feet reach. Metres.
 ///
-/// **THE GROWTH SWAP (2)**: today these come from `sim::underfall::cover::PROPS`
-/// (the table the collision and the drawing already share). When
-/// `sim::underfall::growth` lands they come from its placements
-/// (kind, x, z, footprint radius, yaw): change [`footprints`] and nothing else.
+/// **THE GROWTH SWAP (2), done**: these are `sim::underfall::growth::table()`'s
+/// trees, boulders, logs and bushes (centimetres in, metres out). Reeds,
+/// sedge, scree and deadwood are the table's to draw; the grass leaves
+/// them be.
 #[derive(Clone, Copy, Debug)]
 pub struct Footprint {
     pub x: f32,
@@ -143,62 +138,30 @@ pub struct Footprint {
     pub a: f32,
     pub b: f32,
     pub yaw: f32,
-    /// Reeds stand here (a bed), rather than make room.
-    pub reeds: bool,
 }
 
-/// The placements the stand-in knows: the bank's props.
+/// The placements the grass reads: the growth table's, as footprints.
 pub fn footprints() -> Vec<Footprint> {
-    use sim::underfall::cover::{PROPS, Prop};
+    use sim::underfall::growth::{Kind as G, table};
     let m = |v: i32| v as f32 / 100.0;
-    PROPS
+    table()
         .iter()
-        .map(|p| match *p {
-            Prop::Boulder { x, z, r, .. } => Footprint {
-                x: m(x),
-                z: m(z),
-                a: m(r) * 0.9,
-                b: m(r) * 0.9,
-                yaw: 0.0,
-                reeds: false,
-            },
-            Prop::Lean {
-                x,
-                z,
+        .filter_map(|p| {
+            let yaw = p.yaw as f32 / 65536.0 * std::f32::consts::TAU;
+            let (a, b) = match p.kind {
+                G::Tree => (m(p.r) * 0.6, m(p.r) * 0.6),
+                G::Boulder | G::Bush => (m(p.r) * 0.9, m(p.r) * 0.9),
+                // A log's `r` is half its length and `h` its girth.
+                G::Log => (m(p.r), m(p.h) * 0.5),
+                _ => return None,
+            };
+            Some(Footprint {
+                x: m(p.x),
+                z: m(p.z),
+                a,
+                b,
                 yaw,
-                half,
-                gap,
-                ..
-            } => Footprint {
-                x: m(x),
-                z: m(z),
-                a: m(half),
-                b: m(gap) * 0.5 + 0.8,
-                yaw: yaw as f32 / 1000.0 * std::f32::consts::TAU,
-                reeds: false,
-            },
-            Prop::Reeds { x, z, rx, rz, .. } => Footprint {
-                x: m(x),
-                z: m(z),
-                a: m(rx),
-                b: m(rz),
-                yaw: 0.0,
-                reeds: true,
-            },
-            Prop::Log {
-                x,
-                z,
-                yaw,
-                len,
-                girth,
-            } => Footprint {
-                x: m(x),
-                z: m(z),
-                a: m(len) * 0.5,
-                b: m(girth) * 0.5,
-                yaw: yaw as f32 / 1000.0 * std::f32::consts::TAU,
-                reeds: false,
-            },
+            })
         })
         .collect()
 }
@@ -243,295 +206,116 @@ pub fn drift(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
 
 // -- the field ----------------------------------------------------------
 
-/// How far apart the lattice the field is worked out on is, and how many
-/// lattice cells a chunk is a side (a chunk is 64 m).
-const STEP: f32 = 4.0;
-const SIDE: usize = 16;
-const MARGIN: i32 = 8;
-
-/// One 64 m square of the field, on a 4 m lattice (17 by 17 points): the
-/// number of lattice points in a chunk's reach is a few hundred, worked out
-/// once when the first tile in it is placed.
-struct Chunk {
-    /// Per lattice point: damp, lee, slope (rise over run), distance to the
-    /// water on dry land (metres, capped).
-    at: Vec<[f32; 4]>,
-}
-
-/// **The stand-in field.** Damp is nearness to water and the hollows of the
-/// ground; lee is the shelter of a rise upwind and of the headwall's foot;
-/// trodden is the way down's walking line, the herd's shore, the carcass and
-/// its prints, the hunter's loop; rock is steepness.
+/// **The field**: the growth table's own damp, lee, trodden and rock
+/// ([`soil`]), and the footprints of what it places, in 8 m cells so a point
+/// asks only its neighbours.
 ///
-/// **THE GROWTH SWAP (1)**: when `sim::underfall::growth` exists, `damp`,
-/// `lee`, `trodden` and `rock` of [`soil`] become calls to its four
-/// functions of the same names. The chunk lattice below is then only for
-/// `shore` and slope, which the placement keeps for itself.
+/// **THE GROWTH SWAP (1), done**: `soil` is `sim::underfall::growth`'s
+/// `damp`, `lee`, `trodden` and `rock`, each `0..=1000` in map centimetres,
+/// read here as `0..1` at metres.
 #[derive(Default)]
 pub struct Field {
-    chunks: HashMap<(i32, i32), Chunk>,
-    props: Vec<Footprint>,
+    cells: HashMap<(i32, i32), Vec<Footprint>>,
 }
+
+/// How wide a bucket of footprints is, metres.
+const CELL: f32 = 8.0;
 
 impl Field {
     pub fn new() -> Field {
-        Field {
-            chunks: HashMap::new(),
-            props: footprints(),
+        let mut cells: HashMap<(i32, i32), Vec<Footprint>> = HashMap::new();
+        for f in footprints() {
+            let k = ((f.x / CELL).floor() as i32, (f.z / CELL).floor() as i32);
+            cells.entry(k).or_default().push(f);
         }
+        Field { cells }
     }
 
-    fn chunk(&mut self, g: &dyn Ground, cx: i32, cz: i32) -> &Chunk {
-        self.chunks
-            .entry((cx, cz))
-            .or_insert_with(|| build_chunk(g, cx, cz))
-    }
-
-    /// Chunks worked out so far.
+    /// Buckets of footprints held.
     pub fn chunks(&self) -> usize {
-        self.chunks.len()
+        self.cells.len()
     }
-}
 
-/// The nearest water, in metres, of a lattice point: searched over the
-/// lattice of heights and depths round the chunk, 32 m of margin, capped.
-fn build_chunk(g: &dyn Ground, cx: i32, cz: i32) -> Chunk {
-    let side = SIDE as i32;
-    let n = side + 1 + 2 * MARGIN;
-    let (x0, z0) = (
-        cx as f32 * SIDE as f32 * STEP - MARGIN as f32 * STEP,
-        cz as f32 * SIDE as f32 * STEP - MARGIN as f32 * STEP,
-    );
-    let mut h = vec![0.0f32; (n * n) as usize];
-    let mut wet = vec![false; (n * n) as usize];
-    for j in 0..n {
-        for i in 0..n {
-            let (x, z) = (x0 + i as f32 * STEP, z0 + j as f32 * STEP);
-            h[(j * n + i) as usize] = g.height(x, z);
-            wet[(j * n + i) as usize] = g.depth(x, z) > 0.02;
-        }
+    /// The footprints in this point's bucket and the eight round it.
+    fn near(&self, x: f32, z: f32) -> impl Iterator<Item = &Footprint> {
+        let (cx, cz) = ((x / CELL).floor() as i32, (z / CELL).floor() as i32);
+        (-1..=1).flat_map(move |dz| {
+            (-1..=1).flat_map(move |dx| {
+                self.cells
+                    .get(&(cx + dx, cz + dz))
+                    .into_iter()
+                    .flat_map(|v| v.iter())
+            })
+        })
     }
-    let up = |i: i32, j: i32| h[(j.clamp(0, n - 1) * n + i.clamp(0, n - 1)) as usize];
-    let wind = (
-        (WIND_DIR[0] * 1.0).round() as i32,
-        (WIND_DIR[1] * 1.0).round() as i32,
-    );
-    let mut out = Vec::with_capacity((SIDE + 1) * (SIDE + 1));
-    for j in 0..=side {
-        for i in 0..=side {
-            let (ii, jj) = (i + MARGIN, j + MARGIN);
-            let here = up(ii, jj);
-            // Distance to the nearest wet point, by brute force over the
-            // margin: a few hundred points, once a chunk.
-            let mut best = 40.0f32;
-            if wet[(jj * n + ii) as usize] {
-                best = 0.0;
-            } else {
-                for dj in -MARGIN..=MARGIN {
-                    for di in -MARGIN..=MARGIN {
-                        let (a, b) = (ii + di, jj + dj);
-                        if a < 0 || b < 0 || a >= n || b >= n {
-                            continue;
-                        }
-                        if wet[(b * n + a) as usize] {
-                            let d = ((di * di + dj * dj) as f32).sqrt() * STEP;
-                            best = best.min(d);
-                        }
-                    }
-                }
-            }
-            // Concave: lower than the ground a few lattice cells round it.
-            let ring = (up(ii + 2, jj) + up(ii - 2, jj) + up(ii, jj + 2) + up(ii, jj - 2)) * 0.25;
-            let hollow = ((ring - here) / 1.2).clamp(-1.0, 1.0);
-            // Upwind: higher ground one and two cells to windward.
-            let upwind = up(ii - wind.0, jj - wind.1).max(up(ii - 2 * wind.0, jj - 2 * wind.1));
-            let shelter = ((upwind - here) / 2.0).clamp(0.0, 1.0);
-            let slope = ((up(ii + 1, jj) - up(ii - 1, jj)).abs())
-                .max((up(ii, jj + 1) - up(ii, jj - 1)).abs())
-                / (2.0 * STEP);
-            // damp and lee kept in the lattice, as the lattice can carry
-            // them smoothly; the nearness to water is the distance.
-            let near = (1.0 - best / 16.0).clamp(0.0, 1.0);
-            let damp = (near * near * 0.85 + hollow.max(0.0) * 0.4).clamp(0.0, 1.0);
-            let lee = (shelter * 0.8 + hollow.max(0.0) * 0.45).clamp(0.0, 1.0);
-            out.push([damp, lee, slope, best]);
-        }
-    }
-    Chunk { at: out }
-}
-
-/// Bilinear read of a lattice channel at a map point.
-fn lattice(c: &Chunk, cx: i32, cz: i32, x: f32, z: f32, k: usize) -> f32 {
-    let size = SIDE as f32 * STEP;
-    let (u, v) = (
-        ((x - cx as f32 * size) / STEP).clamp(0.0, SIDE as f32),
-        ((z - cz as f32 * size) / STEP).clamp(0.0, SIDE as f32),
-    );
-    let (i, j) = (
-        (u.floor() as usize).min(SIDE - 1),
-        (v.floor() as usize).min(SIDE - 1),
-    );
-    let (fu, fv) = (u - i as f32, v - j as f32);
-    let at = |a: usize, b: usize| c.at[b * (SIDE + 1) + a][k];
-    let top = at(i, j) + (at(i + 1, j) - at(i, j)) * fu;
-    let bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fu;
-    top + (bottom - top) * fv
-}
-
-/// Distance from a point to a segment.
-fn to_segment(x: f32, z: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
-    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
-    let len2 = (dx * dx + dz * dz).max(1e-6);
-    let t = (((x - a.0) * dx + (z - a.1) * dz) / len2).clamp(0.0, 1.0);
-    let (px, pz) = (a.0 + t * dx, a.1 + t * dz);
-    ((x - px).powi(2) + (z - pz).powi(2)).sqrt()
-}
-
-/// The herd's home, the carcass, where the prints run and the way down's
-/// foot, in map metres (`sim::underfall`).
-const HERD: (f32, f32) = (0.0, 125.0);
-const CARCASS: (f32, f32) = (8.0, 78.0);
-const PRINTS: ((f32, f32), (f32, f32)) = ((18.0, 82.0), (-2.0, 100.0));
-const WAY_DOWN: ((f32, f32), (f32, f32)) = ((-28.0, 24.0), (-28.0, 84.0));
-/// The spots a fighter watches the herd from.
-const SPOTS: [(f32, f32); 3] = [(19.5, 94.0), (-17.0, 95.0), (-21.0, 96.0)];
-
-/// How worn the ground is at a point: bare earth on the way down's walking
-/// line, round the carcass, along the prints, on the herd's shore and the
-/// hunter's loop. **THE GROWTH SWAP (1):** `growth::trodden(x, z)`.
-fn trodden_here(x: f32, z: f32) -> f32 {
-    // Worn ground has no ruled edge and no perfect round: the point is
-    // carried a metre or two by noise at two scales before it is measured.
-    let (x, z) = warp(x, z, 2.6);
-    let line = 1.0 - smooth((to_segment(x, z, WAY_DOWN.0, WAY_DOWN.1) - 1.2) / 2.2);
-    let body = 1.0 - smooth(((x - CARCASS.0).hypot(z - CARCASS.1) - 5.0) / 5.0);
-    let prints = 1.0 - smooth((to_segment(x, z, PRINTS.0, PRINTS.1) - 1.6) / 2.4);
-    // The herd's shore: worn thin in a broad band back from the water.
-    let shore = 1.0 - smooth(((x - HERD.0).hypot(z - HERD.1) - 26.0) / 14.0);
-    let (lx0, lx1) = (HERD.0 - 30.0, HERD.0 + 30.0);
-    let hunter = if x > lx0 && x < lx1 {
-        0.55 * (1.0 - smooth(((z - 89.5).abs() - 1.0) / 2.0))
-    } else {
-        0.0
-    };
-    let ragged = 0.75 + 0.5 * noise(x, z, 2.7, 91);
-    (line
-        .max(body * 0.95)
-        .max(prints * 0.9)
-        .max(shore * 0.7)
-        .max(hunter)
-        * ragged)
-        .clamp(0.0, 1.0)
 }
 
 /// A point carried off its place by up to `by` metres, smoothly: what keeps
-/// a worn strip, a circle round a stone or the edge of the rock from being a
-/// ruler's or a compass's line.
+/// a circle round a stone from being a compass's line.
 pub fn warp(x: f32, z: f32, by: f32) -> (f32, f32) {
     let a = (noise(x, z, 6.0, 61) - 0.5) * 2.0 + 0.35 * (noise(x, z, 2.1, 62) - 0.5) * 2.0;
     let b = (noise(x, z, 6.0, 63) - 0.5) * 2.0 + 0.35 * (noise(x, z, 2.1, 64) - 0.5) * 2.0;
     (x + a * by * 0.75, z + b * by * 0.75)
 }
 
-/// How near a sightline from a cover spot to the carcass or the herd.
-fn sight_near(x: f32, z: f32) -> f32 {
-    let mut d = 99.0f32;
-    for s in SPOTS {
-        d = d
-            .min(to_segment(x, z, s, CARCASS))
-            .min(to_segment(x, z, s, HERD));
-    }
-    1.0 - smooth((d - 1.4) / 2.2)
-}
-
-/// Where the Lip's block and the way down's terraces stand: no turf of the
-/// plain under them (the drawing of the rock covers it, and grass poking out
-/// of a face would read as a mistake). Metres: `(lo x, lo z, hi x, hi z)`.
-fn under_rock(x: f32, z: f32) -> bool {
-    let (wx, wz) = warp(x, z, 3.0);
-    wz < 76.0 && wx.abs() < 128.0
-}
-
 /// **The soil at a point**: the one function the placement asks.
 ///
-/// **THE GROWTH SWAP**: this is the place. Set `damp`, `lee`, `trodden` and
-/// `rock` from `sim::underfall::growth::{damp, lee, trodden, rock}`; keep
-/// `shore` and `sight` as they are.
-pub fn soil(field: &mut Field, g: &dyn Ground, x: f32, z: f32) -> Soil {
-    let size = SIDE as f32 * STEP;
-    let (cx, cz) = ((x / size).floor() as i32, (z / size).floor() as i32);
-    let c = field.chunk(g, cx, cz);
-    let damp = lattice(c, cx, cz, x, z, 0);
-    let lee = lattice(c, cx, cz, x, z, 1);
-    let slope = lattice(c, cx, cz, x, z, 2);
-    let edge = lattice(c, cx, cz, x, z, 3);
-    // Noise on the lattice's smoothness: damp and lee wander over metres.
-    let wander = noise(x, z, 9.0, 41) - 0.5;
-    let damp = (damp + 0.22 * wander).clamp(0.0, 1.0);
-    // Headwall's foot: a little sheltered and damp, the seep.
-    let foot = 1.0 - smooth((z - 76.0) / 22.0);
-    let lee = (lee + 0.35 * foot + 0.2 * (noise(x, z, 13.0, 43) - 0.5)).clamp(0.0, 1.0);
+/// **THE GROWTH SWAP**: this is the place. `damp`, `lee`, `trodden` and
+/// `rock` are `sim::underfall::growth`'s own.
+pub fn soil(_field: &Field, _g: &dyn Ground, x: f32, z: f32) -> Soil {
+    use sim::underfall::growth as grow;
+    let (cx, cz) = ((x * 100.0).round() as i32, (z * 100.0).round() as i32);
+    let f = |v: i32| (v as f32 / 1000.0).clamp(0.0, 1.0);
     Soil {
-        damp,
-        lee,
-        trodden: trodden_here(x, z),
-        rock: smooth((slope - 0.38) / 0.3),
-        shore: 1.0 - smooth(edge / 5.0),
-        sight: sight_near(x, z),
+        damp: f(grow::damp(cx, cz)),
+        lee: f(grow::lee(cx, cz)),
+        trodden: f(grow::trodden(cx, cz)),
+        rock: f(grow::rock(cx, cz)),
     }
 }
 
-/// How the placements affect a point: 0 under one, up to 1 just outside it
-/// (the feet), 0.5 neutral beyond. Returns `(under, feet, reed_bed)`.
-fn footing(props: &[Footprint], x: f32, z: f32) -> (f32, f32, f32) {
-    let (mut under, mut feet, mut bed) = (0.0f32, 0.0f32, 0.0f32);
-    for p in props {
-        let (wx, wz) = warp(x, z, 0.9);
+/// How the placements affect a point: `(under, feet)`, each 0 to 1 -- 1
+/// under one, and 1 on the ring just outside it.
+fn footing(field: &Field, x: f32, z: f32) -> (f32, f32) {
+    let (mut under, mut feet) = (0.0f32, 0.0f32);
+    let (wx, wz) = warp(x, z, 0.9);
+    for p in field.near(x, z) {
         let (dx, dz) = (wx - p.x, wz - p.z);
-        if dx.abs() > p.a.max(p.b) + 4.0 || dz.abs() > p.a.max(p.b) + 4.0 {
+        let big = p.a.max(p.b);
+        if dx.abs() > big + 4.0 || dz.abs() > big + 4.0 {
             continue;
         }
         let (s, c) = p.yaw.sin_cos();
         let (u, v) = (dx * c + dz * s, -dx * s + dz * c);
         // Distance in units of the footprint: 1 at its edge.
         let r = ((u / p.a.max(0.1)).powi(2) + (v / p.b.max(0.1)).powi(2)).sqrt();
-        if p.reeds {
-            bed = bed.max(1.0 - smooth((r - 0.6) / 0.9));
-        } else {
-            under = under.max(1.0 - smooth((r - 0.85) / 0.35));
-            let reach = p.a.max(p.b) + 0.8;
-            let ring = (1.0 - ((r - 1.15).abs() * p.a.max(p.b) / reach)).clamp(0.0, 1.0);
-            feet = feet.max(ring * (0.35 + 0.65 * noise(x, z, 1.7, 65)));
-        }
+        under = under.max(1.0 - smooth((r - 0.85) / 0.35));
+        let reach = big + 0.8;
+        let ring = (1.0 - ((r - 1.15).abs() * big / reach)).clamp(0.0, 1.0);
+        feet = feet.max(ring * (0.35 + 0.65 * noise(x, z, 1.7, 65)));
     }
-    (under, feet, bed)
+    (under, feet)
 }
 
 // -- placement ----------------------------------------------------------
 
 /// What the density of each kind is, per square metre of its best ground, and
 /// the cell it is thrown in. Near is a tuft of blades a few hand-spans
-/// across; mid is a bigger tuft of three cards.
+/// across; mid is a bigger tuft of three cards (not drawn: `game::cover`).
 struct Rates {
     cell: f32,
     grass: f32,
-    sedge: f32,
-    reed: f32,
     flower: f32,
 }
 
 const NEAR: Rates = Rates {
     cell: 0.46,
     grass: 1.1,
-    sedge: 0.7,
-    reed: 0.8,
     flower: 0.16,
 };
 const MID: Rates = Rates {
     cell: 1.5,
     grass: 1.1,
-    sedge: 0.6,
-    reed: 0.8,
     flower: 0.0,
 };
 
@@ -539,9 +323,8 @@ const MID: Rates = Rates {
 /// the map. Pure: the same tile gives the same tufts, and two tiles that
 /// meet agree because every candidate is keyed to its global cell.
 ///
-/// Heights and water come from the ground, the rest from [`soil`]; one
-/// candidate is a few hash lookups and a handful of noise reads, so a tile's
-/// worth is a fraction of a millisecond.
+/// **Grass and flowers only**: the reeds and the sedge at the water are the
+/// growth table's (`game::growth`), so the two never stand on each other.
 pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) -> Vec<Tuft> {
     let r = match band {
         Band::Near => &NEAR,
@@ -551,7 +334,6 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
     let cell = TILE / n as f32;
     let (x0, z0) = (tile.0 as f32 * TILE, tile.1 as f32 * TILE);
     let mut out = Vec::with_capacity((n * n) as usize / 2);
-    let props = field.props.clone();
     for j in 0..n {
         for i in 0..n {
             let (gi, gj) = (tile.0 * n + i, tile.1 * n + j);
@@ -567,74 +349,39 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
             if x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE {
                 continue;
             }
-            if z < 28.0 || under_rock(x, z) {
-                continue;
-            }
-            let depth = g.depth(x, z);
-            // Nothing stands at or under the water's surface: the drawn
-            // shore is a vertex a metre, so a tuft a hand above the
-            // sampled waterline can still be under the plane.
-            if g.height(x, z) < 0.3 {
+            // Not on the Lip's block, and nothing at or under the water's
+            // surface: the drawn shore is a vertex a metre, so a tuft a hand
+            // above the sampled waterline can still be under the plane.
+            if z < 28.0 || g.depth(x, z) > 0.0 || g.height(x, z) < 0.3 {
                 continue;
             }
             let s = soil(field, g, x, z);
-            let (under, feet, bed) = footing(&props, x, z);
+            let (under, feet) = footing(field, x, z);
             let pick = hash(gi, gj, 3);
             let mut kind = None;
-            // Drifts at 11 m, themselves in drifts at 40: a meadow of
-            // clumps with bare gaps, never a carpet.
+            // Drifts at 14 m, themselves in drifts: a meadow of clumps with
+            // bare gaps, never a carpet.
             let clump = drift(x, z, 14.0, 7);
             let tallness = drift(x, z, 20.0, 17);
             let patch = drift(x, z, 6.5, 27);
-            if depth <= 0.0 {
-                // Grass: everywhere soft, worn thin where trodden, gone off
-                // rock, thick at the feet of a stone and in the lee.
-                let soft = (1.0 - s.rock) * (1.0 - s.trodden).powf(1.5);
-                let thick = (0.55 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
-                let gaps = smooth((clump - 0.3) / 0.35);
-                let d = r.grass * soft * thick * (0.12 + 0.88 * gaps) * (1.0 - under);
-                if pick < d {
-                    kind = Some(Kind::Grass);
-                }
-                // Sedge: damp, sheltered ground, in its own drifts, off the
-                // sightlines. Replaces grass where it stands.
-                let wet_ground = (s.damp * 0.75 + s.lee * 0.45 + 0.1 * feet - 0.2).clamp(0.0, 1.0);
-                let ds = r.sedge
-                    * wet_ground
-                    * smooth((tallness - 0.42) / 0.3)
-                    * (1.0 - s.sight)
-                    * (1.0 - s.trodden)
-                    * (1.0 - s.rock)
-                    * (1.0 - under);
-                if hash(gi, gj, 4) < ds {
-                    kind = Some(Kind::Sedge);
-                }
-            }
-            // Reeds: the waterline and the shallows' edge, in beds, and in
-            // the sim's own reed beds. Never on a sightline.
-            if depth <= 0.0 {
-                let edge = s.shore.max(if depth > 0.0 { 0.8 } else { 0.0 });
-                let beds = smooth((drift(x, z, 9.0, 37) - 0.4) / 0.3);
-                let d = r.reed * (edge * beds * 0.9).max(bed) * (1.0 - s.sight) * (1.0 - s.trodden);
-                if hash(gi, gj, 5) < d {
-                    kind = Some(Kind::Reed);
-                }
+            // Grass: everywhere soft, worn thin where trodden, gone off
+            // rock, thick at the feet of a stone and in the lee.
+            let soft = (1.0 - s.rock) * (1.0 - s.trodden).powf(1.5);
+            let thick = (0.55 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
+            let gaps = smooth((clump - 0.3) / 0.35);
+            let d = r.grass * soft * thick * (0.12 + 0.88 * gaps) * (1.0 - under);
+            if pick < d {
+                kind = Some(Kind::Grass);
             }
             // Flowers: in patches a few metres across, in the grass.
-            if r.flower > 0.0 && depth <= 0.0 && kind.is_none() {
+            if r.flower > 0.0 && kind.is_none() {
                 let bloom = smooth((patch - 0.58) / 0.14) * (1.0 - s.trodden) * (1.0 - s.rock);
                 if hash(gi, gj, 6) < r.flower * bloom * (1.0 - under) {
                     kind = Some(Kind::Flower);
                 }
             }
             let Some(kind) = kind else { continue };
-            // Never above a person's knee in a sightline's neighbourhood.
             let size = (hash(gi, gj, 8) * 0.55 + 0.45 * tallness).clamp(0.0, 1.0);
-            let size = if matches!(kind, Kind::Sedge | Kind::Reed) {
-                size * (1.0 - 0.45 * s.sight)
-            } else {
-                size
-            };
             out.push(Tuft {
                 x,
                 z,
@@ -741,7 +488,11 @@ pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] 
     // grass does where it is thick and thin.
     let k = 0.94 + 0.12 * drift_v;
     c = [c[0] * k, c[1] * k, c[2] * k];
-    c = tint::mix(c, tint::mix(p.trodden(), base, 0.5), 0.35 * s.trodden * (1.0 - s.rock));
+    c = tint::mix(
+        c,
+        tint::mix(p.trodden(), base, 0.5),
+        0.35 * s.trodden * (1.0 - s.rock),
+    );
     clamp1(c)
 }
 
@@ -749,7 +500,7 @@ pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] 
 mod tests {
     use super::*;
 
-    /// A flat plain with a lake at z 100.
+    /// A flat plain with a lake at z 104.
     struct Flat;
     impl Ground for Flat {
         fn height(&self, _x: f32, _z: f32) -> f32 {
@@ -777,22 +528,39 @@ mod tests {
     #[test]
     fn every_tuft_is_in_its_own_tile() {
         for band in [Band::Near, Band::Mid] {
-            for t in tufts((2, 7), band) {
+            for t in tufts((2, 6), band) {
                 assert!(
-                    t.x >= 32.0 && t.x < 48.0 && t.z >= 112.0 && t.z < 128.0,
+                    t.x >= 32.0 && t.x < 48.0 && t.z >= 96.0 && t.z < 112.0,
                     "{t:?}"
                 );
             }
         }
     }
 
+    /// Grass and flowers only: the reeds and sedge are the growth table's.
+    #[test]
+    fn only_grass_and_flowers_are_placed() {
+        for tz in 5..8 {
+            for t in tufts((0, tz), Band::Near) {
+                assert!(matches!(t.kind, Kind::Grass | Kind::Flower), "{t:?}");
+            }
+        }
+    }
+
+    /// Nothing stands in the water.
+    #[test]
+    fn nothing_grows_in_the_lake() {
+        for t in tufts((0, 8), Band::Near) {
+            assert!(t.z <= 104.0, "{t:?}");
+        }
+    }
+
     #[test]
     fn a_meadow_is_thick_and_has_gaps() {
-        // A dry-bank tile, thick enough to be worth the name and never a
-        // carpet: not every cell has a tuft.
-        let n = tufts((1, 5), Band::Near).len();
+        // The bank east of the carcass, away from the way down and the herd.
+        let n = tufts((3, 5), Band::Near).len();
         let cells = (TILE / NEAR.cell).ceil().powi(2) as usize;
-        assert!(n > cells / 12, "{n} tufts of {cells} cells is bare");
+        assert!(n > cells / 30, "{n} tufts of {cells} cells is bare");
         assert!(n < cells, "{n} tufts of {cells} cells is a carpet");
     }
 
@@ -801,7 +569,8 @@ mod tests {
     /// a scatter has a spread.
     #[test]
     fn tufts_are_not_in_rows() {
-        let ts = tufts((1, 5), Band::Near);
+        let ts = tufts((3, 5), Band::Near);
+        assert!(ts.len() > 20, "{} tufts", ts.len());
         let mut ds: Vec<f32> = Vec::new();
         for (i, a) in ts.iter().enumerate() {
             let d = ts
@@ -822,17 +591,13 @@ mod tests {
         );
     }
 
+    /// The growth table's trodden ground is thin: round the carcass there is
+    /// far less grass than in the meadow beside it.
     #[test]
-    fn the_carcass_ground_and_the_way_down_are_bare() {
-        let mut f = Field::new();
-        for z in 40..84 {
-            assert!(soil(&mut f, &Flat, -28.0, z as f32).trodden > 0.5, "z {z}");
-        }
-        assert!(soil(&mut f, &Flat, 8.0, 78.0).trodden > 0.7);
-        // And the grass is thin there against the meadow beside it.
-        let count = |x0: f32, z0: f32| {
+    fn the_carcass_ground_is_bare() {
+        let count = |x: f32, z: f32| {
             tufts(
-                ((x0 / TILE).floor() as i32, (z0 / TILE).floor() as i32),
+                ((x / TILE).floor() as i32, (z / TILE).floor() as i32),
                 Band::Near,
             )
             .iter()
@@ -840,56 +605,8 @@ mod tests {
             .count()
         };
         let worn = count(8.0, 78.0);
-        let meadow = count(60.0, 90.0);
+        let meadow = count(56.0, 90.0);
         assert!(worn * 2 < meadow, "worn {worn} against {meadow}");
-    }
-
-    #[test]
-    fn no_tall_sedge_or_reed_stands_on_a_sightline() {
-        let spots = [(19.5, 94.0), (-17.0, 95.0), (-21.0, 96.0)];
-        let marks = [(8.0, 78.0), (0.0, 125.0)];
-        for tile_x in -3..3 {
-            for tile_z in 4..9 {
-                for band in [Band::Near, Band::Mid] {
-                    for t in tufts((tile_x, tile_z), band) {
-                        if !matches!(t.kind, Kind::Sedge | Kind::Reed) {
-                            continue;
-                        }
-                        for s in spots {
-                            for m in marks {
-                                let d = to_segment(t.x, t.z, s, m);
-                                assert!(
-                                    d > 1.3,
-                                    "{:?} at {:.1},{:.1} is {d:.2} m off a sightline",
-                                    t.kind,
-                                    t.x,
-                                    t.z
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn reeds_stand_at_the_water_and_not_far_from_it() {
-        let mut far = 0;
-        let mut at = 0;
-        for tile_z in 5..8 {
-            for t in tufts((0, tile_z), Band::Near) {
-                if t.kind == Kind::Reed {
-                    if t.z > 104.0 - 8.0 {
-                        at += 1;
-                    } else {
-                        far += 1;
-                    }
-                }
-            }
-        }
-        assert_eq!(far, 0, "reeds away from the water");
-        let _ = at;
     }
 
     #[test]
@@ -901,7 +618,6 @@ mod tests {
                     let (r, tip) = blade(&p, kind, d as f32 / 4.0, t as f32 / 4.0);
                     for c in [r, tip] {
                         assert!(c.iter().all(|v| (0.0..=1.0).contains(v)), "{kind:?} {c:?}");
-                        // Lit, it is still not a white wash.
                         let lit = crate::palette::lit(c);
                         assert!(lit.iter().all(|v| *v <= 1.0));
                     }

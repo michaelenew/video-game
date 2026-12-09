@@ -78,7 +78,11 @@ fn fx(v: f32) -> sim::Fx {
 
 impl Ground for Land<'_> {
     fn height(&self, x: f32, z: f32) -> f32 {
-        self.atlas.relief_at(fx(x), fx(z)).to_f32_for_render()
+        // The surface a plant stands on: the land, or a terrace's top
+        // (`growth::height`, centimetres).
+        sim::underfall::growth::height((x * 100.0).round() as i32, (z * 100.0).round() as i32)
+            as f32
+            / 100.0
     }
 
     fn depth(&self, x: f32, z: f32) -> f32 {

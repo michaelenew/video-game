@@ -743,7 +743,8 @@ pub fn stream(
     );
     // The cover of that land, on the Underfall's: grass and its kin, a mesh
     // a tile a band, nearest first, on the same pace.
-    if crate::cover::is_underfall(atlas) {
+    // `--no-cover` leaves it out, for measuring what it costs.
+    if crate::cover::is_underfall(atlas) && !crate::platform::flag("--no-cover") {
         behind |= crate::cover::tiles(
             &mut commands,
             &mut meshes,
@@ -759,7 +760,9 @@ pub fn stream(
     }
 
     // What grows on the Underfall's ground, a chunk at a time.
-    if w.arena == sim::arena::ArenaId::UNDERFALL {
+    // `--no-growth` leaves it out (a dev flag, read here and nowhere else):
+    // the bare ground to measure what the growth costs against.
+    if w.arena == sim::arena::ArenaId::UNDERFALL && !crate::platform::flag("--no-growth") {
         behind |= crate::growth::update(
             &mut commands,
             &mut meshes,
