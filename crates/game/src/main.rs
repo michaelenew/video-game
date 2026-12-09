@@ -60,6 +60,7 @@ mod lightwell;
 mod menu;
 mod models;
 mod online;
+mod opening;
 mod outline;
 mod paint;
 mod palette;
@@ -71,6 +72,7 @@ mod scale;
 mod scrape;
 mod settings;
 mod shapes;
+mod shot;
 mod sighted;
 mod signs;
 mod sky;
@@ -345,6 +347,8 @@ fn main() {
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(warm::WarmPlugin)
+        .add_plugins(shot::ShotPlugin)
+        .add_plugins(opening::OpeningPlugin)
         .add_plugins(ink::InkPlugin)
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
@@ -7918,6 +7922,7 @@ fn tick_sim(
     mut keeping: ResMut<bag::Keeping>,
     settings: Res<settings::Settings>,
     mut coach: ResMut<tutorial::Coach>,
+    opening: Res<opening::Hold>,
 ) {
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
@@ -8150,7 +8155,11 @@ fn tick_sim(
     .looking(look.aim_two(), 0);
 
     if !sim.driver.online() {
-        let ticks = if sim.paused {
+        let ticks = if opening.held() {
+            // Behind the opening's cover nothing happens: the first second
+            // is the first the player sees.
+            0
+        } else if sim.paused {
             u32::from(std::mem::take(&mut sim.step_once))
         } else if let Some(slow) = shot_slow(sim.cur.frame) {
             slow_motion(&mut sim.clock, slow)
@@ -9096,6 +9105,7 @@ fn drive_camera(
     mut boom: ResMut<beast::Boom>,
     inspect: Res<inspect::Inspect>,
     mut cam: Query<(&mut Transform, &mut Projection), With<MainCamera>>,
+    mut opening: ResMut<opening::Hold>,
     mut origin: Local<Option<Vec3>>,
     mut portrait: Local<Option<Option<[f32; 4]>>>,
 ) {
@@ -9158,6 +9168,7 @@ fn drive_camera(
     if let Ok((mut tf, mut projection)) = cam.single_mut() {
         tf.translation = Vec3::from_array(framing.eye);
         tf.look_at(Vec3::from_array(framing.look_at), Vec3::Y);
+        opening.camera_driven = true;
         // A close look at somebody (F6): round them, and nobody faded.
         let seat = inspect.seat.unwrap_or(me).min(MAX_PLAYERS - 1);
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {

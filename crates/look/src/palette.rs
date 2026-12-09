@@ -147,6 +147,26 @@ pub const CHROMA: (f32, f32) = (0.060, 0.225);
 /// [`Palette::height_tone`] (see [`Palette::down_the_height`]).
 pub const HEIGHT_FOOT: f32 = 0.38;
 
+/// What a face that only the ambient lights is multiplied by
+/// ([`Palette::bounce`]), in the green channel; and a top, which the fill
+/// light reaches as well.
+pub const BOUNCE_FACE: f32 = 20.0;
+pub const BOUNCE_TOP: f32 = 8.0;
+/// How much of the shade's cast the bounce takes out, 0 to 1.
+pub const BOUNCE_CAST: f32 = 0.85;
+/// And for a top, which the fill light has already tinted: less, or the
+/// weathered rock turns to sand.
+pub const BOUNCE_CAST_TOP: f32 = 0.45;
+
+/// **What [`Palette::bounce`] says**: the albedo multiplier (each channel at
+/// or under one) and the gain the shader puts on the ambient term alone. A
+/// gain of one is no lift, which is what every other surface has.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounce {
+    pub tint: [f32; 3],
+    pub gain: f32,
+}
+
 impl Palette {
     /// The palette under a sky.
     ///
@@ -211,6 +231,45 @@ impl Palette {
         let ease = t * t * (3.0 - 2.0 * t);
         let k = 1.0 - self.height_tone * HEIGHT_FOOT * (1.0 - ease);
         rgb.map(|v| (v * k).clamp(0.0, 1.0))
+    }
+
+    /// **The light a rock in the shade is not given**: what `forms::ledge`
+    /// and the Lip's face are drawn through.
+    ///
+    /// The way down and the Lip's face stand under the Shelf, where the key
+    /// never reaches (the lid shades everything on the dry side of the rent),
+    /// and face the open basin, away from the fill light, which stands behind
+    /// the cliff: so all that lights them is the ambient term, 130 against the
+    /// sun's 11 000, in the shade's own blue. Measured (2026-12-08): a face
+    /// whose albedo was white drew as `(22, 39, 60)`, so every albedo the
+    /// palette has drew as near-black, and a top, which the fill reaches, was
+    /// seven times brighter. Albedo cannot repair that -- it stops at one --
+    /// so the rock is lent the light the shade lacks: the basin's bounce, a
+    /// sunlit lake and shore under a bright sky, which an ambient of one flat
+    /// colour has no way to say.
+    ///
+    /// **It is carried apart from the colour** ([`Bounce`]): the colour stays
+    /// a true albedo, at or under one, tinted warm to take the shade's blue
+    /// out ([`BOUNCE_CAST`] of the way, so the rock is cool rather than
+    /// blue); the gain is a scalar the shader multiplies into **the ambient
+    /// term only** (`paint.wgsl`, the vertex alpha), so a sun shaft that does
+    /// land on the rock lights it as it would any rock, and burns nothing.
+    ///
+    /// `up` is how much the surface looks at the sky, 0 (a face, which only
+    /// the ambient reaches) to 1 (a top, which the fill also lights, and so
+    /// takes [`BOUNCE_TOP`] and less of the cast).
+    pub fn bounce(&self, up: f32) -> Bounce {
+        let amb = tint::linear(self.shade);
+        let up = up.clamp(0.0, 1.0);
+        let lift = BOUNCE_FACE + (BOUNCE_TOP - BOUNCE_FACE) * up;
+        let reference = amb[1].max(1e-3);
+        let cast = BOUNCE_CAST + (BOUNCE_CAST_TOP - BOUNCE_CAST) * up;
+        let g = amb.map(|a| lift * (reference / a.max(1e-3)).powf(cast));
+        let top = g[0].max(g[1]).max(g[2]);
+        Bounce {
+            tint: g.map(|v| v / top),
+            gain: top,
+        }
     }
 
     /// **Any colour, brought into this arena's scheme.**
@@ -1060,6 +1119,25 @@ pub fn relief_shade(height: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The light a rock in the shade is lent: a face (which only the ambient
+    /// reaches) more than a top, never less than none, and the shade's blue
+    /// partly taken out.
+    #[test]
+    fn the_bounce_is_a_lift_that_warms() {
+        let p = of(ArenaId::UNDERFALL);
+        let (face, top) = (p.bounce(0.0), p.bounce(1.0));
+        for b in [face, top] {
+            assert!(b.gain.is_finite() && b.gain > 1.0, "{b:?}");
+            assert!(b.tint.iter().all(|t| *t > 0.0 && *t <= 1.0), "{b:?}");
+        }
+        assert!(face.gain > top.gain, "face {face:?} top {top:?}");
+        // The shade is blue, so red keeps the most and blue the least.
+        assert!(
+            face.tint[0] > face.tint[1] && face.tint[1] > face.tint[2],
+            "{face:?}"
+        );
+    }
+
     use super::*;
 
     #[test]

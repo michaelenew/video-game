@@ -1,0 +1,161 @@
+//! **The first frame a new player sees draws them in.** It is never the world
+//! assembling.
+//!
+//! The valley is streamed in by render frames (`crate::stream`): a place and
+//! forty-eight boxes a frame, three milliseconds of it, which is right in
+//! play and was also what the first view was made of -- a white void, then a
+//! lake, then the far wall, over a hundred and fifty frames (twenty seconds
+//! on a software rasteriser).
+//!
+//! So the opening is a **hold**: a plain dark cover over the picture while
+//! the first view is built whole (`stream::Pace::OPENING`: the same pass with
+//! none of its caps, everything within reach of the camera the fighter really
+//! looks from), then while the pipelines that view asked for compile
+//! (`crate::warm`'s primers and every new kind of box), and only then does the
+//! cover lift. The simulation does not run behind it (offline), so the
+//! player's first second is the first second they see. Mid-play streaming is
+//! unchanged and keeps its caps.
+//!
+//! The pipelines are asked of the render world's own cache, which the main
+//! world cannot read: a flag set there is shared across. On the web, where a
+//! frame itself waits for a compile, the flag is simply true at once.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use bevy::prelude::*;
+use bevy::render::render_resource::PipelineCache;
+use bevy::render::{Render, RenderApp, RenderSet};
+
+use crate::stream::Stream;
+
+/// How many frames after the first view is built the cover stays: the
+/// primers live three, and the pipelines they ask for are specialised a
+/// frame behind.
+const AFTER_BUILT: u32 = 5;
+
+/// The longest the cover waits for the pipelines, in seconds. A cover that
+/// never lifts is worse than a pipeline that arrives late.
+const AT_MOST: f32 = 20.0;
+
+#[derive(Resource, Default)]
+pub struct Hold {
+    /// The camera has been put where the fighter looks from at least once.
+    pub camera_driven: bool,
+    /// The cover is up: nothing is simulated behind it.
+    held: bool,
+    /// How long the first view took to build, in milliseconds.
+    pub built_ms: f32,
+    frames: u32,
+    waited: f32,
+    began: Option<f32>,
+    lifted: bool,
+}
+
+impl Hold {
+    /// Whether the opening is still going on.
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// Whether the cover has been lifted on this world.
+    pub fn lifted(&self) -> bool {
+        self.lifted
+    }
+}
+
+#[derive(Resource, Clone)]
+struct PipelinesIdle(Arc<AtomicBool>);
+
+#[derive(Component)]
+struct Cover;
+
+pub struct OpeningPlugin;
+
+impl Plugin for OpeningPlugin {
+    fn build(&self, app: &mut App) {
+        let idle = Arc::new(AtomicBool::new(false));
+        app.init_resource::<Hold>()
+            .insert_resource(PipelinesIdle(idle.clone()))
+            .add_systems(Startup, spawn_cover)
+            .add_systems(Last, hold);
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render
+                .insert_resource(PipelinesIdle(idle))
+                .add_systems(Render, note_pipelines.in_set(RenderSet::Cleanup));
+        }
+    }
+}
+
+fn note_pipelines(cache: Res<PipelineCache>, idle: Res<PipelinesIdle>) {
+    idle.0.store(
+        cache.waiting_pipelines().next().is_none(),
+        Ordering::Relaxed,
+    );
+}
+
+fn spawn_cover(mut commands: Commands) {
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..default()
+        },
+        BackgroundColor(Color::srgb(0.05, 0.06, 0.08)),
+        GlobalZIndex(i32::MAX - 1),
+        Cover,
+        Name::new("the opening's cover"),
+    ));
+}
+
+/// Raise the cover while the valley's first view is not built and warm;
+/// lower it for good once it is.
+fn hold(
+    sim: Res<crate::Sim>,
+    st: Res<Stream>,
+    maps: Res<crate::still::Maps>,
+    idle: Res<PipelinesIdle>,
+    real: Res<Time<Real>>,
+    mut hold: ResMut<Hold>,
+    mut cover: Query<&mut Node, With<Cover>>,
+) {
+    let wanted = sim.cur.valley.on && !hold.lifted;
+    let mut held = wanted;
+    if wanted && hold.began.is_none() {
+        hold.began = Some(real.elapsed_secs());
+    }
+    if wanted && st.is_opened() {
+        hold.frames += 1;
+        hold.waited += real.delta_secs();
+        let warm = hold.frames > AFTER_BUILT && maps.is_current() && idle.0.load(Ordering::Relaxed);
+        if warm || hold.waited > AT_MOST {
+            hold.lifted = true;
+            held = false;
+            crate::platform::log(&format!(
+                "opening: cover lifts {} frames after the view was built, held {:.0} ms{}",
+                hold.frames,
+                (real.elapsed_secs() - hold.began.unwrap_or(0.0)) * 1000.0,
+                if warm {
+                    ""
+                } else {
+                    " (pipelines not idle: gave up)"
+                }
+            ));
+        }
+    }
+    if !sim.cur.valley.on {
+        // A world with no map to stream has nothing to wait for; the next
+        // valley is opened afresh.
+        hold.lifted = false;
+        hold.frames = 0;
+        hold.waited = 0.0;
+        hold.began = None;
+    }
+    hold.held = held;
+    for mut node in &mut cover {
+        node.display = if held { Display::Flex } else { Display::None };
+    }
+}
