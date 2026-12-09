@@ -1,4 +1,4 @@
-# Underfall lead -- status (PARKED: the catch fix offered 12-08, 26c3410)
+# Underfall lead -- status (ACTIVE: what grows and lies on the Underfall -- one worker, branch `growth`, from 42bebe7)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
