@@ -99,6 +99,10 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's way down (`ledge.rs`: one outline a rock, the
     // collision tiled to it, judged by `tests/underfall_rocks.rs`).
     "ledge.rs",
+    // The skyline walls over it (`crag.rs`: one outline each, the collision
+    // tiled to it within a tolerance in centimetres, level data and not a
+    // feel number; judged by `tests/underfall_crag.rs`).
+    "crag.rs",
     // What grows and lies on the Underfall's ground (`growth.rs`: habitat
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).

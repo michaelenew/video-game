@@ -420,3 +420,26 @@ fn step_cost() {
         }
     }
 }
+
+/// **A rock's mesh hangs from a box that holds the camera off**: a box the
+/// camera may pass through is drawn with a window cut along the line to the
+/// fighter, and a rock hung from a sliver of its end was drawn with one --
+/// a hole in the third terrace's top, with the land eight metres under it
+/// showing through, whenever the camera was low
+/// (`docs/world/lip/built/serves_lowest_terrace.png`).
+#[test]
+fn every_rock_is_drawn_from_a_box_that_holds_the_camera() {
+    let (carriers, _) = ledge::pieces();
+    assert_eq!(carriers.len(), ROCKS.len());
+    for (k, c) in carriers.iter().enumerate() {
+        assert!(
+            c.holds_the_camera(),
+            "{}'s carrier is a sliver: {:?}..{:?}",
+            ROCKS[k].name,
+            c.min,
+            c.max
+        );
+        // And it is one of the rock's own slices.
+        assert!(ledge::slices(&ROCKS[k]).contains(c), "{}", ROCKS[k].name);
+    }
+}

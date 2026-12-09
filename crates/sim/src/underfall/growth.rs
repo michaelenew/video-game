@@ -660,6 +660,25 @@ fn from_mask(mask: &[bool]) -> Vec<i32> {
     d
 }
 
+/// Each rock of the way down's outline's box, centimetres: `[x0, x1, z0, z1]`.
+fn rock_boxes() -> &'static [[i32; 4]; ledge::ROCKS.len()] {
+    static B: OnceLock<[[i32; 4]; ledge::ROCKS.len()]> = OnceLock::new();
+    B.get_or_init(|| {
+        let mut out = [[0; 4]; ledge::ROCKS.len()];
+        for (b, r) in out.iter_mut().zip(ledge::ROCKS.iter()) {
+            let xs = r.outline.iter().map(|p| p.0 * 100);
+            let zs = r.outline.iter().map(|p| p.1 * 100);
+            *b = [
+                xs.clone().min().unwrap_or(0),
+                xs.max().unwrap_or(0),
+                zs.clone().min().unwrap_or(0),
+                zs.max().unwrap_or(0),
+            ];
+        }
+        out
+    })
+}
+
 /// The top of the highest rock of the way down over `(x, z)` centimetres, if
 /// one is.
 fn terrace_top(x: i32, z: i32) -> Option<i32> {
@@ -672,7 +691,11 @@ fn terrace_top(x: i32, z: i32) -> Option<i32> {
         });
     }
     let mut best: Option<i32> = None;
-    for r in ledge::ROCKS.iter() {
+    for (r, bx) in ledge::ROCKS.iter().zip(rock_boxes().iter()) {
+        // Outside the outline's own box it is nowhere under the rock.
+        if x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3] {
+            continue;
+        }
         if let Some((lo, hi)) = ledge::bounds_cm(r, x)
             && z >= lo
             && z <= hi
@@ -859,12 +882,18 @@ const FADE: i32 = 175;
 fn trodden_in(tracks: &[Track], line: &[(i32, i32)], x: i32, z: i32) -> i32 {
     let mut t = 0i32;
     for &(a, b, w) in tracks {
+        if !within(a, b, w / 2 + 70 + 50 + FADE + 8, x, z) {
+            continue;
+        }
         // Full within the path's half-width (varied along it), gone a path's
         // width beyond it.
         let (d, hw) = wander(a, b, w / 2, 70, 50, x, z);
         t = t.max(clamp1000(1000 - (d - hw).max(0) * 1000 / FADE));
     }
     for p in line.windows(2) {
+        if !within(p[0], p[1], 150 + 50 + 35 + FADE + 8, x, z) {
+            continue;
+        }
         let (d, hw) = wander(p[0], p[1], 150, 50, 35, x, z);
         t = t.max(clamp1000(1000 - (d - hw).max(0) * 1000 / FADE));
     }
@@ -872,6 +901,28 @@ fn trodden_in(tracks: &[Track], line: &[(i32, i32)], x: i32, z: i32) -> i32 {
     t = t.max(clamp1000(1000 - (d - 300).max(0) * 1000 / CARCASS.2) * 8 / 10);
     // The named places to stand are not worn: nobody paces there.
     clamp1000(t)
+}
+
+/// Whether a point is within `reach` of a segment, by squares alone: what
+/// lets [`trodden_in`] skip the noise of a band a point is nowhere near (the
+/// band's centre is pushed aside, and it is as wide, by less than `reach`
+/// allows for, so a point outside it is outside the band; the answer is the
+/// same either way).
+fn within(a: (i32, i32), b: (i32, i32), reach: i32, x: i32, z: i32) -> bool {
+    let (ax, az, bx, bz) = (a.0 as i64, a.1 as i64, b.0 as i64, b.1 as i64);
+    let (px, pz) = (x as i64, z as i64);
+    let (dx, dz) = (bx - ax, bz - az);
+    let len2 = dx * dx + dz * dz;
+    let dot = (px - ax) * dx + (pz - az) * dz;
+    let r2 = (reach as i64) * (reach as i64);
+    if dot <= 0 || len2 == 0 {
+        (px - ax) * (px - ax) + (pz - az) * (pz - az) <= r2
+    } else if dot >= len2 {
+        (px - bx) * (px - bx) + (pz - bz) * (pz - bz) <= r2
+    } else {
+        let cross = ((px - ax) * dz - (pz - az) * dx) as i128;
+        cross * cross <= r2 as i128 * len2 as i128
+    }
 }
 
 /// **A path that wanders** (2026-12-09: the loop runs straight along one
@@ -908,12 +959,15 @@ pub fn rock(x: i32, z: i32) -> i32 {
 // ----------------------------------------------------------------- habitat
 
 /// Everything the habitat rules read at one point.
-#[derive(Clone, Copy)]
-struct Site {
+#[derive(Clone)]
+struct Site<'a> {
     x: i32,
     z: i32,
     y: i32,
-    slope: i32,
+    /// Worked out when asked, once ([`Site::slope`]): most kinds turn a place
+    /// down before they read it.
+    slope: std::cell::Cell<i32>,
+    land: &'a Land,
     rise: i32,
     /// Centimetres of water over the floor, 0 where dry.
     depth: i32,
@@ -937,7 +991,7 @@ struct Site {
     lit: bool,
 }
 
-fn site(gr: &Growth, x: i32, z: i32) -> Site {
+fn site(gr: &Growth, x: i32, z: i32) -> Site<'_> {
     let f = &gr.f;
     let s = gr.land.sample(cm(x), cm(z));
     let ground = ((s.height.raw() as i64 * 100) >> 16) as i32;
@@ -949,7 +1003,8 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site {
         x,
         z,
         y,
-        slope: slope_at(&gr.land, x, z),
+        slope: std::cell::Cell::new(i32::MIN),
+        land: &gr.land,
         rise: ((s.rise.raw() as i64 * 100) >> 16) as i32,
         depth,
         damp: look(&f.damp, x, z),
@@ -964,6 +1019,16 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site {
         lip: z < layout::FACE * 100 && z <= super::lip::edge_z_cm(x) + 60,
         beyond: z < layout::FACE * 100 && x.abs() > 10400,
         lit: z >= Z_LIT,
+    }
+}
+
+impl Site<'_> {
+    /// How steep the land is here ([`slope_at`]).
+    fn slope(&self) -> i32 {
+        if self.slope.get() == i32::MIN {
+            self.slope.set(slope_at(self.land, self.x, self.z));
+        }
+        self.slope.get()
     }
 }
 
@@ -987,7 +1052,7 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
     }
     let d = match kind {
         Kind::Tree => {
-            if s.depth > 0 || s.slope > 1400 || s.rise > 4000 || s.z > Z_LAND {
+            if s.depth > 0 || s.slope() > 1400 || s.rise > 4000 || s.z > Z_LAND {
                 return 0;
             }
             // The margins: the foothills round the floor, and a few trees
@@ -1011,7 +1076,7 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             (on_floor.max(back).max(meadow) + wet) * (1000 - s.rock.min(950)) / 1000
         }
         Kind::Boulder => {
-            if s.depth > 90 || s.slope > 600 || s.z > Z_LAND {
+            if s.depth > 90 || s.slope() > 600 || s.z > Z_LAND {
                 return 0;
             }
             // Where the fall throws them: under a face; and by the water.
@@ -1029,7 +1094,7 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             thrown.max(shore).max(about) + 45
         }
         Kind::Log => {
-            if s.depth > 20 || s.slope > 600 || s.z > Z_LAND {
+            if s.depth > 20 || s.slope() > 600 || s.z > Z_LAND {
                 return 0;
             }
             // Driftwood at the waterline, and what the trees let fall.
@@ -1042,7 +1107,7 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             (drift + s.lee / 5 + 40 + lit) * (1000 - s.trod) / 1000
         }
         Kind::Bush => {
-            if s.depth > 5 || s.slope > 1100 || s.z > Z_LAND {
+            if s.depth > 5 || s.slope() > 1100 || s.z > Z_LAND {
                 return 0;
             }
             // Thick in the lee and the damp, at a terrace's edge, along the
@@ -1171,7 +1236,7 @@ fn firm(gr: &Growth, s: &Site, r: i32) -> bool {
     // **The way down's tiers stay open** (`tests/underfall_rocks.rs`: a terrace
     // is open to the sky where it shows, and every edge of it is a free
     // fall): nothing solid stands on one, only low growth.
-    if s.slope > 600 || s.terrace {
+    if s.slope() > 600 || s.terrace {
         return false;
     }
     for k in 0..8 {
@@ -1347,7 +1412,7 @@ fn candidate(_gr: &Growth, kind: Kind, s: &Site, a: i32, b: i32) -> Plant {
             }
             let slender = if v == 1 { 46 } else { 33 } + pick(seed, a, b, 14, 12);
             p.r = (p.h / slender).max(26);
-            p.hard = s.slope <= 600 && s.depth == 0 && s.z < HARD_Z;
+            p.hard = s.slope() <= 600 && s.depth == 0 && s.z < HARD_Z;
         }
         Kind::Boulder => {
             let near_foot = !s.terrace && s.foot < 1800;
@@ -1472,7 +1537,7 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
                             if kind == Kind::Tree || kind == Kind::Boulder {
                                 if kind == Kind::Tree {
                                     c.hard = false;
-                                    if s.terrace || s.slope <= 1400 && s.rise > 1500 {
+                                    if s.terrace || s.slope() <= 1400 && s.rise > 1500 {
                                         // Scenery: drawn, not stood behind.
                                     } else {
                                         continue;
@@ -1594,7 +1659,7 @@ fn bring_wood(gr: &Growth, b: &mut Builder) {
         } else {
             Kind::Deadwood
         };
-        if s.depth > 5 || s.slope > 600 || s.trod > 300 {
+        if s.depth > 5 || s.slope() > 600 || s.trod > 300 {
             continue;
         }
         let mut c = candidate(gr, kind, &s, o.x / 5, o.z / 5);
@@ -1749,35 +1814,80 @@ fn turn(t: u16) -> (i32, i32) {
 /// row. A neighbour alike is made smaller; a row loses its middle one (a
 /// hard one is set aside, a soft one dropped).
 fn relax(plants: &mut Vec<Plant>) {
+    const SIDE: i32 = 600;
+    // The cells are a dense array, one grid for each kind, counted into place
+    // (no map, no allocation per question).
+    let (mut c_lo, mut c_hi, mut r_lo, mut r_hi) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+    for p in plants.iter() {
+        let (c, r) = (p.x.div_euclid(SIDE), p.z.div_euclid(SIDE));
+        c_lo = c_lo.min(c);
+        c_hi = c_hi.max(c);
+        r_lo = r_lo.min(r);
+        r_hi = r_hi.max(r);
+    }
+    let (ncols, nrows) = (
+        (c_hi - c_lo + 1).max(1) as usize,
+        (r_hi - r_lo + 1).max(1) as usize,
+    );
+    let per_kind = ncols * nrows;
+    let kinds = 8usize;
+    let mut start: Vec<u32> = Vec::new();
+    let mut fill: Vec<u32> = Vec::new();
+    let mut members: Vec<u32> = Vec::new();
+    let mut ns: Vec<usize> = Vec::new();
     for round in 0..24 {
-        let mut grid: HashMap<(i32, i32, Kind), Vec<usize>> = HashMap::new();
+        let cell_of_plant = |p: &Plant| -> usize {
+            (p.kind as usize * nrows + (p.z.div_euclid(SIDE) - r_lo) as usize) * ncols
+                + (p.x.div_euclid(SIDE) - c_lo) as usize
+        };
+        start.clear();
+        start.resize(per_kind * kinds + 1, 0);
+        for p in plants.iter() {
+            start[cell_of_plant(p) + 1] += 1;
+        }
+        for i in 0..start.len() - 1 {
+            start[i + 1] += start[i];
+        }
+        fill.clear();
+        fill.extend_from_slice(&start[..start.len() - 1]);
+        members.clear();
+        members.resize(plants.len(), 0);
         for (i, p) in plants.iter().enumerate() {
-            grid.entry((p.x.div_euclid(600), p.z.div_euclid(600), p.kind))
-                .or_default()
-                .push(i);
+            let c = cell_of_plant(p);
+            members[fill[c] as usize] = i as u32;
+            fill[c] += 1;
         }
         let pos: Vec<(i32, i32, Kind)> = plants.iter().map(|p| (p.x, p.z, p.kind)).collect();
-        let near = |i: usize, reach: i32| -> Vec<usize> {
-            let p = pos[i];
-            let (px, pz, kind) = p;
-            let k = reach / 600 + 1;
-            let mut out = Vec::new();
+        // Everything of the kind within the cells round it, in no order (what
+        // is asked of them does not depend on one).
+        let near = |i: usize, reach: i32, out: &mut Vec<usize>| {
+            let (px, pz, kind) = pos[i];
+            let k = reach / SIDE + 1;
+            out.clear();
+            let (pc, pr) = (px.div_euclid(SIDE) - c_lo, pz.div_euclid(SIDE) - r_lo);
             for dz in -k..=k {
+                let r = pr + dz;
+                if r < 0 || r >= nrows as i32 {
+                    continue;
+                }
                 for dx in -k..=k {
-                    if let Some(v) =
-                        grid.get(&(px.div_euclid(600) + dx, pz.div_euclid(600) + dz, kind))
-                    {
-                        out.extend(v.iter().copied().filter(|&j| j != i));
+                    let c = pc + dx;
+                    if c < 0 || c >= ncols as i32 {
+                        continue;
+                    }
+                    let cell = (kind as usize * nrows + r as usize) * ncols + c as usize;
+                    for &j in &members[start[cell] as usize..start[cell + 1] as usize] {
+                        if j as usize != i {
+                            out.push(j as usize);
+                        }
                     }
                 }
             }
-            out.sort_unstable();
-            out
         };
         let mut drop: Vec<usize> = Vec::new();
         for i in 0..plants.len() {
             let p = plants[i];
-            let ns = near(i, 700);
+            near(i, 700, &mut ns);
             // Alike: within a twentieth either way in both radius and height.
             // Its height is made another, by a tenth or more either way and
             // never so as to be alike again to a neighbour settled before it
@@ -1806,8 +1916,11 @@ fn relax(plants: &mut Vec<Plant>) {
             // A row: the two nearest are on a line through it and spaced alike.
             let mut by: Vec<(i32, usize)> = ns
                 .iter()
+                .filter(|&&j| {
+                    let (dx, dz) = ((p.x - plants[j].x) as i64, (p.z - plants[j].z) as i64);
+                    dx * dx + dz * dz < 700 * 700
+                })
                 .map(|&j| (dist(p.x, p.z, plants[j].x, plants[j].z), j))
-                .filter(|&(d, _)| d < 700)
                 .collect();
             by.sort_unstable();
             if by.len() >= 2 && in_a_row(&p, &plants[by[0].1], &plants[by[1].1]) {
