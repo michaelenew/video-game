@@ -65,6 +65,11 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
+- **Offered (2026-12-09): the health bar (a proposal), the take's signs, the way down's rock and the motion follow-ups**, at 92411203.
+- **Now (one worker): ground cover, budget first** (look/ground-cover from 92411203).
+  - The budget is written down in the first commit (docs/world/ground/cover-budget.md).
+  - Grass on the dry bank and the meadow first, then reeds, moss and low plants.
+  - The field sits behind one function, so growth's table and its damp/lee/trodden/rock drop in at one place when they land.
 - **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
   - After the rock worker, the order is:
     1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
