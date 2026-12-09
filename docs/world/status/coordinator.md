@@ -591,3 +591,14 @@ both read. Seats: Look, Underfall.
   real tree/bush/boulder forms; grass past 32 m is a later slice, with
   pictures to the owner before committing to a route.
 - Seats (2): Look, Underfall.
+
+## 2026-12-09 14:30
+
+- Merged: Underfall 7d0dde2 — growth table build 0.97 -> 0.40 s native,
+  1233 -> 426 ms wasm, same table (hash pinned); the terrace patch traced
+  to five rocks hung from a sliver slice and fixed with a test;
+  `underfall/crag.rs` gives the chimney and spill rib battered outlines
+  (chimney front left straight for the Champion's climb). Full suite green.
+- For Look: loft the crags between `crag::section` foot and crown; the
+  window paint's ghost footprint (Underfall status, Needs).
+- Seats (1): Look. Underfall parked.
