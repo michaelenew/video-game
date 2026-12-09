@@ -59,15 +59,11 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     var d = distance(view.world_position.xz, world.xz);
 #ifdef GROWTH
     // A plant of the growth table: its uv is its centre (the chunk's own
-    // coordinates), its second uv how far up it this vertex is and how tall
-    // it is. Every vertex of one plant is as far as its centre.
+    // coordinates, which are only moved, never turned: the translation is
+    // the model matrix's last column). Every vertex of one plant is as far as
+    // its centre, so a plant is in one form or the other, never both.
 #ifdef VERTEX_UVS_A
-    let centre = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.uv.x, 0.0, vertex.uv.y, 1.0));
-    d = distance(view.world_position.xz, centre.xz);
-#endif
-#ifdef VERTEX_UVS_B
-    w = vertex.uv_b.x;
-    h = vertex.uv_b.y;
+    d = distance(view.world_position.xz, world_from_local[3].xz + vertex.uv);
 #endif
 #else
 #ifdef VERTEX_UVS_A
@@ -77,6 +73,10 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 #endif
 
     var grow = 1.0;
+    // How far a vertex sinks when its form has handed over: a blade, its own
+    // height; a plant of the growth, out of sight (a tree 40 m, the low
+    // growth 4 m).
+    var drop = w * h + 0.08;
 #ifdef COVER_NEAR
     grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
 #endif
@@ -85,15 +85,19 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 #endif
 #ifdef GROWTH_TREE_NEAR
     grow = 1.0 - smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+    drop = 40.0;
 #endif
 #ifdef GROWTH_TREE_FAR
     grow = smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+    drop = 40.0;
 #endif
 #ifdef GROWTH_LOW_NEAR
     grow = 1.0 - smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+    drop = 4.0;
 #endif
 #ifdef GROWTH_LOW_FAR
     grow = smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+    drop = 4.0;
 #endif
 #ifdef GROWTH_NO_FADE
     // `--no-growth-fade`: both forms whole, as before the hand-over was a fade.
@@ -114,7 +118,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // A blade grown to nothing is sunk a hand under the ground, where the
     // ground's own depth hides it: a vertex sent off-screen instead would
     // stretch the triangles that straddle the edge across the picture.
-    world.y = world.y - (1.0 - grow) * (w * h + 0.08);
+    world.y = world.y - (1.0 - grow) * drop;
 
     out.world_position = world;
     out.position = position_world_to_clip(world.xyz);

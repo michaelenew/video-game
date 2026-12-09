@@ -40,7 +40,8 @@ use crate::stream::{Pace, drawn_only};
 /// *plant's own* distance from the camera, read in the vertex stage
 /// (`cover.wgsl`, `Sway::TreeNear` and the rest), sinks its near form into
 /// the ground and raises its far form out of it. Each vertex carries its
-/// plant's centre (uv) and how far up its plant it is (uv_b). A chunk is
+/// plant's centre (uv); the near form sinks out of sight (a tree 40 m, the low
+/// growth 4 m) and the far form is raised from there. A chunk is
 /// loaded or dropped by its nearest and farthest points as the band asks.
 /// A tree chunk's side, and how far from the camera trees are drawn.
 const TREE_CHUNK: i32 = 32;
@@ -268,9 +269,9 @@ pub fn update(
         let s = layer.side() as f32;
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
-        // Where each plant's vertices end, and its centre and height: what
-        // the vertex stage hands the forms over by.
-        let mut plants: Vec<(usize, [f32; 2], f32, f32)> = Vec::new();
+        // Where each plant's vertices end, and its centre: what the vertex
+        // stage hands the forms over by.
+        let mut plants: Vec<(usize, [f32; 2])> = Vec::new();
         for &i in &l.index[&key] {
             let pl = &table[i as usize];
             if layer.far() {
@@ -284,30 +285,20 @@ pub fn update(
                     pl.x as f32 / 100.0 - origin.x,
                     pl.z as f32 / 100.0 - origin.z,
                 ],
-                pl.y as f32 / 100.0,
-                (pl.h as f32 / 100.0).max(0.3),
             ));
         }
         let mut mesh = kit.build();
         let vertices = mesh.count_vertices();
         let aabb = bevy::render::mesh::MeshAabb::compute_aabb(&mesh).unwrap_or_default();
         let mut centre: Vec<[f32; 2]> = Vec::with_capacity(vertices);
-        let mut up: Vec<[f32; 2]> = Vec::with_capacity(vertices);
-        if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(at)) =
-            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-        {
-            let mut k = 0;
-            for (v, pos) in at.iter().enumerate() {
-                while v >= plants[k].0 {
-                    k += 1;
-                }
-                let (_, c, base, h) = plants[k];
-                centre.push(c);
-                up.push([((pos[1] - base) / h).clamp(0.0, 1.5), h]);
+        let mut k = 0;
+        for v in 0..vertices {
+            while v >= plants[k].0 {
+                k += 1;
             }
+            centre.push(plants[k].1);
         }
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, centre);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, up);
         mesh = drawn_only(mesh);
         let mut e = commands.spawn((
             Mesh3d(meshes.add(mesh)),
