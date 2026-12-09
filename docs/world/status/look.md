@@ -71,6 +71,14 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - blood and drag marks from `underfall::trail::marks` (World::trail), drawn;
   - the far shape of the hunter stalking low.
 - The Underfall lead's `trodden` fix is at 30fe0ca on claude/world-underfall, not yet on the line.
+  - Probed: the bank in front of the fight camera now grasses, except the herd's patrol path (`underfall::LOOP`, z about 89-90, x -30 to +30), which they are giving a noisy, wandering edge.
+  - A worn track the herd uses is kept, as in life.
+- Ground cover is back with the worker for review fixes:
+  - the far forms double-draw whole chunks at the band seam, to be fixed by a per-plant fade;
+  - logs and scree pop at 36 m;
+  - the stats only ever go up;
+  - the colours move to look.
+- For the coordinator: grass past 32 m. The strokes do not exist in the default look, and the painted looks wash the Underfall white. Accept near-only grass, or tune a painted look for the Underfall.
 - **Queued, after the ground cover offer (one worker at a time):**
   - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
   - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
