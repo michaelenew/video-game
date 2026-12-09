@@ -529,3 +529,20 @@ both read. Seats: Look, Underfall.
   on the skyline.
 - Look's session disk allowance is full; building in /dev/shm. Told the owner.
 - Seats (2): Look and Underfall, both on "the ground is intricate".
+
+## 2026-12-09 05:20
+
+- Merged: Underfall be00bf4 — "what grows and lies": one deterministic
+  table (`sim::underfall::growth`, a habitat rule per kind): 789 trees, 160
+  boulders, 76 logs, 3260 bushes, 5249 scree, 570 branches, 439 reeds, 3396
+  sedge. 566 solids (trunks, boulders, big logs); nothing solid on the
+  take's lines, the herd's room, the way down or the cover sight lines
+  (`tests/growth.rs`). Step cost unchanged within noise (one binary, env
+  toggle, alternating). Full suite green.
+- NOT COMPLETE (§7f): render frame time of the growth is unmeasured. With
+  the Look lead, whose ground cover is measured against it.
+- Open for Underfall: the landing's west lobe still a flat grey top in the
+  first frame; the far meadow by the falls is empty; plumb faces; the
+  chimney wall and spill rib black on the skyline.
+- Seats (2): Look (ground cover, tree/bush/boulder forms, the growth's
+  draw cost), creatures (the fan as a fin, the wounded hunter's way home).
