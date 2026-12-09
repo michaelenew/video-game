@@ -39,6 +39,19 @@ fn main() {
     };
     let g = Underfall(sim::underfall::layout::land());
     let mut field = Field::new();
+    // What a chunk of the field costs, once: the 64 m squares are worked
+    // out the first time a tile in them is placed.
+    let started = std::time::Instant::now();
+    for cz in 0..8 {
+        for cx in -4..4 {
+            let _ = cover::soil(&mut field, &g, cx as f32 * 64.0 + 1.0, cz as f32 * 64.0 + 1.0);
+        }
+    }
+    println!(
+        "field: {} chunks in {:.1} ms",
+        field.chunks(),
+        started.elapsed().as_secs_f32() * 1000.0
+    );
     let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
     let px = 8.0;
     let (w, h) = (((x1 - x0) * px) as usize, ((z1 - z0) * px) as usize);

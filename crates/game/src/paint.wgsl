@@ -421,9 +421,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     base = base * in.color;
 #endif
     var n = normalize(in.world_normal);
+#ifndef PAINT_BLADES
+    // A blade of ground cover (`PAINT_BLADES`) is lit from the side it was
+    // given, whichever face of it is seen: it is the ground's, not a card's.
     if (!is_front) {
         n = -n;
     }
+#endif
     let p = in.world_position.xyz;
 
     // **The pigment wanders**: a little lighter and darker over a few metres,

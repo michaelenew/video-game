@@ -184,6 +184,9 @@ pub struct Stream {
     water: Option<Handle<StandardMaterial>>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
+    /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
+    /// and flowers, a mesh a tile a band, streamed with the land.
+    cover: crate::cover::Cover,
 }
 
 /// One level of a giant: its wood and its leaves, and the bounds of each,
@@ -416,6 +419,7 @@ pub fn stream(
         st.vents = false;
         st.tiles.clear();
         st.blocks.clear();
+        st.cover.clear();
         st.groves.clear();
         st.grown.clear();
         st.origin = None;
@@ -734,6 +738,22 @@ pub fn stream(
         &started,
         pace,
     );
+    // The cover of that land, on the Underfall's: grass and its kin, a mesh
+    // a tile a band, nearest first, on the same pace.
+    if crate::cover::is_underfall(atlas) {
+        behind |= crate::cover::tiles(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &mut st.cover,
+            atlas,
+            root,
+            at,
+            &started,
+            pace.tiles,
+            pace.ms,
+        );
+    }
 
     // More to build: work the set out again next frame rather than waiting
     // for the camera to move.
@@ -748,6 +768,9 @@ pub fn stream(
                 .opening_began
                 .map_or(0.0, |t| t.elapsed().as_secs_f32() * 1000.0);
             hold.built_ms = ms;
+            if st.cover.built.0 > 0 {
+                crate::platform::log(&st.cover.report());
+            }
             crate::platform::log(&format!(
                 "stream: first view built whole in {ms:.0} ms (frame {})",
                 sim.cur.frame

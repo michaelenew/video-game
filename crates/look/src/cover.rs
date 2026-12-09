@@ -515,15 +515,15 @@ struct Rates {
 }
 
 const NEAR: Rates = Rates {
-    cell: 0.52,
-    grass: 0.95,
+    cell: 0.46,
+    grass: 1.1,
     sedge: 0.7,
     reed: 0.8,
     flower: 0.16,
 };
 const MID: Rates = Rates {
-    cell: 1.7,
-    grass: 0.9,
+    cell: 1.5,
+    grass: 1.1,
     sedge: 0.6,
     reed: 0.8,
     flower: 0.0,
@@ -575,7 +575,7 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
                 // Grass: everywhere soft, worn thin where trodden, gone off
                 // rock, thick at the feet of a stone and in the lee.
                 let soft = (1.0 - s.rock) * (1.0 - s.trodden).powf(1.5);
-                let thick = (0.25 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
+                let thick = (0.55 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
                 let gaps = smooth((clump - 0.3) / 0.35);
                 let d = r.grass * soft * thick * (0.12 + 0.88 * gaps) * (1.0 - under);
                 if pick < d {
@@ -597,7 +597,7 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
             }
             // Reeds: the waterline and the shallows' edge, in beds, and in
             // the sim's own reed beds. Never on a sightline.
-            if depth < 0.55 {
+            if depth <= 0.0 {
                 let edge = s.shore.max(if depth > 0.0 { 0.8 } else { 0.0 });
                 let beds = smooth((drift(x, z, 9.0, 37) - 0.4) / 0.3);
                 let d = r.reed * (edge * beds * 0.9).max(bed) * (1.0 - s.sight) * (1.0 - s.trodden);
@@ -639,7 +639,7 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
 /// How tall a tuft is, in metres.
 pub fn height(t: &Tuft) -> f32 {
     match t.kind {
-        Kind::Grass => 0.16 + 0.32 * t.size + 0.12 * t.damp,
+        Kind::Grass => 0.2 + 0.4 * t.size + 0.15 * t.damp,
         Kind::Sedge => 0.55 + 0.6 * t.size,
         Kind::Reed => 1.1 + 0.9 * t.size,
         Kind::Flower => 0.14 + 0.12 * t.size,
@@ -661,11 +661,11 @@ pub fn blade(p: &Palette, kind: Kind, damp: f32, tone: f32) -> ([f32; 3], [f32; 
             // Dry (low damp) toward straw, damp toward the deep green.
             let body = tint::mix(straw, grass, (damp * 1.2 + 0.25).clamp(0.0, 1.0));
             let body = tint::mix(body, deep, 0.25 * tone);
-            (scale(body, 0.5), scale(tint::mix(body, straw, 0.3), 1.22))
+            (scale(body, 0.64), scale(tint::mix(body, straw, 0.3), 1.55))
         }
         Kind::Sedge => {
             let body = tint::mix(grass, deep, 0.45 + 0.3 * tone);
-            (scale(body, 0.42), scale(tint::mix(body, p.moss(), 0.5), 1.25))
+            (scale(body, 0.55), scale(tint::mix(body, p.moss(), 0.5), 1.45))
         }
         Kind::Reed => {
             let body = tint::mix(grass, straw, 0.45 + 0.3 * tone);
@@ -704,13 +704,13 @@ fn clamp1(c: [f32; 3]) -> [f32; 3] {
 pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] {
     let grass = blade(p, Kind::Grass, s.damp, 0.5).0;
     let drift_v = drift(x, z, 14.0, 7);
-    let lush = (0.35 + 0.5 * s.lee + 0.4 * s.damp).clamp(0.0, 1.0);
+    let lush = (0.35 + 0.5 * s.lee + 0.4 * s.damp).clamp(0.0, 1.0) * (1.0 - s.rock);
     let straw = tint::mix(p.of(sim::arena::Material::Sand), rgb, 0.5);
     let mut c = tint::mix(rgb, grass, 0.35 * lush);
-    c = tint::mix(c, straw, 0.25 * smooth((0.45 - lush) / 0.45));
+    c = tint::mix(c, straw, 0.14 * smooth((0.45 - lush) / 0.45));
     // Gaps between the drifts are the soil showing.
     let gap = 1.0 - smooth((drift_v - 0.28) / 0.3);
-    c = tint::mix(c, p.trodden(), 0.28 * gap * (1.0 - s.rock));
+    c = tint::mix(c, p.trodden(), 0.16 * gap * (1.0 - s.rock));
     c = tint::mix(c, p.bank_trodden(), 0.8 * s.trodden * (1.0 - s.rock));
     clamp1(c)
 }
