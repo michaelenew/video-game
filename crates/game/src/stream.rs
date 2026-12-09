@@ -184,6 +184,8 @@ pub struct Stream {
     water: Option<Handle<StandardMaterial>>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
+    /// What grows on the Underfall's ground (`crate::growth`).
+    growth: crate::growth::Layers,
 }
 
 /// One level of a giant: its wood and its leaves, and the bounds of each,
@@ -418,6 +420,7 @@ pub fn stream(
         st.blocks.clear();
         st.groves.clear();
         st.grown.clear();
+        st.growth = Default::default();
         st.origin = None;
         st.at = None;
         st.opened = false;
@@ -734,6 +737,21 @@ pub fn stream(
         &started,
         pace,
     );
+
+    // What grows on the Underfall's ground, a chunk at a time.
+    if w.arena == sim::arena::ArenaId::UNDERFALL {
+        behind |= crate::growth::update(
+            &mut commands,
+            &mut meshes,
+            &mut st.growth,
+            root,
+            &white,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
+        );
+    }
 
     // More to build: work the set out again next frame rather than waiting
     // for the camera to move.

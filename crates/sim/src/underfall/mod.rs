@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod cover;
+pub mod growth;
 pub mod layout;
 pub mod ledge;
 pub mod lip;
