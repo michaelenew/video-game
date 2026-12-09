@@ -1,0 +1,80 @@
+# Ground cover: the budget (written before it was built, 2026-12-09)
+
+The owner on the Underfall: "Visually there needs to be more intrigue. The shape of the terrain is good, but it needs
+grass and bushes and trees and boulders. Real life is intricate." This is the grass, sedge, reed and flower layer of
+that, **drawn only, nothing in `crates/sim`**. It is the most expensive thing yet asked of the picture, so what it may
+cost is written here first and measured against afterwards (the measured table is at the bottom, filled in later).
+
+## What the valley already had, and what is reused
+
+| Found | Verdict |
+| --- | --- |
+| `arenas::scatter` (`crates/game/src/arenas/mod.rs`): tufts of 4 tubes and flowers on an arena's floor, one mesh a place | **Rejected as the layer, kept as a lesson.** Fixed 1.6 m^2 density, a hash and no field, tubes (3 sides, ~24 verts a blade), no distance bands or fade, no wind, and not run on a mapped place (`!mapped`), which the Underfall is. Its comment is the warning that matters: "Tall thin blades took the outline round every one and drew the meadow in ink". Blades here are broad and short, and the picture is checked for ink. |
+| `forms::shore::reed`, `boulder` and `sim::underfall::cover::PROPS` | **Reused as placements**, not as grass: they are the stand-in for `growth`'s table (their footprints thin the grass, their feet thicken it, the reed beds seed my reeds). Their solid stalks stay as they are. |
+| `look::strokes::place`, `splats.rs` | **Reused as the pattern**: place once per tile at stream-in, draw primitives, let depth resolve. Not reused as the grass itself: a stroke is a colour shift on a surface and cannot stand up out of it. They carry the *far* band's grass already (rigidity 0, size 2.4 on Grass). |
+| `stream::land_tiles`, `land::ground_colour` | **Reused as the hook**: the cover is a child of the same root, streamed by the same tiles with the same pace, and the far band is the ground's own vertex colour (`look::cover::ground`). |
+| `Paint` (`paint.rs`, `paint.wgsl`) | **Reused as the material**: one fragment stage for everything standing still, so grass is lit, shadowed, fogged exactly as the ground under it. Two new *vertex* variants (sway), nothing new in the fragment. |
+| `grove.rs`, `forms::Kit` | Rejected: giants and arbitrary meshes, not thousands of tufts. |
+
+## The bands
+
+| Band | Distance | What | Where it lives |
+| --- | --- | --- | --- |
+| Near | 0 to 27 m (shrinks into the ground from 17) | real blades, 3 triangles each, 5 to 10 a tuft, a tuft every ~1.5 m^2 on average; sedge, reeds, flower heads | one mesh per tile within 30 m (kept to 40 m) |
+| Mid | 13 to 118 m (grows in from 13, shrinks out from 92) | a tuft is three wide cards, one cell (1.7 m) of candidates | one mesh per tile within 122 m (kept to 132 m) |
+| Far | beyond | **no geometry**: the ground's vertex colour carries the cover's value and hue, drifts and gaps, worn ground, damp | the land tile's own colours (`look::cover::ground`) and the brush's existing strokes |
+
+**Instanced, in the sense that matters**: one draw a tile a band, built once when the tile streams in, dropped with
+it; nothing is built, moved, sorted or allocated in a frame. (Bevy's GPU instancing needs one mesh repeated; a tuft
+varies in blade count, lean and colour per tuft, so the merged per-tile mesh is the same one-draw-per-tile and keeps
+every tuft distinct. Bevy frustum-culls a tile's mesh by its own bounds, so a tile behind the camera costs nothing.)
+
+**No pop**: the vertex stage (`cover.wgsl`) shrinks a blade into the ground over a stretch of distance (near: 17 to
+27 m) and grows the mid band out of it (13 to 25 m), and the reverse at its far end (92 to 118 m). A blade shrunk to
+nothing is sent off-screen. The bands overlap on purpose, so there is never a moment with neither.
+
+**Wind**: in the vertex stage, from `MeshTag`, which `cover::sway` sets to the simulation's frame number. Not wall
+time. A paused world holds still; a rollback rewinds the wind.
+
+## Numbers, the worst view (target)
+
+The worst view is a fighter on the dry bank, the camera behind, looking along the bank with the shore ahead.
+
+| | Near | Mid | Total |
+| --- | --- | --- | --- |
+| Tufts built, resident | <= 4,500 | <= 4,000 | <= 8,500 |
+| Triangles resident | <= 80,000 | <= 12,000 | <= 92,000 |
+| Triangles drawn (in the frustum, not culled) | <= 30,000 | <= 6,000 | <= 36,000 |
+| Draws | <= 25 | <= 120 | <= 145 (each twice: depth prepass and colour) |
+| Vertex memory | <= 12 MB | <= 1 MB | <= 13 MB (48 bytes a vertex, CPU copy freed: `RENDER_WORLD`) |
+| Build, one tile | <= 1 ms | <= 0.2 ms | inside the stream's 3 ms a frame pace |
+| Added per frame on the CPU | 0 allocations; one `MeshTag` write a mesh when the sim frame changes | | |
+| Pipelines | 2 vertex variants x (colour, prepass) = 4, warmed by `game::warm` | | |
+
+Target cost against the bare ground, lavapipe, release, alternating medians of at least three runs each:
+
+- the first frame (`SHOT_OPEN`): **<= +4 %** (it is mostly the mid band, seen from the Lip at 55 to 110 m);
+- on the dry bank in a fight: **<= +12 %** (the near ring is all there is to see);
+- on the far shore looking back: **<= +6 %**.
+
+On lavapipe a triangle is cheap and a fragment is dear, and a blade pixel *replaces* a ground pixel rather than adding
+one (the depth prepass settles which, and the cover is in the prepass), so the cost is the vertex stage twice over
+(prepass and colour) for 92,000 triangles, plus the pixels the blades cover that have a longer path than ground.
+
+## What a real GPU would need measured, and where the count would hurt
+
+- **Vertex load on a tiled mobile or integrated GPU**: 276,000 vertices resident, ~110,000 drawn, run twice (the depth
+  prepass is the cheapest pass there is, but it is a pass). The near band is the cost; the mid band is rounding.
+- **Quad overdraw on thin blades**: a blade 2 cm wide at 20 m is under a pixel and shades a whole 2 x 2 quad for each
+  pixel it touches. Hundreds of thousands of sub-pixel triangles is the classic way grass costs 3 ms on a card that
+  draws the rest in 1. Watch `near` at 17 to 27 m (the stretch where it is smallest and still full height): the fade
+  starts at 17 m for that reason.
+- **The outline pass reads the depth that the blades write.** Where a blade is wider than the line's radius it is
+  inked on its edge (illustrated, fine); where it is narrower the whole tuft goes to line (dark mush). The first
+  pictures decide the width and height of a near blade.
+- **WebGL2** has no depth prepass here (`platform::draws_outlines`): blades overdraw the ground in the colour pass,
+  one shade each. Not measured; the near band's size is the knob (`look::cover::NEAR_FADE`).
+
+## Measured (filled in once built)
+
+*(see the bottom of this file)*
