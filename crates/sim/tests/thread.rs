@@ -549,6 +549,28 @@ fn hurt_and_with_nobody_near_it_goes_home_unhurt_it_does_not() {
     }
 }
 
+/// **A dead hunter leaves no thread**: killed on its way home, with marks on
+/// the ground, the ring is cleared on the next frame.
+#[test]
+fn a_hunter_that_dies_on_its_way_home_takes_its_thread_with_it() {
+    let mut w = awake_at(20, 8);
+    let mut frames = 0;
+    while marks_of(&w).len() < 4 && frames < 4000 {
+        w.advance(idle());
+        frames += 1;
+    }
+    assert!(marks_of(&w).len() >= 4, "it never laid a thread");
+    assert!(brackenmaw::going_home(&hunter(&w)));
+    w.monsters[0].as_mut().unwrap().health = 0;
+    w.advance(idle());
+    assert!(!hunter(&w).alive(), "it is dead");
+    assert!(
+        marks_of(&w).is_empty() && w.trail.is_blank(),
+        "{} marks outlived the hunter",
+        marks_of(&w).len()
+    );
+}
+
 /// **The thread moves with the world**: a change of frame shifts every mark
 /// by the same, and nothing else changes in it.
 #[test]

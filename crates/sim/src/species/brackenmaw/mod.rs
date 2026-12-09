@@ -341,7 +341,13 @@ pub fn frame(w: &mut World) {
         ..
     } = &mut *w;
     for m in monsters.iter_mut().flatten() {
-        if m.species != SpeciesId::BRACKENMAW || !m.alive() {
+        if m.species != SpeciesId::BRACKENMAW {
+            continue;
+        }
+        if !m.alive() {
+            // **Dead, it leaves no thread**: nothing is going home any more,
+            // and a mark with no hunter is a trail to nowhere.
+            trail.clear();
             continue;
         }
         // The withered foreleg is a foot that never had any health.
