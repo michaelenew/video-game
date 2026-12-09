@@ -66,6 +66,11 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
 - **In the gate (92411203): the take's signs, the way down's rock, the motion follow-ups.** "The rock is right."
+- **Queued after the ground cover (the coordinator, 2026-12-09; the line head 64119918 carries the creature lead's fin and trail):**
+  - the Brackenmaw's fin (`brackenmaw::fin`, `fin_tip`, `wake`): it draws pale and should read dark against the water, with a wake behind it (creatures/notes/take/thread-fin-f101.png);
+  - blood and drag marks from `underfall::trail::marks` (World::trail), drawn;
+  - the far shape of the hunter stalking low.
+- The Underfall lead's `trodden` fix is at 30fe0ca on claude/world-underfall, not yet on the line.
 - **Queued, after the ground cover offer (one worker at a time):**
   - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
   - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
