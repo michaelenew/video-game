@@ -168,3 +168,28 @@ The meadow past 32 m is the ground's tint alone.
 **The bank's grass and `trodden`** (probe, `growth::*` at (x, z) metres): (-6, 88) trodden 1000, rock 1, damp 548, lee 373;
 (14, 92) trodden 1000, rock 621; (30, 90) trodden 1000, rock 0; (-40, 90) trodden 979; (56, 90) trodden 0, rock 28. The
 bare ground in front of the fighter is `trodden` (1000 at three of four points), not rock or slope.
+
+## The hand-over is per plant (2026-12-09, late)
+
+Review found the discrete far forms double-drew whole chunks (a chunk straddling 90 m was built in both forms at the same
+spot: doubles_before.png, from `--no-growth-fade`, shows two crowns superimposed). Now **each vertex carries its plant's
+centre** (uv) and the vertex stage (`cover.wgsl`, `Sway::TreeNear/TreeFar/LowNear/LowFar`, 4 materials, 8 pipelines, warmed by
+the same key) sinks a plant's near form out of sight and raises its far form from 90 to 110 m (trees) and 28 to 36 m (the
+low growth), by the plant's own distance, so it is in one form or the other (doubles_after.png). `--no-growth-fade` (a
+dev flag) puts both forms whole, for the before. Stones and sticks have a far form too (`FineFar`, to 75 m; logs to 130 m).
+Tree chunks are 32 m, low 24 m. Resident cover stats are decremented on despawn; the growth log line counts resident vertices.
+
+Release, lavapipe, `--profile`, median after the first five readings, alternating, three runs each (the machine drifted
+slower over the evening: bare reads 318 to 351; the order bare, growth, growth + cover is fixed, so "growth" is always
+second after a cold-ish bare):
+
+| Scene | Bare | Growth (`--no-cover`) | Growth + cover |
+| --- | --- | --- | --- |
+| First frame | 338.3 | 376.4 (+11 %) | 358.5 (+6 %) |
+| Dry bank, fight | 351.0 | 362.7 (+3 %) | 368.9 (+5 %) |
+| Lowest terrace | 344.6 | 381.0 (+11 %) | 364.4 (+6 %) |
+
+Everything shipped (growth + cover) is +5 to +6 % of bare at all three places; growth alone reads 3 to 11 %, inside the
+run-to-run spread (+-8 %), and cover on top of it reads lower than growth alone twice, which is that spread. The earlier
+discrete far forms (no per-plant fade) read +5 to +8 %; the per-plant fade costs about the same in the shipped config and
+removes the doubling. Tried and slower: a shrink by plant height (a second uv, +9 to +16 %).
