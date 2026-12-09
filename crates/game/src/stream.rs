@@ -187,6 +187,8 @@ pub struct Stream {
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
     /// and flowers, a mesh a tile a band, streamed with the land.
     cover: crate::cover::Cover,
+    /// What grows on the Underfall's ground (`crate::growth`).
+    growth: crate::growth::Layers,
 }
 
 /// One level of a giant: its wood and its leaves, and the bounds of each,
@@ -422,6 +424,7 @@ pub fn stream(
         st.cover.clear();
         st.groves.clear();
         st.grown.clear();
+        st.growth = Default::default();
         st.origin = None;
         st.at = None;
         st.opened = false;
@@ -752,6 +755,21 @@ pub fn stream(
             &started,
             pace.tiles,
             pace.ms,
+        );
+    }
+
+    // What grows on the Underfall's ground, a chunk at a time.
+    if w.arena == sim::arena::ArenaId::UNDERFALL {
+        behind |= crate::growth::update(
+            &mut commands,
+            &mut meshes,
+            &mut st.growth,
+            root,
+            &white,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
         );
     }
 
