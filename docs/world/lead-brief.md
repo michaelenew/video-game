@@ -64,3 +64,19 @@ first; distance is added only where a tester says two things crowd each
 other. Working targets (the coordinator's, to be adjusted with evidence):
 something to notice or do about every ten seconds of travel; the first
 animals watchable within twenty to thirty seconds of the start.
+
+## Standing rule, 2026-12-09: the ground is intricate
+
+The owner, on the Underfall's pictures: "Visually there needs to be more
+intrigue. The shape of the terrain is good, but it needs grass and bushes
+and trees and boulders. Real life is intricate."
+
+A place is not offered as looking done while its ground is bare colour.
+Every natural surface carries what grows and lies on it: grass and low
+plants, bushes, reeds at the water, trees, boulders and scree, fallen wood
+-- clustered and varied the way they are in life (thick in the damp and
+the lee, thin on rock and trodden ground, nothing in rows, no two
+neighbours alike). What a body can hide behind or stand on is placed for
+play and collides; the rest is drawing and costs no simulation. It is held
+to "performant before complete" like everything else: instanced, culled by
+distance, measured against the bare ground by alternating runs.

@@ -1056,6 +1056,26 @@ pub const SECTIONS: &[Section] = &[
                 "Run to exactly frame n and stop. Makes two captures comparable.",
             ),
             e(
+                "SHOT_IDLE=<path>",
+                "Save a picture on the first frame on which the scene round the camera has finished being built, then stop: the picture a player sees once the opening has lifted, whatever the machine's speed. SHOT_FRAME counts simulation frames and says nothing about how much of the scene is drawn yet.",
+            ),
+            e(
+                "SHOT_IDLE_EXTRA=<n>",
+                "With SHOT_IDLE, wait n more drawn frames after the scene is built (8 if not given), for the last pipelines to compile.",
+            ),
+            e(
+                "SHOT_OPEN=<path>",
+                "Save a picture of the first frame a player is shown after the opening's cover lifts, then stop.",
+            ),
+            e(
+                "SHOT_RENDER=<a>,<b>,...",
+                "Save a picture at each of those drawn frames, counted from launch, to see the scene being built. Names come from SHOT_OUT.",
+            ),
+            e(
+                "SHOT_OUT=<prefix>",
+                "With SHOT_RENDER, where the pictures go: <prefix>_0001.png and so on (target/shot if not given).",
+            ),
+            e(
                 "SHOT_ALPHA=<a>",
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
             ),
