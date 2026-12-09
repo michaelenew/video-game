@@ -69,6 +69,17 @@ pub enum Kind {
     Reed,
     /// A low flower: a few leaves and a head.
     Flower,
+    /// A clover-like rosette: leaves lying round a point, close to the
+    /// ground, in mats where the ground is soft and damp enough.
+    Clover,
+    /// A dry stalk with a seed head, over the grass.
+    SeedHead,
+    /// Fallen leaves, flat on the ground, under a tree's crown.
+    Litter,
+    /// A cushion of moss, at the foot of a stone or a trunk, in the lee.
+    Moss,
+    /// A pebble, at the waterline.
+    Pebble,
 }
 
 /// One tuft, in map metres.
@@ -94,8 +105,12 @@ pub struct Tuft {
 /// Which band a tile is being placed for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Band {
-    /// Real blades, to about 27 m.
+    /// Real blades, to about 32 m.
     Near,
+    /// **Dense**, for a tile within about 14 m of the camera: mats of
+    /// single-triangle blades in bigger clumps close over the ground, with
+    /// the low plants, litter, moss and pebbles among them.
+    Dense,
     /// A few cards a tuft, to about 120 m.
     Mid,
 }
@@ -138,6 +153,9 @@ pub struct Footprint {
     pub a: f32,
     pub b: f32,
     pub yaw: f32,
+    /// How far a tree's crown spreads from its trunk (0 for the rest): the
+    /// leaf litter and the moss lie within it.
+    pub crown: f32,
 }
 
 /// The placements the grass reads: the growth table's, as footprints.
@@ -155,12 +173,18 @@ pub fn footprints() -> Vec<Footprint> {
                 G::Log => (m(p.r), m(p.h) * 0.5),
                 _ => return None,
             };
+            let crown = if p.kind == G::Tree {
+                m(p.h) * if p.variant == 1 { 0.2 } else { 0.27 }
+            } else {
+                0.0
+            };
             Some(Footprint {
                 x: m(p.x),
                 z: m(p.z),
                 a,
                 b,
                 yaw,
+                crown,
             })
         })
         .collect()
@@ -276,12 +300,16 @@ pub fn soil(_field: &Field, _g: &dyn Ground, x: f32, z: f32) -> Soil {
 
 /// How the placements affect a point: `(under, feet)`, each 0 to 1 -- 1
 /// under one, and 1 on the ring just outside it.
-fn footing(field: &Field, x: f32, z: f32) -> (f32, f32) {
-    let (mut under, mut feet) = (0.0f32, 0.0f32);
+fn footing(field: &Field, x: f32, z: f32) -> (f32, f32, f32) {
+    let (mut under, mut feet, mut crown) = (0.0f32, 0.0f32, 0.0f32);
     let (wx, wz) = warp(x, z, 0.9);
     for p in field.near(x, z) {
         let (dx, dz) = (wx - p.x, wz - p.z);
         let big = p.a.max(p.b);
+        if p.crown > 0.0 {
+            let r = dx.hypot(dz) / p.crown;
+            crown = crown.max(1.0 - smooth((r - 0.55) / 0.5));
+        }
         if dx.abs() > big + 4.0 || dz.abs() > big + 4.0 {
             continue;
         }
@@ -294,46 +322,72 @@ fn footing(field: &Field, x: f32, z: f32) -> (f32, f32) {
         let ring = (1.0 - ((r - 1.15).abs() * big / reach)).clamp(0.0, 1.0);
         feet = feet.max(ring * (0.35 + 0.65 * noise(x, z, 1.7, 65)));
     }
-    (under, feet)
+    (under, feet, crown)
 }
 
 // -- placement ----------------------------------------------------------
 
-/// What the density of each kind is, per square metre of its best ground, and
-/// the cell it is thrown in. Near is a tuft of blades a few hand-spans
-/// across; mid is a bigger tuft of three cards (not drawn: `game::cover`).
+/// What the density of each kind is, and the cell it is thrown in. Near is
+/// a tuft of blades a few hand-spans across; dense is mats of them, close
+/// over the ground; mid is bigger cards (not drawn: `game::cover`).
 struct Rates {
     cell: f32,
     grass: f32,
+    /// The least a drift's gap lets through, 0 to 1: dense leaves hardly
+    /// any bare ground between the clumps where nothing wore it.
+    floor: f32,
     flower: f32,
+    clover: f32,
+    seed: f32,
 }
 
 const NEAR: Rates = Rates {
     cell: 0.46,
     grass: 1.1,
+    floor: 0.12,
     flower: 0.16,
+    clover: 0.0,
+    seed: 0.0,
+};
+const DENSE: Rates = Rates {
+    cell: 0.3,
+    grass: 1.6,
+    floor: 0.55,
+    flower: 0.3,
+    clover: 0.7,
+    seed: 0.07,
 };
 const MID: Rates = Rates {
     cell: 1.5,
     grass: 1.1,
+    floor: 0.12,
     flower: 0.0,
+    clover: 0.0,
+    seed: 0.0,
 };
 
 /// **Where every tuft of a tile stands**, for a band. `tile` is in tiles on
 /// the map. Pure: the same tile gives the same tufts, and two tiles that
 /// meet agree because every candidate is keyed to its global cell.
 ///
-/// **Grass and flowers only**: the reeds and the sedge at the water are the
-/// growth table's (`game::growth`), so the two never stand on each other.
+/// **What grows where**, from the growth table's own fields: pebbles at the
+/// waterline (damp over 0.85 on dry land); leaf litter and moss under a
+/// tree's crown (`crown`); moss at the foot of a stone and where it is
+/// damp and sheltered; clover in its own patches; grass in drifts, thin
+/// where worn, gone off rock, under crowns less; seed heads and flowers
+/// among it. The reeds and the sedge at the water are the table's
+/// (`game::growth`), so the two never stand on each other.
 pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) -> Vec<Tuft> {
     let r = match band {
         Band::Near => &NEAR,
+        Band::Dense => &DENSE,
         Band::Mid => &MID,
     };
+    let dense = band == Band::Dense;
     let n = (TILE / r.cell).ceil() as i32;
     let cell = TILE / n as f32;
     let (x0, z0) = (tile.0 as f32 * TILE, tile.1 as f32 * TILE);
-    let mut out = Vec::with_capacity((n * n) as usize / 2);
+    let mut out = Vec::with_capacity((n * n) as usize);
     for j in 0..n {
         for i in 0..n {
             let (gi, gj) = (tile.0 * n + i, tile.1 * n + j);
@@ -356,29 +410,69 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
                 continue;
             }
             let s = soil(field, g, x, z);
-            let (under, feet) = footing(field, x, z);
+            let (under, feet, crown) = footing(field, x, z);
             let pick = hash(gi, gj, 3);
             let mut kind = None;
-            // Drifts at 14 m, themselves in drifts: a meadow of clumps with
-            // bare gaps, never a carpet.
+            // Drifts at 14 m, themselves in drifts: a meadow of clumps; in
+            // the dense band the gaps between them close up.
             let clump = drift(x, z, 14.0, 7);
             let tallness = drift(x, z, 20.0, 17);
             let patch = drift(x, z, 6.5, 27);
+            let clover_patch = smooth((drift(x, z, 5.0, 29) - 0.52) / 0.12);
+            let worn = 1.0 - 0.88 * s.trodden;
+            let soft = (1.0 - s.rock) * worn;
+            if dense {
+                // The waterline's gravel: pebbles on the dry edge.
+                let shore = smooth((s.damp - 0.8) / 0.15) * (1.0 - s.rock * 0.5);
+                if hash(gi, gj, 20) < 0.7 * shore {
+                    kind = Some(Kind::Pebble);
+                }
+                // Under a crown: the litter, and moss on the damp side.
+                if kind.is_none() && crown > 0.0 {
+                    let mossy = smooth((s.lee * 0.6 + s.damp * 0.6 - 0.35) / 0.3);
+                    let roll = hash(gi, gj, 21);
+                    if roll < 0.55 * crown * (1.0 - mossy * 0.6) {
+                        kind = Some(Kind::Litter);
+                    } else if roll > 1.0 - 0.3 * crown * mossy {
+                        kind = Some(Kind::Moss);
+                    }
+                }
+                // The foot of a stone or a trunk, sheltered: moss.
+                if kind.is_none() && feet > 0.3 {
+                    let mossy = smooth((s.lee * 0.8 + s.damp * 0.5 - 0.3) / 0.3);
+                    if hash(gi, gj, 22) < 0.5 * feet * mossy {
+                        kind = Some(Kind::Moss);
+                    }
+                }
+            }
             // Grass: everywhere soft, worn thin where trodden, gone off
-            // rock, thick at the feet of a stone and in the lee.
-            // The growth table holds the whole dry bank trodden (the herd's loop,
-            // its shore, the places to stand: 1000), where it asks for sparse low
-            // cover and not none: a tenth of the density, and short.
-            let soft = (1.0 - s.rock) * (1.0 - 0.88 * s.trodden);
-            let thick = (0.55 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
-            let gaps = smooth((clump - 0.3) / 0.35);
-            let d = r.grass * soft * thick * (0.12 + 0.88 * gaps) * (1.0 - under);
-            if pick < d {
-                kind = Some(Kind::Grass);
+            // rock, thick at the feet of a stone and in the lee, thinner
+            // under a crown.
+            if kind.is_none() {
+                let thick = (0.9 * (0.6 + 0.4 * s.lee) + 0.35 * s.damp + 0.35 * feet).min(1.4);
+                let gaps = smooth((clump - 0.3) / 0.35);
+                let shade = 1.0 - 0.6 * crown;
+                let d = r.grass
+                    * soft
+                    * thick
+                    * (r.floor + (1.0 - r.floor) * gaps)
+                    * (1.0 - under)
+                    * shade;
+                if r.clover > 0.0
+                    && soft > 0.2
+                    && clover_patch > 0.0
+                    && hash(gi, gj, 23) < r.clover * clover_patch * soft
+                {
+                    kind = Some(Kind::Clover);
+                } else if pick < d {
+                    kind = Some(Kind::Grass);
+                } else if r.seed > 0.0 && soft > 0.3 && s.damp < 0.5 && hash(gi, gj, 24) < r.seed {
+                    kind = Some(Kind::SeedHead);
+                }
             }
             // Flowers: in patches a few metres across, in the grass.
             if r.flower > 0.0 && kind.is_none() {
-                let bloom = smooth((patch - 0.58) / 0.14) * (1.0 - s.trodden) * (1.0 - s.rock);
+                let bloom = smooth((patch - 0.58) / 0.14) * worn * (1.0 - s.rock);
                 if hash(gi, gj, 6) < r.flower * bloom * (1.0 - under) {
                     kind = Some(Kind::Flower);
                 }
@@ -409,6 +503,11 @@ pub fn height(t: &Tuft) -> f32 {
         Kind::Sedge => 0.55 + 0.6 * t.size,
         Kind::Reed => 1.1 + 0.9 * t.size,
         Kind::Flower => 0.14 + 0.12 * t.size,
+        Kind::Clover => 0.03 + 0.03 * t.size,
+        Kind::SeedHead => 0.28 + 0.2 * t.size,
+        Kind::Litter => 0.01,
+        Kind::Moss => 0.05 + 0.05 * t.size,
+        Kind::Pebble => 0.03 + 0.04 * t.size,
     }
 }
 
@@ -420,12 +519,12 @@ pub fn height(t: &Tuft) -> f32 {
 /// sRGB; never above 1 (judged lit: `palette::lit` is what the screen shows).
 pub fn blade(p: &Palette, kind: Kind, damp: f32, tone: f32) -> ([f32; 3], [f32; 3]) {
     let grass = p.of(sim::arena::Material::Grass);
-    let straw = tint::mix(p.of(sim::arena::Material::Sand), grass, 0.35);
+    let straw = tint::mix(p.of(sim::arena::Material::Sand), grass, 0.62);
     let deep = p.foliage(true);
     let (root, tip) = match kind {
         Kind::Grass => {
             // Dry (low damp) toward straw, damp toward the deep green.
-            let body = tint::mix(straw, grass, (damp * 1.2 + 0.25).clamp(0.0, 1.0));
+            let body = tint::mix(straw, grass, (damp * 1.2 + 0.4).clamp(0.0, 1.0));
             let body = tint::mix(body, deep, 0.25 * tone);
             (scale(body, 0.64), scale(tint::mix(body, straw, 0.3), 1.55))
         }
@@ -446,6 +545,12 @@ pub fn blade(p: &Palette, kind: Kind, damp: f32, tone: f32) -> ([f32; 3], [f32; 
             )
         }
         Kind::Flower => (scale(grass, 0.55), scale(grass, 1.0)),
+        // The ground-hugging kinds have a colour of their own
+        // (`clover_leaf`, `litter_leaf`, `moss_cushion`, `pebble_stone`,
+        // `seed_straw`); this is only the colour a caller falls back on.
+        Kind::Clover | Kind::SeedHead | Kind::Litter | Kind::Moss | Kind::Pebble => {
+            (scale(grass, 0.6), scale(grass, 1.0))
+        }
     };
     (clamp1(root), clamp1(tip))
 }
@@ -482,22 +587,87 @@ pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] 
     // what is left is the field's variation and nothing else.
     let base = tint::mix(rgb, turf, 0.6 * (1.0 - s.rock));
     let lush = (0.3 + 0.5 * s.lee + 0.5 * s.damp).clamp(0.0, 1.0) * (1.0 - s.rock);
-    let drift_v = drift(x, z, 14.0, 7);
-    // Damp ground darker and greener; dry ground a shade warmer.
-    let deep = [base[0] * 0.8, base[1] * 0.9, base[2] * 0.84];
-    let warm = [base[0] * 1.05, base[1] * 1.0, base[2] * 0.93];
-    let mut c = tint::mix(base, deep, 0.6 * lush);
-    c = tint::mix(c, warm, 0.4 * (1.0 - lush) * (1.0 - s.rock));
-    // Drifts: the value wanders a few percent over metres, the way the
-    // grass does where it is thick and thin.
-    let k = 0.94 + 0.12 * drift_v;
-    c = [c[0] * k, c[1] * k, c[2] * k];
+    // Three scales of noise: drifts of 25 m, patches of 5 m, a hue that
+    // wanders over 40 m. The ground is never one colour, and no patch is
+    // more than a few steps from its neighbours.
+    let broad = drift(x, z, 26.0, 7);
+    let fine = noise(x, z, 4.5, 31);
+    let hue = noise(x, z, 40.0, 33) - 0.5;
+    let damp = smooth((s.damp - 0.25) / 0.6);
+    // Damp: darker and greener. Lee: cooler. Dry: a shade warmer.
+    let deep = [base[0] * 0.7, base[1] * 0.86, base[2] * 0.78];
+    let cool = [base[0] * 0.88, base[1] * 0.97, base[2] * 1.1];
+    let warm = [base[0] * 1.06, base[1] * 1.0, base[2] * 0.9];
+    let mut c = tint::mix(base, deep, 0.75 * damp);
+    c = tint::mix(c, cool, 0.5 * s.lee * (1.0 - damp));
+    c = tint::mix(c, warm, 0.5 * (1.0 - lush) * (0.3 + broad));
+    // Value: a few tens of percent between a thick patch and a thin one.
+    let k = 0.74 + 0.44 * broad + 0.14 * (fine - 0.5);
+    c = [
+        c[0] * k * (1.0 + 0.12 * hue),
+        c[1] * k,
+        c[2] * k * (1.0 - 0.12 * hue),
+    ];
+    // Rock: grey and thin.
+    let l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+    c = tint::mix(c, [l * 0.95, l * 0.98, l * 1.04], 0.65 * s.rock);
+    // Worn ground: earth, warm.
     c = tint::mix(
         c,
-        tint::mix(p.trodden(), base, 0.5),
-        0.35 * s.trodden * (1.0 - s.rock),
+        tint::mix(p.trodden(), base, 0.35),
+        0.6 * s.trodden * (1.0 - s.rock),
     );
     clamp1(c)
+}
+
+// -- the ground-hugging kinds' colours -------------------------------------
+
+/// **A clover leaf**: a lighter, fresher green than the grass over it. Never
+/// above 1.
+pub fn clover_leaf(p: &Palette, k: f32) -> [f32; 3] {
+    let g = blade(p, Kind::Grass, 0.6, 0.5).1;
+    clamp1(tint::mix(
+        g,
+        [0.5, 0.75, 0.3],
+        0.25 + 0.2 * k.clamp(0.0, 1.0),
+    ))
+}
+
+/// **A fallen leaf**: ochre, rust and olive, a different one each (`k` 0 to 1).
+pub fn litter_leaf(p: &Palette, k: f32) -> [f32; 3] {
+    let k = k.clamp(0.0, 1.0);
+    let earth = p.trodden();
+    let c = if k < 0.4 {
+        tint::mix(earth, [0.78, 0.5, 0.2], 0.6)
+    } else if k < 0.75 {
+        tint::mix(earth, [0.6, 0.4, 0.2], 0.5)
+    } else {
+        tint::mix(p.moss(), [0.6, 0.55, 0.25], 0.5)
+    };
+    clamp1(scale(c, 0.7 + 0.35 * (k * 7.0).fract()))
+}
+
+/// **A cushion of moss**, deeper in the damp (`damp` 0 to 1), `k` 0 to 1 its own.
+pub fn moss_cushion(p: &Palette, damp: f32, k: f32) -> [f32; 3] {
+    let m = p.moss();
+    let c = tint::mix(m, p.foliage(true), 0.3 * damp.clamp(0.0, 1.0));
+    clamp1(scale(
+        tint::mix(c, [0.55, 0.65, 0.25], 0.2 * k.clamp(0.0, 1.0)),
+        0.8 + 0.3 * k,
+    ))
+}
+
+/// **A pebble**, grey to brown, wet and dark at the water.
+pub fn pebble_stone(p: &Palette, k: f32) -> [f32; 3] {
+    let rock = p.cliff_face(sim::arena::Material::Rock, false);
+    let c = tint::mix(rock, p.trodden(), 0.45 * k.clamp(0.0, 1.0));
+    clamp1(scale(c, 0.55 + 0.4 * (k * 5.0).fract()))
+}
+
+/// **Dry grass at a seed head's stalk**: straw.
+pub fn seed_straw(p: &Palette, k: f32) -> [f32; 3] {
+    let straw = tint::mix(p.of(sim::arena::Material::Sand), p.moss(), 0.45);
+    clamp1(scale(straw, 0.8 + 0.3 * k.clamp(0.0, 1.0)))
 }
 
 // -- the far forms' colours -----------------------------------------------

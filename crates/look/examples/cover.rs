@@ -4,7 +4,7 @@
 //! One dot a tuft (grass green, sedge dark, reed straw, flower by its own
 //! colour) over the field's own tint -- brown where it is worn, blue where
 //! it is water -- so that rows, edges, discs and a uniform carpet show here
-//! in a second without starting the game. `band` is `near` (default) or `mid`.
+//! in a second without starting the game. `band` is `near` (default), `dense` or `mid`.
 
 use look::cover::{self, Band, Field, Ground, Kind};
 use sim::Fx;
@@ -32,10 +32,10 @@ fn main() {
     let out = args.first().cloned().unwrap_or("cover.ppm".into());
     let num = |i: usize, d: f32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     let (x0, z0, x1, z1) = (num(1, -64.0), num(2, 48.0), num(3, 64.0), num(4, 144.0));
-    let band = if args.get(5).is_some_and(|b| b == "mid") {
-        Band::Mid
-    } else {
-        Band::Near
+    let band = match args.get(5).map(String::as_str) {
+        Some("mid") => Band::Mid,
+        Some("dense") => Band::Dense,
+        _ => Band::Near,
     };
     let g = Underfall(sim::underfall::layout::land());
     let mut field = Field::new();
@@ -79,7 +79,7 @@ fn main() {
         (x1 / cover::TILE).ceil() as i32,
         (z1 / cover::TILE).ceil() as i32,
     );
-    let mut count = [0usize; 4];
+    let mut count = [0usize; 9];
     for tz in tz0..tz1 {
         for tx in tx0..tx1 {
             for t in cover::place(&mut field, &g, (tx, tz), band) {
@@ -87,6 +87,11 @@ fn main() {
                     Kind::Grass => ([70, 200, 70], 1.0),
                     Kind::Sedge => ([10, 90, 40], 2.0),
                     Kind::Reed => ([240, 220, 120], 2.0),
+                    Kind::Clover => ([150, 230, 90], 1.0),
+                    Kind::SeedHead => ([230, 210, 150], 1.0),
+                    Kind::Litter => ([200, 130, 50], 1.0),
+                    Kind::Moss => ([40, 140, 90], 2.0),
+                    Kind::Pebble => ([150, 150, 160], 1.0),
                     Kind::Flower => {
                         let b = cover::bloom(&palette, t.seed, t.tone);
                         (
@@ -116,11 +121,16 @@ fn main() {
     ppm.extend(img);
     std::fs::write(&out, ppm).expect("write");
     println!(
-        "{out}: grass {} sedge {} reed {} flower {}; chunks {}",
+        "{out}: grass {} sedge {} reed {} flower {} clover {} seed {} litter {} moss {} pebble {}; chunks {}",
         count[0],
         count[1],
         count[2],
         count[3],
+        count[4],
+        count[5],
+        count[6],
+        count[7],
+        count[8],
         field.chunks()
     );
 }
