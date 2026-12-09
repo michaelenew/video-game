@@ -247,7 +247,12 @@ const TWO: [i32; 3] = [86, 100, 56];
 /// out of true by a few centimetres, a different few each, so no two stand
 /// like a stack of coins.
 fn boulder(land: &Land, x: i32, z: i32, r: i32, h: i32, sink: i32) -> Vec<Solid> {
-    let ground = land.height(cm(x), cm(z));
+    boulder_on(land.height(cm(x), cm(z)), x, z, r, h, sink)
+}
+
+/// [`boulder`] on a surface of the caller's choosing (`growth`'s, which may be
+/// a terrace's top rather than the land).
+pub(super) fn boulder_on(ground: Fx, x: i32, z: i32, r: i32, h: i32, sink: i32) -> Vec<Solid> {
     let total = h + sink;
     let table: &[i32] = if total >= 120 { &THREE } else { &TWO };
     let layers = table.len() as i32 - 1;

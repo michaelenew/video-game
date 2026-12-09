@@ -328,6 +328,9 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Rock));
     out.extend(shore(land));
     out.extend(carcass(land));
+    // What grows and lies on the ground: the trunks, boulders and big logs
+    // a body collides with ([`super::growth`]).
+    out.extend(super::growth::solids());
     // Boulders on the basin's rim: fallen matter, and the map's extent.
     for (x, z) in [(-1100, -320), (1100, -320), (-1100, 1500), (1100, 1500)] {
         let h = ground(land, x, z);
