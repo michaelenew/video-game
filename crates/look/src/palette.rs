@@ -932,10 +932,12 @@ impl Palette {
         c.map(|v| v.clamp(0.0, 1.0))
     }
 
-    /// A down feather: white, warmed a little so it is not the water's.
+    /// A down feather: a dull off-white, grey and warm, not the water's foam
+    /// and nowhere near white (lit it was the brightest thing on the bank,
+    /// 2026-12-09). Never above 1.
     pub fn down(&self) -> [f32; 3] {
-        let c = tint::mix(self.foam(), [1.0, 0.98, 0.90], 0.7);
-        c.map(|v| v.clamp(0.0, 1.0))
+        let c = tint::mix(self.foam(), [0.78, 0.76, 0.70], 0.8);
+        c.map(|v| (v * 0.6).clamp(0.0, 1.0))
     }
 
     /// Bone, long bleached: sand taken most of the way to white.
@@ -1361,7 +1363,8 @@ mod tests {
             }
             let l = |c: [f32; 3]| Lch::of(c).l;
             assert!(l(p.bank_hollow()) < l(p.bank_trodden()), "{}", arena.name);
-            assert!(l(p.down()) > l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.down()) > l(p.bank_hollow()), "{}", arena.name);
+            assert!(l(p.down()) < 0.9, "{} down is near white", arena.name);
             assert!(l(p.bone()) > l(p.bone_stain()), "{}", arena.name);
         }
     }

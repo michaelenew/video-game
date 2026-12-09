@@ -193,3 +193,28 @@ Everything shipped (growth + cover) is +5 to +6 % of bare at all three places; g
 run-to-run spread (+-8 %), and cover on top of it reads lower than growth alone twice, which is that spread. The earlier
 discrete far forms (no per-plant fade) read +5 to +8 %; the per-plant fade costs about the same in the shipped config and
 removes the doubling. Tried and slower: a shrink by plant height (a second uv, +9 to +16 %).
+
+## Dense near band (2026-12-09, night)
+
+On the line head (e2a609eb, with the `trodden` fix) the bank was thin tufts on flat green (bank_line.png, terrace_line.png,
+feet_line.png). Now a tile within 14 m of the camera (kept to 20 m) is built **dense** (`Band::Dense`): grass cells 0.3 m
+not 0.46, drift gaps floored at 0.55, clumps of 8-14 *single-triangle* blades (not 3-triangle ones: a third of the triangles
+for a clump that reads as a mat); clover rosettes in patches, seed heads, more flowers; leaf litter and moss under a tree's
+crown (`Footprint::crown`, from the table's trees), moss at a stone's foot where it is sheltered and damp, pebbles on the dry
+edge of the water (damp over 0.85). All from the table's damp, lee, trodden and rock. Not done: moss and lichen on terraces.
+The ground's own colour (`look::cover::ground`, at every distance, per vertex of `land::area_mesh`) has three scales of
+noise (26 m, 4.5 m, a 40 m hue wander), damp darker and greener, lee cooler, rock grey, trodden worn warm. Near it reads;
+past 30 m the meadow is still mostly one mint green under the haze (meadow_after.png).
+
+Release, lavapipe, `--profile`, median after the first five readings, alternating bare (line binary, `--no-growth
+--no-cover`), line (as shipped), dense; three runs each (spread about +-8 %):
+
+| Scene | Bare | Line head | Dense |
+| --- | --- | --- | --- |
+| First frame | 352.7 | 368.6 (+4.5 %) | 399.6 (+13 % of bare, +8 % of line) |
+| Dry bank, fight | 371.4 | 396.8 (+6.8 %) | 395.4 (+6.5 %, level with line) |
+| Lowest terrace | 355.8 | 384.9 (+8.2 %) | 410.4 (+15 % of bare, +7 % of line) |
+
+**Dense costs 0 to +8 % on top of the line head** (total 7 to 15 % over bare ground). Resident near triangles at the first
+view: 124,000 (line), 176,000 (dense), 15,300 tufts, 25 MB of vertices. Everything inside 14 m is built dense whether or not
+it is on screen; it was not pre-thinned.

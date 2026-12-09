@@ -82,6 +82,26 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Queued, after the ground cover offer (one worker at a time):**
   - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
   - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Merged on the line (e2a609eb): ground cover and the growth's far forms.**
+  - The coordinator's read: the far forms are good; the grass is thin tufts on flat green, not yet "intricate".
+  - Grass past 32 m: (a), near-only for now. Any (b) or (c) work needs a mock picture first.
+- **Offered (2026-12-09): dense near cover and the mottled ground** (look/ground-cover bb6ebcb3, merged).
+  - Within 14 m: grass mats of 8-14 blades on 0.3 m cells; clover, seed heads and flowers; leaf litter and moss under crowns; pebbles at the water; moss at stones' feet.
+  - Ground colour at every distance from damp, lee, rock, trodden and three noise scales.
+  - The take's feathers are toned down and shrunk (they were 78 cm and near white). Scree is darker.
+  - Cost: +0-8% over the line head, +7-15% over bare.
+  - Left: past 30 m the meadow is flat mint under the haze; no moss on the terraces.
+- **Now (one worker; two offers, after 1 and after 2):**
+  1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
+  2. Trees, bushes and boulders as real forms.
+- **Then the queue:**
+  - the bar top right;
+  - the Underfall's ambient on the fighter;
+  - the dark fin and wake;
+  - the trail marks;
+  - the stalking far shape;
+  - the far ground white at (60,800) and (135,745);
+  - the cost of a tree reach to 890 m with far forms.
 - **Offered (2026-12-09): ground cover and the growth's draw cost** (look/ground-cover 41033d19, merged).
   - Growth plus cover costs +5-6% of bare ground at open, bank and terrace.
   - The growth's far forms fade per plant (no doubles).
