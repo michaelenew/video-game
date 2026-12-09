@@ -26,7 +26,7 @@
 //! the Lip's: nothing here decides one. One mesh a rock, built once.
 
 use bevy::prelude::*;
-use look::Palette;
+use look::{Bounce, Palette};
 use sim::underfall::ledge::{self, ROCKS, Rock};
 
 use super::bluff::{Sheet, fbm, mix, noise, scale, smooth};
@@ -99,13 +99,17 @@ fn inset(seed: u32, x: f32, z: f32, d: f32) -> f32 {
     (0.4 * fbm(seed ^ 0x41, (x + z) / 6.0, d / 5.0) + 0.2 * soft) * smooth(0.4, 2.5, d)
 }
 
-/// Multiply the vertex colours laid since `from` by `gain`: the light the
-/// shade lacks ([`Palette::bounce`]).
-pub(super) fn lift(sheet: &mut Sheet, from: usize, gain: [f32; 3]) {
+/// Lend the vertices laid since `from` the light the shade lacks
+/// ([`Palette::bounce`]): their colour tinted (it stays an albedo, at or
+/// under one) and the gain put in the vertex alpha, where `paint.wgsl` reads
+/// it as a lift of the ambient term alone. Every other mesh has an alpha of
+/// one, which is no lift.
+pub(super) fn lift(sheet: &mut Sheet, from: usize, b: Bounce) {
     for c in &mut sheet.c[from..] {
-        c[0] *= gain[0];
-        c[1] *= gain[1];
-        c[2] *= gain[2];
+        c[0] *= b.tint[0];
+        c[1] *= b.tint[1];
+        c[2] *= b.tint[2];
+        c[3] = b.gain;
     }
 }
 
@@ -489,8 +493,10 @@ mod tests {
             for (c, nrm) in colours.iter().zip(normals) {
                 // A face: upright.
                 if nrm[1].abs() < 0.5 {
+                    assert!(c[..3].iter().all(|v| *v <= 1.0), "an albedo over one");
                     let seen =
                         (c[0] * amb[0] * 0.2126 + c[1] * amb[1] * 0.7152 + c[2] * amb[2] * 0.0722)
+                            * c[3]
                             * 0.067;
                     sum += seen;
                     n += 1;
@@ -505,5 +511,29 @@ mod tests {
                 r.name
             );
         }
+    }
+
+    /// **Only rock in the shade carries a lift**, and the shader reads it as
+    /// a lift of one for anything else: the lift is the vertex alpha, read as
+    /// `max(alpha, 1)` into the ambient term alone, and the alpha it draws is
+    /// held to one. A change to either line moves every other surface.
+    #[test]
+    fn the_lift_is_the_ambients_alone_and_no_other_mesh_has_one() {
+        let shader = include_str!("../paint.wgsl");
+        assert!(shader.contains("shade_lift = max(in.color.a, 1.0);"));
+        assert!(shader.contains("(ambient_diffuse * shade_lift + ambient_specular)"));
+        assert!(shader.contains("min(base.a, 1.0)"));
+        // The rock: tops carry less than faces, none at or under one.
+        let p = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let mesh = rock(2, Vec3::ZERO, &p);
+        let Some(bevy::render::mesh::VertexAttributeValues::Float32x4(c)) =
+            mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("colours");
+        };
+        assert!(
+            c.iter()
+                .all(|v| v[3] > 1.0 && v[..3].iter().all(|a| *a <= 1.0))
+        );
     }
 }

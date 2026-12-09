@@ -34,6 +34,6 @@ pub mod waders;
 pub mod wash;
 
 pub use edge::Edge;
-pub use palette::Palette;
+pub use palette::{Bounce, Palette};
 pub use sky::Sky;
 pub use wash::Wash;
