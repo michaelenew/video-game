@@ -212,7 +212,7 @@ crate::species_knobs! {
     RestWake,     "thread", "Resting at its den, a fighter this near wakes it to fight", Fixed, 0, fx(60,1);
     MarkEvery,    "thread", "Going home it leaves a mark every", Fixed, fx(1,1), fx(16,1);
     MarkSize,     "thread", "...a blood mark this wide (a drag mark twice)", Fixed, fx(1,10), fx(3,1);
-    FallenLies,   "after",  "A hunter that has fallen lies for, then is gone (0: for ever)", Frames, 0, 30000;
+    FallenLies,   "after",  "A fallen hunter lies for, then is gone (0: for ever)", Frames, 0, 30000;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
