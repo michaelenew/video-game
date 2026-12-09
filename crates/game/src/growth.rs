@@ -77,6 +77,8 @@ pub struct Layers {
     made: bool,
     /// The chunks drawn.
     drawn: HashMap<(Layer, i32, i32), Entity>,
+    /// Vertices built so far, by layer (trees, low): for the log.
+    pub verts: [usize; 2],
 }
 
 /// The chunk a map point (metres) is in.
@@ -168,6 +170,7 @@ pub fn update(
             crate::forms::growth::draw(&mut kit, origin, &table[i as usize], &palette);
         }
         let mut mesh = kit.build();
+        l.verts[layer as usize] += mesh.count_vertices();
         let aabb = bevy::render::mesh::MeshAabb::compute_aabb(&mesh).unwrap_or_default();
         mesh = drawn_only(mesh);
         let mut e = commands.spawn((

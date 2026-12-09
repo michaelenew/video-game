@@ -792,6 +792,13 @@ pub fn stream(
             if st.cover.built.0 > 0 {
                 crate::platform::log(&st.cover.report());
             }
+            let v = st.growth.verts;
+            if v != [0; 2] {
+                crate::platform::log(&format!(
+                    "growth: vertices built {} trees, {} low",
+                    v[0], v[1]
+                ));
+            }
             crate::platform::log(&format!(
                 "stream: first view built whole in {ms:.0} ms (frame {})",
                 sim.cur.frame
