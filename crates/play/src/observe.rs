@@ -1289,9 +1289,16 @@ mod after_the_hunt {
     use crate::Session;
     use sim::species::brackenmaw;
 
+    /// The Underfall from the Lip, turned to face away from the hunter, so
+    /// that it is not on the screen.
     fn started() -> Session {
         let mut s = Session::new();
-        s.run("start underfall champion");
+        s.run("start underfall bloodmage");
+        s.run("look 270; step 30");
+        assert!(
+            !s.sees(s.w.monsters[0].unwrap().pos),
+            "it is off the screen"
+        );
         s
     }
 
@@ -1305,13 +1312,20 @@ mod after_the_hunt {
     #[test]
     fn it_falls_and_it_is_told_once_off_the_screen() {
         let mut s = started();
-        // The hunter is ninety metres off, behind the lip: not on the screen.
-        assert!(!s.sees(s.w.monsters[0].unwrap().pos));
-        s.w.monsters[0].as_mut().unwrap().health = 0;
-        let r = s.run("step 30");
-        let told = ends(&r);
-        assert_eq!(told.len(), 1, "told once: {r}");
-        assert!(told[0].contains("kill"), "a kill event: {r}");
+        // Bleeding out: the blow that kills it lands inside a frame, as it does.
+        let m = s.w.monsters[0].as_mut().unwrap();
+        m.health = 1;
+        m.bleeding = 600;
+        m.bled_by = 0;
+        // Struck, it wakes and goes home hurt (told), and bleeds to death on
+        // the way (told, once).
+        let r = s.run("step 300");
+        let fell: Vec<&str> = ends(&r)
+            .into_iter()
+            .filter(|l| l.contains("falls"))
+            .collect();
+        assert_eq!(fell.len(), 1, "told once: {r}");
+        assert!(fell[0].contains("kill"), "a kill event: {r}");
         let r = s.run("step 60");
         assert!(ends(&r).is_empty(), "and not again: {r}");
     }
@@ -1319,11 +1333,12 @@ mod after_the_hunt {
     #[test]
     fn it_goes_home_and_it_is_told_once_off_the_screen() {
         let mut s = started();
+        // Awake and hurt, with nobody near: it goes home after a while.
         let max = s.w.monsters[0].unwrap().sp().health();
         let m = s.w.monsters[0].as_mut().unwrap();
-        m.health = max / 5;
-        brackenmaw::go_home(m);
-        let r = s.run("step 30");
+        m.own[0] = 1;
+        m.health = max / 2;
+        let r = s.run("step 600");
         let told = ends(&r);
         assert_eq!(told.len(), 1, "told once: {r}");
         assert!(told[0].contains("limps away to its den"), "{r}");
