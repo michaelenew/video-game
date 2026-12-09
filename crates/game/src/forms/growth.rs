@@ -371,9 +371,12 @@ pub fn scree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
     let c = plant_at(p, o);
     let (r, h) = (p.r as f32 / 100.0, p.h as f32 / 100.0);
     let seed = seed_of(p);
+    // Dull: the lip's pale rock, half crag, never brighter than 0.7 (lit
+    // it was a white diamond on the bank, the brightest thing at a
+    // fighter's feet).
     let stone = scale(
-        mix(pal.lip_rock(), pal.crag(), 0.4 * hash01(seed, 1, 1)),
-        0.85 + 0.35 * hash01(seed, 2, 1),
+        mix(pal.lip_rock(), pal.crag(), 0.5 + 0.4 * hash01(seed, 1, 1)),
+        0.55 + 0.25 * hash01(seed, 2, 1),
     );
     kit.nugget(
         c + Vec3::Y * h * 0.15,

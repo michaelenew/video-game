@@ -149,6 +149,22 @@ struct Tile {
     mid: Slot,
     /// Which size class the mid band was built at (`class_of`).
     class: u8,
+    /// Whether the near band was built dense (`dense_for`).
+    dense: bool,
+}
+
+/// **Dense or not**: a tile whose nearest point is within 14 m of the camera
+/// is built dense (mats, litter, moss, pebbles, clover), kept so to 20 m so a
+/// step back and forth does not rebuild it.
+const DENSE_FROM: f32 = 14.0;
+const DENSE_KEEP: f32 = 20.0;
+
+fn dense_for(d: f32, was: Option<bool>) -> bool {
+    if was == Some(true) {
+        d <= DENSE_KEEP
+    } else {
+        d <= DENSE_FROM
+    }
 }
 
 /// **How big the far cards are made**, by how far the tile is: a card seen at
@@ -287,6 +303,15 @@ pub fn tiles(
         }
     }
     for (&t, state) in cover.tiles.iter_mut() {
+        if state.near.built() && dense_for(near_of(t), Some(state.dense)) != state.dense {
+            // Built at the wrong density for where the camera is now.
+            if let Some((e, tris)) = state.near.take() {
+                commands.entity(e).despawn();
+                let_go[0].0 += 1;
+                let_go[0].1 += tris;
+            }
+            state.near = Slot::Unbuilt;
+        }
         if state.near.built() && near_of(t) > cover::NEAR_TILE + cover::KEEP {
             if let Some((e, tris)) = state.near.take() {
                 commands.entity(e).despawn();
@@ -365,11 +390,16 @@ pub fn tiles(
             behind = true;
             break;
         }
+        let dense = band == Band::Near && dense_for(near_of(t), None);
+        let band = if dense { Band::Dense } else { band };
         let tufts = cover::place(&mut f, &ground, t, band);
         let corner = Vec3::new(t.0 as f32 * tile, 0.0, t.1 as f32 * tile);
         let entry = cover.tiles.entry(t).or_default();
+        if band != Band::Mid {
+            entry.dense = dense;
+        }
         let (handle, slot) = match band {
-            Band::Near => (Some(&paints.0), &mut entry.near),
+            Band::Near | Band::Dense => (Some(&paints.0), &mut entry.near),
             Band::Mid => (paints.1.as_ref(), &mut entry.mid),
         };
         let Some(handle) = handle else {
@@ -391,7 +421,7 @@ pub fn tiles(
             entry.class = class;
         }
         let mesh = build(&tufts, band, &ground, &palette, corner, scale);
-        let k = band as usize;
+        let k = usize::from(band == Band::Mid);
         let vertices = mesh.count_vertices();
         cover.triangles[k] += vertices / 3;
         cover.meshes[k] += 1;
@@ -496,7 +526,15 @@ fn make(t: &Tuft, band: Band) -> Make {
             width: 0.05,
             spread: 0.08 + 0.1 * s,
         },
-        (Band::Near, Kind::Flower) => Make {
+        // **Dense**: bigger clumps of single-triangle blades, so the ground
+        // reads as covered for a third of the triangles a three-triangle
+        // blade would cost.
+        (Band::Dense, Kind::Grass) => Make {
+            blades: 8 + (s * 6.0) as usize,
+            width: 0.05 + 0.025 * s,
+            spread: 0.1 + 0.14 * s,
+        },
+        (Band::Near | Band::Dense, Kind::Flower) => Make {
             blades: 3,
             width: 0.022,
             spread: 0.05,
@@ -510,6 +548,12 @@ fn make(t: &Tuft, band: Band) -> Make {
             blades: 4,
             width: 0.7 + 0.4 * s,
             spread: 0.3,
+        },
+        // The ground-hugging kinds are drawn by `ground_kind`, not as blades.
+        _ => Make {
+            blades: 0,
+            width: 0.0,
+            spread: 0.0,
         },
     }
 }
@@ -559,6 +603,132 @@ fn blade(b: &mut Buffers, k: &Blade) {
     }
 }
 
+/// **A blade of one triangle**, for the dense band: its root two points, its
+/// tip bent the way it leans.
+fn blade1(b: &mut Buffers, k: &Blade) {
+    let side = Vec3::new(-k.dir.z, 0.0, k.dir.x);
+    let sin = k.lean.sin();
+    let tip =
+        k.root + k.dir * (k.height * (sin + k.droop)) + Vec3::Y * (k.height * (1.0 - 0.3 * sin));
+    let n = (Vec3::Y * 0.9 + k.dir * 0.25).normalize();
+    let tone = |t: f32| -> [f32; 3] {
+        let c = look::tint::mix(k.colours.0, k.colours.1, t);
+        [c[0] * k.shade, c[1] * k.shade, c[2] * k.shade].map(|v| v.min(1.0))
+    };
+    let half = k.width * 0.5;
+    b.vertex(k.root - side * half, n, tone(0.0), 0.0, k.height);
+    b.vertex(k.root + side * half, n, tone(0.0), 0.0, k.height);
+    b.vertex(tip, n, tone(1.0), 1.0, k.height);
+}
+
+/// **The low kinds that are not blades**: clover rosettes, seed heads, fallen
+/// leaves, moss cushions and pebbles, each a few flat triangles near the
+/// ground (no sway: their `w` is 0). True if `t` was one of them.
+fn ground_kind(b: &mut Buffers, t: &Tuft, palette: &look::Palette, foot: Vec3) -> bool {
+    let tau = std::f32::consts::TAU;
+    let hs = |salt: i32| cover::hash(t.seed as i32, salt, 91);
+    let n = Vec3::Y;
+    match t.kind {
+        Kind::Clover => {
+            let col = cover::clover_leaf(palette, t.tone);
+            for k in 0..6 {
+                let a = t.yaw + k as f32 * tau / 6.0 + (hs(k) - 0.5) * 0.5;
+                let dir = Vec3::new(a.cos(), 0.0, a.sin());
+                let side = Vec3::new(-dir.z, 0.0, dir.x);
+                let r = 0.07 + 0.07 * t.size * (0.6 + 0.8 * hs(k + 10));
+                let w = 0.03 + 0.025 * hs(k + 20);
+                let up = Vec3::Y * 0.02;
+                let tip = foot + dir * r + up * (1.0 + 1.5 * hs(k + 30));
+                let dark = col.map(|c| c * 0.7);
+                b.vertex(foot + up - side * w, n, dark, 0.0, 0.1);
+                b.vertex(foot + up + side * w, n, dark, 0.0, 0.1);
+                b.vertex(
+                    tip,
+                    n,
+                    col.map(|c| (c * (0.9 + 0.3 * hs(k + 40))).min(1.0)),
+                    0.0,
+                    0.1,
+                );
+            }
+            true
+        }
+        Kind::SeedHead => {
+            let stalk = cover::seed_straw(palette, t.tone);
+            let h = cover::height(t);
+            let a = t.yaw;
+            let dir = Vec3::new(a.cos(), 0.0, a.sin());
+            let side = Vec3::new(-dir.z, 0.0, dir.x);
+            let top = foot + dir * (h * 0.25 * t.lean) + Vec3::Y * h;
+            b.vertex(foot - side * 0.012, n, stalk.map(|c| c * 0.7), 0.0, h);
+            b.vertex(foot + side * 0.012, n, stalk.map(|c| c * 0.7), 0.0, h);
+            b.vertex(top, n, stalk, 0.0, h);
+            let head = stalk.map(|c| c * 0.75);
+            let (l, w) = (0.07, 0.022);
+            b.vertex(top - side * w, n, head, 0.0, h);
+            b.vertex(top + side * w, n, head, 0.0, h);
+            b.vertex(
+                top + Vec3::Y * l + dir * 0.01,
+                n,
+                head.map(|c| (c * 1.2).min(1.0)),
+                0.0,
+                h,
+            );
+            true
+        }
+        Kind::Litter => {
+            let count = 4 + (t.size * 3.0) as i32;
+            for k in 0..count {
+                let c = foot + Vec3::new((hs(k) - 0.5) * 0.3, 0.035, (hs(k + 7) - 0.5) * 0.3);
+                let a = hs(k + 14) * tau;
+                let dir = Vec3::new(a.cos(), 0.0, a.sin());
+                let side = Vec3::new(-dir.z, 0.0, dir.x);
+                let l = 0.04 + 0.04 * hs(k + 21);
+                let col = cover::litter_leaf(palette, hs(k + 28));
+                let (tip, back) = (c + dir * l, c - dir * l * 0.6);
+                let (left, right) = (c + side * l * 0.5, c - side * l * 0.5);
+                for p in [tip, left, right, back, left, right] {
+                    b.vertex(p, n, col, 0.0, 0.05);
+                }
+            }
+            true
+        }
+        Kind::Moss => {
+            let r = 0.12 + 0.2 * t.size;
+            let col = cover::moss_cushion(palette, t.damp, t.tone);
+            let top = foot + Vec3::Y * (0.045 + 0.05 * t.size);
+            let ring = |k: i32| {
+                let a = t.yaw + (k % 7) as f32 * tau / 7.0;
+                let rr = r * (0.7 + 0.6 * hs(k % 7));
+                foot + Vec3::new(a.cos() * rr, 0.02, a.sin() * rr)
+            };
+            for k in 0..7 {
+                let shade = 0.82 + 0.3 * hs(k + 50);
+                b.vertex(top, n, col.map(|c| (c * 1.1).min(1.0)), 0.0, 0.05);
+                b.vertex(ring(k), n, col.map(|c| (c * shade).min(1.0)), 0.0, 0.05);
+                b.vertex(ring(k + 1), n, col.map(|c| (c * shade).min(1.0)), 0.0, 0.05);
+            }
+            true
+        }
+        Kind::Pebble => {
+            let s = 0.025 + 0.04 * t.size;
+            let col = cover::pebble_stone(palette, t.tone);
+            let base = |k: i32| {
+                let a = t.yaw + k as f32 * tau / 3.0;
+                foot + Vec3::new(a.cos() * s, 0.02, a.sin() * s)
+            };
+            let apex = foot + Vec3::new(0.0, 0.02 + s * (0.7 + 0.4 * hs(1)), 0.0);
+            for k in 0..3 {
+                let shade = 0.8 + 0.3 * hs(k + 3);
+                b.vertex(base(k), n, col.map(|c| (c * shade).min(1.0)), 0.0, 0.05);
+                b.vertex(base(k + 1), n, col.map(|c| (c * shade).min(1.0)), 0.0, 0.05);
+                b.vertex(apex, n, col.map(|c| (c * shade * 1.15).min(1.0)), 0.0, 0.05);
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 /// A card for the mid band: wide, pointed, leaning outward.
 fn card(b: &mut Buffers, k: &Blade, yaw: f32) {
     let dir = Vec3::new(yaw.cos(), 0.0, yaw.sin());
@@ -587,7 +757,7 @@ fn build(
 ) -> Mesh {
     let guess: usize = tufts
         .iter()
-        .map(|t| make(t, band).blades * if band == Band::Near { 9 } else { 3 })
+        .map(|t| make(t, band).blades * if band == Band::Near { 9 } else { 3 } + 12)
         .sum();
     let mut b = Buffers::new(guess + tufts.len() * 12);
     for t in tufts {
@@ -595,6 +765,9 @@ fn build(
         let y = ground.height(t.x, t.z);
         let foot = Vec3::new(t.x - corner.x, y - 0.015, t.z - corner.z);
         let h = cover::height(t);
+        if ground_kind(&mut b, t, palette, foot) {
+            continue;
+        }
         let (root_c, tip_c) = cover::blade(palette, t.kind, t.damp, t.tone);
         // Far cards: the tip not far from the root, a tuft among tufts and
         // not a lit pyramid.
@@ -639,6 +812,7 @@ fn build(
             };
             match band {
                 Band::Near => blade(&mut b, &one),
+                Band::Dense => blade1(&mut b, &one),
                 Band::Mid => card(
                     &mut b,
                     &Blade {
@@ -654,7 +828,7 @@ fn build(
         }
         // A flower's head: a few petals on the stem's tip, in a colour of
         // the palette's bloom.
-        if t.kind == Kind::Flower && band == Band::Near {
+        if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
             let head = cover::bloom(palette, t.seed, t.tone);
             let top = foot + Vec3::new(0.0, h, 0.0);
             let petals = 5;
@@ -682,7 +856,7 @@ fn build(
             }
         }
         // A reed's seed head, dark, near the top of its tallest blade.
-        if t.kind == Kind::Reed && band == Band::Near && t.size > 0.4 {
+        if t.kind == Kind::Reed && matches!(band, Band::Near | Band::Dense) && t.size > 0.4 {
             let dark = cover::seed_head(root_c);
             let top = foot + Vec3::new(0.0, h * 0.8, 0.0);
             let n = Vec3::Y;

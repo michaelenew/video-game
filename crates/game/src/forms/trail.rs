@@ -707,7 +707,8 @@ pub fn signs(land: &Land, centre: Vec3, p: &Palette) -> Mesh {
         let seed = 1000 + i as u32 * 7;
         match sign.kind {
             Kind::Print => print(&mut kit, &bank, p, at, yaw, size * 1.25, seed),
-            Kind::Feather => drift(&mut kit, &bank, p, at, yaw, size * 2.6, seed),
+            // A feather is a hand's width at most, not three of them.
+            Kind::Feather => drift(&mut kit, &bank, p, at, yaw, size * 0.5, seed),
             Kind::Patch => patch(&mut kit, &bank, p, at, size, seed),
         }
     }
