@@ -763,7 +763,7 @@ mod tests {
             None,
             1,
         );
-        let at = V3::new(Fx::from_int(3), Fx::ZERO, Fx::from_int(4));
+        let at = V3::ZERO;
         w.trail.lay(Mark::Blood, at, Fx::ZERO, Fx::ONE);
         w.trail.lay(Mark::Drag, at, Fx::ZERO, Fx::ONE);
         // The Underfall is on no map, so it stands where the first place does.
