@@ -39,6 +39,14 @@ use sim::atlas::Atlas;
 
 use crate::paint::{Materials, Paint, Sway};
 
+/// **The mid band is not drawn.** Past the near blades the meadow is the
+/// ground's own tint and the brush's strokes: ground-coloured cards, inked
+/// by the outline pass (which reads depth and cannot skip a mesh), read as a
+/// field of identical green pyramids (terrace_after.png, 2026-12-09). The band's
+/// placement, mesh and shader variant stay, off, in case a form that reads as
+/// a sward is found.
+const MID_BAND: bool = false;
+
 /// A cover mesh, whose `MeshTag` is the wind's clock.
 #[derive(Component)]
 pub struct Swaying;
@@ -313,7 +321,7 @@ pub fn tiles(
             if d <= cover::NEAR_TILE && state.is_none_or(|s| !s.near.built()) {
                 work.push((d, t, Band::Near));
             }
-            if far_of(t) >= cover::MID_IN.0 && state.is_none_or(|s| !s.mid.built()) {
+            if MID_BAND && far_of(t) >= cover::MID_IN.0 && state.is_none_or(|s| !s.mid.built()) {
                 work.push((d, t, Band::Mid));
             }
         }

@@ -40,7 +40,7 @@ pub const TILE: f32 = 16.0;
 /// reads them: blades that shrink into the ground between `NEAR_FADE.0` and
 /// `.1` and tufts that grow out of it between `MID_IN` and shrink back
 /// between `MID_OUT`. A band never pops: it grows and shrinks.
-pub const NEAR_FADE: (f32, f32) = (17.0, 27.0);
+pub const NEAR_FADE: (f32, f32) = (20.0, 32.0);
 pub const MID_IN: (f32, f32) = (13.0, 25.0);
 pub const MID_OUT: (f32, f32) = (92.0, 118.0);
 /// How near a tile's nearest point must be to have the band at all, and how
@@ -571,6 +571,12 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
                 continue;
             }
             let depth = g.depth(x, z);
+            // Nothing stands at or under the water's surface: the drawn
+            // shore is a vertex a metre, so a tuft a hand above the
+            // sampled waterline can still be under the plane.
+            if g.height(x, z) < 0.3 {
+                continue;
+            }
             let s = soil(field, g, x, z);
             let (under, feet, bed) = footing(&props, x, z);
             let pick = hash(gi, gj, 3);
@@ -680,10 +686,12 @@ pub fn blade(p: &Palette, kind: Kind, damp: f32, tone: f32) -> ([f32; 3], [f32; 
             )
         }
         Kind::Reed => {
-            let body = tint::mix(grass, straw, 0.45 + 0.3 * tone);
+            // The waterline's cover reads as dark green sedge from far off:
+            // deep green, a little straw only at the tip.
+            let body = tint::mix(tint::mix(grass, deep, 0.5), straw, 0.12 + 0.12 * tone);
             (
-                scale(body, 0.55),
-                scale(tint::mix(body, [0.9, 0.78, 0.5], 0.5), 1.15),
+                scale(body, 0.5),
+                scale(tint::mix(body, [0.8, 0.74, 0.5], 0.18), 1.3),
             )
         }
         Kind::Flower => (scale(grass, 0.55), scale(grass, 1.0)),
@@ -717,16 +725,23 @@ fn clamp1(c: [f32; 3]) -> [f32; 3] {
 /// trodden -- in patches the size of the drifts, so the far ground carries
 /// the value of the cover without a blade of it. Never above 1.
 pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] {
-    let grass = blade(p, Kind::Grass, s.damp, 0.5).0;
+    let turf = p.of(sim::arena::Material::Grass);
+    // The ground's own patches go dry and sandy and read as acid stains at
+    // a distance; on turf they are drawn back toward the turf itself, so
+    // what is left is the field's variation and nothing else.
+    let base = tint::mix(rgb, turf, 0.6 * (1.0 - s.rock));
+    let lush = (0.3 + 0.5 * s.lee + 0.5 * s.damp).clamp(0.0, 1.0) * (1.0 - s.rock);
     let drift_v = drift(x, z, 14.0, 7);
-    let lush = (0.35 + 0.5 * s.lee + 0.4 * s.damp).clamp(0.0, 1.0) * (1.0 - s.rock);
-    let straw = tint::mix(p.of(sim::arena::Material::Sand), rgb, 0.5);
-    let mut c = tint::mix(rgb, grass, 0.35 * lush);
-    c = tint::mix(c, straw, 0.14 * smooth((0.45 - lush) / 0.45));
-    // Gaps between the drifts are the soil showing.
-    let gap = 1.0 - smooth((drift_v - 0.28) / 0.3);
-    c = tint::mix(c, p.trodden(), 0.16 * gap * (1.0 - s.rock));
-    c = tint::mix(c, p.bank_trodden(), 0.8 * s.trodden * (1.0 - s.rock));
+    // Damp ground darker and greener; dry ground a shade warmer.
+    let deep = [base[0] * 0.8, base[1] * 0.9, base[2] * 0.84];
+    let warm = [base[0] * 1.05, base[1] * 1.0, base[2] * 0.93];
+    let mut c = tint::mix(base, deep, 0.6 * lush);
+    c = tint::mix(c, warm, 0.4 * (1.0 - lush) * (1.0 - s.rock));
+    // Drifts: the value wanders a few percent over metres, the way the
+    // grass does where it is thick and thin.
+    let k = 0.94 + 0.12 * drift_v;
+    c = [c[0] * k, c[1] * k, c[2] * k];
+    c = tint::mix(c, p.trodden(), 0.55 * s.trodden * (1.0 - s.rock));
     clamp1(c)
 }
 
@@ -914,8 +929,6 @@ mod tests {
         };
         let dry = Soil::default();
         let l = |c: [f32; 3]| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
-        assert!(
-            l(ground(&p, base, &wet, 10.0, 10.0)) < l(ground(&p, base, &dry, 10.0, 10.0)) + 0.2
-        );
+        assert!(l(ground(&p, base, &wet, 10.0, 10.0)) < l(ground(&p, base, &dry, 10.0, 10.0)));
     }
 }
