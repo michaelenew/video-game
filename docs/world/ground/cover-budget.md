@@ -133,3 +133,38 @@ cause is vertices: from `render/early prepass/vertex_shader_invocations`, 320,00
 (first frame 358 to 356), so the cost is in the forms' vertex counts, not in culling or reach. The fix is a level of
 detail for the forms (a reed or sedge clump and a bush as a few cards beyond about 40 m, a tree as a cone and a ball beyond
 about 150 m), which is the forms' to change and was not done.
+
+## Growth level of detail (2026-12-09, night)
+
+The Underfall lead handed `game/src/growth.rs` and `forms/growth.rs` over. Each entry now has two forms, and the chunks of
+the two overlap by a band so nothing is missing at the hand-over (the near form until 110 m / 36 m, the far form from
+90 m / 28 m; there is no shrink fade, the swap is in haze for trees and under 36 m for the low growth):
+
+- far tree (`draw_far`): a thin trunk and two lumps (broadleaf, old, willow) or two cones (conifer), from the plant's own
+  seed and variant, so crowns are ragged and no two alike: about 200 vertices against about 1,000;
+- far bush: one lump; far reed or sedge clump: three stalks;
+- stones, sticks and small wood only near; only the near trees cast into the sun's maps.
+
+Vertices built at the first view: 46,700 near trees + 94,000 far trees + 127,000 near low + 97,500 far low = 365,000
+(was 400,000 + 515,000 = 915,000 whole).
+
+Release, lavapipe, `--profile`, median after the first five readings, alternating, three runs each:
+
+| Scene | Bare | Growth (`--no-cover`) | Growth + cover |
+| --- | --- | --- | --- |
+| First frame | 321.0 | 336.3 (**+4.8 %**) | 347.1 (cover +3.2 % on growth) |
+| Dry bank, fight | 321.4 | 341.1 (**+6.1 %**) | 328.7 (cover -3.6 %, noise) |
+| Lowest terrace | 314.8 | 339.8 (**+7.9 %**) | 333.8 (cover -1.8 %, noise) |
+
+Growth went from +15-24 % to +5-8 %; the spread between runs of one binary is about +-6 %. An earlier setting (far forms
+from 150 m / 40 m, near fade of the cover to 40 m) left growth at +7-13 % and the cover at +9-14 % on the terrace, which is
+why the bands are what they are and the cover's near fade is back at 32 m.
+
+**The meadow past 32 m**: with default `plain` there are no strokes to carry it (`wash::style()` is `plain` unless
+`--look` says otherwise: the brush's passes, splats and bends do not run). Under `--look brushed` the Underfall is a
+white wash (terrace_brushed.png): the painted looks are not tuned for its light, so the strokes cannot be judged there.
+The meadow past 32 m is the ground's tint alone.
+
+**The bank's grass and `trodden`** (probe, `growth::*` at (x, z) metres): (-6, 88) trodden 1000, rock 1, damp 548, lee 373;
+(14, 92) trodden 1000, rock 621; (30, 90) trodden 1000, rock 0; (-40, 90) trodden 979; (56, 90) trodden 0, rock 28. The
+bare ground in front of the fighter is `trodden` (1000 at three of four points), not rock or slope.
