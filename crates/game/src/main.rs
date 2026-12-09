@@ -34,6 +34,7 @@ mod carapace;
 mod claimed;
 mod coat;
 mod contour;
+mod cover;
 mod critters;
 mod crosshair;
 mod debug;
@@ -305,6 +306,7 @@ fn main() {
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
+        .add_systems(Update, cover::sway)
         .init_resource::<window::Windows>()
         .init_resource::<Rig>()
         .init_resource::<debug::ShowDebug>()
