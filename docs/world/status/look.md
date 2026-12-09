@@ -69,6 +69,15 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Queued, after the ground cover offer (one worker at a time):**
   - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
   - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Ground cover, second pass** (look/ground-cover 52ae0979, not merged).
+  - The growth's own cost: +24% at the first frame and +15% on the bank and at the terrace, from vertices (about 915k at the bank). Bands and culling didn't help.
+  - The cover on top of growth: unmeasurable. The mid band is dropped (inked cards read as pyramids), the far tint is calm, and nothing stands in the water.
+  - The growth swap is in at the marked place; their reeds and sedge are the only ones.
+  - The new flags `--no-growth` and `--no-cover`.
+  - Now:
+    - cheap far forms for growth (clumps as cards past 40 m, trees past 150 m), with the Underfall lead told;
+    - the meadow past 32 m as grass by brush strokes.
+  - Asked the Underfall lead whether `trodden` = 1000 over the whole dry bank is intended; it leaves the bank bare.
 - **The line merged (47957cb4), with the Underfall's growth** (be00bf4: 789 trees, 3260 bushes, 160 boulders, 76 logs, 5249 scree, reeds and sedge, drawn as merged chunks).
   - The coordinator's order: first measure the growth's own draw cost, bare against growth (an off switch is to be added), and fix its drawing if it costs more than a few percent; then the ground cover, measured on top of it.
   - After the owner sees the ground cover: the trees, bushes and boulders, which are faceted blobs on sticks and blue pillows.
