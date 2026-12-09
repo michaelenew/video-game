@@ -71,7 +71,15 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     2. Forms for the Underfall lead's placements: trees at 5 m and at 300 m, water-worn boulders, logs, thickets.
   - Budget before building: distance bands, culling, no per-frame allocation, measured against the bare ground.
   - Pictures by SHOT_OPEN and SHOT_IDLE only.
-  - The habitat field is proposed to the Underfall lead (2026-12-09): their table of what collides, in sim; my cover field from the land, that table, the signs and the rock faces.
+  - **Field agreed with the Underfall lead (2026-12-09).**
+    - Their table is `sim::underfall::growth`: kind, x, z, footprint radius, yaw, size and variant. Collision is built from the same entries: trunks, boulders and big logs collide; thickets, scree and reeds don't and are drawn from the table.
+    - Use their pure functions `growth::damp`, `lee`, `trodden` and `rock`, not a second derivation. The rest of the field is mine, in look/game.
+    - Bare or trodden on purpose (all covered by `trodden`):
+      - the way-down walking line (the spur at x about -28, down to (-28,84));
+      - the herd's shore round (0,125);
+      - the carcass ground (8,78) and the prints from (18,82).
+    - No tall sedge between the cover spots (19.5,94), (-17,95) and (-21,96) and the carcass and herd; low grass is fine there.
+    - The commit to build against is to follow.
   - The health bar and the signs drop below this.
 - **Now (one worker): the way down's rock, lit and painted** (item 3, the last before the offer). The Underfall lead's rock (forms/ledge.rs) is on the line and merged (18e06326, the test seam fixed in 60175d66; all checks green).
 - Brackenmaw and young bodies in the coordinator's gate.
