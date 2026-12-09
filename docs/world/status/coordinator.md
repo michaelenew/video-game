@@ -602,3 +602,19 @@ both read. Seats: Look, Underfall.
 - For Look: loft the crags between `crag::section` foot and crown; the
   window paint's ghost footprint (Underfall status, Needs).
 - Seats (1): Look. Underfall parked.
+
+## 2026-12-09 17:40
+
+- Merged: creatures 43d3bab4 (trail cleared on death and on leaving;
+  `tests/world_bytes.rs` byte table; `creatures/after-the-hunt.md`) and
+  Look 69014d2e (dense near ground to 14 m, mottled ground colour;
+  +0-8 % over the thin grass on lavapipe).
+- World: no honest KiB found. effects is 11,264 B (128 slots); creature
+  lead is measuring the peak in use before a cap decision goes to the owner.
+- After the hunt: killing the Brackenmaw ends nothing. Creature lead is
+  building a line, a body that goes, and the herd's answer. Trophies,
+  credit and return wait on the owner.
+- Look faults to fix after the tree offer: dense band ends in a line at
+  14 m; cyan ground patches; no moss on terraces; SHOT_OPEN sometimes
+  unlit (shadow map not ready — engine's opening cover should hold for it).
+- Seats (2): Look, creatures.
