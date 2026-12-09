@@ -270,7 +270,7 @@ fn marks_of(w: &World) -> Vec<trail::Mark> {
 /// the dry bank -- gets to its den by it, through the new growth, and rests.
 #[test]
 fn the_way_home_is_open_to_a_fighter_on_foot_and_to_the_hunter_from_anywhere_on_the_shore() {
-    let mut w = unwatched();
+    let w = unwatched();
     assert_eq!(
         underfall::WAY_HOME[underfall::WAY_HOME.len() - 1],
         underfall::DEN,
@@ -312,7 +312,6 @@ fn the_way_home_is_open_to_a_fighter_on_foot_and_to_the_hunter_from_anywhere_on_
         println!("leg {i}: {a:?} -> {b:?}: a fighter walks to {short:.2} m of it");
         assert!(short <= 1.0, "leg {i} is closed {short:.1} m short");
     }
-    drop(scene);
     // The hunter, from a spread of places.
     let starts = [
         (0, 125),

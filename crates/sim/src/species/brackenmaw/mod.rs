@@ -204,6 +204,7 @@ crate::species_knobs! {
     FinSpeed,     "fin",  "...fully up at this speed (m/s): a pulse with every creep, slow or not", Fixed, fx(1,10), fx(9,1);
     FinShiver,    "fin",  "Gathering, the fan shivers by this many turns", Fixed, 0, fx(1,10);
     FinBeat,      "fin",  "...once in this many frames", Frames, 1, 60;
+    WakeFloor,    "fin",  "Slower than this (m/s) it stirs no wake", Fixed, 0, fx(2,1);
     BreakOff,     "thread", "Hurt to this much of its health (%), it breaks off and goes home to its den", Percent, 0, 100;
     LostFrames,   "thread", "Hurt, and no fighter near for this long, it goes home", Frames, 0, 500;
     LostRange,    "thread", "...near being within", Fixed, 0, fx(120,1);

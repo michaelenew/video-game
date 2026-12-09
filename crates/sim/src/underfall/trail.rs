@@ -180,8 +180,8 @@ impl Trail {
 pub fn marks(w: &World) -> impl Iterator<Item = Mark> + '_ {
     let o = w.map_origin();
     let (ox, oz) = (
-        (o.x.raw() as i64 * 100 >> 16) as i32,
-        (o.z.raw() as i64 * 100 >> 16) as i32,
+        ((o.x.raw() as i64 * 100) >> 16) as i32,
+        ((o.z.raw() as i64 * 100) >> 16) as i32,
     );
     w.trail.each().map(move |m| Mark {
         x: m.x + ox,

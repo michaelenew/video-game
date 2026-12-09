@@ -726,12 +726,19 @@ fn stepping_out_of_the_kick_is_the_answer_and_a_fighter_not_cornering_is_let_alo
     assert!(stepped, "it kicked");
     assert_eq!(w.players[0].health, before, "out of the ring, untouched");
     // A fighter close to an adult with the whole meadow behind it corners
-    // nobody: it is startled, and goes.
+    // nobody: it is startled, and goes. The adult is one that has strayed out
+    // on the open meadow, nothing at its back (the herd's own spacing, two
+    // metres, corners an adult that has another at its back:
+    // `tests/thread.rs`).
     let mut w = quiet_herd();
     let s = sentinel(&w);
     let a = adults(&w).into_iter().find(|i| *i != s).unwrap();
-    let c = w.critters[a];
-    let spot = along(c.pos, c.yaw, 2);
+    let heart = middle(&w);
+    let side = if heart.x.raw() > 0 { -14 } else { 14 };
+    let at = V3::new(heart.x.add(Fx::from_int(side)), Fx::ZERO, heart.z);
+    w.critters[a].pos = at;
+    w.critters[a].vel = V3::ZERO;
+    let spot = along(at, w.critters[a].yaw, 2);
     stand_at(&mut w, V3::new(spot.x, Fx::ZERO, spot.z));
     let mut tells = Tells::default();
     for _ in 0..200 {

@@ -359,7 +359,7 @@ pub fn fin(m: &Monster) -> Fx {
     let up = knob_fx(m, Knob::FinUp);
     match phase(m) {
         STALK => {
-            let full = knob_fx(m, Knob::FinSpeed).max(Fx::ratio(1, 16));
+            let full = knob_fx(m, Knob::FinSpeed);
             let moving = if has(m, FROZEN) {
                 Fx::ZERO
             } else {
@@ -382,13 +382,11 @@ pub fn wake(m: &Monster) -> Option<Fx> {
     if !wading || !going {
         return None;
     }
-    let push = m
-        .speed
-        .abs()
-        .div(m.sp().gallop().max(Fx::ratio(1, 64)))
-        .min(Fx::ONE);
     // A body that has all but stopped stirs nothing.
-    (push.raw() > Fx::ratio(1, 32).raw()).then_some(push)
+    if m.speed.abs().raw() <= knob_fx(m, Knob::WakeFloor).raw() {
+        return None;
+    }
+    Some(m.speed.abs().div(m.sp().gallop().max(Fx::ONE)).min(Fx::ONE))
 }
 
 /// Is it stalking, with nobody having seen it yet: the frame hook asks.
