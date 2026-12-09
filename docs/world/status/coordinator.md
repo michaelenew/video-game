@@ -579,3 +579,15 @@ both read. Seats: Look, Underfall.
   lowest terrace, untraced; chimney wall and spill rib still Rock boxes;
   SHOT_IDLE needs SHOT_IDLE_EXTRA=200 or gives a black frame (engine).
 - Seats (1): Look.
+
+## 2026-12-09 13:40
+
+- Merged: Look ef41e19a — growth's draw cost cut (far forms, per-plant
+  fade; 915k -> 358k vertices at the bank) and the first ground cover
+  (`look::cover`, `game::cover`, grass 0-32 m). Growth + cover against
+  bare: +5-6 % on lavapipe, spread ±8 %. Real GPU and browser unmeasured.
+- My read sent to the owner: grass is thin, bare green between tufts;
+  nothing past 32 m. Call: thicken near grass first (start dense), then
+  real tree/bush/boulder forms; grass past 32 m is a later slice, with
+  pictures to the owner before committing to a route.
+- Seats (2): Look, Underfall.
