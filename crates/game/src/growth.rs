@@ -40,13 +40,13 @@ use crate::stream::{Pace, drawn_only};
 /// A tree chunk's side, and how far from the camera trees are drawn.
 const TREE_CHUNK: i32 = 48;
 const TREE_REACH: f32 = 420.0;
-const TREE_NEAR: f32 = 175.0;
-const TREE_FAR_FROM: f32 = 150.0;
+const TREE_NEAR: f32 = 110.0;
+const TREE_FAR_FROM: f32 = 90.0;
 /// A low chunk's side, and how far from the camera the low growth is drawn.
 const LOW_CHUNK: i32 = 24;
 const LOW_REACH: f32 = 130.0;
-const LOW_NEAR: f32 = 50.0;
-const LOW_FAR_FROM: f32 = 40.0;
+const LOW_NEAR: f32 = 36.0;
+const LOW_FAR_FROM: f32 = 28.0;
 /// How much further than the band a chunk is kept.
 const SLACK: f32 = 20.0;
 /// Chunks built a frame, after the opening.

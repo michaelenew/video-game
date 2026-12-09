@@ -40,7 +40,7 @@ pub const TILE: f32 = 16.0;
 /// reads them: blades that shrink into the ground between `NEAR_FADE.0` and
 /// `.1` and tufts that grow out of it between `MID_IN` and shrink back
 /// between `MID_OUT`. A band never pops: it grows and shrinks.
-pub const NEAR_FADE: (f32, f32) = (26.0, 40.0);
+pub const NEAR_FADE: (f32, f32) = (20.0, 32.0);
 pub const MID_IN: (f32, f32) = (13.0, 25.0);
 pub const MID_OUT: (f32, f32) = (92.0, 118.0);
 /// How near a tile's nearest point must be to have the band at all, and how

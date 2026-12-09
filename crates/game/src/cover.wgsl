@@ -34,7 +34,7 @@
     mesh_view_bindings::view,
 }
 
-const NEAR_FADE: vec2<f32> = vec2<f32>(26.0, 40.0);
+const NEAR_FADE: vec2<f32> = vec2<f32>(20.0, 32.0);
 const MID_IN: vec2<f32> = vec2<f32>(13.0, 25.0);
 const MID_OUT: vec2<f32> = vec2<f32>(92.0, 118.0);
 const WIND_DIR: vec2<f32> = vec2<f32>(0.82, 0.57);
