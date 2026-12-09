@@ -65,7 +65,10 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
-- **Offered (2026-12-09): the health bar (a proposal), the take's signs, the way down's rock and the motion follow-ups**, at 92411203.
+- **In the gate (92411203): the take's signs, the way down's rock, the motion follow-ups.** "The rock is right."
+- **Queued, after the ground cover offer (one worker at a time):**
+  - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
+  - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
 - **Now (one worker): ground cover, budget first** (look/ground-cover from 92411203).
   - The budget is written down in the first commit (docs/world/ground/cover-budget.md).
   - Grass on the dry bank and the meadow first, then reeds, moss and low plants.
