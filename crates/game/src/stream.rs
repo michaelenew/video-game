@@ -768,7 +768,7 @@ pub fn stream(
             &mut meshes,
             &mut st.growth,
             root,
-            &white,
+            materials.paint,
             at,
             &started,
             pace,
@@ -792,11 +792,11 @@ pub fn stream(
             if st.cover.built.0 > 0 {
                 crate::platform::log(&st.cover.report());
             }
-            let v = st.growth.verts;
-            if v != [0; 4] {
+            let v = st.growth.vertices();
+            if v != [0; 5] {
                 crate::platform::log(&format!(
-                    "growth: vertices built {} trees, {} far trees, {} low, {} far low",
-                    v[0], v[1], v[2], v[3]
+                    "growth: vertices resident {} trees, {} far trees, {} low, {} far low, {} far stones",
+                    v[0], v[1], v[2], v[3], v[4]
                 ));
             }
             crate::platform::log(&format!(

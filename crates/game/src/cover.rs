@@ -5,11 +5,12 @@
 //! The budget this is held to is `docs/world/ground/cover-budget.md`. In
 //! short:
 //!
-//! - **Three bands by distance.** *Near* (to about 27 m): real blades, three
-//!   triangles each, in tufts. *Mid* (13 to 118 m): a tuft is three wide
-//!   cards. *Far*: no geometry at all -- the ground's own vertex colours
-//!   carry the value and hue of the cover ([`far_ground`], read by
-//!   `land::area_mesh`).
+//! - **Bands by distance.** *Near* (to about 32 m, shrinking into the ground
+//!   from 20): real blades, three triangles each, in tufts. *Mid* (13 to
+//!   118 m, a tuft three wide cards) is **not drawn** ([`MID_BAND`]): inked by
+//!   the outline pass it read as a field of pyramids. *Far*: no geometry at
+//!   all -- the ground's own vertex colours carry the value and hue of the
+//!   cover ([`far_ground`], read by `land::area_mesh`).
 //! - **One mesh a tile a band, one draw each**, placed once when the tile
 //!   streams in (`look::cover::place`) and dropped with it, like the land's
 //!   own tiles and the brush's strokes. Nothing is built, moved or allocated
@@ -124,7 +125,7 @@ enum Slot {
     #[default]
     Unbuilt,
     Bare,
-    Drawn(Entity),
+    Drawn(Entity, usize),
 }
 
 impl Slot {
@@ -132,10 +133,10 @@ impl Slot {
         !matches!(self, Slot::Unbuilt)
     }
 
-    /// Let go of it, returning the entity if there was one.
-    fn take(&mut self) -> Option<Entity> {
+    /// Let go of it, returning the entity and its triangles if there was one.
+    fn take(&mut self) -> Option<(Entity, usize)> {
         match std::mem::take(self) {
-            Slot::Drawn(e) => Some(e),
+            Slot::Drawn(e, tris) => Some((e, tris)),
             _ => None,
         }
     }
@@ -174,12 +175,14 @@ fn class_of(d: f32, was: Option<u8>) -> u8 {
 #[derive(Default)]
 pub struct Cover {
     tiles: HashMap<(i32, i32), Tile>,
-    paints: Option<(Handle<Paint>, Handle<Paint>)>,
+    paints: Option<(Handle<Paint>, Option<Handle<Paint>>)>,
     palette: Option<look::Palette>,
-    /// Meshes alive and the triangles in them, by band (near, mid).
+    /// Meshes alive and the triangles in them, by band (near, mid):
+    /// **resident**, taken off when a mesh is despawned.
     pub triangles: [usize; 2],
     pub meshes: [usize; 2],
-    /// Tufts placed and bytes of vertex data built, since the start.
+    /// Tufts placed and bytes of vertex data built, **since the start**
+    /// (never decremented: the work done, not what is resident).
     pub built: (usize, usize),
     /// Milliseconds spent placing and meshing, since the start.
     pub spent: f32,
@@ -232,9 +235,12 @@ pub fn tiles(
                     sway: Sway::Near,
                     ..Paint::white()
                 }),
-                materials.paint.add(Paint {
-                    sway: Sway::Mid,
-                    ..Paint::white()
+                // The mid band's material only if it is drawn at all.
+                MID_BAND.then(|| {
+                    materials.paint.add(Paint {
+                        sway: Sway::Mid,
+                        ..Paint::white()
+                    })
                 }),
             )
         })
@@ -259,6 +265,9 @@ pub fn tiles(
         dx.hypot(dz)
     };
 
+    // What is let go this pass, by band: (meshes, triangles), taken off the
+    // resident counts below.
+    let mut let_go = [(0usize, 0usize); 2];
     // Drop what is past its keep: a tile whole, or one band of it.
     let gone: Vec<(i32, i32)> = cover
         .tiles
@@ -268,15 +277,21 @@ pub fn tiles(
         .collect();
     for t in gone {
         if let Some(mut old) = cover.tiles.remove(&t) {
-            for e in [old.near.take(), old.mid.take()].into_iter().flatten() {
-                commands.entity(e).despawn();
+            for (b, taken) in [old.near.take(), old.mid.take()].into_iter().enumerate() {
+                if let Some((e, tris)) = taken {
+                    commands.entity(e).despawn();
+                    let_go[b].0 += 1;
+                    let_go[b].1 += tris;
+                }
             }
         }
     }
     for (&t, state) in cover.tiles.iter_mut() {
         if state.near.built() && near_of(t) > cover::NEAR_TILE + cover::KEEP {
-            if let Some(e) = state.near.take() {
+            if let Some((e, tris)) = state.near.take() {
                 commands.entity(e).despawn();
+                let_go[0].0 += 1;
+                let_go[0].1 += tris;
             }
             state.near = Slot::Unbuilt;
         }
@@ -284,17 +299,26 @@ pub fn tiles(
         // show (every card is still in the ground).
         if state.mid.built() && class_of(near_of(t), Some(state.class)) != state.class {
             // Drawn at the wrong size for where it is now: built again.
-            if let Some(e) = state.mid.take() {
+            if let Some((e, tris)) = state.mid.take() {
                 commands.entity(e).despawn();
+                let_go[1].0 += 1;
+                let_go[1].1 += tris;
             }
             state.mid = Slot::Unbuilt;
         }
         if state.mid.built() && far_of(t) < cover::MID_IN.0 - 3.0 {
-            if let Some(e) = state.mid.take() {
+            if let Some((e, tris)) = state.mid.take() {
                 commands.entity(e).despawn();
+                let_go[1].0 += 1;
+                let_go[1].1 += tris;
             }
             state.mid = Slot::Unbuilt;
         }
+    }
+
+    for (b, (meshes_gone, tris_gone)) in let_go.into_iter().enumerate() {
+        cover.meshes[b] = cover.meshes[b].saturating_sub(meshes_gone);
+        cover.triangles[b] = cover.triangles[b].saturating_sub(tris_gone);
     }
 
     // What is wanted: every tile within the mid band's reach, its bands as
@@ -345,8 +369,12 @@ pub fn tiles(
         let corner = Vec3::new(t.0 as f32 * tile, 0.0, t.1 as f32 * tile);
         let entry = cover.tiles.entry(t).or_default();
         let (handle, slot) = match band {
-            Band::Near => (&paints.0, &mut entry.near),
-            Band::Mid => (&paints.1, &mut entry.mid),
+            Band::Near => (Some(&paints.0), &mut entry.near),
+            Band::Mid => (paints.1.as_ref(), &mut entry.mid),
+        };
+        let Some(handle) = handle else {
+            *slot = Slot::Bare;
+            continue;
         };
         if tufts.is_empty() {
             // Nothing grows here: marked built, so it is not placed again.
@@ -367,6 +395,7 @@ pub fn tiles(
         let vertices = mesh.count_vertices();
         cover.triangles[k] += vertices / 3;
         cover.meshes[k] += 1;
+        let tris = vertices / 3;
         cover.built.0 += tufts.len();
         cover.built.1 += vertices * 48;
         let e = commands
@@ -383,7 +412,7 @@ pub fn tiles(
                 Name::new("ground cover"),
             ))
             .id();
-        *slot = Slot::Drawn(e);
+        *slot = Slot::Drawn(e, tris);
     }
     cover.spent += began.elapsed().as_secs_f32() * 1000.0;
     behind
@@ -654,7 +683,7 @@ fn build(
         }
         // A reed's seed head, dark, near the top of its tallest blade.
         if t.kind == Kind::Reed && band == Band::Near && t.size > 0.4 {
-            let dark = look::tint::mix(root_c, [0.22, 0.12, 0.06], 0.7);
+            let dark = cover::seed_head(root_c);
             let top = foot + Vec3::new(0.0, h * 0.8, 0.0);
             let n = Vec3::Y;
             let side = Vec3::new(t.yaw.cos(), 0.0, t.yaw.sin());

@@ -51,10 +51,29 @@ pub enum Sway {
     /// Not cover: the standard vertex stage.
     #[default]
     None,
-    /// Real blades, shrinking into the ground from 17 to 27 m.
+    /// Real blades, shrinking into the ground from 20 to 32 m.
     Near,
-    /// Cards, growing in from 13 m and shrinking out from 92 to 118 m.
+    /// Cards, growing in from 13 m and shrinking out from 92 to 118 m (not
+    /// drawn: `cover::MID_BAND`).
     Mid,
+    /// **The growth table's plants, a form each** (`crate::growth`): the near
+    /// form of a tree sinks into the ground between 90 and 110 m, its far form
+    /// rises out of it; the low growth's forms do the same between 28 and 36 m.
+    /// Solid forms, lit as any other (no `PAINT_BLADES`, one-sided).
+    TreeNear,
+    TreeFar,
+    LowNear,
+    LowFar,
+}
+
+impl Sway {
+    /// Is this the growth's, rather than the cover's?
+    pub fn is_growth(self) -> bool {
+        matches!(
+            self,
+            Sway::TreeNear | Sway::TreeFar | Sway::LowNear | Sway::LowFar
+        )
+    }
 }
 
 /// A flat-lit material: its colour times the vertex colour, lit by the
@@ -245,11 +264,25 @@ impl Material for Paint {
             // **Ground cover**: the vertex stage that sways and fades it, in
             // the depth prepass too; a blade seen from either side.
             descriptor.vertex.shader = COVER;
-            descriptor.vertex.shader_defs.push(match sway {
-                Sway::Near => "COVER_NEAR".into(),
-                _ => "COVER_MID".into(),
-            });
-            descriptor.primitive.cull_mode = None;
+            let defs: &[&'static str] = match sway {
+                Sway::Near => &["COVER_NEAR"],
+                Sway::Mid => &["COVER_MID"],
+                Sway::TreeNear => &["GROWTH", "GROWTH_TREE_NEAR"],
+                Sway::TreeFar => &["GROWTH", "GROWTH_TREE_FAR"],
+                Sway::LowNear => &["GROWTH", "GROWTH_LOW_NEAR"],
+                _ => &["GROWTH", "GROWTH_LOW_FAR"],
+            };
+            for d in defs {
+                descriptor.vertex.shader_defs.push((*d).into());
+            }
+            // `--no-growth-fade` (a dev flag): both forms whole, to see the
+            // double drawing the fade removes.
+            if sway.is_growth() && crate::platform::flag("--no-growth-fade") {
+                descriptor.vertex.shader_defs.push("GROWTH_NO_FADE".into());
+            }
+            if !sway.is_growth() {
+                descriptor.primitive.cull_mode = None;
+            }
         } else if key.bind_group_data.two_sided {
             descriptor.primitive.cull_mode = None;
         } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
@@ -270,7 +303,7 @@ impl Material for Paint {
             if key.bind_group_data.ghost {
                 fragment.shader_defs.push("PAINT_GHOST".into());
             }
-            if sway != Sway::None {
+            if sway != Sway::None && !sway.is_growth() {
                 // Lit as the ground it stands on, from either side.
                 fragment.shader_defs.push("PAINT_BLADES".into());
             }

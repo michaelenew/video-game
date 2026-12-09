@@ -25,28 +25,34 @@ use bevy::prelude::*;
 use sim::underfall::growth::{self, Kind};
 
 use crate::forms::Kit;
-use crate::paint::Paint;
+use crate::paint::{Paint, Sway};
 use crate::stream::{Pace, drawn_only};
 
 /// **Two forms of everything that is seen far off** (2026-12-09, measured
 /// in docs/world/ground/cover-budget.md: the growth added 15-24 % to a frame,
 /// all of it vertices, 400,000 of trees and 515,000 of bushes and reeds):
-/// the near form (`forms::growth::draw`) within [`TREE_NEAR`] / [`LOW_NEAR`],
-/// a far form of a fifth of the vertices (`forms::growth::draw_far`: a crown
-/// of two lumps on a thin trunk, two cones; one lump for a bush; three
-/// stalks for a clump) beyond. The two overlap by a band, so nothing is
-/// missing at the hand-over: the far form is drawn from [`TREE_FAR_FROM`], the
-/// near form until [`TREE_NEAR`], and a tree is in both between.
+/// the near form (`forms::growth::draw`) and a far form of a fifth of the
+/// vertices (`forms::growth::draw_far`: a crown of two lumps on a thin trunk,
+/// two cones; one lump for a bush; three stalks for a clump).
+///
+/// **A plant is drawn once, in one form**: the chunks of the two forms overlap
+/// by the fade's band ([`TREE_FADE`], [`LOW_FADE`]), and within it each
+/// *plant's own* distance from the camera, read in the vertex stage
+/// (`cover.wgsl`, `Sway::TreeNear` and the rest), sinks its near form into
+/// the ground and raises its far form out of it. Each vertex carries its
+/// plant's centre (uv) and how far up its plant it is (uv_b). A chunk is
+/// loaded or dropped by its nearest and farthest points as the band asks.
 /// A tree chunk's side, and how far from the camera trees are drawn.
-const TREE_CHUNK: i32 = 48;
+const TREE_CHUNK: i32 = 32;
 const TREE_REACH: f32 = 420.0;
-const TREE_NEAR: f32 = 110.0;
-const TREE_FAR_FROM: f32 = 90.0;
+/// Where a tree's near form is gone and its far form whole, metres from the
+/// camera: `cover.wgsl`'s `TREE_FADE`, which a test holds the same.
+pub const TREE_FADE: (f32, f32) = (90.0, 110.0);
 /// A low chunk's side, and how far from the camera the low growth is drawn.
 const LOW_CHUNK: i32 = 24;
 const LOW_REACH: f32 = 130.0;
-const LOW_NEAR: f32 = 36.0;
-const LOW_FAR_FROM: f32 = 28.0;
+const FINE_REACH: f32 = 75.0;
+pub const LOW_FADE: (f32, f32) = (28.0, 36.0);
 /// How much further than the band a chunk is kept.
 const SLACK: f32 = 20.0;
 /// Chunks built a frame, after the opening.
@@ -62,28 +68,42 @@ enum Layer {
     Low,
     /// Bushes, reeds and sedge as one lump or a few stalks, far.
     LowFar,
+    /// Stones and sticks, far: little more than specks past 70 m, so they
+    /// are drawn to 75 m only.
+    FineFar,
 }
 
 impl Layer {
     fn side(self) -> i32 {
         match self {
             Layer::Trees | Layer::TreesFar => TREE_CHUNK,
-            Layer::Low | Layer::LowFar => LOW_CHUNK,
+            Layer::Low | Layer::LowFar | Layer::FineFar => LOW_CHUNK,
         }
     }
 
     /// From how far to how far from the camera this layer is drawn.
     fn band(self) -> (f32, f32) {
         match self {
-            Layer::Trees => (0.0, TREE_NEAR),
-            Layer::TreesFar => (TREE_FAR_FROM, TREE_REACH),
-            Layer::Low => (0.0, LOW_NEAR),
-            Layer::LowFar => (LOW_FAR_FROM, LOW_REACH),
+            Layer::Trees => (0.0, TREE_FADE.1),
+            Layer::TreesFar => (TREE_FADE.0, TREE_REACH),
+            Layer::Low => (0.0, LOW_FADE.1),
+            Layer::LowFar => (LOW_FADE.0, LOW_REACH),
+            Layer::FineFar => (LOW_FADE.0, FINE_REACH),
+        }
+    }
+
+    /// Which of the four materials draws this layer.
+    fn paint(self) -> usize {
+        match self {
+            Layer::Trees => 0,
+            Layer::TreesFar => 1,
+            Layer::Low => 2,
+            Layer::LowFar | Layer::FineFar => 3,
         }
     }
 
     fn far(self) -> bool {
-        matches!(self, Layer::TreesFar | Layer::LowFar)
+        matches!(self, Layer::TreesFar | Layer::LowFar | Layer::FineFar)
     }
 
     /// Whether a chunk this far (nearest, farthest point) is in the band, as
@@ -103,9 +123,28 @@ impl Layer {
             Layer::Trees | Layer::TreesFar => k.kind == Kind::Tree,
             // A log that collides is drawn from its solid.
             Layer::Low => !matches!(k.kind, Kind::Tree | Kind::Boulder) && !k.hard,
-            // Only what is big enough to be seen from 40 m.
-            Layer::LowFar => matches!(k.kind, Kind::Bush | Kind::Reed | Kind::Sedge),
+            // Everything low that is not a boulder or a trunk: the stones,
+            // sticks and logs keep their old reach, in a far form that is
+            // little or no different (`draw_far`).
+            Layer::LowFar => {
+                !matches!(
+                    k.kind,
+                    Kind::Tree | Kind::Boulder | Kind::Scree | Kind::Deadwood
+                ) && !k.hard
+            }
+            Layer::FineFar => matches!(k.kind, Kind::Scree | Kind::Deadwood) && !k.hard,
         }
+    }
+}
+
+impl Layers {
+    /// Vertices resident, by layer (near trees, far trees, near low, far low).
+    pub fn vertices(&self) -> [usize; 5] {
+        let mut v = [0; 5];
+        for (&(layer, ..), &(_, n)) in &self.drawn {
+            v[layer as usize] += n;
+        }
+        v
     }
 }
 
@@ -115,10 +154,10 @@ pub struct Layers {
     /// The table's entries by chunk, made the first time it is asked.
     index: HashMap<(Layer, i32, i32), Vec<u32>>,
     made: bool,
-    /// The chunks drawn.
-    drawn: HashMap<(Layer, i32, i32), Entity>,
-    /// Vertices built so far, by layer (trees, low): for the log.
-    pub verts: [usize; 4],
+    /// The chunks drawn, and the vertices in each.
+    drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
+    /// One material a layer: the vertex stage that hands the forms over.
+    paints: Option<[Handle<Paint>; 4]>,
 }
 
 /// The chunk a map point (metres) is in.
@@ -142,7 +181,13 @@ fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
 fn make_index(l: &mut Layers) {
     l.made = true;
     for (i, p) in growth::table().iter().enumerate() {
-        for layer in [Layer::Trees, Layer::TreesFar, Layer::Low, Layer::LowFar] {
+        for layer in [
+            Layer::Trees,
+            Layer::TreesFar,
+            Layer::Low,
+            Layer::LowFar,
+            Layer::FineFar,
+        ] {
             if layer.has(p) {
                 let c = chunk_of(layer, p.x as f32 / 100.0, p.z as f32 / 100.0);
                 l.index.entry((layer, c.0, c.1)).or_default().push(i as u32);
@@ -159,7 +204,7 @@ pub fn update(
     meshes: &mut Assets<Mesh>,
     l: &mut Layers,
     root: Entity,
-    white: &Handle<Paint>,
+    paints: &mut Assets<Paint>,
     at: Vec3,
     started: &bevy::platform::time::Instant,
     pace: Pace,
@@ -179,7 +224,7 @@ pub fn update(
         })
         .collect();
     for k in gone {
-        if let Some(e) = l.drawn.remove(&k) {
+        if let Some((e, _)) = l.drawn.remove(&k) {
             commands.entity(e).despawn();
         }
     }
@@ -197,6 +242,17 @@ pub fn update(
         a.0.total_cmp(&b.0)
             .then((a.1.1, a.1.2).cmp(&(b.1.1, b.1.2)))
     });
+    let handles = l
+        .paints
+        .get_or_insert_with(|| {
+            [Sway::TreeNear, Sway::TreeFar, Sway::LowNear, Sway::LowFar].map(|sway| {
+                paints.add(Paint {
+                    sway,
+                    ..Paint::white()
+                })
+            })
+        })
+        .clone();
     let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
     let table = growth::table();
     let mut behind = false;
@@ -212,20 +268,50 @@ pub fn update(
         let s = layer.side() as f32;
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
+        // Where each plant's vertices end, and its centre and height: what
+        // the vertex stage hands the forms over by.
+        let mut plants: Vec<(usize, [f32; 2], f32, f32)> = Vec::new();
         for &i in &l.index[&key] {
+            let pl = &table[i as usize];
             if layer.far() {
-                crate::forms::growth::draw_far(&mut kit, origin, &table[i as usize], &palette);
+                crate::forms::growth::draw_far(&mut kit, origin, pl, &palette);
             } else {
-                crate::forms::growth::draw(&mut kit, origin, &table[i as usize], &palette);
+                crate::forms::growth::draw(&mut kit, origin, pl, &palette);
             }
+            plants.push((
+                kit.len(),
+                [
+                    pl.x as f32 / 100.0 - origin.x,
+                    pl.z as f32 / 100.0 - origin.z,
+                ],
+                pl.y as f32 / 100.0,
+                (pl.h as f32 / 100.0).max(0.3),
+            ));
         }
         let mut mesh = kit.build();
-        l.verts[layer as usize] += mesh.count_vertices();
+        let vertices = mesh.count_vertices();
         let aabb = bevy::render::mesh::MeshAabb::compute_aabb(&mesh).unwrap_or_default();
+        let mut centre: Vec<[f32; 2]> = Vec::with_capacity(vertices);
+        let mut up: Vec<[f32; 2]> = Vec::with_capacity(vertices);
+        if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(at)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        {
+            let mut k = 0;
+            for (v, pos) in at.iter().enumerate() {
+                while v >= plants[k].0 {
+                    k += 1;
+                }
+                let (_, c, base, h) = plants[k];
+                centre.push(c);
+                up.push([((pos[1] - base) / h).clamp(0.0, 1.5), h]);
+            }
+        }
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, centre);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, up);
         mesh = drawn_only(mesh);
         let mut e = commands.spawn((
             Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(white.clone()),
+            MeshMaterial3d(handles[layer.paint()].clone()),
             aabb,
             Transform::from_translation(origin),
             Visibility::default(),
@@ -235,6 +321,7 @@ pub fn update(
                 Layer::TreesFar => "growth: far trees",
                 Layer::Low => "growth: low",
                 Layer::LowFar => "growth: far low",
+                Layer::FineFar => "growth: far stones and sticks",
             }),
         ));
         // Only the near trees cast into the sun's maps: the still world's map
@@ -242,7 +329,25 @@ pub fn update(
         if layer != Layer::Trees {
             e.insert(bevy::pbr::NotShadowCaster);
         }
-        l.drawn.insert(key, e.id());
+        l.drawn.insert(key, (e.id(), vertices));
     }
     behind
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The vertex stage's hand-over distances are this module's.
+    #[test]
+    fn the_shader_hands_over_where_the_layers_do() {
+        let wgsl = include_str!("cover.wgsl");
+        for (name, v) in [("TREE_FADE", TREE_FADE), ("LOW_FADE", LOW_FADE)] {
+            let want = format!(
+                "const {name}: vec2<f32> = vec2<f32>({:.1}, {:.1});",
+                v.0, v.1
+            );
+            assert!(wgsl.contains(&want), "cover.wgsl's {name}: {want}");
+        }
+    }
 }

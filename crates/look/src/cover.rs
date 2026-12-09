@@ -500,6 +500,71 @@ pub fn ground(p: &Palette, rgb: [f32; 3], s: &Soil, x: f32, z: f32) -> [f32; 3] 
     clamp1(c)
 }
 
+// -- the far forms' colours -----------------------------------------------
+
+/// A colour lightened by `k` (above 1), never above 1 in any channel.
+pub fn lighter(c: [f32; 3], k: f32) -> [f32; 3] {
+    clamp1(scale(c, k))
+}
+
+/// **A tree's leaves**, each its own green: `yellow` 0..1 is how far toward
+/// a yellow-green, `dark` 0..1 how dark. Never above 1.
+pub fn tree_leaf(p: &Palette, pine: bool, yellow: f32, dark: f32) -> [f32; 3] {
+    let c = tint::mix(
+        p.foliage(pine),
+        [0.34, 0.42, 0.16],
+        0.45 * yellow.clamp(0.0, 1.0),
+    );
+    clamp1(scale(c, 0.72 + 0.26 * dark.clamp(0.0, 1.0)))
+}
+
+/// The lit side of a crown's leaves: toward a warm pale yellow.
+pub fn sunlit_leaf(c: [f32; 3]) -> [f32; 3] {
+    clamp1(tint::mix(c, [1.0, 1.0, 0.65], 0.2))
+}
+
+/// An old tree's leaves: dry, olive.
+pub fn gnarled_leaf(c: [f32; 3]) -> [f32; 3] {
+    clamp1(tint::mix(c, [0.55, 0.5, 0.2], 0.3))
+}
+
+/// A willow's: pale, silvery.
+pub fn willow_leaf(c: [f32; 3]) -> [f32; 3] {
+    clamp1(tint::mix(c, [0.62, 0.7, 0.35], 0.4))
+}
+
+/// **A bush's leaves**: the place's leaf, mossed by `moss` 0..1 and dried a
+/// touch by `dry` 0..1.
+pub fn bush_leaf(p: &Palette, moss: f32, dry: f32) -> [f32; 3] {
+    let c = tint::mix(
+        p.foliage(false),
+        p.moss(),
+        0.25 + 0.45 * moss.clamp(0.0, 1.0),
+    );
+    clamp1(tint::mix(c, [0.45, 0.4, 0.15], 0.12 * dry.clamp(0.0, 1.0)))
+}
+
+/// **A reed's stalk**, `k` 0..1 from moss green to straw.
+pub fn reed_stalk(p: &Palette, k: f32) -> [f32; 3] {
+    let moss = p.moss();
+    let straw = tint::mix(moss, [0.62, 0.55, 0.32], 0.5);
+    clamp1(tint::mix(moss, straw, 0.15 + 0.55 * k.clamp(0.0, 1.0)))
+}
+
+/// **A sedge blade**, `k` 0..1 from moss green toward yellow.
+pub fn sedge_blade(p: &Palette, k: f32) -> [f32; 3] {
+    clamp1(tint::mix(
+        p.moss(),
+        [0.7, 0.68, 0.3],
+        0.2 + 0.5 * k.clamp(0.0, 1.0),
+    ))
+}
+
+/// **A reed's seed head**: the stalk's colour gone dark brown.
+pub fn seed_head(root: [f32; 3]) -> [f32; 3] {
+    clamp1(tint::mix(root, [0.22, 0.12, 0.06], 0.7))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -635,6 +700,23 @@ mod tests {
         let s = Soil::default();
         let g = ground(&p, p.of(sim::arena::Material::Grass), &s, 3.0, 4.0);
         assert!(g.iter().all(|v| (0.0..=1.0).contains(v)));
+    }
+
+    #[test]
+    fn the_far_forms_colours_are_never_above_white() {
+        let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let ok = |c: [f32; 3]| c.iter().all(|v| (0.0..=1.0).contains(v));
+        for k in 0..=4 {
+            let k = k as f32 / 4.0;
+            assert!(ok(tree_leaf(&p, k > 0.5, k, 1.0 - k)));
+            assert!(ok(sunlit_leaf(tree_leaf(&p, false, k, k))));
+            assert!(ok(gnarled_leaf(tree_leaf(&p, false, k, k))));
+            assert!(ok(willow_leaf(tree_leaf(&p, false, k, k))));
+            assert!(ok(bush_leaf(&p, k, k)));
+            assert!(ok(lighter(reed_stalk(&p, k), 1.2)));
+            assert!(ok(lighter(sedge_blade(&p, k), 1.25)));
+            assert!(ok(seed_head(reed_stalk(&p, k))));
+        }
     }
 
     #[test]

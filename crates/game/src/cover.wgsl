@@ -40,6 +40,11 @@ const MID_OUT: vec2<f32> = vec2<f32>(92.0, 118.0);
 const WIND_DIR: vec2<f32> = vec2<f32>(0.82, 0.57);
 const WIND_SWAY: f32 = 0.16;
 const WIND_RATE: f32 = 0.9;
+// **The growth's hand-over** (`crate::growth`): a plant's near form sinks into
+// the ground between these distances from the camera and its far form rises out of
+// it, so a plant is drawn once, in one form or the other, never both.
+const TREE_FADE: vec2<f32> = vec2<f32>(90.0, 110.0);
+const LOW_FADE: vec2<f32> = vec2<f32>(28.0, 36.0);
 
 @vertex
 fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
@@ -50,19 +55,52 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 
     var w = 0.0;
     var h = 0.0;
+    // How far this blade is from the eye, flat, and so how much of it there is.
+    var d = distance(view.world_position.xz, world.xz);
+#ifdef GROWTH
+    // A plant of the growth table: its uv is its centre (the chunk's own
+    // coordinates), its second uv how far up it this vertex is and how tall
+    // it is. Every vertex of one plant is as far as its centre.
+#ifdef VERTEX_UVS_A
+    let centre = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.uv.x, 0.0, vertex.uv.y, 1.0));
+    d = distance(view.world_position.xz, centre.xz);
+#endif
+#ifdef VERTEX_UVS_B
+    w = vertex.uv_b.x;
+    h = vertex.uv_b.y;
+#endif
+#else
 #ifdef VERTEX_UVS_A
     w = vertex.uv.x;
     h = vertex.uv.y;
 #endif
-
-    // How far this blade is from the eye, flat, and so how much of it there is.
-    let d = distance(view.world_position.xz, world.xz);
-#ifdef COVER_NEAR
-    let grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
-#else
-    let grow = smoothstep(MID_IN.x, MID_IN.y, d) * (1.0 - smoothstep(MID_OUT.x, MID_OUT.y, d));
 #endif
 
+    var grow = 1.0;
+#ifdef COVER_NEAR
+    grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
+#endif
+#ifdef COVER_MID
+    grow = smoothstep(MID_IN.x, MID_IN.y, d) * (1.0 - smoothstep(MID_OUT.x, MID_OUT.y, d));
+#endif
+#ifdef GROWTH_TREE_NEAR
+    grow = 1.0 - smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+#endif
+#ifdef GROWTH_TREE_FAR
+    grow = smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+#endif
+#ifdef GROWTH_LOW_NEAR
+    grow = 1.0 - smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+#endif
+#ifdef GROWTH_LOW_FAR
+    grow = smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+#endif
+#ifdef GROWTH_NO_FADE
+    // `--no-growth-fade`: both forms whole, as before the hand-over was a fade.
+    grow = 1.0;
+#endif
+
+#ifndef GROWTH
     // The wind: the simulation's frame, sixty to the second.
     let t = f32(mesh_functions::get_tag(vertex_no_morph.instance_index) & 0xffffffu) / 60.0;
     let along = dot(world.xz, WIND_DIR);
@@ -72,6 +110,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     world.x = world.x + WIND_DIR.x * bend;
     world.z = world.z + WIND_DIR.y * bend;
     // Out of the ground and back into it: the blade's height, shrunk.
+#endif
     // A blade grown to nothing is sunk a hand under the ground, where the
     // ground's own depth hides it: a vertex sent off-screen instead would
     // stretch the triangles that straddle the edge across the picture.
