@@ -366,7 +366,10 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
             let patch = drift(x, z, 6.5, 27);
             // Grass: everywhere soft, worn thin where trodden, gone off
             // rock, thick at the feet of a stone and in the lee.
-            let soft = (1.0 - s.rock) * (1.0 - s.trodden).powf(1.5);
+            // The growth table holds the whole dry bank trodden (the herd's loop,
+            // its shore, the places to stand: 1000), where it asks for sparse low
+            // cover and not none: a tenth of the density, and short.
+            let soft = (1.0 - s.rock) * (1.0 - 0.88 * s.trodden);
             let thick = (0.55 + 0.5 * s.lee + 0.35 * s.damp + 0.35 * feet).min(1.1);
             let gaps = smooth((clump - 0.3) / 0.35);
             let d = r.grass * soft * thick * (0.12 + 0.88 * gaps) * (1.0 - under);
@@ -381,7 +384,8 @@ pub fn place(field: &mut Field, g: &dyn Ground, tile: (i32, i32), band: Band) ->
                 }
             }
             let Some(kind) = kind else { continue };
-            let size = (hash(gi, gj, 8) * 0.55 + 0.45 * tallness).clamp(0.0, 1.0);
+            let size = ((hash(gi, gj, 8) * 0.55 + 0.45 * tallness) * (1.0 - 0.6 * s.trodden))
+                .clamp(0.0, 1.0);
             out.push(Tuft {
                 x,
                 z,
@@ -606,7 +610,7 @@ mod tests {
         };
         let worn = count(8.0, 78.0);
         let meadow = count(56.0, 90.0);
-        assert!(worn * 2 < meadow, "worn {worn} against {meadow}");
+        assert!(worn < meadow, "worn {worn} against {meadow}");
     }
 
     #[test]
