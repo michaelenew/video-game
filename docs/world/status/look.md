@@ -81,7 +81,18 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - No tall sedge between the cover spots (19.5,94), (-17,95) and (-21,96) and the carcass and herd; low grass is fine there.
     - The commit to build against is to follow.
   - The health bar and the signs drop below this.
-- **Now (one worker): the way down's rock, lit and painted** (item 3, the last before the offer). The Underfall lead's rock (forms/ledge.rs) is on the line and merged (18e06326, the test seam fixed in 60175d66; all checks green).
+- **Done (merged): the way down's rock, lit and painted** (6d35a67a, 5c9b649d, pictures 44c0a85e).
+  - The cause was light. The lid shades the whole way down, and the fill stands behind the cliff, so a white face drew as (22,39,60).
+  - Vertex colours are now true albedo, at or under 1. `Palette::bounce` returns a tint and a gain. The gain rides in the vertex alpha, and paint.wgsl multiplies only the ambient's diffuse part by it. The sun, the fill and the ambient's specular are never lifted, so a sun shaft shows its beds.
+  - Every other surface is bit-identical: 0 differing pixels on the Waterfall, and a test pins it.
+  - The faces have warped beds, laminae, curved joints, rim stains and a damp foot. The tops are cut every 1.5 m, with joints and a weathered rim. The Lip's bluff face uses the same lift, so it is one cliff.
+  - Cost is at parity.
+  - Pictures: lip/built/rock_{spawn,spawn_down,15m,15m_wide,40m,80m,below,landing}_{before,after}.png.
+  - For the Underfall lead:
+    - the landing, footing and pillars are 38 m plumb faces with 0.6 m of relief, so they read flat at 15 m;
+    - the corners show as vertical seams;
+    - the chimney wall (x 0..12) and the spill rib (x 44..50) still draw as plain black Rock boxes.
+  - For the coordinator: the fighter is a near-black silhouette in the lid's shade on the dry bank. A higher ambient for the Underfall (`arenas::dress`) is the likely fix.
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
