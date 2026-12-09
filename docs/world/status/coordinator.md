@@ -502,3 +502,13 @@ time.
 - From here every evidence picture is `SHOT_IDLE` or `SHOT_OPEN`.
 - Seats: Look only (usage warning). Parked: creatures, Underfall, rig,
   engine.
+
+## 2026-12-09 — the owner: the ground is intricate
+
+"Visually there needs to be more intrigue. The shape of the terrain is
+good, but it needs grass and bushes and trees and boulders. Real life is
+intricate." Standing rule added to lead-brief.md. Look lead: ground cover
+as instanced drawing (grass, low plants, bushes, reeds), judged from
+SHOT_OPEN and the shore. Underfall lead: where things grow and lie, as one
+table — trees, boulders, scree, fallen wood — that collision and drawing
+both read. Seats: Look, Underfall.
