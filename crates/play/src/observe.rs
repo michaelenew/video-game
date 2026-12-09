@@ -585,6 +585,7 @@ impl Session {
             self.mark_seen(v.ent, v.point);
         }
         out.push_str(&self.sounds());
+        out.push_str(&self.signs_text());
         out.push_str(&self.ground_text());
         out.push_str(&self.hall_text());
         out
@@ -599,6 +600,50 @@ impl Session {
             }
             None => self.last_seen.push((ent, now, point)),
         }
+    }
+
+    /// **The thread a hurt hunter leaves** (`sim::underfall::trail`): the
+    /// marks on the ground that are on the screen and within sight, nearest
+    /// first, as `sign blood d12 R30 @-10.0,116.0` -- a kind, how far, which
+    /// way from the look, and the place to `do goto`. Only what is seen, like
+    /// everything else here; at most four, and how many more.
+    fn signs_text(&self) -> String {
+        let w = &self.w;
+        let ground = w.terrain();
+        let o = w.map_origin();
+        let me = w.players[0].pos;
+        let mut seen: Vec<(f32, f32, V3, &str)> = Vec::new();
+        for mark in sim::underfall::trail::marks(w) {
+            let (x, z) = (
+                Fx::from_raw((mark.x as i64 * 65536 / 100) as i32).sub(o.x),
+                Fx::from_raw((mark.z as i64 * 65536 / 100) as i32).sub(o.z),
+            );
+            let floor = ground.ground_under(V3::new(x, me.y.add(Fx::from_int(40)), z));
+            let at = V3::new(x, floor, z);
+            let gap = flat_gap(at, me);
+            if gap > 60.0 || !self.visible(at.add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO))) {
+                continue;
+            }
+            let name = match mark.kind {
+                sim::underfall::trail::Kind::Blood => "blood",
+                sim::underfall::trail::Kind::Drag => "drag",
+            };
+            seen.push((gap, self.off_look(at.sub(me)), at, name));
+        }
+        seen.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut out = String::new();
+        for (gap, off, at, name) in seen.iter().take(4) {
+            out.push_str(&format!(
+                "\nsign {name} d{gap:.0} {} @{:.1},{:.1}",
+                bearing_text(*off),
+                m(at.x),
+                m(at.z)
+            ));
+        }
+        if seen.len() > 4 {
+            out.push_str(&format!(" (+{} more)", seen.len() - 4));
+        }
+        out
     }
 
     /// What was heard since the last look, nearest and loudest first.

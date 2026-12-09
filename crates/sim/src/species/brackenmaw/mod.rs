@@ -54,7 +54,9 @@ const fn fx(num: i32, den: i32) -> i32 {
 }
 
 /// **The cut**: 5.5 m nose to tail knob (neck 1.4 m, tail 1.6 m), 1.5 m at the
-/// shoulder, plates 1.6 to 2.0 m and the fan to 2.4 m (the page's table).
+/// shoulder, plates 1.6 to 2.0 m and the fan to 2.6 m (the page's table said
+/// 2.4: the fan is the fin it shows over the water, [`take::fin`], and 0.2 m
+/// more of it is what clears a stalk in a knee of water).
 pub const CUT: Cut = Cut {
     name: "Brackenmaw",
     hips: 135,
@@ -67,7 +69,7 @@ pub const CUT: Cut = Cut {
     tail: [80, 80],
     plates: [172, 157, 155],
     plate_thick: 22,
-    fan: 42,
+    fan: 62,
     fan_span: 38,
     swing: 110,
     lift: 160,
@@ -198,6 +200,17 @@ crate::species_knobs! {
     GatherShuffle,"take", "...and the haunches work from side to side by this much", Fixed, 0, fx(1,2);
     GatherBeat,   "take", "...once in this many frames", Frames, 1, 120;
     WitnessHold,  "take", "Gathered, it rushes this much later, head down or not", Frames, 0, 3600;
+    FinUp,        "fin",  "Creeping, the fan stands this much of the way up out of the water, a fin (1: upright)", Fixed, 0, fx(1,1);
+    FinSpeed,     "fin",  "...fully up at this speed (m/s): a pulse with every creep, slow or not", Fixed, fx(1,10), fx(9,1);
+    FinShiver,    "fin",  "Gathering, the fan shivers by this many turns", Fixed, 0, fx(1,10);
+    FinBeat,      "fin",  "...once in this many frames", Frames, 1, 60;
+    BreakOff,     "thread", "Hurt to this much of its health (%), it breaks off and goes home to its den", Percent, 0, 100;
+    LostFrames,   "thread", "Hurt, and no fighter near for this long, it goes home", Frames, 0, 500;
+    LostRange,    "thread", "...near being within", Fixed, 0, fx(120,1);
+    HomePace,     "thread", "Going home hurt, its pace (x gallop)", Fixed, 0, fx(1,1);
+    RestWake,     "thread", "Resting at its den, a fighter this near wakes it to fight", Fixed, 0, fx(60,1);
+    MarkEvery,    "thread", "Going home it leaves a mark every", Fixed, fx(1,1), fx(16,1);
+    MarkSize,     "thread", "...a blood mark this wide (a drag mark twice)", Fixed, fx(1,10), fx(3,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -227,6 +240,22 @@ const CLOCKS: usize = 2;
 /// `Monster::own[3]`: the take ([`take`]).
 const TAKE: usize = 3;
 
+/// `Monster::own[1]` bit 21: it has broken off once, hurt, and went home: a
+/// second time it fights on, cornered.
+const BROKE: i32 = 1 << 21;
+/// `Monster::own[1]` bits 22..31: frames hurt with no fighter near.
+const LOST_AT: u32 = 22;
+const LOST_MASK: i32 = 0x1FF;
+
+fn lost_for(m: &Monster) -> i32 {
+    (m.own[WAYPOINTS] >> LOST_AT) & LOST_MASK
+}
+
+fn set_lost(m: &mut Monster, v: i32) {
+    m.own[WAYPOINTS] =
+        (m.own[WAYPOINTS] & !(LOST_MASK << LOST_AT)) | (v.clamp(0, LOST_MASK) << LOST_AT);
+}
+
 fn waypoint_of(m: &Monster) -> i32 {
     m.own[WAYPOINTS] & 15
 }
@@ -252,7 +281,8 @@ fn calm_health(m: &Monster) -> i32 {
 }
 
 fn set_calm_health(m: &mut Monster, h: i32) {
-    m.own[WAYPOINTS] = (m.own[WAYPOINTS] & 15) | (h.clamp(1, 0xFFFF) << 4);
+    m.own[WAYPOINTS] =
+        (m.own[WAYPOINTS] & (15 | BROKE | (LOST_MASK << LOST_AT))) | (h.clamp(1, 0xFFFF) << 4);
 }
 
 /// Is it on its loop, not fighting?
@@ -266,7 +296,7 @@ pub fn at_its_loop(m: &Monster) -> bool {
 /// (`crate::meadow::Meadow::confirm`); `World::resident` draws the loop
 /// side of the same line with [`at_its_loop`].
 pub fn hunting(m: &Monster) -> bool {
-    !at_its_loop(m) || take::phase(m) != take::NONE
+    !at_its_loop(m) || !matches!(take::phase(m), take::NONE | take::REST)
 }
 
 /// Where its loop is in the world, as waypoint `i` of [`crate::underfall::LOOP`]
@@ -306,6 +336,7 @@ pub fn frame(w: &mut World) {
         monsters,
         critters,
         pack,
+        trail,
         ..
     } = &mut *w;
     for m in monsters.iter_mut().flatten() {
@@ -323,8 +354,20 @@ pub fn frame(w: &mut World) {
             .map(|at| crate::math::wide_flat_dist(*at, m.pos))
             .min_by_key(|d| d.raw());
         if at_its_loop(m) {
+            // **Going home hurt it does not turn**: a blow on the way does not
+            // wake it to fight, nor anybody near (a fighter who catches it
+            // kills it; one who lets it go finds it at its den). Resting at
+            // its den, a blow or a fighter close to it wakes it.
+            if take::phase(m) == take::HOME {
+                set_calm_health(m, m.health);
+            }
             let struck = m.health < calm_health(m);
-            if struck || nearest.is_some_and(|d| d.raw() <= wake.raw()) {
+            let reach = match take::phase(m) {
+                take::HOME => None,
+                take::REST => Some(knob_fx(m, Knob::RestWake)),
+                _ => Some(wake),
+            };
+            if struck || reach.is_some_and(|r| nearest.is_some_and(|d| d.raw() <= r.raw())) {
                 // Struck, or a fighter within the wary distance: the hunt is
                 // off, whatever it was doing, and the fight is on.
                 take::call_off(m, knob(m, Knob::TakeRetry));
@@ -345,6 +388,7 @@ pub fn frame(w: &mut World) {
                 pack,
                 players: &near_of,
                 ground: ground.as_ref(),
+                trail,
             };
             if take::step(m, &mut ctx) {
                 continue;
@@ -366,13 +410,49 @@ pub fn frame(w: &mut World) {
                 set_waypoint(m, (waypoint_of(m) + 1) % waypoints());
             }
         } else {
+            // **Hurt, it breaks off**: to this much of its health, once; or
+            // hurt and with nobody near for a few seconds. Never in the middle
+            // of a blow, or stunned: a wound is not what it breaks off on.
+            if on_shore
+                && matches!(
+                    m.doing,
+                    Doing::Prowl | Doing::Startup { .. } | Doing::Recovery { .. }
+                )
+            {
+                let max = m.sp().health();
+                let low = m.health * 100 <= max * knob(m, Knob::BreakOff);
+                let lost = nearest.is_none_or(|d| d.raw() > knob_fx(m, Knob::LostRange).raw());
+                let gone = if lost && m.health < max {
+                    let n = lost_for(m) + 1;
+                    set_lost(m, n);
+                    n >= knob(m, Knob::LostFrames)
+                } else {
+                    set_lost(m, 0);
+                    false
+                };
+                if (low && m.own[WAYPOINTS] & BROKE == 0) || gone {
+                    if low {
+                        m.own[WAYPOINTS] |= BROKE;
+                    }
+                    set_lost(m, 0);
+                    trail.clear();
+                    take::go_home(m);
+                    continue;
+                }
+            }
             // Awake: nobody within twice the waking distance for a while, and
-            // it goes back to its loop -- to the nearest of its waypoints.
+            // it goes back to its loop -- to the nearest of its waypoints; or,
+            // having broken off before, to its den.
             let far = wake.add(wake);
             if nearest.is_none_or(|d| d.raw() > far.raw()) {
                 let c = clock(m) + 1;
                 set_clock(m, c);
                 if on_shore && c >= knob(m, Knob::CalmFrames) {
+                    if m.own[WAYPOINTS] & BROKE != 0 {
+                        trail.clear();
+                        take::go_home(m);
+                        continue;
+                    }
                     m.own[AWAKE] = 0;
                     set_clock(m, 0);
                     set_waypoint(m, nearest_waypoint(m.pos));
@@ -521,9 +601,12 @@ const LOW: &[(usize, i32)] = &[
     (b::SHIN_L, -330),
     (b::THIGH_R, 180),
     (b::SHIN_R, -330),
-    (b::FAN, 380),
     (b::TAIL1, 30),
 ];
+
+/// The fan's lean when it is laid down along the back, thousandths of a turn,
+/// at full depth: what [`take::fin`] stands it up out of.
+const FAN_FLAT: i32 = 380;
 
 /// Put `pose` down by `depth` (nought on its feet, one belly to the ground):
 /// the legs' stride shortens to a creeping one and they fold ([`LOW`]), and
@@ -574,6 +657,19 @@ fn lower(m: &Monster, mut pose: crate::beast::Pose, depth: Fx, gather: Fx) -> cr
     let draw = knob_fx(m, Knob::GatherDraw).mul(gather);
     pose.bone[b::NECK1].x = pose.bone[b::NECK1].x.add(draw);
     pose.bone[b::NECK2].x = pose.bone[b::NECK2].x.sub(draw);
+    // **The fan is the fin**: laid along the back as the body goes down, less
+    // by how far it stands up out of the water ([`take::fin`]), and shivering
+    // as it gathers.
+    let fin = take::fin(m).min(Fx::ONE);
+    let shiver = knob_fx(m, Knob::FinShiver)
+        .mul(gather)
+        .mul(crate::fixed::sin_turns(Fx::from_raw(
+            (((m.beat as i64) * 65536 / knob(m, Knob::FinBeat).max(1) as i64) & 0xFFFF) as i32,
+        )));
+    pose.bone[b::FAN].x = pose.bone[b::FAN]
+        .x
+        .add(turns(FAN_FLAT).mul(depth).mul(Fx::ONE.sub(fin)))
+        .add(shiver);
     pose
 }
 
@@ -800,6 +896,10 @@ pub enum TakePhase {
     Drag,
     Feed,
     Bluff,
+    /// Hurt, limping home by the way, leaving marks.
+    Home,
+    /// At its den, resting, alive, to be found.
+    Rest,
 }
 
 /// **The phase of the take** the hunter is in.
@@ -811,6 +911,8 @@ pub fn take_phase(m: &Monster) -> TakePhase {
         take::DRAG => TakePhase::Drag,
         take::FEED => TakePhase::Feed,
         take::BLUFF => TakePhase::Bluff,
+        take::HOME => TakePhase::Home,
+        take::REST => TakePhase::Rest,
         _ => TakePhase::None,
     }
 }
@@ -819,6 +921,25 @@ pub fn take_phase(m: &Monster) -> TakePhase {
 /// after `retry` frames. What a test or a tool asks to have it calm.
 pub fn call_off(m: &mut Monster, retry: i32) {
     take::call_off(m, retry);
+}
+
+/// **It is hurt and goes home**, from wherever it is, by
+/// [`crate::underfall::WAY_HOME`]: what the frame hook does when it breaks
+/// off ([`Knob::BreakOff`], [`Knob::LostFrames`]), asked for by a test or a
+/// tool. The marks it leaves are the world's ([`crate::underfall::trail`]),
+/// which the caller clears if it wants a fresh thread.
+pub fn go_home(m: &mut Monster) {
+    take::go_home(m);
+}
+
+/// **Is it resting at its den**, alive, to be found?
+pub fn resting(m: &Monster) -> bool {
+    at_its_loop(m) && take::phase(m) == take::REST
+}
+
+/// **Is it limping home**, hurt, from a fight?
+pub fn going_home(m: &Monster) -> bool {
+    at_its_loop(m) && take::phase(m) == take::HOME
 }
 
 /// **A fighter has it on their screen**, as the frame hook finds it: what a
@@ -831,6 +952,26 @@ pub fn note_witness(m: &mut Monster) {
 /// its den.
 pub fn arm(m: &mut Monster) {
     take::arm(m);
+}
+
+/// **How far up the fan stands out of the water** (nought flat, one upright):
+/// the fin that follows the creep and shivers as it gathers
+/// ([`Knob::FinUp`], [`take::fin`]).
+pub fn fin(m: &Monster) -> Fx {
+    take::fin(m)
+}
+
+/// **What it stirs in the water** (nought to one) while it wades and moves,
+/// `None` still or on dry ground: the cue for a ripple or a wake.
+pub fn wake(m: &Monster) -> Option<Fx> {
+    take::wake(m)
+}
+
+/// **The tip of the fan**, in the world: where the fin breaks the water, and
+/// what a wake is drawn behind. From the posed skeleton.
+pub fn fin_tip(m: &Monster) -> crate::math::V3 {
+    let top = crate::math::V3::new(Fx::ZERO, Fx::ratio(CUT.fan, 100), Fx::ZERO);
+    m.rig().part_to_world(p::FAN, top)
 }
 
 /// **How far gathered it is for the rush** (nought to one): what the tell has

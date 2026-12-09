@@ -75,6 +75,11 @@ pub const DRAG: i32 = 4;
 pub const FEED: i32 = 5;
 /// A hunt called off by a startled herd: holding, facing the fighter.
 pub const BLUFF: i32 = 6;
+/// **Hurt, going home** by [`crate::underfall::WAY_HOME`], leaving its marks.
+/// Not a take: it is what breaks one off, or a fight.
+pub const HOME: i32 = 7;
+/// **At its den, resting**, alive, to be found.
+pub const REST: i32 = 8;
 
 const PHASE: i32 = 0xF;
 const TARGET_AT: u32 = 4;
@@ -115,6 +120,7 @@ pub struct Ctx<'a> {
     pub pack: &'a mut Option<Pack>,
     pub players: &'a [Option<V3>; crate::state::MAX_PLAYERS],
     pub ground: Option<&'a Terrain>,
+    pub trail: &'a mut crate::underfall::trail::Trail,
 }
 
 pub fn phase(m: &Monster) -> i32 {
@@ -187,6 +193,75 @@ pub fn call_off(m: &mut Monster, retry: i32) {
     set_timer(m, retry);
 }
 
+/// **A hurt hunter goes home**: off its fight (or its take), by the way home
+/// from the nearest of its points ([`crate::underfall::WAY_HOME`]), calm at the
+/// health it has so that only a new blow wakes it on the way.
+pub fn go_home(m: &mut Monster) {
+    m.own[super::AWAKE] = 0;
+    m.own[super::TAKE] = 0;
+    m.brain.grace = 0;
+    m.doing = Doing::Prowl;
+    let at = m.pos;
+    let near = (0..crate::underfall::WAY_HOME.len() as i32)
+        .min_by_key(|i| flat(way(*i), at).raw())
+        .unwrap_or(0);
+    super::set_waypoint(m, near);
+    super::set_calm_health(m, m.health);
+    go(m, HOME);
+}
+
+/// Point `i` of the way home, in the world.
+fn way(i: i32) -> V3 {
+    let (hx, hz) = crate::underfall::HERD_HOME;
+    let (dx, dz) =
+        crate::underfall::WAY_HOME[(i.max(0) as usize).min(crate::underfall::WAY_HOME.len() - 1)];
+    V3::new(Fx::from_int(hx + dx), Fx::ZERO, Fx::from_int(hz + dz))
+}
+
+/// **A frame of the way home**: leave a mark every [`Knob::MarkEvery`] metres,
+/// turn on to the next point when it is at this one, and rest at the last
+/// (the den), or wherever it has got to when the way has taken too long.
+fn home(m: &mut Monster, c: &mut Ctx) -> bool {
+    let at = way(super::waypoint_of(m));
+    m.brain.seen = at;
+    let walked = super::clock(m) + 1;
+    super::set_clock(m, walked);
+    let every = knob_fx(m, Knob::MarkEvery);
+    if c.trail
+        .last()
+        .is_none_or(|l| flat(l, m.pos).raw() >= every.raw())
+    {
+        let wide = knob_fx(m, Knob::MarkSize);
+        // Blood, then the furrow of the withered leg.
+        let (kind, size) = if c.trail.count() % 2 == 0 {
+            (crate::underfall::trail::Kind::Blood, wide)
+        } else {
+            (crate::underfall::trail::Kind::Drag, wide.add(wide))
+        };
+        c.trail.lay(kind, m.pos, m.yaw, size);
+    }
+    if flat(m.pos, at).raw() <= knob_fx(m, Knob::LoopArrive).raw() {
+        let next = super::waypoint_of(m) + 1;
+        if next >= crate::underfall::WAY_HOME.len() as i32 {
+            go(m, REST);
+        } else {
+            super::set_waypoint(m, next);
+        }
+    } else if walked > knob(m, Knob::StalkLimit) {
+        go(m, REST);
+    }
+    true
+}
+
+/// **At its den, resting**: still, down, and nothing to do until somebody
+/// comes ([`Knob::RestWake`], or a blow: the frame hook).
+fn rest(m: &mut Monster) -> bool {
+    m.brain.seen = m.pos;
+    let rested = (super::clock(m) + 1).min(0xFFFF);
+    super::set_clock(m, rested);
+    true
+}
+
 /// Is any of them at its kill, needing the ground under it?
 pub fn needs_ground(herd: &Herd) -> bool {
     herd.iter()
@@ -210,6 +285,7 @@ pub fn goal(m: &Monster) -> Option<V3> {
         }
         RUSH => Some(m.brain.seen),
         DRAG => Some(super::waypoint(super::waypoint_of(m))),
+        HOME => Some(way(super::waypoint_of(m))),
         _ => None,
     }
 }
@@ -223,7 +299,8 @@ pub fn pace(m: &Monster) -> Option<Fx> {
         // The Snap's own advance is its own.
         STRIKE => Some(Fx::ONE),
         DRAG => Some(knob_fx(m, Knob::DragPace)),
-        FEED | BLUFF => Some(Fx::ZERO),
+        HOME => Some(knob_fx(m, Knob::HomePace)),
+        FEED | BLUFF | REST => Some(Fx::ZERO),
         _ => None,
     }
 }
@@ -233,8 +310,8 @@ pub fn pace(m: &Monster) -> Option<Fx> {
 pub fn posture(m: &Monster) -> Option<Fx> {
     match phase(m) {
         STALK if has(m, FROZEN) => Some(knob_fx(m, Knob::FlatNeck)),
-        STALK | DRAG => Some(Fx::ONE),
-        FEED => Some(knob_fx(m, Knob::FlatNeck)),
+        STALK | DRAG | HOME => Some(Fx::ONE),
+        FEED | REST => Some(knob_fx(m, Knob::FlatNeck)),
         RUSH | BLUFF => Some(Fx::ZERO),
         _ => None,
     }
@@ -250,6 +327,7 @@ pub fn crouch(m: &Monster) -> Fx {
     match phase(m) {
         STALK => share(super::clock(m)),
         RUSH => Fx::ONE.sub(share(super::clock(m))),
+        REST => share(super::clock(m)),
         _ => Fx::ZERO,
     }
 }
@@ -268,6 +346,49 @@ pub fn gather(m: &Monster) -> Fx {
         RUSH => Fx::ONE.sub(share(super::clock(m), knob(m, Knob::Settle).max(1))),
         _ => Fx::ZERO,
     }
+}
+
+/// **How far up the fan stands out of the water**: nought flat along the back,
+/// one upright. Stalking, it comes up with the creep and goes down with the
+/// stillness -- off the speed the body already has, so it is a pulse in the
+/// water and nothing is kept for it -- and is up whatever the speed once seen
+/// at its stop, over the gather ([`gather`]); as the rush begins it falls
+/// with the coil. Nought in every other phase: the fan is on its back when it
+/// is down in the water, and upright when it stands ([`super::lower`]).
+pub fn fin(m: &Monster) -> Fx {
+    let up = knob_fx(m, Knob::FinUp);
+    match phase(m) {
+        STALK => {
+            let full = knob_fx(m, Knob::FinSpeed).max(Fx::ratio(1, 16));
+            let moving = if has(m, FROZEN) {
+                Fx::ZERO
+            } else {
+                m.speed.abs().div(full).min(Fx::ONE)
+            };
+            moving.max(gather(m)).mul(up)
+        }
+        RUSH => gather(m).mul(gather(m)).mul(up),
+        _ => Fx::ZERO,
+    }
+}
+
+/// **What it stirs in the water**: how hard it is going through it (nought to
+/// one), while it wades and moves -- stalking, rushing, or limping home --
+/// and `None` while it is still or on dry ground. What the Look lead draws a
+/// ripple or a wake from, with the fin's place ([`super::fin_tip`]).
+pub fn wake(m: &Monster) -> Option<Fx> {
+    let wading = m.pos.y.raw() < Fx::from_int(crate::underfall::SURFACE).raw();
+    let going = matches!(phase(m), STALK | RUSH | HOME);
+    if !wading || !going {
+        return None;
+    }
+    let push = m
+        .speed
+        .abs()
+        .div(m.sp().gallop().max(Fx::ratio(1, 64)))
+        .min(Fx::ONE);
+    // A body that has all but stopped stirs nothing.
+    (push.raw() > Fx::ratio(1, 32).raw()).then_some(push)
 }
 
 /// Is it stalking, with nobody having seen it yet: the frame hook asks.
@@ -317,6 +438,8 @@ pub fn looks(m: &Monster) -> Option<&'static str> {
         DRAG => "dragging its kill",
         FEED => "feeding",
         BLUFF => "head up, facing you",
+        HOME => "limping away, bleeding",
+        REST => "lying still, flank heaving",
         _ => return None,
     })
 }
@@ -357,6 +480,12 @@ fn choose(critters: &Critters, from: V3) -> Option<usize> {
 /// **A frame of the take.** True when the take has the hunter this frame (it
 /// is not on its loop); false when it is.
 pub fn step(m: &mut Monster, c: &mut Ctx) -> bool {
+    // Hurt and going home, or home: neither needs the herd.
+    match phase(m) {
+        HOME => return home(m, c),
+        REST => return rest(m),
+        _ => {}
+    }
     let Some(pack) = c
         .pack
         .as_ref()
