@@ -82,6 +82,10 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Queued, after the ground cover offer (one worker at a time):**
   - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
   - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Offered (2026-12-09): ground cover and the growth's draw cost** (look/ground-cover 41033d19, merged).
+  - Growth plus cover costs +5-6% of bare ground at open, bank and terrace.
+  - The growth's far forms fade per plant (no doubles).
+  - Grass is near only, to 32 m. Past that is open, the coordinator's choice.
 - **Ground cover, second pass** (look/ground-cover 52ae0979, not merged).
   - The growth's own cost: +24% at the first frame and +15% on the bank and at the terrace, from vertices (about 915k at the bank). Bands and culling didn't help.
   - The cover on top of growth: unmeasurable. The mid band is dropped (inked cards read as pyramids), the far tint is calm, and nothing stands in the water.
