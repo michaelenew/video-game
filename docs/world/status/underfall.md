@@ -1,4 +1,4 @@
-# Underfall lead -- status (ACTIVE: growth table build halved, the lowest-terrace patch traced, chimney and spill as rock -- one worker, branch `quick`)
+# Underfall lead -- status (PARKED: quick slice offered 12-09, cc8a851)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
