@@ -890,6 +890,27 @@ mod tests {
     }
 
     #[test]
+    fn the_dense_band_is_denser() {
+        let near = tufts((3, 5), Band::Near).len();
+        let dense = tufts((3, 5), Band::Dense).len();
+        assert!(dense > near * 2, "{dense} dense against {near}");
+    }
+
+    #[test]
+    fn the_low_kinds_colours_are_never_above_white() {
+        let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let ok = |c: [f32; 3]| c.iter().all(|v| (0.0..=1.0).contains(v));
+        for k in 0..=8 {
+            let k = k as f32 / 8.0;
+            assert!(ok(clover_leaf(&p, k)));
+            assert!(ok(litter_leaf(&p, k)));
+            assert!(ok(moss_cushion(&p, k, 1.0 - k)));
+            assert!(ok(pebble_stone(&p, k)));
+            assert!(ok(seed_straw(&p, k)));
+        }
+    }
+
+    #[test]
     fn the_far_ground_carries_the_value() {
         // Wet, sheltered ground is darker than dry, open ground.
         let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
