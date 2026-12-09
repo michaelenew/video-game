@@ -937,7 +937,7 @@ impl Palette {
     /// 2026-12-09). Never above 1.
     pub fn down(&self) -> [f32; 3] {
         let c = tint::mix(self.foam(), [0.78, 0.76, 0.70], 0.8);
-        c.map(|v| (v * 0.88).clamp(0.0, 1.0))
+        c.map(|v| (v * 0.6).clamp(0.0, 1.0))
     }
 
     /// Bone, long bleached: sand taken most of the way to white.
