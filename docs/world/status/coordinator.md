@@ -564,3 +564,18 @@ both read. Seats: Look, Underfall.
   check what camcheck asks of soft growth).
 - Seats (1): Look. Next when it offers: Underfall (camera-clear growth on
   the route, the landing's top, the far meadow), then rig (walk 8).
+
+## 2026-12-09 10:50
+
+- Merged: Underfall 0bcac9d — growth serves the play. `the_lens_is_clear`
+  (978 camera positions, 88 sight lines to the herd; nothing over knee
+  height between camera and fighter), WAY_HOME and den protected, landing's
+  west lobe reshaped, growth table to 890 m (24k entries, 794 solids),
+  trodden paths wander. Full suite green.
+- Open: table build 412 -> 720 ms at load (Underfall wants to halve it;
+  not measured in the browser build); far meadow placed but not drawn
+  (Look's reach: trees 420 m, low growth 130 m); far ground white at
+  (60,800), (135,745); dark straight-edged patch on tan ground at the
+  lowest terrace, untraced; chimney wall and spill rib still Rock boxes;
+  SHOT_IDLE needs SHOT_IDLE_EXTRA=200 or gives a black frame (engine).
+- Seats (1): Look.
