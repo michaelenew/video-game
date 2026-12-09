@@ -107,3 +107,29 @@ time a tile or a far-land vertex in it asks.
 **Not measured, and what it would take:** a real GPU (the lavapipe numbers above are a software rasteriser's, where a
 triangle is cheap and a fragment dear); the browser (WebGL2, no depth prepass); a Mac (Metal, no per-pass times). The
 sub-pixel blade stretch (17 to 27 m) is where a GPU would show it first; `look::cover::NEAR_FADE` is the knob.
+
+## Revised 2026-12-09 (evening): after the growth table landed
+
+**Mid band off.** Ground-coloured cards, inked by the outline pass (it reads depth and cannot skip a mesh), read as a field
+of identical pyramids; past the near blades the meadow is the ground's tint plus the brush's strokes. The near band's fade
+is now 20 to 32 m. **Reeds and sedge are the growth table's**; the cover places grass and flowers only, from the table's
+damp, lee, trodden, rock and height and its tree, boulder, log and bush footprints (`look::cover::soil`, `footprints`).
+The whole dry bank is `trodden` 1000 in the table, so grass there is a tenth of the density and short, not none.
+
+Release, lavapipe, `--profile`, median of the readings after the first five, alternating, three runs each, one binary
+with `--no-growth` and `--no-cover` (dev flags, `platform::flag`, listed in `profile.rs` and the manual):
+
+| Scene | Bare | Growth (no cover) | Growth + cover |
+| --- | --- | --- | --- |
+| First frame | 289.7 | 358.4 (**+24 %**) | 354.7 (cover: -1 %) |
+| Dry bank, fight | 306.5 | 352.4 (**+15 %**) | 336.7 (cover: -4 %, noise) |
+| Lowest terrace | 302.5 | 347.9 (**+15 %**) | 348.0 (cover: 0 %) |
+
+**The cover costs nothing that stands out of the noise on top of the growth; the growth itself costs 15 to 24 %.** The
+cause is vertices: from `render/early prepass/vertex_shader_invocations`, 320,000 bare to 1,007,000 with growth (and
+147,000 to 922,000 in the main pass); the prepass is 33 ms bare and 79 ms with growth. About 400,000 vertices of trees (to
+420 m) and 515,000 of bushes and reeds are built at the bank. Tried and not kept: chunks 80 to 48 m and 32 to 24 m, the
+5,000 stones and sticks only within 55 m, tree reach 420 to 330 m, low reach 130 to 85 m: **no measurable change**
+(first frame 358 to 356), so the cost is in the forms' vertex counts, not in culling or reach. The fix is a level of
+detail for the forms (a reed or sedge clump and a bush as a few cards beyond about 40 m, a tree as a cone and a ball beyond
+about 150 m), which is the forms' to change and was not done.

@@ -44,12 +44,7 @@ fn main() {
     let started = std::time::Instant::now();
     for cz in 0..8 {
         for cx in -4..4 {
-            let _ = cover::soil(
-                &mut field,
-                &g,
-                cx as f32 * 64.0 + 1.0,
-                cz as f32 * 64.0 + 1.0,
-            );
+            let _ = cover::soil(&field, &g, cx as f32 * 64.0 + 1.0, cz as f32 * 64.0 + 1.0);
         }
     }
     println!(
@@ -64,7 +59,7 @@ fn main() {
     for j in 0..h {
         for i in 0..w {
             let (x, z) = (x0 + i as f32 / px, z0 + j as f32 / px);
-            let s = cover::soil(&mut field, &g, x, z);
+            let s = cover::soil(&field, &g, x, z);
             let c = if g.depth(x, z) > 0.0 {
                 [0.25, 0.45, 0.6]
             } else {

@@ -111,10 +111,10 @@ pub fn far_ground(
         return rgb;
     }
     let ground = Land { atlas };
-    let Ok(mut f) = field().lock() else {
+    let Ok(f) = field().lock() else {
         return rgb;
     };
-    let soil = cover::soil(&mut f, &ground, x, z);
+    let soil = cover::soil(&f, &ground, x, z);
     cover::ground(palette, rgb, &soil, x, z)
 }
 
