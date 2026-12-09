@@ -546,3 +546,21 @@ both read. Seats: Look, Underfall.
   chimney wall and spill rib black on the skyline.
 - Seats (2): Look (ground cover, tree/bush/boulder forms, the growth's
   draw cost), creatures (the fan as a fin, the wounded hunter's way home).
+
+## 2026-12-09 08:30
+
+- Merged: creatures 7255b578 — the fan as a fin over the water in the
+  stalk (0.57 m in a creep, flat in a freeze, 1.17 m and shivering at the
+  gather; public `fin`, `fin_tip`, `wake` for Look), the hurt hunter breaks
+  off once (below 35 % or lost 300 f), limps home by `underfall::WAY_HOME`
+  and rests at its den, leaving `World::trail` (32 marks, blood and drag
+  every 4 m, in `shift`); Snap startup 20 -> 32 f; the kick fires
+  (CornerPress 2.4 m). Full suite green.
+- World is 26,400 B of 26,624: 224 B left under the cap. The next thing
+  that needs snapshot state needs a decision first (told the owner).
+- Open: marks not cleared on a death or a place change; the fin draws pale
+  (Look); a bush on the lowest terrace stands between camera and fighter
+  (Underfall: growth off the way down's camera line — camcheck passed, so
+  check what camcheck asks of soft growth).
+- Seats (1): Look. Next when it offers: Underfall (camera-clear growth on
+  the route, the landing's top, the far meadow), then rig (walk 8).
