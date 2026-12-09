@@ -58,7 +58,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use super::{HERD_HOME, LOOP, cover, layout, ledge, rent};
+use super::{DEN, HERD_HOME, LOOP, WAY_HOME, cover, layout, ledge, rent};
 use crate::arena::{Material, Solid};
 use crate::fixed::Fx;
 use crate::valley::land::Land;
@@ -313,7 +313,221 @@ fn keepouts() -> Vec<Keep> {
     for sx in super::lip::SPAWN_X {
         out.push(Keep::Seg((sx * 100, 2380), herd, 450));
     }
+    // The hunter's way home, from the shallows to its den, and the den.
+    let c = |p: (i32, i32)| (HERD_HOME.0 * 100 + p.0 * 100, HERD_HOME.1 * 100 + p.1 * 100);
+    for w in WAY_HOME.windows(2) {
+        out.push(Keep::Seg(c(w[0]), c(w[1]), 300));
+    }
+    out.push(Keep::Seg(c(DEN), c(DEN), 600));
     out
+}
+
+// ---------------------------------------------------------------- the lens
+
+/// **The chase camera's boom, in plan**: the farthest it sits behind a
+/// fighter looking level (`camera::eye`: 9.2 m back and 2.3 m up at pitch 0,
+/// nearer the more she looks down or up), centimetres.
+pub const BOOM: i32 = 950;
+/// **A knee**: what may stand in the lens (centimetres): low growth stays.
+pub const KNEE: i32 = 50;
+/// The half-width of a lens corridor, centimetres.
+const LENS_HW: i32 = 110;
+/// Half-width of the way home's lens: a hurt hunter's route, which a bush
+/// taller than a knee must not close.
+const HOME_HW: i32 = 150;
+
+/// **A place a person stands in this place and looks from**: where, and the
+/// two directions they face there (unit, thousandths: toward the herd, and
+/// along the way walked -- or toward the body, at a place of cover); `watches`
+/// is whether the herd is to be seen from it.
+#[derive(Clone, Copy, Debug)]
+pub struct Vantage {
+    pub x: i32,
+    pub z: i32,
+    pub faces: [(i32, i32); 2],
+    pub watches: bool,
+}
+
+/// A direction as a unit, thousandths.
+fn unit(dx: i32, dz: i32) -> (i32, i32) {
+    let l = isqrt((dx as i64) * (dx as i64) + (dz as i64) * (dz as i64)).max(1);
+    ((dx as i64 * 1000 / l) as i32, (dz as i64 * 1000 / l) as i32)
+}
+
+/// **Every vantage**: the way down's walking line (a metre apart), the
+/// third terrace's last stretch and the plain after it (`x -30..-26`, the
+/// stretch from which the take is watched), the patch about `(-12, 72)` on the
+/// lowest terrace where a fighter stands to see it, and each place of cover.
+pub fn vantages() -> Vec<Vantage> {
+    let herd = (HERD_HOME.0 * 100, HERD_HOME.1 * 100);
+    let body = ((HERD_HOME.0 + 10) * 100, (HERD_HOME.1 - 35) * 100);
+    let to = |x: i32, z: i32, t: (i32, i32)| unit(t.0 - x, t.1 - z);
+    let mut out = Vec::new();
+    let line = walking_line();
+    for w in line.windows(2) {
+        let len = dist(w[0].0, w[0].1, w[1].0, w[1].1);
+        let steps = (len / 100).max(1);
+        for k in 0..=steps {
+            let x = w[0].0 + (w[1].0 - w[0].0) * k / steps;
+            let z = w[0].1 + (w[1].1 - w[0].1) * k / steps;
+            out.push(Vantage {
+                x,
+                z,
+                faces: [to(x, z, herd), unit(w[1].0 - w[0].0, w[1].1 - w[0].1)],
+                watches: false,
+            });
+        }
+    }
+    // The stretch: the way's heading is 97 degrees from +x.
+    let heading = unit(-122, 993);
+    for x in [-3000, -2800, -2600] {
+        for z in (6500..=8400).step_by(100) {
+            out.push(Vantage {
+                x,
+                z,
+                faces: [to(x, z, herd), heading],
+                watches: true,
+            });
+        }
+    }
+    for x in (-1500..=-900).step_by(100) {
+        for z in (6800..=7600).step_by(100) {
+            out.push(Vantage {
+                x,
+                z,
+                faces: [to(x, z, herd), heading],
+                watches: true,
+            });
+        }
+    }
+    for &(_, x, z) in cover::SPOTS {
+        out.push(Vantage {
+            x,
+            z,
+            faces: [to(x, z, herd), to(x, z, body)],
+            watches: true,
+        });
+    }
+    out
+}
+
+/// The lens's segments with their half-widths, plan, centimetres: behind each
+/// vantage along the boom for each of its facings, from each that watches to
+/// the herd, and the way home.
+fn lens_segments() -> Vec<((i32, i32), (i32, i32), i32)> {
+    let herd = (HERD_HOME.0 * 100, HERD_HOME.1 * 100);
+    let mut out = Vec::new();
+    for v in vantages() {
+        let at = (v.x, v.z);
+        for f in v.faces {
+            out.push((
+                at,
+                (v.x - f.0 * BOOM / 1000, v.z - f.1 * BOOM / 1000),
+                LENS_HW,
+            ));
+        }
+        if v.watches {
+            out.push((at, herd, LENS_HW));
+        }
+    }
+    let c = |p: (i32, i32)| (HERD_HOME.0 * 100 + p.0 * 100, HERD_HOME.1 * 100 + p.1 * 100);
+    let home: Vec<(i32, i32)> = WAY_HOME.iter().map(|&p| c(p)).collect();
+    for w in home.windows(2) {
+        out.push((w[0], w[1], HOME_HW));
+    }
+    out
+}
+
+/// The lens as a mask over a metre grid: x -60..+30 m, z 15..145 m.
+const LX0: i32 = -6000;
+const LZ0: i32 = 1500;
+const LNX: i32 = 90;
+const LNZ: i32 = 130;
+
+fn lens_mask() -> Vec<bool> {
+    let mut m = vec![false; (LNX * LNZ) as usize];
+    for (a, b, hw) in lens_segments() {
+        let len = dist(a.0, a.1, b.0, b.1).max(1);
+        let steps = (len / 50).max(1);
+        let r = hw + 71;
+        let k = r / 100 + 1;
+        for i in 0..=steps {
+            let px = a.0 + (b.0 - a.0) * i / steps;
+            let pz = a.1 + (b.1 - a.1) * i / steps;
+            let (c0, r0) = ((px - LX0).div_euclid(100), (pz - LZ0).div_euclid(100));
+            for dr in -k..=k {
+                for dc in -k..=k {
+                    let (c, rr) = (c0 + dc, r0 + dr);
+                    if c < 0 || rr < 0 || c >= LNX || rr >= LNZ {
+                        continue;
+                    }
+                    let (cx, cz) = (LX0 + c * 100 + 50, LZ0 + rr * 100 + 50);
+                    if dist(cx, cz, px, pz) <= r {
+                        m[(rr * LNX + c) as usize] = true;
+                    }
+                }
+            }
+        }
+    }
+    m
+}
+
+/// Is a disc of radius `r` at a point in the lens?
+fn in_lens(mask: &[bool], x: i32, z: i32, r: i32) -> bool {
+    let (c0, c1) = ((x - r - LX0).div_euclid(100), (x + r - LX0).div_euclid(100));
+    let (r0, r1) = ((z - r - LZ0).div_euclid(100), (z + r - LZ0).div_euclid(100));
+    for rr in r0.max(0)..=r1.min(LNZ - 1) {
+        for c in c0.max(0)..=c1.min(LNX - 1) {
+            if mask[(rr * LNX + c) as usize] {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// What a table entry takes of the plan, as discs `(x, z, r)`: a tree its
+/// crown, a log its length.
+fn spread(p: &Plant) -> [(i32, i32, i32); 3] {
+    match p.kind {
+        Kind::Tree => {
+            let r = (p.r * 115 / 100).max(p.h * 22 / 100);
+            [(p.x, p.z, r); 3]
+        }
+        Kind::Log => {
+            let (cs, sn) = turn(p.yaw);
+            let (dx, dz) = (cs * p.r / 1000, sn * p.r / 1000);
+            let g = (p.h / 2).max(30);
+            [
+                (p.x - dx, p.z - dz, g),
+                (p.x, p.z, g),
+                (p.x + dx, p.z + dz, g),
+            ]
+        }
+        Kind::Bush => [(p.x, p.z, p.r * 9 / 10); 3],
+        Kind::Reed => [(p.x, p.z, p.r * 8 / 10); 3],
+        _ => [(p.x, p.z, p.r); 3],
+    }
+}
+
+/// **Does this entry stand in the lens, taller than a knee?** What stands
+/// between the chase camera and a fighter where she is meant to look, or
+/// between her and the herd, or on the hunter's way home, is held to a knee
+/// (`tests/growth.rs`, `the_lens_is_clear`).
+fn blocks_lens(mask: &[bool], p: &Plant) -> bool {
+    p.h > KNEE && spread(p).iter().any(|&(x, z, r)| in_lens(mask, x, z, r))
+}
+
+/// **Is a disc of radius `r` at a point in the lens?** The Look lead reads it
+/// to keep its own low cover low there.
+pub fn in_the_lens(x: i32, z: i32, r: i32) -> bool {
+    in_lens(&g().lens, x, z, r)
+}
+
+/// **How many entries each kind lost to the lens** (candidates that would have
+/// stood, and what a later pass had to take out), in [`KINDS`] order.
+pub fn thinned() -> [u32; 8] {
+    g().thinned
 }
 
 // ------------------------------------------------------------------ fields
@@ -323,14 +537,19 @@ const CELL: i32 = 300;
 const X0: i32 = -30000;
 const Z0: i32 = -1000;
 const NX: usize = 200;
-const NZ: usize = 270;
-/// The farthest the table reaches in `z`, and past which only water's
-/// growth goes (the table of the valley's far basin is another day's).
+const NZ: usize = 300;
+/// The farthest the table reaches in `z`: the far meadow at the falls' foot
+/// and a little of the plain behind the pool (the valley's far basin is
+/// another day's). **It used to stop at 420 m (`Z_LAND`), past which only
+/// the waterline grew anything**, so the meadow the falls land on, the
+/// lit and damp end of the place, was bare in every picture.
 const Z_END: i32 = Z0 + NZ as i32 * CELL;
 /// Trunks collide only on the near basin: past this `z` a tree is scenery.
 const HARD_Z: i32 = 20000;
-/// Past this `z` only the waterline grows anything.
-const Z_LAND: i32 = 42000;
+/// Nothing but the waterline grows past this, which is the table's end.
+const Z_LAND: i32 = Z_END - 200;
+/// Where the lid ends and the sky opens: the meadow beyond is lit.
+const Z_LIT: i32 = rent::Z_FAR * 100;
 
 struct Fields {
     damp: Vec<i32>,
@@ -349,6 +568,8 @@ struct Growth {
     land: Land,
     f: Fields,
     keep: Vec<Keep>,
+    lens: Vec<bool>,
+    thinned: [u32; 8],
     tracks: Vec<Track>,
     line: Vec<(i32, i32)>,
     plants: Vec<Plant>,
@@ -555,6 +776,14 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
                 let sp = clamp1000(1000 - dist(x, z, fx_, fz_) * 1000 / rad);
                 m = m.max(sp / 2);
             }
+            // **The far meadow is the pool's outwash**: the great fall lands
+            // in the deep pool and its spray and run-off keep the lit ground
+            // round it wet, a long way out: damp enough for the grove and the
+            // thicket to 220 m, and never dry to 350.
+            if z >= Z_LIT {
+                let wash = clamp1000(1000 - dist(x, z, 0, 73000) * 1000 / 35000);
+                m = m.max(wash * 8 / 10 + 150);
+            }
             let spill = seg_dist(x, z, (4700, 2500), (4700, 7000));
             m = m.max(clamp1000(1000 - spill * 1000 / 900) * 6 / 10);
             if deep_under_lid[i] {
@@ -630,18 +859,45 @@ const FADE: i32 = 175;
 fn trodden_in(tracks: &[Track], line: &[(i32, i32)], x: i32, z: i32) -> i32 {
     let mut t = 0i32;
     for &(a, b, w) in tracks {
-        let d = seg_dist(x, z, a, b);
-        // Full within the path's half-width, gone a path's width beyond it.
-        t = t.max(clamp1000(1000 - (d - w / 2).max(0) * 1000 / FADE));
+        // Full within the path's half-width (varied along it), gone a path's
+        // width beyond it.
+        let (d, hw) = wander(a, b, w / 2, 70, 50, x, z);
+        t = t.max(clamp1000(1000 - (d - hw).max(0) * 1000 / FADE));
     }
     for p in line.windows(2) {
-        let d = seg_dist(x, z, p[0], p[1]);
-        t = t.max(clamp1000(1000 - (d - 150).max(0) * 1000 / FADE));
+        let (d, hw) = wander(p[0], p[1], 150, 50, 35, x, z);
+        t = t.max(clamp1000(1000 - (d - hw).max(0) * 1000 / FADE));
     }
     let d = dist(x, z, CARCASS.0 + 300, CARCASS.1);
     t = t.max(clamp1000(1000 - (d - 300).max(0) * 1000 / CARCASS.2) * 8 / 10);
     // The named places to stand are not worn: nobody paces there.
     clamp1000(t)
+}
+
+/// **A path that wanders** (2026-12-09: the loop runs straight along one
+/// line and its band was a ruled strip): the distance from a point to a
+/// track's segment measured from a centreline pushed sideways by up to
+/// `off` centimetres, and the half-width the band has there, `hw` plus or
+/// minus `var`, both from smooth noise of the distance along the segment
+/// (wavelengths of four to nine metres). `off` stays under `hw - var`, so
+/// the true centre is always inside the band.
+fn wander(a: (i32, i32), b: (i32, i32), hw: i32, var: i32, off: i32, x: i32, z: i32) -> (i32, i32) {
+    let (ax, az, bx, bz) = (a.0 as i64, a.1 as i64, b.0 as i64, b.1 as i64);
+    let (dx, dz) = (bx - ax, bz - az);
+    let len = isqrt(dx * dx + dz * dz).max(1);
+    let raw = ((x as i64 - ax) * dx + (z as i64 - az) * dz) / len;
+    let along = raw.clamp(0, len);
+    let past = raw - along;
+    let side = ((x as i64 - ax) * -dz + (z as i64 - az) * dx) / len;
+    let seed = ((hash(5, a.0, a.1, b.0) ^ hash(6, b.1, a.1, 3)) & 0xFFFF) as u32;
+    let s = along as i32;
+    let n1 = noise(seed + 1, s, 0, 520) - 500;
+    let n2 = noise(seed + 2, s, 0, 840) - 500;
+    let n3 = noise(seed + 3, s + 4000, 0, 640) - 500;
+    let shift = ((n1 + n3 / 2) as i64 * off as i64 / 750).clamp(-(off as i64), off as i64);
+    let width = hw + (n2 as i64 * var as i64 / 500) as i32;
+    let across = side - shift;
+    (isqrt(across * across + past * past) as i32, width)
 }
 
 /// **Bare stone**, `0..=1000`: see the module doc.
@@ -676,6 +932,9 @@ struct Site {
     lip: bool,
     /// Past the ends of the Lip's ledges (x +-104), where the land climbs.
     beyond: bool,
+    /// Past the lid's far edge, where the sky is open: the meadow the falls
+    /// land on, the lit and damp end of the place.
+    lit: bool,
 }
 
 fn site(gr: &Growth, x: i32, z: i32) -> Site {
@@ -704,6 +963,7 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site {
         terrace: y > ground + 200 || z < layout::FACE * 100,
         lip: z < layout::FACE * 100 && z <= super::lip::edge_z_cm(x) + 60,
         beyond: z < layout::FACE * 100 && x.abs() > 10400,
+        lit: z >= Z_LIT,
     }
 }
 
@@ -745,10 +1005,13 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
                 0
             };
             let wet = if s.damp > 250 && s.damp < 800 { 140 } else { 0 };
-            (on_floor.max(back) + wet) * (1000 - s.rock.min(950)) / 1000
+            // **The lit meadow**: groves in the open, thicker toward the
+            // pool the falls land in.
+            let meadow = if s.lit { 300 + s.damp * 4 / 10 } else { 0 };
+            (on_floor.max(back).max(meadow) + wet) * (1000 - s.rock.min(950)) / 1000
         }
         Kind::Boulder => {
-            if s.depth > 90 || s.slope > 600 || s.z > Z_LAND + 20000 {
+            if s.depth > 90 || s.slope > 600 || s.z > Z_LAND {
                 return 0;
             }
             // Where the fall throws them: under a face; and by the water.
@@ -775,7 +1038,8 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             } else {
                 0
             };
-            (drift + s.lee / 5 + 40) * (1000 - s.trod) / 1000
+            let lit = if s.lit { 70 } else { 0 };
+            (drift + s.lee / 5 + 40 + lit) * (1000 - s.trod) / 1000
         }
         Kind::Bush => {
             if s.depth > 5 || s.slope > 1100 || s.z > Z_LAND {
@@ -784,7 +1048,8 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             // Thick in the lee and the damp, at a terrace's edge, along the
             // foot of the face; thin on rock and trodden ground.
             let edge = if s.terrace && s.edge < 1100 { 700 } else { 0 };
-            let b = 60 + s.lee * 6 / 10 + s.damp * 4 / 10 + edge;
+            let lit = if s.lit { 260 } else { 0 };
+            let b = 60 + s.lee * 6 / 10 + s.damp * 4 / 10 + edge + lit;
             // A terrace's own stone is thin soil, but a bush finds it.
             let rockless = if s.terrace {
                 1000 - s.rock / 3
@@ -807,7 +1072,8 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             if s.depth > 5 || s.z > Z_LAND {
                 return 0;
             }
-            (60 + s.lee / 3 + s.damp / 6) * (1000 - s.trod) / 1000
+            let lit = if s.lit { 140 } else { 0 };
+            (60 + s.lee / 3 + s.damp / 6 + lit) * (1000 - s.trod) / 1000
         }
         Kind::Reed => {
             // At the waterline, in the shallows' edge and a little up the bank:
@@ -845,6 +1111,8 @@ pub fn density(kind: Kind, x: i32, z: i32) -> i32 {
 // ----------------------------------------------------------------- building
 
 struct Builder {
+    /// What the lens kept off the ground, by kind ([`thinned`]).
+    thinned: [u32; 8],
     plants: Vec<Plant>,
     grid: HashMap<(i32, i32), Vec<u32>>,
 }
@@ -953,13 +1221,16 @@ fn build() -> Growth {
         land,
         f,
         keep: keepouts(),
+        lens: lens_mask(),
+        thinned: [0; 8],
         tracks: tracks(),
         line: walking_line(),
         plants: Vec::new(),
         props,
     };
-    let plants = generate(&gr);
+    let (plants, thinned) = generate(&gr);
     gr.plants = plants;
+    gr.thinned = thinned;
     splat(&mut gr);
     gr
 }
@@ -1126,8 +1397,9 @@ fn candidate(_gr: &Growth, kind: Kind, s: &Site, a: i32, b: i32) -> Plant {
     p
 }
 
-fn generate(gr: &Growth) -> Vec<Plant> {
+fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     let mut b = Builder {
+        thinned: [0; 8],
         plants: Vec::new(),
         grid: HashMap::new(),
     };
@@ -1222,6 +1494,10 @@ fn generate(gr: &Growth) -> Vec<Plant> {
                     if !b.fits(&c) {
                         continue;
                     }
+                    if blocks_lens(&gr.lens, &c) {
+                        b.thinned[kind as usize] += 1;
+                        continue;
+                    }
                     b.push(c);
                 }
                 x0 += habit.cell;
@@ -1246,7 +1522,18 @@ fn generate(gr: &Growth) -> Vec<Plant> {
     fringe(gr, &mut b);
     let mut plants = b.plants;
     relax(&mut plants);
-    plants
+    // What the relaxing grew a hair over a knee in the lens goes too.
+    let before = plants.len();
+    let mut thinned = b.thinned;
+    plants.retain(|p| {
+        let out = blocks_lens(&gr.lens, p);
+        if out {
+            thinned[p.kind as usize] += 1;
+        }
+        !out
+    });
+    let _ = before;
+    (plants, thinned)
 }
 
 /// A cheap test off the coarse grids that a kind can be here at all.
@@ -1256,7 +1543,7 @@ fn coarse_ok(gr: &Growth, kind: Kind, x: i32, z: i32) -> bool {
         Kind::Reed => (-650..=250).contains(&look(&f.shore, x, z)),
         Kind::Sedge => (0..=1200).contains(&look(&f.shore, x, z)),
         Kind::Tree | Kind::Bush | Kind::Deadwood => z < Z_LAND,
-        Kind::Boulder => z < Z_LAND + 20000,
+        Kind::Boulder => z < Z_LAND,
         Kind::Scree | Kind::Log => z < Z_LAND,
     }
 }
@@ -1281,7 +1568,7 @@ fn bring_scree(gr: &Growth, b: &mut Builder) {
                 continue;
             }
             let c = candidate(gr, Kind::Scree, &s, o.x / 3 + k * 5, o.z / 3);
-            if b.fits(&c) {
+            if b.fits(&c) && !blocks_lens(&gr.lens, &c) {
                 b.push(c);
             }
         }
@@ -1323,7 +1610,7 @@ fn bring_wood(gr: &Growth, b: &mut Builder) {
         {
             c.hard = false;
         }
-        if b.fits(&c) {
+        if b.fits(&c) && !blocks_lens(&gr.lens, &c) {
             b.push(c);
         }
     }
@@ -1388,7 +1675,7 @@ fn fringe(gr: &Growth, b: &mut Builder) {
                     continue;
                 };
                 let p = candidate(gr, kind, &s, a * 7 + 3, c * 5 + 1);
-                if b.fits(&p) {
+                if b.fits(&p) && !blocks_lens(&gr.lens, &p) {
                     b.push(p);
                 }
             }
@@ -1430,7 +1717,11 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
                 if pick(seed, cx, cz, 40 + t, 1000) >= d * k / 1000 {
                     continue;
                 }
-                let c = candidate(gr, Kind::Sedge, &s, cx * 7 + t, cz);
+                let mut c = candidate(gr, Kind::Sedge, &s, cx * 7 + t, cz);
+                // In the lens a tussock is kept to a knee, not taken out.
+                if blocks_lens(&gr.lens, &c) {
+                    c.h = c.h.min(KNEE - 5);
+                }
                 if b.fits(&c) {
                     b.push(c);
                 }

@@ -141,15 +141,22 @@ const FOOTING_EAST: &[(i32, i32)] = &[
 
 /// **The landing**: sixteen metres deep at its deepest, bays taken out of
 /// its front, lobes between them, the chimney's slot (`x` 0 to 12) along its
-/// back.
+/// back. **The west lobe's front is broken** (2026-12-09: it was a flat grey
+/// top with a straight front in the first frame): headlands two metres across
+/// and notches a metre or two deep, nowhere further out than it was, so every
+/// walk off it still lands on the terrace.
 const LANDING: &[(i32, i32)] = &[
     (-50, 25),
     (-50, 31),
-    (-48, 35),
-    (-45, 38),
+    (-49, 34),
+    (-47, 36),
+    (-45, 39),
+    (-43, 38),
     (-41, 40),
+    (-39, 38),
     (-37, 41),
-    (-33, 41),
+    (-35, 39),
+    (-33, 40),
     (-31, 38),
     (-28, 36),
     (-24, 37),

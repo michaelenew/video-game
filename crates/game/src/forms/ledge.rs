@@ -50,6 +50,25 @@ fn dip(seed: u32, x: f32, z: f32, ed: f32) -> f32 {
     rim_dip(seed, x, z) * (1.0 - smooth(0.0, 1.2, ed))
 }
 
+/// **Broken ground**: how far the top is humped down from the walking surface,
+/// metres. A rock of the way down was a flat slab with a crumbled rim; its top
+/// is now lumped in hollows a few metres across where soil and turf gather,
+/// and slumped a little in long shelves between them, so it reads as rock
+/// that has been rained on for ten thousand years. **Only ever down**: the
+/// collision is the walking surface and the drawing never rises over it; and
+/// none at the edge, where the rim's own crumble is.
+fn relief(seed: u32, x: f32, z: f32, ed: f32) -> f32 {
+    let hollow = smooth(0.5, 0.8, fbm(seed ^ 0x77, x / 3.4, z / 3.0));
+    let shelf = smooth(0.35, 0.7, noise(seed ^ 0x78, x / 7.0 + 3.0, z / 6.0));
+    (0.3 * hollow + 0.12 * shelf) * smooth(0.4, 2.0, ed)
+}
+
+/// How much soil and turf a hollow of [`relief`] holds, 0..1: what grows on
+/// a slab is in its hollows.
+fn soil_held(seed: u32, x: f32, z: f32) -> f32 {
+    smooth(0.5, 0.8, fbm(seed ^ 0x77, x / 3.4, z / 3.0))
+}
+
 /// The grid lines of a rock along `x`, metres: every vertex of the outline
 /// and a line at least every `step` metres.
 fn lines(r: &Rock, step: i32) -> Vec<f32> {
@@ -90,13 +109,17 @@ fn hardness(seed: u32, band: u32) -> f32 {
     hash01(seed ^ 0x46, band, 9)
 }
 
-/// How far the face bulges in at `d` metres down: a few tenths, in slow
-/// lumps and in the soft beds, none at the rim. **Never out**: the most is
-/// 0.6 m, inside what the collision leaves.
+/// How far the face bulges in at `d` metres down: in slow lumps and in the
+/// soft beds, none at the rim, and **battered**: the face leans back a
+/// hand's breadth a metre of its height, as a weathered face does, so it is
+/// never plumb (2026-12-09: the faces were plumb with half a metre of relief).
+/// **Never out**: the collision's edge is the outline's and this only draws
+/// the face behind it, 1.3 m at the most at the foot of what is seen.
 fn inset(seed: u32, x: f32, z: f32, d: f32) -> f32 {
     let (band, _) = bed(seed, x + z, d);
     let soft = 1.0 - hardness(seed, band);
-    (0.4 * fbm(seed ^ 0x41, (x + z) / 6.0, d / 5.0) + 0.2 * soft) * smooth(0.4, 2.5, d)
+    (0.55 * fbm(seed ^ 0x41, (x + z) / 6.0, d / 5.0) + 0.25 * soft + 0.04 * d.min(14.0))
+        * smooth(0.4, 2.5, d)
 }
 
 /// Lend the vertices laid since `from` the light the shade lacks
@@ -246,7 +269,11 @@ pub fn rock(k: usize, centre: Vec3, p: &Palette) -> Mesh {
         // The joints are open a little: only ever down from the walking
         // surface.
         let groove = 0.12 * smooth(0.86, 0.97, jointed(seed, x, z)) * smooth(0.5, 3.0, ed);
-        Vec3::new(x, top - dip(seed, x, z, ed) - groove, z) - centre
+        Vec3::new(
+            x,
+            top - dip(seed, x, z, ed) - groove - relief(seed, x, z, ed),
+            z,
+        ) - centre
     };
 
     // ---- The top.
@@ -258,7 +285,10 @@ pub fn rock(k: usize, centre: Vec3, p: &Palette) -> Mesh {
         // a lump and no patch of it is ruled.
         let own = noise(seed ^ 0x64, x / 2.9, z / 2.6);
         let grain = noise(seed ^ 0x21, x * 1.9, z * 1.9);
-        let bare = smooth(0.42, 0.60, m + 0.25 * (own - 0.5));
+        // The hollows hold the soil: the turf is thick in them and the
+        // stone shows on the humps between.
+        let held = soil_held(seed, x, z);
+        let bare = smooth(0.42, 0.60, m + 0.25 * (own - 0.5) - 0.3 * held);
         let turfy = scale(mix(turf, scale(turf, 1.3), grain), 0.8 + 0.4 * own);
         let rocky = scale(mix(stone, scale(stone, 0.8), grain), 0.72 + 0.4 * own);
         let earth = mix(soil, scale(soil, 1.25), grain);
