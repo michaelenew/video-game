@@ -33,6 +33,7 @@ pub mod growth;
 pub mod ledge;
 mod lid;
 pub mod shore;
+pub mod trail;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
 /// into one list of triangles.

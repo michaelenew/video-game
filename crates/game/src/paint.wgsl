@@ -522,9 +522,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     ), in.world_position);
 
     // The ambient, as the standard material approximates it.
-    let ambient = EnvBRDFApprox(base.rgb, F_AB(1.0, ndotv))
-        + EnvBRDFApprox(vec3(F0), F_AB(PERCEPTUAL_ROUGHNESS, ndotv));
-    var lit = ambient * lights.ambient_color.rgb;
+    let ambient_diffuse = EnvBRDFApprox(base.rgb, F_AB(1.0, ndotv));
+    let ambient_specular = EnvBRDFApprox(vec3(F0), F_AB(PERCEPTUAL_ROUGHNESS, ndotv));
+    // **A lift of the ambient term's diffuse part alone** (`look::Palette::bounce`): rock
+    // in the shade, which nothing but the ambient reaches, carries its gain
+    // in the vertex alpha. Every other mesh has an alpha of one or less,
+    // which is a lift of one: bit for bit what it was. The sun and the fill
+    // are never lifted, so a shaft that lands on such rock does not burn it.
+    var shade_lift = 1.0;
+#ifdef VERTEX_COLORS
+    shade_lift = max(in.color.a, 1.0);
+#endif
+    var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
 
     for (var i = 0u; i < lights.n_directional_lights; i++) {
         let light = &lights.directional_lights[i];
@@ -573,7 +582,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.world_position = in.world_position;
     pbr_input.frag_coord = in.position;
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(pbr_input, vec4(lit * view.exposure, base.a));
+    out.color = main_pass_post_lighting_processing(pbr_input, vec4(lit * view.exposure, min(base.a, 1.0)));
 #ifdef PAINT_GHOST
     out.color.a = mix(1.0, GHOST_ALPHA, in_window);
 #endif

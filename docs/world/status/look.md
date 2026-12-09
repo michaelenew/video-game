@@ -35,7 +35,64 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the rush has no wind-up;
     - the 14 m wake range means the stalk cannot be watched at fight range;
     - there is no public take phase.
-- **Offered (2026-12-08): the Brackenmaw readable at fight range, and the herd's defences.** Next: the take's signs.
+- **Accepted into the gate (4cf06351): the Brackenmaw's read and the herd's defences.**
+- **Done (merged, not yet offered): the health bar and the take's signs** (look/bar-and-signs, 5d694da7).
+  - **The health bar.** The creature's bar is not new and not the Underfall's own. QuarryRow is a root child of the HUD column with SpaceBetween, so it lands two thirds down the screen, across the fighter, in every creature fight since at least 413f68a7. The rival's bar was moved into `head` that day; the creature's was missed. Proposal: top right, opposite the fighter's bar (signs-reel/bar_mock_top_right_*.png). Not changed.
+  - **The signs** (`forms::trail`, one mesh built at load): a continuous worn band, clawed prints with heave, a drag furrow (drawn only), curled feathers; the old kill's boxes drawn as vertebrae and ribs (`bone_of`, every carcass box tested); the fresh kill drawn afloat (feet 0.1 m under the surface; the sim has it on the bed, and no aim, sight or hit reads a dead body). The Land is built once at load (OnceLock), so no frame of a take allocates. The colours are in look::Palette. Cost +0.9 ms, inside the spread.
+  - Left:
+    - nothing of the take reads from the true spawn (about 100 m, under the rim);
+    - the bank's shade greys every warm colour;
+    - the ink pass outlines the worn band's margin;
+    - the feathers close up are white shards;
+    - the fresh kill is a speck at 30 m;
+    - the dead pose pops in one frame.
+  - Sim notes:
+    - the signs table ends in water (TO and PATCH are 0.85 m under);
+    - there is no drag data;
+    - the kill lies on the bed;
+    - there is no death clip;
+    - there is no `Terrain::water_at`.
+- **Done (merged): the motion follow-ups** (b463323f, 6a735bfd).
+  - `Defence::weights()` (lead, wind, thrust, run) are pure functions of state, act, timer and speed.
+  - The charge's run-up eases in over 6 frames and out over 12.
+  - The closing stance eases with the body's speed and hands over to the wind-up from the closing line.
+  - The jab rears, with the head high and cocked sideways, so from the front it is no longer a drink.
+  - The test `stepped` drives real herds through `cue()`: worst step 0.124 against a cap of 0.15, and the wind-up is exactly the startup.
+  - Cost: parity.
+  - Left:
+    - a flinch or a fear abort mid-tell still cuts the pose in one frame (as before);
+    - the stance drops if the duty is lost or a wall stops the body;
+    - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
+    - the crown test allows 3.65 m against a 3.6 m box;
+    - the wings are still small from the front.
+- **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
+  - After the rock worker, the order is:
+    1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
+    2. Forms for the Underfall lead's placements: trees at 5 m and at 300 m, water-worn boulders, logs, thickets.
+  - Budget before building: distance bands, culling, no per-frame allocation, measured against the bare ground.
+  - Pictures by SHOT_OPEN and SHOT_IDLE only.
+  - **Field agreed with the Underfall lead (2026-12-09).**
+    - Their table is `sim::underfall::growth`: kind, x, z, footprint radius, yaw, size and variant. Collision is built from the same entries: trunks, boulders and big logs collide; thickets, scree and reeds don't and are drawn from the table.
+    - Use their pure functions `growth::damp`, `lee`, `trodden` and `rock`, not a second derivation. The rest of the field is mine, in look/game.
+    - Bare or trodden on purpose (all covered by `trodden`):
+      - the way-down walking line (the spur at x about -28, down to (-28,84));
+      - the herd's shore round (0,125);
+      - the carcass ground (8,78) and the prints from (18,82).
+    - No tall sedge between the cover spots (19.5,94), (-17,95) and (-21,96) and the carcass and herd; low grass is fine there.
+    - The commit to build against is to follow.
+  - The health bar and the signs drop below this.
+- **Done (merged): the way down's rock, lit and painted** (6d35a67a, 5c9b649d, pictures 44c0a85e).
+  - The cause was light. The lid shades the whole way down, and the fill stands behind the cliff, so a white face drew as (22,39,60).
+  - Vertex colours are now true albedo, at or under 1. `Palette::bounce` returns a tint and a gain. The gain rides in the vertex alpha, and paint.wgsl multiplies only the ambient's diffuse part by it. The sun, the fill and the ambient's specular are never lifted, so a sun shaft shows its beds.
+  - Every other surface is bit-identical: 0 differing pixels on the Waterfall, and a test pins it.
+  - The faces have warped beds, laminae, curved joints, rim stains and a damp foot. The tops are cut every 1.5 m, with joints and a weathered rim. The Lip's bluff face uses the same lift, so it is one cliff.
+  - Cost is at parity.
+  - Pictures: lip/built/rock_{spawn,spawn_down,15m,15m_wide,40m,80m,below,landing}_{before,after}.png.
+  - For the Underfall lead:
+    - the landing, footing and pillars are 38 m plumb faces with 0.6 m of relief, so they read flat at 15 m;
+    - the corners show as vertical seams;
+    - the chimney wall (x 0..12) and the spill rib (x 44..50) still draw as plain black Rock boxes.
+  - For the coordinator: the fighter is a near-black silhouette in the lid's shade on the dry bank. A higher ambient for the Underfall (`arenas::dress`) is the likely fix.
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.

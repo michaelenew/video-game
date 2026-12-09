@@ -147,6 +147,26 @@ pub const CHROMA: (f32, f32) = (0.060, 0.225);
 /// [`Palette::height_tone`] (see [`Palette::down_the_height`]).
 pub const HEIGHT_FOOT: f32 = 0.38;
 
+/// What a face that only the ambient lights is multiplied by
+/// ([`Palette::bounce`]), in the green channel; and a top, which the fill
+/// light reaches as well.
+pub const BOUNCE_FACE: f32 = 20.0;
+pub const BOUNCE_TOP: f32 = 8.0;
+/// How much of the shade's cast the bounce takes out, 0 to 1.
+pub const BOUNCE_CAST: f32 = 0.85;
+/// And for a top, which the fill light has already tinted: less, or the
+/// weathered rock turns to sand.
+pub const BOUNCE_CAST_TOP: f32 = 0.45;
+
+/// **What [`Palette::bounce`] says**: the albedo multiplier (each channel at
+/// or under one) and the gain the shader puts on the ambient term alone. A
+/// gain of one is no lift, which is what every other surface has.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounce {
+    pub tint: [f32; 3],
+    pub gain: f32,
+}
+
 impl Palette {
     /// The palette under a sky.
     ///
@@ -211,6 +231,45 @@ impl Palette {
         let ease = t * t * (3.0 - 2.0 * t);
         let k = 1.0 - self.height_tone * HEIGHT_FOOT * (1.0 - ease);
         rgb.map(|v| (v * k).clamp(0.0, 1.0))
+    }
+
+    /// **The light a rock in the shade is not given**: what `forms::ledge`
+    /// and the Lip's face are drawn through.
+    ///
+    /// The way down and the Lip's face stand under the Shelf, where the key
+    /// never reaches (the lid shades everything on the dry side of the rent),
+    /// and face the open basin, away from the fill light, which stands behind
+    /// the cliff: so all that lights them is the ambient term, 130 against the
+    /// sun's 11 000, in the shade's own blue. Measured (2026-12-08): a face
+    /// whose albedo was white drew as `(22, 39, 60)`, so every albedo the
+    /// palette has drew as near-black, and a top, which the fill reaches, was
+    /// seven times brighter. Albedo cannot repair that -- it stops at one --
+    /// so the rock is lent the light the shade lacks: the basin's bounce, a
+    /// sunlit lake and shore under a bright sky, which an ambient of one flat
+    /// colour has no way to say.
+    ///
+    /// **It is carried apart from the colour** ([`Bounce`]): the colour stays
+    /// a true albedo, at or under one, tinted warm to take the shade's blue
+    /// out ([`BOUNCE_CAST`] of the way, so the rock is cool rather than
+    /// blue); the gain is a scalar the shader multiplies into **the ambient
+    /// term only** (`paint.wgsl`, the vertex alpha), so a sun shaft that does
+    /// land on the rock lights it as it would any rock, and burns nothing.
+    ///
+    /// `up` is how much the surface looks at the sky, 0 (a face, which only
+    /// the ambient reaches) to 1 (a top, which the fill also lights, and so
+    /// takes [`BOUNCE_TOP`] and less of the cast).
+    pub fn bounce(&self, up: f32) -> Bounce {
+        let amb = tint::linear(self.shade);
+        let up = up.clamp(0.0, 1.0);
+        let lift = BOUNCE_FACE + (BOUNCE_TOP - BOUNCE_FACE) * up;
+        let reference = amb[1].max(1e-3);
+        let cast = BOUNCE_CAST + (BOUNCE_CAST_TOP - BOUNCE_CAST) * up;
+        let g = amb.map(|a| lift * (reference / a.max(1e-3)).powf(cast));
+        let top = g[0].max(g[1]).max(g[2]);
+        Bounce {
+            tint: g.map(|v| v / top),
+            gain: top,
+        }
     }
 
     /// **Any colour, brought into this arena's scheme.**
@@ -837,6 +896,85 @@ impl Palette {
         c.map(|v| v.clamp(0.0, 1.0))
     }
 
+    /// **What the herd and its hunter left on the dry bank**, one named colour
+    /// each (`game::forms::trail`). All are the bank's own earth and the
+    /// water's foam, mixed -- nothing is a second palette -- and all are held
+    /// well off the turf's lightness and hue: the bank lies in the Lip's
+    /// shade, lit by cold sky, which takes a mid brown to a slate no darker
+    /// than the grass round it. A mark there reads by being **light and warm**
+    /// (ochre, straw, bone), the only warm things on a cold ground
+    /// (`docs/world/creatures/signs-reel/`).
+    ///
+    /// Trodden earth: bare soil where the turf is scuffed away. Never above 1.
+    pub fn bank_trodden(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.97, 0.80, 0.52], 0.62);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The hollow of a print: wet mud, the darkest thing on the bank and
+    /// still brown, not black.
+    pub fn bank_hollow(&self) -> [f32; 3] {
+        let c = tint::mix(self.soil(), [0.34, 0.20, 0.10], 0.6);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The heave of mud round a print: crumbling, drier, lighter than the
+    /// earth round it, so it catches the light the hollow does not.
+    pub fn bank_heave(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [1.0, 0.90, 0.66], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Turf that was lain on and has dried: pale straw, the colour a
+    /// flattened patch shows against the green round it.
+    pub fn bank_flattened(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.98, 0.92, 0.60], 0.7);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// A down feather: white, warmed a little so it is not the water's.
+    pub fn down(&self) -> [f32; 3] {
+        let c = tint::mix(self.foam(), [1.0, 0.98, 0.90], 0.7);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Bone, long bleached: sand taken most of the way to white.
+    pub fn bone(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Sand), [1.0, 0.95, 0.80], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Where bone met the ground: stained to the soil.
+    pub fn bone_stain(&self) -> [f32; 3] {
+        let c = tint::mix(self.bone(), [0.62, 0.46, 0.28], 0.5);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The turf worn toward bare soil, `wear` in 0..1 of the way: the one
+    /// colour a trodden band takes from its margin (0, the turf itself) to
+    /// its middle.
+    pub fn bank_worn(&self, wear: f32) -> [f32; 3] {
+        let c = tint::mix(
+            self.of(Material::Grass),
+            self.bank_trodden(),
+            wear.clamp(0.0, 1.0),
+        );
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The floor of a drag furrow: wet mud, a little lifted toward the
+    /// earth round it so it is not the print's black.
+    pub fn bank_furrow(&self) -> [f32; 3] {
+        let c = tint::mix(self.bank_hollow(), self.bank_trodden(), 0.25);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Bone from its stained foot (`t` 0) to its bleached length (`t` 1).
+    pub fn bone_between(&self, t: f32) -> [f32; 3] {
+        let c = tint::mix(self.bone_stain(), self.bone(), t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Mist at the foot of a fall**: foam, with the air's colour in it.
     pub fn mist(&self) -> [f32; 3] {
         tint::mix(self.foam(), self.light, 0.35)
@@ -981,6 +1119,25 @@ pub fn relief_shade(height: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The light a rock in the shade is lent: a face (which only the ambient
+    /// reaches) more than a top, never less than none, and the shade's blue
+    /// partly taken out.
+    #[test]
+    fn the_bounce_is_a_lift_that_warms() {
+        let p = of(ArenaId::UNDERFALL);
+        let (face, top) = (p.bounce(0.0), p.bounce(1.0));
+        for b in [face, top] {
+            assert!(b.gain.is_finite() && b.gain > 1.0, "{b:?}");
+            assert!(b.tint.iter().all(|t| *t > 0.0 && *t <= 1.0), "{b:?}");
+        }
+        assert!(face.gain > top.gain, "face {face:?} top {top:?}");
+        // The shade is blue, so red keeps the most and blue the least.
+        assert!(
+            face.tint[0] > face.tint[1] && face.tint[1] > face.tint[2],
+            "{face:?}"
+        );
+    }
+
     use super::*;
 
     #[test]
@@ -1182,5 +1339,30 @@ mod tests {
             apart > 0.03,
             "grass is the same everywhere: {meadow:?} {dusk:?}"
         );
+    }
+    #[test]
+    fn the_bank_s_marks_are_held_below_one_and_off_the_turf() {
+        for arena in sim::arena::all() {
+            let p = of(arena.id);
+            for (name, c) in [
+                ("trodden", p.bank_trodden()),
+                ("hollow", p.bank_hollow()),
+                ("heave", p.bank_heave()),
+                ("flattened", p.bank_flattened()),
+                ("down", p.down()),
+                ("bone", p.bone()),
+                ("stain", p.bone_stain()),
+            ] {
+                assert!(
+                    c.iter().all(|v| (0.0..=1.0).contains(v)),
+                    "{} {name}: {c:?}",
+                    arena.name
+                );
+            }
+            let l = |c: [f32; 3]| Lch::of(c).l;
+            assert!(l(p.bank_hollow()) < l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.down()) > l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.bone()) > l(p.bone_stain()), "{}", arena.name);
+        }
     }
 }
