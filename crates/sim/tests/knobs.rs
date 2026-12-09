@@ -234,6 +234,30 @@ const EXEMPT: &[(&str, &str)] = &[
         "The width of the creep counter's field in the Brackenmaw take's packed state word: eleven bits, a layout and not a tuning value.",
     ),
     (
+        "pub const HOME: i32 = 7",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const REST: i32 = 8",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FAN_FLAT: i32 = 380",
+        "A pose, like every row of `LOW` beside it: how far the fan is turned (thousandths of a turn) to lie along the back at full depth. How far it stands up out of that is `Knob::FinUp`.",
+    ),
+    (
+        "pub const SURFACE: i32 = 0",
+        "A datum, not a tuning value: the lake's surface is `y` 0 by the Underfall's layout (`underfall::layout`), which the shallows' floor is measured under.",
+    ),
+    (
+        "const BROKE: i32 = 1 << 21",
+        "A flag bit in the Brackenmaw's `Monster::own[1]`: it has broken off hurt once and goes home again, never to turn on a second flight. An identifier and not a tuning value; the line it breaks at is `Knob::BreakOff`.",
+    ),
+    (
+        "const LOST_MASK: i32 = 0x1FF",
+        "The width of the lost-fighter counter's field in the Brackenmaw's `Monster::own[1]`: nine bits, a layout and not a tuning value. How long is `Knob::LostFrames`.",
+    ),
+    (
         "const CREEP_PER_METRE: i32 = 240",
         "A unit conversion, not a tuning value: a frame's speed shifted down 14 bits, summed, is 240 to the metre (`speed / 60` a frame, times 4). The length of a creep is `Knob::CreepLen`.",
     ),

@@ -1768,6 +1768,10 @@ pub struct World {
     /// is. See [`crate::lore`]. Blank, and not hashed, in a fight that uses
     /// none of it.
     pub lore: Lore,
+    /// **What a hurt hunter has left on the ground** (the Brackenmaw's thread,
+    /// [`crate::underfall::trail`]): a ring of marks. Blank, and not hashed,
+    /// until it has bled.
+    pub trail: crate::underfall::trail::Trail,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -1909,6 +1913,7 @@ impl World {
             critters: Critters::NONE,
             pack: None,
             lore: Lore::NONE,
+            trail: crate::underfall::trail::Trail::NONE,
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -4996,6 +5001,9 @@ impl World {
             }
             h.write_u32(self.critters.species.0 as u32);
             hash_lore(&mut h, &self.lore);
+            if !self.trail.is_blank() {
+                hash_trail(&mut h, &self.trail);
+            }
             if self.valley.on {
                 let v = &self.valley;
                 h.write_u32(v.beaten);
@@ -5267,6 +5275,9 @@ impl World {
         // hashes exactly as it did before there was any.
         if !self.lore.is_blank() {
             hash_lore(&mut h, &self.lore);
+        }
+        if !self.trail.is_blank() {
+            hash_trail(&mut h, &self.trail);
         }
         h.finish()
     }
@@ -13284,6 +13295,15 @@ fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
     }
     for &w in c.swung.words() {
         h.write_u32(w);
+    }
+}
+
+fn hash_trail(h: &mut Fnv, trail: &crate::underfall::trail::Trail) {
+    h.write_u32(0x7A11);
+    for m in trail.each() {
+        h.write_i32(m.x);
+        h.write_i32(m.z);
+        h.write_u32(m.yaw as u32 | (m.size as u32) << 16 | (m.kind as u32) << 31);
     }
 }
 

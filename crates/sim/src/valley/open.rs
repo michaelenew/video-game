@@ -531,6 +531,7 @@ impl World {
                 s.pos = s.pos.add(d);
             }
         }
+        self.trail.shift(d);
         crate::hazard::shift(&mut self.lore, d);
         crate::noise::shift(&mut self.lore, d);
         // And what only the species knows is a point.

@@ -529,3 +529,38 @@ both read. Seats: Look, Underfall.
   on the skyline.
 - Look's session disk allowance is full; building in /dev/shm. Told the owner.
 - Seats (2): Look and Underfall, both on "the ground is intricate".
+
+## 2026-12-09 05:20
+
+- Merged: Underfall be00bf4 — "what grows and lies": one deterministic
+  table (`sim::underfall::growth`, a habitat rule per kind): 789 trees, 160
+  boulders, 76 logs, 3260 bushes, 5249 scree, 570 branches, 439 reeds, 3396
+  sedge. 566 solids (trunks, boulders, big logs); nothing solid on the
+  take's lines, the herd's room, the way down or the cover sight lines
+  (`tests/growth.rs`). Step cost unchanged within noise (one binary, env
+  toggle, alternating). Full suite green.
+- NOT COMPLETE (§7f): render frame time of the growth is unmeasured. With
+  the Look lead, whose ground cover is measured against it.
+- Open for Underfall: the landing's west lobe still a flat grey top in the
+  first frame; the far meadow by the falls is empty; plumb faces; the
+  chimney wall and spill rib black on the skyline.
+- Seats (2): Look (ground cover, tree/bush/boulder forms, the growth's
+  draw cost), creatures (the fan as a fin, the wounded hunter's way home).
+
+## 2026-12-09 08:30
+
+- Merged: creatures 7255b578 — the fan as a fin over the water in the
+  stalk (0.57 m in a creep, flat in a freeze, 1.17 m and shivering at the
+  gather; public `fin`, `fin_tip`, `wake` for Look), the hurt hunter breaks
+  off once (below 35 % or lost 300 f), limps home by `underfall::WAY_HOME`
+  and rests at its den, leaving `World::trail` (32 marks, blood and drag
+  every 4 m, in `shift`); Snap startup 20 -> 32 f; the kick fires
+  (CornerPress 2.4 m). Full suite green.
+- World is 26,400 B of 26,624: 224 B left under the cap. The next thing
+  that needs snapshot state needs a decision first (told the owner).
+- Open: marks not cleared on a death or a place change; the fin draws pale
+  (Look); a bush on the lowest terrace stands between camera and fighter
+  (Underfall: growth off the way down's camera line — camcheck passed, so
+  check what camcheck asks of soft growth).
+- Seats (1): Look. Next when it offers: Underfall (camera-clear growth on
+  the route, the landing's top, the far meadow), then rig (walk 8).

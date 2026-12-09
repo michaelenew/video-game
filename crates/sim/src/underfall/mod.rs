@@ -30,6 +30,7 @@ pub mod ledge;
 pub mod lip;
 pub mod rent;
 pub mod signs;
+pub mod trail;
 
 use Material::{Grass, Rock, Stone};
 
@@ -160,6 +161,19 @@ pub const DEN: (i32, i32) = (-44, -40);
 /// order from the den and back to it: the dry bank behind the outcrops,
 /// east along the shore and home again by the same line.
 pub const LOOP: [(i32, i32); 5] = [(-30, -36), (-10, -35), (10, -35), (30, -36), (12, -35)];
+
+/// **The way home**, offsets from [`HERD_HOME`] like [`LOOP`] and [`DEN`], in
+/// the order it is walked and ending at the den: what a hurt hunter takes back
+/// from the fight (`species::brackenmaw`, `home`). From the shallows off the
+/// herd's western rim, up the shore to where the bank begins (the reed beds
+/// shut the shore east of it), along the dry bank and into the den; every leg
+/// is open ground for a body its size and for a fighter on foot
+/// (`tests/thread.rs` walks both).
+pub const WAY_HOME: [(i32, i32); 5] = [(-16, -7), (-30, -13), (-38, -22), (-42, -31), DEN];
+
+/// The lake's surface over the plain, in metres: the hunter in the shallows
+/// is under it to the knee (`layout::land`).
+pub const SURFACE: i32 = 0;
 
 /// **Put the Lakestilts on the rim** (`docs/world/creatures/notes/lakestilts-underfall.md`):
 /// the place's herds go to the Meadow (`crate::meadow`, decision 0007), the

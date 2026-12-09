@@ -209,6 +209,22 @@ Each can be read before the animal is seen.
   player can see.
 - **A rattle:** a dry rattle in the ferns, the fan lifting, half a second before
   a strike.
+- **The fin** (built, slice 4): stalking in the knee-deep water the body is
+  under the surface and the fan is not. It stands up out of the water with every
+  creep, about half a metre over it (`Knob::FinUp`; the fan is 62 cm, 20 more
+  than the first cut, to clear a knee of water), lies flat the moment the
+  sentinel's head lifts, and when a fighter has seen it at its stop it stands
+  full and shivers (`FinShiver`) for the whole of the gather, then drops as the
+  rush begins. `brackenmaw::wake` is the ripple cue (strength while it wades and
+  moves, nothing when it is still).
+- **The thread** (built, slice 4): hurt below `BreakOff` (35%) between blows --
+  or hurt and with no fighter within `LostRange` for `LostFrames` -- it goes
+  home to its den by `underfall::WAY_HOME` and lies there, alive, with its
+  hurt. It does not turn on the way (a fighter who catches it kills it); found
+  at the den (`RestWake`) it fights, and does not run twice. It leaves a mark
+  every `MarkEvery` metres, blood and then the drag of the withered leg
+  (`underfall::trail`, thirty-two kept, in the snapshot); the play tool names
+  them (`sign blood d12 R30 @x,z`).
 
 ## C5 · A body that comes apart
 
