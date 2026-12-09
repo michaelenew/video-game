@@ -26,9 +26,9 @@
 //! ground's, so grass is lit, shadowed and fogged exactly as what it stands
 //! on, and a new pipeline is two vertex variants, warmed (`crate::warm`).
 
+use bevy::platform::time::Instant;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
 
 use bevy::prelude::*;
 use bevy::render::mesh::{MeshTag, PrimitiveTopology};
