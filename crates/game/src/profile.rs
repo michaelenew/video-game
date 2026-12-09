@@ -213,7 +213,10 @@ fn census(
 /// `--no-prepass` to take a pass over the finished picture away,
 /// `--casters` and `--no-shadow-lookup` for what a baked shadow would save
 /// ([`casters`]), `--no-still` to draw the still world's shadow every frame
-/// as it was (`crate::still`), and `--no-vsync` so the frame time shows a
+/// as it was (`crate::still`), `--no-growth` and `--no-cover` to leave the
+/// Underfall's trees and bushes (`crate::growth`) or its grass
+/// (`crate::cover`) undrawn, so what each costs is a difference of runs,
+/// and `--no-vsync` so the frame time shows a
 /// saving instead of the screen's 16.7 ms. None of
 /// them is a setting: the defaults are the game's, and these exist so a
 /// change to them is a measurement before it is an argument.
@@ -294,6 +297,8 @@ fn experiment(
             "--no-vsync",
             "--no-shadow-lookup",
             "--no-still",
+            "--no-growth",
+            "--no-cover",
         ]
         .into_iter()
         .filter(|flag| crate::platform::flag(flag))

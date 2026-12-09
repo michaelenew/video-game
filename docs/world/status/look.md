@@ -65,6 +65,43 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
     - the crown test allows 3.65 m against a 3.6 m box;
     - the wings are still small from the front.
+- **In the gate (92411203): the take's signs, the way down's rock, the motion follow-ups.** "The rock is right."
+- **Queued after the ground cover (the coordinator, 2026-12-09; the line head 64119918 carries the creature lead's fin and trail):**
+  - the Brackenmaw's fin (`brackenmaw::fin`, `fin_tip`, `wake`): it draws pale and should read dark against the water, with a wake behind it (creatures/notes/take/thread-fin-f101.png);
+  - blood and drag marks from `underfall::trail::marks` (World::trail), drawn;
+  - the far shape of the hunter stalking low.
+- The Underfall lead's `trodden` fix is at 30fe0ca on claude/world-underfall, not yet on the line.
+  - Probed: the bank in front of the fight camera now grasses, except the herd's patrol path (`underfall::LOOP`, z about 89-90, x -30 to +30), which they are giving a noisy, wandering edge.
+  - A worn track the herd uses is kept, as in life.
+- Ground cover is back with the worker for review fixes:
+  - the far forms double-draw whole chunks at the band seam, to be fixed by a per-plant fade;
+  - logs and scree pop at 36 m;
+  - the stats only ever go up;
+  - the colours move to look.
+- For the coordinator: grass past 32 m. The strokes do not exist in the default look, and the painted looks wash the Underfall white. Accept near-only grass, or tune a painted look for the Underfall.
+- **Queued, after the ground cover offer (one worker at a time):**
+  - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
+  - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Offered (2026-12-09): ground cover and the growth's draw cost** (look/ground-cover 41033d19, merged).
+  - Growth plus cover costs +5-6% of bare ground at open, bank and terrace.
+  - The growth's far forms fade per plant (no doubles).
+  - Grass is near only, to 32 m. Past that is open, the coordinator's choice.
+- **Ground cover, second pass** (look/ground-cover 52ae0979, not merged).
+  - The growth's own cost: +24% at the first frame and +15% on the bank and at the terrace, from vertices (about 915k at the bank). Bands and culling didn't help.
+  - The cover on top of growth: unmeasurable. The mid band is dropped (inked cards read as pyramids), the far tint is calm, and nothing stands in the water.
+  - The growth swap is in at the marked place; their reeds and sedge are the only ones.
+  - The new flags `--no-growth` and `--no-cover`.
+  - Now:
+    - cheap far forms for growth (clumps as cards past 40 m, trees past 150 m), with the Underfall lead told;
+    - the meadow past 32 m as grass by brush strokes.
+  - Asked the Underfall lead whether `trodden` = 1000 over the whole dry bank is intended; it leaves the bank bare.
+- **The line merged (47957cb4), with the Underfall's growth** (be00bf4: 789 trees, 3260 bushes, 160 boulders, 76 logs, 5249 scree, reeds and sedge, drawn as merged chunks).
+  - The coordinator's order: first measure the growth's own draw cost, bare against growth (an off switch is to be added), and fix its drawing if it costs more than a few percent; then the ground cover, measured on top of it.
+  - After the owner sees the ground cover: the trees, bushes and boulders, which are faceted blobs on sticks and blue pillows.
+- **Now (one worker): ground cover, budget first** (look/ground-cover from 92411203).
+  - The budget is written down in the first commit (docs/world/ground/cover-budget.md).
+  - Grass on the dry bank and the meadow first, then reeds, moss and low plants.
+  - The field sits behind one function, so growth's table and its damp/lee/trodden/rock drop in at one place when they land.
 - **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
   - After the rock worker, the order is:
     1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
