@@ -69,3 +69,5 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 - Creature lead: walk the ledge hunter against the chimney and the spur when it
   exists; the three small fixes (hunter vs alert herd, "loud move", startle bolt warning).
 - Coordinator: Funnel numbers for the Picture lead; sign-off on an irregular shade -- owed, below.
+
+- 12-12, lures C built (branch `lures-c` a75ae4e, local): cairn line, pale snag, stem stair, the jam; 141 solids, 6.8 KB map data; blind walks pending, to run on the merged build with A and B. Its finding passed to `untrap`: the 30 m pool (z 650-800) catches `goto` at about (10,645).
