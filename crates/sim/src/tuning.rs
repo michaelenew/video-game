@@ -249,6 +249,17 @@ pub fn step_over() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::StepOver)).max(Fx::ZERO)
 }
 
+/// **The highest lip a mantle pulls a body up onto**, above its feet
+/// (`arena::mantle_ahead`). Nought is no mantle at all.
+pub fn mantle_height() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MantleHeight)).max(Fx::ZERO)
+}
+
+/// How far ahead of a stopped body a mantle looks for the lip.
+pub fn mantle_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MantleReach)).max(Fx::ratio(1, 2))
+}
+
 /// The steepest ground a body walks up, as rise over run (`valley::land`).
 /// The regions' declared reach: the farthest anything acts in one go. Not a
 /// rule any move obeys -- a declaration the dev watchdog holds the game to.
@@ -5782,4 +5793,11 @@ pub fn slope_scramble_pace() -> Fx {
 /// How fast a body is slid back past the edge, while the band is on.
 pub fn slope_slide_back() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SlopeSlideBack)).max(Fx::ZERO)
+}
+
+/// Is the steepness of the land judged by the whole length of its gradient
+/// (the same in every direction) rather than per axis? See
+/// `Scalar::SlopeRound`.
+pub fn slope_round() -> bool {
+    oven::scalar(Scalar::SlopeRound) != 0
 }

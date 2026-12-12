@@ -62,6 +62,10 @@ fn main() {
             arena,
             args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4.0),
         ),
+        "diag" => diag(
+            arena,
+            args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4.0),
+        ),
         "cost" => {
             // Alternating runs of the same frames, the knobs off and on.
             let (x, z) = (-110.0, 117.0);
@@ -212,6 +216,17 @@ fn knobs() {
             (v.parse::<f32>().unwrap() * 65536.0) as i32,
         );
     }
+    // SCRAMBLE=1: the scramble on (limit 2.0); MANTLE=1: the mantle on (2 m);
+    // ROUND=0: the per-axis slope limit of old.
+    if std::env::var("SCRAMBLE").is_ok_and(|v| v != "0") {
+        sim::oven::set_scalar(sim::oven::Scalar::TerrainScramble, 131072);
+    }
+    if std::env::var("MANTLE").is_ok_and(|v| v != "0") {
+        sim::oven::set_scalar(sim::oven::Scalar::MantleHeight, 131072);
+    }
+    if std::env::var("ROUND").is_ok_and(|v| v == "0") {
+        sim::oven::set_scalar(sim::oven::Scalar::SlopeRound, 0);
+    }
     if let Ok(v) = std::env::var("RISE_M") {
         sim::oven::set_view(
             sim::oven::ViewKnob::EyeRise,
@@ -247,9 +262,20 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
     let verbose = std::env::var("VERB").is_ok();
     let mut w = world(arena, class);
     let o = w.map_origin();
-    let (x, z) = (mx - f(o.x), mz - f(o.z));
+    // LOCAL=1: X Z are the place's own coordinates (as `SHOT_AT`'s), not the
+    // map's. FACE=deg: face that way (round from +x toward +z) and keep to it,
+    // rather than turning up the gradient.
+    let (x, z) = if std::env::var("LOCAL").is_ok() {
+        (mx, mz)
+    } else {
+        (mx - f(o.x), mz - f(o.z))
+    };
+    let face = std::env::var("FACE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .map(f32::to_radians);
     let (gx, gz) = gradient(&w, x, z);
-    let mut yaw = gz.atan2(gx);
+    let mut yaw = face.unwrap_or(gz.atan2(gx));
     let ground = w.terrain();
     let y = ground.relief_at(fx(x), fx(z));
     let top = crest(&w, x, z);
@@ -271,7 +297,7 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
         let p = &w.players[0];
         let (sx, sz) = gradient(&w, f(p.pos.x), f(p.pos.z));
         let slope = sx.hypot(sz);
-        if slope > 0.05 {
+        if slope > 0.05 && face.is_none() {
             yaw = sz.atan2(sx);
         }
         // Looking along the ground, as a player walking up it does.
@@ -402,5 +428,47 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
         max_share,
         rest_d,
         rest_share
+    );
+}
+
+/// **How much ground only the diagonal let through**: over the place and its
+/// surroundings, the land points whose slope is within the limit per axis but
+/// not by the gradient's whole length.
+fn diag(arena: ArenaId, step: f32) {
+    let w = world(arena, Class::Champion);
+    let t = w.terrain();
+    let steepest = f(sim::tuning::terrain_steepest());
+    let (mut land, mut axis_ok, mut round_ok, mut only_diag, mut steep_all) = (0, 0, 0, 0, 0);
+    let (mut x, mut worst) = (-900.0f32, 0.0f32);
+    while x < 900.0 {
+        let mut z = -300.0;
+        while z < 1400.0 {
+            if t.on_land(fx(x), fx(z)) {
+                let (gx, gz) = gradient(&w, x, z);
+                let (a, r) = (gx.abs().max(gz.abs()), gx.hypot(gz));
+                land += 1;
+                if a <= steepest {
+                    axis_ok += 1;
+                }
+                if r <= steepest {
+                    round_ok += 1;
+                }
+                if a <= steepest && r > steepest {
+                    only_diag += 1;
+                    worst = worst.max(r);
+                }
+                if r > steepest {
+                    steep_all += 1;
+                }
+            }
+            z += step;
+        }
+        x += step;
+    }
+    println!(
+        "limit {steepest:.2}; land samples {land} ({step} m grid): walkable per axis {axis_ok}, by length {round_ok}; only the diagonal let through {only_diag} ({:.2}% of land, {:.2}% of the old walkable ground; of steep ground {steep_all}: {:.1}% was open on the diagonal); steepest of those {worst:.2}",
+        100.0 * only_diag as f32 / land as f32,
+        100.0 * only_diag as f32 / axis_ok as f32,
+        100.0 * only_diag as f32 / steep_all.max(1) as f32,
     );
 }

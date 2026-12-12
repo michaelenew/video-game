@@ -1487,6 +1487,24 @@ scalars! {
     // a wall past `TerrainSteepest`. See `tuning::terrain_hold`.
     TerrainScramble,      "Valley", "Terrain, scramble limit (slope, 0 off)",          Fixed,   0, fx(4,1);
     TerrainScrambleSlow,  "Valley", "Terrain, scramble speed at the limit (%)",        Percent, 5, 100;
+    // **The mantle** (2026-12-12, the owner: "we need to make it easier to get
+    // up places"): a grounded body stopped by ground too steep to walk, or a
+    // box, whose walkable top is no higher than `MantleHeight` above its feet
+    // and no further than `MantleReach` ahead of it pulls itself up onto it
+    // rather than stopping. Nought height is off: the whole of the mantle is
+    // behind this one knob. On a map only (an arena alone has a rim, which
+    // stays unclimbable). Appended for the reason above.
+    MantleHeight,            "Movement", "Mantle, highest lip pulled up onto (m, 0 off)", Fixed, 0, fx(4,1);
+    MantleReach,             "Movement", "Mantle, furthest lip looked for ahead (m)",     Fixed, fx(1,2), fx(6,1);
+    // **One limit in every direction** (2026-12-12, the Underfall lead: "a
+    // sliver of a 1.3-1.6 bank can be climbed on the diagonal only"). The
+    // footing was judged per axis -- the larger of the slope across x and
+    // across z -- so ground facing a diagonal was climbable up to about 1.4
+    // times the steepest, and which way a body faced decided whether it moved.
+    // On, the gradient's whole length is judged, the same whichever way the
+    // slope faces (`Terrain::steep_by`), the band and the scramble with it.
+    // Off: the per-axis reading, as it was.
+    SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
 }
 
 // ---------------------------------------------------------------------------

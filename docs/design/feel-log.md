@@ -10608,3 +10608,43 @@ not involved (its fraction stays 1.0): the land is never one of its solids.
   walk from 60% of the band, and `Slope band, slide back past the edge`
   (**shipped at 0**: at 2.5 m/s it moved the Ridgeback pin for the Shadow
   Reaver, and was left for the owner to decide).
+
+## 2026-12-12: going up steep ground, the pick (slope-final)
+
+The lead picked A's camera and band, C's scramble and B's mantle and footing
+query, and one more thing: the slope limit is the same in every direction.
+
+**Shipped on.** The camera that rises (A, `EyeBubbleBehind` 6 m, `EyeRise`
+3 m); the slope band (A, `SlopeBand` 0.35, slide-back 0); and **one limit in
+every direction** (`SlopeRound`, a flag, on). `Terrain::downhill` and
+`Terrain::grade` read the slope per axis, so ground whose fall line runs
+diagonally was climbable up to about 1.4 times `terrain_steepest` and the way
+you faced decided whether you moved. They now compare the gradient's whole
+length (`Terrain::steep_by`), and the band reads the same measure (the ground's
+gradient where it was the step's rise over run). Measured over the Underfall
+and its surroundings on a 2 m grid, 25,749 of 765,000 land points (3.4 % of
+the land, 4.4 % of what was walkable, 12 % of the steep ground) were open on
+the diagonal only, none steeper than 1.48. No test and no versus pin moves
+(`scripts/versus-check.sh` PASS); the one test that did, `mantle.rs`, picked a
+lip by a footing read that changed, and now takes the first lip a straight
+walk is carried over. Off, the flag is the per-axis reading as it was.
+
+**Shipped off.** The scramble (C, `TerrainScramble` 0, `TerrainScrambleSlow`
+30 %): ground to a slope of 2.0 is climbed at a pace that falls with the
+steepness; the rim of a place fought on alone is held at the old limit. It
+leads on from the band: with the band on the scramble starts from the
+band's scramble pace (25 % of a walk) rather than from a whole walk, and never
+ends faster than it, so the edge of the walkable ground is one taper into the
+scramble, not a wall at 1.05. The mantle (B, `MantleHeight` 0, reach 2.5 m):
+up to 2 m in one frame, needs a feel pass. `Terrain::footing_at` says Walk,
+Mantle or Wall for the Look lead; it reads the same limit the walk does
+(wall above `terrain_hold` when the scramble is on, the whole-length
+measure when the flag is on).
+
+**Scramble on, what fails** (nothing else): `stations::a_station_is_jumped_to_not_walked_to`
+(Ashwood is walked up from the foot of its way), `underfall::a_fighter_starts_on_the_lip_and_walks_it`
+(the Lip is walked off its back), `underfall_catch::every_fall_off_the_way_down_is_free`
+(5 falls of 10 m: the Lip's edge from (89.8, 19.8) is now walked back up
+and over), `valley::a_mountainside_is_a_wall` (88 m jumped up a mountainside).
+The world needs the Lip's back and the map's mountains held by real walls or
+steeper land (rims) before it is on; this is the owner's decision.
