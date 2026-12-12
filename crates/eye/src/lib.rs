@@ -92,6 +92,9 @@ pub struct Options {
     /// A crosshair and a label at each creature's head and over each other
     /// fighter.
     pub overlay: bool,
+    /// With the overlay, whether names and distances are written over
+    /// bodies. Off, only the crosshair is drawn: what a player sees.
+    pub names: bool,
     /// How far out the land and boxes are drawn, in metres.
     pub range: f32,
     /// The Meadow's records, drawn as the herd they are (`eye::distant`).
@@ -106,6 +109,7 @@ impl Options {
             look: None,
             fov_degrees: 58.0,
             overlay: true,
+            names: true,
             range: 300.0,
             distant: Vec::new(),
         }

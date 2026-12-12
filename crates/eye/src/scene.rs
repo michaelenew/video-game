@@ -127,7 +127,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         framing.hidden,
         &style,
         &mut labels,
-        opts.overlay,
+        opts.overlay && opts.names,
         &opts.distant,
     );
 
@@ -354,6 +354,12 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
             continue;
         }
         let mut albedo = style.of(s.material);
+        // A tall water box is a fall (`game::forms::MOUTHS` draws it as a
+        // river leaving the lid): a pale white-blue band, as it reads in the
+        // game, not the lake's teal.
+        if s.material == Material::Water && f(s.max.y) - f(s.min.y) > 8.0 {
+            albedo = [0.82, 0.92, 0.98];
+        }
         let jit = 0.93 + 0.14 * jitter((c[0] * 3.0) as i32, (c[2] * 3.0) as i32);
         for k in albedo.iter_mut() {
             *k *= jit;

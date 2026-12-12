@@ -516,7 +516,7 @@ impl Session {
                 hidden += 1;
                 continue;
             }
-            if shown >= 8 {
+            if shown >= if self.picture { 4 } else { 8 } {
                 continue;
             }
             shown += 1;
@@ -586,7 +586,9 @@ impl Session {
         }
         out.push_str(&self.sounds());
         out.push_str(&self.signs_text());
-        out.push_str(&self.ground_text());
+        if !self.picture {
+            out.push_str(&self.ground_text());
+        }
         out.push_str(&self.hall_text());
         out.push_str(&self.scene_text());
         out

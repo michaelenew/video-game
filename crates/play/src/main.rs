@@ -80,6 +80,15 @@ fn main() {
         session.set_shots(args.remove(i + 1));
         args.remove(i);
     }
+    if let Some(i) = args.iter().position(|a| a == "--sight") {
+        if args.get(i + 1).map(String::as_str) != Some("picture") {
+            eprintln!("--sight wants `picture`");
+            std::process::exit(2);
+        }
+        session.set_picture(true);
+        args.remove(i + 1);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--start") {
         let rest: Vec<String> = args.drain(i..).skip(1).collect();
         args.insert(0, format!("start {}", rest.join(" ")));
