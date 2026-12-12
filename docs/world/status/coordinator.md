@@ -645,3 +645,15 @@ both read. Seats: Look, Underfall.
      standing direction 2026-12-12).
 - Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
   gated by the coordinator, which wakes nobody.
+
+## 2026-12-12 17:10 — resumed, on the owner's new method
+
+- Owner: go ahead; leads at ~0.1 active, 2-3 ideators/playtesters under
+  each, ideas reach a lead only with playtest evidence, tested in mixes
+  (lead-brief, both 2026-12-12 method sections).
+- Woken: Underfall (the basin trap + no-pit test; round 1 of lures by
+  ideators) and engine (steep ground stall and the jammed camera, by
+  competing workers). Both re-briefed to the new method.
+- Queued: Look (see-through trees, waterfall flashing, no visible plant
+  hand-over), creatures (herd spacing, the hunter's reward, the map of
+  creatures onto the classes' magic).

@@ -127,3 +127,25 @@ cut all the stuff that didn't work, rinse and repeat."
 - **Going up must feel right.** A slope that stops you part-way with the
   camera jammed against the fighter breaks the exploring mood; that is an
   engine fault, not a level's.
+
+## Standing method, 2026-12-12 (later the same day): who does what
+
+The owner: "aim to have an average of 0.1 leads active at all times with
+this paradigm, with probably 2-3 active playtesters or ideators going under
+the lead... I want idea volume and trials to happen entirely below the lead
+level, aiming for creative breadth, then the lead picks through and makes a
+call with full evidence; the lead doesn't need detailed hypotheses... there
+should be a half dozen or more competing ideas, and they shouldn't make it
+to the lead until there's some playtest evidence. And don't test things in
+total isolation, put a few ideas together and see how each affects the
+experience."
+
+- A lead writes one short brief (the owner's wants in the owner's words,
+  the hard rules) and goes idle. It does not invent or hypothesise.
+- Two or three Sonnet/Haiku workers run at once, each in its own worktree:
+  they invent (six or more competing ideas between them), build cheap, and
+  get it played blind before anything is reported.
+- Ideas are played in mixed bundles, never one alone.
+- The lead reads an evidence table, picks, cuts and offers. An offer says
+  what the lead/worker split was.
+- This replaces "workers one at a time" for exploratory rounds.
