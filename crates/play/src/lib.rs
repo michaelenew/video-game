@@ -644,7 +644,12 @@ impl Session {
             self.heard.clear();
         }
         self.chain.need_obs = true;
-        let scene = self.scene_text();
+        // With a picture the reply's obs follows and carries the words itself.
+        let scene = if self.picture {
+            String::new()
+        } else {
+            self.scene_text()
+        };
         let opening = format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{scene}",
             class.name(),

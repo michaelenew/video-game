@@ -11,7 +11,7 @@
       "env": {
         "PLAY_LOG": "/tmp/blind-logs/",
         "PLAY_SLOT": "1",
-        "PLAY_SIGHT": "scene"
+        "PLAY_SIGHT": "both"
       }
     },
     "play2": {
@@ -25,7 +25,7 @@
       "env": {
         "PLAY_LOG": "/tmp/blind-logs/",
         "PLAY_SLOT": "2",
-        "PLAY_SIGHT": "picture"
+        "PLAY_SIGHT": "both"
       }
     },
     "play3": {
@@ -39,7 +39,7 @@
       "env": {
         "PLAY_LOG": "/tmp/blind-logs/",
         "PLAY_SLOT": "3",
-        "PLAY_SIGHT": "round"
+        "PLAY_SIGHT": "both"
       }
     }
   }

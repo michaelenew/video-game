@@ -69,8 +69,12 @@ fn main() {
             Some("scene") => session.set_scene_words(true),
             Some("picture") => session.set_picture(true),
             Some("round") => session.set_sight_round(true),
+            Some("both") => {
+                session.set_picture(true);
+                session.set_scene_words(true);
+            }
             _ => {
-                eprintln!("--sight wants `scene`, `picture`, `round` or `text`");
+                eprintln!("--sight wants `scene`, `picture`, `both`, `round` or `text`");
                 std::process::exit(2);
             }
         }
