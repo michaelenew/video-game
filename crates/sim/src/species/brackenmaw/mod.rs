@@ -212,6 +212,7 @@ crate::species_knobs! {
     RestWake,     "thread", "Resting at its den, a fighter this near wakes it to fight", Fixed, 0, fx(60,1);
     MarkEvery,    "thread", "Going home it leaves a mark every", Fixed, fx(1,1), fx(16,1);
     MarkSize,     "thread", "...a blood mark this wide (a drag mark twice)", Fixed, fx(1,10), fx(3,1);
+    FallenLies,   "after",  "A fallen hunter lies for, then is gone (0: for ever)", Frames, 0, 30000;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -340,7 +341,8 @@ pub fn frame(w: &mut World) {
         trail,
         ..
     } = &mut *w;
-    for m in monsters.iter_mut().flatten() {
+    for slot in monsters.iter_mut() {
+        let Some(m) = slot.as_mut() else { continue };
         if m.species != SpeciesId::BRACKENMAW {
             continue;
         }
@@ -348,6 +350,12 @@ pub fn frame(w: &mut World) {
             // **Dead, it leaves no thread**: nothing is going home any more,
             // and a mark with no hunter is a trail to nowhere.
             trail.clear();
+            // **And it lies a while, then it is gone** (`Knob::FallenLies`),
+            // on the shore only: the clock is the hunter's own word, so the
+            // body's age costs the snapshot nothing.
+            if on_shore && take::lie(m, knob(m, Knob::FallenLies)) {
+                *slot = None;
+            }
             continue;
         }
         // The withered foreleg is a foot that never had any health.
@@ -892,6 +900,65 @@ pub fn looks(m: &Monster) -> Option<&'static str> {
     take::looks(m)
 }
 
+/// **What the place's herd is to make of the hunter**, from the hunter alone
+/// (`lakestilts::rules` asks): nothing here is kept.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Standing {
+    /// No Brackenmaw in the world: it fell and is gone, or never was.
+    Absent,
+    /// Alive and not resting: on its loop, in a take, in a fight, going home.
+    Abroad,
+    /// Alive, hurt, at its den, to be found ([`TakePhase::Rest`]).
+    Resting,
+    /// Dead and lying. `just` is the frame it was first found fallen, the one
+    /// frame the herd asks who was there to see it.
+    Fallen { just: bool },
+}
+
+/// **Where the hunter stands**, over every Brackenmaw in the world: abroad
+/// wins over resting, which wins over fallen.
+pub fn standing(w: &World) -> Standing {
+    let mut out = Standing::Absent;
+    for m in w
+        .monsters
+        .iter()
+        .flatten()
+        .filter(|m| m.species == SpeciesId::BRACKENMAW)
+    {
+        let this = if m.alive() {
+            if take::phase(m) == take::REST {
+                Standing::Resting
+            } else {
+                return Standing::Abroad;
+            }
+        } else if take::phase(m) == take::FALLEN {
+            Standing::Fallen {
+                just: clock(m) == 0,
+            }
+        } else {
+            continue;
+        };
+        if matches!(out, Standing::Absent | Standing::Fallen { .. }) {
+            out = this;
+        }
+    }
+    out
+}
+
+/// **The plain line for a change in the hunter**, from the creature before a
+/// frame and after it: what the play tool tells as `ev`, and what a HUD would
+/// say. Nothing is kept for it; the change is the line, so it is said once.
+pub fn said(before: &Monster, after: &Monster) -> Option<&'static str> {
+    if before.species != SpeciesId::BRACKENMAW || after.species != SpeciesId::BRACKENMAW {
+        return None;
+    }
+    if before.alive() && !after.alive() {
+        return Some("the brackenmaw falls");
+    }
+    (after.alive() && take::phase(before) != take::HOME && take::phase(after) == take::HOME)
+        .then_some("the brackenmaw limps away to its den")
+}
+
 /// Where it is in the take, for whatever draws or tells it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TakePhase {
@@ -907,6 +974,8 @@ pub enum TakePhase {
     Home,
     /// At its den, resting, alive, to be found.
     Rest,
+    /// Dead, lying where it fell.
+    Fallen,
 }
 
 /// **The phase of the take** the hunter is in.
@@ -920,6 +989,7 @@ pub fn take_phase(m: &Monster) -> TakePhase {
         take::BLUFF => TakePhase::Bluff,
         take::HOME => TakePhase::Home,
         take::REST => TakePhase::Rest,
+        take::FALLEN => TakePhase::Fallen,
         _ => TakePhase::None,
     }
 }

@@ -10,6 +10,12 @@ Usage:   play-mcp.py [play args...]
          touches nothing: the game is launched on the FIRST tool call, one game
          process per server process (so a fresh tester session is a fresh game;
          the game's own `start <scenario>` resets the world within a session).
+         Before each call the binary's (mtime, size) is compared with the one the
+         running game was launched from: if it changed (a rebuild), the old game is
+         stopped, the new binary launched, and the reply starts with REBUILT (the
+         old game's state is gone). A rebuild still under way is waited for, never
+         launched half-written. The tool-level line `restart` (exactly) relaunches
+         the game and replies with its greeting.
          If the binary is missing, that call starts `cargo build --release -p play`
          detached (log: target/play-build.log; the cloud session-start hook starts
          it too), waits up to ~40 s, and if not ready replies (not an error) that the
@@ -27,12 +33,14 @@ import base64, json, os, queue, re, subprocess, sys, threading, time
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
+LOGDIR = None  # set when LOGPATH is a directory: then every run gets its own file
+_slot = os.environ.get("PLAY_SLOT")
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
-    # a directory: one file per server process, so concurrent testers never mix
-    # PLAY_SLOT=N names it slotN-<time>.log (one tester per slot, see rig/README.md)
-    _slot = os.environ.get("PLAY_SLOT")
-    LOGPATH = os.path.join(LOGPATH, "%s-%s-%d.log" % ("slot" + _slot if _slot else "play",
-                                                      time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
+    # a directory: one file per RUN (a `start`, a `restart`, a relaunch), so concurrent
+    # testers never mix and a second walk on a slot never appends to the first.
+    # PLAY_SLOT=N names it slotN-<time>-runK.log (one tester per slot, see rig/README.md)
+    LOGDIR = LOGPATH
+    LOGPATH = None
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -55,14 +63,42 @@ def now():
 
 
 _logf = None
+_run = 0              # K of the current slotN-<time>-runK.log
+_run_started = False  # has the current file seen a `start`?
+
+
+def new_run():
+    """Close the current log file; the next record opens a fresh run file. A file that
+    has seen no `start` yet (a tester's `help`) is carried on, not split."""
+    global _logf, _run_started, LOGPATH
+    if LOGDIR is None or not _run_started:
+        return
+    if _logf is not None:
+        _logf.close()
+    _logf, LOGPATH, _run_started = None, None, False
+
+
+def _mark_started():
+    global _run_started
+    _run_started = True
+
+
+def _open_path():
+    global _run
+    if LOGPATH is None and LOGDIR is not None:
+        _run += 1
+        return os.path.join(LOGDIR, "%s-%s-run%d.log" % (
+            "slot" + _slot if _slot else "play", time.strftime("%Y%m%dT%H%M%S", time.gmtime()), _run))
+    return LOGPATH
 
 
 def log(kind, text):
-    global _logf
-    if not LOGPATH:
+    global _logf, LOGPATH
+    if not LOGPATH and LOGDIR is None:
         return
     try:
         if _logf is None:
+            LOGPATH = _open_path()
             os.makedirs(os.path.dirname(os.path.abspath(LOGPATH)), exist_ok=True)
             _logf = open(LOGPATH, "a", encoding="utf-8")
         _logf.write("%s %s\n" % (now(), kind))
@@ -161,6 +197,40 @@ def build_running():
         return False
 
 
+REBUILT = "[rig: the game was rebuilt -- a fresh game was started; send start again]"
+
+
+def stamp(binpath):
+    """(mtime_ns, size) of the binary, or None."""
+    try:
+        st = os.stat(binpath)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def stop(play):
+    if play and play.proc.poll() is None:
+        play.proc.terminate()
+        try:
+            play.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            play.proc.kill()
+            play.proc.wait()
+
+
+def wait_rebuild(binpath):
+    """A rebuild is under way over an existing binary: wait (up to BUILD_WAIT) for
+    cargo to finish. Returns an error reply or None."""
+    end = time.time() + BUILD_WAIT
+    while build_running():
+        if time.time() >= end:
+            log("BUILD", "still rebuilding after %ds" % BUILD_WAIT)
+            return STILL_BUILDING
+        time.sleep(1)
+    return None
+
+
 def ensure_binary(binpath):
     """Return (note, error): wait up to BUILD_WAIT s for a missing binary, starting
     the build (detached, so it outlives this call) if none runs. Never blocks past
@@ -214,6 +284,7 @@ def main():
         except OSError:
             pass
     play = None
+    launched = None
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
     def send(obj):
@@ -256,18 +327,49 @@ def main():
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
             note = ""
             try:
+                restart = line == "restart"
+                if play is not None and (restart or stamp(binpath) != launched):
+                    if not restart:
+                        if build_running():
+                            berr = wait_rebuild(binpath)
+                            if berr:
+                                log("REPLY", berr)
+                                send({"jsonrpc": "2.0", "id": id_, "result": {
+                                    "content": [{"type": "text", "text": berr}], "isError": False}})
+                                continue
+                        note = REBUILT + "\n"
+                    new_run()
+                    log("RELAUNCH", "%s: stopping the old game (binary %s -> %s)" % (
+                        "restart" if restart else "binary changed", launched, stamp(binpath)))
+                    stop(play)
+                    play = None
                 if play is None:
-                    note, berr = ensure_binary(binpath)
+                    n2, berr = ensure_binary(binpath)
+                    note += n2
                     if berr:
                         log("REPLY", berr)
                         send({"jsonrpc": "2.0", "id": id_, "result": {
                             "content": [{"type": "text", "text": berr}],
                             "isError": berr != STILL_BUILDING}})
                         continue
+                    launched = stamp(binpath)
                     play = Play([binpath] + argv)
-                log("CALL", line)
-                rep, bad = play.send(line)
-                rep = note + rep
+                    if restart:
+                        log("CALL", line)
+                        play.greeting, bad = play.reply()
+                        log("GREETING", play.greeting)
+                        play.greeted = True
+                        rep = note + play.greeting
+                        line = None
+                if line is not None:
+                    is_start = re.match(r"start\b", line) is not None
+                    if is_start:
+                        new_run()
+                    log("CALL", line)
+                    if is_start:
+                        _mark_started()
+                    rep, bad = play.send(line)
+                    rep = note + rep
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
             log("REPLY", rep)
@@ -279,8 +381,7 @@ def main():
             send({"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": bad}})
         else:
             err(id_, -32601, "method not found: %s" % method)
-    if play and play.proc.poll() is None:
-        play.proc.terminate()
+    stop(play)
     log("SERVER END", "")
     return 0
 

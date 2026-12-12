@@ -32,6 +32,16 @@ one game and one log). Afterwards audit each transcript:
 and read each slot's log with `ls -t /tmp/blind-logs/slotN-*` (pictures in `/tmp/blind-shots/slotN/`). Sessions started
 before this landed must be restarted: the servers and agents exist only in new sessions. If the binary is not built yet
 (a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
+After a pull and rebuild the server notices the new binary on the next call, starts a fresh game and prefixes the reply
+`[rig: the game was rebuilt -- a fresh game was started; send start again]`; the line `restart` relaunches the game by hand.
+
+Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
+what it still wanted). Evidence per walk, without reading a transcript:
+`python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX'`
+prints game time, first looks and goings, positions over time, lures reached (lines matching the
+marker, default `cue[: ]`), stuck lines, stalls, deaths and the tester's own wants. The audit
+(`rig/audit-transcript.py`) takes the slot's tool from the agent type, not a literal; tests:
+`python3 -m unittest discover -s rig -p 'test_*.py'`. Full recipe in `rig/README.md`.
 
 ## What a reply looks like
 
@@ -89,6 +99,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | --- | --- |
 | `list` | species (id, name, `*` = a hunter plan), arenas, classes |
 | `start <scn> [class]` | `start gnawers champion`: a named fight in its own arena; `start hall champion`: a tutorial hall |
+| `start underfall_walk [class]` | the Underfall as a second visit: same place and spawn as `start underfall`, but the Brackenmaw's first take is already over (it fed, 'the hunt' at frame 0 is gone) and it is calm at its den; the herd grazes. Built by playing the real take out first with an idle fighter at the spawn (about 9,000 frames, frame counter starts there, the tape records them, so `save` replays). It is on its loop, not hurt, so not the `after-the-hunt` rest state; its next take is minutes off |
 | `start hunt <species id 0-127 or name> <arena> [class]` | any species the sim knows, in any named arena (`list`) |
 | `kit` | the class's buttons: frames, damage, reach |
 | `obs` (`o`) | what is on screen, heard, and what the ground does round you |

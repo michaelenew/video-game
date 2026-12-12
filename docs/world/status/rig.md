@@ -1,7 +1,6 @@
-# Rig lead -- status (2026-12-08)
-- Offered at 391aa820+: the witness slice (06f5086e) merged on 706009e9; seen tests true of the witnessed take (named iff in view, frames read from the world; the unwatched ~90 s cap path is not named). Gate green.
-- Walk 7 (playtests/2026-12-08_underfall_blind_7.md): all three saw the take, none stopped to watch (next commands: attack x3); two took the Brackenmaw to 2091 and 1038 before it left view and was lost; nobody killed it or died. What they wanted: to know where it went.
-- Next (rig): a lost target leaves a thread (bearing, sound, "it fled"/"it fell"); `do attack` shorter and naming its move, `do <move>`; hit lines with damage; the look level after `look at`/attack; the score's landed count; the missing "goes down" line for the elementalist at f834.
+# Rig lead -- status (2026-12-12)
+- Offered: acc26d6b (audit fix, long walks, `start underfall_walk`, walk-report) and now ecf4397f: `lure reached:/seen: <cue>` lines from sim::underfall::lures_a/b/c (seen = aim::in_view, every 4th frame, ~30 us/frame) and bf7bbf7d: the slot server relaunches the game when the binary changes, plus `restart`.
+- First real walk on the long wording (runner session) still stopped at 25 commands / 44 s; a0ea729f adds a minimum (10 min / ~100 commands unless dead or game over) and three untried things before stopping, per-run logs, walk-report from the run's own start, indented lure lines matched. Lure `seen` lines confirmed firing in a real walk. Runner told to rerun from a new session.
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.

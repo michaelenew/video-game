@@ -645,3 +645,54 @@ both read. Seats: Look, Underfall.
      standing direction 2026-12-12).
 - Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
   gated by the coordinator, which wakes nobody.
+
+## 2026-12-12 17:10 — resumed, on the owner's new method
+
+- Owner: go ahead; leads at ~0.1 active, 2-3 ideators/playtesters under
+  each, ideas reach a lead only with playtest evidence, tested in mixes
+  (lead-brief, both 2026-12-12 method sections).
+- Woken: Underfall (the basin trap + no-pit test; round 1 of lures by
+  ideators) and engine (steep ground stall and the jammed camera, by
+  competing workers). Both re-briefed to the new method.
+- Queued: Look (see-through trees, waterfall flashing, no visible plant
+  hand-over), creatures (herd spacing, the hunter's reward, the map of
+  creatures onto the classes' magic).
+
+## 2026-12-12 17:40
+
+- Merged: creatures d488abdc — after the hunt (`brackenmaw::said`: "the
+  brackenmaw falls" / "limps away to its den"; the body lies FallenLies
+  75 s then goes; the herd at ease with the hunter dead or denned, and
+  shy of a fighter who killed in front of it only inside 8 m), 0 bytes
+  added. Effects peak measured: 44 of 128 slots
+  (`hunt/tests/effects_headroom.rs`). Full suite green.
+- Open: nothing draws the line yet (HUD/Look); a Meadow round trip may
+  lose the at-ease bit; the reward itself — the owner asked for one.
+- Engine running three competing slope/camera builds (A rise + band,
+  B land-vs-wall + mantle + too-steep query, C pull-in floor + slow climb).
+
+## 2026-12-12 22:00
+
+- Merged: Underfall b6d0df6 — the plunge pool under the great fall was a
+  pit (27 m banks at slope 1.3-1.6); one cut slope out of its north bank,
+  and `tests/no_traps.rs` (every mover, flood and way back). Full suite
+  green. Lead 10 min, worker 3.7 h.
+- Round 1 of lures: first three blind walks gave nothing on any lure —
+  all three went for the hunter in view at f0, played 25-50 s. Rig lead
+  woken: audit script bug, walks that run for minutes, `underfall_walk`
+  start, a per-walk report. Every mix is played with both starts.
+- For engine: `Terrain::downhill` checks steepness per axis (diagonal
+  climbs at ~1.4x the limit). Passed on.
+- Open: Blood mage frozen ~300 f at (-8.6,95.8) (Underfall worker on it);
+  possible pocket behind the Lip's back wall (x 23..47, z -81..-71).
+- Woken: Underfall, engine, rig — each waiting on workers.
+
+## 2026-12-12 22:40
+
+- Merged (as two picked commits, not the branch): rig b5e6dbaa + acc26d6b
+  — audit slot fix, blind walks that run long (the tester's own text
+  licensed stopping), `start underfall_walk <class>`, `rig/walk-report.py`.
+  The rig branch itself carries the Underfall's untested lures (400b363);
+  **no lure goes on the line without blind-walk evidence**, so the branch
+  was not merged. fmt, clippy, play/eye/manual tests, rig's py tests green.
+- Not yet run: one real long walk on the new wording.

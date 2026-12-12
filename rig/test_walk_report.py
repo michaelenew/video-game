@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Tests for walk-report.py on a synthetic play log (stdlib unittest)."""
+import os, subprocess, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOG = """2026-12-12T10:00:00.000Z SERVER START
+    bin=x
+2026-12-12T10:00:01.000Z CALL
+    start underfall champion
+2026-12-12T10:00:01.100Z REPLY
+    t=0 champion hp1000/1000 free ground @0.0,0.0 y5.0 look 0/0
+2026-12-12T10:00:02.000Z CALL
+    do goto 100 0
+2026-12-12T10:00:02.100Z REPLY
+    t=3600 champion hp1000/1000 free ground @100.0,0.0 y5.0 look 0/0
+    ev f3000 cue A1 nest
+    woke: arrived t=3600 ran=3600f hp=1000/1000
+2026-12-12T10:00:03.000Z CALL
+    step 30s
+2026-12-12T10:00:03.100Z REPLY
+    t=5400 champion hp1000/1000 free ground @100.5,0.0 y5.0 look 0/0
+    woke: stuck t=5400 why="no nearer"
+2026-12-12T10:00:04.000Z CALL
+    do auto 5s
+2026-12-12T10:00:04.100Z REPLY
+    t=5700 champion hp0/1000 free ground @100.5,0.0 y5.0 look 0/0
+    woke: dead t=5700
+"""
+REPORT = """REPORT
+3b. Where I was when I stopped
+   frame 5700: dead
+4. I wish I could ...
+   climb the column
+5. x
+"""
+
+
+class WalkReport(unittest.TestCase):
+    def test_report(self):
+        d = tempfile.mkdtemp()
+        lp, rp = os.path.join(d, "slot1-x.log"), os.path.join(d, "r.txt")
+        open(lp, "w").write(LOG)
+        open(rp, "w").write(REPORT)
+        out = subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp, "--report", rp],
+                             capture_output=True, text=True).stdout
+        self.assertIn("5700 frames = 95 s", out)
+        self.assertIn("f3600 `do goto 100 0`", out)
+        self.assertIn("f3600 `ev f3000 cue A1 nest`", out)
+        self.assertIn("woke: stuck", out)
+        self.assertIn("f3600-f5700", out)  # the stall
+        self.assertIn("f5700 died", out)
+        self.assertIn("climb the column", out)
+
+    def run_report(self, log, *extra):
+        d = tempfile.mkdtemp()
+        lp = os.path.join(d, "slot1-x.log")
+        open(lp, "w").write(log)
+        return subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp, *extra],
+                              capture_output=True, text=True).stdout
+
+    def test_late_start_counts_from_its_own_frame(self):
+        log = LOG.replace("t=0 ", "t=8955 ").replace("t=3600", "t=12555").replace(
+            "t=5400", "t=14355").replace("t=5700", "t=14655")
+        out = self.run_report(log)
+        self.assertIn("5700 frames = 95 s", out)
+        self.assertNotIn("14655 frames", out)
+
+    def test_indented_lure_lines_match_with_anchor(self):
+        log = LOG.replace("    ev f3000 cue A1 nest", "    lure reached: A1 nest")
+        out = self.run_report(log, "--marker", "^lure (reached|seen): ")
+        self.assertIn("`lure reached: A1 nest`", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

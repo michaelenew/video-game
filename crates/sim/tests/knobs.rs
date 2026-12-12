@@ -246,6 +246,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
     (
+        "pub const FALLEN: i32 = 9",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
         "const FAN_FLAT: i32 = 380",
         "A pose, like every row of `LOW` beside it: how far the fan is turned (thousandths of a turn) to lie along the back at full depth. How far it stands up out of that is `Knob::FinUp`.",
     ),
