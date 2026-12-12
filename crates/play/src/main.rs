@@ -64,11 +64,16 @@ fn main() {
     }
     let mut session = play::Session::new();
     if let Some(i) = args.iter().position(|a| a == "--sight") {
-        if i + 1 >= args.len() || args[i + 1] != "scene" {
-            eprintln!("--sight wants `scene`");
-            std::process::exit(2);
+        match args.get(i + 1).map(String::as_str) {
+            Some("text") => {}
+            Some("scene") => session.set_scene_words(true),
+            Some("picture") => session.set_picture(true),
+            Some("round") => session.set_sight_round(true),
+            _ => {
+                eprintln!("--sight wants `scene`, `picture`, `round` or `text`");
+                std::process::exit(2);
+            }
         }
-        session.set_scene_words(true);
         args.remove(i + 1);
         args.remove(i);
     }
@@ -78,15 +83,6 @@ fn main() {
             std::process::exit(2);
         }
         session.set_shots(args.remove(i + 1));
-        args.remove(i);
-    }
-    if let Some(i) = args.iter().position(|a| a == "--sight") {
-        if args.get(i + 1).map(String::as_str) != Some("picture") {
-            eprintln!("--sight wants `picture`");
-            std::process::exit(2);
-        }
-        session.set_picture(true);
-        args.remove(i + 1);
         args.remove(i);
     }
     if let Some(i) = args.iter().position(|a| a == "--start") {

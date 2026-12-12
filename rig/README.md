@@ -10,16 +10,23 @@ so two testers on one server share one game (one's `start` resets the other's) a
 There are therefore three independent slots, each with its own server, game, log and
 pictures. There is no slot-less `play` server and no `blind-playtester` agent any more.
 
+**One sight mode per slot** (`PLAY_SIGHT` in `.mcp.json` becomes `play --sight <mode>`): slot 1 `scene`
+(`obs` and the reply to `start` also say in neutral words what fills the view: largest shapes, direction,
+height, distance, tone, motion), slot 2 `picture` (the frame, as a picture, comes with every reply that
+ends time), slot 3 `round` (the reply to `start` and `obs` describe the whole surroundings, not just the
+view). `text` is the game's default, today's words-only behaviour. To compare modes a lead gives each slot
+a tester on the same scenario and class; `walk-report.py` prints each run's sight mode.
+
 | File | What |
 | --- | --- |
-| `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`) |
+| `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`, and `PLAY_SIGHT`: `scene`, `picture`, `round`) |
 | `rig/blind-playtester.body.md` | the ONE source of the tester's brief and report form |
 | `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it (`--check` = in sync?) |
 | `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true` |
-| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call, logs every call |
+| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
-| `rig/walk-report.py` | one walk's evidence (time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
+| `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
 | `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or died / game over)? if not, the exact message to resume the tester with |
 | `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 

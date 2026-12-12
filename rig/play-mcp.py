@@ -28,6 +28,8 @@ Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/p
                        a directory (or a path ending in /) gets one file per run
          PLAY_SLOT     slot number N: the log is slotN-<time>-<pid>.log
          PLAY_TIMEOUT  seconds to wait for one reply (default 120)
+         PLAY_SIGHT    scene | picture | round | text: passed to the game as `--sight $PLAY_SIGHT`
+                       (unset: the game's default, text); the first record of each run log
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 """
@@ -44,6 +46,7 @@ if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
     # PLAY_SLOT=N names it slotN-<time>-runK.log (one tester per slot, see rig/README.md)
     LOGDIR = LOGPATH
     LOGPATH = None
+SIGHT = os.environ.get("PLAY_SIGHT") or ""  # scene | picture | round | text; empty = the game's default
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -104,6 +107,8 @@ def log(kind, text):
             LOGPATH = _open_path()
             os.makedirs(os.path.dirname(os.path.abspath(LOGPATH)), exist_ok=True)
             _logf = open(LOGPATH, "a", encoding="utf-8")
+            # the first line of every run log names the sight mode (walk-report.py reads it)
+            _logf.write("%s SIGHT\n    %s\n" % (now(), SIGHT or "text"))
         _logf.write("%s %s\n" % (now(), kind))
         for l in str(text).splitlines() or [""]:
             _logf.write("    " + l + "\n")
@@ -436,7 +441,7 @@ def main():
                             "isError": berr != STILL_BUILDING}})
                         continue
                     launched = stamp(binpath)
-                    play = Play([binpath] + argv)
+                    play = Play([binpath] + (["--sight", SIGHT] if SIGHT else []) + argv)
                     if restart:
                         log("CALL", line)
                         play.greeting, bad = play.reply()

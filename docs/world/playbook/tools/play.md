@@ -35,6 +35,12 @@ before this landed must be restarted: the servers and agents exist only in new s
 After a pull and rebuild the server notices the new binary on the next call, starts a fresh game and prefixes the reply
 `[rig: the game was rebuilt -- a fresh game was started; send start again]`; the line `restart` relaunches the game by hand.
 
+Each slot shows its tester something different (`--sight`, set by `PLAY_SIGHT` in `.mcp.json`; the game's own
+default is `text`, today's behaviour): `play1` is `scene` (`obs` and `start` add what fills the view, in neutral
+words), `play2` is `picture` (the frame comes with every reply that ends time), `play3` is `round` (the whole
+surroundings, not only the view, are described). **A lead compares modes by giving each slot a tester** on the
+same scenario and class; each run log opens with a `SIGHT` record and `walk-report.py` prints it.
+
 Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
 what it still wanted). Evidence per walk, without reading a transcript:
 `python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX'`

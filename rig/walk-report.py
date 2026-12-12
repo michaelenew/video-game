@@ -133,6 +133,8 @@ def main(argv):
     out = []
     P = out.append
     P("### %s" % (opt["--title"] or args[0].split("/")[-1]))
+    sight = next((e["text"].strip() for e in entries if e["kind"] == "SIGHT"), "text (no SIGHT record: an older log)")
+    P("- **Sight mode**: %s" % sight)
     calls = [s for s in steps if s["cmd"]]
     started = [s for s in calls if s["cmd"].startswith("start")]
     # a scenario can start late (f8955): count from the frame of THIS run's `start` reply
