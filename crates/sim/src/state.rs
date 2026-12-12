@@ -19200,7 +19200,7 @@ impl World {
         height: Fx,
         left: bool,
     ) -> (V3, V3, bool) {
-        let climb = t::terrain_steepest()
+        let climb = t::terrain_hold()
             .mul(step)
             .max(crate::arena::SKIN)
             .add(Fx::ratio(1, 4));

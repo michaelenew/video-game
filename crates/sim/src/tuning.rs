@@ -333,6 +333,43 @@ pub fn terrain_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TerrainSteepest)).max(Fx::ratio(1, 10))
 }
 
+/// **The steepest ground a body holds** -- stands on and climbs, however
+/// slowly: [`terrain_steepest`], or the scramble limit
+/// (`Scalar::TerrainScramble`) when that is set and steeper. Past it the
+/// land is a wall and a slide. Every question of *is there footing here*
+/// asks this; `terrain_steepest` itself is only how steep the ground is that
+/// is climbed at a walk's full speed.
+pub fn terrain_hold() -> Fx {
+    terrain_steepest().max(Fx::from_raw(oven::scalar(Scalar::TerrainScramble)))
+}
+
+/// **How much of its speed a body keeps climbing ground of this slope**,
+/// nought to one: all of it up to [`terrain_steepest`], falling (fastest
+/// at first) to `Scalar::TerrainScrambleSlow` of it at [`terrain_hold`].
+///
+/// **It leads on from the slope band** (2026-12-12): with the band on
+/// (`slope_band`), the walk has already slowed to the band's scramble pace at
+/// `terrain_steepest`, so the scramble starts from that pace rather than from
+/// a whole walk -- the edge of the walkable land is a gentle taper into the
+/// scramble, never a jump back up to full speed or down to a wall -- and is
+/// never faster at the limit than the pace the band ended on.
+pub fn scramble_speed(slope: Fx) -> Fx {
+    let (from, to) = (terrain_steepest(), terrain_hold());
+    if slope.raw() <= from.raw() || to.raw() <= from.raw() {
+        return Fx::ONE;
+    }
+    let start = if slope_band().raw() > 0 {
+        slope_scramble_pace()
+    } else {
+        Fx::ONE
+    };
+    let slow = Fx::ratio(oven::scalar(Scalar::TerrainScrambleSlow), 100).min(start);
+    let u = slope.sub(from).div(to.sub(from)).clamp(Fx::ZERO, Fx::ONE);
+    // Convex, so the first of the extra steepness takes most of the speed.
+    let left = Fx::ONE.sub(u);
+    slow.add(start.sub(slow).mul(left.mul(left)))
+}
+
 /// How fast a body slides off ground too steep to stand on, in metres a
 /// second.
 pub fn terrain_slide() -> Fx {

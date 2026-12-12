@@ -1478,6 +1478,15 @@ scalars! {
     SlopeScrambleAt,      "Valley", "Slope band, scramble from this share of it (%)",         Percent, 0, 100;
     SlopeScramblePace,    "Valley", "Slope band, uphill pace in the scramble (% of a walk)",  Percent, 0, 100;
     SlopeSlideBack,       "Valley", "Slope band, slide back past the edge (m/s)",             Fixed, 0, fx(30,1);
+    // **Everything is climbable, slowly** (2026-12-12, the slope task, from
+    // play: "you can progress part of the way up a steep slope then just
+    // stop"). Ground steeper than `TerrainSteepest` and no steeper than this
+    // is scrambled up at a speed that falls with its steepness (to
+    // `TerrainScrambleSlow` of a walk at this slope); only past it is the
+    // land a wall. **Nought is off**: the land is then exactly what it was,
+    // a wall past `TerrainSteepest`. See `tuning::terrain_hold`.
+    TerrainScramble,      "Valley", "Terrain, scramble limit (slope, 0 off)",          Fixed,   0, fx(4,1);
+    TerrainScrambleSlow,  "Valley", "Terrain, scramble speed at the limit (%)",        Percent, 5, 100;
 }
 
 // ---------------------------------------------------------------------------

@@ -1542,7 +1542,7 @@ fn resolve_among(
                 let under = ground_among(ground, pos);
                 let gap = pos.y.sub(under);
                 let run = crate::math::wide_len(V3::new(vel.x, Fx::ZERO, vel.z)).mul(crate::DT);
-                let follows = t::step_down().add(t::terrain_steepest().mul(run));
+                let follows = t::step_down().add(ground.holds(pos.x, pos.z).mul(run));
                 if !ground.is_flat_at(pos.x, pos.z)
                     && under.raw() == floor.raw()
                     && gap.raw() > 0
@@ -1671,11 +1671,12 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
             }
         }
     }
+    let hold_here = ground.holds(pos.x, pos.z);
     // `height` is the floor at (x, z), which the arrival already knows.
     let ledge_over = |x: Fx, z: Fx, height: Fx| {
         let run = crate::math::wide_len(V3::new(x.sub(was.x), Fx::ZERO, z.sub(was.z)));
         let rise = height.sub(start);
-        rise.raw() > t::terrain_steepest().mul(run).add(t::step_over()).raw()
+        rise.raw() > hold_here.mul(run).add(t::step_over()).raw()
     };
     let ledge = |x: Fx, z: Fx| ledge_over(x, z, ground.relief_at(x, z));
     if ledge_over(pos.x, pos.z, arrived) {
@@ -1692,6 +1693,32 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
             vel.z = Fx::ZERO;
         }
         return true;
+    }
+    // **A scramble** (2026-12-12): ground steeper than a walk takes at full
+    // speed and not steeper than `tuning::terrain_hold` is climbed -- slowly,
+    // the part of the step that goes up it cut to what `tuning::scramble_speed`
+    // keeps at that slope (and the speed with it, so the cut is not made
+    // again from the next frame's velocity). Nothing at all with the knob off.
+    let hold = ground.holds(pos.x, pos.z);
+    if hold.raw() > t::terrain_steepest().raw() {
+        let (grade, up) = ground.grade(pos.x, pos.z);
+        if grade.raw() > t::terrain_steepest().raw() && grade.raw() <= hold.raw() {
+            if let Some(up) = up {
+                let lose = Fx::ONE.sub(t::scramble_speed(grade));
+                let against = pos.x.sub(was.x).mul(up.x).add(pos.z.sub(was.z).mul(up.z));
+                if against.raw() > 0 {
+                    let cut = against.mul(lose);
+                    pos.x = pos.x.sub(up.x.mul(cut));
+                    pos.z = pos.z.sub(up.z.mul(cut));
+                }
+                let going = vel.x.mul(up.x).add(vel.z.mul(up.z));
+                if going.raw() > 0 {
+                    let cut = going.mul(lose);
+                    vel.x = vel.x.sub(up.x.mul(cut));
+                    vel.z = vel.z.sub(up.z.mul(cut));
+                }
+            }
+        }
     }
     // How far the step from `was` to (x, z) goes up the ground there, if it
     // has no footing; nothing if it has.
@@ -2225,6 +2252,39 @@ impl Terrain {
         }
     }
 
+    /// **The steepest ground held here** (`tuning::terrain_hold`), except on a
+    /// fight's own rim, which is held no steeper than a walk takes it
+    /// (`tuning::terrain_steepest`) whatever else is climbed: a fight's edge is
+    /// a wall (`tests/rim.rs`) and a scramble is not for it. A rim is only
+    /// known as one of a place alone (`Arena::rim`); on the map it is the
+    /// land's, and its bank is steep enough that the limit makes no
+    /// difference to it.
+    pub fn holds(&self, x: Fx, z: Fx) -> Fx {
+        if self.atlas.is_none() && self.arena.on_rim(x, z) {
+            t::terrain_steepest()
+        } else {
+            t::terrain_hold()
+        }
+    }
+
+    /// **How steep the land is here and which way it rises**: the slope
+    /// across a metre (the larger of the two axes, as [`Terrain::downhill`]
+    /// judges it) and the flat direction up it, if there is any.
+    pub fn grade(&self, x: Fx, z: Fx) -> (Fx, Option<V3>) {
+        let e = Fx::ratio(1, 2);
+        let h = |x: Fx, z: Fx| self.relief_at(x, z);
+        let gx = h(x.add(e), z).sub(h(x.sub(e), z));
+        let gz = h(x, z.add(e)).sub(h(x, z.sub(e)));
+        let s = gx.abs().max(gz.abs());
+        if gx.raw() == 0 && gz.raw() == 0 {
+            return (s, None);
+        }
+        (
+            s,
+            Some(crate::math::wide_normalized(V3::new(gx, Fx::ZERO, gz))),
+        )
+    }
+
     /// **Which way is down**, flat, if the land here is too steep to stand
     /// on: a unit vector down the slope. `None` where it is walkable.
     pub fn downhill(&self, x: Fx, z: Fx) -> Option<V3> {
@@ -2232,7 +2292,7 @@ impl Terrain {
         let h = |x: Fx, z: Fx| self.relief_at(x, z);
         let gx = h(x.add(e), z).sub(h(x.sub(e), z));
         let gz = h(x, z.add(e)).sub(h(x, z.sub(e)));
-        if gx.abs().max(gz.abs()).raw() <= t::terrain_steepest().raw() {
+        if gx.abs().max(gz.abs()).raw() <= self.holds(x, z).raw() {
             return None;
         }
         let down = V3::new(gx.neg(), Fx::ZERO, gz.neg());
