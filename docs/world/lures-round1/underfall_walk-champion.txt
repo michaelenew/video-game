@@ -1,18 +1,19 @@
 ### slot 1: underfall_walk champion
-- **Played**: 11597 frames = 193 s of game time (3:13), 26 commands; began 21:42:21, ended 21:44:38 (log time).
+- **Played**: 3658 frames = 61 s of game time (1:00), 50 commands; began 21:47:08, ended 21:49:49 (log time).
 - **Started**: `start underfall_walk champion`
-- **First looked**: f8956 `watch 4s`; f8996 `look 90; step 40`; f9036 `look 180; step 40`; f11145 `look 0 0; watch 3s`
-- **First went**: f9039 `do approach m0 20s`; f9099 `do approach m0 30s`; f9172 `wake -new; do approach m0 30s`; f9633 `wake -lure; do approach m0 40s`; f11557 `do approach c0 20s`
-- **Positions** (frame @x,z y): f8955 @-21,24 y45; f9036 @-21,24 y45; f9172 @-20,38 y36; f9659 @-35,86 y1; f10106 @-33,88 y1; f10881 @-40,86 y1; f11145 @-43,87 y1; f11597 @-15,125 y-1
-- **Farthest from the start**: 101 m at f11587; ended 101 m from the start at f11597.
-- **Lures reached** (marker `lure (reached|seen): `): f8956 `lure seen: B1`; f8956 `lure seen: B1.top`; f8956 `lure seen: B3.1`; f8956 `woke: lure t=8956 ran=1f hp=1000/1000 ev="lure seen: B1"`; f8996 `lure seen: B3.2 ...`; f9172 `lure seen: B3.3`; f9172 `woke: lure t=9172 ran=73f hp=1000/1000 foes=23 nearest=c5@72.7m ev="lure seen: B`; f11557 `lure seen: B3.4`; f11557 `lure seen: B3.5`; f11557 `lure seen: B2.foot`; f11557 `lure seen: B2.top`; f11557 `lure seen: a blue shard`
+- **First looked**: f8896 `look 90; step 2`; f8896 `eye`; f9259 `look 0; step 20`; f9279 `look 180; step 20`
+- **First went**: f8976 `do goto -21 60 20s`; f9036 `do goto -21 60 30s`; f9099 `do goto -21 60 40s`; f9120 `do goto -21 60 60s`; f9239 `do goto -21 60 60s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9120 @-21,49 y27; f9314 @-23,58 y18; f9691 @-35,84 y1; f10202 @-35,84 y1; f10990 @-43,83 y1; f11447 @-14,122 y-1; f12552 @-52,199 y3
+- **Farthest from the start**: 178 m at f12552; ended 178 m from the start at f12552.
+- **Lures reached** (marker `^lure (reached|seen): `): f8896 `lure seen: B1`; f8896 `lure seen: B1.top`; f8896 `lure seen: B3.1`; f8896 `lure seen: B3.2 ...`; f8976 `lure seen: B3.3`; f11092 `lure seen: B3.4`; f11152 `lure seen: B3.5`; f11447 `lure seen: B2.foot`; f11447 `lure seen: B2.top`; f11447 `lure seen: a blue shard`
 - **Stuck / refused**: none
 - **Stalls** (within 4 m for 15 s or more): none
 - **Deaths / put back**: none
-- **Last reply** f11597 after `help`: (no woke line)
+- **Last reply** f12552 after `help`: (no woke line)
 - **What it said it wanted** (its words):
-  - - Know what the lure cues (B1, B3.x, B2.top, "a blue shard") mean and where they are. I wanted to go to them.
-  - - Hear or see where an unplaceable hit comes from (frame 9674).
+  - - Know which way an unseen creature is without spinning on the spot (frame 9259).
+  - - See which enemy hit me when the hit came "from nowhere you can place" (frame 11998).
+  - - Have the camera not point at the floor after `do attack` (look -70 and below, frames 9577-10990).
 - **Why it said it stopped** (section 3b):
-  - frame 11597: standing next to the herd leader after the herd bolted. The reason was nothing left I wanted to do.
-  - I still wanted to follow the "blue shard" lure and the B2/B3 lure cues. I never found out where they point. I stopped because I decided to.
+  - frame 12552: in mid-jump, surrounded by lakestilts after killing the leader. Something else: I decided to stop after the main objective, the brackenmaw kill, was done. I also killed the leader and tried a jump.
+  - What I still wanted to do next: follow the lure cues (B1, B2, B3, the blue shard), try the hammer and spear properly, and look for the den. Nothing in the game stopped me; I just decided to stop.
