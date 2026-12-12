@@ -994,7 +994,16 @@ impl Session {
             let (Some(b), Some(a)) = (b, a) else {
                 continue;
             };
-            if b.alive() && !a.alive() && on_screen(self, Ent::Monster(i)) {
+            // **The hunter's end, in plain words, wherever it happens**: it
+            // fell, or it limped away to its den, on the screen or not
+            // (`brackenmaw::said`, from the change alone, so once).
+            if let Some(text) = sim::species::brackenmaw::said(b, a) {
+                evs.push(Ev {
+                    kind: if a.alive() { Kind::Seen } else { Kind::Kill },
+                    at,
+                    text: text.to_string(),
+                });
+            } else if b.alive() && !a.alive() && on_screen(self, Ent::Monster(i)) {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
@@ -1271,4 +1280,69 @@ pub(crate) fn action_text(p: &sim::state::Player) -> String {
 /// A yaw in wire units as whole degrees, 0 to 359.
 pub(crate) fn deg(raw: f32) -> f32 {
     (raw * 360.0 / 65536.0).round() % 360.0
+}
+
+#[cfg(test)]
+mod after_the_hunt {
+    //! The hunter's end is told in plain words, wherever it happens -- on the
+    //! screen or off it -- and once (`sim::species::brackenmaw::said`).
+    use crate::Session;
+    use sim::species::brackenmaw;
+
+    /// The Underfall from the Lip, turned to face away from the hunter, so
+    /// that it is not on the screen.
+    fn started() -> Session {
+        let mut s = Session::new();
+        s.run("start underfall bloodmage");
+        s.run("look 270; step 30");
+        assert!(
+            !s.sees(s.w.monsters[0].unwrap().pos),
+            "it is off the screen"
+        );
+        s
+    }
+
+    /// Every `ev` line of a reply that is the hunter's end.
+    fn ends(r: &str) -> Vec<&str> {
+        r.lines()
+            .filter(|l| l.contains("the brackenmaw falls") || l.contains("limps away"))
+            .collect()
+    }
+
+    #[test]
+    fn it_falls_and_it_is_told_once_off_the_screen() {
+        let mut s = started();
+        // Bleeding out: the blow that kills it lands inside a frame, as it does.
+        let m = s.w.monsters[0].as_mut().unwrap();
+        m.health = 1;
+        m.bleeding = 600;
+        m.bled_by = 0;
+        // Struck, it wakes and goes home hurt (told), and bleeds to death on
+        // the way (told, once).
+        let r = s.run("step 300");
+        let fell: Vec<&str> = ends(&r)
+            .into_iter()
+            .filter(|l| l.contains("falls"))
+            .collect();
+        assert_eq!(fell.len(), 1, "told once: {r}");
+        assert!(fell[0].contains("kill"), "a kill event: {r}");
+        let r = s.run("step 60");
+        assert!(ends(&r).is_empty(), "and not again: {r}");
+    }
+
+    #[test]
+    fn it_goes_home_and_it_is_told_once_off_the_screen() {
+        let mut s = started();
+        // Awake and hurt, with nobody near: it goes home after a while.
+        let max = s.w.monsters[0].unwrap().sp().health();
+        let m = s.w.monsters[0].as_mut().unwrap();
+        m.own[0] = 1;
+        m.health = max / 2;
+        let r = s.run("step 600");
+        let told = ends(&r);
+        assert_eq!(told.len(), 1, "told once: {r}");
+        assert!(told[0].contains("limps away to its den"), "{r}");
+        let r = s.run("step 120");
+        assert!(ends(&r).is_empty(), "and not again: {r}");
+    }
 }

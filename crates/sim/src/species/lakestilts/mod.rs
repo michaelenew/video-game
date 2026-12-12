@@ -176,6 +176,10 @@ crate::species_knobs! {
     MournLimit,     "mourn",    "It gives up getting there after",         Frames,  0,  14400;
     CornerPress,    "kick",     "...or another of the herd pressed this near", Fixed, 0, fx(4,1);
     ChargeHold,     "charge",   "It runs to this far from a fighter and stops", Fixed, 0, fx(20,1);
+    EaseShare,      "ease",     "Adults down at once, at ease",            Percent, 0,  100;
+    EaseWatch,      "ease",     "A sentinel at ease keeps its head up for (% of usual)", Percent, 0, 100;
+    SawReach,       "ease",     "A fighter within this of the herd when the hunter fell was there", Fixed, 0, fx(120,1);
+    SawSight,       "ease",     "...and is then seen only within (% of the sight)", Percent, 0, 100;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
