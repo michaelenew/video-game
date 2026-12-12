@@ -409,6 +409,13 @@ pub fn aloft_step(now: Fx, target: Fx) -> Fx {
 /// on screen and this does not argue with them; it only declines to follow one
 /// upward for a while.
 pub fn ball(pitch: Fx, aloft: Fx, clear: Fx) -> Ball {
+    ball_and_lift(pitch, aloft, clear).0
+}
+
+/// [`ball`], and how far the eye is **raised** rather than brought in where
+/// the floor is close (`Eye bubble, may rise this far`): the second thing
+/// the eye is placed with.
+fn ball_and_lift(pitch: Fx, aloft: Fx, clear: Fx) -> (Ball, Fx) {
     let (down, up) = limits();
     let pitch = pitch.clamp(down.neg(), up);
     let z = edges()
@@ -421,10 +428,11 @@ pub fn ball(pitch: Fx, aloft: Fx, clear: Fx) -> Ball {
         centre: standing.centre.sub(dropped),
         ..standing
     };
-    Ball {
-        radius: let_out(&held, pitch, clear),
-        ..held
-    }
+    // The rise is a thing of the ground: in the air the eye is on the head
+    // and the crosshair on the fighter, as it always was.
+    let ground = Fx::ONE.sub(aloft.clamp(Fx::ZERO, Fx::ONE));
+    let (radius, lift) = let_out_lifted(&held, pitch, clear, ground);
+    (Ball { radius, ..held }, lift)
 }
 
 /// The tilt's and the elevation's sines and cosines for this sphere at this
@@ -510,28 +518,38 @@ fn opened(room: Fx) -> Fx {
 /// What it does not see is anything but the floor: a wall or a ledge behind
 /// the fighter is the drawn camera's to pull in from, as it always was in
 /// third person (`view::camera`).
-fn let_out(ball: &Ball, pitch: Fx, clear: Fx) -> Fx {
+fn let_out_lifted(ball: &Ball, pitch: Fx, clear: Fx, ground: Fx) -> (Fx, Fx) {
     let sphere = metres(V::Sphere);
     if ball.radius.raw() >= sphere.raw() {
-        return ball.radius;
+        return (ball.radius, Fx::ZERO);
     }
     let room = room(ball.centre, clear);
     let share = opened(room);
     if share.raw() <= 0 {
-        return ball.radius;
+        return (ball.radius, Fx::ZERO);
     }
     let (_, sin_e) = elevation(ball, pitch);
     let below = sin_e.neg();
     // How far back the eye may go before the floor's bubble stops it. Asked as
     // a product rather than a quotient first, so a level eye -- `below` near
     // nothing -- never divides.
-    let floor_allows = if below.raw() <= 0 || below.mul(sphere).raw() <= room.raw() {
-        sphere
+    let (floor_allows, lift) = if below.raw() <= 0 || below.mul(sphere).raw() <= room.raw() {
+        (sphere, Fx::ZERO)
     } else {
-        room.div(below)
+        // **Rise rather than come in** (2026-12-12): where the floor would
+        // shorten the arm, the eye is raised off it by as much as it needs,
+        // up to `Eye bubble, may rise this far`, and the arm comes in only by
+        // what the rise could not buy. With the knob at nothing, it is the
+        // arm alone, as it was.
+        let need = below.mul(sphere).sub(room);
+        let rise = need.min(metres(V::EyeRise).max(Fx::ZERO).mul(ground));
+        (room.add(rise).div(below).min(sphere), rise)
     };
     let wants = floor_allows.max(ball.radius);
-    ball.radius.add(wants.sub(ball.radius).mul(share))
+    (
+        ball.radius.add(wants.sub(ball.radius).mul(share)),
+        lift.mul(share),
+    )
 }
 
 /// How far the bubble has let the camera back out of the head, nought to one:
@@ -549,6 +567,37 @@ pub fn let_out_share(pitch: Fx, aloft: Fx, clear: Fx) -> Fx {
     }
     let out = ball(pitch, aloft, clear).radius.sub(inside.radius);
     out.div(span).clamp(Fx::ZERO, Fx::ONE)
+}
+
+/// **The room a fighter standing on a slope has behind them**, in metres: how
+/// far their feet are over the land the eye would hang over, read
+/// `Eye bubble, floor read this far behind on land` back along the look and
+/// half as far (the higher of the two floors), never less than nothing.
+///
+/// Looking up the slope you walk up, the floor under the fighter is the
+/// wrong floor to keep the eye off: the eye is behind and below the head, over
+/// ground that falls away behind them, and the bubble held it in the head for
+/// the floor it was not near (2026-12-12). Nought off the land, on a box,
+/// on the level, with the knob at nothing, or with no look to read -- which
+/// is every arena fought on alone, so no versus fight moves.
+pub fn room_behind(pos: V3, look: Option<Input>, arena: &crate::arena::Terrain) -> Fx {
+    let behind = metres(V::EyeBubbleBehind);
+    let Some(look) = look else {
+        return Fx::ZERO;
+    };
+    if behind.raw() <= 0 || !arena.on_map() || !arena.on_land(pos.x, pos.z) {
+        return Fx::ZERO;
+    }
+    let here = arena.relief_at(pos.x, pos.z);
+    // Standing on the land itself, not on something raised from it.
+    if pos.y.sub(here).raw() > crate::arena::SKIN.raw() {
+        return Fx::ZERO;
+    }
+    let along = V3::from_turns(look.aim_turns());
+    let floor_at =
+        |back: Fx| arena.relief_at(pos.x.sub(along.x.mul(back)), pos.z.sub(along.z.mul(back)));
+    let floor = floor_at(behind).max(floor_at(Fx::from_raw(behind.raw() >> 1)));
+    pos.y.sub(floor).max(Fx::ZERO)
 }
 
 /// One frame of the fighter's height off the floor **as the camera is allowed
@@ -578,14 +627,14 @@ pub fn clear_step(now: Fx, height: Fx) -> Fx {
 pub fn eye(pos: V3, look: Input, aloft: Fx, clear: Fx) -> V3 {
     let (down, up) = limits();
     let pitch = look.pitch_turns().clamp(down.neg(), up);
-    let ball = ball(pitch, aloft, clear);
+    let (ball, lift) = ball_and_lift(pitch, aloft, clear);
     let (cos_e, sin_e) = elevation(&ball, pitch);
 
     let along = V3::from_turns(look.aim_turns());
     let back = ball.radius.mul(cos_e);
     V3::new(
         pos.x.sub(along.x.mul(back)),
-        pos.y.add(ball.centre).add(ball.radius.mul(sin_e)),
+        pos.y.add(ball.centre).add(ball.radius.mul(sin_e)).add(lift),
         pos.z.sub(along.z.mul(back)),
     )
 }

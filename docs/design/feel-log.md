@@ -10573,3 +10573,38 @@ the kits' damage, not a bigger knob here.
 **Verdict** kept, open. The Dual mage's complaint was the hand first and
 the damage second; the knobs bring the five movers inside one band on the
 Brackenmaw, not onto one win rate.
+
+## 2026-12-12: going up steep ground (answer A: the camera rises, the limit is a band)
+
+The owner, playing `--underfall`: "you can progress part of the way up a steep
+slope then just stop, the camera gets all tight up to the character and it's
+hard to see, and it just feels off." Reproduced with `cargo run --release -p
+view --example slopewalk -- walk underfall X Z` (and `scan`, `probe`, `cost`).
+
+**What the body does.** Straight up land it walks at 7 m/s to the foot of the
+slope, climbs 2 to 3 m, and stops dead where the gradient's larger component
+reaches `terrain_steepest` (1.05, 46 degrees): the next step is on footing
+that is too steep, so `too_steep_to_climb` takes it back and zeroes the
+velocity. Standing there it neither slides back nor jitters (the slide only
+acts on ground already past the edge, and the body is a hair short of it).
+Every mover does the same on foot: the stop is on the land, not in a kit.
+
+**What the camera does.** Looking along the slope is looking up 45 degrees,
+which the zones read as the sky: the sphere shrinks onto the head, and the
+bubble that lets the eye back out of it measures the floor *under the
+fighter* -- nothing, standing. So the eye sits 0.64 to 0.77 m from the
+fighter's middle and the body is faded away entirely. The arm's pull-in is
+not involved (its fraction stays 1.0): the land is never one of its solids.
+
+**What was built.** Two things, each behind one knob:
+- *The camera.* `Eye bubble, floor read this far behind on land` (6 m; 0 is
+  off) reads the floor behind and downhill of a fighter on the land, so the
+  bubble has room; `Eye bubble, may rise this far instead of coming in`
+  (3 m; 0 is off) raises the eye off a close floor rather than shortening
+  the arm. At rest on the three slopes the eye is 4.8 to 5.2 m out (4.5 m of rise: 6.3 m, but the fighter is pushed off the bottom of the frame) and the
+  fighter fills a third of the frame (it was hidden at 0.77 m).
+- *The limit as a band.* `Slope band, width under the steepest` (0.35; 0
+  switches the whole band off): slower from 0.70 up, a scramble at 25% of a
+  walk from 60% of the band, and `Slope band, slide back past the edge`
+  (**shipped at 0**: at 2.5 m/s it moved the Ridgeback pin for the Shadow
+  Reaver, and was left for the owner to decide).

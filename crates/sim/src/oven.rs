@@ -1467,6 +1467,17 @@ scalars! {
     CreatureWorthElementalist, "Creature worth", "Elementalist, damage on a creature (%)", Percent, 0, 400;
     CreatureWorthBloodMage,  "Creature worth", "Blood mage, damage on a creature (%)",    Percent, 0, 400;
     CreatureWorthDualMage,   "Creature worth", "Dual mage, damage on a creature (%)",     Percent, 0, 400;
+    // **The slope band** (2026-12-12, from play: "you can progress part of
+    // the way up a steep slope then just stop"). The edge of the walkable
+    // land (`TerrainSteepest`) is felt before it is hit: the last `SlopeBand`
+    // of slope under it slows the uphill walk, the last part of that is a
+    // scramble at a fixed pace, and past the edge a body is slid back at
+    // `SlopeSlideBack`. **`SlopeBand` at nought switches the whole of it
+    // off**: the edge is the wall it was. Appended for the reason above.
+    SlopeBand,            "Valley", "Slope band, width under the steepest (slope; 0 is off)", Fixed, 0, fx(1,1);
+    SlopeScrambleAt,      "Valley", "Slope band, scramble from this share of it (%)",         Percent, 0, 100;
+    SlopeScramblePace,    "Valley", "Slope band, uphill pace in the scramble (% of a walk)",  Percent, 0, 100;
+    SlopeSlideBack,       "Valley", "Slope band, slide back past the edge (m/s)",             Fixed, 0, fx(30,1);
 }
 
 // ---------------------------------------------------------------------------
@@ -1606,6 +1617,17 @@ view_knobs! {
     // `arena::Solid::holds_the_camera`.
     CameraHeldThick, "Camera held off by a box this thick (m)", Fixed, 0, fx(8,1);
     CameraHeldBroad, "Camera held off by a box this broad (m)", Fixed, 0, fx(20,1);
+    // **The floor behind, on a slope** (2026-12-12, from play: "the camera
+    // gets all tight up to the character"). Walking up a slope and looking up
+    // it, the floor under the fighter is the floor the eye is measured
+    // against -- but the floor under the eye, behind and downhill, is metres
+    // lower, so the bubble held the eye in the head for nothing. On the land
+    // the room is read from the floor this far behind the fighter, and half
+    // as far (the higher of the two). Nought is off. See `state::step_aloft`.
+    EyeBubbleBehind, "Eye bubble, floor read this far behind on land (m)", Fixed, 0, fx(16,1);
+    // Where the floor would bring the arm in, the eye may instead be raised
+    // off it by this much first (nought: the arm comes in, as it did).
+    EyeRise, "Eye bubble, may rise this far instead of coming in (m)", Fixed, 0, fx(6,1);
 }
 
 /// Counted from the table rather than written down, the same way

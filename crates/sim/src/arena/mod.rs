@@ -1626,6 +1626,7 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         pos.y,
         pos.z.sub(vel.z.mul(crate::DT)),
     );
+    let step_len = crate::math::wide_len(V3::new(pos.x.sub(was.x), Fx::ZERO, pos.z.sub(was.z)));
     // **A ledge in the land** -- a seam, where one shape of ground meets
     // another a little above it -- is a step like a box's: walked up when no
     // higher than `tuning::step_over` over what the steepest slope would
@@ -1634,6 +1635,42 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
     // across a metre, which is how a seam a hand high stopped a fighter
     // dead (2026-10-13) and how one waist high would be walked up.
     let start = ground.relief_at(was.x, was.z);
+    // **The slope band** (`tuning::slope_band`): the last of the slope under
+    // the steepest is slower going up, and its last part a scramble at a
+    // fixed pace, so the edge is felt before it is a wall. Judged on the
+    // slope the step itself climbs, and only on the ground, never a launch.
+    if t::slope_band().raw() > 0 && vel.y.raw() <= 0 && ground.on_map() {
+        let run = crate::math::wide_len(V3::new(pos.x.sub(was.x), Fx::ZERO, pos.z.sub(was.z)));
+        let rise = arrived.sub(start);
+        if run.raw() > 0 && rise.raw() > 0 {
+            let slope = rise.div(run);
+            let top = t::terrain_steepest();
+            let band = t::slope_band().min(top);
+            let from = top.sub(band);
+            if slope.raw() > from.raw() && slope.raw() <= top.raw() {
+                let scramble = from.add(band.mul(t::slope_scramble_at()));
+                let pace = t::slope_scramble_pace();
+                let share = if slope.raw() >= scramble.raw() || scramble.raw() <= from.raw() {
+                    pace
+                } else {
+                    Fx::ONE.sub(
+                        Fx::ONE
+                            .sub(pace)
+                            .mul(slope.sub(from).div(scramble.sub(from))),
+                    )
+                };
+                pos.x = was.x.add(pos.x.sub(was.x).mul(share));
+                pos.z = was.z.add(pos.z.sub(was.z).mul(share));
+                vel.x = vel.x.mul(share);
+                vel.z = vel.z.mul(share);
+                pos.y = pos.y.min(ground.relief_at(pos.x, pos.z).add(SKIN));
+                known.floor = None;
+                if pos.y.raw() < ground.relief_at(pos.x, pos.z).raw() {
+                    pos.y = ground.relief_at(pos.x, pos.z);
+                }
+            }
+        }
+    }
     // `height` is the floor at (x, z), which the arrival already knows.
     let ledge_over = |x: Fx, z: Fx, height: Fx| {
         let run = crate::math::wide_len(V3::new(x.sub(was.x), Fx::ZERO, z.sub(was.z)));
@@ -1688,6 +1725,21 @@ fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut 
         pos.z = was.z;
         vel.x = Fx::ZERO;
         vel.z = Fx::ZERO;
+    }
+    // **Pushed back off the edge** (`tuning::slope_band`): a body that walks
+    // straight at ground it cannot climb -- more than half its step going up
+    // it, not one crossing a bank -- is slid back down it, so the edge is felt
+    // as a slope that gives way rather than a wall that stops.
+    if t::slope_band().raw() > 0
+        && t::slope_slide_back().raw() > 0
+        && ground.on_map()
+        && up.raw() * 2 >= step_len.raw()
+    {
+        let back = t::terrain_slide().mul(crate::DT);
+        pos.x = pos.x.add(down.x.mul(back));
+        pos.z = pos.z.add(down.z.mul(back));
+        let floor = ground.relief_at(pos.x, pos.z);
+        pos.y = pos.y.min(floor.add(SKIN)).max(floor);
     }
     true
 }
@@ -2150,6 +2202,13 @@ impl Terrain {
             None => Fx::ZERO,
             Some(a) => a.void.sub(self.origin.y),
         }
+    }
+
+    /// Is this a map, with land, rather than an arena fought on alone? What
+    /// the slope band and the camera's floor behind are asked on: an arena's
+    /// own rim is not a hillside to walk up.
+    pub fn on_map(&self) -> bool {
+        matches!(self.atlas, Some(a) if a.land.is_some())
     }
 
     /// **Is this point on land** -- a map's open ground, not a place's own
