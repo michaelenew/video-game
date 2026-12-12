@@ -51,6 +51,25 @@ class WalkReport(unittest.TestCase):
         self.assertIn("f5700 died", out)
         self.assertIn("climb the column", out)
 
+    def run_report(self, log, *extra):
+        d = tempfile.mkdtemp()
+        lp = os.path.join(d, "slot1-x.log")
+        open(lp, "w").write(log)
+        return subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp, *extra],
+                              capture_output=True, text=True).stdout
+
+    def test_late_start_counts_from_its_own_frame(self):
+        log = LOG.replace("t=0 ", "t=8955 ").replace("t=3600", "t=12555").replace(
+            "t=5400", "t=14355").replace("t=5700", "t=14655")
+        out = self.run_report(log)
+        self.assertIn("5700 frames = 95 s", out)
+        self.assertNotIn("14655 frames", out)
+
+    def test_indented_lure_lines_match_with_anchor(self):
+        log = LOG.replace("    ev f3000 cue A1 nest", "    lure reached: A1 nest")
+        out = self.run_report(log, "--marker", "^lure (reached|seen): ")
+        self.assertIn("`lure reached: A1 nest`", out)
+
 
 if __name__ == "__main__":
     unittest.main()
