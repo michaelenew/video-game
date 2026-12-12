@@ -28,7 +28,7 @@ Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/p
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 """
-import base64, json, os, queue, re, subprocess, sys, threading, time
+import base64, json, os, queue, re, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -113,6 +113,13 @@ class Play:
     """The game process: one line in, lines out until a lone `.`."""
 
     def __init__(self, argv):
+        # The side channel: the game appends what a tester must never read (which cue
+        # it has reached or seen) to this file, never to a reply. We read it after each
+        # reply, put it in the run log, and say nothing of it to the tester.
+        fd, self.side_path = tempfile.mkstemp(prefix="play-side-", suffix=".txt")
+        os.close(fd)
+        self.side_at = 0
+        argv = list(argv) + ["--lure-log", self.side_path]
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, bufsize=1,
                                      cwd=os.environ.get("PLAY_CWD") or None)
@@ -120,6 +127,17 @@ class Play:
         threading.Thread(target=self._pump, daemon=True).start()
         self.greeting = None
         self.greeted = False
+
+    def side(self):
+        """New side-channel lines since the last call."""
+        try:
+            with open(self.side_path, encoding="utf-8", errors="replace") as f:
+                f.seek(self.side_at)
+                data = f.read()
+                self.side_at += len(data.encode("utf-8"))
+        except OSError:
+            return []
+        return [l for l in data.splitlines() if l.strip()]
 
     def _pump(self):
         for l in self.proc.stdout:
@@ -159,6 +177,27 @@ class Play:
             self.greeted = True
             rep = self.greeting + "\n" + rep
         return rep, bad
+
+
+# What a tester must never read, whatever the game printed: belt and braces over the
+# side channel (the game no longer prints either).
+LURE_LINE = re.compile(r"^\s*lure (reached|seen):")
+LURE_WOKE = re.compile(r'^\s*woke:.*ev="?lure\b')
+MIN_FRAMES = 36000  # 10:00 at 60 frames a second
+FRAME = re.compile(r"\bt=(\d+)")
+
+
+def strip_lures(text):
+    return "\n".join(l for l in text.split("\n") if not LURE_LINE.match(l) and not LURE_WOKE.match(l))
+
+
+def mmss(frames):
+    s = max(0, frames) // 60
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+def time_line(frames):
+    return "[session time %s -- the session runs at least 10:00]" % mmss(frames)
 
 
 PNG = re.compile(r"(\S+\.png)")
@@ -285,6 +324,8 @@ def main():
             pass
     play = None
     launched = None
+    base = None   # the frame of this run's `start` reply
+    last = None   # the latest frame seen
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
     def send(obj):
@@ -368,11 +409,24 @@ def main():
                     log("CALL", line)
                     if is_start:
                         _mark_started()
+                    if is_start:
+                        base = last = None
                     rep, bad = play.send(line)
                     rep = note + rep
+                    for m in FRAME.finditer(rep):
+                        last = int(m.group(1))
+                        if is_start and base is None:
+                            base = last
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
-            log("REPLY", rep)
+            side = play.side() if play is not None else []
+            # the run log keeps the cue lines (same text, frame from the reply's t=);
+            # the tester's reply never does.
+            log("REPLY", rep + ("\n" + "\n".join(re.sub(r"^f\d+ ", "", l) for l in side) if side else ""))
+            for l in side:
+                log("SIDE", l)
+            rep = strip_lures(rep)
+            rep += "\n" + time_line((last or 0) - (base or 0) if base is not None else 0)
             content = [{"type": "text", "text": rep}]
             for path, data in find_images(rep, base_dirs):
                 content.append({"type": "image", "data": base64.b64encode(data).decode(),

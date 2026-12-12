@@ -70,6 +70,15 @@ class WalkReport(unittest.TestCase):
         out = self.run_report(log, "--marker", "^lure (reached|seen): ")
         self.assertIn("`lure reached: A1 nest`", out)
 
+    def test_class_names_with_a_space(self):
+        log = LOG.replace("champion hp", "blood mage hp")
+        out = self.run_report(log, "--marker", r"cue[: ]")
+        self.assertIn("5700 frames = 95 s", out)
+        self.assertIn("Positions", out)
+        self.assertIn("@100", out)
+        out = self.run_report(LOG.replace("champion hp", "dual mage hp"))
+        self.assertIn("Farthest from the start**: 100 m", out)
+
 
 if __name__ == "__main__":
     unittest.main()

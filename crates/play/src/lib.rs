@@ -68,13 +68,11 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
-        events: hit windup new seen kill dead task lure (done/cap/won always wake)
+        events: hit windup new seen kill dead task (done/cap/won always wake)
         seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
         bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
         and every `do` reply lists the ones seen on the way (the last six), woken by them or not
         a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
-        lure (Underfall maps): `lure reached: <cue>` / `lure seen: <cue>`, once a cue, at the
-        start of its line (no `ev`); wake -lure silences
         a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
 REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
         end of the line (not after each `;` step), then, after any time passed:
@@ -121,12 +119,10 @@ pub enum Kind {
     Done,
     Stuck,
     Cap,
-    /// An Underfall lure reached or seen (`lures.rs`), once a cue a session.
-    Lure,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 14] = [
+    const ALL: [(Kind, &'static str); 13] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -140,7 +136,6 @@ impl Kind {
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
-        (Kind::Lure, "lure"),
     ];
 
     fn name(self) -> &'static str {
@@ -253,6 +248,8 @@ pub struct Session {
     lure_reached: Vec<&'static str>,
     lure_seen: Vec<&'static str>,
     lure_points: Vec<(&'static str, [f32; 3])>,
+    /// Lines for the side channel only (`take_side`): never in a reply.
+    side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -322,8 +319,7 @@ impl Session {
                 | Kind::Task.bit()
                 | Kind::Done.bit()
                 | Kind::Stuck.bit()
-                | Kind::Cap.bit()
-                | Kind::Lure.bit(),
+                | Kind::Cap.bit(),
             windup_within: 10.0,
             heard: Vec::new(),
             bolted: false,
@@ -331,6 +327,7 @@ impl Session {
             lure_reached: Vec::new(),
             lure_seen: Vec::new(),
             lure_points: Vec::new(),
+            side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -730,7 +727,7 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
-        self.lure_events(&mut evs);
+        self.lure_events();
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -827,10 +824,6 @@ impl Session {
         let (mut shown, mut passed, mut more) = (0, 0, false);
         let start = self.w.frame.saturating_sub(ran);
         for e in evs {
-            if e.kind == Kind::Lure {
-                out.push_str(&format!("\n  {}", e.text));
-                continue;
-            }
             if e.kind == Kind::Seen {
                 if passed < skip_seen {
                     passed += 1;
@@ -928,6 +921,12 @@ impl Session {
 
     /// [`Session::run`] for a log being replayed: nothing is written to
     /// disk, so a picture is not taken twice.
+    /// What the side channel has collected since the last call (`lures.rs`):
+    /// lines for the rig's log, never for the player. Replies do not carry them.
+    pub fn take_side(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.side)
+    }
+
     pub fn replay(&mut self, line: &str) {
         self.replaying = true;
         self.run(line);
@@ -1086,7 +1085,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new seen kill fell dead task lure (done/cap/won always wake)",
+                        "hit windup new seen kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }

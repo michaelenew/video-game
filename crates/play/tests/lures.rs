@@ -5,11 +5,14 @@
 use play::Session;
 use sim::underfall::{lures_a, lures_b, lures_c};
 
-fn lines(r: &str, what: &str) -> Vec<String> {
-    r.lines()
-        .map(|l| l.trim())
+/// The side channel's lines of one kind (`f<frame> ` stripped), after asking
+/// that the reply itself carries none.
+fn lines(s: &mut Session, r: &str, what: &str) -> Vec<String> {
+    assert!(!r.contains("lure"), "a reply names a lure: {r}");
+    s.take_side()
+        .into_iter()
+        .map(|l| l.split_once(' ').unwrap().1.to_string())
         .filter(|l| l.starts_with(&format!("lure {what}: ")))
-        .map(String::from)
         .collect()
 }
 
@@ -35,13 +38,16 @@ fn each_kind_of_cue_is_reached_once() {
             s.run(&format!("start {scn} champion"));
             s.stand_at(p[0], p[1], p[2]);
             let r = s.run("step 3");
-            let got = lines(&r, "reached");
+            let got = lines(&mut s, &r, "reached");
             assert!(
                 got.contains(&format!("lure reached: {name}")),
                 "{scn} {name}: {r}"
             );
             let again = s.run("step 30");
-            assert!(lines(&again, "reached").is_empty(), "{name} once: {again}");
+            assert!(
+                lines(&mut s, &again, "reached").is_empty(),
+                "{name} once: {again}"
+            );
         }
     }
 }
@@ -56,18 +62,36 @@ fn a_cue_in_view_is_seen_once_and_one_behind_is_not() {
     s.run("look 180; step 12");
     let away = s.run("step 12");
     assert!(
-        lines(&away, "seen").iter().all(|l| !l.contains(name)),
+        lines(&mut s, &away, "seen")
+            .iter()
+            .all(|l| !l.contains(name)),
         "{away}"
     );
     let r = s.run("look 0; step 24");
-    let seen: Vec<_> = lines(&r, "seen")
+    let seen: Vec<_> = lines(&mut s, &r, "seen")
         .into_iter()
         .filter(|l| l.ends_with(name))
         .collect();
     assert_eq!(seen.len(), 1, "{r}");
     let again = s.run("look 180; step 12; look 0; step 24");
     assert!(
-        lines(&again, "seen").iter().all(|l| !l.ends_with(name)),
+        lines(&mut s, &again, "seen")
+            .iter()
+            .all(|l| !l.ends_with(name)),
         "{again}"
     );
+}
+
+#[test]
+fn lures_never_wake_and_never_help() {
+    let mut s = Session::new();
+    assert!(!s.run("wake").contains("lure"));
+    assert!(s.run("wake +lure").contains("error"), "no lure event");
+    assert!(!play::HELP.contains("lure"));
+    let (_, p) = cues()[1];
+    s.run("start underfall champion");
+    s.stand_at(p[0], p[1], p[2]);
+    let r = s.run("step 3");
+    assert!(!r.contains("lure"), "{r}");
+    assert!(!s.take_side().is_empty(), "the side channel has it");
 }
