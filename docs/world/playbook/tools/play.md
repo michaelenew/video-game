@@ -33,6 +33,14 @@ and read each slot's log with `ls -t /tmp/blind-logs/slotN-*` (pictures in `/tmp
 before this landed must be restarted: the servers and agents exist only in new sessions. If the binary is not built yet
 (a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
 
+Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
+what it still wanted). Evidence per walk, without reading a transcript:
+`python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX'`
+prints game time, first looks and goings, positions over time, lures reached (lines matching the
+marker, default `cue[: ]`), stuck lines, stalls, deaths and the tester's own wants. The audit
+(`rig/audit-transcript.py`) takes the slot's tool from the agent type, not a literal; tests:
+`python3 -m unittest discover -s rig -p 'test_*.py'`. Full recipe in `rig/README.md`.
+
 ## What a reply looks like
 
 ```
