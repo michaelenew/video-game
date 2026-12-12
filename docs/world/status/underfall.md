@@ -1,4 +1,4 @@
-# Underfall lead -- status (PARKED: quick slice offered 12-09, cc8a851)
+# Underfall lead -- status (ACTIVE: round 1 of lures -- A: nothing traps (flood test, the basin by the falls), worker on branch `untrap`; then B: eight lures)
 
 **Built (offered 2026-12-07, e956074):** the Lip -- the balcony (decision 0005) --
 as real ground on `--underfall`: the rock block 120 m over the lake, the way
