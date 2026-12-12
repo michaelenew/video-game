@@ -1,0 +1,19 @@
+### round 2 run 0, slot 1: underfall_walk champion (NO LURE LINES: stale slot servers)
+- **Played**: 27351 frames = 456 s of game time (7:35), 67 commands; began 22:12:57, ended 22:16:35 (log time).
+- **Started**: `start underfall_walk champion`
+- **First looked**: f9074 `watch 3s`; f9104 `look 90; step 30`; f9134 `look 180; step 30`; f9164 `look 270; step 30`
+- **First went**: f9261 `look 90; step 20; do goto -10 80 20s`; f9264 `do goto -10 80 20s`; f9723 `wake -new; do goto -10 80 30s`; f11361 `do approach c9 20s`; f11421 `raw w+jump 30; raw mmb 30`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9948 @-31,81 y1; f10226 @-31,83 y1; f11361 @-32,82 y1; f12156 @-11,133 y-1; f13346 @58,143 y0; f20925 @-109,113 y5; f36245 @-249,546 y-1
+- **Farthest from the start**: 571 m at f35545; ended 570 m from the start at f36245.
+- **Lures reached** (marker `^lure (reached|seen): `): none
+- **Stuck / refused**: f11361 `do approach c9 20s` -> error no_target: nothing in view or remembered to aim at -- turn to find it (`look`, `step`); `obs` lists what; f12894 `do attack c0 10s` -> woke: stuck t=12894 ran=31f hp=730/1000 foes=8 nearest=c1@2.2m why="stuck: target gone: lost sight of it"; f15688 `do goto 150 150 40s` -> woke: stuck t=15688 ran=1937f hp=650/1000 foes=10 nearest=c29@519.6m why="stuck: no nearer the goal for 25s (b; f20925 `do goto -150 100 60s` -> woke: stuck t=20925 ran=1567f hp=650/1000 why="stuck: no nearer the goal for 25s (best 40 m off, now 43 m)"; f23238 `do goto 0 -100 60s` -> woke: stuck t=23238 ran=2313f hp=650/1000 foes=13 nearest=c7@67.3m why="stuck: no nearer the goal for 25s (bes; f26990 `do goto 200 0 60s` -> woke: stuck t=26990 ran=152f hp=650/1000 why="stuck: no nearer the goal for 25s (best 115 m off, now 131 m)"; f35545 `do attack near 20s` -> woke: stuck t=35545 ran=911f hp=650/1000 why="stuck: target gone: lost sight of it"; f35545 `do attack near 20s` -> error no_target: nothing in view or remembered to aim at -- turn to find it (`look`, `step`); `obs` lists what
+- **Stalls** (within 4 m for 15 s or more): f9948-f11361 (24 s) at -31,81
+- **Deaths / put back**: none
+- **Last reply** f36245 after `look 0 0; step 700`: woke: time t=36245 ran=700f hp=650/1000 foes=7 nearest=c16@15.3m
+- **What it said it wanted** (its words):
+  - - Keep the look level during `do attack`. The screen was aimed at the ground and I could not see the creature.
+  - - See my own hit results per swing.
+  - - Be told why goto was stuck, for example which ledge blocked it.
+- **Why it said it stopped** (section 3b):
+  - frame 36245: standing at -249,546 near an alert herd of lakestilts. I had passed 10 minutes of game time. Why I stopped: nothing left I wanted to do.
+  - I still wanted to find out whether the lakestilts can be killed in the second herd and what the far terrain holds. The game did not block me. I chose to stop.
