@@ -494,3 +494,28 @@ fn the_underfall_herd_gets_nearer_once_it_is_seen() {
         "listed {listed} times, ended {end} m off"
     );
 }
+
+/// `--sight scene`: the first reply says what fills the view, in neutral
+/// words, within a frame's reach, and never mentions a lure.
+#[test]
+fn scene_words_describe_the_view_without_names() {
+    let mut s = play::Session::new();
+    s.set_scene_words(true);
+    let r = s.run("start underfall champion");
+    assert!(r.contains("view fills with:"), "{r}");
+    assert!(r.contains("tall"), "a tall structure: {r}");
+    assert!(r.contains("moving"), "moving water: {r}");
+    assert!(r.contains("ground"), "{r}");
+    let o = s.run("obs");
+    assert!(o.contains("view fills with:"), "{o}");
+    for t in [&r, &o] {
+        let l = t.to_lowercase();
+        for banned in ["lure", "stem", "plunge", "fall", "column", "brackenmaw"] {
+            let in_scene = l.split("view fills with:").nth(1).unwrap_or("");
+            let in_scene = in_scene.split("\nt=").next().unwrap_or("");
+            assert!(!in_scene.contains(banned), "{banned} in {in_scene}");
+        }
+    }
+    assert!(s.scene_ms < 250.0, "{} ms", s.scene_ms);
+    eprintln!("scene cost {:.1} ms\n{o}", s.scene_ms);
+}

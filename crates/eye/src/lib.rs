@@ -28,6 +28,7 @@
 mod distant;
 mod raster;
 mod scene;
+pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
 
@@ -120,6 +121,8 @@ pub struct Image {
     /// What was labelled, where, if the overlay was on: so a caller can say
     /// in words what the picture shows (`name`, pixel, metres away).
     pub labels: Vec<Label>,
+    /// What each pixel is and how far: what [`words::describe`] reads.
+    pub depth: words::Depth,
 }
 
 impl Image {
@@ -142,6 +145,7 @@ impl Image {
             h,
             px,
             labels: Vec::new(),
+            depth: self.depth.clone(),
         }
     }
 

@@ -63,6 +63,15 @@ fn main() {
         args.remove(i);
     }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--sight") {
+        if i + 1 >= args.len() || args[i + 1] != "scene" {
+            eprintln!("--sight wants `scene`");
+            std::process::exit(2);
+        }
+        session.set_scene_words(true);
+        args.remove(i + 1);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--shots") {
         if i + 1 >= args.len() {
             eprintln!("--shots wants a directory");

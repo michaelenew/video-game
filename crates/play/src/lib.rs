@@ -232,6 +232,10 @@ pub struct Session {
     shots: PathBuf,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
+    /// `--sight scene`: obs says what fills the view, in neutral words
+    /// (`eye::words`), and the cost of the last one, in milliseconds.
+    scene_words: bool,
+    pub scene_ms: f32,
     /// What the line being run has done so far.
     chain: Chain,
     progress: Progress,
@@ -305,6 +309,8 @@ impl Session {
             governed: 0,
             shots: PathBuf::from("shots"),
             replaying: false,
+            scene_words: false,
+            scene_ms: 0.0,
             chain: Chain::default(),
             progress: Progress::default(),
             wake: Kind::Hit.bit()
@@ -619,8 +625,9 @@ impl Session {
             self.heard.clear();
         }
         self.chain.need_obs = true;
+        let scene = self.scene_text();
         format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{scene}",
             class.name(),
         )
     }
@@ -934,6 +941,34 @@ impl Session {
     }
 
     /// Where `eye` and `watch` put their pictures.
+    /// `--sight scene`: obs, and the reply to `start`, say what fills the view.
+    pub fn set_scene_words(&mut self, on: bool) {
+        self.scene_words = on;
+    }
+
+    /// What fills the view, in lines for a reply (empty without the flag).
+    pub(crate) fn scene_text(&mut self) -> String {
+        if !self.scene_words || self.replaying {
+            return String::new();
+        }
+        let t = std::time::Instant::now();
+        let mut opts = eye::Options::new(320, 180);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.overlay = false;
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        let mut out = String::from("\nview fills with:");
+        for l in eye::words::describe(&img) {
+            out.push_str("\n- ");
+            out.push_str(&l);
+        }
+        self.scene_ms = t.elapsed().as_secs_f32() * 1000.0;
+        out
+    }
+
     pub fn set_shots(&mut self, dir: impl Into<PathBuf>) {
         self.shots = dir.into();
     }

@@ -114,8 +114,10 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         opts.range.min(sky.reach.max(60.0))
     };
 
+    cv.cur = crate::words::LAND;
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range);
+    cv.cur = crate::words::BODY;
 
     let mut labels = Vec::new();
     bodies(
@@ -129,6 +131,8 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         &opts.distant,
     );
 
+    let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
+    let (focal, eye, fwd) = (cv.focal, cv.eye, cv.fwd);
     let mut px = cv.finish(&sky, range);
     if opts.overlay {
         overlay(&mut px, opts, &mut labels);
@@ -138,6 +142,14 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         h: opts.h,
         px,
         labels,
+        depth: crate::words::Depth {
+            tag,
+            inv,
+            focal,
+            eye,
+            fwd,
+            range,
+        },
     }
 }
 
@@ -346,6 +358,7 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
         for k in albedo.iter_mut() {
             *k *= jit;
         }
+        cv.cur = crate::words::of_solid(&s);
         solid(cv, &s, albedo);
     }
 }
