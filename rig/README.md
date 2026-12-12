@@ -46,6 +46,7 @@ Consequences:
   not ready it replies (not an error) `[rig: the game is still being built -- send the
   same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
   use another binary.
+- **A rebuilt binary is picked up.** Before each call the server compares the binary's (mtime, size) with the one the running game was launched from; if it changed, the old game is stopped, the new one launched (noted in the log as `RELAUNCH`) and the reply starts `[rig: the game was rebuilt -- a fresh game was started; send start again]`. A cargo build still running is waited for (same ~40 s, same "still being built" reply), never a half-written file. The line `restart` (exactly) relaunches the game and replies with its greeting. Test: `rig/test_play_mcp.py`.
 - Logs: `/tmp/blind-logs/slotN-<time>-<pid>.log`, one file per server process; the
   slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
   path are sent to the tester as images. After editing `make-testers.py` or the body,
