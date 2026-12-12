@@ -245,3 +245,96 @@ Six blind walks on the merged build (`796bf87`, `cargo build --release -p play`)
 | 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
 | 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
 | 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+## Round 2 evidence (runner)
+
+Six blind walks on build `115c082` (`cargo build --release -p play`, binary 22:19), by the runner, one-line prompts only (`start <scenario> <class>`), three slots, never two testers on one slot. Walk reports: `docs/world/lures-round2/<scenario>-<class>.txt` (from `rig/walk-report.py`, marker `^lure (reached|seen): `). Play logs: `/tmp/blind-logs/slot1-20261212T221809-run1.log`, `slot2-20261212T221809-run1.log`, `slot3-20261212T221809-run1.log` (the three walk runs), `slot1-20261212T222235-run2.log`, `slot1-20261212T222454-run3.log`, `slot2-20261212T222548-run2.log` (the three hunted runs). Frames are the game's own frame (`t=`) of the reply that carried the cue; a walk start begins at f8894 (run 2 and 3 first showed f9134, the frame of their first `obs` after the start), a hunted start at f0. Everything below is read from those logs and the testers' final reports; no frame is from memory.
+
+**Audits: 6 of 6 passed** (`rig/audit-transcript.py`, warnings only for the harness hand-back; the system prompt is not checkable).
+
+**Rig checks, before the other five ran.** The first run's log (`start underfall_walk champion`, slot 1, alone) had `lure seen:` lines, and its replies carried the `[session time m:ss -- ...]` footer (89 occurrences in the tester's transcript; the footer is added to the reply and is not written to the run log, so a grep of the log finds none).
+
+**Runs.** Game time counts from the run's `start` reply.
+
+| run | slot | game time played | resumes | how it ended |
+| --- | --- | --- | --- | --- |
+| 1 underfall_walk champion | slot 1 | 10:03 (f8894-45118) | 1 | tester stopped on its own at 12.5 min, alive 525/1000, standing at (99,202) |
+| 2 underfall_walk bloodmage | slot 2 | 10:03 (f9134-45104) | 1 | tester stopped on its own, alive, standing at (38,198) |
+| 3 underfall_walk dualmage | slot 3 | 10:14 (f8894-45750) | 0 (it played on past 10:00 by itself) | tester stopped on its own, alive at 1 hp, walking at (604,1199) |
+| 4 underfall champion, hunted | slot 1 | 10:04 (f0-36251) | 0 | tester stopped on its own, alive 880/1000, in the y-25 basin at (-76,672) |
+| 5 underfall bloodmage, hunted | slot 1 | 10:38 (f0-38306) | 0 | tester stopped on its own, alive, at (40,77) after a `goto` ended stuck |
+| 6 underfall dualmage, hunted | slot 2 | 0:57 (f0-3475) | 0 | died (`woke: dead`, hp 0, a steady -1 hp drain), brackenmaw at 5339/7000 |
+
+**What the logs say, before the tables.**
+
+- **`lure reached:` lines now exist, but only five of them, from two walk runs.** Run 1 (champion, walk): `B3.1` (f13276), `a blue shard` and `B3.5` (both f20561). Run 3 (dualmage, walk): `B3.2` (f17822) and `B2.foot` (f19057). No hunted run printed any `reached`, and no run reached B1, B1.top, B2.top, B2.rim, B2.brink or A3 gallery.
+- **Every run saw B1 and B3 in the first look** (the first 460-474 frames of a hunted start; the first obs of a walk start). Nobody chose to go to a lure: all six went for the brackenmaw, which is in view at 65-90 m, and said so.
+- **`seen` is cheap and `reached` is not.** `lure seen` fires from a long way off (a walk's far cues are the cairn finds on the far plain, seen from 300-700 m).
+- Run 6 (hunted dualmage) died at 0:57 and saw only B1, B3 and `B2.foot`, all before f660.
+- Run 3 played 36856 frames and sent 174 commands; it was never resumed because it kept playing by itself until 10:14.
+- No tester used the words "waterfall", "spire", "cairn line", "gallery" or "crystal" for any of the five lures by name, and no report mentions B1's sheet of water, B3's cairn chain, A3 or C1's finds as something it chose or wanted. The only descriptions that could belong to a lure are quoted below, each marked `possible`: the report does not say what it was, and the log does not either.
+
+### A3 the bucket (cue `A3 gallery`)
+
+| run | audit | seen (first frame) | reached (first frame) | tester's report names or describes it in its own words | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | none | 10:03 | Killed the brackenmaw (f10715), the lakestilt leader (f12203), long walks, stuck wakes, fought the herd again (f37917-39946). |
+| 2 underfall_walk bloodmage (slot 2) | passed (warnings: harness hand-back only) | f27006 (at (170,698), the second herd) | -- | none | 10:03 | Walked on to (0,900), back to (-35,79). |
+| 3 underfall_walk dualmage (slot 3) | passed (warnings: harness hand-back only) | f28348 | -- | none | 10:14 | Walked east, saw a far herd (f30330), ran to (643,1094) and (604,1199). |
+| 4 underfall champion, hunted (slot 1) | passed (warnings: harness hand-back only) | f10202 (`approach` toward the herd, to (-156,424)) | -- | none | 10:04 | Went on to the y-25 basin at (90,699); stuck there from f17360. |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | f9095 (chasing a herd to about (-228,512)) | -- | none | 10:38 | Fought a herd group near (-200,454), long `goto` walks to (700,900). |
+| 6 underfall dualmage, hunted (slot 2) | passed (warnings: harness hand-back only) | -- | -- | none | 0:57 | Died at f3475. |
+
+### B1 the sheet and the knoll (cues `B1`, `B1.top`)
+
+| run | audit | seen (first frame) | reached (first frame) | tester's report names or describes it in its own words | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | f9036 (B1, B1.top) | -- | none (`possible`: nothing) | 10:03 | As A3 row 1. |
+| 2 underfall_walk bloodmage (slot 2) | passed (warnings: harness hand-back only) | f9134 (B1, B1.top) | -- | `possible`: "`eye` showed a blue-green waterfall and water ahead" at f42015, from (-20,150); it does not say it went to it, behind it or up it | 10:03 | Wandered; ended at (38,198). |
+| 3 underfall_walk dualmage (slot 3) | passed (warnings: harness hand-back only) | f9134 (B1, B1.top) | -- | none | 10:14 | As A3 row 3. |
+| 4 underfall champion, hunted (slot 1) | passed (warnings: harness hand-back only) | f474 (B1, B1.top) | -- | none | 10:04 | As A3 row 4. |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | f474 (B1, B1.top) | -- | none | 10:38 | As A3 row 5. |
+| 6 underfall dualmage, hunted (slot 2) | passed (warnings: harness hand-back only) | f460 (B1, B1.top) | -- | none | 0:57 | Died at f3475. |
+
+### B2 the spire and its car (cues `B2.foot`, `B2.top`, `B2.rim`, `B2.brink`)
+
+| run | audit | seen (first frame) | reached (first frame) | tester's report names or describes it in its own words | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | B2.foot f11046; B2.top f11046 | -- | `possible`: "a cliff wall and a grey cylinder" from (99,202), f40846-45118 | 10:03 | Ended standing at (99,202). |
+| 2 underfall_walk bloodmage (slot 2) | passed (warnings: harness hand-back only) | B2.foot f12581; B2.top f12581 | -- | `possible`: "a rock pillar far off among the stakes", f39433-41481 | 10:03 | Ended at (38,198). |
+| 3 underfall_walk dualmage (slot 3) | passed (warnings: harness hand-back only) | B2.foot f13491; B2.top f13491 | B2.foot f19057 (walked past the quay) | `possible`: "tall pillars and water" f15231-19057; "a blue cylinder on the slope" at about (260,346), f22505-25986, "gone after I walked toward it" | 10:14 | Ended at (604,1199). |
+| 4 underfall champion, hunted (slot 1) | passed (warnings: harness hand-back only) | B2.foot f666; B2.top f3303 | -- | none | 10:04 | As A3 row 4. |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | B2.foot f666; B2.top f840; B2.brink f9095 | -- | none | 10:38 | As A3 row 5. |
+| 6 underfall dualmage, hunted (slot 2) | passed (warnings: harness hand-back only) | B2.foot f653 | -- | none | 0:57 | Died at f3475; B2.top and B2.brink never printed. |
+
+### B3 the five cairns (cues `B3.1` .. `B3.5`)
+
+| run | audit | seen (first frame) | reached (first frame) | tester's report names or describes it in its own words | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | B3.1-B3.3 f9036; B3.4, B3.5 f11046 | B3.1 f13276; B3.5 f20561 | `possible`: the score screen listed "cairns 0" and the report wondered "what they were"; no cairn seen and described | 10:03 | As A3 row 1. |
+| 2 underfall_walk bloodmage (slot 2) | passed (warnings: harness hand-back only) | B3.1 f9134; B3.2 f9164; B3.3 f9719; B3.4, B3.5 f12581 | -- | none | 10:03 | As B1 row 2. |
+| 3 underfall_walk dualmage (slot 3) | passed (warnings: harness hand-back only) | B3.1 f9134; B3.2 f9164; B3.3 f9705; B3.4 f12190; B3.5 f12273 | B3.2 f17822 | none | 10:14 | As A3 row 3. |
+| 4 underfall champion, hunted (slot 1) | passed (warnings: harness hand-back only) | B3.1-B3.4 f474; B3.5 f547 | -- | none | 10:04 | As A3 row 4. |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | B3.1-B3.4 f474; B3.5 f547 | -- | none | 10:38 | As A3 row 5. |
+| 6 underfall dualmage, hunted (slot 2) | passed (warnings: harness hand-back only) | B3.1-B3.4 f460; B3.5 f534 | -- | none | 0:57 | Died at f3475. |
+
+### C1 the cairn line (cues: the eleven finds, `a blue shard` .. `a last cairn's heap`)
+
+| run | audit | seen (first frame) | reached (first frame) | tester's report names or describes it in its own words | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | 4 of 11: blue shard f11534; rope-stone ring, bone whistle, green shard f18006 | 1: a blue shard f20561 | `possible`: the same "cairns 0" line as B3; no find described | 10:03 | As A3 row 1. |
+| 2 underfall_walk bloodmage (slot 2) | passed (warnings: harness hand-back only) | all 11: blue shard f12581 .. a last cairn's heap f30040 | -- | none | 10:03 | As B1 row 2. |
+| 3 underfall_walk dualmage (slot 3) | passed (warnings: harness hand-back only) | 9 of 11: blue shard f13491 .. a clay bead string f34243 | -- | `possible`: "a blue cylinder on the slope", f22505-25986 (see B2) | 10:14 | As B2 row 3. |
+| 4 underfall champion, hunted (slot 1) | passed (warnings: harness hand-back only) | 3 of 11: blue shard f785, knot of feathers f17360, stone bowl f17360 | -- | none | 10:04 | As A3 row 4. |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | 6 of 11: blue shard f840; rope-stone ring, whistle, green shard, feathers f14038; stone bowl f16014 | -- | none | 10:38 | As A3 row 5. |
+| 6 underfall dualmage, hunted (slot 2) | passed (warnings: harness hand-back only) | -- | -- | none | 0:57 | Died at f3475. |
+
+**Who saw, reached and described each standing lure (the totals).**
+
+| lure | saw | reached | described in its own words |
+| --- | --- | --- | --- |
+| A3 | runs 2, 3, 4, 5 (4 of 6) | none | none |
+| B1 | all 6 | none | none (run 2 `possible`: a waterfall, not said to be this one) |
+| B2 | all 6 (B2.top: runs 1-5; B2.brink: run 5 only) | run 3 (B2.foot only, f19057) | none firmly; runs 1, 2, 3 `possible` (grey cylinder, rock pillar, tall pillars) |
+| B3 | all 6 | runs 1 (B3.1, B3.5) and 3 (B3.2) | none firmly (run 1 `possible`: "cairns", from the score screen) |
+| C1 | runs 1-5 (4, 11, 9, 3, 6 of 11 finds) | run 1 (a blue shard, 1 of 11) | none firmly (run 3 `possible`: a blue cylinder) |
