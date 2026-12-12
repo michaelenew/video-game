@@ -20,6 +20,9 @@ Usage:   play-mcp.py [play args...]
          detached (log: target/play-build.log; the cloud session-start hook starts
          it too), waits up to ~40 s, and if not ready replies (not an error) that the
          game is still being built so the tester sends the same command again.
+         Self-reload: if this script's own file changes (the branch was updated mid-session),
+         the next tools/call stops the game and re-execs the new code on the same pipes;
+         that reply starts with the "play tool was updated" line.
 Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/play)
          PLAY_LOG      session log file (timestamped record of every call/reply);
                        a directory (or a path ending in /) gets one file per run
@@ -239,6 +242,9 @@ def build_running():
 REBUILT = "[rig: the game was rebuilt -- a fresh game was started; send start again]"
 
 
+UPDATED = "[rig: the play tool was updated -- a fresh game was started; send start again]"
+
+
 def stamp(binpath):
     """(mtime_ns, size) of the binary, or None."""
     try:
@@ -246,6 +252,9 @@ def stamp(binpath):
         return (st.st_mtime_ns, st.st_size)
     except OSError:
         return None
+
+
+SELF = os.path.abspath(__file__)
 
 
 def stop(play):
@@ -306,6 +315,9 @@ def ensure_binary(binpath):
     return "", STILL_BUILDING
 
 
+SELF_STAMP = stamp(SELF)  # what this process started from
+
+
 def main():
     argv = sys.argv[1:]
     binpath = os.environ.get("PLAY_BIN") or os.path.join(ROOT, "target", "release", "play")
@@ -335,7 +347,22 @@ def main():
     def err(id_, code, msg):
         send({"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": msg}})
 
-    for raw in sys.stdin:
+    # Self-reload: this process is started once per session, so a branch updated after
+    # that leaves it running old code. Before handling a tools/call, if our own file
+    # changed, stop the game and exec the new code on the same pipes; the request
+    # travels in PLAY_MCP_PENDING and is handled first by the new process (the
+    # handshake was already done, and we never gate on `initialize`).
+    reloaded = os.environ.pop("PLAY_MCP_REEXEC", None) is not None
+    pending_req = os.environ.pop("PLAY_MCP_PENDING", None)
+    pending_note = (UPDATED + "\n") if reloaded else ""
+
+    def requests():
+        if pending_req:
+            yield pending_req
+        for r in sys.stdin:
+            yield r
+
+    for raw in requests():
         raw = raw.strip()
         if not raw:
             continue
@@ -365,8 +392,23 @@ def main():
             if not isinstance(line, str):
                 err(id_, -32602, "`line` must be a string")
                 continue
+            if stamp(SELF) != SELF_STAMP:
+                log("RELOAD", "%s changed (%s -> %s); stopping the game and re-executing" % (
+                    SELF, SELF_STAMP, stamp(SELF)))
+                stop(play)
+                os.environ["PLAY_MCP_REEXEC"] = "1"
+                os.environ["PLAY_MCP_PENDING"] = raw
+                sys.stdout.flush()
+                try:
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                except OSError as e:
+                    log("RELOAD", "exec failed: %s" % e)
+                    os.environ.pop("PLAY_MCP_REEXEC", None)
+                    os.environ.pop("PLAY_MCP_PENDING", None)
+                    play = None
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
-            note = ""
+            note = pending_note
+            pending_note = ""
             try:
                 restart = line == "restart"
                 if play is not None and (restart or stamp(binpath) != launched):
