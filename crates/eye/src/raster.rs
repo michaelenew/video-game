@@ -58,6 +58,11 @@ pub struct Canvas {
     /// as a few solid pixels, for whatever stands too far off to be more than
     /// a fraction of a pixel (see [`Canvas::finish`]).
     pub marks: Vec<(V, [u8; 3])>,
+    /// What each pixel's nearest surface is (`tag::*`), for describing the
+    /// picture in words; zero where nothing was drawn.
+    pub tag: Vec<u8>,
+    /// The tag the next triangles are drawn with.
+    pub cur: u8,
 }
 
 impl Canvas {
@@ -83,6 +88,8 @@ impl Canvas {
             col: vec![[0; 3]; w * h],
             sun: unit([-0.45, 0.8, -0.4]),
             marks: Vec::new(),
+            tag: vec![0; w * h],
+            cur: 0,
         }
     }
 
@@ -197,6 +204,7 @@ impl Canvas {
                     if z > self.inv[i] {
                         self.inv[i] = z;
                         self.col[i] = colour;
+                        self.tag[i] = self.cur;
                     }
                 }
                 w0 += dx0;

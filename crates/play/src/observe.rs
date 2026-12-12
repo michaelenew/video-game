@@ -588,6 +588,7 @@ impl Session {
         out.push_str(&self.signs_text());
         out.push_str(&self.ground_text());
         out.push_str(&self.hall_text());
+        out.push_str(&self.scene_text());
         out
     }
 
