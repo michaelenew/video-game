@@ -415,7 +415,13 @@ pub fn solids(land: &Land) -> Vec<Solid> {
         match *p {
             Prop::Boulder { x, z, r, h, sink } => out.extend(boulder(land, x, z, r, h, sink)),
             Prop::Lean { .. } => out.extend(lean(land, p)),
-            Prop::Reeds { .. } => out.extend(reeds(land, p)),
+            // **A reed bed has no collision** (the blind playtest, 2026-12-12:
+            // a blood mage hung by the hands from a stalk's top, 1.9 m up and
+            // two hands wide, and no stick into the wall climbs a top with no
+            // room on it, so every `w`, jump and goto held it there for 324
+            // frames). A stalk is no cover and nothing to stand on; the
+            // reeds that grow here are the growth table's (`growth.rs`).
+            Prop::Reeds { .. } => {}
             Prop::Log { .. } => out.extend(log(land, p)),
         }
     }

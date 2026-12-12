@@ -832,3 +832,45 @@ fn a_player_in_the_pool_can_get_out_of_it() {
     }
     assert!(failed.is_empty(), "stuck in the pool: {failed:?}");
 }
+
+/// **Nothing on the Underfall is a post to hang from** (the blind playtest,
+/// 2026-12-12: a blood mage caught the top of a reed stalk, 1.9 m up and a
+/// hand wide, and `w`, `w+jump` and a goto held it there for 324 frames: into
+/// the wall climbs only a top with room on it, and only away from the wall or
+/// crouch lets go). A catch on a ledge is by design; one with no top to climb
+/// onto, in the open, is a trap for anyone who does not know the way off. So
+/// no solid of the place rises past a hand's reach from the floor under it
+/// with a top narrower than a body each way and under four metres tall, if it is grass (stone's thin
+/// risers are stairs, climbed from the piece above).
+#[test]
+fn no_solid_on_the_underfall_is_a_post_a_body_can_hang_from() {
+    let w = world(Class::BloodMage);
+    let terr = w.terrain();
+    let width = sim::tuning::body_radius().add(sim::tuning::body_radius());
+    let mut posts = Vec::new();
+    for s in terr.solids() {
+        let (ex, ez) = (s.max.x.sub(s.min.x), s.max.z.sub(s.min.z));
+        // A plant: stone's thin risers are stairs, climbed by the
+        // piece above.
+        if !matches!(s.material, sim::arena::Material::Grass)
+            || ex.max(ez).raw() >= width.raw()
+            || s.max.y.sub(s.min.y).raw() > Fx::from_int(4).raw()
+        {
+            continue;
+        }
+        let under = terr.floor_below(V3::new(
+            s.min.x.add(ex.div(Fx::from_int(2))),
+            s.min.y,
+            s.min.z.add(ez.div(Fx::from_int(2))),
+        ));
+        if s.max.y.sub(under).raw() > sim::tuning::ledge_reach_low().raw() {
+            posts.push((s.material, s.min, s.max));
+        }
+    }
+    assert!(
+        posts.is_empty(),
+        "{} posts, first {:?}",
+        posts.len(),
+        &posts[..posts.len().min(5)]
+    );
+}
