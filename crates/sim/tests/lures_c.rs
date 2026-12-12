@@ -1,5 +1,5 @@
-//! **Lures C** (`sim::underfall::lures_c`, rows C1..C3 (C4 cut) of `docs/world/lures.md`):
-//! the cairn line, the pale snag, the stem stair (the jam, C4, was cut).
+//! **Lures C** (`sim::underfall::lures_c`, row C1 of `docs/world/lures.md`; C2,
+//! C3 and C4 were cut): the cairn line.
 //!
 //! What can be asked without a walker: every piece is natural (round or
 //! turned, never a ruled box), nothing hard that grows stands where a lure
@@ -7,13 +7,10 @@
 //! stands on ground, and a point at a find is `reached`. The walks (every
 //! mover to every find and back) are `crates/play/tests/lures_c.rs`.
 
-mod pilot;
-
 use sim::arena::{ArenaId, Shape};
-use sim::class::MOVERS;
 use sim::fixed::Fx;
 use sim::underfall::growth;
-use sim::underfall::lures_c::{self, CAIRNS, SNAG, STEM};
+use sim::underfall::lures_c::{self, CAIRNS};
 use sim::{Class, V3, World, valley};
 
 fn world() -> World {
@@ -33,7 +30,7 @@ fn land() -> sim::valley::land::Land {
 #[test]
 fn nothing_is_a_ruled_box() {
     let all = lures_c::solids(&land());
-    assert!(all.len() > 100, "{} solids", all.len());
+    assert!(all.len() > 80, "{} solids", all.len());
     for s in &all {
         assert!(!matches!(s.shape, Shape::Box), "a box: {s:?}");
     }
@@ -64,8 +61,6 @@ fn no_hard_growth_stands_in_a_lure() {
     for (i, c) in CAIRNS.iter().enumerate() {
         sites.push(("cairn", c.0, c.1, 6 + i as i32));
     }
-    sites.push(("snag", SNAG.0, SNAG.1, 14));
-    sites.push(("stem", STEM.0, STEM.1, STEM.2 + 14));
     let mut bad = Vec::new();
     for p in growth::table().iter().filter(|p| p.hard) {
         for &(name, x, z, r) in &sites {
@@ -136,7 +131,7 @@ fn each_cairn_is_seen_from_the_last() {
 #[test]
 fn a_find_is_reached_where_it_stands_and_not_far_off() {
     let finds = lures_c::finds();
-    assert_eq!(finds.len(), CAIRNS.len() + 2);
+    assert_eq!(finds.len(), CAIRNS.len());
     for f in &finds {
         assert!(lures_c::reached(f.x, f.z, f.up).is_some(), "{f:?}");
         assert!(
@@ -144,43 +139,4 @@ fn a_find_is_reached_where_it_stands_and_not_far_off() {
                 || finds.iter().any(|g| (g.x - f.x - 40).abs() <= 4)
         );
     }
-}
-
-/// **Every mover climbs both climbs, and comes down them**: each hop of the
-/// snag's ramp and the stem's stair, jumped the way a person tries it
-/// (`pilot::jump`), up from the ground to the top and down again, hop by
-/// hop. A fall from the top is not asked: it is a drop the way down's rules
-/// already cost (`tests/underfall_catch.rs`), and the hops back are.
-#[test]
-fn every_mover_climbs_and_comes_down() {
-    let climbs = lures_c::climbs(&land());
-    assert_eq!(climbs.len(), 2);
-    let mut failed = Vec::new();
-    for class in MOVERS {
-        for c in &climbs {
-            let mut w = World::arrive(
-                [class, class],
-                valley::Journey::default(),
-                ArenaId::UNDERFALL,
-                None,
-                1,
-            );
-            let mut route = vec![c.start];
-            route.extend(c.steps.iter().copied());
-            let route: Vec<_> = route.into_iter().map(|s| pilot::local(&w, s)).collect();
-            for (i, pair) in route.windows(2).enumerate() {
-                if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
-                    failed.push(format!("{class:?} {} up hop {i}: {e}", c.lure));
-                    break;
-                }
-            }
-            for (i, pair) in route.windows(2).enumerate().rev() {
-                if let Err(e) = pilot::jump(&mut w, pair[1], pair[0]) {
-                    failed.push(format!("{class:?} {} down hop {i}: {e}", c.lure));
-                    break;
-                }
-            }
-        }
-    }
-    assert!(failed.is_empty(), "{failed:#?}");
 }
