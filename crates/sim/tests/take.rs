@@ -118,7 +118,10 @@ fn first_take() -> u32 {
 /// **The first take is the first thing that happens**: blind players stay
 /// 20-65 s on the Underfall and leave the Lip by frame 900-1800, so the kill
 /// is in the first ten seconds.
-const FIRST_KILL: u32 = 700;
+///
+/// 720: the Snap's tell is 32 frames (it was 20: a tell has to be readable,
+/// slice 4), twelve more than the kill used to take.
+const FIRST_KILL: u32 = 720;
 
 #[test]
 fn the_first_take_is_under_way_from_the_start_and_kills_in_the_first_ten_seconds() {
@@ -500,11 +503,16 @@ fn cost_through_the_stalk_and_the_feed() {
 /// skeleton it is posed in this frame (`Monster::rig`), over the floor
 /// under its feet.
 fn top_of(m: &sim::monster::Monster) -> f32 {
+    top_without(m, usize::MAX)
+}
+
+/// [`top_of`] with one part left out: the body of a stalk without its fin.
+fn top_without(m: &sim::monster::Monster, left_out: usize) -> f32 {
     let rig = m.rig();
     let sp = m.sp();
     let mut top = f32::MIN;
     for part in 0..sp.parts.len() {
-        if !rig.there(part) {
+        if part == left_out || !rig.there(part) {
             continue;
         }
         let s = sp.shape(part);
@@ -547,7 +555,9 @@ fn watched_stalk(w: &mut World, limit: u32) -> Stalk {
         }
         let m = hunter(w);
         if s.frames > settle && brackenmaw::gathered(&m).raw() == 0 {
-            s.tallest = s.tallest.max(top_of(&m));
+            // The body: the fan is the fin, up out of it with every creep
+            // (tests/thread.rs).
+            s.tallest = s.tallest.max(top_without(&m, sim::family::hound::p::FAN));
         }
         s.frames += 1;
         let now = m.speed.abs().to_f32_for_render() > 0.3;
@@ -570,7 +580,7 @@ fn watched_stalk(w: &mut World, limit: u32) -> Stalk {
 const LOW: f32 = 0.8;
 
 /// **The stalk reads as a stalk from a distance**: the whole body low (its
-/// highest part, plates and fan too, from the posed skeleton) and the
+/// highest part but the fan, which is the fin, from the posed skeleton) and the
 /// approach in creeps -- several metres at a go, then flat and still --
 /// rather than a crawl nobody can see. The first take of the place, the one
 /// a player sees, is a short approach: one creep of several metres and the

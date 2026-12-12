@@ -484,3 +484,164 @@ time.
 - USAGE: the rig's walk session reported the account's seven-day usage at
   "allowed_warning". Dropping to two seats and no blind walks until the
   owner says otherwise.
+
+## 2026-12-08 22:30
+
+- Merged: engine c0e98ba8 — the first frame is whole (the first view built
+  at world open with no cap; a dark cover, `opening.rs`, holds until the
+  view is built, no pipeline is pending and the still shadow map has drawn;
+  ~9 s on lavapipe, real GPU unmeasured), `SHOT_IDLE` / `SHOT_OPEN` /
+  `SHOT_RENDER` for true evidence pictures, and the resident Brackenmaw's
+  footing shapes remembered per species (the Lip 22.1 -> 14.5 µs, budget's
+  worst frame 140 -> 101 µs, 132 of 132 checksum worlds identical). Full
+  suite green but one: the manual's "every environment variable is
+  documented" — the coordinator added the five entries to the manual.
+- The step-cost "creep" on the Lip was mostly build-layout noise (the same
+  HEAD measures 17 or 22 µs by build); compare only alternating runs of
+  one tree.
+- From here every evidence picture is `SHOT_IDLE` or `SHOT_OPEN`.
+- Seats: Look only (usage warning). Parked: creatures, Underfall, rig,
+  engine.
+
+## 2026-12-09 — the owner: the ground is intricate
+
+"Visually there needs to be more intrigue. The shape of the terrain is
+good, but it needs grass and bushes and trees and boulders. Real life is
+intricate." Standing rule added to lead-brief.md. Look lead: ground cover
+as instanced drawing (grass, low plants, bushes, reeds), judged from
+SHOT_OPEN and the shore. Underfall lead: where things grow and lie, as one
+table — trees, boulders, scree, fallen wood — that collision and drawing
+both read. Seats: Look, Underfall.
+
+## 2026-12-09 03:00
+
+- Merged: Look 92411203 — the way down's rock lit (a lift in the vertex
+  alpha on the ambient's diffuse part only; every other surface
+  bit-identical), the take's signs (`forms/trail.rs`: worn band, prints,
+  drag furrow, feathers, the old kill as bones, the fresh kill afloat), the
+  herd's motion eased. Cost at parity / +0.9 ms. Gate: fmt, clippy,
+  game/view/look/manual tests.
+- Calls: the creature health bar to the top right, every creature fight
+  (it has crossed the fighter since 2026-10-20, not new). The fighter's
+  near-black read in the lid's shade is Look's (the Underfall's ambient).
+- For the Underfall lead: plumb 38 m faces with 0.6 m of relief; outline
+  corners as seams; the chimney wall and the spill rib still black boxes
+  on the skyline.
+- Look's session disk allowance is full; building in /dev/shm. Told the owner.
+- Seats (2): Look and Underfall, both on "the ground is intricate".
+
+## 2026-12-09 05:20
+
+- Merged: Underfall be00bf4 — "what grows and lies": one deterministic
+  table (`sim::underfall::growth`, a habitat rule per kind): 789 trees, 160
+  boulders, 76 logs, 3260 bushes, 5249 scree, 570 branches, 439 reeds, 3396
+  sedge. 566 solids (trunks, boulders, big logs); nothing solid on the
+  take's lines, the herd's room, the way down or the cover sight lines
+  (`tests/growth.rs`). Step cost unchanged within noise (one binary, env
+  toggle, alternating). Full suite green.
+- NOT COMPLETE (§7f): render frame time of the growth is unmeasured. With
+  the Look lead, whose ground cover is measured against it.
+- Open for Underfall: the landing's west lobe still a flat grey top in the
+  first frame; the far meadow by the falls is empty; plumb faces; the
+  chimney wall and spill rib black on the skyline.
+- Seats (2): Look (ground cover, tree/bush/boulder forms, the growth's
+  draw cost), creatures (the fan as a fin, the wounded hunter's way home).
+
+## 2026-12-09 08:30
+
+- Merged: creatures 7255b578 — the fan as a fin over the water in the
+  stalk (0.57 m in a creep, flat in a freeze, 1.17 m and shivering at the
+  gather; public `fin`, `fin_tip`, `wake` for Look), the hurt hunter breaks
+  off once (below 35 % or lost 300 f), limps home by `underfall::WAY_HOME`
+  and rests at its den, leaving `World::trail` (32 marks, blood and drag
+  every 4 m, in `shift`); Snap startup 20 -> 32 f; the kick fires
+  (CornerPress 2.4 m). Full suite green.
+- World is 26,400 B of 26,624: 224 B left under the cap. The next thing
+  that needs snapshot state needs a decision first (told the owner).
+- Open: marks not cleared on a death or a place change; the fin draws pale
+  (Look); a bush on the lowest terrace stands between camera and fighter
+  (Underfall: growth off the way down's camera line — camcheck passed, so
+  check what camcheck asks of soft growth).
+- Seats (1): Look. Next when it offers: Underfall (camera-clear growth on
+  the route, the landing's top, the far meadow), then rig (walk 8).
+
+## 2026-12-09 10:50
+
+- Merged: Underfall 0bcac9d — growth serves the play. `the_lens_is_clear`
+  (978 camera positions, 88 sight lines to the herd; nothing over knee
+  height between camera and fighter), WAY_HOME and den protected, landing's
+  west lobe reshaped, growth table to 890 m (24k entries, 794 solids),
+  trodden paths wander. Full suite green.
+- Open: table build 412 -> 720 ms at load (Underfall wants to halve it;
+  not measured in the browser build); far meadow placed but not drawn
+  (Look's reach: trees 420 m, low growth 130 m); far ground white at
+  (60,800), (135,745); dark straight-edged patch on tan ground at the
+  lowest terrace, untraced; chimney wall and spill rib still Rock boxes;
+  SHOT_IDLE needs SHOT_IDLE_EXTRA=200 or gives a black frame (engine).
+- Seats (1): Look.
+
+## 2026-12-09 13:40
+
+- Merged: Look ef41e19a — growth's draw cost cut (far forms, per-plant
+  fade; 915k -> 358k vertices at the bank) and the first ground cover
+  (`look::cover`, `game::cover`, grass 0-32 m). Growth + cover against
+  bare: +5-6 % on lavapipe, spread ±8 %. Real GPU and browser unmeasured.
+- My read sent to the owner: grass is thin, bare green between tufts;
+  nothing past 32 m. Call: thicken near grass first (start dense), then
+  real tree/bush/boulder forms; grass past 32 m is a later slice, with
+  pictures to the owner before committing to a route.
+- Seats (2): Look, Underfall.
+
+## 2026-12-09 14:30
+
+- Merged: Underfall 7d0dde2 — growth table build 0.97 -> 0.40 s native,
+  1233 -> 426 ms wasm, same table (hash pinned); the terrace patch traced
+  to five rocks hung from a sliver slice and fixed with a test;
+  `underfall/crag.rs` gives the chimney and spill rib battered outlines
+  (chimney front left straight for the Champion's climb). Full suite green.
+- For Look: loft the crags between `crag::section` foot and crown; the
+  window paint's ghost footprint (Underfall status, Needs).
+- Seats (1): Look. Underfall parked.
+
+## 2026-12-09 17:40
+
+- Merged: creatures 43d3bab4 (trail cleared on death and on leaving;
+  `tests/world_bytes.rs` byte table; `creatures/after-the-hunt.md`) and
+  Look 69014d2e (dense near ground to 14 m, mottled ground colour;
+  +0-8 % over the thin grass on lavapipe).
+- World: no honest KiB found. effects is 11,264 B (128 slots); creature
+  lead is measuring the peak in use before a cap decision goes to the owner.
+- After the hunt: killing the Brackenmaw ends nothing. Creature lead is
+  building a line, a body that goes, and the herd's answer. Trophies,
+  credit and return wait on the owner.
+- Look faults to fix after the tree offer: dense band ends in a line at
+  14 m; cyan ground patches; no moss on terraces; SHOT_OPEN sometimes
+  unlit (shadow map not ready — engine's opening cover should hold for it).
+- Seats (2): Look, creatures.
+
+## 2026-12-12 — the owner has played it; the fleet is held
+
+- The weekly usage limit was hit 2026-12-09 19:27 UTC. It cut the Look
+  lead's tree/bush/boulder slice mid-worker: nothing was pushed past
+  69014d2e. All six leads idle. The owner: "Don't restart subagents yet."
+  **No lead is woken until the owner says so.**
+- The owner ran `--underfall` on their own machine: "a lot more interesting
+  right off the bat". Notes, each with where it goes when seats reopen:
+  1. Trees between camera and fighter do not go see-through the way the
+     great wood's do; walking through them is hard. -> Look (the wood's
+     camera fade applied to Underfall growth), with Underfall's lens rule.
+  2. Waders group in neat rows and columns. -> creatures (herd spacing).
+  3. The waterfall is a wall of huge facets flashing white tens of times a
+     second; no reward up close. -> Look, and Underfall for what is there
+     at its foot. The flashing is a defect first, the form second.
+  4. "I was hoping to get something from the fight with whatever that
+     first animal was." -> creatures: the reward (the line/body/herd answer
+     of d488abdc is the start; trophies and credit were waiting on the
+     owner and this is the owner asking).
+  5. Trees shrink then grow back as you walk into range: too much for the
+     first area; liked for a magical place later. -> Look: no visible
+     hand-over on the Underfall; keep the technique.
+  6. Direction: animals follow the classes' rules of magic (lead-brief,
+     standing direction 2026-12-12).
+- Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
+  gated by the coordinator, which wakes nobody.

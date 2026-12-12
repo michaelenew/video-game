@@ -35,7 +35,121 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
     - the rush has no wind-up;
     - the 14 m wake range means the stalk cannot be watched at fight range;
     - there is no public take phase.
-- **Offered (2026-12-08): the Brackenmaw readable at fight range, and the herd's defences.** Next: the take's signs.
+- **Accepted into the gate (4cf06351): the Brackenmaw's read and the herd's defences.**
+- **Done (merged, not yet offered): the health bar and the take's signs** (look/bar-and-signs, 5d694da7).
+  - **The health bar.** The creature's bar is not new and not the Underfall's own. QuarryRow is a root child of the HUD column with SpaceBetween, so it lands two thirds down the screen, across the fighter, in every creature fight since at least 413f68a7. The rival's bar was moved into `head` that day; the creature's was missed. Proposal: top right, opposite the fighter's bar (signs-reel/bar_mock_top_right_*.png). Not changed.
+  - **The signs** (`forms::trail`, one mesh built at load): a continuous worn band, clawed prints with heave, a drag furrow (drawn only), curled feathers; the old kill's boxes drawn as vertebrae and ribs (`bone_of`, every carcass box tested); the fresh kill drawn afloat (feet 0.1 m under the surface; the sim has it on the bed, and no aim, sight or hit reads a dead body). The Land is built once at load (OnceLock), so no frame of a take allocates. The colours are in look::Palette. Cost +0.9 ms, inside the spread.
+  - Left:
+    - nothing of the take reads from the true spawn (about 100 m, under the rim);
+    - the bank's shade greys every warm colour;
+    - the ink pass outlines the worn band's margin;
+    - the feathers close up are white shards;
+    - the fresh kill is a speck at 30 m;
+    - the dead pose pops in one frame.
+  - Sim notes:
+    - the signs table ends in water (TO and PATCH are 0.85 m under);
+    - there is no drag data;
+    - the kill lies on the bed;
+    - there is no death clip;
+    - there is no `Terrain::water_at`.
+- **Done (merged): the motion follow-ups** (b463323f, 6a735bfd).
+  - `Defence::weights()` (lead, wind, thrust, run) are pure functions of state, act, timer and speed.
+  - The charge's run-up eases in over 6 frames and out over 12.
+  - The closing stance eases with the body's speed and hands over to the wind-up from the closing line.
+  - The jab rears, with the head high and cocked sideways, so from the front it is no longer a drink.
+  - The test `stepped` drives real herds through `cue()`: worst step 0.124 against a cap of 0.15, and the wind-up is exactly the startup.
+  - Cost: parity.
+  - Left:
+    - a flinch or a fear abort mid-tell still cuts the pose in one frame (as before);
+    - the stance drops if the duty is lost or a wall stops the body;
+    - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
+    - the crown test allows 3.65 m against a 3.6 m box;
+    - the wings are still small from the front.
+- **In the gate (92411203): the take's signs, the way down's rock, the motion follow-ups.** "The rock is right."
+- **Queued after the ground cover (the coordinator, 2026-12-09; the line head 64119918 carries the creature lead's fin and trail):**
+  - the Brackenmaw's fin (`brackenmaw::fin`, `fin_tip`, `wake`): it draws pale and should read dark against the water, with a wake behind it (creatures/notes/take/thread-fin-f101.png);
+  - blood and drag marks from `underfall::trail::marks` (World::trail), drawn;
+  - the far shape of the hunter stalking low.
+- The Underfall lead's `trodden` fix is at 30fe0ca on claude/world-underfall, not yet on the line.
+  - Probed: the bank in front of the fight camera now grasses, except the herd's patrol path (`underfall::LOOP`, z about 89-90, x -30 to +30), which they are giving a noisy, wandering edge.
+  - A worn track the herd uses is kept, as in life.
+- Ground cover is back with the worker for review fixes:
+  - the far forms double-draw whole chunks at the band seam, to be fixed by a per-plant fade;
+  - logs and scree pop at 36 m;
+  - the stats only ever go up;
+  - the colours move to look.
+- For the coordinator: grass past 32 m. The strokes do not exist in the default look, and the painted looks wash the Underfall white. Accept near-only grass, or tune a painted look for the Underfall.
+- **Queued, after the ground cover offer (one worker at a time):**
+  - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
+  - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Merged on the line (e2a609eb): ground cover and the growth's far forms.**
+  - The coordinator's read: the far forms are good; the grass is thin tufts on flat green, not yet "intricate".
+  - Grass past 32 m: (a), near-only for now. Any (b) or (c) work needs a mock picture first.
+- **Offered (2026-12-09): dense near cover and the mottled ground** (look/ground-cover bb6ebcb3, merged).
+  - Within 14 m: grass mats of 8-14 blades on 0.3 m cells; clover, seed heads and flowers; leaf litter and moss under crowns; pebbles at the water; moss at stones' feet.
+  - Ground colour at every distance from damp, lee, rock, trodden and three noise scales.
+  - The take's feathers are toned down and shrunk (they were 78 cm and near white). Scree is darker.
+  - Cost: +0-8% over the line head, +7-15% over bare.
+  - Left: past 30 m the meadow is flat mint under the haze; no moss on the terraces.
+- **Now (one worker; two offers, after 1 and after 2):**
+  1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
+  2. Trees, bushes and boulders as real forms.
+- **Then the queue:**
+  - the bar top right;
+  - the Underfall's ambient on the fighter;
+  - the dark fin and wake;
+  - the trail marks;
+  - the stalking far shape;
+  - the far ground white at (60,800) and (135,745);
+  - the cost of a tree reach to 890 m with far forms.
+- **Offered (2026-12-09): ground cover and the growth's draw cost** (look/ground-cover 41033d19, merged).
+  - Growth plus cover costs +5-6% of bare ground at open, bank and terrace.
+  - The growth's far forms fade per plant (no doubles).
+  - Grass is near only, to 32 m. Past that is open, the coordinator's choice.
+- **Ground cover, second pass** (look/ground-cover 52ae0979, not merged).
+  - The growth's own cost: +24% at the first frame and +15% on the bank and at the terrace, from vertices (about 915k at the bank). Bands and culling didn't help.
+  - The cover on top of growth: unmeasurable. The mid band is dropped (inked cards read as pyramids), the far tint is calm, and nothing stands in the water.
+  - The growth swap is in at the marked place; their reeds and sedge are the only ones.
+  - The new flags `--no-growth` and `--no-cover`.
+  - Now:
+    - cheap far forms for growth (clumps as cards past 40 m, trees past 150 m), with the Underfall lead told;
+    - the meadow past 32 m as grass by brush strokes.
+  - Asked the Underfall lead whether `trodden` = 1000 over the whole dry bank is intended; it leaves the bank bare.
+- **The line merged (47957cb4), with the Underfall's growth** (be00bf4: 789 trees, 3260 bushes, 160 boulders, 76 logs, 5249 scree, reeds and sedge, drawn as merged chunks).
+  - The coordinator's order: first measure the growth's own draw cost, bare against growth (an off switch is to be added), and fix its drawing if it costs more than a few percent; then the ground cover, measured on top of it.
+  - After the owner sees the ground cover: the trees, bushes and boulders, which are faceted blobs on sticks and blue pillows.
+- **Now (one worker): ground cover, budget first** (look/ground-cover from 92411203).
+  - The budget is written down in the first commit (docs/world/ground/cover-budget.md).
+  - Grass on the dry bank and the meadow first, then reeds, moss and low plants.
+  - The field sits behind one function, so growth's table and its damp/lee/trodden/rock drop in at one place when they land.
+- **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
+  - After the rock worker, the order is:
+    1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
+    2. Forms for the Underfall lead's placements: trees at 5 m and at 300 m, water-worn boulders, logs, thickets.
+  - Budget before building: distance bands, culling, no per-frame allocation, measured against the bare ground.
+  - Pictures by SHOT_OPEN and SHOT_IDLE only.
+  - **Field agreed with the Underfall lead (2026-12-09).**
+    - Their table is `sim::underfall::growth`: kind, x, z, footprint radius, yaw, size and variant. Collision is built from the same entries: trunks, boulders and big logs collide; thickets, scree and reeds don't and are drawn from the table.
+    - Use their pure functions `growth::damp`, `lee`, `trodden` and `rock`, not a second derivation. The rest of the field is mine, in look/game.
+    - Bare or trodden on purpose (all covered by `trodden`):
+      - the way-down walking line (the spur at x about -28, down to (-28,84));
+      - the herd's shore round (0,125);
+      - the carcass ground (8,78) and the prints from (18,82).
+    - No tall sedge between the cover spots (19.5,94), (-17,95) and (-21,96) and the carcass and herd; low grass is fine there.
+    - The commit to build against is to follow.
+  - The health bar and the signs drop below this.
+- **Done (merged): the way down's rock, lit and painted** (6d35a67a, 5c9b649d, pictures 44c0a85e).
+  - The cause was light. The lid shades the whole way down, and the fill stands behind the cliff, so a white face drew as (22,39,60).
+  - Vertex colours are now true albedo, at or under 1. `Palette::bounce` returns a tint and a gain. The gain rides in the vertex alpha, and paint.wgsl multiplies only the ambient's diffuse part by it. The sun, the fill and the ambient's specular are never lifted, so a sun shaft shows its beds.
+  - Every other surface is bit-identical: 0 differing pixels on the Waterfall, and a test pins it.
+  - The faces have warped beds, laminae, curved joints, rim stains and a damp foot. The tops are cut every 1.5 m, with joints and a weathered rim. The Lip's bluff face uses the same lift, so it is one cliff.
+  - Cost is at parity.
+  - Pictures: lip/built/rock_{spawn,spawn_down,15m,15m_wide,40m,80m,below,landing}_{before,after}.png.
+  - For the Underfall lead:
+    - the landing, footing and pillars are 38 m plumb faces with 0.6 m of relief, so they read flat at 15 m;
+    - the corners show as vertical seams;
+    - the chimney wall (x 0..12) and the spill rib (x 44..50) still draw as plain black Rock boxes.
+  - For the coordinator: the fighter is a near-black silhouette in the lid's shade on the dry bank. A higher ambient for the Underfall (`arenas::dress`) is the likely fix.
 - Brackenmaw and young bodies in the coordinator's gate.
 - **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
   - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.

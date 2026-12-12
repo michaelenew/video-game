@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 340] = [
+pub const KNOBS: [i32; 352] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -124,6 +124,18 @@ pub const KNOBS: [i32; 340] = [
             5243, // brackenmaw_·_take....and_the_haunches_work_from_side_to_side_by_this_much = 0.08
               24, // brackenmaw_·_take....once_in_this_many_frames = 24
              120, // brackenmaw_·_take.gathered,_it_rushes_this_much_later,_head_down_or_not = 120
+           65536, // brackenmaw_·_fin.creeping,_the_fan_stands_this_much_of_the_way_up_out_of_the_water,_a_fin_(1:_upright) = 1
+           65536, // brackenmaw_·_fin....fully_up_at_this_speed_(m/s):_a_pulse_with_every_creep,_slow_or_not = 1
+            2621, // brackenmaw_·_fin.gathering,_the_fan_shivers_by_this_many_turns = 0.04
+               4, // brackenmaw_·_fin....once_in_this_many_frames = 4
+           16384, // brackenmaw_·_fin.slower_than_this_(m/s)_it_stirs_no_wake = 0.25
+              35, // brackenmaw_·_thread.hurt_to_this_much_of_its_health_(%),_it_breaks_off_and_goes_home_to_its_den = 35
+             300, // brackenmaw_·_thread.hurt,_and_no_fighter_near_for_this_long,_it_goes_home = 300
+         2621440, // brackenmaw_·_thread....near_being_within = 40
+           39322, // brackenmaw_·_thread.going_home_hurt,_its_pace_(x_gallop) = 0.6
+          786432, // brackenmaw_·_thread.resting_at_its_den,_a_fighter_this_near_wakes_it_to_fight = 12
+          262144, // brackenmaw_·_thread.going_home_it_leaves_a_mark_every = 4
+           39322, // brackenmaw_·_thread....a_blood_mark_this_wide_(a_drag_mark_twice) = 0.6
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12
@@ -199,7 +211,7 @@ pub const KNOBS: [i32; 340] = [
              130, // brackenmaw.shoulder_check.lockout_after_use = 130
                0, // brackenmaw.shoulder_check.hit_travels_at = 0
                0, // brackenmaw.shoulder_check.roots_for = 0
-              20, // brackenmaw.snap.startup = 20
+              32, // brackenmaw.snap.startup = 32
                4, // brackenmaw.snap.active = 4
               40, // brackenmaw.snap.recovery = 40
              130, // brackenmaw.snap.damage = 130

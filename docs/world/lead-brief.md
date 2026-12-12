@@ -64,3 +64,66 @@ first; distance is added only where a tester says two things crowd each
 other. Working targets (the coordinator's, to be adjusted with evidence):
 something to notice or do about every ten seconds of travel; the first
 animals watchable within twenty to thirty seconds of the start.
+
+## Standing rule, 2026-12-09: the ground is intricate
+
+The owner, on the Underfall's pictures: "Visually there needs to be more
+intrigue. The shape of the terrain is good, but it needs grass and bushes
+and trees and boulders. Real life is intricate."
+
+A place is not offered as looking done while its ground is bare colour.
+Every natural surface carries what grows and lies on it: grass and low
+plants, bushes, reeds at the water, trees, boulders and scree, fallen wood
+-- clustered and varied the way they are in life (thick in the damp and
+the lee, thin on rock and trodden ground, nothing in rows, no two
+neighbours alike). What a body can hide behind or stand on is placed for
+play and collides; the rest is drawing and costs no simulation. It is held
+to "performant before complete" like everything else: instanced, culled by
+distance, measured against the bare ground by alternating runs.
+
+## Standing direction, 2026-12-12: animals follow the classes' rules
+
+The owner, after first playing the Underfall: "to make the world more
+cohesive the animals need to follow the same rules as the players. So it's
+not 'plausible nature but weirder', it's 'nature, but the animals
+participate in the same rules all the classes do'." Creatures should be able
+to perform elemental magic, blood magic, shadow magic, transformations, dark
+and light magic. "Doesn't have to be the case right away, and it should
+manifest differently in animals vs people, but making the world more
+cohesive and having a through-line is important."
+
+For every lead: a new creature's abilities are tied to one of the classes'
+kinds of magic, shown an animal's way rather than a person's. Nothing
+existing is retrofitted until a slice asks for it.
+
+Also the owner's, same day: plants that visibly shrink and regrow as you
+walk into range are wrong for the first area, and wanted later for a more
+magic-infused place. Keep the technique; the Underfall must not show it.
+
+## Standing method, 2026-12-12: rounds of throwaway lures
+
+The owner: "Rather than try to craft just the right opening, plan to have
+some throwaway ideas on how to draw people in. Throw a bunch of things at
+the wall, spawn agents to see what was interesting and drew them in more,
+cut all the stuff that didn't work, rinse and repeat."
+
+- **The hook is "what's up there" and "what's out there".** The owner's
+  first want was the enormous columns, then the waterfall, then the far
+  ground, and each disappointed: no way, no promise of one, nothing there.
+  Every tall or far thing a player can see has a way to it or a visible
+  promise of one.
+- **The world resists, and pays at once.** A lure is three things: a pull
+  seen from a distance, a challenge between you and it, and something you
+  get the moment you overcome it (and, plan Q2, a sight of the next pull).
+- **A round** is many cheap lures (stand-in art is fine, a day each at
+  most, tests only for what can trap or break), then blind walks on the
+  round, then a cut: what no walker went to, or went to and shrugged at,
+  is deleted, not polished. Lures are written in a table
+  (`docs/world/lures.md`: id, pull, challenge, reward, where, verdict) so
+  the cut is a row.
+- **Nothing traps.** Anywhere a walk gets a mover into, a walk and a jump
+  get every mover out of (the owner was stuck in the treed basin by the
+  falls until switching to the Reaver).
+- **Going up must feel right.** A slope that stops you part-way with the
+  camera jammed against the fighter breaks the exploring mood; that is an
+  engine fault, not a level's.

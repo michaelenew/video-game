@@ -141,15 +141,22 @@ const FOOTING_EAST: &[(i32, i32)] = &[
 
 /// **The landing**: sixteen metres deep at its deepest, bays taken out of
 /// its front, lobes between them, the chimney's slot (`x` 0 to 12) along its
-/// back.
+/// back. **The west lobe's front is broken** (2026-12-09: it was a flat grey
+/// top with a straight front in the first frame): headlands two metres across
+/// and notches a metre or two deep, nowhere further out than it was, so every
+/// walk off it still lands on the terrace.
 const LANDING: &[(i32, i32)] = &[
     (-50, 25),
     (-50, 31),
-    (-48, 35),
-    (-45, 38),
+    (-49, 34),
+    (-47, 36),
+    (-45, 39),
+    (-43, 38),
     (-41, 40),
+    (-39, 38),
     (-37, 41),
-    (-33, 41),
+    (-35, 39),
+    (-33, 40),
     (-31, 38),
     (-28, 36),
     (-24, 37),
@@ -657,15 +664,33 @@ pub fn core(r: &Rock, x0: i32, x1: i32) -> Option<Solid> {
     })
 }
 
-/// **The way down, as solids**: the carrier of each rock (the last of its
-/// slices, which the renderer draws the rock's whole mesh from) in the order
-/// of [`ROCKS`], and every other slice (which it does not draw).
+/// **The way down, as solids**: the carrier of each rock in the order of
+/// [`ROCKS`] (the slice the renderer draws the rock's whole mesh from), and
+/// every other slice (which it does not draw).
+///
+/// **The carrier is the broadest slice that holds the camera off**
+/// (`Solid::holds_the_camera`), not the last. A box the camera may pass
+/// through is drawn in a paint with a window cut along the line from the eye
+/// to the fighter (`game::window`), and the whole rock's mesh hangs from its
+/// carrier: a rock whose last slice was a sliver of its rounded end (a
+/// metre or less across) was drawn with that window, and a low camera cut a
+/// hole in the third terrace's top six metres across (the straight-edged
+/// green patch of `docs/world/lip/built/serves_lowest_terrace.png`: the land
+/// eight metres under it, through the window, and its ghost on the far end
+/// of the rock, where nothing was near the line). Every slice is a box of
+/// the collision either way; only which of them the mesh is hung from moves.
 pub fn pieces() -> (Vec<Solid>, Vec<Solid>) {
     let mut carriers = Vec::new();
     let mut rest = Vec::new();
     for r in ROCKS.iter() {
         let mut s = slices(r);
-        carriers.extend(s.pop());
+        let best = (0..s.len()).max_by_key(|&i| {
+            let b = &s[i];
+            (b.holds_the_camera(), b.max.x.raw() - b.min.x.raw(), i)
+        });
+        if let Some(i) = best {
+            carriers.push(s.remove(i));
+        }
         rest.extend(s);
     }
     (carriers, rest)

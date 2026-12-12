@@ -868,6 +868,24 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **The old kill on the Underfall's plain** (`sim::underfall::layout::
+    // carcass`): a spine six metres long and six ribs standing off it, all
+    // Sand boxes, drawn as bleached bone built inside the boxes.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Sand
+        && matches!(solid.shape, sim::arena::Shape::Box)
+    {
+        let seed = crate::forms::seed_of(at, size);
+        match crate::forms::trail::bone_of(size) {
+            Some(crate::forms::trail::Bone::Rib) => {
+                return Some((crate::forms::trail::rib(size, seed, palette), None, at));
+            }
+            Some(crate::forms::trail::Bone::Spine) => {
+                return Some((crate::forms::trail::spine(size, seed, palette), None, at));
+            }
+            None => {}
+        }
+    }
     // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
     // pillar, a shelf or an apron is drawn whole from its outline, hung from
     // the last slice of its collision, which is the one box of it in view.
@@ -904,6 +922,11 @@ pub fn solid_mesh(
         } => {
             // **A stem of the Underfall's lid** is a pillar that runs up
             // into it (`forms::stem`), not a cone on a flat top.
+            // **A trunk of the Underfall's growth** is drawn with its tree
+            // (`crate::growth`), crown and all, from the same table.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                return None;
+            }
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
                 // **A layer of a shore boulder** (`sim::underfall::cover`),
                 // not a stem: lumpy, worn, its lumps those of its height.
@@ -951,6 +974,18 @@ pub fn solid_mesh(
                 material: solid.material,
                 ..local
             };
+            // **A fallen trunk of the Underfall** (`sim::underfall::growth`,
+            // `cover`'s driftwood): a log, grey and barkless, with stubs where
+            // limbs were.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                let mut mesh = crate::forms::growth::log(
+                    Vec3::new(own.x, size.y, own.z),
+                    crate::forms::seed_of(at, own),
+                    palette,
+                );
+                crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                return Some((mesh, None, at));
+            }
             // A giant's branch is a board of its bark, not a fallen log.
             let form = if solid.material == Material::Wood {
                 crate::forms::Form::Plain

@@ -177,9 +177,15 @@ pub struct Defence {
     pub stage: Stage,
     /// How far through the stage: nought at its first frame, one at its end.
     pub t: f32,
-    /// On a job and closing on a fighter, not yet throwing: the mob and the
-    /// sentinel, running at somebody.
-    pub closing: bool,
+    /// Frames into the stage, with the picture's share of a frame: what the
+    /// charge's run-up is eased over.
+    pub done: f32,
+    /// **How much of the closing stance shows**, nought to one: a mob or the
+    /// sentinel on a job and running at a fighter, until it throws. Read off
+    /// how fast the body is going (a rise from rest, so it eases in with the
+    /// body's own acceleration and out with its braking), and kept through
+    /// the wind-up's first frames, which hand over from it.
+    pub lead: f32,
 }
 
 impl Defence {
@@ -188,7 +194,8 @@ impl Defence {
         answer: Answer::None,
         stage: Stage::Wind,
         t: 0.0,
-        closing: false,
+        done: 0.0,
+        lead: 0.0,
     };
 }
 
@@ -202,19 +209,59 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Speed, in metres a second, at which the closing stance is all there.
+const CLOSE_FULL: f32 = 2.5;
+/// Frames the charge's neck takes to go from the lowered horns to the run, and
+/// back out of it.
+const RUN_IN: f32 = 6.0;
+const RUN_OUT: f32 = 12.0;
+
+/// What a [`Defence`] asks of the pose: every one is nought to one, and a pure
+/// function of the move clock, so none of them can pop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Weights {
+    /// The closing stance.
+    pub lead: f32,
+    /// The wind-up.
+    pub wind: f32,
+    /// The blow thrown.
+    pub thrust: f32,
+    /// The charge's neck, out of its lowered horns and into the run.
+    pub run: f32,
+}
+
 impl Defence {
-    /// **How much of the wind-up shows, and how far the blow is thrown**:
-    /// the wind-up comes in over the first [`WIND_IN`] of the startup and
-    /// stays to its last frame, the blow goes out through the active frames,
-    /// and both come back through the recovery (the blow first).
-    pub fn weights(&self) -> (f32, f32) {
+    /// **How much of each part shows**: the wind-up comes in over the first
+    /// [`WIND_IN`] of the startup and stays to its last frame, the blow goes
+    /// out through the active frames, and both come back through the recovery
+    /// (the blow first). The closing stance is handed over from, not cut.
+    pub fn weights(&self) -> Weights {
+        let none = Weights {
+            lead: self.lead,
+            wind: 0.0,
+            thrust: 0.0,
+            run: 0.0,
+        };
         if self.answer == Answer::None {
-            return (0.0, 0.0);
+            return none;
         }
         match self.stage {
-            Stage::Wind => (smooth(self.t / WIND_IN), 0.0),
-            Stage::Strike => (1.0, smooth(self.t * 2.0)),
-            Stage::Recover => (1.0 - smooth(self.t), 1.0 - smooth(self.t * 3.0)),
+            Stage::Wind => Weights {
+                wind: smooth(self.t / WIND_IN),
+                ..none
+            },
+            Stage::Strike => Weights {
+                lead: 0.0,
+                wind: 1.0,
+                thrust: smooth(self.t * 2.0),
+                run: smooth(self.done / RUN_IN),
+            },
+            Stage::Recover => Weights {
+                lead: 0.0,
+                wind: 1.0 - smooth(self.t),
+                thrust: 1.0 - smooth(self.t * 3.0),
+                run: 1.0 - smooth(self.done / RUN_OUT),
+            },
         }
     }
 }
@@ -288,7 +335,18 @@ pub fn cue(c: &Critter, sp: &Species, mood: Mood, alpha: f32, slot: usize) -> Cu
 /// drawn at. A stage's timer counts down to its end (`pack::tick`), so the
 /// share done is what has gone of its span.
 fn defence(c: &Critter, sp: &Species, alpha: f32) -> Defence {
-    let closing = c.state == is::PROWL && matches!(lakestilts::duty(c), Duty::Mob | Duty::Charge);
+    // Closing: on a job and not yet thrown (`act` is still the bolt), or in
+    // the wind-up of the job's own answer, which hands over from it.
+    let job = matches!(lakestilts::duty(c), Duty::Mob | Duty::Charge);
+    let going = Vec2(c.vel.x.to_f32_for_render(), c.vel.z.to_f32_for_render()).len();
+    let closing = job
+        && (c.state == is::PROWL && c.act == lakestilts::BOLT
+            || c.state == is::STARTUP && matches!(c.act, lakestilts::JAB | lakestilts::CHARGE));
+    let lead = if closing {
+        smooth(going / CLOSE_FULL)
+    } else {
+        0.0
+    };
     let answer = match c.act {
         lakestilts::KICK => Answer::Kick,
         lakestilts::JAB => Answer::Jab,
@@ -302,14 +360,14 @@ fn defence(c: &Critter, sp: &Species, alpha: f32) -> Defence {
         is::RECOVERY => (Stage::Recover, row.recovery),
         _ => {
             return Defence {
-                closing,
+                lead,
                 ..Defence::NONE
             };
         }
     };
     if answer == Answer::None || span == 0 {
         return Defence {
-            closing,
+            lead,
             ..Defence::NONE
         };
     }
@@ -318,7 +376,8 @@ fn defence(c: &Critter, sp: &Species, alpha: f32) -> Defence {
         answer,
         stage,
         t: (done / span as f32).clamp(0.0, 1.0),
-        closing,
+        done,
+        lead,
     }
 }
 
@@ -357,10 +416,13 @@ const DRINK: Line = [0.02, -0.08, -0.17, -0.17, -0.14];
 /// is not looking, but going. (The first line rose off the shoulders and bent
 /// back down: a hump, and a crouching monkey.)
 const FLEE: Line = [0.03, 0.0, -0.01, -0.03, -0.05];
-/// **The jab's wind-up**: the neck folded into a coil, drawn back over the
-/// shoulders and the head brought down and round to the front of it, the bill
-/// level at the fighter and held low -- a heron's stab before it is thrown.
-const JAB_WIND: Line = [0.31, 0.08, 0.20, -0.10, -0.06];
+/// **The jab's wind-up**: the neck reared into an S, the lower neck up and the
+/// rest leaned back over the shoulders, the head held *high* and cocked
+/// forward on its last hinge, the bill levelled at the fighter -- a heron or
+/// a goose rearing to strike. (The first line brought the head down and round
+/// at the height of the shoulders, and from the front that was a bird
+/// drinking.)
+const JAB_WIND: Line = [0.235, 0.36, 0.33, -0.05, -0.05];
 /// **The jab, thrown**: the coil let go in one line, the neck straight out
 /// level and the bill reaching.
 const JAB_STRIKE: Line = [0.10, 0.07, 0.04, 0.0, -0.02];
@@ -511,29 +573,39 @@ pub fn pose(cue: &Cue) -> Pose {
     // warning, so it is the loudest thing on the body: a different line of
     // neck, a different height, the wings out, one leg doing something.
     let d = cue.defence;
-    let (w, thrust) = d.weights();
+    let Weights {
+        lead,
+        wind: w,
+        thrust,
+        run: run_up,
+    } = d.weights();
     let mut leg: Option<[(f32, f32); 2]> = None;
     let side = if cue.slot % 2 == 0 { 0 } else { 1 };
-    if d.closing && w == 0.0 {
-        s.neck = blend(s.neck, CLOSING, 0.85);
-        s.wings = s.wings.max(0.07);
-        s.pitch = lerp(s.pitch, -0.02, 0.85);
+    // The jab's head is cocked over to one side as well, so that from the
+    // front the bill is a line across the picture and not a point at it.
+    let mut cock = 0.0;
+    if lead > 0.0 {
+        s.neck = blend(s.neck, CLOSING, 0.85 * lead);
+        s.wings = s.wings.max(0.07 * lead);
+        s.pitch = lerp(s.pitch, -0.02, 0.85 * lead);
     }
     match d.answer {
         Answer::None => {}
         Answer::Jab => {
             s.neck = blend(s.neck, blend(JAB_WIND, JAB_STRIKE, thrust), w);
-            s.stand = lerp(s.stand as f32, 90.0, w) as i32;
-            s.pitch = lerp(s.pitch, -0.03 + 0.06 * thrust, w);
-            s.wings = s.wings.max(0.16 * w);
-            s.tail = lerp(s.tail, 0.05, w);
+            // Reared up on straight legs, the body back, the wings thrown
+            // right out so they show from the front; and the lunge forward.
+            s.stand = lerp(s.stand as f32, 100.0, w) as i32;
+            s.pitch = lerp(s.pitch, 0.05 - 0.08 * thrust, w);
+            s.wings = s.wings.max(0.25 * w);
+            s.tail = lerp(s.tail, -0.03, w);
+            cock = (if side == 0 { 0.13 } else { -0.13 }) * w * (1.0 - thrust);
         }
         Answer::Charge => {
-            let run_up = if d.stage == Stage::Strike { 1.0 } else { 0.0 };
             s.neck = blend(s.neck, blend(CHARGE_WIND, FLEE, run_up), w);
             s.stand = lerp(s.stand as f32, 88.0, w) as i32;
             s.pitch = lerp(s.pitch, -0.05, w);
-            s.wings = s.wings.max(0.12 * w);
+            s.wings = s.wings.max(0.18 * w);
             // The paw: a foot raised and dragged back, again and again, a
             // sixteen-frame beat (a power of two, so the clock's wrap is a
             // whole number of them).
@@ -640,7 +712,8 @@ pub fn pose(cue: &Cue) -> Pose {
         0.13 * (wave(tick, 1024.0, 0.0) + 0.5 * wave(tick, 256.0, 0.2))
     } else {
         0.05 * (wave(tick, 2048.0, slot * 0.37) + 0.4 * wave(tick, 256.0, slot * 0.11))
-    } + 0.07 * jerk;
+    } + 0.07 * jerk
+        + cock;
     for bone in [b::NECK2, b::NECK3, b::HEAD] {
         p.bone[bone] = V3::new(p.bone[bone].x, fx(look / 3.0), Fx::ZERO);
     }

@@ -216,7 +216,7 @@ fn winding(answer: Answer, t: f32) -> Cue {
             answer,
             stage: Stage::Wind,
             t,
-            closing: false,
+            ..Defence::NONE
         },
         ..base(false)
     }
@@ -239,21 +239,23 @@ fn each_answers_wind_up_is_on_the_body_for_its_whole_startup() {
             early, last,
             "{answer:?}: the pose is held to the last frame"
         );
-        let (w, thrust) = Defence {
+        let w = Defence {
             answer,
             stage: Stage::Wind,
             t: 1.0,
-            closing: false,
+            ..Defence::NONE
         }
         .weights();
-        assert!((w - 1.0).abs() < 1e-6 && thrust == 0.0);
-        let (w_after, _) = Defence {
+        assert!((w.wind - 1.0).abs() < 1e-6 && w.thrust == 0.0);
+        let w_after = Defence {
             answer,
             stage: Stage::Recover,
             t: 1.0,
-            closing: false,
+            done: 70.0,
+            ..Defence::NONE
         }
-        .weights();
+        .weights()
+        .wind;
         assert!(
             w_after < 1e-6,
             "{answer:?}: the recovery ends in the calm pose"
@@ -269,6 +271,223 @@ fn no_wind_up_lifts_the_head_past_the_box() {
         assert!(
             up <= 3.65,
             "{answer:?}: head at {up:.2} m, the box is 3.6 m"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The real herd, stepped through `cue`
+// ---------------------------------------------------------------------------
+
+mod stepped {
+    use super::*;
+    use sim::arena::ArenaId;
+    use sim::critter::{MAX_CRITTERS, flag, is};
+    use sim::fixed::Fx;
+    use sim::species::SpeciesId;
+    use sim::species::lakestilts as l;
+    use sim::{Class, Input, World};
+    use view::waders::Weights;
+
+    /// The most a wind-up, a closing stance or a run-up may change in one
+    /// frame (the blow itself is allowed [`MOST_BLOW`]). Sampled twice a frame:
+    /// the steepest is the run-up's smoothstep over six frames, 0.125 a half
+    /// frame; the wind-up's over 30% of the shortest startup is 0.07.
+    const MOST_STEP: f32 = 0.15;
+    /// The blow goes out in the first half of its active frames, and the
+    /// shortest is eight: 1.5 / 4 = 0.375 a frame, which is the point of a
+    /// blow.
+    const MOST_BLOW: f32 = 0.20;
+
+    fn herd() -> World {
+        let mut w = World::hunt_in(
+            [Class::Champion; 2],
+            [Some(SpeciesId::LAKESTILTS), None],
+            ArenaId::HORNBACK,
+        );
+        w.players[1].health = 0;
+        for _ in 0..60 {
+            w.advance([Input::default(); 2]);
+        }
+        w
+    }
+
+    fn stand_at(w: &mut World, at: sim::V3) {
+        w.players[0].pos = sim::V3::new(at.x, Fx::ZERO, at.z);
+        w.players[0].vel = sim::V3::ZERO;
+        w.players[0].health = w.players[0].full_health();
+    }
+
+    /// One body's frames: the sim's own state, and what `cue` makes of it at
+    /// the start of the frame and half way to the next.
+    struct Frame {
+        state: u8,
+        act: u8,
+        at: [Weights; 2],
+    }
+
+    fn nearest_young_edge(w: &World) -> sim::V3 {
+        let young = (0..MAX_CRITTERS)
+            .find(|i| w.critters[*i].alive() && w.critters[*i].kind == l::YOUNG)
+            .unwrap();
+        let mid = (0..MAX_CRITTERS)
+            .filter(|i| w.critters[*i].alive())
+            .fold(sim::V3::ZERO, |a, i| a.add(w.critters[i].pos))
+            .scale(Fx::ratio(1, 10));
+        let off = w.critters[young].pos.sub(mid);
+        let dir = sim::V3::new(off.x, Fx::ZERO, off.z).normalized();
+        w.critters[young].pos.add(dir.scale(Fx::from_int(5)))
+    }
+
+    /// Every frame-to-frame step of every weight, over the whole trace
+    /// (including the half-frame between), against `MOST_STEP`.
+    fn check(name: &str, trace: &[Frame], act: u8, startup: u32) {
+        let mut winding = 0;
+        let mut began = None;
+        let mut over = false;
+        let mut prev: Option<Weights> = None;
+        let mut worst = [0.0f32; 4];
+        for (f, fr) in trace.iter().enumerate() {
+            for w in fr.at {
+                if let Some(p) = prev {
+                    for (k, (what, a, b, most)) in [
+                        ("closing", p.lead, w.lead, MOST_STEP),
+                        ("wind-up", p.wind, w.wind, MOST_STEP),
+                        ("run-up", p.run, w.run, MOST_STEP),
+                        ("blow", p.thrust, w.thrust, MOST_BLOW),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        worst[k] = worst[k].max((a - b).abs());
+                        assert!(
+                            (a - b).abs() <= most,
+                            "{name}: {what} jumps {a} -> {b} at frame {f} (state {}, act {})",
+                            fr.state,
+                            fr.act
+                        );
+                    }
+                }
+                prev = Some(w);
+            }
+            // The first wind-up only: a body that throws again is another's.
+            if fr.state == is::STARTUP && fr.act == act && !over {
+                winding += 1;
+                began.get_or_insert(f);
+            } else if began.is_some() {
+                over = true;
+            }
+        }
+        let closed = trace
+            .iter()
+            .flat_map(|f| f.at)
+            .map(|w| w.lead)
+            .fold(0.0, f32::max);
+        if act != l::KICK {
+            assert!(
+                closed > 0.9,
+                "{name}: it closed in earnest first ({closed})"
+            );
+        }
+        eprintln!(
+            "{name}: widest step per frame (half frames too): closing {:.3}, wind-up {:.3}, run-up {:.3}, blow {:.3}",
+            worst[0], worst[1], worst[2], worst[3]
+        );
+        let first = began.unwrap_or_else(|| panic!("{name}: never wound up"));
+        assert_eq!(
+            winding, startup,
+            "{name}: the wind-up is on the body for the startup's frames"
+        );
+        // It is on the body from the startup's first frame to its last, and
+        // gone from the frame the blow begins: the weight is nought on the
+        // frame before, the stage is Wind through, and it has risen by then.
+        let at = |f: usize| trace[f].at[0];
+        if first > 0 {
+            assert!(at(first - 1).wind < 1e-6, "{name}: nothing before the tell");
+        }
+        assert!(at(first + 1).wind > 0.0, "{name}: the tell begins at once");
+        let last = first + startup as usize - 1;
+        assert!(
+            (at(last).wind - 1.0).abs() < 1e-6,
+            "{name}: the full wind-up is held to the last frame ({})",
+            at(last).wind
+        );
+        assert_eq!(trace[last + 1].state, is::ACTIVE, "{name}: then the blow");
+    }
+
+    /// Follow every adult for `frames`, with the fighter put where `place`
+    /// says each frame.
+    fn follow(w: &mut World, frames: u32, place: impl Fn(&mut World)) -> Vec<Vec<Frame>> {
+        let mut all: Vec<Vec<Frame>> = (0..MAX_CRITTERS).map(|_| Vec::new()).collect();
+        for _ in 0..frames {
+            place(w);
+            w.advance([Input::default(); 2]);
+            let sp = w.critters.sp();
+            let mood = l::mood(&w.pack.expect("a herd"));
+            for (i, one) in all.iter_mut().enumerate() {
+                let c = &w.critters[i];
+                if !c.alive() || c.kind != l::ADULT {
+                    continue;
+                }
+                one.push(Frame {
+                    state: c.state,
+                    act: c.act,
+                    at: [0.0, 0.5].map(|a| waders::cue(c, sp, mood, a, i).defence.weights()),
+                });
+            }
+        }
+        all
+    }
+
+    /// The trace of whichever adult was seen to begin `act`.
+    fn who_threw(all: &[Vec<Frame>], act: u8) -> &[Frame] {
+        all.iter()
+            .find(|t| t.iter().any(|f| f.state == is::STARTUP && f.act == act))
+            .unwrap_or_else(|| panic!("nobody wound up act {act}"))
+    }
+
+    #[test]
+    fn the_jab_the_charge_and_the_kick_come_in_without_a_pop_and_last_the_whole_startup() {
+        let startup = |w: &World, act| w.critters.sp().attack(act).startup as u32;
+
+        // The jab: a fighter who stays by a young.
+        let mut w = herd();
+        let at = nearest_young_edge(&w);
+        let all = follow(&mut w, 500, |w| stand_at(w, at));
+        check("jab", who_threw(&all, l::JAB), l::JAB, startup(&w, l::JAB));
+
+        // The charge: the sentinel, at a fighter who stays near the young.
+        let mut w = herd();
+        let at = nearest_young_edge(&w);
+        let all = follow(&mut w, 600, |w| stand_at(w, at));
+        check(
+            "charge",
+            who_threw(&all, l::CHARGE),
+            l::CHARGE,
+            startup(&w, l::CHARGE),
+        );
+
+        // The kick: an adult against the east wall, a fighter two metres in.
+        let mut w = herd();
+        let b = w.arena.get().bounds;
+        let a = (0..MAX_CRITTERS)
+            .find(|i| {
+                w.critters[*i].alive()
+                    && w.critters[*i].kind == l::ADULT
+                    && !w.critters[*i].has(flag::LEADER)
+            })
+            .unwrap();
+        let z = b.hi_z.sub(Fx::from_int(8));
+        let corner = sim::V3::new(b.hi_x.sub(Fx::ONE), Fx::ZERO, z);
+        w.critters[a].pos = corner;
+        w.critters[a].vel = sim::V3::ZERO;
+        let me = sim::V3::new(corner.x.sub(Fx::from_int(2)), Fx::ZERO, z);
+        let all = follow(&mut w, 240, |w| stand_at(w, me));
+        check(
+            "kick",
+            who_threw(&all, l::KICK),
+            l::KICK,
+            startup(&w, l::KICK),
         );
     }
 }

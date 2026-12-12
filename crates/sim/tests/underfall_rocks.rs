@@ -356,6 +356,25 @@ fn step_cost() {
             .iter()
             .map(|&(name, x, z)| (name, Some((x / 100, z / 100)))),
     );
+    // And the thickest of the growth's trunks and boulders: the point with the
+    // most of them within fifteen metres.
+    let hard: Vec<(i32, i32)> = sim::underfall::growth::table()
+        .iter()
+        .filter(|p| p.hard)
+        .map(|p| (p.x / 100, p.z / 100))
+        .collect();
+    let thick = hard
+        .iter()
+        .max_by_key(|&&(x, z)| {
+            hard.iter()
+                .filter(|&&(a, b)| (a - x) * (a - x) + (b - z) * (b - z) < 225)
+                .count()
+        })
+        .copied();
+    if let Some(at) = thick {
+        eprintln!("the thickest growth is at {at:?}");
+        places.push(("in the thick of it", Some(at)));
+    }
     // The first pass warms the machine (the first row of a cold run reads
     // half as slow again); the second is the one reported.
     for (pass, (name, at)) in places
@@ -390,7 +409,7 @@ fn step_cost() {
                 }
                 best = best.min(t.elapsed().as_nanos() / 2000);
             }
-            if pass < SPOTS.len() + 1 {
+            if pass < places.len() {
                 continue;
             }
             eprintln!(
@@ -399,5 +418,28 @@ fn step_cost() {
                 best as f64 / 1000.0
             );
         }
+    }
+}
+
+/// **A rock's mesh hangs from a box that holds the camera off**: a box the
+/// camera may pass through is drawn with a window cut along the line to the
+/// fighter, and a rock hung from a sliver of its end was drawn with one --
+/// a hole in the third terrace's top, with the land eight metres under it
+/// showing through, whenever the camera was low
+/// (`docs/world/lip/built/serves_lowest_terrace.png`).
+#[test]
+fn every_rock_is_drawn_from_a_box_that_holds_the_camera() {
+    let (carriers, _) = ledge::pieces();
+    assert_eq!(carriers.len(), ROCKS.len());
+    for (k, c) in carriers.iter().enumerate() {
+        assert!(
+            c.holds_the_camera(),
+            "{}'s carrier is a sliver: {:?}..{:?}",
+            ROCKS[k].name,
+            c.min,
+            c.max
+        );
+        // And it is one of the rock's own slices.
+        assert!(ledge::slices(&ROCKS[k]).contains(c), "{}", ROCKS[k].name);
     }
 }

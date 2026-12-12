@@ -466,6 +466,12 @@ impl World {
     fn rebase(&mut self, atlas: &Atlas, from: &Placed, to: &Placed) {
         let d = from.at.sub(to.at);
         self.shift(d);
+        // **The thread is the Underfall's**: marks laid on its shore are not
+        // carried into another place when the world leaves it. (A change of
+        // frame between two other places is `shift`, which moves them.)
+        if crate::underfall::is(self.arena) && !crate::underfall::is(to.arena) {
+            self.trail.clear();
+        }
         self.arena = to.arena;
         // The seam you came in by: the one of this place that leads back to
         // the last, if there is one -- what a death with no cairn, and a lost
@@ -531,6 +537,7 @@ impl World {
                 s.pos = s.pos.add(d);
             }
         }
+        self.trail.shift(d);
         crate::hazard::shift(&mut self.lore, d);
         crate::noise::shift(&mut self.lore, d);
         // And what only the species knows is a point.
@@ -730,5 +737,54 @@ fn shift_player(p: &mut Player, d: V3) {
             *strike_at = strike_at.add(d);
         }
         Mechanic::Forms { .. } => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::ArenaId;
+    use crate::class::Class;
+    use crate::fixed::Fx;
+    use crate::math::V3;
+    use crate::state::World;
+    use crate::underfall::trail::Kind as Mark;
+
+    /// **The thread is left behind**: a world that changes place out of the
+    /// Underfall comes away with no marks, and a change of frame within a
+    /// place keeps them.
+    #[test]
+    fn leaving_the_underfall_clears_the_thread_and_a_change_of_frame_keeps_it() {
+        let atlas = atlas::valley();
+        let mut w = World::arrive(
+            [Class::Champion; 2],
+            super::super::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let at = V3::ZERO;
+        w.trail.lay(Mark::Blood, at, Fx::ZERO, Fx::ONE);
+        w.trail.lay(Mark::Drag, at, Fx::ZERO, Fx::ONE);
+        // The Underfall is on no map, so it stands where the first place does.
+        let first = atlas.places[0];
+        let home = Placed {
+            arena: ArenaId::UNDERFALL,
+            ..first
+        };
+        // Into its own frame: nothing leaves, nothing is lost.
+        let mut same = w.clone();
+        same.rebase(atlas, &home, &home);
+        assert_eq!(same.trail.count(), 2);
+        // Into another place's: the thread stays behind.
+        let other = atlas
+            .places
+            .iter()
+            .find(|p| p.arena != first.arena && !crate::underfall::is(p.arena))
+            .copied()
+            .unwrap();
+        w.rebase(atlas, &home, &other);
+        assert!(w.trail.is_blank(), "the thread went with the world");
+        assert_eq!(w.arena, other.arena);
     }
 }

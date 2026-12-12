@@ -178,15 +178,10 @@ pub const CHIMNEY_GAP: i32 = 4;
 /// over the next, so by design none climbs the way, or the chimney --
 /// unverified until the ledge hunter exists.
 fn walls() -> Vec<Solid> {
-    vec![
-        // The chimney: this wall and the face are 4 m apart, 12 m broad, and
-        // it stands 3 m over the Lip, so a wall-jump up it ends on a catch.
-        boxm(
-            [CHIMNEY.0, LIP_Y - 15, FACE + CHIMNEY_GAP],
-            [CHIMNEY.1, LIP_Y + 3, FACE + CHIMNEY_GAP + 2],
-            Material::Rock,
-        ),
-    ]
+    // The chimney: this wall and the face are 4 m apart, 12 m broad, and it
+    // stands 3 m over the Lip, so a wall-jump up it ends on a catch. Rock
+    // with a natural outline that leans back as it rises (`super::crag`).
+    super::crag::slices(&super::crag::CRAGS[0])
 }
 
 /// **The land**: the headwall's foot and the shore plain, the lake (shallows
@@ -276,7 +271,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     // **The way down is rock** ([`super::ledge`]): the landing, the footing
     // along the face and the three terraces under them, each tiled to its
     // outline. The renderer draws each from the outline as one
-    // mesh, hung from the last of its slices (its carrier, which stays in
+    // mesh, hung from the broadest of its slices (its carrier, which stays in
     // view; the others, `rest`, go with the hidden range below).
     let (carriers, rest) = super::ledge::pieces();
     let mut out = carriers;
@@ -322,12 +317,16 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     }
     // **The spill**: the channel a small fall will run down, 6 m wide, cut
     // in the Lip's own face at the foot of the way (x 44..50), 45 m into the
-    // plain: a rib of wet rock for now. Not `Material::Water`: the renderer
+    // plain: a rib of wet rock for now, an outline that leans back as it rises
+    // (`super::crag`). Not `Material::Water`: the renderer
     // draws every water box as a fall off the lid's edge
     // (`game::forms::MOUTHS`); the Picture lead draws this one's water.
-    out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Rock));
+    out.extend(super::crag::slices(&super::crag::CRAGS[1]));
     out.extend(shore(land));
     out.extend(carcass(land));
+    // What grows and lies on the ground: the trunks, boulders and big logs
+    // a body collides with ([`super::growth`]).
+    out.extend(super::growth::solids());
     // Boulders on the basin's rim: fallen matter, and the map's extent.
     for (x, z) in [(-1100, -320), (1100, -320), (-1100, 1500), (1100, 1500)] {
         let h = ground(land, x, z);

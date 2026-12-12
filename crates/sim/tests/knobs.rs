@@ -99,6 +99,14 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's way down (`ledge.rs`: one outline a rock, the
     // collision tiled to it, judged by `tests/underfall_rocks.rs`).
     "ledge.rs",
+    // The skyline walls over it (`crag.rs`: one outline each, the collision
+    // tiled to it within a tolerance in centimetres, level data and not a
+    // feel number; judged by `tests/underfall_crag.rs`).
+    "crag.rs",
+    // What grows and lies on the Underfall's ground (`growth.rs`: habitat
+    // rules, hashes, sizes and clearances in centimetres, level data of a
+    // place and not a feel number; judged by `tests/growth.rs`).
+    "growth.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -228,6 +236,30 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const CREEP_MASK: i32 = 0x7FF",
         "The width of the creep counter's field in the Brackenmaw take's packed state word: eleven bits, a layout and not a tuning value.",
+    ),
+    (
+        "pub const HOME: i32 = 7",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const REST: i32 = 8",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FAN_FLAT: i32 = 380",
+        "A pose, like every row of `LOW` beside it: how far the fan is turned (thousandths of a turn) to lie along the back at full depth. How far it stands up out of that is `Knob::FinUp`.",
+    ),
+    (
+        "pub const SURFACE: i32 = 0",
+        "A datum, not a tuning value: the lake's surface is `y` 0 by the Underfall's layout (`underfall::layout`), which the shallows' floor is measured under.",
+    ),
+    (
+        "const BROKE: i32 = 1 << 21",
+        "A flag bit in the Brackenmaw's `Monster::own[1]`: it has broken off hurt once and goes home again, never to turn on a second flight. An identifier and not a tuning value; the line it breaks at is `Knob::BreakOff`.",
+    ),
+    (
+        "const LOST_MASK: i32 = 0x1FF",
+        "The width of the lost-fighter counter's field in the Brackenmaw's `Monster::own[1]`: nine bits, a layout and not a tuning value. How long is `Knob::LostFrames`.",
     ),
     (
         "const CREEP_PER_METRE: i32 = 240",

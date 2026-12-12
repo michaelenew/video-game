@@ -85,6 +85,9 @@ OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
         the ground ahead changes: `f ledge 9m in 3m` (a drop, nothing at this level
         beyond), `fl gap 4m in 5m` (a drop with the same level across it), `fr climb
         2m in 6m` (it steps up).
+        sign blood d12 R30 @-10.0,116.0: a mark a hurt creature left on the ground
+        (blood, drag), on the screen, nearest first: distance, bearing, and the
+        place to `do goto`. They lead the way it went.
         ev hit -25 from <bearing|underfoot> <sound>: what a blow sounded like; a fall
         is `underfoot, a hard landing`. ev fell -- put back at x,z: a fall the game undid.
 EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>

@@ -350,18 +350,12 @@ pub fn bluff(_size: Vec3, seed: u32, p: &Palette) -> Mesh {
         let ledge = 0.6 * hash01(seed ^ 0x43, band as i32 as u32, 2);
         (bulge + ledge) * k
     };
+    // The face is the way down's own rock (`forms::ledge::face_stone`), so
+    // the two are one cliff: albedo here, lifted below by the light the
+    // shade lacks.
+    let hues = super::ledge::Hues::of(p);
     let face_rgb = |x: f32, d: f32| -> [f32; 3] {
-        let band = (d / 5.5 + 1.7 * fbm(seed ^ 0x42, x / 24.0, 0.0)).floor();
-        let pick = hash01(seed ^ 0x44, band as i32 as u32, 5);
-        let streak = noise(seed ^ 0x45, x * 0.9, d * 0.15);
-        let strata = p.rent_strata((0.15 + 0.85 * pick).min(1.0));
-        let c = mix(strata, rock, 0.25 + 0.3 * streak);
-        let c = scale(c, 0.7 + 0.3 * streak);
-        // Turf over soil at the very top, a skin of green on the shoulder.
-        let skin = 1.0 - smooth(0.4, 1.6, d);
-        let under = smooth(1.2, 3.0, d);
-        let c = mix(soil, c, under);
-        mix(c, turf, 0.8 * skin)
+        super::ledge::face_stone(p, &hues, seed, top_y, x, d, Vec2::new(0.0, 1.0))
     };
     // The top tier: down to the terrace, drawn on the edge. The bulge is
     // let go before the terrace so the face meets it.
@@ -384,16 +378,22 @@ pub fn bluff(_size: Vec3, seed: u32, p: &Palette) -> Mesh {
         )
     };
     let strip = [0.0, LIP * 0.5, LIP];
+    let from = sheet.p.len();
     sheet.grid(&xs, &strip, Vec3::Z, hang_top, |x, d, _| face_rgb(x, d));
+    super::ledge::lift(&mut sheet, from, p.bounce(0.0));
     let upper = lines(LIP, tier, [(10.0, 1.0), (30.0, 2.0), (f32::MAX, 3.0)]);
+    let from = sheet.p.len();
     sheet.grid(&xs, &upper, Vec3::Z, hang_top, |x, d, _| face_rgb(x, d));
+    super::ledge::lift(&mut sheet, from, p.bounce(0.0));
     let down = lines(tier, depth, [(20.0, 1.0), (30.0, 2.0), (f32::MAX, 3.0)]);
     let across = lines(
         -HALF_X,
         HALF_X,
         [(-HALF_X + 60.0, 4.0), (HALF_X - 60.0, 2.5), (f32::MAX, 4.0)],
     );
+    let from = sheet.p.len();
     sheet.grid(&across, &down, Vec3::Z, hang_low, |x, d, _| face_rgb(x, d));
+    super::ledge::lift(&mut sheet, from, p.bounce(0.0));
 
     // ---- The sides and the back, which nobody sees, are the same stuff.
     let rows = lines(
