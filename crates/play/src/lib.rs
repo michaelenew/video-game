@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod lures;
 mod observe;
 mod path;
 
@@ -67,11 +68,13 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
-        events: hit windup new seen kill dead task (done/cap/won always wake)
+        events: hit windup new seen kill dead task lure (done/cap/won always wake)
         seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
         bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
         and every `do` reply lists the ones seen on the way (the last six), woken by them or not
         a windup or kill off the screen is only a sound: `ev heard <sound> d<m> <bearing>`
+        lure (Underfall maps): `lure reached: <cue>` / `lure seen: <cue>`, once a cue, at the
+        start of its line (no `ev`); wake -lure silences
         a target (`look at`, `do approach near`, c3) must be in view or remembered (last seen place)
 REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at the
         end of the line (not after each `;` step), then, after any time passed:
@@ -118,10 +121,12 @@ pub enum Kind {
     Done,
     Stuck,
     Cap,
+    /// An Underfall lure reached or seen (`lures.rs`), once a cue a session.
+    Lure,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 13] = [
+    const ALL: [(Kind, &'static str); 14] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -135,6 +140,7 @@ impl Kind {
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
+        (Kind::Lure, "lure"),
     ];
 
     fn name(self) -> &'static str {
@@ -243,6 +249,10 @@ pub struct Session {
     pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
+    /// The Underfall's lures already told this session (`lures.rs`).
+    lure_reached: Vec<&'static str>,
+    lure_seen: Vec<&'static str>,
+    lure_points: Vec<(&'static str, [f32; 3])>,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -312,11 +322,15 @@ impl Session {
                 | Kind::Task.bit()
                 | Kind::Done.bit()
                 | Kind::Stuck.bit()
-                | Kind::Cap.bit(),
+                | Kind::Cap.bit()
+                | Kind::Lure.bit(),
             windup_within: 10.0,
             heard: Vec::new(),
             bolted: false,
             last_seen: Vec::new(),
+            lure_reached: Vec::new(),
+            lure_seen: Vec::new(),
+            lure_points: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -332,6 +346,15 @@ impl Session {
     /// simulation's own `aim::in_view` from the look the hand has sent.
     pub fn sees(&self, point: V3) -> bool {
         self.visible(point)
+    }
+
+    /// Stand the fighter's feet on a map point (metres), for tests of what
+    /// the tool tells of a place: the world is changed, the tape is not.
+    #[doc(hidden)]
+    pub fn stand_at(&mut self, x: f32, y: f32, z: f32) {
+        let o = self.w.map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
     }
 
     pub fn world(&self) -> &World {
@@ -567,6 +590,8 @@ impl Session {
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.lure_reached.clear();
+        self.lure_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
@@ -705,6 +730,7 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        self.lure_events(&mut evs);
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -801,6 +827,10 @@ impl Session {
         let (mut shown, mut passed, mut more) = (0, 0, false);
         let start = self.w.frame.saturating_sub(ran);
         for e in evs {
+            if e.kind == Kind::Lure {
+                out.push_str(&format!("\n  {}", e.text));
+                continue;
+            }
             if e.kind == Kind::Seen {
                 if passed < skip_seen {
                     passed += 1;
@@ -1056,7 +1086,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new seen kill fell dead task (done/cap/won always wake)",
+                        "hit windup new seen kill fell dead task lure (done/cap/won always wake)",
                     );
                 }
             }

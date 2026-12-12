@@ -80,6 +80,12 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
   (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
   at -3.0,22.0` and wakes (`woke: fell`).
+* **Underfall lures are told** (`start underfall` and `underfall_walk` only; `lure` event, a wake on by
+  default, `wake -lure` to silence): `lure reached: <cue name>` the first frame the feet satisfy a
+  cue's own `reached` (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>`
+  the first frame its point is on the screen and in sight (`aim::in_view`, checked every 4th frame,
+  within 250 m). Once a cue per session. They print at the START of their line, no `ev` prefix
+  (match `^lure (reached|seen): ` on the trimmed line). Cost about 30 us a frame.
 * **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
   their `near` resolve only against bodies on screen now or remembered (last seen place, up
   to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last
