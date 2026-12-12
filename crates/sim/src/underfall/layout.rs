@@ -239,6 +239,32 @@ pub fn land() -> Land {
                 vec![at(-1000, 73000, -3000, 7000), at(1000, 73000, -3000, 7000)],
                 Some(3000),
             ),
+            // **The way out of the pool** (`tests/no_traps.rs`: the owner,
+            // 2026-12-12, walked into the pool under the great fall and could
+            // not get out). The pool's bank is one steep wall all the way
+            // round, 27 m of it at a slope of 1.3 and more, and the one
+            // place the land's per-axis rule lets a body up it is a
+            // diagonal nobody walks. This is a slide of fallen ground,
+            // a chute worn into the north bank where the shallows' ground
+            // meets it: from the lake's shelf at 3 m under, down to the
+            // pool's floor at 30 m, a slope of 0.35 to 0.45 the whole way,
+            // well inside what a body walks (1.05). It is a *path* to the
+            // land (`Way::path`): the one kind of way that holds the ground
+            // up to its floor, so the bank is filled where the wall would
+            // have stood over it, and its sides fall off at 45 degrees. It
+            // bends as it goes and its width is nobody's: 22 m at the top,
+            // a bottleneck 12 m across a third of the way down, 18 m at the
+            // foot.
+            Way {
+                points: vec![
+                    at(3400, 60000, -300, 1100),
+                    at(2600, 62200, -1350, 700),
+                    at(1600, 64400, -2300, 750),
+                    at(900, 66700, -2990, 900),
+                ],
+                path: true,
+                water: None,
+            },
             // The far plain under the Shelf.
             way(
                 vec![
