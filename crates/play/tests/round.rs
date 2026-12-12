@@ -57,11 +57,12 @@ fn look_round_takes_the_time_the_turn_takes_and_is_neutral() {
 }
 
 #[test]
-fn without_the_flag_nothing_changes() {
+fn without_the_flag_only_the_opening_is_plain() {
     let mut s = Session::new();
     let r = s.run("start underfall champion");
     assert!(bearing_lines(&r).is_empty(), "{r}");
     assert!(!r.contains("heights over your eye"), "{r}");
+    // `look round` itself is there in every mode; only the opening differs.
     let r = s.run("look round");
-    assert!(!r.contains("ahead-right:"), "{r}");
+    assert!(r.contains("round (bearings"), "{r}");
 }

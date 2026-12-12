@@ -906,6 +906,24 @@ impl Session {
             let what = here.map_or("a landing".to_string(), short);
             return format!("-{lost} from underfoot, a hard landing ({what}) hp{hp}");
         }
+        // **Her own magic**: the Dual mage burns while her two bars are further
+        // apart than the band (`sim::dual::step`) -- a few health a second, up
+        // to the cap, never past 1 hp -- and the screen shows it as the two
+        // bars standing apart. Nothing sounds; so it is told for what it is.
+        if away.is_none()
+            && here.is_none()
+            && let Some((dark, light)) = sim::dual::bars(now)
+        {
+            let band = sim::tuning::meter_band();
+            if dark.sub(light).abs().to_int() > band {
+                return format!(
+                    "-{lost} your own magic drains you -- dark {} and light {} are more than {band} apart; \
+                     land hits with the low hand until they are level, and it stops (never below 1) hp{hp}",
+                    dark.to_int(),
+                    light.to_int(),
+                );
+            }
+        }
         match (away, here) {
             (Some(c), h) => format!(
                 "-{lost} from {} {}{} hp{hp}",
@@ -934,14 +952,31 @@ impl Session {
         // **A fall the game undid**: dead on the ground, stood back up where
         // the fighter came in, in the same frame -- health back and a long
         // way off. Said as it is, since the screen only jumps.
-        if now.health > was.health && flat_gap(now.pos, was.pos) > 8.0 {
+        // **On the Underfall a death is a waking**: the game stands the fighter
+        // back up on the last cairn (or the seam it came by), whole, after the
+        // round-over pause. Told once, when it happens.
+        let place = sim::underfall::is(after.arena) && before.valley.on;
+        if place
+            && now.health > 0
+            && (was.health <= 0 || now.health > was.health && flat_gap(now.pos, was.pos) > 8.0)
+        {
+            evs.push(Ev {
+                kind: Kind::Dead,
+                at,
+                text: format!(
+                    "you died -- you wake at {:.0},{:.0}",
+                    m(now.pos.x.add(after.map_origin().x)),
+                    m(now.pos.z.add(after.map_origin().z))
+                ),
+            });
+        } else if now.health > was.health && flat_gap(now.pos, was.pos) > 8.0 {
             evs.push(Ev {
                 kind: Kind::Fell,
                 at,
                 text: format!("-- put back at {:.1},{:.1}", m(now.pos.x), m(now.pos.z)),
             });
         }
-        if now.health <= 0 && was.health > 0 {
+        if now.health <= 0 && was.health > 0 && !place {
             evs.push(Ev {
                 kind: Kind::Dead,
                 at,

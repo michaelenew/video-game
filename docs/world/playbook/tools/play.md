@@ -89,6 +89,22 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
   (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
   at -3.0,22.0` and wakes (`woke: fell`).
+* **On the Underfall maps the session never ends** (`start underfall`, `underfall_walk`), because
+  the game's own rules do not (`sim::state`, the valley arm of the round-over pause): a won hunt
+  is `ev won the hunt is won -- the world goes on`, the place goes quiet after the 2.5 s pause and
+  time keeps running; a death stands the fighter back up, whole, on the last cairn (or the seam
+  it came in by), the herd and creature as they were, and is `ev dead you died -- you wake at
+  <x>,<z>` (`woke: dead`, map coordinates, a few seconds after the blow). There is no `over`
+  there. Hunts (`start hunt`, `gnawers`) and halls end as before: `error over`.
+* **A drain you cannot place** on a Dual mage is her own magic: she burns whenever her dark and
+  light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
+  the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
+  dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
+* **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
+  answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
+  that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
+  (`aim::look_onto_closely`, checked against `camera::eye`). A close target is aimed at by looking
+  almost straight down; step back to a few metres for a shallower look.
 * **Underfall lures are told to the log, never to the player** (`start underfall` and `underfall_walk`
   only): `lure reached: <cue name>` the first frame the feet satisfy a cue's own `reached`
   (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>` the first
@@ -127,6 +143,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | `raw <keys> <n\|2s> [wake]` | hold keys (`w+lmb`, `w+dodge`; `-` is none) |
 | `do <intent> [target] [8s]` | reflex layer: `auto` (the creature's scripted hunter plan; species marked `*`), `approach` `attack` `circle-left` `circle-right` `retreat` `wait` `dodge [l\|r\|b\|f]` `next` `prev` (hall rooms). Target `c3`, `m0`, `d1` or `near` |
 | `watch <N>s [every <k>s]` | stand idle N seconds; with `every`, a picture each k seconds (`f123 eye: path` in the log); one log line per change of a visible creature's move or state, with the frame; wake events stop it |
+| `look round` | in every sight mode: turn all the way round through eight bearings (the frames a hand's turn takes are run) and say what dominates each |
 | `look <yaw> [pitch]` / `look +20` / `look at <id>` | set the WANTED look (degrees; yaw 0 = +x, 90 = +z; pitch < 0 is down) |
 | `wake [+hit -windup new=on seen windup=10]` | which events stop `do`/`watch`/`step ... wake` (done, cap, won, dead always do) |
 | `save <path>` / `score` | write the tape; the hunter's judge's report |

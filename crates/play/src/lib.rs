@@ -47,7 +47,7 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
-        look round (with --sight round): turn all the way round, eight bearings, and
+        look round (any sight mode): turn all the way round, eight bearings, and
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
         over the next frames. keys are relative to the look: w=forward a=left s=back d=right
@@ -373,6 +373,14 @@ impl Session {
 
     pub fn world(&self) -> &World {
         &self.w
+    }
+
+    /// The world, to change, for tests that need an end the fight would take
+    /// minutes to reach (a creature at zero, a fighter down). The tape is not
+    /// told.
+    #[doc(hidden)]
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.w
     }
 
     /// The Meadow, to read: the distant herds the quick eye and `obs` list
@@ -762,7 +770,23 @@ impl Session {
         if self.heard.len() > 200 {
             self.heard.drain(..100);
         }
-        if let Phase::RoundOver { winner, .. } = self.w.phase {
+        if let Phase::RoundOver { winner, .. } = self.w.phase
+            && before.valley.on
+            && sim::underfall::is(self.w.arena)
+        {
+            // **The Underfall is a place, not a hunt**: the game plays on
+            // through the round-over pause -- a kill quiets the place, a
+            // death stands you back up on your cairn (`state.rs`, the valley
+            // arm of RoundOver) -- so the session does not end. A death is
+            // told when you wake (`detect`).
+            if winner != QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                evs.push(Ev {
+                    kind: Kind::Won,
+                    at: self.ran,
+                    text: "the hunt is won -- the world goes on".to_string(),
+                });
+            }
+        } else if let Phase::RoundOver { winner, .. } = self.w.phase {
             let (kind, text) = if winner == QUARRY {
                 (Kind::Dead, "you are dead; the creature won")
             } else {
@@ -1188,7 +1212,7 @@ impl Session {
         let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
         match args {
             [] => {}
-            ["round"] if self.sight_round => return self.look_round(),
+            ["round"] => return self.look_round(),
             ["at", rest @ ..] => {
                 let name = rest.first().copied().unwrap_or("near");
                 match self.resolve(name) {
