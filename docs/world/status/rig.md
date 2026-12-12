@@ -1,6 +1,6 @@
 # Rig lead -- status (2026-12-12)
 - Offered: acc26d6b (audit fix, long walks, `start underfall_walk`, walk-report) and now ecf4397f: `lure reached:/seen: <cue>` lines from sim::underfall::lures_a/b/c (seen = aim::in_view, every 4th frame, ~30 us/frame) and bf7bbf7d: the slot server relaunches the game when the binary changes, plus `restart`.
-- Not yet run: a real long walk on the new wording.
+- First real walk on the long wording (runner session) still stopped at 25 commands / 44 s; a0ea729f adds a minimum (10 min / ~100 commands unless dead or game over) and three untried things before stopping, per-run logs, walk-report from the run's own start, indented lure lines matched. Lure `seen` lines confirmed firing in a real walk. Runner told to rerun from a new session.
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
