@@ -1,6 +1,6 @@
 # Rig lead -- status (2026-12-12)
-- Offered at acc26d6b: audit slot fix (+7 tests); long blind walks (the tester body no longer licenses an early stop; last message says what it wanted and what stopped it); `start underfall_walk <class>` (first take played out unwatched, Brackenmaw fed at its den); rig/walk-report.py (per-walk lure evidence from the slot log). Told the Underfall lead directly.
-- Open: lures are found by a marker line in the play tool's replies; asked the Underfall lead what marker its lures print. Not yet run: a real long walk on the new wording (needs a fresh session).
+- Offered: acc26d6b (audit fix, long walks, `start underfall_walk`, walk-report) and now ecf4397f: `lure reached:/seen: <cue>` lines from sim::underfall::lures_a/b/c (seen = aim::in_view, every 4th frame, ~30 us/frame) and bf7bbf7d: the slot server relaunches the game when the binary changes, plus `restart`.
+- Not yet run: a real long walk on the new wording.
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
