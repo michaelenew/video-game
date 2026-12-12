@@ -324,6 +324,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     out.extend(super::crag::slices(&super::crag::CRAGS[1]));
     out.extend(shore(land));
     out.extend(carcass(land));
+    out.extend(super::lures_c::solids(land));
     // What grows and lies on the ground: the trunks, boulders and big logs
     // a body collides with ([`super::growth`]).
     out.extend(super::growth::solids());

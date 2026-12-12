@@ -107,6 +107,9 @@ const LEVEL_DATA: &[&str] = &[
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
+    // Lures C (`lures_c.rs`: level data of the far plain, judged by
+    // `tests/lures_c.rs` walking every mover over it).
+    "lures_c.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
