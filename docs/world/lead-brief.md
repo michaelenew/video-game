@@ -99,3 +99,31 @@ existing is retrofitted until a slice asks for it.
 Also the owner's, same day: plants that visibly shrink and regrow as you
 walk into range are wrong for the first area, and wanted later for a more
 magic-infused place. Keep the technique; the Underfall must not show it.
+
+## Standing method, 2026-12-12: rounds of throwaway lures
+
+The owner: "Rather than try to craft just the right opening, plan to have
+some throwaway ideas on how to draw people in. Throw a bunch of things at
+the wall, spawn agents to see what was interesting and drew them in more,
+cut all the stuff that didn't work, rinse and repeat."
+
+- **The hook is "what's up there" and "what's out there".** The owner's
+  first want was the enormous columns, then the waterfall, then the far
+  ground, and each disappointed: no way, no promise of one, nothing there.
+  Every tall or far thing a player can see has a way to it or a visible
+  promise of one.
+- **The world resists, and pays at once.** A lure is three things: a pull
+  seen from a distance, a challenge between you and it, and something you
+  get the moment you overcome it (and, plan Q2, a sight of the next pull).
+- **A round** is many cheap lures (stand-in art is fine, a day each at
+  most, tests only for what can trap or break), then blind walks on the
+  round, then a cut: what no walker went to, or went to and shrugged at,
+  is deleted, not polished. Lures are written in a table
+  (`docs/world/lures.md`: id, pull, challenge, reward, where, verdict) so
+  the cut is a row.
+- **Nothing traps.** Anywhere a walk gets a mover into, a walk and a jump
+  get every mover out of (the owner was stuck in the treed basin by the
+  falls until switching to the Reaver).
+- **Going up must feel right.** A slope that stops you part-way with the
+  camera jammed against the fighter breaks the exploring mood; that is an
+  engine fault, not a level's.
