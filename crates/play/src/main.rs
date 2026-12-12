@@ -63,6 +63,15 @@ fn main() {
         args.remove(i);
     }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--sight") {
+        if args.get(i + 1).map(String::as_str) != Some("round") {
+            eprintln!("--sight wants `round`");
+            std::process::exit(2);
+        }
+        session.set_sight_round(true);
+        args.remove(i + 1);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--shots") {
         if i + 1 >= args.len() {
             eprintln!("--shots wants a directory");

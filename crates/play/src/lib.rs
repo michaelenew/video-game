@@ -19,6 +19,7 @@ mod intent;
 mod lures;
 mod observe;
 mod path;
+mod round;
 
 use std::path::PathBuf;
 
@@ -46,6 +47,8 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
+        look round (with --sight round): turn all the way round, eight bearings, and
+        say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
         over the next frames. keys are relative to the look: w=forward a=left s=back d=right
 KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
@@ -248,6 +251,9 @@ pub struct Session {
     lure_reached: Vec<&'static str>,
     lure_seen: Vec<&'static str>,
     lure_points: Vec<(&'static str, [f32; 3])>,
+    /// `--sight round`: the opening reply and `look round` describe the whole
+    /// surroundings in eight bearings (`round.rs`).
+    sight_round: bool,
     /// Lines for the side channel only (`take_side`): never in a reply.
     side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
@@ -327,6 +333,7 @@ impl Session {
             lure_reached: Vec::new(),
             lure_seen: Vec::new(),
             lure_points: Vec::new(),
+            sight_round: false,
             side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
@@ -619,10 +626,15 @@ impl Session {
             self.heard.clear();
         }
         self.chain.need_obs = true;
-        format!(
+        let opening = format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
             class.name(),
-        )
+        );
+        if self.sight_round {
+            let round = self.round_lines();
+            return format!("{opening}\n{round}");
+        }
+        opening
     }
 
     /// **Let the Brackenmaw's first take happen, with nobody near it**, and
@@ -934,6 +946,11 @@ impl Session {
     }
 
     /// Where `eye` and `watch` put their pictures.
+    /// `--sight round`: describe the whole surroundings (`round.rs`).
+    pub fn set_sight_round(&mut self, on: bool) {
+        self.sight_round = on;
+    }
+
     pub fn set_shots(&mut self, dir: impl Into<PathBuf>) {
         self.shots = dir.into();
     }
@@ -1109,6 +1126,7 @@ impl Session {
         let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
         match args {
             [] => {}
+            ["round"] if self.sight_round => return self.look_round(),
             ["at", rest @ ..] => {
                 let name = rest.first().copied().unwrap_or("near");
                 match self.resolve(name) {
