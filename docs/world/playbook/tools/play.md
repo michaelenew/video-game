@@ -32,6 +32,8 @@ one game and one log). Afterwards audit each transcript:
 and read each slot's log with `ls -t /tmp/blind-logs/slotN-*` (pictures in `/tmp/blind-shots/slotN/`). Sessions started
 before this landed must be restarted: the servers and agents exist only in new sessions. If the binary is not built yet
 (a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
+After a pull and rebuild the server notices the new binary on the next call, starts a fresh game and prefixes the reply
+`[rig: the game was rebuilt -- a fresh game was started; send start again]`; the line `restart` relaunches the game by hand.
 
 Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
 what it still wanted). Evidence per walk, without reading a transcript:

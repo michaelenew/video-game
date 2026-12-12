@@ -10,6 +10,12 @@ Usage:   play-mcp.py [play args...]
          touches nothing: the game is launched on the FIRST tool call, one game
          process per server process (so a fresh tester session is a fresh game;
          the game's own `start <scenario>` resets the world within a session).
+         Before each call the binary's (mtime, size) is compared with the one the
+         running game was launched from: if it changed (a rebuild), the old game is
+         stopped, the new binary launched, and the reply starts with REBUILT (the
+         old game's state is gone). A rebuild still under way is waited for, never
+         launched half-written. The tool-level line `restart` (exactly) relaunches
+         the game and replies with its greeting.
          If the binary is missing, that call starts `cargo build --release -p play`
          detached (log: target/play-build.log; the cloud session-start hook starts
          it too), waits up to ~40 s, and if not ready replies (not an error) that the
@@ -161,6 +167,40 @@ def build_running():
         return False
 
 
+REBUILT = "[rig: the game was rebuilt -- a fresh game was started; send start again]"
+
+
+def stamp(binpath):
+    """(mtime_ns, size) of the binary, or None."""
+    try:
+        st = os.stat(binpath)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def stop(play):
+    if play and play.proc.poll() is None:
+        play.proc.terminate()
+        try:
+            play.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            play.proc.kill()
+            play.proc.wait()
+
+
+def wait_rebuild(binpath):
+    """A rebuild is under way over an existing binary: wait (up to BUILD_WAIT) for
+    cargo to finish. Returns an error reply or None."""
+    end = time.time() + BUILD_WAIT
+    while build_running():
+        if time.time() >= end:
+            log("BUILD", "still rebuilding after %ds" % BUILD_WAIT)
+            return STILL_BUILDING
+        time.sleep(1)
+    return None
+
+
 def ensure_binary(binpath):
     """Return (note, error): wait up to BUILD_WAIT s for a missing binary, starting
     the build (detached, so it outlives this call) if none runs. Never blocks past
@@ -214,6 +254,7 @@ def main():
         except OSError:
             pass
     play = None
+    launched = None
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
     def send(obj):
@@ -256,18 +297,43 @@ def main():
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
             note = ""
             try:
+                restart = line == "restart"
+                if play is not None and (restart or stamp(binpath) != launched):
+                    if not restart:
+                        if build_running():
+                            berr = wait_rebuild(binpath)
+                            if berr:
+                                log("REPLY", berr)
+                                send({"jsonrpc": "2.0", "id": id_, "result": {
+                                    "content": [{"type": "text", "text": berr}], "isError": False}})
+                                continue
+                        note = REBUILT + "\n"
+                    log("RELAUNCH", "%s: stopping the old game (binary %s -> %s)" % (
+                        "restart" if restart else "binary changed", launched, stamp(binpath)))
+                    stop(play)
+                    play = None
                 if play is None:
-                    note, berr = ensure_binary(binpath)
+                    n2, berr = ensure_binary(binpath)
+                    note += n2
                     if berr:
                         log("REPLY", berr)
                         send({"jsonrpc": "2.0", "id": id_, "result": {
                             "content": [{"type": "text", "text": berr}],
                             "isError": berr != STILL_BUILDING}})
                         continue
+                    launched = stamp(binpath)
                     play = Play([binpath] + argv)
-                log("CALL", line)
-                rep, bad = play.send(line)
-                rep = note + rep
+                    if restart:
+                        log("CALL", line)
+                        play.greeting, bad = play.reply()
+                        log("GREETING", play.greeting)
+                        play.greeted = True
+                        rep = note + play.greeting
+                        line = None
+                if line is not None:
+                    log("CALL", line)
+                    rep, bad = play.send(line)
+                    rep = note + rep
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
             log("REPLY", rep)
@@ -279,8 +345,7 @@ def main():
             send({"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": bad}})
         else:
             err(id_, -32601, "method not found: %s" % method)
-    if play and play.proc.poll() is None:
-        play.proc.terminate()
+    stop(play)
     log("SERVER END", "")
     return 0
 
