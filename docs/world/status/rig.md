@@ -1,7 +1,6 @@
-# Rig lead -- status (2026-12-08)
-- Offered at 391aa820+: the witness slice (06f5086e) merged on 706009e9; seen tests true of the witnessed take (named iff in view, frames read from the world; the unwatched ~90 s cap path is not named). Gate green.
-- Walk 7 (playtests/2026-12-08_underfall_blind_7.md): all three saw the take, none stopped to watch (next commands: attack x3); two took the Brackenmaw to 2091 and 1038 before it left view and was lost; nobody killed it or died. What they wanted: to know where it went.
-- Next (rig): a lost target leaves a thread (bearing, sound, "it fled"/"it fell"); `do attack` shorter and naming its move, `do <move>`; hit lines with damage; the look level after `look at`/attack; the score's landed count; the missing "goes down" line for the elementalist at f834.
+# Rig lead -- status (2026-12-12)
+- Offered at acc26d6b: audit slot fix (+7 tests); long blind walks (the tester body no longer licenses an early stop; last message says what it wanted and what stopped it); `start underfall_walk <class>` (first take played out unwatched, Brackenmaw fed at its den); rig/walk-report.py (per-walk lure evidence from the slot log). Told the Underfall lead directly.
+- Open: lures are found by a marker line in the play tool's replies; asked the Underfall lead what marker its lures print. Not yet run: a real long walk on the new wording (needs a fresh session).
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
