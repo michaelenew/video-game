@@ -80,3 +80,22 @@ neighbours alike). What a body can hide behind or stand on is placed for
 play and collides; the rest is drawing and costs no simulation. It is held
 to "performant before complete" like everything else: instanced, culled by
 distance, measured against the bare ground by alternating runs.
+
+## Standing direction, 2026-12-12: animals follow the classes' rules
+
+The owner, after first playing the Underfall: "to make the world more
+cohesive the animals need to follow the same rules as the players. So it's
+not 'plausible nature but weirder', it's 'nature, but the animals
+participate in the same rules all the classes do'." Creatures should be able
+to perform elemental magic, blood magic, shadow magic, transformations, dark
+and light magic. "Doesn't have to be the case right away, and it should
+manifest differently in animals vs people, but making the world more
+cohesive and having a through-line is important."
+
+For every lead: a new creature's abilities are tied to one of the classes'
+kinds of magic, shown an animal's way rather than a person's. Nothing
+existing is retrofitted until a slice asks for it.
+
+Also the owner's, same day: plants that visibly shrink and regrow as you
+walk into range are wrong for the first area, and wanted later for a more
+magic-infused place. Keep the technique; the Underfall must not show it.

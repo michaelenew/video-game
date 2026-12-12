@@ -618,3 +618,30 @@ both read. Seats: Look, Underfall.
   14 m; cyan ground patches; no moss on terraces; SHOT_OPEN sometimes
   unlit (shadow map not ready — engine's opening cover should hold for it).
 - Seats (2): Look, creatures.
+
+## 2026-12-12 — the owner has played it; the fleet is held
+
+- The weekly usage limit was hit 2026-12-09 19:27 UTC. It cut the Look
+  lead's tree/bush/boulder slice mid-worker: nothing was pushed past
+  69014d2e. All six leads idle. The owner: "Don't restart subagents yet."
+  **No lead is woken until the owner says so.**
+- The owner ran `--underfall` on their own machine: "a lot more interesting
+  right off the bat". Notes, each with where it goes when seats reopen:
+  1. Trees between camera and fighter do not go see-through the way the
+     great wood's do; walking through them is hard. -> Look (the wood's
+     camera fade applied to Underfall growth), with Underfall's lens rule.
+  2. Waders group in neat rows and columns. -> creatures (herd spacing).
+  3. The waterfall is a wall of huge facets flashing white tens of times a
+     second; no reward up close. -> Look, and Underfall for what is there
+     at its foot. The flashing is a defect first, the form second.
+  4. "I was hoping to get something from the fight with whatever that
+     first animal was." -> creatures: the reward (the line/body/herd answer
+     of d488abdc is the start; trophies and credit were waiting on the
+     owner and this is the owner asking).
+  5. Trees shrink then grow back as you walk into range: too much for the
+     first area; liked for a magical place later. -> Look: no visible
+     hand-over on the Underfall; keep the technique.
+  6. Direction: animals follow the classes' rules of magic (lead-brief,
+     standing direction 2026-12-12).
+- Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
+  gated by the coordinator, which wakes nobody.
