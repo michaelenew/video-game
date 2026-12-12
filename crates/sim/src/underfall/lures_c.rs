@@ -1,25 +1,11 @@
-//! **Lures, round 1, ideator C** (`docs/world/lures-brief.md`, rows `C1`..`C4`
-//! in `docs/world/lures.md`): what is *out there* and the small finds between.
-//!
-//! The owner's words: "I wanted to know what was out there and was
-//! disappointed when there was just an empty grassy expanse", and "the world
-//! feels quite barren, like there isn't really a reward for exploration". The
-//! far plain (`z` 880..1340 under the Shelf, 550 m by 460 m of walkable
-//! ground) had nothing on it past the growth table's edge. Three lures, one
-//! chain (C4, the jam, was cut by the lead before testing: same spot as A3), all stand-ins (stacked rounded rock, pale wood, crystal shards):
-//!
-//! - **C1 The cairn line** ([`CAIRNS`]): a trail of stacked-stone cairns from
-//!   the near shore, out along the lake's east shore and over the far plain.
-//!   Every cairn is taller than the one before it, so each is seen from the
-//!   last, and each has a small find at its foot ([`FINDS`]): the answer to
-//!   "no reward for exploration" is a reward every ninety metres.
-//! - **C2 The pale snag** ([`SNAG`]): a bleached dead giant 60 m tall at the
-//!   trail's end, seen from the Lip as a pale mark in the dark under the
-//!   Shelf. Challenge: a leaning ramp of rubble up its flank, narrow, that
-//!   climbs round it. Reward: its nest, 15 m up, with a find and the view.
-//! - **C3 The stem stair** ([`STEM`]): a spiral of rock pillars round the
-//!   foot of one of the Shelf's stems, each 2.5 m over the last, to a ledge
-//!   15 m up where the stem goes on without you. A promise of "up there".
+//! **Lures, round 1, ideator C** (`docs/world/lures.md`, rows under `## C`):
+//! what is *out there* and the small finds between. Round 1's blind walks cut
+//! C2 (the pale snag) and C3 (the stem stair): never seen, 1.2-1.3 km out.
+//! What is kept is **C1, the cairn line** ([`CAIRNS`]): a trail of
+//! stacked-stone cairns from the near shore, out along the lake's east shore
+//! and over the far plain, each taller than the one before and each with a
+//! small find at its foot ([`FINDS`](finds)), all stand-ins (stacked rounded
+//! rock, crystal shards).
 //!
 //! **Data, and drawn as rock**: every piece is a [`Solid`] made from a table
 //! here and added to the map by `layout::parts` (one call), none of it in the
@@ -28,7 +14,6 @@
 //! game pays out yet).
 
 use crate::arena::{Material, Solid, cm};
-use crate::fixed::Fx;
 use crate::valley::land::Land;
 
 /// **A find**: a small thing at the foot of a lure (a stand-in: a crystal
@@ -64,11 +49,6 @@ pub const CAIRNS: [(i32, i32); 11] = [
     (48, 1140),
 ];
 
-/// The pale snag: where its foot stands, in metres, and how tall it is.
-pub const SNAG: (i32, i32, i32) = (30, 1185, 60);
-/// The stem stair: the stem's middle and its foot's radius (`layout::parts`'
-/// fourth stem), metres.
-pub const STEM: (i32, i32, i32) = (230, 1300, 46);
 const CAIRN_NAMES: [&str; 11] = [
     "a blue shard",
     "a ring of old rope-stone",
@@ -83,15 +63,6 @@ const CAIRN_NAMES: [&str; 11] = [
     "a last cairn's heap",
 ];
 
-/// Where each steps of the snag's ramp go: a count, a rise each (cm) and a
-/// run each (cm of arc), and the ring's radius (cm) at the trunk.
-const SNAG_STEPS: i32 = 15;
-const SNAG_RISE: i32 = 100;
-const SNAG_RING: i32 = 700;
-/// The stem stair: pillars, the rise each (cm) and the angle apart (degrees).
-const STEM_STEPS: i32 = 5;
-const STEM_RISE: i32 = 250;
-
 /// **Every find**, the cairns' first.
 pub fn finds() -> Vec<Find> {
     let mut out = Vec::new();
@@ -105,23 +76,6 @@ pub fn finds() -> Vec<Find> {
             up: 0,
         });
     }
-    let (sx, sz, _) = SNAG;
-    let (nx, nz) = snag_step(SNAG_STEPS - 1);
-    out.push(Find {
-        lure: "C2",
-        name: "the nest hoard",
-        x: sx + nx / 100,
-        z: sz + nz / 100,
-        up: SNAG_STEPS * SNAG_RISE / 100,
-    });
-    let (px, pz) = stem_pillar(STEM_STEPS);
-    out.push(Find {
-        lure: "C3",
-        name: "the stem ledge's cache",
-        x: STEM.0 + px / 100,
-        z: STEM.1 + pz / 100,
-        up: (STEM_STEPS + 1) * STEM_RISE / 100,
-    });
     out
 }
 
@@ -235,67 +189,9 @@ fn cairn_height(i: i32) -> i32 {
     350 + 90 * i
 }
 
-/// **Where step `i` of the snag's ramp stands**, centimetres from the
-/// trunk's middle: round the trunk from the side facing the Lip,
-/// counterclockwise seen from above, two metres of arc a step.
-fn snag_step(i: i32) -> (i32, i32) {
-    let arc = 200;
-    let turns_x1000 = i * arc * 1000 / (2 * 314 * SNAG_RING / 100);
-    let a = Fx::ratio(turns_x1000 + 750, 1000);
-    let d = crate::math::V3::from_turns(a);
-    (
-        (d.x.raw() as i64 * SNAG_RING as i64 / 65536) as i32,
-        (d.z.raw() as i64 * SNAG_RING as i64 / 65536) as i32,
-    )
-}
-
-/// **Where pillar `i` of the stem stair stands**, centimetres from the stem's
-/// middle: on the ring that touches the stem's flank, six and a half metres of arc
-/// apart, climbing round it from the side that faces the Lip.
-fn stem_pillar(i: i32) -> (i32, i32) {
-    let ring = STEM.2 * 100 + 350;
-    let turns_x1000 = i * 650 * 1000 / (2 * 314 * ring / 100) + 750;
-    let a = Fx::ratio(turns_x1000, 1000);
-    let d = crate::math::V3::from_turns(a);
-    (
-        (d.x.raw() as i64 * ring as i64 / 65536) as i32,
-        (d.z.raw() as i64 * ring as i64 / 65536) as i32,
-    )
-}
-
-/// **A climb, for the walkers' test**: a spot on the ground to start from and
-/// the tops of its steps in order. Hopped one at a time, up, and down again.
-#[derive(Clone, Debug)]
-pub struct Climb {
-    pub lure: &'static str,
-    pub start: Solid,
-    pub steps: Vec<Solid>,
-}
-
-/// A two-metre square of ground at a map point, for a climb to start from.
-fn ground_at(land: &Land, x: i32, z: i32) -> Solid {
-    let g = floor(land, x, z);
-    Solid::cm(
-        [x - 100, g - 100, z - 100],
-        [x + 100, g, z + 100],
-        Material::Grass,
-    )
-}
-
 /// **All of it**, for `layout::parts`.
 pub fn solids(land: &Land) -> Vec<Solid> {
-    build(land).0
-}
-
-/// The climbs of the snag and the stem, for `tests/lures_c.rs`.
-pub fn climbs(land: &Land) -> Vec<Climb> {
-    build(land).1
-}
-
-fn build(land: &Land) -> (Vec<Solid>, Vec<Climb>) {
     let mut out = Vec::new();
-    let mut climbs = Vec::new();
-    // C1: the cairns and their finds.
     for (i, &(x, z)) in CAIRNS.iter().enumerate() {
         let i = i as i32;
         let (cx, cz) = (x * 100, z * 100);
@@ -314,129 +210,5 @@ fn build(land: &Land) -> (Vec<Solid>, Vec<Climb>) {
         let (dx, dz) = find_offset(i);
         shard(&mut out, land, 0x51 + i as u32, x + dx, z + dz, 0);
     }
-    // C2: the snag: the trunk, its crown, the ramp, the nest.
-    let (sx, sz, sh) = SNAG;
-    let (cx, cz) = (sx * 100, sz * 100);
-    let g = floor(land, cx, cz);
-    let mut y = g - 50;
-    let segments = 8;
-    let (mut ox, mut oz) = (0, 0);
-    for k in 0..segments {
-        let y1 = g + sh * 100 * (k + 1) / segments;
-        let r0 = 470 - 340 * k / segments;
-        let r1 = 470 - 340 * (k + 1) / segments;
-        ox += jitter(0xC2, k, 60);
-        oz += jitter(0xC2 + 1, k, 60);
-        out.push(Solid::round(
-            cm(cx + ox),
-            cm(cz + oz),
-            cm(y),
-            cm(y1),
-            cm(r0),
-            cm(r1),
-            Material::Sand,
-        ));
-        y = y1 - 30;
-    }
-    // Two dead arms near the top, turned boxes.
-    for (k, yaw) in [(0, 50), (1, 190)] {
-        let at = g + sh * 100 * (82 + k * 7) / 100;
-        out.push(Solid::turned(
-            cm(cx + ox),
-            cm(cz + oz),
-            cm(at),
-            cm(at + 90),
-            cm(1100 + jitter(0xC2, k, 200)),
-            cm(55),
-            Fx::ratio(yaw, 360),
-            Material::Sand,
-        ));
-    }
-    // The ramp: pillars one metre higher each, two metres of arc apart.
-    let (d0x, d0z) = snag_step(0);
-    let mut ramp = Climb {
-        lure: "C2",
-        // Six metres off the first step, the way it came from: the Lip's side.
-        start: ground_at(land, cx + d0x, cz + d0z - 600),
-        steps: Vec::new(),
-    };
-    for i in 0..SNAG_STEPS {
-        let (dx, dz) = snag_step(i);
-        let (px, pz) = (cx + dx, cz + dz);
-        let pg = floor(land, px, pz);
-        let top = g + (i + 1) * SNAG_RISE;
-        let step = Solid::round(
-            cm(px),
-            cm(pz),
-            cm(pg - 50),
-            cm(top),
-            cm(200 + jitter(0xC3, i, 15)),
-            cm(150 + jitter(0xC3 + 1, i, 12)),
-            Material::Rock,
-        );
-        out.push(step);
-        ramp.steps.push(step);
-    }
-    // The nest: a wider top where the ramp ends, against the trunk.
-    let (dx, dz) = snag_step(SNAG_STEPS - 1);
-    let top = g + SNAG_STEPS * SNAG_RISE;
-    let nest = Solid::round(
-        cm(cx + dx),
-        cm(cz + dz),
-        cm(top - 120),
-        cm(top),
-        cm(380),
-        cm(330),
-        Material::Rock,
-    );
-    out.push(nest);
-    ramp.steps.push(nest);
-    climbs.push(ramp);
-    shard(
-        &mut out,
-        land,
-        0x52,
-        sx + dx / 100,
-        sz + dz / 100,
-        SNAG_STEPS * SNAG_RISE / 100,
-    );
-    // C3: the stem stair. Its stem is in `layout::parts`; these hug it.
-    let (mx, mz, _) = STEM;
-    let (mcx, mcz) = (mx * 100, mz * 100);
-    let g = floor(land, mcx, mcz);
-    let (e0x, e0z) = stem_pillar(0);
-    let mut stair = Climb {
-        lure: "C3",
-        start: ground_at(land, mcx + e0x, mcz + e0z - 800),
-        steps: Vec::new(),
-    };
-    for i in 0..=STEM_STEPS {
-        let (dx, dz) = stem_pillar(i);
-        let (px, pz) = (mcx + dx, mcz + dz);
-        let pg = floor(land, px, pz);
-        let top = g + (i + 1) * STEM_RISE;
-        let last = i == STEM_STEPS;
-        let top_tier = stack(
-            &mut out,
-            0xC4 + i as u32,
-            (px, pz),
-            if last { 640 } else { 480 + jitter(0xC4, i, 30) },
-            pg,
-            top,
-            if last { 2 } else { 1 },
-            Material::Rock,
-        );
-        stair.steps.push(top_tier);
-    }
-    climbs.push(stair);
-    let (dx, dz) = stem_pillar(STEM_STEPS);
-    shard(
-        &mut out,
-        land,
-        0x53,
-        mx + dx / 100,
-        mz + dz / 100,
-        (STEM_STEPS + 1) * STEM_RISE / 100,
-    );
-    (out, climbs)
+    out
 }
