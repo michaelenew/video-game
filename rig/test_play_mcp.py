@@ -76,6 +76,22 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(r, "hello from one")
         self.assertEqual(self.s.call("x"), "echo: x")
 
+    def test_each_start_is_its_own_log(self):
+        import glob
+        self.s.call("help")
+        self.s.call("start a champion")
+        self.s.call("look")
+        self.s.call("start b champion")
+        self.s.call("look")
+        logs = sorted(glob.glob(self.d.name + "/slot9-*-run*.log"))
+        self.assertEqual(len(logs), 2)
+        a, b = [open(p).read() for p in logs]
+        self.assertIn("start a champion", a)
+        self.assertIn("help", a)
+        self.assertNotIn("start b", a)
+        self.assertIn("start b champion", b)
+        self.assertNotIn("start a", b)
+
     def test_restart_first(self):
         self.assertEqual(self.s.call("restart"), "hello from one")
 

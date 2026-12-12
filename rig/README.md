@@ -19,7 +19,7 @@ pictures. There is no slot-less `play` server and no `blind-playtester` agent an
 | `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call, logs every call |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
-| `rig/walk-report.py` | one walk's evidence (time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report |
+| `rig/walk-report.py` | one walk's evidence (time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
 | `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
 ## How the servers are wired
@@ -47,7 +47,7 @@ Consequences:
   same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
   use another binary.
 - **A rebuilt binary is picked up.** Before each call the server compares the binary's (mtime, size) with the one the running game was launched from; if it changed, the old game is stopped, the new one launched (noted in the log as `RELAUNCH`) and the reply starts `[rig: the game was rebuilt -- a fresh game was started; send start again]`. A cargo build still running is waited for (same ~40 s, same "still being built" reply), never a half-written file. The line `restart` (exactly) relaunches the game and replies with its greeting. Test: `rig/test_play_mcp.py`.
-- Logs: `/tmp/blind-logs/slotN-<time>-<pid>.log`, one file per server process; the
+- Logs: `/tmp/blind-logs/slotN-<time>-runK.log`, one file per run (a new file on every `start`, `restart` and relaunch; `help` before the first `start` stays in that run); the
   slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
   path are sent to the tester as images. After editing `make-testers.py` or the body,
   run `python3 rig/make-testers.py` and commit the three agent files.
@@ -95,7 +95,7 @@ and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
    skill listing was recorded in its context, the agent type is `blind-playtester-N` and its tool is exactly `mcp__playN__command` for that same N (another slot's tool fails),
    and the prompt is short and free of repository text. Exit 1 voids the run's testimony.
    It prints the prompt the tester was given and every tool name it used.
-3. Read the slot's play log (`/tmp/blind-logs/slotN-<time>-<pid>.log`): the
+3. Read the slot's play log (`/tmp/blind-logs/slotN-<time>-runK.log`): the
    rig's own timestamped record of each command and reply. Check the report's frame
    numbers against it; every claim must point at a frame the log shows.
 4. Behaviour beside testimony (plan 4d): judge what the tester *did* in the log

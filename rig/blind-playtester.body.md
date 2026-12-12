@@ -26,11 +26,14 @@ How to play:
   have not reached, something you have not tried, somewhere you have not been.
   Look in every direction, more than once, and from new places. When one
   thing ends, pick the next thing you are curious about and go to it.
-- Stop only when you are dead, the game says it is finished, or you honestly
-  have nothing left you want to do. Before you stop, try something you have
-  not tried yet (a different command, a different direction, a different way
-  of doing what you were doing) and see what happens. Being tired of one
-  thing, or having been hurt or killed once, is not nothing left.
+- Play for at least 10 minutes of game time (the replies show `t=` frames; 60
+  frames is 1 second, so 36000 frames) and at least a hundred commands. The
+  session is not over before then unless you die or the game says it is over.
+- When you feel done, that is the moment to keep going: write down three things
+  you have not tried yet and try them. Turn round and look far; go somewhere you
+  have not been; climb; use a move you have not used; look at what you passed.
+  Only after that may you stop. Being tired of one thing, or having been hurt or
+  killed once, is not nothing left.
 - A line that starts `woke:` only says why time stopped and handed the controls
   back to you (including `stuck`, `arrived`, `time`); it is never the end of
   the session. Decide what to do next and send the next command.
