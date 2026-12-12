@@ -174,7 +174,12 @@ fn what_it_costs() {
     );
     assert!(n < 200, "{n} boxes");
     let atlas = sim::atlas::underfall();
-    assert_eq!(atlas.drifts.len(), 1, "the bucket is on the map");
+    // the bucket, and lure B2's car
+    assert_eq!(
+        atlas.drifts.len(),
+        2,
+        "the bucket and the car are on the map"
+    );
     assert_eq!(atlas.vents.len(), 1, "the throat is on the map");
 }
 

@@ -31,6 +31,7 @@ pub mod ledge;
 pub mod lip;
 pub mod lures_a;
 pub mod lures_b;
+pub mod lures_c;
 pub mod rent;
 pub mod signs;
 pub mod trail;

@@ -111,6 +111,9 @@ const LEVEL_DATA: &[&str] = &[
     // pull stands and how high its steps rise, level data of a place, judged
     // by `tests/lures_a.rs` walking every mover over it).
     "lures_a.rs",
+    // Lures C (`lures_c.rs`: level data of the far plain, judged by
+    // `tests/lures_c.rs` walking every mover over it).
+    "lures_c.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
