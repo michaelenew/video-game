@@ -1,0 +1,659 @@
+# Coordinator / integrator
+
+The line: `claude/world-engagement-plan-x5amk6`. Coordinator session: `session_018Vt8Z1enrWyNG8YaapFwir`.
+
+| Seat | Branch | Session | Started |
+| --- | --- | --- | --- |
+| Rig lead | `claude/world-rig` | `session_018Vt8Yzgu5AY1LubXebG9pz` | 2026-12-06 |
+| Engine lead | `claude/world-engine` | `session_018Vt8Yx5r8aHvVub6LR1NVY` | 2026-12-06 |
+| Underfall lead | `claude/world-underfall` | `session_018Vt8Ywx8XTBQgso6614ZAJ` | 2026-12-06 |
+| Shelf lead | `claude/world-shelf` | `session_018Vt8Yyiey5Uz96f9gVcAv8` | 2026-12-06 |
+| Creature lead | `claude/world-creatures` | `session_018Vt8YyvmV6J1ULR2ahCtSm` | 2026-12-06 |
+| Look lead -- aesthetics and animation, widened from Picture lead on the owner's word (added: the far view cannot be drawn today -- 600-700 m stream, ~1 km far plane) | `claude/world-picture` | `session_018Vt8Z1XjTGPW9Qxo2SX8hh` | 2026-12-06 |
+
+## Merged into the line
+
+Nothing yet.
+
+## Waiting on
+
+- Rig: build and picture timings; the play tool usable by other seats.
+- Engine: `scripts/versus-check.sh` (run on every merge from then on); the many-lives capacity numbers.
+- Creatures: how long one species takes through the line.
+- Shelf: the premise, with evidence and the losers.
+- Underfall: where the level lives on the map; the Lip's layout.
+- Engine: `atlas::of(map)` for the Underfall, wanted in a week; the one-pack-brain answer for two critter herds.
+- Picture: the Lip's far view; needs the target view from the Underfall lead.
+
+## Housekeeping for the owner
+
+- A stray branch `claude/world-creatures-body-route-1` (a body-pipeline spike pushed by mistake by a creature worker, commit 8dae5d5) can be deleted on GitHub; the fleet cannot delete branches.
+
+## Paced mode (plan §7g) -- one lead active at a time
+
+Queue: rig -> engine base (versus check, second map, species ids) -> one Underfall slice
+(place, three animals, look) -> the Shelf.
+
+To tell the Look lead when it is next woken (do not wake it for this alone): its seat is now
+aesthetics AND animation for both tiers -- art direction and every creature's and place's
+motion -- starting from the game's existing references (painting.md, cast-look.md, forms.md,
+the gallery, crates/anim, crates/look); it holds a look-and-motion gate on every animal and
+place; its status file moves to `look.md`. First small step when woken: a one-page look
+standard for the Underfall and its animals drawn from those references, with the wader as
+the test animal, walking.
+
+## State at 2026-12-07 00:00 UTC
+
+All six leads parked and pushed (work in progress saved as patches on each branch; the
+creature lead's Brackenmaw body and Motes function were in unpushed worktrees and may be lost).
+
+**Active: the rig lead only.** Step: branch sound (fmt, clippy, tests), merged `crates/play`
+with the hand governor, quick eye, `start hunt` and `watch`; then offer.
+
+**Next in the queue, one at a time:**
+1. Engine: species-id stopgap (COUNT 14->17, built and versus-checked) -> `scripts/versus-check.sh`
+   green with a build budget -> `atlas::of` + `--underfall` + camcheck -> `still_for`.
+   Many lives and floors wait behind those.
+2. Creatures: Lakestilts through stage 2 on id 14; Brackenmaw body; Motes function.
+3. Underfall: finish the three Lip layouts, pick one; Funnel numbers for the look seat.
+4. Look: far-view bench builds and takes the Lip still; the look standard on the wader.
+5. Shelf: shelf.md with its conditions. Not before the ground floor's slice exists.
+
+**Calls waiting on me (no lead needs waking for them yet):** Funnel (Underfall) vs Whorl
+(Shelf) for where the ride ends -- lean Funnel; the island and funnel picture tests, which
+need the far-view bench.
+
+## Merged into the line, 2026-12-07
+
+- **Rig, play tool** (`claude/world-rig` @ 3c4ab2e): format and lint clean, full suite
+  green but for the step-time test below. Not yet run: a blind tester, real-picture
+  measurements, the browser build.
+- **Engine, species stopgap + versus check** (`claude/world-engine` @ fb2f426): ids
+  14-16 free for the creature lead (ceiling 32 until a wire change);
+  `scripts/versus-check.sh` passes on the merged line (51 tests, 591 s cold).
+
+**Finding for the engine lead:** `sim/tests/budget.rs`
+`a_frame_of_simulation_fits_its_budget` is at its limit on the cloud machines,
+with or without either merge: 349-441 us against 347 us, failing about two runs
+in three ("in a chase far from home", several classes). The budget is meant to
+sit at 5-40x the measured cost, so either these machines are slow or something
+in that case has grown. No new per-step cost is accepted until this is known.
+
+Active lead: engine (next step: the finding above, then `atlas::of` +
+`--underfall` + camcheck). Everyone else parked.
+
+## 2026-12-07 04:00 — engine's second offer merged (ed0f9e8)
+
+`atlas::of(ArenaId)`, the stub `sim::underfall` (`--underfall`, `?underfall`),
+`docs/world/budgets/frame.md`. Format, lint clean; full suite and
+`versus-check.sh` green **except the step-time test**.
+
+**The step-time test is a real margin, not noise.** On the coordinator's
+machine (Xeon 2.10 GHz, 4 cores) it fails about one run in three *alone, in
+release, best of its repeats*: 391-397 us against 347 us, ShadowReaver "in a
+chase far from home" or "in the valley's cliffs". The engine lead's machine
+passes 10/10 at 185-250 us. So the existing valley chase has 1.4-1.8x headroom
+on a good core and none on a slow one. Consequences:
+
+- `versus-check.sh` cannot be the merge gate while it contains a test that
+  fails on the integrator's machine by the luck of the core.
+- Many lives must come in at no net cost per step, and the chase case wants
+  cutting before anything is added to it.
+
+Engine lead's next step: profile that case, cut it, and make the gate honest
+(not looser). Everyone else parked.
+
+## 2026-12-07 05:00 — engine's third offer merged (b8fb7df); engine parked
+
+The land's square root in u64 where it fits (chase 204 -> 190 us, checksums
+identical) and decision 0004 (time the step on thread CPU time; timing on its
+own line in versus-check). Full suite green (214 binaries). versus-check
+failed here on the timing test alone (370 us, "the spire's foot") — which is
+what 0004 is about. **0004 is with the owner**; coordinator's lean is A + D.
+Until it is made, a versus-check failure that is *only*
+`a_frame_of_simulation_fits_its_budget` on the coordinator's machine is
+rerun, not sent back.
+
+Active lead: creatures (Lakestilts stage 2 on id 14). Engine's next step when
+woken: 0004 A + D if the owner agrees, then `still_for`, then the land lookup.
+
+## 2026-12-07 06:50 — the Lip merged (claude/world-underfall @ 6647dde)
+
+`--underfall` now loads the Lip (balcony layout, decision 0005): 120 m over
+the lake, twelve ledges down, a chimney up. Format, lint clean, full suite
+green; versus-check failed on the timing test alone (406 us, a valley chase:
+decision 0004, still with the owner). Coordinator looked at
+`docs/world/lip/built/first_frame_real.png`: walkable grey-box, and it shows
+what is missing — no shelf overhead, no falls, no shade, bare slabs, and the
+old valley's HUD lines ("morph", "0 beaten").
+
+**Creature lead is blocked**: its session refused it permission to start a
+worker (04:42). With the owner. Brief ready in its status file.
+
+Active lead: Look (far view from the Lip: shelf, falls, shade drawn at range,
+frame time measured). Underfall and engine parked.
+Engine asks queued: start camera yaw at spawn (SHOT_YAW), 0004 A + D,
+`still_for`, the land lookup.
+
+## 2026-12-07 09:10 — the far view merged (claude/world-picture @ 110db91)
+
+From the Lip, `--underfall` draws the Shelf's underside, four stems, the basin
+to 1.5 km and one fall. All checks green here (versus-check PASS, full suite,
+timing test included this run). Cost: +14 % frame time on the software
+renderer; **no real-GPU number exists, so the piece is not complete** (§7f).
+Coordinator's read of `far_after.png`: right structure, no draw yet — the
+Shelf is a flat grey ceiling, the stems bare posts with no ground at their
+feet, the fall a thin dark pole, no shade, and the character is drawn
+see-through.
+
+Active lead: Look (next: the fall reads as water, the Shelf reads as land
+overhead, the see-through character explained).
+
+## 2026-12-07 13:00 — the legibility step merged (claude/world-picture @ 00ec2be); Look parked
+
+Shelf as a slab with a broken lit rim (`Form::Shelf`), the fall as streaked
+water, far fog from 75 % of reach. Checks green but the known timing test in
+the full suite (versus-check passed). Cost flat on the software renderer.
+
+**Coordinator's read:** better, still no draw. The Shelf is a thin band
+mid-frame with open sky above it, seen edge-on from far off; the cold reader
+said it "sits far off". That is composition before paint: where the Shelf
+stands relative to the spawn. Next: Underfall lead tests, with eye-view
+pictures only, a start or a Shelf placement where the Shelf fills the upper
+frame and is looked up at.
+
+Active lead: Underfall. Look, engine parked; creatures blocked (permission).
+
+## 2026-12-07 14:30 — the Shelf overhead with its rent, as ground (claude/world-underfall @ 456eb59)
+
+Decision 0006 and its follow-up: the lid carried over the Lip (underside
+230 m, top 285 m), a rent at x -120..120, z 110..420, the great fall through
+it, a second small fall. Coordinator called R2 on the cold reader's "is it a
+floor I can stand on ... can I reach the platform above?". All checks green
+here (versus-check, full suite, timing test passed this run). The renderer
+does not draw it yet.
+
+Open, coordinator's: the Funnel under the lower roof (sag 145 m; ~36 deg
+needs a ~220 m run-out) — settle when the Stem is built.
+
+Active lead: Look (draw R2 in the real renderer; cold read; frame time).
+
+## 2026-12-07 15:15 — pace doubled on the owner's word: two leads at a time
+
+Active: Look (R2 in the real renderer) and, second seat, creatures (retry
+starting its worker once; if refused again, the engine takes the seat with
+the start-camera yaw and the land lookup).
+
+## 2026-12-07 17:15 — the Lakestilts merged (claude/world-creatures @ 2be18437)
+
+Pack species 14: a herd that stands, walks, drinks in turns, keeps a sentinel,
+startles and bolts and comes back. +9-12 us a step for ten (about 3 % of the
+budget), no allocation. All checks green here (216 test binaries,
+versus-check PASS). The creature lead's worker started without refusal this
+time. Drawn as boxes; no defence, mourning, hunter or sound yet.
+
+Active: Look (R2 drawn), creatures (the herd on the Underfall's shore).
+
+## 2026-12-07 18:30 — the lid and its rent drawn (claude/world-picture @ 6752e51), NOT passed
+
+`Form::Lid`, rim trees, roots, both falls, sky through the rent. All checks
+green here. The first frame that looks like a place — and it fails its cold
+reads on **scale**: every reader says "tens of metres" (it is 100+). Spray
+reads as boulders; underside as turf; the real start camera looks down and
+may not hold the lid; the rent's light lands on the meadow. +11 % frame time
+on the software renderer.
+
+Look's third pass: scale only (true start camera with the fighter solid and
+the rent's edge in frame; things of known size at range — the herd, birds;
+spray as mist).
+
+## 2026-12-07 19:45 — the herd on the Underfall's shore merged (claude/world-creatures @ 587215cc)
+
+Ten Lakestilts in the shallows, seen from the Lip, met at the foot of the
+way; a sign table (prints, feathers) that nothing draws yet. All checks green
+here (217 binaries, versus-check PASS). **Cost: ~35 us a step for ten, 10 %
+of the budget**, 59 % of it uncached land-height lookups — not complete under
+§7f until the engine's fix lands.
+
+Creature lead parked. Active: Look (scale, the true first frame), engine
+(the land-height lookup; then resident pack is not a hunt).
+Look lead owes: drawing the sign table (one flat quad a sign).
+
+## 2026-12-07 21:00 — the scale pass merged (claude/world-picture @ 09941cb), NOT passed
+
+Start camera toward the falls, haze for depth, spray as mist, birds, a
+stand-in herd. All checks green here. Cold read: "a huge floating landmass"
+(the first unprompted "land") but height guessed 40 m against 100+.
+Coordinator's read: the rim trees (40-90 m, shaped like ordinary trees) and
+the giant roots set the scale wrong; a canopy of many small trees and fine
+roots is the scale cue. The Lip's own turf hides the lake at a level camera.
+
+Next: Look — right-size the growth, the stand-in herd out (the real one is on
+the line), draw the sign table. Underfall (third seat when engine offers) —
+spawn at the Lip's edge so a level camera sees the lake; the rent's light
+onto the lake.
+
+## 2026-12-07 22:15 — the owner: the thread looks idle; make the calls
+
+- Decision 0004 made by the coordinator: A + D (thread CPU time; timing on
+  its own line). Engine building it with "a resident herd is not a hunt".
+- Still-frame loop closed after the Look lead's stems/canopy step; then the
+  Lakestilt's drawn body and motion.
+- Bigger steps, lighter gate, three seats (lead-brief, PACE amended).
+- Seats: engine (0004, resident herd; then the middle tier of many lives),
+  Look (last frame step; then the wader's body), Underfall (the first ten
+  minutes as ground: spawn at the edge, light on the lake, the way down, the
+  shore; a blind tester's walk).
+- Queue: creatures (the hunter and the take at the shore) when a seat frees;
+  rig (calibration against the owner) when there is ten minutes to play.
+
+## 2026-12-07 23:50
+
+- Merged: engine b6df408 (resident herd is not a hunt; 0004 A + D — timing on
+  thread CPU time, own line in versus-check); Look f502740 (stems into the
+  lid, green canopy: a cold reader now says "roughly 90 m", truth ~100). The
+  still-frame loop is closed.
+- **Many lives, middle tier: the Meadow** (engine decision 0007, both rivals
+  spiked): distant animals kept outside the snapshot, advanced on confirmed
+  frames. 0 mismatches over 20 seeds x 20k frames; herd +1.2 us against
+  +14.5 today; 256 animals +1.6 us; World +16 B; **the 26 KiB cap stays**;
+  costs versus nothing. Needs a new late-join checkpoint message. The
+  in-snapshot rival passed too but cost every versus rollback burst ~7 %.
+- Seats: engine (the Meadow slice: three herds, cost on the Lip), Look (the
+  Lakestilt's drawn body and motion, a reel), Underfall (first ten minutes as
+  ground, a blind tester's walk). Queue: creatures (the hunter and the take).
+
+## 2026-12-08 00:15
+
+- Merged: Underfall ee87b97 — the Lip to the herd, walkable end to end
+  (spawn at the edge, the folding way down, the carcass and tracks, cover on
+  the shore, the Underfall's own sun). Lighter gate green.
+- **The real first frame is white haze** (true spawn and camera): Look lead
+  fixing it first, and taking all evidence from the true spawn from now on;
+  also the red bar and the valley's HUD lines.
+- **Blind play did not run from a lead's session** (play server not loaded):
+  rig lead has the third seat to fix it and run the first blind walk.
+- Seats: engine (the Meadow slice), Look (haze fix; then the Lakestilt's body
+  and motion), rig (blind play for every lead; first walk).
+- Queue: creatures (the hunter and the take at the shore), Underfall (a cairn
+  on the shore for the heal test; next district, the Plunge).
+- To re-measure when the Meadow lands: the herd's step cost (Underfall lead
+  saw 38-39 us; engine saw 15).
+
+## 2026-12-08 03:10 — usage limit hit at 02:00; resumed at three seats
+
+Five seats ran at once from ~00:30 (engine, Look, Underfall, creatures, rig)
+and spent the owner's 5-hour allowance by 02:00; every lead's turn and
+workers died. That was the coordinator's error: the stated cap was three.
+**Hard rule now: three seats, counted before every wake; a fourth lead is
+woken only when one has offered and stopped.** Leads restart one worker at a
+time.
+
+- Merged since last note: Look 1b80593 (true first frame: the low sun was the
+  haze; red bar and valley HUD gone), engine b836cc0 (the Meadow: three herds
+  on the Underfall for the cost of none while far; 26 KiB cap unchanged).
+- Sent back twice: rig 119efe23 (goto over fold-backs is done; the play tool
+  cannot see Meadow animals — must read the middle tier).
+- Owner's rules added: natural terrain has a natural shape; start dense;
+  send screenshots into the thread as work lands.
+- Seats now: Underfall (dense rebuild + the rent's outline), creatures (the
+  take, the herd answering, the hunter), Look (the Lakestilt's body, motion,
+  and drawing Meadow animals).
+- Queue, in order: rig (play tool sees the Meadow; unblocks blind play),
+  engine (Meadow safe for real play: place change, disconnect, browser late
+  join, group sessions; flat_len at 181 m; in_view through ground; near-tier
+  ceiling).
+
+## 2026-12-08 05:00
+
+- Merged: Underfall 8c14839 (start dense: Lip at 45 m, three drops and a
+  fold-back, herd at 101 m in the first frame, cover in 22.7 s); Look 1e55eae
+  (the Lakestilt's drawn body and motion, the animal look-and-motion standard
+  in the playbook). Full suite green on the line (223 binaries, versus-check
+  PASS, TIMING OK).
+- Not complete (§7f): ten drawn bodies cost +41 % frame time on the software
+  renderer — Look lead fixing to "within a few percent of boxes".
+- Seats (3): Underfall (the torn rent; sky back in the first frame; stems
+  told apart), Look (body cost; far herds drawn; lid follows the outline),
+  creatures (the take, the herd answering, the hunter).
+- Queue: rig (play tool sees the Meadow), engine (Meadow safe for real play).
+
+## 2026-12-08 05:45
+
+- Merged: Underfall c816817 — the rent torn (one outline as data,
+  `underfall/rent.rs`; collision, drawing and the light pool follow it), lid
+  lowered to 135 m so the sky is in the true first frame, five unlike stems,
+  soft meadow shadow. Gate: fmt, clippy, versus-check PASS, sim tests green.
+  Pictures sent to the owner. Open on it: thin sky strip, box ledges, the
+  spill's water undrawn, Strider clearance under the lid is arithmetic only.
+- Seats (3): Look, creatures, rig (play tool sees the Meadow; then two blind
+  playtests from the true spawn). Underfall parked. Engine next in queue.
+
+## 2026-12-08 06:20
+
+- Line fix by the coordinator: `meadow::stamp` wrapped (39793c76), found by
+  the rig — a Meadow record read at frames 0-2 panicked a debug build.
+- Merged: rig 28a0df4c — play/eye read Meadow animals from the renderer's
+  source, goto on the dense fold-back, blind walk 3. Gate: fmt, clippy,
+  play+eye tests. Note: it adds a background `cargo build --release -p play`
+  to the session-start hook and a project `.mcp.json` (play1-3); told the owner.
+- Blind walk 3 (dense, true spawn): both testers reached the herd in ~1800
+  frames (was ~3000); both: no goal, no danger, "the herd only ran"; would go
+  on "only a little"/"somewhat". Three walks, every tester asks for a goal.
+  The creature slice (the take, herd answering, the hunter) is the answer
+  being tested next: re-run the blind walk once it merges.
+- Creature offer fce83e28 sent back once: built on the sparse layout,
+  conflicts in tests/meadow.rs. Hunter wins 83 % for the governed hunter
+  against the page's ~66 % — too easy, to tune after the blind run.
+- Seats (2 working): Look, creatures. Rig parked until creatures merges.
+
+## 2026-12-08 06:50
+
+- Merged: Look 84e7e5d — the Lakestilt at the cost of a box (+1 % / +3 %
+  against boxes on lavapipe, from +17 % / +19 %), the bolt pose, far herds
+  drawn as one shared bird shape. Gate: fmt, clippy, game/view/look tests.
+  The body now meets §7f on the software renderer; no real-GPU number yet.
+- Call: yes to distance haze on the Underfall's own sky (fog from
+  ~150-200 m, ink fading first, gradient down fall and stems), judged from
+  the true first frame only.
+- Seats (3): Look (backdrop; herd legible from the Lip), creatures (onto
+  the dense layout), engine (the Meadow safe for real play). Rig parked.
+
+## 2026-12-08 07:30
+
+- Merged: Look 8c95f3a — the Underfall's air (fog from 174 m, ink fading
+  70-420 m, gradient down fall and stems), smooth stems, the herd at 100 m
+  drawn by the far shape so it reads as birds from the true spawn. +3.5 %
+  on the first frame (lavapipe, inside noise). Gate: fmt, clippy,
+  game/view/look tests.
+- Held: creatures 1a72214d (the take on the dense layout). Passes the whole
+  gate but one play test: the Elementalist's goto sticks at (31.6,49.4) with
+  the creature slice merged, passes on the line alone. With the rig: find
+  which side is wrong, rerun the blind walk with three testers, offer the
+  bundle.
+- Seats (3): Look (far shape walks; the ledge underfoot; the white pool;
+  then young + Brackenmaw bodies), engine, rig. Underfall and creatures
+  parked. Next for Underfall: the shore (bare, slab cover blocks the view
+  of the body), ledges as natural rock, the spill's water.
+
+## 2026-12-08 08:20
+
+- Merged as one bundle (rig 3f685a34): the creature slice 1a72214d — the
+  take, the herd answering, the Brackenmaw as a fight — and the rig's goto
+  fix (a goto stopped by a wake resumes its path; the fault was the planner).
+  Full suite green on the merged line, versus-check PASS, TIMING OK.
+- Blind walk 4 (three testers): the answer changed on danger. Champion:
+  "the leader fight had some tension". Blood mage: 7000->65 on the
+  Brackenmaw, the first plain "Yes" in four walks. Dual mage: "hopeless"
+  (38 of 7000 a hit). Nobody saw the take: it starts at ~f4800 and testers
+  play 20-65 s.
+- Creature lead's next slice: the first take of a visit inside the first
+  ~10 s at the Lip; the hunter fight per class brought into a band.
+- Seats (3): Look, engine, creatures. Rig and Underfall parked.
+
+## 2026-12-08 09:00
+
+- Merged: Look 0aa3fa6 — the far herd walks and bolts (eight poses, no
+  skinning), the Lip drawn as rock (`Form::Bluff`, collision unchanged), the
+  lit pool keeps its colour. +1.7 % first frame (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- For the Underfall seat when it opens: the herd sits behind the fighter's
+  own body in the true first frame; the Lip's edge is a ruled line at z=25
+  in the collision; shore cover as boulders, reeds, driftwood (Look's list);
+  ledges as natural rock; the spill's water.
+- Seats (3): Look (Brackenmaw and young bodies, defence moves, signs),
+  engine, creatures (first take in the first ~10 s; hunter per class).
+
+## 2026-12-08 12:40
+
+- Merged as one stack, full suite green (fmt, clippy, versus-check PASS,
+  TIMING OK, workspace tests): creatures 5ab5cb62 (the first take at f0 of a
+  visit, kill at f613 from the true start; per-class "Creature worth"
+  scalars; the Dual hand's `pair_open` fix), engine 6abde8f2 (one shared
+  Meadow read, records carry hp/mood, a hunting Brackenmaw is an asker,
+  `flat_len` true past 181 m, sight asks the land), Underfall 97df386 (spawn
+  on a spur at x -21, the Lip's edge an outline as data, natural shore
+  cover), Look a79e4a3 (the Brackenmaw's and the young's bodies, at parity
+  with boxes on lavapipe), rig (play names creature events in view; walks 5
+  and 6). Play/eye tests rerun on the merged line: green.
+- Calls: accepted the per-class creature-damage scalars as a first pass
+  (Oven, never between fighters); told the owner it is a design choice and
+  that it moves every creature fight (Ridgeback: Elementalist and Dual mage
+  still 0 %). Champion still 92 % on the Brackenmaw against ~66 %.
+- Blind walks: 5 — 3 of 3 would go on, the Brackenmaw became the goal.
+  6 — nobody saw the kill and no tool is to blame: at f545-734 every tester
+  was on the upper ledges, shore out of view. A clock is the wrong trigger.
+  The stalk does not read on screen (only skull and neck drop).
+- Creature lead's slice: the first take's rush waits for a witness
+  (`aim::in_view_of`, ~70 m, with a cap); the stalk as a whole-body creep in
+  pulses; public take phase; a dead clip.
+- Open: the Brackenmaw is a near-black silhouette (Look's next slice); a
+  dark pagoda-like building in fight_near.png, asked of Look; "feet 190 m"
+  in shore_cover_1.png, asked of Underfall; what testers want once the
+  hunter is dead — unanswered, nobody has killed it or died.
+- Seats (3): Look, Underfall, creatures. Rig next (new-wake spam, stalls
+  with no reason), then engine item 4.
+
+## 2026-12-08 15:20
+
+- Merged: Look 4cf06351 — the Brackenmaw readable at 8-30 m (hide lifted
+  off black, cream plates, weak points painted exactly at their boxes, the
+  flank slab gone), the herd's defence wind-ups read off the critter's own
+  move clock, real game frames. Cost at parity (lavapipe). Gate: fmt,
+  clippy, game/view/look tests.
+- Held: Underfall 7b141e2 (the way down as rock). The rig's route search
+  found, and the Underfall lead confirmed, a ~25 m sheer fall off the spur
+  (-651 hp; was one 10 m drop), a 1 m strip mismatch at (17.7,64.2), and a
+  last leg that faces away from the herd. The lead is fixing it on the
+  rig's head (planner fix + tests that no longer pin coordinates) under a
+  property test: no fall off any edge of the way down costs more than the
+  old free drop. Step cost to come back toward 17 µs.
+- For the creature lead, from Look: the kick never fires in play
+  (CornerPress 1.5 m vs ~2 m spacing); the snap's 20-frame startup is too
+  short to be a tell; the rush has no wind-up; 14 m wake range.
+- Open: the creature health bar is drawn mid-screen through the fighter
+  (asked of Look).
+- Seats (3): Look, creatures, Underfall.
+
+## 2026-12-08 19:30
+
+- Merged as one bundle (rig head, on 706009e9): Underfall 455776d — the way
+  down as three rock terraces, no fall within x ±100 worse than 10 hp /
+  9.9 m (`tests/underfall_catch.rs`, every edge, every mover), the last
+  stretch facing the herd at ~65 m; creatures 06f5086e — the rush waits for
+  a witness (70 m, on screen 1.5 s, cap 90 s), the stalk low and in creeps,
+  a gather before the rush, `TakePhase` public; rig — seen tests true of a
+  witnessed kill, the fall test moved off the Underfall. Full suite green on
+  the sim side of the stack; play/eye rerun on the merged line: green.
+- Blind walk 7: all three saw the take for the first time; one watched the
+  stalk 6 s ("It already felt like a hunt"). None stopped to watch — all
+  three attacked. Two took the Brackenmaw to 2091 and 1038 of 7000, lost
+  sight of it and never found it: "fled, or dead?", "nothing told me where
+  it went". Nobody has killed it or died yet.
+- MEASURED BY THE RIG: the true first frame is not complete. The stream
+  runs on render frames (1 place + 48 boxes a frame); from a cold start the
+  basin is a white void and the view matches the final after ~170 render
+  frames (~3 s fast machine, 40+ s lavapipe). Every "true first frame"
+  picture so far was of the finished view. With the engine lead: first view
+  built before frame 1, a stream-idle wait for the shot rig.
+- Open: the gather does not read (the hunter lies in 0.7 m of water) — next
+  creature slice: what the water cannot hide (the fan up like a fin, a
+  wake), and a wounded hunter's way home as a thread to follow. Step cost
+  on the Lip ~20 µs against 17-19 (engine, with the first frame). L8's hop
+  between pillars is gone from the descent.
+- USAGE: the rig's walk session reported the account's seven-day usage at
+  "allowed_warning". Dropping to two seats and no blind walks until the
+  owner says otherwise.
+
+## 2026-12-08 22:30
+
+- Merged: engine c0e98ba8 — the first frame is whole (the first view built
+  at world open with no cap; a dark cover, `opening.rs`, holds until the
+  view is built, no pipeline is pending and the still shadow map has drawn;
+  ~9 s on lavapipe, real GPU unmeasured), `SHOT_IDLE` / `SHOT_OPEN` /
+  `SHOT_RENDER` for true evidence pictures, and the resident Brackenmaw's
+  footing shapes remembered per species (the Lip 22.1 -> 14.5 µs, budget's
+  worst frame 140 -> 101 µs, 132 of 132 checksum worlds identical). Full
+  suite green but one: the manual's "every environment variable is
+  documented" — the coordinator added the five entries to the manual.
+- The step-cost "creep" on the Lip was mostly build-layout noise (the same
+  HEAD measures 17 or 22 µs by build); compare only alternating runs of
+  one tree.
+- From here every evidence picture is `SHOT_IDLE` or `SHOT_OPEN`.
+- Seats: Look only (usage warning). Parked: creatures, Underfall, rig,
+  engine.
+
+## 2026-12-09 — the owner: the ground is intricate
+
+"Visually there needs to be more intrigue. The shape of the terrain is
+good, but it needs grass and bushes and trees and boulders. Real life is
+intricate." Standing rule added to lead-brief.md. Look lead: ground cover
+as instanced drawing (grass, low plants, bushes, reeds), judged from
+SHOT_OPEN and the shore. Underfall lead: where things grow and lie, as one
+table — trees, boulders, scree, fallen wood — that collision and drawing
+both read. Seats: Look, Underfall.
+
+## 2026-12-09 03:00
+
+- Merged: Look 92411203 — the way down's rock lit (a lift in the vertex
+  alpha on the ambient's diffuse part only; every other surface
+  bit-identical), the take's signs (`forms/trail.rs`: worn band, prints,
+  drag furrow, feathers, the old kill as bones, the fresh kill afloat), the
+  herd's motion eased. Cost at parity / +0.9 ms. Gate: fmt, clippy,
+  game/view/look/manual tests.
+- Calls: the creature health bar to the top right, every creature fight
+  (it has crossed the fighter since 2026-10-20, not new). The fighter's
+  near-black read in the lid's shade is Look's (the Underfall's ambient).
+- For the Underfall lead: plumb 38 m faces with 0.6 m of relief; outline
+  corners as seams; the chimney wall and the spill rib still black boxes
+  on the skyline.
+- Look's session disk allowance is full; building in /dev/shm. Told the owner.
+- Seats (2): Look and Underfall, both on "the ground is intricate".
+
+## 2026-12-09 05:20
+
+- Merged: Underfall be00bf4 — "what grows and lies": one deterministic
+  table (`sim::underfall::growth`, a habitat rule per kind): 789 trees, 160
+  boulders, 76 logs, 3260 bushes, 5249 scree, 570 branches, 439 reeds, 3396
+  sedge. 566 solids (trunks, boulders, big logs); nothing solid on the
+  take's lines, the herd's room, the way down or the cover sight lines
+  (`tests/growth.rs`). Step cost unchanged within noise (one binary, env
+  toggle, alternating). Full suite green.
+- NOT COMPLETE (§7f): render frame time of the growth is unmeasured. With
+  the Look lead, whose ground cover is measured against it.
+- Open for Underfall: the landing's west lobe still a flat grey top in the
+  first frame; the far meadow by the falls is empty; plumb faces; the
+  chimney wall and spill rib black on the skyline.
+- Seats (2): Look (ground cover, tree/bush/boulder forms, the growth's
+  draw cost), creatures (the fan as a fin, the wounded hunter's way home).
+
+## 2026-12-09 08:30
+
+- Merged: creatures 7255b578 — the fan as a fin over the water in the
+  stalk (0.57 m in a creep, flat in a freeze, 1.17 m and shivering at the
+  gather; public `fin`, `fin_tip`, `wake` for Look), the hurt hunter breaks
+  off once (below 35 % or lost 300 f), limps home by `underfall::WAY_HOME`
+  and rests at its den, leaving `World::trail` (32 marks, blood and drag
+  every 4 m, in `shift`); Snap startup 20 -> 32 f; the kick fires
+  (CornerPress 2.4 m). Full suite green.
+- World is 26,400 B of 26,624: 224 B left under the cap. The next thing
+  that needs snapshot state needs a decision first (told the owner).
+- Open: marks not cleared on a death or a place change; the fin draws pale
+  (Look); a bush on the lowest terrace stands between camera and fighter
+  (Underfall: growth off the way down's camera line — camcheck passed, so
+  check what camcheck asks of soft growth).
+- Seats (1): Look. Next when it offers: Underfall (camera-clear growth on
+  the route, the landing's top, the far meadow), then rig (walk 8).
+
+## 2026-12-09 10:50
+
+- Merged: Underfall 0bcac9d — growth serves the play. `the_lens_is_clear`
+  (978 camera positions, 88 sight lines to the herd; nothing over knee
+  height between camera and fighter), WAY_HOME and den protected, landing's
+  west lobe reshaped, growth table to 890 m (24k entries, 794 solids),
+  trodden paths wander. Full suite green.
+- Open: table build 412 -> 720 ms at load (Underfall wants to halve it;
+  not measured in the browser build); far meadow placed but not drawn
+  (Look's reach: trees 420 m, low growth 130 m); far ground white at
+  (60,800), (135,745); dark straight-edged patch on tan ground at the
+  lowest terrace, untraced; chimney wall and spill rib still Rock boxes;
+  SHOT_IDLE needs SHOT_IDLE_EXTRA=200 or gives a black frame (engine).
+- Seats (1): Look.
+
+## 2026-12-09 13:40
+
+- Merged: Look ef41e19a — growth's draw cost cut (far forms, per-plant
+  fade; 915k -> 358k vertices at the bank) and the first ground cover
+  (`look::cover`, `game::cover`, grass 0-32 m). Growth + cover against
+  bare: +5-6 % on lavapipe, spread ±8 %. Real GPU and browser unmeasured.
+- My read sent to the owner: grass is thin, bare green between tufts;
+  nothing past 32 m. Call: thicken near grass first (start dense), then
+  real tree/bush/boulder forms; grass past 32 m is a later slice, with
+  pictures to the owner before committing to a route.
+- Seats (2): Look, Underfall.
+
+## 2026-12-09 14:30
+
+- Merged: Underfall 7d0dde2 — growth table build 0.97 -> 0.40 s native,
+  1233 -> 426 ms wasm, same table (hash pinned); the terrace patch traced
+  to five rocks hung from a sliver slice and fixed with a test;
+  `underfall/crag.rs` gives the chimney and spill rib battered outlines
+  (chimney front left straight for the Champion's climb). Full suite green.
+- For Look: loft the crags between `crag::section` foot and crown; the
+  window paint's ghost footprint (Underfall status, Needs).
+- Seats (1): Look. Underfall parked.
+
+## 2026-12-09 17:40
+
+- Merged: creatures 43d3bab4 (trail cleared on death and on leaving;
+  `tests/world_bytes.rs` byte table; `creatures/after-the-hunt.md`) and
+  Look 69014d2e (dense near ground to 14 m, mottled ground colour;
+  +0-8 % over the thin grass on lavapipe).
+- World: no honest KiB found. effects is 11,264 B (128 slots); creature
+  lead is measuring the peak in use before a cap decision goes to the owner.
+- After the hunt: killing the Brackenmaw ends nothing. Creature lead is
+  building a line, a body that goes, and the herd's answer. Trophies,
+  credit and return wait on the owner.
+- Look faults to fix after the tree offer: dense band ends in a line at
+  14 m; cyan ground patches; no moss on terraces; SHOT_OPEN sometimes
+  unlit (shadow map not ready — engine's opening cover should hold for it).
+- Seats (2): Look, creatures.
+
+## 2026-12-12 — the owner has played it; the fleet is held
+
+- The weekly usage limit was hit 2026-12-09 19:27 UTC. It cut the Look
+  lead's tree/bush/boulder slice mid-worker: nothing was pushed past
+  69014d2e. All six leads idle. The owner: "Don't restart subagents yet."
+  **No lead is woken until the owner says so.**
+- The owner ran `--underfall` on their own machine: "a lot more interesting
+  right off the bat". Notes, each with where it goes when seats reopen:
+  1. Trees between camera and fighter do not go see-through the way the
+     great wood's do; walking through them is hard. -> Look (the wood's
+     camera fade applied to Underfall growth), with Underfall's lens rule.
+  2. Waders group in neat rows and columns. -> creatures (herd spacing).
+  3. The waterfall is a wall of huge facets flashing white tens of times a
+     second; no reward up close. -> Look, and Underfall for what is there
+     at its foot. The flashing is a defect first, the form second.
+  4. "I was hoping to get something from the fight with whatever that
+     first animal was." -> creatures: the reward (the line/body/herd answer
+     of d488abdc is the start; trophies and credit were waiting on the
+     owner and this is the owner asking).
+  5. Trees shrink then grow back as you walk into range: too much for the
+     first area; liked for a magical place later. -> Look: no visible
+     hand-over on the Underfall; keep the technique.
+  6. Direction: animals follow the classes' rules of magic (lead-brief,
+     standing direction 2026-12-12).
+- Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
+  gated by the coordinator, which wakes nobody.
+
+## 2026-12-12 17:10 — resumed, on the owner's new method
+
+- Owner: go ahead; leads at ~0.1 active, 2-3 ideators/playtesters under
+  each, ideas reach a lead only with playtest evidence, tested in mixes
+  (lead-brief, both 2026-12-12 method sections).
+- Woken: Underfall (the basin trap + no-pit test; round 1 of lures by
+  ideators) and engine (steep ground stall and the jammed camera, by
+  competing workers). Both re-briefed to the new method.
+- Queued: Look (see-through trees, waterfall flashing, no visible plant
+  hand-over), creatures (herd spacing, the hunter's reward, the map of
+  creatures onto the classes' magic).

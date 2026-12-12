@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 850] = [
+pub const SCALARS: [i32; 859] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -858,6 +858,15 @@ pub const SCALARS: [i32; 850] = [
            78643, // dual_mage.chain,_the_yank_drags_them_this_far_in_front_of_her_(m) = 1.2
          1179648, // dual_mage.q_and_e,_she_dashes_out_on_the_press_at_(m/s) = 18
           393216, // dual_mage.q_and_e,_and_rises_at_(m/s) = 6
+         9830400, // meadow.promoted_into_the_world_when_a_fighter_is_nearer_than_(m) = 150
+        13762560, // meadow.demoted_when_every_fighter_is_further_than_(m) = 210
+             180, // meadow.demoted_only_after_it_has_stood_at_rest_for = 180
+             100, // creature_worth.bulwark,_damage_on_a_creature_(%) = 100
+             100, // creature_worth.champion,_damage_on_a_creature_(%) = 100
+             160, // creature_worth.shadow_reaver,_damage_on_a_creature_(%) = 160
+              55, // creature_worth.elementalist,_damage_on_a_creature_(%) = 55
+             160, // creature_worth.blood_mage,_damage_on_a_creature_(%) = 160
+             140, // creature_worth.dual_mage,_damage_on_a_creature_(%) = 140
 ];
 
 #[rustfmt::skip]

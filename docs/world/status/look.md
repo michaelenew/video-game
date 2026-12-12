@@ -1,0 +1,268 @@
+# Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
+
+Widened by the owner: aesthetics AND animation. One small step at a time (lead-brief PACE).
+
+- **Offered (2026-12-08): the true first frame fixed**, `look/first-frame` fb10089, merged here.
+  - **Cause:** the Underfall's low sun (0,14,-12.6), which the Underfall lead's slice added, sits behind the viewer and front-lit every face in the first frame. With the old sun and nothing else changed, the frame went dark and blue again. Fog, haze, shaft, mist and camera were not the cause. On our growth work the lake already drew: `slice_both.png` predates it.
+  - **Fix:** `arenas::key(id)` lights the scene and the sky with the ordinary sun on the Underfall. The lightwell still reads `arenas::sun`, so the rent's patch lands where their slice puts it, and none of their lines is edited.
+  - **The red bar** was the HUD's quarry row drawn for the resident herd. It is now hidden when `resident()`; b6df408 was docs only.
+  - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
+
+  Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **Done (not yet offered): the Brackenmaw readable at fight range** (8ca11b3 + 61b60c94, merged f17e0424). Cause: the hide albedo was 1-3% linear in a sunless shade. Fixes:
+  - The hide is lifted, with a fill term for this body only (`detail.on.z`, zero for every other body).
+  - The plates are cream, and they are drawn from above (`a_plate_is_drawn_from_above`). The worker's first "winding fix" was wrong and has been reverted.
+  - The weak points are painted exactly at their boxes, as a rounded rectangle with a dark ring (`look::brackenmaw::patch_at`), never bigger than the hit.
+  - The flank slab is gone, and the trunk is drawn in at its ends, measured on the built body.
+  - Cost is at parity: 186.0 to 185.6 ms medians.
+  - Still weak: the withered leg is not clearly thinner at 20 m; the back is flat, with no hump; the head does not read at 30 m; at 30 m the weak points are specks.
+  - The pagoda is the Underfall's way down (Sand pillars fall to Form::Plain under Stone aprons drawn as Masonry); it goes to the Underfall lead.
+- **Done: the herd's defences read** (34f02523, merged a39f3db3).
+  - `view::waders` reads the critter's own move clock (`Defence`). The wind-up eases in over the first 30% of the startup and holds to its last frame; the startup is the sim's own row, so the warning lasts exactly as long. Jab: neck coiled, bill drawn back. Charge: head low, body pitched, one foot pawing. Kick: leg cocked. The mob and the sentinel also hold a lowered "closing" neck as they come.
+  - In real frames: the jab reads at 4-10 m and the charge at 6-10 m. The kick never fires in the stage (nobody can corner an adult), so it is judged on sheets only.
+  - The Brackenmaw's attack wind-ups were already readable from the sim's poses (pounce crouch, rear-up, snap), so nothing changed there.
+  - The rim: from the spur, the stalk is not hidden. The Brackenmaw is a dark low shape beside the herd at about 95 m (f450, f545, f600).
+  - Cost at parity (314.5 to 308 ms medians).
+  - Follow-ups:
+    - the charge's neck snaps at its stage changes;
+    - the "closing" pose snaps in and out;
+    - no test steps a real herd through `cue()`;
+    - the wing flare does not show from the front;
+    - from the front, the jab is close to drinking.
+  - Sim notes for the creature lead:
+    - the kick never fires (CornerPress 1.5 m against about 2 m spacing, and no solid near the herd);
+    - the snap's 20-frame startup is too short to be a tell;
+    - the rush has no wind-up;
+    - the 14 m wake range means the stalk cannot be watched at fight range;
+    - there is no public take phase.
+- **Accepted into the gate (4cf06351): the Brackenmaw's read and the herd's defences.**
+- **Done (merged, not yet offered): the health bar and the take's signs** (look/bar-and-signs, 5d694da7).
+  - **The health bar.** The creature's bar is not new and not the Underfall's own. QuarryRow is a root child of the HUD column with SpaceBetween, so it lands two thirds down the screen, across the fighter, in every creature fight since at least 413f68a7. The rival's bar was moved into `head` that day; the creature's was missed. Proposal: top right, opposite the fighter's bar (signs-reel/bar_mock_top_right_*.png). Not changed.
+  - **The signs** (`forms::trail`, one mesh built at load): a continuous worn band, clawed prints with heave, a drag furrow (drawn only), curled feathers; the old kill's boxes drawn as vertebrae and ribs (`bone_of`, every carcass box tested); the fresh kill drawn afloat (feet 0.1 m under the surface; the sim has it on the bed, and no aim, sight or hit reads a dead body). The Land is built once at load (OnceLock), so no frame of a take allocates. The colours are in look::Palette. Cost +0.9 ms, inside the spread.
+  - Left:
+    - nothing of the take reads from the true spawn (about 100 m, under the rim);
+    - the bank's shade greys every warm colour;
+    - the ink pass outlines the worn band's margin;
+    - the feathers close up are white shards;
+    - the fresh kill is a speck at 30 m;
+    - the dead pose pops in one frame.
+  - Sim notes:
+    - the signs table ends in water (TO and PATCH are 0.85 m under);
+    - there is no drag data;
+    - the kill lies on the bed;
+    - there is no death clip;
+    - there is no `Terrain::water_at`.
+- **Done (merged): the motion follow-ups** (b463323f, 6a735bfd).
+  - `Defence::weights()` (lead, wind, thrust, run) are pure functions of state, act, timer and speed.
+  - The charge's run-up eases in over 6 frames and out over 12.
+  - The closing stance eases with the body's speed and hands over to the wind-up from the closing line.
+  - The jab rears, with the head high and cocked sideways, so from the front it is no longer a drink.
+  - The test `stepped` drives real herds through `cue()`: worst step 0.124 against a cap of 0.15, and the wind-up is exactly the startup.
+  - Cost: parity.
+  - Left:
+    - a flinch or a fear abort mid-tell still cuts the pose in one frame (as before);
+    - the stance drops if the duty is lost or a wall stops the body;
+    - the run-up's smoothness assumes charge active ≥6 and recovery ≥12, which nothing asserts;
+    - the crown test allows 3.65 m against a 3.6 m box;
+    - the wings are still small from the front.
+- **In the gate (92411203): the take's signs, the way down's rock, the motion follow-ups.** "The rock is right."
+- **Queued after the ground cover (the coordinator, 2026-12-09; the line head 64119918 carries the creature lead's fin and trail):**
+  - the Brackenmaw's fin (`brackenmaw::fin`, `fin_tip`, `wake`): it draws pale and should read dark against the water, with a wake behind it (creatures/notes/take/thread-fin-f101.png);
+  - blood and drag marks from `underfall::trail::marks` (World::trail), drawn;
+  - the far shape of the hunter stalking low.
+- The Underfall lead's `trodden` fix is at 30fe0ca on claude/world-underfall, not yet on the line.
+  - Probed: the bank in front of the fight camera now grasses, except the herd's patrol path (`underfall::LOOP`, z about 89-90, x -30 to +30), which they are giving a noisy, wandering edge.
+  - A worn track the herd uses is kept, as in life.
+- Ground cover is back with the worker for review fixes:
+  - the far forms double-draw whole chunks at the band seam, to be fixed by a per-plant fade;
+  - logs and scree pop at 36 m;
+  - the stats only ever go up;
+  - the colours move to look.
+- For the coordinator: grass past 32 m. The strokes do not exist in the default look, and the painted looks wash the Underfall white. Accept near-only grass, or tune a painted look for the Underfall.
+- **Queued, after the ground cover offer (one worker at a time):**
+  - the health bar top right, opposite the fighter's, for every creature fight (approved), with the manual/HUD tests;
+  - the Underfall's ambient (`arenas::dress`), judged on the fighter and the creatures together from the fight camera on the dry bank. The fighter must read as well as the Brackenmaw does now, without flattening the lit pool against the shaded bank.
+- **Merged on the line (e2a609eb): ground cover and the growth's far forms.**
+  - The coordinator's read: the far forms are good; the grass is thin tufts on flat green, not yet "intricate".
+  - Grass past 32 m: (a), near-only for now. Any (b) or (c) work needs a mock picture first.
+- **Offered (2026-12-09): dense near cover and the mottled ground** (look/ground-cover bb6ebcb3, merged).
+  - Within 14 m: grass mats of 8-14 blades on 0.3 m cells; clover, seed heads and flowers; leaf litter and moss under crowns; pebbles at the water; moss at stones' feet.
+  - Ground colour at every distance from damp, lee, rock, trodden and three noise scales.
+  - The take's feathers are toned down and shrunk (they were 78 cm and near white). Scree is darker.
+  - Cost: +0-8% over the line head, +7-15% over bare.
+  - Left: past 30 m the meadow is flat mint under the haze; no moss on the terraces.
+- **Now (one worker; two offers, after 1 and after 2):**
+  1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
+  2. Trees, bushes and boulders as real forms.
+- **Then the queue:**
+  - the bar top right;
+  - the Underfall's ambient on the fighter;
+  - the dark fin and wake;
+  - the trail marks;
+  - the stalking far shape;
+  - the far ground white at (60,800) and (135,745);
+  - the cost of a tree reach to 890 m with far forms.
+- **Offered (2026-12-09): ground cover and the growth's draw cost** (look/ground-cover 41033d19, merged).
+  - Growth plus cover costs +5-6% of bare ground at open, bank and terrace.
+  - The growth's far forms fade per plant (no doubles).
+  - Grass is near only, to 32 m. Past that is open, the coordinator's choice.
+- **Ground cover, second pass** (look/ground-cover 52ae0979, not merged).
+  - The growth's own cost: +24% at the first frame and +15% on the bank and at the terrace, from vertices (about 915k at the bank). Bands and culling didn't help.
+  - The cover on top of growth: unmeasurable. The mid band is dropped (inked cards read as pyramids), the far tint is calm, and nothing stands in the water.
+  - The growth swap is in at the marked place; their reeds and sedge are the only ones.
+  - The new flags `--no-growth` and `--no-cover`.
+  - Now:
+    - cheap far forms for growth (clumps as cards past 40 m, trees past 150 m), with the Underfall lead told;
+    - the meadow past 32 m as grass by brush strokes.
+  - Asked the Underfall lead whether `trodden` = 1000 over the whole dry bank is intended; it leaves the bank bare.
+- **The line merged (47957cb4), with the Underfall's growth** (be00bf4: 789 trees, 3260 bushes, 160 boulders, 76 logs, 5249 scree, reeds and sedge, drawn as merged chunks).
+  - The coordinator's order: first measure the growth's own draw cost, bare against growth (an off switch is to be added), and fix its drawing if it costs more than a few percent; then the ground cover, measured on top of it.
+  - After the owner sees the ground cover: the trees, bushes and boulders, which are faceted blobs on sticks and blue pillows.
+- **Now (one worker): ground cover, budget first** (look/ground-cover from 92411203).
+  - The budget is written down in the first commit (docs/world/ground/cover-budget.md).
+  - Grass on the dry bank and the meadow first, then reeds, moss and low plants.
+  - The field sits behind one function, so growth's table and its damp/lee/trodden/rock drop in at one place when they land.
+- **TOP OF THE LIST (the owner, 2026-12-09): the ground is intricate.**
+  - After the rock worker, the order is:
+    1. Ground cover on every natural surface, instanced and not simulated: grass in tufts and drifts, low plants, moss and lichen, reeds and sedge, leaf litter, density from one field by position. Offer it on the shore and meadow first.
+    2. Forms for the Underfall lead's placements: trees at 5 m and at 300 m, water-worn boulders, logs, thickets.
+  - Budget before building: distance bands, culling, no per-frame allocation, measured against the bare ground.
+  - Pictures by SHOT_OPEN and SHOT_IDLE only.
+  - **Field agreed with the Underfall lead (2026-12-09).**
+    - Their table is `sim::underfall::growth`: kind, x, z, footprint radius, yaw, size and variant. Collision is built from the same entries: trunks, boulders and big logs collide; thickets, scree and reeds don't and are drawn from the table.
+    - Use their pure functions `growth::damp`, `lee`, `trodden` and `rock`, not a second derivation. The rest of the field is mine, in look/game.
+    - Bare or trodden on purpose (all covered by `trodden`):
+      - the way-down walking line (the spur at x about -28, down to (-28,84));
+      - the herd's shore round (0,125);
+      - the carcass ground (8,78) and the prints from (18,82).
+    - No tall sedge between the cover spots (19.5,94), (-17,95) and (-21,96) and the carcass and herd; low grass is fine there.
+    - The commit to build against is to follow.
+  - The health bar and the signs drop below this.
+- **Done (merged): the way down's rock, lit and painted** (6d35a67a, 5c9b649d, pictures 44c0a85e).
+  - The cause was light. The lid shades the whole way down, and the fill stands behind the cliff, so a white face drew as (22,39,60).
+  - Vertex colours are now true albedo, at or under 1. `Palette::bounce` returns a tint and a gain. The gain rides in the vertex alpha, and paint.wgsl multiplies only the ambient's diffuse part by it. The sun, the fill and the ambient's specular are never lifted, so a sun shaft shows its beds.
+  - Every other surface is bit-identical: 0 differing pixels on the Waterfall, and a test pins it.
+  - The faces have warped beds, laminae, curved joints, rim stains and a damp foot. The tops are cut every 1.5 m, with joints and a weathered rim. The Lip's bluff face uses the same lift, so it is one cliff.
+  - Cost is at parity.
+  - Pictures: lip/built/rock_{spawn,spawn_down,15m,15m_wide,40m,80m,below,landing}_{before,after}.png.
+  - For the Underfall lead:
+    - the landing, footing and pillars are 38 m plumb faces with 0.6 m of relief, so they read flat at 15 m;
+    - the corners show as vertical seams;
+    - the chimney wall (x 0..12) and the spill rib (x 44..50) still draw as plain black Rock boxes.
+  - For the coordinator: the fighter is a near-black silhouette in the lid's shade on the dry bank. A higher ambient for the Underfall (`arenas::dress`) is the likely fix.
+- Brackenmaw and young bodies in the coordinator's gate.
+- **Offered (2026-12-08): THE BRACKENMAW'S AND THE YOUNG'S BODIES**, `look/brackenmaw` (7799a8a, 9608026, de747ea, 47af1ac), merged here.
+  - **Brackenmaw:** grown at runtime from its own skeleton (`game/src/brackenmaw.rs`, `view/src/brackenmaw.rs`, `look/src/brackenmaw.rs`); three grids, no shadow past 40 m, a fixed culling box; separate bone plates and a spoked fan; a thin withered left foreleg; weak points (throat, belly) in the box beast's weak red, with a softer flank and tail root. A six-pose far shape past 70 m on the Underfall: a dark low body among the pale herd.
+  - **Young:** their own cut (bigger head, stub bill, shorter neck and legs, plump, duller mottled down); a lying far pose for a killed bird.
+  - **Cost:** at parity with boxes (first frame -0.6%, close -1.5%).
+  - **Pictures** (`docs/world/creatures/brackenmaw-reel/`): take_first, take_herd_zoom (staged: the Lip hides nearer than ~98 m and the take was not reached in a run), fight_near, weak_points_near, young_near, brackenmaw_near, the sheets.
+  - **Still bad:** the weak red is faint at 30 m (colour only, the skin can't glow); the barrel is boxy and the plates read as hoods; the near body is nearly black on its shadow side; the withered leg is too thin to read at 20 m; no take or telegraph caught in a game frame.
+  - **Sim needs (not changed):** a public take phase (the drawing matches `looks()` strings, now pinned by a test); a real dead clip; a longer neck in the cut if "heron-like" is wanted.
+- Far walk, Lip and pool accepted, in the coordinator's gate.
+- **Offered (2026-12-08): THE FAR HERD WALKS; THE LIP IS ROCK; THE POOL KEEPS ITS COLOUR**, `look/underfall-motion` (920ed95, 81dda51, 509f8ba, aa6d481, eb0c41f), merged here, review fixes on top.
+  - **Walk:** the far shape has eight poses on one material (stand, drink, four walk beats, two bolt beats), chosen by `view::waders::far` from the snapshot with the skinned body's own gait and phase. The far height is `view::waders::scale`, so the leader no longer shrinks at 70 m. `motion_herd.png`/`.gif` show frames 60-124 walking and 140-200 bolting, from the true spawn.
+  - **Lip:** `Form::Bluff`, drawing only: jointed slabs, turf and bare rock, a crumbled scalloped lip, a stratified face. Collision is unchanged (flat to 3 cm under the spawns). `ledge_before.png`, `ledge_after.png`, `motion_first.png`.
+  - **Pool:** `look::lightwell::PATCH_GAIN` from 0.8 to 0.36; it reads cyan, brighter than the water around it.
+  - **For the Underfall lead:** the Lip's edge is a ruled line at z=25 in the collision, and a truly broken edge needs the collision to follow it. Shore cover wants water-worn boulders in clusters (round or turned collision), a reed bed with an organic edge drawn as leaf clumps over thin stalks, driftwood logs, and cobble and mud under the cover.
+  - **Cost:** first frame +1.7% (234 to 238 ms medians).
+  - **Still bad:** the Lip is in shadow, so it reads grey-teal rather than sunlit; at 12 px the poses read as shapes changing rather than smooth steps; no lying-down pose for a dead bird at range; the fall's mist is bright.
+- Air and herd at 100 m accepted, in the coordinator's gate.
+- **Offered (2026-12-08): THE UNDERFALL'S AIR AND THE HERD AT 100 M**, `look/underfall-air` (0030672), merged here on the line head.
+  - **Air, Underfall only:** fog from 174 m (`Sky::fog_from`, 0 for every other sky); ink fades 70-420 m (`Sky::ink`); fall and stems shaded light to dark down their height (`Palette::down_the_height`, a no-op elsewhere); stems smooth, 48 round, beds 1.5-4 m. Skies sheet diff: only the Underfall's own cell changes (`skies_before.png`, `skies_after.png`). Caveat: in the 24 m doorway blend a neighbour's fog moves slightly toward the Underfall's.
+  - **Herd:** the purple marks were the old sighted boxes in the Ridgeback's colour, and the stale `rent_first.png` predated the far shape. At 100 m the world's own pack was a skinned body thinner than its ink. Now past 70 m (12% hold) the far shape draws it, with thicker limbs. `air_first.png`, `air_herd_zoom.png`: long-necked pale birds with orange bills, about 12 px tall.
+  - **Literals:** into `look::waders`; dead-and-faded hidden in the far shape.
+  - **Rent:** the lid already follows `rent.rs` (checked, not rebuilt).
+  - **Cost:** +3.5% on the first frame (231 vs 239 ms medians, inside noise).
+  - **Still bad:** the ledge underfoot is a flat dark slab; the far wall is soft shapes with no detail; the far shape does not walk (a walking herd past 70 m glides); the sentinel shrinks a little at the hand-over; the lit pool by the fall is very white.
+- Cost fix accepted (+1% / +3%), in the coordinator's gate.
+- **Offered (2026-12-08): THE LAKESTILT AT THE COST OF A BOX**, `look/lakestilt-cost` (3c1fa5d, b2ee071, 3b833fb), merged here.
+  - **Cost:** three grids by camera distance (6.6k verts under 14 m, 1.6k to 60 m, 0.7k beyond, 12% hold); no shadow cast past 40 m; our own fixed box for culling, the body moved to the bird each frame. Lavapipe, three alternating runs each, medians, boxes / old bodies / new bodies: herd 30-40 m off 238 / 279 / 241 ms (+1%); herd 18-26 m off 214 / 254 / 220 ms (+3%).
+  - **Bolt:** body level, neck straight out, legs reaching (`bolt_sheet.png`, poses 7-8 and 19-20).
+  - **Far herds:** `far_waders.rs`, one shared ~100-triangle unskinned shape drawn from the sighted Meadow records in place of the grey boxes, Underfall only; no sim change needed (`far_herds.png`).
+  - **Backdrop note:** fog begins at 1040 m and the ink fades with it, so the fall and stems at 300-800 m get full ink and no air; `forms::skyfall` is one flat tone a row. Needs: fog from about 150-200 m on this sky, ink fading before the fog, a light-to-dark gradient down the fall and stems. Not built.
+  - **Review nits left:** the far shape's emissive and 0.85 shade are literals in `game` (belong in `look::waders`); a dead faded record would draw standing (cannot arise from sleeping packs).
+  - **Later:** the body judged from the dense layout (8c14839: the Lip at 45 m, the herd at (0,125), 101 m from the spawn), with stills from the true spawn and from cover at 25-35 m; and `Form::Lid` following the rent's outline once that data lands.
+- **Offered (2026-12-08): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL**, `look/lakestilt` (d3eb495, 8d1315d, 59fc674), merged here.
+  - **Body:** a family cut grown at runtime, with no Blender (skinning-families route (i)). Adult 3.6 m, young 1.8 m.
+  - **Poses,** read only from the snapshot: head up and down follow the hit box's height; the drink is the neck down with the legs under the body; alert is a rigid post with a warm bill; the walk's stride matches its speed; the bolt is low, neck thrown forward, at 8 m/s; then flinch, the sentinel's sweep, and dead. Slow clocks run on power-of-two periods, so the wrap is seamless.
+  - **Standard:** [animal-look-and-motion.md](../playbook/animal-look-and-motion.md).
+  - **Reel:** [lakestilt-reel](../creatures/lakestilt-reel/). All four clips are from the follow camera, with the fighter in frame, walking in from 40 m.
+  - **Readers,** one per still, fresh. Three of them were shown neutral file names; the first noticing reader saw the name and was discarded.
+    - Calm: "calm and unhurried, perhaps mildly curious about the player".
+    - Noticing: "still and upright with their heads raised and turned toward the player, so they seem alert and watchful, perhaps wary".
+    - Bolting: "heads forward and bodies low, as if travelling together or fleeing something off-screen; a single still cannot show whether they are alarmed".
+    - Returning: "calm to wary at most".
+  - **Cost:** +41%. With ten on screen, boxes 181 ms against bodies 254 ms (lavapipe medians of three alternating runs). The time goes in about 9k vertices a body, skinned in six passes (four of them shadow cascades). Cheaper, not built: no shadow beyond about 40 m, a 70-cell LOD at range, frustum culling for skinned bodies.
+  - **Checks:** all pass (view budget and no-allocation, warm, wasm).
+  - **Needs sim:** Alert's frames-left and the bolt bit are not public, so there is no ripple before the bolt; `DownAdult` 1.2 m.
+  - **Next:**
+    - the cost fix;
+    - the Meadow's far herds drawn as far shapes;
+    - the body judged at 20-40 m;
+    - `Form::Lid` following the rent's outline as data.
+- **Offered (2026-12-08): the true first frame fixed**, `look/first-frame` fb10089, merged here.
+  - **Cause:** the Underfall's low sun (0,14,-12.6), which the Underfall lead's slice added, sits behind the viewer and front-lit every face in the first frame. With the old sun and nothing else changed, the frame went dark and blue again. Fog, haze, shaft, mist and camera were not the cause. On our growth work the lake already drew: `slice_both.png` predates it.
+  - **Fix:** `arenas::key(id)` lights the scene and the sky with the ordinary sun on the Underfall. The lightwell still reads `arenas::sun`, so the rent's patch lands where their slice puts it, and none of their lines is edited.
+  - **The red bar** was the HUD's quarry row drawn for the resident herd. It is now hidden when `resident()`; b6df408 was docs only.
+  - **HUD:** the morph line and "(N beaten)" are hidden on the Underfall only.
+
+  Shots from the true spawn and camera: [before](../lip/built/true_before.png), [after](../lip/built/true_after.png). Frame time is about 310 ms both ways (dev-opt build, lavapipe). All checks pass, and it merges clean with the Underfall branch. Left: a grey band between the stems and the lake; the herd is not visible as specks from the spawn; the fighter is partly see-through at this camera.
+- **2026-12-08, after the usage limit:** the developer's work survived on `look/lakestilt` (d3eb495, 8d1315d, plus uncommitted edits it is finishing). It is the only worker. Merged the line at da62d71.
+  - **This round:** reshoot the reel from a fighter's camera with the fighter in frame; alternate cost runs (the first measure was +27% under load); the drink pose; and the reviewer's two nits (a vanishing herd if `grow_at` fails; overflow past 16).
+  - **Next round, added by the coordinator:**
+    - The Meadow's far herds (`regions::Ledger`, three herds on the Underfall, outside World past about 150 m) drawn cheaply as far shapes, if nothing draws them yet.
+    - The body judged at 20-40 m: start dense, the herd is moving in close.
+    - `Form::Lid` to follow the rent's outline given as data (natural terrain has a natural shape), once the Underfall lead gives it.
+  - The offer carries a true-camera picture or the reel.
+- **Now (a bigger slice, a developer on it): THE LAKESTILT LOOKS AND MOVES LIKE AN ANIMAL.** The coordinator passed f502740: "90 m against a true ~100: the frame's scale is earned; the still loop is closed". The slice:
+  1. A drawn body for the adult and the young, by the families route (skinning-families.md, decision 0106), to the standard of cast-look.md.
+  2. Motion read only from the snapshot's moods and clocks. The head-up must read from 30 m as "it has noticed me", and the bolt as fear.
+  3. A one-page standard in docs/world/playbook/.
+
+  Evidence: a reel from a fighter's camera (calm, noticing, bolting, returning), one fresh reader per clip, frame time with ten on screen, and the view budget and warm tests.
+- **Offered (2026-12-07), the last still-frame step:** `look/r2-stems` 026a8ab, merged here. The coordinator closes the still-frame loop with this one.
+  - The stems are drawn by `forms::stem`: beds, fluting, ribs, and a flared head that runs 16 m into the lid. Underfall Rock rounds only.
+  - `FAR_FOG_BEGIN` 0.18 -> 0.4. The stems, a kilometre off in shade, had been greyed out, and the far wall is less washed.
+  - The canopy is greener (`rim_leaf`, `GROWTH_HAZE`), and the strata are calmer (1.8-4.2 m).
+
+  Shots: [first](../lip/built/r5_first.png), [alt](../lip/built/r5_alt.png). Cost about 248 -> 228 ms (lavapipe, within noise); GPU mesh 81.9 -> 80.6 MB. All checks pass; the reviewer found no must-fix.
+
+  **One reader (no gate):**
+  - Height: "roughly 90 m (plausible range 60-120 m)". The truth is about 100 m over the eye; every earlier reader said 30-40.
+  - The trees read as "green shrubs and small trees"; the stems as "grey-brown mushroom-shaped pillars".
+  - First want: "walk the meadow toward the waterfall and check what lies past the pool and the pillars". Then the green band (the spawn is moving).
+
+  **Next (not started, the coordinator will send it):** the Lakestilt's drawn body and how it moves.
+- **Offered, NOT passed (2026-12-07), fourth pass, growth right-sized:** `look/r2-growth` (86d47cd, 8960b4f), merged here. The changes:
+  - Hundreds of 10-20 m saplings along the rent's rim and over the top, in the existing growth mesh. Lone giants were tried and dropped: one read as a floating blob, one as a spire.
+  - Many fine roots, and long vines and threads of water 55-140 m below the underside.
+  - About 25-30 strata of 1-3 m on the cut face.
+  - The stand-in herd is gone; the herd's sign table is drawn as one flat-quad mesh. The wing beat no longer goes negative.
+
+  Shots: [first](../lip/built/r4_first.png), [alt](../lip/built/r4_alt.png). Cost 239 -> 246 ms (+3%, lavapipe, within noise); meshes in view 1529 -> 1522; GPU mesh 82.8 -> 81.9 MB. All checks pass, and the reviewer found no must-fix.
+
+  **The cold reads failed on height:**
+  - First frame: "about 40 m, with a plausible range of 25 to 60 m".
+  - Alt: "about 30 m, plausible range 25 to 40 m".
+  - The truth is about 100 m over the eye. Both readers now measure by the **stems**, as "a few storeys tall". The stems stop in haze with flat tops and never visibly reach the lid, so they are the ruler that lies now.
+
+  Gains:
+  - The trees read as "crystal-like growths" on the lip, small against the lid.
+  - The spray reads as "a white mist".
+  - The alt's reader asked first about the place: "where the water goes after it lands".
+
+  Weak: the right piece's face is zebra-striped; the roots read as hatching; the canopy is blue-teal (mushrooms from below); the green band (the spawn is moving).
+- **Offered, NOT passed (2026-12-07), third pass, scale:** `look/r2-scale` (dbb5f30, 2737234), merged here. The Underfall's start camera now looks out at the falls (yaw pi/2, pitch 0; `--underfall` only). Changes: the spray is a soft mist veil; nine birds in the rent, driven by the frame; a STAND-IN herd of eight 3-4 m waders at 365-385 m (nearer is under the Lip's edge), to delete when the creature lead's Lakestilts land; far fog from 0.18 of reach; the underside is cool slate. The rim item was skipped (the story has nothing built on the rim). Shots: [before](../lip/built/r3_before.png), [first](../lip/built/r3_first.png), [alt, pitch 0.17, no fighter](../lip/built/r3_alt.png). One camera cannot hold the rent's near edge (48 deg up) and the lake (17 deg down) in a 58 deg lens. Cost 254 -> 277 ms (+9%, lavapipe, relative); GPU mesh 76.8 -> 82.8 MB. All checks pass; a reviewer found no must-fix. **Cold read failed:** "a huge floating landmass ... roughly 40 m (plausible range 25-60 m)", true about 100 m over the eye; "nothing in the frame is a known-size object at the same depth". It asked first "why the foreground is a flat dark-green slab" -- the Lip's own turf edge-on fills the bottom 40% and hides the lake. The herd is not in the first frame, and the birds are specks. Review nits: the wing beat's scale goes negative (scale.rs:301); mist keys on any tall water rather than on the arena; meshes are re-added on each stream-in.
+- **Offered, NOT passed (2026-12-07):** R2 in the real renderer, two passes (`look/r2-lid` 537ba0e, 1bd4e57, merged here so the line can see it). The lid is drawn as land: lit underside, root masses, 40-90 m trees, haze, clouds through the rent. Cost 254 -> 283 ms (+11%, lavapipe, relative); GPU mesh 76.8 -> 83.1 MB. All checks pass. **Every cold read failed:** second pass, spawn "a sweeping teal-blue overhang or ledge ... teal bushy trees on top of it ... stalactite-like growths"; up "a ceiling or vault overhead". Every reader put it at "tens of metres", with trees "5 to 10 m". Diagnosis: nothing in the frame gives scale. Found: the see-through fighter was the shot (a pitch above the horizon puts the eye in the head by design); the real start pitch looks down, so a player's first frame may not hold the lid; the sun lands the rent's light on the shore meadow, not the lake; the fall's spray reads as boulders.
+- **Merged (9248bdc), offered:** the Lip's frame legible ([far_legible](../lip/built/far_legible.png), [far_rim](../lip/built/far_rim.png)): `Form::Shelf` (ragged lit rim, dark cool underside, hanging masses), the fall as a ragged sheet with white ropes and spray at its foot, a far sky's fog beginning at 75% of reach (Underfall only). Cold read (fresh reader): "the underside of a cave roof or a plateau held up by those pillars, seen from below", "a thin waterfall" -- partial: overhead and water, but not yet "land". Cost (lavapipe, relative): 261 -> 251 ms, GPU mesh 79.0 -> 76.2 MB. **Weak:** the hanging masses barely show; the fall's spray is behind the fighter in this frame; the Shelf is read as "far off". The fighter's see-through is the normal camera-close fade.
+- **Before that (110db91):** the far sky -- the Shelf, stems and basin drawn to 1.5 km from the Lip.
+- **Was the step:** the Lip's first frame on `--underfall` carries the far question -- the Shelf overhead on its stems and a skyfall at range, drawn as far silhouettes (renderer only, nothing in sim); before/after picture and frame time. The shade is NOT in this step (its band is an unbuilt patch).
+
+Branch `claude/world-picture`. Owns how the world is drawn (`crates/game` renderer, `crates/look`).
+
+- **Done (paper):** what limits distance ([far-limits.md](../picture/far-limits.md), with the Lip's target view); the shade drawn two ways ([a](../picture/shade-option-a.md), [b](../picture/shade-option-b.md)) and its three causes costed ([shade-cause.md](../picture/shade-cause.md) -> decision 0001, the island); skinning the families ([skinning-families.md](../picture/skinning-families.md)).
+- **Half-done, unchecked, never built or screenshotted:** the far-view bench (stand-in Lip view, 4 views incl. `down`, cost readout, `scripts/far-bench.sh`) and the shade band (`look::dusk`, `game::dusk`, shader terms) -- both stopped by the usage limit mid-work. Saved as patches against main `8f6b7c9` in [wip/](../picture/wip/); also committed in local worktrees `.claude/worktrees/agent-ae47b364dfb2b2b25` and `agent-a56ceabee99c6893a`.
+- **Next small step:** apply `wip/far-bench.patch` on this branch, make it build, take the `lip` still (eye 120 m up, Shelf edge 900 m, island ~13° up, Strider 40/85/110 m at 1 km).
+- **Then:** the band on top of it; stills of the island for the coordinator's blind test; the frame-time budget decision; 3D stream distance (this seat's); the Lakestilts spike (grown vs sculpted). Queued before the park, not started: a rough grown picture of the creature lead's first three (Lakestilt adult and young, Brackenmaw) once their family code lands; the Shelf's funnel (hem ~85 m up, 280-420 m radius, bulbs) on the bench with its own picture test.
+- **Needs from other seats:** the Underfall map (`--underfall`, engine lead); the final target view (Underfall lead).
+- No GPU here: cost is relative on the bench until a real card is measured (steps owed in for-the-owner.md).

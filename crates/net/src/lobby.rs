@@ -229,11 +229,15 @@ pub trait Gathering: Send + Sync {
     /// and class to put in this machine's input.
     fn admission(&mut self) -> Option<(usize, Class)>;
     /// **Host**: send the newcomer this world, the one their session starts
-    /// from, until they have it.
-    fn send_world(&mut self, world: &World);
-    /// **Newcomer**: the world the host sent, once it is all here and is
-    /// what the host said it was.
-    fn take_world(&mut self) -> Option<World>;
+    /// from, until they have it -- and with it the Meadow of its frame when the
+    /// place keeps one (`crate::raw::carry_bytes`). Nothing is sent, and
+    /// `false` returned, for a Meadow world without its Meadow: a newcomer is
+    /// never sent half of what it needs.
+    fn send_world(&mut self, world: &World, meadow: Option<&sim::meadow::Meadow>) -> bool;
+    /// **Newcomer**: the world the host sent -- and its Meadow's checkpoint,
+    /// when its place keeps one -- once it is all here and is what the host
+    /// said it was.
+    fn take_world(&mut self) -> Option<crate::raw::Carried>;
     /// The session for the newest lineup is running: everybody in it has
     /// what they need, so nothing more is sent to a newcomer.
     fn settled(&mut self);
@@ -494,7 +498,7 @@ pub struct Lobby<B: Board, L: Line> {
     joined_posted: Option<u64>,
     outgoing: Option<Outgoing>,
     incoming: Option<Incoming>,
-    received: Option<World>,
+    received: Option<crate::raw::Carried>,
     /// The host said the room is full.
     full: bool,
     mismatch: bool,
@@ -873,9 +877,9 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                             if inc.parts.iter().all(Option::is_some) {
                                 let whole: Vec<u8> =
                                     inc.parts.iter().flatten().flatten().copied().collect();
-                                match crate::raw::world_from(&whole) {
-                                    Some(w) if w.checksum() == inc.checksum => {
-                                        self.received = Some(w);
+                                match crate::raw::carry_from(&whole) {
+                                    Some(c) if c.world.checksum() == inc.checksum => {
+                                        self.received = Some(c);
                                         let ack = ack(epoch);
                                         self.links[k].line.send(&ack);
                                     }
@@ -1337,16 +1341,18 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
         Some(given)
     }
 
-    fn send_world(&mut self, world: &World) {
+    fn send_world(&mut self, world: &World, meadow: Option<&sim::meadow::Meadow>) -> bool {
         let Some((epoch, to)) = self.admitting.or_else(|| {
             self.lineup
                 .as_ref()
                 .and_then(|l| l.members.iter().find(|m| !self.in_session.contains(&m.id)))
                 .map(|m| (self.lineup.as_ref().map_or(0, |l| l.epoch), m.id))
         }) else {
-            return;
+            return true;
         };
-        let bytes = crate::raw::world_bytes(world);
+        let Some(bytes) = crate::raw::carry_bytes(world, meadow) else {
+            return false;
+        };
         let checksum = world.checksum();
         let total = bytes.len().div_ceil(CHUNK) as u16;
         let packets = bytes
@@ -1370,9 +1376,10 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
             last_sent: None,
             acked: false,
         });
+        true
     }
 
-    fn take_world(&mut self) -> Option<World> {
+    fn take_world(&mut self) -> Option<crate::raw::Carried> {
         self.received.take()
     }
 

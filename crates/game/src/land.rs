@@ -138,6 +138,10 @@ pub fn area_mesh(
     let (x0, z0) = (corner.0 as f32 * size, corner.1 as f32 * size);
     let steepest = f(sim::tuning::terrain_steepest());
     let land = atlas.land.as_ref().expect("a map with land");
+    // The Underfall's ground carries what grows on it, in its colour, so the
+    // distance has the drifts and the worn ground without a blade of cover
+    // (`crate::cover`).
+    let underfall = crate::cover::is_underfall(atlas);
     let mut water: HashMap<(i32, i32), f32> = HashMap::new();
     let last = (corner.0 + span - 1, corner.1 + span - 1);
     let mesh = grid_mesh(
@@ -175,7 +179,12 @@ pub fn area_mesh(
                     }
                 }
             }
-            ground_colour(&palette, m, slope, steepest, rise, path, x, z)
+            let rgb = ground_colour(&palette, m, slope, steepest, rise, path, x, z);
+            if underfall {
+                crate::cover::far_ground(atlas, &palette, rgb, m, x, z)
+            } else {
+                rgb
+            }
         },
     );
     let mut mesh = mesh;

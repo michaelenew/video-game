@@ -45,6 +45,13 @@ const SLACK: f32 = 60.0;
 /// kilometres does not load the whole valley, and one in thick fog still
 /// loads what is round the corner.
 const REACH: (f32, f32) = (160.0, 600.0);
+/// How far a **far sky's** boxes and land are drawn (`look::sky::far`), in
+/// place of [`REACH`] and [`LAND_REACH`]: the Underfall's Shelf leaves its
+/// edge 780 m out and its stems stand back to 1.4 km
+/// (`sim::underfall::layout`), and nothing on that map is further. Short of
+/// where its air reaches (2.6 km), because every frame the stream is behind
+/// pays for the tiles this covers.
+const FAR_REACH: f32 = 1500.0;
 
 /// How far the camera moves before the loaded set is worked out again.
 const RESTREAM: f32 = 6.0;
@@ -65,6 +72,38 @@ const BOXES_PER_FRAME: usize = 48;
 /// tiles at once, on the frame the camera comes within reach of them, was a
 /// dropped frame every few steps.
 const BUILD_BUDGET_MS: f32 = 3.0;
+
+/// **How much one pass may build.** The caps above in the one place they are
+/// read; [`Pace::OPENING`] is the same pass with none of them -- the first
+/// view of a world, built whole behind the opening hold
+/// (`crate::opening`) rather than assembled in front of the player over a
+/// hundred and fifty frames.
+#[derive(Clone, Copy)]
+pub(crate) struct Pace {
+    places: usize,
+    boxes: usize,
+    pub(crate) tiles: usize,
+    pub(crate) ms: f32,
+    /// More than one giant's mesh a pass.
+    giants: bool,
+}
+
+impl Pace {
+    const PLAY: Pace = Pace {
+        places: PLACES_PER_FRAME,
+        boxes: BOXES_PER_FRAME,
+        tiles: TILES_PER_FRAME,
+        ms: BUILD_BUDGET_MS,
+        giants: false,
+    };
+    const OPENING: Pace = Pace {
+        places: usize::MAX,
+        boxes: usize::MAX,
+        tiles: usize::MAX,
+        ms: f32::INFINITY,
+        giants: true,
+    };
+}
 
 /// **How close a box is drawn in its full relief** (`forms::build`'s
 /// `near`), flat, to the nearest edge of its footprint; past it, plus
@@ -101,6 +140,13 @@ pub struct Stream {
     /// Whether the map's own updrafts (`Atlas::vents`) and stone arches
     /// (`Atlas::arches`) are drawn: once.
     vents: bool,
+    /// Whether the last pass left nothing to build (`is_settled`).
+    settled: bool,
+    /// Whether the first view of this world has been built whole
+    /// (`Pace::OPENING`); false again when the valley is left.
+    opened: bool,
+    /// When the first pass began, for the log.
+    opening_began: Option<Instant>,
     /// The land's tiles by (column, row): the tile -- for one of a far block
     /// drawn whole, an entity that only carries its strokes, or
     /// `Entity::PLACEHOLDER` where there are none -- how finely it is drawn,
@@ -138,6 +184,11 @@ pub struct Stream {
     water: Option<Handle<StandardMaterial>>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
+    /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
+    /// and flowers, a mesh a tile a band, streamed with the land.
+    cover: crate::cover::Cover,
+    /// What grows on the Underfall's ground (`crate::growth`).
+    growth: crate::growth::Layers,
 }
 
 /// One level of a giant: its wood and its leaves, and the bounds of each,
@@ -152,6 +203,55 @@ struct Grown {
 /// before it is drawn finer again, so a step back and forth across the line
 /// does not rebuild it.
 const LEVEL_SLACK: f32 = 12.0;
+
+/// **What the stream costs a frame, for `--profile`**: the whole system's
+/// time each frame once the first view is in, so the passes that do work and
+/// the many that return at once are both in the mean. Nothing is timed
+/// without the flag.
+mod cost {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+
+    use bevy::platform::time::Instant;
+
+    pub static WARM: AtomicBool = AtomicBool::new(false);
+    static FRAMES: AtomicU64 = AtomicU64::new(0);
+    static SUM_US: AtomicU64 = AtomicU64::new(0);
+    static MAX_US: AtomicU64 = AtomicU64::new(0);
+
+    pub struct Timed(Option<Instant>, bool);
+
+    pub fn start() -> Timed {
+        static ON: OnceLock<bool> = OnceLock::new();
+        let on = *ON.get_or_init(|| crate::platform::flag("--profile"));
+        Timed(on.then(Instant::now), WARM.load(Relaxed))
+    }
+
+    impl Drop for Timed {
+        fn drop(&mut self) {
+            if let Some(t) = self.0
+                && self.1
+            {
+                let us = t.elapsed().as_micros() as u64;
+                FRAMES.fetch_add(1, Relaxed);
+                SUM_US.fetch_add(us, Relaxed);
+                MAX_US.fetch_max(us, Relaxed);
+            }
+        }
+    }
+
+    /// Frames timed, mean and worst, in milliseconds.
+    pub fn read() -> (u64, f64, f64) {
+        let n = FRAMES.load(Relaxed).max(1);
+        (
+            FRAMES.load(Relaxed),
+            SUM_US.load(Relaxed) as f64 / n as f64 / 1000.0,
+            MAX_US.load(Relaxed) as f64 / 1000.0,
+        )
+    }
+}
+
+pub use cost::read as cost;
 
 /// What is streamed in, for `--profile`'s census.
 pub struct Census {
@@ -241,6 +341,16 @@ fn fx(v: sim::Fx) -> f32 {
 
 impl Stream {
     /// The entity everything streamed hangs off, while the valley is drawn.
+    /// Whether everything within reach of the camera is built: the last
+    /// pass left nothing waiting.
+    pub fn is_opened(&self) -> bool {
+        self.opened
+    }
+
+    pub fn is_settled(&self) -> bool {
+        self.settled
+    }
+
     pub fn root(&self) -> Option<Entity> {
         self.root
     }
@@ -291,7 +401,9 @@ pub fn stream(
     mut paints: ResMut<Assets<Paint>>,
     mut gates: Query<&mut Visibility>,
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
+    mut hold: ResMut<crate::opening::Hold>,
 ) {
+    let _timed = cost::start();
     let mut materials = Materials {
         standard: &mut standard,
         paint: &mut paints,
@@ -309,13 +421,18 @@ pub fn stream(
         st.vents = false;
         st.tiles.clear();
         st.blocks.clear();
+        st.cover.clear();
         st.groves.clear();
         st.grown.clear();
+        st.growth = Default::default();
         st.origin = None;
         st.at = None;
+        st.opened = false;
+        st.settled = false;
+        st.opening_began = None;
         return;
     }
-    let atlas = atlas::valley();
+    let atlas = atlas::of(w.arena);
     let origin = v3(w.map_origin());
     let root = match st.root {
         Some(root) => root,
@@ -455,18 +572,33 @@ pub fn stream(
     let Ok(eye) = camera.single() else {
         return;
     };
+    // The first view waits for the camera to have been put where the
+    // fighter looks from (`drive_camera` runs after this): a pass at the
+    // camera's placeholder would build the wrong place whole.
+    if !st.opened && !hold.camera_driven {
+        return;
+    }
+    let pace = if st.opened { Pace::PLAY } else { Pace::OPENING };
     let at = eye.translation + origin;
     if st.at.is_some_and(|last| last.distance(at) < RESTREAM) {
         return;
     }
+    st.settled = false;
     st.at = Some(at);
     let reach = w.arena().id;
-    let reach = look::skies::of(reach)
-        .resolved()
-        .reach
-        .clamp(REACH.0, REACH.1);
+    let reach = look::skies::of(reach).resolved().reach;
+    // A far sky (`look::sky::far`) is the Underfall's: its boxes are drawn
+    // well past the valley's 600 m, the Shelf and its stems among them.
+    let reach = if look::sky::far(reach) {
+        FAR_REACH
+    } else {
+        reach.clamp(REACH.0, REACH.1)
+    };
 
     let started = Instant::now();
+    if st.opening_began.is_none() {
+        st.opening_began = Some(started);
+    }
     // Places: their floors and everything on them. Dropped at once; built
     // nearest first, a few a frame.
     let mut wanted: Vec<(f32, usize)> = Vec::new();
@@ -482,8 +614,8 @@ pub fn stream(
         }
     }
     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut behind = wanted.len() > PLACES_PER_FRAME;
-    for &(_, k) in wanted.iter().take(PLACES_PER_FRAME) {
+    let mut behind = wanted.len() > pace.places;
+    for &(_, k) in wanted.iter().take(pace.places) {
         let p = &atlas.places[k];
         let arena = p.get();
         let look = st
@@ -558,8 +690,8 @@ pub fn stream(
         (m.x - at.x).powi(2) + (m.z - at.z).powi(2)
     };
     new.sort_by(|a, b| middle(*a).total_cmp(&middle(*b)).then(a.cmp(b)));
-    behind |= new.len() > BOXES_PER_FRAME;
-    new.truncate(BOXES_PER_FRAME);
+    behind |= new.len() > pace.boxes;
+    new.truncate(pace.boxes);
     let spent = || started.elapsed().as_secs_f32() * 1000.0;
     let mut kit = BoxKit {
         commands: &mut commands,
@@ -572,7 +704,7 @@ pub fn stream(
         see: &see,
     };
     for (n, i) in new.into_iter().enumerate() {
-        if n > 0 && spent() > BUILD_BUDGET_MS {
+        if n > 0 && spent() > pace.ms {
             behind = true;
             break;
         }
@@ -582,7 +714,7 @@ pub fn stream(
             }
         }
     }
-    behind |= merge_boxes(&mut kit, &mut st, &far, at, reach, &started);
+    behind |= merge_boxes(&mut kit, &mut st, &far, at, reach, &started, pace);
     // The grown giants: each whole, by how near its crown comes.
     behind |= groves(
         &mut commands,
@@ -593,6 +725,7 @@ pub fn stream(
         at,
         reach,
         &see,
+        pace,
     );
     // The land: every tile within reach, drawn as finely as its distance
     // asks, nearest first.
@@ -606,12 +739,71 @@ pub fn stream(
         at,
         reach,
         &started,
+        pace,
     );
+    // The cover of that land, on the Underfall's: grass and its kin, a mesh
+    // a tile a band, nearest first, on the same pace.
+    // `--no-cover` leaves it out, for measuring what it costs.
+    if crate::cover::is_underfall(atlas) && !crate::platform::flag("--no-cover") {
+        behind |= crate::cover::tiles(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &mut st.cover,
+            atlas,
+            root,
+            at,
+            &started,
+            pace.tiles,
+            pace.ms,
+        );
+    }
+
+    // What grows on the Underfall's ground, a chunk at a time.
+    // `--no-growth` leaves it out (a dev flag, read here and nowhere else):
+    // the bare ground to measure what the growth costs against.
+    if w.arena == sim::arena::ArenaId::UNDERFALL && !crate::platform::flag("--no-growth") {
+        behind |= crate::growth::update(
+            &mut commands,
+            &mut meshes,
+            &mut st.growth,
+            root,
+            materials.paint,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
+        );
+    }
 
     // More to build: work the set out again next frame rather than waiting
     // for the camera to move.
     if behind {
         st.at = None;
+    } else {
+        st.settled = true;
+        cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
+        if !st.opened {
+            st.opened = true;
+            let ms = st
+                .opening_began
+                .map_or(0.0, |t| t.elapsed().as_secs_f32() * 1000.0);
+            hold.built_ms = ms;
+            if st.cover.built.0 > 0 {
+                crate::platform::log(&st.cover.report());
+            }
+            let v = st.growth.vertices();
+            if v != [0; 5] {
+                crate::platform::log(&format!(
+                    "growth: vertices resident {} trees, {} far trees, {} low, {} far low, {} far stones",
+                    v[0], v[1], v[2], v[3], v[4]
+                ));
+            }
+            crate::platform::log(&format!(
+                "stream: first view built whole in {ms:.0} ms (frame {})",
+                sim.cur.frame
+            ));
+        }
     }
 }
 
@@ -629,6 +821,7 @@ fn groves(
     at: Vec3,
     reach: f32,
     see: &(Handle<Paint>, Handle<Paint>),
+    pace: Pace,
 ) -> bool {
     let (white, ghost) = see;
     let mut built = false;
@@ -683,7 +876,7 @@ fn groves(
             continue;
         }
         if !st.grown.contains_key(&(k, want)) {
-            if built {
+            if built && !pace.giants {
                 behind = true;
                 continue;
             }
@@ -828,7 +1021,6 @@ const TILES_PER_FRAME: usize = 24;
 /// How far the land is drawn: past the sky's reach, at least far enough that
 /// the mountains round a valley are never missing, and never the whole map.
 const LAND_REACH: (f32, f32) = (300.0, 700.0);
-
 /// **How many tiles a side the land far off is drawn as one**: a block of
 /// them, one mesh at the same fineness the tiles would each have had. Far
 /// off, a tile is nine vertices, and what it cost was being one of six
@@ -871,11 +1063,18 @@ fn land_tiles(
     at: Vec3,
     reach: f32,
     started: &Instant,
+    pace: Pace,
 ) -> bool {
     if atlas.land.is_none() {
         return false;
     }
-    let reach = (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1);
+    // A far sky's land goes as far as its boxes: under the Shelf, to the
+    // feet of its stems.
+    let reach = if look::sky::far(reach) {
+        FAR_REACH
+    } else {
+        (reach * 1.2).clamp(LAND_REACH.0, LAND_REACH.1)
+    };
     let size = sim::atlas::TILE_M as f32;
     let centre =
         |t: (i32, i32)| Vec3::new((t.0 as f32 + 0.5) * size, 0.0, (t.1 as f32 + 0.5) * size);
@@ -960,7 +1159,7 @@ fn land_tiles(
         }
     }
     work.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut behind = work.len() > TILES_PER_FRAME;
+    let mut behind = work.len() > pace.tiles;
     let ground = st
         .ground
         .get_or_insert_with(|| {
@@ -972,8 +1171,8 @@ fn land_tiles(
             })
         })
         .clone();
-    for (n, (_, job)) in work.into_iter().take(TILES_PER_FRAME).enumerate() {
-        if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > BUILD_BUDGET_MS {
+    for (n, (_, job)) in work.into_iter().take(pace.tiles).enumerate() {
+        if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > pace.ms {
             behind = true;
             break;
         }
@@ -1203,6 +1402,45 @@ impl BoxKit<'_, '_, '_, '_> {
             Under::Parent(self.root),
             near || !lod,
         );
+        // **The light through the lid's rent** hangs from the piece of the
+        // lid over the Lip, so it is drawn when that is -- and with it the
+        // birds in the rent and the herd's signs on the shore, the things
+        // of a size the eye knows (`crate::scale`).
+        let form = crate::forms::form_of(look.id, s, hangs);
+        if form == crate::forms::Form::Lid {
+            let centre = (v3(s.min) + v3(s.max)) * 0.5;
+            crate::lightwell::spawn(
+                self.commands,
+                self.meshes,
+                self.materials,
+                e,
+                centre,
+                &look.palette,
+            );
+            crate::scale::spawn(
+                self.commands,
+                self.meshes,
+                self.materials,
+                self.white,
+                e,
+                centre,
+                &look.palette,
+            );
+        }
+        // **A fall's mist** is a veil of its own, blended, so that it has no
+        // outline and the water shows through it.
+        if form == crate::forms::Form::Skyfall {
+            let (lo, hi) = (v3(s.min), v3(s.max));
+            crate::scale::mist(
+                self.commands,
+                self.meshes,
+                self.materials,
+                e,
+                hi - lo,
+                crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
+                &look.palette,
+            );
+        }
         Some((e, lod.then_some(near)))
     }
 }
@@ -1218,7 +1456,11 @@ fn index_boxes(st: &mut Stream, atlas: &Atlas) {
         .map(|(i, s)| {
             let (lo, hi) = (v3(s.min), v3(s.max));
             let wide = (hi.x - lo.x).max(hi.z - lo.z) > side;
-            if atlas.hidden[i] || crate::land::is_tree(s) || wide {
+            // A fall keeps the veil of mist hung from its own box, which a
+            // merged block would leave behind.
+            let falling = s.material == sim::arena::Material::Water
+                && (hi.y - lo.y) > (hi.x - lo.x).max(hi.z - lo.z);
+            if atlas.hidden[i] || crate::land::is_tree(s) || wide || falling {
                 return None;
             }
             let m = (lo + hi) * 0.5;
@@ -1272,6 +1514,7 @@ fn merge_boxes(
     at: Vec3,
     reach: f32,
     started: &Instant,
+    pace: Pace,
 ) -> bool {
     let gone: Vec<(i32, i32)> = st
         .merged
@@ -1298,7 +1541,7 @@ fn merge_boxes(
     work.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut behind = false;
     for (n, &(_, b, merge)) in work.iter().enumerate() {
-        if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > BUILD_BUDGET_MS {
+        if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > pace.ms {
             behind = true;
             break;
         }

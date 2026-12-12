@@ -795,3 +795,24 @@ pub fn valley() -> &'static Atlas {
     static VALLEY: OnceLock<Atlas> = OnceLock::new();
     VALLEY.get_or_init(|| Atlas::compose(&crate::valley::layout::plan()))
 }
+
+/// **The Underfall, as one map**: composed from [`crate::underfall::plan`]
+/// the first time anything asks. A second atlas, beside the valley's and
+/// touching nothing of it.
+pub fn underfall() -> &'static Atlas {
+    static UNDERFALL: OnceLock<Atlas> = OnceLock::new();
+    UNDERFALL.get_or_init(|| Atlas::compose(&crate::underfall::plan()))
+}
+
+/// **The map an arena is on**: the Underfall's for its own places
+/// ([`crate::underfall::is`]), the valley's for everything else. Decided by
+/// the id alone, so it is the same on every machine and in every rollback;
+/// a `OnceLock` read and a compare, so cheap enough for a frame -- but hoist
+/// it out of an inner loop.
+pub fn of(id: ArenaId) -> &'static Atlas {
+    if crate::underfall::is(id) {
+        underfall()
+    } else {
+        valley()
+    }
+}

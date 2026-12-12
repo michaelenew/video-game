@@ -1,0 +1,104 @@
+# rig: blind playtesters
+
+Spec: `docs/world/decisions/0001_blind_testers.md` (on the rig branches). Plan 4d.
+A blind tester is a fresh `blind-playtester-N` subagent (N = 1, 2 or 3) whose only tool is
+`mcp__playN__command`: one line in to the `play` text game, the reply (and any
+`eye` picture, as an image) out.
+
+**One slot name per tester is the rule.** A session runs one instance of each MCP server,
+so two testers on one server share one game (one's `start` resets the other's) and one log.
+There are therefore three independent slots, each with its own server, game, log and
+pictures. There is no slot-less `play` server and no `blind-playtester` agent any more.
+
+| File | What |
+| --- | --- |
+| `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`) |
+| `rig/blind-playtester.body.md` | the ONE source of the tester's brief and report form |
+| `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it (`--check` = in sync?) |
+| `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true` |
+| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call, logs every call |
+| `rig/report-form.md` | the report form (also in the body; keep both the same) |
+| `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
+
+## How the servers are wired
+
+The servers are declared at **project scope** in `/.mcp.json`
+(`python3 ${CLAUDE_PROJECT_DIR:-.}/rig/play-mcp.py`), not inline in the agent files:
+an inline server does not exist yet when the agent's `tools:` list is validated, so
+the `tools:` entry resolved to nothing and the spawn was refused.
+Consequences:
+
+- **A session started before this change must be restarted** (the old `play` server
+  and `blind-playtester` agent are gone; the new servers and agents exist only in
+  sessions started after it lands). Cloud sessions load project servers at start
+  without a prompt.
+- The main session also gets `mcp__playN__command`. That is fine; the lead may use
+  one, but a lead's walk is not blind, and it occupies that slot. The blind guarantee is
+  the *subagent's* tool list, checked by the audit.
+- Session start never waits for a build. Each server answers `initialize` at once and
+  launches the game on the first tool call, one game process per server process
+  (`start <scenario>` also resets that slot's world, and only that slot's).
+  The cloud session-start hook starts `cargo build --release -p play` in the
+  background (log `target/play-build.log`). If `target/release/play` is still missing
+  at a tool call, the server starts that build if none runs and waits up to ~40 s; if
+  not ready it replies (not an error) `[rig: the game is still being built -- send the
+  same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
+  use another binary.
+- Logs: `/tmp/blind-logs/slotN-<time>-<pid>.log`, one file per server process; the
+  slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
+  path are sent to the tester as images. After editing `make-testers.py` or the body,
+  run `python3 rig/make-testers.py` and commit the three agent files.
+
+## The one command: up to three blind walks at once
+
+Agent tool, `subagent_type: blind-playtester-N`, one-line prompt, one tester per slot:
+
+    start underfall champion
+
+(`start <scenario> <class>`; names from `list`). Run up to three at once, N = 1, 2, 3,
+each its own scenario or class. **Never two testers on the same slot at once**, in parallel
+or while an earlier one is still running: they would share the game and the log. Then, per
+slot, audit its transcript:
+
+    python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl
+
+and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
+
+## Verifying a run (the coordinator, not the tester's word)
+
+1. Find the transcript: `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`.
+2. `python3 rig/audit-transcript.py <that file>`. Exit 0 = every `tool_use` was the
+   play tool, the tester was started with only that tool, no CLAUDE.md /
+   skill listing was recorded in its context, the agent type is `blind-playtester-N` and its tool is exactly `mcp__playN__command` for that same N (another slot's tool fails),
+   and the prompt is short and free of repository text. Exit 1 voids the run's testimony.
+   It prints the prompt the tester was given and every tool name it used.
+3. Read the slot's play log (`/tmp/blind-logs/slotN-<time>-<pid>.log`): the
+   rig's own timestamped record of each command and reply. Check the report's frame
+   numbers against it; every claim must point at a frame the log shows.
+4. Behaviour beside testimony (plan 4d): judge what the tester *did* in the log
+   (did it look, back away, come back) against what it wrote.
+
+## What is NOT guaranteed
+
+- **The system prompt is not recorded** in transcripts (only a hash), so the audit
+  cannot see text injected there. It checks tools used, the starting tool list
+  (`prefix.json`), recorded context attachments (`instructions`, `skill_listing`)
+  and the prompt.
+- `tools:` and `omitClaudeMd` are documented filters, not stated guarantees; that is
+  why the audit exists. If the audit ever fails, decision 0001's fallback applies
+  (headless child with a key, or a separate cloud session with no repository).
+- The harness may add `SubagentHandback` to every subagent in cloud sessions; the
+  audit tolerates it with a warning (it reads nothing).
+- The tester is a model: it may know things from training and may not write the report
+  faithfully. Frame numbers checked against the log are the defence, not trust.
+- A tester can still wander outside the game only through the game's own commands;
+  `play` must not expose a file or shell command (check `help` once).
+- Concurrent testers: only one per slot (see above); slots give distinct games, logs
+  and `--shots` dirs. More than three needs another server in `.mcp.json` and another
+  `SLOTS` in `make-testers.py` / `audit-transcript.py`.
+
+## Not yet tested end to end
+
+The server is tested by piping JSON-RPC; the subagent spawn needs a fresh session. First run must check that the tester's tool list is exactly the play
+tool, `help` works through the MCP server, an `eye` picture arrives as an image, no
+CLAUDE.md is in its context, and the audit passes.

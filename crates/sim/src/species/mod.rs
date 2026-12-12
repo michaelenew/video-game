@@ -83,6 +83,13 @@ pub mod siegeshell;
 /// sleep (`docs/design/opening.md` §6).
 pub mod warden;
 
+/// **The Lakestilts**, the lake's tall waders, adults and young as the two
+/// kinds of one pack: see [`lakestilts`].
+pub mod lakestilts;
+
+/// **The Brackenmaw**, the lake shore's one-sided ambusher: see [`brackenmaw`].
+pub mod brackenmaw;
+
 /// Which kind of creature. The one byte of species a `Monster` keeps in the
 /// snapshot; everything else is looked up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
@@ -107,6 +114,11 @@ impl SpeciesId {
     pub const SENTINEL: SpeciesId = SpeciesId(12);
     /// **The Warden**, the opening's creature: see [`warden`].
     pub const WARDEN: SpeciesId = SpeciesId(13);
+    /// **The Lakestilts**, a pack of tall waders: see [`lakestilts`].
+    pub const LAKESTILTS: SpeciesId = SpeciesId(14);
+    /// **The Brackenmaw** (id 15 is free: the young are a kind of 14): see
+    /// [`brackenmaw`].
+    pub const BRACKENMAW: SpeciesId = SpeciesId(16);
 
     /// The table. Every registered id has one; asking for an unregistered one
     /// is a bug in whoever built the monster, and gets the Ridgeback rather
@@ -127,7 +139,7 @@ impl SpeciesId {
 }
 
 /// How many ids there are, registered or not.
-pub const COUNT: usize = 14;
+pub const COUNT: usize = 17;
 
 /// The species registered under an id, if one is.
 pub const fn lookup(id: SpeciesId) -> Option<&'static Species> {
@@ -156,6 +168,8 @@ pub const fn lookup(id: SpeciesId) -> Option<&'static Species> {
         SpeciesId::GALEWING => Some(&galewing::SPECIES),
         SpeciesId::SIEGESHELL => Some(&siegeshell::SPECIES),
         SpeciesId::WARDEN => Some(&warden::SPECIES),
+        SpeciesId::LAKESTILTS => Some(&lakestilts::SPECIES),
+        SpeciesId::BRACKENMAW => Some(&brackenmaw::SPECIES),
         _ => None,
     }
 }

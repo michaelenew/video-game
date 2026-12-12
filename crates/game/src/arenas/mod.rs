@@ -171,7 +171,32 @@ pub fn sun(id: ArenaId) -> Vec3 {
         ArenaId::GALEWING => Vec3::new(1.5, 20.0, 1.0),
         // Down the Warden's shaft: high enough to light its floor.
         ArenaId::WARDEN => Vec3::new(2.0, 20.0, 1.0),
+        // **Behind the Lip, over the viewer's shoulder** (the rent's light,
+        // `look::lightwell`): to throw the rent's shape out over the
+        // lake, where the great fall lands, the light has to travel *toward*
+        // +z, 0.9 m for each metre it falls. Through the rent (z 110..420,
+        // lid 150..205 since the dense start) that lights z 295..555,
+        // x -120..120: the lake's wading water and the deep, with the great
+        // fall's foot (z 422..434) inside. (Lid 230..285 lit z 366..626; the
+        // old sun, from the basin side, threw it onto the shore meadow.)
+        ArenaId::UNDERFALL => Vec3::new(0.0, 14.0, -12.6),
         _ => Vec3::new(6.0, 14.0, 5.0),
+    }
+}
+
+/// **What lights the scene and the sky's glow**: `sun`, except on the Underfall.
+///
+/// The Underfall's `sun` is placed to throw the rent's light onto the lake, and
+/// that is a place for light to *land* (`game::lightwell` draws it), not a
+/// direction to *light by*: behind the viewer it front-lights every face the
+/// first frame looks at -- the turf, the lid's face, the fall -- and washes the
+/// whole picture pale (docs/world/lip/built/true_before.png). So the directional
+/// light and the sky take the ordinary afternoon sun there, and only the
+/// lightwell reads `sun`.
+pub fn key(id: ArenaId) -> Vec3 {
+    match id {
+        ArenaId::UNDERFALL => Vec3::new(6.0, 14.0, 5.0),
+        _ => sun(id),
     }
 }
 
@@ -293,6 +318,7 @@ pub fn dress(
     mut fill: Query<&mut DirectionalLight, With<Skylight>>,
     mut ambient: ResMut<AmbientLight>,
     mut camera: Query<Entity, With<crate::MainCamera>>,
+    mut lenses: Query<&mut Projection, With<crate::MainCamera>>,
     looks: Option<Res<crate::ground::Looks>>,
     mut windows: ResMut<crate::window::Windows>,
 ) {
@@ -307,7 +333,7 @@ pub fn dress(
     }
     let look = PlaceLook::of(arena);
     let sky = &look.sky;
-    let sun_at = sun(arena.id);
+    let sun_at = key(arena.id);
 
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
@@ -322,6 +348,10 @@ pub fn dress(
         sun_at,
         Scenery,
     );
+    // How far the eye is let see, which this arena's sky decides.
+    for mut lens in &mut lenses {
+        sky::reach_to(&mut lens, sky);
+    }
     // Fog on the camera rather than on the scene, because it is a property of
     // looking rather than of the things looked at.
     if let Ok(eye) = camera.single_mut() {
@@ -838,6 +868,49 @@ pub fn solid_mesh(
     if crate::town::whole(look.id, min, max) {
         return None;
     }
+    // **The old kill on the Underfall's plain** (`sim::underfall::layout::
+    // carcass`): a spine six metres long and six ribs standing off it, all
+    // Sand boxes, drawn as bleached bone built inside the boxes.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Sand
+        && matches!(solid.shape, sim::arena::Shape::Box)
+    {
+        let seed = crate::forms::seed_of(at, size);
+        match crate::forms::trail::bone_of(size) {
+            Some(crate::forms::trail::Bone::Rib) => {
+                return Some((crate::forms::trail::rib(size, seed, palette), None, at));
+            }
+            Some(crate::forms::trail::Bone::Spine) => {
+                return Some((crate::forms::trail::spine(size, seed, palette), None, at));
+            }
+            None => {}
+        }
+    }
+    // **A rock of the way down** (`sim::underfall::ledge`): the landing, a
+    // pillar, a shelf or an apron is drawn whole from its outline, hung from
+    // the last slice of its collision, which is the one box of it in view.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(k) = sim::underfall::ledge::carrier(solid)
+    {
+        let centre = Vec3::new(
+            (fx(solid.min.x) + fx(solid.max.x)) * 0.5,
+            (fx(solid.min.y) + fx(solid.max.y)) * 0.5,
+            (fx(solid.min.z) + fx(solid.max.z)) * 0.5,
+        );
+        return Some((crate::forms::ledge::rock(k, centre, palette), None, at));
+    }
+    // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
+    // the Underfall's bank, drawn as a stalk with a head of blades.
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Grass
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && size.x <= 0.7
+        && size.z <= 0.7
+        && size.y >= 1.0
+    {
+        let mesh = crate::forms::shore::reed(size, crate::forms::seed_of(at, size), palette);
+        return Some((mesh, None, at));
+    }
     // **A round or turned solid** (`sim::arena::Shape`): drawn as the shape
     // the simulation collides against, not as its box.
     match solid.shape {
@@ -847,6 +920,30 @@ pub fn solid_mesh(
             top,
             hollow,
         } => {
+            // **A stem of the Underfall's lid** is a pillar that runs up
+            // into it (`forms::stem`), not a cone on a flat top.
+            // **A trunk of the Underfall's growth** is drawn with its tree
+            // (`crate::growth`), crown and all, from the same table.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                return None;
+            }
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
+                // **A layer of a shore boulder** (`sim::underfall::cover`),
+                // not a stem: lumpy, worn, its lumps those of its height.
+                let mesh = crate::forms::shore::boulder(
+                    (fx(bottom), fx(top)),
+                    size.y,
+                    at.y,
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
+                    palette,
+                );
+                return Some((mesh, None, at));
+            }
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                let seed = crate::forms::seed_of(at, size);
+                let mesh = crate::forms::stem((fx(bottom), fx(top)), size.y, seed, palette);
+                return Some((mesh, None, at));
+            }
             let mesh = crate::forms::round(
                 (fx(bottom), fx(top)),
                 fx(hollow),
@@ -877,6 +974,18 @@ pub fn solid_mesh(
                 material: solid.material,
                 ..local
             };
+            // **A fallen trunk of the Underfall** (`sim::underfall::growth`,
+            // `cover`'s driftwood): a log, grey and barkless, with stubs where
+            // limbs were.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                let mut mesh = crate::forms::growth::log(
+                    Vec3::new(own.x, size.y, own.z),
+                    crate::forms::seed_of(at, own),
+                    palette,
+                );
+                crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                return Some((mesh, None, at));
+            }
             // A giant's branch is a board of its bark, not a fallen log.
             let form = if solid.material == Material::Wood {
                 crate::forms::Form::Plain

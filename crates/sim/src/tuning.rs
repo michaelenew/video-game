@@ -282,6 +282,25 @@ pub fn region_neighbour_lag() -> u32 {
     oven::scalar(Scalar::RegionNeighbourLag).max(0) as u32
 }
 
+/// **The Meadow's near line** (`crate::meadow`): a middle animal is brought
+/// into the world when a fighter is nearer than this, in centimetres.
+pub fn meadow_near_cm() -> i64 {
+    (oven::scalar(Scalar::MeadowNear).max(0) as i64 * 100) >> 16
+}
+
+/// **The Meadow's far line**: a body goes back to the Meadow only when every
+/// fighter is further than this, in centimetres. Never less than the near
+/// line, so the two cannot cross.
+pub fn meadow_far_cm() -> i64 {
+    ((oven::scalar(Scalar::MeadowFar).max(0) as i64 * 100) >> 16).max(meadow_near_cm())
+}
+
+/// How long a body stands at rest, unhurt, before the Meadow may take it
+/// back.
+pub fn meadow_rest() -> u32 {
+    oven::scalar(Scalar::MeadowRest).max(0) as u32
+}
+
 /// Frames between one region aggregate and the next (`crate::crowd`).
 pub fn crowd_epoch() -> u32 {
     oven::scalar(Scalar::CrowdEpoch).max(1) as u32
@@ -1611,6 +1630,29 @@ pub fn weight_of(class: crate::class::Class) -> Fx {
         Class::DualMage => Scalar::WeightDualMage,
     };
     Fx::from_raw(oven::scalar(knob)).max(Fx::ratio(1, 10))
+}
+
+/// **What a fighter's damage is worth on a creature** (the creature band,
+/// feel log 2026-12-08): the move's damage, times its class's share, which is
+/// one hundred percent unless the Oven says otherwise. Asked wherever a
+/// fighter's blow, bleed, curse or purge takes health from a creature, and
+/// never between fighters -- versus damage does not pass through here. A blow
+/// that dealt anything still deals at least one while the share is not nought.
+pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
+    use crate::class::Class;
+    let knob = match class {
+        Class::Bulwark => Scalar::CreatureWorthBulwark,
+        Class::Champion => Scalar::CreatureWorthChampion,
+        Class::ShadowReaver => Scalar::CreatureWorthReaver,
+        Class::Elementalist => Scalar::CreatureWorthElementalist,
+        Class::BloodMage => Scalar::CreatureWorthBloodMage,
+        Class::DualMage => Scalar::CreatureWorthDualMage,
+    };
+    let share = oven::scalar(knob).max(0);
+    if damage <= 0 || share == 100 {
+        return damage;
+    }
+    (damage * share / 100).max(i32::from(share > 0))
 }
 
 /// **The swell**: how much a fighter's knockback grows by the time their bar

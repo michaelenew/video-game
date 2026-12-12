@@ -588,8 +588,26 @@ fn a_change_of_frame_changes_nothing() {
         for f in 0..120 {
             w.advance([script(f), script(f + 45)]);
         }
+        // **With a thread on the ground**: a hunter's marks are positions the
+        // snapshot keeps, so a change of frame has to carry them too.
+        {
+            use sim::underfall::trail::Kind;
+            let at = w.players[0].pos;
+            w.trail.lay(Kind::Blood, at, Fx::ZERO, Fx::ONE);
+            w.trail.lay(
+                Kind::Drag,
+                at.add(V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO)),
+                Fx::ratio(1, 4),
+                Fx::from_int(2),
+            );
+        }
         let mut moved = w.clone();
         moved.shift(bank.sub(den));
+        assert!(
+            moved.trail != w.trail,
+            "{}: a change of frame left the thread where it was",
+            class.name()
+        );
         moved.arena = commons;
         // Two seconds in rather than four: the Champion's Rush covers enough
         // ground since 2026-10-12 (exploration 0015) that by four seconds this

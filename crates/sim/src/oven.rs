@@ -1446,6 +1446,27 @@ scalars! {
     YankLands,            "Dual mage", "Chain, the yank drags them this far in front of her (m)", Fixed, 0, fx(6,1);
     MajorDash,            "Dual mage", "Q and E, she dashes out on the press at (m/s)",      Fixed, 0, fx(40,1);
     MajorDashUp,          "Dual mage", "Q and E, and rises at (m/s)",                        Fixed, 0, fx(20,1);
+    // **The Meadow** (`crate::meadow`, exploration 0039, decision 0007): the
+    // middle tier of animals held outside the snapshot. A beast comes into the
+    // world when a fighter is nearer than `MeadowNear`, goes back to the
+    // Meadow when nobody is within `MeadowFar` and it has rested `MeadowRest`
+    // unhurt. Appended for the reason above.
+    MeadowNear,           "Meadow", "Promoted into the world when a fighter is nearer than (m)", Fixed, fx(50,1), fx(400,1);
+    MeadowFar,            "Meadow", "Demoted when every fighter is further than (m)",           Fixed, fx(60,1), fx(600,1);
+    MeadowRest,           "Meadow", "Demoted only after it has stood at rest for",              Frames, 0, 1800;
+    // **What a fighter's damage is worth on a creature** (2026-12-08, the
+    // creature band, feel log): a share of the move's damage, per class, taken
+    // where a fighter's blow, bleed, curse or purge lands on a creature and
+    // never between fighters. The kits are sized against 1000-health fighters;
+    // against a 7000-health beast the same blow is a different share of the
+    // fight, and the classes' damage a second sat far apart. Appended for the
+    // reason above.
+    CreatureWorthBulwark,    "Creature worth", "Bulwark, damage on a creature (%)",       Percent, 0, 400;
+    CreatureWorthChampion,   "Creature worth", "Champion, damage on a creature (%)",     Percent, 0, 400;
+    CreatureWorthReaver,     "Creature worth", "Shadow Reaver, damage on a creature (%)", Percent, 0, 400;
+    CreatureWorthElementalist, "Creature worth", "Elementalist, damage on a creature (%)", Percent, 0, 400;
+    CreatureWorthBloodMage,  "Creature worth", "Blood mage, damage on a creature (%)",    Percent, 0, 400;
+    CreatureWorthDualMage,   "Creature worth", "Dual mage, damage on a creature (%)",     Percent, 0, 400;
 }
 
 // ---------------------------------------------------------------------------

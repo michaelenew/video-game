@@ -1,0 +1,101 @@
+//! `play`: the game on stdin and stdout, one short line at a time.
+//!
+//!     cargo run --release -p play                       # a conversation; each reply ends in `.`
+//!     cargo run --release -p play -- --log s.txt 'start gnawers champion'
+//!     cargo run --release -p play -- --log s.txt 'do auto 10s'
+//!     (--shots <dir> is where `eye` and `watch` write their pictures)
+//!
+//! With `--log FILE` every call is its own process: the commands that changed
+//! the game are kept in FILE and replayed silently first (the simulation is
+//! deterministic, so that is the same game), then the new command runs.
+
+use std::io::{BufRead, Write};
+
+/// Commands that change the game: the ones a log keeps.
+const MUTATING: [&str; 15] = [
+    "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch", "obs",
+    "o", "look?",
+];
+
+fn mutating(line: &str) -> bool {
+    line.split(';').any(|part| {
+        part.split_whitespace()
+            .next()
+            .is_some_and(|c| MUTATING.contains(&c))
+    })
+}
+
+fn main() {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut log: Option<String> = None;
+    if let Some(i) = args.iter().position(|a| a == "--log") {
+        if i + 1 >= args.len() {
+            eprintln!("--log wants a file");
+            std::process::exit(2);
+        }
+        log = Some(args.remove(i + 1));
+        args.remove(i);
+    }
+    let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--shots") {
+        if i + 1 >= args.len() {
+            eprintln!("--shots wants a directory");
+            std::process::exit(2);
+        }
+        session.set_shots(args.remove(i + 1));
+        args.remove(i);
+    }
+    if let Some(i) = args.iter().position(|a| a == "--start") {
+        let rest: Vec<String> = args.drain(i..).skip(1).collect();
+        args.insert(0, format!("start {}", rest.join(" ")));
+    }
+
+    if let Some(path) = log {
+        // One command per process: replay the log silently, then run it.
+        let past = std::fs::read_to_string(&path).unwrap_or_default();
+        for line in past.lines() {
+            session.replay(line);
+        }
+        let line = args.join(" ");
+        if line.is_empty() {
+            println!("{}", play::HELP);
+            return;
+        }
+        let reply = session.run(&line);
+        println!("{reply}");
+        if mutating(&line) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                let _ = writeln!(f, "{line}");
+            }
+        }
+        return;
+    }
+
+    // A conversation. Each reply ends with a line holding a single dot.
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    if !args.is_empty() {
+        let reply = session.run(&args.join(" "));
+        let _ = writeln!(out, "{reply}\n.");
+    } else {
+        let _ = writeln!(
+            out,
+            "play: `help` teaches it; `start gnawers champion` begins.\n."
+        );
+    }
+    let _ = out.flush();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        let t = line.trim();
+        if t == "quit" || t == "exit" {
+            break;
+        }
+        let reply = session.run(&line);
+        let _ = writeln!(out, "{reply}\n.");
+        let _ = out.flush();
+    }
+}

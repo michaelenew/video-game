@@ -544,9 +544,11 @@ fn lengths_across_the_range_do_not_saturate() {
         far.sub(m(239)).abs().raw() < Fx::ratio(5, 10).raw(),
         "{far:?}"
     );
+    // `flat_len` sums its squares in 64 bits, so it no longer saturates at
+    // 181 m either (2026-12-08).
     assert!(
-        b.sub(a).flat_len().raw() < m(182).raw(),
-        "16.16 alone saturates"
+        b.sub(a).flat_len().sub(far).abs().raw() < Fx::ratio(1, 100).raw(),
+        "flat_len is the wide length"
     );
     let dir = wide_normalized(b.sub(a));
     assert!(dir.len().sub(Fx::ONE).abs().raw() < Fx::ratio(1, 100).raw());

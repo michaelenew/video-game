@@ -75,6 +75,13 @@ pub struct Contour {
     /// tail's three segments thinning to one point -- as the share of the
     /// chain's length it starts and ends at. `(0, 1)` for a part on its own.
     pub span: (f32, f32),
+    /// How round the cross-section is made, overriding the kind's own
+    /// ([`Contour::roundness`]); `None` leaves it to the kind.
+    pub round: Option<f32>,
+    /// How far the part's two ends are drawn in toward a point, 0 leaving
+    /// the profile as the kind has it and 1 closing each end to nothing: a
+    /// trunk that is an egg rather than a can.
+    pub ends: f32,
 }
 
 impl Contour {
@@ -86,6 +93,17 @@ impl Contour {
             fat: 0.5,
             muscle: 0.5,
             span: (0.0, 1.0),
+            round: None,
+            ends: 0.0,
+        }
+    }
+
+    /// A trunk drawn round in section and drawn in at both ends.
+    pub const fn rounded(self, round: f32, ends: f32) -> Contour {
+        Contour {
+            round: Some(round),
+            ends,
+            ..self
         }
     }
 
@@ -127,6 +145,8 @@ impl Contour {
             fat: self.fat + (other.fat - self.fat) * t,
             muscle: self.muscle + (other.muscle - self.muscle) * t,
             span: self.span,
+            round: self.round,
+            ends: self.ends,
         }
     }
 
@@ -147,7 +167,10 @@ impl Contour {
     /// cross-section, multiplied; kept apart so the ends can be rounded off
     /// the profile alone.
     pub fn surface(&self, t: f32, theta: f32) -> (f32, f32) {
-        // Where along the chain this point is.
+        // Where along the part itself this point is (what `ends` is measured
+        // on: a trunk is drawn in at *its* ends, not at its chain's), and
+        // where along the chain.
+        let own = t;
         let t = self.span.0 + (self.span.1 - self.span.0) * t;
         let w = self.weights();
         let (mut r, mut s) = (0.0, 0.0);
@@ -159,12 +182,20 @@ impl Contour {
             r += wk * radius(kind, t, self);
             s += wk * section(kind, t, theta, self);
         }
+        if self.ends > 0.0 {
+            // Drawn in toward a point at both ends, as an egg is.
+            let u = (own * 2.0 - 1.0).abs();
+            r *= 1.0 - self.ends * (1.0 - (1.0 - u * u).max(0.0).sqrt());
+        }
         (r, s)
     }
 
     /// How round the cross-section is made, 0 keeping the box's own aspect
     /// and 1 a circle: a tail is round whatever its box, a wing never is.
     pub fn roundness(&self) -> f32 {
+        if let Some(r) = self.round {
+            return r;
+        }
         let w = self.weights();
         let mut r = 0.0;
         for (k, &wk) in w.iter().enumerate() {

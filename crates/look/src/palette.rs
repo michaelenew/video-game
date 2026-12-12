@@ -78,6 +78,13 @@ pub struct Palette {
     /// How far a surface is turned toward the light's hue, 0 to 1. Zero is ten
     /// materials that have never met; one is a monochrome.
     pub unify: f32,
+    /// **How much a tall thing seen from a long way is shaded down its
+    /// height** (0 none, 1 the full gradient): the Underfall's falls and
+    /// stems, which stand in a basin whose floor is in shade and whose upper
+    /// air is lit. Zero for every arena but a sky that fogs near
+    /// ([`Sky::fog_from`]), so no other arena's falls change. See
+    /// [`Palette::down_the_height`].
+    pub height_tone: f32,
 }
 
 /// How far toward the light, when nothing says otherwise.
@@ -136,6 +143,30 @@ pub const BAND: (f32, f32) = (0.30, 0.90);
 /// accent.
 pub const CHROMA: (f32, f32) = (0.060, 0.225);
 
+/// How much darker the foot of a tall thing is than its top, at full
+/// [`Palette::height_tone`] (see [`Palette::down_the_height`]).
+pub const HEIGHT_FOOT: f32 = 0.38;
+
+/// What a face that only the ambient lights is multiplied by
+/// ([`Palette::bounce`]), in the green channel; and a top, which the fill
+/// light reaches as well.
+pub const BOUNCE_FACE: f32 = 20.0;
+pub const BOUNCE_TOP: f32 = 8.0;
+/// How much of the shade's cast the bounce takes out, 0 to 1.
+pub const BOUNCE_CAST: f32 = 0.85;
+/// And for a top, which the fill light has already tinted: less, or the
+/// weathered rock turns to sand.
+pub const BOUNCE_CAST_TOP: f32 = 0.45;
+
+/// **What [`Palette::bounce`] says**: the albedo multiplier (each channel at
+/// or under one) and the gain the shader puts on the ambient term alone. A
+/// gain of one is no lift, which is what every other surface has.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounce {
+    pub tint: [f32; 3],
+    pub gain: f32,
+}
+
 impl Palette {
     /// The palette under a sky.
     ///
@@ -185,6 +216,59 @@ impl Palette {
                 Lch::new(0.66, z.c.clamp(0.075, 0.115), z.h).rgb()
             },
             unify: UNIFY,
+            height_tone: if sky.fog_from > 0.0 { 1.0 } else { 0.0 },
+        }
+    }
+
+    /// **A tall thing's colour at a height**: `f` runs 0 at its foot to 1 at
+    /// its top. The top keeps the colour it was given, the foot is
+    /// [`HEIGHT_FOOT`] of it darker (scaled by [`Palette::height_tone`]), and
+    /// between the two it eases, so a fall or a stem is one light-to-dark
+    /// gradient rather than a flat tone a row -- the depth cue a kilometre of
+    /// air otherwise has nothing to hang on. Never above the colour given.
+    pub fn down_the_height(&self, rgb: [f32; 3], f: f32) -> [f32; 3] {
+        let t = f.clamp(0.0, 1.0);
+        let ease = t * t * (3.0 - 2.0 * t);
+        let k = 1.0 - self.height_tone * HEIGHT_FOOT * (1.0 - ease);
+        rgb.map(|v| (v * k).clamp(0.0, 1.0))
+    }
+
+    /// **The light a rock in the shade is not given**: what `forms::ledge`
+    /// and the Lip's face are drawn through.
+    ///
+    /// The way down and the Lip's face stand under the Shelf, where the key
+    /// never reaches (the lid shades everything on the dry side of the rent),
+    /// and face the open basin, away from the fill light, which stands behind
+    /// the cliff: so all that lights them is the ambient term, 130 against the
+    /// sun's 11 000, in the shade's own blue. Measured (2026-12-08): a face
+    /// whose albedo was white drew as `(22, 39, 60)`, so every albedo the
+    /// palette has drew as near-black, and a top, which the fill reaches, was
+    /// seven times brighter. Albedo cannot repair that -- it stops at one --
+    /// so the rock is lent the light the shade lacks: the basin's bounce, a
+    /// sunlit lake and shore under a bright sky, which an ambient of one flat
+    /// colour has no way to say.
+    ///
+    /// **It is carried apart from the colour** ([`Bounce`]): the colour stays
+    /// a true albedo, at or under one, tinted warm to take the shade's blue
+    /// out ([`BOUNCE_CAST`] of the way, so the rock is cool rather than
+    /// blue); the gain is a scalar the shader multiplies into **the ambient
+    /// term only** (`paint.wgsl`, the vertex alpha), so a sun shaft that does
+    /// land on the rock lights it as it would any rock, and burns nothing.
+    ///
+    /// `up` is how much the surface looks at the sky, 0 (a face, which only
+    /// the ambient reaches) to 1 (a top, which the fill also lights, and so
+    /// takes [`BOUNCE_TOP`] and less of the cast).
+    pub fn bounce(&self, up: f32) -> Bounce {
+        let amb = tint::linear(self.shade);
+        let up = up.clamp(0.0, 1.0);
+        let lift = BOUNCE_FACE + (BOUNCE_TOP - BOUNCE_FACE) * up;
+        let reference = amb[1].max(1e-3);
+        let cast = BOUNCE_CAST + (BOUNCE_CAST_TOP - BOUNCE_CAST) * up;
+        let g = amb.map(|a| lift * (reference / a.max(1e-3)).powf(cast));
+        let top = g[0].max(g[1]).max(g[2]);
+        Bounce {
+            tint: g.map(|v| v / top),
+            gain: top,
         }
     }
 
@@ -562,6 +646,44 @@ impl Palette {
         .rgb()
     }
 
+    /// **A stem of the Underfall's lid**: a pillar of rock a hundred metres
+    /// tall, seen across a kilometre of air. The crag's colour warmed with
+    /// the soil's and a step darker, so that through the haze it stands as
+    /// rock against the pale underside it runs into, not as grey against
+    /// grey (docs/world/lip/built/r4_*.png: "flat grey stumps").
+    pub fn stem_rock(&self) -> [f32; 3] {
+        let c = Lch::of(tint::mix(self.crag(), self.soil(), 0.6));
+        Lch {
+            l: c.l * 0.95,
+            c: c.c * 2.4,
+            ..c
+        }
+        .rgb()
+        .map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The leaves of a tree on the lid's rim**, which are green. The
+    /// meadow's own green is cool (toward teal), and seen through the haze
+    /// a crown of it was a blue-teal mushroom; a leaf is yellower than
+    /// grass is.
+    pub fn rim_leaf(&self, conifer: bool) -> [f32; 3] {
+        let g = Lch::of(self.of(Material::Grass));
+        let l = if conifer {
+            Lch {
+                l: g.l * 0.7,
+                c: g.c * 1.25,
+                h: g.h - 0.075,
+            }
+        } else {
+            Lch {
+                l: g.l * 1.05,
+                c: g.c * 1.6,
+                h: g.h - 0.115,
+            }
+        };
+        l.rgb().map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Mortar**, between dressed stones: the stone, a good step darker and
     /// greyer -- a joint is a shadow with a little lime in it.
     pub fn mortar(&self) -> [f32; 3] {
@@ -630,9 +752,284 @@ impl Palette {
         tint::mix(pale, self.light, 0.2)
     }
 
+    /// **The Shelf's underside** (`sim::underfall`): land seen from below --
+    /// the place's rock turned to earth, shadowed and cold, because nothing
+    /// under it is lit by anything but the basin's bounce. Much darker than
+    /// anything lit around it, so that it reads as nearer and overhead, a
+    /// ceiling, where a cliff face would be pale.
+    pub fn overhang(&self) -> [f32; 3] {
+        let r = Lch::of(tint::mix(self.of(Material::Rock), self.soil(), 0.45));
+        let dark = Lch {
+            l: r.l * 0.45,
+            c: r.c * 0.8,
+            ..r
+        }
+        .rgb();
+        tint::mix(dark, [0.1, 0.14, 0.3], 0.5)
+    }
+
+    /// **A land's lit rim** (the Shelf's edge): turf and soil with the low
+    /// sun on them, warm against the cold underside -- the one bright line
+    /// that tells a lid of rock from a ceiling. Never above 1.
+    pub fn lit_rim(&self) -> [f32; 3] {
+        let c = tint::mix(
+            tint::mix(self.of(Material::Grass), self.light, 0.5),
+            [1.0, 0.93, 0.72],
+            0.45,
+        );
+        c.map(|v| (v * 1.2).clamp(0.0, 1.0))
+    }
+
+    /// **Water the sun reaches through a rent in the Shelf**: the lake's own
+    /// colour lifted and turned warm, as a pool is where a window of light
+    /// lies on it. Never above 1.
+    pub fn lit_water(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Water), [1.0, 0.9, 0.6], 0.8);
+        c.map(|v| (v * 1.1).clamp(0.0, 1.0))
+    }
+
+    /// **Haze lit by that sun**, the air in a shaft: pale and warm, the
+    /// colour a faint, see-through shaft is drawn in. Never above 1.
+    pub fn shaft(&self) -> [f32; 3] {
+        let c = tint::mix(self.mist(), [1.0, 0.93, 0.72], 0.55);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The Shelf's underside**: earth that the lit basin lights from
+    /// below -- warm and light at an open edge (`k` 1), darker and colder
+    /// deep in under the lid (`k` 0), never black. `game::forms` gives its
+    /// faces the normal that takes the key light, because bounce off the
+    /// meadow is what this stands for.
+    pub fn rent_bounce(&self, k: f32) -> [f32; 3] {
+        // Bounce is a thing of the open edge: it falls off with the cube of
+        // how near the rent or the Lip's face is, so what is deep in under
+        // the lid is rock and root in shadow -- cool, dark, and not turf.
+        //
+        // **Not darker than the renderer can show.** An albedo under a few
+        // hundredths is lost beside the ambient's own reflection, which is
+        // the arena's green; it came out as turf (docs/world/lip/built/r3_*).
+        // So the shadow here is a slate with some earth in it, dark but
+        // above that floor.
+        let k = k.clamp(0.0, 1.0);
+        let edge = k * k * k;
+        let shadow = tint::mix([0.20, 0.22, 0.27], self.soil().map(|v| v * 0.5), 0.2);
+        // What the lit basin throws up is the warm of sunlit sand and earth,
+        // not of the water or the grass (which came out green).
+        let warm = tint::mix([0.78, 0.58, 0.40], self.soil(), 0.3);
+        tint::mix(shadow, warm, 0.6 * edge).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Haze**: a colour taken `amount` of the way to the sky's horizon
+    /// (`look::lightwell::haze`), as far things are. Never above 1.
+    pub fn hazed(&self, rgb: [f32; 3], horizon: [f32; 3], amount: f32) -> [f32; 3] {
+        tint::mix(rgb, horizon, amount.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A cloud** in the sky seen through the rent: white, with the horizon
+    /// in it. Never above 1.
+    pub fn cloud(&self, horizon: [f32; 3]) -> [f32; 3] {
+        tint::mix([1.0, 1.0, 1.0], horizon, 0.18).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The face of a rent**, soil at the top (`depth` 0) down to the rock
+    /// the lid is made of (1): a cut in land, which is earth first.
+    pub fn rent_strata(&self, depth: f32) -> [f32; 3] {
+        let c = tint::mix(self.soil(), self.of(Material::Rock), depth.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The turf over a rent's edge**: the place's grass, with the sun on
+    /// it. Green, where the lit rim of the Shelf from afar is the warmth of
+    /// it.
+    pub fn rent_turf(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Grass), self.lit_rim(), 0.3);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Roots, and the trunks over a rent**: soil darkened and greyed, the
+    /// colour of what has grown out of it.
+    pub fn rent_bark(&self) -> [f32; 3] {
+        let s = Lch::of(self.soil());
+        Lch {
+            l: s.l * 0.95,
+            c: s.c * 0.7,
+            ..s
+        }
+        .rgb()
+    }
+
+    /// **A bird against the sky**, seen from far below: a dark slate, cool,
+    /// a little paler for being far (`haze`, 0..1, toward `horizon`). Never
+    /// above 1.
+    pub fn bird(&self, horizon: [f32; 3], haze: f32) -> [f32; 3] {
+        let slate = tint::mix(self.overhang(), [0.16, 0.2, 0.3], 0.6);
+        tint::mix(slate, horizon, haze.clamp(0.0, 1.0)).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A rope of water** let down from the lid's underside: foam with the
+    /// sky's light in it, pale against the dark ceiling. Never above 1.
+    pub fn drip(&self) -> [f32; 3] {
+        tint::mix(self.foam(), self.light, 0.25).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A long vine** hanging from the lid: the canopy's green, darkened.
+    /// Never above 1.
+    pub fn vine(&self) -> [f32; 3] {
+        let c = tint::mix(
+            self.canopy(sim::valley::trees::Kind::Elder),
+            self.soil(),
+            0.35,
+        );
+        c.map(|v| (v * 0.85).clamp(0.0, 1.0))
+    }
+
+    /// **A sign of the herd on the ground** (`sim::underfall::signs`): a
+    /// print is the mud darkened, a feather the foam, a patch of trodden
+    /// ground the soil lightened. Never above 1.
+    pub fn sign(&self, kind: sim::underfall::signs::Kind) -> [f32; 3] {
+        use sim::underfall::signs::Kind;
+        let c = match kind {
+            Kind::Print => tint::mix(self.soil(), [0.1, 0.09, 0.08], 0.5),
+            Kind::Feather => tint::mix(self.foam(), [1.0, 1.0, 1.0], 0.5),
+            Kind::Patch => tint::mix(self.soil(), self.foam(), 0.45),
+        };
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **What the herd and its hunter left on the dry bank**, one named colour
+    /// each (`game::forms::trail`). All are the bank's own earth and the
+    /// water's foam, mixed -- nothing is a second palette -- and all are held
+    /// well off the turf's lightness and hue: the bank lies in the Lip's
+    /// shade, lit by cold sky, which takes a mid brown to a slate no darker
+    /// than the grass round it. A mark there reads by being **light and warm**
+    /// (ochre, straw, bone), the only warm things on a cold ground
+    /// (`docs/world/creatures/signs-reel/`).
+    ///
+    /// Trodden earth: bare soil where the turf is scuffed away. Never above 1.
+    pub fn bank_trodden(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.97, 0.80, 0.52], 0.62);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The hollow of a print: wet mud, the darkest thing on the bank and
+    /// still brown, not black.
+    pub fn bank_hollow(&self) -> [f32; 3] {
+        let c = tint::mix(self.soil(), [0.34, 0.20, 0.10], 0.6);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The heave of mud round a print: crumbling, drier, lighter than the
+    /// earth round it, so it catches the light the hollow does not.
+    pub fn bank_heave(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [1.0, 0.90, 0.66], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Turf that was lain on and has dried: pale straw, the colour a
+    /// flattened patch shows against the green round it.
+    pub fn bank_flattened(&self) -> [f32; 3] {
+        let c = tint::mix(self.trodden(), [0.98, 0.92, 0.60], 0.7);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// A down feather: a dull off-white, grey and warm, not the water's foam
+    /// and nowhere near white (lit it was the brightest thing on the bank,
+    /// 2026-12-09). Never above 1.
+    pub fn down(&self) -> [f32; 3] {
+        let c = tint::mix(self.foam(), [0.78, 0.76, 0.70], 0.8);
+        c.map(|v| (v * 0.6).clamp(0.0, 1.0))
+    }
+
+    /// Bone, long bleached: sand taken most of the way to white.
+    pub fn bone(&self) -> [f32; 3] {
+        let c = tint::mix(self.of(Material::Sand), [1.0, 0.95, 0.80], 0.72);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Where bone met the ground: stained to the soil.
+    pub fn bone_stain(&self) -> [f32; 3] {
+        let c = tint::mix(self.bone(), [0.62, 0.46, 0.28], 0.5);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The turf worn toward bare soil, `wear` in 0..1 of the way: the one
+    /// colour a trodden band takes from its margin (0, the turf itself) to
+    /// its middle.
+    pub fn bank_worn(&self, wear: f32) -> [f32; 3] {
+        let c = tint::mix(
+            self.of(Material::Grass),
+            self.bank_trodden(),
+            wear.clamp(0.0, 1.0),
+        );
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// The floor of a drag furrow: wet mud, a little lifted toward the
+    /// earth round it so it is not the print's black.
+    pub fn bank_furrow(&self) -> [f32; 3] {
+        let c = tint::mix(self.bank_hollow(), self.bank_trodden(), 0.25);
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// Bone from its stained foot (`t` 0) to its bleached length (`t` 1).
+    pub fn bone_between(&self, t: f32) -> [f32; 3] {
+        let c = tint::mix(self.bone_stain(), self.bone(), t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Mist at the foot of a fall**: foam, with the air's colour in it.
+    pub fn mist(&self) -> [f32; 3] {
+        tint::mix(self.foam(), self.light, 0.35)
+    }
+
+    /// **One puff of that mist**, `t` in 0..1 from its shaded to its
+    /// sunlit side: mist is lit from every side, so it runs up to white.
+    pub fn mist_puff(&self, t: f32) -> [f32; 3] {
+        let c = tint::mix(self.mist(), [1.0, 1.0, 1.0], 0.5 * t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **A falling river's shades**, `t` in 0..1: the dark water between the
+    /// ropes at 0, the white of a rope at 1.
+    pub fn fall_shade(&self, t: f32) -> [f32; 3] {
+        let deep = tint::mix(self.of(Material::Water), [0.14, 0.22, 0.36], 0.4);
+        let c = tint::mix(deep, self.foam(), t.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **Foam where a fall lands**: a fall's shade pulled toward foam as
+    /// `foot` goes 0..1.
+    pub fn fall_foot(&self, shade: [f32; 3], foot: f32) -> [f32; 3] {
+        let c = tint::mix(shade, self.foam(), foot.clamp(0.0, 1.0));
+        c.map(|v| v.clamp(0.0, 1.0))
+    }
+
     /// **Foam and spray**, where a fall lands: nearly white.
     pub fn foam(&self) -> [f32; 3] {
         tint::mix(self.of(Material::Water), [0.97, 0.98, 1.0], 0.85)
+    }
+
+    /// **The turf on the Underfall's Lip**: the rim of the basin seen from
+    /// above, in the light the place has -- olive and a little yellow, a
+    /// step lighter than the meadow's own dark green (`of(Grass)` drew the
+    /// Lip as one flat dark slab, docs/world/lip/built/air_first.png). Never
+    /// above 1.
+    pub fn lip_turf(&self) -> [f32; 3] {
+        self.surface([0.55, 0.72, 0.30]).map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The weathered rock of the Lip**: pale and warm, the rim rock where
+    /// the turf has worn through, lighter than the crag so a top that is
+    /// mostly turf still has bone in it. Never above 1.
+    pub fn lip_rock(&self) -> [f32; 3] {
+        tint::mix(self.surface([0.95, 0.90, 0.76]), [1.0, 0.93, 0.76], 0.6)
+            .map(|v| v.clamp(0.0, 1.0))
+    }
+
+    /// **The dry earth of the Lip**: where the turf is thin and in the
+    /// cracks, the trodden road's brown a step warmer. Never above 1.
+    pub fn lip_soil(&self) -> [f32; 3] {
+        self.surface([0.85, 0.58, 0.36]).map(|v| v.clamp(0.0, 1.0))
     }
 
     /// **Moss**, on the tops of old stone and the north of a trunk: the
@@ -724,7 +1121,42 @@ pub fn relief_shade(height: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The light a rock in the shade is lent: a face (which only the ambient
+    /// reaches) more than a top, never less than none, and the shade's blue
+    /// partly taken out.
+    #[test]
+    fn the_bounce_is_a_lift_that_warms() {
+        let p = of(ArenaId::UNDERFALL);
+        let (face, top) = (p.bounce(0.0), p.bounce(1.0));
+        for b in [face, top] {
+            assert!(b.gain.is_finite() && b.gain > 1.0, "{b:?}");
+            assert!(b.tint.iter().all(|t| *t > 0.0 && *t <= 1.0), "{b:?}");
+        }
+        assert!(face.gain > top.gain, "face {face:?} top {top:?}");
+        // The shade is blue, so red keeps the most and blue the least.
+        assert!(
+            face.tint[0] > face.tint[1] && face.tint[1] > face.tint[2],
+            "{face:?}"
+        );
+    }
+
     use super::*;
+
+    #[test]
+    fn a_fall_is_shaded_down_its_height_in_the_underfall_and_nowhere_else() {
+        let c = [0.8, 0.85, 0.9];
+        for arena in sim::arena::all() {
+            let p = of(arena.id);
+            let (foot, top) = (p.down_the_height(c, 0.0), p.down_the_height(c, 1.0));
+            assert_eq!(top, c, "{}", arena.name);
+            if arena.id == ArenaId::UNDERFALL {
+                assert!(foot[0] < top[0] * 0.7, "the foot is darker");
+                assert!(foot.iter().all(|v| (0.0..=1.0).contains(v)));
+            } else {
+                assert_eq!(foot, c, "{}: a flat fall", arena.name);
+            }
+        }
+    }
 
     const EVERY: [Material; 10] = [
         Material::Ground,
@@ -909,5 +1341,31 @@ mod tests {
             apart > 0.03,
             "grass is the same everywhere: {meadow:?} {dusk:?}"
         );
+    }
+    #[test]
+    fn the_bank_s_marks_are_held_below_one_and_off_the_turf() {
+        for arena in sim::arena::all() {
+            let p = of(arena.id);
+            for (name, c) in [
+                ("trodden", p.bank_trodden()),
+                ("hollow", p.bank_hollow()),
+                ("heave", p.bank_heave()),
+                ("flattened", p.bank_flattened()),
+                ("down", p.down()),
+                ("bone", p.bone()),
+                ("stain", p.bone_stain()),
+            ] {
+                assert!(
+                    c.iter().all(|v| (0.0..=1.0).contains(v)),
+                    "{} {name}: {c:?}",
+                    arena.name
+                );
+            }
+            let l = |c: [f32; 3]| Lch::of(c).l;
+            assert!(l(p.bank_hollow()) < l(p.bank_trodden()), "{}", arena.name);
+            assert!(l(p.down()) > l(p.bank_hollow()), "{}", arena.name);
+            assert!(l(p.down()) < 0.9, "{} down is near white", arena.name);
+            assert!(l(p.bone()) > l(p.bone_stain()), "{}", arena.name);
+        }
     }
 }

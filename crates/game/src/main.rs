@@ -25,6 +25,7 @@ mod bag;
 mod bake;
 mod beast;
 mod blades;
+mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
 mod brushwork;
@@ -33,10 +34,12 @@ mod carapace;
 mod claimed;
 mod coat;
 mod contour;
+mod cover;
 mod critters;
 mod crosshair;
 mod debug;
 mod falls;
+mod far_waders;
 mod forms;
 mod fx;
 mod glint;
@@ -44,6 +47,7 @@ mod governor;
 mod ground;
 mod grove;
 mod grown;
+mod growth;
 mod heel;
 mod hill;
 mod horns;
@@ -54,9 +58,11 @@ mod ink;
 mod inspect;
 mod keep;
 mod land;
+mod lightwell;
 mod menu;
 mod models;
 mod online;
+mod opening;
 mod outline;
 mod paint;
 mod palette;
@@ -64,9 +70,11 @@ mod picker;
 mod platform;
 mod pretty;
 mod profile;
+mod scale;
 mod scrape;
 mod settings;
 mod shapes;
+mod shot;
 mod sighted;
 mod signs;
 mod sky;
@@ -85,6 +93,7 @@ mod trophies;
 mod tutorial;
 mod valley;
 mod veil;
+mod waders;
 mod warm;
 mod wash;
 mod window;
@@ -124,7 +133,8 @@ fn matches(n: &str, c: sim::Class) -> bool {
     c.name().to_lowercase().contains(n) && !n.is_empty()
 }
 
-/// What this run starts in: `--hunt [creature]` and `--arena <name>`.
+/// What this run starts in: `--hunt [creature]`, `--arena <name>` and
+/// `--underfall`.
 ///
 /// Flags as well as keys, because the headless screenshot script takes flags
 /// and not keystrokes. See [`picker`].
@@ -140,6 +150,12 @@ fn chosen_start(opts: &platform::Options) -> picker::Start {
         && let Some(t) = sim::tutorial::for_class(class)
     {
         start.arena = Some(t.arena);
+    }
+    // `--underfall` (web `?underfall`): the Underfall's own map
+    // (`sim::underfall`), a second atlas beside the valley's, rather than
+    // the valley.
+    if start.hunt.is_none() && opts.flag("--underfall") {
+        start.arena = Some(sim::underfall::START);
     }
     // **The valley is where a run starts** (`docs/design/valley.md`): Hearth's
     // square, unless a fight was asked for -- `--hunt`, `--arena`, or
@@ -290,6 +306,7 @@ fn main() {
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
+        .add_systems(Update, cover::sway)
         .init_resource::<window::Windows>()
         .init_resource::<Rig>()
         .init_resource::<debug::ShowDebug>()
@@ -333,6 +350,8 @@ fn main() {
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(warm::WarmPlugin)
+        .add_plugins(shot::ShotPlugin)
+        .add_plugins(opening::OpeningPlugin)
         .add_plugins(ink::InkPlugin)
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
@@ -360,6 +379,8 @@ fn main() {
                 beast::setup_bodies,
                 beast::setup_signs,
                 critters::setup,
+                waders::setup,
+                brackenmaw::setup,
                 signs::setup,
                 hill::setup,
                 ground::setup,
@@ -398,6 +419,7 @@ fn main() {
                     stream::stream,
                     valley::update,
                     falls::update,
+                    scale::update,
                     sky::follow,
                     sound::play,
                     sound::setup,
@@ -478,6 +500,16 @@ fn main() {
         // The small bodies, after the creatures: placed from the snapshot,
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
+        .add_systems(Update, waders::place.after(sighted::update))
+        .add_systems(Update, brackenmaw::place.after(sighted::update))
+        // The Meadow's far herds, one shape each (`far_waders`).
+        .add_systems(Startup, far_waders::setup)
+        .add_systems(
+            Update,
+            far_waders::place
+                .after(sighted::update)
+                .after(waders::place),
+        )
         .add_systems(
             Update,
             (
@@ -817,6 +849,7 @@ impl Default for Sim {
         shot_momentum(&mut w);
         shot_form(&mut w);
         shot_at(&mut w);
+        shot_bracken(&mut w);
         shot_move(&mut w);
         shot_climb(&mut w);
         shot_blood(&mut w);
@@ -1892,6 +1925,37 @@ fn shot_at(w: &mut World) {
     }
 }
 
+/// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
+/// place (metres) facing `degrees` round from `+x` toward `+z`, for a picture of
+/// the Brackenmaw where the Lip's edge does not hide it (it works the shore
+/// 60 m in front of the spawn, which the Lip's rim hides). **A screenshot hook
+/// only**, as `SHOT_AT` is: nothing in the simulation reads it, and it moves
+/// only a Brackenmaw (any other first creature is left where it is).
+fn shot_bracken(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_BRACKEN") else {
+        return;
+    };
+    let v: Vec<f32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let (Some(&x), Some(&z)) = (v.first(), v.get(1)) else {
+        return;
+    };
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let at = sim::V3::new(fx(x), sim::Fx::from_int(20), fx(z));
+    let y = w.terrain().floor_below(at);
+    let deg = v.get(2).copied().unwrap_or(0.0);
+    if let Some(m) = w.monsters[0]
+        .as_mut()
+        .filter(|m| m.species == sim::species::SpeciesId::BRACKENMAW)
+    {
+        m.pos = sim::V3::new(fx(x), y, fx(z));
+        m.yaw = fx(deg / 360.0);
+        m.brain.seen = m.pos;
+    }
+}
+
 /// One fighter of [`shot_at`].
 fn shot_at_seat(w: &mut World, seat: usize, spec: &str) {
     let metres = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
@@ -2081,15 +2145,45 @@ struct Look {
     grabbed: bool,
 }
 
+/// **Where `--underfall` starts looking**: out over the basin from the very
+/// edge of the Lip's face (the spawn is a metre and a quarter from it), a hair
+/// to the left of straight out and a little down.
+/// The Lip's spawn faces `+z` and the usual start looks toward `+x` and
+/// down at the fighter's feet, which on this map is a wall and a slab of
+/// turf (docs/world/lip/built/r3_before.png). Level left a third of the first
+/// frame turf (r4_first.png); 0.07 rad down (4 degrees) brings the edge to the
+/// bottom fifth and the shallows, 20 degrees below the horizon, into the frame
+/// -- and no more, because the camera's own zone pulls the eye in at about
+/// 0.1 (a fighter filling the frame, `Zones::first_person`). **The spawn is on
+/// the spur at x -21** (`sim::underfall::lip::SPAWN_X`), not dead in line with
+/// the herd's home at x 0, so the look is straight out and the herd stands 10
+/// degrees to one side of the fighter's body and the hunter's den 12 to the other
+/// (it was behind the fighter's own legs, and a 7 degree turn left of the
+/// line did not clear it). Radians; `SHOT_YAW` and `SHOT_PITCH` still win.
+///
+/// **Start dense (2026-12-08)**: the Lip is 45 m up and the herd 100 m off,
+/// 24 degrees below the level, which the Lip's own turf edge hides at the old
+/// 0.07 (a *negative* pitch looks down). At -0.18 the lake, the herd at its
+/// near end and the great fall's lit pool are in the one frame, with the lid
+/// and the fall above them.
+const UNDERFALL_YAW: f32 = std::f32::consts::FRAC_PI_2;
+const UNDERFALL_PITCH: f32 = -0.15;
+
 impl Default for Look {
     fn default() -> Self {
+        let underfall = platform::flag("--underfall");
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
-            yaw: env_f32("SHOT_YAW").unwrap_or(0.0),
+            yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
             // Below the horizon, not level, and far enough below it that the
             // eye has ridden out far enough to show your own fighter -- see
-            // `Zones::start_pitch`.
-            pitch: env_f32("SHOT_PITCH").unwrap_or(view::camera::Zones::tuned().start_pitch()),
+            // `Zones::start_pitch`. **`--underfall` starts looking out** over
+            // the basin instead ([`UNDERFALL_PITCH`]).
+            pitch: env_f32("SHOT_PITCH").unwrap_or(if underfall {
+                UNDERFALL_PITCH
+            } else {
+                view::camera::Zones::tuned().start_pitch()
+            }),
             yaw_two: std::f32::consts::PI,
             grabbed: false,
         }
@@ -7831,6 +7925,7 @@ fn tick_sim(
     mut keeping: ResMut<bag::Keeping>,
     settings: Res<settings::Settings>,
     mut coach: ResMut<tutorial::Coach>,
+    opening: Res<opening::Hold>,
 ) {
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
@@ -8063,7 +8158,11 @@ fn tick_sim(
     .looking(look.aim_two(), 0);
 
     if !sim.driver.online() {
-        let ticks = if sim.paused {
+        let ticks = if opening.held() {
+            // Behind the opening's cover nothing happens: the first second
+            // is the first the player sees.
+            0
+        } else if sim.paused {
             u32::from(std::mem::take(&mut sim.step_once))
         } else if let Some(slow) = shot_slow(sim.cur.frame) {
             slow_motion(&mut sim.clock, slow)
@@ -8113,7 +8212,7 @@ fn tick_sim(
             let two = match sim.dummy {
                 // Not in a hunt: the bot fights a fighter, and in a hunt
                 // player two is out of it (see `seated`).
-                Dummy::Bot(level) if !sim.cur.hunting() => spar(
+                Dummy::Bot(level) if !sim.cur.creatures_here() => spar(
                     &mut sparring,
                     level,
                     &sim.cur,
@@ -8181,10 +8280,13 @@ fn tick_sim(
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
-            // The crowd field's aggregates due this frame, off the ledger.
-            let (fed, n) = ledger.due(cur.frame.wrapping_add(1));
+            // The crowd field's aggregates and the Meadow's reports due this
+            // frame, off the ledger.
             sim.prev = sim.cur.clone();
-            sim.cur.advance_with(pair, &fed[..n]);
+            {
+                let Sim { cur, ledger, .. } = &mut *sim;
+                ledger.advance(cur, pair);
+            }
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.confirm_through(cur.frame, cur);
@@ -9006,6 +9108,7 @@ fn drive_camera(
     mut boom: ResMut<beast::Boom>,
     inspect: Res<inspect::Inspect>,
     mut cam: Query<(&mut Transform, &mut Projection), With<MainCamera>>,
+    mut opening: ResMut<opening::Hold>,
     mut origin: Local<Option<Vec3>>,
     mut portrait: Local<Option<Option<[f32; 4]>>>,
 ) {
@@ -9068,6 +9171,7 @@ fn drive_camera(
     if let Ok((mut tf, mut projection)) = cam.single_mut() {
         tf.translation = Vec3::from_array(framing.eye);
         tf.look_at(Vec3::from_array(framing.look_at), Vec3::Y);
+        opening.camera_driven = true;
         // A close look at somebody (F6): round them, and nobody faded.
         let seat = inspect.seat.unwrap_or(me).min(MAX_PLAYERS - 1);
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {

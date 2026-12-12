@@ -1768,6 +1768,10 @@ pub struct World {
     /// is. See [`crate::lore`]. Blank, and not hashed, in a fight that uses
     /// none of it.
     pub lore: Lore,
+    /// **What a hurt hunter has left on the ground** (the Brackenmaw's thread,
+    /// [`crate::underfall::trail`]): a ring of marks. Blank, and not hashed,
+    /// until it has bled.
+    pub trail: crate::underfall::trail::Trail,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -1842,6 +1846,11 @@ pub struct World {
     /// something: a fight that has not hashes as it did before there was a
     /// field.
     pub crowd: crate::crowd::Field,
+    /// **What the snapshot holds of the Meadow** (`crate::meadow`): that the
+    /// place keeps animals outside it, and a fold of every report taken from
+    /// it. Sixteen bytes, hashed only when on: a place with no Meadow hashes
+    /// exactly as it did before there was one.
+    pub meadow: crate::meadow::Link,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
     /// What each seat picked up this frame, or was given (`crate::keep`):
@@ -1904,6 +1913,7 @@ impl World {
             critters: Critters::NONE,
             pack: None,
             lore: Lore::NONE,
+            trail: crate::underfall::trail::Trail::NONE,
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -1914,6 +1924,7 @@ impl World {
             away: Fighters::EMPTY,
             starting: Fighters::EMPTY,
             crowd: crate::crowd::Field::NONE,
+            meadow: crate::meadow::Link::OFF,
             loose: [None; crate::keep::LOOSE],
             picked: [None; MAX_PLAYERS],
             hill: crate::versus::Koth::NONE,
@@ -2012,7 +2023,7 @@ impl World {
             w.valley.on = true;
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
-            crate::atlas::valley();
+            crate::atlas::of(w.arena);
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2022,6 +2033,11 @@ impl World {
                 if let Mechanic::Shadow(_) = p.mechanic {
                     p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
                 }
+            }
+            // **The Underfall's herd lives on its lake's rim**, wherever the
+            // world was built from (`crate::underfall::stock`).
+            if crate::underfall::is(w.arena) {
+                crate::underfall::stock(&mut w);
             }
         }
         w
@@ -2058,7 +2074,7 @@ impl World {
             }
             _ => World::hunt_all(classes, [None; MAX_MONSTERS], to),
         };
-        crate::atlas::valley();
+        crate::atlas::of(to);
         w.valley = crate::valley::Journey {
             on: true,
             beaten: journey.beaten,
@@ -2159,7 +2175,7 @@ impl World {
     /// ([`World::park_absent`]) and plays no part in anything.
     pub fn present(&self) -> usize {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
-        let played = if self.hunting() || self.valley.on && self.peaceful() {
+        let played = if self.creatures_here() || self.valley.on && self.peaceful() {
             seats
         } else {
             seats.max(2)
@@ -2193,7 +2209,7 @@ impl World {
             return Some((self.arena, pos));
         }
         let feet = pos.add(self.map_origin());
-        let p = crate::atlas::valley().place_for(feet)?;
+        let p = crate::atlas::of(self.arena).place_for(feet)?;
         Some((p.arena, feet.sub(p.at)))
     }
 
@@ -2630,7 +2646,7 @@ impl World {
         // onto the ruins wakes the Galewing: kept to peace, it never counted,
         // and a fall off the dome stood you back up a hundred metres down the
         // stair (2026-10-20, from play).
-        let atlas = crate::atlas::valley();
+        let atlas = crate::atlas::of(self.arena);
         let origin = self.map_origin();
         for i in 0..seats {
             let feet = self.players[i].pos.add(origin);
@@ -2733,7 +2749,7 @@ impl World {
     /// fighter on their feet next frame (`reframe`). Nothing at all for a
     /// place that is not on the map.
     pub(crate) fn go_alone(&mut self, i: usize, to: ArenaId) {
-        let Some(there) = crate::atlas::valley().placed(to) else {
+        let Some(there) = crate::atlas::of(self.arena).placed(to) else {
             return;
         };
         let mark = Mark::seat(&to.get().spawns.versus, i);
@@ -2764,7 +2780,7 @@ impl World {
         let origin = self.map_origin();
         let cairn = self.valley.cairn[i]
             .checked_sub(1)
-            .and_then(|k| crate::atlas::valley().solids.get(k as usize))
+            .and_then(|k| crate::atlas::of(self.arena).solids.get(k as usize))
             .map(|s| Solid {
                 min: s.min.sub(origin),
                 max: s.max.sub(origin),
@@ -2798,10 +2814,43 @@ impl World {
         }
     }
 
-    /// Is there anything to hunt? The one condition friendly fire, targets and
-    /// the round's end all read: a creature's presence rather than a flag.
-    pub fn hunting(&self) -> bool {
+    /// **Is a creature here to strike or be struck?** A monster or a pack,
+    /// resident or hunted: what friendly fire, targets, shadows' facing and
+    /// the blows that land on a creature read. Not whether a hunt is on
+    /// ([`World::hunting`]).
+    pub fn creatures_here(&self) -> bool {
         self.monsters.iter().any(Option::is_some) || self.pack.is_some()
+    }
+
+    /// **A pack that lives here and is not a hunt**: the Underfall's herd of
+    /// waders (or the Meadow's records of them), and its hunter while it is
+    /// on its loop and nobody has woken it.
+    /// Nothing is stored: it is read off the arena. The one place that says
+    /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
+    pub fn resident(&self) -> bool {
+        // **The herd is the place's at every tier**: a pack in the world, or
+        // its animals out in the Meadow (`crate::meadow`).
+        (self.pack.is_some() || self.meadow.on)
+            && self.monsters.iter().flatten().all(|m| {
+                // The Brackenmaw working its loop is the place's too; woken,
+                // it is a hunt until it settles back onto it.
+                m.species == crate::species::SpeciesId::BRACKENMAW
+                    && crate::species::brackenmaw::at_its_loop(m)
+            })
+            && self.place_keeps_a_herd()
+    }
+
+    /// Does the place the world is in keep a herd of its own?
+    fn place_keeps_a_herd(&self) -> bool {
+        crate::underfall::is(self.arena)
+    }
+
+    /// **Is a hunt on?** A creature is here ([`World::creatures_here`]) and it
+    /// is not a resident herd ([`World::resident`]): what the round's end, a
+    /// hunt won, trophies, eggs, the den, the cairn's rest and travel
+    /// ([`World::peaceful`]) and the class pick read.
+    pub fn hunting(&self) -> bool {
+        self.creatures_here() && !self.resident()
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -3506,6 +3555,17 @@ impl World {
                     if let Some(k) = range {
                         self.valley.rested[k] = self.frame.max(1);
                     }
+                } else if crate::underfall::is(self.arena) {
+                    // **Down on the Underfall** (a fall off the Lip, a kick
+                    // in the shallows): its herd is not a hunt you lost, it
+                    // lives there, and there is no outside to wake in. Stand
+                    // back up on the cairn as a reach does; the herd stays.
+                    if let Some(place) = crate::valley::place(self.arena) {
+                        let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
+                        for i in 0..seats {
+                            self.stand_back(i, place);
+                        }
+                    }
                 } else if range.is_some() || den != self.arena {
                     // **Lost on a range**, or far from the room it began in:
                     // nothing to wake outside of. The creature goes back to
@@ -3665,6 +3725,15 @@ impl World {
         // and anything the species put down this frame is on the floor for the
         // fighters' step below -- and the floor does what it does to whoever
         // is standing in it.
+        // The Underfall's hunter is stepped here, not by the herd's hook: the
+        // herd may be out in the Meadow while the hunter works its loop.
+        if crate::underfall::is(self.arena) {
+            // Where each fighter is looking, as the frame will have it.
+            let looks: [Input; MAX_PLAYERS] =
+                std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+            crate::species::brackenmaw::witness(self, &looks);
+            crate::species::brackenmaw::frame(self);
+        }
         if let Some(hook) = self.lore.owner.and_then(|s| s.get().fight.frame) {
             hook(self);
         }
@@ -4599,7 +4668,7 @@ impl World {
             }
         }
 
-        if self.hunting() {
+        if self.creatures_here() {
             self.shields_strike_the_quarry();
             self.trade_with_the_creature();
             self.trade_with_the_pack();
@@ -4932,6 +5001,9 @@ impl World {
             }
             h.write_u32(self.critters.species.0 as u32);
             hash_lore(&mut h, &self.lore);
+            if !self.trail.is_blank() {
+                hash_trail(&mut h, &self.trail);
+            }
             if self.valley.on {
                 let v = &self.valley;
                 h.write_u32(v.beaten);
@@ -5182,6 +5254,11 @@ impl World {
                 h.write_u32(r.time);
             }
         }
+        // The Meadow's link, only when the place keeps one.
+        if self.meadow.on {
+            h.write_u32(0x4d45_4144);
+            h.write_u64(self.meadow.fed);
+        }
         // The pack and its bodies, last, and only when there is one: a fight
         // without small bodies hashes exactly as it did before there were any.
         if let Some(p) = &self.pack {
@@ -5198,6 +5275,9 @@ impl World {
         // hashes exactly as it did before there was any.
         if !self.lore.is_blank() {
             hash_lore(&mut h, &self.lore);
+        }
+        if !self.trail.is_blank() {
+            hash_trail(&mut h, &self.trail);
         }
         h.finish()
     }
@@ -6040,7 +6120,9 @@ fn purge_the_creature(beast: &mut monster::Monster, by: &mut Player, power: Fx) 
     }
     beast.curse = dual::NO_CURSE;
     beast.curse_clock = 0;
-    let dealt = dual::purge_damage(n, power).min(beast.health).max(0);
+    let dealt = t::creature_worth(by.class, dual::purge_damage(n, power))
+        .min(beast.health)
+        .max(0);
     beast.health -= dealt;
     if dealt > 0 {
         dual::landed_a_hit(by);
@@ -13216,6 +13298,15 @@ fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
     }
 }
 
+fn hash_trail(h: &mut Fnv, trail: &crate::underfall::trail::Trail) {
+    h.write_u32(0x7A11);
+    for m in trail.each() {
+        h.write_i32(m.x);
+        h.write_i32(m.z);
+        h.write_u32(m.yaw as u32 | (m.size as u32) << 16 | (m.kind as u32) << 31);
+    }
+}
+
 fn hash_lore(h: &mut Fnv, lore: &Lore) {
     h.write_u32(0x10E | (lore.owner.map_or(0xFF, |s| s.0) as u32) << 16);
     for cell in lore.cells() {
@@ -13735,7 +13826,7 @@ impl World {
             critters: &self.critters,
             arena: &self.terrain(),
         };
-        let facing = aim::shadow_faces(at, owner, reach, !self.hunting(), &scene)
+        let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
             .unwrap_or(self.players[owner].facing);
         shadow::turn_to(&mut self.players[owner], facing);
     }
@@ -13771,7 +13862,7 @@ impl World {
         } else {
             t::shadow_echo_attending()
         };
-        let landed = if self.hunting() {
+        let landed = if self.creatures_here() {
             self.echo_gores_the_creature(owner, &ghost, share, out)
         } else if self.pvp() {
             self.echo_cuts_the_other_fighter(owner, &ghost, share, out)
@@ -13878,7 +13969,7 @@ impl World {
         // The creature, in a hunt. `QUARRY_VICTIM` is the slot the effects
         // already use for "the thing that is not a fighter", and the return
         // cuts it once for the same reason it cuts a fighter once.
-        if self.hunting() {
+        if self.creatures_here() {
             for slot in 0..MAX_MONSTERS {
                 let Some(mut beast) = self.monsters[slot] else {
                     continue;
@@ -14423,7 +14514,7 @@ impl World {
             aim::Targets::none()
                 .terrain()
                 .stones()
-                .quarry(self.hunting()),
+                .quarry(self.creatures_here()),
         );
         let Some(anchor) = found.filter(|c| c.is_an_anchor()) else {
             return;
@@ -19852,9 +19943,12 @@ impl World {
             let n = dual::stacks(beast.curse);
             if n > 0 && ticks && beast.alive() {
                 let by = dual::cursed_by(beast.curse).min(MAX_PLAYERS - 1);
-                let hurt = dual::curse_tick_damage(n, dual::curse_power(&self.players[by]))
-                    .min(beast.health)
-                    .max(0);
+                let hurt = t::creature_worth(
+                    self.players[by].class,
+                    dual::curse_tick_damage(n, dual::curse_power(&self.players[by])),
+                )
+                .min(beast.health)
+                .max(0);
                 beast.health -= hurt;
                 self.players[by].heal(hurt * t::curse_drains() / 100);
             }
@@ -19898,7 +19992,7 @@ impl World {
             }
             beast.bleeding -= 1;
             let ticks = beast.bleeding % t::bleed_tick() == 0;
-            let tick = self.bleed_tick_of(owner);
+            let tick = t::creature_worth(self.players[owner].class, self.bleed_tick_of(owner));
             let dealt = if ticks {
                 let dealt = tick.min(beast.health).max(0);
                 beast.health -= dealt;
@@ -20271,7 +20365,10 @@ impl World {
         }
         for beast in self.monsters.iter_mut().flatten() {
             if beast.alive() && beast.part_struck(foot, radius, height).is_some() {
-                beast.scorch(damage);
+                beast.scorch(t::creature_worth(
+                    self.players[owner as usize % MAX_PLAYERS].class,
+                    damage,
+                ));
             }
         }
         for i in 0..crate::critter::MAX_CRITTERS {
@@ -20319,7 +20416,10 @@ impl World {
             effect.take_hit(2, effect.owner as usize);
             for beast in self.monsters.iter_mut().flatten() {
                 if beast.alive() && beast.part_struck(foot, slab.radius, tall).is_some() {
-                    beast.scorch(t::draft_fire_burn());
+                    beast.scorch(t::creature_worth(
+                        self.players[effect.owner as usize % MAX_PLAYERS].class,
+                        t::draft_fire_burn(),
+                    ));
                 }
             }
         }

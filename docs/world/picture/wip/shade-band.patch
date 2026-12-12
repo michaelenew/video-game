@@ -1,0 +1,991 @@
+diff --git a/crates/game/src/dusk.rs b/crates/game/src/dusk.rs
+new file mode 100644
+index 0000000..0b85c56
+--- /dev/null
++++ b/crates/game/src/dusk.rs
+@@ -0,0 +1,250 @@
++//! **The shade's delivery**: the band of dusk (`look::dusk`) as a seven-texel
++//! image every surface shader reads, written in place each frame from the
++//! world's frame number.
++//!
++//! Not the wall clock: a rollback re-simulates past frames, and a band driven
++//! by the renderer's own time would pop every time one happened. Not a field
++//! on every `Paint`: each `get_mut` of an asset rebuilds its bind group
++//! (`still::tell`), and there are thousands. One image on one fixed handle,
++//! bound once in `Paint` (binding 7) and in `Shaded` (104).
++//!
++//! **And not through `Assets<Image>` either**: an image changed there is
++//! uploaded as a *new* GPU texture, and every material's bind group keeps
++//! pointing at the old one -- the band would freeze at its first frame. So
++//! the main world only says what the texels are (`Texels`, extracted), and a
++//! render-world system writes them into the texture that is already bound
++//! (`write_texture`: 112 bytes, no allocation).
++//!
++//! Everything is named `dusk`: `Paint.shade` and `still::Shade` already mean
++//! the shadow map. What it looks like is `look::dusk`; this only carries it.
++//!
++//! `DUSK=off|on|<frames>` (and `--dusk ...`, `?dusk=...`) is the dev switch:
++//! off, the default band, or the default band that many frames on.
++//! `DUSK_AT=x,z` puts the island's shadow over that point of the map at the
++//! frame being shown, to put the band across a chosen spot.
++
++use bevy::asset::weak_handle;
++use bevy::prelude::*;
++use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
++use bevy::render::render_asset::{RenderAssetUsages, RenderAssets};
++use bevy::render::render_resource::{
++    Extent3d, TexelCopyBufferLayout, TextureDimension, TextureFormat, TextureUsages,
++};
++use bevy::render::renderer::RenderQueue;
++use bevy::render::texture::GpuImage;
++use bevy::render::{Render, RenderApp, RenderSet};
++
++use look::dusk::{Colours, Dusk};
++
++/// The one image. A fixed handle, so a material made anywhere can name it.
++pub const IMAGE: Handle<Image> = weak_handle!("d05c7a3e-41b8-4f26-9c0a-6e2b8d1f4a77");
++
++/// Texels in the image: the band's three, then the colours'.
++const TEXELS: u32 = 8;
++
++/// What the image holds, as the frame left it: eight RGBA texels.
++///
++/// 0-2 are `look::dusk::Terms`; 3 the ambient multiplier (`.w`: how much of
++/// the key light goes); 4 the tint after the fog (`.w`: the least a body is
++/// dimmed to); 5 the glow (`.w`: how loud); 6 the rim (`.w`: the breath);
++/// 7 whether there is a band at all (`.x`).
++#[derive(Resource, Clone, Copy, ExtractResource)]
++pub struct Texels(pub [f32; 4 * TEXELS as usize]);
++
++impl Default for Texels {
++    fn default() -> Self {
++        Texels([0.0; 4 * TEXELS as usize])
++    }
++}
++
++/// How the dev switch reads.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Switch {
++    pub on: bool,
++    /// Frames added to the world's, so a still can be taken anywhere in the
++    /// lap.
++    pub offset: u32,
++    /// The island's shadow over this point (the map's metres) at that frame.
++    pub at: Option<[f32; 2]>,
++}
++
++impl Switch {
++    /// `DUSK`: unset or `on`, the band; `off`, none; a number, the band
++    /// that many frames in.
++    pub fn read() -> Switch {
++        let at = crate::platform::env("DUSK_AT").and_then(|s| {
++            let v: Vec<f32> = s.split(',').filter_map(|v| v.trim().parse().ok()).collect();
++            (v.len() == 2).then(|| [v[0], v[1]])
++        });
++        let (on, offset) = match crate::platform::env("DUSK").as_deref() {
++            Some("off") | Some("0") | Some("false") => (false, 0),
++            Some(other) => (true, other.parse().unwrap_or(0)),
++            None => (true, 0),
++        };
++        Switch { on, offset, at }
++    }
++}
++
++const SHADER: Handle<Shader> = weak_handle!("a93e1d52-7b0c-4c68-8f14-2d5e6a9c0b31");
++
++pub struct DuskPlugin;
++
++impl Plugin for DuskPlugin {
++    fn build(&self, app: &mut App) {
++        app.world_mut().resource_mut::<Assets<Shader>>().insert(
++            SHADER.id(),
++            Shader::from_wgsl(include_str!("dusk.wgsl"), "game/src/dusk.wgsl"),
++        );
++        app.world_mut()
++            .resource_mut::<Assets<Image>>()
++            .insert(IMAGE.id(), image());
++        app.insert_resource(DuskSwitch(Switch::read()))
++            .init_resource::<Texels>()
++            .init_resource::<Made>()
++            .add_plugins(ExtractResourcePlugin::<Texels>::default())
++            .add_systems(Update, drive);
++        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
++            render_app.add_systems(Render, write.in_set(RenderSet::PrepareResources));
++        }
++    }
++}
++
++#[derive(Resource)]
++struct DuskSwitch(Switch);
++
++/// The colours last worked out and the place they were for.
++#[derive(Resource, Default)]
++struct Made {
++    arena: Option<sim::arena::ArenaId>,
++    colours: Option<Colours>,
++}
++
++/// Eight texels of four floats, unfilterable: read with `textureLoad`.
++fn image() -> Image {
++    let mut image = Image::new(
++        Extent3d {
++            width: TEXELS,
++            height: 1,
++            depth_or_array_layers: 1,
++        },
++        TextureDimension::D2,
++        vec![0u8; TEXELS as usize * 16],
++        TextureFormat::Rgba32Float,
++        RenderAssetUsages::RENDER_WORLD,
++    );
++    image.texture_descriptor.usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST;
++    image
++}
++
++/// The texels for a frame, from the band, the colours and where the picture
++/// stands on the map. Pure, and what the tests hold the shader's contract to.
++pub fn texels(dusk: &Dusk, colours: &Colours, frame: u32, sun: [f32; 3], shift: [f32; 2]) -> [f32; 32] {
++    let t = dusk.terms(frame, sun, shift);
++    // Glow patches breathe on a slow frame-driven pulse, about a tenth of a
++    // hertz: 600 frames a breath.
++    let breath = 0.5 + 0.5 * ((frame % 600) as f32 / 600.0 * std::f32::consts::TAU).sin();
++    let c = colours;
++    let mut out = [0.0; 32];
++    let rows: [[f32; 4]; 8] = [
++        t.fixed,
++        t.island,
++        t.turn,
++        [c.ambient[0], c.ambient[1], c.ambient[2], c.key_cut],
++        [c.tint[0], c.tint[1], c.tint[2], c.body_floor],
++        [c.glow[0], c.glow[1], c.glow[2], 1.0],
++        [c.rim[0], c.rim[1], c.rim[2], breath],
++        [1.0, 0.0, 0.0, 0.0],
++    ];
++    for (i, row) in rows.iter().enumerate() {
++        out[4 * i..4 * i + 4].copy_from_slice(row);
++    }
++    out
++}
++
++/// Once a frame: the band for the world's frame, into [`Texels`].
++fn drive(
++    sim: Res<crate::Sim>,
++    switch: Res<DuskSwitch>,
++    mut made: ResMut<Made>,
++    mut texels_out: ResMut<Texels>,
++) {
++    let w = &sim.cur;
++    if !switch.0.on || !w.valley.on {
++        // Not in the valley, or switched off: the eighth texel says so and
++        // the shaders skip everything.
++        texels_out.0[28] = 0.0;
++        return;
++    }
++    if made.arena != Some(w.arena) {
++        made.arena = Some(w.arena);
++        made.colours = Some(Colours::under(&look::skies::of(w.arena)));
++    }
++    let Some(colours) = made.colours else { return };
++    let sun = crate::arenas::sun(w.arena).to_array();
++    let frame = w.frame.wrapping_add(switch.0.offset);
++    let o = w.map_origin();
++    let shift = [o.x.to_f32_for_render(), o.z.to_f32_for_render()];
++    let mut band = Dusk::placeholder();
++    if let Some(at) = switch.0.at {
++        band = band.over(frame, sun, at);
++    }
++    texels_out.0 = texels(&band, &colours, frame, sun, shift);
++}
++
++/// The render world: the texels into the texture that is already bound.
++fn write(texels: Option<Res<Texels>>, images: Res<RenderAssets<GpuImage>>, queue: Res<RenderQueue>) {
++    let (Some(texels), Some(gpu)) = (texels, images.get(&IMAGE)) else {
++        return;
++    };
++    let mut bytes = [0u8; 4 * 4 * TEXELS as usize];
++    for (i, v) in texels.0.iter().enumerate() {
++        bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
++    }
++    queue.write_texture(
++        gpu.texture.as_image_copy(),
++        &bytes,
++        TexelCopyBufferLayout {
++            offset: 0,
++            bytes_per_row: Some(16 * TEXELS),
++            rows_per_image: None,
++        },
++        Extent3d {
++            width: TEXELS,
++            height: 1,
++            depth_or_array_layers: 1,
++        },
++    );
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_texels_are_the_bands_terms_then_the_colours() {
++        let sky = look::skies::of(sim::arena::ArenaId::LAB);
++        let c = Colours::under(&sky);
++        let d = Dusk::placeholder();
++        let sun = [6.0, 14.0, 5.0];
++        let t = texels(&d, &c, 123, sun, [10.0, 20.0]);
++        let terms = d.terms(123, sun, [10.0, 20.0]);
++        assert_eq!(&t[0..4], &terms.fixed);
++        assert_eq!(&t[4..8], &terms.island);
++        assert_eq!(&t[8..12], &terms.turn);
++        assert_eq!(t[15], c.key_cut);
++        assert_eq!(t[19], c.body_floor);
++        assert_eq!(t[28], 1.0);
++    }
++
++    #[test]
++    fn the_breath_is_a_function_of_the_frame() {
++        let sky = look::skies::of(sim::arena::ArenaId::LAB);
++        let c = Colours::under(&sky);
++        let d = Dusk::placeholder();
++        let a = texels(&d, &c, 77, [1.0, 2.0, 1.0], [0.0; 2]);
++        let b = texels(&d, &c, 77, [1.0, 2.0, 1.0], [0.0; 2]);
++        assert_eq!(a, b);
++        let later = texels(&d, &c, 77 + 300, [1.0, 2.0, 1.0], [0.0; 2]);
++        assert!((a[27] - later[27]).abs() > 0.1);
++    }
++}
+diff --git a/crates/game/src/dusk.wgsl b/crates/game/src/dusk.wgsl
+new file mode 100644
+index 0000000..0a6cecc
+--- /dev/null
++++ b/crates/game/src/dusk.wgsl
+@@ -0,0 +1,99 @@
++// **The shade** (`dusk.rs`, `look::dusk`): the band of dusk as the surface
++// shaders read it. One image of eight texels, written in place each frame
++// from the world's frame number; a shader passes its own binding in, as it
++// does for `still`'s maps, and asks for the band at a point, and for what
++// the band does to a light, a colour and the ground.
++//
++// Texels: 0 the fixed region (a half-plane), 1 the island's footprint (an
++// ellipse), 2 its turn, soft edge and whether it is there; 3 the ambient
++// (`.w` the share of the key light that goes); 4 the tint after the fog
++// (`.w` the least a body goes to); 5 the glow; 6 the rim (`.w` the breath);
++// 7 whether there is a band at all.
++
++#define_import_path game::dusk
++
++fn hash(p: vec2<f32>) -> f32 {
++    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
++    q = q + dot(q, q.yzx + 33.33);
++    return fract((q.x + q.y) * q.z);
++}
++
++fn noise(p: vec2<f32>) -> f32 {
++    let i = floor(p);
++    let f = fract(p);
++    let u = f * f * (3.0 - 2.0 * f);
++    return mix(
++        mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), u.x),
++        mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), u.x),
++        u.y,
++    );
++}
++
++fn on(tex: texture_2d<f32>) -> bool {
++    return textureLoad(tex, vec2<i32>(7, 0), 0).x > 0.5;
++}
++
++// How much of the point `p` (the picture's x and z) is in dusk: the union of
++// the fixed region and the island's footprint, each soft across its width,
++// the edge ragged by two octaves of noise.
++fn band(tex: texture_2d<f32>, p: vec2<f32>) -> f32 {
++    let f = textureLoad(tex, vec2<i32>(0, 0), 0);
++    let i = textureLoad(tex, vec2<i32>(1, 0), 0);
++    let t = textureLoad(tex, vec2<i32>(2, 0), 0);
++    let ragged = (noise(p * 0.021) - 0.5) * 14.0 + (noise(p * 0.07 + 17.0) - 0.5) * 5.0;
++    let hf = 0.5 * max(f.w, 0.001);
++    let sf = smoothstep(-hf, hf, dot(f.xy, p) + f.z + ragged);
++    var si = 0.0;
++    if (t.w > 0.5) {
++        let d = p - i.xy;
++        let u = d.x * t.x + d.y * t.y;
++        let v = -d.x * t.y + d.y * t.x;
++        let r0 = length(vec2<f32>(u / i.z, v / i.w));
++        let r1 = length(vec2<f32>(u / (i.z * i.z), v / (i.w * i.w)));
++        let inside = select(min(i.z, i.w), -(r0 * (r0 - 1.0) / max(r1, 1e-9)), r1 > 1e-9);
++        let hi = 0.5 * max(t.z, 0.001);
++        si = smoothstep(-hi, hi, inside + ragged);
++    }
++    return max(sf, si);
++}
++
++// What is left of the sun's share of the light, 0 to 1.
++fn key(tex: texture_2d<f32>, s: f32) -> f32 {
++    return 1.0 - s * textureLoad(tex, vec2<i32>(3, 0), 0).w;
++}
++
++// The ambient's multiplier: cooler and lower.
++fn ambient(tex: texture_2d<f32>, s: f32) -> vec3<f32> {
++    return mix(vec3<f32>(1.0), textureLoad(tex, vec2<i32>(3, 0), 0).rgb, s);
++}
++
++// What the finished, fogged colour is multiplied by. `body` is a fighter or a
++// creature: the same cool, brought up so nothing goes below its floor and a
++// telegraph still reads.
++fn tint(tex: texture_2d<f32>, s: f32, body: bool) -> vec3<f32> {
++    let t = textureLoad(tex, vec2<i32>(4, 0), 0);
++    var c = t.rgb;
++    if (body) {
++        let top = max(max(c.r, c.g), c.b);
++        c = c * max(t.w / max(top, 1e-4), 1.0);
++    }
++    return mix(vec3<f32>(1.0), c, s);
++}
++
++// What is added after the fog: the warm rim at the front edge, and over
++// natural ground (`natural`, 0 to 1) broad cold patches that breathe. The
++// noise is worked out only inside the band.
++fn added(tex: texture_2d<f32>, s: f32, p: vec2<f32>, natural: f32) -> vec3<f32> {
++    let rim_t = textureLoad(tex, vec2<i32>(6, 0), 0);
++    // Peaks a third of the way into the edge, on the lit side of it.
++    var out = rim_t.rgb * (6.75 * s * (1.0 - s) * (1.0 - s));
++    if (s > 0.05 && natural > 0.01) {
++        let g = textureLoad(tex, vec2<i32>(5, 0), 0);
++        let patches = 0.6 * noise(p * 0.026 + 3.1) + 0.4 * noise(p * 0.071 - 8.7);
++        // 600 frames a breath: the threshold moves, so a patch swells and
++        // thins rather than the whole field flickering.
++        let lift = 0.62 - 0.07 * rim_t.w;
++        out += g.rgb * (smoothstep(lift, lift + 0.12, patches) * s * s * natural);
++    }
++    return out;
++}
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index f3623bd..0f57691 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -23,6 +23,7 @@ mod anatomy;
+ mod arenas;
+ mod bag;
+ mod bake;
++mod dusk;
+ mod beast;
+ mod blades;
+ #[allow(dead_code)]
+@@ -328,6 +329,7 @@ fn main() {
+         .init_resource::<Scripted>()
+         .init_resource::<Sparring>()
+         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
++        .add_plugins(dusk::DuskPlugin)
+         .add_plugins(paint::PaintPlugin)
+         .add_plugins(still::StillPlugin)
+         .add_plugins(splats::SplatsPlugin)
+diff --git a/crates/game/src/paint.rs b/crates/game/src/paint.rs
+index eb6ce47..a570c5f 100644
+--- a/crates/game/src/paint.rs
++++ b/crates/game/src/paint.rs
+@@ -77,6 +77,10 @@ pub struct Paint {
+     pub map_a: Handle<Image>,
+     #[texture(6)]
+     pub map_b: Handle<Image>,
++    /// **The shade** (`crate::dusk`): the band of dusk, written in place a
++    /// frame; the same handle for every paint, never changed.
++    #[texture(7, sample_type = "float", filterable = false)]
++    pub dusk: Handle<Image>,
+     /// Which [`Paint::shade`] this was last told (`still::Maps`).
+     pub stamp: u32,
+     /// Drawn from both sides: the land's tiles, whose skirts face out
+@@ -109,6 +113,7 @@ impl Paint {
+             splats_odd: crate::splats::TARGET_ODD,
+             map_a: crate::still::MAP_A,
+             map_b: crate::still::MAP_B,
++            dusk: crate::dusk::IMAGE,
+             stamp: 0,
+             two_sided: false,
+             windowed: false,
+@@ -160,6 +165,7 @@ impl Paint {
+             splats_odd: crate::splats::TARGET_ODD,
+             map_a: crate::still::MAP_A,
+             map_b: crate::still::MAP_B,
++            dusk: crate::dusk::IMAGE,
+             stamp: 0,
+             two_sided: false,
+             windowed: false,
+diff --git a/crates/game/src/paint.wgsl b/crates/game/src/paint.wgsl
+index 08fba13..2fb2c87 100644
+--- a/crates/game/src/paint.wgsl
++++ b/crates/game/src/paint.wgsl
+@@ -26,6 +26,7 @@
+ }
+ #import game::cut::window
+ #import game::still
++#import game::dusk
+ 
+ struct Paint {
+     color: vec4<f32>,
+@@ -49,6 +50,9 @@ struct Paint {
+ // The still world's two shadow maps (`still::MAP_A`, `still::MAP_B`).
+ @group(2) @binding(5) var map_a: texture_2d<f32>;
+ @group(2) @binding(6) var map_b: texture_2d<f32>;
++// The shade (`dusk.rs`): the band of dusk, eight texels, written in place a
++// frame from the world's frame number.
++@group(2) @binding(7) var dusk_tex: texture_2d<f32>;
+ // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
+ // how many angles a rigidity is drawn at (`look::strokes::ANGLES`).
+ const STROKE_PERIOD: f32 = 8.0;
+@@ -521,10 +525,21 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
+         view.view_from_world[3].z
+     ), in.world_position);
+ 
++    // **The shade**: how much of dusk this point is in, 0 to 1.
++    var dusk_s = 0.0;
++    var dusk_on = false;
++    dusk_on = dusk::on(dusk_tex);
++    if (dusk_on) {
++        dusk_s = dusk::band(dusk_tex, p.xz);
++    }
++
+     // The ambient, as the standard material approximates it.
+     let ambient = EnvBRDFApprox(base.rgb, F_AB(1.0, ndotv))
+         + EnvBRDFApprox(vec3(F0), F_AB(PERCEPTUAL_ROUGHNESS, ndotv));
+     var lit = ambient * lights.ambient_color.rgb;
++    if (dusk_on) {
++        lit = lit * dusk::ambient(dusk_tex, dusk_s);
++    }
+ 
+     for (var i = 0u; i < lights.n_directional_lights; i++) {
+         let light = &lights.directional_lights[i];
+@@ -540,6 +555,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
+                 * still::shade(paint.shade, map_a, map_b, p, n);
+         }
+ #endif
++        // The shade takes the sun's share away (outside the lookup above, so
++        // a build that bakes no shadow has it too).
++        if (dusk_on) {
++            shadow = shadow * dusk::key(dusk_tex, dusk_s);
++        }
+         // How much of this light the surface takes: as it was, or laid down
+         // as washes with the brush pushing the border between them about.
+         let smooth_light = ndotl * shadow;
+@@ -574,6 +594,20 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
+     pbr_input.frag_coord = in.position;
+     var out: FragmentOutput;
+     out.color = main_pass_post_lighting_processing(pbr_input, vec4(lit * view.exposure, base.a));
++    if (dusk_on && dusk_s > 0.001) {
++        // After the fog, so it reads as far as the land does: a darkening
++        // before a linear fog goes flat with distance, after it does not.
++        // The ground glows; what is built does not.
++        var rigidity = mix(0.85, 0.3, smoothstep(0.5, 0.85, abs(n.y)));
++#ifdef VERTEX_UVS_B
++        rigidity = in.uv_b.x;
++#endif
++        let natural = (1.0 - smoothstep(0.4, 0.6, rigidity)) * smoothstep(0.5, 0.8, n.y);
++        out.color = vec4<f32>(
++            out.color.rgb * dusk::tint(dusk_tex, dusk_s, false) + dusk::added(dusk_tex, dusk_s, p.xz, natural),
++            out.color.a,
++        );
++    }
+ #ifdef PAINT_GHOST
+     out.color.a = mix(1.0, GHOST_ALPHA, in_window);
+ #endif
+diff --git a/crates/game/src/skin.wgsl b/crates/game/src/skin.wgsl
+index 4973b61..2d420c2 100644
+--- a/crates/game/src/skin.wgsl
++++ b/crates/game/src/skin.wgsl
+@@ -11,6 +11,7 @@
+     mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
+ }
+ #import game::still
++#import game::dusk
+ 
+ @group(2) @binding(100) var<uniform> where_map: still::Shade;
+ @group(2) @binding(101) var map_a: texture_2d<f32>;
+@@ -22,6 +23,8 @@ struct Detail {
+     on: vec4<f32>,
+ }
+ @group(2) @binding(103) var<uniform> detail: Detail;
++// The shade (`dusk.rs`), as the paint reads it.
++@group(2) @binding(104) var dusk_tex: texture_2d<f32>;
+ 
+ fn hash3(p: vec3<i32>, seed: u32) -> f32 {
+     var h = (u32(p.x) * 73856093u) ^ (u32(p.y) * 19349663u) ^ (u32(p.z) * 83492791u) ^ (seed * 2654435761u);
+@@ -179,7 +182,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
+ #endif
+     var out: FragmentOutput;
+     out.color = apply_pbr_lighting(pbr_input);
+-    let s = still::shade(where_map, map_a, map_b, in.world_position.xyz, pbr_input.N);
++    var s = still::shade(where_map, map_a, map_b, in.world_position.xyz, pbr_input.N);
++    // **The shade**: a body in dusk loses part of the sun the way one under
++    // a giant does -- not all of it, so a telegraph still reads -- and its
++    // finished colour is cooled and dimmed, never below the floor.
++    var dusk_s = 0.0;
++    let dusk_on = dusk::on(dusk_tex);
++    if (dusk_on) {
++        dusk_s = dusk::band(dusk_tex, in.world_position.xz);
++        s = s * (1.0 - 0.7 * (1.0 - dusk::key(dusk_tex, dusk_s)));
++    }
+     if (s < 1.0) {
+         // How much of what lights this point is the sun: each directional
+         // light by how squarely the surface faces it, as Bevy's diffuse term
+@@ -200,5 +212,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
+         out.color = vec4<f32>(out.color.rgb * (1.0 - share * (1.0 - s)), out.color.a);
+     }
+     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
++    if (dusk_on && dusk_s > 0.001) {
++        out.color = vec4<f32>(
++            out.color.rgb * dusk::tint(dusk_tex, dusk_s, true)
++                + dusk::added(dusk_tex, dusk_s, in.world_position.xz, 0.0),
++            out.color.a,
++        );
++    }
+     return out;
+ }
+diff --git a/crates/game/src/still.rs b/crates/game/src/still.rs
+index 49e0bc3..39c096e 100644
+--- a/crates/game/src/still.rs
++++ b/crates/game/src/still.rs
+@@ -151,6 +151,9 @@ pub struct Shaded {
+     pub map_b: Handle<Image>,
+     #[uniform(103)]
+     pub detail: Detail,
++    /// The shade's band (`crate::dusk`); one image, never changed.
++    #[texture(104, sample_type = "float", filterable = false)]
++    pub dusk: Handle<Image>,
+ }
+ 
+ impl Default for Shaded {
+@@ -160,6 +163,7 @@ impl Default for Shaded {
+             map_a: MAP_A,
+             map_b: MAP_B,
+             detail: Detail::default(),
++            dusk: crate::dusk::IMAGE,
+         }
+     }
+ }
+diff --git a/crates/look/examples/skies.rs b/crates/look/examples/skies.rs
+index 0f27c46..7e04949 100644
+--- a/crates/look/examples/skies.rs
++++ b/crates/look/examples/skies.rs
+@@ -135,6 +135,18 @@ fn main() {
+                 px[(oy + y + 2) * w + ox + x + 2] = cell[y * cw + x];
+             }
+         }
++        // The shade's colours, top right: a mid stone as lit, the same in
++        // dusk, and the glow (`look::dusk`).
++        let dusk = look::dusk::Colours::under(&sky);
++        let (lit, dim) = dusk.judged([0.55, 0.5, 0.45]);
++        let glow = tint::srgb([dusk.glow[0] * 2.0, dusk.glow[1] * 2.0, dusk.glow[2] * 2.0]);
++        for (i, c) in [lit, dim, glow].into_iter().enumerate() {
++            for y in 0..10 {
++                for x in 0..10 {
++                    px[(oy + 6 + y) * w + ox + cw - 40 + i * 12 + x] = byte(c);
++                }
++            }
++        }
+         let label = format!("{} {}M", arena.name.to_uppercase(), sky.reach as i32);
+         text(&mut px, w, ox + 4, oy + CELL_H + 1, &label);
+     }
+diff --git a/crates/look/src/dusk.rs b/crates/look/src/dusk.rs
+new file mode 100644
+index 0000000..28a2d69
+--- /dev/null
++++ b/crates/look/src/dusk.rs
+@@ -0,0 +1,387 @@
++//! **The shade**: a patch of the land that is in dusk, and what dusk looks like.
++//!
++//! Two things are in shade, and the picture draws their union: a **fixed
++//! region** (the shelf's own shadow, which never moves, so some districts are
++//! always in dusk) and a **moving footprint** (the shadow of a vast island
++//! drifting high above, under a fixed sun, which crosses the land as a pure
++//! function of the frame number). Both are placeholders -- a half-plane and
++//! an ellipse, as plain numbers -- that a later engine function replaces;
++//! what stays is the shape of the answer, [`Terms`]: a handful of floats the
++//! renderer writes once a frame and its surface shaders read.
++//!
++//! Nothing here knows about a frame buffer. [`Dusk::at`] is the band as a
++//! function of `(frame, x, z)`, and [`Terms::at`] is the same function as the
++//! shader works it out (less its ragged edge), so a test can hold the two
++//! together. The sun is passed in, because `look` does not know where an
++//! arena's is; the footprint is the island's outline carried along the sun's
++//! direction down to the ground.
++//!
++//! [`Colours`] is the other half: what dusk does to a colour, derived from
++//! the sky (`Palette::under(&sky).shade`, hues from `Sky`) so a place that
++//! names one colour gets its dusk for nothing. Judge it lit
++//! ([`crate::palette::lit`]): the dim is a multiplier on what the renderer
++//! has already made of a surface.
++
++use crate::palette::{self, Palette};
++use crate::sky::Sky;
++use crate::tint::{self, Lch};
++
++/// Frames a second the simulation runs at; the drift is quoted in metres a
++/// second.
++pub const HZ: f32 = 60.0;
++
++/// The fixed region: a half-plane, the shade lying where `dir . (p - origin)`
++/// is positive. The shelf's own shadow, as a stand-in for a polygon.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Fixed {
++    pub origin: [f32; 2],
++    /// Unit, pointing into the shade.
++    pub dir: [f32; 2],
++}
++
++/// The island's outline and the path it drifts along: a rough ellipse,
++/// carried along `heading` and out along the sun to the ground.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Island {
++    /// Where the island is over at frame 0 of a lap, in the map's metres.
++    pub start: [f32; 2],
++    /// Unit direction of the drift.
++    pub heading: [f32; 2],
++    /// Metres a second.
++    pub speed: f32,
++    /// Frames in a lap; the island is back at `start` after it. A lap is far
++    /// longer than the land is wide, so the wrap is off the map.
++    pub lap: u32,
++    /// Semi-axes of the outline, metres: along the turned x and z.
++    pub semi: [f32; 2],
++    /// How far the outline is turned, radians.
++    pub turn: f32,
++    /// How high it hangs over the ground, metres: with the sun, how far the
++    /// shadow falls from the island.
++    pub height: f32,
++}
++
++/// The two, and how soft their edges are.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Dusk {
++    pub fixed: Fixed,
++    pub island: Island,
++    /// Width of an edge, metres.
++    pub soft: f32,
++}
++
++impl Dusk {
++    /// The placeholder: a shelf shade lying south of a line through the
++    /// origin, and an island 780 by 520 m that crosses the land in 20
++    /// minutes (three times an hour), hanging 330 m up.
++    pub fn placeholder() -> Dusk {
++        let heading = [0.8, 0.6];
++        Dusk {
++            fixed: Fixed {
++                origin: [0.0, 0.0],
++                dir: [0.0, -1.0],
++            },
++            island: Island {
++                start: [-600.0 * heading[0], -600.0 * heading[1]],
++                heading,
++                speed: 1.0,
++                lap: (1200.0 / 1.0 * HZ) as u32,
++                semi: [390.0, 260.0],
++                turn: 0.5,
++                height: 330.0,
++            },
++            soft: 40.0,
++        }
++    }
++
++    /// This, with the island's footprint over `at` at `frame`: for putting the
++    /// band across a chosen spot.
++    pub fn over(self, frame: u32, sun: [f32; 3], at: [f32; 2]) -> Dusk {
++        let c = self.footprint(frame, sun);
++        Dusk {
++            island: Island {
++                start: [
++                    self.island.start[0] + at[0] - c[0],
++                    self.island.start[1] + at[1] - c[1],
++                ],
++                ..self.island
++            },
++            ..self
++        }
++    }
++
++    /// How much of `(x, z)` is in dusk at `frame`, 0 to 1.
++    pub fn at(&self, frame: u32, sun: [f32; 3], x: f32, z: f32) -> f32 {
++        self.terms(frame, sun, [0.0, 0.0]).at(x, z)
++    }
++
++    /// Where the shadow of the island falls at `frame`, in the map's metres:
++    /// the island's place, and out along the sun's direction by its height.
++    pub fn footprint(&self, frame: u32, sun: [f32; 3]) -> [f32; 2] {
++        let i = &self.island;
++        let f = (frame % i.lap.max(1)) as f32;
++        let run = i.speed * f / HZ;
++        // The sun is a point to light from; the shadow falls the other way.
++        let up = sun[1].max(0.05);
++        [
++            i.start[0] + i.heading[0] * run - sun[0] / up * i.height,
++            i.start[1] + i.heading[1] * run - sun[2] / up * i.height,
++        ]
++    }
++
++    /// What the shaders need, for the picture's coordinates: `shift` is what
++    /// the picture's origin is from the map's (a point in the picture is that
++    /// plus `shift` on the map).
++    pub fn terms(&self, frame: u32, sun: [f32; 3], shift: [f32; 2]) -> Terms {
++        let c = self.footprint(frame, sun);
++        let (s, k) = (self.island.turn.sin(), self.island.turn.cos());
++        let d = self.fixed.dir;
++        Terms {
++            // d . (p + shift - origin), as d . p + c.
++            fixed: [
++                d[0],
++                d[1],
++                d[0] * (shift[0] - self.fixed.origin[0]) + d[1] * (shift[1] - self.fixed.origin[1]),
++                self.soft,
++            ],
++            island: [
++                c[0] - shift[0],
++                c[1] - shift[1],
++                self.island.semi[0],
++                self.island.semi[1],
++            ],
++            turn: [k, s, self.soft, 1.0],
++        }
++    }
++}
++
++/// The band as the shader reads it, in the picture's coordinates.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Terms {
++    /// Half-plane: `x`, `z` the way in, `.2` the offset, `.3` the soft edge.
++    pub fixed: [f32; 4],
++    /// Ellipse: centre `x`, `z` and semi-axes.
++    pub island: [f32; 4],
++    /// `cos`, `sin` of its turn, the soft edge, and whether the island is
++    /// there at all.
++    pub turn: [f32; 4],
++}
++
++/// Hermite step.
++fn step(a: f32, b: f32, x: f32) -> f32 {
++    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
++    t * t * (3.0 - 2.0 * t)
++}
++
++impl Terms {
++    /// No shade anywhere.
++    pub const NONE: Terms = Terms {
++        fixed: [0.0, 0.0, -1.0e6, 1.0],
++        island: [0.0, 0.0, 1.0, 1.0],
++        turn: [1.0, 0.0, 1.0, 0.0],
++    };
++
++    /// How far inside the half-plane, metres (negative outside).
++    pub fn inside_fixed(&self, x: f32, z: f32) -> f32 {
++        self.fixed[0] * x + self.fixed[1] * z + self.fixed[2]
++    }
++
++    /// How far inside the outline, metres (negative outside): the usual
++    /// ellipse distance approximation.
++    pub fn inside_island(&self, x: f32, z: f32) -> f32 {
++        let [cx, cz, a, b] = self.island;
++        let (dx, dz) = (x - cx, z - cz);
++        let (k, s) = (self.turn[0], self.turn[1]);
++        let (u, v) = (dx * k + dz * s, -dx * s + dz * k);
++        let r0 = ((u / a).powi(2) + (v / b).powi(2)).sqrt();
++        let r1 = ((u / (a * a)).powi(2) + (v / (b * b)).powi(2)).sqrt();
++        if r1 < 1.0e-9 {
++            return a.min(b);
++        }
++        -(r0 * (r0 - 1.0) / r1)
++    }
++
++    /// The band at `(x, z)` in the picture's coordinates, 0 to 1: the union
++    /// of the two, each soft over `soft` metres across its edge.
++    pub fn at(&self, x: f32, z: f32) -> f32 {
++        let h = 0.5 * self.fixed[3].max(1.0e-3);
++        let f = step(-h, h, self.inside_fixed(x, z));
++        let i = if self.turn[3] > 0.5 {
++            let h = 0.5 * self.turn[2].max(1.0e-3);
++            step(-h, h, self.inside_island(x, z))
++        } else {
++            0.0
++        };
++        f.max(i)
++    }
++}
++
++/// What dusk does to a surface, as multipliers and colours, linear light.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Colours {
++    /// How much of the sun's light is gone in full shade, 0 to 1.
++    pub key_cut: f32,
++    /// What the ambient is multiplied by in full shade: cooler and lower.
++    pub ambient: [f32; 3],
++    /// What the finished, fogged colour is multiplied by in full shade. After
++    /// the haze, so it reads at a distance a darkening before it would not.
++    pub tint: [f32; 3],
++    /// The glow on open ground in the shade: a cold cyan-green, added.
++    pub glow: [f32; 3],
++    /// The last light going out along the front edge: a warm rim, added.
++    pub rim: [f32; 3],
++    /// The least a fighter or a creature is dimmed to, so a telegraph still
++    /// reads: the shader never takes their tint below it.
++    pub body_floor: f32,
++}
++
++/// The luminance of a linear colour.
++pub fn luma(c: [f32; 3]) -> f32 {
++    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
++}
++
++impl Colours {
++    /// Dusk under a sky: the cool of its overhead (`Palette::shade`), the
++    /// glow's hue across the wheel from its horizon, the rim warm.
++    pub fn under(sky: &Sky) -> Colours {
++        let sky = sky.resolved();
++        let shade = tint::linear(Palette::under(&sky).shade);
++        let top = shade[0].max(shade[1]).max(shade[2]).max(1.0e-4);
++        // The cool of the sky, as a multiplier whose brightest channel is 1.
++        // Mostly a slate blue, so a green sky's dusk is not green.
++        let slate = [0.72, 0.84, 1.0];
++        let cool = [
++            0.3 * (shade[0] / top) + 0.7 * slate[0],
++            0.3 * (shade[1] / top) + 0.7 * slate[1],
++            0.3 * (shade[2] / top) + 0.7 * slate[2],
++        ];
++        let top = cool[0].max(cool[1]).max(cool[2]);
++        let cool = [cool[0] / top, cool[1] / top, cool[2] / top];
++        // How dark the shade is in the picture, after the haze.
++        let dim = 0.55;
++        let tint = [cool[0] * dim, cool[1] * dim, cool[2] * dim];
++        // Opposite the horizon on the wheel, drawn halfway to cyan-green so
++        // a green sky does not glow green.
++        let horizon = Lch::of(sky.horizon);
++        let opp = (horizon.h + 0.5).rem_euclid(1.0);
++        let mut d = 0.50 - opp;
++        d -= d.round();
++        let hue = (opp + 0.5 * d).rem_euclid(1.0);
++        let glow = tint::linear(Lch::new(0.62, 0.10, hue).rgb());
++        // The rim: warm, and light.
++        let rim = tint::linear(Lch::new(0.80, 0.11, 0.14).rgb());
++        Colours {
++            key_cut: 0.85,
++            ambient: [cool[0] * 0.80, cool[1] * 0.80, cool[2] * 0.85],
++            tint,
++            glow: [glow[0] * 0.5, glow[1] * 0.5, glow[2] * 0.5],
++            rim: [rim[0] * 0.25, rim[1] * 0.25, rim[2] * 0.25],
++            body_floor: 0.6,
++        }
++    }
++
++    /// What a surface of this albedo comes to in full shade, judged lit
++    /// ([`palette::lit`]): before the dim and after, as sRGB.
++    pub fn judged(&self, albedo: [f32; 3]) -> ([f32; 3], [f32; 3]) {
++        let lit = palette::lit(albedo);
++        let l = tint::linear(lit);
++        let dim = [l[0] * self.tint[0], l[1] * self.tint[1], l[2] * self.tint[2]];
++        (lit, tint::srgb(dim))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const SUN: [f32; 3] = [6.0, 14.0, 5.0];
++
++    #[test]
++    fn the_band_is_between_nothing_and_everything() {
++        let d = Dusk::placeholder();
++        for frame in [0, 1, 5_000, 40_000] {
++            for (x, z) in [(0.0, 0.0), (120.0, -40.0), (-300.0, 250.0)] {
++                let v = d.at(frame, SUN, x, z);
++                assert!((0.0..=1.0).contains(&v));
++            }
++        }
++    }
++
++    #[test]
++    fn the_fixed_region_is_always_there_and_the_island_is_not() {
++        let d = Dusk::placeholder();
++        for frame in (0..d.island.lap).step_by(5_000) {
++            assert_eq!(d.at(frame, SUN, 5000.0, -3000.0), 1.0);
++        }
++        assert_eq!(d.at(0, SUN, -5000.0, 5000.0), 0.0);
++    }
++
++    #[test]
++    fn the_footprint_crosses_the_land_and_goes_on() {
++        let d = Dusk::placeholder();
++        let mid = d.island.lap / 2;
++        let spot = d.footprint(mid, SUN);
++        let (x, z) = (spot[0], spot[1] + 800.0);
++        let d = d.over(mid, SUN, [x, z]);
++        assert!(d.at(mid, SUN, x, z) > 0.99, "under the middle of it");
++        assert!(d.at(0, SUN, x, z) < 0.01, "and before it came");
++        assert!(d.at(d.island.lap - 1, SUN, x, z) < 0.01, "and after it went");
++    }
++
++    #[test]
++    fn it_crosses_a_place_about_three_times_an_hour() {
++        let d = Dusk::placeholder();
++        let laps_an_hour = 3600.0 * HZ / d.island.lap as f32;
++        assert!((laps_an_hour - 3.0).abs() < 0.3, "{laps_an_hour}");
++    }
++
++    #[test]
++    fn the_shadow_falls_away_from_the_sun() {
++        let d = Dusk::placeholder();
++        let high = d.footprint(100, [0.0, 10.0, 0.0]);
++        let slant = d.footprint(100, [10.0, 10.0, 0.0]);
++        assert!(slant[0] < high[0]);
++        assert!((slant[1] - high[1]).abs() < 1.0e-3);
++        let low = d.footprint(100, [10.0, 5.0, 0.0]);
++        assert!(low[0] < slant[0]);
++    }
++
++    #[test]
++    fn the_edge_is_soft_over_its_width_and_no_more() {
++        let d = Dusk::placeholder();
++        let t = d.terms(0, SUN, [0.0, 0.0]);
++        assert_eq!(t.at(5000.0, 30.0), 0.0);
++        assert!((t.at(5000.0, 0.0) - 0.5).abs() < 1.0e-3);
++        assert_eq!(t.at(5000.0, -30.0), 1.0);
++    }
++
++    #[test]
++    fn terms_in_the_pictures_frame_are_the_maps_band_moved() {
++        let d = Dusk::placeholder();
++        let shift = [1234.0, -560.0];
++        let t = d.terms(7_000, SUN, shift);
++        for (x, z) in [(0.0, 0.0), (300.0, 100.0), (-80.0, 420.0), (50.0, -50.0)] {
++            let here = t.at(x, z);
++            let there = d.at(7_000, SUN, x + shift[0], z + shift[1]);
++            assert!((here - there).abs() < 1.0e-4, "{here} {there}");
++        }
++    }
++
++    #[test]
++    fn dusk_is_darker_cooler_and_coloured_under_every_sky() {
++        for arena in sim::arena::all() {
++            let sky = crate::skies::of(arena.id);
++            let c = Colours::under(&sky);
++            let l = luma(c.tint);
++            assert!((0.25..0.7).contains(&l), "{}: {l}", arena.name);
++            assert!(c.tint[2] >= c.tint[0] * 0.85, "{}: {:?}", arena.name, c.tint);
++            let hi = c.glow.iter().cloned().fold(0.0_f32, f32::max);
++            let lo = c.glow.iter().cloned().fold(1.0_f32, f32::min);
++            assert!(hi - lo > 0.02, "{}: glow is grey", arena.name);
++            assert!(luma(c.glow) < 0.5);
++            let (lit, dim) = c.judged([0.55, 0.5, 0.45]);
++            assert!(luma(tint::linear(dim)) < 0.7 * luma(tint::linear(lit)));
++            assert!((0.5..=0.7).contains(&c.body_floor));
++        }
++    }
++}
+diff --git a/crates/look/src/lib.rs b/crates/look/src/lib.rs
+index 960d9db..727a1c5 100644
+--- a/crates/look/src/lib.rs
++++ b/crates/look/src/lib.rs
+@@ -17,6 +17,7 @@
+ //! they change by hand is a tweak. What the tweak turns out to be *generally*
+ //! true about is moved into the derivation, so the next arena starts closer.
+ 
++pub mod dusk;
+ pub mod edge;
+ pub mod hide;
+ pub mod palette;

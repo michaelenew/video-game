@@ -91,6 +91,7 @@ pub fn of(id: ArenaId) -> Sky {
             ground: [0.06, 0.05, 0.09],
             glow: None,
             reach: 110.0,
+            fog_from: 0.0,
         },
         // Ashwood under snow: almost white, and cold -- the blue has to stay in
         // it or the snow reads as paper.
@@ -241,6 +242,27 @@ pub fn of(id: ArenaId) -> Sky {
         // The Warden's tower: a warm late afternoon over the top of the shaft.
         ArenaId::WARDEN => Sky::over([0.95, 0.86, 0.74]),
 
+        // The Underfall: a bright day over a basin a kilometre across, under a
+        // Shelf that stands 800 m out and runs back past two. The colour is
+        // the plain day's; what is the Underfall's own is the reach, which is
+        // what makes it a far sky (`sky::far`): the Shelf and its stems
+        // have to be seen to their full distance and faded into the haze, not
+        // lost at the valley's 600 m.
+        ArenaId::UNDERFALL => Sky {
+            reach: 2600.0,
+            // **The air begins at 175 m**, not at 0.4 of the reach (1 km): the
+            // far wall, the falls and the stems are 300 to 800 m off and were
+            // drawn as crisply as the ledge underfoot, with a full ink line
+            // round each (`Sky::ink` winds that down ahead of the fog). The
+            // herd at 100 m and the lake at 150 are clear of it.
+            fog_from: 0.067,
+            // Paler and bluer overhead than the derivation's: the sky seen
+            // through a rent in the lid is 20 to 60 degrees up, and must be
+            // obviously sky, bright toward the horizon, not a grey-blue lid.
+            zenith: [0.42, 0.66, 0.95],
+            ..Sky::over([0.78, 0.87, 0.95])
+        },
+
         _ => Sky::over([0.78, 0.87, 0.95]),
     }
 }
@@ -272,6 +294,7 @@ pub const ALOFT: Sky = Sky {
     ground: [0.73, 0.76, 0.93],
     glow: Some([0.92, 0.42, 0.20]),
     reach: 520.0,
+    fog_from: 0.0,
 };
 
 /// `ALOFT`, turned round the wheel.
@@ -296,6 +319,26 @@ mod tests {
     use crate::tint::Lch;
 
     #[test]
+    fn only_the_underfall_brings_its_air_in_close() {
+        // The Underfall's air begins at 175 m and its ink is gone before the
+        // fog is much past that; every other arena's fog is what it was, and
+        // its ink fades over the fog's own distances.
+        for arena in sim::arena::all() {
+            let sky = of(arena.id);
+            if arena.id == ArenaId::UNDERFALL {
+                let (begin, end) = sky.fog();
+                let (from, gone) = sky.ink();
+                assert!((150.0..=200.0).contains(&begin), "fog begins {begin} m");
+                assert_eq!(end, 2600.0);
+                assert!(from < begin && gone < 4.0 * begin, "ink {from}..{gone}");
+                continue;
+            }
+            assert_eq!(sky.fog_from, 0.0, "{}", arena.name);
+            assert_eq!(sky.ink(), sky.fog(), "{}", arena.name);
+        }
+    }
+
+    #[test]
     fn every_registered_arena_has_a_sky_worth_looking_at() {
         for arena in sim::arena::all() {
             let sky = of(arena.id).resolved();
@@ -308,6 +351,26 @@ mod tests {
                 );
             }
             assert!(sky.reach > 50.0, "{name}: you cannot see {} m", sky.reach);
+        }
+    }
+
+    /// **Only the Underfall is a far sky.** A far sky (`crate::sky::far`)
+    /// moves the dome, the camera's far plane, the painted wash's sky test
+    /// and the stream's reach out with it, so it costs what it is worth
+    /// only where the eye is meant to cross a basin. If another arena is
+    /// ever given a reach past `FAR_ABOVE`, that is a decision to take, not
+    /// one to make by raising a number -- and the valley and the versus
+    /// stages are unchanged exactly because none of them is one.
+    #[test]
+    fn the_underfall_is_the_only_sky_the_eye_crosses_a_basin_under() {
+        for arena in sim::arena::all() {
+            let reach = of(arena.id).resolved().reach;
+            assert_eq!(
+                crate::sky::far(reach),
+                arena.id == ArenaId::UNDERFALL,
+                "{}: reaches {reach} m",
+                arena.name
+            );
         }
     }
 

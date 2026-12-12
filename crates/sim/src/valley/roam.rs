@@ -45,7 +45,7 @@ impl World {
     /// place the world is in.
     pub fn den_id(&self) -> crate::arena::ArenaId {
         match self.valley.den {
-            Some(d) if self.valley.on && self.hunting() => d,
+            Some(d) if self.valley.on && self.creatures_here() => d,
             _ => self.arena,
         }
     }
@@ -56,11 +56,11 @@ impl World {
     /// everywhere but a valley hunt.
     pub fn den(&self) -> Den {
         let here = self.arena();
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return Den::of(here);
         }
         let id = self.den_id();
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let (Some(home), Some(now)) = (atlas.placed(id), atlas.placed(self.arena)) else {
             return Den::of(here);
         };
@@ -115,7 +115,7 @@ impl World {
     /// them? Always, while somebody carries its egg. Otherwise a creature
     /// that hunts, or has been roused; never a skittish one, which runs.
     pub fn pursuing(&self) -> bool {
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return false;
         }
         if self.egg_carrier().is_some() {
@@ -154,7 +154,8 @@ impl World {
     /// **Once a frame, in a valley hunt**: count the time far from home,
     /// give up, walk home, settle.
     pub(crate) fn step_roam(&mut self) {
-        if !self.valley.on || !self.hunting() {
+        // The Underfall's herd lives where it stands: no den to give up for.
+        if !self.valley.on || !self.creatures_here() || crate::underfall::is(self.arena) {
             return;
         }
         // Its egg is being carried off: it never gives up.

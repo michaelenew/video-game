@@ -86,6 +86,27 @@ const LEVEL_DATA: &[&str] = &[
     "land.rs",
     "dragon.rs",
     "layout.rs",
+    // The Underfall's rent: one outline of points, level data like its
+    // layout, judged by `tests/rent.rs`.
+    "rent.rs",
+    // The Underfall's Lip edge (`lip.rs`: one outline of points the
+    // collision is tiled to, judged by `tests/lip.rs`) and its shore's
+    // cover (`cover.rs`: one table of boulders, leaning slabs, reeds and
+    // logs, judged by `tests/shore.rs` seeing the herd and the fallen body
+    // from each named spot).
+    "lip.rs",
+    "cover.rs",
+    // The Underfall's way down (`ledge.rs`: one outline a rock, the
+    // collision tiled to it, judged by `tests/underfall_rocks.rs`).
+    "ledge.rs",
+    // The skyline walls over it (`crag.rs`: one outline each, the collision
+    // tiled to it within a tolerance in centimetres, level data and not a
+    // feel number; judged by `tests/underfall_crag.rs`).
+    "crag.rs",
+    // What grows and lies on the Underfall's ground (`growth.rs`: habitat
+    // rules, hashes, sizes and clearances in centimetres, level data of a
+    // place and not a feel number; judged by `tests/growth.rs`).
+    "growth.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -132,6 +153,122 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const LAND_STEP: i32 = 4",
+        "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
+    ),
+    (
+        "const LAND_SAMPLES: i32 = 64",
+        "A cost cap on the same: the most looks one line takes, so a line across the valley costs what a short one does, within a factor.",
+    ),
+    (
+        "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
+        "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
+        "pub const NONE: i32 = 0",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STALK: i32 = 1",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const RUSH: i32 = 2",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STRIKE: i32 = 3",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const DRAG: i32 = 4",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const FEED: i32 = 5",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const BLUFF: i32 = 6",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PHASE: i32 = 0xF",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const ALERTED: i32 = 1 << 9",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const WITNESSED: i32 = 1 << 15",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PRETEND: i32 = 1 << 18",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CLUMSY: i32 = 1 << 10",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FROZEN: i32 = 1 << 11",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const APPLIED: i32 = 1 << 12",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const KILLED: i32 = 1 << 13",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const BUMPED: i32 = 1 << 14",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CREPT: i32 = 1 << 19",
+        "A flag bit in the Brackenmaw take's packed state word (`Monster::own[3]`): this creep is spent and it lies flat. An identifier and not a tuning value; the creep is `Knob::CreepLen` and the lying `Knob::CreepRest`.",
+    ),
+    (
+        "const CREEP_MASK: i32 = 0x7FF",
+        "The width of the creep counter's field in the Brackenmaw take's packed state word: eleven bits, a layout and not a tuning value.",
+    ),
+    (
+        "pub const HOME: i32 = 7",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const REST: i32 = 8",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FAN_FLAT: i32 = 380",
+        "A pose, like every row of `LOW` beside it: how far the fan is turned (thousandths of a turn) to lie along the back at full depth. How far it stands up out of that is `Knob::FinUp`.",
+    ),
+    (
+        "pub const SURFACE: i32 = 0",
+        "A datum, not a tuning value: the lake's surface is `y` 0 by the Underfall's layout (`underfall::layout`), which the shallows' floor is measured under.",
+    ),
+    (
+        "const BROKE: i32 = 1 << 21",
+        "A flag bit in the Brackenmaw's `Monster::own[1]`: it has broken off hurt once and goes home again, never to turn on a second flight. An identifier and not a tuning value; the line it breaks at is `Knob::BreakOff`.",
+    ),
+    (
+        "const LOST_MASK: i32 = 0x1FF",
+        "The width of the lost-fighter counter's field in the Brackenmaw's `Monster::own[1]`: nine bits, a layout and not a tuning value. How long is `Knob::LostFrames`.",
+    ),
+    (
+        "const CREEP_PER_METRE: i32 = 240",
+        "A unit conversion, not a tuning value: a frame's speed shifted down 14 bits, summed, is 240 to the metre (`speed / 60` a frame, times 4). The length of a creep is `Knob::CreepLen`.",
+    ),
+    (
+        "const FIRST: i32 = 1 << 20",
+        "A flag bit in the Brackenmaw's `Monster::own[1]` word: its next take is the first, begun already under way. An identifier and not a tuning value; the distance it is begun at is `Knob::FirstOut`.",
+    ),
     (
         "pub const FALL_COST: i32 = 120",
         "Level data, the opening's: what a fall off its island costs, judged with the \

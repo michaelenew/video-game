@@ -679,6 +679,20 @@ impl Hands {
             // Since 2026-11-06 a major comes down where she stands (a reach
             // of nought) and needs its bar full: thrown in close, paid for.
             let reach = sim::state::live_reach(me, &m).max(Fx::from_int(4));
+            if std::env::var("DBG").is_ok() {
+                eprintln!(
+                    "punch kind {kind} window {window} startup+active {} far {} reach {} affords {} keeps {} both {} ready {} btn {}",
+                    m.startup + m.active,
+                    far.to_int(),
+                    reach.to_int(),
+                    sim::dual::affords(me, kind),
+                    keeps(me, kind),
+                    sim::dual::affords(me, moves::dual::JUDGEMENT)
+                        && sim::dual::affords(me, moves::dual::ABYSS),
+                    self.ready(w, me, kind),
+                    self.button(me, kind).is_some()
+                );
+            }
             if window >= (m.startup + m.active) as i32 + SPARE
                 && far.raw() < reach.raw()
                 && sim::dual::affords(me, kind)
@@ -1332,7 +1346,7 @@ impl Hands {
                 (Input::SPECIAL, moves::dual::ABYSS),
                 (Input::MECHANIC, moves::dual::JUDGEMENT),
             ] {
-                if bits & b != 0 && keeps(me, kind) {
+                if bits & b != 0 && (keeps(me, kind) || pair_open(me, kind)) {
                     keep |= b;
                 }
             }
@@ -1524,6 +1538,18 @@ impl Hands {
 /// and against a creature the hits come a window at a time -- the first
 /// hunts that let her climb there lost seven hundred health to it. With the
 /// lower bar about to reach the top, she pushes the higher one.
+/// **A major thrown with both bars full**: the pair, which is the
+/// explosion. `punch` presses it on exactly this condition, so the level
+/// hand must let it through too -- turned into an auto it was refused (both
+/// bars full means no auto keeps her level) and stripped, so the hunter never
+/// threw a Judgement or an Abyss at all, and from the first full bars on
+/// stood in reach throwing nothing (2026-12-08).
+fn pair_open(me: &Player, kind: u8) -> bool {
+    matches!(kind, moves::dual::JUDGEMENT | moves::dual::ABYSS)
+        && sim::dual::affords(me, moves::dual::JUDGEMENT)
+        && sim::dual::affords(me, moves::dual::ABYSS)
+}
+
 fn keeps(me: &Player, kind: u8) -> bool {
     if dual_bias(me, kind) == 0 {
         return false;
@@ -1601,7 +1627,7 @@ fn floor_under(me: &Player, at: V3) -> V3 {
 
 /// The walking keys of `plan`, which were pressed against the plan's own
 /// look, pressed again against `wire`: the same way across the floor.
-fn rekey(me: &Player, plan: Input, wire: u16) -> u16 {
+pub(crate) fn rekey(me: &Player, plan: Input, wire: u16) -> u16 {
     const WALK: u16 = Input::W | Input::A | Input::S | Input::D;
     let walk = plan.bits & WALK;
     if walk == 0 || wire == plan.aim {

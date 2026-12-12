@@ -835,7 +835,7 @@ impl<L: Line> Session<L> {
                 leader: self.leader(),
                 at: cm(at),
                 members: members.len() as u8,
-                hunting: self.world.hunting(),
+                hunting: self.world.creatures_here(),
             }
             .encode()
         });
@@ -972,7 +972,7 @@ impl<L: Line> Session<L> {
         }
         if f % SPLIT_EVERY == 0
             && let Some(w) = self.world_at(f)
-            && !w.hunting()
+            && !w.creatures_here()
         {
             let members = self.members_at(&w, f + 1);
             let origin = w.map_origin();
@@ -1062,7 +1062,7 @@ impl<L: Line> Session<L> {
             .map(|k| self.world.players[k].pos.add(origin))
             .collect();
         let near = (MERGE_AT as i64) * (MERGE_AT as i64);
-        let hunting = self.world.hunting();
+        let hunting = self.world.creatures_here();
         let call = self.heard.iter().find(|(id, h)| {
             !members.contains(id)
                 && h.leader != self.me
@@ -1082,7 +1082,11 @@ impl<L: Line> Session<L> {
     /// Hand my group's world over to `base`'s group: in chunks, to every
     /// peer whose heartbeat says it is in that group.
     fn hand_over(&mut self, base: u64) {
-        let bytes = raw::world_bytes(&self.world);
+        // A group's session keeps no Meadow, so a place that has one cannot be
+        // handed over (`sim::group::merge` refuses it before this is asked).
+        let Some(bytes) = raw::carry_bytes(&self.world, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         let to: Vec<u64> = self
             .heard
@@ -1113,7 +1117,9 @@ impl<L: Line> Session<L> {
         let Some((w, to, _)) = self.merged_out.clone() else {
             return;
         };
-        let bytes = raw::world_bytes(&w);
+        let Some(bytes) = raw::carry_bytes(&w, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         for (index, part) in bytes.chunks(CHUNK).enumerate() {
             let p = Packet::Chunk {

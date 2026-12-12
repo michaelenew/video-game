@@ -88,7 +88,14 @@ impl Start {
     /// some other way (the Pair with a third creature) comes out as the
     /// nearest start, which is what the tape's start checksum is for.
     pub fn of(w: &World) -> Start {
-        let hunt = w.hunted().into_iter().flatten().next();
+        // The Underfall's herd is the place's own (`underfall::stock`), not a
+        // hunt it was started with.
+        let hunt = w
+            .hunted()
+            .into_iter()
+            .flatten()
+            .next()
+            .filter(|_| !crate::underfall::is(w.arena));
         let own = match hunt {
             Some(s) => arena::for_species(s).id,
             None => ArenaId::PROVING_GROUND,
@@ -340,6 +347,17 @@ pub trait Feed {
         before: &World,
         inputs: [Input; MAX_PLAYERS],
     ) -> ([Aggregate; MAX_STREAMS], usize);
+    /// What the Meadow has due at frame `before.frame + 1` (`crate::meadow`),
+    /// asked after [`Feed::due`]. Nothing, for a feed with no Meadow.
+    fn reports(
+        &mut self,
+        _before: &World,
+    ) -> ([crate::meadow::Report; crate::meadow::PER_DUE], usize) {
+        (
+            [crate::meadow::Report::default(); crate::meadow::PER_DUE],
+            0,
+        )
+    }
     /// The frame was made: `after` is the world it made.
     fn kept(&mut self, after: &World);
 }
@@ -528,7 +546,8 @@ impl Tape {
             }
             let before = w.clone();
             let (due, n) = feed.due(&before, *inputs);
-            w.advance_with(*inputs, &due[..n]);
+            let (reports, m) = feed.reports(&before);
+            w.advance_fed(*inputs, &due[..n], &reports[..m]);
             feed.kept(&w);
             watch(&before, *inputs, &w);
         }
