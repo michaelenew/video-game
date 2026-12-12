@@ -19,6 +19,12 @@ REPORT
 
 3. Where I was lost, bored or stuck (frame, and what I tried)
 
+3b. Where I was when I stopped, and why I stopped
+   frame <n>: what I was doing, and which of these it was: dead / the game
+   ended / nothing left I wanted to do / something else (say what)
+   What I still wanted to do next, and what stopped me from doing it
+   (a thing in the game, or just that I decided to stop)
+
 4. I wish I could ...
    (each one a line; say what you were trying to do when you wished it)
 

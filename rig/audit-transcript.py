@@ -26,17 +26,24 @@ What the format actually records (learned from real transcripts here):
 Exit 0: every check passed. Exit 1: at least one FAIL (the run's testimony is
 void). Exit 2: unreadable input.
 """
-import json, os, sys
+import json, os, re, sys
 
 SLOTS = (1, 2, 3)
 # The one tool a tester may use is mcp__playN__command, and N is the slot in the
 # agentType `blind-playtester-N`; any other slot's tool, or any other tool, fails.
-PLAY_TOOL = None  # set in main from the agentType
+PLAY_TOOL = None  # set in main: "mcp__play%d__command" % slot
 # The harness adds this to every subagent in cloud sessions: it only hands the
 # final report back and reads nothing. Tolerated, but noted.
 HANDBACK = "SubagentHandback"
 REPO_MARKERS = ["Working in this repository", "CLAUDE.md", "docs/design", "crates/sim",
                 "Contents of /"]
+
+
+def slot_of(atype):
+    """The slot N of an agentType `blind-playtester-N` (a plugin prefix before it is
+    tolerated), or None. The tool is then `mcp__play<N>__command`, built from the number."""
+    m = re.search(r"blind-playtester-(\d+)$", atype or "")
+    return int(m.group(1)) if m and int(m.group(1)) in SLOTS else None
 
 
 def blocks(msg):
@@ -74,17 +81,23 @@ def main(argv):
         sys.stderr.write("audit: cannot read %s: %s\n" % (path, e))
         return 2
 
+    PLAY_TOOL = None
     fails, warns, notes = [], [], []
     base = path[:-len(".jsonl")] if path.endswith(".jsonl") else path
 
-    global PLAY_TOOL
     meta = load_json(base + ".meta.json")
+    pre = load_json(base + ".prefix.json")
     atype = (meta or {}).get("agentType")
-    slot = None
-    for n in SLOTS:
-        if atype == "blind-playtester-%d" % n:
-            slot = n
-    PLAY_TOOL = "mcp__play%d__command" % slot if slot else "mcp__playN__command"
+    slot = slot_of(atype)
+    if slot is None:
+        # No usable agentType: the slot is what the agent was STARTED with (exactly one
+        # mcp__playN__command). Never the literal `mcp__playN__command`, which no tool is.
+        offered = [n for n in ((pre or {}).get("state") or {}).get("toolNames") or []
+                   if re.fullmatch(r"mcp__play(\d+)__command", n)]
+        if len(offered) == 1:
+            slot = int(re.fullmatch(r"mcp__play(\d+)__command", offered[0]).group(1))
+            warns.append("agentType `%s` names no slot; slot %d taken from the starting tool list" % (atype, slot))
+    PLAY_TOOL = "mcp__play%d__command" % slot if slot else None
 
     # 1. tool_use names
     used = {}
@@ -101,19 +114,18 @@ def main(argv):
     for n in used:
         if n == HANDBACK:
             warns.append("the tester called %s (harness hand-back, harmless)" % HANDBACK)
-        elif n != PLAY_TOOL:
-            fails.append("tool_use of `%s` (only `%s` is allowed)" % (n, PLAY_TOOL))
+        elif PLAY_TOOL is None or n != PLAY_TOOL:
+            fails.append("tool_use of `%s` (only `%s` is allowed)" % (n, PLAY_TOOL or "mcp__playN__command, N unknown"))
 
     # 2. the agent's identity
     if meta is None:
         warns.append("no %s.meta.json: cannot confirm the agent type" % os.path.basename(base))
     else:
         notes.append("agentType=%s model=%s" % (meta.get("agentType"), meta.get("model")))
-        if slot is None:
+        if slot_of(atype) is None:
             fails.append("agentType is `%s`, not blind-playtester-N (N in %s)" % (atype, list(SLOTS)))
 
     # 3. the tools the agent started with
-    pre = load_json(base + ".prefix.json")
     if pre is None:
         warns.append("no prefix.json: the starting tool list is not recorded for this run")
     else:
@@ -122,9 +134,9 @@ def main(argv):
         for n in names:
             if n == HANDBACK:
                 warns.append("%s was offered (harness hand-back, harmless)" % HANDBACK)
-            elif n != PLAY_TOOL:
+            elif PLAY_TOOL is None or n != PLAY_TOOL:
                 fails.append("the agent was started with tool `%s`" % n)
-        if PLAY_TOOL not in names and names:
+        if PLAY_TOOL and PLAY_TOOL not in names and names:
             warns.append("the play tool is not in the starting tool list")
 
     # 4. recorded initial context
