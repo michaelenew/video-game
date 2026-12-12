@@ -49,3 +49,9 @@ The Meadow slice is on the line. Now, one worker at a time:
 - 2 worker running.
 - 2 done: the Lip's cost was not Atlas::near (1.5% of a step) and mostly build-layout noise (same HEAD 16.9 vs 22 us in two builds); the real cost was the resident Brackenmaw rebuilding its climb shapes every frame, now remembered per species. Lip 22.1 -> 14.5 us, budget worst 140 -> 101 us, 132/132 checksums identical.
 - Both offered at c0e98ba8 (line merged). Stopped.
+
+### Slice now (2026-12-12): going up must feel right
+The owner, on --underfall: "you can progress part of the way up a steep slope then just stop, the camera gets all tight up to the character". One worker at a time:
+1+2. Reproduce on the Underfall and a valley reach (where each mover stops vs `terrain_steepest`, what the body and the camera do), then fix the camera jam on slopes, one eye for aim and drawing. Worker running.
+3. Then the stop itself: cost a band (slower, scramble, slide back), a readable too-steep ground, a mantle at a lip; build the smallest that removes "part way then stop" with the rim rule, MOVERS traversal tests and versus pins holding; a design call goes to the owner behind a knob.
+Small: SHOT_OPEN sometimes unlit; SHOT_IDLE default gives black.
