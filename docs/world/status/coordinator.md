@@ -686,3 +686,13 @@ both read. Seats: Look, Underfall.
 - Open: Blood mage frozen ~300 f at (-8.6,95.8) (Underfall worker on it);
   possible pocket behind the Lip's back wall (x 23..47, z -81..-71).
 - Woken: Underfall, engine, rig — each waiting on workers.
+
+## 2026-12-12 22:40
+
+- Merged (as two picked commits, not the branch): rig b5e6dbaa + acc26d6b
+  — audit slot fix, blind walks that run long (the tester's own text
+  licensed stopping), `start underfall_walk <class>`, `rig/walk-report.py`.
+  The rig branch itself carries the Underfall's untested lures (400b363);
+  **no lure goes on the line without blind-walk evidence**, so the branch
+  was not merged. fmt, clippy, play/eye/manual tests, rig's py tests green.
+- Not yet run: one real long walk on the new wording.
