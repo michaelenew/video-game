@@ -35,6 +35,7 @@ pub use observe::{Ent, View};
 pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
+        start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         kit | save <path> | score | help
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
@@ -266,6 +267,10 @@ impl Default for Session {
     }
 }
 
+/// The most frames `start underfall_walk` lets the first take take (it takes
+/// about 9,000: two and a half minutes).
+const WALK_CAP: u32 = 20_000;
+
 impl Session {
     pub fn new() -> Session {
         let start = Start {
@@ -417,7 +422,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -443,6 +448,7 @@ impl Session {
             draft: false,
         };
         let class;
+        let mut walk = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -504,6 +510,19 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
+        } else if scn == "underfall_walk" {
+            // The Underfall as a second visit: the same place and spawn, the
+            // Brackenmaw's first take already over (`after_the_take`).
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(arena) = sim::arena::named("underfall") else {
+                return err("no_arena", "no arena `underfall`", "`list` names them");
+            };
+            start.arena = Some(arena.id);
+            walk = true;
+            "place underfall_walk".to_string()
         } else if sim::species::named(scn).is_none()
             && let Some(arena) = sim::arena::named(scn)
         {
@@ -534,6 +553,13 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        if walk && !self.after_the_take() {
+            return err(
+                "no_walk",
+                "the Brackenmaw never fed and came home",
+                "`start underfall` is the place with the hunt under way",
+            );
+        }
         self.class = class;
         self.scn = label.clone();
         self.started = true;
@@ -575,6 +601,46 @@ impl Session {
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
             class.name(),
         )
+    }
+
+    /// **Let the Brackenmaw's first take happen, with nobody near it**, and
+    /// stop the frame it is back at its den, fed and calm: what
+    /// `start underfall_walk` hands over. It is the real hunt (nothing is set
+    /// on the creature: a tape could not replay that), played out by a
+    /// fighter standing idle at the spawn, 100 m off. The idle frames are
+    /// recorded on the tape from frame 0 like any other, so a saved tape
+    /// replays from the ordinary `underfall` start. False if it never got
+    /// there (a sim change), with the world as it then stands.
+    fn after_the_take(&mut self) -> bool {
+        use sim::species::brackenmaw::{TakePhase, take_phase};
+        let (hx, hz) = sim::underfall::HERD_HOME;
+        let den = (hx + sim::underfall::DEN.0, hz + sim::underfall::DEN.1);
+        let mut fed = false;
+        for _ in 0..WALK_CAP {
+            let idle = [Input::default(); 2];
+            self.tape.record(self.w.frame, idle);
+            let mut all = [Input::default(); MAX_PLAYERS];
+            all[..2].copy_from_slice(&idle);
+            self.books.record(&self.w, all);
+            self.books.advance(&mut self.w, idle);
+            self.books.confirm_through(self.w.frame, &self.w);
+            let o = self.w.map_origin();
+            let Some(m) = self.w.monsters[0].as_ref() else {
+                return false;
+            };
+            match take_phase(m) {
+                TakePhase::Feed => fed = true,
+                TakePhase::None if fed => {
+                    let dx = m.pos.x.add(o.x).to_f32_for_render() - den.0 as f32;
+                    let dz = m.pos.z.add(o.z).to_f32_for_render() - den.1 as f32;
+                    if dx * dx + dz * dz <= 16.0 {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     fn kit(&self) -> String {

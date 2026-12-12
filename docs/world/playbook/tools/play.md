@@ -97,6 +97,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | --- | --- |
 | `list` | species (id, name, `*` = a hunter plan), arenas, classes |
 | `start <scn> [class]` | `start gnawers champion`: a named fight in its own arena; `start hall champion`: a tutorial hall |
+| `start underfall_walk [class]` | the Underfall as a second visit: same place and spawn as `start underfall`, but the Brackenmaw's first take is already over (it fed, 'the hunt' at frame 0 is gone) and it is calm at its den; the herd grazes. Built by playing the real take out first with an idle fighter at the spawn (about 9,000 frames, frame counter starts there, the tape records them, so `save` replays). It is on its loop, not hurt, so not the `after-the-hunt` rest state; its next take is minutes off |
 | `start hunt <species id 0-127 or name> <arena> [class]` | any species the sim knows, in any named arena (`list`) |
 | `kit` | the class's buttons: frames, damage, reach |
 | `obs` (`o`) | what is on screen, heard, and what the ground does round you |
