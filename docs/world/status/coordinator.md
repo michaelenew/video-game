@@ -657,3 +657,16 @@ both read. Seats: Look, Underfall.
 - Queued: Look (see-through trees, waterfall flashing, no visible plant
   hand-over), creatures (herd spacing, the hunter's reward, the map of
   creatures onto the classes' magic).
+
+## 2026-12-12 17:40
+
+- Merged: creatures d488abdc — after the hunt (`brackenmaw::said`: "the
+  brackenmaw falls" / "limps away to its den"; the body lies FallenLies
+  75 s then goes; the herd at ease with the hunter dead or denned, and
+  shy of a fighter who killed in front of it only inside 8 m), 0 bytes
+  added. Effects peak measured: 44 of 128 slots
+  (`hunt/tests/effects_headroom.rs`). Full suite green.
+- Open: nothing draws the line yet (HUD/Look); a Meadow round trip may
+  lose the at-ease bit; the reward itself — the owner asked for one.
+- Engine running three competing slope/camera builds (A rise + band,
+  B land-vs-wall + mantle + too-steep query, C pull-in floor + slow climb).
