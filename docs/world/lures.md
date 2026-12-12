@@ -7,6 +7,19 @@ with its reason; the build is deleted.
 | id | pull (and where it is seen from) | challenge | reward at once | where (x,z) | cost (boxes / bytes) | evidence (blind walks) | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 
+## Round 1 -- all lures, hunted start
+
+**Evidence, build 400b363.** Three of three blind testers (champion, bloodmage,
+dualmage, each started with only `start underfall <class>`) went for the
+brackenmaw, which is in view 90 m off at frame 0. They played 25-50 s, and none
+looked up or mentioned any lure. Logs:
+`/tmp/blind-logs/slot{1,2,3}-20261212T163552-*.log`. (The blood mage's log also
+found a reed stalk that held it hanging 324 frames; see `tests/no_traps.rs`,
+`no_solid_on_the_underfall_is_a_post_a_body_can_hang_from`.)
+
+**The hunted start stays as one arm of every mix from now on**; the other arm is
+a walk start (`start underfall_walk`, coming from the rig).
+
 ## A
 
 Ideator A (branch `lures-a`, code `crates/sim/src/underfall/lures_a.rs`, tests
