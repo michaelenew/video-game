@@ -33,12 +33,14 @@ import base64, json, os, queue, re, subprocess, sys, threading, time
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
+LOGDIR = None  # set when LOGPATH is a directory: then every run gets its own file
+_slot = os.environ.get("PLAY_SLOT")
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
-    # a directory: one file per server process, so concurrent testers never mix
-    # PLAY_SLOT=N names it slotN-<time>.log (one tester per slot, see rig/README.md)
-    _slot = os.environ.get("PLAY_SLOT")
-    LOGPATH = os.path.join(LOGPATH, "%s-%s-%d.log" % ("slot" + _slot if _slot else "play",
-                                                      time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
+    # a directory: one file per RUN (a `start`, a `restart`, a relaunch), so concurrent
+    # testers never mix and a second walk on a slot never appends to the first.
+    # PLAY_SLOT=N names it slotN-<time>-runK.log (one tester per slot, see rig/README.md)
+    LOGDIR = LOGPATH
+    LOGPATH = None
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -61,14 +63,42 @@ def now():
 
 
 _logf = None
+_run = 0              # K of the current slotN-<time>-runK.log
+_run_started = False  # has the current file seen a `start`?
+
+
+def new_run():
+    """Close the current log file; the next record opens a fresh run file. A file that
+    has seen no `start` yet (a tester's `help`) is carried on, not split."""
+    global _logf, _run_started, LOGPATH
+    if LOGDIR is None or not _run_started:
+        return
+    if _logf is not None:
+        _logf.close()
+    _logf, LOGPATH, _run_started = None, None, False
+
+
+def _mark_started():
+    global _run_started
+    _run_started = True
+
+
+def _open_path():
+    global _run
+    if LOGPATH is None and LOGDIR is not None:
+        _run += 1
+        return os.path.join(LOGDIR, "%s-%s-run%d.log" % (
+            "slot" + _slot if _slot else "play", time.strftime("%Y%m%dT%H%M%S", time.gmtime()), _run))
+    return LOGPATH
 
 
 def log(kind, text):
-    global _logf
-    if not LOGPATH:
+    global _logf, LOGPATH
+    if not LOGPATH and LOGDIR is None:
         return
     try:
         if _logf is None:
+            LOGPATH = _open_path()
             os.makedirs(os.path.dirname(os.path.abspath(LOGPATH)), exist_ok=True)
             _logf = open(LOGPATH, "a", encoding="utf-8")
         _logf.write("%s %s\n" % (now(), kind))
@@ -308,6 +338,7 @@ def main():
                                     "content": [{"type": "text", "text": berr}], "isError": False}})
                                 continue
                         note = REBUILT + "\n"
+                    new_run()
                     log("RELAUNCH", "%s: stopping the old game (binary %s -> %s)" % (
                         "restart" if restart else "binary changed", launched, stamp(binpath)))
                     stop(play)
@@ -331,7 +362,12 @@ def main():
                         rep = note + play.greeting
                         line = None
                 if line is not None:
+                    is_start = re.match(r"start\b", line) is not None
+                    if is_start:
+                        new_run()
                     log("CALL", line)
+                    if is_start:
+                        _mark_started()
                     rep, bad = play.send(line)
                     rep = note + rep
             except OSError as e:

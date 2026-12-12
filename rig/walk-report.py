@@ -5,10 +5,14 @@ rig's play log and the tester's final report. No transcript reading by a lead.
 Usage: walk-report.py LOG [--report REPORT.txt] [--marker REGEX] [--title T]
                           [--samples N] [--stall-m M] [--stall-s S]
 
-LOG      /tmp/blind-logs/slotN-<time>-<pid>.log  (`ls -t /tmp/blind-logs/slotN-*`)
+LOG      /tmp/blind-logs/slotN-<time>-runK.log  (`ls -t /tmp/blind-logs/slotN-*`)
 REPORT   the tester's final message (a file, or `-` for stdin); optional
-MARKER   regex that marks a lure's reached cue in a REPLY (default `cue[: ]`, matching a
-         line such as `cue A1 nest`; the text after the match names the lure)
+MARKER   regex that marks a lure's reached cue in a REPLY line, matched against the line
+         with its leading whitespace stripped (so `^lure (reached|seen): ` works).
+         The default is the regex `cue[: ]`, matching a line such as `cue A1 nest`.
+Game time is counted from the frame of the first `start` reply (a scenario may begin at
+f8955), not from frame 0. One log is one run: play-mcp.py starts a new file on every
+`start`, `restart` and relaunch.
 Log format (rig/play-mcp.py): `<utc> KIND` then the text indented four spaces. KIND is
 SERVER START, GREETING, CALL (the command), REPLY, IMAGE, BUILD. A reply's state line is
 `t=<frame> <class> hp<a>/<b> ... @<x>,<z> y<y> look <yaw>/<pitch>`; the last line after
@@ -131,7 +135,9 @@ def main(argv):
     P("### %s" % (opt["--title"] or args[0].split("/")[-1]))
     calls = [s for s in steps if s["cmd"]]
     started = [s for s in calls if s["cmd"].startswith("start")]
-    frames = steps[-1]["frame"] if steps else 0
+    # a scenario can start late (f8955): count from the frame of THIS run's `start` reply
+    base = next((s["frame"] for s in started if s["pos"]), 0)
+    frames = max(0, steps[-1]["frame"] - base) if steps else 0
     t0, t1 = (entries[0]["ts"], entries[-1]["ts"]) if entries else ("?", "?")
     P("- **Played**: %d frames = %.0f s of game time (%s), %d commands; began %s, ended %s (log time)."
       % (frames, secs(frames), mmss(secs(frames)), len(calls), t0[11:19], t1[11:19]))
@@ -164,9 +170,8 @@ def main(argv):
         if (s["cmd"] or "").split(" ")[0] in ("help", "list", "kit"):
             continue  # the game's own manual is not a sighting
         for l in s["reply"].splitlines():
-            m = marker.search(l)
-            if m:
-                name = l.strip()
+            name = l.strip()  # the log's lines are indented: match without the margin
+            if marker.search(name):
                 seen.setdefault(name, s["frame"])
     P("- **Lures reached** (marker `%s`): %s" % (opt["--marker"], "; ".join(
         "f%d `%s`" % (f, n[:80]) for n, f in sorted(seen.items(), key=lambda kv: kv[1])) or "none"))
