@@ -121,3 +121,125 @@ What C found on the way, for the lead (not verdicts):
   cairn is 320 m from the Lip, the snag 1.2 km: whether they are *seen* from the Lip is
   not known until the build is looked at. (If they are not, the line starts from the near
   shore and works as one cairn at a time.)
+
+## Round 1 evidence (runner)
+
+Six blind walks on the merged build (`796bf87`, `cargo build --release -p play`), by the runner, one-line prompts only. Walk reports: `docs/world/lures-round1/<scenario>-<class>.txt` (the report forms and the play logs they come from are in `/tmp/blind-logs/slot{1,2,3}-20261212T214708-*.log`). Frames are the game's own frame (`t=`); a walk start begins at f8894, a hunted start at f0. **All six audits passed** (`rig/audit-transcript.py`, warnings only for the harness hand-back; the system prompt is not checkable).
+
+**What the logs say, before the tables.**
+
+- No tester ever printed `lure reached: ...`. Every cue in every log is `lure seen: ...`. "reached" is `--` throughout.
+- Every cue is `seen` within the first minute or so of walking toward the brackenmaw, from the ledge and the way down; nobody chose to go to a lure. All six went for the brackenmaw first (it is in view at 65-90 m), and every report says so. Three testers died (runs 3, 4, 6), one was ended by the game (`the hunt is won`, run 5), two stopped by their own choice after 53-61 s (runs 1, 2).
+- Only run 5 saw any A cue (`A3 gallery`, f6785) and any cue past the first cluster (`a ring of old rope-stone`, `a bone whistle`): it walked 2234 frames toward the far herd after the kill. A1, A2, A4, B2.rim, B2.brink, C2 and C3 printed nothing in any log. Some replies end a cue line with `...` (the game shortens a long list), so a cue could sit behind one: B3.2 (runs 1, 3), B3.5 (run 2), B3.4 (run 3), B2.top (run 4) and A3 gallery (run 5) carry it.
+- Run 1's earlier short run (44 s, counted from frame 8955) is replaced by this run 1 (61 s of game time). Run 1 ended at 61 s of game time, just over the one-minute rig-fault line, by the tester's own choice with the game not over; it was treated as a play result, not a rig fault. The walk-report tool could not read the state line of `blood mage` / `dual mage` (the space in the class name), so runs 2, 3, 5 and 6 were run through it with those two names written as one word; the logs themselves are untouched.
+- Timing figures below are the walk-report's `Played` line: run 1 61 s, run 2 53 s, run 3 93 s, run 4 374 s, run 5 113 s, run 6 61 s.
+
+### A1 shelf stair (cue `A1 nest`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### A2 the throat (cue `A2 shelf`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### A3 the bucket (cue `A3 gallery`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | `A3 gallery` f6785 | -- | -- | Never went to a lure on purpose. Farthest 328 m (46,344); the game ended the run ("the hunt is won", f6785), 3b: "It was not my choice." | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### A4 the cairn road (cue `A4 last cairn`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### B1 spring behind the fall (cues `B1`, `B1.top`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | `B1` f8896; `B1.top` f8896 | -- | "follow the lure cues (B1, B2, B3, the blue shard)"; "`obs` showed a map or compass of the lure cues" | Never went to a lure. Farthest 178 m from the start (-52,199) at f12552; stopped there by choice (3b): "I decided to stop after the main objective, the brackenmaw kill, was done." | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | `B1` f9074; `B1.top` f9074 | -- | "I had not tried ... the 'lure' cues (B1, B2.foot, 'a blue shard')"; "Know what the lure cues mean." | Never went to a lure. Farthest 99 m (f12005); stopped by choice (3b): "I judged the rest repetitive." | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | `B1` f8896; `B1.top` f8896 | -- | "I wanted to find the lure points (B1, B2, B3)"; "Know what the lure cues (B1, B3.x) mean." | Never went to a lure. Farthest 109 m (f13903); died at f14476 (3b): "The death stopped me." | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | `B1` f4; `B1.top` f4 | -- | -- | Never went to a lure. Farthest 102 m; died at f22414 (3b): "What stopped me was my death." | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | `B1` f474; `B1.top` f474 | -- | -- | Never went to a lure on purpose. Farthest 328 m (46,344); the game ended the run ("the hunt is won", f6785), 3b: "It was not my choice." | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | `B1` f300; `B1.top` f300 | -- | -- | Never went to a lure. Farthest 102 m; died at f3646 (3b): "Nothing in the game stopped me except death." | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### B2 the spire and its car (cues `B2.foot`, `B2.top`, `B2.rim`, `B2.brink`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | `B2.foot` f11447; `B2.top` f11447 | -- | "follow the lure cues (B1, B2, B3, the blue shard)"; "`obs` showed a map or compass of the lure cues" | Never went to a lure. Farthest 178 m from the start (-52,199) at f12552; stopped there by choice (3b): "I decided to stop after the main objective, the brackenmaw kill, was done." | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | `B2.foot` f11880; `B2.top` f11880 | -- | "I had not tried ... the 'lure' cues (B1, B2.foot, 'a blue shard')"; "Know what the lure cues mean." | Never went to a lure. Farthest 99 m (f12005); stopped by choice (3b): "I judged the rest repetitive." | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | `B2.foot` f9600 | -- | "I wanted to find the lure points (B1, B2, B3)"; "Know what the lure cues (B1, B3.x) mean." | Never went to a lure. Farthest 109 m (f13903); died at f14476 (3b): "The death stopped me." | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | `B2.foot` f737; `B2.top` f1089 | -- | -- | Never went to a lure. Farthest 102 m; died at f22414 (3b): "What stopped me was my death." | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | `B2.foot` f850; `B2.top` f850 | -- | -- | Never went to a lure on purpose. Farthest 328 m (46,344); the game ended the run ("the hunt is won", f6785), 3b: "It was not my choice." | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | `B2.foot` f1040; `B2.top` f1040 | -- | -- | Never went to a lure. Farthest 102 m; died at f3646 (3b): "Nothing in the game stopped me except death." | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### B3 five cairns to B2 (cues `B3.1`-`B3.5`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | `B3.1` f8896; `B3.2` f8896; `B3.3` f8976; `B3.4` f11092; `B3.5` f11152 | -- | "follow the lure cues (B1, B2, B3, the blue shard)"; "`obs` showed a map or compass of the lure cues" | Never went to a lure. Farthest 178 m from the start (-52,199) at f12552; stopped there by choice (3b): "I decided to stop after the main objective, the brackenmaw kill, was done." | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | `B3.1` f9074; `B3.2` f9094; `B3.3` f9733; `B3.4` f11672; `B3.5` f11672 | -- | -- | Never went to a lure. Farthest 99 m (f12005); stopped by choice (3b): "I judged the rest repetitive." | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | `B3.1` f8896; `B3.2` f8926; `B3.3` f9100; `B3.4` f9404; `B3.5` f9488 | -- | "I wanted to find the lure points (B1, B2, B3)"; "Know what the lure cues (B1, B3.x) mean." | Never went to a lure. Farthest 109 m (f13903); died at f14476 (3b): "The death stopped me." | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | `B3.1` f4; `B3.2` f4; `B3.3` f88; `B3.4` f618; `B3.5` f618 | -- | -- | Never went to a lure. Farthest 102 m; died at f22414 (3b): "What stopped me was my death." | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | `B3.1` f474; `B3.2` f474; `B3.3` f474; `B3.4` f474; `B3.5` f666 | -- | -- | Never went to a lure on purpose. Farthest 328 m (46,344); the game ended the run ("the hunt is won", f6785), 3b: "It was not my choice." | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | `B3.1` f300; `B3.2` f300; `B3.3` f447; `B3.4` f807; `B3.5` f807 | -- | -- | Never went to a lure. Farthest 102 m; died at f3646 (3b): "Nothing in the game stopped me except death." | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### C1 cairn line and its finds (cues: `a blue shard`, `a bone whistle`, `a ring of old rope-stone`)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | `a blue shard` f11447 | -- | "follow the lure cues (B1, B2, B3, the blue shard)"; "`obs` showed a map or compass of the lure cues" | Never went to a lure. Farthest 178 m from the start (-52,199) at f12552; stopped there by choice (3b): "I decided to stop after the main objective, the brackenmaw kill, was done." | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | `a blue shard` f11880 | -- | "I had not tried ... the 'lure' cues (B1, B2.foot, 'a blue shard')"; "Know what the lure cues mean." | Never went to a lure. Farthest 99 m (f12005); stopped by choice (3b): "I judged the rest repetitive." | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | `a blue shard` f855 | -- | "The lure sounds and sights led somewhere I could follow, such as the blue shard" | Never went to a lure. Farthest 102 m; died at f22414 (3b): "What stopped me was my death." | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | `a blue shard` f850; `a bone whistle` f6785; `a ring of old rope-stone` f6785 | -- | "look at the rope-stone ring and the bone whistle lures"; "'lure seen: a bone whistle' meant nothing to me" | Never went to a lure on purpose. Farthest 328 m (46,344); the game ended the run ("the hunt is won", f6785), 3b: "It was not my choice." | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | `a blue shard` f1040 | -- | -- | Never went to a lure. Farthest 102 m; died at f3646 (3b): "Nothing in the game stopped me except death." | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### C2 the pale snag (its find)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
+
+### C3 the stem stair / ledge (its find)
+
+| run | audit | seen (frame) | reached (frame) | named or wanted in the report (a quote) | where they turned back, and why | game time played | what they did after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 underfall_walk champion (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f8894-12552) | Killed the brackenmaw (f10990), then the lakestilt leader (f12532); jumped; stopped. |
+| 2 underfall_walk bloodmage (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 53 s (f8894-12065) | Spiked and fought the brackenmaw to 5956 hp, then `goto -10 116` and spiked a fleeing lakestilt (f12035). |
+| 3 underfall_walk dualmage (slot 2) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 93 s (f8894-14476) | Walked down to the herd (stuck 13 m off, f9780), fought the brackenmaw, retreated 60 m, died of a steady -1 hp drain. |
+| 4 underfall champion, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 374 s (f0-22414) | Fought the brackenmaw from f855 to f22414 (it was at 1276/7000). |
+| 5 underfall bloodmage, hunted (slot 1) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 113 s (f0-6785) | Killed the brackenmaw (f4277), then walked 2234 frames toward the far herd (`do approach c29`); the win fired mid-walk. |
+| 6 underfall dualmage, hunted (slot 3) | passed (warnings: harness hand-back only) | -- | -- | -- | -- | 61 s (f0-3646) | Watched the kill of a young lakestilt (f688), fought the brackenmaw, died of a -1 hp drain at 3363/7000. |
