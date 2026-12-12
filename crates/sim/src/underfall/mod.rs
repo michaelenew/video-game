@@ -29,6 +29,7 @@ pub mod growth;
 pub mod layout;
 pub mod ledge;
 pub mod lip;
+pub mod lures_a;
 pub mod rent;
 pub mod signs;
 pub mod trail;
@@ -136,6 +137,7 @@ pub fn plan() -> Plan {
         pad: false,
         band: None,
     });
+    lures_a::add(&land, &mut plan);
     plan.land = Some(land);
     plan
 }

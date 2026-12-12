@@ -107,6 +107,10 @@ const LEVEL_DATA: &[&str] = &[
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
+    // Round 1 of the lures, ideator A (`lures_a.rs`: where each throwaway
+    // pull stands and how high its steps rise, level data of a place, judged
+    // by `tests/lures_a.rs` walking every mover over it).
+    "lures_a.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
