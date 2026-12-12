@@ -100,6 +100,48 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(self.s.call("restart"), "hello from one")
 
 
+class SelfReloadTest(unittest.TestCase):
+    def test_script_change_reloads_without_initialize(self):
+        import shutil
+        d = tempfile.TemporaryDirectory()
+        b = os.path.join(d.name, "play")
+        write_fake(b, "one")
+        script = os.path.join(d.name, "play-mcp.py")
+        shutil.copy(SERVER, script)
+        env = dict(os.environ, PLAY_BIN=b, PLAY_LOG=d.name + "/logs/", PLAY_SLOT="8", PLAY_TIMEOUT="10")
+        p = subprocess.Popen([sys.executable, script], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             text=True, env=env)
+
+        def rpc(n, method, params):
+            p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params}) + "\n")
+            p.stdin.flush()
+            return json.loads(p.stdout.readline())
+
+        rpc(1, "initialize", {"protocolVersion": "2025-06-18"})
+        r = rpc(2, "tools/call", {"name": "command", "arguments": {"line": "look"}})
+        self.assertIn("hello from one", r["result"]["content"][0]["text"])
+        time.sleep(0.05)
+        src = open(script).read().replace('rep += "\\n" + time_line(', 'rep += "\\nMARKER-NEW\\n" + time_line(')
+        self.assertIn("MARKER-NEW", src)
+        with open(script, "w") as f:
+            f.write(src)
+        r = rpc(3, "tools/call", {"name": "command", "arguments": {"line": "look"}})
+        text = r["result"]["content"][0]["text"]
+        self.assertTrue(text.startswith("[rig: the play tool was updated -- a fresh game was started; send start again]\n"), text)
+        self.assertIn("MARKER-NEW", text)
+        self.assertIn("hello from one", text)
+        r = rpc(4, "tools/call", {"name": "command", "arguments": {"line": "more"}})
+        text = r["result"]["content"][0]["text"]
+        self.assertIn("MARKER-NEW", text)
+        self.assertNotIn("updated", text)
+        p.stdin.close()
+        p.wait(timeout=10)
+        import glob
+        logs = "".join(open(f).read() for f in glob.glob(d.name + "/logs/*.log"))
+        self.assertIn("RELOAD", logs)
+        d.cleanup()
+
+
 LURE_FAKE = """#!/usr/bin/env python3
 import sys
 side = sys.argv[sys.argv.index("--lure-log") + 1]
