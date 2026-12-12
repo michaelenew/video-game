@@ -230,6 +230,9 @@ pub struct Session {
     governed: u32,
     /// Where `eye` and `watch` put their pictures.
     shots: PathBuf,
+    /// `--sight picture`: replies that end a run of time carry a quick-eye
+    /// picture of the view, and the text observation is shorter.
+    pub(crate) picture: bool,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
     /// What the line being run has done so far.
@@ -304,6 +307,7 @@ impl Session {
             gov: [Governor::new(); 2],
             governed: 0,
             shots: PathBuf::from("shots"),
+            picture: false,
             replaying: false,
             chain: Chain::default(),
             progress: Progress::default(),
@@ -910,8 +914,26 @@ impl Session {
                 out.push(r);
             }
         }
+        let asked = line.split(';').any(|p| {
+            matches!(
+                p.split_whitespace().next(),
+                Some("start" | "obs" | "o" | "look?")
+            )
+        });
+        let pic = self.picture && self.started && !self.replaying && (self.chain.need_obs || asked);
         if self.chain.need_obs && self.started {
             out.push(self.observe());
+        }
+        if pic {
+            // Not the `eye` command's picture: a player's, with no name tags.
+            out.push(match self.sight() {
+                Ok(p) => format!("eye: {}", p.display()),
+                Err(e) => err(
+                    "io",
+                    e,
+                    "--shots <dir> names a directory that can be written",
+                ),
+            });
         }
         if let Some(w) = self.chain.woke.take() {
             out.push(w);
@@ -931,6 +953,11 @@ impl Session {
         self.replaying = true;
         self.run(line);
         self.replaying = false;
+    }
+
+    /// `--sight picture`: the frame is shown with every reply that ends time.
+    pub fn set_picture(&mut self, on: bool) {
+        self.picture = on;
     }
 
     /// Where `eye` and `watch` put their pictures.
@@ -1205,6 +1232,22 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        img.write_png(&path.to_string_lossy())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    /// The picture a player at the screen has: no names, no distances.
+    fn sight(&self) -> Result<PathBuf, String> {
+        let path = self.next_shot()?;
+        let mut opts = eye::Options::new(480, 270);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.names = false;
         opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())
