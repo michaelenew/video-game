@@ -1,0 +1,20 @@
+### slot 2: underfall_walk bloodmage
+- **Played**: 36210 frames = 604 s of game time (10:03), 79 commands; began 22:18:09, ended 22:25:14 (log time).
+- **Started**: `start underfall_walk bloodmage`
+- **First looked**: f9134 `watch 4s`; f9134 `look 90; look -90`; f9164 `look 90; step 30`; f11271 `look at m0; step 20; raw lmb 15`
+- **First went**: f9177 `do approach m0 10s`; f9237 `do approach m0 20s`; f9264 `do approach m0 30s`; f9719 `wake -new; do approach m0 40s`; f12581 `do approach c0 30s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9807 @-36,79 y1; f10756 @-29,72 y1; f11428 @-29,72 y1; f12901 @12,141 y-1; f27006 @170,698 y-1; f38176 @-36,81 y1; f45104 @38,198 y-1
+- **Farthest from the start**: 875 m at f30040; ended 184 m from the start at f45104 (turned back: it ended well inside its farthest point).
+- **Lures reached** (marker `^lure (reached|seen): `): f9134 `lure seen: B1`; f9134 `lure seen: B1.top`; f9134 `lure seen: B3.1`; f9164 `lure seen: B3.2`; f9719 `lure seen: B3.3`; f12581 `lure seen: B3.4`; f12581 `lure seen: B3.5`; f12581 `lure seen: B2.foot`; f12581 `lure seen: B2.top`; f12581 `lure seen: a blue shard`; f14079 `lure seen: a ring of old rope-stone`; f17799 `lure seen: a bone whistle`; f17799 `lure seen: a green shard`; f21071 `lure seen: a knot of pale feathers`; f24801 `lure seen: a stone bowl`; f27006 `lure seen: a red shard`; f27006 `lure seen: A3 gallery`; f27006 `lure seen: a comb of horn`; f29950 `lure seen: a clay bead string`; f29950 `lure seen: a white shard`; f30040 `lure seen: a last cairn's heap`
+- **Stuck / refused**: f21071 `do goto 400 400 60s` -> woke: stuck t=21071 ran=3242f hp=950/1000 foes=10 nearest=c18@511.9m why="stuck: no nearer the goal for 25s (b
+- **Stalls** (within 4 m for 15 s or more): f9719-f10638 (15 s) at -36,79; f38136-f39463 (22 s) at -36,81; f39681-f41481 (30 s) at -58,98; f42704-f45104 (40 s) at 38,198
+- **Deaths / put back**: none
+- **Last reply** f45104 after `watch 20s`: woke: time t=45104 ran=1200f hp=825/1000 foes=10 nearest=c29@492.6m
+- **What it said it wanted** (its words):
+  - - see a map or compass (f21071, stuck with no idea where to go).
+  - - catch a fleeing lakestilt (f13061).
+  - - have `look at` use level pitch, or be told where I am aiming (f11065).
+  - - see the hp cost of Black spike and Coagulate in advance (the -50 and -19 hp events at f9749 and f21201 surprised me).
+- **Why it said it stopped** (section 3b):
+  - frame 45104: standing at (38, 198) watching a far herd, with 10:03 on the session clock. Reason: nothing left I wanted to do. The Brackenmaw was dead and the herds will not let me reach them. I sent roughly 90 commands in all.
+  - What I still wanted to do: find the Brackenmaw's den, reach the rock pillar and waterfall, and catch a lakestilt. I did not find any way to do these. No game rule stopped me; I decided to stop.

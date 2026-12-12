@@ -1,0 +1,20 @@
+### slot 3: underfall champion
+- **Played**: 22414 frames = 374 s of game time (6:13), 46 commands; began 21:47:08, ended 21:50:50 (log time).
+- **Started**: `start underfall champion`
+- **First looked**: f0 `eye`; f923 `look at m0; raw w+rmb 12`; f938 `look at m0; raw w+rmb 15`; f1021 `look at m0; step 12; o`
+- **First went**: f4 `do goto -10 60 20s`; f88 `do goto -10 60 30s`; f362 `wake -lure; do goto -10 60 40s`; f618 `do approach m0 20s`; f737 `do approach m0 20s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f737 @-4,94 y-0; f938 @-4,110 y-1; f1109 @-4,107 y-1; f1299 @-14,104 y-1; f1441 @-17,104 y-1; f3117 @-10,102 y-1; f22414 @-72,112 y1
+- **Farthest from the start**: 102 m at f22414; ended 102 m from the start at f22414.
+- **Lures reached** (marker `^lure (reached|seen): `): f4 `lure seen: B1`; f4 `lure seen: B1.top`; f4 `lure seen: B3.1`; f4 `lure seen: B3.2`; f88 `lure seen: B3.3`; f618 `lure seen: B3.4`; f618 `lure seen: B3.5`; f737 `lure seen: B2.foot`; f855 `lure seen: a blue shard`; f1089 `lure seen: B2.top ...`
+- **Stuck / refused**: f22414 `step 30` -> error over: you are dead; the creature won -- `save <path>`, `score`, or `start` again
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: f22414 ended at 0 hp
+- **Last reply** f22414 after `step 30`: (no woke line)
+- **What it said it wanted** (its words):
+  - - Know why a thrust shows "repel" with no damage (frame 938).
+  - - Have a hit-confirm message that says "hit X for N" or "missed" (frame 1267).
+  - - Step out from under a creature at 0.4 m without my look pitching down to -70 (frame 1021).
+  - - Heal or find a place to rest at hp 100 (frame 16036).
+- **Why it said it stopped** (section 3b):
+  - frame 22414: I was dead and the game refused further time (`error over: you are dead`). Stopped because dead.
+  - I still wanted to try the other weapons properly (hammer, guard/repel), follow the blood trail to the den, and look at the herd and the waterfall. What stopped me was my death.

@@ -1,0 +1,46 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started underfall_walk as champion. hp 1000, at @-21,23.8. Kit showed Sword (lmb), Spear (rmb) and Hammer (mmb).
+   frame 8956: the first watch showed lure cues (B1, B1.top, B3.1).
+   frame 8996: looked right (yaw 90). Saw the brackenmaw m0 (7000 hp) 65 m away, and a herd of lakestilts "head-low-over-the-fallen" around a dead young (c9) about 87 m away.
+   frame 9039-9172: `do approach m0` kept waking on "new" creatures and lures. I sent `wake -new`, then `wake -lure`.
+   frame 9633: the approach ended 5.6 m from m0, which was winding up a pounce. hp was still 1000.
+   frame 9641-9667: dodged with a+dodge, a+dodge and d+dodge. The pounce missed.
+   frame 9674: I took a hit of -150 (hp 850) with no sound I could place.
+   frame 9851-10220: `do attack m0` and dodged haunch swing, rear-up stomp and rake windups with s+dodge. m0 went from 7000 to 6438, then 5241, then 4486.
+   frame 10479: "the brackenmaw limps away to its den" at 2376 hp.
+   frame 10881: chased it. It was at 605 hp and started a pounce. I dodged.
+   frame 10965: "the brackenmaw falls". I killed it.
+   frame 11145: watched the lakestilt herd (LEADER c0 and others). They only grazed. `score` showed 185 s, 16 swords thrown, 1 blow taken, 150 damage taken.
+   frame 11557: `do approach c0` took me to 1.5 m from the leader. It did nothing.
+   frame 11587: hit it with the hammer (mmb). It dropped to 370 hp and flinched.
+   frame 11597: the herd bolted 14 m to the right.
+
+2. The moments
+   Arrival: frame 0. I expected a quiet place. The game said time was stopped, and the first picture showed nothing in view. There was a gap and a ledge ahead (frame 8955).
+   First sight: frame 8996. I expected to find something after looking around. I saw a huge brackenmaw 65 m away and a herd eating around a dead young.
+   First fight: frame 9633-10965. I expected a hard fight. The pounce windup gave me time to dodge, and I took one hit of 150 (frame 9674). I won with 850/1000 hp left.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 9039-9172: `do approach` kept stopping on "new" creatures at 500 m or more, and on lure cues. I fixed it with `wake -new` and `wake -lure`.
+   frame 9674: the -150 hit came "from nowhere you can place, silently", so I couldn't tell what hit me.
+
+3b. Where I was when I stopped, and why
+   frame 11597: standing next to the herd leader after the herd bolted. The reason was nothing left I wanted to do.
+   I still wanted to follow the "blue shard" lure and the B2/B3 lure cues. I never found out where they point. I stopped because I decided to.
+
+4. I wish I could
+   - Know what the lure cues (B1, B3.x, B2.top, "a blue shard") mean and where they are. I wanted to go to them.
+   - Hear or see where an unplaceable hit comes from (frame 9674).
+
+5. It would be cool if
+   - The attack intent warned before the pounce hit, so I didn't need to hand-dodge.
+   - The herd reacted to the dead brackenmaw.
+
+6. Would I go on?
+   Yes, a little. The fight had a readable rhythm of windup, dodge and counter. The herd and the lure cues made me curious about the rest of the Underfall.
+
+7. Answers at pauses
+   The game never asked a question at a pause.

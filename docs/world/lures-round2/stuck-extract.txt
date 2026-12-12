@@ -1,0 +1,64 @@
+Extract for the Underfall lead. Each entry is one command and the reply it got; STATE is the last state line of that reply (so the position is where the command ended), "free ground/air" is the game's own status word, woke lines are copied whole. Only commands whose reply frame is in the window are listed; the logs hold no mid-command positions.
+
+## Run 4 (underfall champion, hunted; slot 1): from f17360
+log: /tmp/blind-logs/slot1-20261212T222235-run2.log
+from frame 17360 (the first reply whose frame is at or past it)
+
+[1] 22:23:35.629  CMD: do approach c29 90s
+    STATE: t=17360 champion hp880/1000 free ground @90.0,699.8 y-25.9 look 120/0
+    woke: stuck t=17360 ran=4667f hp=880/1000 why="stuck: lost sight -- going to last seen at 160.2,673.5: no nearer the goal for 25s (best 71 m off, now 75 m)"
+[2] 22:23:44.637  CMD: look 0 0; step 20; obs; eye
+    STATE: t=17380 champion hp880/1000 free ground @90.0,699.9 y-25.9 look 0/0
+    woke: time t=17380 ran=20f hp=880/1000
+[3] 22:23:45.712  CMD: do goto 160 673 40s
+    STATE: t=19780 champion hp880/1000 free ground @77.2,670.8 y-23.8 look 270/0
+    woke: cap t=19780 ran=2400f hp=880/1000 why=40s
+[4] 22:23:50.766  CMD: look 90 -10; step 20; eye
+    STATE: t=19800 champion hp880/1000 free ground @77.3,670.7 y-23.7 look 90/-10
+    woke: time t=19800 ran=20f hp=880/1000
+[5] 22:23:51.861  CMD: raw w+jump 120; obs
+    STATE: t=19920 champion hp880/1000 free ground @77.3,684.7 y-27.4 look 90/-10
+    woke: time t=19920 ran=120f hp=880/1000
+[6] 22:23:53.092  CMD: do goto 200 700 60s
+    STATE: t=22327 champion hp880/1000 free ground @86.9,704.8 y-27.2 look 166/0
+    woke: stuck t=22327 ran=2407f hp=880/1000 why="stuck: no nearer the goal for 25s (best 103 m off, now 113 m)"
+[7] 22:23:58.977  CMD: do goto -155 549 60s
+    STATE: t=25927 champion hp880/1000 free ground @-73.4,666.8 y-23.7 look 299/0
+    woke: cap t=25927 ran=3600f hp=880/1000 why=60s
+[8] 22:24:04.827  CMD: do goto -155 549 60s
+    STATE: t=27691 champion hp880/1000 free ground @-70.5,675.4 y-27.3 look 91/0
+    woke: stuck t=27691 ran=1764f hp=880/1000 why="stuck: no nearer the goal for 25s (best 132 m off, now 152 m)"
+[9] 22:24:08.617  CMD: look 270 -15; step 20; eye; look 180 -15; step 20; eye
+    STATE: t=27731 champion hp880/1000 free ground @-70.5,675.5 y-27.3 look 180/-15
+    woke: time t=27731 ran=20f hp=880/1000
+[10] 22:24:10.127  CMD: look 270 0; raw w+jump 600; obs
+    STATE: t=28331 champion hp880/1000 free air @-45.5,647.4 y-22.8 look 270/0
+    woke: time t=28331 ran=600f hp=880/1000
+[11] 22:24:11.014  CMD: raw w+jump 900; obs
+    STATE: t=29231 champion hp880/1000 free ground @-20.3,640.1 y-22.6 look 270/0
+    woke: time t=29231 ran=900f hp=880/1000
+[12] 22:24:12.153  CMD: do goto -155 549 90s
+    STATE: t=33141 champion hp880/1000 free ground @-79.8,673.3 y-23.6 look 346/0
+    woke: stuck t=33141 ran=3910f hp=880/1000 foes=2 nearest=c23@220.5m why="stuck: no nearer the goal for 25s (best 134 m off, now 145 m)"
+[13] 22:24:20.311  CMD: raw rmb 20; raw lmb 12; raw mmb 40; raw w+dodge 8; raw crouch 30; watch 40s every 20s
+    STATE: t=35651 champion hp880/1000 free ground @-76.1,672.4 y-25.4 look 346/0
+    woke: time t=35651 ran=2400f hp=880/1000
+[14] 22:24:21.872  CMD: step 600
+    STATE: t=36251 champion hp880/1000 free ground @-76.1,672.4 y-25.4 look 346/0
+    woke: time t=36251 ran=600f hp=880/1000
+
+replies listed: 14
+
+
+## Run 5 (underfall bloodmage, hunted; slot 1): last 3000 frames, f35306-38306 (plus the one reply before it, because the last command ran 3000+ frames)
+log: /tmp/blind-logs/slot1-20261212T222454-run3.log
+from frame 31000 (the first reply whose frame is at or past it)
+
+[1] 22:26:23.223  CMD: do goto 0 0 120s
+    STATE: t=31192 blood mage hp844/1000 free ground @206.9,509.6 y-0.6 look 255/0
+    woke: cap t=31192 ran=7200f hp=844/1000 foes=9 nearest=c2@435.1m why=120s
+[2] 22:26:41.052  CMD: do goto 0 0 120s
+    STATE: t=38306 blood mage hp844/1000 free ground @40.4,76.6 y1.0 look 165/0
+    woke: stuck t=38306 ran=7114f hp=844/1000 foes=10 nearest=c8@55.7m why="stuck: no nearer the goal for 25s (best 73 m off, now 87 m)"
+
+replies listed: 2
