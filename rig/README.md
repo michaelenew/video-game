@@ -20,6 +20,7 @@ pictures. There is no slot-less `play` server and no `blind-playtester` agent an
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 | `rig/walk-report.py` | one walk's evidence (time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
+| `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or died / game over)? if not, the exact message to resume the tester with |
 | `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
 ## How the servers are wired
@@ -74,6 +75,16 @@ and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
    commands), that `woke:` lines are not endings, that it stops only when dead, finished or truly out
    of wants, and must try something new before stopping. Its last message is the report form, whose
    section 3b says where and why it stopped and what it still wanted.
+   **The runner's loop (the minimum is enforced from outside).** Every reply ends with the plain line
+   `[session time m:ss -- the session runs at least 10:00]` (frames since the run's `start`). When the tester
+   returns, run `python3 rig/walk-status.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1)`. Exit 0: met (10:00
+   played, or it died, or the game ended): go on. Exit 1: not met; the script prints the neutral message
+   ("The session is not over: you have played m:ss of at least 10:00. Keep playing; try something you have not
+   tried yet."). Resume the SAME tester with it (SendMessage to its agent id), and repeat, up to 5 times; only
+   then audit and report. Never add hints. **Lures are not in what the tester reads**: the game writes
+   `lure reached/seen` lines to a side file (`--lure-log`), `play-mcp.py` puts them in the run log only, and
+   strips any such line from a reply; there is no `lure` wake. `walk-report.py --marker '^lure (reached|seen): '`
+   reads them from the log.
 2. **Audit**: `python3 rig/audit-transcript.py <agent-id>.jsonl` (exit 1 voids the walk). The slot is
    read from the agent type `blind-playtester-N`, else from the one `mcp__playN__command` the agent
    started with; the only tool allowed is that slot's own.

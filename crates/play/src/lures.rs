@@ -7,15 +7,17 @@
 //! * `lure seen: <cue name>` -- the first frame the cue's point is on the
 //!   screen and in sight (`aim::in_view`, as every seen event).
 //!
-//! Both are printed at the start of their line, not as `ev ...`, and wake
-//! like the rest (`wake +lure` / `-lure`; on by default).
+//! **Neither is ever in a reply** (a tester who reads "lure" has been told
+//! where to go): they are collected in `Session::take_side` and the binary
+//! appends them to the file named by `--lure-log`. They are not an event, so
+//! they never wake or stop an intent.
 
 use sim::aim;
 use sim::fixed::Fx;
 use sim::underfall::{lures_a, lures_b, lures_c};
 use sim::{Input, V3, World};
 
-use crate::{Ev, Kind, Session};
+use crate::Session;
 
 /// How often the screen is asked about the cues, frames.
 const SEEN_EVERY: u32 = 4;
@@ -78,20 +80,16 @@ pub(crate) fn reached(w: &World, feet: V3) -> Vec<&'static str> {
 
 impl Session {
     /// The lure lines for the frame just run.
-    pub(crate) fn lure_events(&mut self, evs: &mut Vec<Ev>) {
+    pub(crate) fn lure_events(&mut self) {
         if !here(&self.scn) || self.over.is_some() {
             return;
         }
-        let at = self.ran;
         let feet = self.w.players[0].pos;
         for name in reached(&self.w, feet) {
             if !self.lure_reached.contains(&name) {
                 self.lure_reached.push(name);
-                evs.push(Ev {
-                    kind: Kind::Lure,
-                    at,
-                    text: format!("lure reached: {name}"),
-                });
+                self.side
+                    .push(format!("f{} lure reached: {name}", self.w.frame));
             }
         }
         if self.w.frame % SEEN_EVERY != 0 {
@@ -139,11 +137,8 @@ impl Session {
         }
         for name in told {
             self.lure_seen.push(name);
-            evs.push(Ev {
-                kind: Kind::Lure,
-                at,
-                text: format!("lure seen: {name}"),
-            });
+            self.side
+                .push(format!("f{} lure seen: {name}", self.w.frame));
         }
     }
 }
