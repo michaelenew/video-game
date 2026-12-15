@@ -175,3 +175,12 @@ courses that may sway, swing or move by magic -- never a slow climb. The
 waterfall is its own jump course of what elemental magic would make of a
 waterfall. The columns are the trunks of giant trees whose seed pods you
 sail down on. Keep what is built; adapt it to this.
+
+## Standing direction, 2026-12-15: the Novice plays the opening
+
+The owner: "The novice is what will eventually play this section. Advancing
+from this section will quickly let them advance from novice." See
+exploration 0039 (class advancement) and plan §2g. The Novice does not exist
+yet. Until it does: build and walk with today's movers, size nothing so that
+only a full class's mobility gets through, and say in any offer what in it
+would have to change for a fighter with a plain jump and one dash.

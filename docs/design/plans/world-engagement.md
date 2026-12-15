@@ -305,6 +305,18 @@ A proposal from the owner (2026-12-15), not yet a ruling:
   strange. That makes multi-player an item you can acquire in game and gives
   a reason for the small party sizes."
 
+A ruling from the owner (2026-12-15, with exploration
+[0039 · class advancement](../exploration/0039_class_advancement.md) merged
+from main):
+
+- **The Novice plays this section.** "The novice is what will eventually play
+  this section. Advancing from this section will quickly let them advance
+  from novice." 0039's tiers are one shared Novice, a fast first class, then
+  subclasses. Nothing of the Novice is built yet, so until it is, the opening
+  is built and walked with today's movers -- but nothing in it may be sized
+  so that only a full class's mobility gets through, and what it pays (the
+  wreck, the morph, the way out) is where leaving the Novice behind begins.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
