@@ -875,7 +875,7 @@ pub const SCALARS: [i32; 868] = [
               30, // valley.terrain,_scramble_speed_at_the_limit_(%) = 30
                0, // movement.mantle,_highest_lip_pulled_up_onto_(m,_0_off) = 0
           163840, // movement.mantle,_furthest_lip_looked_for_ahead_(m) = 2.5
-               1, // valley.slope_limit_is_the_same_in_every_direction = on
+               0, // valley.slope_limit_is_the_same_in_every_direction = off
 ];
 
 #[rustfmt::skip]
