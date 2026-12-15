@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 868] = [
+pub const SCALARS: [i32; 864] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -871,10 +871,6 @@ pub const SCALARS: [i32; 868] = [
               60, // valley.slope_band,_scramble_from_this_share_of_it_(%) = 60
               25, // valley.slope_band,_uphill_pace_in_the_scramble_(%_of_a_walk) = 25
                0, // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0
-               0, // valley.terrain,_scramble_limit_(slope,_0_off) = 0
-              30, // valley.terrain,_scramble_speed_at_the_limit_(%) = 30
-               0, // movement.mantle,_highest_lip_pulled_up_onto_(m,_0_off) = 0
-          163840, // movement.mantle,_furthest_lip_looked_for_ahead_(m) = 2.5
                0, // valley.slope_limit_is_the_same_in_every_direction = off
 ];
 
@@ -3641,7 +3637,7 @@ pub const MOVES: [i32; 2730] = [
 ];
 
 #[rustfmt::skip]
-pub const VIEW: [i32; 33] = [
+pub const VIEW: [i32; 34] = [
           602931, // camera.sphere_radius_(m) = 9.2
            13107, // camera.sphere,_at_the_head_(m) = 0.2
               85, // camera.look_down_limit = 85
@@ -3675,4 +3671,5 @@ pub const VIEW: [i32; 33] = [
           262144, // camera.camera_held_off_by_a_box_this_broad_(m) = 4
           393216, // camera.eye_bubble,_floor_read_this_far_behind_on_land_(m) = 6
           196608, // camera.eye_bubble,_may_rise_this_far_instead_of_coming_in_(m) = 3
+            9830, // camera.eye_bubble,_rise_at_most_this_share_of_the_eye's_distance = 0.15
 ];

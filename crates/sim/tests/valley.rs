@@ -374,7 +374,7 @@ fn a_mountainside_is_a_wall() {
     let land = atlas.land.as_ref().unwrap();
     assert!(
         land.steepness(end.x, end.z).raw()
-            <= sim::tuning::terrain_hold().add(Fx::ratio(3, 10)).raw(),
+            <= sim::tuning::terrain_steepest().add(Fx::ratio(3, 10)).raw(),
         "standing on a slope of {}",
         land.steepness(end.x, end.z).to_f32_for_render()
     );

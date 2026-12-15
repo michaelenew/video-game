@@ -2711,7 +2711,7 @@ pub fn walk_toward(from: V3, to: V3, scene: &Scene) -> Option<V3> {
     let dir = span_v.scale(Fx::ONE.div(span));
     // How far the floor may rise in one step and still be walked up: the
     // steepest land, or a skin's lip, whichever is more.
-    let climb = t::terrain_hold()
+    let climb = t::terrain_steepest()
         .mul(step)
         .max(crate::arena::SKIN)
         .add(Fx::ratio(1, 50));

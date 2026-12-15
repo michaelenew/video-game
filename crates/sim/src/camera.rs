@@ -542,7 +542,17 @@ fn let_out_lifted(ball: &Ball, pitch: Fx, clear: Fx, ground: Fx) -> (Fx, Fx) {
         // what the rise could not buy. With the knob at nothing, it is the
         // arm alone, as it was.
         let need = below.mul(sphere).sub(room);
-        let rise = need.min(metres(V::EyeRise).max(Fx::ZERO).mul(ground));
+        let mut rise = need.min(metres(V::EyeRise).max(Fx::ZERO).mul(ground));
+        // **Not by more than the distance it buys** (2026-12-15): the fighter
+        // drops down the screen by the rise over the eye's distance, so a rise
+        // that is a large share of the distance pushes the feet off the
+        // bottom. The eye is at `(room + rise) / below`; holding `rise` to a
+        // share `k` of that gives `rise <= k * room / (below - k)`, and where
+        // `below` is no more than `k` the share can never be exceeded.
+        let share = metres(V::EyeRiseShare).max(Fx::ZERO);
+        if share.raw() > 0 && below.raw() > share.raw() {
+            rise = rise.min(share.mul(room.max(Fx::ZERO)).div(below.sub(share)));
+        }
         (room.add(rise).div(below).min(sphere), rise)
     };
     let wants = floor_allows.max(ball.radius);

@@ -376,7 +376,7 @@ pub fn ground_step(ground: &Terrain, from: V3, to: V3) -> Option<Fx> {
 /// squares to nothing.
 fn steeper(rise: Fx, run: V3) -> bool {
     let (r, x, z) = (rise.raw() as i128, run.x.raw() as i128, run.z.raw() as i128);
-    let k = t::terrain_hold().raw() as i128;
+    let k = t::terrain_steepest().raw() as i128;
     r * r * (1 << 32) > (x * x + z * z) * k * k
 }
 
