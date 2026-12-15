@@ -696,3 +696,19 @@ both read. Seats: Look, Underfall.
   **no lure goes on the line without blind-walk evidence**, so the branch
   was not merged. fmt, clippy, play/eye/manual tests, rig's py tests green.
 - Not yet run: one real long walk on the new wording.
+
+## 2026-12-15 21:00 — restarted on the owner's word
+
+- The 5-hour usage limit stopped Underfall, rig and engine at ~23:40 UTC
+  on 12-12, mid-worker; nobody rewoke them (the coordinator only wakes on
+  a message). The owner: "Restart the fleet."
+- Rewoken, each to resume from its status, at most two workers at once
+  (three leads at three workers each spent a window in about seven hours):
+  Underfall (clean head: the real cut, reed fix, broad pool banks; round
+  2 ideators, trials wait on calibration), rig (a head the line can take
+  whole; calibration 2), engine (the slope/camera table, pick, offer).
+- A check-in is set for four hours on, to rewake anything the limit stops
+  silently.
+- Still queued: Look (see-through trees, waterfall flashing, no visible
+  plant hand-over, the hunt's line on screen), creatures (herd spacing,
+  the hunter's reward, the map of creatures onto the classes' magic).
