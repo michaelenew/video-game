@@ -60,6 +60,28 @@ What these settle, and where they changed the note below:
 - **A sixth class, the Engineer**, with three branches: armor, explosives,
   machines.
 
+## 1b · The owner's second answers, 2026-12-15
+
+> Reaver just needs to be better at its current role. The marks don't carry an
+> entire class, so it ideally would have either more ways to set up, more ways to
+> cash in, or both.
+>
+> The engineer core is accurate. Having played the elementalist, trying to keep
+> optimal range is actually an engaging task when the opponent has a different
+> effective range. Mirror matches get a little stale since you just go in circles
+> at a fixed distance, but that may be a skill issue because I think getting in
+> close to up the variance with elementalist is viable.
+
+- **The Reaver is not reworked into something else**: she is made better at
+  being a setup assassin. One setup (marks) and one cash-in (finishers) is not
+  enough for a class; she wants more of either, or both. Ideas in §3.
+- **The Engineer's law is agreed**: what she builds works without her.
+- **Play note on the Elementalist (the owner's own play):** holding her best
+  range is engaging *when the opponent's best range is different*. A mirror match
+  settles into circling at one fixed distance -- possibly a skill issue, since
+  closing in to raise the variance looks viable. What this means for branches is
+  in §2.
+
 ## 2 · Where this lands among what is already open
 
 Two sections of [intent.md](../intent.md) are open, and this idea speaks to both.
@@ -100,6 +122,20 @@ Counting the work: six classes, mostly two branches and the Engineer's three.
 The five kits that exist today are most of five branches; first classes are
 subsets of them, so they are cheap. The new work is roughly **five new kits, a
 reworked Reaver, and the Engineer's three**.
+
+### Branches fix the mirror match
+
+The owner's Elementalist note (§1b) says something general: **a fight is
+interesting when the two sides want different distances**, and goes stale when
+they want the same one. Branches are a direct answer. If two branches of one
+class have **different best ranges**, then a class-against-itself match is only a
+true mirror when both players pick the same branch -- earth and fire against ice
+and lightning is a builder at mid range against a blaster who wants either long
+range or the skate in close.
+
+So, proposed as a test for any pair of branches: **they should want different
+distances from the opponent.** The ones in §3 mostly already do (the shadow and
+the trickster may not -- worth checking).
 
 ### One rule that would hold every branch together
 
@@ -187,16 +223,46 @@ course holds for him as it does for the Champion.
 
 ### Shadow Reaver: the shadow, and the trickster
 
-**The owner, 2026-12-15: the Reaver as a whole wants a rework toward a setup
-assassin.** Her identity should be *preparing the kill, then cashing it*: she
-lays things down -- marks, a shadow, copies -- and the payoff comes when they all
-go at once. Both branches below are setups; what differs is what she sets up.
-The rework itself is its own thread, to be explored before either branch is
-built. Things to keep in view there: the marks already are a setup that
-finishers cash ([0014](0014_shadow_reaver_marks_and_throws.md)), and the
-Engineer's explosives (below) are also setups, so the two must set up
-*different* things -- hers are her own body and her blades, the Engineer's are
-objects.
+**The owner, 2026-12-15: the Reaver needs to be better at the role she has**
+-- a setup assassin, who prepares the kill and then cashes it. Today she has one
+setup (the shadow's hits lay marks, up to five, fading one each 1.5 s) and one
+cash-in (her finishers spend them for ×(1 + 0.4 a mark)), and that does not carry
+a class ([kits/shadow-reaver.md](../kits/shadow-reaver.md),
+[0014](0014_shadow_reaver_marks_and_throws.md)). She wants more ways to set up,
+more ways to cash in, or both. Starting points, to be argued over:
+
+**More ways to set up** -- setups that are not just "more marks":
+
+- **A parked shadow is a trap.** Left still, the shadow strikes whoever walks
+  into its reach. Setup by *place*, not by hitting: she decides where the
+  opponent cannot go.
+- **A cut that hangs in the air.** A slash that stays where she made it for a
+  second or two and cuts whoever crosses it. Lines on the floor plan of the
+  fight, for her to drive the opponent through.
+- **A fuse.** A mark she lays herself that goes off on its own after a delay,
+  bigger the more marks sit beside it: a setup that cashes itself if she is
+  forced away.
+- **Setting up herself.** Shadows left on walls or in the air as places she can
+  step to later. The setup is her own escape or approach, not the opponent.
+
+**More ways to cash in** -- payoffs that are not just "more damage":
+
+- **Each finisher cashes differently.** Reave spends the marks for burst;
+  the Plunge throws them onto everybody near the target (spread); Gallows
+  launches for a juggle that keeps the marks (carry). Choosing the finisher is
+  choosing what the setup becomes.
+- **Cash for movement or safety.** Spend marks for a vanish, a reset of her
+  double jump, or a dash back to the shadow -- so a setup can pay for getting out,
+  not only for the kill.
+- **An execution.** A target low enough, with enough marks, is finished outright
+  by any finisher: the clean kill an assassin's fantasy wants.
+- **The arrival cashes.** Crossing to the shadow (or swapping to a copy, for the
+  trickster) spends the marks round where she lands.
+
+These are improvements to today's kit, and most of them also hold for the
+trickster. One thing to keep in view: the Engineer's explosives are setups too,
+so the two must set up *different* things -- the Reaver's are her body, her
+shadow and her blades; the Engineer's are objects.
 
 **Today's branch -- the shadow.** One dark body she sends, and dashes to.
 
@@ -283,7 +349,7 @@ machines split for subclasses." The classic split, for looking it up: Ragnarok's
 Mechanic, *Team Fortress 2*'s Engineer and Demoman, Overwatch's Torbjörn and
 Junkrat, *Guild Wars 2*'s Engineer and its Scrapper and Holosmith.
 
-**Its law, proposed: what she builds works without her.** That is the line
+**Its law (proposed, then agreed by the owner 2026-12-15): what she builds works without her.** That is the line
 between her and the Elementalist, who also leaves things in the world: the
 Elementalist's stones are inert until she acts on them, so her skill is in
 *using* them; the Engineer's contraptions act on their own -- on a trigger, a
@@ -356,7 +422,9 @@ Proposals, all open:
   thralls, the dead -- and is a string a thing an opponent can cut?
 - **Q9.** The Dual mage: which two styles?
 - **Q10.** Names. None above are proposed as final.
-- **Q11.** The Reaver's rework as a setup assassin: what does she set up, and
-  how is it different from the Engineer's explosives?
-- **Q12.** The Engineer: is "what she builds works without her" the law? And
-  how do the machines avoid the summoner who sits back?
+- **Q11.** The Reaver, better at her role: which new setups and which new
+  cash-ins (§3)? And how do they stay distinct from the Engineer's explosives?
+- **Q12.** The Engineer's law is agreed. How do the machines avoid the summoner
+  who sits back?
+- **Q13.** Do the two branches of each class want different distances from the
+  opponent (§2)? The shadow and the trickster are the pair most likely not to.
