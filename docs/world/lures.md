@@ -340,3 +340,21 @@ Six blind walks on build `115c082` (`cargo build --release -p play`, binary 22:1
 | B2 | all 6 (B2.top: runs 1-5; B2.brink: run 5 only) | run 3 (B2.foot only, f19057) | none firmly; runs 1, 2, 3 `possible` (grey cylinder, rock pillar, tall pillars) |
 | B3 | all 6 | runs 1 (B3.1, B3.5) and 3 (B3.2) | none firmly (run 1 `possible`: "cairns", from the score screen) |
 | C1 | runs 1-5 (4, 11, 9, 3, 6 of 11 finds) | run 1 (a blue shard, 1 of 11) | none firmly (run 3 `possible`: a blue cylinder) |
+
+## Round 2 builds: the owner's rulings (12-15)
+
+Ruled by the owner before any trial (docs/design/plans/world-engagement.md §2g). None of these is on the
+line; each sits parked on its branch. "Raw material" means a later ideator may reuse its shapes or code,
+not that it stands as a lure.
+
+| id | branch | ruling | why (the owner's words) |
+| --- | --- | --- | --- |
+| A2-1 the banded column (bracket spiral) | `lures2-a` | dead as a lure; the stem alone is raw material | "Slow climb like with vines is not an option ... Climbing means jumping and dashing"; "the pillars would be part of giant trees up top" |
+| A2-2 the toed tower (flue to a gallery) | `lures2-a` | dead | the columns "let you get around faster"; a ride to a view is not getting around |
+| WB1 the Draught (updraft beside the fall) | `lures2-b` | dead as a lure | "The waterfall having suspended stones, water obstacles or jets ... is" the way; "it can have updrafts, but that's not the only thing" |
+| WB2 the Terraces (jump drums by the fall) | `lures2-b` | raw material for the fall's jump course | "It can be its own jump course" |
+| C21 the broken column | `lures2-c` | raw material (a stem stump; jump drums) | as A2-1 |
+| C22 the fin and its court | `lures2-c` | parked, unjudged; may answer the caravan's questions (the pass, the court) | -- |
+| C23 the gate in the lake | `lures2-c` | parked, unjudged; on the fall's line | -- |
+
+C's report was never finished (stopped for the fleet's worker limit); its rows are on `lures2-c` (80fcc2b and uncommitted work in /home/user/wt-lures2-c).

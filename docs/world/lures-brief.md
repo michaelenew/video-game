@@ -20,28 +20,70 @@ playtest evidence; the lead does not want hypotheses, only results.
   you get the moment you overcome it, ideally including a sight of the next
   pull.
 
-## Round 2 (12-12): what round 1 taught, and what changes
+## Round 3 (12-15): the owner's opening and rulings
 
-Round 1's ten lures are all cut; read `docs/world/lures.md` (both evidence
-sections) before inventing. In twelve blind runs:
-- Anything 500 m or more out was never seen. Build **near the Lip**, within
-  about 300 m of the way down.
-- Things that were seen were never named by a tester. A text tester knows only
-  what the play tool's obs says, so a pull must be **readable**: a thing whose
-  shape, sound or motion the obs can describe as worth walking to. Read
-  `crates/play/src/observe.rs` to see what it names, and say in your rows what
-  the obs will say about each pull. Don't change the play tool; ask the lead if
-  it cannot name your thing.
-- Testers went to the hunter first. That is the rig's finding, not yet the
-  world's, so do **not** design to "beat the hunter".
-- **At least two of the round's ideas must be on what the owner actually
-  walked toward: the columns and the great fall.** The owner's words: "no way
-  up or even a promise of one". A way up, or a visible promise of one.
-- There are no blind trials until the rig lead says the testers are
-  calibrated. Build, gate, take the pictures, fill in your rows, and report.
-  The lead hands you transcripts later.
-- Name your module `lures2_<letter>.rs` and your test file
-  `tests/lures2_<letter>.rs`.
+Read `docs/design/plans/world-engagement.md` §2g first: it is all in the
+owner's words, and it overrides anything above it here. The parts that set
+this round:
+
+- **The frame is the caravan.** "A caravan carrying you and some other
+  prisoners was attacked by some large monster, killing all but you. Your
+  objective is escape and survival." "You were approaching a narrow pass when
+  the creature attacked, and the creature was big enough to collapse the pass
+  (or raise a barrier, elemental magic) which is why you only have one way
+  ahead of you when you come to." "You can also find the morph in the
+  wreckage." "I think we can keep most of the current under thing you're
+  working on": adapt the Underfall, do not restart it.
+- **Barren walking** "is partially solved by more intrigue in the landscape.
+  It's more solved by having something to achieve, overcome, or acquire on
+  your way to some mid sized goal."
+- **Urgency.** "Rumblings, different kinds of magic hostile to the player,
+  hills that pop up and move then subside, etc to give that feeling of an
+  alive, magical world and a place where there is urgency to leave. Could
+  also be a cool reward to give to someone who climbs to see that from
+  above."
+- **Going up.** "Slow climb like with vines is not an option. We tried it, it
+  sucked. Climbing means jumping and dashing, and the course can react with
+  things like swaying or swinging elements, or just magical nonphysical
+  motion (earth magic is part of this world)."
+- **The waterfall.** "The waterfall having suspended stones, water obstacles
+  or jets, and more shape and interest is. It can be its own jump course,
+  just think through what a waterfall in this world with elemental magic
+  would be then make that happen. And it can have updrafts, but that's not
+  the only thing."
+- **The columns.** "The columns let you get around faster. Maybe there is
+  some kind of elemental magic shuttle system, maybe you can push a rock off
+  that glides a bit, or there are giant seed pods that you can sail down on.
+  Seed pods would be cool actually, and the pillars would be part of giant
+  trees up top."
+- **The way back to the start exists.** "The fact the agents can't find it
+  means they are bad at the characters." Do not build a walk-up to the Lip.
+
+Name your module `lures3_<letter>.rs` and its test `tests/lures3_<letter>.rs`.
+The parked round-2 builds you may reuse as raw material are marked in
+`docs/world/lures.md` ("Round 2 builds: the owner's rulings").
+
+### Questions the caravan start asks of the Lip (answer them competitively)
+
+These are questions, not a design. Each ideator answers them their own way,
+built cheap, so blind play can choose.
+
+1. Where is the wreck? Is it on the Lip itself, below it, or on the way down?
+   Is it seen at the first look, or found?
+2. Where is the collapsed pass, or the raised barrier? Is it behind you at
+   the spawn, and how does a player read it as the way they came, now shut?
+3. Where do you wake? Is it in the wreck, beside it, or thrown clear? Which
+   way are you facing, and what is the first thing in view?
+4. Where is the morph in the wreckage, and what does finding it ask of you?
+5. What tells you "the one way ahead", without words?
+6. Where is the great monster, and what of it is still in view or heard as
+   you come to? (Creatures are the creature lead's; ask their status, do not
+   build one.)
+7. What is the first "mid sized goal" the opening points at, and what do you
+   achieve, overcome or acquire on the way to it?
+8. Which parts of the Underfall as built (the Lip, the terraces, the
+   chimney, the herd's water, the pool, the fall, the stems) does each answer
+   keep, move or reuse?
 
 ## Your job
 
