@@ -871,7 +871,7 @@ pub const SCALARS: [i32; 864] = [
               60, // valley.slope_band,_scramble_from_this_share_of_it_(%) = 60
               25, // valley.slope_band,_uphill_pace_in_the_scramble_(%_of_a_walk) = 25
                0, // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0
-               1, // valley.slope_limit_is_the_same_in_every_direction = on
+               0, // valley.slope_limit_is_the_same_in_every_direction = off
 ];
 
 #[rustfmt::skip]
