@@ -223,6 +223,62 @@ given eggs found only here -- and what gets built comes off the wish board
 
 ---
 
+### 2g · The opening: the caravan (the owner, 2026-12-15)
+
+The owner, after the first rounds of blind play, in their words throughout.
+This replaces any opening the sections above imply; "I think we can keep
+most of the current under thing you're working on" -- adapt, do not restart.
+
+- **A captivity escape.** "A caravan carrying you and some other prisoners
+  was attacked by some large monster, killing all but you. Your objective is
+  escape and survival. They were taking you down (remember the world is
+  leveled) to some unspecified location." "It's the Skyrim intro but adapted
+  here."
+- **One way ahead.** "You were approaching a narrow pass when the creature
+  attacked, and the creature was big enough to collapse the pass (or raise a
+  barrier, elemental magic) which is why you only have one way ahead of you
+  when you come to."
+- **What it teaches.** "Big monsters will get you, but you can exploit the
+  dangers of the world to your advantage." "You can also find the morph in
+  the wreckage."
+- **The direction it gives.** "Acquire what you need to survive, make your
+  way away from whatever that thing was. And by happenstance, we have
+  created a beautiful world for you to play around in."
+- **Urgency, and a world alive with magic.** "Rumblings, different kinds of
+  magic hostile to the player, hills that pop up and move then subside, etc
+  to give that feeling of an alive, magical world and a place where there is
+  urgency to leave. Could also be a cool reward to give to someone who climbs
+  to see that from above."
+- **Barren walking** "is partially solved by more intrigue in the landscape.
+  It's more solved by having something to achieve, overcome, or acquire on
+  your way to some mid sized goal."
+- **Later, the human part of the world.** It "has rewards for hunting these
+  monsters. Think sea beast: they block commerce and whatnot. So you can
+  eventually get to a town and, in need of money, take contracts to hunt,
+  fight in a colosseum against people or monsters, etc."
+
+Rulings the same day, on the ideas then on the table:
+
+- **Going up is jumping and dashing.** "Slow climb like with vines is not an
+  option. We tried it, it sucked. Climbing means jumping and dashing, and the
+  course can react with things like swaying or swinging elements, or just
+  magical nonphysical motion (earth magic is part of this world)."
+- **There is a way back to the start.** "The fact the agents can't find it
+  means they are bad at the characters. They need to be able to use class
+  abilities to make up extra height." A rig fault, not a world fault.
+- **The waterfall** is not an updraft beside it. "The waterfall having
+  suspended stones, water obstacles or jets, and more shape and interest is.
+  It can be its own jump course, just think through what a waterfall in this
+  world with elemental magic would be then make that happen. And it can have
+  updrafts, but that's not the only thing."
+- **The columns let you get around faster.** "Maybe there is some kind of
+  elemental magic shuttle system, maybe you can push a rock off that glides a
+  bit, or there are giant seed pods that you can sail down on. Seed pods
+  would be cool actually, and the pillars would be part of giant trees up
+  top."
+- **The play tool's goto** "needs to be considerate that not everywhere may
+  be reachable by just walking."
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

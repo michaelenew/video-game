@@ -149,3 +149,29 @@ experience."
 - The lead reads an evidence table, picks, cuts and offers. An offer says
   what the lead/worker split was.
 - This replaces "workers one at a time" for exploratory rounds.
+
+## Standing limit, 2026-12-15: two at a time, fleet-wide
+
+The owner: "You're burning through tokens too fast, too many subagents at
+once. Two at a time. And start spawning some of the playtesters on haiku to
+see how they do."
+
+- At most **two** workers, runners and blind testers running at once across
+  the whole fleet. The coordinator hands out the two slots; a lead without
+  a slot starts nothing.
+- Blind walks are run half on Haiku testers, half on Sonnet, same builds
+  and starts, and reported per model, until the owner has seen how Haiku
+  does.
+- This replaces "two or three at once under each lead".
+
+## Standing direction, 2026-12-15: the opening is the caravan
+
+Read `docs/design/plans/world-engagement.md` §2g, the owner's words. In
+short: you wake a prisoner, the only survivor of a caravan a great monster
+destroyed at a narrow pass it collapsed behind you; one way ahead, into the
+Underfall; escape and survive; the morph is in the wreckage; the world
+rumbles and moves and wants you gone. Going up is jumping and dashing on
+courses that may sway, swing or move by magic -- never a slow climb. The
+waterfall is its own jump course of what elemental magic would make of a
+waterfall. The columns are the trunks of giant trees whose seed pods you
+sail down on. Keep what is built; adapt it to this.
