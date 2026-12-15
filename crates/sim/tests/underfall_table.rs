@@ -49,6 +49,6 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 24060;
-const TABLE_HASH: u64 = 0x6864e9b9e619b5da;
-const SOLIDS_HASH: u64 = 0x0824cc0d53a66d9c;
+const TABLE_LEN: usize = 24006;
+const TABLE_HASH: u64 = 0x92d820488f3d4ee5;
+const SOLIDS_HASH: u64 = 0xf7909f1c4f0af473;

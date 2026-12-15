@@ -252,19 +252,83 @@ pub fn land() -> Land {
             // land (`Way::path`): the one kind of way that holds the ground
             // up to its floor, so the bank is filled where the wall would
             // have stood over it, and its sides fall off at 45 degrees. It
-            // bends as it goes and its width is nobody's: 22 m at the top,
-            // a bottleneck 12 m across a third of the way down, 18 m at the
-            // foot.
+            // bends as it goes and its width is nobody's: 30 m at the top,
+            // a bottleneck 22 m across a third of the way down, 24 m at the
+            // foot (widened from 22, 12 and 18, with the slumps beside it).
             Way {
                 points: vec![
-                    at(3400, 60000, -300, 1100),
-                    at(2600, 62200, -1350, 700),
-                    at(1600, 64400, -2300, 750),
-                    at(900, 66700, -2990, 900),
+                    at(3400, 60000, -300, 1500),
+                    at(2600, 62200, -1350, 1100),
+                    at(1600, 64400, -2300, 1100),
+                    at(900, 66700, -2990, 1200),
                 ],
                 path: true,
                 water: None,
             },
+            // **Slumped banks** (`tests/no_traps.rs`: a walker who picks a
+            // direction gets out, the blind tester's five minutes): the
+            // chute above was one exit in a bowl 200 m across. Round the
+            // rest of it the bank has slid in nine broad places, each a
+            // fan of fallen ground from the lip down onto the pool's floor,
+            // 40 to 60 m across, filling the wall at 0.4 to 0.55 where the
+            // bank itself runs at 1.4. They are paths for the land's sake
+            // (the kind of way that holds the ground up to its floor) and
+            // are not made alike: each bends, narrows and widens its own
+            // way, and between them the old bank stands as broken cliff.
+            slump(&[
+                (12800, 73000, -100, 2500),
+                (10400, 73300, -900, 2300),
+                (8100, 72700, -2000, 2100),
+                (5900, 73000, -3000, 2000),
+            ]),
+            slump(&[
+                (7600, 64800, -300, 3000),
+                (6700, 66800, -1100, 2700),
+                (5200, 68800, -2100, 2700),
+                (3800, 70100, -3000, 2200),
+            ]),
+            slump(&[
+                (-8400, 65000, -300, 3000),
+                (-7400, 67000, -1100, 2600),
+                (-5500, 68900, -2100, 2600),
+                (-4000, 70200, -3000, 2100),
+            ]),
+            slump(&[
+                (-12900, 73100, -100, 2600),
+                (-10300, 72700, -900, 2200),
+                (-8200, 73400, -2000, 2400),
+                (-5800, 73000, -3000, 2000),
+            ]),
+            slump(&[
+                (-8600, 82000, 0, 3600),
+                (-7300, 79800, -1000, 3500),
+                (-5600, 77800, -2100, 3400),
+                (-3800, 76400, -3000, 2400),
+            ]),
+            slump(&[
+                (-1200, 83800, 100, 3600),
+                (-300, 81600, -900, 3200),
+                (-900, 79400, -2000, 3000),
+                (-100, 77600, -3000, 2300),
+            ]),
+            slump(&[
+                (8600, 81200, 0, 3200),
+                (7000, 79300, -1000, 2900),
+                (5300, 78000, -2100, 3000),
+                (4000, 76500, -3000, 2400),
+            ]),
+            slump(&[
+                (-2600, 63200, -350, 3000),
+                (-2100, 65200, -1200, 2700),
+                (-1700, 67200, -2200, 2800),
+                (-900, 69200, -3000, 2300),
+            ]),
+            slump(&[
+                (4600, 83600, 150, 2200),
+                (3800, 81400, -900, 2000),
+                (2300, 79600, -2000, 2200),
+                (1500, 77800, -3000, 2000),
+            ]),
             // The far plain under the Shelf.
             way(
                 vec![
@@ -276,6 +340,16 @@ pub fn land() -> Land {
         ],
         Vec::new(),
     )
+}
+
+/// One slumped bank of the pool ([`land`]): a trodden-kind way, from the
+/// lip down onto the floor, as (x, z, floor, half-width) in centimetres.
+fn slump(points: &[(i32, i32, i32, i32)]) -> Way {
+    Way {
+        points: points.iter().map(|&(x, z, y, h)| at(x, z, y, h)).collect(),
+        path: true,
+        water: None,
+    }
 }
 
 /// The ground's height on the land alone, in whole metres.
