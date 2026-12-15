@@ -80,3 +80,37 @@ guard. It ends if he dies or she does.
 | **REAVER-21** | Does the 4 s hold on five make the tally too easy to keep? Left alone it still goes, but a Reaver who lands a fifth mark late in a fade now has twice the time to find the finisher. |
 | **REAVER-22** | Is Gallows, at 70% and half the tally, ever the choice over the Reave? |
 | **REAVER-23** | A stagger that a hitstun no longer shortens changes every stagger in the game (parry, Clash, cash-in): the longer one is kept. Intended, but it is global. |
+
+## The promise card (written 2026-12-15 by the coordinator, not the builder)
+
+The owner, after the build: "The reaver changes need a battery of tests. Every time I play
+one of these they are very broken until I dictate fixes." The build above was handed over on
+tests written by its own builder from staged states, which is what
+[delivery.md](../delivery.md) D7 forbids. This card is written from the owner's words, by
+the hand that agreed the design with them, before the battery is built. Every line is played
+the way a player plays: through `Input`, from the buttons, against a body that moves and
+fights back (the sparring bot of `hunt::duel` where a line says so), never by setting a field.
+
+| ID | Promise | Number to meet | From |
+| --- | --- | --- | --- |
+| **R1** | Five marks are reachable in play | A Reaver played by the hunter reaches five on the Normal sparring bot at least once in every 60 s bout, against each of the five movers | "it's cool to pull off" |
+| **R2** | Five hold, all five, then go together | With no new mark, five pips for at least 240 frames; all five gone on one frame; never four in between | "a bit more time where all 5 stick around before all 5 vanish" |
+| **R3** | The marks never slip away between the press and the contact | A finisher **pressed** on any frame of the hold, including its last, cashes every mark that was there at the press, though its blade lands after the hold ran out; the same for a tally of 1--4 pressed on the frame before a fade | "the stacks feel like they are always slipping away right before I cash in" |
+| **R4** | Fewer than five still fade one at a time | One mark gone every 120 frames, unchanged | -- |
+| **R5** | A mark on a full tally restarts the hold | The hold runs 240 from the newest mark | 0040 |
+| **R6** | Five is plainly different on screen | From the Reaver's own camera at 4, 8 and 15 m: the five-mark ring is a different colour from four and at least half again as large on screen; filmed at each distance | "it is hard to tell when I have 5 ... something should make it visually clear" |
+| **R7** | A full Plunge into an incoming attack stops it | A held Plunge from a full jump onto a victim who **presses an attack** during her fall: if the Plunge lands first, his attack never reaches its active frames, and he is staggered at least 44 frames. Played against every class as the victim, every click | "a full charge plunge into an attack headed your way and stagger the attacker before they can get the attack off" |
+| **R8** | Any Plunge that lands staggers | At least 30 frames, on flat ground, on a slope and on a victim standing one step below a ledge she plunges from | "Plunge should be more likely to stagger" |
+| **R9** | `E` (the Sentence) lands in play | Pressed at 2--4 m on the sparring bot, it lands (not blocked, not parried) at least a third of the time; blocked or parried, it lays nothing | "I want the q and e to do something" |
+| **R10** | The Sentence repeats part of the damage | Its echo, at 240 frames, is 40% (±1 point) of what the victim lost under it, lays two marks, and is seen on screen from her camera at the moment it goes | "a mark that deals part of the damage dealt during its duration again" |
+| **R11** | The echo is not a kill button | A Sentence followed by her best 4 s against the Normal bot (the hunter's), echo included, takes no more than 45% of a fresh Champion's bar; the echo alone no more than 15% | the owner's repeated "way too much damage" |
+| **R12** | `Q` does something | Pressed at 2--8 m on the sparring bot, the lotus lands damage or a mark at least half the time, and is filmed doing it. If it does not, this line is **missed**, not explained | "I want the q and e to do something" |
+| **R13** | Gallows carries | It pays 70% of the cash-in and leaves half the tally, and a Reave pressed within one fade afterward cashes what was left | 0040 |
+| **R14** | It all survives a rollback | A bout with a Sentence, a full-tally hold and its break replays bit for bit under the synctest | CLAUDE.md |
+| **R15** | Every new thing happens in ordinary fights | In 3 bouts against each of the five movers, the hunter's Reaver reaches five, breaks a hold, lands a Sentence, sees an echo, cashes with Gallows and staggers with a Plunge, each at least once over the fifteen | -- |
+| **R16** | Everything is seen | Each of: five reached, the hold's last flicker, the break, the Sentence landing, the echo, a Plunge staggering an attacker, a Gallows cash-in -- filmed from her camera at wind-up, contact and after, in a real sequence (`SHOT_PRESS`), not a staged state | D7 |
+
+The battery is `cargo run --release -p sim --example reavercheck` (R2--R5, R7--R8, R10,
+R13), with the bot lines (R1, R9, R11, R12, R15) in `crates/hunt/tests/reaver_battery.rs`
+and R14 beside the synctest. Each prints what it measured beside the promise, `MISSED` where
+they disagree, and exits non-zero.
