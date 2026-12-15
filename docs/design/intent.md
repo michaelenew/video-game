@@ -83,6 +83,11 @@ abilities *on the clicks* — the same theme, with some variety in kind and
 strength. A weapon changes what your attack buttons do, rather than replacing
 any of the rest of the kit.
 
+**Class advancement** (the owner, 2026-12-15): a novice version of each class,
+then two branches each, earned by trials -- a way to unlock parts of the character
+without swapping parts out, and a thread for §5's "forward". Ideas and open
+questions are [exploration/0039](exploration/0039_class_advancement.md).
+
 How this meets what is already written in [parked.md](parked.md):
 
 - The gear row is the bounded ramp parked.md credits to Monster Hunter ("a
