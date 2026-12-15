@@ -712,3 +712,20 @@ both read. Seats: Look, Underfall.
 - Still queued: Look (see-through trees, waterfall flashing, no visible
   plant hand-over, the hunt's line on screen), creatures (herd spacing,
   the hunter's reward, the map of creatures onto the classes' magic).
+
+## 2026-12-15 22:20
+
+- Owner: too many subagents at once; two at a time; try Haiku testers.
+  Slots: Underfall 1 (the clean head: take.rs failure, then pool banks),
+  engine 1 (finishing its offer). Rig holds none. When engine offers its
+  slot goes to Underfall.
+- Rig head (3ee701ae + 3165531b) gated: all green except
+  `take.rs::a_long_stalk...` (the hunter 1.80 m tall in its second
+  stalk), which comes with Underfall f2daaf8. Not merged. Underfall is
+  bisecting; every Underfall offer now runs the whole sim suite.
+- Calibration 2: the falls 5/6, going up 6/6 (all stopped by cliffs),
+  columns 0/6. Judged enough to run trials; column verdicts provisional.
+  Rig's columns report: mostly the place (bare 70° cones in water).
+- Engine: camera rise ON, softer stop ON, same-limit-every-direction
+  built but OFF until the pool's NE bank is eased, slow-climb built and
+  OFF — the owner's decision, coming with the offer.
