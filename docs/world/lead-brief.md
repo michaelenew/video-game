@@ -163,3 +163,15 @@ see how they do."
   and starts, and reported per model, until the owner has seen how Haiku
   does.
 - This replaces "two or three at once under each lead".
+
+## Standing direction, 2026-12-15: the opening is the caravan
+
+Read `docs/design/plans/world-engagement.md` §2g, the owner's words. In
+short: you wake a prisoner, the only survivor of a caravan a great monster
+destroyed at a narrow pass it collapsed behind you; one way ahead, into the
+Underfall; escape and survive; the morph is in the wreckage; the world
+rumbles and moves and wants you gone. Going up is jumping and dashing on
+courses that may sway, swing or move by magic -- never a slow climb. The
+waterfall is its own jump course of what elemental magic would make of a
+waterfall. The columns are the trunks of giant trees whose seed pods you
+sail down on. Keep what is built; adapt it to this.
