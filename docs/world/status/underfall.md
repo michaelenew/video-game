@@ -91,3 +91,11 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - No_traps was not run on the final geometry; that's for the merge.
   The fall ideator (`lures2-b`) is resumed to finish and report.
 - 12-15, the rig's calibration 2 (picture and scene words, 6 blind testers): 5 of 6 wanted the waterfall (one swam to it and was "blocked by a wall of water"). 6 of 6 wanted to go UP -- the cliffs, the starting ledge, the roof hole -- and every one was stopped by a cliff it could not climb. 0 of 6 wanted the columns ("a forest of pillars", walked past). About 30,000 frames of empty walking after the fight. Partial pass; the coordinator decides. For the Underfall: a way back UP the cliffs to the Lip and above it is the strongest want seen so far. Today the Lip is one-way (the chimney is a wall-jump). Passed to the fall ideator.
+- 12-15, round 2 fall ideator done (`lures2-b` 97068c4d, local, parked):
+  - WB1, the Draught: an updraft beside the fall's east flank lifts you to a 51 m rock crown, with five 9 m ledges back down.
+  - WB2, the Terraces: eleven pale drums on the west flank up to a basin 27 m up.
+  - Both are reached from the lake bed, 16-30 m off the sheet, and each is in sight of the other.
+  - About 470 boxes (22.5 KB) and 1 vent: heavy, to be trimmed if either survives.
+  - Neither reads from the Lip (550 m) or in the obs.
+  - Gates pass on the merged tree (no_traps included); the full sim, game, play and versus-check were not run.
+  Near ideator (`lures2-c`) resumed to finish and report.
