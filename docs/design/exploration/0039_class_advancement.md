@@ -92,6 +92,15 @@ What these settle, and where they changed the note below:
 - **The machines branch is a battle engineer** (§3, Engineer).
 - **No range rule for branches** (§2).
 
+## 1d · The owner's fourth answers, 2026-12-15
+
+- **The Dual mage's branches are about affect, not geometry** -- flowing or
+  dashing, wild or controlled, processing or returning (§3, Dual mage).
+- **The Reaver's setups and cash-ins go to a build thread of their own**, with
+  art and animation, a Plunge that staggers more, marks that are readable with
+  five held longer, and `Q`/`E` given work, one of them a mark that repeats part
+  of the damage dealt under it (§3, Shadow Reaver).
+
 ## 2 · Where this lands among what is already open
 
 Two sections of [intent.md](../intent.md) are open, and this idea speaks to both.
@@ -264,6 +273,24 @@ more ways to cash in, or both. Starting points, to be argued over:
 - **The arrival cashes.** Crossing to the shadow (or swapping to a copy, for the
   trickster) spends the marks round where she lands.
 
+**Agreed for a build thread of its own (the owner, 2026-12-15):** "I liked your
+proposals and I'd want them implemented with animations and art, with obvious
+and impactful feeling to each (things move significantly when they are meant to
+move, things spread clearly when they are supposed to)." With these from play:
+
+- **The Plunge staggers more readily.** "One of the most satisfying things to
+  pull off is a full charge plunge into an attack headed your way and stagger the
+  attacker before they can get the attack off."
+- **The marks are easier to read, and five is special.** Today "the stacks feel
+  like they are always slipping away right before I cash in and it is hard to
+  tell when I have 5." Five should look unmistakably different, and reaching it
+  buys **a little longer during which all five stay**, after which all five go at
+  once, rather than one at a time.
+- **`Q` and `E` should do something.** One of them becomes **a mark that deals
+  again part of the damage dealt during its duration** -- a setup in its own
+  right. (For looking it up: Zed's Death Mark in *League of Legends* is the
+  well-known version.)
+
 These are improvements to today's kit, and most of them also hold for the
 trickster. One thing to keep in view: the Engineer's explosives are setups too,
 so the two must set up *different* things -- the Reaver's are her body, her
@@ -326,22 +353,27 @@ else. Cutting a string, or getting between her and the puppet, is the counter.
 
 The owner's rule: **how she dodges shapes the attacks she can launch.** Her
 spells are aimed at her and come from behind, through where she stood
-([0037](0037_dual_mage_the_razor_edge.md)); so the *path* of her dodge is the
-*path* of the attack. A style is a geometry of dodging:
+([0037](0037_dual_mage_the_razor_edge.md)).
 
-| Dodge | Inspired by | What it makes her attacks |
-| --- | --- | --- |
-| **A line** (today) | Capoeira's *ginga*, a hop the way she holds | Lances and beams down the line she left |
-| **A circle** | Baguazhang, walking a circle round the opponent, every strike from a turn | Arcs and rings: strikes that curve in from the side and close round a target |
-| **A spin, on the spot** | The Sufi whirling dervish; Kathak's spins and stamps | Bursts outward from her in every direction, stamps that strike the floor |
-| **Rising and falling** | Ballet's leaps; Kalaripayattu's jumps and drops | Strikes from above and below: she leaves the ground and the spell passes under |
-| **The smallest move** | Taijiquan, soft yielding into hard striking | Redirection: she barely moves, and her own spell is *turned* rather than dodged |
+**The owner, 2026-12-15, on the first proposal here** (a table of dodge
+geometries -- a line, a circle, a spin, rising and falling, the smallest move):
+rejected. "A circular dodge doesn't come naturally from a circular attack, and I
+don't think geometry is the answer for what each subclass does. I think it's
+about the affect: flowing or dashing, wild or controlled, processing or
+returning."
 
-The sources and the imagery for most of these are already gathered in
-[0017](0017_dual_mage_imagery.md) §4. Two branches would be chosen from these,
-probably the two most different: **the line** (what she is today) and **the
-circle**, or the circle and **the spin**, since a dodge on the spot is the
-opposite of a dodge across the arena.
+So a branch is a **temperament**, not a shape: how the dodging *feels* and what
+kind of attacks that feeling lets loose. The owner's pairs, as given:
+
+| Pair | Read as |
+| --- | --- |
+| **Flowing or dashing** | One unbroken motion, or sharp bursts with stops between |
+| **Wild or controlled** | Loose and risky, or exact and placed |
+| **Processing or returning** | Not yet clear -- possibly carrying on forward through the fight versus coming back to a centre (Q9) |
+
+The dance and martial-arts sources in [0017](0017_dual_mage_imagery.md) §4 still
+stand as inspiration, read for their temperament rather than their footwork.
+What each branch's attacks are is open until the pairs are understood.
 
 **The first-class Dual mage:** one bar, one hand, one hop. It teaches *you are
 standing where your own spell is about to be*.
@@ -435,7 +467,10 @@ Proposals, all open:
   late; what tells her apart; and the rest of the kit.
 - **Q8.** The puppeteer: what can she puppet -- enemies, creatures, her own
   thralls, the dead -- and is a string a thing an opponent can cut?
-- **Q9.** The Dual mage: which two styles?
+- **Q9.** The Dual mage: her branches are temperaments (flowing or dashing,
+  wild or controlled, processing or returning). What does "processing or
+  returning" mean? Is each pair a branch's contrast, or are the three pairs
+  dials that every branch sets?
 - **Q10.** Names. None above are proposed as final.
 - **Q11.** The Reaver, better at her role: which new setups and which new
   cash-ins (§3)? And how do they stay distinct from the Engineer's explosives?
