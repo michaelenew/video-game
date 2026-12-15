@@ -1,7 +1,6 @@
-# Rig lead -- status (2026-12-12)
-- 4724356e: lure lines LEAKED into testers' replies in round 1 (my fault; testers quoted the cue ids). Now: lure lines go only to a side file (`--lure-log`) and the slot run log; the `lure` wake is removed; play-mcp strips any lure line from replies. Round 1's sightings stand (the game's in_view), its choices and quotes do not.
-- Walk length enforced from outside: every reply ends `[session time m:ss -- the session runs at least 10:00]`; rig/walk-status.py says whether a run met it and the neutral resume message; the runner resumes the same tester up to 5 times.
-- Earlier today: audit slot fix, `start underfall_walk`, walk-report, per-run logs, relaunch on rebuild.
+# Rig lead -- status (2026-12-15)
+- Offered at 3ee701ae: line a99d8b10 + Underfall f2daaf8 merged; play reads only `sim::underfall::lures::cues()` (empty now; side channel only); lure leak fix; Underfall sessions go on after a kill or a death (the game's own rule: wake at your last cairn); `look round` in every mode; Dual mage's own burn named; `--sight both` (picture + scene words) the default in all slots.
+- Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (both sights together, six walks) is next; the first attempt died at the usage limit before any walk.
 
 ## Needs from other seats
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
