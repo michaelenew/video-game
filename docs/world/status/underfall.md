@@ -90,3 +90,4 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - The obs cannot name either from afar (`eye` can) and has no line for vents. A rig need if they're to be readable.
   - No_traps was not run on the final geometry; that's for the merge.
   The fall ideator (`lures2-b`) is resumed to finish and report.
+- 12-15, the rig's calibration 2 (picture and scene words, 6 blind testers): 5 of 6 wanted the waterfall (one swam to it and was "blocked by a wall of water"). 6 of 6 wanted to go UP -- the cliffs, the starting ledge, the roof hole -- and every one was stopped by a cliff it could not climb. 0 of 6 wanted the columns ("a forest of pillars", walked past). About 30,000 frames of empty walking after the fight. Partial pass; the coordinator decides. For the Underfall: a way back UP the cliffs to the Lip and above it is the strongest want seen so far. Today the Lip is one-way (the chimney is a wall-jump). Passed to the fall ideator.
