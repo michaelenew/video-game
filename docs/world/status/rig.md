@@ -2,6 +2,16 @@
 - Offered at 3ee701ae: line a99d8b10 + Underfall f2daaf8 merged; play reads only `sim::underfall::lures::cues()` (empty now; side channel only); lure leak fix; Underfall sessions go on after a kill or a death (the game's own rule: wake at your last cairn); `look round` in every mode; Dual mage's own burn named; `--sight both` (picture + scene words) the default in all slots.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (both sights together, six walks) is next; the first attempt died at the usage limit before any walk.
 
+## Next worker job (when a slot is given) -- the owner, 2026-12-15
+"Goto needs to be considerate that not everywhere may be reachable by just walking." Five of six calibration walks
+ended at `goto` "stuck"/"no way on from here" and testers read it as the world refusing. Make goto (and approach/auto,
+which share its planner) say what it found, never "no way": how far it got, where it stopped (x,z), what is in the way
+(a face N m high and its steepness, water and its depth, a gap N m wide, a drop N m), and that this is the limit of
+what goto's planner tried (walks, run-up hops and step-offs it rehearsed) -- not of what the class can do (it does not
+try wall-jumps, climbs, swims, updrafts or riding moving ground). Do not solve the route for the tester, name a lure or
+point at a way. Tests on the wording (like the no-"lure" tests): no reply says "no way"/"no path"/"unreachable"; a stop
+names the obstacle with its size; the planner's limit is stated.
+
 ## Needs from other seats
 - Look + Underfall (and the owner): why no tester wanted the columns (docs/world/playtests/2026-12-15_columns_question.md): mostly the PLACE -- bare 140 m rock cones, nothing at the foot, no way up, a ~70 deg face in water; then the words (merged into one "long low mass" with roof and cliffs; the rig will split shapes that touch the roof); then the picture (adequate, but they read as pedestals: they narrow upward and the fog cuts their join with the lid, which is the same grey). Not compared with the real game's frame yet.
 - Look + engine: the first view streams in over ~170 render frames (~37 s here, ~3 s at 60 fps); a shot or a first impression at a sim frame is incomplete. Fix: build the whole first view before frame 1, or a shot rig that waits for stream idle rather than wall seconds.
