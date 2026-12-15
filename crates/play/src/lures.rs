@@ -18,6 +18,24 @@ use sim::underfall::lures;
 use sim::{Input, V3, World};
 
 use crate::Session;
+use std::cell::RefCell;
+
+thread_local! {
+    /// A list standing in for the real one, for tests (the real list lives in
+    /// `sim` and is empty until a round has cues).
+    static TEST_CUES: RefCell<Option<&'static [lures::Cue]>> = const { RefCell::new(None) };
+}
+
+/// Test hook: use `list` instead of `sim::underfall::lures::cues()` on this
+/// thread (`None` puts the real one back).
+#[doc(hidden)]
+pub fn set_test_cues(list: Option<&'static [lures::Cue]>) {
+    TEST_CUES.with(|c| *c.borrow_mut() = list);
+}
+
+fn cues() -> &'static [lures::Cue] {
+    TEST_CUES.with(|c| *c.borrow()).unwrap_or_else(lures::cues)
+}
 
 /// How often the screen is asked about the cues, frames.
 const SEEN_EVERY: u32 = 4;
@@ -32,7 +50,7 @@ const LIFTS: [f32; 2] = [1.0, 7.0];
 /// Every cue's name and its point on the map, in metres.
 pub(crate) fn points() -> Vec<(&'static str, [f32; 3])> {
     let m = |v: Fx| v.raw() as f32 / 65536.0;
-    lures::cues()
+    cues()
         .iter()
         .map(|c| (c.name, [m(c.at.x), m(c.at.y), m(c.at.z)]))
         .collect()
@@ -59,11 +77,7 @@ pub(crate) fn reached(w: &World, feet: V3) -> Vec<&'static str> {
         let dy = (p.y.raw() - c.at.y.raw()) as i64;
         dx * dx + dz * dz <= r * r && dy.abs() <= r
     };
-    lures::cues()
-        .iter()
-        .filter(|c| flat(c))
-        .map(|c| c.name)
-        .collect()
+    cues().iter().filter(|c| flat(c)).map(|c| c.name).collect()
 }
 
 impl Session {

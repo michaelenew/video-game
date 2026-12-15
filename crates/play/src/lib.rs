@@ -17,6 +17,8 @@
 
 mod intent;
 mod lures;
+#[doc(hidden)]
+pub use lures::set_test_cues;
 mod observe;
 mod path;
 mod round;
