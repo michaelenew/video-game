@@ -47,8 +47,7 @@ impl Plugin for ShotPlugin {
     fn build(&self, app: &mut App) {
         // `SHOT_BASE=1` is the build before the slope work (2026-12-12): the
         // slope band, the camera's floor behind and the one slope limit off,
-        // for a before picture from the same tree; `SHOT_SCRAMBLE=1` turns
-        // the scramble on. A picture's hook only, as `SHOT_AT` is.
+        // for a before picture from the same tree. A picture's hook only, as `SHOT_AT` is.
         if platform::env("SHOT_BASE").is_some() {
             sim::oven::set_scalar(sim::oven::Scalar::SlopeBand, 0);
             sim::oven::set_scalar(sim::oven::Scalar::SlopeRound, 0);
@@ -63,9 +62,6 @@ impl Plugin for ShotPlugin {
                 sim::oven::ViewKnob::EyeRiseShare,
                 (share * 65536.0).round() as i32,
             );
-        }
-        if platform::env("SHOT_SCRAMBLE").is_some() {
-            sim::oven::set_scalar(sim::oven::Scalar::TerrainScramble, 131072);
         }
         let mut rig = Rig {
             out: platform::env("SHOT_OUT").unwrap_or_else(|| "target/shot".into()),

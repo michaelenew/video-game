@@ -1,5 +1,5 @@
-//! Where the land is too steep to walk, and where a mantle would take a body
-//! up it: `slopescan x0 x1 z0 z1 step [valley]`. `.` walks, `m` mantles, `#`
+//! Where the land is too steep to walk, and where it is a wall:
+//! `slopescan x0 x1 z0 z1 step [valley]`. `.` walks, `#`
 //! is a wall of land (`Terrain::footing_at`).
 use sim::arena::Footing;
 use sim::{Class, Fx, World};
@@ -21,21 +21,16 @@ fn main() {
     };
     let t = w.terrain();
     let o = w.map_origin();
-    let (r, h) = (sim::tuning::body_radius(), sim::tuning::body_height());
-    let (mut walk, mut mantle, mut wall) = (0, 0, 0);
+    let (mut walk, mut wall) = (0, 0, 0);
     let mut z = z0;
     while z <= z1 {
         let mut line = format!("{z:5} ");
         let mut x = x0;
         while x <= x1 {
-            let c = match t.footing_at(Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z), r, h) {
+            let c = match t.footing_at(Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z)) {
                 Footing::Walk => {
                     walk += 1;
                     '.'
-                }
-                Footing::Mantle => {
-                    mantle += 1;
-                    'm'
                 }
                 Footing::Wall => {
                     wall += 1;
@@ -50,5 +45,5 @@ fn main() {
         }
         z += step;
     }
-    println!("walk {walk} mantle {mantle} wall {wall}");
+    println!("walk {walk} wall {wall}");
 }

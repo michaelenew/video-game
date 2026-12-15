@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 868] = [
+pub const SCALARS: [i32; 864] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -871,10 +871,6 @@ pub const SCALARS: [i32; 868] = [
               60, // valley.slope_band,_scramble_from_this_share_of_it_(%) = 60
               25, // valley.slope_band,_uphill_pace_in_the_scramble_(%_of_a_walk) = 25
                0, // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0
-               0, // valley.terrain,_scramble_limit_(slope,_0_off) = 0
-              30, // valley.terrain,_scramble_speed_at_the_limit_(%) = 30
-               0, // movement.mantle,_highest_lip_pulled_up_onto_(m,_0_off) = 0
-          163840, // movement.mantle,_furthest_lip_looked_for_ahead_(m) = 2.5
                1, // valley.slope_limit_is_the_same_in_every_direction = on
 ];
 

@@ -216,14 +216,7 @@ fn knobs() {
             (v.parse::<f32>().unwrap() * 65536.0) as i32,
         );
     }
-    // SCRAMBLE=1: the scramble on (limit 2.0); MANTLE=1: the mantle on (2 m);
     // ROUND=0: the per-axis slope limit of old.
-    if std::env::var("SCRAMBLE").is_ok_and(|v| v != "0") {
-        sim::oven::set_scalar(sim::oven::Scalar::TerrainScramble, 131072);
-    }
-    if std::env::var("MANTLE").is_ok_and(|v| v != "0") {
-        sim::oven::set_scalar(sim::oven::Scalar::MantleHeight, 131072);
-    }
     if std::env::var("ROUND").is_ok_and(|v| v == "0") {
         sim::oven::set_scalar(sim::oven::Scalar::SlopeRound, 0);
     }

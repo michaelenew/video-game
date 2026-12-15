@@ -1470,39 +1470,21 @@ scalars! {
     // **The slope band** (2026-12-12, from play: "you can progress part of
     // the way up a steep slope then just stop"). The edge of the walkable
     // land (`TerrainSteepest`) is felt before it is hit: the last `SlopeBand`
-    // of slope under it slows the uphill walk, the last part of that is a
-    // scramble at a fixed pace, and past the edge a body is slid back at
+    // of slope under it slows the uphill walk, the last part of that is
+    // at a fixed pace, and past the edge a body is slid back at
     // `SlopeSlideBack`. **`SlopeBand` at nought switches the whole of it
     // off**: the edge is the wall it was. Appended for the reason above.
     SlopeBand,            "Valley", "Slope band, width under the steepest (slope; 0 is off)", Fixed, 0, fx(1,1);
     SlopeScrambleAt,      "Valley", "Slope band, scramble from this share of it (%)",         Percent, 0, 100;
     SlopeScramblePace,    "Valley", "Slope band, uphill pace in the scramble (% of a walk)",  Percent, 0, 100;
     SlopeSlideBack,       "Valley", "Slope band, slide back past the edge (m/s)",             Fixed, 0, fx(30,1);
-    // **Everything is climbable, slowly** (2026-12-12, the slope task, from
-    // play: "you can progress part of the way up a steep slope then just
-    // stop"). Ground steeper than `TerrainSteepest` and no steeper than this
-    // is scrambled up at a speed that falls with its steepness (to
-    // `TerrainScrambleSlow` of a walk at this slope); only past it is the
-    // land a wall. **Nought is off**: the land is then exactly what it was,
-    // a wall past `TerrainSteepest`. See `tuning::terrain_hold`.
-    TerrainScramble,      "Valley", "Terrain, scramble limit (slope, 0 off)",          Fixed,   0, fx(4,1);
-    TerrainScrambleSlow,  "Valley", "Terrain, scramble speed at the limit (%)",        Percent, 5, 100;
-    // **The mantle** (2026-12-12, the owner: "we need to make it easier to get
-    // up places"): a grounded body stopped by ground too steep to walk, or a
-    // box, whose walkable top is no higher than `MantleHeight` above its feet
-    // and no further than `MantleReach` ahead of it pulls itself up onto it
-    // rather than stopping. Nought height is off: the whole of the mantle is
-    // behind this one knob. On a map only (an arena alone has a rim, which
-    // stays unclimbable). Appended for the reason above.
-    MantleHeight,            "Movement", "Mantle, highest lip pulled up onto (m, 0 off)", Fixed, 0, fx(4,1);
-    MantleReach,             "Movement", "Mantle, furthest lip looked for ahead (m)",     Fixed, fx(1,2), fx(6,1);
     // **One limit in every direction** (2026-12-12, the Underfall lead: "a
     // sliver of a 1.3-1.6 bank can be climbed on the diagonal only"). The
     // footing was judged per axis -- the larger of the slope across x and
     // across z -- so ground facing a diagonal was climbable up to about 1.4
     // times the steepest, and which way a body faced decided whether it moved.
     // On, the gradient's whole length is judged, the same whichever way the
-    // slope faces (`Terrain::steep_by`), the band and the scramble with it.
+    // slope faces (`Terrain::steep_by`), the band with it.
     // Off: the per-axis reading, as it was.
     SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
 }

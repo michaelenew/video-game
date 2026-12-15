@@ -1395,7 +1395,7 @@ fn resolve_among(
         // would climb it is taken back, or slid along.
         let mut known = Known::NOTHING;
         if ground.on_land(pos.x, pos.z) {
-            wall |= too_steep_to_climb(ground, &mut pos, &mut vel, &mut known, radius, height);
+            wall |= too_steep_to_climb(ground, &mut pos, &mut vel, &mut known);
         }
 
         // The floor first: its relief under this point ([`relief`]), zero on
@@ -1443,27 +1443,11 @@ fn resolve_among(
             // of a box whose top is no more than a step above its feet is
             // put on the top. Only a top it fits under the next thing over:
             // a step into a gap too low to stand in is still a wall.
-            // **Or pulled up onto, if it is a lip** (`tuning::mantle_height`):
-            // on a map, a top a little higher than a step is the same kind
-            // of thing for a body that is standing on something -- not one
-            // that has just walked off an edge and is falling past a wall
-            // (`tests/underfall_catch.rs`: the way down must stay a free
-            // fall).
-            let lift_raw = if py_up.raw() > step.raw() && ground.atlas.is_some() {
-                let stands = pos.y.sub(ground_among(ground, pos)).raw() <= SKIN.raw();
-                if stands {
-                    step.max(t::mantle_height())
-                } else {
-                    step
-                }
-            } else {
-                step
-            };
             let steps_up = step.raw() > 0
                 && was_grounded
                 && vel.y.raw() <= 0
                 && py_up.raw() > 0
-                && py_up.raw() <= lift_raw.raw()
+                && py_up.raw() <= step.raw()
                 && py_up.raw() < py_down.raw()
                 && headroom(ground, V3::new(pos.x, solid.max.y, pos.z), radius, height);
             // **Coming down on a lip is landing on it** (the owner,
@@ -1521,13 +1505,7 @@ fn resolve_among(
         // grounded at all: otherwise a body that came to rest a hair above
         // a mountainside stood on it and never slid.
         let on_it = grounded || (was_grounded && vel.y.raw() <= 0);
-        // **Not while mantling**: a body pulling itself up a short steep
-        // pitch (`Terrain::mantle_ahead`) is not standing on it.
-        if on_it
-            && !known.mantling
-            && ground.on_land(pos.x, pos.z)
-            && pos.y.raw() <= floor.add(SKIN).raw()
-        {
+        if on_it && ground.on_land(pos.x, pos.z) && pos.y.raw() <= floor.add(SKIN).raw() {
             if let Some(down) = known.downhill(ground, pos.x, pos.z) {
                 let step = t::terrain_slide().mul(crate::DT);
                 pos.x = pos.x.add(down.x.mul(step));
@@ -1564,7 +1542,7 @@ fn resolve_among(
                 let under = ground_among(ground, pos);
                 let gap = pos.y.sub(under);
                 let run = crate::math::wide_len(V3::new(vel.x, Fx::ZERO, vel.z)).mul(crate::DT);
-                let follows = t::step_down().add(ground.holds(pos.x, pos.z).mul(run));
+                let follows = t::step_down().add(t::terrain_steepest().mul(run));
                 if !ground.is_flat_at(pos.x, pos.z)
                     && under.raw() == floor.raw()
                     && gap.raw() > 0
@@ -1591,10 +1569,7 @@ fn resolve_among(
 pub enum Footing {
     /// Ground a body walks on.
     Walk,
-    /// Too steep to walk, but a short way up it a lip a body is pulled up
-    /// onto (`tuning::mantle_height`).
-    Mantle,
-    /// Too steep, with nothing to pull up onto: a wall of land.
+    /// Too steep to walk: a wall of land. Climbing is jumping and dashing.
     Wall,
 }
 
@@ -1608,16 +1583,12 @@ pub enum Footing {
 struct Known {
     floor: Option<(Fx, Fx, Fx)>,
     down: Option<(Fx, Fx, Option<V3>)>,
-    /// This frame's step went up ground with no footing because a mantle
-    /// carries it ([`Terrain::mantle_ahead`]): not a wall, and not a slide.
-    mantling: bool,
 }
 
 impl Known {
     const NOTHING: Known = Known {
         floor: None,
         down: None,
-        mantling: false,
     };
 
     /// [`Terrain::relief_at`] at (x, z).
@@ -1653,14 +1624,7 @@ impl Known {
 /// in the land was a cliff to it, which stopped her dead. Now the two rules
 /// are one: where there is footing she walks, wherever her step goes; where
 /// there is none she may cross it and come down it, never go up it.
-fn too_steep_to_climb(
-    ground: &Terrain,
-    pos: &mut V3,
-    vel: &mut V3,
-    known: &mut Known,
-    radius: Fx,
-    height: Fx,
-) -> bool {
+fn too_steep_to_climb(ground: &Terrain, pos: &mut V3, vel: &mut V3, known: &mut Known) -> bool {
     let arrived = ground.relief_at(pos.x, pos.z);
     known.floor = Some((pos.x, pos.z, arrived));
     if pos.y.raw() > arrived.add(SKIN).raw() {
@@ -1723,30 +1687,14 @@ fn too_steep_to_climb(
             }
         }
     }
-    let hold_here = ground.holds(pos.x, pos.z);
     // `height` is the floor at (x, z), which the arrival already knows.
     let ledge_over = |x: Fx, z: Fx, height: Fx| {
         let run = crate::math::wide_len(V3::new(x.sub(was.x), Fx::ZERO, z.sub(was.z)));
         let rise = height.sub(start);
-        rise.raw() > hold_here.mul(run).add(t::step_over()).raw()
+        rise.raw() > t::terrain_steepest().mul(run).add(t::step_over()).raw()
     };
     let ledge = |x: Fx, z: Fx| ledge_over(x, z, ground.relief_at(x, z));
-    // **A mantle** carries the step over what would stop it: a lip a short
-    // way ahead, no higher than `tuning::mantle_height`, with footing on it.
-    // Asked only once the step has been refused, so nothing walkable pays
-    // for it.
-    let mantle = |pos: &V3| {
-        let ahead = V3::new(pos.x.sub(was.x), Fx::ZERO, pos.z.sub(was.z));
-        (ahead.x.raw() != 0 || ahead.z.raw() != 0)
-            .then(|| crate::math::wide_normalized(ahead))
-            .and_then(|dir| ground.mantle_ahead(V3::new(was.x, pos.y, was.z), dir, radius, height))
-            .is_some()
-    };
     if ledge_over(pos.x, pos.z, arrived) {
-        if mantle(pos) {
-            known.mantling = true;
-            return false;
-        }
         if !ledge(pos.x, was.z) {
             pos.z = was.z;
             vel.z = Fx::ZERO;
@@ -1760,32 +1708,6 @@ fn too_steep_to_climb(
             vel.z = Fx::ZERO;
         }
         return true;
-    }
-    // **A scramble** (2026-12-12): ground steeper than a walk takes at full
-    // speed and not steeper than `tuning::terrain_hold` is climbed -- slowly,
-    // the part of the step that goes up it cut to what `tuning::scramble_speed`
-    // keeps at that slope (and the speed with it, so the cut is not made
-    // again from the next frame's velocity). Nothing at all with the knob off.
-    let hold = ground.holds(pos.x, pos.z);
-    if hold.raw() > t::terrain_steepest().raw() {
-        let (grade, up) = ground.grade(pos.x, pos.z);
-        if grade.raw() > t::terrain_steepest().raw() && grade.raw() <= hold.raw() {
-            if let Some(up) = up {
-                let lose = Fx::ONE.sub(t::scramble_speed(grade));
-                let against = pos.x.sub(was.x).mul(up.x).add(pos.z.sub(was.z).mul(up.z));
-                if against.raw() > 0 {
-                    let cut = against.mul(lose);
-                    pos.x = pos.x.sub(up.x.mul(cut));
-                    pos.z = pos.z.sub(up.z.mul(cut));
-                }
-                let going = vel.x.mul(up.x).add(vel.z.mul(up.z));
-                if going.raw() > 0 {
-                    let cut = going.mul(lose);
-                    vel.x = vel.x.sub(up.x.mul(cut));
-                    vel.z = vel.z.sub(up.z.mul(cut));
-                }
-            }
-        }
     }
     // How far the step from `was` to (x, z) goes up the ground there, if it
     // has no footing; nothing if it has.
@@ -1802,10 +1724,6 @@ fn too_steep_to_climb(
     let Some((down, up)) = climbs_down(pos.x, pos.z, here) else {
         return false;
     };
-    if mantle(pos) {
-        known.mantling = true;
-        return false;
-    }
     // Along the slope: the step less its part up it.
     let along = V3::new(pos.x.add(down.x.mul(up)), pos.y, pos.z.add(down.z.mul(up)));
     // The slope turns a little from one point to the next, so the step
@@ -2323,21 +2241,6 @@ impl Terrain {
         }
     }
 
-    /// **The steepest ground held here** (`tuning::terrain_hold`), except on a
-    /// fight's own rim, which is held no steeper than a walk takes it
-    /// (`tuning::terrain_steepest`) whatever else is climbed: a fight's edge is
-    /// a wall (`tests/rim.rs`) and a scramble is not for it. A rim is only
-    /// known as one of a place alone (`Arena::rim`); on the map it is the
-    /// land's, and its bank is steep enough that the limit makes no
-    /// difference to it.
-    pub fn holds(&self, x: Fx, z: Fx) -> Fx {
-        if self.atlas.is_none() && self.arena.on_rim(x, z) {
-            t::terrain_steepest()
-        } else {
-            t::terrain_hold()
-        }
-    }
-
     /// **How steep a gradient is**, from its slope across a metre in x and in
     /// z: its whole length when `tuning::slope_round` is on, so the limit is
     /// the same whichever way the ground faces, else the larger of the two
@@ -2374,59 +2277,17 @@ impl Terrain {
         self.atlas.is_some()
     }
 
-    /// **How the ground reads at a point, to whoever draws it** (2026-12-12:
-    /// "a readable difference" between ground that is walked, ground that is
-    /// pulled up, and ground that is a wall): [`Footing::Walk`] where a body
-    /// stands, [`Footing::Mantle`] where it is too steep but a lip within
-    /// the mantle's reach takes a body who goes up it, and [`Footing::Wall`]
-    /// where it is too steep and nothing does. The same questions the walk
-    /// asks ([`Terrain::downhill`], [`Terrain::mantle_ahead`]), so what is
-    /// drawn is what holds. A tool or a renderer asks it of a grid of points;
-    /// the walk itself does not.
-    pub fn footing_at(&self, x: Fx, z: Fx, radius: Fx, height: Fx) -> Footing {
-        let Some(down) = self.downhill(x, z) else {
-            return Footing::Walk;
-        };
-        let from = V3::new(x, self.relief_at(x, z), z);
-        let uphill = V3::new(down.x.neg(), Fx::ZERO, down.z.neg());
-        if self.mantle_ahead(from, uphill, radius, height).is_some() {
-            Footing::Mantle
+    /// **How the ground reads at a point, to whoever draws it**: [`Footing::Walk`]
+    /// where a body stands, [`Footing::Wall`] where the land is steeper than
+    /// the live limit (`tuning::terrain_steepest`, whole-length with
+    /// `SlopeRound`). The same question the walk asks ([`Terrain::downhill`]),
+    /// so what is drawn is what holds. Climbing a wall is jumping and dashing.
+    pub fn footing_at(&self, x: Fx, z: Fx) -> Footing {
+        if self.downhill(x, z).is_none() {
+            Footing::Walk
         } else {
             Footing::Wall
         }
-    }
-
-    /// **Where a mantle would put a body**: the nearest lip ahead of `from`
-    /// along `dir` (flat, unit) that a body stopped there could pull itself
-    /// up onto -- a point within `tuning::mantle_reach` of it with footing (a
-    /// walkable floor, or the top of a box with room over it) that is above
-    /// its feet and no more than `tuning::mantle_height` above them. `None`
-    /// where there is none, and always **on a place's own floor**: an arena
-    /// fought on alone has a rim, which stays a wall.
-    pub fn mantle_ahead(&self, from: V3, dir: V3, radius: Fx, height: Fx) -> Option<V3> {
-        let lift = t::mantle_height();
-        if lift.raw() <= 0 || self.atlas.is_none() {
-            return None;
-        }
-        // A body's own radius at a time: nothing a body could stand on is thinner.
-        let (reach, quarter) = (t::mantle_reach(), t::body_radius());
-        let (low, high) = (from.y.add(SKIN), from.y.add(lift));
-        let probe_y = high.add(SKIN);
-        let mut along = quarter;
-        while along.raw() <= reach.raw() {
-            let (x, z) = (from.x.add(dir.x.mul(along)), from.z.add(dir.z.mul(along)));
-            let top = ground_among(self, V3::new(x, probe_y, z));
-            if top.raw() > low.raw() && top.raw() <= high.raw() {
-                let floor = self.relief_at(x, z);
-                // Footing: land a body can stand on, or a box's top.
-                let footing = top.raw() > floor.add(SKIN).raw() || self.downhill(x, z).is_none();
-                if footing && headroom(self, V3::new(x, top, z), radius, height) {
-                    return Some(V3::new(x, top, z));
-                }
-            }
-            along = along.add(quarter);
-        }
-        None
     }
 
     /// **Which way is down**, flat, if the land here is too steep to stand
@@ -2436,7 +2297,7 @@ impl Terrain {
         let h = |x: Fx, z: Fx| self.relief_at(x, z);
         let gx = h(x.add(e), z).sub(h(x.sub(e), z));
         let gz = h(x, z.add(e)).sub(h(x, z.sub(e)));
-        if Self::steep_by(gx, gz).raw() <= self.holds(x, z).raw() {
+        if Self::steep_by(gx, gz).raw() <= t::terrain_steepest().raw() {
             return None;
         }
         let down = V3::new(gx.neg(), Fx::ZERO, gz.neg());

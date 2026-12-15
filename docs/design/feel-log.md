@@ -10648,3 +10648,22 @@ measure when the flag is on).
 and over), `valley::a_mountainside_is_a_wall` (88 m jumped up a mountainside).
 The world needs the Lip's back and the map's mountains held by real walls or
 steeper land (rims) before it is on; this is the owner's decision.
+
+## 2026-12-15: the scramble and the mantle are taken out; a rise is capped
+
+The owner: "Slow climb like with vines is not an option ... Climbing means
+jumping and dashing." Out entirely, not off: `TerrainScramble`,
+`TerrainScrambleSlow`, `terrain_hold`, `scramble_speed`, the scramble branch of
+`too_steep_to_climb`, `Terrain::holds`, `MantleHeight`, `MantleReach`,
+`Terrain::mantle_ahead`, `tests/mantle.rs` and `SHOT_SCRAMBLE`. Kept: the
+camera's rise, the band (`SlopeBand`), `SlopeRound`, and `Terrain::footing_at`,
+now `Walk` or `Wall` against the live limit. The rim is held as it was
+(`tests/rim.rs` as before the slope work).
+
+**The camera's rise is held to a share of the eye's distance** (`EyeRiseShare`,
+0.15). A rise drops the fighter down the screen by rise over distance, so at
+3 m the head sat a fifth up and the feet off the bottom on steep ground. At
+0.15 the head is about a third up and the body is in the frame
+(`docs/world/pictures/slope_look_*`); 0.25 and 0.2 were tried and left the
+boots on the edge. The eye is `eye_under` for the drawing and the aim alike, so
+the aim moves with it by construction.

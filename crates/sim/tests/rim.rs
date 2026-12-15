@@ -141,7 +141,7 @@ fn nobody_walks_or_jumps_out_of_a_fight() {
 fn rooms_on_the_map_are_closed_but_for_their_door() {
     let atlas = sim::atlas::valley();
     let land = atlas.land.as_ref().expect("the valley has land");
-    let steepest = sim::tuning::terrain_hold();
+    let steepest = sim::tuning::terrain_steepest();
     for room in &sim::valley::layout::ROOMS {
         let a = room.arena.get();
         let Some(rim) = a.rim.filter(|r| !r.drop) else {
