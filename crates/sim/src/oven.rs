@@ -1446,6 +1446,19 @@ scalars! {
     YankLands,            "Dual mage", "Chain, the yank drags them this far in front of her (m)", Fixed, 0, fx(6,1);
     MajorDash,            "Dual mage", "Q and E, she dashes out on the press at (m/s)",      Fixed, 0, fx(40,1);
     MajorDashUp,          "Dual mage", "Q and E, and rises at (m/s)",                        Fixed, 0, fx(20,1);
+    // **The Reaver's setups and cash-ins** (2026-12-15, 0040): a full tally
+    // holds and then goes all at once, the Plunge staggers, Gallows carries,
+    // and `E` is the Sentence. Appended: `tuned::SCALARS` is read by this
+    // enum's own discriminant.
+    MarkFullHold,         "Shadow Reaver", "Marks, a full tally holds for",                   Frames, 1, 900;
+    PlungeStagger,        "Shadow Reaver", "Plunge, stagger on any hit",                      Frames, 0, 90;
+    PlungeCatch,          "Shadow Reaver", "Plunge, stagger added on one caught mid-attack",  Frames, 0, 90;
+    GallowsPays,          "Shadow Reaver", "Gallows, share of the cash-in it pays (%)",       Percent, 0, 100;
+    GallowsKeeps,         "Shadow Reaver", "Gallows, share of the marks it leaves (%)",       Percent, 0, 100;
+    SentenceFor,          "Shadow Reaver", "Sentence, runs for",                              Frames, 1, 900;
+    SentenceEcho,         "Shadow Reaver", "Sentence, echoes this share of what she dealt (%)", Percent, 0, 200;
+    SentencePop,          "Shadow Reaver", "Sentence, the echo is seen for",                  Frames, 1, 120;
+    SentenceMarks,        "Shadow Reaver", "Sentence, marks the echo lays",                   Int, 0, 12;
 }
 
 // ---------------------------------------------------------------------------

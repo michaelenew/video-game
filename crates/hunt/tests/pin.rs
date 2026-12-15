@@ -142,7 +142,10 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-12 with no change to her fight: an effect is hashed by
     // its kind's number, and the Dual mage's retired Shade bolt sat before
     // her shadow's blades in the list (0015).
-    (Class::ShadowReaver, 31, 0x96c615cdd9597736),
+    // Moved 2026-12-15, deliberately and only hers: a full tally holds and goes
+    // at once, the Plunge staggers, Gallows keeps half the marks, `E` is the
+    // Sentence (exploration 0040).
+    (Class::ShadowReaver, 31, 0xc2055658d737efd2),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.

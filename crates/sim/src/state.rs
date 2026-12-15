@@ -584,6 +584,26 @@ pub struct Player {
     /// Frames until the next mark fades. Reset by every new mark, so a target
     /// who gets away from the shadow cleans himself one mark at a time.
     pub mark_clock: u16,
+    /// **A full tally just went all at once** (2026-12-15): frames since it
+    /// timed out, counting down, so the picture of five marks breaking
+    /// together is a thing in the snapshot and survives a rollback. Zero
+    /// otherwise.
+    pub mark_broke: u8,
+    /// **The Sentence** (2026-12-15, `E`): frames left on the death mark the
+    /// Reaver `sentence_by` laid on this fighter. Everything that took health
+    /// off him meanwhile is banked in `sentence_pool`, and when it runs out
+    /// `tuning::sentence_echo` of that is dealt again. Zero for nobody
+    /// sentenced.
+    pub sentence: u16,
+    /// Who laid the sentence.
+    pub sentence_by: u8,
+    /// What he has lost since it was laid, banked for the echo.
+    pub sentence_pool: i32,
+    /// His health as of the last frame the sentence looked, so what is lost is
+    /// the difference. Healing moves it up without banking anything.
+    pub sentence_hp: i32,
+    /// Frames since the echo went off, counting down: for the picture of it.
+    pub sentence_pop: u8,
     /// Frames of **haste** left, and the mirror of `slowed`.
     ///
     /// One source in the game: standing in the field a Judgement left, which is
@@ -1644,6 +1664,12 @@ impl Default for Player {
             hasted: 0,
             marks: 0,
             mark_clock: 0,
+            mark_broke: 0,
+            sentence: 0,
+            sentence_by: 0,
+            sentence_pool: 0,
+            sentence_hp: 0,
+            sentence_pop: 0,
             thrown_at: Fx::ONE,
             bound: 0,
             mechanic_held: false,
@@ -4349,6 +4375,33 @@ impl World {
                         };
                         self.players[defender].stun_total = t::slam_full_stagger();
                     }
+                    // **The Sentence lands** (2026-12-15): a blow of hers on
+                    // `E` that got through lays the death mark.
+                    if !hit.blocked
+                        && !hit.parried
+                        && snapshot[attacker].class == Class::ShadowReaver
+                        && snapshot[attacker].action.attack_kind() == Some(moves::reaver::SENTENCE)
+                    {
+                        shadow::sentence(&mut self.players[defender], attacker as u8);
+                    }
+                    // **The Plunge staggers** (2026-12-15, from play: "a full
+                    // charge plunge into an attack headed your way and stagger
+                    // the attacker before they can get the attack off"). Any
+                    // Plunge that gets through, more for one caught in the
+                    // middle of a swing of his own.
+                    if !hit.blocked
+                        && !hit.parried
+                        && snapshot[attacker].class == Class::ShadowReaver
+                        && snapshot[attacker].action.attack_kind() == Some(moves::reaver::PLUNGE)
+                    {
+                        let caught = matches!(
+                            snapshot[defender].action,
+                            Action::Startup { .. } | Action::Active { .. }
+                        );
+                        let frames =
+                            t::plunge_stagger() + if caught { t::plunge_catch() } else { 0 };
+                        stagger_for(&mut self.players[defender], frames);
+                    }
                     if staggers {
                         stagger_the_cashed(&mut self.players[defender]);
                         // A body is cut at its middle, and is a body thick.
@@ -6237,8 +6290,17 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
             if duel {
                 defender.taken = defender.taken.saturating_add(1);
             }
-            defender.stun_total = stun;
-            defender.action = Action::HitStun { left: stun };
+            // **A stagger is not shortened by a blow that lands in it**
+            // (2026-12-15): it is the hard stop a read earns, and the Plunge's
+            // ring and the shadow's copy follow the blow that earned it by a
+            // few frames -- they put on their own hitstun and the prize was
+            // gone before it was seen.
+            let staggered_longer =
+                matches!(defender.action, Action::Stagger { left } if left > stun);
+            if !staggered_longer {
+                defender.stun_total = stun;
+                defender.action = Action::HitStun { left: stun };
+            }
         }
         // Anything that is not itself a spike clears one that was banked: being
         // caught on the way down and thrown somewhere else is not the landing
@@ -12871,6 +12933,17 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     h.write_u32(p.hasted as u32);
     h.write_u32(p.marks as u32);
     h.write_u32(p.mark_clock as u32);
+    // The Reaver's death mark and the picture of a tally breaking (2026-12-15):
+    // hashed only while there is one, so every fight without a Sentence in it
+    // is the number it was.
+    if p.mark_broke != 0 || p.sentence != 0 || p.sentence_pop != 0 {
+        h.write_u32(p.mark_broke as u32);
+        h.write_u32(p.sentence as u32);
+        h.write_u32(p.sentence_by as u32);
+        h.write_u32(p.sentence_pool as u32);
+        h.write_u32(p.sentence_hp as u32);
+        h.write_u32(p.sentence_pop as u32);
+    }
     h.write_i32(p.thrown_at.raw());
     h.write_u32(p.bound as u32);
     h.write_u32(p.mechanic_held as u32);
@@ -14008,11 +14081,27 @@ fn cash_the_tally(
     {
         return false;
     }
-    hit.damage = Fx::from_int(hit.damage)
-        .mul(shadow::cash_multiple(marks))
-        .to_int();
-    players[defender].marks = 0;
-    players[defender].mark_clock = 0;
+    // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
+    // the Plunge spend the lot for the burst. Gallows pays a share of the
+    // bonus and leaves some of the tally on him: the drive up carries it.
+    let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
+    let multiple = if gallows {
+        Fx::ONE.add(
+            shadow::cash_multiple(marks)
+                .sub(Fx::ONE)
+                .mul(t::gallows_pays()),
+        )
+    } else {
+        shadow::cash_multiple(marks)
+    };
+    hit.damage = Fx::from_int(hit.damage).mul(multiple).to_int();
+    let kept = if gallows {
+        (marks as i32 * t::gallows_keeps() / 100) as u8
+    } else {
+        0
+    };
+    players[defender].marks = kept;
+    players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     shadow::full_tally(marks)
 }
 
@@ -14072,10 +14161,16 @@ fn reap(
 /// A cash-in at a full tally is a hard stop: the stagger replaces the swing's
 /// own hitstun, and only if it is longer.
 fn stagger_the_cashed(p: &mut Player) {
-    if p.health <= 0 {
+    stagger_for(p, t::cash_stagger());
+}
+
+/// Stagger a fighter for `frames`, or for what is left of whatever he is in if
+/// that is longer.
+fn stagger_for(p: &mut Player, frames: u16) {
+    if p.health <= 0 || frames == 0 {
         return;
     }
-    let left = t::cash_stagger().max(p.action.frames_left());
+    let left = frames.max(p.action.frames_left());
     p.action = Action::Stagger { left };
     p.stun_total = left;
 }
@@ -14094,6 +14189,7 @@ fn stagger_the_cashed(p: &mut Player) {
 /// hazard that only exists in versus is not a hazard.
 impl World {
     fn step_effects(&mut self) {
+        self.run_the_sentences();
         self.step_the_gardens();
         self.light_the_fuses();
         self.step_hearts();
@@ -14284,6 +14380,31 @@ impl World {
             // tail because it is the same kind of thing: a count on the victim
             // that whatever set it refreshes, and that runs down otherwise.
             shadow::fade_mark(p);
+        }
+    }
+
+    /// **The Sentence's clock** (2026-12-15): run every death mark a frame,
+    /// banking what the sentenced body has lost, and when one runs out deal
+    /// the echo -- `tuning::sentence_echo` of the pool, through nothing and
+    /// stunning nobody -- and lay the marks it brings (`sentence_marks`) on him.
+    /// Before the other effects, so the echo is the frame's first damage and
+    /// not something the pool counts.
+    fn run_the_sentences(&mut self) {
+        for i in 0..MAX_PLAYERS {
+            let by = self.players[i].sentence_by as usize;
+            let alive = by < MAX_PLAYERS && self.players[by].health > 0;
+            if !shadow::run_sentence(&mut self.players[i], alive) {
+                continue;
+            }
+            let echo = shadow::echo_of(&mut self.players[i]);
+            let p = &mut self.players[i];
+            p.wound(echo);
+            p.sentence_hp = p.health;
+            if p.health > 0 {
+                for _ in 0..t::sentence_marks() {
+                    shadow::mark(p);
+                }
+            }
         }
     }
 
@@ -21049,7 +21170,14 @@ impl World {
             // already the thing those read.
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
-            let cash = if finisher {
+            let gallows = finisher && kind == moves::reaver::GALLOWS;
+            let cash = if gallows {
+                Fx::ONE.add(
+                    shadow::cash_multiple(beast.marks)
+                        .sub(Fx::ONE)
+                        .mul(t::gallows_pays()),
+                )
+            } else if finisher {
                 shadow::cash_multiple(beast.marks)
             } else {
                 Fx::ONE
@@ -21103,7 +21231,14 @@ impl World {
             // The marks are spent by a blow that landed; one its guard
             // turned spends nothing.
             if finisher && !guarded.turned() {
-                beast.spend_marks();
+                let had = beast.spend_marks();
+                if gallows {
+                    // Gallows carries what it did not spend, as on a fighter.
+                    let kept = (had as i32 * t::gallows_keeps() / 100) as u8;
+                    for _ in 0..kept {
+                        beast.mark();
+                    }
+                }
                 // On the creature, the Reaping is round the place the blow
                 // met, outside the part it met: a leg, a flank, the whole
                 // back she is standing on.

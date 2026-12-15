@@ -218,7 +218,10 @@ const PINNED: [(Class, u64); 6] = [
     // (feel-log.md, 2026-11-03).
     (Class::Champion, 0x306e4c7fc94aa235),
     (Class::Bulwark, 0x0514478fd7c7f116),
-    (Class::ShadowReaver, 0xc0d87b3b2be42fd0),
+    // Hers alone moved 2026-12-15, deliberately: a full tally holds and goes at
+    // once, the Plunge staggers, Gallows keeps half the marks, `E` is the
+    // Sentence (exploration 0040). Every other class is the number it was.
+    (Class::ShadowReaver, 0xe26f2d0a7cf0c46b),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red

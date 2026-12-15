@@ -959,7 +959,7 @@ fn the_shadow_fights_the_creature_too() {
     // past the copy's reach of the head.
     let mut w = hunting();
     let full = beast_health(&w);
-    let poke = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::EXECUTIONER);
+    let poke = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::SENTENCE);
 
     // Her own swing lands first, alone.
     let mut hers = None;
@@ -1237,7 +1237,7 @@ fn a_right_click_thrown_during_a_swing_is_not_dropped() {
     run(&mut w, 1, RING, 0);
     assert_eq!(
         w.players[0].action.attack_kind(),
-        Some(sim::moves::reaver::EXECUTIONER),
+        Some(sim::moves::reaver::SENTENCE),
         "`E` did not throw Executioner"
     );
     // One frame of right click, while the swing is still winding up, and then
@@ -1245,7 +1245,7 @@ fn a_right_click_thrown_during_a_swing_is_not_dropped() {
     run(&mut w, 1, R, 0);
     assert_eq!(
         w.players[0].action.attack_kind(),
-        Some(sim::moves::reaver::EXECUTIONER),
+        Some(sim::moves::reaver::SENTENCE),
         "the press interrupted the swing instead of waiting for it"
     );
 
@@ -1283,7 +1283,7 @@ fn a_press_thrown_alongside_any_of_her_moves_still_comes_out() {
     // arithmetic.
     for (name, bits, slot) in [
         ("Reave", L, SLOT_POKE),
-        ("Executioner again", RING, sim::moves::reaver::EXECUTIONER),
+        ("Executioner again", RING, sim::moves::reaver::SENTENCE),
         ("Executioner", M, SLOT_COMMITTED),
         ("Guillotine", Q, SLOT_SPECIAL),
     ] {
@@ -1797,7 +1797,7 @@ fn the_attending_copy_keeps_her_yaw() {
 /// she stands: the Reave dashes her into range of the body the copy is meant
 /// to be marking, and her own hit spends the marks.
 fn swing_and_let_it_copy(w: &mut World) {
-    let poke = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::EXECUTIONER);
+    let poke = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::SENTENCE);
     tap(
         w,
         RING,
@@ -1855,14 +1855,15 @@ fn marks_stop_at_the_cap_and_fade_one_at_a_time() {
         t::mark_cap(),
         "the tally ran past its cap"
     );
-    // Nothing touching him: one fades every `mark_fade`, not all at once.
-    run(&mut w, t::mark_fade() as u32, 0, 0);
+    // Nothing touching him: a full tally holds for `mark_full_hold`, longer
+    // than one fade, and then goes all at once (2026-12-15).
+    run(&mut w, t::mark_fade() as u32 + 1, 0, 0);
     assert_eq!(
         w.players[1].marks,
-        t::mark_cap() - 1,
-        "a full fade period took something other than one mark"
+        t::mark_cap(),
+        "a full tally slipped away before its hold was over"
     );
-    run(&mut w, t::mark_fade() as u32 * t::mark_cap() as u32, 0, 0);
+    run(&mut w, t::mark_full_hold() as u32, 0, 0);
     assert_eq!(
         w.players[1].marks, 0,
         "left alone, the tally never cleaned itself"

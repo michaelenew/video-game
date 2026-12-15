@@ -1124,7 +1124,7 @@ shadow out for high impact, closing gaps with strong finishers. The design is
 | Input | Result |
 | --- | --- |
 | `Q` | **Guillotine lotus** — blades out of the shadow, held open, then chasing it wherever it goes |
-| `E` | **Executioner** — the committed overhead, on the key; it does not cash the marks |
+| `E` | **Sentence** — the committed overhead, on the key (the Executioner until 2026-12-15); it does not cash the marks, and landing it puts a death mark on him that deals part of what he loses meanwhile again |
 | `shift` + forward, crosshair on the shadow | **The dash to it.** Invulnerable across the gap, and it collects the shadow — which bursts. Airborne, it is the airdodge that does it, and it spends the airdodge |
 | walking onto a waiting shadow | **Collects it**, as the dash does, and it bursts |
 | `shift` + forward, while a throw's shadow is still flying | **The dash after it**, cancelling the rest of the throw — no need to point at it |

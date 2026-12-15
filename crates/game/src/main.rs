@@ -821,6 +821,7 @@ impl Default for Sim {
         shot_climb(&mut w);
         shot_blood(&mut w);
         shot_reap(&mut w);
+        shot_tally(&mut w);
         shot_chase(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
@@ -1238,6 +1239,59 @@ fn shot_reap(w: &mut World) {
     reaping.home = at;
     if let Some(slot) = w.effects.iter_mut().find(|s| s.is_none()) {
         *slot = Some(reaping);
+    }
+}
+
+/// `SHOT_TALLY=n` starts with player two six metres in front of player one
+/// carrying `n` of the Reaver's marks (held a long time, so the picture can
+/// be looked at); `SHOT_TALLY=full` is five, `flicker` five in the last of
+/// their hold, `broke` a full tally that has just gone, `sentence` the death
+/// mark with half its time left and `echo` the Sentence just gone off.
+/// `DEMO=0`; read once at start (2026-12-15).
+fn shot_tally(w: &mut World) {
+    let Some(how) = platform::env("SHOT_TALLY") else {
+        return;
+    };
+    let p = w.players[0];
+    let six = sim::Fx::from_int(6);
+    w.players[1].pos = sim::V3::new(
+        p.pos.x.add(p.facing.x.mul(six)),
+        p.pos.y,
+        p.pos.z.add(p.facing.z.mul(six)),
+    );
+    w.players[1].facing = sim::V3::ZERO.sub(p.facing);
+    let cap = sim::tuning::mark_cap();
+    let held = 40_000;
+    let q = &mut w.players[1];
+    match how.as_str() {
+        "full" => {
+            q.marks = cap;
+            q.mark_clock = held;
+        }
+        "flicker" => {
+            q.marks = cap;
+            q.mark_clock = 30;
+        }
+        "broke" => {
+            q.marks = 0;
+            q.mark_broke = sim::shadow::BROKEN_FOR / 2;
+        }
+        "sentence" => {
+            q.sentence = sim::tuning::sentence_for() / 2;
+            q.sentence_by = 0;
+            q.sentence_hp = q.health;
+            q.marks = 2;
+            q.mark_clock = held;
+        }
+        "echo" => {
+            q.sentence_pop = sim::tuning::sentence_pop() / 2;
+            q.marks = sim::tuning::sentence_marks();
+            q.mark_clock = held;
+        }
+        n => {
+            q.marks = n.parse().unwrap_or(3).min(cap);
+            q.mark_clock = held;
+        }
     }
 }
 
@@ -2516,6 +2570,23 @@ struct PipMesh {
 /// [`PipMesh::body`] for the creature.
 const PIP_QUARRY: usize = MAX_PLAYERS;
 
+/// **The crown of a full tally** (2026-12-15): a bright ring turning over the
+/// head of a body carrying all five marks, so five is not four-and-a-bit. One
+/// per body, hidden until the tally is full.
+#[derive(Component)]
+struct TallyCrown {
+    body: usize,
+}
+
+/// **The Sentence on a body** (2026-12-15): `part` 0 is the ring on the floor
+/// that closes as the death mark's time runs out, `part` 1 the bright ring
+/// that goes out from him when the echo lands.
+#[derive(Component)]
+struct SentenceMesh {
+    body: usize,
+    part: u8,
+}
+
 /// One stack of the Dual mage's curse on a body (2026-10-12), drawn as a dark
 /// mote circling it at the chest -- one per stack, so the person carrying it
 /// and the mage about to purge it both count the same thing. Read straight off
@@ -2558,6 +2629,11 @@ struct EffectLook {
     /// Her Black vines: barbed black you can see through.
     vines: Handle<StandardMaterial>,
     shade: Handle<StandardMaterial>,
+    /// **A full tally and the Sentence** (2026-12-15): a hot crimson that is lit
+    /// from inside and ignores the light, so it is the brightest thing on a
+    /// body carrying it against any floor or sky -- the dark pips are one
+    /// colour and five is another.
+    tally: Handle<StandardMaterial>,
     /// A pool of essence, from faint to nearly solid: the more essence is
     /// left in it, the more solid the figure.
     essence: [Handle<StandardMaterial>; ESSENCE_STEPS],
@@ -2959,6 +3035,15 @@ fn setup(
             alpha_mode: AlphaMode::Blend,
             ..default()
         }),
+        tally: materials.add(StandardMaterial {
+            base_color: Color::srgba(1.0, 0.12, 0.30, 0.92),
+            emissive: LinearRgba::rgb(7.0, 0.5, 1.4),
+            alpha_mode: AlphaMode::Blend,
+            unlit: true,
+            double_sided: true,
+            cull_mode: None,
+            ..default()
+        }),
         essence: std::array::from_fn(|step| {
             // **Essence, not blood** (2026-10-14): a crimson gone toward
             // violet, lit from inside, so it reads as something she draws
@@ -3354,6 +3439,27 @@ fn setup(
                 Transform::default(),
                 Visibility::Hidden,
                 PipMesh { body, index },
+            ));
+        }
+    }
+    // The crown of a full tally, and the Sentence's two rings, on every body.
+    for body in 0..=PIP_QUARRY {
+        commands.spawn((
+            Mesh3d(look.hoop.clone()),
+            MeshMaterial3d(look.tally.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            TallyCrown { body },
+            bevy::pbr::NotShadowCaster,
+        ));
+        for part in 0..2u8 {
+            commands.spawn((
+                Mesh3d(look.hoop.clone()),
+                MeshMaterial3d(look.tally.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+                SentenceMesh { body, part },
+                bevy::pbr::NotShadowCaster,
             ));
         }
     }
@@ -4682,15 +4788,149 @@ fn third_flare_size(p: &sim::state::Player) -> f32 {
 }
 
 /// Put the Reaver's pips over whoever is carrying marks.
-fn place_pips(sim: Res<Sim>, mut meshes: Query<(&PipMesh, &mut Transform, &mut Visibility)>) {
-    for (pip, mut tf, mut vis) in meshes.iter_mut() {
-        let Some(at) = pip_spot(&sim.cur, pip.body, pip.index) else {
+///
+/// **Five is special** (2026-12-15, from play: "it is hard to tell when I have
+/// 5"): a full tally's pips are bigger, bright, and whirl round a turning
+/// crown, and in the last second of the hold they flicker -- the warning that
+/// all five are about to go together. When they do, they fly apart.
+fn place_pips(
+    sim: Res<Sim>,
+    look: Res<EffectLook>,
+    mut meshes: Query<(
+        &PipMesh,
+        &mut Transform,
+        &mut Visibility,
+        &mut MeshMaterial3d<StandardMaterial>,
+    )>,
+    mut crowns: Query<
+        (&TallyCrown, &mut Transform, &mut Visibility),
+        (Without<PipMesh>, Without<SentenceMesh>),
+    >,
+    mut sentences: Query<
+        (&SentenceMesh, &mut Transform, &mut Visibility),
+        (Without<PipMesh>, Without<TallyCrown>),
+    >,
+) {
+    for (pip, mut tf, mut vis, mut mat) in meshes.iter_mut() {
+        let Some((at, size, bright)) = pip_spot(&sim.cur, pip.body, pip.index) else {
             *vis = Visibility::Hidden;
             continue;
         };
         *vis = Visibility::Inherited;
         tf.translation = at;
-        tf.scale = Vec3::splat(0.16);
+        tf.scale = Vec3::splat(size);
+        let want = if bright { &look.tally } else { &look.shade };
+        if mat.0 != *want {
+            mat.0 = want.clone();
+        }
+    }
+    for (crown, mut tf, mut vis) in crowns.iter_mut() {
+        match crown_spot(&sim.cur, crown.body) {
+            Some((at, radius, tilt)) => {
+                *vis = Visibility::Inherited;
+                tf.translation = at;
+                tf.scale = Vec3::new(radius, radius * 0.9, radius);
+                tf.rotation = tilt;
+            }
+            None => *vis = Visibility::Hidden,
+        }
+    }
+    for (ring, mut tf, mut vis) in sentences.iter_mut() {
+        match sentence_spot(&sim.cur, ring.body, ring.part) {
+            Some((at, radius)) => {
+                *vis = Visibility::Inherited;
+                tf.translation = at;
+                tf.scale = Vec3::new(radius, radius * 0.35, radius);
+            }
+            None => *vis = Visibility::Hidden,
+        }
+    }
+}
+
+/// What a body carries of the Reaver's, as the renderer needs it: the tally,
+/// the frames it has left on its clock, how long ago a full one broke, the
+/// sentence's frames, its length and its echo, and where the body's head and
+/// feet are.
+struct Carried {
+    marks: u8,
+    clock: u16,
+    broke: u8,
+    sentence: u16,
+    pop: u8,
+    top: Vec3,
+    feet: Vec3,
+}
+
+fn carried(w: &World, body: usize) -> Option<Carried> {
+    if body == PIP_QUARRY {
+        let beast = w.monster()?;
+        let head = beast.world_of(species::look(beast.species).head, sim::V3::ZERO);
+        Some(Carried {
+            marks: beast.marks,
+            clock: beast.mark_clock,
+            broke: 0,
+            sentence: 0,
+            pop: 0,
+            top: fx3(head) + Vec3::Y * 1.5,
+            feet: fx3(head),
+        })
+    } else {
+        let p = &w.players[body];
+        let height = sim::tuning::body_height().to_f32_for_render();
+        Some(Carried {
+            marks: p.marks,
+            clock: p.mark_clock,
+            broke: p.mark_broke,
+            sentence: p.sentence,
+            pop: p.sentence_pop,
+            top: fx3(p.pos) + Vec3::Y * (height + 0.35),
+            feet: fx3(p.pos),
+        })
+    }
+}
+
+/// Is a full tally in the last stretch of its hold: the flicker that says it
+/// is about to go.
+fn about_to_break(c: &Carried) -> bool {
+    sim::shadow::full_tally(c.marks) && c.clock < 40 && (c.clock / 3) % 2 == 0
+}
+
+/// The crown over a full tally: where, how wide, and its tilt.
+fn crown_spot(w: &World, body: usize) -> Option<(Vec3, f32, Quat)> {
+    let c = carried(w, body)?;
+    if !sim::shadow::full_tally(c.marks) || about_to_break(&c) {
+        return None;
+    }
+    let spin = w.frame as f32 * 0.09;
+    let pulse = 1.0 + 0.08 * (w.frame as f32 * 0.2).sin();
+    Some((
+        c.top + Vec3::Y * 0.02,
+        0.85 * pulse,
+        Quat::from_rotation_y(spin) * Quat::from_rotation_z(0.18 * spin.sin()),
+    ))
+}
+
+/// The Sentence's rings. Part 0 is on the floor under the body and closes from
+/// wide to narrow as its time runs out, so how long is left reads off its
+/// size; part 1 is the echo going out from him.
+fn sentence_spot(w: &World, body: usize, part: u8) -> Option<(Vec3, f32)> {
+    let c = carried(w, body)?;
+    let whole = sim::tuning::sentence_for().max(1) as f32;
+    match part {
+        0 if c.sentence > 0 => {
+            let left = c.sentence as f32 / whole;
+            let urgent = if c.sentence < 40 && (c.sentence / 3) % 2 == 0 {
+                0.85
+            } else {
+                1.0
+            };
+            Some((c.feet + Vec3::Y * 0.04, (0.55 + 0.9 * left) * urgent))
+        }
+        1 if c.pop > 0 => {
+            let gone = 1.0 - c.pop as f32 / sim::tuning::sentence_pop().max(1) as f32;
+            Some((c.feet + Vec3::Y * 0.9, 0.5 + 3.0 * gone))
+        }
+        _ => None,
     }
 }
 
@@ -5424,27 +5664,53 @@ fn hold_gathering(
     }
 }
 
-/// Where pip `index` over `body` goes, or `None` if that body carries fewer
-/// marks than that.
+/// Where pip `index` over `body` goes, how big it is and whether it is the
+/// bright kind, or `None` if that body carries fewer marks than that.
 ///
 /// A ring over the head rather than a row, so it reads the same from every
 /// side -- the one watching his own marks climb is usually looking at the back
-/// of his own head.
-fn pip_spot(w: &World, body: usize, index: u8) -> Option<Vec3> {
-    let (marks, top) = if body == PIP_QUARRY {
-        let beast = w.monster()?;
-        let head = beast.world_of(species::look(beast.species).head, sim::V3::ZERO);
-        (beast.marks, fx3(head) + Vec3::Y * 1.5)
-    } else {
-        let p = &w.players[body];
-        let height = sim::tuning::body_height().to_f32_for_render();
-        (p.marks, fx3(p.pos) + Vec3::Y * (height + 0.35))
-    };
-    if index >= marks {
+/// of his own head. A full tally's ring is wider, bigger, bright and turning;
+/// a tally that has just broken is its five pips flying apart.
+fn pip_spot(w: &World, body: usize, index: u8) -> Option<(Vec3, f32, bool)> {
+    let c = carried(w, body)?;
+    let tau = std::f32::consts::TAU;
+    let cap = sim::tuning::mark_cap();
+    if c.broke > 0 && c.marks == 0 {
+        // Five pips thrown out and up from where the ring was, shrinking.
+        if index >= cap {
+            return None;
+        }
+        let gone = 1.0 - c.broke as f32 / sim::shadow::BROKEN_FOR as f32;
+        let turn = index as f32 / cap as f32 * tau;
+        let out = Vec3::new(turn.cos(), 0.0, turn.sin());
+        return Some((
+            c.top + out * (0.42 + 1.6 * gone) + Vec3::Y * (0.5 * gone - 0.6 * gone * gone),
+            0.42 * (1.0 - gone * gone),
+            true,
+        ));
+    }
+    if index >= c.marks {
         return None;
     }
-    let turn = index as f32 / marks.max(1) as f32 * std::f32::consts::TAU;
-    Some(top + Vec3::new(turn.cos(), 0.0, turn.sin()) * 0.3)
+    if sim::shadow::full_tally(c.marks) {
+        if about_to_break(&c) {
+            return None;
+        }
+        let spin = w.frame as f32 * 0.09;
+        let turn = index as f32 / c.marks.max(1) as f32 * tau + spin;
+        let bob = (w.frame as f32 * 0.15 + index as f32 * 1.3).sin() * 0.06;
+        return Some((
+            c.top + Vec3::new(turn.cos() * 0.62, 0.1 + bob, turn.sin() * 0.62),
+            0.36,
+            true,
+        ));
+    }
+    let turn = index as f32 / c.marks.max(1) as f32 * tau;
+    Some((
+        c.top + Vec3::new(turn.cos(), 0.0, turn.sin()) * 0.3,
+        0.16,
+        false,
+    ))
 }
 
 /// Where a fighter's aim marker is, if they are channelling at all.
@@ -7382,7 +7648,7 @@ fn copy_spot(effect: &sim::effects::Effect, copy: usize) -> (Vec3, Vec3) {
 /// until it folds back into her.
 fn copy_action(t: f32) -> sim::state::Action {
     use sim::state::Action;
-    let kind = sim::moves::reaver::EXECUTIONER;
+    let kind = sim::moves::reaver::SENTENCE;
     let m = sim::moves::get(sim::Class::ShadowReaver, kind);
     // Frames left of a phase `frames` long, `t` of the way from `from` to
     // `to` on the copies' clock.

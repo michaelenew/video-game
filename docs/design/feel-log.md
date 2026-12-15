@@ -10475,3 +10475,26 @@ Her movement-search lines re-recorded. Whole kit, by lane, against 11-07's: 34.7
 39.0/51.4, 34.9/61.2, 65.6/39.1, 30.7/42.1, 29.2/23.5, 42.4/34.6, 35.5/31.9, 36.5/31.8,
 14.8/19.8, 44.8/25.0, 18.2/51.0, 29.3/13.2, 27.2/24.1, 31.2/33.2 -- as much search noise as
 anything (the search is random and a lower bound), so read nothing into one lane.
+
+## 2026-12-15 -- Reaver: a full tally holds, the Plunge staggers, `E` is the Sentence
+
+From the owner's thread (0039): the Reaver is a setup assassin and the marks alone do not carry
+a class. Built, unplayed, in [0040](exploration/0040_reaver_setups_and_cash_ins.md):
+
+- **A full tally holds four seconds and goes all at once** (`Marks, a full tally holds for`,
+  240): "the stacks feel like they are always slipping away right before I cash in". The
+  partial tally still fades a mark every 120. Seen as a crown, bright pips and a flicker.
+  `reaver_setups.rs`.
+- **The Plunge staggers** (30; +14 on a body caught mid-swing). First attempt, kept for the
+  record: the stagger was set on the hit and *was not there* a frame later -- the Plunge's own
+  ring lands a few frames after the blade and put hitstun over it. A stagger is now not
+  shortened by a hitstun landing in it (`apply_hit`): **global**, and the one change here a
+  playtest of other classes should look at (REAVER-23).
+- **`E` is the Sentence**: the Executioner's frames and animation, 185 -> 120 damage, laying
+  a four-second death mark whose pool is what the body loses meanwhile and whose echo is 40% of
+  it plus two marks. First thought was a quick 9-frame cut; the clip is baked to the move's length
+  (`anim` rejects a mismatch), so the slow cut stays and the Sentence is a read rather than a
+  poke. Reverted before it was run.
+- **Gallows** pays 70% of the cash-in's bonus and leaves half the marks.
+- **Tried and rejected:** a parked shadow, a hanging cut, a fuse, an execution and the arrival
+  cashing -- not built (0040 says why and in what order).

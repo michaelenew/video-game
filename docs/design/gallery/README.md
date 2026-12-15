@@ -88,4 +88,7 @@ The first class drawn as a character rather than a mannequin
 | --- | --- |
 | ![](reaver/front.jpg) **Her**, `SHOT_PORTRAIT=0,25,2.5,1.0`; her shadow, in ink, behind her. | ![](reaver/side.jpg) **From the side**, `0,95,2.5,1.0`: the coat tails, the pauldron on her left. |
 | ![](reaver/face.jpg) **Her face**, `0,15,0.85,1.63`: the hood's brim, the mask over the nose. | ![](reaver/reaping.jpg) **The Reaping**, `SHOT_REAP=1 SHOT_FRAME=14`, `1,150,4.5,1.0`: five of her, in ink. |
+| ![](reaver/tally_4.png) **Four marks**, `SHOT_TALLY=4 SHOT_FRAME=3 DEMO=0` from the fighter's own camera, cropped: small dark pips, as before. | ![](reaver/tally_full.png) **Five**, `SHOT_TALLY=full`: bigger crimson pips whirling under a turning crown -- unmistakably not four. |
+| ![](reaver/tally_broke.png) **A full tally breaking**, `SHOT_TALLY=broke`: all five fly apart at once. | ![](reaver/tally_sentence.png) **The Sentence**, `SHOT_TALLY=sentence`: the ring on the floor closes as its time runs out. |
+| ![](reaver/tally_echo.png) **The echo**, `SHOT_TALLY=echo`: the ring going out from him as it goes off. | |
 | ![](reaver/cut.jpg) **A cut**, `DEMO=1 SHOT_PRESS=L:2 SHOT_FRAME=10`, `0,70,3.0,1.0`: the Reave's ribbon (straight here because the software renderer draws one picture for every five frames). | |
