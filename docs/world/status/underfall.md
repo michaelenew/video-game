@@ -99,3 +99,4 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - Neither reads from the Lip (550 m) or in the obs.
   - Gates pass on the merged tree (no_traps included); the full sim, game, play and versus-check were not run.
   Near ideator (`lures2-c`) resumed to finish and report.
+- 12-15, coordinator: with f2daaf8 in, `take.rs::a_long_stalk_is_creeps_with_still_gaps_between_them` fails ("stalking it stands 1.80 m tall" on the Brackenmaw's second stalk, line about 630); the line does not fail. My offers ran a chosen list, not the whole suite. From here every offer runs `cargo test --release -p sim` whole. The `pool` worker bisects it after the banks (reeds c6463df, untrap 7655e43, the cut, the banks), and either fixes it in our data or writes a repro for the creature lead. The assertion is not loosened.
