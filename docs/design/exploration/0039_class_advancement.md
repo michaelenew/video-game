@@ -79,8 +79,18 @@ What these settle, and where they changed the note below:
 - **Play note on the Elementalist (the owner's own play):** holding her best
   range is engaging *when the opponent's best range is different*. A mirror match
   settles into circling at one fixed distance -- possibly a skill issue, since
-  closing in to raise the variance looks viable. What this means for branches is
-  in §2.
+  closing in to raise the variance looks viable. The owner's call on what to do
+  about it (nothing yet) is in §2.
+
+## 1c · The owner's third answers, 2026-12-15
+
+> The summoner problem gets solved with reference to tf2 battle engie.
+>
+> We don't need to handle ranges explicitly as you proposed. We let ranges fall
+> where they may and fix later if the mirrors stay stale.
+
+- **The machines branch is a battle engineer** (§3, Engineer).
+- **No range rule for branches** (§2).
 
 ## 2 · Where this lands among what is already open
 
@@ -123,19 +133,14 @@ The five kits that exist today are most of five branches; first classes are
 subsets of them, so they are cheap. The new work is roughly **five new kits, a
 reworked Reaver, and the Engineer's three**.
 
-### Branches fix the mirror match
+### Range is left to fall where it falls
 
-The owner's Elementalist note (§1b) says something general: **a fight is
-interesting when the two sides want different distances**, and goes stale when
-they want the same one. Branches are a direct answer. If two branches of one
-class have **different best ranges**, then a class-against-itself match is only a
-true mirror when both players pick the same branch -- earth and fire against ice
-and lightning is a builder at mid range against a blaster who wants either long
-range or the skate in close.
-
-So, proposed as a test for any pair of branches: **they should want different
-distances from the opponent.** The ones in §3 mostly already do (the shadow and
-the trickster may not -- worth checking).
+The owner's Elementalist note (§1b) suggests a fight is interesting when the two
+sides want different distances. A first draft proposed that every pair of
+branches be *made* to want different distances. **The owner, 2026-12-15: no --
+let ranges fall where they may, and fix later if the mirrors stay stale.** So
+range is not a design test for a branch; stale mirror matches, if play finds
+them, are the trigger to look at it.
 
 ### One rule that would hold every branch together
 
@@ -364,10 +369,20 @@ contraption is a small rule she leaves behind.
   wait. The setup-and-detonate branch: everything she lays goes off, on its own
   or on her word, and the art is chaining them. Must stay apart from the
   Reaver's setups (above): these are objects in the world, hers is her body.
-- **Machines.** Turrets, drones, little walkers: things that pick their own
-  targets. The risk is the one the Blood mage's puppeteer has -- a summoner who
-  sits back -- and the same answer may hold: machines that do more the closer
-  she is, or that she points rather than leaves.
+- **Machines -- a battle engineer** (the owner, 2026-12-15). Turrets, drones,
+  little walkers that pick their own targets. The summoner who sits back is
+  avoided the way *Team Fortress 2*'s "battle engie" avoids it. In that game the
+  Engineer normally builds one big sentry gun and guards it; the battle engie
+  instead takes the Gunslinger, whose **mini-sentry** is small, weak, cheap and
+  built in seconds, and fights on the front line beside it with their own
+  weapons -- dropping it mid-fight where it helps, abandoning it when the fight
+  moves, and building another. Read across:
+  - **Small, fast and disposable**, never one big investment to guard. A machine
+    is built in the fight, not before it.
+  - **She fights too**: her own clicks carry real damage, and the machine adds to
+    her pressure rather than replacing it.
+  - **The machine goes where the fight is**, because she does: re-placing it is
+    cheap, so leaving it behind costs little and standing by it gains nothing.
 
 **The first-class Engineer:** one contraption at a time, one kind (a charge
 that goes off when something walks over it, say). It teaches *you win where you
@@ -424,7 +439,8 @@ Proposals, all open:
 - **Q10.** Names. None above are proposed as final.
 - **Q11.** The Reaver, better at her role: which new setups and which new
   cash-ins (§3)? And how do they stay distinct from the Engineer's explosives?
-- **Q12.** The Engineer's law is agreed. How do the machines avoid the summoner
-  who sits back?
-- **Q13.** Do the two branches of each class want different distances from the
-  opponent (§2)? The shadow and the trickster are the pair most likely not to.
+- ~~**Q12.**~~ How do the machines avoid the summoner who sits back? **As TF2's
+  battle engie does: small, quick, disposable machines built mid-fight, with
+  her fighting beside them** (the owner, 2026-12-15).
+- ~~**Q13.**~~ Must branches want different ranges? **No: let ranges fall where
+  they may; fix later if mirror matches stay stale** (the owner, 2026-12-15).
