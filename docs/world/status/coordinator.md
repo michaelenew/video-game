@@ -729,3 +729,23 @@ both read. Seats: Look, Underfall.
 - Engine: camera rise ON, softer stop ON, same-limit-every-direction
   built but OFF until the pool's NE bank is eased, slow-climb built and
   OFF — the owner's decision, coming with the offer.
+
+## 2026-12-15 23:30 — the owner's opening (plan §2g)
+
+- The caravan start, and rulings: no slow climb (engine drops the
+  scramble); testers must play class movement before "could not get up"
+  counts (rig's next job, with goto's wording); the fall is a jump course;
+  columns are giant trees with seed pods, branches near the top, canopies
+  in the Underfall, tops through the floor above (seen from the Shelf);
+  ceiling crystals light the canopies, irregular, growth clustered under
+  them; the way down's terraces become the pass's rubble, with the
+  caravan's dead to scavenge armour and basic weapons from; maybe a
+  basic survival subsystem ("unclear yet"); an opening cutscene.
+- Slots (2): creatures (the stalk must not mount cover, on Underfall
+  9b28f7a1), engine (finishing its offer). Underfall and rig parked with
+  briefs rewritten. Next slot: rig (class movement), then Underfall
+  ideators (round 3).
+- Unassigned, for the owner's order: the caravan's monster; rumblings and
+  moving hills; scavenging/armour/weapons and survival (a design question
+  before a build); the cutscene; crystals and canopy light (Look); trees
+  seen from the Shelf (Shelf lead, parked since 12-06).
