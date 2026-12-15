@@ -20,6 +20,9 @@ fn fx(v: f32) -> Fx {
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a[0] == "cost" {
+        return cost();
+    }
     if a[0] == "scan" {
         return scan(a[1].parse().unwrap(), a[2].parse().unwrap());
     }
@@ -295,4 +298,65 @@ pub fn scan(pitch: f32, step: f32) {
         "scanned {n}, eye within 0.5 m of or under the land: {bad}, worst {:.2} m over at ({:.0},{:.0})",
         worst.0, worst.1, worst.2
     );
+}
+
+/// `cost`: the camera's frame on a steep slope (`CameraRig::update_around`,
+/// which asks the eye of `sim::camera`), the rise's share off and on in
+/// alternating rounds on the one tree.
+pub fn cost() {
+    let mut w = World::arrive(
+        [Class::Champion, Class::Bulwark],
+        Default::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let (x, z) = (228.0, 300.0);
+    let y = w.terrain().relief_at(fx(x), fx(z));
+    w.players[0].pos = V3::new(fx(x), y, fx(z));
+    w.players[1].pos = V3::new(fx(x + 80.0), y, fx(z));
+    let (yaw, pitch) = ((-38.1f32).to_radians(), 0.75f32);
+    let look = Input::looking_at(
+        0,
+        view::aim_from_radians(yaw),
+        view::pitch_from_radians(pitch),
+    );
+    for _ in 0..90 {
+        w.advance([look, Input::default()]);
+    }
+    let p = &w.players[0];
+    let (pos, aloft, clear) = (
+        [f(p.pos.x), f(p.pos.y), f(p.pos.z)],
+        f(p.aloft),
+        1.6f32.min(f(p.clear)),
+    );
+    for round in 0..5 {
+        for on in [false, true] {
+            sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, if on { 9830 } else { 0 });
+            let mut rig = CameraRig::new(RigConfig::default());
+            let n = 200_000;
+            let t = std::time::Instant::now();
+            let mut sink = 0.0f32;
+            for _ in 0..n {
+                let fr = rig.update_around(
+                    1.0 / 60.0,
+                    pos,
+                    yaw,
+                    pitch,
+                    Surroundings {
+                        aloft,
+                        clear,
+                        arena: w.terrain(),
+                        ..Default::default()
+                    },
+                );
+                sink += fr.eye[1];
+            }
+            let ns = t.elapsed().as_secs_f64() * 1e9 / n as f64;
+            println!(
+                "round {round} {}: {ns:.0} ns a camera frame ({sink:.0})",
+                if on { "share on " } else { "share off" }
+            );
+        }
+    }
 }
