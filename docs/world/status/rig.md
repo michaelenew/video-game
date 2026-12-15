@@ -2,15 +2,30 @@
 - Offered at 3ee701ae: line a99d8b10 + Underfall f2daaf8 merged; play reads only `sim::underfall::lures::cues()` (empty now; side channel only); lure leak fix; Underfall sessions go on after a kill or a death (the game's own rule: wake at your last cairn); `look round` in every mode; Dual mage's own burn named; `--sight both` (picture + scene words) the default in all slots.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (both sights together, six walks) is next; the first attempt died at the usage limit before any walk.
 
-## Next worker job (when a slot is given) -- the owner, 2026-12-15
-"Goto needs to be considerate that not everywhere may be reachable by just walking." Five of six calibration walks
-ended at `goto` "stuck"/"no way on from here" and testers read it as the world refusing. Make goto (and approach/auto,
-which share its planner) say what it found, never "no way": how far it got, where it stopped (x,z), what is in the way
-(a face N m high and its steepness, water and its depth, a gap N m wide, a drop N m), and that this is the limit of
-what goto's planner tried (walks, run-up hops and step-offs it rehearsed) -- not of what the class can do (it does not
-try wall-jumps, climbs, swims, updrafts or riding moving ground). Do not solve the route for the tester, name a lure or
-point at a way. Tests on the wording (like the no-"lure" tests): no reply says "no way"/"no path"/"unreachable"; a stop
-names the obstacle with its size; the planner's limit is stated.
+## Next worker job (when a slot is given) -- the owner, 2026-12-15 (plan §2g)
+One job, two halves, ahead of everything else.
+
+**A. Class movement for blind testers.** "There is a way back to the start. The fact the agents can't find it means
+they are bad at the characters. They need to be able to use class abilities to make up extra height." Going up is
+jumping and dashing, never a slow climb. A tester must be able, and inclined, to use its class's own movement: held
+jumps, wall-jumps, dashes, each mover's mobility ability, chained, aimed at a ledge it can see.
+- verbs that make a jump or dash toward a seen point one command (through the Governor, as every input is);
+- after a failed jump, the tool says how short it fell (height and distance to the ledge it was aimed at);
+- at `start`, the class's movement listed as "how your class gets up things" (from the kit, per class);
+- tester body text (`rig/blind-playtester.body.md`, regenerate with `make-testers.py`): "your class has ways up;
+  try them before deciding a wall is the end".
+No route solved, nothing named, no lure or place pointed at.
+
+**B. goto wording.** "goto needs to be considerate that not everywhere may be reachable by just walking." Make goto
+(and approach/auto, which share its planner) say what it found, never "no way": how far it got, where it stopped
+(x,z), what is in the way (a face N m high and its steepness, water and its depth, a gap N m wide, a drop N m), and
+that this is the limit of the planner (walks, run-up hops, step-offs) -- not of the class, which can wall-jump, dash
+and more (point to half A's verbs). Tests on the wording: no reply says "no way"/"no path"/"unreachable"; a stop names
+the obstacle with its size; the planner's limit is stated.
+
+**Pass mark.** From `underfall_walk`, most blind testers, unprompted, get back up to the starting ledge by the way that
+exists, on at least three movers; Haiku and Sonnet reported separately. Until then a walk report's "could not get up"
+is not evidence about the world (say so on every report until passed).
 
 ## Needs from other seats
 - Look + Underfall (and the owner): why no tester wanted the columns (docs/world/playtests/2026-12-15_columns_question.md): mostly the PLACE -- bare 140 m rock cones, nothing at the foot, no way up, a ~70 deg face in water; then the words (merged into one "long low mass" with roof and cliffs; the rig will split shapes that touch the roof); then the picture (adequate, but they read as pedestals: they narrow upward and the fog cuts their join with the lid, which is the same grey). Not compared with the real game's frame yet.
