@@ -2,6 +2,8 @@
 - Offered at 3ee701ae: line a99d8b10 + Underfall f2daaf8 merged; play reads only `sim::underfall::lures::cues()` (empty now; side channel only); lure leak fix; Underfall sessions go on after a kill or a death (the game's own rule: wake at your last cairn); `look round` in every mode; Dual mage's own burn named; `--sight both` (picture + scene words) the default in all slots.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (both sights together, six walks) is next; the first attempt died at the usage limit before any walk.
 
+**2026-12-15: slot given by the coordinator; starting the Sonnet worker was refused by the session's permission check (auto mode). Waiting on the owner to allow it.**
+
 ## Next worker job (when a slot is given) -- the owner, 2026-12-15 (plan §2g)
 One job, two halves, ahead of everything else.
 
