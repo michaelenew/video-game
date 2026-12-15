@@ -298,6 +298,13 @@ Added by the owner later the same day (2026-12-15):
   subsystem. Unclear yet."
 - **"And we need an opening cutscene."**
 
+A proposal from the owner (2026-12-15), not yet a ruling:
+
+- **Why there are other players.** "The multi-player system is because the
+  world is changing. Portals are opening, monsters getting bigger and more
+  strange. That makes multi-player an item you can acquire in game and gives
+  a reason for the small party sizes."
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
