@@ -369,11 +369,13 @@ kind of attacks that feeling lets loose. The owner's pairs, as given:
 | --- | --- |
 | **Flowing or dashing** | One unbroken motion, or sharp bursts with stops between |
 | **Wild or controlled** | Loose and risky, or exact and placed |
-| **Processing or returning** | Not yet clear -- possibly carrying on forward through the fight versus coming back to a centre (Q9) |
+| **Processing or returning** | Going forward to a new place and staying there, or coming back to where she was (the owner, 2026-12-15) |
 
 The dance and martial-arts sources in [0017](0017_dual_mage_imagery.md) §4 still
 stand as inspiration, read for their temperament rather than their footwork.
-What each branch's attacks are is open until the pairs are understood.
+**The pairs are inspiration, not prescription** (the owner, 2026-12-15):
+"Whatever is cool and natural and works is what we go with." What each branch's
+attacks are is open.
 
 **The first-class Dual mage:** one bar, one hand, one hop. It teaches *you are
 standing where your own spell is about to be*.
@@ -467,10 +469,10 @@ Proposals, all open:
   late; what tells her apart; and the rest of the kit.
 - **Q8.** The puppeteer: what can she puppet -- enemies, creatures, her own
   thralls, the dead -- and is a string a thing an opponent can cut?
-- **Q9.** The Dual mage: her branches are temperaments (flowing or dashing,
-  wild or controlled, processing or returning). What does "processing or
-  returning" mean? Is each pair a branch's contrast, or are the three pairs
-  dials that every branch sets?
+- **Q9.** The Dual mage: her branches are temperaments, inspired by (not bound
+  to) flowing or dashing, wild or controlled, processing (going on to a new place
+  and staying) or returning. Which two temperaments, and what attacks come of
+  them? Whatever is cool, natural and works.
 - **Q10.** Names. None above are proposed as final.
 - **Q11.** The Reaver, better at her role: which new setups and which new
   cash-ins (§3)? And how do they stay distinct from the Engineer's explosives?
