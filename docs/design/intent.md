@@ -83,8 +83,8 @@ abilities *on the clicks* — the same theme, with some variety in kind and
 strength. A weapon changes what your attack buttons do, rather than replacing
 any of the rest of the kit.
 
-**Class advancement** (the owner, 2026-12-15): a novice version of each class,
-then two branches each, earned by trials -- a way to unlock parts of the character
+**Class advancement** (the owner, 2026-12-15): a shared Novice, a fast first
+class, then subclasses, earned by trials -- a way to unlock parts of the character
 without swapping parts out, and a thread for §5's "forward". Ideas and open
 questions are [exploration/0039](exploration/0039_class_advancement.md).
 

@@ -1,8 +1,8 @@
 # 0039 · Class advancement: novices, classes and subclasses
 
-Status: **ideas, recorded 2026-12-15.** Nothing here is decided or built. The
-owner's own words come first in each section, marked as theirs; everything after
-them is theory crafting to react to.
+Status: **ideas, recorded 2026-12-15; the owner's first answers the same day
+(§1a).** Nothing here is built. The owner's own words come first, marked as
+theirs; everything after them is theory crafting to react to.
 
 ## 1 · The idea, in the owner's words
 
@@ -32,6 +32,34 @@ them is theory crafting to react to.
 > great way to draw the user through the story, like class advancement in lots of
 > rpgs.
 
+## 1a · The owner's answers, 2026-12-15
+
+> I think a shared novice, then a fast first class, then subclass advancement.
+>
+> The Shield subclass is more champion than bulwark. An identity of being slow
+> and defensive doesn't work in this game.
+>
+> Copies deal damage when hit and likely explode after a window. Rest of the kit
+> unclear though. We probably need to rework the current reaver to have more
+> identity as a setup assassin.
+>
+> I also think there's room for an engineer class. Leaving little contraptions
+> around is very much in the identity of the game, and we can have the classic
+> armor / explosives / machines split for subclasses.
+
+What these settle, and where they changed the note below:
+
+- **Tiers: one shared Novice, a fast first class, then subclasses** (Q1, Q2).
+  What the first draft called "the novice Elementalist" and so on is now each
+  class's *first class*: the class's law with few buttons, reached quickly.
+- **No branch's identity is slow and defensive.** It does not work in this game.
+  The Shield is a Champion who fights with a shield, not the Bulwark revived (Q5).
+- **The trickster's copies hurt whoever hits them, and explode after a while.**
+  The rest of the trickster is open, and **the Reaver as a whole wants a rework
+  toward a setup assassin** -- one who prepares the kill and then cashes it.
+- **A sixth class, the Engineer**, with three branches: armor, explosives,
+  machines.
+
 ## 2 · Where this lands among what is already open
 
 Two sections of [intent.md](../intent.md) are open, and this idea speaks to both.
@@ -55,18 +83,23 @@ The genre it borrows from, for anyone looking it up: **"job advancement"** in
 class with two branches, e.g. Swordsman to Knight or Crusader). Ragnarok's shape
 -- one class, two branches -- is the shape the owner's ideas already have.
 
-### The three tiers, as proposed
+### The three tiers (agreed 2026-12-15)
 
 | Tier | What it is | Rough role |
 | --- | --- | --- |
-| **Novice** | The class's one law with the fewest buttons | The first hours; teaches the idea |
-| **Class** | Today's kit's common ground: the law plus its clicks | What the tutorial halls teach |
-| **Subclass** | Two branches per class, each a full kit | Where mastery lives; what versus uses |
+| **Novice** (shared) | Everybody's common grammar: move, jump, dodge, wall slide, a plain weapon on the clicks | Short: the opening stretch of the valley |
+| **First class** (fast) | The class's one law with few buttons | Reached quickly; teaches the class's idea |
+| **Subclass** | Two or three branches per class, each a full kit | Where mastery lives; what versus uses |
 
-Whether "class" is a tier of its own or the novice goes straight to a subclass
-is open (Q2). Five classes and two branches each is ten subclasses: the five
-kits that exist today are most of five of them, so the new work is roughly
-**five new kits and five novices**, and novices are subsets, so they are cheap.
+The shared Novice is Ragnarok's shape exactly. It needs no kit of its own beyond
+what every class already shares, and it is where the player meets each class's
+trainer before choosing. The choice should come early -- "fast" -- so the
+Novice is a doorway, not a chapter.
+
+Counting the work: six classes, mostly two branches and the Engineer's three.
+The five kits that exist today are most of five branches; first classes are
+subsets of them, so they are cheap. The new work is roughly **five new kits, a
+reworked Reaver, and the Engineer's three**.
 
 ### One rule that would hold every branch together
 
@@ -124,37 +157,46 @@ The owner's three combos, and what each could be:
   paid for in execution, never in waiting): you have to have drawn the road,
   and drawn it well. Enemies on it slide too, which is a second use.
 
-**The novice Elementalist:** earth only. One structure slot, raise and push.
+**The first-class Elementalist:** earth only. One structure slot, raise and push.
 It teaches the one idea both branches share: *what you build is where you fight*.
 
-### Champion: the weapon master, and the Bulwark rolled in
+### Champion: the weapon master, and the shield
 
 Today the Bulwark is set aside ([README](../README.md) §1: "too far behind the
-other five, with no clear way yet to make it fit"). Rolling it up into the
-Champion is a way to fit it.
-
-The symmetry that makes it work: **the Champion stores momentum by hitting;
-the Bulwark stored weight by being hit** (blocking, [bulwark-v2.md](../bulwark-v2.md)).
-One law -- *what you carry between blows is the class* -- with two ways of
-filling it.
+other five, with no clear way yet to make it fit"). **The owner, 2026-12-15:
+the Shield subclass is more Champion than Bulwark; an identity of being slow
+and defensive does not work in this game.** So the Bulwark is not revived: what
+survives of it is the shield as a *weapon*, in a Champion's hands, at a
+Champion's pace.
 
 - **Weapon master (today's Champion).** Sword, hammer, spear; momentum built by
   landing; Rush to close.
-- **Shield (the Bulwark's playstyle).** The shield is one of his weapons, or all
-  of them: blocking fills the meter, and his finishers are how the shield's
-  weight comes out (the Slam, the thrown shield). Rush becomes a shield charge.
+- **Shield.** He moves, jumps and rushes like a Champion. The shield is how he
+  attacks: bashes, a thrown shield that comes back, a Rush that is a shield
+  charge. Blocking is in his kit as a way *into* offence -- a block or parry that
+  fills his momentum and opens a counter -- never as a stance he waits in. Worth
+  keeping from the Bulwark: its weight, stored when blocked and spent by the Slam
+  ([bulwark-v2.md](../bulwark-v2.md)), read as *momentum that also fills when he
+  is hit on the shield*. Hitting and being hit on the shield both feed the same
+  meter; how he spends it is the same as the weapon master.
 
-The open part is movement (Q5). CLAUDE.md is plain that the Bulwark is not a
-mover and no course is sized to it. As a Champion subclass it would share the
-Champion's body and jump, which puts it back among the movers. The proposal:
-**the heavy branch pays for its weight in the fight, not on the course** -- it
-moves like a Champion, and what is heavy is how it trades blows. That is the
-only version in which the roll-up actually solves the Bulwark's problem rather
-than moving it.
+Movement is settled by this (Q5): he is a Champion, so he is a mover, and every
+course holds for him as it does for the Champion.
 
-**The novice Champion:** one weapon, three hits, no momentum.
+**The first-class Champion:** one weapon, three hits, no momentum.
 
 ### Shadow Reaver: the shadow, and the trickster
+
+**The owner, 2026-12-15: the Reaver as a whole wants a rework toward a setup
+assassin.** Her identity should be *preparing the kill, then cashing it*: she
+lays things down -- marks, a shadow, copies -- and the payoff comes when they all
+go at once. Both branches below are setups; what differs is what she sets up.
+The rework itself is its own thread, to be explored before either branch is
+built. Things to keep in view there: the marks already are a setup that
+finishers cash ([0014](0014_shadow_reaver_marks_and_throws.md)), and the
+Engineer's explosives (below) are also setups, so the two must set up
+*different* things -- hers are her own body and her blades, the Engineer's are
+objects.
 
 **Today's branch -- the shadow.** One dark body she sends, and dashes to.
 
@@ -166,19 +208,23 @@ What changes, and why it is a real branch rather than a reskin:
 - **A swap is instant and a dash travels.** The shadow's dash passes through
   space and hits on the way; a swap does not, so the trickster's damage has to
   live in the copies or at the arrival, not the path.
+- **A copy hurts whoever hits it, and explodes after a window** (the owner,
+  2026-12-15). This answers the shell game's fairness problem: guessing wrong
+  is not a coin toss, it costs you, so an opponent has a reason to *read* rather
+  than swing at everything. And because every copy goes off on its own after a
+  while, a copy is a setup with a fuse: she places them where the opponent will
+  have to be, and either swaps in for the kill or lets the window close on them.
 - **Identical is the point.** In versus the opponent has to read which one is
-  her. That is a new kind of skill check in this game -- a shell game -- and it
-  needs a rule for how she can be told apart, because a read with no tell is a
-  coin toss. Candidates: copies do not cast, so the one that casts is her;
-  copies flinch differently when struck; striking a copy pops it.
-- **What a copy does while she is elsewhere** is the design decision (Q7):
-  stands still where thrown, repeats her last action, or mirrors her inputs a
-  beat late. The third is the richest -- her own combo returning from two other
-  angles -- and the hardest to read.
+  her. It still wants some tell, so that the read is skill rather than luck:
+  copies do not cast, so the one that casts is her; or the fuse shows as it
+  burns down.
+- **What a copy does while she is elsewhere** is still open (Q7): stands still
+  where thrown, repeats her last action, or mirrors her inputs a beat late.
+  Standing still suits the fuse best -- a copy is a mine shaped like her.
 - The marks could carry over: swapping to a copy cashes the marks round it, so
   the swap is the finisher, the way the arrival is today.
 
-**The novice Reaver:** one shadow that stands where it was thrown, and a swap
+**The first-class Reaver:** one shadow that stands where it was thrown, and a swap
 to it. It teaches *the fight is where your second body is* without the aiming.
 
 ### Blood mage: the reaper, and the puppeteer
@@ -203,7 +249,7 @@ what she is working, and *her own movement drives it* -- step left and the puppe
 is hauled left, swing and it swings. She is a fighter whose fists are somebody
 else. Cutting a string, or getting between her and the puppet, is the counter.
 
-**The novice Blood mage:** the law alone. Cut, stain, teleport to a stain.
+**The first-class Blood mage:** the law alone. Cut, stain, teleport to a stain.
 
 ### Dual mage: styles of the dodge
 
@@ -226,8 +272,44 @@ probably the two most different: **the line** (what she is today) and **the
 circle**, or the circle and **the spin**, since a dodge on the spot is the
 opposite of a dodge across the arena.
 
-**The novice Dual mage:** one bar, one hand, one hop. It teaches *you are
+**The first-class Dual mage:** one bar, one hand, one hop. It teaches *you are
 standing where your own spell is about to be*.
+
+### Engineer (new class): armor, explosives, machines
+
+**The owner, 2026-12-15:** "Leaving little contraptions around is very much in
+the identity of the game, and we can have the classic armor / explosives /
+machines split for subclasses." The classic split, for looking it up: Ragnarok's
+Mechanic, *Team Fortress 2*'s Engineer and Demoman, Overwatch's Torbjörn and
+Junkrat, *Guild Wars 2*'s Engineer and its Scrapper and Holosmith.
+
+**Its law, proposed: what she builds works without her.** That is the line
+between her and the Elementalist, who also leaves things in the world: the
+Elementalist's stones are inert until she acts on them, so her skill is in
+*using* them; the Engineer's contraptions act on their own -- on a trigger, a
+timer or a target -- so her skill is in *where and when she placed them*. A
+contraption is a small rule she leaves behind.
+
+- **Armor.** The machine is on her. Not slow: by the owner's rule above, armor
+  in this game is a suit that *moves* her -- springs in the boots, a jet, a
+  grappling arm -- and the contraptions are bolted onto her rather than left
+  behind, firing as she goes. The mobile, close-range branch.
+- **Explosives.** Mines, charges, timed bombs, things thrown to bounce and
+  wait. The setup-and-detonate branch: everything she lays goes off, on its own
+  or on her word, and the art is chaining them. Must stay apart from the
+  Reaver's setups (above): these are objects in the world, hers is her body.
+- **Machines.** Turrets, drones, little walkers: things that pick their own
+  targets. The risk is the one the Blood mage's puppeteer has -- a summoner who
+  sits back -- and the same answer may hold: machines that do more the closer
+  she is, or that she points rather than leaves.
+
+**The first-class Engineer:** one contraption at a time, one kind (a charge
+that goes off when something walks over it, say). It teaches *you win where you
+left something*.
+
+Fitting in a sixth class: the roster today is "six classes, five on offer" with
+the Bulwark set aside; the Bulwark's place goes to the Engineer, and what is
+kept of the Bulwark lives in the Champion's shield.
 
 ## 4 · Advancement: how a player moves up
 
@@ -239,34 +321,42 @@ Proposals, all open:
   trickster's trial is a fight you can only win by swapping; the skater's is a
   course you can only cross on ice).
 - **The valley already has the tiers.** Creatures come on five tiers behind
-  waystones ([valley.md](../valley.md)). Novice through tiers 1-2, the class at
-  tier 3, the branch at 4-5 lines up with how hard the fights already get.
+  waystones ([valley.md](../valley.md)). The shared Novice through the first
+  tier, the first class soon after, the branch at tier 3 or 4 lines up with how
+  hard the fights already get.
 - **The trial is where the story goes.** Who sets it, where, and why, is the
   storyteller's door (intent §5): a trainer in Hearth per class is the least that
   works.
-- **Versus uses whole subclasses.** A novice is never in versus; a versus pick is
+- **Versus uses whole subclasses.** A Novice or a first class is never in versus; a versus pick is
   a branch. This keeps intent's line that what is earned in the world does not
   change who wins a matchup -- a branch is a sidegrade, not an upgrade.
 - **Tutorial halls follow the tiers.** Each class has a hall today
-  ([tutorials.md](../tutorials.md)); the novice's rooms are its first rooms, and
+  ([tutorials.md](../tutorials.md)); the first class's rooms are its first rooms, and
   each branch gets advanced rooms of its own.
 
 ## 5 · Open questions
 
-- **Q1.** A novice of each class (as the owner said), or one shared novice that
-  chooses a class at the first advancement (as Ragnarok does)?
-- **Q2.** Three tiers (novice, class, subclass) or two (novice, then straight to
-  a branch)?
+- ~~**Q1.**~~ A novice of each class, or one shared? **Shared** (the owner,
+  2026-12-15).
+- ~~**Q2.**~~ How many tiers? **Three: a shared Novice, a fast first class,
+  then subclasses** (the owner, 2026-12-15).
 - **Q3.** Can a player change branch later, or class? Freely in town, by a trial,
   or never?
 - **Q4.** How many branches per class: two, or two now and room for a third?
-- **Q5.** The Champion's shield branch: does it move like a Champion (and so join
-  the movers, and every course), or keep the Bulwark's exemption?
+  The Engineer has three.
+- ~~**Q5.**~~ Does the shield branch move like a Champion? **Yes: it is a
+  Champion, not a Bulwark; slow and defensive does not work in this game** (the
+  owner, 2026-12-15).
 - **Q6.** Ice and lightning: does she keep wind (air), or is it two elements per
   branch (earth/fire, ice/lightning) with air shared, or dropped?
-- **Q7.** The trickster's copies: what do they do when she is not in them --
-  stand, repeat, or mirror late? And what is the tell that tells her apart?
+- **Q7.** The trickster: copies hurt whoever hits them and explode after a
+  window (the owner, 2026-12-15). Still open: do they stand, repeat, or mirror
+  late; what tells her apart; and the rest of the kit.
 - **Q8.** The puppeteer: what can she puppet -- enemies, creatures, her own
   thralls, the dead -- and is a string a thing an opponent can cut?
 - **Q9.** The Dual mage: which two styles?
 - **Q10.** Names. None above are proposed as final.
+- **Q11.** The Reaver's rework as a setup assassin: what does she set up, and
+  how is it different from the Engineer's explosives?
+- **Q12.** The Engineer: is "what she builds works without her" the law? And
+  how do the machines avoid the summoner who sits back?
