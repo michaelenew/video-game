@@ -20,6 +20,29 @@ playtest evidence; the lead does not want hypotheses, only results.
   you get the moment you overcome it, ideally including a sight of the next
   pull.
 
+## Round 2 (12-12): what round 1 taught, and what changes
+
+Round 1's ten lures are all cut; read `docs/world/lures.md` (both evidence
+sections) before inventing. In twelve blind runs:
+- Anything 500 m or more out was never seen. Build **near the Lip**, within
+  about 300 m of the way down.
+- Things that were seen were never named by a tester. A text tester knows only
+  what the play tool's obs says, so a pull must be **readable**: a thing whose
+  shape, sound or motion the obs can describe as worth walking to. Read
+  `crates/play/src/observe.rs` to see what it names, and say in your rows what
+  the obs will say about each pull. Don't change the play tool; ask the lead if
+  it cannot name your thing.
+- Testers went to the hunter first. That is the rig's finding, not yet the
+  world's, so do **not** design to "beat the hunter".
+- **At least two of the round's ideas must be on what the owner actually
+  walked toward: the columns and the great fall.** The owner's words: "no way
+  up or even a promise of one". A way up, or a visible promise of one.
+- There are no blind trials until the rig lead says the testers are
+  calibrated. Build, gate, take the pictures, fill in your rows, and report.
+  The lead hands you transcripts later.
+- Name your module `lures2_<letter>.rs` and your test file
+  `tests/lures2_<letter>.rs`.
+
 ## Your job
 
 1. Invent at least three ideas of your own that are genuinely different from

@@ -1,5 +1,5 @@
-//! **The Underfall's lures, told as they happen** (`sim::underfall::lures_a`,
-//! `lures_b`, `lures_c`; `docs/world/lures.md`). Two lines, once a cue per
+//! **The Underfall's lures, told as they happen** (`docs/world/lures.md`; no cues
+//! since round 1 was cut). Two lines, once a cue per
 //! session, on the Underfall maps only (`start underfall`, `underfall_walk`):
 //!
 //! * `lure reached: <cue name>` -- the first frame the fighter's feet satisfy
@@ -14,7 +14,7 @@
 
 use sim::aim;
 use sim::fixed::Fx;
-use sim::underfall::{lures_a, lures_b, lures_c};
+use sim::underfall::lures;
 use sim::{Input, V3, World};
 
 use crate::Session;
@@ -31,20 +31,11 @@ const LIFTS: [f32; 2] = [1.0, 7.0];
 
 /// Every cue's name and its point on the map, in metres.
 pub(crate) fn points() -> Vec<(&'static str, [f32; 3])> {
-    let mut out = Vec::new();
-    for s in lures_a::spots() {
-        out.push((
-            s.id,
-            [s.x as f32 / 100.0, s.top as f32 / 100.0, s.z as f32 / 100.0],
-        ));
-    }
-    for c in lures_b::CUES {
-        out.push((c.id, [c.at.0 as f32, c.at.1 as f32, c.at.2 as f32]));
-    }
-    for f in lures_c::finds() {
-        out.push((f.name, [f.x as f32, f.up as f32, f.z as f32]));
-    }
-    out
+    let m = |v: Fx| v.raw() as f32 / 65536.0;
+    lures::cues()
+        .iter()
+        .map(|c| (c.name, [m(c.at.x), m(c.at.y), m(c.at.z)]))
+        .collect()
 }
 
 fn metres(v: f32) -> Fx {
@@ -56,26 +47,23 @@ fn here(scn: &str) -> bool {
     scn == "place underfall" || scn == "place underfall_walk"
 }
 
-/// The cues the feet at `feet` (world coordinates) have reached, by name.
+/// The cues the feet at `feet` (world coordinates) are within reach of.
 pub(crate) fn reached(w: &World, feet: V3) -> Vec<&'static str> {
-    let o = w.map_origin();
-    let p = feet.add(o);
-    let mut out = Vec::new();
-    if let Some(n) = lures_a::reached(p) {
-        out.push(n);
-    }
-    let bits = lures_b::reached(p);
-    for (k, c) in lures_b::CUES.iter().enumerate() {
-        if bits & (1 << k) != 0 {
-            out.push(c.id);
-        }
-    }
-    let r = |v: Fx| (v.raw() as i64 + 32768) >> 16;
-    let (x, y, z) = (r(p.x) as i32, r(p.y) as i32, r(p.z) as i32);
-    if let Some(f) = lures_c::reached(x, z, y) {
-        out.push(f.name);
-    }
-    out
+    let p = feet.add(w.map_origin());
+    let flat = |c: &lures::Cue| {
+        let (dx, dz) = (
+            (p.x.raw() - c.at.x.raw()) as i64,
+            (p.z.raw() - c.at.z.raw()) as i64,
+        );
+        let r = c.reach.raw() as i64;
+        let dy = (p.y.raw() - c.at.y.raw()) as i64;
+        dx * dx + dz * dz <= r * r && dy.abs() <= r
+    };
+    lures::cues()
+        .iter()
+        .filter(|c| flat(c))
+        .map(|c| c.name)
+        .collect()
 }
 
 impl Session {
