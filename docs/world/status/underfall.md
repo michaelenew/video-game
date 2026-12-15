@@ -114,3 +114,4 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - It stops, and is carried 4 frames up the boulder's stacked round pieces, from (-13.1,96.8) to (-15.7,100.2), posed 1.78-1.80 m tall. A player sees the hunter pop up.
   - This is a real fault exposed, not a test window. Not fixed here: the stalk path should not mount cover (creature), and moving the boulder would change the player's cover.
   - The assertion is not loosened.
+- 12-15, coordinator: the head 9b28f7a1 is held until the creature lead fixes the stalk (a stalking hunter never mounts cover) on top of it and offers one head. My worker slot went to the creature lead. No worker, runner or tester until a slot is freed. Next when freed: round 2 trials on the parked builds (lures2-a columns, lures2-b fall, lures2-c near), mixed, both starts, half Haiku and half Sonnet testers, at most two live agents.
