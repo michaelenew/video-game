@@ -21,7 +21,7 @@ fn main() {
     };
     let t = w.terrain();
     let o = w.map_origin();
-    let (mut walk, mut wall) = (0, 0, 0);
+    let (mut walk, mut wall) = (0, 0);
     let mut z = z0;
     while z <= z1 {
         let mut line = format!("{z:5} ");
