@@ -3,6 +3,7 @@
 rig's play log and the tester's final report. No transcript reading by a lead.
 
 Usage: walk-report.py LOG [--report REPORT.txt] [--marker REGEX] [--title T]
+                      [--model NAME | --transcript agent-<id>.jsonl]  (records which model walked)
                           [--samples N] [--stall-m M] [--stall-s S]
 
 LOG      /tmp/blind-logs/slotN-<time>-runK.log  (`ls -t /tmp/blind-logs/slotN-*`)
@@ -101,11 +102,40 @@ def section_report(text):
     return wants, stop
 
 
+def tester_model(given, transcript):
+    """Which model walked: --model if the runner passed it, else the model the
+    tester's own transcript records (its .meta.json beside it, or the first
+    assistant message's `model`)."""
+    if given:
+        return given
+    if not transcript:
+        return "unknown (pass --model or --transcript)"
+    import json
+    import os
+    meta = transcript[:-len(".jsonl")] + ".meta.json" if transcript.endswith(".jsonl") else None
+    try:
+        if meta and os.path.exists(meta):
+            m = json.load(open(meta, encoding="utf-8")).get("model")
+            if m:
+                return m
+        for line in open(transcript, encoding="utf-8"):
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            m = (rec.get("message") or {}).get("model") if isinstance(rec, dict) else None
+            if m:
+                return m
+    except OSError as e:
+        return "unknown (%s)" % e
+    return "unknown (not recorded in the transcript)"
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         sys.stderr.write(__doc__)
         return 2
-    opt = {"--report": None, "--marker": r"cue[: ]", "--title": None, "--samples": "8",
+    opt = {"--report": None, "--model": None, "--transcript": None, "--marker": r"cue[: ]", "--title": None, "--samples": "8",
            "--stall-m": "4", "--stall-s": "15"}
     args = []
     i = 0
@@ -135,6 +165,7 @@ def main(argv):
     P("### %s" % (opt["--title"] or args[0].split("/")[-1]))
     sight = next((e["text"].strip() for e in entries if e["kind"] == "SIGHT"), "text (no SIGHT record: an older log)")
     P("- **Sight mode**: %s" % sight)
+    P("- **Tester model**: %s" % tester_model(opt["--model"], opt["--transcript"]))
     calls = [s for s in steps if s["cmd"]]
     started = [s for s in calls if s["cmd"].startswith("start")]
     # a scenario can start late (f8955): count from the frame of THIS run's `start` reply

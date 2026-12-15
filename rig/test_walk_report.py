@@ -82,3 +82,21 @@ class WalkReport(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TesterModelTest(unittest.TestCase):
+    def test_model_from_flag_meta_and_transcript(self):
+        import importlib.util, json, os, tempfile
+        spec = importlib.util.spec_from_file_location("wr", os.path.join(os.path.dirname(__file__), "walk-report.py"))
+        wr = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wr)
+        self.assertEqual(wr.tester_model("claude-haiku-5-5", None), "claude-haiku-5-5")
+        with tempfile.TemporaryDirectory() as d:
+            tr = os.path.join(d, "agent-x.jsonl")
+            with open(tr, "w") as f:
+                f.write(json.dumps({"type": "assistant", "message": {"model": "claude-haiku-5-5"}}) + "\n")
+            self.assertEqual(wr.tester_model(None, tr), "claude-haiku-5-5")
+            with open(os.path.join(d, "agent-x.meta.json"), "w") as f:
+                json.dump({"model": "claude-sonnet-5-5"}, f)
+            self.assertEqual(wr.tester_model(None, tr), "claude-sonnet-5-5")
+        self.assertTrue(wr.tester_model(None, None).startswith("unknown"))

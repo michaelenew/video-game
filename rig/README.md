@@ -151,3 +151,13 @@ and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
 The server is tested by piping JSON-RPC; the subagent spawn needs a fresh session. First run must check that the tester's tool list is exactly the play
 tool, `help` works through the MCP server, an `eye` picture arrives as an image, no
 CLAUDE.md is in its context, and the audit passes.
+
+
+## Choosing a tester's model (per walk)
+
+A runner picks the model per walk with the Agent tool's `model` override -- e.g.
+`Agent(subagent_type="blind-playtester-2", model="haiku", prompt="start underfall champion")` --
+which takes precedence over the agent file's `model: sonnet`; no agent file is edited.
+Record it in the walk's evidence: `python3 rig/walk-report.py <run log> --transcript <agent-<id>.jsonl>`
+(reads the model the transcript recorded) or `--model <name>`; the report prints **Tester model**.
+`rig/audit-transcript.py` prints it too (`model=`). Report half-and-half trials per model.
