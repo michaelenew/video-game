@@ -116,3 +116,11 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - The assertion is not loosened.
 - 12-15, coordinator: the head 9b28f7a1 is held until the creature lead fixes the stalk (a stalking hunter never mounts cover) on top of it and offers one head. My worker slot went to the creature lead. No worker, runner or tester until a slot is freed. Next when freed: round 2 trials on the parked builds (lures2-a columns, lures2-b fall, lures2-c near), mixed, both starts, half Haiku and half Sonnet testers, at most two live agents.
 - 12-15, the owner's opening (the caravan) and rulings, from world-engagement.md §2g on the line (merged at 3b72b11e). The ideator brief is rewritten as "Round 3" in the owner's words, with a question list for the caravan start (wreck, pass, waking, morph, the one way ahead, the monster, the first mid-sized goal). In lures.md, the round-2 builds are ruled: the Draught, the tower and the bracket spiral are dead; the Terraces and the stems are raw material; C22 and C23 are unjudged. No slot is held. First slot: ideators on the caravan start and the fall's jump course. Trials wait on the rig's movement pass.
+- 12-15, more from the owner (§2g end), folded into the round 3 brief in their words: the columns are trees whose top branches canopy the Underfall or punch up as smaller trees; crystals grow irregularly from the ceiling for light, with leafy growth clustering under them, stalactite style; this is a direct extension of what's built (the terraces become the pass's rubble, with the caravan's wreck and dead on it); and an opening cutscene ends where the player comes to. Caravan questions answered by this are struck.
+- NEEDS (for the coordinator, owner, creature and engine leads; not designed here). A build of the wreck would need:
+  - things that exist in the world to be picked up: armour, basic weapons, and the morph (the morph is in the wreckage);
+  - a place for them to go when picked up: the fighter's carried state, in the snapshot (engine);
+  - a way for a pick-up to change the fighter (what armour and a weapon do);
+  - something that shows and names them, to a player and to the play tool's obs;
+  - for "acquire ... to help survive", whatever the survival subsystem turns out to be ("unclear yet");
+  - for the cutscene, the point and facing where the player comes to, given by each build.

@@ -56,6 +56,27 @@ this round:
   that glides a bit, or there are giant seed pods that you can sail down on.
   Seed pods would be cool actually, and the pillars would be part of giant
   trees up top."
+- **The columns are trees.** "For the columns as trees, there should be
+  smaller branches that come off near the top, some of which canopy in the
+  underfall, some of which punch through to the next floor as smaller trees.
+  And when the player gets up to the next level they need to be able to see
+  the big trees."
+- **Light from the ceiling.** "The underfall supporting canopies means it
+  needs light. Make crystals grow from the ceiling to that end, and make sure
+  it isn't totally regular and that leafy things tend to cluster under the
+  lights where they get closer to the ground, stalactite style." (The
+  clustering lives in the growth table's habitat rule; where the crystals
+  hang is ours; their light and look are Look's.)
+- **A direct extension of what is built.** "I meant this as almost a direct
+  extension to the current state. The stepped terraces would become rubble,
+  there would be the broken and dead remnants of the caravan to go scavenge
+  armor and basic weapons, and then the acquire part of the draw into the
+  expanse is to help survive. We might need a basic survival subsystem.
+  Unclear yet." Do not design scavenging, armour, weapons or survival: that
+  is the owner's open question. Build the place; say what it would need.
+- **An opening cutscene** is coming, and it is not ours to build. Whoever
+  makes it ends it where the player comes to, so every build states that
+  point and facing.
 - **The way back to the start exists.** "The fact the agents can't find it
   means they are bad at the characters." Do not build a walk-up to the Lip.
 
@@ -65,25 +86,29 @@ The parked round-2 builds you may reuse as raw material are marked in
 
 ### Questions the caravan start asks of the Lip (answer them competitively)
 
-These are questions, not a design. Each ideator answers them their own way,
-built cheap, so blind play can choose.
+Answered by the owner (12-15), not open: the way down is the collapsed
+pass's rubble (the stepped terraces become rubble), and the wreck of the
+caravan and its dead lie on or about it.
 
-1. Where is the wreck? Is it on the Lip itself, below it, or on the way down?
-   Is it seen at the first look, or found?
-2. Where is the collapsed pass, or the raised barrier? Is it behind you at
-   the spawn, and how does a player read it as the way they came, now shut?
-3. Where do you wake? Is it in the wreck, beside it, or thrown clear? Which
-   way are you facing, and what is the first thing in view?
-4. Where is the morph in the wreckage, and what does finding it ask of you?
-5. What tells you "the one way ahead", without words?
-6. Where is the great monster, and what of it is still in view or heard as
-   you come to? (Creatures are the creature lead's; ask their status, do not
+Still open. These are questions, not a design: each ideator answers them in
+their own way, built cheap, so blind play can choose.
+
+1. Where on the rubble is the wreck, and its dead? Is it seen at the first
+   look, or found as you go down?
+2. Where do you come to? Is it in the wreck, beside it, or thrown clear?
+   Which way are you facing, and what is the first thing in view? (The
+   cutscene ends here.)
+3. Where is the morph in the wreckage, and what does finding it ask of you?
+4. What tells you "the one way ahead", without words, and reads the rubble
+   behind you as the pass that is now shut?
+5. Where is the great monster, and what of it is still in view or heard as
+   you come to? (Creatures are the creature lead's: ask their status, do not
    build one.)
-7. What is the first "mid sized goal" the opening points at, and what do you
+6. What is the first "mid sized goal" the opening points at, and what do you
    achieve, overcome or acquire on the way to it?
-8. Which parts of the Underfall as built (the Lip, the terraces, the
-   chimney, the herd's water, the pool, the fall, the stems) does each answer
-   keep, move or reuse?
+7. Which parts of the Underfall as built (the Lip, the chimney, the herd's
+   water, the pool, the fall, the stems) does each answer keep, move or
+   reuse?
 
 ## Your job
 
