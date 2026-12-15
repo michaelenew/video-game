@@ -1655,6 +1655,13 @@ view_knobs! {
     // Where the floor would bring the arm in, the eye may instead be raised
     // off it by this much first (nought: the arm comes in, as it did).
     EyeRise, "Eye bubble, may rise this far instead of coming in (m)", Fixed, 0, fx(6,1);
+    // **And no more than this share of how far back the eye is** (2026-12-15):
+    // a rise carries the fighter down the screen by the rise over the eye's
+    // distance, so an eye raised a third of the way out has the head a quarter
+    // of the screen below the crosshair and the feet off the bottom. Capping
+    // the rise by the distance it buys keeps the fighter in frame. Nought: no
+    // cap (the rise alone, as it was).
+    EyeRiseShare, "Eye bubble, rise at most this share of the eye's distance", Fixed, 0, fx(1,1);
 }
 
 /// Counted from the table rather than written down, the same way

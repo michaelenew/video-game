@@ -54,6 +54,15 @@ impl Plugin for ShotPlugin {
             sim::oven::set_scalar(sim::oven::Scalar::SlopeRound, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeBubbleBehind, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
+            sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, 0);
+        }
+        // `SHOT_SHARE=0.25` sets how much of the eye's distance a rise may be
+        // (2026-12-15), for pictures of one value against another.
+        if let Some(share) = platform::env_parsed::<f32>("SHOT_SHARE") {
+            sim::oven::set_view(
+                sim::oven::ViewKnob::EyeRiseShare,
+                (share * 65536.0).round() as i32,
+            );
         }
         if platform::env("SHOT_SCRAMBLE").is_some() {
             sim::oven::set_scalar(sim::oven::Scalar::TerrainScramble, 131072);

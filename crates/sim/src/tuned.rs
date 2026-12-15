@@ -3641,7 +3641,7 @@ pub const MOVES: [i32; 2730] = [
 ];
 
 #[rustfmt::skip]
-pub const VIEW: [i32; 33] = [
+pub const VIEW: [i32; 34] = [
           602931, // camera.sphere_radius_(m) = 9.2
            13107, // camera.sphere,_at_the_head_(m) = 0.2
               85, // camera.look_down_limit = 85
@@ -3675,4 +3675,5 @@ pub const VIEW: [i32; 33] = [
           262144, // camera.camera_held_off_by_a_box_this_broad_(m) = 4
           393216, // camera.eye_bubble,_floor_read_this_far_behind_on_land_(m) = 6
           196608, // camera.eye_bubble,_may_rise_this_far_instead_of_coming_in_(m) = 3
+            9830, // camera.eye_bubble,_rise_at_most_this_share_of_the_eye's_distance = 0.15
 ];
