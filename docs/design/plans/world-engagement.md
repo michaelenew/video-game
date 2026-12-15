@@ -279,6 +279,32 @@ Rulings the same day, on the ideas then on the table:
 - **The play tool's goto** "needs to be considerate that not everywhere may
   be reachable by just walking."
 
+Added by the owner later the same day (2026-12-15):
+
+- **The columns are trees, top to bottom.** "For the columns as trees, there
+  should be smaller branches that come off near the top, some of which canopy
+  in the underfall, some of which punch through to the next floor as smaller
+  trees. And when the player gets up to the next level they need to be able
+  to see the big trees."
+- **Canopies need light: crystals.** "The underfall supporting canopies means
+  it needs light. Make crystals grow from the ceiling to that end, and make
+  sure it isn't totally regular and that leafy things tend to cluster under
+  the lights where they get closer to the ground, stalactite style."
+- **This is an extension of what stands, not a new place.** "I meant this as
+  almost a direct extension to the current state. The stepped terraces would
+  become rubble, there would be the broken and dead remnants of the caravan
+  to go scavenge armor and basic weapons, and then the acquire part of the
+  draw into the expanse is to help survive. We might need a basic survival
+  subsystem. Unclear yet."
+- **"And we need an opening cutscene."**
+
+A proposal from the owner (2026-12-15), not yet a ruling:
+
+- **Why there are other players.** "The multi-player system is because the
+  world is changing. Portals are opening, monsters getting bigger and more
+  strange. That makes multi-player an item you can acquire in game and gives
+  a reason for the small party sizes."
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
