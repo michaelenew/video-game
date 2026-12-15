@@ -792,6 +792,32 @@ impl Session {
                     at: self.ran,
                     text: "the hunt is won -- the world goes on".to_string(),
                 });
+            } else if winner == QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                // Told the frame it happens, not at the waking: hp 0 for the
+                // length of the pause reads as the end of the game. Where she
+                // wakes is found by running a copy through the pause. Dead
+                // always stops a run; the wake list cannot turn it off.
+                let Phase::RoundOver { left, .. } = self.w.phase else {
+                    unreachable!()
+                };
+                let mut ahead = self.w.clone();
+                for _ in 0..=left {
+                    ahead.advance([Input::default(), Input::default()]);
+                    if ahead.players[0].health > 0 {
+                        break;
+                    }
+                }
+                let o = ahead.map_origin();
+                evs.push(Ev {
+                    kind: Kind::Dead,
+                    at: self.ran,
+                    text: format!(
+                        "you died -- you wake at {:.0},{:.0} in {:.1} s",
+                        m(ahead.players[0].pos.x.add(o.x)),
+                        m(ahead.players[0].pos.z.add(o.z)),
+                        f32::from(left) / 60.0
+                    ),
+                });
             }
         } else if let Phase::RoundOver { winner, .. } = self.w.phase {
             let (kind, text) = if winner == QUARRY {

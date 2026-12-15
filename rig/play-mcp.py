@@ -46,6 +46,35 @@ if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
     # PLAY_SLOT=N names it slotN-<time>-runK.log (one tester per slot, see rig/README.md)
     LOGDIR = LOGPATH
     LOGPATH = None
+def pinned():
+    """The scenario this slot is pinned to, or None. Read at every call: the file
+    rig/slot-start/<PLAY_SLOT> (a runner rewrites it per run, no restart) wins over the
+    PLAY_START environment variable (fixed at launch)."""
+    if _slot:
+        try:
+            with open(os.path.join(ROOT, "rig", "slot-start", _slot), encoding="utf-8") as f:
+                v = f.read().strip()
+            if v:
+                return v
+        except OSError:
+            pass
+    return (os.environ.get("PLAY_START") or "").strip() or None
+
+
+def pin_reply(pin, line, play):
+    """What a pinned slot says to `list`, or to a `start` of another scenario; None = pass on."""
+    words = line.split()
+    if words and words[0] in ("list", "ls"):
+        rep, bad = play.send(line)
+        classes = [l for l in rep.split("\n") if l.startswith("classes:")]
+        return "\n".join(["scenario: %s (this slot plays only this one: `start %s <class>`)" % (pin, pin)]
+                          + classes), bad
+    if words and words[0] == "start" and len(words) > 1 and words[1] != pin:
+        return ("error pinned: this slot plays only `%s`, not `%s`. Send `start %s <class>`."
+                % (pin, words[1], pin)), True
+    return None
+
+
 SIGHT = os.environ.get("PLAY_SIGHT") or ""  # scene | picture | both | round | text; empty = the game's default
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -451,6 +480,13 @@ def main():
                         line = None
                 if line is not None:
                     is_start = re.match(r"start\b", line) is not None
+                    pin = pinned()
+                    pinned_rep = pin_reply(pin, line, play) if pin else None
+                    if pinned_rep is not None:
+                        log("CALL", line)
+                        rep, bad = pinned_rep
+                        line = None
+                if line is not None:
                     if is_start:
                         new_run()
                     log("CALL", line)

@@ -27,7 +27,7 @@ a tester on the same scenario and class; `walk-report.py` prints each run's sigh
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 | `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
-| `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or died / game over)? if not, the exact message to resume the tester with |
+| `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or the walk ended: death and kill end it only off the Underfall maps)? if not, the exact message to resume the tester with |
 | `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
 ## How the servers are wired
@@ -60,6 +60,13 @@ Consequences:
   slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
   path are sent to the tester as images. After editing `make-testers.py` or the body,
   run `python3 rig/make-testers.py` and commit the three agent files.
+
+**Pinning a slot's scenario.** A tester who reads `list` may start a different scenario than the one it was given.
+A runner pins the slot: write the scenario name to `rig/slot-start/<N>` (e.g. `echo underfall > rig/slot-start/1`;
+`rm` it to unpin), or set `PLAY_START` in the server's `.mcp.json` env for a fixed pin. `play-mcp` reads the file
+(then the variable) at every call, so a runner changes it between runs without restarting servers; the file wins.
+While pinned, `start <other> ...` is refused (`error pinned`, the game never sees it) and `list` shows only the pinned
+scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
 
 ## The one command: up to three blind walks at once
 

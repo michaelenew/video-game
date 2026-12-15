@@ -960,11 +960,13 @@ impl Session {
             && now.health > 0
             && (was.health <= 0 || now.health > was.health && flat_gap(now.pos, was.pos) > 8.0)
         {
+            // The death was told when it happened (`Session::frame`); this
+            // is the waking.
             evs.push(Ev {
-                kind: Kind::Dead,
+                kind: Kind::Fell,
                 at,
                 text: format!(
-                    "you died -- you wake at {:.0},{:.0}",
+                    "-- you wake at {:.0},{:.0}, whole",
                     m(now.pos.x.add(after.map_origin().x)),
                     m(now.pos.z.add(after.map_origin().z))
                 ),

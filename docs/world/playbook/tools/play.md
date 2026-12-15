@@ -95,8 +95,10 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   the game's own rules do not (`sim::state`, the valley arm of the round-over pause): a won hunt
   is `ev won the hunt is won -- the world goes on`, the place goes quiet after the 2.5 s pause and
   time keeps running; a death stands the fighter back up, whole, on the last cairn (or the seam
-  it came in by), the herd and creature as they were, and is `ev dead you died -- you wake at
-  <x>,<z>` (`woke: dead`, map coordinates, a few seconds after the blow). There is no `over`
+  it came in by), the herd and creature as they were, and is told the frame hp reaches 0:
+  `ev dead you died -- you wake at <x>,<z> in <n> s` (`woke: dead`, map coordinates; it always
+  stops a run, `wake -dead` cannot silence it). hp stays 0 through the pause, then `ev fell -- you
+  wake at <x>,<z>, whole`: **that is not the end, step on.** There is no `over`
   there. Hunts (`start hunt`, `gnawers`) and halls end as before: `error over`.
 * **A drain you cannot place** on a Dual mage is her own magic: she burns whenever her dark and
   light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
@@ -233,3 +235,6 @@ frames, about 70 ms. Pictures are the dearest thing, and still milliseconds.
 | Real picture | The game itself under a software driver: from the Lip looking 17 deg down, the lake, cliffs, falls and stems, the herd as 3-4 dark pixels | ~40 s per look (one launch each; land streams in for 20-40 s), ~40 ms per simulated frame after; a rebuild after source changes is ~7.5 min. Rationed to key moments |
 
 A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg down): a tester has to look down.
+
+A runner may **pin a slot to one scenario** (`rig/slot-start/<N>`, or `PLAY_START`): `start` of any other is
+refused (`error pinned`) and `list` shows only that one and the classes (rig/README.md).
