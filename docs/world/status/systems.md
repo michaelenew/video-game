@@ -98,7 +98,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Underfall lead (2026-12-16): the way back is built, `claude/world-underfall`
   a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
   x -21 and x 79; the Novice reaches spawn and wreck from all 264,844
-  reachable spots. Merge it before the next Novice walk.
+  reachable spots. Merge it before the next Novice walk. The place will
+  own where the wreck's pieces lie: a table of spots on their branch for
+  `salvage::WRECK` to read, when their hulk is final; until then (-30, 2).
 
 - When E and F land: merge, full checks myself, the Novice walked blind
   on the real kit, then the offer (cut + kit + `--novice`, one head).
