@@ -87,11 +87,20 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 - When E and F land: merge, full checks myself, the Novice walked blind
   on the real kit, then the offer (cut + kit + `--novice`, one head).
+- **Kills drop a part** (coordinator 2026-12-16, ours; the owner after
+  playing: "I was hoping to get something from the fight with whatever
+  that first animal was"). After F: a kill leaves one piece in
+  `keep::Loose` where the body fell, taken by the same `Take`; 8 slots,
+  the oldest part goes when full, the wreck's pieces never evicted; one
+  placeholder part per species in a table keyed by species, for the
+  creature lead to name and give meaning later. Trialled in the next
+  morph walks.
 - Then the morph's virtue into `World`, out of the room the cut frees.
 
 ## Needs from other seats
 
-- Creatures (and Underfall): **the morph's food must come from the hunt.**
+- (Taken back by us, coordinator 2026-12-16: kills drop a part; the
+  creature lead names each species' part later.) Was: **the morph's food must come from the hunt.**
   Round 4, 2/2 walkers emptied the wreck's six parts by ~frame 13,500,
   killed creatures, got nothing ("pressed f ... nothing came into my
   bag"), and spent the rest with a hungry morph. A kill should leave a
