@@ -7,11 +7,23 @@ sources: docs/archive/combat-design/shadow-reaver-skills.md, docs/archive/combat
 
 # Shadow Reaver — kit
 
+> **The promise card, played, 2026-12-16** -- see the feel log and
+> [0040](../exploration/0040_reaver_setups_and_cash_ins.md). **A finisher's press holds the tally**:
+> nothing fades on a body she is in the middle of a Reave, Plunge or Gallows on, so the marks that were
+> there at the press are the marks it cashes. **A full tally shows five for the whole of its hold**
+> (240 frames; the clock is set one over). **The Plunge's +14 counts a Channel as a wind-up.** **`Q` with
+> the shadow at her heel throws it**: the shadow is flung to the crosshair's spot as the blades come out
+> (`aim::lotus_path`); with the shadow out the lotus is where it is. **Gallows ends on a fighter the
+> crosshair is on** (`aim::rise_to`): the drive is as long as the distance to his middle (7 m at most),
+> so it lands on a jumper instead of passing to the sky behind him. **The Sentence's echo is capped at
+> 15% of his full bar** (`Sentence, the echo is at most this share of his full bar`), **and `E` is 80
+> damage, not 120** (R11: with the bot's best four seconds after it, the mean was 47% of a Champion's bar).
+
 > **Setups and cash-ins, 2026-12-15, built and unplayed** — from the owner's class-advancement
 > thread; the design, the menu it chose from and what it set aside is
 > [../exploration/0040_reaver_setups_and_cash_ins.md](../exploration/0040_reaver_setups_and_cash_ins.md).
 > **`E` is the Sentence** (`Sentence, …` in the Oven): the Executioner's slot, frames and cut
-> (16 + 4 + 26), retuned to 120 damage; landing it, unblocked, puts a death mark on the body for
+> (16 + 4 + 26), retuned to 120 damage and then, 2026-12-16, to 80; landing it, unblocked, puts a death mark on the body for
 > four seconds. Whatever he loses meanwhile is banked, and when the mark runs out 40% of it is
 > dealt again as damage that stuns nobody and goes through a guard, and lays two marks. **A full
 > tally holds** (`Marks, a full tally holds for`, four seconds against two a mark; another

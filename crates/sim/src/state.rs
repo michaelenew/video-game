@@ -3958,6 +3958,15 @@ impl World {
             if p.class == Class::ShadowReaver && kind == SLOT_MECHANIC {
                 self.order_the_shadow(i, p.aim_at());
             }
+            // **The lotus thrown** (2026-12-16): with the shadow at her heel
+            // it is flung to where the crosshair was as the blades come out,
+            // and they ride it there (`aim::lotus_path`).
+            if p.class == Class::ShadowReaver
+                && kind == moves::reaver::LOTUS
+                && shadow::of(&p).is_some_and(|s| !s.is_out())
+            {
+                self.order_the_shadow(i, p.aim_at());
+            }
             // The Reaver's second pass (2026-10-10): what each move does on
             // the frame it comes out, besides its volume.
             if p.class == Class::ShadowReaver {
@@ -4396,7 +4405,7 @@ impl World {
                     {
                         let caught = matches!(
                             snapshot[defender].action,
-                            Action::Startup { .. } | Action::Active { .. }
+                            Action::Startup { .. } | Action::Active { .. } | Action::Channel { .. }
                         );
                         let frames =
                             t::plunge_stagger() + if caught { t::plunge_catch() } else { 0 };
@@ -11269,9 +11278,17 @@ fn begin_move(
     // the floor and in the air the same. It replaced the shadow thrown up,
     // the blink to it and the dive out of it.
     if p.class == Class::ShadowReaver && kind == moves::reaver::GALLOWS {
-        let dir = aim::rise_dir(who, input, t::gallows_drive(), t::gallows_climb(), scene);
         let m = moves::get(p.class, kind);
-        shadow::begin_rise(p, dir, m.startup.saturating_add(m.active));
+        let frames = m.startup.saturating_add(m.active);
+        let (dir, length) = aim::rise_to(
+            who,
+            input,
+            t::gallows_drive(),
+            t::gallows_climb(),
+            frames,
+            scene,
+        );
+        shadow::begin_rise(p, dir, length, frames);
         p.grounded = false;
         p.air_stall = 0;
     }
@@ -11849,6 +11866,12 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             aim::swing_path(
                 p.pos, p.facing, input, p.grounded, reach, m.hand, stands, up,
             )
+        }
+        // The Reaver's lotus: where the shadow is, or, with it at her heel,
+        // where the crosshair is (`aim::lotus_path`).
+        aim::Kind::AtTheMechanic if p.class == Class::ShadowReaver => {
+            let throw = moves::get(p.class, SLOT_MECHANIC).reach;
+            aim::lotus_path(p.pos, who, input, throw, scene)
         }
         aim::Kind::AtTheMechanic => aim::mechanic_path(p.pos, &p.mechanic),
         // From the stone she is holding churning, flat toward the crosshair's
@@ -14365,7 +14388,12 @@ impl World {
         // strength and walking out of it lets the tail run. A grab's bind has
         // no tail and is not ticked here: it belongs to the hold, and
         // `drag_the_held` runs it down as part of running the hold.
-        for p in self.players.iter_mut() {
+        // Who is mid-finisher this frame: nothing fades on a body she is
+        // cashing (`shadow::is_cashing`).
+        let cashing: [bool; MAX_PLAYERS] =
+            std::array::from_fn(|i| shadow::is_cashing(&self.players[i]));
+        for (i, p) in self.players.iter_mut().enumerate() {
+            let cashed = cashing.iter().enumerate().any(|(j, c)| *c && j != i);
             p.slowed = p.slowed.saturating_sub(1);
             if p.slowed == 0 {
                 p.slow_mul = Fx::ONE;
@@ -14379,7 +14407,7 @@ impl World {
             // from the shadow slowly cleans himself. Here beside the slow's
             // tail because it is the same kind of thing: a count on the victim
             // that whatever set it refreshes, and that runs down otherwise.
-            shadow::fade_mark(p);
+            shadow::fade_mark(p, cashed);
         }
     }
 

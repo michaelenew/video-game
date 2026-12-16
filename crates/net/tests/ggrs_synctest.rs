@@ -205,3 +205,90 @@ fn ggrs_synctest_finds_no_desync_with_things_in_flight() {
         "blood",
     );
 }
+
+/// **R14 of the Reaver's promise card** (2026-12-16,
+/// `docs/design/exploration/0040_reaver_setups_and_cash_ins.md`): a bout with
+/// a Sentence, a full tally holding and the tally's break replays bit for bit
+/// under SyncTest's forced rollbacks.
+///
+/// Not random buttons: the Reaver plays the card's own line -- the shadow
+/// sent at him, the Shuriken thrown until five hold, a walk up to him, `E`,
+/// and then nothing, so the hold runs out and breaks and the Sentence goes
+/// off -- and he stands there. The same script is first played on a bare
+/// world, to check it did all four things (the check that this test is about
+/// what its name says), and then through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_across_a_sentence_a_full_hold_and_its_break() {
+    use sim::V3;
+    use sim::moves::reaver::keys;
+    use sim::state::Action;
+
+    fn start() -> World {
+        let mut w = World::with_classes([Class::ShadowReaver, Class::Bulwark]);
+        w.players[0].pos = V3::new(sim::Fx::from_int(-6), sim::Fx::ZERO, sim::Fx::from_int(8));
+        w.players[1].pos = V3::new(sim::Fx::from_int(-3), sim::Fx::ZERO, sim::Fx::from_int(8));
+        w.players[1].facing = V3::new(sim::Fx::ONE.neg(), sim::Fx::ZERO, sim::Fx::ZERO);
+        w
+    }
+    // The crosshair on his feet from where she starts, found the way the
+    // camera finds it.
+    let pitch = {
+        let w = start();
+        sim::aim::look_onto(
+            w.players[0].pos,
+            0,
+            w.players[0].aloft,
+            w.players[0].clear,
+            w.players[1].pos,
+        )
+    };
+    // Her buttons by frame. Marks first (the send, then the Shuriken every
+    // twelve frames), then a step in, then E, then quiet.
+    let script = move |frame: u32| -> Input {
+        let bits = match frame {
+            0..=1 => keys::SHADOW,
+            21..=199 if frame % 12 < 2 => Input::MIDDLE,
+            215..=232 => Input::W,
+            236..=237 => keys::SENTENCE,
+            _ => 0,
+        };
+        Input::looking_at(bits, 0, if frame < 236 { pitch } else { 0 })
+    };
+    const FRAMES: u32 = 760;
+
+    // The bare play: it did all of it.
+    let mut w = start();
+    let (mut five, mut sentenced, mut broke, mut echoed) = (false, false, false, false);
+    let mut hold_ran = 0u32;
+    for frame in 0..FRAMES {
+        w.advance([script(frame), Input::default()]);
+        let v = &w.players[1];
+        five |= v.marks >= sim::tuning::mark_cap();
+        if v.marks >= sim::tuning::mark_cap() {
+            hold_ran += 1;
+        }
+        sentenced |= v.sentence > 0;
+        broke |= v.mark_broke > 0;
+        echoed |= v.sentence_pop > 0;
+        let _ = matches!(w.players[0].action, Action::Free);
+    }
+    assert!(five, "the script never reached five");
+    assert!(hold_ran >= 200, "five held only {hold_ran} frames");
+    assert!(sentenced, "the Sentence never landed");
+    assert!(broke, "the hold never broke");
+    assert!(echoed, "the echo never went off");
+
+    // And through the rollbacks. The closure is asked for seat one, then seat
+    // two, on each frame.
+    let mut calls = 0u32;
+    synctest_with(start(), "the Sentence and the hold", FRAMES, move |_, _| {
+        let seat = calls % 2;
+        let frame = calls / 2;
+        calls += 1;
+        if seat == 0 {
+            script(frame)
+        } else {
+            Input::default()
+        }
+    });
+}

@@ -1459,6 +1459,9 @@ scalars! {
     SentenceEcho,         "Shadow Reaver", "Sentence, echoes this share of what she dealt (%)", Percent, 0, 200;
     SentencePop,          "Shadow Reaver", "Sentence, the echo is seen for",                  Frames, 1, 120;
     SentenceMarks,        "Shadow Reaver", "Sentence, marks the echo lays",                   Int, 0, 12;
+    // **A Sentence is not a kill button** (2026-12-16, `R11`): the echo may
+    // be no more than this much of what a full bar is.
+    SentenceEchoCap,      "Shadow Reaver", "Sentence, the echo is at most this share of his full bar (%)", Percent, 0, 100;
 }
 
 // ---------------------------------------------------------------------------

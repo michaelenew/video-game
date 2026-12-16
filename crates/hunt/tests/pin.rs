@@ -145,7 +145,11 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-12-15, deliberately and only hers: a full tally holds and goes
     // at once, the Plunge staggers, Gallows keeps half the marks, `E` is the
     // Sentence (exploration 0040).
-    (Class::ShadowReaver, 31, 0xc2055658d737efd2),
+    // Moved again 2026-12-16, deliberately and only hers: a finisher's press
+    // holds the tally, the lotus is thrown to the crosshair with the shadow at
+    // her heel, Gallows ends on a body under the crosshair (the promise card,
+    // exploration 0040).
+    (Class::ShadowReaver, 31, 0xf34cc78683ad6591),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.

@@ -221,7 +221,9 @@ const PINNED: [(Class, u64); 6] = [
     // Hers alone moved 2026-12-15, deliberately: a full tally holds and goes at
     // once, the Plunge staggers, Gallows keeps half the marks, `E` is the
     // Sentence (exploration 0040). Every other class is the number it was.
-    (Class::ShadowReaver, 0xe26f2d0a7cf0c46b),
+    // And again 2026-12-16, hers alone: a finisher's press holds the tally, the
+    // lotus is thrown with the shadow at her heel, Gallows ends on a body.
+    (Class::ShadowReaver, 0xe6e040a497213580),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red

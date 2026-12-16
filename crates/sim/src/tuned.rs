@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 859] = [
+pub const SCALARS: [i32; 860] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -867,6 +867,7 @@ pub const SCALARS: [i32; 859] = [
               40, // shadow_reaver.sentence,_echoes_this_share_of_what_she_dealt_(%) = 40
               30, // shadow_reaver.sentence,_the_echo_is_seen_for = 30
                2, // shadow_reaver.sentence,_marks_the_echo_lays = 2
+              15, // shadow_reaver.sentence,_the_echo_is_at_most_this_share_of_his_full_bar_(%) = 15
 ];
 
 #[rustfmt::skip]
@@ -1892,7 +1893,7 @@ pub const MOVES: [i32; 2730] = [
               16, // move.shadow_reaver.sentence.startup = 16
                4, // move.shadow_reaver.sentence.active = 4
               26, // move.shadow_reaver.sentence.recovery = 26
-             120, // move.shadow_reaver.sentence.damage = 120
+              80, // move.shadow_reaver.sentence.damage = 80
           111411, // move.shadow_reaver.sentence.reach = 1.7
            85196, // move.shadow_reaver.sentence.radius = 1.3
               34, // move.shadow_reaver.sentence.hitstun = 34

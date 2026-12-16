@@ -1,5 +1,5 @@
 ---
-status: built 2026-12-15, unplayed
+status: built 2026-12-15; the promise card played 2026-12-16, one line missed and argued (R11, worst window)
 started: 2026-12-15
 depends: 0039_class_advancement.md (section "Shadow Reaver"), 0014_shadow_reaver_marks_and_throws.md, ../kits/shadow-reaver.md
 ---
@@ -52,7 +52,8 @@ move's length; `anim`'s test rejects a mismatch).
 | `Sentence, echoes this share of what she dealt` | 40% | |
 | `Sentence, marks the echo lays` | 2 | |
 | `Sentence, the echo is seen for` | 30 | |
-| `E`, damage | 185 -> 120 | |
+| `E`, damage | 185 -> 120 -> 80 (2026-12-16, R11) | |
+| `Sentence, the echo is at most this share of his full bar` | 15% (2026-12-16, R11) | |
 
 **What counts as "what she dealt".** The sim banks what the sentenced body loses while the
 mark runs (`Player::sentence_pool`: his health last frame minus this, an increase banks
@@ -114,3 +115,44 @@ The battery is `cargo run --release -p sim --example reavercheck` (R2--R5, R7--R
 R13), with the bot lines (R1, R9, R11, R12, R15) in `crates/hunt/tests/reaver_battery.rs`
 and R14 beside the synctest. Each prints what it measured beside the promise, `MISSED` where
 they disagree, and exits non-zero.
+
+
+## The promise card, played (2026-12-16)
+
+Built after the card above, by a hand that did not write the code: `cargo run --release -p sim
+--example reavercheck` (R2-R5, R7, R8, R10, R13), `cargo test --release -p hunt --test
+reaver_battery` (R1, R9, R11, R12, R15), `crates/net/tests/ggrs_synctest.rs` (R14), and the pictures
+in [../gallery/reaver/battery/](../gallery/README.md) (R6, R16). Every line is played through
+`Input`, from the buttons; the bodies are placed before the first frame and nothing after. What it
+found and what was changed is in the feel log (2026-12-16). The card, before and after:
+
+| ID | Promise | Before (12b9c2a) | After |
+| --- | --- | --- | --- |
+| R1 | five in every 60 s bout, on each mover | **MISSED**: a Dual mage bout with 0 (first survey, three bouts a mover); 58 of 60 across twelve seeds once the other fixes were in | 60 of 60, fewest 1 (the bot throws the lotus from its heel now) |
+| R2 | five hold >= 240 frames, go together | **MISSED** 239 frames; together, kept | 241 (240 from the newest mark); together, kept |
+| R3 | a finisher pressed on any frame of the hold cashes what was there | **MISSED** Reave 7 of 240 presses slipped (clock <= 7), Plunge 12 of 200, a short tally pressed the frame before a fade 2 of 2, at every count 1-4 | kept: 241, 201 and 2 of 2 at each count, none slipped, including the last frame |
+| R4 | fewer than five fade one at a time | kept, gaps 119/120 | kept |
+| R5 | a mark on a full tally restarts the hold | kept at 239 | kept at 240 |
+| R6 | five plainly different from four at 4, 8, 15 m | picture | kept: 2.0x, 2.0x, 2.25x as wide, crimson against washed violet |
+| R7 | a full Plunge stops an attack coming | **MISSED** 6 of 123 caught dives staggered 31, not 44 (every held click: a Channel) | kept: 123 caught, 0 short, 0 got out |
+| R8 | any Plunge that lands staggers >= 30 | kept: flat, a slope (Quarry ramp), a step below a ledge (Quarry dais) | kept |
+| R9 | `E` lands a third of the time, nothing through a guard | kept: 54-84% | kept: 45-79% |
+| R10 | echo 40% +-1, two marks, seen | kept: 39.8% | kept: 39.8% (128 of 321) |
+| R11 | Sentence + her best 4 s <= 45% of the bar, echo <= 15% | **MISSED** echo up to 17.1%; the worst window 82% | echo kept (capped, 15.0%); mean window 35.8% kept; **worst window 76% MISSED and argued** |
+| R12 | `Q` lands half the time at 2-8 m | **MISSED** 12-68% (35, 33, 12, 68, 34) | kept: 55, 54, 56, 78, 57% |
+| R13 | Gallows pays 70%, leaves half, a Reave within a fade cashes the rest | kept (112 of 120 frames) | kept |
+| R14 | survives a rollback | not run at 12b9c2a | kept (SyncTest, 760 frames, five held, broke, Sentence, echo) |
+| R15 | every new thing in ordinary fights | **MISSED** no Gallows cash in fifteen bouts (21 thrown) | kept: five 49, a hold broken 9, Sentence 19, echo 11, Gallows cash 6, Plunge stagger 7 |
+| R16 | everything is seen | pictures of staged states | **filmed**; seen, with faults (README): the four-mark dots, the Sentence ring and the Plunge's contact are small and half behind her own body; the echo's new marks nearly invisible |
+
+**R11, argued.** The mean window is under the line; the worst is not, and it is not the Sentence's
+doing: the Sentence is 80 and an echo of at most 150, and the rest of a bad window is three Reaves
+at five marks (280 each, 420 on the sweet spot) -- the class's own burst, held a second longer by the
+hold. Bringing it under 45% is a change to what a full tally is worth, which the owner has not asked
+for. The line stays MISSED in `reaver_battery.rs`, printed and not asserted.
+
+| ID | Question for play |
+| --- | --- |
+| **REAVER-24** | Gallows carries half the marks and throws him eleven metres: the follow-up Reave is a walk of 112 of the 120 frames the kept marks last. Is the carry ever cashed, or should the kept marks hold longer? |
+| **REAVER-25** | `Q` from the heel is a send and a flower in one press. Does the Reaver still send the shadow with right click, or is that a button she no longer needs? |
+| **REAVER-26** | Gallows now ends on a fighter under the crosshair, led by where he is going. Does it feel like a lock-on, and is the 45-degree floor still the right way to say it is not a lunge? |

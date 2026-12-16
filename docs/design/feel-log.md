@@ -10498,3 +10498,67 @@ a class. Built, unplayed, in [0040](exploration/0040_reaver_setups_and_cash_ins.
 - **Gallows** pays 70% of the cash-in's bonus and leaves half the marks.
 - **Tried and rejected:** a parked shadow, a hanging cut, a fuse, an execution and the arrival
   cashing -- not built (0040 says why and in what order).
+
+## 2026-12-16 -- Reaver: the promise card, played, and what it found
+
+The owner, after 12b9c2a: "The reaver changes need a battery of tests. Every time I play one of these
+they are very broken until I dictate fixes." The build had been handed over on tests its own builder
+wrote from staged states (`delivery.md` D7). The card is
+[0040](exploration/0040_reaver_setups_and_cash_ins.md)'s "The promise card"; it is played by
+`cargo run --release -p sim --example reavercheck` (R2-R5, R7, R8, R10, R13), by
+`cargo test --release -p hunt --test reaver_battery` (R1, R9, R11, R12, R15) and
+`crates/net/tests/ggrs_synctest.rs` (R14), and filmed (R6, R16) in
+[gallery/reaver/battery/](gallery/README.md). Every line is played through `Input`; no field is set.
+
+What it found, and what was done:
+
+- **R3, the one the owner named: a finisher's contact was after the hold ran out.** A Reave takes
+  six frames to land and a Plunge as long as the fall, so a tally pressed on frame 233 of 240 was
+  spent on four marks, or none, by the time the blade arrived: 7 of 240 presses on a full hold
+  slipped, 12 of 200 for the Plunge, and a short tally pressed the frame before a fade slipped
+  every time. **Nothing fades on a body a Reaver is in the middle of a finisher on**
+  (`shadow::is_cashing`; the clock stands still from the press to the end of the active frames). A
+  whiffed finisher costs the clock nothing but its own length.
+- **R2, off by one.** "Holds 240" showed five for 239 frames, the mark landing and the clock
+  ticking on the same frame. The full tally's clock is set one over (`shadow::clock_for`).
+- **R7, a Channel is a wind-up.** The Plunge's +14 on a body "caught mid-attack" asked for a
+  Startup or an Active and not a Channel, so the Dual mage's and the Champion's held clicks -- a
+  press is a Channel first -- were staggered 31, not 44 (6 of 123 caught dives). Included.
+- **R12, `Q` did not land (12-68% on the five movers).** With the shadow at her heel the lotus
+  was a ring round her own feet. **It is thrown now**: `Q` flings the shadow to the crosshair's
+  spot (the send's own reach and refusal) and the blades ride it there; with the shadow out it is
+  what it was (`aim::lotus_path`). 55-78% against the same bot, aimed. Tried first and not
+  needed: a bigger radius.
+- **R15, Gallows never landed on anybody in fifteen bouts.** Bodies are not on the sight ray, so a
+  Gallows aimed at a jumper went to the sky behind him and a whole drive's length past. **With
+  the crosshair on a fighter within the drive, above the climb's angle, it ends on him**
+  (`aim::rise_to`, 7 m or the distance to his middle, 2.3 m at least); the drive **leads him** -- the
+  middle of where he will be as the cut lands, at his speed and falling (`rise_to` takes the
+  move's frames) -- and the sparring bot throws it at somebody in the air with the crosshair on
+  where he is now (`mechanics.rs`): 7 of 12 throws land on a jumper where 2 of 8 did with the lead
+  put into where it aimed instead. Tried: lead of 0, 6, 12, 24 and 32
+  frames with the old geometry -- no cash in fifteen bouts at any of them; the geometry was the
+  fault, not the lead.
+- **R11, the echo is capped** (`Sentence, the echo is at most this share of his full bar`, 15%):
+  an uncapped echo off a 560-damage window was 223, 22% of a Champion's bar. R10's 40% holds below
+  the cap (128 of 321). **`E` is 80, not 120**: with the cap and the bot's better kit the mean
+  window was 46-47%, over the line. **The whole of "Sentence + her best 4 s <= 45%" does not hold** and is left
+  MISSED, with the numbers, in `reaver_battery.rs`: the mean window is 41%, the worst 95%, and the
+  excess is her own cash-ins at five marks (a Reave at x4 is 280, a sweet spot 420), not the
+  Sentence's 80 + <= 150. Bringing the worst window under 45% is a change to what a full tally is
+  worth, which is the owner's to call.
+- **R13, Gallows carries** holds (70% paid, half left, a Reave within 112 frames cashes the rest) --
+  but it throws him eleven metres, so the Reave is a walk of nearly the whole fade. Not changed;
+  for play (REAVER-24 in 0040).
+- **Not changed and noted:** with a jumper under the crosshair Gallows still cannot hit a standing
+  body (it climbs at 45 degrees and cuts over him); that is its design, and is why it is anti-air.
+
+Pictures, from the Reaver's own camera: the victim *is* in them -- he is a small dark figure
+against the Anvil's box, which is the same blue as he is, with the pips drawn over the wall behind
+his head (the staged 12b9c2a pictures put him six metres off in front of that box). Faults, by
+picture, in the gallery README.
+
+The sparring bot's Reaver changed with it, deliberately (`crates/hunt/src/duel/mechanics.rs`): `Gallows` on
+somebody who has left the floor with marks on him, and `Q` thrown from the heel (65% of the time
+it would have sent the shadow) -- both pinned hunts of hers (`pin.rs`, `ridgeback_pin.rs`) moved,
+and only hers.

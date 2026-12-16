@@ -712,12 +712,13 @@ pub fn resting(p: &Player) -> bool {
 }
 
 /// **Gallows' drive** (2026-10-18): along `dir` for `frames` frames, covering
-/// `tuning::gallows_drive`, then the speed is cut to `tuning::gallows_kept`
-/// of itself. Which way is `aim::rise_dir`'s.
-pub fn begin_rise(p: &mut Player, dir: V3, frames: u16) {
+/// `length` -- `tuning::gallows_drive`, or less when it ends on a body
+/// (2026-12-16) -- then the speed is cut to `tuning::gallows_kept` of itself.
+/// Which way and how far is `aim::rise_to`'s.
+pub fn begin_rise(p: &mut Player, dir: V3, length: Fx, frames: u16) {
     let Some(mut shadow) = of(p) else { return };
     let frames = frames.clamp(1, u8::MAX as u16 - 1);
-    let speed = t::gallows_drive().div(DT.mul(Fx::from_int(frames as i32)));
+    let speed = length.div(DT.mul(Fx::from_int(frames as i32)));
     shadow.rise = dir.scale(speed);
     // One more than the drive: the last is the frame its speed is cut.
     shadow.rising = frames as u8 + 1;
@@ -871,20 +872,46 @@ pub fn mark(victim: &mut Player) {
 
 /// How long the clock runs with `marks` on a body: one fade, or the full
 /// tally's hold.
+///
+/// **A mark lands and the clock ticks on the same frame**, so a clock set to
+/// the hold would show five for one frame less than the hold says
+/// (`reavercheck` R2: 239 frames against the promised 240). The full tally's
+/// is set one over it, so that "holds for 240 frames" is 240 frames on screen.
 pub fn clock_for(marks: u8) -> u16 {
     if full_tally(marks) {
-        t::mark_full_hold()
+        t::mark_full_hold().saturating_add(1)
     } else {
         t::mark_fade()
     }
 }
 
+/// Is this fighter in the middle of a finisher -- the wind-up or the blow of
+/// anything that cashes the tally (`moves::reaver::cashes`)?
+///
+/// **The clock stands still on whoever she is cashing** (2026-12-16, `R3` of
+/// the promise card): the Reave takes six frames to land and the Plunge
+/// takes as long as the fall, and a tally that faded in between spent the
+/// press on fewer marks than were there when she pressed. From play: "the
+/// stacks feel like they are always slipping away right before I cash in".
+pub fn is_cashing(p: &Player) -> bool {
+    p.class == Class::ShadowReaver
+        && matches!(
+            p.action,
+            Action::Startup { kind, .. } | Action::Active { kind, .. }
+                if moves::reaver::cashes(kind)
+        )
+}
+
 /// Run a fighter's marks down: one every `mark_fade` frames since the last
 /// mark or the last fade -- **except a full tally, which holds and then goes
 /// all five at once** (2026-12-15), so the picture is one thing breaking and
-/// not five slipping away one at a time.
-pub fn fade_mark(p: &mut Player) {
+/// not five slipping away one at a time. `cashed` is that somebody is in the
+/// middle of a finisher on this body ([`is_cashing`]): nothing fades then.
+pub fn fade_mark(p: &mut Player, cashed: bool) {
     p.mark_broke = p.mark_broke.saturating_sub(1);
+    if cashed && p.marks > 0 {
+        return;
+    }
     if p.marks == 0 {
         p.mark_clock = 0;
         return;
@@ -943,9 +970,11 @@ pub fn run_sentence(victim: &mut Player, sentencer_alive: bool) -> bool {
     victim.sentence == 0
 }
 
-/// What the echo deals: the pool's share. Spent when read.
+/// What the echo deals: the pool's share, and no more than
+/// `tuning::sentence_echo_cap` of his full bar. Spent when read.
 pub fn echo_of(victim: &mut Player) -> i32 {
-    let echo = victim.sentence_pool * t::sentence_echo() / 100;
+    let most = victim.full_health() * t::sentence_echo_cap() / 100;
+    let echo = (victim.sentence_pool * t::sentence_echo() / 100).min(most);
     victim.sentence_pool = 0;
     victim.sentence_pop = t::sentence_pop();
     echo

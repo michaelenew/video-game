@@ -1400,6 +1400,13 @@ pub fn sentence_echo() -> i32 {
     oven::scalar(Scalar::SentenceEcho).max(0)
 }
 
+/// The most the echo may deal, as a share (in per cent) of the sentenced
+/// body's full bar: a Sentence laid on a long, bloody exchange is still not a
+/// kill button (`R11`).
+pub fn sentence_echo_cap() -> i32 {
+    oven::scalar(Scalar::SentenceEchoCap).clamp(0, 100)
+}
+
 /// How long the echo's picture is kept in the snapshot.
 pub fn sentence_pop() -> u8 {
     oven::scalar(Scalar::SentencePop).clamp(1, 255) as u8

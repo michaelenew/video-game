@@ -373,7 +373,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Q",
-                "Guillotine lotus. Twelve blades erupt from the shadow, hang open, and chase it -- so moving the shadow with right click drags them across the arena after it.",
+                "Guillotine lotus. Twelve blades erupt from the shadow, hang open, and chase it -- so moving the shadow with right click drags them across the arena after it. With the shadow at your heel, the shadow is thrown to where you are pointing as the blades come out.",
             ),
             e(
                 "E",
@@ -1108,6 +1108,10 @@ pub const SECTIONS: &[Section] = &[
                 "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down). Pair it with SHOT_FRAME.",
             ),
             e(
+                "SHOT_PRESS2=_:76,L:2",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+            ),
+            e(
                 "SHOT_BLOOD=1",
                 "With the Blood mage as player one, start her in front of her own work -- three thralls and a heart out ahead on her ground, and the Black vines to one side -- so a capture can look at them without playing up to them. Pair it with SHOT_FRAME and DEMO=0. SHOT_BLOOD=swim starts her sunk in her ground too, for SHOT_FRAME=0; SHOT_BLOOD=ground stages nothing but her ground under her and her heart meter full. SHOT_BLOOD=trail stages a bleed's trail instead -- five stains a stride apart across her view six metres out, the other fighter at its end -- for a spike setting off the chain.",
             ),
@@ -1117,7 +1121,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_TALLY=n",
-                "Start with player two six metres in front of player one carrying n of the Shadow Reaver's marks, held a long time so a capture can look at them. SHOT_TALLY=full is all five (the bright ring and crown), flicker five in the last of their hold, broke a full tally that has just gone all at once, sentence the Sentence's death mark with half its time left, echo the Sentence just gone off. Pair it with SHOT_FRAME (a small one) and DEMO=0.",
+                "Start with player two six metres in front of player one carrying n of the Shadow Reaver's marks, held a long time so a capture can look at them. SHOT_TALLY=full is all five (the bright ring and crown), flicker five in the last of their hold, broke a full tally that has just gone all at once, sentence the Sentence's death mark with half its time left, echo the Sentence just gone off. A distance and an angle may follow -- SHOT_TALLY=4@15@25 is four marks, fifteen metres off, twenty-five degrees round from her facing toward +z -- so a capture can compare four with five at any range. Pair it with SHOT_FRAME (a small one) and DEMO=0.",
             ),
             e(
                 "SHOT_PORTRAIT=seat,angle,distance,height",

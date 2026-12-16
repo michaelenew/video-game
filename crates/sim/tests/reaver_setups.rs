@@ -69,7 +69,7 @@ fn a_full_tally_holds_longer_than_one_fade() {
     );
     let mut w = facing(8.0);
     put_marks(&mut w, t::mark_cap());
-    assert_eq!(w.players[1].mark_clock, t::mark_full_hold());
+    assert_eq!(w.players[1].mark_clock, shadow::clock_for(t::mark_cap()));
     // Past what a single fade would have taken, all of them are still there.
     run(&mut w, t::mark_fade() as u32 * 2 - 1, 0, 0);
     assert_eq!(w.players[1].marks, t::mark_cap(), "one slipped away early");
@@ -79,7 +79,10 @@ fn a_full_tally_holds_longer_than_one_fade() {
 fn a_full_tally_goes_all_five_at_once() {
     let mut w = facing(8.0);
     put_marks(&mut w, t::mark_cap());
-    run(&mut w, t::mark_full_hold() as u32 - 1, 0, 0);
+    // The marks were put on directly, so the frame that lands one is not also
+    // a frame of the clock: it is set one over the hold (`clock_for`) and the
+    // hold is the number of frames it then stands.
+    run(&mut w, t::mark_full_hold() as u32, 0, 0);
     assert_eq!(w.players[1].marks, t::mark_cap(), "gone a frame early");
     run(&mut w, 1, 0, 0);
     assert_eq!(
@@ -106,7 +109,7 @@ fn a_mark_landing_on_a_full_tally_holds_it_again() {
     put_marks(&mut w, t::mark_cap());
     run(&mut w, t::mark_full_hold() as u32 - 10, 0, 0);
     shadow::mark(&mut w.players[1]);
-    assert_eq!(w.players[1].mark_clock, t::mark_full_hold());
+    assert_eq!(w.players[1].mark_clock, shadow::clock_for(t::mark_cap()));
 }
 
 // ---------------------------------------------------------------------------

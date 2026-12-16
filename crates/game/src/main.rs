@@ -1249,17 +1249,30 @@ fn shot_reap(w: &mut World) {
 /// mark with half its time left and `echo` the Sentence just gone off.
 /// `DEMO=0`; read once at start (2026-12-15).
 fn shot_tally(w: &mut World) {
-    let Some(how) = platform::env("SHOT_TALLY") else {
+    let Some(spec) = platform::env("SHOT_TALLY") else {
         return;
     };
+    // `SHOT_TALLY=4@15@25`: four marks, fifteen metres off, twenty-five
+    // degrees round from her facing toward +z (2026-12-16: the distance was
+    // fixed at six metres, and the Anvil's box stood behind the body).
+    let mut parts = spec.split('@');
+    let how = parts.next().unwrap_or("").to_string();
+    let apart: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(6.0);
+    let round: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let p = w.players[0];
-    let six = sim::Fx::from_int(6);
-    w.players[1].pos = sim::V3::new(
-        p.pos.x.add(p.facing.x.mul(six)),
-        p.pos.y,
-        p.pos.z.add(p.facing.z.mul(six)),
+    let metres = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let (s, c) = round.to_radians().sin_cos();
+    let along = sim::V3::new(
+        p.facing.x.mul(metres(c)).sub(p.facing.z.mul(metres(s))),
+        sim::Fx::ZERO,
+        p.facing.z.mul(metres(c)).add(p.facing.x.mul(metres(s))),
     );
-    w.players[1].facing = sim::V3::ZERO.sub(p.facing);
+    w.players[1].pos = sim::V3::new(
+        p.pos.x.add(along.x.mul(metres(apart))),
+        p.pos.y,
+        p.pos.z.add(along.z.mul(metres(apart))),
+    );
+    w.players[1].facing = sim::V3::ZERO.sub(along);
     let cap = sim::tuning::mark_cap();
     let held = 40_000;
     let q = &mut w.players[1];
@@ -8387,6 +8400,9 @@ fn tick_sim(
                 ),
                 mode => dummy_input(mode, sim.cur.frame, held_two),
             };
+            // `SHOT_PRESS2`: player two's own script, for a capture that
+            // wants somebody doing something.
+            let two = shot_press2(&sim.cur).filter(|_| demo_mode()).unwrap_or(two);
             // A trip rides on the first tick after it was asked for, and
             // only that one.
             let travel = std::mem::take(&mut sim.travel);
@@ -8701,51 +8717,94 @@ fn script(hunter: &mut hunt::Hunter, w: &sim::World) -> SimInput {
 /// way she started. `SHOT_PRESS=R:20,_:2,R:3` holds right click twenty frames,
 /// lets go for two, and taps it.
 fn shot_press(w: &sim::World) -> Option<SimInput> {
-    /// The steps (keys held, for how many frames) and the pitch.
-    type Plan = Option<(Vec<(u16, u32)>, i16)>;
+    /// The steps (keys held, for how many frames, the pitch if it changes)
+    /// and the pitch to start at.
+    type Plan = Option<(Vec<Step>, i16)>;
     static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
     let (steps, pitch) = PLAN
         .get_or_init(|| {
             let spec = platform::env("SHOT_PRESS")?;
-            let steps = spec
-                .split(',')
-                .filter_map(|step| {
-                    let (keys, frames) = step.trim().split_once(':')?;
-                    let bits = keys.split('+').fold(0u16, |bits, key| {
-                        bits | match key.trim().to_uppercase().as_str() {
-                            "L" => SimInput::LEFT,
-                            "M" => SimInput::MIDDLE,
-                            "R" => SimInput::RIGHT,
-                            "E" => SimInput::MECHANIC,
-                            "Q" => SimInput::SPECIAL,
-                            "SPACE" => SimInput::SPACE,
-                            "SHIFT" => SimInput::SHIFT,
-                            "W" => SimInput::W,
-                            "A" => SimInput::A,
-                            "S" => SimInput::S,
-                            "D" => SimInput::D,
-                            _ => 0,
-                        }
-                    });
-                    Some((bits, frames.trim().parse().ok()?))
-                })
-                .collect();
             let pitch = platform::env("SHOT_LOOK")
                 .and_then(|p| p.trim().parse().ok())
                 .unwrap_or(0);
-            Some((steps, pitch))
+            Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let mut left = w.frame;
-    let mut bits = 0;
-    for &(keys, frames) in steps {
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), pitch))
+}
+
+/// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
+/// two**, in the same format and from the same first frame, so a capture can
+/// have somebody *doing* something to the fighter it is filming -- an
+/// attacker for a Plunge to stop, a jumper for Gallows to meet -- and be a
+/// real sequence rather than one fighter and a dummy. `SHOT_LOOK2` is its
+/// first pitch; it faces player one. Nothing when it is not set.
+fn shot_press2(w: &sim::World) -> Option<SimInput> {
+    type Plan = Option<(Vec<Step>, i16)>;
+    static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    let (steps, pitch) = PLAN
+        .get_or_init(|| {
+            let spec = platform::env("SHOT_PRESS2")?;
+            let pitch = platform::env("SHOT_LOOK2")
+                .and_then(|p| p.trim().parse().ok())
+                .unwrap_or(0);
+            Some((parse_press(&spec), pitch))
+        })
+        .as_ref()?;
+    let toward = w.players[0].pos.sub(w.players[1].pos);
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    Some(SimInput::new(bits).looking(aim_toward(toward), pitch))
+}
+
+/// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
+/// and the pitch from there on if the step names one (`P-4000`, with the
+/// keys: the wire's own units, negative down).
+type Step = (u16, u32, Option<i16>);
+
+/// The steps of a `SHOT_PRESS` spec.
+fn parse_press(spec: &str) -> Vec<Step> {
+    spec.split(',')
+        .filter_map(|step| {
+            let (keys, frames) = step.trim().split_once(':')?;
+            let mut pitch = None;
+            let bits = keys.split('+').fold(0u16, |bits, key| {
+                let key = key.trim().to_uppercase();
+                if let Some(p) = key.strip_prefix('P') {
+                    pitch = p.parse().ok();
+                    return bits;
+                }
+                bits | match key.as_str() {
+                    "L" => SimInput::LEFT,
+                    "M" => SimInput::MIDDLE,
+                    "R" => SimInput::RIGHT,
+                    "E" => SimInput::MECHANIC,
+                    "Q" => SimInput::SPECIAL,
+                    "SPACE" => SimInput::SPACE,
+                    "SHIFT" => SimInput::SHIFT,
+                    "W" => SimInput::W,
+                    "A" => SimInput::A,
+                    "S" => SimInput::S,
+                    "D" => SimInput::D,
+                    _ => 0,
+                }
+            });
+            Some((bits, frames.trim().parse().ok()?, pitch))
+        })
+        .collect()
+}
+
+/// The keys a script holds on `frame`, and the pitch it has then.
+fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16) {
+    let (mut left, mut pitch) = (frame, first);
+    for &(keys, frames, set) in steps {
+        pitch = set.unwrap_or(pitch);
         if left < frames {
-            bits = keys;
-            break;
+            return (keys, pitch);
         }
         left -= frames;
     }
-    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), *pitch))
+    (0, pitch)
 }
 
 fn demo_input(w: &sim::World, frame: u32) -> SimInput {
