@@ -18,6 +18,7 @@
 mod intent;
 mod loot_a;
 mod loot_b;
+mod morph;
 mod observe;
 mod path;
 
@@ -41,6 +42,8 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall novice-a | novice-b: the Underfall as a Novice, two cuts of looting (NOVICE below)
         kit | save <path> | score | help
 §a       gear | take          (the Novice, cut a)
+§x       bag | feed <n> | morph   (the morph, cut x)
+§y       bag | feed <n> | morph   (the morph, cut y)
 §b       pack | use <n> | drop <n>   (the Novice, cut b)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
@@ -105,6 +108,10 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §b        they are taken up; `pack`, `use <n>` (arm a find), `drop <n>`.
 §aNOVICE  start underfall novice-a: a Novice (lmb, dodge, jump) and a caravan wreck; `obs` lists
 §a        `loot <thing> d<m> <bearing> @x,z`; walk within 3 m and `take`; `gear` shows what is held
+§xMORPH  start underfall morph-x: a blob under a crate in the wreck behind the spawn; walk to parts to take them
+§xMORPH  up; what you carry is `bag`; `feed <n>` gives the morph item n; `morph` says what it has become.
+§yMORPH  start underfall morph-y: a cage in the wreck behind the spawn; walk to parts to take them up;
+§yMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is the Novice cut running (`'a'` or `'b'`), so a
@@ -301,6 +308,8 @@ pub struct Session {
     over: Option<String>,
     /// The Novice's gear and the wreck's contents (`start .. novice-a`).
     pub(crate) novice: Option<loot_a::Novice>,
+    /// The morph in the wreck (`start .. morph-x | morph-y`).
+    pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -372,6 +381,7 @@ impl Session {
             skip: None,
             over: None,
             novice: None,
+            morph: None,
             ran: 0,
         }
     }
@@ -471,7 +481,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice-a  = the Underfall as a Novice with a wreck to loot: `take`, `gear`\nstart underfall novice-b  = the same, looting another way: `pack`, `use <n>`, `drop <n>` (`underfall-b` also works)\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice-a  = the Underfall as a Novice with a wreck to loot: `take`, `gear`\nstart underfall morph-x | morph-y  = the Underfall with the morph in the wreck, fed two ways: `bag`, `feed <n>`, `morph`\nstart underfall novice-b  = the same, looting another way: `pack`, `use <n>`, `drop <n>` (`underfall-b` also works)\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -482,11 +492,18 @@ impl Session {
         // `start underfall novice-b` (`underfall-b` is the old name of the latter).
         let novice_a = args.contains(&"novice-a");
         let novice_b = args.contains(&"novice-b") || args.first() == Some(&"underfall-b");
+        let morph_cut = if args.contains(&"morph-x") {
+            Some(morph::Cut::X)
+        } else if args.contains(&"morph-y") {
+            Some(morph::Cut::Y)
+        } else {
+            None
+        };
         let args: Vec<&str> = args
             .iter()
             .copied()
             .map(|a| if a == "underfall-b" { "underfall" } else { a })
-            .filter(|a| *a != "novice-a" && *a != "novice-b")
+            .filter(|a| !matches!(*a, "novice-a" | "novice-b" | "morph-x" | "morph-y"))
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -623,6 +640,7 @@ impl Session {
         self.class = class;
         self.novice = novice_a.then(|| loot_a::Novice::wake(&self.w));
         self.gear = novice_b.then(sim::scavenge::Gear::default);
+        self.morph = morph_cut.map(|c| morph::Play::wake(c, &self.w));
         self.skip = None;
         self.wreck = if novice_b {
             let t = self.w.terrain();
@@ -809,6 +827,7 @@ impl Session {
         let mut evs = self.detect(&before, &cues);
         evs.append(&mut pre);
         loot.extend(self.pick_up());
+        loot.extend(self.morph_frame(&before, hp_before));
         for text in loot {
             evs.push(Ev {
                 kind: Kind::Loot,
@@ -1026,7 +1045,9 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if self.novice.is_some() {
+            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
+                Some(p.tag())
+            } else if self.novice.is_some() {
                 Some('a')
             } else if self.gear.is_some() {
                 Some('b')
@@ -1035,6 +1056,7 @@ impl Session {
             }),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
+            "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.gear_text(),
             "take" => self.take_cmd(),
             "kit" => self.scrap_kit().unwrap_or_else(|| self.kit()),

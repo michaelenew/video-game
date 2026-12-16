@@ -5829,3 +5829,36 @@ pub fn scrap_mend() -> i32 {
 pub fn scrap_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ScrapReach))
 }
+
+// ---------------------------------------------------------------------------
+// The morph's appetite (`crate::appetite`)
+// ---------------------------------------------------------------------------
+
+/// X: frames of the clock between one meal and the next.
+pub fn morph_meal_gap() -> i32 {
+    oven::scalar(Scalar::MorphMealGap)
+}
+/// Y: damage dealt to creatures between one meal and the next.
+pub fn morph_blood() -> i32 {
+    oven::scalar(Scalar::MorphBlood)
+}
+/// Y: frames a meal's virtue is lent.
+pub fn morph_virtue() -> i32 {
+    oven::scalar(Scalar::MorphVirtue)
+}
+/// Y: percent of every hit a hide part's ward turns.
+pub fn morph_ward() -> i32 {
+    oven::scalar(Scalar::MorphWard)
+}
+/// Y: percent added to every blow by another part's edge.
+pub fn morph_edge() -> i32 {
+    oven::scalar(Scalar::MorphEdge)
+}
+/// How near a part, or the morph, must be to be taken up.
+pub fn morph_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphReach))
+}
+/// Y: how near a part must come for a caged morph to strain at it.
+pub fn morph_sense() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSense))
+}

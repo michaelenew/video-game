@@ -1507,6 +1507,15 @@ scalars! {
     ScrapTracesCharges,   "Scraps", "Hauling traces lend this many rushes",              Int, 1, 9;
     ScrapMend,            "Scraps", "A resin pot mends (health)",                        Int, 0, 1000;
     ScrapReach,           "Scraps", "A find is taken from within (m)",                   Fixed, fx(1,2), fx(6,1);
+    // **The morph's appetite** (systems morph cuts X and Y, `crate::appetite`):
+    // when it eats, and what a meal lends. Appended for the reason above.
+    MorphMealGap,         "Morph",  "X: it eats again after (frames of the clock)",       Frames, 60, 36000;
+    MorphBlood,           "Morph",  "Y: it eats again once you have dealt (damage)",      Int, 1, 5000;
+    MorphVirtue,          "Morph",  "Y: a meal's virtue is lent for",                     Frames, 60, 7200;
+    MorphWard,            "Morph",  "Y: a hide part turns this share of every hit (%)",   Percent, 0, 100;
+    MorphEdge,            "Morph",  "Y: another part adds this share to every blow (%)",  Percent, 0, 100;
+    MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",    Fixed, fx(1,1), fx(8,1);
+    MorphSense,           "Morph",  "Y: near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
 }
 
 // ---------------------------------------------------------------------------
