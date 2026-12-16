@@ -100,6 +100,83 @@ impl Session {
         format!("going for the {} ({gap:.0} m).\n{go}", item_name(item))
     }
 
+    /// What the wake adds when the Novice has the morph too: nothing for
+    /// either alone (the Novice's own words, or the opening's `obs`).
+    pub(crate) fn morph_waking(&self) -> String {
+        if self.camp.is_none() || self.morph.is_none() {
+            return String::new();
+        }
+        "\nSomething else was in the wreck: a cage at the hulk with a morph in it, and parts about it -- teeth, a feather, a horn, an egg (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
+    }
+
+    /// **`take [name]` for the Novice with the morph**: the nearest thing,
+    /// piece or part, whose name holds every word. A piece within reach is the
+    /// Novice's `take` as ever (`camp_take`, the world's own rule); anything
+    /// else is gone for, as `morph_take` goes for a part. A part is taken as
+    /// you get to it; a piece needs a `take` once you are there.
+    pub(crate) fn take_any(&mut self, args: &[&str]) -> String {
+        let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
+        let named = |name: &str| want.iter().all(|w| name.contains(w.as_str()));
+        // A piece in reach that the words name.
+        if let Some((_, piece)) = self.w.piece_within_reach(0)
+            && named(piece.name())
+        {
+            return self.camp_take(args);
+        }
+        let me = self.w.players[0].pos;
+        let Some(p) = self.morph.as_ref() else {
+            return self.camp_take(args);
+        };
+        let fallen = self
+            .w
+            .loose
+            .iter()
+            .flatten()
+            .filter(|l| matches!(l.item, Item::Trophy(..)))
+            .map(|l| (l.item, l.at));
+        // (gap, name, where, is a piece)
+        let mut best: Option<(f32, String, V3, bool)> = None;
+        let parts = p
+            .ground
+            .iter()
+            .copied()
+            .chain(fallen)
+            .filter_map(|(i, at)| {
+                // An egg only when asked for by name, as `feed` has it.
+                let name = item_name(i);
+                let skip = matches!(i, Item::Egg(_)) && !want.iter().any(|w| w == "egg");
+                (!skip).then_some((name, at, false))
+            });
+        let pieces = sim::wreck::ground(&self.w)
+            .into_iter()
+            .map(|(pc, at)| (pc.name().to_string(), at, true));
+        for (name, at, piece) in parts.chain(pieces) {
+            let gap = flat_gap(at, me);
+            if named(&name) && gap <= TAKE_SEEN && best.as_ref().is_none_or(|b| gap < b.0) {
+                best = Some((gap, name, at, piece));
+            }
+        }
+        let Some((gap, name, at, piece)) = best else {
+            return err(
+                "nothing_near",
+                if args.is_empty() {
+                    "nothing within reach".to_string()
+                } else {
+                    format!("nothing like `{}` within reach", args.join(" "))
+                },
+                "`obs` lists `loot` (pieces) and `part` lines; `take <name>` goes for the nearest that matches",
+            );
+        };
+        let (x, z) = (m(at.x), m(at.z));
+        let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
+        let then = if piece {
+            " `take` again once you are there."
+        } else {
+            ""
+        };
+        format!("going for the {name} ({gap:.0} m).{then}\n{go}")
+    }
+
     /// The morph's and the wreck's lines in `obs`.
     pub(crate) fn morph_text(&self) -> String {
         let Some(p) = self.morph.as_ref() else {

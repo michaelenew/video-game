@@ -782,7 +782,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Z",
-                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over.",
+                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over. (With --novice too, Z is the salve; feeding is F.)",
+            ),
+            e(
+                "--novice --morph, ?novice&morph",
+                "Both at once: the Novice's kit and the wreck, and the morph's cage and parts at the same hulk, in one text at the bottom left (the kit, then the morph, its bag and the cage, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph (Shift+F: yes, even an egg). A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+            ),
+            e(
+                "F",
+                "With --novice --morph, feed the morph the first part in your bag (Shift+F: yes, let an egg start a grown morph over).",
             ),
         ],
     },
@@ -1191,7 +1199,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
-                "With --morph, press X (take) and Z (feed) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), or set player one's health (HURT@9:30). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
+                "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), or set player one's health (HURT@9:30). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MOVE=<move>",

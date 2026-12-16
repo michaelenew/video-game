@@ -11,7 +11,9 @@
 //!
 //! Keys: `X` takes the nearest part in reach, `Z` feeds the morph the first
 //! part in the bag (`Shift+Z` is the yes an egg wants to start a grown morph
-//! over). Nothing else is bound.
+//! over). Nothing else is bound. **With `--novice` too** the Novice's `Z` is
+//! its salve, so feeding moves to `F` (`Shift+F` the yes) and `X` takes
+//! whichever of a wreck piece or a part is nearer (`novice::take_either`).
 
 use bevy::prelude::*;
 use sim::keep::Item;
@@ -141,6 +143,10 @@ pub fn setup(
         Body,
     ));
     commands.insert_resource(shapes);
+    // The Novice's text tells the morph too (`lines`).
+    if crate::novice::wanted() {
+        return;
+    }
     commands.spawn((
         Text::new(""),
         TextFont {
@@ -301,19 +307,37 @@ pub fn place(
 }
 
 /// The line about the morph and what you carry, the cage's cue, and the
-/// last thing that happened.
+/// last thing that happened. Alone (`--morph`) it has a text of its own; as
+/// the Novice's (`--novice --morph`) its lines are told in the Novice's
+/// text (`novice::update_text`), because two texts in one corner overlap.
 pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineText>>) {
     let Ok(mut t) = text.single_mut() else {
         return;
     };
-    let Some(k) = sim.morph.as_ref() else {
+    if sim.morph.is_none() {
         return;
+    }
+    let s = lines(&sim, "[X take  Z feed]").join("\n");
+    if t.0 != s {
+        *t = Text::new(s);
+    }
+}
+
+/// What the morph tells: its headline, the bag (with `keys` after it, or
+/// none), the cage's cue and the last thing said of it.
+pub fn lines(sim: &crate::Sim, keys: &str) -> Vec<String> {
+    let Some(k) = sim.morph.as_ref() else {
+        return Vec::new();
     };
     let me = sim.cur.players[0].pos;
     let mut lines = Vec::new();
     lines.push(headline(k, sim.cur.frame));
     let bag = k.bag_text();
-    lines.push(format!("{bag}   [X take  Z feed]"));
+    lines.push(if keys.is_empty() {
+        bag
+    } else {
+        format!("{bag}   {keys}")
+    });
     if !k.free {
         let gap = fx3(k.home) - fx3(me);
         let metres = Vec2::new(gap.x, gap.z).length();
@@ -330,10 +354,7 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
         let said: Vec<&str> = said.lines().filter(|l| !l.starts_with("bag:")).collect();
         lines.push(said.join("\n"));
     }
-    let s = lines.join("\n");
-    if t.0 != s {
-        *t = Text::new(s);
-    }
+    lines
 }
 
 /// `Morph: young gnawers | hungry (4 of 4) | 2 meals | stage 1 of 3 | leans
