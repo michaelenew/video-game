@@ -765,3 +765,17 @@ both read. Seats: Look, Underfall.
 - In the gate next: creatures 3f39a474 (Underfall 9b28f7a1's cut, reed
   fix and pool banks + the no-mount fix in `valley::roam`).
 - Slots: none in use.
+
+## 2026-12-16 01:00
+
+- New seat on the owner's word: **Systems lead**
+  (session_018Vt8YwghqpPZA9ZecrcbTz, branch `claude/world-systems`, status
+  `docs/world/status/systems.md`). Owns the Novice, looting, whether a
+  survival subsystem is needed, and the morph's evolution (it eats only
+  every so often; the Underfall must show the player it is fed). First
+  slice: a first cut of the Novice and of looting, by competing workers,
+  played before it is offered. Holds both worker slots.
+- The coordinator's container restarted; the gate on creatures 3f39a474
+  (with the Underfall's cut, reed fix and pool banks) was lost and is
+  running again.
+- Rig: still parked on its refused worker; with the owner.

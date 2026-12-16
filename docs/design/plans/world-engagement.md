@@ -317,6 +317,15 @@ from main):
   so that only a full class's mobility gets through, and what it pays (the
   wreck, the morph, the way out) is where leaving the Novice behind begins.
 
+A seat made by the owner (2026-12-16):
+
+- **The Systems lead.** "Make a systems lead and have it first cut the novice
+  and the looting systems. It will ultimately decide if the survival
+  subsystem is necessary, and it also owns the evolution component of the
+  morph. I think the morph should only be able to 'eat' every so often to
+  prevent people spam feeding it a bunch of easy monster parts, and it needs
+  a discoverable way in the underfall for the player to know to feed it."
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
