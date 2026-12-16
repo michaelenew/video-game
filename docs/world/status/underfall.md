@@ -196,3 +196,9 @@ Decision: cut the root stair, ring, drip garden, plug and gouge (deleted). Keep 
 Reading for round 4: a stop can't compete with a visible creature, and it can't be found if it doesn't read. Their asks point at the objective itself: up, the den, recovery.
 
 Rig note for the rig lead: the hunted Haiku tester sent `save` with the runner's scratchpad path, so the path leaked into its context.
+
+Coordinator (12-16), on round 4:
+(1) The finding that matters most is that nobody went to the fall. Is it the place or the testers? Get a tester's-eye picture of the fall from the start. A Haiku worker (`fallpic`) is taking those pictures.
+(2) Fights finding the player fits the owner's plan. Kill drops and healing belong to Systems.
+(3) A way up and the den are ours: going up should be rewarded.
+Offer the rubble stairs on their own once they're clean, after the whole sim suite runs, with pictures. Plan: run the whole suite once `cut3` lands, then offer.
