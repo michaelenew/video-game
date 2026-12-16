@@ -260,7 +260,7 @@ impl Session {
             bearing_text(off)
         };
         format!(
-            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- and more has rolled down the slope ahead. Walk to a piece and `take` it; `gear` says what you hold."
+            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
         )
     }
 

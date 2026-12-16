@@ -21,26 +21,23 @@ use sim::tuning as t;
 
 use crate::{Session, bearing_text, err, flat_gap, m};
 
-/// What the wreck holds, as offsets from where the fighter wakes (metres
-/// east, metres north): the cage with the morph, an egg beside it,
-/// and parts that stand in for what creatures will drop. Three of them are
-/// the same easy part on purpose: they are what a spammer would feed.
-const CRATE: (i32, i32) = (-9, -22);
+/// What the wreck holds, in whole map metres (x, z) round the Underfall's
+/// hulk (`sim::underfall::wreck::HULK`), on its open south side where the
+/// salvage pieces are not: the cage with the morph, an egg beside it, and
+/// parts that stand in for what creatures will drop. Three of them are the
+/// same easy part on purpose: they are what a spammer would feed.
+const CRATE: (i32, i32) = (-36, 83);
 const WRECK: [(Item, i32, i32); 6] = [
-    (Item::Egg(SpeciesId::HORNBACK), -6, -20),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), 0, -14),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -3, -17),
-    (
-        Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS),
-        -14,
-        -19,
-    ),
+    (Item::Egg(SpeciesId::HORNBACK), -39, 83),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -33, 84),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -34, 82),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -42, 83),
     (
         Item::Trophy(TrophyKind::Feather, SpeciesId::GALEWING),
-        -15,
-        -26,
+        -41,
+        80,
     ),
-    (Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK), -4, -27),
+    (Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK), -35, 78),
 ];
 
 /// What a morph session holds.
@@ -66,9 +63,14 @@ impl Play {
     pub fn wake(w: &sim::World) -> Play {
         let terrain = w.terrain();
         let me = w.players[0].pos;
-        let place = |dx: i32, dz: i32| {
-            let (x, z) = (me.x.add(Fx::from_int(dx)), me.z.add(Fx::from_int(dz)));
-            let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(4)), z));
+        // Map metres to the world's own coordinates (`World::map_origin`).
+        let origin = w.map_origin();
+        let place = |mx: i32, mz: i32| {
+            let (x, z) = (
+                Fx::from_int(mx).sub(origin.x),
+                Fx::from_int(mz).sub(origin.z),
+            );
+            let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(40)), z));
             V3::new(x, y, z)
         };
         let base = archetypes::of_species(SpeciesId::GNAWERS)

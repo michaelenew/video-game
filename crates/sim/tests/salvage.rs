@@ -423,7 +423,7 @@ fn the_novice_wakes_in_the_wreck_once() {
     let w = woken();
     assert!(w.players[0].kit.is_novice());
     assert_eq!(gear(&w).len(), WRECK.len());
-    for (piece, _, _) in WRECK {
+    for piece in WRECK {
         assert!(gear(&w).contains(&piece), "{}", piece.name());
     }
     // A second word wakes nothing and lays nothing.
