@@ -794,3 +794,13 @@ both read. Seats: Look, Underfall.
   broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
   51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
   head merged whole.
+
+## 2026-12-16 02:45
+
+- `SlopeRound` (the same climb limit in every direction) turned ON in
+  tuned.rs. Gate with it on: fmt, clippy, 51 pins, timing, whole workspace
+  tests, all clean.
+- Owner's rulings recorded in the plan and brief: roofed pit with two holes;
+  the fall is the objective; stops, not paths; density over size; teeming.
+- Coordinator's sizing call until the Novice lands: walk, a 3.9 m plain jump,
+  at most one plain dash.
