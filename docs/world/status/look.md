@@ -94,6 +94,12 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
+- **Coming (the owner, via the Underfall lead, 2026-12-16): the Underfall is roofed.**
+  - Daylight comes only down two holes: the fall's, and the one over the wreck.
+  - Elsewhere the light is crystals growing irregularly from the ceiling, with leafy growth under them. Their look and their light are ours.
+  - Asked of the crystal table: a growth direction, a seed or variant, and whether a cluster is over floor or water.
+  - Plan: light by neighbourhood plus emissive, budgeted first.
+  - The roof re-opens the Underfall's lighting: the fighter's ambient, the rock's and the growth's shade lift. Judge them again when it lands.
 - **The Underfall lead's asks (2026-12-16):**
   - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
   - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid) -> Option<usize>` (claude/world-underfall 512ea09b: column*4 + level; column 0 is x -21, 1 is x 79; level 0 is at the Lip's face, through 3 at the plain) once it is on the line, built on the boulders' worn-rock form.
