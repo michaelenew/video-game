@@ -16,9 +16,43 @@ fn main() {
         let n = table.iter().filter(|p| p.kind == k).count();
         let hard = table.iter().filter(|p| p.kind == k && p.hard).count();
         println!("{k:?}: {n} ({hard} collide)");
+        if k == Kind::Scree {
+            let b = table
+                .iter()
+                .filter(|p| p.kind == k && p.variant == growth::BONES)
+                .count();
+            println!("  of which bones: {b}");
+            for r in [300, 700, 1700, 3000] {
+                let n = table
+                    .iter()
+                    .filter(|p| p.variant == growth::BONES && p.kind == k)
+                    .filter(|p| {
+                        let (dx, dz) = ((p.x - 1100) as i64, (p.z - 7850) as i64);
+                        dx * dx + dz * dz < (r as i64) * (r as i64)
+                    })
+                    .count();
+                println!("    within {} m of the carcass: {n}", r / 100);
+            }
+        }
+        if k == Kind::Sedge {
+            let b = table
+                .iter()
+                .filter(|p| p.kind == k && p.variant == growth::FERN)
+                .count();
+            println!("  of which ferns: {b}");
+        }
     }
     let solids = growth::solids();
     println!("{} plants, {} solids", table.len(), solids.len());
+    // Where the roof's crystals are richest over dry ground, to look under.
+    let mut rich: Vec<(i32, i32, i32)> = (-60..=60)
+        .flat_map(|i| (4..=100).map(move |j| (i * 10, j * 10)))
+        .map(|(x, z)| (growth::glow(x * 100, z * 100), x, z))
+        .collect();
+    rich.sort_unstable_by(|a, b| b.cmp(a));
+    for (g, x, z) in rich.iter().take(5) {
+        println!("rich glow {g} at x {x} z {z} (m)");
+    }
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 6 {
         return;
@@ -55,9 +89,11 @@ fn main() {
             Kind::Boulder => [240, 240, 240],
             Kind::Log => [150, 90, 30],
             Kind::Bush => [90, 200, 60],
+            Kind::Scree if p.variant == growth::BONES => [255, 250, 200],
             Kind::Scree => [190, 190, 150],
             Kind::Deadwood => [160, 120, 80],
             Kind::Reed => [230, 220, 90],
+            Kind::Sedge if p.variant == growth::FERN => [60, 255, 120],
             Kind::Sedge => [120, 230, 160],
         };
         let r = ((p.r as f64 / 100.0) * ppm).max(1.0);
