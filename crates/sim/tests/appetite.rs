@@ -17,9 +17,9 @@ fn spamming_easy_parts_is_one_meal_and_then_the_hunt() {
     a.ate();
     // Waiting is not in it at all: there is no clock to ask.
     assert_eq!(a.ask(), Err(Refusal::Eating));
-    a.bled(t::morph_blood() - 1);
+    a.fought_for(t::morph_fight() - 1);
     assert_eq!(a.ask(), Err(Refusal::Eating));
-    a.bled(1);
+    a.fought_for(1);
     assert_eq!(a.ask(), Ok(()));
     a.ate();
     assert_eq!(a.ask(), Err(Refusal::Eating), "a meal spends the blood");
@@ -33,8 +33,8 @@ fn hunger_rises_in_steps_from_nothing_to_eating() {
     assert_eq!(a.step(), 0, "just fed");
     let mut last = 0;
     let mut seen = vec![0];
-    for _ in 0..t::morph_blood() {
-        a.bled(1);
+    for _ in 0..t::morph_fight() {
+        a.fought_for(1);
         assert!(a.step() >= last, "it never falls while you hunt");
         if a.step() != last {
             seen.push(a.step());

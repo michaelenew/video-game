@@ -3,7 +3,11 @@
 //! falls (`goto` to its listed spot) and feed whenever the morph is hungry.
 //! Prints the frame of each meal, the rate, and the morph after each.
 //!
-//!     cargo run --release -p play --example meals [frames]
+//!     cargo run --release -p play --example meals [frames] [class]
+//!
+//! `MEALS_KIT=1` throws the class's abilities (right button, Q, E, F) between
+//! the swings, as a caster does; `MEALS_PREY=brackenmaw` fights the Brackenmaw
+//! (`m0`) instead of the lakestilts herd. Prints seconds fought a minute of the run (walking and waiting included).
 
 use play::Session;
 
@@ -26,6 +30,13 @@ fn frame_of(reply: &str, last: u32) -> u32 {
         .unwrap_or(last)
 }
 
+fn prey_id(obs: &str, brack: bool) -> Option<String> {
+    obs.lines()
+        .find(|l| l.starts_with("m0 ") || (!brack && l.starts_with('c')))
+        .and_then(|l| l.split(' ').next())
+        .map(str::to_string)
+}
+
 fn meals(s: &mut Session) -> u32 {
     let m = s.run("morph");
     m.split("morph: ")
@@ -46,10 +57,13 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
     {
-        sim::oven::set_scalar(sim::oven::Scalar::MorphBlood, n);
+        sim::oven::set_scalar(sim::oven::Scalar::MorphFight, n);
     }
+    let class = std::env::args().nth(2).unwrap_or("champion".into());
+    let kit = std::env::var("MEALS_KIT").is_ok_and(|v| v == "1");
+    let brack = std::env::var("MEALS_PREY").is_ok_and(|v| v == "brackenmaw");
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 116; step 10");
+    s.run(&format!("start underfall morph {class}; look 116; step 10"));
     for (x, z) in ROUND {
         for _ in 0..3 {
             s.run(&format!("do goto {x} {z}"));
@@ -73,7 +87,7 @@ fn main() {
         let obs = s.run("obs");
         let prey = obs
             .lines()
-            .find(|l| l.starts_with('c') && l.contains(" lakestilt "))
+            .find(|l| !brack && l.starts_with('c') && l.contains(" lakestilt "))
             .or_else(|| obs.lines().find(|l| l.starts_with("m0 ")))
             .and_then(|l| l.split(' ').next())
             .map(str::to_string);
@@ -81,6 +95,13 @@ fn main() {
             Some(id) => s.run(&format!("do attack {id} 6s")),
             None => s.run("do wait 5s"),
         };
+        if kit && let Some(id) = prey_id(&s.run("obs"), brack) {
+            let _ = id;
+            for k in ["lmb", "lmb", "rmb", "q", "e", "f"] {
+                let r = s.run(&format!("raw {k} 24"));
+                now = frame_of(&r, now);
+            }
+        }
         if r.contains("woke: dead") {
             println!("died at {now}");
             break;
@@ -135,9 +156,14 @@ fn main() {
         .split("; ")
         .find_map(|p| p.strip_suffix(" blows struck")?.parse().ok())
         .unwrap_or(0);
+    let fought: u32 = end
+        .split("; ")
+        .find_map(|p| p.strip_suffix(" s fought")?.parse().ok())
+        .unwrap_or(0);
     println!(
-        "{blows} blows in all (walk and fight): {:.1} a minute of fight",
-        blows as f32 / minutes
+        "{class}: {blows} blows, {fought} s fought in all: {:.1} blows and {:.1} s fought a minute",
+        blows as f32 / minutes,
+        fought as f32 / minutes
     );
     println!(
         "{} meals past the first in {minutes:.1} minutes: {:.2} a minute",
