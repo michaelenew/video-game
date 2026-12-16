@@ -105,6 +105,13 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- Round 6 build (running, Sonnet x2): worker H (`claude/world-systems-h`)
+  paces the morph's meals (about one a minute of fighting, measured),
+  growth past 100%, parts easy to pick up and `take`, `feed <name>`.
+  Worker I (`claude/world-systems-i`) merges the Underfall (rubble flights,
+  hulk), puts the wreck's pieces, wagon, cage and parts at their hulk from
+  `underfall::wreck::pieces()`, and reproduces "frozen after waking".
+
 - Underfall lead (2026-12-16): the way back is built, `claude/world-underfall`
   a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
   x -21 and x 79; the Novice reaches spawn and wreck from all 264,844
