@@ -239,3 +239,13 @@ Filmed from the Reaver's own camera in real sequences (`SHOT_PRESS` / `SHOT_PRES
 | A10 | **MISSED** | f10: the shadow flies out as a white figure and the blades are twelve small specks scattered ahead of it, faint violet, a pixel or two each; f67 they are a small fan at him. They are not read as one throw. Not changed: it wants a trail between the shadow and its blades, which is the lotus's own art, not the marks'. |
 | A11 | **kept** | Pips and everything here are `NotShadowCaster`; no blob under them in any picture. |
 | A12 | **kept** | Every piece is a `StandardMaterial` spawned at startup (`game::warm` primes it); nothing in `view` or the simulation allocates (the reel is arithmetic on a `Pose`). `tests/warm.rs`, `view`'s budget and the sim's pass (see the feel log for the runs). |
+
+## The art pass, second round: promise card (written 2026-12-16 by the coordinator)
+
+The owner, after the first round's pictures: "Fix the lotus throw and the white wash." A10 stands as written; two lines are added for the wash. Judged from her camera, in played sequences, frame by frame.
+
+| ID | Promise | How it is judged |
+| --- | --- | --- |
+| **A10** | (unchanged) The lotus thrown to the crosshair reads as one throw | Consecutive frames from her camera at 8-15 m: a single visible path from her shadow to the spot, the blades riding it as one cluster, each blade bigger than a speck at 15 m; it arrives as one thing, not twelve |
+| **A13** | No cash-in, echo or break hides the victim | In every frame of a five-mark Reave, a Gallows and a full echo, his silhouette (head and shoulders at least) is visible through or around the effect, from her camera at melee range |
+| **A14** | The burst reads as colour, not white | The brightest part of a cash-in, echo or break is crimson/violet on screen, not a white or pale pink disk; size and spread still grow with the marks spent (A5 otherwise unchanged); judged lit, on the screenshot, never by the material's albedo |
