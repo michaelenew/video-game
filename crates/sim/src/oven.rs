@@ -1502,6 +1502,16 @@ scalars! {
     SalvageSalveCarry,    "Salvage",  "Salves carried at most",                                 Int, 1, 6;
     SalvageReach,         "Salvage",  "A piece of the wreck is taken from within (m)",          Fixed, fx(1,2), fx(6,1);
     SalvageHeard,         "Salvage",  "The wagon's creak carries (m)",                  Fixed, fx(10,1), fx(300,1);
+    // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
+    // when it eats, how its hunger is read, and what a meal lends. Appended
+    // for the reason above.
+    MorphBlood,           "Morph",  "It eats again once you have dealt (damage)",          Int, 1, 5000;
+    MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
+    MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
+    MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
+    MorphEdge,            "Morph",  "Another part adds this share to every blow (%)",      Percent, 0, 100;
+    MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",     Fixed, fx(1,1), fx(8,1);
+    MorphSense,           "Morph",  "Near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
 }
 
 // ---------------------------------------------------------------------------

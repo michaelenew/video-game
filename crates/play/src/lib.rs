@@ -17,6 +17,7 @@
 
 mod intent;
 mod loot_c;
+mod morph;
 mod observe;
 mod path;
 
@@ -40,6 +41,7 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
 §n       gear | take [name] | use    (the Novice)
+§z       bag | feed <n> | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -104,6 +106,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
 §n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
+§zMORPH  start underfall morph: a cage in the wreck behind the spawn; walk to parts to take them up;
+§zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
@@ -293,6 +297,8 @@ pub struct Session {
     over: Option<String>,
     /// The Novice's carry and the wreck (`start underfall novice`).
     pub(crate) camp: Option<loot_c::Camp>,
+    /// The morph in the wreck (`start .. morph`).
+    pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -361,6 +367,7 @@ impl Session {
             hunter: None,
             over: None,
             camp: None,
+            morph: None,
             ran: 0,
         }
     }
@@ -460,19 +467,21 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
 
     fn start(&mut self, args: &[&str]) -> String {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
-        // `start underfall novice` (`novice-c` is the name it had as a cut).
+        // `start underfall novice` (`novice-c` is the name it had as a cut);
+        // `start underfall morph` (`morph-y` the name of the cut it came from).
         let novice = args.contains(&"novice") || args.contains(&"novice-c");
+        let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
         let args: Vec<&str> = args
             .iter()
             .copied()
-            .filter(|a| *a != "novice" && *a != "novice-c")
+            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y"))
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -608,6 +617,7 @@ impl Session {
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
+        self.morph = morph_on.then(|| morph::Play::wake(&self.w));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -760,6 +770,13 @@ impl Session {
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
         evs.append(&mut pre);
+        for text in self.morph_frame(&before, hp_before) {
+            evs.push(Ev {
+                kind: Kind::Loot,
+                at: self.ran,
+                text,
+            });
+        }
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -970,9 +987,14 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(self.camp.is_some().then_some('n')),
+            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
+                Some(p.tag())
+            } else {
+                self.camp.is_some().then_some('n')
+            }),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
+            "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
             "take" => self.camp_take(args),
             "use" | "mend" => self.camp_use(),

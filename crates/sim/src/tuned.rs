@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 876] = [
+pub const SCALARS: [i32; 883] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -884,6 +884,13 @@ pub const SCALARS: [i32; 876] = [
                2, // salvage.salves_carried_at_most = 2
           196608, // salvage.a_piece_of_the_wreck_is_taken_from_within_(m) = 3
          7864320, // salvage.the_wagon's_creak_carries_(m) = 120
+             120, // morph.it_eats_again_once_you_have_dealt_(damage) = 120
+               4, // morph.its_hunger_is_read_in_this_many_steps_up_to_eating = 4
+            2700, // morph.a_meal's_virtue_is_lent_for = 2700
+              30, // morph.a_hide_part_turns_this_share_of_every_hit_(%) = 30
+              40, // morph.another_part_adds_this_share_to_every_blow_(%) = 40
+          196608, // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
+          589824, // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
 ];
 
 #[rustfmt::skip]

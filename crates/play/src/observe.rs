@@ -591,6 +591,7 @@ impl Session {
         out.push_str(&self.sounds());
         out.push_str(&self.signs_text());
         out.push_str(&self.camp_text());
+        out.push_str(&self.morph_text());
         out.push_str(&self.ground_text());
         out.push_str(&self.hall_text());
         out
