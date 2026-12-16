@@ -247,5 +247,18 @@ class PinTest(unittest.TestCase):
                 os.remove(pin)
 
 
+class SaveTest(unittest.TestCase):
+    def test_a_tester_save_writes_nothing(self):
+        d = tempfile.TemporaryDirectory()
+        b = os.path.join(d.name, "play")
+        write_fake(b, "one")
+        s = Server(b, d.name)
+        s.call("start underfall x")
+        r = s.call("save /some/where/tape.txt")
+        self.assertIn("kept for you", r)
+        self.assertNotIn("echo: save", r)
+        s.close()
+
+
 if __name__ == "__main__":
     unittest.main()

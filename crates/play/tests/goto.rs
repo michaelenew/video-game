@@ -253,7 +253,13 @@ fn a_fall_the_game_undoes_is_said_and_a_landing_is_named() {
 fn the_ground_ahead_is_told_in_words() {
     let mut s = Session::new();
     let r = s.run("start underfall champion");
-    assert!(r.contains("wall:") && r.contains("ledge 9m in"), "{r}");
+    // The ground ahead is told as a ledge with its distance in; the number
+    // is the level's to change (the Underfall's rubble stairs made it 2 m).
+    let told = r.split("ledge ").skip(1).any(|t| {
+        let n = t.split('m').next().unwrap_or("");
+        !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) && t[n.len()..].starts_with("m in")
+    });
+    assert!(r.contains("wall:") && told, "{r}");
 }
 
 #[test]
