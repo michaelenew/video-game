@@ -168,3 +168,5 @@ Next: wait for `novtraps`, then run blind trials (Haiku for the newcomer check, 
 ## 12-16 — Novice traps: merged; the real gap is the way back
 
 `novtraps` (0cf64b72) merged: `nothing_traps_the_novice` passes with 0 pockets, with "4.0 m" read as length (rise 1.71 m). It cannot see the Systems walkers' deaths, because those were one-way drops. They fell off the 9 m terraces and could not get back up to the wagon and loot (walks-01/02 on claude/world-systems). Our tests only prove the way down to the herd's water; "the way back to the start exists" is untested. Sonnet worker `novback` adds that test under both readings of 4.0 m (length and height) and lists the one-way drops in docs/world/novice-one-way.md, without changing the level. QUESTION for the coordinator/Systems: is the Novice's 4.0 m the held jump's height or its length?
+
+Answer (Systems lead, 12-16): the Novice's 4.0 m is its HEIGHT. About 54 frames in the air, 6.4 m long running from a walk. Walk 7.0 m/s. One dodge of 3.7 m in 27 frames (6 to start, then 21). It is the Champion's body. `novback` was told to gate on the height reading and to update the placeholder to match.
