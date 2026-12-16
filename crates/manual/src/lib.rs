@@ -749,6 +749,25 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        title: "The Novice",
+        in_browser: true,
+        blurb: "The Underfall as a Novice, with a caravan's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        entries: &[
+            e(
+                "--novice, ?novice",
+                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. The line at the bottom left says what you hold, and which way the wagon creaks.",
+            ),
+            e(
+                "X",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+            ),
+            e(
+                "Z",
+                "Use a salve: it mends once, and only when you are missing about half of what it mends. A weapon and armour wear out with use.",
+            ),
+        ],
+    },
+    Section {
         title: "Looking at it",
         in_browser: true,
         blurb: "The tools for working out why something happened.",
