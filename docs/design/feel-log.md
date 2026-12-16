@@ -10573,3 +10573,97 @@ the kits' damage, not a bigger knob here.
 **Verdict** kept, open. The Dual mage's complaint was the hand first and
 the damage second; the knobs bring the five movers inside one band on the
 Brackenmaw, not onto one win rate.
+
+## 2026-12-12: going up steep ground (answer A: the camera rises, the limit is a band)
+
+The owner, playing `--underfall`: "you can progress part of the way up a steep
+slope then just stop, the camera gets all tight up to the character and it's
+hard to see, and it just feels off." Reproduced with `cargo run --release -p
+view --example slopewalk -- walk underfall X Z` (and `scan`, `probe`, `cost`).
+
+**What the body does.** Straight up land it walks at 7 m/s to the foot of the
+slope, climbs 2 to 3 m, and stops dead where the gradient's larger component
+reaches `terrain_steepest` (1.05, 46 degrees): the next step is on footing
+that is too steep, so `too_steep_to_climb` takes it back and zeroes the
+velocity. Standing there it neither slides back nor jitters (the slide only
+acts on ground already past the edge, and the body is a hair short of it).
+Every mover does the same on foot: the stop is on the land, not in a kit.
+
+**What the camera does.** Looking along the slope is looking up 45 degrees,
+which the zones read as the sky: the sphere shrinks onto the head, and the
+bubble that lets the eye back out of it measures the floor *under the
+fighter* -- nothing, standing. So the eye sits 0.64 to 0.77 m from the
+fighter's middle and the body is faded away entirely. The arm's pull-in is
+not involved (its fraction stays 1.0): the land is never one of its solids.
+
+**What was built.** Two things, each behind one knob:
+- *The camera.* `Eye bubble, floor read this far behind on land` (6 m; 0 is
+  off) reads the floor behind and downhill of a fighter on the land, so the
+  bubble has room; `Eye bubble, may rise this far instead of coming in`
+  (3 m; 0 is off) raises the eye off a close floor rather than shortening
+  the arm. At rest on the three slopes the eye is 4.8 to 5.2 m out (4.5 m of rise: 6.3 m, but the fighter is pushed off the bottom of the frame) and the
+  fighter fills a third of the frame (it was hidden at 0.77 m).
+- *The limit as a band.* `Slope band, width under the steepest` (0.35; 0
+  switches the whole band off): slower from 0.70 up, a scramble at 25% of a
+  walk from 60% of the band, and `Slope band, slide back past the edge`
+  (**shipped at 0**: at 2.5 m/s it moved the Ridgeback pin for the Shadow
+  Reaver, and was left for the owner to decide).
+
+## 2026-12-12: going up steep ground, the pick (slope-final)
+
+The lead picked A's camera and band, C's scramble and B's mantle and footing
+query, and one more thing: the slope limit is the same in every direction.
+
+**Shipped on.** The camera that rises (A, `EyeBubbleBehind` 6 m, `EyeRise`
+3 m); the slope band (A, `SlopeBand` 0.35, slide-back 0); and **one limit in
+every direction** (`SlopeRound`, a flag, on). `Terrain::downhill` and
+`Terrain::grade` read the slope per axis, so ground whose fall line runs
+diagonally was climbable up to about 1.4 times `terrain_steepest` and the way
+you faced decided whether you moved. They now compare the gradient's whole
+length (`Terrain::steep_by`), and the band reads the same measure (the ground's
+gradient where it was the step's rise over run). Measured over the Underfall
+and its surroundings on a 2 m grid, 25,749 of 765,000 land points (3.4 % of
+the land, 4.4 % of what was walkable, 12 % of the steep ground) were open on
+the diagonal only, none steeper than 1.48. No test and no versus pin moves
+(`scripts/versus-check.sh` PASS); the one test that did, `mantle.rs`, picked a
+lip by a footing read that changed, and now takes the first lip a straight
+walk is carried over. Off, the flag is the per-axis reading as it was.
+
+**Shipped off.** The scramble (C, `TerrainScramble` 0, `TerrainScrambleSlow`
+30 %): ground to a slope of 2.0 is climbed at a pace that falls with the
+steepness; the rim of a place fought on alone is held at the old limit. It
+leads on from the band: with the band on the scramble starts from the
+band's scramble pace (25 % of a walk) rather than from a whole walk, and never
+ends faster than it, so the edge of the walkable ground is one taper into the
+scramble, not a wall at 1.05. The mantle (B, `MantleHeight` 0, reach 2.5 m):
+up to 2 m in one frame, needs a feel pass. `Terrain::footing_at` says Walk,
+Mantle or Wall for the Look lead; it reads the same limit the walk does
+(wall above `terrain_hold` when the scramble is on, the whole-length
+measure when the flag is on).
+
+**Scramble on, what fails** (nothing else): `stations::a_station_is_jumped_to_not_walked_to`
+(Ashwood is walked up from the foot of its way), `underfall::a_fighter_starts_on_the_lip_and_walks_it`
+(the Lip is walked off its back), `underfall_catch::every_fall_off_the_way_down_is_free`
+(5 falls of 10 m: the Lip's edge from (89.8, 19.8) is now walked back up
+and over), `valley::a_mountainside_is_a_wall` (88 m jumped up a mountainside).
+The world needs the Lip's back and the map's mountains held by real walls or
+steeper land (rims) before it is on; this is the owner's decision.
+
+## 2026-12-15: the scramble and the mantle are taken out; a rise is capped
+
+The owner: "Slow climb like with vines is not an option ... Climbing means
+jumping and dashing." Out entirely, not off: `TerrainScramble`,
+`TerrainScrambleSlow`, `terrain_hold`, `scramble_speed`, the scramble branch of
+`too_steep_to_climb`, `Terrain::holds`, `MantleHeight`, `MantleReach`,
+`Terrain::mantle_ahead`, `tests/mantle.rs` and `SHOT_SCRAMBLE`. Kept: the
+camera's rise, the band (`SlopeBand`), `SlopeRound`, and `Terrain::footing_at`,
+now `Walk` or `Wall` against the live limit. The rim is held as it was
+(`tests/rim.rs` as before the slope work).
+
+**The camera's rise is held to a share of the eye's distance** (`EyeRiseShare`,
+0.15). A rise drops the fighter down the screen by rise over distance, so at
+3 m the head sat a fifth up and the feet off the bottom on steep ground. At
+0.15 the head is about a third up and the body is in the frame
+(`docs/world/pictures/slope_look_*`); 0.25 and 0.2 were tried and left the
+boots on the edge. The eye is `eye_under` for the drawing and the aim alike, so
+the aim moves with it by construction.

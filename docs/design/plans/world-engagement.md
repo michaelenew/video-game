@@ -298,6 +298,66 @@ Added by the owner later the same day (2026-12-15):
   subsystem. Unclear yet."
 - **"And we need an opening cutscene."**
 
+A proposal from the owner (2026-12-15), not yet a ruling:
+
+- **Why there are other players.** "The multi-player system is because the
+  world is changing. Portals are opening, monsters getting bigger and more
+  strange. That makes multi-player an item you can acquire in game and gives
+  a reason for the small party sizes."
+
+A ruling from the owner (2026-12-15, with exploration
+[0039 · class advancement](../exploration/0039_class_advancement.md) merged
+from main):
+
+- **The Novice plays this section.** "The novice is what will eventually play
+  this section. Advancing from this section will quickly let them advance
+  from novice." 0039's tiers are one shared Novice, a fast first class, then
+  subclasses. Nothing of the Novice is built yet, so until it is, the opening
+  is built and walked with today's movers -- but nothing in it may be sized
+  so that only a full class's mobility gets through, and what it pays (the
+  wreck, the morph, the way out) is where leaving the Novice behind begins.
+
+A seat made by the owner (2026-12-16):
+
+- **The Systems lead.** "Make a systems lead and have it first cut the novice
+  and the looting systems. It will ultimately decide if the survival
+  subsystem is necessary, and it also owns the evolution component of the
+  morph. I think the morph should only be able to 'eat' every so often to
+  prevent people spam feeding it a bunch of easy monster parts, and it needs
+  a discoverable way in the underfall for the player to know to feed it."
+
+The owner's revision of the premise and three level rulings (2026-12-16).
+Where this differs from the caravan-at-a-pass text above, **this is the
+later word and it wins**:
+
+- **A pillar near the start.** "Since the pillars are a way to move around,
+  we should put one closer to the player and off the straight path to the
+  waterfall. A player choosing to go there will learn quickly that you get
+  rewarded for going up."
+- **The length.** "I want a naive playthrough of the underfall to breaching
+  the waterfall to total 10 to 15 minutes for most reasonably straight paths
+  to the waterfall. The objective is to get up."
+- **The Underfall is a pit.** "I am also wondering if the underfall ought
+  not be a pit, like a large hollow whose surface collapsed, and that's why
+  there is no 'back', only 'up'. I need the world to make sense."
+- **What made it.** "I still like the idea that the underfall is actually
+  connected to other parts under the ground and something enormous is
+  changing the underground, or perhaps the underfall is just part of an old
+  burrow or tunnel system left by this thing that's now active again. All
+  unbeknownst to the player at the outset of course."
+- **The waterfall's hole, and yours.** "Maybe the waterfall was a creek or
+  stream that leaked a bit down here, so there are stalagmites of various
+  sizes around it, and the hole widened over time. You were attacked on the
+  surface by this thing moving through the ground, causing a second hole that
+  everyone fell through while fighting but you cannot get out of (simply no
+  path up). That's a decent story for why the underfall has no meaningful
+  place to go but up, and some cool vibes to set up some blind and semi blind
+  cave dwellers in this section."
+- **Room left for later.** "We can leave room visually for rubble to later
+  get cleared so the player can explore more of the tunnel system (looping
+  back on itself). As in, the collapse does cave in a narrow part of the
+  tunnel and you happen to get stuck on the side with the waterfall."
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

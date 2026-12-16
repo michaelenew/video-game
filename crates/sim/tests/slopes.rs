@@ -169,8 +169,15 @@ fn walking_up_a_walkable_slope_keeps_her_speed_and_her_feet() {
             walk(&mut w, Input::W, aim);
             let p = &w.players[0];
             assert!(p.grounded, "{spot:?}: off the floor {f} frames up");
+            // The slope band (2026-12-12): the last of the walkable slope is
+            // slower going up, down to the scramble's pace and no further.
+            let least = if t::slope_band().raw() > 0 {
+                walking().mul(t::slope_scramble_pace())
+            } else {
+                walking()
+            };
             assert!(
-                p.vel.flat_len().raw() >= walking().raw(),
+                p.vel.flat_len().raw() >= least.raw(),
                 "{spot:?}: slowed to {:.2} m/s {f} frames up",
                 p.vel.flat_len().to_f32_for_render()
             );

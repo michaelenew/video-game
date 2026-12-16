@@ -749,3 +749,33 @@ both read. Seats: Look, Underfall.
   moving hills; scavenging/armour/weapons and survival (a design question
   before a build); the cutscene; crystals and canopy light (Look); trees
   seen from the Shelf (Shelf lead, parked since 12-06).
+
+## 2026-12-16 00:50
+
+- Merged: main (class advancement notes, exploration 0039 — the number
+  clashes with 0039 many lives; both kept), and engine b846717d — the
+  camera rises on a slope instead of closing in (`EyeRiseShare` 15 %),
+  the softer stop (`SlopeBand`), `SlopeRound` built and OFF,
+  `Terrain::footing_at`; the scramble and the mantle removed on the
+  owner's ruling. Full suite green but for the manual's env-var test;
+  the coordinator added the SHOT_BASE and SHOT_SHARE entries.
+- Owner: the Novice plays the opening (plan §2g, lead-brief).
+- Rig: its session's permission check refused its worker; my own message
+  proposing ways round was refused too. Parked; with the owner.
+- In the gate next: creatures 3f39a474 (Underfall 9b28f7a1's cut, reed
+  fix and pool banks + the no-mount fix in `valley::roam`).
+- Slots: none in use.
+
+## 2026-12-16 01:00
+
+- New seat on the owner's word: **Systems lead**
+  (session_018Vt8YwghqpPZA9ZecrcbTz, branch `claude/world-systems`, status
+  `docs/world/status/systems.md`). Owns the Novice, looting, whether a
+  survival subsystem is needed, and the morph's evolution (it eats only
+  every so often; the Underfall must show the player it is fed). First
+  slice: a first cut of the Novice and of looting, by competing workers,
+  played before it is offered. Holds both worker slots.
+- The coordinator's container restarted; the gate on creatures 3f39a474
+  (with the Underfall's cut, reed fix and pool banks) was lost and is
+  running again.
+- Rig: still parked on its refused worker; with the owner.
