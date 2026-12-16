@@ -1076,6 +1076,14 @@ pub const SECTIONS: &[Section] = &[
                 "With SHOT_RENDER, where the pictures go: <prefix>_0001.png and so on (target/shot if not given).",
             ),
             e(
+                "SHOT_BASE=1",
+                "Take the picture as the game was before the slope work of 2026-12-12: the softer stop near the climb limit, the one limit in every direction and the camera's rise on a slope are all switched off, for a before picture from the same build. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_SHARE=<s>",
+                "How much of the eye's distance the camera may rise by on a slope (0.15 is the game's own), for pictures of one value against another. A capture hook only.",
+            ),
+            e(
                 "SHOT_ALPHA=<a>",
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
             ),
