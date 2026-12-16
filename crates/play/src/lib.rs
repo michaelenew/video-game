@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod loot;
 mod observe;
 mod path;
 
@@ -36,7 +37,8 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
-        kit | save <path> | score | help
+        start underfall-b: the Underfall as a Novice who is lent things from a wreck
+        kit | pack | use <n> | drop <n> | save <path> | score | help
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -115,13 +117,15 @@ pub enum Kind {
     Fell,
     Won,
     Task,
+    /// A find taken, put down, lent or spent (`start underfall-b`).
+    Loot,
     Done,
     Stuck,
     Cap,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 13] = [
+    const ALL: [(Kind, &'static str); 14] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -132,6 +136,7 @@ impl Kind {
         (Kind::Fell, "fell"),
         (Kind::Won, "won"),
         (Kind::Task, "task"),
+        (Kind::Loot, "loot"),
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
@@ -256,6 +261,13 @@ pub struct Session {
     /// The creature's scripted hunter, kept watching every frame so that
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
+    /// Systems cut B: the Novice's pack, and the wreck's finds (`sim::scavenge`).
+    /// `None` is every other scenario.
+    pub(crate) gear: Option<sim::scavenge::Gear>,
+    pub(crate) wreck: sim::scavenge::Wreck,
+    /// The find lying under the Novice that it did not take (a full pack, or
+    /// one it put down), so it is said once.
+    skip: Option<usize>,
     over: Option<String>,
     /// Frames this command has run, for event offsets.
     ran: u32,
@@ -310,6 +322,7 @@ impl Session {
                 | Kind::Fell.bit()
                 | Kind::Won.bit()
                 | Kind::Task.bit()
+                | Kind::Loot.bit()
                 | Kind::Done.bit()
                 | Kind::Stuck.bit()
                 | Kind::Cap.bit(),
@@ -322,6 +335,9 @@ impl Session {
             intent: None,
             parked: None,
             hunter: None,
+            gear: None,
+            wreck: [None; sim::scavenge::WRECK_SLOTS],
+            skip: None,
             over: None,
             ran: 0,
         }
@@ -422,7 +438,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall-b  = the Underfall as a Novice (sword, jump, dodge) with a wreck to loot: `pack`, `use <n>`, `drop <n>`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -449,6 +465,7 @@ impl Session {
         };
         let class;
         let mut walk = false;
+        let mut novice = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -523,6 +540,15 @@ impl Session {
             start.arena = Some(arena.id);
             walk = true;
             "place underfall_walk".to_string()
+        } else if scn == "underfall-b" {
+            // Systems cut B: the Underfall with a Novice who is lent things.
+            class = Class::Champion;
+            let Some(arena) = sim::arena::named("underfall") else {
+                return err("no_arena", "no arena `underfall`", "`list` names them");
+            };
+            start.arena = Some(arena.id);
+            novice = true;
+            "place underfall-b".to_string()
         } else if sim::species::named(scn).is_none()
             && let Some(arena) = sim::arena::named(scn)
         {
@@ -561,6 +587,14 @@ impl Session {
             );
         }
         self.class = class;
+        self.gear = novice.then(sim::scavenge::Gear::default);
+        self.skip = None;
+        self.wreck = if novice {
+            let t = self.w.terrain();
+            sim::scavenge::wreck(self.w.players[0].pos, |p| t.floor_below(p))
+        } else {
+            [None; sim::scavenge::WRECK_SLOTS]
+        };
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -687,7 +721,25 @@ impl Session {
             h.watch(&self.w);
         }
         self.want = (want.aim, want.pitch);
-        let input = self.gov[0].step(&self.w.players[0], want);
+        let mut input = self.gov[0].step(&self.w.players[0], want);
+        let mut loot = Vec::new();
+        if let Some(g) = self.gear.as_mut() {
+            let (masked, spent) = g.mask(input);
+            input = masked;
+            if let Some(sp) = spent {
+                loot.push(match sp {
+                    sim::scavenge::Spent::Used(f, n) => {
+                        format!("the {} is used: {n} left", f.name())
+                    }
+                    sim::scavenge::Spent::Gone(f) => {
+                        format!("the {} is used up and gone", f.name())
+                    }
+                    sim::scavenge::Spent::Lapsed(f) => {
+                        format!("the {} is taken back: its time ran out", f.name())
+                    }
+                });
+            }
+        }
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let inputs = [input, other];
@@ -705,6 +757,14 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        loot.extend(self.pick_up());
+        for text in loot {
+            evs.push(Ev {
+                kind: Kind::Loot,
+                at: self.ran,
+                text,
+            });
+        }
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -918,7 +978,8 @@ impl Session {
             "help" | "h" | "?" => HELP.to_string(),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
-            "kit" => self.kit(),
+            "kit" => self.novice_kit().unwrap_or_else(|| self.kit()),
+            "pack" | "use" | "drop" => self.gear_cmd(cmd, args),
             "obs" | "o" | "look?" => match self.can_see() {
                 Err(e) => e,
                 Ok(()) => {

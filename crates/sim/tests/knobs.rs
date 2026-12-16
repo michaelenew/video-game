@@ -148,6 +148,9 @@ const LEVEL_DATA: &[&str] = &[
     "gorge.rs",
     "henge.rs",
     "sizes.rs",
+    // The wreck's table (`scavenge::wreck`): where each find lies, in metres from
+    // where the Novice wakes, judged by walking to it; what a find lends is Oven.
+    "scavenge.rs",
 ];
 
 /// Magnitudes that are deliberately not knobs. The reason is the point: an

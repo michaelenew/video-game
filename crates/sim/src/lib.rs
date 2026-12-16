@@ -50,6 +50,7 @@ pub mod perception;
 pub mod reachcheck;
 pub mod region;
 pub mod replay;
+pub mod scavenge;
 pub mod search;
 pub mod shadow;
 pub mod sign;

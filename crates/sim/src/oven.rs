@@ -1487,6 +1487,15 @@ scalars! {
     // slope faces (`Terrain::steep_by`), the band with it.
     // Off: the per-axis reading, as it was.
     SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
+    // **Scraps** (`crate::scavenge`, systems cut B): what the wreck lends a
+    // Novice. Appended for the reason above.
+    ScrapPack,            "Scraps", "A Novice carries at most (finds)",                  Int, 1, 4;
+    ScrapLent,            "Scraps", "A lent find lasts, armed, at most",                 Frames, 60, 3600;
+    ScrapLanceCharges,    "Scraps", "A lance lends this many thrusts",                   Int, 1, 9;
+    ScrapMalletCharges,   "Scraps", "A mallet lends this many swings",                   Int, 1, 9;
+    ScrapTracesCharges,   "Scraps", "Hauling traces lend this many rushes",              Int, 1, 9;
+    ScrapMend,            "Scraps", "A resin pot mends (health)",                        Int, 0, 1000;
+    ScrapReach,           "Scraps", "A find is taken from within (m)",                   Fixed, fx(1,2), fx(6,1);
 }
 
 // ---------------------------------------------------------------------------

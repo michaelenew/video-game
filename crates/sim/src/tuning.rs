@@ -5753,3 +5753,42 @@ pub fn slope_slide_back() -> Fx {
 pub fn slope_round() -> bool {
     oven::scalar(Scalar::SlopeRound) != 0
 }
+
+// ---------------------------------------------------------------------------
+// Scraps: what the wreck lends a Novice (`crate::scavenge`)
+// ---------------------------------------------------------------------------
+
+/// How many finds a Novice carries.
+pub fn scrap_pack() -> i32 {
+    oven::scalar(Scalar::ScrapPack)
+}
+
+/// How long an armed find stays lent, frames.
+pub fn scrap_lent() -> i32 {
+    oven::scalar(Scalar::ScrapLent)
+}
+
+/// Thrusts a lance lends.
+pub fn scrap_lance() -> i32 {
+    oven::scalar(Scalar::ScrapLanceCharges)
+}
+
+/// Swings a mallet lends.
+pub fn scrap_mallet() -> i32 {
+    oven::scalar(Scalar::ScrapMalletCharges)
+}
+
+/// Rushes the traces lend.
+pub fn scrap_traces() -> i32 {
+    oven::scalar(Scalar::ScrapTracesCharges)
+}
+
+/// Health a resin pot mends.
+pub fn scrap_mend() -> i32 {
+    oven::scalar(Scalar::ScrapMend)
+}
+
+/// How near a find must be to be taken: a heap in a wreck, not an egg.
+pub fn scrap_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ScrapReach))
+}
