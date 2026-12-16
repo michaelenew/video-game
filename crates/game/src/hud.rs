@@ -1433,11 +1433,8 @@ pub fn update(
         // or a round ender. See `docs/design/stun.md`.
         // A Novice session (`--novice`) is a Champion body underneath
         // (`sim.camp` is the Novice's own play); it is named for what it is.
-        let class_name = if sim.camp.is_some() && seat(&sim, tag.0) == 0 {
-            "Novice"
-        } else {
-            p.class.name()
-        };
+        let novice = sim.camp.is_some() && seat(&sim, tag.0) == 0;
+        let class_name = if novice { "Novice" } else { p.class.name() };
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(
                 "{}   launch x{:.1}",
@@ -1449,7 +1446,7 @@ pub fn update(
         };
         set_text(
             &mut text,
-            format!("{}\n{}\n{}", name, describe(p), mechanic(p)),
+            format!("{}\n{}\n{}", name, describe(p), mechanic(p, novice)),
         );
     }
 
@@ -1654,8 +1651,19 @@ fn meter_of(p: &sim::state::Player) -> Option<(f32, f32, sim::class::Force, u16)
 
 /// The class mechanic in one line -- where the shield is, which form is out,
 /// where the two bars stand. Without it the mechanics are invisible.
-fn mechanic(p: &sim::state::Player) -> String {
+///
+/// A Novice (seat 0 in a `--novice` session) is a Champion body, but the
+/// Champion's line names a form and a Rush charge the Novice does not have:
+/// its form is whatever it last swung, so a fresh Novice read "sword" holding
+/// nothing, and Rush is on E, which the Novice's buttons do not include. Its
+/// line names the weapon it holds instead.
+fn mechanic(p: &sim::state::Player, novice: bool) -> String {
     use sim::class::alloc_free::Summary;
+    if novice {
+        if let Some(line) = novice_mechanic(p) {
+            return line;
+        }
+    }
     match p.mechanic.summary() {
         Summary::Text(t) => t.to_string(),
         Summary::Value(label, v) => format!("{label}: {v}"),
@@ -1666,6 +1674,39 @@ fn mechanic(p: &sim::state::Player) -> String {
         } => format!("dark {dark} / light {light}"),
         Summary::Bars { dark, light, tier } => format!("dark {dark} / light {light}  {tier}"),
     }
+}
+
+/// The Novice's mechanic line: what it holds, and the chain if one is open.
+/// `None` if the body is not a Champion's, which a Novice always is.
+///
+/// The weapon is the kit's (`Carry::weapon`), not the form, so bare hands
+/// read "bare hands" and the spear and maul read as what they are. The chain
+/// count is the Champion's own and still applies to bare hands, which are
+/// the Champion's sword. Rush is left out: the Novice has no Rush button.
+fn novice_mechanic(p: &sim::state::Player) -> Option<String> {
+    use sim::class::Mechanic;
+    let Mechanic::Forms {
+        rush,
+        chain,
+        chain_left,
+        ..
+    } = &p.mechanic
+    else {
+        return None;
+    };
+    let held = match p.kit.weapon() {
+        Some(sim::salvage::Weapon::Spear) => "spear",
+        Some(sim::salvage::Weapon::Maul) => "maul",
+        None => "bare hands",
+    };
+    Some(if *rush > 0 {
+        "RUSHING".into()
+    } else if *chain_left > 0 && *chain > 0 {
+        let hit = if *chain == 1 { "2nd" } else { "3rd" };
+        format!("{held} / {hit} hit")
+    } else {
+        held.into()
+    })
 }
 
 /// The action, and how many frames of it remain. `4/3/10` alongside it is the
@@ -2148,6 +2189,37 @@ mod tests {
             let p = sim::state::Player::new(class);
             assert_eq!(locked(&p), None, "{} starts locked", class.name());
         }
+    }
+
+    #[test]
+    fn a_novice_names_what_it_holds_and_never_offers_a_rush() {
+        // The Novice is a Champion body: its line was "sword / rush ready"
+        // whatever it held. Now it names the kit's weapon, and Rush is gone
+        // from it, because the Novice has no Rush button (E is not in its
+        // `salvage::has`). The Champion's own line is unchanged.
+        use sim::salvage::{Carry, Piece, Weapon};
+        let mut p = sim::state::Player::new(Class::Champion);
+        p.kit = Carry::novice();
+        assert_eq!(mechanic(&p, true), "bare hands");
+        p.kit
+            .take(Piece::Weapon(Weapon::Spear))
+            .expect("a spear is taken");
+        assert_eq!(mechanic(&p, true), "spear");
+        p.kit
+            .take(Piece::Weapon(Weapon::Maul))
+            .expect("a maul is taken");
+        assert_eq!(mechanic(&p, true), "maul");
+        if let sim::class::Mechanic::Forms {
+            chain, chain_left, ..
+        } = &mut p.mechanic
+        {
+            *chain = 1;
+            *chain_left = 30;
+        }
+        assert_eq!(mechanic(&p, true), "maul / 2nd hit");
+        assert_eq!(mechanic(&p, false), "sword / 2nd hit");
+        let fresh = sim::state::Player::new(Class::Champion);
+        assert_eq!(mechanic(&fresh, false), "sword / rush ready");
     }
 
     #[test]

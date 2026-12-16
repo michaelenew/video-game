@@ -120,7 +120,7 @@ pub fn setup(
     ));
 }
 
-fn fx3(v: sim::V3) -> Vec3 {
+pub(crate) fn fx3(v: sim::V3) -> Vec3 {
     Vec3::new(
         v.x.to_f32_for_render(),
         v.y.to_f32_for_render(),
@@ -243,7 +243,7 @@ pub fn place(
 }
 
 /// Which way the wagon lies from where the Novice stands and faces.
-fn bearing(to: Vec3, facing: Vec3) -> &'static str {
+pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
     let (fwd, right) = (
         Vec2::new(facing.x, facing.z),
         Vec2::new(-facing.z, facing.x),

@@ -665,7 +665,7 @@ impl Session {
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = morph_on.then(|| morph::Play::wake(&self.w));
+        self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();

@@ -5843,9 +5843,9 @@ pub fn salvage_heard() -> Fx {
 // The morph's appetite (`crate::appetite`)
 // ---------------------------------------------------------------------------
 
-/// Damage dealt to creatures between one meal and the next.
-pub fn morph_blood() -> i32 {
-    oven::scalar(Scalar::MorphBlood)
+/// Seconds of fighting creatures between one meal and the next.
+pub fn morph_fight() -> i32 {
+    oven::scalar(Scalar::MorphFight)
 }
 /// The steps its hunger is read in, from sated up to eating.
 pub fn morph_steps() -> i32 {

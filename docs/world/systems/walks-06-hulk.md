@@ -57,3 +57,68 @@ work in the morph scenario.
   off, a known fault. Move names (repel, whirl, skewer) mean nothing to a newcomer.
 - **Underfall:** they found a cave with water and a hole to the sky (walk 20, frame 29,194).
   The roof is already on the Underfall's list.
+
+## Walk 21 (Sonnet, `start underfall morph elementalist`, 36,836 frames, died once)
+
+This is the Sonnet judgement on the meal gap, and it is a **fail by class**. The
+Elementalist took the Brackenmaw from 7000 to about 4056 hp across two fights
+(Cataclysm, Fire pillar with burn ticks, bolts). She killed a lakestilt and
+wounded others. The morph read "5 blows struck" by frame 8919, sat at "sated 0 of
+4" for the whole walk, and never ate a second time. She could not work out
+what feeds it.
+
+A melee fighter lands 40-128 blows a minute, and a caster lands a few big ones.
+Damage over time is not counted at all. Counting blows starves casters, just as counting
+damage overfed crowds. **The rule is changing to seconds of fighting**: a
+second counts if any damage of hers landed on a creature, burns included, about
+60 a meal. This is worker M, `claude/world-systems-m`.
+
+The rest of the walk is for other seats:
+- **Survival:** health did not come back at 340 for about 4,000 frames.
+- **Engine and Underfall:** the death woke her at the spawn and she walked on. The waking fix holds, and the morph
+  survived her death.
+- **Creatures:** the Brackenmaw "limps away to its den" at about 4,000 hp. The herd bolts, and running targets dodge bolts.
+  A herd tagged "far" took no damage at 3-7 m.
+- **Underfall:** the water column cannot be walked into, and the walk was long and empty.
+
+## Walk 22 (Sonnet, `start underfall morph elementalist`, 36,094 frames, died once), on 729c962c: seconds of fighting
+
+The meal rule could not be judged, because she hardly landed damage. `score` showed
+bolts **16 thrown, 0 landed**, with her look pitch at -45 to -77 up close (the
+rig's known look-pitch drift). Her first damage on the Brackenmaw came at frame 2589:
+a 33 from a fissure. Later she landed a few cinder sprays, cataclysms and one fissure on
+the herd. The morph read **6 s fought** for the whole walk and never got hungry.
+A rule of seconds fought cannot feed a player who lands damage in 6 seconds out of 600.
+Whether 60 is too many waits on walk 23, a melee newcomer.
+
+Other findings in this walk:
+- **Kill drops:** a young lakestilt's kill dropped a talon, and it was picked up. This is confirmed.
+- **She expected the morph to fight beside her** ("it only follows"), as walk 21 did. It is a pet,
+  not a fighter. Whether it should fight is a design question for the owner, not something to build yet.
+- **Rig:** bolts aimed into the ground at close range (look pitch). `do dodge l` barely moves,
+  while `raw a+dodge` works. `goto` said "stuck" during hitstun.
+- **Creatures:** the Brackenmaw tracks at walking speed for about 5,000 frames, then limps away to its den.
+- **Underfall:** an 8 m wall stands back up to the spawn plateau, against a jump of about 5 m.
+
+## Walk 23 (Haiku, `start underfall morph champion`, 36,093 frames, no death; lowest 120/1000), on 729c962c
+
+The Champion fought the herd hard from frame 3,317 to 6,581, killing about eight
+lakestilts in about a minute. The morph went **stirring (1 of 4) at 5,006 and restless (2 of 4) at 6,546**,
+then stayed at 2 for the rest of the walk. A whole herd fight is about **30 s fought**,
+half a meal at 60. There was no second meal in ten minutes.
+
+**Call (systems lead): `MorphFight` 60 -> 30.** This is one meal per real fight, judged across walks
+19-23. Since the gap was lengthened, no walk has seen a second meal inside ten
+minutes except walk 19's at 7.4 min. At 30 a fight like this one feeds it once, which is still
+far from the old meal every 10 s that the owner wanted stopped. Kill drops gave talons
+to feed it with.
+
+**Health, third walk in a row:** 120/1000 from frame 12,581 to the end with no way to
+mend. "Every fight became a risk". This is the third piece of healing evidence, after walks 19 and 21.
+
+**Other notes:**
+- **Hits:** `score` gave sword 66 thrown, 4 landed against fleeing lakestilts. The herd outruns a
+  Champion (creatures).
+- **Getting lost:** long walks with nothing in view; they wished for a compass or map.
+- **Rig:** the walker saw an "ip_reminder" block inside several tool results. That is the
+  harness, not the game's text, but the rig lead should know testers see it.
