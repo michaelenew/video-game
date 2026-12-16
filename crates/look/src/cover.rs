@@ -735,6 +735,74 @@ pub fn seed_head(root: [f32; 3]) -> [f32; 3] {
     clamp1(tint::mix(root, [0.22, 0.12, 0.06], 0.7))
 }
 
+// -- a grown thing's value: crowns, tiers, bark, rock ---------------------
+
+/// **A crown's leaf at one vertex** (`game::forms::growth`): lit on top,
+/// dark underneath, darker the deeper into the crown it is, each vertex a
+/// little off its neighbours (`k` 0..1, a hash) so a crown is mottled with
+/// leaf and not a flat green. `up` is how far the surface faces the sky
+/// (0 under, 1 over), `depth` how far inside the crown the vertex is (0 on
+/// its skin, 1 at its heart). Never above 1.
+pub fn crown_leaf(leaf: [f32; 3], up: f32, depth: f32, k: f32) -> [f32; 3] {
+    let up = up.clamp(0.0, 1.0);
+    let top = up * up * (3.0 - 2.0 * up);
+    let c = tint::mix(scale(leaf, 0.62), sunlit_leaf(lighter(leaf, 1.12)), top);
+    // A leaf here and there caught yellower, on the lit side.
+    let k = k.clamp(0.0, 1.0);
+    let c = tint::mix(c, [0.55, 0.62, 0.2], 0.28 * smooth01(0.62, 1.0, k) * top);
+    let c = scale(c, 1.0 - 0.45 * depth.clamp(0.0, 1.0));
+    clamp1(scale(c, 0.86 + 0.28 * k.clamp(0.0, 1.0)))
+}
+
+/// **A conifer tier's needles**: the upper surface lit, its drooping rim
+/// the lightest (`edge` 0 at the trunk, 1 at the tip of a bough), the
+/// underside as dark as the inside of a crown. `under` is true for the
+/// face that looks down. Never above 1.
+pub fn needle_tier(leaf: [f32; 3], edge: f32, under: bool, k: f32) -> [f32; 3] {
+    let k = k.clamp(0.0, 1.0);
+    if under {
+        return clamp1(scale(leaf, 0.3 + 0.12 * k));
+    }
+    let c = tint::mix(scale(leaf, 0.5), leaf, 0.2 + 0.7 * edge.clamp(0.0, 1.0));
+    clamp1(scale(c, 0.88 + 0.24 * k))
+}
+
+/// **Bark at one vertex**: streaked by `k`, mossed on what faces the sky
+/// (`up` 0..1), darker at a root's foot (`foot` 0..1, damp). Never above 1.
+pub fn bark_at(p: &Palette, bark: [f32; 3], up: f32, foot: f32, k: f32) -> [f32; 3] {
+    let c = scale(bark, 0.72 + 0.5 * k.clamp(0.0, 1.0));
+    let c = tint::mix(c, scale(p.moss(), 0.8), 0.45 * up.clamp(0.0, 1.0).powi(2));
+    clamp1(scale(c, 1.0 - 0.4 * foot.clamp(0.0, 1.0)))
+}
+
+/// **A boulder's stone at one vertex** (`game::forms::shore`): the Lip's
+/// own pale rock (`Palette::lip_rock`), varied by `k`; moss on what faces
+/// up (`up`); a lichen's pale grey-green spots (`lichen` 0..1); a crack
+/// darkening it (`crack` 0..1); damp, dark and mossed at the foot (`wet`
+/// 0..1). Albedo, never above 1; the caller lends it the shade's light
+/// (`Palette::bounce`).
+pub fn boulder_stone(p: &Palette, k: f32, up: f32, lichen: f32, crack: f32, wet: f32) -> [f32; 3] {
+    // The Lip's pale bone, cooled toward the crag a little and a step down:
+    // lent the shade's warm light after, it is tan enough already.
+    let stone = scale(
+        tint::mix(p.lip_rock(), p.crag(), 0.4),
+        0.62 + 0.3 * k.clamp(0.0, 1.0),
+    );
+    let up = up.clamp(0.0, 1.0);
+    let c = tint::mix(stone, scale(p.moss(), 0.9), 0.4 * smooth01(0.7, 0.97, up));
+    let pale = tint::mix(p.lip_rock(), [0.82, 0.84, 0.58], 0.6);
+    let c = tint::mix(c, pale, 0.9 * lichen.clamp(0.0, 1.0));
+    let c = scale(c, 1.0 - 0.8 * crack.clamp(0.0, 1.0));
+    let w = wet.clamp(0.0, 1.0);
+    let c = tint::mix(c, scale(p.moss(), 0.6), 0.4 * w);
+    clamp1(scale(c, 1.0 - 0.45 * w))
+}
+
+fn smooth01(lo: f32, hi: f32, v: f32) -> f32 {
+    let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -870,6 +938,33 @@ mod tests {
         let s = Soil::default();
         let g = ground(&p, p.of(sim::arena::Material::Grass), &s, 3.0, 4.0);
         assert!(g.iter().all(|v| (0.0..=1.0).contains(v)));
+    }
+
+    #[test]
+    fn the_grown_forms_colours_are_never_above_white() {
+        let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let ok = |c: [f32; 3]| c.iter().all(|v| (0.0..=1.0).contains(v));
+        let leaf = tree_leaf(&p, false, 1.0, 1.0);
+        for a in 0..=4 {
+            for b in 0..=4 {
+                for c in 0..=4 {
+                    let (a, b, c) = (a as f32 / 2.0 - 0.25, b as f32 / 4.0, c as f32 / 4.0);
+                    assert!(ok(crown_leaf(leaf, a, b, c)));
+                    assert!(ok(needle_tier(leaf, a, c > 0.5, b)));
+                    assert!(ok(bark_at(&p, p.bark(), a, b, c)));
+                    assert!(ok(boulder_stone(&p, a, b, c, a, b)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_crown_is_dark_under_and_light_over() {
+        let p = crate::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let leaf = tree_leaf(&p, false, 0.5, 0.5);
+        let l = |c: [f32; 3]| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+        assert!(l(crown_leaf(leaf, 1.0, 0.0, 0.5)) > 2.0 * l(crown_leaf(leaf, 0.0, 0.0, 0.5)));
+        assert!(l(crown_leaf(leaf, 1.0, 1.0, 0.5)) < l(crown_leaf(leaf, 1.0, 0.0, 0.5)));
     }
 
     #[test]

@@ -307,6 +307,56 @@ impl Kit {
         }
     }
 
+    /// **One smooth vertex**: its place, its normal, its colour (an albedo,
+    /// at or under one) and the vertex alpha, which `paint.wgsl` reads as a
+    /// lift of the ambient term alone (one is none; `Palette::bounce`). The
+    /// index comes back, for [`Kit::tri`]. What a lump, a limb or a tier is
+    /// made of: vertices shared between faces, so a crown of twenty clumps
+    /// is a few hundred of them rather than a few thousand.
+    pub fn vert(&mut self, p: Vec3, n: Vec3, rgb: [f32; 3], alpha: f32) -> u32 {
+        let c = lin(rgb);
+        self.p.push(p.to_array());
+        self.n.push(n.normalize_or(Vec3::Y).to_array());
+        self.c.push([c[0], c[1], c[2], alpha]);
+        self.p.len() as u32 - 1
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face the way the
+    /// vertices' normals do, so a caller never has to know its own winding.
+    pub fn tri(&mut self, a: u32, b: u32, c: u32) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let n = Vec3::from(self.n[a as usize])
+            + Vec3::from(self.n[b as usize])
+            + Vec3::from(self.n[c as usize]);
+        if (pb - pa).cross(pc - pa).dot(n) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face **away from
+    /// `centre`**: the outside of the thing, which is what the renderer
+    /// culls by -- the vertices' *shading* normals are leaned on purpose (a
+    /// crown's toward its whole) and may disagree with a face's own side.
+    pub fn tri_about(&mut self, a: u32, b: u32, c: u32, centre: Vec3) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let out = (pa + pb + pc) / 3.0 - centre;
+        if (pb - pa).cross(pc - pa).dot(out) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
     /// A mesh made elsewhere, moved by `t`, keeping the colours it has.
     pub fn keep(&mut self, m: &Mesh, t: Transform) {
         let from = self.p.len();

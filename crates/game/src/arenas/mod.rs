@@ -933,7 +933,7 @@ pub fn solid_mesh(
                 let mesh = crate::forms::shore::boulder(
                     (fx(bottom), fx(top)),
                     size.y,
-                    at.y,
+                    at,
                     crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
                     palette,
                 );
@@ -981,6 +981,19 @@ pub fn solid_mesh(
                 let mut mesh = crate::forms::growth::log(
                     Vec3::new(own.x, size.y, own.z),
                     crate::forms::seed_of(at, own),
+                    palette,
+                );
+                crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                return Some((mesh, None, at));
+            }
+            // **A step of the Underfall's leaning slabs**
+            // (`sim::underfall::cover`): worn rock like the boulders', not
+            // `shapes::rock`'s slate-blue pillow.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                let mut mesh = crate::forms::shore::slab(
+                    own,
+                    at,
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
                     palette,
                 );
                 crate::forms::turn(&mut mesh, fx(cos), fx(sin));
