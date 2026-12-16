@@ -790,3 +790,7 @@ both read. Seats: Look, Underfall.
 - Underfall lead's lists against the pit premise are in; coordinator's working
   reading (not the owner's ruling): a roofed pit with two holes; the 10-15
   minutes comes from things to overcome, not distance (today's walk is ~2 min).
+- Merged creatures 3f39a474 (with Underfall 9b28f7a1: ten lures cut, reed fix,
+  broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
+  51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
+  head merged whole.
