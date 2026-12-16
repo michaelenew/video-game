@@ -61,6 +61,7 @@ mod land;
 mod lightwell;
 mod menu;
 mod models;
+mod novice;
 mod online;
 mod opening;
 mod outline;
@@ -154,7 +155,7 @@ fn chosen_start(opts: &platform::Options) -> picker::Start {
     // `--underfall` (web `?underfall`): the Underfall's own map
     // (`sim::underfall`), a second atlas beside the valley's, rather than
     // the valley.
-    if start.hunt.is_none() && opts.flag("--underfall") {
+    if start.hunt.is_none() && (opts.flag("--underfall") || opts.flag("--novice")) {
         start.arena = Some(sim::underfall::START);
     }
     // **The valley is where a run starts** (`docs/design/valley.md`): Hearth's
@@ -540,6 +541,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
+                    (novice::place, novice::update_text),
                 ),
             )
                 .chain()
@@ -559,6 +561,7 @@ fn main() {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
+        .add_systems(Startup, novice::setup)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -670,6 +673,11 @@ pub struct Sim {
     pub ledger: regions::Ledger,
     /// How many of the watchdog's findings have been said aloud.
     regions_said: u32,
+    /// **`--novice`** (`novice`, `sim::wreck`): what the Novice carries and
+    /// what lies about the wreck. The player's own game's, not the world's.
+    pub camp: Option<sim::wreck::Camp>,
+    /// The last thing that happened to the kit, and the frame it fades on.
+    pub camp_note: Option<(String, u32)>,
 }
 
 /// A tape on its way through the game. See [`Sim::playing`].
@@ -897,6 +905,9 @@ impl Default for Sim {
                 None => regions::Ledger::new(&seed, 0, dev_mode()),
             },
             regions_said: 0,
+            camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
+                .then(|| sim::wreck::Camp::wake(&seed)),
+            camp_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
             tunes: palette::Moved::default(),
@@ -2171,7 +2182,7 @@ const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
-        let underfall = platform::flag("--underfall");
+        let underfall = platform::flag("--underfall") || novice::wanted();
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
             yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
@@ -8047,6 +8058,27 @@ fn tick_sim(
         let next = sim.cur.players[me].class.next_in_rotation();
         sim.travel = sim::input::Travel::class(me, next);
     }
+    // **The Novice's two keys** (`--novice`, `novice`): `X` takes the nearest
+    // piece of the wreck in reach, `Z` uses a salve. The kit is this game's
+    // own; a salve reaches the world as a word on the next frame.
+    if !focus.keyboard && !sim.driver.online() {
+        let hp = sim.cur.players[0].health;
+        let frame = sim.cur.frame;
+        let Sim { camp, cur, .. } = &mut *sim;
+        let said = match camp.as_mut() {
+            Some(c) if keys.just_pressed(KeyCode::KeyX) => {
+                Some(novice::said_take(c.take_nearest(cur)))
+            }
+            Some(c) if keys.just_pressed(KeyCode::KeyZ) => Some(match c.use_salve(cur) {
+                Ok(to) => format!("You rub the salve in: hp {hp} -> {to}."),
+                Err(n) => novice::said_no(n).to_string(),
+            }),
+            _ => None,
+        };
+        if let Some(said) = said {
+            sim.camp_note = Some((said, frame + 60 * 6));
+        }
+    }
     // `Enter`: done choosing, in the pick before a versus round.
     if keys.just_pressed(KeyCode::Enter)
         && matches!(sim.cur.phase, sim::state::Phase::Picking { .. })
@@ -8222,7 +8254,13 @@ fn tick_sim(
             };
             // A trip rides on the first tick after it was asked for, and
             // only that one.
-            let travel = std::mem::take(&mut sim.travel);
+            let asked = std::mem::take(&mut sim.travel);
+            // **The Novice's word**: the armour worn, and a salve taken -- on
+            // the wire like any trip, but only when nothing else is asked.
+            let travel = match sim.camp.as_mut() {
+                Some(c) if asked == sim::input::Travel::NONE => c.word(),
+                _ => asked,
+            };
             // Two seats at one keyboard: you, and player two or the dummy.
             // The third and fourth are people on other machines (`online`),
             // and send nothing here.
@@ -8231,11 +8269,12 @@ fn tick_sim(
                 .unwrap_or_else(|| scripted_or(scripted, held))
                 .travelling(travel)
                 .tuning(sim.tunes.next());
+            // The Novice's hands are the world's own now: it presses the
+            // seat (`sim::salvage::Carry::press`), nothing is masked here.
             pair[1] = two;
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
-            if travel == sim::input::Travel::ready(0) && pair[1].travel == sim::input::Travel::NONE
-            {
+            if asked == sim::input::Travel::ready(0) && pair[1].travel == sim::input::Travel::NONE {
                 pair[1].travel = sim::input::Travel::ready(1);
             }
             // A replay playing back outranks everything: both seats are
@@ -8293,12 +8332,32 @@ fn tick_sim(
             }
             let frame = sim.cur.frame;
             sim.tunes.went(frame);
+            // What the frame did to the kit: a blow that landed, a wound the
+            // armour turned, what broke -- or a restart, which wakes again.
+            if asked == sim::input::Travel::RESTART && sim.camp.is_some() {
+                sim.camp = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
+                    .then(|| sim::wreck::Camp::wake(&sim.cur));
+            } else {
+                let Sim {
+                    camp,
+                    prev,
+                    cur,
+                    camp_note,
+                    ..
+                } = &mut *sim;
+                if let Some(c) = camp.as_ref() {
+                    let hp = prev.players[0].health;
+                    if let Some(n) = c.after(prev, cur, hp).into_iter().next_back() {
+                        *camp_note = Some((novice::say(n), frame + 60 * 6));
+                    }
+                }
+            }
             scape.observe(&sim.prev, &sim.cur);
             tutorial::observe(&mut coach, &sim.prev, &sim.cur, sim.local_player());
             // What was picked up and fed, for this game's bag and morphs.
             let me = sim.local_player();
             keeping.record(&sim.prev, &pair, &sim.cur, me);
-            if travel != sim::input::Travel::NONE {
+            if asked != sim::input::Travel::NONE {
                 // A new fight: nothing to interpolate from. (Player two sits
                 // a hunt out unless a person has their keys -- the
                 // simulation's doing now, from `World::seats`.)
