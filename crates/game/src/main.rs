@@ -62,7 +62,6 @@ mod lightwell;
 mod menu;
 mod models;
 mod novice;
-mod tended;
 mod online;
 mod opening;
 mod outline;
@@ -88,6 +87,7 @@ mod squeeze;
 mod still;
 mod stream;
 mod swing;
+mod tended;
 #[allow(dead_code)]
 mod touch;
 mod town;
@@ -156,7 +156,9 @@ fn chosen_start(opts: &platform::Options) -> picker::Start {
     // `--underfall` (web `?underfall`): the Underfall's own map
     // (`sim::underfall`), a second atlas beside the valley's, rather than
     // the valley.
-    if start.hunt.is_none() && (opts.flag("--underfall") || opts.flag("--novice") || opts.flag("--morph")) {
+    if start.hunt.is_none()
+        && (opts.flag("--underfall") || opts.flag("--novice") || opts.flag("--morph"))
+    {
         start.arena = Some(sim::underfall::START);
     }
     // **The valley is where a run starts** (`docs/design/valley.md`): Hearth's

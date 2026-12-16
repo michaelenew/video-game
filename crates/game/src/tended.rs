@@ -204,7 +204,11 @@ pub fn place(
         (With<Cage>, Without<Lying>, Without<Beam>, Without<Body>),
     >,
     mut body: Query<
-        (&mut Transform, &mut Visibility, &mut MeshMaterial3d<StandardMaterial>),
+        (
+            &mut Transform,
+            &mut Visibility,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
         (With<Body>, Without<Lying>, Without<Beam>, Without<Cage>),
     >,
 ) {
@@ -353,7 +357,10 @@ pub fn headline(k: &Kept, frame: u32) -> String {
         out.push_str(&format!(" | stage {s} of {of}"));
     }
     if let Some((s, parts)) = k.leaning() {
-        out.push_str(&format!(" | leans toward {} ({parts} eaten)", species_name(s)));
+        out.push_str(&format!(
+            " | leans toward {} ({parts} eaten)",
+            species_name(s)
+        ));
     }
     if let Some(l) = k.lent.filter(|l| l.holds(frame)) {
         out.push_str(&format!(

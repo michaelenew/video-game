@@ -315,7 +315,12 @@ impl Kept {
     /// `advance`, as `loot_a` does armour). `before` is the world going into
     /// the frame, `w` the world it made, and `hp_before` the fighter's health
     /// going in.
-    pub fn tick(&mut self, before: &crate::World, w: &mut crate::World, hp_before: i32) -> Vec<String> {
+    pub fn tick(
+        &mut self,
+        before: &crate::World,
+        w: &mut crate::World,
+        hp_before: i32,
+    ) -> Vec<String> {
         let mut said = Vec::new();
         let frame = w.frame;
         let me = w.players[0].pos;
@@ -501,9 +506,12 @@ impl Kept {
 
     /// The stage it has passed, once grown: `(stage, of)`.
     pub fn stage_of(&self) -> Option<(u8, i32)> {
-        self.morph
-            .grown()
-            .then(|| (self.morph.tier.min(t::morph_stages() as u8), t::morph_stages()))
+        self.morph.grown().then(|| {
+            (
+                self.morph.tier.min(t::morph_stages() as u8),
+                t::morph_stages(),
+            )
+        })
     }
 
     /// `morph`: what it is, and how hungry.
@@ -617,10 +625,20 @@ impl Kept {
     }
 
     /// Feed bag slot `i` (a slot that exists): eaten, or the refusal.
-    pub fn feed_at(&mut self, i: usize, frame: u32, me: V3, confirmed: bool) -> Result<String, Declined> {
+    pub fn feed_at(
+        &mut self,
+        i: usize,
+        frame: u32,
+        me: V3,
+        confirmed: bool,
+    ) -> Result<String, Declined> {
         // Something has to be there to eat it.
         if !self.there(me) {
-            return Err(declined("nothing_here", "there is nothing here to feed", ""));
+            return Err(declined(
+                "nothing_here",
+                "there is nothing here to feed",
+                "",
+            ));
         }
         let item = self.bag[i];
         if self.appetite.ask().is_err() {
