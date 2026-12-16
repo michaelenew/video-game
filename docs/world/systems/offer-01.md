@@ -1,6 +1,6 @@
 # Systems offer 01: the Novice, looting, the morph's appetite (2026-12-16)
 
-Head: see the message that sent this (branch `claude/world-systems`). It merges clean into
+Head: `claude/world-systems` 2ace0e20 or later (code as at eeb0edc7; later commits are documents only). It merges clean into
 `claude/world-engagement-plan-x5amk6` (the line is merged in at eeb0edc7).
 
 ## What is in it
@@ -37,6 +37,14 @@ Head: see the message that sent this (branch `claude/world-systems`). It merges 
 - Morph: rounds 3-4, `walks-03-morph.md`, `walks-04-morph.md`. Round 4
   (Haiku 2, Sonnet 1): the rule learned 3/3 by action, 2/3 in words (round
   3: 0/4); spam held 3/3; **3/3 ran out of parts** -- kills drop none yet.
+
+## Checks (the lead's own, on eeb0edc7)
+
+- `cargo fmt --all --check`: exit 0.
+- `cargo clippy --workspace --all-targets`: exit 0.
+- `cargo test --workspace --no-fail-fast`: exit 0, 253 result lines, none failed.
+- `./scripts/versus-check.sh`: PASS, 51 test names, TIMING OK.
+- `world_bytes`: World 23,264 (fields 23,250).
 
 ## Cost
 
