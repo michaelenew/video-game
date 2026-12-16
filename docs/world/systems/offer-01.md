@@ -1,0 +1,97 @@
+# Systems offer 01: the Novice, looting, the morph's appetite (2026-12-16)
+
+Head: see the message that sent this (branch `claude/world-systems`). It merges clean into
+`claude/world-engagement-plan-x5amk6` (the line is merged in at eeb0edc7).
+
+## What is in it
+
+- **The Novice** (cut C, decision 0108): bare hands are a full sword
+  swung once a second; the wreck behind the start holds a spear (45 landed
+  blows), a maul (26), a jerkin (turns 25 %, worth 350), mail (turns 50 %,
+  worth 600, the dodge rests 90 frames) and four salves (mend 350, carry 2).
+  The wagon is heard from 120 m. Cuts A and B are gone from the code.
+- **The kit in `World`** (the engine lead's conditions, 2026-12-16):
+  `Player::kit` 6 B a seat; `keep::Loose` 8 slots; the sim refuses a mend
+  with no salve, a take with nothing near, a word from a seat with no kit;
+  armour is turned in `Player::wound` after the ward, in whole numbers; a
+  seat with no kit is exactly what it was. The trial words and the
+  double-run step are deleted.
+- **The effects table cut 128 -> 96** (8ec1e2b7, for the engine lead to
+  read; peak 44). The effects hash writes the 32 cut slots as zeros so the
+  hunt pins hold; **that fix is in 2ad5d308, the kit commit, not the cut
+  commit**.
+- **`--novice` in the game** (`?novice` in the browser): X takes, Z uses a
+  salve, stand-in pieces under coloured columns, a kit line and the wagon
+  line. One copy of the rules, in `sim::salvage` / `sim::wreck`.
+- **The morph's appetite** (decision 0109, cut Z), in `play` only, 0 bytes:
+  found caged in the wreck; the first meal frees it; it eats again only
+  after 120 damage dealt to creatures; refusals say why; hunger read in
+  four steps and announced as blows land; a meal lends a virtue 45 s.
+
+## Evidence
+
+- Novice: rounds 1-2, `walks-01.md`, `walks-02.md` (the wagon cue 3/3, the
+  swap rule 3/3, weapons lasted the fight 2/2, a Sonnet Novice killed the
+  Brackenmaw). Worker walks through `play` on the kit in `World`, replayed
+  bit for bit by `score`.
+- Morph: rounds 3-4, `walks-03-morph.md`, `walks-04-morph.md`. Round 4
+  (Haiku 2, Sonnet 1): the rule learned 3/3 by action, 2/3 in words (round
+  3: 0/4); spam held 3/3; **3/3 ran out of parts** -- kills drop none yet.
+
+## Cost
+
+- `World`: 26,400 -> 23,200 (cut) -> 23,264 (kit); cap 26,624, 3,360 spare.
+- Step: alternating runs of `budget.rs`, after no worse than before (worker
+  F: ~107-125k ns after, 166-258k before, noisy; budget 347k). A frame with
+  armour worn is a few integer operations.
+
+## Pictures
+
+`docs/world/systems/shots/novice_open.png`, `novice_idle.png`,
+`novice_look_back.png` (before the kit moved into `World`; worker F's
+screenshot after showed the same kit line, read from `World`).
+
+## What does not work
+
+- The HUD says "Champion" and "sword / rush ready" over the Novice (the
+  body is a stand-in).
+- X and Z not yet pressed by a person in the game; the browser page not
+  loaded (wasm type-check only); offline only.
+- The wreck's eight pieces fill the eight `Loose` slots: an egg or trophy
+  waits for room until the Novice takes something.
+- The morph lives in `play` (no `--morph` in the game yet); its virtue is
+  applied around `advance`, not in the sim.
+- Kills drop no part yet (worker G building it; next offer).
+- The wreck lies at (-30, 2) behind the spawn; the Underfall will own where
+  it lies (their table, when their hulk is final).
+- `score`'s landed column reads 0 for the spear (the hunt judge).
+
+## Lead / worker split
+
+Approximate. Workers: all code and the worker walks -- cuts A, B, C, the mix, D, E, F,
+morph X/Y and Z, about 15 hours of agent time between them. Lead: briefs,
+the calls (0108, 0109), the walk records and read-across, two merges with
+conflicts (morph Z onto C; the line), the full checks on the head, about
+2 hours.
+
+## I followed these principles for this
+
+- D1: stages -- plan (briefs 01 and 02, the bytes plan, read by the engine
+  lead), then rough and playable (this offer); no polish before the owner
+  says it is going the right way.
+- D2: a small whole -- one Novice, one wreck, one morph rule, end to end in
+  `play` and in the game, before drops, the morph in the game or real art.
+- D3: fmt, clippy, the workspace tests and versus-check on this head (results in the
+  message); 15 blind walks over four rounds, Haiku and Sonnet, reported per
+  model. Routes, camcheck, spawns and the hunter set aside: no place,
+  route, start or creature was built or moved (the wreck sits on the
+  Underfall's existing ground).
+- D4: the game started headless in `--novice` and looked at from the
+  fighter's camera (the three pictures); X and Z not pressed by a person --
+  said, not implied.
+- D5: this report, with decisions made on the owner's behalf (0108: the
+  bare Novice swings a full sword slowly; 0109: the morph eats after the
+  hunt; survival subsystem not needed yet).
+- D6: this section.
+- D7: not applicable -- no class kit was changed.
+- L, M: not applicable; the wreck's placement passes to the Underfall.
