@@ -51,13 +51,17 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   23,264 (+64 B, padding took the rest), 3,360 B spare. `play` and the game
   read the kit from `World`; no rule left in either. F's checks all green.
   My own full checks running on 3cacddbe.
-- **OFFER 01 sent** (2026-12-16, 52cf047f; `offer-01.md`): the Novice with
+- **OFFER 01 re-sent at 26643d8b** (history rewritten at the engine lead's
+  request: hash fix in the cut commit baae76c9, `PINNED_EFFECT_SLOTS`, the
+  byte accounting). First sent at 52cf047f (`offer-01.md`): the Novice with
   its kit in `World`, `--novice`, the morph's appetite, the effects cut.
   Lead's checks on eeb0edc7 all green. Awaiting the coordinator's gate.
 - Kill drops merged (G, 3ce591b5): a kill within 20 m of a fighter lays
   its species' part where it fell; walked over, it goes in the morph's
   bag. World 23,296. Round 5 (morph with drops) running: Haiku x2, Sonnet
-  x1. Full checks on this head running in `target/lead`.
+  x1. Full checks on the drops head (88598668, old history): clippy 0, tests 0,
+  versus PASS. Drops re-applied on the re-cut history (tree = that head +
+  the constant + docs).
 - `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
