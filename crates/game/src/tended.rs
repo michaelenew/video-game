@@ -96,7 +96,8 @@ pub fn setup(
         pink: solid(&mut materials, [0.95, 0.55, 0.7]),
         grown: solid(&mut materials, [0.5, 0.8, 0.5]),
         bars: materials.add(StandardMaterial {
-            base_color: Color::srgba(0.35, 0.3, 0.28, 0.35),
+            base_color: Color::srgba(0.55, 0.45, 0.35, 0.6),
+            emissive: LinearRgba::rgb(0.25, 0.2, 0.15),
             alpha_mode: AlphaMode::Blend,
             perceptual_roughness: 0.8,
             ..default()
