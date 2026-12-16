@@ -6,19 +6,19 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Running
 
-- Cut C merged here (3299970d, head f6e13cc9): `start underfall novice-c`.
-  Bare Novice = full sword, one swing a second; spear 45 / maul 26 landed
-  blows; salve +350, carry 2, four places; the wagon is heard from 120 m
-  and named in `start` and `obs`. Mend is in the SIM as an input word
-  (`Travel::MEND`, free credit byte 0x1E, applied in `World::step`) and
-  replays bit for bit -- touches engine ground, to be flagged at the offer.
-  Armour soak still applied by `play` (plan: two more free input words,
-  worst case 8 B; not built). Worker's checks: fmt, clippy, 2499 tests,
-  versus-check 51 + TIMING OK; World 26,400 B unchanged.
-- Round 2 done (`walks-02.md`): C holds (0108 addendum). Worker D
-  (Sonnet): cut A and B out, `take <name>` and the cheap `obs` wishes, and
-  armour soak into the sim by spare `Travel` words (own commit; asked the
-  coordinator to clear the engine ground). Branch `claude/world-systems-d`.
+- Cut C is the Novice (D merged, 4a8c70bd): `start underfall novice`
+  (`novice-c` alias); A and B are out of the code. `take <name>`, `obs`
+  says what a piece does, blows left, armour left and the salve threshold.
+  TRIAL engine ground, not for the line: `Travel::MEND` (byte 30) and
+  `Travel::worn` (byte 29) on trust; armour soak measured by running the
+  frame twice (`World::step_worn`) while a Novice wears armour. Replays bit
+  for bit. D's checks: fmt, clippy, workspace tests, versus-check 51 +
+  TIMING OK; World 26,400 unchanged; no measurable step cost at rest.
+- Bytes plan written (`docs/world/systems/bytes-plan-novice-kit.md`): full
+  kit 6 B x 8 seats + `Loose` 5 -> 8 slots = +96 B, World 26,496 of
+  26,624. No effects trim needed. Armour then turned in `Player::wound`,
+  not by a second run of the frame. Sent to the coordinator for the
+  engine lead's review.
 - After D: worker E puts `--novice` into the game for the owner (Novice
   body, the wreck's pieces as stand-in shapes, take/mend keys). Then offer.
 - Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
@@ -31,8 +31,7 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   after the hunt). Worker Z (Sonnet): X out, Y made legible (refusals say
   why, hunger rises visibly as you fight), virtue's bytes estimated.
   Branch `claude/world-systems-morph-z`, `start underfall morph`.
-- NOTE: `target/release/play` in the main tree is the morph branch's build
-  right now; rebuild from this branch before any Novice walk.
+- `target/release/play` rebuilt from this branch (4a8c70bd), 07:25.
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
