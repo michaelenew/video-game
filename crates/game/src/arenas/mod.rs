@@ -338,7 +338,10 @@ pub fn dress(
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
     // the horizon so that sliver is never a different colour from the sky.
-    let h = sky.horizon;
+    // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
+    // the clear colour fade to it, and the dome keeps the sky for the holes.
+    let air = look::cave::air(arena.id, sky);
+    let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     sky::raise(
         &mut commands,
@@ -355,13 +358,13 @@ pub fn dress(
     // Fog on the camera rather than on the scene, because it is a property of
     // looking rather than of the things looked at.
     if let Ok(eye) = camera.single_mut() {
-        commands.entity(eye).insert(sky::fog(sky));
+        commands.entity(eye).insert(sky::fog(&air));
         // The line fades over the same distance the air does -- where there is
         // a line at all.
         if crate::platform::draws_outlines() {
             commands
                 .entity(eye)
-                .insert(crate::outline::Outline::over(look::edge::LINE, sky));
+                .insert(crate::outline::Outline::over(look::edge::LINE, &air));
         }
     }
     // The pooled hazard and raised-solid materials take this arena's colours.
@@ -370,7 +373,7 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = look.palette.shade;
+    let shade = crate::cave::shade(arena.id, look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);
