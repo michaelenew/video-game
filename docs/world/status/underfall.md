@@ -204,3 +204,18 @@ Coordinator (12-16), on round 4:
 Offer the rubble stairs on their own once they're clean, after the whole sim suite runs, with pictures. Plan: run the whole suite once `cut3` lands, then offer.
 
 Fall view (docs/world/fall-view/, 93a00777): the tester's first picture is 320×180, with the rig's creature labels printed over the fall, and it names no landmark. In the real game the fall is dead centre from the spawn (about 22% of the frame's height). Nothing beside it reads as a way up. Reported to the coordinator, with an ask that the rig label landmarks like creatures, or nothing.
+
+## 12-16 — OFFER: the way back (rubble stairs) and the round 3 cut, head below
+
+Whole `cargo test --release -p sim` on 1f404da4: 1859 passed, 0 failed, 6 ignored (log at target/suite-1f404da4.log).
+
+| what | evidence |
+| --- | --- |
+| Rubble stairs up the Lip's four 9 m faces, at x -21 and x 79, rises of 2.25 m or less (debris.rs, 88 boxes) | `the_novice_can_get_back_to_where_it_came_to` passes: 0 of 264,844 nodes stranded, against 98.5% before. tests/debris.rs |
+| Five round-3 stops cut, the hulk kept as `underfall::wreck`, plus a `PIECES` table for Systems | 148 boxes and about 7 KB deleted. tests/wreck.rs |
+| `debris::heap` for Look's rubble form | tests/debris.rs |
+| no_traps jump measurement un-clipped | Champion's full jump measures 6.30 m (it read 2.83 m before) |
+
+Pictures: docs/world/lip/built/debris_*.png (they read as built steps; Look is drawing a rubble form) and docs/world/fall-view/.
+Known: play's `goto::the_ground_ahead_is_told_in_words` fails here, because the stairs changed the start's readout. It is fixed on claude/world-rig 6afd8124 and arrives with the rig head.
+Time: lead about 40 min. Workers about 6 h: debris 3.7 h, cut 0.8 h, novback 0.7 h, novtraps 0.5 h, pictures 0.5 h.
