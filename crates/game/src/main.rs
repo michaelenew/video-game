@@ -8062,14 +8062,17 @@ fn tick_sim(
     // piece of the wreck in reach, `Z` uses a salve. The kit is this game's
     // own; a salve reaches the world as a word on the next frame.
     if !focus.keyboard && !sim.driver.online() {
-        let hp = sim.cur.players[0].health;
         let frame = sim.cur.frame;
+        // **A picture's hook** (`SHOT_NOVICE`): the two keys, and a wound, at
+        // chosen frames of a scripted run.
+        let (shot_x, shot_z) = shot_novice(&mut sim.cur, frame);
+        let hp = sim.cur.players[0].health;
         let Sim { camp, cur, .. } = &mut *sim;
         let said = match camp.as_mut() {
-            Some(c) if keys.just_pressed(KeyCode::KeyX) => {
+            Some(c) if keys.just_pressed(KeyCode::KeyX) || shot_x => {
                 Some(novice::said_take(c.take_nearest(cur)))
             }
-            Some(c) if keys.just_pressed(KeyCode::KeyZ) => Some(match c.use_salve(cur) {
+            Some(c) if keys.just_pressed(KeyCode::KeyZ) || shot_z => Some(match c.use_salve(cur) {
                 Ok(to) => format!("You rub the salve in: hp {hp} -> {to}."),
                 Err(n) => novice::said_no(n).to_string(),
             }),
@@ -8538,6 +8541,46 @@ fn looking_at_her_feet(w: &World) -> (u16, i16) {
         0,
         sim::aim::look_onto(stood, 0, sim::Fx::ZERO, sim::Fx::ZERO, stood),
     )
+}
+
+/// `SHOT_NOVICE=X@60,HURT@100,Z@150` presses the Novice's `X` on frame 60,
+/// sets player one's health down to 30 on frame 100 (`HURT@100:30`, the number
+/// after the colon, is the health left) and presses `Z` on frame 150, so a
+/// capture can show a take and a salve without a person at the keys.
+/// `NEAR@5:2` stands player one a metre off the third piece lying about
+/// (the wreck is laid on the first frames, so it is a step, not a start),
+/// facing it. **A screenshot hook only**, like `SHOT_AT`: it acts on the
+/// local world, and nothing in the simulation reads it. Returns whether `X`
+/// and `Z` are pressed this frame.
+fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
+    let Some(spec) = platform::env("SHOT_NOVICE") else {
+        return (false, false);
+    };
+    let (mut x, mut z) = (false, false);
+    for step in spec.split(',') {
+        let Some((what, at)) = step.trim().split_once('@') else {
+            continue;
+        };
+        let (at, arg) = at.split_once(':').unwrap_or((at, ""));
+        if at.trim().parse::<u32>() != Ok(frame) {
+            continue;
+        }
+        match what.trim().to_uppercase().as_str() {
+            "X" => x = true,
+            "Z" => z = true,
+            "HURT" => w.players[0].health = arg.trim().parse().unwrap_or(30),
+            "NEAR" => {
+                if let Some(&(_, at)) = sim::wreck::ground(w).get(arg.trim().parse().unwrap_or(0)) {
+                    let p = &mut w.players[0];
+                    p.pos = sim::V3::new(at.x.sub(sim::Fx::ONE), at.y, at.z);
+                    p.vel = sim::V3::ZERO;
+                    p.facing = sim::V3::new(sim::Fx::ONE, sim::Fx::ZERO, sim::Fx::ZERO);
+                }
+            }
+            _ => {}
+        }
+    }
+    (x, z)
 }
 
 /// `DEMO=1` drives player one from a script instead of the keyboard. Used to
