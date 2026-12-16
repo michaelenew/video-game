@@ -17,6 +17,17 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   to be an input for netcode); full suite not re-run after its last edit; no
   morph. Waiting on B before blind walks.
 
+- Cut B in: `claude/world-systems-b` 3c711090, `start underfall-b`.
+  Novice = Champion body under an input mask (sword, jump, dodge); finds
+  lend a masked button back for a few uses or 20 s (lance rmb, mallet mmb,
+  traces E = Rush), resin pot mends 400; pack of 2. All four checks green,
+  0 bytes. Gap: the mend writes health from `play` (needs a "use" input).
+- Merge worker: A + B into one build on `claude/world-systems-mix`, start
+  lines `novice-a` / `novice-b`, fixing `do attack` picking masked buttons.
+  Then blind walks: 4 (A and B x Haiku and Sonnet), two at a time.
+- Movement (both): walk 7 m/s, held jump ~4.0 m; dodge reported 3.5 m (A,
+  loose) vs 7.4 m (B) -- to be measured once on the mix.
+
 ## Next
 
 - Read both workers' self-played walks; then blind walks of both cuts mixed
