@@ -1,0 +1,19 @@
+### slot 1: underfall bloodmage
+- **Played**: 6785 frames = 113 s of game time (1:53), 59 commands; began 21:47:08, ended 21:52:16 (log time).
+- **Started**: `start underfall bloodmage`
+- **First looked**: f0 `eye`; f547 `watch 4s`; f547 `look at m0`; f547 `eye`
+- **First went**: f474 `do goto -10 116 30s`; f666 `do approach m0 8s`; f850 `do approach m0 8s`; f4531 `do goto -20 130 30s`; f6785 `do approach c29 60s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f666 @-7,85 y1; f966 @-4,105 y-1; f1413 @-0,102 y-1; f2203 @6,92 y1; f3723 @-39,103 y1; f4282 @-38,105 y1; f6785 @46,344 y-1
+- **Farthest from the start**: 328 m at f6785; ended 328 m from the start at f6785.
+- **Lures reached** (marker `^lure (reached|seen): `): f474 `lure seen: B1`; f474 `lure seen: B1.top`; f474 `lure seen: B3.1`; f474 `lure seen: B3.2`; f474 `lure seen: B3.3`; f474 `lure seen: B3.4`; f666 `lure seen: B3.5`; f850 `lure seen: B2.foot`; f850 `lure seen: B2.top`; f850 `lure seen: a blue shard`; f6785 `lure seen: a ring of old rope-stone`; f6785 `lure seen: a bone whistle`; f6785 `lure seen: A3 gallery ...`
+- **Stuck / refused**: f6785 `do approach c29 60s` -> error over: the hunt is won -- `save <path>`, `score`, or `start` again; f6785 `raw w 600` -> error over: the hunt is won -- `save <path>`, `score`, or `start` again
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: none
+- **Last reply** f6785 after `score`: (no woke line)
+- **What it said it wanted** (its words):
+  - - Keep walking after "the hunt is won". I was crossing the cavern and wanted to see what the lures were.
+  - - Know what "won" would be before it fired. It happened mid-walk with no prompt.
+  - - Tell whether a Black spike hit. It cost 50 hp each time and landed only 1 of 6.
+- **Why it said it stopped** (section 3b):
+  - frame 6785: standing at 46,344 in the lake cavern, 354 m from the far herd. The game ended ("the hunt is won", commands refused). It was not my choice.
+  - I still wanted to reach the far herd, look at the rope-stone ring and the bone whistle lures, try Coagulate (q) and Rend (lmb), and jump and climb. The game's "over" state stopped me.

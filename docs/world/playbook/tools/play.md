@@ -41,7 +41,10 @@ what it still wanted). Evidence per walk, without reading a transcript:
 prints game time, first looks and goings, positions over time, lures reached (lines matching the
 marker, default `cue[: ]`), stuck lines, stalls, deaths and the tester's own wants. The audit
 (`rig/audit-transcript.py`) takes the slot's tool from the agent type, not a literal; tests:
-`python3 -m unittest discover -s rig -p 'test_*.py'`. Full recipe in `rig/README.md`.
+`python3 -m unittest discover -s rig -p 'test_*.py'`. Every reply the rig returns ends with
+`[session time m:ss -- the session runs at least 10:00]`; `python3 rig/walk-status.py <run log>` says
+whether the minimum was met and gives the neutral message to resume the same tester with. Full recipe in
+`rig/README.md`.
 
 ## What a reply looks like
 
@@ -80,6 +83,15 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
   (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
   at -3.0,22.0` and wakes (`woke: fell`).
+* **Underfall lures are told to the log, never to the player** (`start underfall` and `underfall_walk`
+  only): `lure reached: <cue name>` the first frame the feet satisfy a cue's own `reached`
+  (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>` the first
+  frame its point is on the screen and in sight (`aim::in_view`, every 4th frame, within 250 m), once a
+  cue per session. They are **not in any reply, not an event and not a wake** (a tester who read "lure"
+  followed the cue ids): `Session::take_side` hands them to the binary, which appends `f<frame> lure ...`
+  to the file named by `--lure-log <path>` (not in `help`). `rig/play-mcp.py` passes one, copies the lines
+  into the run log as `lure seen: X` / `lure reached: X` (and `SIDE` records with the frame), and strips
+  any such line from a reply as a second guard. Cost about 30 us a frame.
 * **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
   their `near` resolve only against bodies on screen now or remembered (last seen place, up
   to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last

@@ -20,6 +20,7 @@ pictures. There is no slot-less `play` server and no `blind-playtester` agent an
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 | `rig/walk-report.py` | one walk's evidence (time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
+| `rig/walk-status.py` | did the run meet the 10:00 minimum (36000 frames from its `start`, or died / game over)? if not, the exact message to resume the tester with |
 | `rig/test_audit.py`, `rig/test_walk_report.py` | `python3 -m unittest discover -s rig -p 'test_*.py'` |
 
 ## How the servers are wired
@@ -47,6 +48,7 @@ Consequences:
   same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
   use another binary.
 - **A rebuilt binary is picked up.** Before each call the server compares the binary's (mtime, size) with the one the running game was launched from; if it changed, the old game is stopped, the new one launched (noted in the log as `RELAUNCH`) and the reply starts `[rig: the game was rebuilt -- a fresh game was started; send start again]`. A cargo build still running is waited for (same ~40 s, same "still being built" reply), never a half-written file. The line `restart` (exactly) relaunches the game and replies with its greeting. Test: `rig/test_play_mcp.py`.
+- **The server reloads itself.** Claude Code starts these servers once per session, so a branch updated mid-session would keep the old `play-mcp.py`. Before each `tools/call` the server compares its own file's (mtime_ns, size) with its start; if changed it logs `RELOAD`, stops the game and re-execs (`PLAY_MCP_REEXEC=1`, the pending request passed in `PLAY_MCP_PENDING`) on the same pipes, no new `initialize`. The reply starts `[rig: the play tool was updated -- a fresh game was started; send start again]`.
 - Logs: `/tmp/blind-logs/slotN-<time>-runK.log`, one file per run (a new file on every `start`, `restart` and relaunch; `help` before the first `start` stays in that run); the
   slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
   path are sent to the tester as images. After editing `make-testers.py` or the body,
@@ -74,6 +76,16 @@ and read that slot's log, `ls -t /tmp/blind-logs/slotN-*`. Details below.
    commands), that `woke:` lines are not endings, that it stops only when dead, finished or truly out
    of wants, and must try something new before stopping. Its last message is the report form, whose
    section 3b says where and why it stopped and what it still wanted.
+   **The runner's loop (the minimum is enforced from outside).** Every reply ends with the plain line
+   `[session time m:ss -- the session runs at least 10:00]` (frames since the run's `start`). When the tester
+   returns, run `python3 rig/walk-status.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1)`. Exit 0: met (10:00
+   played, or it died, or the game ended): go on. Exit 1: not met; the script prints the neutral message
+   ("The session is not over: you have played m:ss of at least 10:00. Keep playing; try something you have not
+   tried yet."). Resume the SAME tester with it (SendMessage to its agent id), and repeat, up to 5 times; only
+   then audit and report. Never add hints. **Lures are not in what the tester reads**: the game writes
+   `lure reached/seen` lines to a side file (`--lure-log`), `play-mcp.py` puts them in the run log only, and
+   strips any such line from a reply; there is no `lure` wake. `walk-report.py --marker '^lure (reached|seen): '`
+   reads them from the log.
 2. **Audit**: `python3 rig/audit-transcript.py <agent-id>.jsonl` (exit 1 voids the walk). The slot is
    read from the agent type `blind-playtester-N`, else from the one `mcp__playN__command` the agent
    started with; the only tool allowed is that slot's own.

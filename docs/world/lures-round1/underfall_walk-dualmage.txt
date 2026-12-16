@@ -1,0 +1,19 @@
+### slot 2: underfall_walk dualmage
+- **Played**: 5582 frames = 93 s of game time (1:33), 74 commands; began 21:47:08, ended 21:51:29 (log time).
+- **Started**: `start underfall_walk dualmage`
+- **First looked**: f8896 `watch 4s`; f8896 `look 90`; f8926 `eye`; f9780 `eye`
+- **First went**: f9036 `do approach m0 10s`; f9099 `do approach m0 30s`; f9100 `do approach c5 30s`; f9120 `do approach c5 30s`; f9404 `do approach c5 40s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9404 @-21,75 y7; f10435 @-16,99 y5; f10764 @-18,97 y-0; f12744 @-29,108 y-0; f13143 @-37,104 y1; f13645 @-56,115 y2; f14476 @-43,101 y1
+- **Farthest from the start**: 109 m at f13903; ended 80 m from the start at f14476.
+- **Lures reached** (marker `^lure (reached|seen): `): f8896 `lure seen: B1`; f8896 `lure seen: B1.top`; f8896 `lure seen: B3.1`; f8926 `lure seen: B3.2 ...`; f9100 `lure seen: B3.3`; f9404 `lure seen: B3.4 ...`; f9488 `lure seen: B3.5`; f9600 `lure seen: B2.foot`
+- **Stuck / refused**: f9780 `do approach c3 20s` -> woke: stuck t=9780 ran=180f hp=1000/1000 foes=21 nearest=c5@13.2m why="stuck: not getting anywhere: no way on 
+- **Stalls** (within 4 m for 15 s or more): f9600-f10508 (15 s) at -16,96
+- **Deaths / put back**: f14476 died (`step 300`); f14476 ended at 0 hp
+- **Last reply** f14476 after `step 300`: woke: dead t=14476 ran=244f hp=0/1000 foes=1 nearest=m0@3.2m ev="you died"
+- **What it said it wanted** (its words):
+  - - See my active effects and spell costs, since I could not tell what was draining me. (frame 12474)
+  - - Get a message when a spell does nothing, such as "out of reach", "no target" or "on cooldown". (frames 10140, 13143)
+  - - Have `look at` aim at the body's centre rather than pitch -50 to -70. (frame 12808)
+  - - Know what the lure cues (B1, B3.x) mean. (frame 8896)
+- **Why it said it stopped** (section 3b):
+  - frame 14476: dead. I wanted to find the lure points (B1, B2, B3) and see where the lakestilts were walking, and to learn what causes the drain. The death stopped me.

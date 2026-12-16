@@ -20,7 +20,7 @@ time ran is `woke: <reason> ...`. Python 3 standard library only.
 """
 import math, re, sys
 
-STATE = re.compile(r"^t=(\d+) \S+ hp(\d+)/(\d+).*?@(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+)")
+STATE = re.compile(r"^t=(\d+) [^@]*?\bhp(\d+)/(\d+).*?@(-?[\d.]+),(-?[\d.]+) y(-?[\d.]+)")
 HEAD = re.compile(r"^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([A-Z][A-Z ]*)$")
 FPS = 60.0
 

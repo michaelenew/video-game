@@ -25,6 +25,23 @@ fn mutating(line: &str) -> bool {
     })
 }
 
+/// The side channel: lines for the rig's log, appended to `--lure-log`, never
+/// printed (a player who reads one has been told where to go).
+fn side(session: &mut play::Session, path: &Option<String>) {
+    let lines = session.take_side();
+    if let (Some(p), false) = (path, lines.is_empty()) {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+        {
+            for l in lines {
+                let _ = writeln!(f, "{l}");
+            }
+        }
+    }
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut log: Option<String> = None;
@@ -34,6 +51,15 @@ fn main() {
             std::process::exit(2);
         }
         log = Some(args.remove(i + 1));
+        args.remove(i);
+    }
+    let mut lure_log: Option<String> = None;
+    if let Some(i) = args.iter().position(|a| a == "--lure-log") {
+        if i + 1 >= args.len() {
+            eprintln!("--lure-log wants a file");
+            std::process::exit(2);
+        }
+        lure_log = Some(args.remove(i + 1));
         args.remove(i);
     }
     let mut session = play::Session::new();
@@ -56,12 +82,14 @@ fn main() {
         for line in past.lines() {
             session.replay(line);
         }
+        session.take_side();
         let line = args.join(" ");
         if line.is_empty() {
             println!("{}", play::HELP);
             return;
         }
         let reply = session.run(&line);
+        side(&mut session, &lure_log);
         println!("{reply}");
         if mutating(&line) {
             if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -80,6 +108,7 @@ fn main() {
     let mut out = std::io::stdout().lock();
     if !args.is_empty() {
         let reply = session.run(&args.join(" "));
+        side(&mut session, &lure_log);
         let _ = writeln!(out, "{reply}\n.");
     } else {
         let _ = writeln!(
@@ -95,6 +124,7 @@ fn main() {
             break;
         }
         let reply = session.run(&line);
+        side(&mut session, &lure_log);
         let _ = writeln!(out, "{reply}\n.");
         let _ = out.flush();
     }

@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod lures;
 mod observe;
 mod path;
 
@@ -243,6 +244,12 @@ pub struct Session {
     pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
+    /// The Underfall's lures already told this session (`lures.rs`).
+    lure_reached: Vec<&'static str>,
+    lure_seen: Vec<&'static str>,
+    lure_points: Vec<(&'static str, [f32; 3])>,
+    /// Lines for the side channel only (`take_side`): never in a reply.
+    side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -317,6 +324,10 @@ impl Session {
             heard: Vec::new(),
             bolted: false,
             last_seen: Vec::new(),
+            lure_reached: Vec::new(),
+            lure_seen: Vec::new(),
+            lure_points: Vec::new(),
+            side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -332,6 +343,15 @@ impl Session {
     /// simulation's own `aim::in_view` from the look the hand has sent.
     pub fn sees(&self, point: V3) -> bool {
         self.visible(point)
+    }
+
+    /// Stand the fighter's feet on a map point (metres), for tests of what
+    /// the tool tells of a place: the world is changed, the tape is not.
+    #[doc(hidden)]
+    pub fn stand_at(&mut self, x: f32, y: f32, z: f32) {
+        let o = self.w.map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
     }
 
     pub fn world(&self) -> &World {
@@ -567,6 +587,8 @@ impl Session {
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.lure_reached.clear();
+        self.lure_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
@@ -705,6 +727,7 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        self.lure_events();
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -898,6 +921,12 @@ impl Session {
 
     /// [`Session::run`] for a log being replayed: nothing is written to
     /// disk, so a picture is not taken twice.
+    /// What the side channel has collected since the last call (`lures.rs`):
+    /// lines for the rig's log, never for the player. Replies do not carry them.
+    pub fn take_side(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.side)
+    }
+
     pub fn replay(&mut self, line: &str) {
         self.replaying = true;
         self.run(line);
