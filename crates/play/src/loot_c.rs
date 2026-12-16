@@ -1,5 +1,5 @@
 //! **Systems cut C in `play`: the Novice and the caravan's wreck**
-//! (`docs/world/systems/cut-c.md`): `start underfall novice-c`.
+//! (`docs/world/systems/cut-c.md`): `start underfall novice`.
 //!
 //! The kit and its rules are `sim::salvage`; this is the part that is the
 //! player's own game's -- what lies where, what is carried, `take`, `gear`,
@@ -101,9 +101,9 @@ fn behind(off: f32) -> &'static str {
 }
 
 impl Session {
-    /// Whether this is any cut of the Novice.
+    /// Whether this is a Novice's session.
     pub(crate) fn is_novice(&self) -> bool {
-        self.novice.is_some() || self.gear.is_some() || self.camp.is_some()
+        self.camp.is_some()
     }
 
     /// A frame's buttons as cut C's hands send them.
@@ -195,7 +195,7 @@ impl Session {
             return err(
                 "no_loot",
                 "nothing to take here",
-                "`start underfall novice-c`",
+                "`start underfall novice`",
             );
         };
         let near = c
@@ -245,7 +245,7 @@ impl Session {
     pub(crate) fn camp_use(&mut self) -> String {
         let (hp, full) = (self.w.players[0].health, self.w.players[0].full_health());
         let Some(c) = self.camp.as_mut() else {
-            return err("no_loot", "nothing to use", "`start underfall novice-c`");
+            return err("no_loot", "nothing to use", "`start underfall novice`");
         };
         if c.carry.salves == 0 {
             return err(
@@ -282,7 +282,7 @@ impl Session {
     /// What is held, and how much is left of it.
     pub(crate) fn camp_gear(&self) -> String {
         let Some(c) = self.camp.as_ref() else {
-            return err("no_loot", "no gear", "`start underfall novice-c`");
+            return err("no_loot", "no gear", "`start underfall novice`");
         };
         let (w, a) = c.carry.left();
         let weapon = match (c.carry.weapon, w) {
@@ -429,14 +429,14 @@ impl Session {
 }
 
 impl Session {
-    /// **`score`, said as a Novice's** (cut A or C): the replay's table names
+    /// **`score`, said as a Novice's** : the replay's table names
     /// a swing by the Champion move it was -- the maul is the Champion's
     /// Hammer on the middle click, so a maul swing was credited as a hammer
     /// thrown -- and the fighter by its class. A Novice swings what it holds
     /// on the left click; the words are put right, and a note says what the
     /// numbers are of.
     pub(crate) fn novice_score(&self, text: String) -> String {
-        if self.novice.is_none() && self.camp.is_none() {
+        if self.camp.is_none() {
             return text;
         }
         let mut out = String::new();

@@ -16,8 +16,6 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
-mod loot_a;
-mod loot_b;
 mod loot_c;
 mod observe;
 mod path;
@@ -39,12 +37,9 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
-        start underfall novice-c: the Underfall as a Novice, the cut the lead chose (NOVICE below);
-        novice-a and novice-b are the two it was chosen from
+        start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
-§a       gear | take          (the Novice, cut a)
-§c       gear | take | use    (the Novice, cut c)
-§b       pack | use <n> | drop <n>   (the Novice, cut b)
+§n       gear | take [name] | use    (the Novice)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -104,18 +99,15 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§cNOVICE  start underfall novice-c: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
-§c        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`;
-§c        walk within 3 m and `take` (a full slot is set down, and it says so); `gear` shows what is held and
-§c        what is left of it; `use` takes a salve (mends once; pots are carried, none lapse).
-§bNOVICE  start underfall novice-b: a Novice lent things from a wreck; `obs` lists finds; walk near and
-§b        they are taken up; `pack`, `use <n>` (arm a find), `drop <n>`.
-§aNOVICE  start underfall novice-a: a Novice (lmb, dodge, jump) and a caravan wreck; `obs` lists
-§a        `loot <thing> d<m> <bearing> @x,z`; walk within 3 m and `take`; `gear` shows what is held
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
+§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
+§n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
+§n        (mends once; pots are carried, none lapse).
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
-/// The help text. `cut` is the Novice cut running (`'a'`, `'b'` or `'c'`), so a
-/// tester sees only the loot commands that work; with none running, both.
+/// The help text. `cut` is `Some('n')` for a Novice session, so a
+/// tester sees only the commands that work; `None` shows all.
 pub fn help_for(cut: Option<char>) -> String {
     let mut out = String::new();
     for line in HELP.lines() {
@@ -154,7 +146,7 @@ pub enum Kind {
     Fell,
     Won,
     Task,
-    /// A find taken, put down, lent or spent (`start underfall-b`).
+    /// A find taken, put down, lent or spent.
     Loot,
     Done,
     Stuck,
@@ -298,17 +290,8 @@ pub struct Session {
     /// The creature's scripted hunter, kept watching every frame so that
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
-    /// Systems cut B: the Novice's pack, and the wreck's finds (`sim::scavenge`).
-    /// `None` is every other scenario.
-    pub(crate) gear: Option<sim::scavenge::Gear>,
-    pub(crate) wreck: sim::scavenge::Wreck,
-    /// The find lying under the Novice that it did not take (a full pack, or
-    /// one it put down), so it is said once.
-    skip: Option<usize>,
     over: Option<String>,
-    /// The Novice's gear and the wreck's contents (`start .. novice-a`).
-    pub(crate) novice: Option<loot_a::Novice>,
-    /// Cut C's carry and the wreck (`start .. novice-c`).
+    /// The Novice's carry and the wreck (`start underfall novice`).
     pub(crate) camp: Option<loot_c::Camp>,
     /// Frames this command has run, for event offsets.
     ran: u32,
@@ -376,11 +359,7 @@ impl Session {
             intent: None,
             parked: None,
             hunter: None,
-            gear: None,
-            wreck: [None; sim::scavenge::WRECK_SLOTS],
-            skip: None,
             over: None,
-            novice: None,
             camp: None,
             ran: 0,
         }
@@ -481,23 +460,19 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice-a  = the Underfall as a Novice with a wreck to loot: `take`, `gear`\nstart underfall novice-b  = the same, looting another way: `pack`, `use <n>`, `drop <n>` (`underfall-b` also works)\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
 
     fn start(&mut self, args: &[&str]) -> String {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
-        // Two cuts of the same Novice, peers: `start underfall novice-a` and
-        // `start underfall novice-b` (`underfall-b` is the old name of the latter).
-        let novice_a = args.contains(&"novice-a");
-        let novice_b = args.contains(&"novice-b") || args.first() == Some(&"underfall-b");
-        let novice_c = args.contains(&"novice-c");
+        // `start underfall novice` (`novice-c` is the name it had as a cut).
+        let novice = args.contains(&"novice") || args.contains(&"novice-c");
         let args: Vec<&str> = args
             .iter()
             .copied()
-            .map(|a| if a == "underfall-b" { "underfall" } else { a })
-            .filter(|a| *a != "novice-a" && *a != "novice-b" && *a != "novice-c")
+            .filter(|a| *a != "novice" && *a != "novice-c")
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -632,16 +607,7 @@ impl Session {
             );
         }
         self.class = class;
-        self.novice = novice_a.then(|| loot_a::Novice::wake(&self.w));
-        self.camp = novice_c.then(|| loot_c::Camp::wake(&self.w));
-        self.gear = novice_b.then(sim::scavenge::Gear::default);
-        self.skip = None;
-        self.wreck = if novice_b {
-            let t = self.w.terrain();
-            sim::scavenge::wreck(self.w.players[0].pos, |p| t.floor_below(p))
-        } else {
-            [None; sim::scavenge::WRECK_SLOTS]
-        };
+        self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -680,15 +646,7 @@ impl Session {
         self.chain.need_obs = true;
         format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}",
-            if novice_c {
-                "Novice-c"
-            } else if novice_a {
-                "Novice-a"
-            } else if novice_b {
-                "Novice-b"
-            } else {
-                class.name()
-            },
+            if novice { "Novice" } else { class.name() },
             self.camp_waking(),
         )
     }
@@ -734,9 +692,6 @@ impl Session {
     }
 
     fn kit(&self) -> String {
-        if self.novice.is_some() {
-            return self.novice_kit();
-        }
         let kit = hunt::duel::Kit::learn(self.class);
         let mut out = format!(
             "{} buttons (startup/active/recovery frames, dmg, reach m):",
@@ -781,29 +736,10 @@ impl Session {
         }
         let mut pre = Vec::new();
         let mut want = want;
-        want.bits = self.novice_hands(want.bits, &mut pre);
         want.bits = self.camp_hands(want.bits);
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
-        let mut loot = Vec::new();
-        if let Some(g) = self.gear.as_mut() {
-            let (masked, spent) = g.mask(input);
-            input = masked;
-            if let Some(sp) = spent {
-                loot.push(match sp {
-                    sim::scavenge::Spent::Used(f, n) => {
-                        format!("the {} is used: {n} left", f.name())
-                    }
-                    sim::scavenge::Spent::Gone(f) => {
-                        format!("the {} is used up and gone", f.name())
-                    }
-                    sim::scavenge::Spent::Lapsed(f) => {
-                        format!("the {} is taken back: its time ran out", f.name())
-                    }
-                });
-            }
-        }
         input.travel = self.camp_word();
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
@@ -815,8 +751,6 @@ impl Session {
         self.books.record(&self.w, all);
         self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
-        self.novice_armour(hp_before, &mut pre);
-        self.novice_blows(&before);
         self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
@@ -826,14 +760,6 @@ impl Session {
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
         evs.append(&mut pre);
-        loot.extend(self.pick_up());
-        for text in loot {
-            evs.push(Ev {
-                kind: Kind::Loot,
-                at: self.ran,
-                text,
-            });
-        }
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -1044,25 +970,14 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if self.camp.is_some() {
-                Some('c')
-            } else if self.novice.is_some() {
-                Some('a')
-            } else if self.gear.is_some() {
-                Some('b')
-            } else {
-                None
-            }),
+            "help" | "h" | "?" => help_for(self.camp.is_some().then_some('n')),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
-            "gear" if self.camp.is_some() => self.camp_gear(),
-            "take" if self.camp.is_some() => self.camp_take(),
-            "use" | "mend" if self.camp.is_some() => self.camp_use(),
-            "gear" => self.gear_text(),
-            "take" => self.take_cmd(),
+            "gear" => self.camp_gear(),
+            "take" => self.camp_take(),
+            "use" | "mend" => self.camp_use(),
             "kit" if self.camp.is_some() => self.camp_kit(),
-            "kit" => self.scrap_kit().unwrap_or_else(|| self.kit()),
-            "pack" | "use" | "drop" => self.gear_cmd(cmd, args),
+            "kit" => self.kit(),
             "obs" | "o" | "look?" => match self.can_see() {
                 Err(e) => e,
                 Ok(()) => {

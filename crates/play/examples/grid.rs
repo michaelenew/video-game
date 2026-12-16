@@ -2,7 +2,7 @@ use sim::fixed::Fx;
 use sim::math::V3;
 fn main() {
     let mut s = play::Session::new();
-    s.run("start underfall-b");
+    s.run("start underfall");
     let w = s.world();
     let t = w.terrain();
     for k in 0..=24 {
