@@ -47,6 +47,13 @@ use crate::tuning as t;
 /// fight). Four until then, the match it was built as.
 pub const MAX_PLAYERS: usize = 8;
 
+/// How many effect slots the checksum still writes. The hash writes 128 slots,
+/// as it did when the hunt pins were recorded before the table was cut to
+/// `MAX_EFFECTS`; slots 96-127 were always empty, because the measured peak
+/// (`hunt/tests/effects_headroom.rs`) is 44. Changing this moves every pin.
+pub const PINNED_EFFECT_SLOTS: usize = 128;
+const _: () = assert!(PINNED_EFFECT_SLOTS >= MAX_EFFECTS);
+
 /// What the pools of things fighters leave in the world -- effects, bolts,
 /// gusts, shards -- were measured against: four fighters' worth of
 /// spectacle, which is a fight's, however many slots the world has. Full,
@@ -5136,7 +5143,7 @@ impl World {
         }
         // The table was 128 slots when the checksums were pinned; the 32
         // it lost were always empty, and say so, so no pin moves.
-        for _ in MAX_EFFECTS..128 {
+        for _ in MAX_EFFECTS..PINNED_EFFECT_SLOTS {
             h.write_u32(0);
         }
         // Her ground, only while there is any: every fight without a Blood
