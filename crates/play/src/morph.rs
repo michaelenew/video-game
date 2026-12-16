@@ -111,6 +111,7 @@ fn item_name(i: Item) -> String {
     match i {
         Item::Egg(s) => format!("{} egg", species_name(s)),
         Item::Trophy(k, s) => format!("{} {}", species_name(s), kind_name(k)),
+        Item::Gear(p) => p.name().to_string(),
     }
 }
 
@@ -343,6 +344,8 @@ impl Session {
                             Virtue::Edge => " Your hands feel sharper.",
                         });
                     }
+                    // The Novice's wreck is taken with `take`, never fed.
+                    Item::Gear(_) => {}
                 }
                 out
             }

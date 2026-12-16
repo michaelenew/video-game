@@ -34,8 +34,13 @@ use crate::species::SpeciesId;
 use crate::state::{MAX_PLAYERS, World};
 use crate::tuning as t;
 
-/// Things that can lie on the floor of a place at once.
-pub const LOOSE: usize = 5;
+/// Things that can lie on the floor of a place at once. **Eight** since the
+/// Novice's wreck (2026-12-16): its eight pieces fill the floor, and one of
+/// them is always carried or lying, so a swap never overflows it; the
+/// Underfall's own egg and a won hunt's trophies wait for room (`lay` says
+/// no when there is none). Five before; the checksum still reads the first
+/// five the way it did.
+pub const LOOSE: usize = 8;
 
 /// Something carried, or lying on the floor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -44,6 +49,9 @@ pub enum Item {
     Egg(SpeciesId),
     /// A trophy: what it is, and whose.
     Trophy(TrophyKind, SpeciesId),
+    /// **A piece of the Novice's wreck** (`crate::salvage`): taken by a
+    /// `Take` word, never walked into, and never fed to a morph.
+    Gear(crate::salvage::Piece),
 }
 
 /// An item on the floor.
@@ -241,6 +249,10 @@ impl World {
             let p = self.players[i].pos;
             for k in 0..LOOSE {
                 let Some(l) = self.loose[k] else { continue };
+                // The wreck is taken with a word, not walked over.
+                if matches!(l.item, Item::Gear(_)) {
+                    continue;
+                }
                 let flat = V3::new(l.at.x.sub(p.x), Fx::ZERO, l.at.z.sub(p.z)).len();
                 let up = l.at.y.sub(p.y).abs();
                 if flat <= reach && up <= t::body_height() {
@@ -288,14 +300,18 @@ impl World {
         }
     }
 
-    /// Seat `i` took a salve (`Destination::Mend`, `crate::salvage`): it
-    /// mends by the Oven's amount, up to full, if it is standing. Whether it
-    /// had one to take is its game's to know, as with `Feed`.
+    /// Seat `i` asked to take a salve (`Destination::Mend`,
+    /// `crate::salvage`): **refused** unless it is standing, holds a salve and
+    /// is missing at least [`t::salvage_salve_floor`] per cent of what one
+    /// mends; otherwise the sim spends the pot and mends it by the Oven's
+    /// amount, up to full. A forged word changes nothing.
     pub(crate) fn mended(&mut self, i: usize) {
         let heals = t::salvage_salve_heals();
         if let Some(p) = self.players.get_mut(i)
             && p.health > 0
+            && p.kit.may_drink(p.full_health() - p.health)
         {
+            p.kit.drink();
             p.health = (p.health + heals).min(p.full_health());
         }
     }
@@ -356,12 +372,16 @@ impl World {
         for e in &self.valley.keep.eggs {
             h.write_u32(*e);
         }
-        for l in &self.loose {
+        for (k, l) in self.loose.iter().enumerate() {
             match l {
+                // The slots past the first five were not there when a
+                // checksum was first pinned: an empty one says nothing.
+                None if k >= 5 => {}
                 Some(l) => {
                     h.write_u32(match l.item {
                         Item::Egg(s) => 1 | (s.0 as u32) << 8,
                         Item::Trophy(k, s) => 2 | (k as u32) << 8 | (s.0 as u32) << 16,
+                        Item::Gear(p) => 3 | p.code() << 8,
                     });
                     for c in [l.at.x, l.at.y, l.at.z] {
                         h.write_u32(c.raw() as u32);

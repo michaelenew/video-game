@@ -1,5 +1,6 @@
 //! **The Novice, and what is salvaged from a wreck** (systems cut C, decision
-//! 0108, `docs/world/systems/cut-c.md`).
+//! 0108, `docs/world/systems/cut-c.md`; in the `World` since the bytes plan,
+//! `docs/world/systems/bytes-plan-novice-kit.md`).
 //!
 //! Cut A's frame: the Novice is a body with the barest kit -- the stick, a
 //! jump, a dodge and one click -- and what it finds in the wreck is
@@ -7,30 +8,38 @@
 //!
 //! * **Bare hands are slow, not weak.** A bare swing is the Champion's own
 //!   Sword at its own damage, but the hands will not send another until
-//!   [`t::salvage_hand_rest`] frames after the last. That is a mask on the
-//!   buttons, like every other thing here that changes a click, so a tape of
-//!   the frames the body was given replays it exactly; A took 60 % of every
-//!   blow's damage back off the creature after the fact, which a tape could
-//!   not replay and a tester could not see.
+//!   [`t::salvage_hand_rest`] frames after the last.
 //! * **A weapon lasts a fight.** It wears by blows that *land*, not by
 //!   swings: a swing at nothing costs nothing, so what a weapon is worth is
 //!   a number of hits and not a number of clicks.
 //! * **A salve is carried.** Healing is loot: a clay pot a Novice carries
-//!   (up to [`t::salvage_salve_carry`]) and takes with `Travel::MEND`, a word
-//!   the world reads on the frame it arrives ([`crate::input::Destination::Mend`]).
-//!   No clock runs on it.
+//!   (up to [`t::salvage_salve_carry`]) and takes with `Travel::MEND`. No
+//!   clock runs on it.
 //!
-//! **None of the kit is in the `World`** (the owner, 2026-10-19): it is what
-//! a player's own game carries, like `game::bag`. What the world hears of it
-//! is the buttons it is given, the `Mend` word, and the `Worn` word, said every
-//! frame armour is on, which the world turns that share of every wound by
-//! (`World::advance`): all of it on the wire and so on a tape.
+//! **The kit is in the `World`** (`Player::kit`, six bytes a seat; the owner
+//! and the engine lead agreed it, 2026-12-16), because a rollback and a
+//! second machine have to agree on what is carried: the sim refuses a `Mend`
+//! with no salve, a `Take` with nothing near, and turns the armour's share
+//! of every wound itself, in [`crate::state::Player::wound`]. The press of a
+//! seat -- the click's remap, the bare hands' rest, the mail's dodge lock --
+//! is the sim's own ([`Carry::press`]), and wear is counted from the hits the
+//! sim resolves ([`Carry::landed_blow`]). A seat whose kit is
+//! [`Carry::NONE`] -- every seat but a Novice's -- is touched by none of it.
+//!
+//! What lies in the wreck is `World::loose` ([`crate::keep::Item::Gear`]),
+//! laid by the `Novice` word ([`crate::input::Travel::NOVICE`]) as the
+//! Novice wakes; what the player's game says of it is the buttons, `Take`,
+//! and `Mend`.
 
+use crate::fixed::Fx;
 use crate::input::Input;
+use crate::keep::{Item, LOOSE, Lying};
+use crate::math::V3;
+use crate::state::World;
 use crate::tuning as t;
 
 /// A weapon: which of the body's swings the left click is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Weapon {
     /// Long and quick to point: the Champion's spear.
     Spear,
@@ -39,7 +48,7 @@ pub enum Weapon {
 }
 
 /// Something worn.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Armour {
     /// Turns a little of every hit and costs nothing.
     Jerkin,
@@ -48,7 +57,7 @@ pub enum Armour {
 }
 
 /// Any one thing a wreck holds.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Piece {
     Weapon(Weapon),
     Armour(Armour),
@@ -66,6 +75,17 @@ impl Piece {
             Piece::Salve => "pot of drover's salve",
         }
     }
+
+    /// A small number for the checksum: nought is no piece.
+    pub const fn code(self) -> u32 {
+        match self {
+            Piece::Weapon(Weapon::Spear) => 1,
+            Piece::Weapon(Weapon::Maul) => 2,
+            Piece::Armour(Armour::Jerkin) => 3,
+            Piece::Armour(Armour::Mail) => 4,
+            Piece::Salve => 5,
+        }
+    }
 }
 
 /// What wear took.
@@ -80,26 +100,38 @@ pub enum Broke {
 pub enum Refused {
     /// Salves only: the hands hold as many as they can.
     Full,
+    /// This seat is nobody's Novice: it has no kit to put a piece in.
+    NoKit,
 }
 
-/// What the Novice has on, in hand and in the bag.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+/// **What a Novice has on, in hand and in the bag: six bytes a seat**
+/// (`Player::kit`). All zero ([`Carry::NONE`], the default) is a seat that is
+/// not a Novice, which is every seat but one in a Novice's session; none of
+/// what follows touches it.
+///
+/// The first byte is packed: the weapon in the low two bits (0 no kit, 1 bare
+/// hands, 2 spear, 3 maul), the armour in the next two (none, jerkin, mail),
+/// the salves held in the next three, and in the top bit whether the dodge
+/// was held last frame, for its edge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 pub struct Carry {
-    pub weapon: Option<Weapon>,
-    pub armour: Option<Armour>,
-    /// Pots of salve.
-    pub salves: i32,
+    packed: u8,
     /// Blows the weapon has landed.
-    pub landed: i32,
+    landed: u8,
     /// Damage the armour has turned.
-    pub turned: i32,
+    turned: u16,
     /// Frames until bare hands will send another swing.
-    rest: i32,
+    rest: u8,
     /// Frames until the dodge is ready again (mail).
-    wait: i32,
-    /// Last frame's buttons, for edges.
-    held: u16,
+    wait: u8,
 }
+
+const WEAPON: u8 = 0b11;
+const ARMOUR_AT: u8 = 2;
+const SALVES_AT: u8 = 4;
+const HELD: u8 = 0x80;
+/// The most salves three bits hold, which the Oven's carry knob is capped at.
+const MOST_SALVES: i32 = 7;
 
 /// The buttons a Novice has: the stick, jump, crouch, dodge and the left
 /// click. Every other button is not there to press.
@@ -114,141 +146,379 @@ fn has() -> u16 {
         | Input::CROUCH
 }
 
+/// A knob counted in frames or blows, held in a byte.
+fn byte(n: i32) -> u8 {
+    n.clamp(0, u8::MAX as i32) as u8
+}
+
 impl Carry {
+    /// Nobody's Novice: the kit of every seat that is not one.
+    pub const NONE: Carry = Carry {
+        packed: 0,
+        landed: 0,
+        turned: 0,
+        rest: 0,
+        wait: 0,
+    };
+
+    /// A Novice with nothing: bare hands, no armour, no salve.
+    pub const fn novice() -> Carry {
+        Carry {
+            packed: 1,
+            ..Carry::NONE
+        }
+    }
+
+    /// Whether this seat is a Novice at all.
+    pub const fn is_novice(&self) -> bool {
+        self.packed & WEAPON != 0
+    }
+
+    /// The weapon in hand, if it is one (bare hands are none).
+    pub const fn weapon(&self) -> Option<Weapon> {
+        match self.packed & WEAPON {
+            2 => Some(Weapon::Spear),
+            3 => Some(Weapon::Maul),
+            _ => None,
+        }
+    }
+
+    /// The armour on.
+    pub const fn armour(&self) -> Option<Armour> {
+        match self.packed >> ARMOUR_AT & 0b11 {
+            1 => Some(Armour::Jerkin),
+            2 => Some(Armour::Mail),
+            _ => None,
+        }
+    }
+
+    /// Pots of salve held.
+    pub const fn salves(&self) -> i32 {
+        (self.packed >> SALVES_AT & 0b111) as i32
+    }
+
+    /// Blows the weapon has landed since it was taken.
+    pub const fn landed(&self) -> i32 {
+        self.landed as i32
+    }
+
+    /// Damage the armour has turned since it was put on.
+    pub const fn turned(&self) -> i32 {
+        self.turned as i32
+    }
+
+    fn set_weapon(&mut self, w: Option<Weapon>) {
+        let code = match w {
+            None => 1,
+            Some(Weapon::Spear) => 2,
+            Some(Weapon::Maul) => 3,
+        };
+        self.packed = self.packed & !WEAPON | code;
+    }
+
+    fn set_armour(&mut self, a: Option<Armour>) {
+        let code = match a {
+            None => 0,
+            Some(Armour::Jerkin) => 1,
+            Some(Armour::Mail) => 2,
+        };
+        self.packed = self.packed & !(0b11 << ARMOUR_AT) | code << ARMOUR_AT;
+    }
+
+    fn set_salves(&mut self, n: i32) {
+        self.packed =
+            self.packed & !(0b111 << SALVES_AT) | (n.clamp(0, MOST_SALVES) as u8) << SALVES_AT;
+    }
+
     /// **The buttons this Novice's hands send**: the left click is the weapon
     /// -- the plain swing bare-handed (and slow: one in [`t::salvage_hand_rest`]
     /// frames), the Champion's spear or hammer with one in hand -- and a
-    /// dodge that mail holds off is not sent.
+    /// dodge that mail holds off is not sent. Nobody's Novice is not touched.
     pub fn press(&mut self, mut bits: u16) -> u16 {
-        let pressed = bits & !self.held;
-        self.held = bits;
+        if !self.is_novice() {
+            return bits;
+        }
+        let was = self.packed & HELD != 0;
+        let held = bits & Input::SHIFT != 0;
+        self.packed = self.packed & !HELD | if held { HELD } else { 0 };
+        let pressed = held && !was;
         bits &= has();
         if self.rest > 0 {
             self.rest -= 1;
         }
         if bits & Input::LEFT != 0 {
-            match self.weapon {
+            match self.weapon() {
                 Some(Weapon::Spear) => bits = bits & !Input::LEFT | Input::RIGHT,
                 Some(Weapon::Maul) => bits = bits & !Input::LEFT | Input::MIDDLE,
                 None if self.rest > 0 => bits &= !Input::LEFT,
-                None => self.rest = t::salvage_hand_rest(),
+                None => self.rest = byte(t::salvage_hand_rest()),
             }
         }
         if self.wait > 0 {
             self.wait -= 1;
             bits &= !Input::SHIFT;
-        } else if pressed & Input::SHIFT != 0 && self.armour == Some(Armour::Mail) {
-            self.wait = t::salvage_mail_lock();
+        } else if pressed && self.armour() == Some(Armour::Mail) {
+            self.wait = byte(t::salvage_mail_lock());
         }
         bits
     }
 
     /// A blow of the weapon's landed: its wear, and what it broke if it was
-    /// the last.
+    /// the last. The sim calls it for each blow it resolves as landed.
     pub fn landed_blow(&mut self) -> Option<Broke> {
-        let w = self.weapon?;
-        self.landed += 1;
-        let worth = match w {
-            Weapon::Spear => t::salvage_spear_blows(),
-            Weapon::Maul => t::salvage_maul_blows(),
-        };
-        if self.landed >= worth {
-            self.weapon = None;
+        let w = self.weapon()?;
+        self.landed = self.landed.saturating_add(1);
+        if self.landed as i32 >= weapon_worth(w) {
+            self.set_weapon(None);
             self.landed = 0;
             return Some(Broke::Weapon(w));
         }
         None
     }
 
-    /// The share per cent of every wound the armour on turns: what the
-    /// player's game says on the wire each frame (`Travel::worn`), and what
-    /// the world then does. Zero with none.
+    /// The share per cent of every wound the armour on turns. Zero with none.
     pub fn worn(&self) -> u8 {
-        match self.armour {
+        match self.armour() {
             Some(Armour::Jerkin) => t::salvage_jerkin_soak().clamp(0, 100) as u8,
             Some(Armour::Mail) => t::salvage_mail_soak().clamp(0, 100) as u8,
             None => 0,
         }
     }
 
-    /// A wound got through the armour for `landed`, so the armour turned
-    /// `landed * share / (100 - share)` more than that, which is what it
-    /// wears by: how much that was, and the armour if it was its last.
-    pub fn wear(&mut self, landed: i32) -> (i32, Option<Broke>) {
-        let share = self.worn() as i32;
-        let worth = match self.armour {
-            Some(Armour::Jerkin) => t::salvage_jerkin_worth(),
-            Some(Armour::Mail) => t::salvage_mail_worth(),
-            None => return (0, None),
+    /// **A wound, as the armour lets it through** (`Player::wound`, after the
+    /// ward): the Oven's share of it turned, whole numbers, rounded down the
+    /// same way on every machine; no more than the armour has left in it;
+    /// what was turned counted against it, and the armour gone once it is
+    /// spent. What got through, and what gave out if it did.
+    pub fn turn(&mut self, damage: i32) -> (i32, Option<Broke>) {
+        let Some(a) = self.armour() else {
+            return (damage, None);
         };
-        let turned = if share >= 100 {
-            0
-        } else {
-            landed.max(0) * share / (100 - share)
-        };
-        self.turned += turned;
-        if self.turned >= worth {
-            let gone = self.armour.take();
-            self.turned = 0;
-            return (turned, gone.map(Broke::Armour));
+        if damage <= 0 {
+            return (damage, None);
         }
-        (turned, None)
+        let worth = armour_worth(a);
+        let left = (worth - self.turned as i32).max(0);
+        let turned = ((damage as i64 * self.worn() as i64 / 100) as i32).min(left);
+        self.turned = (self.turned as i32 + turned) as u16;
+        if self.turned as i32 >= worth {
+            self.set_armour(None);
+            self.turned = 0;
+            return (damage - turned, Some(Broke::Armour(a)));
+        }
+        (damage - turned, None)
     }
 
     /// What taking `piece` would set down: the piece in the slot it fills,
     /// if there is one. A salve fills no slot, so it never sets anything down.
     pub fn would_set_down(&self, piece: Piece) -> Option<Piece> {
         match piece {
-            Piece::Weapon(_) => self.weapon.map(Piece::Weapon),
-            Piece::Armour(_) => self.armour.map(Piece::Armour),
+            Piece::Weapon(_) => self.weapon().map(Piece::Weapon),
+            Piece::Armour(_) => self.armour().map(Piece::Armour),
             Piece::Salve => None,
+        }
+    }
+
+    /// Whether `piece` can be taken now, as [`Carry::take`] would say.
+    pub fn refusal(&self, piece: Piece) -> Option<Refused> {
+        if !self.is_novice() {
+            return Some(Refused::NoKit);
+        }
+        match piece {
+            Piece::Salve if self.salves() >= t::salvage_salve_carry().min(MOST_SALVES) => {
+                Some(Refused::Full)
+            }
+            _ => None,
         }
     }
 
     /// Put `piece` on, in hand or in the bag. What it replaced, to be set down.
     pub fn take(&mut self, piece: Piece) -> Result<Option<Piece>, Refused> {
+        if let Some(why) = self.refusal(piece) {
+            return Err(why);
+        }
         match piece {
             Piece::Weapon(w) => {
                 self.landed = 0;
-                Ok(self.weapon.replace(w).map(Piece::Weapon))
+                let old = self.weapon().map(Piece::Weapon);
+                self.set_weapon(Some(w));
+                Ok(old)
             }
             Piece::Armour(a) => {
                 self.turned = 0;
                 self.wait = 0;
-                Ok(self.armour.replace(a).map(Piece::Armour))
+                let old = self.armour().map(Piece::Armour);
+                self.set_armour(Some(a));
+                Ok(old)
             }
-            Piece::Salve if self.salves >= t::salvage_salve_carry() => Err(Refused::Full),
             Piece::Salve => {
-                self.salves += 1;
+                self.set_salves(self.salves() + 1);
                 Ok(None)
             }
         }
     }
 
-    /// Whether there is a salve to take. The pot is spent here; the mend
-    /// itself is the world's, on the `Mend` word.
+    /// **Whether a salve may be taken** by somebody missing `missing`
+    /// health: one is held, and the pot would not be mostly wasted -- the
+    /// seat is missing at least [`t::salvage_salve_floor`] per cent of what
+    /// it mends.
+    pub fn may_drink(&self, missing: i32) -> bool {
+        self.salves() > 0
+            && missing as i64 * 100
+                >= t::salvage_salve_heals() as i64 * t::salvage_salve_floor() as i64
+            && missing > 0
+    }
+
+    /// The pot is spent here; the mend itself is the world's.
     pub fn drink(&mut self) -> bool {
-        if self.salves > 0 {
-            self.salves -= 1;
+        if self.salves() > 0 {
+            self.set_salves(self.salves() - 1);
             return true;
         }
         false
     }
 
+    /// The two clocks, for the checksum.
+    pub const fn rest_and_wait(&self) -> u32 {
+        (self.rest as u32) << 8 | self.wait as u32
+    }
+
     /// Blows a weapon has left, and damage armour can still turn.
     pub fn left(&self) -> (Option<i32>, Option<i32>) {
-        let w = self.weapon.map(|w| {
-            (match w {
-                Weapon::Spear => t::salvage_spear_blows(),
-                Weapon::Maul => t::salvage_maul_blows(),
-            }) - self.landed
-        });
-        let a = self.armour.map(|a| {
-            (match a {
-                Armour::Jerkin => t::salvage_jerkin_worth(),
-                Armour::Mail => t::salvage_mail_worth(),
-            }) - self.turned
-        });
+        let w = self.weapon().map(|w| weapon_worth(w) - self.landed as i32);
+        let a = self.armour().map(|a| armour_worth(a) - self.turned as i32);
         (w, a)
+    }
+}
+
+/// Blows a weapon lasts, by the Oven.
+pub fn weapon_worth(w: Weapon) -> i32 {
+    match w {
+        Weapon::Spear => t::salvage_spear_blows(),
+        Weapon::Maul => t::salvage_maul_blows(),
+    }
+}
+
+/// Damage a piece of armour turns before it gives, by the Oven.
+pub fn armour_worth(a: Armour) -> i32 {
+    match a {
+        Armour::Jerkin => t::salvage_jerkin_worth(),
+        Armour::Mail => t::salvage_mail_worth(),
+    }
+}
+
+/// **The caravan's wreck**, in the Underfall's own coordinates (x, z, and the
+/// floor under each is asked for). The wagon went over the edge of the road
+/// onto the Lip behind where the Novice wakes (what lies about it), and the
+/// cart behind it broke on the way down the ledges and the plain: salve pots
+/// rolled from it, so a Novice who is hurt below has one within a walk. Each
+/// place was walked to (`do goto`). Eight pieces, and [`LOOSE`] is eight.
+pub const WRECK: [(Piece, i32, i32); 8] = [
+    (Piece::Armour(Armour::Jerkin), -14, 8),
+    (Piece::Salve, -16, 12),
+    (Piece::Weapon(Weapon::Spear), -2, -6),
+    (Piece::Weapon(Weapon::Maul), 14, -14),
+    (Piece::Armour(Armour::Mail), 30, -26),
+    // Down the ledge, where the road came off the Lip.
+    (Piece::Salve, -6, 57),
+    // On the plain, short of the herd.
+    (Piece::Salve, -4, 84),
+    // Out on the plain, where the herd's grazing and the creature's hunt is:
+    // the last of them, the nearest to a fight.
+    (Piece::Salve, -30, 104),
+];
+
+/// Where the wagon itself is: the heart of what lies about the Lip.
+pub const WAGON: (i32, i32) = (-4, 2);
+
+impl World {
+    /// Where a place's `(x, z)` is on the floor, asked from a little above
+    /// seat `i`'s feet: the highest floor under a point four metres above the
+    /// woken Novice's feet would miss the plain, so the plain is asked from
+    /// its own height.
+    fn wreck_at(&self, from: usize, x: i32, z: i32) -> V3 {
+        let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+        let above = self.players[from].pos.y.add(Fx::from_int(4));
+        let y = self.terrain().ground_under(V3::new(x, above, z));
+        V3::new(x, y, z)
+    }
+
+    /// Where the wagon is, as the Novice's seat `from` stands.
+    pub fn wagon_at(&self, from: usize) -> V3 {
+        self.wreck_at(from, WAGON.0, WAGON.1)
+    }
+
+    /// **Seat `i` wakes as a Novice** (`Destination::Novice`): bare hands and
+    /// nothing else, and in the Underfall the wreck laid about it, as many
+    /// pieces as there is room on the floor for. Once only: a seat that is a
+    /// Novice already, or a wreck already lying, changes nothing.
+    pub(crate) fn woken(&mut self, i: usize) {
+        if self.players.get(i).is_none_or(|p| p.kit.is_novice()) {
+            return;
+        }
+        self.players[i].kit = Carry::novice();
+        let lying = self
+            .loose
+            .iter()
+            .flatten()
+            .any(|l| matches!(l.item, Item::Gear(_)));
+        if lying || !crate::underfall::is(self.arena) {
+            return;
+        }
+        for (piece, x, z) in WRECK {
+            let at = self.wreck_at(i, x, z);
+            self.lay(Item::Gear(piece), at);
+        }
+    }
+
+    /// **The piece of the wreck nearest seat `i`** within [`t::salvage_reach`]
+    /// of its feet, and on its own level: its slot in [`World::loose`], and
+    /// what it is. The first of equals.
+    pub fn piece_within_reach(&self, i: usize) -> Option<(usize, Piece)> {
+        let p = self.players.get(i)?;
+        let reach = t::salvage_reach();
+        let mut best: Option<(usize, Piece, Fx)> = None;
+        for (k, l) in self.loose.iter().enumerate().take(LOOSE) {
+            let Some(Lying {
+                item: Item::Gear(piece),
+                at,
+            }) = *l
+            else {
+                continue;
+            };
+            let flat = V3::new(at.x.sub(p.pos.x), Fx::ZERO, at.z.sub(p.pos.z)).len();
+            let up = at.y.sub(p.pos.y).abs();
+            if flat <= reach
+                && up <= t::body_height()
+                && best.is_none_or(|(_, _, d)| flat.raw() < d.raw())
+            {
+                best = Some((k, piece, flat));
+            }
+        }
+        best.map(|(k, piece, _)| (k, piece))
+    }
+
+    /// **Seat `i` takes the piece nearest it** (`Destination::Take`), or
+    /// nothing happens: it is down, it is nobody's Novice, nothing lies
+    /// within reach, or the piece is a salve and its hands are full. A piece
+    /// for a slot already filled sets the old one down where the seat stands,
+    /// in the slot the new one has just left: a swap always has room.
+    pub(crate) fn taken(&mut self, i: usize) {
+        let Some(p) = self.players.get(i) else {
+            return;
+        };
+        if p.health <= 0 || !p.kit.is_novice() {
+            return;
+        }
+        let Some((k, piece)) = self.piece_within_reach(i) else {
+            return;
+        };
+        let feet = self.players[i].pos;
+        if let Ok(old) = self.players[i].kit.take(piece) {
+            self.loose[k] = old.map(|old| Lying {
+                item: Item::Gear(old),
+                at: feet,
+            });
+        }
     }
 }

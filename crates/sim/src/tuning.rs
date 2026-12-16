@@ -5798,6 +5798,12 @@ pub fn salvage_salve_heals() -> i32 {
 pub fn salvage_salve_carry() -> i32 {
     oven::scalar(Scalar::SalvageSalveCarry)
 }
+/// The share per cent of what a salve mends a seat must be missing before the
+/// world will let it take one.
+pub fn salvage_salve_floor() -> i32 {
+    oven::scalar(Scalar::SalvageSalveFloor)
+}
+
 /// How near a piece of the wreck must be to be taken.
 pub fn salvage_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageReach))

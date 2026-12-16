@@ -745,8 +745,6 @@ impl Session {
             h.watch(&self.w);
         }
         let mut pre = Vec::new();
-        let mut want = want;
-        want.bits = self.camp_hands(want.bits);
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
