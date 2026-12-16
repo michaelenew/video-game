@@ -3610,6 +3610,9 @@ impl World {
                             self.stand_back(i, place);
                         }
                     }
+                    // And out of the round's end, or every frame after
+                    // stands her up again and nothing else runs.
+                    self.phase = Phase::Fighting;
                 } else if range.is_some() || den != self.arena {
                     // **Lost on a range**, or far from the room it began in:
                     // nothing to wake outside of. The creature goes back to

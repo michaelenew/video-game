@@ -26,7 +26,6 @@ fn world() -> World {
 }
 
 #[test]
-#[ignore = "fails: the Underfall's lost-hunt arm in World::advance leaves Phase::RoundOver { left: 0 } (see the finding in docs/world/systems); un-ignore with the one-line fix"]
 fn a_death_to_the_brackenmaw_wakes_a_body_that_walks() {
     let mut w = world();
     let idle = [Input::new(0); 2];

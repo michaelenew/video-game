@@ -397,6 +397,24 @@ So: the unit of design is the **stop**, not the path. Stops stand between the
 start and the fall in no fixed order; some are places, some are fights that
 come to the player. Nothing is a corridor.
 
+**The owner, 2026-12-16, on building by algorithm and on the roof, verbatim:**
+
+> Something that was really useful when we built other sections was
+> algorithmic environment building. We did it for the great wood and it made
+> it much easier to tweak things like tree spacing and kinds and it offers a
+> reasonable way to achieve "teeming" without hand authoring every detail.
+> Some details are worth hand authoring, some we should write an algorithm
+> that does it for us then tweak until it has the right feel
+>
+> By the way, I still see the sky from the underfall. I am surprised by this
+> after so much time has passed
+
+So: "teeming" is reached by rules with knobs (spacing, kinds, where things
+cluster), tuned by looking, with hand-placing kept for the few details worth
+it -- for animals and small life as much as for plants. And the roof is
+overdue: it is the first job of the Underfall's next round, ahead of new
+stops.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
