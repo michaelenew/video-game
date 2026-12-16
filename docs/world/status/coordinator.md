@@ -834,3 +834,27 @@ both read. Seats: Look, Underfall.
   constant and docs (checked by diff). Engine lead's three conditions met.
 - Owner: build by rule then tune; the roof is overdue -- now the Underfall
   lead's first job.
+
+## 2026-12-16 17:20 UTC — Underfall offer merged (roof, stairs, round-3 cut, freeze fix)
+
+Merged `claude/world-underfall` at 775a9d3e whole. Full gate on the merge:
+fmt clean, clippy 0 errors, 51 versus pins, timing OK, whole workspace suite
+with no failures. In it: rubble stairs, the round-3 cut (hulk kept as the
+wreck), the lures test fix, the freeze-after-waking fix, and the roof with
+two holes. Known faults in the picture: roof is plain dark blocks, the pit is
+still lit as if open, side walls read as snowy slopes. Look lead told the
+roof is on the line: light step 1 and the no-shrink fix start now.
+Open for the owner: back wall at z 1150 is far; nearer needs the flood guard
+in the no-traps test changed with it (queued for Underfall round 4).
+
+## 2026-12-16 20:20 UTC — Systems offer 02 merged
+
+Merged `claude/world-systems` at 509cf4c5 whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). First gate run was void: a parallel fetch in the main repo
+skipped the merge step; rerun was clean. In it: kill drops, blow-paced
+appetite, grown-morph stages, loot at the hulk, HUD says Novice. World
+23,296 B. Follow-up on the Systems branch (5f74a9d3, not yet gated): action
+line names what is held; hunger by seconds of fighting, 30 a meal; morph in
+the game in progress. For the owner, nothing built: mending for every class
+(three walks), and whether the morph fights beside the player (two walks).

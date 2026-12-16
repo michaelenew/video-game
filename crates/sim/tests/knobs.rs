@@ -92,6 +92,13 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's rent: one outline of points, level data like its
     // layout, judged by `tests/rent.rs`.
     "rent.rs",
+    // The Underfall's roof and the table of crystals on it (`roof.rs`: where
+    // the near roof, the rent's infill and the back wall stand, in metres;
+    // `crystals.rs`: the cell, patch and clearance of a rule that places
+    // clusters on the ceiling -- level data of a place and not a feel
+    // number; judged by `tests/roof.rs`).
+    "roof.rs",
+    "crystals.rs",
     // The Underfall's Lip edge (`lip.rs`: one outline of points the
     // collision is tiled to, judged by `tests/lip.rs`) and its shore's
     // cover (`cover.rs`: one table of boulders, leaning slabs, reeds and

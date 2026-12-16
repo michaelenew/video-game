@@ -228,3 +228,12 @@ Owner: "I still see the sky from the underfall." Orders (coordinator):
 (3) Offer 6e04b045 is next in the gate after Systems.
 Running: Sonnet `roof` (find why the sky shows, close it cheaply, a crystals table, pictures from the start) and Haiku `teem` (research the wood's generator, then a plan in docs/world/teeming-by-rule.md).
 NEED (Look): draw the crystals and their light from the `roof` worker's table once it lands.
+
+## 2026-12-16 — the roof is in (b65c2007)
+
+- Roof worker (Sonnet, about 3 h): `underfall/roof.rs` closes the sky except for two holes: the fall's (`rent::FALL_HOLE`) and the new hole over the spawn and the wreck. `underfall/crystals.rs` has 1265 clusters by rule; `tests/roof.rs`.
+- Pictures: docs/world/roof/. No sky shows except through the holes. The pit is still bright, which is the Look lead's to dim (sent).
+- The back wall is at z 1150, held there by the `no_traps` flood guard (200k cells, z 900). Nearer needs that guard and the wall changed together; this is open.
+- Lines changed in others' tests, each forced by the roof: underfall.rs (the herd's room is now under `SHELF_TOP`), thread.rs (asks from y 100). Nothing loosened.
+- Also: the lures play test fixed (e7cb22a8); frozen-after-waking fixed (dc3efb9f, the Systems lead's find).
+- The whole workspace suite is running on b65c2007; the re-offer waits on it.
