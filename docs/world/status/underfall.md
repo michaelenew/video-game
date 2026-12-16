@@ -124,3 +124,20 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - something that shows and names them, to a player and to the play tool's obs;
   - for "acquire ... to help survive", whatever the survival subsystem turns out to be ("unclear yet");
   - for the cutscene, the point and facing where the player comes to, given by each build.
+- 12-16, the owner's revision folded into the round 3 brief, in their words: the Underfall is a pit you fell into through a second hole; the waterfall's hole is a creek's widened leak, with stalagmites; the hollow is the old tunnels, with a caved-in narrow part left for later; the objective is to get up, by the fall, in 10-15 minutes naive; a pillar near the start, off the straight path; blind cave dwellers are the creature lead's.
+- For the coordinator, (1) the built Underfall against a pit:
+  - Contradicts, or needs reading anew:
+    - The Lip is a high natural shelf you spawn on and walk off. In a pit you fell in, so you come to where you landed, on the debris.
+    - The rent's open sky and the lit meadow: does the pit have an open top, or a roof (the lid, its underside at 135) with holes? Today it is both.
+    - The lid and its stems as the hollow's roof: "surface collapsed" says open, "the pillars would be part of giant trees up top" says a roof you rise through.
+    - The far plain out past 1 km, and the growth to 890 m: a pit you leave in 10-15 minutes has an end; there is no tunnel mouth or cave-in today.
+    - There are no stalagmites at the fall.
+    - The chimney's wall-jump back up to the Lip contradicts nothing ("no path up" is to the surface) but means something new.
+    - The herd and the hunter live in the open light today, not as cave dwellers.
+  - Stays as it is: the fall itself, the lake, the plunge pool and its new banks, the terraces (now the debris), the herd's water and the cover, the den, the growth table (its habitat rule takes the crystals' clustering), no_traps, and the catch.
+- (2) Time today, from the spawn on the Lip to the great fall's foot (0,583), for a mover at walk speed 7 m/s:
+  - The way down is about 90 m of path with free drops.
+  - The floor from its foot (-8,100) to (0,583) is about 485 m.
+  - Total about 575 m: roughly 1.5 to 2 minutes of plain walking.
+  - This is ARITHMETIC, not a timed walk: the lake bed and water may be slower, and the hunter is not counted.
+  - So 10-15 minutes is about 5 to 10 times what stands between you and the fall today.

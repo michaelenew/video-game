@@ -20,7 +20,40 @@ playtest evidence; the lead does not want hypotheses, only results.
   you get the moment you overcome it, ideally including a sight of the next
   pull.
 
-## Round 3 (12-15): the owner's opening and rulings
+## Round 3 (12-15, revised 12-16): the owner's opening and rulings
+
+**The later word wins (the owner, 12-16).** Where it differs from the
+caravan-at-a-pass text below, this replaces it:
+
+- **The Underfall is a pit.** "A large hollow whose surface collapsed, and
+  that's why there is no 'back', only 'up'. I need the world to make sense."
+- **Your hole.** "You were attacked on the surface by this thing moving
+  through the ground, causing a second hole that everyone fell through while
+  fighting but you cannot get out of (simply no path up)." So the wreck and
+  the dead lie where they fell; the stepped way down is the fall's debris.
+- **The waterfall's hole.** "Maybe the waterfall was a creek or stream that
+  leaked a bit down here, so there are stalagmites of various sizes around
+  it, and the hole widened over time."
+- **What made it.** "The underfall is just part of an old burrow or tunnel
+  system left by this thing that's now active again. All unbeknownst to the
+  player at the outset of course." "We can leave room visually for rubble to
+  later get cleared so the player can explore more of the tunnel system
+  (looping back on itself). As in, the collapse does cave in a narrow part of
+  the tunnel and you happen to get stuck on the side with the waterfall."
+- **The objective, and its length.** "The objective is to get up." "I want
+  a naive playthrough of the underfall to breaching the waterfall to total
+  10 to 15 minutes for most reasonably straight paths to the waterfall." That
+  is the measure of every build: the rig times it.
+- **A pillar near the start.** "Since the pillars are a way to move around,
+  we should put one closer to the player and off the straight path to the
+  waterfall. A player choosing to go there will learn quickly that you get
+  rewarded for going up."
+- **Cave dwellers.** "Some cool vibes to set up some blind and semi blind
+  cave dwellers in this section." Creatures are the creature lead's. The
+  question for you is what that does to the herd and the hunter as built;
+  don't redesign them.
+- **Scavenging, the morph's feeding and survival** belong to the Systems
+  lead (§2g). Build the place, and say what it would need.
 
 Read `docs/design/plans/world-engagement.md` §2g first: it is all in the
 owner's words, and it overrides anything above it here. The parts that set
@@ -84,11 +117,12 @@ Name your module `lures3_<letter>.rs` and its test `tests/lures3_<letter>.rs`.
 The parked round-2 builds you may reuse as raw material are marked in
 `docs/world/lures.md` ("Round 2 builds: the owner's rulings").
 
-### Questions the caravan start asks of the Lip (answer them competitively)
+### Questions the opening asks of the pit (answer them competitively)
 
-Answered by the owner (12-15), not open: the way down is the collapsed
-pass's rubble (the stepped terraces become rubble), and the wreck of the
-caravan and its dead lie on or about it.
+Answered by the owner, not open: you fell into a pit through a second hole
+(12-16). The stepped way down is the fall's debris (the terraces become
+rubble), and the wreck and its dead lie on or about it. The way out is up,
+by the waterfall.
 
 Still open. These are questions, not a design: each ideator answers them in
 their own way, built cheap, so blind play can choose.
@@ -99,14 +133,17 @@ their own way, built cheap, so blind play can choose.
    Which way are you facing, and what is the first thing in view? (The
    cutscene ends here.)
 3. Where is the morph in the wreckage, and what does finding it ask of you?
-4. What tells you "the one way ahead", without words, and reads the rubble
-   behind you as the pass that is now shut?
+4. What tells you, without words, that the way is up by the waterfall, and
+   reads the hole above you as one you cannot climb back through?
 5. Where is the great monster, and what of it is still in view or heard as
    you come to? (Creatures are the creature lead's: ask their status, do not
    build one.)
 6. What is the first "mid sized goal" the opening points at, and what do you
    achieve, overcome or acquire on the way to it?
-7. Which parts of the Underfall as built (the Lip, the chimney, the herd's
+7. Where is the caved-in narrow tunnel, left visible for later?
+8. What takes a naive player 10 to 15 minutes on a reasonably straight path
+   to the fall, and where does the near pillar stand off that path?
+9. Which parts of the Underfall as built (the Lip, the chimney, the herd's
    water, the pool, the fall, the stems) does each answer keep, move or
    reuse?
 
