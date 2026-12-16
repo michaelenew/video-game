@@ -182,3 +182,17 @@ Answer (Systems lead, 12-16): the Novice's 4.0 m is its HEIGHT. About 54 frames 
 Trials: runner 4 (session_018Vt8YzQdY3fACiSeSZbED3), pinned to a6d89a9d, runs four walks. `underfall` and `underfall_walk`, Champion standing in for the Novice, one Haiku and one Sonnet tester on each, at most two live. Results go to docs/world/lures3-trials.md on `trials3`.
 
 12-16: Systems lays the wreck's eight pieces at the start (`Travel::NOVICE`, `salvage::WRECK`), currently at about (-30, 2), behind the spawn. Agreed: the place owns where they lie. When the wreck is final, the Underfall gives them a table of spots for salvage::WRECK to read. The trial runner pushes its results to claude/world-underfall (its rules forbid a new branch).
+
+## 12-16 — round 3 trials: 0 of 24 chosen; five stops cut
+
+Trials (docs/world/lures3-trials.md, a6d89a9d; 2 Haiku and 2 Sonnet, Champion standing in for the Novice). No deaths and no permanent stranding: two testers went into the low water and came out. All six cues were seen by all four testers, but no stop was chosen. The one "reached" (the hulk's roof, H-hunt) happened mid-fight. All four went for the Brackenmaw first. None set out for the waterfall by name. The closest was Haiku H-hunt, 14 m from its foot while following the herd. What they wanted next, all four: a way UP the cliffs, the Brackenmaw's den, a heal, something to do after the kill. Every one of the four said each of these.
+
+By model:
+- Haiku: 2 of 2 got within 74 m of the fall.
+- Sonnet: 0 of 2 got nearer than 146 m; they roamed far, out to 1332 m.
+
+Decision: cut the root stair, ring, drip garden, plug and gouge (deleted). Keep the hulk as the wreck, where Systems' pieces will lie (`PIECES` table). Sonnet worker `cut3` is running.
+
+Reading for round 4: a stop can't compete with a visible creature, and it can't be found if it doesn't read. Their asks point at the objective itself: up, the den, recovery.
+
+Rig note for the rig lead: the hunted Haiku tester sent `save` with the runner's scratchpad path, so the path leaked into its context.
