@@ -1,6 +1,6 @@
-//! **The morph in the wreck, as the rig sees it** (systems morph cuts X and
-//! Y, `docs/world/systems/morph-x.md` and `morph-y.md`):
-//! `start underfall morph-x` and `start underfall morph-y`.
+//! **The morph in the wreck, as the rig sees it** (systems morph cut Z,
+//! `docs/world/systems/morph-z.md`): `start underfall morph` (`morph-y` is
+//! the same thing under its old name).
 //!
 //! The rules of *when it eats* and *what a meal lends* are `sim::appetite`;
 //! the morph and its feeding are `sim::breed::morph`. This is the part that
@@ -9,7 +9,7 @@
 //! `World`. The wreck is a table here (the Underfall's own coordinates, the
 //! Lip, behind the spawn); the place would have to hold it.
 
-use sim::appetite::{Appetite, Lent, Rule, Virtue};
+use sim::appetite::{Appetite, Lent, Virtue};
 use sim::breed::archetypes;
 use sim::breed::cross::TrophyKind;
 use sim::breed::morph::{Line, Morph};
@@ -21,15 +21,8 @@ use sim::tuning as t;
 
 use crate::{Session, bearing_text, err, flat_gap, m};
 
-/// Which cut.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Cut {
-    X,
-    Y,
-}
-
 /// What the wreck holds, as offsets from where the fighter wakes (metres
-/// east, metres north): the crate or cage with the morph, an egg beside it,
+/// east, metres north): the cage with the morph, an egg beside it,
 /// and parts that stand in for what creatures will drop. Three of them are
 /// the same easy part on purpose: they are what a spammer would feed.
 const CRATE: (i32, i32) = (-9, -22);
@@ -52,16 +45,17 @@ const WRECK: [(Item, i32, i32); 6] = [
 
 /// What a morph session holds.
 pub(crate) struct Play {
-    cut: Cut,
     appetite: Appetite,
-    /// Y: what the last meal lends.
+    /// The hunger step last told to the player, so each rise is said once.
+    told: i32,
+    /// What the last meal lends.
     lent: Option<Lent>,
     morph: Morph,
     bag: Vec<Item>,
     ground: Vec<(Item, V3)>,
-    /// The crate (X) or the cage (Y).
+    /// The cage.
     home: V3,
-    /// Out of the crate or the cage, and at heel.
+    /// Out of the cage, and at heel.
     free: bool,
     at: V3,
     meals: u32,
@@ -69,7 +63,7 @@ pub(crate) struct Play {
 }
 
 impl Play {
-    pub fn wake(cut: Cut, w: &sim::World) -> Play {
+    pub fn wake(w: &sim::World) -> Play {
         let terrain = w.terrain();
         let me = w.players[0].pos;
         let place = |dx: i32, dz: i32| {
@@ -82,11 +76,8 @@ impl Play {
             .unwrap_or(archetypes::RIDGEBACK);
         let home = place(CRATE.0, CRATE.1);
         Play {
-            cut,
-            appetite: Appetite::new(match cut {
-                Cut::X => Rule::Clock,
-                Cut::Y => Rule::Blood,
-            }),
+            appetite: Appetite::new(),
+            told: 0,
             lent: None,
             morph: Morph::hatch(&base, 0),
             bag: Vec::new(),
@@ -102,12 +93,9 @@ impl Play {
         }
     }
 
-    /// The help-text tag of this cut.
+    /// The help-text tag.
     pub fn tag(&self) -> char {
-        match self.cut {
-            Cut::X => 'x',
-            Cut::Y => 'y',
-        }
+        'z'
     }
 }
 
@@ -187,12 +175,6 @@ impl Session {
             }
         }
 
-        // X: walk up to the blob under the crate and it takes to heel.
-        if p.cut == Cut::X && !p.free && near(p.home) {
-            p.free = true;
-            said.push("the blob under the crate stirs, rises and follows you".to_string());
-        }
-
         // The morph at heel keeps its distance.
         if p.free {
             let to = V3::new(me.x.sub(p.at.x), Fx::ZERO, me.z.sub(p.at.z));
@@ -248,6 +230,23 @@ impl Session {
             }
         }
         p.appetite.bled(drawn);
+        // Its hunger, said as it rises: once a step, in the reply to the
+        // blow that took it there.
+        if p.free {
+            let step = p.appetite.step();
+            if step > p.told {
+                let n = t::morph_steps().max(1);
+                said.push(if p.appetite.hungry() {
+                    format!(
+                        "the morph is {}: it will eat now ({step} of {n})",
+                        hunger_word(step, n)
+                    )
+                } else {
+                    format!("the morph grows {} ({step} of {n})", hunger_word(step, n))
+                });
+            }
+            p.told = step;
+        }
 
         // The ward on a hit taken.
         let hp = self.w.players[0].health;
@@ -276,11 +275,7 @@ impl Session {
         let frame = self.w.frame;
         let me = self.w.players[0].pos;
         let Some(p) = self.morph.as_mut() else {
-            return err(
-                "no_morph",
-                "you have no morph",
-                "`start underfall morph-x` or `morph-y`",
-            );
+            return err("no_morph", "you have no morph", "`start underfall morph`");
         };
         match cmd {
             "bag" => bag_text(p),
@@ -306,22 +301,20 @@ impl Session {
                     return err("nothing_here", "there is nothing here to feed", "");
                 }
                 let item = p.bag[n - 1];
-                if p.appetite.ask(frame).is_err() {
+                if p.appetite.ask().is_err() {
                     p.refusals += 1;
-                    return match p.cut {
-                        Cut::X => format!(
-                            "the morph turns its head from the {}. The {} stays in your pack.",
-                            item_name(item),
-                            item_name(item)
-                        ),
-                        Cut::Y => format!(
-                            "the morph sniffs the {}, lets it drop, and goes back to its place. You pick it up again.",
-                            item_name(item)
-                        ),
-                    };
+                    // The one reason there is: it is not hungry. No part is
+                    // refused for what it is, and the reply says so.
+                    let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
+                    return format!(
+                        "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you hurt creatures.",
+                        hunger_word(step, n),
+                        item_name(item)
+                    );
                 }
                 p.bag.remove(n - 1);
-                p.appetite.ate(frame);
+                p.appetite.ate();
+                p.told = 0;
                 p.meals += 1;
                 let mut out = format!("the morph eats the {}.", item_name(item));
                 if !p.free {
@@ -343,14 +336,12 @@ impl Session {
                                 out.push_str(&format!(" {}.", capital(&lines.join("; "))));
                             }
                         }
-                        if p.cut == Cut::Y {
-                            let l = Lent::of(k, frame);
-                            p.lent = Some(l);
-                            out.push_str(match l.virtue {
-                                Virtue::Ward => " Something hard settles over you.",
-                                Virtue::Edge => " Your hands feel sharper.",
-                            });
-                        }
+                        let l = Lent::of(k, frame);
+                        p.lent = Some(l);
+                        out.push_str(match l.virtue {
+                            Virtue::Ward => " Something hard settles over you.",
+                            Virtue::Edge => " Your hands feel sharper.",
+                        });
                     }
                 }
                 out
@@ -387,22 +378,17 @@ impl Session {
             let gap = flat_gap(p.home, me);
             let sees = self.visible(up(p.home));
             if sees && gap <= 90.0 {
-                let what = match p.cut {
-                    Cut::X => "a limp blob under a split crate".to_string(),
-                    Cut::Y => {
-                        let carrying = !p.bag.is_empty();
-                        if carrying && gap <= m(t::morph_sense()) {
-                            "rattling: something inside strains at what you carry".to_string()
-                        } else {
-                            "still: a shape inside".to_string()
-                        }
-                    }
+                let carrying = !p.bag.is_empty();
+                let what = if carrying && gap <= m(t::morph_sense()) {
+                    "rattling: something inside strains at what you carry"
+                } else {
+                    "still: a shape inside"
                 };
                 seen.push((
                     gap,
                     format!(
                         "\n{} d{gap:.0} {} @{:.1},{:.1} {what}",
-                        if p.cut == Cut::X { "thing" } else { "cage" },
+                        "cage",
                         bearing_text(self.off_look(p.home.sub(me))),
                         m(p.home.x),
                         m(p.home.z)
@@ -414,16 +400,19 @@ impl Session {
         out.extend(seen.into_iter().map(|s| s.1));
         if p.free {
             let gap = flat_gap(p.at, me);
-            let hungry = p.appetite.hungry(self.w.frame);
-            let pose = match (p.cut, hungry, p.bag.is_empty()) {
-                (_, _, true) => "follows",
-                (Cut::X, true, false) => "follows, nosing at your pack",
-                (Cut::X, false, false) => "lies by your foot, not looking at your pack",
-                (Cut::Y, true, false) => "follows, restless, eyes on your pack",
-                (Cut::Y, false, false) => "follows, calm",
+            let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
+            let pose = if p.appetite.hungry() {
+                if p.bag.is_empty() {
+                    "hungry, nothing in your pack to give it"
+                } else {
+                    "hungry, eyes on your pack: it will eat"
+                }
+            } else {
+                "not hungry"
             };
+            let gap_text = format!("hunger {step} of {n} ({})", hunger_word(step, n));
             out.push_str(&format!(
-                "\nmorph d{gap:.1} {} {pose}",
+                "\nmorph d{gap:.1} {} follows; {gap_text}; {pose}",
                 bearing_text(self.off_look(p.at.sub(me)))
             ));
             if let Some(l) = p.lent.filter(|l| l.holds(self.w.frame)) {
@@ -441,6 +430,12 @@ impl Session {
     }
 }
 
+/// A hunger step in a word: `0` is just fed, `n` is eating.
+fn hunger_word(step: i32, n: i32) -> &'static str {
+    const WORDS: [&str; 5] = ["sated", "stirring", "restless", "keen", "hungry"];
+    WORDS[(step.clamp(0, n) * 4 / n.max(1)) as usize]
+}
+
 fn bag_text(p: &Play) -> String {
     if p.bag.is_empty() {
         return "bag: empty".to_string();
@@ -454,8 +449,7 @@ fn bag_text(p: &Play) -> String {
     format!("bag: {}", items.join("  "))
 }
 
-/// `morph`: what it is. The state of its stomach is not here: it is in how
-/// it carries itself in `obs`.
+/// `morph`: what it is, and how hungry.
 fn morph_text_full(p: &Play, frame: u32) -> String {
     if !p.free {
         return "you have no morph with you".to_string();
@@ -467,11 +461,13 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
     };
     let caps = sim::breed::plan::assess(&p.morph.genome).caps;
     format!(
-        "morph: {of}, {} meals, grown {:.0}%{}{}; refused {} times",
+        "morph: {of}, {} meals, grown {:.0}%{}{}; hunger {} of {}; refused {} times",
         p.meals,
         p.morph.growth.to_f32_for_render() * 100.0,
         if caps.flies { ", flies" } else { "" },
         if caps.burrows { ", burrows" } else { "" },
+        p.appetite.step(),
+        t::morph_steps().max(1),
         p.refusals
     ) + &p
         .lent

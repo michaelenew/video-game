@@ -1,41 +1,49 @@
-//! Systems morph cuts X and Y: when the morph eats, and what a meal lends.
+//! Systems morph cut Z: when the morph eats (after the hunt), how its hunger
+//! reads on the way, and what a meal lends.
 
-use sim::appetite::{Appetite, Lent, Rule, Virtue, virtue_of};
+use sim::appetite::{Appetite, Lent, Virtue, virtue_of};
 use sim::breed::cross::TrophyKind;
 use sim::keep::Refusal;
 use sim::tuning as t;
 
 #[test]
-fn the_first_meal_is_free_in_both_rules() {
-    for rule in [Rule::Clock, Rule::Blood] {
-        assert_eq!(Appetite::new(rule).ask(0), Ok(()));
-    }
+fn the_first_meal_is_free() {
+    assert_eq!(Appetite::new().ask(), Ok(()));
 }
 
 #[test]
-fn spamming_easy_parts_is_one_meal_on_the_clock() {
-    let mut a = Appetite::new(Rule::Clock);
-    a.ate(100);
-    // Hitting things in between buys nothing on a clock.
-    a.bled(10_000);
-    for f in [101, 500, 100 + t::morph_meal_gap() as u32 - 1] {
-        assert_eq!(a.ask(f), Err(Refusal::Eating));
-    }
-    assert_eq!(a.ask(100 + t::morph_meal_gap() as u32), Ok(()));
-}
-
-#[test]
-fn spamming_easy_parts_is_one_meal_in_blood() {
-    let mut a = Appetite::new(Rule::Blood);
-    a.ate(100);
-    // Waiting buys nothing in blood.
-    assert_eq!(a.ask(100 + 1_000_000), Err(Refusal::Eating));
+fn spamming_easy_parts_is_one_meal_and_then_the_hunt() {
+    let mut a = Appetite::new();
+    a.ate();
+    // Waiting is not in it at all: there is no clock to ask.
+    assert_eq!(a.ask(), Err(Refusal::Eating));
     a.bled(t::morph_blood() - 1);
-    assert_eq!(a.ask(200), Err(Refusal::Eating));
+    assert_eq!(a.ask(), Err(Refusal::Eating));
     a.bled(1);
-    assert_eq!(a.ask(200), Ok(()));
-    a.ate(200);
-    assert_eq!(a.ask(201), Err(Refusal::Eating), "a meal spends the blood");
+    assert_eq!(a.ask(), Ok(()));
+    a.ate();
+    assert_eq!(a.ask(), Err(Refusal::Eating), "a meal spends the blood");
+}
+
+#[test]
+fn hunger_rises_in_steps_from_nothing_to_eating() {
+    let n = t::morph_steps();
+    let mut a = Appetite::new();
+    a.ate();
+    assert_eq!(a.step(), 0, "just fed");
+    let mut last = 0;
+    let mut seen = vec![0];
+    for _ in 0..t::morph_blood() {
+        a.bled(1);
+        assert!(a.step() >= last, "it never falls while you hunt");
+        if a.step() != last {
+            seen.push(a.step());
+        }
+        last = a.step();
+    }
+    assert_eq!(a.step(), n, "full is the step it eats at");
+    assert_eq!(seen, (0..=n).collect::<Vec<_>>(), "every step is seen");
+    assert_eq!(a.ask(), Ok(()));
 }
 
 #[test]

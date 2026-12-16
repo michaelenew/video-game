@@ -1,5 +1,5 @@
-//! Systems morph cuts X and Y, played through the rig: the morph is found in
-//! the wreck, it is fed once, and then refused until its rule is met.
+//! Systems morph cut Z, played through the rig: the morph is caged in the
+//! wreck, a part frees it, and it is refused until the hunt -- and says so.
 
 use play::Session;
 
@@ -23,32 +23,9 @@ const ROUND: [(f32, f32); 7] = [
 ];
 
 #[test]
-fn x_eats_by_the_clock() {
+fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
     let mut s = Session::new();
-    s.run("start underfall morph-x; look 270; step 10");
-    let obs = s.run("obs");
-    assert!(obs.contains("limp blob"), "found in the wreck: {obs}");
-    assert!(!obs.contains("\nmorph "), "not at heel yet: {obs}");
-    walk(&mut s, &ROUND);
-    let obs = s.run("obs");
-    assert!(obs.contains("nosing at your pack"), "it asks: {obs}");
-    assert!(s.run("feed 1").contains("the morph eats"));
-    let obs = s.run("obs");
-    assert!(obs.contains("not looking at your pack"), "{obs}");
-    for _ in 0..4 {
-        assert!(
-            s.run("feed 1").contains("turns its head"),
-            "spam is refused"
-        );
-    }
-    s.run("step 1800");
-    assert!(s.run("feed 1").contains("the morph eats"), "later, it eats");
-}
-
-#[test]
-fn y_is_a_cage_that_a_part_opens_and_blood_feeds() {
-    let mut s = Session::new();
-    s.run("start underfall morph-y; look 270; step 10");
+    s.run("start underfall morph; look 270; step 10");
     let obs = s.run("obs");
     assert!(obs.contains("part "), "parts in the wreck: {obs}");
     walk(&mut s, &ROUND);
@@ -58,9 +35,21 @@ fn y_is_a_cage_that_a_part_opens_and_blood_feeds() {
     assert!(fed.contains("The bars give way"), "{fed}");
     assert!(fed.contains("sharper"), "a tooth lends an edge: {fed}");
     assert!(s.run("morph").contains("1 meals"));
+    let obs = s.run("obs");
+    assert!(obs.contains("hunger 0 of 4"), "it reads sated: {obs}");
     s.run("step 7200");
+    let no = s.run("feed 1");
+    assert!(no.contains("not hungry yet"), "says which refusal: {no}");
+    assert!(no.contains("hunger 0 of 4"), "and how far: {no}");
     assert!(
-        s.run("feed 1").contains("sniffs"),
-        "waiting is not what it wants"
+        s.run("obs").contains("hunger 0 of 4"),
+        "waiting raises nothing"
     );
+}
+
+#[test]
+fn the_old_name_is_the_same_thing() {
+    let mut s = Session::new();
+    s.run("start underfall morph-y; look 270; step 10");
+    assert!(s.run("obs").contains("cage"));
 }

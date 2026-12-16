@@ -1,75 +1,77 @@
-//! **When the morph eats, and what a meal lends** (systems morph cuts X and
-//! Y, `docs/world/systems/morph-x.md`, `morph-y.md`).
+//! **When the morph eats, and what a meal lends** (systems morph cut Z,
+//! `docs/world/systems/morph-z.md`).
 //!
 //! The morph is kept by its player's own game, outside the `World`
 //! (`crate::keep`); so is this. An [`Appetite`] is a few integers that a
-//! feeding input and the frames since decide, so both machines that saw the
-//! same inputs agree on it without ever having been asked to hold it.
+//! feeding input and the blows struck since decide, so both machines that saw
+//! the same inputs agree on it without ever having been asked to hold it.
 //!
-//! Two rules for *when*, one struct: [`Rule::Clock`] (X) will not eat again
-//! until a while has passed, whatever was done in between; [`Rule::Blood`]
-//! (Y) will not eat again until the one feeding it has hurt something.
-//! Either way the first meal is free, and either way spamming easy parts
-//! gets one meal and a row of refusals.
+//! The rule is one: **the morph eats again only after the hunt.** The first
+//! meal is free; after it, it will not eat until the one feeding it has dealt
+//! `MorphBlood` damage to creatures. Waiting buys nothing and ten easy parts
+//! are one meal and a hunt. What makes the rule legible is that the hunger is
+//! readable *on the way*: [`Appetite::step`] says how far up it is, in
+//! `MorphSteps` steps, so a refusal can say "not yet, and this far" and a
+//! blow that lands can say "it stirred".
 //!
-//! [`Lent`] is Y's other half: a meal's virtue, lent to the fighter for a
+//! [`Lent`] is the other half: a meal's virtue, lent to the fighter for a
 //! while -- a hide part is a ward, anything else an edge.
 
 use crate::breed::cross::TrophyKind;
 use crate::keep::Refusal;
 use crate::tuning as t;
 
-/// Which rule says when it eats.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Rule {
-    /// Cut X: a stretch of time after each meal.
-    Clock,
-    /// Cut Y: blood drawn since each meal.
-    Blood,
-}
-
 /// A morph's hunger.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Appetite {
-    pub rule: Rule,
-    /// The frame of the last meal; none before the first.
-    pub fed_at: Option<u32>,
+    /// Whether it has eaten at all; the first meal is free.
+    pub fed: bool,
     /// Damage dealt to creatures since the last meal.
     pub blood: i32,
 }
 
+impl Default for Appetite {
+    fn default() -> Appetite {
+        Appetite::new()
+    }
+}
+
 impl Appetite {
-    pub fn new(rule: Rule) -> Appetite {
+    pub fn new() -> Appetite {
         Appetite {
-            rule,
-            fed_at: None,
+            fed: false,
             blood: 0,
         }
     }
 
-    /// Would it eat on `frame`?
-    pub fn hungry(&self, frame: u32) -> bool {
-        match self.fed_at {
-            None => true,
-            Some(at) => match self.rule {
-                Rule::Clock => frame.saturating_sub(at) as i64 >= t::morph_meal_gap() as i64,
-                Rule::Blood => self.blood >= t::morph_blood(),
-            },
-        }
+    /// Would it eat now?
+    pub fn hungry(&self) -> bool {
+        !self.fed || self.blood >= t::morph_blood()
     }
 
-    /// Whether it eats on `frame`: `Refusal::Eating` is the answer when not.
-    pub fn ask(&self, frame: u32) -> Result<(), Refusal> {
-        if self.hungry(frame) {
+    /// How far up its hunger is: `0` just after a meal, `MorphSteps` when it
+    /// will eat. The same number whether it is read in `obs` or in a reply.
+    pub fn step(&self) -> i32 {
+        let n = t::morph_steps().max(1);
+        if self.hungry() {
+            return n;
+        }
+        (self.blood.max(0) as i64 * n as i64 / t::morph_blood().max(1) as i64) as i32
+    }
+
+    /// Whether it eats: `Refusal::Eating` is the answer when not (it is full,
+    /// not wary of the part: no part is refused for what it is).
+    pub fn ask(&self) -> Result<(), Refusal> {
+        if self.hungry() {
             Ok(())
         } else {
             Err(Refusal::Eating)
         }
     }
 
-    /// It ate on `frame`.
-    pub fn ate(&mut self, frame: u32) {
-        self.fed_at = Some(frame);
+    /// It ate.
+    pub fn ate(&mut self) {
+        self.fed = true;
         self.blood = 0;
     }
 

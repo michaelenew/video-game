@@ -887,13 +887,13 @@ pub const SCALARS: [i32; 886] = [
                2, // scraps.hauling_traces_lend_this_many_rushes = 2
              400, // scraps.a_resin_pot_mends_(health) = 400
           163840, // scraps.a_find_is_taken_from_within_(m) = 2.5
-            1800, // morph.x:_it_eats_again_after_(frames_of_the_clock) = 1800
-             120, // morph.y:_it_eats_again_once_you_have_dealt_(damage) = 120
-            2700, // morph.y:_a_meal's_virtue_is_lent_for = 2700
-              30, // morph.y:_a_hide_part_turns_this_share_of_every_hit_(%) = 30
-              40, // morph.y:_another_part_adds_this_share_to_every_blow_(%) = 40
+             120, // morph.it_eats_again_once_you_have_dealt_(damage) = 120
+               4, // morph.its_hunger_is_read_in_this_many_steps_up_to_eating = 4
+            2700, // morph.a_meal's_virtue_is_lent_for = 2700
+              30, // morph.a_hide_part_turns_this_share_of_every_hit_(%) = 30
+              40, // morph.another_part_adds_this_share_to_every_blow_(%) = 40
           196608, // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
-          589824, // morph.y:_near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
+          589824, // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
 ];
 
 #[rustfmt::skip]
