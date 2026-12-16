@@ -5081,6 +5081,22 @@ pub fn kill_witness() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepKillWitness))
 }
 
+/// A dropped part is taken from within this (an egg is taken from
+/// [`pickup_reach`]).
+pub fn part_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepPartReach))
+}
+
+/// What a grown morph's next stage adds to its size, as a share.
+pub fn morph_elder() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphElder))
+}
+
+/// Stages a grown morph can pass.
+pub fn morph_stages() -> i32 {
+    oven::scalar(Scalar::MorphStages)
+}
+
 /// How many trophies a beaten creature drops.
 pub fn trophies_dropped() -> i32 {
     oven::scalar(Scalar::KeepTrophies)
