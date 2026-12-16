@@ -103,3 +103,23 @@ on the rule before 30. Nobody has walked at 30 yet, and nobody has played `--mor
 - **D5:** this report.
 - **D6:** set aside: a person's play of `--morph`, and the web page. Not yet run, and said here.
 - **D7:** the Novice's promise ("what you hold is what you see") is checked in a picture.
+
+## Re-offer (after the engine lead's ruling)
+
+- **Moved:** `sim::feeding` moved whole to a new crate, `crates/tend`, which depends on `sim` only and is used by
+  `game::tended` and `play::morph` (worker O, 486651bb). `sim` keeps only `sim::appetite`, the fixed-point rule,
+  plus `appetite::band`. There is no `Vec` or `String` from it in `sim`.
+- **No change in behaviour:** `examples/meals` gives identical output before and after, and the morph tests pass
+  with their assertions unchanged.
+- **The bag line prints once** (bff515f2). No new screenshot was taken.
+- **"Champion / sword" on `--morph` is left as it is:** that session's fighter really is a Champion with its full
+  kit (`sim.camp` is `None`), so the label is true. Starting a morph session as a Novice would be a
+  design change, not a fix.
+- **The 32 B for `Lent` is not spent here.** With `--morph` single-player until the evolution and eaten counts
+  are in the snapshot, `Lent` alone buys nothing. It comes in the next offer, in one bytes plan.
+- **Checks on a3c3f201 (lead):**
+  - fmt 0;
+  - clippy 0;
+  - the whole workspace suite 0, 261 result lines, 0 failed;
+  - versus PASS 51, TIMING OK;
+  - merges clean into the line.
