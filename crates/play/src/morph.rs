@@ -40,15 +40,22 @@ impl Session {
 
     /// `bag`, `feed <n>`, `morph`.
     pub(crate) fn morph_cmd(&mut self, cmd: &str, args: &[&str]) -> String {
-        let frame = self.w.frame;
-        let me = self.w.players[0].pos;
         let Some(p) = self.morph.as_mut() else {
             return err("no_morph", "you have no morph", "`start underfall morph`");
         };
         match cmd {
-            "bag" => p.bag_text(),
-            "morph" => p.morph_text(frame),
-            _ => p.feed(frame, me, args).unwrap_or_else(said),
+            "bag" => p.bag_text(&self.w),
+            "morph" => p.morph_text(&self.w),
+            _ => {
+                let said = p.feed(&self.w, args).unwrap_or_else(said);
+                // **A feeding is an input**: it rides the next frame, which is
+                // taken here so that the reply is of a morph that has eaten
+                // (`feed` then `morph` is one thing to a player).
+                if self.morph.as_ref().is_some_and(|p| p.pending()) {
+                    let _ = self.raw(0, 1, false);
+                }
+                said
+            }
         }
     }
 
@@ -183,6 +190,8 @@ impl Session {
             return String::new();
         };
         let me = self.w.players[0].pos;
+        let seat = p.seat(&self.w);
+        let free = p.free(&self.w);
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
@@ -212,11 +221,11 @@ impl Session {
                 ),
             ));
         }
-        if !p.free {
+        if !free {
             let gap = flat_gap(p.home, me);
             let sees = self.visible(up(p.home));
             if sees && gap <= 90.0 {
-                let carrying = !p.bag.is_empty();
+                let carrying = seat.carried() > 0;
                 let what = if carrying && gap <= m(t::morph_sense()) {
                     "rattling: something inside strains at what you carry"
                 } else {
@@ -236,11 +245,11 @@ impl Session {
         }
         seen.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.extend(seen.into_iter().map(|s| s.1));
-        if p.free {
+        if free {
             let gap = flat_gap(p.at, me);
-            let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
-            let pose = if p.appetite.hungry() {
-                if p.bag.is_empty() {
+            let (step, n) = (seat.appetite.step(), t::morph_steps().max(1));
+            let pose = if seat.appetite.hungry() {
+                if seat.carried() == 0 {
                     "hungry, nothing in your pack to give it"
                 } else {
                     "hungry, eyes on your pack: it will eat"
@@ -253,7 +262,7 @@ impl Session {
                 "\nmorph d{gap:.1} {} follows; {gap_text}; {pose}",
                 bearing_text(self.off_look(p.at.sub(me)))
             ));
-            if let Some(l) = p.lent.filter(|l| l.holds(self.w.frame)) {
+            if let Some(l) = seat.lent.filter(|l| l.holds(self.w.frame)) {
                 out.push_str(&format!(
                     "\nlent: {} {}s left",
                     match l.virtue {

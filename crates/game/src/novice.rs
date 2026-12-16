@@ -330,7 +330,7 @@ pub const KEYS_BOTH: &str =
 /// `X` with both a wreck and a morph: take whichever of the nearest piece
 /// and the nearest part is nearer (a piece when they are level) -- the same
 /// reaches as each alone -- and say what happened.
-pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &sim::World) -> String {
+pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &mut sim::World) -> String {
     let me = w.players[0].pos;
     let piece = w
         .piece_within_reach(0)
@@ -343,8 +343,8 @@ pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &sim::World)
         .filter(|g| *g <= sim::tuning::morph_sense().raw())
         .min();
     match (piece, part) {
-        (Some(p), Some(q)) if q < p => crate::tended::take(k, me),
-        (None, Some(_)) => crate::tended::take(k, me),
+        (Some(p), Some(q)) if q < p => crate::tended::take(k, w, me),
+        (None, Some(_)) => crate::tended::take(k, w, me),
         (Some(_), _) => said_take(c.take_nearest(w)),
         (None, None) => "Nothing within reach to take.".into(),
     }

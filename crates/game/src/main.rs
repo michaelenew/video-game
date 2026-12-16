@@ -682,10 +682,9 @@ pub struct Sim {
     pub camp: Option<sim::wreck::Camp>,
     /// The last thing that happened to the kit, and the frame it fades on.
     pub camp_note: Option<(String, u32)>,
-    /// **`--morph`** (`tended`, `tend`): the cage, the parts, the
-    /// bag and the morph. The player's own game's, not the world's -- except
-    /// the virtue a meal lends, which `Kept::tick` writes into the world
-    /// (see `tend`).
+    /// **`--morph`** (`tended`, `tend`): the cage, the parts lying round it
+    /// and the words. The morph itself, its bag, its hunger and what a meal
+    /// lent are in the world (`sim::morph_seat`); this only reads them.
     pub morph: Option<tend::Kept>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
@@ -893,6 +892,10 @@ impl Default for Sim {
                 }
             }
         });
+        // **`--morph`**: seat 0 wakes with a morph, in the snapshot (the
+        // seed carries it, so a replay of this run starts with it too).
+        let morph = (tended::wanted() && w.arena == sim::arena::ArenaId::UNDERFALL)
+            .then(|| tend::Kept::wake(&mut w, false));
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {
@@ -919,8 +922,7 @@ impl Default for Sim {
             camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
-            morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| tend::Kept::wake(&seed, false)),
+            morph,
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -8114,7 +8116,7 @@ fn tick_sim(
                 (Some(c), None) => {
                     *camp_note = Some((novice::said_take(c.take_nearest(cur)), frame + 60 * 6));
                 }
-                (None, Some(k)) => *morph_note = Some((tended::take(k, me), frame + 60 * 8)),
+                (None, Some(k)) => *morph_note = Some((tended::take(k, cur, me), frame + 60 * 8)),
                 (None, None) => {}
             }
         } else if salve && let Some(c) = camp.as_mut() {
@@ -8124,7 +8126,7 @@ fn tick_sim(
             };
             *camp_note = Some((said, frame + 60 * 6));
         } else if feed && let Some(k) = morph.as_mut() {
-            *morph_note = Some((tended::feed(k, frame, me, shift), frame + 60 * 8));
+            *morph_note = Some((tended::feed(k, cur, shift), frame + 60 * 8));
         }
     }
     // `Enter`: done choosing, in the pick before a versus round.
@@ -8309,6 +8311,12 @@ fn tick_sim(
                 Some(c) if asked == sim::input::Travel::NONE => c.word(),
                 _ => asked,
             };
+            // **A feeding of the morph** (`tend::Kept::word`) rides a frame
+            // nothing else is asked of: the world eats it.
+            let travel = match sim.morph.as_mut() {
+                Some(k) if travel == sim::input::Travel::NONE => k.word(),
+                _ => travel,
+            };
             // Two seats at one keyboard: you, and player two or the dummy.
             // The third and fourth are people on other machines (`online`),
             // and send nothing here.
@@ -8383,8 +8391,9 @@ fn tick_sim(
             // **The morph's frame**: at heel, what was struck, what a meal
             // lent -- or a restart, which wakes the cage again.
             if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
-                sim.morph = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
-                    .then(|| tend::Kept::wake(&sim.cur, false));
+                let woken = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
+                    .then(|| tend::Kept::wake(&mut sim.cur, false));
+                sim.morph = woken;
             } else {
                 let Sim {
                     morph,
@@ -8694,7 +8703,9 @@ fn shot_morph(sim: &mut Sim) -> (bool, bool) {
             "X" => x = true,
             "Z" | "F" => z = true,
             "HURT" => cur.players[0].health = arg.trim().parse().unwrap_or(30),
-            "FIGHT" => k.appetite.fought_for(arg.trim().parse().unwrap_or(60)),
+            "FIGHT" => cur.morphs[0]
+                .appetite
+                .fought_for(arg.trim().parse().unwrap_or(60)),
             "CAGE" => stand(k.home, 3),
             "NEAR" => {
                 if let Some(&(_, at)) = k.ground.get(arg.trim().parse().unwrap_or(0)) {
