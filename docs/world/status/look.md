@@ -97,7 +97,19 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **The Underfall lead's asks (2026-12-16):**
   - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
   - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid)` once it is on the line, built on the boulders' worn-rock form.
-- **Offer 2 in review: the growth's forms** (look/growth-forms 5178d70f).
+- **Offer 2: the growth's forms** (look/growth-forms 5178d70f, merged 47cf24da, reviewed; no blockers).
+  - Trees: tapered, flared trunks with buttress roots and limbs; crowns of 14-18 clumps with gaps; conifers in drooping tiers; four silhouettes by variant. The far forms are the same habit at a fifth of the clumps.
+  - Bushes: stems, a dark skirt, 9-15 clumps.
+  - Boulders and the shore's leaning slabs (`Prop::Lean`, the blue pillows): worn stone, lent the shade's light.
+  - Cost: resident growth vertices -21-24%; frame time unchanged within noise.
+  - Follow-ups:
+    - colour literals left in game (trees.rs, growth.rs bush, shore.rs), which belong in look;
+    - the tree budget test samples one seed;
+    - the boulder's ground sample assumes offset 0 (true today);
+    - the dome rises about 0.2-0.4 m above the collision top;
+    - logs and reeds are not lifted;
+    - leaves at 5 m read as lumps, and willow strands as pods;
+    - no wind on growth.
 - **Then the queue:**
   - the bar top right;
   - the Underfall's ambient on the fighter;
