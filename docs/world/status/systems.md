@@ -19,8 +19,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   26,624. No effects trim needed. Armour then turned in `Player::wound`,
   not by a second run of the frame. Sent to the coordinator for the
   engine lead's review.
-- After D: worker E puts `--novice` into the game for the owner (Novice
-  body, the wreck's pieces as stand-in shapes, take/mend keys). Then offer.
+- Worker E (Sonnet, running): `--novice` in the game for the owner (the
+  wreck's pieces as stand-in shapes, take/mend keys, a kit line on the
+  HUD). Branch `claude/world-systems-e`. Then the offer, after the engine
+  lead's answer on the bytes plan.
 - Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
   0 bytes; not merged here yet). X: found under a crate; eats once per
   30 s; cue = the morph "nosing at your pack" when hungry; feeding gives
