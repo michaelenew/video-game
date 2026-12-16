@@ -14,11 +14,17 @@
 //   across the ground; the tip leans downwind by a share of the blade's
 //   height, the root not at all (`w * w`), and a smaller, quicker flutter
 //   rides on it. A rollback that rewinds the frame rewinds the wind.
-// - **Growing in and out by distance.** A band of cover does not pop at its
-//   edges: its blades shrink into the ground over a stretch of distance
-//   (`COVER_NEAR`: gone by the far edge; otherwise `COVER_MID`: grown in over
-//   one stretch and shrunk out over another). A blade that has shrunk to
-//   nothing is sent off-screen so it costs the rasteriser nothing.
+// - **Thinning by distance, never by size** (the owner, 2026-12-16: "plants
+//   that visibly shrink and regrow as you walk into range are wrong"). A band of
+//   cover does not pop at its edges, and no plant is ever drawn at any size but
+//   its own: **each tuft has a distance of its own** within the band, from its
+//   hash (the mesh carries it in the vertex colour's alpha, and the tuft's
+//   centre in the uv, packed: `crate::cover`), and is drawn whole inside it and
+//   not at all beyond it. The band thins outward, as far grass does, and
+//   nothing moves. A tuft that is not drawn has every vertex sent to one
+//   point off-screen, so it costs the rasteriser nothing and stretches
+//   nothing. **`SHRINK`** keeps the older way (the blades sink into the
+//   ground over the band) for a more magical place; it is off.
 //
 // The numbers are `look::cover`'s; `crate::cover`'s tests hold that these
 // constants are the same.
@@ -34,6 +40,10 @@
     mesh_view_bindings::view,
 }
 
+// **How a band hands over.** false: by a hashed distance a plant, whole (the
+// Underfall's rule). true: by sinking into the ground, as `look::cover::SHRINK`
+// says, which a test holds the same.
+const SHRINK: bool = false;
 const NEAR_FADE: vec2<f32> = vec2<f32>(20.0, 32.0);
 const MID_IN: vec2<f32> = vec2<f32>(13.0, 25.0);
 const MID_OUT: vec2<f32> = vec2<f32>(92.0, 118.0);
@@ -46,6 +56,13 @@ const WIND_RATE: f32 = 0.9;
 const TREE_FADE: vec2<f32> = vec2<f32>(90.0, 110.0);
 const LOW_FADE: vec2<f32> = vec2<f32>(28.0, 36.0);
 
+// A number from 0 to 1 from two (Dave Hoskins' hash without sine).
+fn hash12(p: vec2<f32>) -> f32 {
+    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+    q = q + dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
 @vertex
 fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     var out: VertexOutput;
@@ -57,6 +74,9 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     var h = 0.0;
     // How far this blade is from the eye, flat, and so how much of it there is.
     var d = distance(view.world_position.xz, world.xz);
+    // **This plant's own number**, 0 to 1, and its centre's distance: the same
+    // for every vertex of it, so it is drawn whole or not at all.
+    var luck = 0.0;
 #ifdef GROWTH
     // A plant of the growth table: its uv is its centre (the chunk's own
     // coordinates, which are only moved, never turned: the translation is
@@ -64,44 +84,85 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // its centre, so a plant is in one form or the other, never both.
 #ifdef VERTEX_UVS_A
     d = distance(view.world_position.xz, world_from_local[3].xz + vertex.uv);
+    // Both forms of one plant carry the same centre, so they draw the same
+    // number (rounded, so a hair of float cannot split them).
+    luck = hash12(floor(vertex.uv * 8.0 + 0.5));
 #endif
 #else
 #ifdef VERTEX_UVS_A
-    w = vertex.uv.x;
-    h = vertex.uv.y;
+    // A cover vertex's uv is packed (`cover::Buffers::vertex`): `w + 2 kx`
+    // and `h + 8 kz`, its tuft's centre in decimetres from the tile's corner.
+    let kx = floor(vertex.uv.x / 2.0);
+    let kz = floor(vertex.uv.y / 8.0);
+    w = vertex.uv.x - 2.0 * kx;
+    h = vertex.uv.y - 8.0 * kz;
+    if (!SHRINK) {
+        d = distance(view.world_position.xz, world_from_local[3].xz + vec2<f32>(kx, kz) * 0.1);
+    }
+#endif
+#ifdef VERTEX_COLORS
+    luck = vertex.color.a;
 #endif
 #endif
 
     var grow = 1.0;
+    // Not drawn at all: this plant is out of its form's band.
+    var hidden = false;
     // How far a vertex sinks when its form has handed over: a blade, its own
     // height; a plant of the growth, out of sight (a tree 40 m, the low
-    // growth 4 m).
+    // growth 4 m). Only when `SHRINK`.
     var drop = w * h + 0.08;
 #ifdef COVER_NEAR
-    grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
+    if (SHRINK) {
+        grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
+    } else {
+        hidden = d >= mix(NEAR_FADE.x, NEAR_FADE.y, luck);
+    }
 #endif
 #ifdef COVER_MID
-    grow = smoothstep(MID_IN.x, MID_IN.y, d) * (1.0 - smoothstep(MID_OUT.x, MID_OUT.y, d));
+    if (SHRINK) {
+        grow = smoothstep(MID_IN.x, MID_IN.y, d) * (1.0 - smoothstep(MID_OUT.x, MID_OUT.y, d));
+    } else {
+        // Takes over at the near form's own distance, so one tuft is never drawn twice.
+        hidden = d < mix(NEAR_FADE.x, NEAR_FADE.y, luck) || d >= mix(MID_OUT.x, MID_OUT.y, luck);
+    }
 #endif
 #ifdef GROWTH_TREE_NEAR
-    grow = 1.0 - smoothstep(TREE_FADE.x, TREE_FADE.y, d);
-    drop = 40.0;
+    if (SHRINK) {
+        grow = 1.0 - smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+        drop = 40.0;
+    } else {
+        hidden = d >= mix(TREE_FADE.x, TREE_FADE.y, luck);
+    }
 #endif
 #ifdef GROWTH_TREE_FAR
-    grow = smoothstep(TREE_FADE.x, TREE_FADE.y, d);
-    drop = 40.0;
+    if (SHRINK) {
+        grow = smoothstep(TREE_FADE.x, TREE_FADE.y, d);
+        drop = 40.0;
+    } else {
+        hidden = d < mix(TREE_FADE.x, TREE_FADE.y, luck);
+    }
 #endif
 #ifdef GROWTH_LOW_NEAR
-    grow = 1.0 - smoothstep(LOW_FADE.x, LOW_FADE.y, d);
-    drop = 4.0;
+    if (SHRINK) {
+        grow = 1.0 - smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+        drop = 4.0;
+    } else {
+        hidden = d >= mix(LOW_FADE.x, LOW_FADE.y, luck);
+    }
 #endif
 #ifdef GROWTH_LOW_FAR
-    grow = smoothstep(LOW_FADE.x, LOW_FADE.y, d);
-    drop = 4.0;
+    if (SHRINK) {
+        grow = smoothstep(LOW_FADE.x, LOW_FADE.y, d);
+        drop = 4.0;
+    } else {
+        hidden = d < mix(LOW_FADE.x, LOW_FADE.y, luck);
+    }
 #endif
 #ifdef GROWTH_NO_FADE
     // `--no-growth-fade`: both forms whole, as before the hand-over was a fade.
     grow = 1.0;
+    hidden = false;
 #endif
 
 #ifndef GROWTH
@@ -122,9 +183,19 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 
     out.world_position = world;
     out.position = position_world_to_clip(world.xyz);
+    if (hidden) {
+        // Every vertex of the plant to one point outside the view: a triangle
+        // with no area, and none of them stretched toward it.
+        out.position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    }
 
 #ifdef VERTEX_UVS_A
+#ifdef GROWTH
     out.uv = vertex.uv;
+#else
+    // Unpacked: the fragment stage reads the blade's own (`w`, `h`).
+    out.uv = vec2<f32>(w, h);
+#endif
 #endif
 #ifdef VERTEX_UVS_B
     out.uv_b = vertex.uv_b;
@@ -139,7 +210,12 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 #endif
 #endif
 #ifdef VERTEX_COLORS
+#ifdef GROWTH
     out.color = vertex.color;
+#else
+    // The alpha was the tuft's number; the colour is opaque, as it was.
+    out.color = vec4<f32>(vertex.color.rgb, 1.0);
+#endif
 #endif
 #ifdef VERTEX_OUTPUT_INSTANCE_INDEX
     out.instance_index = vertex_no_morph.instance_index;

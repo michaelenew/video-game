@@ -37,9 +37,17 @@ use crate::tint;
 pub const TILE: f32 = 16.0;
 
 /// **The bands**, by distance from the camera (metres), as the vertex shader
-/// reads them: blades that shrink into the ground between `NEAR_FADE.0` and
-/// `.1` and tufts that grow out of it between `MID_IN` and shrink back
-/// between `MID_OUT`. A band never pops: it grows and shrinks.
+/// reads them: blades are drawn between `NEAR_FADE.0` and `.1` by a distance
+/// of their own tuft's, from its hash, and tufts come in between `MID_IN` and
+/// go out between `MID_OUT` the same way. **No tuft is ever drawn at any size
+/// but its own** (the owner, 2026-12-16): the band thins; nothing shrinks.
+/// [`SHRINK`] brings back the old way.
+/// **How a band hands over**: `false` thins it by a hashed distance a tuft,
+/// each drawn whole or not at all (the Underfall's rule: "plants that visibly
+/// shrink and regrow as you walk into range are wrong"); `true` sinks the
+/// blades into the ground over the band, which a more magical place may want.
+/// `cover.wgsl`'s `SHRINK` is held to this by a test.
+pub const SHRINK: bool = false;
 pub const NEAR_FADE: (f32, f32) = (20.0, 32.0);
 pub const MID_IN: (f32, f32) = (13.0, 25.0);
 pub const MID_OUT: (f32, f32) = (92.0, 118.0);
