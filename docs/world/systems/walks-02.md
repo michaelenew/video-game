@@ -4,6 +4,7 @@
 | --- | --- | --- | --- | --- |
 | 6 | C | Sonnet | 3 | wagon found at once; spear+mail+2 salves; **killed the Brackenmaw** (spear broke near the end, bare hands finished it); healed twice; lowest 407 |
 | 7 | C | Haiku | 1 | wagon found at once; maul+mail+1 salve; never hit the Brackenmaw; chased 16,000 frames, **died** at f26834 |
+| 8 | C | Haiku | 2 | wagon found at once; swap warnings read; maul killed 4 lakestilts incl. the leader, lasted; mend refused 'not hurt enough'; 790 hp at end |
 | 5 | A (control) | Haiku | 2 | geared in 17 s; never attacked; hunted and **died** at f12137, no heal |
 
 ## Walk 5 — A control, Haiku
@@ -53,3 +54,34 @@
 - Read: the loot and the mend worked as meant; what killed the walk is the
   Brackenmaw's hunt that a Novice who will not fight cannot end (creatures),
   `goto` into it (rig), and wall pockets (Underfall).
+
+## Walk 8 — C, Haiku (36,027 frames)
+
+- Wagon at f337 by `goto` from the start line's cue. Took all, "each take
+  set down the previous piece, and the game warned me of that." Ended with
+  maul + mail. Avoided the Brackenmaw (3 close calls via `goto`, rig).
+- Fought the lakestilt herd with the maul: killed three young and the
+  herd leader; the maul cracked with ~3 blows left after all that -- a
+  weapon lasting a fight and more. "the earthbreaker is satisfying".
+- Tried the salve at 790 hp and was refused ("not hurt enough"); wished
+  the threshold showed in `gear`.
+- Would go on: yes.
+
+## Round 2, read across
+
+| | C/Sonnet (6) | C/Haiku (7) | C/Haiku (8) | A/Haiku control (5) |
+| --- | --- | --- | --- | --- |
+| Found the wreck without luck | yes | yes | yes | no (turned) |
+| Gear decided a fight | yes (Brackenmaw) | no fight | yes (herd) | no fight |
+| Weapon lasted the fight | yes, broke at the end | -- | yes | -- |
+| Mend used well | twice | once | refused, sensibly | none existed |
+| Died | no | yes (chase) | no | yes (chase) |
+
+Per model: Sonnet fought the Brackenmaw and won; Haiku walkers avoided it
+or fled it -- one fought the herd instead. Every death in eight walks came
+from the Brackenmaw's unending hunt with `goto` steering into it and wall
+pockets, never from a gear or mend fault.
+
+Wishes on C, verbatim, in count: pick which item `take` grabs (1); know
+what a piece does before walking over / compare before swapping (2); blows
+left without `gear` (1); the mend threshold shown (1).

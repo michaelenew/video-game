@@ -24,3 +24,13 @@ with mends still show "nothing pulls me on" or the owner wants scarcity.
 
 **What would change it.** A second round in which A+mend walkers again end
 helpless or ignore the gear; or the owner ruling for a survival loop.
+
+## Round 2 (2026-12-16): C holds
+
+Cut C (A's equipment + a carried salve + the bare Novice at full sword,
+one swing a second + the wagon's creak) was walked 3x against A as the
+control (`docs/world/systems/walks-02.md`). The wagon cue worked 3/3; the
+swap rule read 3/3; a weapon carried a whole fight 2/2 where one was
+fought; the mend was used at the right moments. **C is the first cut.**
+A and B are cut from the code. The survival call stands: with a mend,
+no walker asked for more than healing.
