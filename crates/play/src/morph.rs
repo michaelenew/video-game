@@ -113,7 +113,9 @@ impl Session {
     /// piece or part, whose name holds every word. A piece within reach is the
     /// Novice's `take` as ever (`camp_take`, the world's own rule); anything
     /// else is gone for, as `morph_take` goes for a part. A part is taken as
-    /// you get to it; a piece needs a `take` once you are there.
+    /// you get to it, and a piece is taken on arrival too: one `take <name>`
+    /// both walks and takes (the frame the piece lands on is stepped inside
+    /// the command, `camp_take_at`).
     pub(crate) fn take_any(&mut self, args: &[&str]) -> String {
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let named = |name: &str| want.iter().all(|w| name.contains(w.as_str()));
@@ -121,7 +123,7 @@ impl Session {
         if let Some((_, piece)) = self.w.piece_within_reach(0)
             && named(piece.name())
         {
-            return self.camp_take(args);
+            return self.camp_take_at(args, true);
         }
         let me = self.w.players[0].pos;
         let Some(p) = self.morph.as_ref() else {
@@ -169,12 +171,23 @@ impl Session {
         };
         let (x, z) = (m(at.x), m(at.z));
         let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
-        let then = if piece {
-            " `take` again once you are there."
-        } else {
-            ""
-        };
-        format!("going for the {name} ({gap:.0} m).{then}\n{go}")
+        if !piece {
+            return format!("going for the {name} ({gap:.0} m).\n{go}");
+        }
+        // A piece is taken on arrival, as a part is: the take is asked for
+        // now and its frame stepped. A walk that stopped short (a part taken
+        // on the way wakes it) leaves the named piece out of reach: then say so.
+        let here = self
+            .w
+            .piece_within_reach(0)
+            .is_some_and(|(_, p)| named(p.name()));
+        if !here {
+            return format!(
+                "going for the {name} ({gap:.0} m).\n{go}\n`take` again once you are there."
+            );
+        }
+        let taken = self.camp_take_at(args, true);
+        format!("going for the {name} ({gap:.0} m).\n{go}\n{taken}")
     }
 
     /// The morph's and the wreck's lines in `obs`.
@@ -248,9 +261,11 @@ impl Session {
             } else {
                 "not hungry"
             };
-            let gap_text = format!("hunger {step} of {n} ({})", hunger_word(step, n));
+            // The hunger word and its step, so `obs` shows it without `morph`
+            // (`tend::hunger_word`, the same words `morph` gives).
+            let hunger = format!("{} ({step} of {n})", hunger_word(step, n));
             out.push_str(&format!(
-                "\nmorph d{gap:.1} {} follows; {gap_text}; {pose}",
+                "\nmorph d{gap:.1} {} follows: {hunger}; {pose}",
                 bearing_text(self.off_look(p.at.sub(me)))
             ));
             if let Some(l) = p.lent.filter(|l| l.holds(self.w.frame)) {

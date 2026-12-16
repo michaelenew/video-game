@@ -119,7 +119,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
-§bBOTH   walked to (a part is taken as you reach it; `take` again at a piece). `gear`/`use` are the Novice's,
+§bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
 §bBOTH   `bag`/`feed <n|name> [yes]`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
