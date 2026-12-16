@@ -497,7 +497,7 @@ impl Session {
         let mut out = format!(
             "t={} {} hp{}/{} {} {} @{:.1},{:.1} y{:.1} look {:.0}/{:.0}",
             w.frame,
-            if self.gear.is_some() {
+            if self.is_novice() {
                 "novice".to_string()
             } else {
                 lower(me.class.name())
@@ -591,6 +591,7 @@ impl Session {
         out.push_str(&self.sounds());
         out.push_str(&self.signs_text());
         out.push_str(&self.loot_text());
+        out.push_str(&self.camp_text());
         out.push_str(&self.scrap_text());
         out.push_str(&self.ground_text());
         out.push_str(&self.hall_text());

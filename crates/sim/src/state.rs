@@ -2439,6 +2439,7 @@ impl World {
             | Destination::Step
             | Destination::Left
             | Destination::Start
+            | Destination::Mend
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3393,6 +3394,14 @@ impl World {
         let mut wire = wire;
         self.frame = self.frame.wrapping_add(1);
         self.picked = [None; MAX_PLAYERS];
+
+        // A salve taken (`Destination::Mend`), seat by seat, in or out of the
+        // valley: the sender mends on the frame the word arrives.
+        for (i, input) in wire.iter().enumerate() {
+            if input.travel == Travel::MEND {
+                self.mended(i);
+            }
+        }
 
         // A creature credited to the valley's journey from somebody's
         // trophies (`Destination::Credit`): a bit, on the frame it arrives,

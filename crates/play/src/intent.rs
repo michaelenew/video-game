@@ -215,7 +215,7 @@ impl Session {
             .and_then(|g| g.lent)
             .and_then(|l| l.find.lends())
             .unwrap_or(0);
-        if self.novice.is_none() && self.gear.is_none() {
+        if !self.is_novice() {
             return input;
         }
         let gone = (Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC) & !lent;

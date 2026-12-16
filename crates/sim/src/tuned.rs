@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 879] = [
+pub const SCALARS: [i32; 891] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -887,6 +887,18 @@ pub const SCALARS: [i32; 879] = [
                2, // scraps.hauling_traces_lend_this_many_rushes = 2
              400, // scraps.a_resin_pot_mends_(health) = 400
           163840, // scraps.a_find_is_taken_from_within_(m) = 2.5
+              60, // salvage.bare_hands,_frames_from_one_swing_sent_to_the_next = 60
+              45, // salvage.spear,_blows_that_land_before_the_shaft_splinters = 45
+              26, // salvage.maul,_blows_that_land_before_the_head_works_loose = 26
+              25, // salvage.jerkin,_share_of_every_hit_it_turns_(%) = 25
+             350, // salvage.jerkin,_damage_it_turns_before_it_splits = 350
+              50, // salvage.mail,_share_of_every_hit_it_turns_(%) = 50
+             600, // salvage.mail,_damage_it_turns_before_it_gives = 600
+              90, // salvage.mail,_the_dodge_is_not_ready_again_for = 90
+             350, // salvage.a_salve_heals_(health) = 350
+               2, // salvage.salves_carried_at_most = 2
+          196608, // salvage.a_piece_of_the_wreck_is_taken_from_within_(m) = 3
+         7864320, // salvage.the_wagon's_creak_carries_(m) = 120
 ];
 
 #[rustfmt::skip]
