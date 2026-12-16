@@ -15,8 +15,12 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   Armour soak still applied by `play` (plan: two more free input words,
   worst case 8 B; not built). Worker's checks: fmt, clippy, 2499 tests,
   versus-check 51 + TIMING OK; World 26,400 B unchanged.
-- Blind walks round 2: C/Haiku (slot 1), A/Haiku control (slot 2), C/Sonnet
-  (slot 3).
+- Round 2 done (`walks-02.md`): C holds (0108 addendum). Worker D
+  (Sonnet): cut A and B out, `take <name>` and the cheap `obs` wishes, and
+  armour soak into the sim by spare `Travel` words (own commit; asked the
+  coordinator to clear the engine ground). Branch `claude/world-systems-d`.
+- After D: worker E puts `--novice` into the game for the owner (Novice
+  body, the wreck's pieces as stand-in shapes, take/mend keys). Then offer.
 - Morph worker (Sonnet, worktree): brief 02, two different cuts X / Y of
   the morph's evolution (eats every so often; found in the wreck; a
   discoverable sign in the Underfall that it is fed). Branch
@@ -45,7 +49,7 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- Blind walks of C (mixed with A as the control), Haiku and Sonnet.
+- Blind walks of the morph cuts X / Y once built (Haiku + Sonnet).
 
 ## Needs from other seats
 
@@ -56,7 +60,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   outside the sim (our armour/mend, until C's plan lands).
 - Underfall: 3/4 walkers were pinned under 6-9 m walls and could not get
   back up to the wreck with a plain jump + dodge (walks 1, 3, 4).
-- Engine: none yet.
+- Engine: clearance to use spare `Travel` credit bytes as input words
+  (`MEND` 0x1E built; armour next), 0 World bytes -- asked via coordinator.
+- Creatures: the Brackenmaw shadows a Novice that will not fight at 1-7 m
+  for ~16k frames and never ends its hunt (walks 4, 5, 7: every death).
 
 ## Open questions for the owner
 
