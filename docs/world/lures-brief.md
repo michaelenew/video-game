@@ -22,6 +22,20 @@ playtest evidence; the lead does not want hypotheses, only results.
 
 ## Round 3 (12-15, revised 12-16): the owner's opening and rulings
 
+**The coordinator's working reading (12-16), until the owner says
+otherwise.** This is the coordinator's reading, not the owner's words.
+- The pit is roofed, with two holes. It is not open-topped: the owner asked
+  for crystals growing from the ceiling and for trees punching through to
+  the next floor.
+- The two holes are the waterfall's (old, widened) and the one you fell
+  through (new, with no way up).
+- Daylight comes only down those two holes. The rest of the light is the
+  crystals'.
+- You come to on the debris under the new hole, not on a high shelf.
+- The pit has an end: walls, and one caved-in tunnel mouth.
+- The 10-15 minutes come from things to overcome and acquire on the way and
+  from the climb at the fall, not from more walking distance.
+
 **The later word wins (the owner, 12-16).** Where it differs from the
 caravan-at-a-pass text below, this replaces it:
 
