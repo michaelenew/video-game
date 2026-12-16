@@ -117,6 +117,9 @@ const LEVEL_DATA: &[&str] = &[
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
+    // The Underfall's tree columns (`columns.rs`: which trees, how far apart
+    // the branches, sized to a Novice's jump; judged by `tests/underfall_columns.rs`).
+    "columns.rs",
     // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
     // how high its steps are and where its pieces lie, level data sized to a
     // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
