@@ -808,3 +808,18 @@ both read. Seats: Look, Underfall.
   only). Gate: fmt, clippy, play/eye/manual tests, rig script tests, clean.
 - Owner raised the limit: 2 leads, 4 Sonnet, 4 Haiku at once, fleet-wide.
   Shares now: Systems 2 Sonnet + 2 Haiku; Underfall 2 Sonnet + 2 Haiku.
+
+## 2026-12-16 11:00
+
+- Queue for the Rig lead (next free lead turn and Sonnet slot): (a) label big
+  landmarks (the fall, columns, wreck) as creatures are labelled, or label
+  nothing -- today the words steer testers to creatures; (b) `goto` steers
+  testers into the hunter; (c) `do retreat` reports done in 0 frames; (d) a
+  Haiku tester learned the runner's scratchpad path; (e) walks as the Novice.
+- Queue for the creature lead: the hunter shadows a Novice who will not fight
+  and never ends its hunt; parts table for kill drops; blind cave dwellers;
+  teeming.
+- Underfall round 3: six stops trialled, five cut, the hulk kept as the wreck;
+  rubble stairs fix the way back. Round 4: "up, beside the fall" must read
+  from the start; cliffs, den.
+- Look offer 299be476 (growth forms, thin-box crash fix) in the gate.
