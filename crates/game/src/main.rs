@@ -8099,7 +8099,7 @@ fn tick_sim(
     // a grown one over).
     if !focus.keyboard && !sim.driver.online() && sim.morph.is_some() {
         let frame = sim.cur.frame;
-        let (shot_x, shot_z) = shot_morph(&mut sim, frame);
+        let (shot_x, shot_z) = shot_morph(&mut sim);
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         let me = sim.cur.players[0].pos;
         let said = match sim.morph.as_mut() {
@@ -8635,26 +8635,39 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
 }
 
 /// `SHOT_MORPH=NEAR@5:1,X@6,CAGE@10,Z@20,FIGHT@30:60,Z@40` for `--morph`:
-/// `X` and `Z` pressed at those simulation frames; `NEAR@f:n` stands player
+/// `X` and `Z` pressed at those updates (drawn frames, as `SHOT_RENDER`
+/// counts them, from the first the hook is asked); `NEAR@f:n` stands player
 /// one a metre off the nth part lying about, facing it; `CAGE@f` stands them
 /// three metres from the cage, facing it; `FIGHT@f:s` counts `s` seconds of
 /// fighting to the morph's hunger without a fight; `HURT@f:hp` sets player
 /// one's health. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
 /// the local world and the keeper, and nothing in the simulation reads it.
 /// Returns whether `X` and `Z` are pressed this frame.
-fn shot_morph(sim: &mut Sim, frame: u32) -> (bool, bool) {
+fn shot_morph(sim: &mut Sim) -> (bool, bool) {
     let Some(spec) = platform::env("SHOT_MORPH") else {
         return (false, false);
     };
+    // A step fires once, in the order written, on the first update at or
+    // after its frame (a frame can be skipped when the simulation steps more
+    // than once to an update); a key step ends the call so two presses never
+    // share an update.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    use std::sync::atomic::Ordering::Relaxed;
+    // Counted in updates, which are the drawn frames `SHOT_RENDER` counts:
+    // the simulation can be many frames ahead of them while the opening holds.
+    static TICKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let frame = TICKS.fetch_add(1, Relaxed);
     let (mut x, mut z) = (false, false);
-    for step in spec.split(',') {
+    while let Some(step) = spec.split(',').nth(NEXT.load(Relaxed)) {
         let Some((what, at)) = step.trim().split_once('@') else {
+            NEXT.fetch_add(1, Relaxed);
             continue;
         };
         let (at, arg) = at.split_once(':').unwrap_or((at, ""));
-        if at.trim().parse::<u32>() != Ok(frame) {
-            continue;
+        if at.trim().parse::<u32>().is_ok_and(|at| at > frame) {
+            break;
         }
+        NEXT.fetch_add(1, Relaxed);
         let Sim { cur, morph, .. } = &mut *sim;
         let Some(k) = morph.as_mut() else { continue };
         let mut stand = |at: sim::V3, gap: i32| {
@@ -8675,6 +8688,9 @@ fn shot_morph(sim: &mut Sim, frame: u32) -> (bool, bool) {
                 }
             }
             _ => {}
+        }
+        if x || z {
+            break;
         }
     }
     (x, z)
