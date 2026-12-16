@@ -34,16 +34,37 @@ Did not die; stopped at frame 36,153, hp 760/1000.
 | Wishes | See what a corpse holds; know which parts a creature gives before hunting it; the morph's hunger to say which part it wants and where. |
 | Rig | 3,525: `do retreat` said "done, 14m clear" in 0 frames with the Brackenmaw at 18.8 m. |
 
-## Read across (Haiku 2/2; Sonnet walks to come)
+## Walk 15 -- Sonnet, champion, slot 3
 
-- **The rule is learned now**: 2/2 fed after fighting, 1/2 said the rule
-  in words (round 3: 0/4). The refusal's "it fills as you hurt
+Did not die; stopped at frame 36,052, hp 172/1000. Killed the Brackenmaw
+(3,874) and a herd.
+
+| Question | Evidence (frame: what the walker said) |
+| --- | --- |
+| Found the cage? | 40: turned and saw it; 203 "rattling: something inside strains at what you carry"; 389 fed the egg, freed it. `feed` needed ~2.5 m from the cage (379-389). |
+| Spam held? | 389: horn refused, "not hungry... fills as you hurt creatures". |
+| Learned the rule? | **Yes**: "Each blow I landed filled the morph's hunger"; the loop "hit the Brackenmaw, the morph gets hungry, I feed it, I get a buff" was "the best part". |
+| Fed how often? | Six meals, 389-2646, all but the first in the Brackenmaw fight. |
+| Ran out | After 2,646: "Killed creatures dropped no parts, so ... I had no way to feed the morph." 9,109-32,019 long empty walks. |
+| Wishes | Heal (172 hp from 6,890 on). The ward/edge timers on screen. What the morph's flight does. Its next form. "Dead creatures dropped parts for the morph." |
+| Rig | Look pitch drifting to about -70; `do attack c4 15s` ran 900 frames without moving. |
+
+## Read across (Haiku 2, Sonnet 1)
+
+- **The rule is learned now**: Haiku 2/2 and Sonnet 1/1 fed after
+  fighting; 2/3 said the rule in words (round 3: 0/4). The refusal's "it fills as you hurt
   creatures" and the hunger steps did it. Z's legibility holds.
-- **Spam held** 2/2: no meal while sated.
-- **The loop does not close**: 2/2 ran out of parts within ~13,500
+- **Spam held** 3/3: no meal while sated.
+- **The loop does not close**: 3/3 ran out (Sonnet asked outright for
+  drops). 2/2 Haiku ran out of parts within ~13,500
   frames and then had a hungry morph and nothing to do. Kills give no
   parts. The morph needs food to come from the hunt it asks for: the
   creatures must drop parts (the creature lead's seat), or the place
   must hold more (the Underfall lead's). Asked of both in Needs.
 - Healing asked for again (1/2) -- the Novice's salve answers it when the
   morph rides with the Novice.
+- What a meal gave was not seen well enough: Sonnet wanted the ward and
+  edge timers on screen and to know what flight does (`--morph` in the
+  game, later).
+- Decision 0109 holds: the rule stays. Next: kills drop a part (ours,
+  after the kit), trialled in the next morph walks.

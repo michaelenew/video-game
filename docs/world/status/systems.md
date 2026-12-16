@@ -39,10 +39,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   still lent by `play` (in `World` it would be ~16-32 B, after the kit).
   Z's checks: fmt, workspace tests, versus-check 51 + TIMING OK; its clippy
   exit status unconfirmed -- to run myself before any offer.
-- Round 4 (morph Z): Haiku 2/2 done (`walks-04-morph.md`). The rule is
-  learned (2/2 fed after fights; round 3 was 0/4); spam held 2/2; but 2/2
+- Round 4 (morph Z): Haiku 2 + Sonnet 1 done (`walks-04-morph.md`). The rule is
+  learned (3/3 fed after fights; round 3 was 0/4); spam held 3/3; but 3/3
   ran out of parts and kills drop none, so the loop does not close.
-  Sonnet walks when a slot frees.
 - Worker F (Sonnet, running, `claude/world-systems-f`): the effects cut
   128 -> 96 (own commit, for the engine lead), then the kit in `World` on
   the engine lead's conditions; `step_worn` and the trust words go.
