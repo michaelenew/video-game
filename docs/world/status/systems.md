@@ -27,9 +27,12 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   its look only. Y: found in a cage that rattles at a carried part;
   feeding frees it; eats again only after 120 damage dealt to creatures;
   a meal lends the part's virtue 45 s (ward 30 % / edge 40 %).
-- Morph blind walks running on the morph branch's `play` binary (copied
-  to the main tree's `target/release/play`): X/Haiku, Y/Haiku, X/Sonnet;
-  Y/Sonnet next.
+- Round 3 (morph) done, `walks-03-morph.md`; decision 0109: Y's rule (eats
+  after the hunt). Worker Z (Sonnet): X out, Y made legible (refusals say
+  why, hunger rises visibly as you fight), virtue's bytes estimated.
+  Branch `claude/world-systems-morph-z`, `start underfall morph`.
+- NOTE: `target/release/play` in the main tree is the morph branch's build
+  right now; rebuild from this branch before any Novice walk.
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
@@ -68,6 +71,8 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   a way to keep clear of a named creature. (3) `obs` lists loot only on
   screen. (4) `score` says DOES NOT REPRODUCE for anything `play` applies
   outside the sim (our armour/mend, until C's plan lands).
+- Rig: (5) a Haiku tester saw 'ip_reminder' blocks inside `play` tool
+  results (walk 12); probably not the game's -- worth a look.
 - Underfall: 3/4 walkers were pinned under 6-9 m walls and could not get
   back up to the wreck with a plain jump + dodge (walks 1, 3, 4).
 - Engine: clearance to use spare `Travel` credit bytes as input words
