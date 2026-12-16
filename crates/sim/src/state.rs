@@ -669,6 +669,9 @@ pub struct Player {
     /// on the same frame. In the snapshot for the same reason every edge is:
     /// a frame re-simulated must consume the same pool.
     pub blinked: u16,
+    /// **What a Novice carries** (`crate::salvage`): six bytes, all zero on
+    /// every seat that is not one, and then nothing here is touched.
+    pub kit: crate::salvage::Carry,
     /// Frames of **bleed** left, from a Blood mage's Haemorrhage. Every
     /// `tuning::bleed_tick` frames it takes `tuning::bleed_damage` and spills
     /// that under you wherever you are standing, so a bleeding fighter walks
@@ -1354,6 +1357,11 @@ impl Player {
         // The Dual mage standing in her own sigil is warded: every wound is
         // cut on its way in, whoever dealt it. See `dual::through_the_ward`.
         let damage = dual::through_the_ward(self, damage);
+        // **A Novice's armour** (`crate::salvage`): its share turned, after
+        // the ward, in whole numbers, and counted from what it turned. A seat
+        // with no kit meets `damage` exactly as it was. Not here: what a
+        // fighter pays itself (`spend_health`) never comes through `wound`.
+        let damage = self.kit.turn(damage).0;
         let dealt = damage.min(self.health).max(0);
         self.health -= dealt;
         if self.class.wounds_go_grey() {
@@ -1654,6 +1662,7 @@ impl Default for Player {
             space_ago: u8::MAX,
             leap_used: false,
             blinked: NO_POOL,
+            kit: crate::salvage::Carry::NONE,
             bleeding: 0,
             bled_by: u8::MAX,
             hauled_in: false,
@@ -2440,7 +2449,8 @@ impl World {
             | Destination::Left
             | Destination::Start
             | Destination::Mend
-            | Destination::Worn { .. }
+            | Destination::Take
+            | Destination::Novice
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3354,7 +3364,7 @@ impl World {
         }
         crate::oven::adopt(&self.edits);
         let edits = self.edits;
-        self.step_worn(all);
+        self.step(all);
         self.edits = edits;
         self.away = away;
         self.park_absent();
@@ -3391,73 +3401,20 @@ impl World {
         }
     }
 
-    /// **A frame, with armour** (`Destination::Worn`). A seat that says it
-    /// wears armour has that share of every wound it takes this frame
-    /// turned, whoever dealt it, and the turned share is never owed: a blow
-    /// that would have killed is cut before it lands, which a refund after
-    /// the frame cannot do. Nothing is kept of it: the word is said every
-    /// frame it holds, so it is in the tape and in no field of the world.
-    ///
-    /// How: the frame is run once on a copy, with the wearer given a
-    /// frame's worth of health to spare so that the blow is measured whole;
-    /// the share of what it took is added to the wearer's health, and the
-    /// frame is run for real. A frame with nobody in armour -- every frame
-    /// but a Novice's -- costs a loop over the words.
-    fn step_worn(&mut self, wire: [Input; MAX_PLAYERS]) {
-        let mut wire = wire;
-        let mut share = [0u8; MAX_PLAYERS];
-        let mut any = false;
-        for (i, input) in wire.iter_mut().enumerate() {
-            let s = input.travel.worn_share();
-            if s != 0 {
-                share[i] = s;
-                any = true;
-                if let Some(Destination::Worn { mend: true, .. }) = input.travel.destination() {
-                    self.mended(i);
-                }
-                input.travel = Travel::NONE;
-            }
-        }
-        if !any {
-            return self.step(wire);
-        }
-        let mut probe = self.clone();
-        let mut spare = [0i32; MAX_PLAYERS];
-        for (i, s) in share.iter().enumerate() {
-            if *s != 0 && probe.players[i].health > 0 {
-                spare[i] = probe.players[i].full_health();
-                probe.players[i].health += spare[i];
-            }
-        }
-        probe.step(wire);
-        for (i, s) in share.iter().enumerate() {
-            if spare[i] != 0 {
-                let was = self.players[i].health + spare[i];
-                let took = was - probe.players[i].health;
-                if took > 0 {
-                    self.players[i].health += took * *s as i32 / 100;
-                }
-            }
-        }
-        self.step(wire);
-        for (i, s) in share.iter().enumerate() {
-            if *s != 0 {
-                let p = &mut self.players[i];
-                p.health = p.health.min(p.full_health());
-            }
-        }
-    }
-
     fn step(&mut self, wire: [Input; MAX_PLAYERS]) {
         let mut wire = wire;
         self.frame = self.frame.wrapping_add(1);
         self.picked = [None; MAX_PLAYERS];
 
-        // A salve taken (`Destination::Mend`), seat by seat, in or out of the
-        // valley: the sender mends on the frame the word arrives.
+        // The Novice's words (`crate::salvage`), seat by seat, in or out of
+        // the valley, on the frame they arrive: a waking, a piece taken, a
+        // salve taken (which the world refuses unless it is held and wanted).
         for (i, input) in wire.iter().enumerate() {
-            if input.travel == Travel::MEND {
-                self.mended(i);
+            match input.travel.destination() {
+                Some(Destination::Novice) => self.woken(i),
+                Some(Destination::Take) => self.taken(i),
+                Some(Destination::Mend) => self.mended(i),
+                _ => {}
             }
         }
 
@@ -3586,7 +3543,15 @@ impl World {
             return;
         }
 
-        let wire = self.steer_the_balls(wire);
+        let mut wire = self.steer_the_balls(wire);
+        // **A Novice's hands** (`crate::salvage`): the buttons it has, the
+        // click as the weapon, the bare hands' rest and the mail's lock. A
+        // seat with no kit is not touched.
+        for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
+            if p.kit.is_novice() {
+                input.bits = p.kit.press(input.bits);
+            }
+        }
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -5168,6 +5133,11 @@ impl World {
                 Some(e) => hash_effect(&mut h, e),
                 None => h.write_u32(0),
             }
+        }
+        // The table was 128 slots when the checksums were pinned; the 32
+        // it lost were always empty, and say so, so no pin moves.
+        for _ in MAX_EFFECTS..128 {
+            h.write_u32(0);
         }
         // Her ground, only while there is any: every fight without a Blood
         // mage in it hashes as it did before there was ground.
@@ -13091,6 +13061,18 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     } else {
         p.blinked as u32
     });
+    // Only a Novice's: every other seat hashes as it always did.
+    if p.kit != crate::salvage::Carry::NONE {
+        let k = p.kit;
+        h.write_u32(
+            k.weapon().map_or(1, |w| 2 + w as u32)
+                | k.armour().map_or(0, |a| 1 + a as u32) << 4
+                | (k.salves() as u32) << 8
+                | (k.landed() as u32) << 16,
+        );
+        h.write_u32(k.turned() as u32);
+        h.write_u32(k.rest_and_wait());
+    }
     h.write_u32(p.bleeding as u32);
     h.write_u32(p.bled_by as u32);
     h.write_u32(p.hauled_in as u32);
@@ -21060,6 +21042,8 @@ impl World {
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
+                    // A Novice's weapon wears by the blows that land.
+                    self.players[i].kit.landed_blow();
                 }
                 if dealt > 0 {
                     self.drink_over(i, &m, box_out.from, box_out.to, None, 0);
@@ -21316,6 +21300,8 @@ impl World {
             self.players[i].heal(m.leeched(dealt));
             self.players[i].hit_used = true;
             if dealt > 0 {
+                // A Novice's weapon wears by the blows that land.
+                self.players[i].kit.landed_blow();
                 dual::landed_a_hit(&mut self.players[i]);
                 spell_lands_on_creature(&mut beast, &mut self.players, i, kind);
             }

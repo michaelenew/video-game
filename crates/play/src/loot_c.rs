@@ -1,74 +1,50 @@
 //! **Systems cut C in `play`: the Novice and the caravan's wreck**
 //! (`docs/world/systems/cut-c.md`): `start underfall novice`.
 //!
-//! The kit and its rules are `sim::salvage`; this is the part that is the
-//! player's own game's -- what lies where, what is carried, `take`, `gear`,
-//! `use` -- the way `game::bag` is outside the world. The salve is the one
-//! thing here that reaches the world, and it does so as an input word
-//! (`Travel::MEND`), which the tape records.
+//! **The kit and its rules are the world's** (`sim::salvage`, `Player::kit`,
+//! `World::loose`): what is carried, what lies where, the click's remap, the
+//! armour's share, whether a mend or a take is allowed. This file only reads
+//! them -- what `obs`, `gear` and `kit` say -- and sends the three words a
+//! Novice has beside its buttons: `Novice` on the first frame (which wakes
+//! the seat and lays the wreck), `Take` and `Mend`. No rule is decided here.
 
 use sim::fixed::Fx;
 use sim::input::Travel;
+use sim::keep::Item;
 use sim::math::V3;
 use sim::salvage::{Armour, Broke, Carry, Piece, Refused, Weapon};
-use sim::state::{Action, World};
+use sim::state::World;
 use sim::tuning as t;
 
 use crate::{Ev, Kind, Session, bearing_text, err, flat_gap, m};
 
-/// The wreck, in the Underfall's own coordinates. The caravan's wagon went
-/// over the edge of the road onto the Lip behind where the Novice wakes
-/// (what lies about it), and the cart behind it broke on the way down the
-/// ledges and the plain: salve pots rolled from it, so a Novice who is hurt
-/// below has one within a walk. Each place was walked to (`do goto`).
-const WRECK: [(Piece, i32, i32); 8] = [
-    (Piece::Armour(Armour::Jerkin), -14, 8),
-    (Piece::Salve, -16, 12),
-    (Piece::Weapon(Weapon::Spear), -2, -6),
-    (Piece::Weapon(Weapon::Maul), 14, -14),
-    (Piece::Armour(Armour::Mail), 30, -26),
-    // Down the ledge, where the road came off the Lip.
-    (Piece::Salve, -6, 57),
-    // On the plain, short of the herd.
-    (Piece::Salve, -4, 84),
-    // Out on the plain, where the herd's grazing and the creature's hunt is:
-    // the last of them, the nearest to a fight.
-    (Piece::Salve, -30, 104),
-];
-
-/// Where the wagon itself is: the heart of what lies about the Lip.
-const WAGON: (i32, i32) = (-4, 2);
-
-/// What a Novice session of cut C holds.
+/// What a Novice session of cut C holds: only the words it has yet to send,
+/// and where the wagon is (for the wake's text; `sim::salvage::WAGON`).
 pub(crate) struct Camp {
-    pub carry: Carry,
-    /// What lies about, and where.
-    pub ground: Vec<(Piece, V3)>,
-    /// A salve taken, to be sent as a word on the next frame.
-    pub mend_next: bool,
+    /// Words queued for the next frames, oldest first: one a frame.
+    words: Vec<Travel>,
     wagon: V3,
 }
 
 impl Camp {
     pub fn wake(w: &World) -> Camp {
-        let terrain = w.terrain();
-        let at = |x: i32, z: i32| {
-            let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-            // From a little above where the floor is for the Lip, and from
-            // the Lip's height for what lies below it: the highest floor
-            // under a point four metres above the woken Novice's feet would
-            // miss the plain, so the plain is asked from its own height.
-            let from = w.players[0].pos.y.add(Fx::from_int(4));
-            let y = terrain.ground_under(V3::new(x, from, z));
-            V3::new(x, y, z)
-        };
         Camp {
-            carry: Carry::default(),
-            ground: WRECK.iter().map(|&(p, x, z)| (p, at(x, z))).collect(),
-            mend_next: false,
-            wagon: at(WAGON.0, WAGON.1),
+            words: vec![Travel::NOVICE],
+            wagon: w.wagon_at(0),
         }
     }
+}
+
+/// What lies of the wreck, and where: the world's own floor.
+fn ground(w: &World) -> Vec<(Piece, V3)> {
+    w.loose
+        .iter()
+        .flatten()
+        .filter_map(|l| match l.item {
+            Item::Gear(p) => Some((p, l.at)),
+            _ => None,
+        })
+        .collect()
 }
 
 fn say(b: Broke) -> String {
@@ -122,9 +98,11 @@ fn does(p: Piece) -> String {
     }
 }
 
-/// The most health a Novice may have and still use a salve.
+/// The most health a Novice may have and still use a salve, by the world's
+/// own floor (`Carry::may_drink`).
 fn hurt_enough(full: i32) -> i32 {
-    full - t::salvage_salve_heals() / 2
+    let need = (t::salvage_salve_heals() as i64 * t::salvage_salve_floor() as i64 + 99) / 100;
+    full - need as i32
 }
 
 fn behind(off: f32) -> &'static str {
@@ -141,169 +119,141 @@ impl Session {
         self.camp.is_some()
     }
 
-    /// A frame's buttons as the Novice's hands send them.
-    pub(crate) fn camp_hands(&mut self, bits: u16) -> u16 {
-        match self.camp.as_mut() {
-            Some(c) => c.carry.press(bits),
-            None => bits,
-        }
+    /// The kit the world holds for the Novice.
+    fn novice_kit(&self) -> Carry {
+        self.w.players[0].kit
     }
 
-    /// The word this frame carries: the armour worn, and a salve taken if
-    /// one is (the world turns the share of every wound and mends, and the
-    /// tape records the word).
+    /// The word this frame carries, if one is queued: the world decides what
+    /// it does, and the tape records it.
     pub(crate) fn camp_word(&mut self) -> Travel {
         match self.camp.as_mut() {
-            Some(c) => {
-                let mend = std::mem::take(&mut c.mend_next);
-                Travel::worn(c.carry.worn(), mend)
-            }
-            None => Travel::NONE,
+            Some(c) if !c.words.is_empty() => c.words.remove(0),
+            _ => Travel::NONE,
         }
     }
 
-    /// What this frame did to the kit: a blow of the weapon that landed, a hit
-    /// the armour turned (given back in part), and what broke.
+    /// What this frame did to the kit, read off the world before and after:
+    /// a blow that landed on the weapon, what broke, a hit the armour turned.
     pub(crate) fn camp_after(&mut self, before: &World, hp_before: i32, evs: &mut Vec<Ev>) {
         let at = self.ran;
-        let Some(c) = self.camp.as_mut() else {
+        if self.camp.is_none() {
             return;
-        };
-        // A blow landing: a creature or a small body near enough to have been
-        // struck loses health on a frame the Novice's swing is out. (The blow
-        // lands on the frame a swing turns from startup into active, so that
-        // frame counts as well as the ones after it.)
-        let was = before.players[0];
-        let out = |a: Action| matches!(a, Action::Active { .. });
-        let me = self.w.players[0].pos;
-        if out(was.action) || out(self.w.players[0].action) {
-            let near = 8.0;
-            let hit_creature = before
-                .monsters
-                .iter()
-                .zip(self.w.monsters.iter())
-                .any(|(b, a)| {
-                    matches!((b, a), (Some(b), Some(a))
-                        if a.health < b.health && flat_gap(a.pos, me) < near + 6.0)
-                });
-            let hit_critter = before
-                .critters
-                .all
-                .iter()
-                .zip(self.w.critters.all.iter())
-                .any(|(b, a)| a.health < b.health && flat_gap(a.pos, me) < near);
-            if hit_creature || hit_critter {
-                match c.carry.landed_blow() {
-                    Some(b) => evs.push(ev(at, say(b))),
-                    None if c.carry.left().0 == Some(5) => evs.push(ev(
-                        at,
-                        "your weapon is cracked: about 5 more blows and it is gone".into(),
-                    )),
-                    None => {}
+        }
+        let (was, now) = (before.players[0].kit, self.w.players[0].kit);
+        if was.weapon().is_some() {
+            match (now.weapon(), now.left().0) {
+                (None, _) => {
+                    if let Some(Weapon::Spear) = was.weapon() {
+                        evs.push(ev(at, say(Broke::Weapon(Weapon::Spear))));
+                    } else {
+                        evs.push(ev(at, say(Broke::Weapon(Weapon::Maul))));
+                    }
                 }
+                (Some(_), Some(5)) if now.landed() != was.landed() => evs.push(ev(
+                    at,
+                    "your weapon is cracked: about 5 more blows and it is gone".into(),
+                )),
+                _ => {}
             }
         }
-        let hp = self.w.players[0].health;
-        if hp > 0 && hp < hp_before {
-            // What got through the armour; the world turned the rest.
-            let (back, broke) = c.carry.wear(hp_before - hp);
-            if back > 0 {
+        // Armour: what it turned is what its count rose by, or, if it gave
+        // out, what it had left.
+        if let Some(a) = was.armour() {
+            let turned = match now.armour() {
+                Some(_) => now.turned() - was.turned(),
+                None => was.left().1.unwrap_or(0),
+            };
+            let hp = self.w.players[0].health;
+            if turned > 0 {
                 evs.push(ev(
                     at,
                     format!(
-                        "your armour turns {back} of the {} that would have landed",
-                        hp_before - hp + back
+                        "your armour turns {turned} of the {} that would have landed",
+                        (hp_before - hp).max(0) + turned
                     ),
                 ));
             }
-            if let Some(b) = broke {
-                evs.push(ev(at, say(b)));
+            if now.armour().is_none() {
+                evs.push(ev(at, say(Broke::Armour(a))));
             }
         }
     }
 
-    /// `take`: the nearest piece within reach. A piece for a slot that is
-    /// full sets down what is in it, where you stand -- and says so.
+    /// `take`: the nearest piece within reach. The world does it, on the next
+    /// frame, or refuses; what it would set down is said here, as it was
+    /// before.
     pub(crate) fn camp_take(&mut self, args: &[&str]) -> String {
-        let me = self.w.players[0].pos;
-        let reach = t::salvage_reach().to_f32_for_render();
-        let Some(c) = self.camp.as_mut() else {
+        if self.camp.is_none() {
             return err(
                 "no_loot",
                 "nothing to take here",
                 "`start underfall novice`",
             );
-        };
-        // `take <name>` picks the piece whose name holds every word given
-        // ("take salve", "take mail"); bare `take` is the nearest.
-        let named = |p: &Piece| args.iter().all(|a| p.name().contains(&a.to_lowercase()));
-        let within: Vec<(usize, f32)> = c
-            .ground
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, at))| (at.y.sub(me.y).abs().raw() as f32) < 3.0 * 65536.0)
-            .map(|(i, (_, at))| (i, flat_gap(*at, me)))
-            .filter(|(_, d)| *d <= reach)
-            .collect();
-        let near = within
-            .iter()
-            .copied()
-            .filter(|(i, _)| named(&c.ground[*i].0))
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        let Some((i, _)) = near else {
-            if !within.is_empty() {
-                let here: Vec<&str> = within.iter().map(|(i, _)| c.ground[*i].0.name()).collect();
-                return err(
-                    "no_such_piece",
-                    format!(
-                        "no piece like `{}` within reach; here: {}",
-                        args.join(" "),
-                        here.join(", ")
-                    ),
-                    "`take <name>` with part of one of those names",
-                );
-            }
+        }
+        let Some((_, piece)) = self.w.piece_within_reach(0) else {
             return err(
                 "nothing_near",
                 "nothing within reach",
                 "walk to a `loot` line from `obs` (within 3 m) and `take`",
             );
         };
-        let piece = c.ground[i].0;
-        match c.carry.take(piece) {
-            Err(Refused::Full) => err(
+        // `take <name>` is the nearest only if its name holds every word.
+        if !args
+            .iter()
+            .all(|a| piece.name().contains(&a.to_lowercase()))
+        {
+            return err(
+                "no_such_piece",
+                format!(
+                    "no piece like `{}` is the nearest; the nearest is the {}",
+                    args.join(" "),
+                    piece.name()
+                ),
+                "`take` takes the nearest piece within reach; stand by the one you want",
+            );
+        }
+        let kit = self.novice_kit();
+        if let Some(Refused::Full) = kit.refusal(piece) {
+            return err(
                 "hands_full",
                 format!(
                     "you carry {} pots of salve already",
                     t::salvage_salve_carry()
                 ),
                 "`use` one when you are hurt, then take this",
-            ),
-            Ok(set_down) => {
-                let (_, at) = c.ground.remove(i);
-                let mut out = format!("took the {}.", piece.name());
-                if let Some(old) = set_down {
-                    out.push_str(&format!(
-                        " SET DOWN the {} where you stand: it lies here, and a `take` here would pick it up again and set this one down.",
-                        old.name()
-                    ));
-                    c.ground.push((old, at));
-                }
-                out.push('\n');
-                out.push_str(&self.camp_gear());
-                out
-            }
+            );
         }
+        let queued = self
+            .camp
+            .as_ref()
+            .is_some_and(|c| c.words.contains(&Travel::TAKE));
+        if queued {
+            return err("busy", "you are already taking one", "step a frame");
+        }
+        if let Some(c) = self.camp.as_mut() {
+            c.words.push(Travel::TAKE);
+        }
+        let mut out = format!("taking the {} on the next frame.", piece.name());
+        if let Some(old) = kit.would_set_down(piece) {
+            out.push_str(&format!(
+                " It SETS DOWN the {} where you stand: it will lie here, and a `take` here would pick it up again and set this one down.",
+                old.name()
+            ));
+        }
+        out.push_str(" `step` one frame, then `gear`.");
+        out
     }
 
-    /// `use`: take a salve. The pot is spent here, and the mend goes to the
-    /// world as a word on the next frame.
+    /// `use`: take a salve. The world refuses it unless one is held and the
+    /// wound is worth it; the pot is spent there, on the next frame.
     pub(crate) fn camp_use(&mut self) -> String {
         let (hp, full) = (self.w.players[0].health, self.w.players[0].full_health());
-        let Some(c) = self.camp.as_mut() else {
+        if self.camp.is_none() {
             return err("no_loot", "nothing to use", "`start underfall novice`");
-        };
-        if c.carry.salves == 0 {
+        }
+        let kit = self.novice_kit();
+        if kit.salves() == 0 {
             return err(
                 "no_salve",
                 "you carry no salve",
@@ -314,7 +264,7 @@ impl Session {
             return err("down", "you are down", "");
         }
         let heals = t::salvage_salve_heals();
-        if hp > hurt_enough(full) || hp >= full {
+        if !kit.may_drink(full - hp) {
             return err(
                 "unhurt",
                 format!(
@@ -323,25 +273,28 @@ impl Session {
                 "use it when you are missing about half of what it mends",
             );
         }
-        if c.mend_next {
+        let Some(c) = self.camp.as_mut() else {
+            return String::new();
+        };
+        if c.words.contains(&Travel::MEND) {
             return err("busy", "you are already taking one", "step a frame");
         }
-        c.carry.drink();
-        c.mend_next = true;
-        let to = (hp + t::salvage_salve_heals()).min(full);
+        c.words.push(Travel::MEND);
+        let to = (hp + heals).min(full);
         format!(
             "you rub the salve into the wounds: hp {hp} -> {to} on the next frame ({} pots left)",
-            c.carry.salves
+            kit.salves() - 1
         )
     }
 
     /// What is held, and how much is left of it.
     pub(crate) fn camp_gear(&self) -> String {
-        let Some(c) = self.camp.as_ref() else {
+        if self.camp.is_none() {
             return err("no_loot", "no gear", "`start underfall novice`");
-        };
-        let (w, a) = c.carry.left();
-        let weapon = match (c.carry.weapon, w) {
+        }
+        let kit = self.novice_kit();
+        let (w, a) = kit.left();
+        let weapon = match (kit.weapon(), w) {
             (Some(Weapon::Spear), Some(l)) => {
                 format!("guard's spear on lmb (~{l} blows left; reach 3.4 m)")
             }
@@ -353,7 +306,7 @@ impl Session {
                 t::salvage_hand_rest() as f32 / 60.0
             ),
         };
-        let armour = match (c.carry.armour, a) {
+        let armour = match (kit.armour(), a) {
             (Some(Armour::Jerkin), Some(l)) => format!(
                 "boiled jerkin: turns {}% of each hit (~{l} more damage)",
                 t::salvage_jerkin_soak()
@@ -367,7 +320,7 @@ impl Session {
         };
         format!(
             "gear: {weapon}; {armour}; salve pots {}/{} (`use` mends {}). Buttons: lmb, dodge, jump, crouch; q e rmb mmb are a class's, not yours.",
-            c.carry.salves,
+            kit.salves(),
             t::salvage_salve_carry(),
             t::salvage_salve_heals()
         )
@@ -395,18 +348,19 @@ impl Session {
     /// blows left on the weapon, what the armour can still turn, the pots, and
     /// the health at which a salve will be taken.
     fn camp_held(&self) -> String {
-        let Some(c) = self.camp.as_ref() else {
+        if self.camp.is_none() {
             return String::new();
-        };
-        let (w, a) = c.carry.left();
-        let weapon = match (c.carry.weapon, w) {
+        }
+        let kit = self.novice_kit();
+        let (w, a) = kit.left();
+        let weapon = match (kit.weapon(), w) {
             (Some(k), Some(l)) => format!(
                 "{} {l} blows left",
                 if k == Weapon::Spear { "spear" } else { "maul" }
             ),
             _ => "bare hands".to_string(),
         };
-        let armour = match (c.carry.armour, a) {
+        let armour = match (kit.armour(), a) {
             (Some(k), Some(l)) => format!(
                 "{} {l} damage left to turn",
                 if k == Armour::Jerkin {
@@ -421,7 +375,7 @@ impl Session {
         let ok = hp <= hurt_enough(full) && hp < full;
         format!(
             "\nheld {weapon}; {armour}; salves {}/{}, a salve is taken at hp <= {} ({})",
-            c.carry.salves,
+            kit.salves(),
             t::salvage_salve_carry(),
             hurt_enough(full),
             if ok { "you may now" } else { "not yet" }
@@ -433,6 +387,7 @@ impl Session {
         let Some(c) = self.camp.as_ref() else {
             return String::new();
         };
+        let kit = self.novice_kit();
         let me = self.w.players[0].pos;
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
@@ -440,7 +395,7 @@ impl Session {
         let mut unseen = 0;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();
-        for (p, at) in &c.ground {
+        for (p, at) in &ground(&self.w) {
             let gap = flat_gap(*at, me);
             let up = at.add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO));
             let near = gap <= 12.0 && (at.y.sub(me.y).abs().raw() as f32) < 6.0 * 65536.0;
@@ -454,9 +409,9 @@ impl Session {
             let take = if gap > reach {
                 String::new()
             } else {
-                match c.carry.would_set_down(*p) {
+                match kit.would_set_down(*p) {
                     Some(old) => format!(" (take: sets down your {})", old.name()),
-                    None if *p == Piece::Salve && c.carry.salves >= t::salvage_salve_carry() => {
+                    None if *p == Piece::Salve && kit.salves() >= t::salvage_salve_carry() => {
                         " (your hands are full of salve)".to_string()
                     }
                     None => " (take)".to_string(),
@@ -499,10 +454,10 @@ impl Session {
 
     /// `kit`, for cut C: what the buttons do now.
     pub(crate) fn camp_kit(&self) -> String {
-        let Some(c) = self.camp.as_ref() else {
+        if self.camp.is_none() {
             return String::new();
-        };
-        let (name, button) = match c.carry.weapon {
+        }
+        let (name, button) = match self.novice_kit().weapon() {
             None => ("Sword (bare hands)", sim::Input::LEFT),
             Some(Weapon::Spear) => ("Spear", sim::Input::RIGHT),
             Some(Weapon::Maul) => ("Hammer", sim::Input::MIDDLE),

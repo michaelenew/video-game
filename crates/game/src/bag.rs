@@ -106,6 +106,8 @@ impl Held {
                         self.morphs[i].eat(kind, g);
                     }
                 }
+                // The Novice's wreck is taken with a word, never fed.
+                Item::Gear(_) => {}
             }
             self.fed_at[i] = Some(frame);
             self.eaten[i].push(item);

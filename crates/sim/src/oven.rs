@@ -1490,14 +1490,14 @@ scalars! {
     // **Salvage** (`crate::salvage`, systems cut C, decision 0108): the wreck's
     // gear as equipment that lasts a fight, a carried salve, and bare hands
     // that are slow rather than weak. Appended for the reason every knob above is.
-    SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 300;
-    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 300;
-    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 300;
+    SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 255;
+    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 255;
+    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 255;
     SalvageJerkinSoak,    "Salvage",  "Jerkin, share of every hit it turns (%)",                Percent, 0, 100;
     SalvageJerkinWorth,   "Salvage",  "Jerkin, damage it turns before it splits",               Int, 1, 5000;
     SalvageMailSoak,      "Salvage",  "Mail, share of every hit it turns (%)",                  Percent, 0, 100;
     SalvageMailWorth,     "Salvage",  "Mail, damage it turns before it gives",                  Int, 1, 5000;
-    SalvageMailLock,      "Salvage",  "Mail, the dodge is not ready again for",                 Frames, 0, 300;
+    SalvageMailLock,      "Salvage",  "Mail, the dodge is not ready again for",                 Frames, 0, 255;
     SalvageSalveHeals,    "Salvage",  "A salve heals (health)",                                 Int, 0, 1000;
     SalvageSalveCarry,    "Salvage",  "Salves carried at most",                                 Int, 1, 6;
     SalvageReach,         "Salvage",  "A piece of the wreck is taken from within (m)",          Fixed, fx(1,2), fx(6,1);
@@ -1512,6 +1512,10 @@ scalars! {
     MorphEdge,            "Morph",  "Another part adds this share to every blow (%)",      Percent, 0, 100;
     MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",     Fixed, fx(1,1), fx(8,1);
     MorphSense,           "Morph",  "Near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
+    // **A salve is not wasted** (the Novice's kit in the world): the world
+    // refuses one unless the seat is missing this share of what it mends.
+    // Appended, as every knob above is.
+    SalvageSalveFloor,    "Salvage",  "A salve is taken only when missing this share of what it mends (%)", Percent, 0, 100;
 }
 
 // ---------------------------------------------------------------------------

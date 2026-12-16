@@ -1,6 +1,6 @@
-# Bytes plan: the Novice's kit in `World` (not built)
+# Bytes plan: the Novice's kit in `World` (built, worker F, 2026-12-16)
 
-Worker D, 2026-12-16, for the Systems lead. **Nothing here is built and no `World` field was added.** What is built (`Travel::MEND`, `Travel::worn`) is a trial: words the sim cannot refuse, so a rollback or a second machine has no record of what is carried. This is what putting it in the snapshot costs, measured against `cargo test --release -p sim --test world_bytes -- --nocapture`: **26,394 B of fields, `World` 26,400 B, cap 26,624, 224 B spare** (before and after the trial words: identical).
+Worker D, 2026-12-16, for the Systems lead; **built by worker F the same day, the numbers it measured are in section 6.** What follows was the plan; what was a trial (`Travel::worn`, `World::step_worn`) is gone, and `Travel::MEND` is now checked. The plan began from a trial: words the sim cannot refuse, so a rollback or a second machine has no record of what is carried. This is what putting it in the snapshot costs, measured against `cargo test --release -p sim --test world_bytes -- --nocapture`: **26,394 B of fields, `World` 26,400 B, cap 26,624, 224 B spare** (before and after the trial words: identical).
 
 ## 1. The kit, per player (x `MAX_PLAYERS` = 8)
 
@@ -49,3 +49,19 @@ At 64 the peak (44) leaves 20 slots; at 96, 52. A full table already evicts the 
 - **Armour is not on the wire at all.** The sim reads the kit's armour kind and turns the Oven's share in `Player::wound` (the funnel `dual::through_the_ward` already uses; the 25 call sites reach it), adds the turned damage to `turned`, and removes the armour when it is spent. That replaces the trial's copy-run-twice `World::step_worn`, whose cost is paid every frame a Novice wears armour.
 - **Weapon and hands**: the click remap, rest and mail lock move from `salvage::Carry::press` into the sim's own press of the seat; wear counts landed blows from the hit the sim already resolves (the replay table's "landed" undercount goes away).
 - Rollback and a second machine then agree on everything carried: it is in the snapshot, and the tape's words are only `Take`, `Mend` and the buttons.
+
+## 6. As built (worker F): the measured numbers and what differs from the plan
+
+**Commit 1, the effects table 128 to 96** (`MAX_EFFECTS = 24 * POOLED_FOR`). Peak measured by `effects_headroom` after the cut: **44 of 96**, margin 52 (eight Blood mage seats against the Mantis), the same peak as before. `World` **26,400 to 23,200 B** (sum of fields 26,394 to 23,194): 3,200 B freed, not the 2,816 estimated, because an `Option<Effect>` slot is 100 B, not 88. `four.rs` pinned `MAX_EFFECTS >= 128` and now pins `>= 96`.
+
+**Commit 2, the kit** (`sim::salvage::Carry` in `Player::kit`; `keep::LOOSE` 5 to 8): `World` **23,200 to 23,264 B** (sum of fields 23,194 to 23,250), so **+64 B**, not the +96 B of the table above: `Player`'s padding absorbed part of the 48 B of kit. **Spare under the 26,624 cap: 3,360 B.**
+
+What differs from the plan above:
+
+- **One `Item::Gear(Piece)` variant**, not three, so every exhaustive `match` on `Item` gains one arm instead of three. `Lying` is still 16 B. A piece lying is never picked up by walking over it (`step_keep` skips it): it is taken with `Take`.
+- **The weapon's two bits are four states**: no kit, bare hands, spear, maul. All-zero `Carry::NONE` is a seat that is not a Novice, which is how "a seat with no kit does exactly what it does today" costs nothing: `press`, `wound` and `hash_player` all skip it, and the checksum of a seat with no kit is what it was (the 51 versus pins hold). The wire has **one more word, `Novice`**, sent on a Novice's first frame, which sets the kit and lays the wreck (in the Underfall only, as many pieces as there is floor for), so a tape that begins from the ordinary `Start` replays a Novice's whole walk bit for bit.
+- **The words** share one byte, the mend byte, and are told apart by the high byte: `0` Mend, `1` Take, `2` Novice. The worn byte is gone with `Travel::worn`, `Destination::Worn` and `World::step_worn`. **A 23rd creature species collides with `MEND_BYTE`**: the credits' range is `CREDIT..MEND_BYTE` (22 species at most, 17 today), asserted at compile time in `input.rs`; a 23rd needs the words moved to another byte first.
+- **Knobs**: one added, `Salvage: a salve is taken only when missing this share of what it mends` (50 %), because the "half" was a number in `play`; four caps lowered from 300 to 255 (hand rest, spear blows, maul blows, mail lock), since each is held in a byte (the baked values, 60, 45, 26, 90, are unchanged).
+- **Armour** is `Carry::turn`, called from `Player::wound` right after `dual::through_the_ward`: the Oven's share of the wound (`damage * share / 100`, rounded down), no more than the armour has left, counted in `turned`, removed when `turned` reaches its worth. `spend_health` (the Blood mage's cost, the Dual mage's meter) never goes through `wound`; the one self-inflicted wound that does is the Dual mage's own beings (`unbidden_damage`), and the Dual mage cannot wear armour.
+- **Wear**: counted where the sim resolves a landed blow on a creature or a critter (`trade_with`, the critter swing). A blow on another fighter is not counted (no Novice fights one).
+- **Left in the plan, not built**: the replay judge's `landed` column (`score`) still counts a Novice's spear as the judge sees it (0), not as the kit does; the sim's own count is `Carry::landed()`.
