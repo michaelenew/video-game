@@ -44,8 +44,13 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Novice movement floor (coordinator): walk, 3.9 m held jump, at most one
   plain dash. Both cuts: walk 7 m/s, held jump ~4.0 m, one dodge (3.5 m in
   A loosely, 7.4 m in B; C measures it once).
-- Carried things follow `sim::keep` (the bag outside World, use as input).
-  0 World bytes so far.
+- Coordinator (2026-12-16): input words for MEND/armour are fine for trial
+  builds on this branch, NOT for the line. Before the offer: a bytes plan
+  for the Novice's kit in `World` (worker D writing
+  `docs/world/systems/bytes-plan-novice-kit.md`), reviewed by the engine
+  lead with the input-word commits; if small, the offer carries the real
+  thing (sim refuses what is not held). `--novice` may ship on this branch
+  first for the owner.
 
 ## Next
 
