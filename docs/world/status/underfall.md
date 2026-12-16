@@ -148,3 +148,7 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 ## 12-16 — share raised to 2 Sonnet + 2 Haiku
 
 Coordinator: my share is now at most 2 Sonnet and 2 Haiku at once. Running: the round 3 Sonnet builder (`lures3`) and a Haiku ideator (`lures3-h1`, ideas only, at least 20, to docs/world/lures3-ideas-h1.md). Trials will split walks Haiku (newcomer check) / Sonnet (does the stop work), reported per model.
+
+## 12-16 — Novice traps
+
+Systems' 8 blind Novice walks: deaths trace to wall pockets and 6-9 m drops a plain jump can't climb back (ours). A wagon cue led 3 of 3 walkers to the loot. Sonnet worker `novtraps` extends no_traps with a Novice placeholder table (4.0 m jump, 3.5 m dodge); if the pit fails it, the pockets are listed in docs/world/novice-traps.md rather than the test loosened. Running: `lures3` (Sonnet), `novtraps` (Sonnet). Haiku ideas merged (0601aaae).
