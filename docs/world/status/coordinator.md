@@ -858,3 +858,24 @@ appetite, grown-morph stages, loot at the hulk, HUD says Novice. World
 line names what is held; hunger by seconds of fighting, 30 a meal; morph in
 the game in progress. For the owner, nothing built: mending for every class
 (three walks), and whether the morph fights beside the player (two walks).
+
+## 2026-12-16 21:45 UTC — Look offer merged (light step 1, no-shrink)
+
+Merged `claude/world-picture` at 66a4809f whole. Drawing gate on the merge:
+fmt clean, clippy 0, tests for game/view/look/manual with no failures;
+nothing in sim, play or net. Sun off in the Underfall, a pool, shaft and spot
+per hole; plants drawn whole or not at all everywhere. Known faults: far too
+dark until the crystals glow (step 2); hole throats black; fall's mist hides
+the water; flat blue sky through the holes; fog snaps at the door. Systems
+offer 03 sent back on the engine lead's verdict: feeding moves out of `sim`
+before it merges; 32 B for `Lent` granted with conditions.
+
+## 2026-12-16 23:40 UTC — Systems offer 03 merged (re-offer)
+
+Merged `claude/world-systems` at 49fe10eb whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). Feeding lives in `crates/tend`; `sim` keeps only the heap-free
+appetite rule. `--morph` is single-player. Not yet offered: `--novice
+--morph`, and the 1,344 B morph state in World (engine lead chose option A).
+One walk's replay did not reproduce; likely the lent virtue outside
+`advance`; Systems to confirm after the bytes land.

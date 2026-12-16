@@ -468,6 +468,10 @@ struct Buffers {
     normal: Vec<[f32; 3]>,
     colour: Vec<[f32; 4]>,
     uv: Vec<[f32; 2]>,
+    /// The tuft being built: its centre, in decimetres from the tile's
+    /// corner, and its number, 0 to 1 -- what the vertex stage thins the
+    /// band by (`cover.wgsl`), so that a tuft is drawn whole or not at all.
+    tuft: ([u32; 2], f32),
 }
 
 impl Buffers {
@@ -477,15 +481,30 @@ impl Buffers {
             normal: Vec::with_capacity(vertices),
             colour: Vec::with_capacity(vertices),
             uv: Vec::with_capacity(vertices),
+            tuft: ([0, 0], 0.0),
         }
     }
 
+    /// Start a tuft: every vertex until the next call is its.
+    fn start(&mut self, x: f32, z: f32, luck: f32) {
+        let dm = |v: f32| (v * 10.0).round().clamp(0.0, 4000.0) as u32;
+        self.tuft = ([dm(x), dm(z)], luck);
+    }
+
+    /// **A vertex carries its tuft's centre and number**: in the uv, packed
+    /// (`w + 2 kx`, `h + 8 kz`, the centre's decimetres from the tile's
+    /// corner, which the vertex stage takes apart again) and in the colour's
+    /// alpha (which it makes one again).
     fn vertex(&mut self, p: Vec3, n: Vec3, rgb: [f32; 3], w: f32, h: f32) {
         self.at.push(p.to_array());
         self.normal.push(n.to_array());
         let c = look::tint::linear(rgb);
-        self.colour.push([c[0], c[1], c[2], 1.0]);
-        self.uv.push([w, h]);
+        self.colour.push([c[0], c[1], c[2], self.tuft.1]);
+        let ([kx, kz], _) = self.tuft;
+        self.uv.push([
+            w.clamp(0.0, 1.0) + 2.0 * kx as f32,
+            h.clamp(0.0, 7.9) + 8.0 * kz as f32,
+        ]);
     }
 
     fn mesh(self) -> Mesh {
@@ -764,6 +783,7 @@ fn build(
         let m = make(t, band);
         let y = ground.height(t.x, t.z);
         let foot = Vec3::new(t.x - corner.x, y - 0.015, t.z - corner.z);
+        b.start(foot.x, foot.z, cover::hash(t.seed as i32, 11, 33));
         let h = cover::height(t);
         if ground_kind(&mut b, t, palette, foot) {
             continue;
@@ -896,6 +916,10 @@ mod tests {
         v2("NEAR_FADE", cover::NEAR_FADE);
         v2("MID_IN", cover::MID_IN);
         v2("MID_OUT", cover::MID_OUT);
+        assert!(
+            wgsl.contains(&format!("const SHRINK: bool = {};", cover::SHRINK)),
+            "cover.wgsl's SHRINK is not look::cover's"
+        );
         let w = format!(
             "const WIND_DIR: vec2<f32> = vec2<f32>({}, {});",
             cover::WIND_DIR[0],
