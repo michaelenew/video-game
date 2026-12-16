@@ -44,8 +44,16 @@ last section of `docs/world/lead-brief.md`).**
   tests as they are; the Novice is added to them when it exists.
 
 So each ideator competes on three things:
-- **Paths to the fall:** several of them, each with something to overcome
-  and something gained.
+- **Stops, not paths.** The owner corrected "paths to the waterfall"
+  (12-16): "I wouldn't frame it as 'a few paths to the waterfall', but
+  'several interesting stops that the player can traverse, some of which
+  come find them (fights)'. Those stops can tell a story if there's
+  something to tell, but the player can traverse however they want." So you
+  build places worth stopping at, and the spots where a fight comes to find
+  the player, in no fixed order and with no corridors. Each has something to
+  overcome and something gained. (Fights need creatures, which are the
+  creature lead's. You build the place a fight happens in, and say what it
+  needs.)
 - **What makes the place teem, and the question it raises:** life, sign,
   growth or sound. Creatures themselves are the creature lead's; you build
   where life is and what it leaves.
