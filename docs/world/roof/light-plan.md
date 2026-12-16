@@ -122,3 +122,13 @@ The fix keeps every plant its full size at every distance:
 - The shrink technique stays in the code behind a switch, for the more magic
   place the owner wants it in later.
 - The cost of `discard` in the prepass gets measured.
+
+**As built (look/roof-light, 7fd00d7d):** a hashed swap in the vertex stage
+rather than a screen-door: each tuft and each growth form is drawn whole or
+not at all at its own hashed distance in the old band, and a hidden one is
+sent to an off-screen point, so there is no `discard` and nothing to measure.
+It holds in **every** place, not only the Underfall: "the first area" is all
+the valley a player has met so far, and the sinking is kept only behind
+`look::cover::SHRINK` (mirrored in `cover.wgsl`, held equal by a test) for
+the magic place later. The mid band (not drawn, `MID_BAND = false`) takes
+over at the near band's own hashed distance, so a tuft is never drawn twice.

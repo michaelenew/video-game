@@ -123,7 +123,8 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     if (SHRINK) {
         grow = smoothstep(MID_IN.x, MID_IN.y, d) * (1.0 - smoothstep(MID_OUT.x, MID_OUT.y, d));
     } else {
-        hidden = d < mix(MID_IN.x, MID_IN.y, luck) || d >= mix(MID_OUT.x, MID_OUT.y, luck);
+        // Takes over at the near form's own distance, so one tuft is never drawn twice.
+        hidden = d < mix(NEAR_FADE.x, NEAR_FADE.y, luck) || d >= mix(MID_OUT.x, MID_OUT.y, luck);
     }
 #endif
 #ifdef GROWTH_TREE_NEAR

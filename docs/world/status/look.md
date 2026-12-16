@@ -94,7 +94,8 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
-- **Now (the roof on the line at 96759423, merged e1bd1a0e): one Sonnet on light step 1 plus the no-shrink fix** (look/roof-light). Agreed plan: the roof's light, by docs/world/roof/light-plan.md.
+- **Offered (light step 1 plus no-shrink, look/roof-light 7fd00d7d, merged ada2839c; review fix: the mid band hands over at the near band's distance):** the sun and sky stop lighting the pit; a pool, a shaft and a spot light per hole; cave air; no plant changes size anywhere. Cost on lavapipe: start 432 to 406 ms, bank 384 to 315, wreck plain 373 to 289. Still wrong: far too dark until the crystals; the holes' own throats are black; pools light only ground and water; the new hole's shaft is a hard pale wedge; the fall's mist hides the falling water; the sky through the holes is flat blue. Pictures docs/world/roof/light1_*. Waiting for the coordinator before step 2.
+- **Was (the roof on the line at 96759423, merged e1bd1a0e): one Sonnet on light step 1 plus the no-shrink fix** (look/roof-light). Agreed plan: the roof's light, by docs/world/roof/light-plan.md.
   1. Daylight from the two holes; the pit no longer lit as open.
   2. The crystals and their light: emissive drawn, a light field baked at load, a pool of about 8 point lights for what moves.
   3. The roof and the side walls as cave rock.
