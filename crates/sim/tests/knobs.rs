@@ -98,6 +98,10 @@ const LEVEL_DATA: &[&str] = &[
     // clusters on the ceiling -- level data of a place and not a feel
     // number; judged by `tests/roof.rs`).
     "roof.rs",
+    // The way up beside the great fall (`spray.rs`): where a crag, its
+    // ledges and a field of stones stand, and the rule that places them --
+    // level data, walked by `tests/fall_way.rs`.
+    "spray.rs",
     "crystals.rs",
     // The Underfall's Lip edge (`lip.rs`: one outline of points the
     // collision is tiled to, judged by `tests/lip.rs`) and its shore's
