@@ -156,3 +156,28 @@ for. The line stays MISSED in `reaver_battery.rs`, printed and not asserted.
 | **REAVER-24** | Gallows carries half the marks and throws him eleven metres: the follow-up Reave is a walk of 112 of the 120 frames the kept marks last. Is the carry ever cashed, or should the kept marks hold longer? |
 | **REAVER-25** | `Q` from the heel is a send and a flower in one press. Does the Reaver still send the shadow with right click, or is that a button she no longer needs? |
 | **REAVER-26** | Gallows now ends on a fighter under the crosshair, led by where he is going. Does it feel like a lock-on, and is the 45-degree floor still the right way to say it is not a lunge? |
+
+## The art pass: promise card (written 2026-12-16 by the coordinator)
+
+The owner asked for every new thing to be shown "with animations and art, with obvious and
+impactful feeling to each (things move significantly when they are meant to move, things
+spread clearly when they are supposed to)". The battery proved the mechanics; the pictures
+it took showed the art does not yet do this. The owner said yes to an art pass on
+2026-12-16. Every line is judged from **the Reaver's own camera, in a real sequence played
+from the buttons** (`SHOT_PRESS`), at a duel's distances, and by looking at the picture: a
+line with nothing on screen is missed.
+
+| ID | Promise | Seen when | From |
+| --- | --- | --- | --- |
+| **A1** | The count is readable at every number, not only five | 1, 2, 3 and 4 marks each countable at 4, 8 and 15 m (today four is faint violet specks at 8 m and gone at 15 m) | "it is hard to tell when I have 5" |
+| **A2** | Five is an event | The frame five lands is marked by something that moves: a flare, a snap of the ring into place, a pulse -- not only a change of colour | "something should make it visually clear this is a special number" |
+| **A3** | The hold running out is read as a clock | The last part of the hold reads as running down (the ring closing, the pips dimming in turn, a quickening pulse), not as the whole ring blinking in steps | "a bit more time where all 5 stick around before all 5 vanish" |
+| **A4** | The break is a burst | When the hold breaks, the five go **outward, fast and far enough to see**, and are gone -- not five dots drifting | "things spread clearly when they are supposed to" |
+| **A5** | A cash-in is the biggest thing on screen | A finisher spending marks has a hit flash, a burst sized by the marks spent, and a hit-stop the eye catches; five spent is plainly bigger than one | "obvious and impactful" |
+| **A6** | The Plunge's stagger reads as a stagger | The victim **visibly reels** (his body thrown back or buckled, his attack broken off in the pose), with an impact at the floor that spreads outward -- not a small ring over him | "stagger the attacker before they can get the attack off" |
+| **A7** | The Sentence reads as a sentence | Landing it puts something **on the victim** -- on his body or rising from his feet, centred on him, never on her -- that is seen from behind her at melee range (today her own body hides the floor ring) and that clearly counts down its four seconds | "a mark that deals part of the damage dealt during its duration again" |
+| **A8** | The echo hits | The echo is a blow on the victim: a flash and a burst on him sized by what it deals, and the two marks it lays arrive visibly (thrown in, not appearing as faint dots) | -- |
+| **A9** | Gallows keeps marks you can still see | After a Gallows cash-in the kept marks stay readable on a victim thrown 11 m and up | 0040 |
+| **A10** | The lotus thrown to the crosshair reads as thrown | The shadow flying out to the spot and the blades riding it are seen as one throw | 0040 (R12's fix) |
+| **A11** | Floating pips cast no shadows | No dark blobs on the ground under the marks | the pictures of 2026-12-16 |
+| **A12** | Nothing costs a hitch | Every new material is warmed (`game::warm`, `tests/warm.rs`); `view`'s frame does not allocate and stays in its budget | CLAUDE.md |
