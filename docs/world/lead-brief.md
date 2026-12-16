@@ -239,3 +239,15 @@ answer the world holds.
 So: the unit of design is the **stop**, not the path. Stops stand between the
 start and the fall in no fixed order; some are places, some are fights that
 come to the player. Nothing is a corridor.
+
+## 2026-12-16: the limit is raised (the owner)
+
+> Keep the 2 max concurrent leads, but for anything sonnet you can have up to
+> 4 and haiku you can have 4 more on top of that
+
+This replaces "two at a time". Fleet-wide, at once: at most **two leads**
+working, at most **four Sonnet** agents and at most **four Haiku** agents
+(workers, runners, ideators and blind testers all count). The coordinator
+hands out the shares; a lead never takes more than its share. Leads still
+only steer. Blind walks are still reported per model: Sonnet judges whether
+a thing works, Haiku whether a newcomer understands it.

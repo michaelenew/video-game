@@ -806,3 +806,5 @@ both read. Seats: Look, Underfall.
   at most one plain dash.
 - Merged the rig's whole head b443529f (rig, play, eye and playtest records
   only). Gate: fmt, clippy, play/eye/manual tests, rig script tests, clean.
+- Owner raised the limit: 2 leads, 4 Sonnet, 4 Haiku at once, fleet-wide.
+  Shares now: Systems 2 Sonnet + 2 Haiku; Underfall 2 Sonnet + 2 Haiku.
