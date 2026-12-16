@@ -202,3 +202,5 @@ Coordinator (12-16), on round 4:
 (2) Fights finding the player fits the owner's plan. Kill drops and healing belong to Systems.
 (3) A way up and the den are ours: going up should be rewarded.
 Offer the rubble stairs on their own once they're clean, after the whole sim suite runs, with pictures. Plan: run the whole suite once `cut3` lands, then offer.
+
+Fall view (docs/world/fall-view/, 93a00777): the tester's first picture is 320×180, with the rig's creature labels printed over the fall, and it names no landmark. In the real game the fall is dead centre from the spawn (about 22% of the frame's height). Nothing beside it reads as a way up. Reported to the coordinator, with an ask that the rig label landmarks like creatures, or nothing.
