@@ -340,3 +340,68 @@ Six blind walks on build `115c082` (`cargo build --release -p play`, binary 22:1
 | B2 | all 6 (B2.top: runs 1-5; B2.brink: run 5 only) | run 3 (B2.foot only, f19057) | none firmly; runs 1, 2, 3 `possible` (grey cylinder, rock pillar, tall pillars) |
 | B3 | all 6 | runs 1 (B3.1, B3.5) and 3 (B3.2) | none firmly (run 1 `possible`: "cairns", from the score screen) |
 | C1 | runs 1-5 (4, 11, 9, 3, 6 of 11 finds) | run 1 (a blue shard, 1 of 11) | none firmly (run 3 `possible`: a blue cylinder) |
+
+## Round 2 builds: the owner's rulings (12-15)
+
+Ruled by the owner before any trial (docs/design/plans/world-engagement.md §2g). None of these is on the
+line; each sits parked on its branch. "Raw material" means a later ideator may reuse its shapes or code,
+not that it stands as a lure.
+
+| id | branch | ruling | why (the owner's words) |
+| --- | --- | --- | --- |
+| A2-1 the banded column (bracket spiral) | `lures2-a` | dead as a lure; the stem alone is raw material | "Slow climb like with vines is not an option ... Climbing means jumping and dashing"; "the pillars would be part of giant trees up top" |
+| A2-2 the toed tower (flue to a gallery) | `lures2-a` | dead | the columns "let you get around faster"; a ride to a view is not getting around |
+| WB1 the Draught (updraft beside the fall) | `lures2-b` | dead as a lure | "The waterfall having suspended stones, water obstacles or jets ... is" the way; "it can have updrafts, but that's not the only thing" |
+| WB2 the Terraces (jump drums by the fall) | `lures2-b` | raw material for the fall's jump course | "It can be its own jump course" |
+| C21 the broken column | `lures2-c` | raw material (a stem stump; jump drums) | as A2-1 |
+| C22 the fin and its court | `lures2-c` | parked, unjudged; may answer the caravan's questions (the pass, the court) | -- |
+| C23 the gate in the lake | `lures2-c` | parked, unjudged; on the fall's line | -- |
+
+C's report was never finished (stopped for the fleet's worker limit); its rows are on `lures2-c` (80fcc2b and uncommitted work in /home/user/wt-lures2-c).
+
+## Round 3
+
+Ideator `lures3` (branch `lures3`; module now `crates/sim/src/underfall/wreck.rs`, tests `crates/sim/tests/wreck.rs`,
+ideas `docs/world/lures3-ideas.md`, pictures `docs/world/lures3/`). The owner's frame (12-16): the waterfall is the objective;
+"several interesting stops that the player can traverse, some of which come find them (fights)"; density over size;
+teeming, with a question why; the Novice plays it. Six stops, built together as stand-ins, in no order and on no corridor.
+Every step up is at most 3 m and every gap at most about 4 m, so a body that only walks and holds one plain jump
+(about 3.97 m in the sim; no dash, no wall-jump, no ability) takes all of them; `tests/wreck.rs` walks the one kept with the
+weakest mover (the Champion, no Novice exists in sim yet) and fails on any airborne rise over 4.2 m. **Where the player comes to**
+(the stops are laid out for it; the module moves no spawn): the debris at the foot of the way down, the lowest terrace at
+about (-20, 9, 66), facing +z, out over the pit; the Lip above is the new hole's rim. Cues are in `underfall::lures::cues()`.
+
+| id | pull (and where it is seen from) | challenge | reward at once | where (x,z) | cost (boxes / bytes) | evidence | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L3-1 the root stair | A trunk to the roof 60 m west of the line to the fall (a stem, 7 m through), three root lumps winding up its flank, seen from the foot of the debris (150 m) as a column off the line | Three root steps of 2.7-3.0 m, each a hop onto the next; a wrong side only reaches the plain again | A gallery 8 m up round the trunk: the whole pit and the fall's light; two nest lumps (sign); the near pillar the owner asked for ("you get rewarded for going up") | trunk (-70, 205); cue `the root gallery` (-70, 8, 200) | 24 / 1152 | none yet (no blind play; walked by the Champion body, no catch needed) | cut 12-16: seen by 4 of 4, chosen by 0 of 4 (docs/world/lures3-trials.md) |
+| L3-2 the hulk | The caravan's wagon on its side by where you come to: a wheel and bow-posts against the lit debris, seen on turning | A 1.6 m hop onto the bed, a 1.8 m hop to the upturned floor's top (3.4 m), litter to step round | A roof to look from and a lee under the bench for the Systems lead's find (the morph's place, the dead); somewhere to stand over the first fight | (-37, 88); cue `the hulk's roof` (-37, 3, 90) | 14 / 672 | none yet | kept as the wreck: reached once, mid-fight, not chosen; it is where Systems' pieces lie (a wagon cue drew 3 of 3 to loot in Systems' walks) |
+| L3-3 the echo ring | Nine fallen slabs, 2-3 m high, ringed 30 m across round a bare floor and a stone, three 8 m gaps (toward the fall, the gouge, the start), seen from the plain as a broken crown | Nothing to take: the lip (2-3 m) is how a Novice with one dodge steps out of a blind thing's line, and the stone (3 m) is somewhere to turn from | A fight comes to it (the creature lead's; the place is a floor to be heard on, a lip to hop and a stone to circle), and the gouge ends in its west gap | (30, 290); cue `the ring's stone` (30, 3, 290) | 28 / 1344 | none yet | cut 12-16: seen by 4 of 4, chosen by 0 of 4 (docs/world/lures3-trials.md) |
+| L3-4 the drip garden | Four flowstone steps out of the deep on the fall's west flank, among fifteen stalagmites of every height, seen from the shore as a stepped grey hill in the spray | Out of the lake bed (3 m) onto the first step, then three hops of 3 m, the stalagmites choosing the line; no gap is under 2 m between them | The crown, 8 m up and 20 m from the sheet: the fall's face and its light on the water, and a place the leak's water could be found (Systems) | steps (-50, 540) to (-33, 564); cue `the drip garden's crown` (-33, 8, 564) | 36 / 1728 | none yet | cut 12-16: seen by 4 of 4, chosen by 0 of 4 (docs/world/lures3-trials.md) |
+| L3-5 the plug | A rubble stair climbing the west wall to a lintel, two jambs and a packed mouth: the caved-in tunnel, seen from the plain as a notch in the wall | Four rubble steps of 3 m up the wall, each flush with the slope, to a ledge 13 m up (every step a free drop down) | A look into a mouth that goes on (the lead's carve, not built: the mouth is the wall behind it) and a ledge over the pit; the tunnel's later opening is left room | stair (-138, 252) to (-154, 252); cue `the plug's ledge` (-154, 13, 252) | 24 / 1152 | none yet | cut 12-16: seen by 4 of 4, chosen by 0 of 4 (docs/world/lures3-trials.md) |
+| L3-6 the gouge | Two spoil berms 3 m high, 6 m either side of a bending track 90 m long, the track of what passed under; seen from the plain as two low ridges leading to the ring | A 3 m berm hop to leave it; the saddles (two) let a body out without one | The track's width read as a size; cover in the trench; it ends at the ring's west gap | (-98, 272) to (-8, 290); cue `the gouge's floor` (-50, 0, 291) | 36 / 1728 | none yet | cut 12-16: seen by 4 of 4, chosen by 0 of 4 (docs/world/lures3-trials.md) |
+
+Total 162 boxes, 7776 bytes of solids (48 bytes a box), no drift, no vent. All six stand clear of everything that grows,
+of the shore cover and of the carcass (`they_stand_clear_of_everything_and_under_the_lid`), and under the lid.
+**What each needs**: see `docs/world/lures3-ideas.md`, "What each stop needs".
+
+**Pictures** (`docs/world/lures3/`; Xvfb and lavapipe, `SHOT_IDLE_EXTRA=200`, `SHOT_AT=x,z` with `SHOT_YAW` and `SHOT_PITCH`; each looked at).
+What the lead should know from them, not only that they exist. **12-16: the pictures of the five cut stops (`l31`, `l31b`, `l33`, `l33b`, `l34`, `l34b`, `l35`, `l35b`, `l36`) were deleted with the stops; only the hulk's three (`l32`, `l32b`, `l32c`) remain, and the notes on the others below are history.**
+
+- **The ground between the way down and the lake is knee-deep water, not a plain.** The near shallows (`layout::land`, 0.7 m, 110 m
+  across by z 262) fill x -100..100 from z 100 to the lake; stops 3 and 6 (z 270-292) and the root stair's foot stand in it. The
+  ring and the berms read as dark blue blocks standing in water (`l33`, `l33b`, `l36`).
+- `l31_root_stair.png` (-20, 70 looking at the pillar, 150 m): a tall dark column at the shore, the only vertical on that side; the
+  root steps are too small to read at that range. `l31b_root_stair_near.png` (-62, 150): the trunk and its stepped base, behind the
+  shore trees. The pull is the column, not the stair.
+- `l32_hulk.png` (from the debris foot, -20, 66): the planked wall fills the right edge of the frame, too near to read.
+  `l32b_hulk_from_the_plain.png` (0, 62): useless, the camera is against the terrace's face in fog. `l32c_hulk_from_the_shore.png`
+  (-37, 125 looking back): reads as a planked wall and post under the terraces with crates beside; small.
+- `l33_ring.png` (-20, 200, 100 m): a row of dark blocks on the horizon, no ring. `l33b_ring_near.png` (30, 235, 55 m): a broken
+  ring of nine blocky slabs with gaps, the stone between them, the fall behind; reads as a ring from here.
+- `l34_garden.png` (0, 400, 150 m): a low stepped grey mass at the fall's west flank. `l34b_garden_near.png` (-45, 500): stepped
+  pipes (the strips of collision are drawn as boxes) with the stalagmites; reads as a stepped island.
+- `l35_plug.png`, `l35b_plug_clear.png` (-70, 252 looking west): **the plug is not seen**: the shore's trees hide the wall, one grey
+  slab at the frame's left edge. It needs a sight line in the growth table (Look/Underfall lead), or to stand on the plain's edge.
+- `l36_gouge.png` (-20, 200): the berms are a row of dark blue blocks at the water's edge, not a trench.
+- Every shape is drawn per box (the strips of the old `lures3_a`), so lumps read as blocks: the stand-in. A natural look wants these outlines
+  drawn as `ledge.rs`'s rocks are (Look's `game/src/forms`).
