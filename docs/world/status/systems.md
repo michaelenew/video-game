@@ -11,6 +11,12 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   found without luck, and a plan for moving armour/mend into the sim
   (today `play` applies them, so tapes do not reproduce). Branch
   `claude/world-systems-c`, `start underfall novice-c`.
+- Morph worker (Sonnet, worktree): brief 02, two different cuts X / Y of
+  the morph's evolution (eats every so often; found in the wreck; a
+  discoverable sign in the Underfall that it is fed). Branch
+  `claude/world-systems-morph`, `start underfall morph-x` / `morph-y`.
+- Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
+  Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
 
 ## Done
@@ -34,8 +40,6 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 ## Next
 
 - Blind walks of C (mixed with A as the control), Haiku and Sonnet.
-- Then the morph's evolution brief: competing cuts of "eats only every so
-  often" and "how the Underfall shows you it is fed".
 
 ## Needs from other seats
 
