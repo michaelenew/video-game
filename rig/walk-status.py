@@ -15,6 +15,7 @@ import re, sys
 MIN_FRAMES = 36000
 STATE = re.compile(r"\bt=(\d+) [^@]*?\bhp(\d+)/(\d+)")
 FRAME = re.compile(r"\bt=(\d+)")
+WORLD = re.compile(r"^\s*start\s+underfall(?:_walk)?\b")
 OVER = re.compile(r"^\s*woke: (dead|won|over)\b", re.M)
 HEAD = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ([A-Z][A-Z ]*)$")
 
@@ -42,9 +43,13 @@ def status(path):
     base = last = None
     ended = None
     awaiting_start = False
+    goes_on = False   # the run is on an Underfall map: a death is a waking
     for kind, text in recs:
         if kind == "CALL":
             awaiting_start = bool(re.match(r"\s*start\b", text))
+            if awaiting_start:
+                goes_on = bool(WORLD.match(text))
+                ended = None
         elif kind == "REPLY":
             frames = [int(m.group(1)) for m in FRAME.finditer(text)]
             if frames:
@@ -52,11 +57,11 @@ def status(path):
                 if awaiting_start and base is None:
                     base = frames[0]
             awaiting_start = False
-            m = OVER.search(text)
+            m = None if goes_on else OVER.search(text)
             if m:
                 ended = "woke: " + m.group(1)
             for m in STATE.finditer(text):
-                if int(m.group(2)) <= 0:
+                if int(m.group(2)) <= 0 and not goes_on:
                     ended = "hp 0"
     played = (last - base) if base is not None and last is not None else 0
     return played, ended

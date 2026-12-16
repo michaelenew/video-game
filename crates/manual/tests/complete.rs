@@ -71,6 +71,8 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "KeyG" => vec!["G"],
         // Save a replay of the fight so far (docs/design/replays.md).
         "KeyY" => vec!["Y"],
+        "KeyX" => vec!["X"],
+        "KeyZ" => vec!["Z"],
         "Minus" | "NumpadSubtract" => vec!["-"],
         "Equal" | "NumpadAdd" => vec!["="],
         "Semicolon" | "Quote" => vec!["; and '"],

@@ -205,6 +205,60 @@ class WalkStatusTest(unittest.TestCase):
         self.assertEqual(self.run_status(8955 + 36000).returncode, 0)
         self.assertEqual(self.run_status(8955 + 600, "    woke: dead t=9555\n").returncode, 0)
 
+    def run_world(self, scn, extra):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "slot1-x.log")
+        open(p, "w").write(
+            "2026-12-12T10:00:00.000Z CALL\n    start %s champion\n"
+            "2026-12-12T10:00:00.100Z REPLY\n    t=100 champion hp10/10 free @0.0,0.0 y0.0\n"
+            "2026-12-12T10:00:01.000Z CALL\n    step 60\n"
+            "2026-12-12T10:00:01.100Z REPLY\n    t=700 champion hp0/10 free @0.0,0.0 y0.0\n%s" % (scn, extra))
+        return subprocess.run([sys.executable, os.path.join(HERE, "walk-status.py"), p],
+                              capture_output=True, text=True)
+
+    def test_a_death_on_the_underfall_is_not_an_ending(self):
+        dead = "    ev +1 dead you died\n    woke: dead t=700\n"
+        for scn in ("underfall", "underfall_walk"):
+            self.assertEqual(self.run_world(scn, dead).returncode, 1, scn)
+        self.assertEqual(self.run_world("gnawers", dead).returncode, 0)
+
+
+class PinTest(unittest.TestCase):
+    def test_a_pinned_slot_plays_only_its_scenario(self):
+        d = tempfile.TemporaryDirectory()
+        b = os.path.join(d.name, "play")
+        write_fake(b, "one")
+        os.makedirs(os.path.join(HERE, "slot-start"), exist_ok=True)
+        pin = os.path.join(HERE, "slot-start", "9")
+        try:
+            with open(pin, "w") as f:
+                f.write("underfall\n")
+            s = Server(b, d.name)
+            r = s.call("start underfall_walk elementalist")
+            self.assertIn("pinned", r)
+            self.assertNotIn("echo: start", r)
+            self.assertIn("scenario: underfall", s.call("list"))
+            self.assertIn("echo: start underfall elementalist", s.call("start underfall elementalist"))
+            os.remove(pin)  # a runner clears it, no restart
+            self.assertIn("echo: start underfall_walk x", s.call("start underfall_walk x"))
+            s.close()
+        finally:
+            if os.path.exists(pin):
+                os.remove(pin)
+
+
+class SaveTest(unittest.TestCase):
+    def test_a_tester_save_writes_nothing(self):
+        d = tempfile.TemporaryDirectory()
+        b = os.path.join(d.name, "play")
+        write_fake(b, "one")
+        s = Server(b, d.name)
+        s.call("start underfall x")
+        r = s.call("save /some/where/tape.txt")
+        self.assertIn("kept for you", r)
+        self.assertNotIn("echo: save", r)
+        s.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,9 +12,9 @@
 use std::io::{BufRead, Write};
 
 /// Commands that change the game: the ones a log keeps.
-const MUTATING: [&str; 15] = [
+const MUTATING: [&str; 18] = [
     "start", "step", "s", "wait", "raw", "hold", "r", "look", "do", "d", "wake", "watch", "obs",
-    "o", "look?",
+    "o", "look?", "take", "use", "mend",
 ];
 
 fn mutating(line: &str) -> bool {
@@ -63,6 +63,24 @@ fn main() {
         args.remove(i);
     }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--sight") {
+        match args.get(i + 1).map(String::as_str) {
+            Some("text") => {}
+            Some("scene") => session.set_scene_words(true),
+            Some("picture") => session.set_picture(true),
+            Some("round") => session.set_sight_round(true),
+            Some("both") => {
+                session.set_picture(true);
+                session.set_scene_words(true);
+            }
+            _ => {
+                eprintln!("--sight wants `scene`, `picture`, `both`, `round` or `text`");
+                std::process::exit(2);
+            }
+        }
+        args.remove(i + 1);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--shots") {
         if i + 1 >= args.len() {
             eprintln!("--shots wants a directory");
@@ -85,7 +103,7 @@ fn main() {
         session.take_side();
         let line = args.join(" ");
         if line.is_empty() {
-            println!("{}", play::HELP);
+            println!("{}", play::help_for(None));
             return;
         }
         let reply = session.run(&line);

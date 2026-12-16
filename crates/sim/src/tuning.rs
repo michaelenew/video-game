@@ -5753,3 +5753,95 @@ pub fn slope_slide_back() -> Fx {
 pub fn slope_round() -> bool {
     oven::scalar(Scalar::SlopeRound) != 0
 }
+
+// ---------------------------------------------------------------------------
+// Salvage: the wreck's gear as the Novice carries it (`crate::salvage`)
+// ---------------------------------------------------------------------------
+
+/// Frames from one bare-handed swing sent to the next.
+pub fn salvage_hand_rest() -> i32 {
+    oven::scalar(Scalar::SalvageHandRest)
+}
+/// Blows that land before a looted spear's shaft splinters.
+pub fn salvage_spear_blows() -> i32 {
+    oven::scalar(Scalar::SalvageSpearBlows)
+}
+/// Blows that land before a looted maul's head works loose.
+pub fn salvage_maul_blows() -> i32 {
+    oven::scalar(Scalar::SalvageMaulBlows)
+}
+/// Percent of every hit a jerkin turns.
+pub fn salvage_jerkin_soak() -> i32 {
+    oven::scalar(Scalar::SalvageJerkinSoak)
+}
+/// Damage a jerkin turns before it splits.
+pub fn salvage_jerkin_worth() -> i32 {
+    oven::scalar(Scalar::SalvageJerkinWorth)
+}
+/// Percent of every hit a mail coat turns.
+pub fn salvage_mail_soak() -> i32 {
+    oven::scalar(Scalar::SalvageMailSoak)
+}
+/// Damage a mail coat turns before it gives.
+pub fn salvage_mail_worth() -> i32 {
+    oven::scalar(Scalar::SalvageMailWorth)
+}
+/// Frames after a dodge that mail keeps the next one away.
+pub fn salvage_mail_lock() -> i32 {
+    oven::scalar(Scalar::SalvageMailLock)
+}
+/// Health a salve heals.
+pub fn salvage_salve_heals() -> i32 {
+    oven::scalar(Scalar::SalvageSalveHeals)
+}
+/// Salves a Novice carries at most.
+pub fn salvage_salve_carry() -> i32 {
+    oven::scalar(Scalar::SalvageSalveCarry)
+}
+/// The share per cent of what a salve mends a seat must be missing before the
+/// world will let it take one.
+pub fn salvage_salve_floor() -> i32 {
+    oven::scalar(Scalar::SalvageSalveFloor)
+}
+
+/// How near a piece of the wreck must be to be taken.
+pub fn salvage_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SalvageReach))
+}
+/// How far off the wagon's creak is heard.
+pub fn salvage_heard() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SalvageHeard))
+}
+
+// ---------------------------------------------------------------------------
+// The morph's appetite (`crate::appetite`)
+// ---------------------------------------------------------------------------
+
+/// Damage dealt to creatures between one meal and the next.
+pub fn morph_blood() -> i32 {
+    oven::scalar(Scalar::MorphBlood)
+}
+/// The steps its hunger is read in, from sated up to eating.
+pub fn morph_steps() -> i32 {
+    oven::scalar(Scalar::MorphSteps)
+}
+/// Frames a meal's virtue is lent.
+pub fn morph_virtue() -> i32 {
+    oven::scalar(Scalar::MorphVirtue)
+}
+/// Percent of every hit a hide part's ward turns.
+pub fn morph_ward() -> i32 {
+    oven::scalar(Scalar::MorphWard)
+}
+/// Percent added to every blow by another part's edge.
+pub fn morph_edge() -> i32 {
+    oven::scalar(Scalar::MorphEdge)
+}
+/// How near a part, or the morph, must be to be taken up.
+pub fn morph_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphReach))
+}
+/// How near a part must come for a caged morph to strain at it.
+pub fn morph_sense() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSense))
+}

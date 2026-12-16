@@ -228,3 +228,46 @@ behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
 a bar for the creature and Look leads as much as the Underfall lead, and the
 life should itself pose a question (why is a sealed hollow so alive?) whose
 answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
+## 2026-12-16: the limit is raised (the owner)
+
+> Keep the 2 max concurrent leads, but for anything sonnet you can have up to
+> 4 and haiku you can have 4 more on top of that
+
+This replaces "two at a time". Fleet-wide, at once: at most **two leads**
+working, at most **four Sonnet** agents and at most **four Haiku** agents
+(workers, runners, ideators and blind testers all count). The coordinator
+hands out the shares; a lead never takes more than its share. Leads still
+only steer. Blind walks are still reported per model: Sonnet judges whether
+a thing works, Haiku whether a newcomer understands it.
+
+## 2026-12-16: build by rule, then tune; the roof is overdue
+
+**The owner, 2026-12-16, on building by algorithm and on the roof, verbatim:**
+
+> Something that was really useful when we built other sections was
+> algorithmic environment building. We did it for the great wood and it made
+> it much easier to tweak things like tree spacing and kinds and it offers a
+> reasonable way to achieve "teeming" without hand authoring every detail.
+> Some details are worth hand authoring, some we should write an algorithm
+> that does it for us then tweak until it has the right feel
+>
+> By the way, I still see the sky from the underfall. I am surprised by this
+> after so much time has passed
+
+So: "teeming" is reached by rules with knobs (spacing, kinds, where things
+cluster), tuned by looking, with hand-placing kept for the few details worth
+it -- for animals and small life as much as for plants. And the roof is
+overdue: it is the first job of the Underfall's next round, ahead of new
+stops.

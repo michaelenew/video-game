@@ -1,0 +1,151 @@
+# Systems lead — status
+
+Seat made by the owner 2026-12-16. Owns: the Novice, looting, whether a
+survival subsystem is needed, the morph's evolution (eats only every so
+often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
+
+## Running
+
+- Cut C is the Novice (D merged, 4a8c70bd): `start underfall novice`
+  (`novice-c` alias); A and B are out of the code. `take <name>`, `obs`
+  says what a piece does, blows left, armour left and the salve threshold.
+  TRIAL engine ground, not for the line: `Travel::MEND` (byte 30) and
+  `Travel::worn` (byte 29) on trust; armour soak measured by running the
+  frame twice (`World::step_worn`) while a Novice wears armour. Replays bit
+  for bit. D's checks: fmt, clippy, workspace tests, versus-check 51 +
+  TIMING OK; World 26,400 unchanged; no measurable step cost at rest.
+- Bytes plan written (`docs/world/systems/bytes-plan-novice-kit.md`): full
+  kit 6 B x 8 seats + `Loose` 5 -> 8 slots = +96 B, World 26,496 of
+  26,624. No effects trim needed. Armour then turned in `Player::wound`,
+  not by a second run of the frame. Sent to the coordinator for the
+  engine lead's review.
+- `--novice` in the game (E merged, 3c32bdd0): `cargo run --release -p
+  game -- --novice` (`?novice` in the browser). X takes, Z uses a salve;
+  pieces are stand-ins under coloured columns (blue weapon, amber armour,
+  green salve); a kit line and the wagon line bottom-left. The wreck's
+  rules moved to `sim::wreck`, one copy for `play` and the game. Pictures:
+  `docs/world/systems/shots/novice_*.png`. Not yet: hand-played X/Z; the
+  browser smoke test; online (offline only). The HUD still says
+  "Champion" and "sword / rush ready" over the Novice (stand-in body).
+- Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
+  0 bytes; not merged here yet). X: found under a crate; eats once per
+  30 s; cue = the morph "nosing at your pack" when hungry; feeding gives
+  its look only. Y: found in a cage that rattles at a carried part;
+  feeding frees it; eats again only after 120 damage dealt to creatures;
+  a meal lends the part's virtue 45 s (ward 30 % / edge 40 %).
+- Morph Z merged (abd243eb): `start underfall morph` (`morph-y` alias); X
+  gone. Y's rule (eats again after 120 damage dealt to creatures), refusals
+  say why, hunger read in four steps and announced as blows land. Virtue
+  still lent by `play` (in `World` it would be ~16-32 B, after the kit).
+  Z's checks: fmt, workspace tests, versus-check 51 + TIMING OK; its clippy
+  exit status unconfirmed -- to run myself before any offer.
+- Round 4 (morph Z): Haiku 2 + Sonnet 1 done (`walks-04-morph.md`). The rule is
+  learned (3/3 fed after fights; round 3 was 0/4); spam held 3/3; but 3/3
+  ran out of parts and kills drop none, so the loop does not close.
+- F merged (3cacddbe): effects table 128 -> 96 (8ec1e2b7; peak 44 of 96;
+  World 26,400 -> 23,200; the effects hash now writes the 32 cut slots as
+  zeros so the hunt pins hold -- that fix landed in 2ad5d308, not the cut
+  commit). The kit in `World` (2ad5d308): `Player::kit` 6 B a seat, `Loose`
+  8 slots, `Take`/`Mend`/`Novice` words checked by the sim, armour turned
+  in `Player::wound` after the ward, `step_worn` and `worn` deleted; World
+  23,264 (+64 B, padding took the rest), 3,360 B spare. `play` and the game
+  read the kit from `World`; no rule left in either. F's checks all green.
+  My own full checks running on 3cacddbe.
+- Worker G (Sonnet, running, `claude/world-systems-g`): kills drop a part.
+- `target/release/play` rebuilt from this branch (abd243eb).
+- Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
+  Haiku for blind walks and chores; Sonnet builds and judges.
+- Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
+
+## Done
+
+- Brief 01; cuts A (148b100f) and B (3c711090), both on this branch as
+  `start underfall novice-a` / `novice-b`; four blind walks
+  (`docs/world/systems/walks-01.md`), decision 0108.
+
+## Decided
+
+- Looting is equipment that changes your clicks, plus a carried mend
+  (0108). B's lend clock is dropped.
+- Survival subsystem: not needed yet (0108) — walkers asked for healing,
+  which a mend answers; nobody asked for hunger or cold.
+- Novice movement floor (coordinator): walk, 3.9 m held jump, at most one
+  plain dash. Both cuts: walk 7 m/s, held jump ~4.0 m, one dodge (3.5 m in
+  A loosely, 7.4 m in B; C measures it once).
+- Coordinator (2026-12-16): input words for MEND/armour are fine for trial
+  builds on this branch, NOT for the line. Before the offer: a bytes plan
+  for the Novice's kit in `World` (worker D writing
+  `docs/world/systems/bytes-plan-novice-kit.md`), reviewed by the engine
+  lead with the input-word commits; if small, the offer carries the real
+  thing (sim refuses what is not held). `--novice` may ship on this branch
+  first for the owner.
+
+- Engine lead (2026-12-16, on cd25373a): YES to the kit in `World`, if:
+  (1) the effects table is cut 128 -> 96 first, in its own commit (the
+  effects' own factor in `MAX_EFFECTS`, not `POOLED_FOR`; peak from
+  `effects_headroom` in the commit; gated by versus-check, net checkpoint
+  and budget tests, `world_bytes`); the engine will do it, or we do it and
+  they review; (2) 6 B x 8 seats, 8 `Loose` slots not 10, true cost
+  measured after; (3) armour turned in `Player::wound` after
+  `dual::through_the_ward`, whole numbers rounded the same everywhere,
+  `turned` counted from what was turned, a seat with no kit unchanged,
+  self-costs never through `wound`; (4) not on the line: `step_worn`
+  (delete it) and the trial `MEND` until the sim refuses it without a
+  salve. Note in the plan: a 23rd creature collides with `MEND_BYTE`.
+
+## Next
+
+- Underfall lead (2026-12-16): the way back is built, `claude/world-underfall`
+  a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
+  x -21 and x 79; the Novice reaches spawn and wreck from all 264,844
+  reachable spots. Merge it before the next Novice walk. The place will
+  own where the wreck's pieces lie: a table of spots on their branch for
+  `salvage::WRECK` to read, when their hulk is final; until then (-30, 2).
+
+- When E and F land: merge, full checks myself, the Novice walked blind
+  on the real kit, then the offer (cut + kit + `--novice`, one head).
+- **Kills drop a part** (coordinator 2026-12-16, ours; the owner after
+  playing: "I was hoping to get something from the fight with whatever
+  that first animal was"). After F: a kill leaves one piece in
+  `keep::Loose` where the body fell, taken by the same `Take`; 8 slots,
+  the oldest part goes when full, the wreck's pieces never evicted; one
+  placeholder part per species in a table keyed by species, for the
+  creature lead to name and give meaning later. Trialled in the next
+  morph walks.
+- Then the morph's virtue into `World`, out of the room the cut frees.
+
+## Needs from other seats
+
+- (Taken back by us, coordinator 2026-12-16: kills drop a part; the
+  creature lead names each species' part later.) Was: **the morph's food must come from the hunt.**
+  Round 4, 2/2 walkers emptied the wreck's six parts by ~frame 13,500,
+  killed creatures, got nothing ("pressed f ... nothing came into my
+  bag"), and spent the rest with a hungry morph. A kill should leave a
+  part (a tooth, a horn, a feather) to take up; or the place should hold
+  more. The rule (eats after 120 damage dealt) wants a part per fight.
+- Rig: `do retreat` reported "done, 14m clear" in 0 frames with the
+  Brackenmaw 18.8 m away (walk 14).
+
+- Rig: (1) `do dodge` ends after 2 frames; `raw x+dodge 6` gives the real
+  21-frame dodge. (2) `goto` walks testers into the Brackenmaw (4/4 walks):
+  a way to keep clear of a named creature. (3) `obs` lists loot only on
+  screen. (4) `score` says DOES NOT REPRODUCE for anything `play` applies
+  outside the sim (our armour/mend, until C's plan lands).
+- Rig: (5) a Haiku tester saw 'ip_reminder' blocks inside `play` tool
+  results (walk 12); probably not the game's -- worth a look.
+- Underfall (answered 2026-12-16): rubble stairs up the Lip's five 9 m
+  terraces, rises of 3 m or less, at least two places, on the way. Their own
+  wreck hulk stands at about (-37,88) at the debris foot. Our loot and cage
+  tables sit at the Lip behind the spawn; when the place lands, the loot
+  moves to their wreck (a Need on us, not them).
+- Underfall (was): 3/4 walkers were pinned under 6-9 m walls and could not get
+  back up to the wreck with a plain jump + dodge (walks 1, 3, 4).
+- Engine: clearance to use spare `Travel` credit bytes as input words
+  (`MEND` 0x1E built; armour next), 0 World bytes -- asked via coordinator.
+- Creatures: the Brackenmaw shadows a Novice that will not fight at 1-7 m
+  for ~16k frames and never ends its hunt (walks 4, 5, 7: every death).
+
+## Open questions for the owner
+
+- None blocking. (0108's survival call is provisional; the owner may
+  overrule it.)

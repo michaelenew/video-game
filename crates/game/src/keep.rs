@@ -804,7 +804,7 @@ pub fn place_loose(
                 &kit.egg,
                 &kit.egg_of[(s.0 as usize).min(kit.egg_of.len() - 1)],
             ),
-            Item::Trophy(..) => (Vec3::splat(0.5), &kit.trophy, &kit.gold),
+            Item::Trophy(..) | Item::Gear(_) => (Vec3::splat(0.5), &kit.trophy, &kit.gold),
         };
         *transform = Transform {
             translation: fx3(l.at) + Vec3::new(0.0, scale.y * 0.5 + 0.25 + bob, 0.0),
@@ -826,7 +826,7 @@ pub fn place_loose(
         };
         let (height, want) = match l.item {
             Item::Egg(_) => (14.0, &kit.beam_egg),
-            Item::Trophy(..) => (8.0, &kit.beam_trophy),
+            Item::Trophy(..) | Item::Gear(_) => (8.0, &kit.beam_trophy),
         };
         let pulse = 1.0 + (t * 3.0 + slot.0 as f32).sin() * 0.15;
         *transform = Transform {
@@ -890,6 +890,7 @@ fn item_name(it: &Item) -> String {
     match it {
         Item::Egg(s) => format!("{} egg", species_name(*s)),
         Item::Trophy(k, s) => format!("{} {}", species_name(*s), k.name()),
+        Item::Gear(p) => p.name().to_string(),
     }
 }
 
@@ -959,6 +960,7 @@ pub fn update_text(
         let code = match it {
             Item::Egg(s) => 1 + s.0 as u64,
             Item::Trophy(t, s) => 0x100 + (*t as u64) * 0x40 + s.0 as u64,
+            Item::Gear(p) => 0x2000 + p.code() as u64,
         };
         key = key.rotate_left(7) ^ code ^ (k as u64) << 20;
     }
@@ -1129,6 +1131,7 @@ pub fn draw_bag(
                                 "An egg starts your morph over as its creature's young."
                             }
                             Item::Trophy(..) => "A trophy grows your morph a generation.",
+                            Item::Gear(_) => "A piece of a wreck: it is taken, not fed.",
                         };
                         ui.label(why);
                         match why_not(w, &keeping, me, *it) {

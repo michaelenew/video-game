@@ -19,58 +19,238 @@ use bevy::prelude::*;
 use look::Palette;
 
 use super::Kit;
+use super::bluff::{fbm, noise, smooth};
 use crate::shapes::hash01;
 
-fn lump(seed: u32, k: u32, y: f32) -> f32 {
-    // A lump at each of eighteen bearings and each half metre of height,
-    // smoothed across the gap between the two heights.
-    let (y0, t) = ((y * 2.0).floor(), (y * 2.0).fract());
-    let at = |j: f32| hash01(seed, k, (j as i32 + 4096) as u32);
-    let (a, b) = (at(y0), at(y0 + 1.0));
-    a + (b - a) * t * t * (3.0 - 2.0 * t)
+/// **Water-worn rock at a bearing and a height**, as a pull in or out of a
+/// layer's round: a low swell, a middling one, a fine roughness. It is a
+/// function of the *world's* height and of the position round the stone's
+/// circle (not of a vertex's number), so the layers of one boulder, however
+/// finely each is cut, meet in one skin.
+fn swell(seed: u32, a: f32, wy: f32) -> f32 {
+    let (c, s) = (a.cos(), a.sin());
+    let low = noise(seed, c * 1.1 + 40.0, s * 1.1 + wy * 0.8 + 40.0);
+    let mid = noise(seed ^ 0x11, c * 2.7 + 7.0, s * 2.7 + wy * 2.1 + 7.0);
+    let fine = noise(seed ^ 0x23, c * 6.1, s * 6.1 + wy * 4.7);
+    0.86 + 0.26 * low + 0.1 * (mid - 0.5) + 0.05 * (fine - 0.5)
+}
+
+/// **A crack** in the stone, 0..1: a ridged noise's peak, running mostly
+/// down the stone (a joint) and a few across it (a bed).
+fn crack(seed: u32, a: f32, wy: f32) -> f32 {
+    let (c, s) = (a.cos(), a.sin());
+    let ridge = |n: f32| 1.0 - (2.0 * n - 1.0).abs();
+    let joint = ridge(noise(seed ^ 0x31, c * 1.9 + 3.0, s * 1.9 + wy * 0.25 + 3.0));
+    let bed = ridge(noise(seed ^ 0x32, c * 0.7 + 9.0, s * 0.7 + wy * 1.6 + 9.0));
+    smooth(0.9, 0.985, joint).max(0.8 * smooth(0.93, 0.99, bed))
 }
 
 /// One layer of a boulder, in its own coordinates (about its middle), at
-/// `world_y` of its middle. `radii` are across its foot and its top.
-pub fn boulder(radii: (f32, f32), height: f32, world_y: f32, seed: u32, p: &Palette) -> Mesh {
+/// `at` (the world, map metres: the ground under it is asked of the table's
+/// height). `radii` are across its foot and its top.
+///
+/// **Water-worn, not a pillow**: rounded and irregular by a swell that runs
+/// through every layer of the stack, a flat bed that spreads a little at the
+/// ground, the Lip's own pale rock (`look::cover::boulder_stone`) with moss on
+/// its upper face, a few lichen spots, cracks that go in as grooves, and a
+/// damp dark foot. It is **lent the shade's light** (`Palette::bounce`):
+/// without it the sides, which only the blue ambient reaches, drew slate-blue.
+pub fn boulder(radii: (f32, f32), height: f32, at: Vec3, seed: u32, p: &Palette) -> Mesh {
     let (bottom, top) = radii;
     let r = bottom.max(top);
-    let sides = ((r * 6.0) as usize).clamp(12, 20);
-    let bands = 2usize;
-    let stone = p.lip_rock();
-    let moss = p.moss();
+    let sides = ((r * 12.0) as usize).clamp(16, 32);
+    let bands = ((height * 4.0) as usize).clamp(3, 6);
+    let round = |a: f32, t: f32| {
+        let rr = bottom + (top - bottom) * t;
+        Vec2::new(a.cos() * rr, a.sin() * rr)
+    };
+    let ground = |v: Vec3| {
+        sim::underfall::growth::height(((at.x + v.x) * 100.0) as i32, ((at.z + v.z) * 100.0) as i32)
+            as f32
+            / 100.0
+    };
+    worn(&round, height, at, seed, (bands, sides), 1.0, &ground, p)
+}
+
+/// **A step of a leaning slab** (`sim::underfall::cover`'s `Prop::Lean`),
+/// a box `size` (its length along `x`, its height, its thickness) lying
+/// square about its middle, to be turned: the same worn rock as a boulder's
+/// -- rounded at its edges, bedded, mossed on top, lichened, damp at the
+/// foot, lent the shade's light -- cut as a slab. They were `shapes::rock`'s
+/// fallback, which drew them as slate-blue pillows.
+pub fn slab(size: Vec3, at: Vec3, seed: u32, p: &Palette) -> Mesh {
+    let (hx, hz) = (size.x * 0.5, size.z * 0.5);
+    // A squared circle: a superellipse, so the slab has corners worn round
+    // rather than a box's edges, and its upper end a little narrower.
+    let square = |a: f32, t: f32| {
+        let k = 2.0 / 4.5;
+        let (c, s) = (a.cos(), a.sin());
+        let taper = 1.0 - 0.1 * t;
+        Vec2::new(
+            hx * taper * c.signum() * c.abs().powf(k),
+            hz * s.signum() * s.abs().powf(k),
+        )
+    };
+    let floor = at.y - size.y * 0.5;
+    let ground = move |_: Vec3| floor;
+    worn(&square, size.y, at, seed, (4, 24), 0.9, &ground, p)
+}
+
+/// **The skin of a worn stone**, whatever its plan: `outline(a, t)` the
+/// stone's section at `a` round and `t` up it (0 foot, 1 top), grown by
+/// `swell` out of the world's height and bearing so that stones in one stack
+/// meet in one skin. Indexed, smooth, a dome of cap and a flat dark bed.
+#[allow(clippy::too_many_arguments)]
+fn worn(
+    outline: &dyn Fn(f32, f32) -> Vec2,
+    height: f32,
+    at: Vec3,
+    seed: u32,
+    (bands, sides): (usize, usize),
+    rise: f32,
+    ground: &dyn Fn(Vec3) -> f32,
+    p: &Palette,
+) -> Mesh {
     let tau = std::f32::consts::TAU;
     let y0 = -height * 0.5;
-    let ring = |b: usize, k: usize| -> Vec3 {
+    let r = outline(0.0, 0.5).length().max(outline(1.57, 0.5).length());
+    // Planes cut a round stone; a slab is already flat-sided.
+    let cuts: u32 = if rise >= 1.0 { 4 } else { 0 };
+    // The skin first, as a grid of points, so a normal can be had off its
+    // neighbours.
+    let mut grid = [[Vec3::ZERO; 33]; 7];
+    for (b, row) in grid.iter_mut().enumerate().take(bands + 1) {
         let t = b as f32 / bands as f32;
         let y = y0 + height * t;
-        let rr = bottom + (top - bottom) * t;
-        // Up to a fifth out either way, more on the middle of the layer.
-        let l = 0.8 + 0.4 * lump(seed, (k % sides) as u32, world_y + y);
-        let a = k as f32 / sides as f32 * tau;
-        Vec3::new(a.cos() * rr * l, y, a.sin() * rr * l)
-    };
-    let mut kit = Kit::new();
-    for b in 0..bands {
-        for k in 0..sides {
-            let (a0, a1) = (ring(b, k), ring(b, k + 1));
-            let (b0, b1) = (ring(b + 1, k), ring(b + 1, k + 1));
-            let mid = (a0 + a1 + b0 + b1) * 0.25;
-            let shade = hash01(seed ^ 0x9e, k as u32, b as u32);
-            let m = 0.86 + 0.28 * shade;
-            let c = [stone[0] * m, stone[1] * m, stone[2] * m];
-            // A little moss up the shoulder of the topmost band.
-            let c = if b + 1 == bands {
-                look::tint::mix(c, moss, 0.25)
-            } else {
-                c
-            };
-            kit.poly(&[a0, a1, b1, b0], Vec3::new(mid.x, 0.0, mid.z), c);
+        for (k, slot) in row.iter_mut().enumerate().take(sides) {
+            let a = k as f32 / sides as f32 * tau;
+            let wy = at.y + y;
+            let mut l = swell(seed, a, wy) * rise + (1.0 - rise);
+            let o = outline(a, t);
+            // The foot spreads where it settles, and cracks go in.
+            let above = wy - ground(Vec3::new(o.x * l, y, o.y * l));
+            l *= 1.0 + 0.07 * (1.0 - smooth(0.0, 0.4, above));
+            l *= 1.0 - 0.07 * crack(seed, a, wy);
+            let mut xz = Vec2::new(o.x * l, o.y * l);
+            // Cut by a few planes, as a block is that the river has worn
+            // but not made round: flat faces with soft corners.
+            for i in 0..cuts {
+                let h = |j: u32| hash01(seed, i * 8 + j, 0x51);
+                let ta = h(0) * tau;
+                let n = Vec2::new(ta.cos(), ta.sin());
+                let lean = h(1) * 0.9 - 0.2;
+                let reach = r * (0.74 + 0.2 * h(2));
+                let lim = reach - lean * y;
+                let proj = n.dot(xz);
+                if proj > lim {
+                    xz *= (lim / proj).max(0.6);
+                }
+            }
+            *slot = Vec3::new(xz.x, y, xz.y);
         }
     }
-    let cap: Vec<Vec3> = (0..sides).map(|k| ring(bands, k)).collect();
-    kit.poly(&cap, Vec3::Y, look::tint::mix(stone, moss, 0.55));
+    let mut kit = Kit::new();
+    let mut ids = [[0u32; 33]; 8];
+    let cap_rise = r * 0.14 * rise.max(0.5);
+    for b in 0..=bands {
+        for k in 0..sides {
+            let (k0, k1) = ((k + sides - 1) % sides, (k + 1) % sides);
+            let along = grid[b][k1] - grid[b][k0];
+            let up = grid[(b + 1).min(bands)][k] - grid[b.saturating_sub(1)][k];
+            let mut n = along.cross(up).normalize_or(Vec3::Y);
+            let out = Vec3::new(grid[b][k].x, 0.0, grid[b][k].z);
+            if n.dot(out) < 0.0 {
+                n = -n;
+            }
+            // The topmost ring turns over into the cap.
+            if b == bands {
+                n = (n + Vec3::Y * 0.9).normalize();
+            }
+            let pos = grid[b][k];
+            let a = k as f32 / sides as f32 * tau;
+            let wy = at.y + pos.y;
+            let up01 = n.y * 0.5 + 0.5;
+            let above = wy - ground(pos);
+            let wet = (1.0 - smooth(0.0, 0.55, above)).powi(2);
+            let spot = smooth(
+                0.56,
+                0.7,
+                noise(
+                    seed ^ 0x41,
+                    a.cos() * 3.1 + 5.0,
+                    a.sin() * 3.1 + wy * 3.0 + 5.0,
+                ),
+            );
+            let mottle = fbm(
+                seed ^ 0x43,
+                a.cos() * 1.7 + 2.0,
+                a.sin() * 1.7 + wy * 1.3 + 2.0,
+            );
+            let col = look::cover::boulder_stone(
+                p,
+                mottle,
+                up01,
+                spot * (1.0 - up01 * 0.6),
+                crack(seed, a, wy),
+                wet,
+            );
+            ids[b][k] = kit.vert(pos, n, col, 1.0);
+        }
+    }
+    // The cap: a ring drawn in and a point over it, a shallow dome.
+    let mut inner = [0u32; 33];
+    for k in 0..sides {
+        let q = grid[bands][k];
+        let pos = Vec3::new(q.x * 0.55, q.y + cap_rise * 0.8, q.z * 0.55);
+        let a = k as f32 / sides as f32 * tau;
+        let n = Vec3::new(q.x, 0.0, q.z).normalize_or(Vec3::X) * 0.35 + Vec3::Y;
+        let col = look::cover::boulder_stone(p, 0.6, 0.95, 0.0, 0.0, 0.0);
+        let col = look::tint::mix(
+            col,
+            p.moss(),
+            0.25 * noise(seed ^ 0x44, a.cos() * 2.0, a.sin() * 2.0),
+        );
+        inner[k] = kit.vert(pos, n.normalize(), col, 1.0);
+    }
+    let crown = kit.vert(
+        Vec3::new(0.0, y0 + height + cap_rise, 0.0),
+        Vec3::Y,
+        look::tint::mix(
+            look::cover::boulder_stone(p, 0.6, 1.0, 0.0, 0.0, 0.0),
+            p.moss(),
+            0.3,
+        ),
+        1.0,
+    );
+    for k in 0..sides {
+        let k1 = (k + 1) % sides;
+        for b in 0..bands {
+            kit.tri(ids[b][k], ids[b][k1], ids[b + 1][k1]);
+            kit.tri(ids[b][k], ids[b + 1][k1], ids[b + 1][k]);
+        }
+        kit.tri(ids[bands][k], ids[bands][k1], inner[k1]);
+        kit.tri(ids[bands][k], inner[k1], inner[k]);
+        kit.tri(inner[k], inner[k1], crown);
+    }
+    // The bed: flat, dark, there should anything look under it.
+    let dark = scale3(p.lip_rock(), 0.25);
+    let bed_c = kit.vert(Vec3::new(0.0, y0, 0.0), Vec3::NEG_Y, dark, 1.0);
+    let mut bed = [0u32; 33];
+    for k in 0..sides {
+        bed[k] = kit.vert(grid[0][k], Vec3::NEG_Y, dark, 1.0);
+    }
+    for k in 0..sides {
+        kit.tri(bed_c, bed[k], bed[(k + 1) % sides]);
+    }
+    kit.recolour(0, |_, n, c| {
+        let b = p.bounce((n.y * 0.5 + 0.5).clamp(0.0, 1.0));
+        [c[0] * b.tint[0], c[1] * b.tint[1], c[2] * b.tint[2], b.gain]
+    });
     kit.build()
+}
+
+fn scale3(c: [f32; 3], k: f32) -> [f32; 3] {
+    [c[0] * k, c[1] * k, c[2] * k]
 }
 
 /// One reed stalk in the box `size` (about its middle).
