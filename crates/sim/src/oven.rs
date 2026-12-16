@@ -1516,6 +1516,11 @@ scalars! {
     // refuses one unless the seat is missing this share of what it mends.
     // Appended, as every knob above is.
     SalvageSalveFloor,    "Salvage",  "A salve is taken only when missing this share of what it mends (%)", Percent, 0, 100;
+    // **A kill leaves a part** (`crate::keep::World::mourn`): where the body
+    // fell, one part of its species, if a fighter was there to see it.
+    // Appended, as every knob above is.
+    KeepKillParts,        "Keep",     "Parts a kill leaves where the body fell",                Int, 0, 1;
+    KeepKillWitness,      "Keep",     "A kill leaves its part when a fighter is within (m)",    Fixed, fx(1,1), fx(300,1);
 }
 
 // ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 884] = [
+pub const SCALARS: [i32; 886] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -892,6 +892,8 @@ pub const SCALARS: [i32; 884] = [
           196608, // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
           589824, // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
               50, // salvage.a_salve_is_taken_only_when_missing_this_share_of_what_it_mends_(%) = 50
+               1, // keep.parts_a_kill_leaves_where_the_body_fell = 1
+         1310720, // keep.a_kill_leaves_its_part_when_a_fighter_is_within_(m) = 20
 ];
 
 #[rustfmt::skip]

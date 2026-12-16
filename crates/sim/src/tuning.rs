@@ -5071,6 +5071,16 @@ pub fn egg_behind() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepEggBehind))
 }
 
+/// Parts a creature's death leaves where its body fell (0 or 1).
+pub fn kill_parts() -> i32 {
+    oven::scalar(Scalar::KeepKillParts)
+}
+
+/// A death leaves its part only with a fighter this near to see it.
+pub fn kill_witness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepKillWitness))
+}
+
 /// How many trophies a beaten creature drops.
 pub fn trophies_dropped() -> i32 {
     oven::scalar(Scalar::KeepTrophies)

@@ -482,6 +482,7 @@ impl World {
             let Some(Lying {
                 item: Item::Gear(piece),
                 at,
+                ..
             }) = *l
             else {
                 continue;
@@ -518,6 +519,7 @@ impl World {
             self.loose[k] = old.map(|old| Lying {
                 item: Item::Gear(old),
                 at: feet,
+                since: self.frame,
             });
         }
     }
