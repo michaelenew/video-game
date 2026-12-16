@@ -10,11 +10,11 @@
 //! by `goto`, and the `obs` lines.
 
 use sim::appetite::Virtue;
-use tend::{Declined, hunger_word, item_name};
 use sim::fixed::Fx;
 use sim::keep::Item;
 use sim::math::V3;
 use sim::tuning as t;
+use tend::{Declined, hunger_word, item_name};
 
 use crate::{Session, bearing_text, err, flat_gap, m};
 

@@ -14,8 +14,8 @@
 //! over). Nothing else is bound.
 
 use bevy::prelude::*;
-use tend::{Kept, hunger_word, item_name, species_name};
 use sim::keep::Item;
+use tend::{Kept, hunger_word, item_name, species_name};
 
 use crate::novice::{bearing, fx3};
 

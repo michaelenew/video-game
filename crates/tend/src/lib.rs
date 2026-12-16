@@ -315,12 +315,7 @@ impl Kept {
     /// `advance`, as `loot_a` does armour). `before` is the world going into
     /// the frame, `w` the world it made, and `hp_before` the fighter's health
     /// going in.
-    pub fn tick(
-        &mut self,
-        before: &sim::World,
-        w: &mut sim::World,
-        hp_before: i32,
-    ) -> Vec<String> {
+    pub fn tick(&mut self, before: &sim::World, w: &mut sim::World, hp_before: i32) -> Vec<String> {
         let mut said = Vec::new();
         let frame = w.frame;
         let me = w.players[0].pos;
