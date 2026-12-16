@@ -98,8 +98,8 @@ fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
 #[test]
 fn a_part_is_taken_by_one_goto_or_by_take() {
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
-    let said = s.run("do goto -24 6.8");
+    s.run("start underfall morph champion; look 116; step 10");
+    let said = s.run("do goto -34 82");
     assert!(said.contains("picked up the gnawers tooth"), "{said}");
     assert!(s.run("bag").contains("1) gnawers tooth"));
     let none = s.run("take unicorn");
@@ -121,7 +121,9 @@ fn a_part_is_taken_by_one_goto_or_by_take() {
 #[test]
 fn feed_by_name_lists_the_bag_it_leaves() {
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
+    s.run("start underfall morph champion; look 116; step 10");
+    // The horn lies off the round (the cage's own parts are teeth, a feather, the egg).
+    walk(&mut s, &[(-35.0, 78.0)]);
     walk(&mut s, &ROUND);
     let bag = s.run("bag");
     assert!(bag.contains("hornback egg"), "{bag}");
@@ -151,7 +153,7 @@ fn feed_by_name_lists_the_bag_it_leaves() {
 #[test]
 fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
+    s.run("start underfall morph champion; look 116; step 10");
     walk(&mut s, &ROUND[..6]);
     s.run("feed tooth");
     for _ in 0..4 {

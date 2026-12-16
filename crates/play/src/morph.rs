@@ -57,6 +57,8 @@ pub(crate) struct Play {
     at: V3,
     meals: u32,
     refusals: u32,
+    /// Blows landed on creatures since it woke (told by `morph`, for pacing).
+    blows: u32,
     /// Whether last frame drew blood (a blow still landing).
     struck: bool,
     /// Parts eaten, by species: what it is turning into is what it has
@@ -97,6 +99,7 @@ impl Play {
             at: home,
             meals: 0,
             refusals: 0,
+            blows: 0,
             struck: false,
             eaten: Vec::new(),
         }
@@ -301,6 +304,7 @@ impl Session {
         // something of ours was struck is one blow, however many it hit.
         if drawn > 0 && !p.struck {
             p.appetite.bled(1);
+            p.blows += 1;
         }
         p.struck = drawn > 0;
         // Its hunger, said as it rises: once a step, in the reply to the
@@ -534,7 +538,7 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
         format!("; leaning {} ({n} parts eaten)", species_name(s))
     });
     format!(
-        "morph: {} {}, {} meals, grown {:.0}%{more}{}{}{lean}; hunger {} of {}; refused {} times",
+        "morph: {} {}, {} meals, grown {:.0}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck",
         p.morph.stage(),
         if p.morph.of == Morph::UNFORMED {
             "formless".to_string()
@@ -547,7 +551,8 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
         if caps.burrows { ", burrows" } else { "" },
         p.appetite.step(),
         t::morph_steps().max(1),
-        p.refusals
+        p.refusals,
+        p.blows
     ) + &p
         .lent
         .filter(|l| l.holds(frame))

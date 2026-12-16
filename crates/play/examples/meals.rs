@@ -8,13 +8,13 @@
 use play::Session;
 
 const ROUND: [(f32, f32); 7] = [
-    (-24.0, 6.8),
-    (-27.0, 3.8),
-    (-35.0, 4.8),
-    (-25.0, -3.2),
-    (-36.0, -2.2),
-    (-30.0, 1.8),
-    (-30.0, 1.8),
+    (-34.0, 82.0),
+    (-33.0, 84.0),
+    (-42.0, 83.0),
+    (-41.0, 80.0),
+    (-39.0, 83.0),
+    (-36.0, 82.0),
+    (-36.0, 82.0),
 ];
 
 fn frame_of(reply: &str, last: u32) -> u32 {
@@ -49,7 +49,7 @@ fn main() {
         sim::oven::set_scalar(sim::oven::Scalar::MorphBlood, n);
     }
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
+    s.run("start underfall morph champion; look 116; step 10");
     for (x, z) in ROUND {
         for _ in 0..3 {
             s.run(&format!("do goto {x} {z}"));
@@ -59,6 +59,7 @@ fn main() {
     for _ in 0..4 {
         s.run("do goto -5 110 30s");
     }
+    println!("at the herd: {}", s.run("morph"));
     let mut now = 0u32;
     let _ = s.run("obs");
     let mut start = None;
@@ -83,6 +84,9 @@ fn main() {
         if r.contains("woke: dead") {
             println!("died at {now}");
             break;
+        }
+        if std::env::var("MEALS_TRACE").is_ok() {
+            println!("{}", r.lines().next().unwrap_or(""));
         }
         let before = now;
         now = frame_of(&r, now);
@@ -125,7 +129,16 @@ fn main() {
         }
     }
     let minutes = (now - start.unwrap_or(0)) as f32 / 3600.0;
-    println!("{}", s.run("morph"));
+    let end = s.run("morph");
+    println!("{end}");
+    let blows: u32 = end
+        .split("; ")
+        .find_map(|p| p.strip_suffix(" blows struck")?.parse().ok())
+        .unwrap_or(0);
+    println!(
+        "{blows} blows in all (walk and fight): {:.1} a minute of fight",
+        blows as f32 / minutes
+    );
     println!(
         "{} meals past the first in {minutes:.1} minutes: {:.2} a minute",
         at.len(),

@@ -9,14 +9,14 @@ use sim::oven::{Scalar, set_scalar};
 fn an_egg_restarts_a_fed_morph_only_when_told_yes() {
     set_scalar(Scalar::MorphBlood, 1);
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
+    s.run("start underfall morph champion; look 116; step 10");
     for (x, z) in [
-        (-24.0, 6.8),
-        (-27.0, 3.8),
-        (-35.0, 4.8),
-        (-25.0, -3.2),
-        (-36.0, -2.2),
-        (-30.0, 1.8),
+        (-34.0, 82.0),
+        (-33.0, 84.0),
+        (-42.0, 83.0),
+        (-41.0, 80.0),
+        (-39.0, 83.0),
+        (-36.0, 82.0),
     ] {
         for _ in 0..3 {
             s.run(&format!("do goto {x} {z}"));
