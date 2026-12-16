@@ -42,9 +42,16 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Round 4 (morph Z): Haiku 2 + Sonnet 1 done (`walks-04-morph.md`). The rule is
   learned (3/3 fed after fights; round 3 was 0/4); spam held 3/3; but 3/3
   ran out of parts and kills drop none, so the loop does not close.
-- Worker F (Sonnet, running, `claude/world-systems-f`): the effects cut
-  128 -> 96 (own commit, for the engine lead), then the kit in `World` on
-  the engine lead's conditions; `step_worn` and the trust words go.
+- F merged (3cacddbe): effects table 128 -> 96 (8ec1e2b7; peak 44 of 96;
+  World 26,400 -> 23,200; the effects hash now writes the 32 cut slots as
+  zeros so the hunt pins hold -- that fix landed in 2ad5d308, not the cut
+  commit). The kit in `World` (2ad5d308): `Player::kit` 6 B a seat, `Loose`
+  8 slots, `Take`/`Mend`/`Novice` words checked by the sim, armour turned
+  in `Player::wound` after the ward, `step_worn` and `worn` deleted; World
+  23,264 (+64 B, padding took the rest), 3,360 B spare. `play` and the game
+  read the kit from `World`; no rule left in either. F's checks all green.
+  My own full checks running on 3cacddbe.
+- Worker G (Sonnet, running, `claude/world-systems-g`): kills drop a part.
 - `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
