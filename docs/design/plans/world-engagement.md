@@ -223,6 +223,180 @@ given eggs found only here -- and what gets built comes off the wish board
 
 ---
 
+### 2g · The opening: the caravan (the owner, 2026-12-15)
+
+The owner, after the first rounds of blind play, in their words throughout.
+This replaces any opening the sections above imply; "I think we can keep
+most of the current under thing you're working on" -- adapt, do not restart.
+
+- **A captivity escape.** "A caravan carrying you and some other prisoners
+  was attacked by some large monster, killing all but you. Your objective is
+  escape and survival. They were taking you down (remember the world is
+  leveled) to some unspecified location." "It's the Skyrim intro but adapted
+  here."
+- **One way ahead.** "You were approaching a narrow pass when the creature
+  attacked, and the creature was big enough to collapse the pass (or raise a
+  barrier, elemental magic) which is why you only have one way ahead of you
+  when you come to."
+- **What it teaches.** "Big monsters will get you, but you can exploit the
+  dangers of the world to your advantage." "You can also find the morph in
+  the wreckage."
+- **The direction it gives.** "Acquire what you need to survive, make your
+  way away from whatever that thing was. And by happenstance, we have
+  created a beautiful world for you to play around in."
+- **Urgency, and a world alive with magic.** "Rumblings, different kinds of
+  magic hostile to the player, hills that pop up and move then subside, etc
+  to give that feeling of an alive, magical world and a place where there is
+  urgency to leave. Could also be a cool reward to give to someone who climbs
+  to see that from above."
+- **Barren walking** "is partially solved by more intrigue in the landscape.
+  It's more solved by having something to achieve, overcome, or acquire on
+  your way to some mid sized goal."
+- **Later, the human part of the world.** It "has rewards for hunting these
+  monsters. Think sea beast: they block commerce and whatnot. So you can
+  eventually get to a town and, in need of money, take contracts to hunt,
+  fight in a colosseum against people or monsters, etc."
+
+Rulings the same day, on the ideas then on the table:
+
+- **Going up is jumping and dashing.** "Slow climb like with vines is not an
+  option. We tried it, it sucked. Climbing means jumping and dashing, and the
+  course can react with things like swaying or swinging elements, or just
+  magical nonphysical motion (earth magic is part of this world)."
+- **There is a way back to the start.** "The fact the agents can't find it
+  means they are bad at the characters. They need to be able to use class
+  abilities to make up extra height." A rig fault, not a world fault.
+- **The waterfall** is not an updraft beside it. "The waterfall having
+  suspended stones, water obstacles or jets, and more shape and interest is.
+  It can be its own jump course, just think through what a waterfall in this
+  world with elemental magic would be then make that happen. And it can have
+  updrafts, but that's not the only thing."
+- **The columns let you get around faster.** "Maybe there is some kind of
+  elemental magic shuttle system, maybe you can push a rock off that glides a
+  bit, or there are giant seed pods that you can sail down on. Seed pods
+  would be cool actually, and the pillars would be part of giant trees up
+  top."
+- **The play tool's goto** "needs to be considerate that not everywhere may
+  be reachable by just walking."
+
+Added by the owner later the same day (2026-12-15):
+
+- **The columns are trees, top to bottom.** "For the columns as trees, there
+  should be smaller branches that come off near the top, some of which canopy
+  in the underfall, some of which punch through to the next floor as smaller
+  trees. And when the player gets up to the next level they need to be able
+  to see the big trees."
+- **Canopies need light: crystals.** "The underfall supporting canopies means
+  it needs light. Make crystals grow from the ceiling to that end, and make
+  sure it isn't totally regular and that leafy things tend to cluster under
+  the lights where they get closer to the ground, stalactite style."
+- **This is an extension of what stands, not a new place.** "I meant this as
+  almost a direct extension to the current state. The stepped terraces would
+  become rubble, there would be the broken and dead remnants of the caravan
+  to go scavenge armor and basic weapons, and then the acquire part of the
+  draw into the expanse is to help survive. We might need a basic survival
+  subsystem. Unclear yet."
+- **"And we need an opening cutscene."**
+
+A proposal from the owner (2026-12-15), not yet a ruling:
+
+- **Why there are other players.** "The multi-player system is because the
+  world is changing. Portals are opening, monsters getting bigger and more
+  strange. That makes multi-player an item you can acquire in game and gives
+  a reason for the small party sizes."
+
+A ruling from the owner (2026-12-15, with exploration
+[0039 · class advancement](../exploration/0039_class_advancement.md) merged
+from main):
+
+- **The Novice plays this section.** "The novice is what will eventually play
+  this section. Advancing from this section will quickly let them advance
+  from novice." 0039's tiers are one shared Novice, a fast first class, then
+  subclasses. Nothing of the Novice is built yet, so until it is, the opening
+  is built and walked with today's movers -- but nothing in it may be sized
+  so that only a full class's mobility gets through, and what it pays (the
+  wreck, the morph, the way out) is where leaving the Novice behind begins.
+
+A seat made by the owner (2026-12-16):
+
+- **The Systems lead.** "Make a systems lead and have it first cut the novice
+  and the looting systems. It will ultimately decide if the survival
+  subsystem is necessary, and it also owns the evolution component of the
+  morph. I think the morph should only be able to 'eat' every so often to
+  prevent people spam feeding it a bunch of easy monster parts, and it needs
+  a discoverable way in the underfall for the player to know to feed it."
+
+The owner's revision of the premise and three level rulings (2026-12-16).
+Where this differs from the caravan-at-a-pass text above, **this is the
+later word and it wins**:
+
+- **A pillar near the start.** "Since the pillars are a way to move around,
+  we should put one closer to the player and off the straight path to the
+  waterfall. A player choosing to go there will learn quickly that you get
+  rewarded for going up."
+- **The length.** "I want a naive playthrough of the underfall to breaching
+  the waterfall to total 10 to 15 minutes for most reasonably straight paths
+  to the waterfall. The objective is to get up."
+- **The Underfall is a pit.** "I am also wondering if the underfall ought
+  not be a pit, like a large hollow whose surface collapsed, and that's why
+  there is no 'back', only 'up'. I need the world to make sense."
+- **What made it.** "I still like the idea that the underfall is actually
+  connected to other parts under the ground and something enormous is
+  changing the underground, or perhaps the underfall is just part of an old
+  burrow or tunnel system left by this thing that's now active again. All
+  unbeknownst to the player at the outset of course."
+- **The waterfall's hole, and yours.** "Maybe the waterfall was a creek or
+  stream that leaked a bit down here, so there are stalagmites of various
+  sizes around it, and the hole widened over time. You were attacked on the
+  surface by this thing moving through the ground, causing a second hole that
+  everyone fell through while fighting but you cannot get out of (simply no
+  path up). That's a decent story for why the underfall has no meaningful
+  place to go but up, and some cool vibes to set up some blind and semi blind
+  cave dwellers in this section."
+- **Room left for later.** "We can leave room visually for rubble to later
+  get cleared so the player can explore more of the tunnel system (looping
+  back on itself). As in, the collapse does cave in a narrow part of the
+  tunnel and you happen to get stuck on the side with the waterfall."
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

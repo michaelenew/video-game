@@ -712,3 +712,95 @@ both read. Seats: Look, Underfall.
 - Still queued: Look (see-through trees, waterfall flashing, no visible
   plant hand-over, the hunt's line on screen), creatures (herd spacing,
   the hunter's reward, the map of creatures onto the classes' magic).
+
+## 2026-12-15 22:20
+
+- Owner: too many subagents at once; two at a time; try Haiku testers.
+  Slots: Underfall 1 (the clean head: take.rs failure, then pool banks),
+  engine 1 (finishing its offer). Rig holds none. When engine offers its
+  slot goes to Underfall.
+- Rig head (3ee701ae + 3165531b) gated: all green except
+  `take.rs::a_long_stalk...` (the hunter 1.80 m tall in its second
+  stalk), which comes with Underfall f2daaf8. Not merged. Underfall is
+  bisecting; every Underfall offer now runs the whole sim suite.
+- Calibration 2: the falls 5/6, going up 6/6 (all stopped by cliffs),
+  columns 0/6. Judged enough to run trials; column verdicts provisional.
+  Rig's columns report: mostly the place (bare 70° cones in water).
+- Engine: camera rise ON, softer stop ON, same-limit-every-direction
+  built but OFF until the pool's NE bank is eased, slow-climb built and
+  OFF — the owner's decision, coming with the offer.
+
+## 2026-12-15 23:30 — the owner's opening (plan §2g)
+
+- The caravan start, and rulings: no slow climb (engine drops the
+  scramble); testers must play class movement before "could not get up"
+  counts (rig's next job, with goto's wording); the fall is a jump course;
+  columns are giant trees with seed pods, branches near the top, canopies
+  in the Underfall, tops through the floor above (seen from the Shelf);
+  ceiling crystals light the canopies, irregular, growth clustered under
+  them; the way down's terraces become the pass's rubble, with the
+  caravan's dead to scavenge armour and basic weapons from; maybe a
+  basic survival subsystem ("unclear yet"); an opening cutscene.
+- Slots (2): creatures (the stalk must not mount cover, on Underfall
+  9b28f7a1), engine (finishing its offer). Underfall and rig parked with
+  briefs rewritten. Next slot: rig (class movement), then Underfall
+  ideators (round 3).
+- Unassigned, for the owner's order: the caravan's monster; rumblings and
+  moving hills; scavenging/armour/weapons and survival (a design question
+  before a build); the cutscene; crystals and canopy light (Look); trees
+  seen from the Shelf (Shelf lead, parked since 12-06).
+
+## 2026-12-16 00:50
+
+- Merged: main (class advancement notes, exploration 0039 — the number
+  clashes with 0039 many lives; both kept), and engine b846717d — the
+  camera rises on a slope instead of closing in (`EyeRiseShare` 15 %),
+  the softer stop (`SlopeBand`), `SlopeRound` built and OFF,
+  `Terrain::footing_at`; the scramble and the mantle removed on the
+  owner's ruling. Full suite green but for the manual's env-var test;
+  the coordinator added the SHOT_BASE and SHOT_SHARE entries.
+- Owner: the Novice plays the opening (plan §2g, lead-brief).
+- Rig: its session's permission check refused its worker; my own message
+  proposing ways round was refused too. Parked; with the owner.
+- In the gate next: creatures 3f39a474 (Underfall 9b28f7a1's cut, reed
+  fix and pool banks + the no-mount fix in `valley::roam`).
+- Slots: none in use.
+
+## 2026-12-16 01:00
+
+- New seat on the owner's word: **Systems lead**
+  (session_018Vt8YwghqpPZA9ZecrcbTz, branch `claude/world-systems`, status
+  `docs/world/status/systems.md`). Owns the Novice, looting, whether a
+  survival subsystem is needed, and the morph's evolution (it eats only
+  every so often; the Underfall must show the player it is fed). First
+  slice: a first cut of the Novice and of looting, by competing workers,
+  played before it is offered. Holds both worker slots.
+- The coordinator's container restarted; the gate on creatures 3f39a474
+  (with the Underfall's cut, reed fix and pool banks) was lost and is
+  running again.
+- Rig: still parked on its refused worker; with the owner.
+
+## 2026-12-16 01:40
+
+- Owner: the class-movement job for blind testers (and goto that knows walking
+  cannot reach everywhere) moves from the Rig lead to the engine lead and is
+  **parked**: the Underfall opening will be played by the Novice, so it is not
+  needed there. Both leads told. The rig's next job, when the Novice lands, is
+  walks played as the Novice.
+- Underfall lead's lists against the pit premise are in; coordinator's working
+  reading (not the owner's ruling): a roofed pit with two holes; the 10-15
+  minutes comes from things to overcome, not distance (today's walk is ~2 min).
+- Merged creatures 3f39a474 (with Underfall 9b28f7a1: ten lures cut, reed fix,
+  broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
+  51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
+  head merged whole.
+
+## 2026-12-16 02:45
+
+- `SlopeRound` (the same climb limit in every direction) turned ON in
+  tuned.rs. Gate with it on: fmt, clippy, 51 pins, timing, whole workspace
+  tests, all clean.
+- Owner's rulings recorded in the plan and brief: roofed pit with two holes;
+  the fall is the objective; stops, not paths; density over size; teeming.
+- Coordinator's sizing call until the Novice lands: walk, a 3.9 m plain jump,
+  at most one plain dash.

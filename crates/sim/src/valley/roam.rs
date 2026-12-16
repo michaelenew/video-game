@@ -388,7 +388,13 @@ pub fn step_onto(ground: &Terrain, from: V3, to: V3, radius: Fx) -> Option<Fx> {
     let at = V3::new(to.x, y, to.z);
     let step = t::roam_step();
     for s in ground.around(at, radius) {
-        if s.max.y.raw() <= y.add(step).raw() || ground.hangs(&s) {
+        // **A layer resting on another is not a ceiling**: a boulder is
+        // stacked, and its upper layers begin a step off the floor -- a gap
+        // no body goes under. Only what hangs higher than that is walked
+        // beneath (a vault, a bridge). Skipping every hanging solid let the
+        // stalk walk straight at a boulder and climb it layer by layer.
+        let ceiling = ground.hangs(&s) && s.min.y.raw() > y.add(step).raw();
+        if s.max.y.raw() <= y.add(step).raw() || ceiling {
             continue;
         }
         if s.side_push(to.x, to.z, radius, y, s.max.y).is_some() {

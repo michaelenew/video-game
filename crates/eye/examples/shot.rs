@@ -46,6 +46,17 @@ fn has(flag: &str) -> bool {
 }
 
 fn main() {
+    // BASE=1: the build before the slope band and the camera's floor behind
+    // (2026-12-12), for a before picture from the same tree.
+    if std::env::var("BASE").is_ok() {
+        sim::oven::set_scalar(sim::oven::Scalar::SlopeBand, 0);
+        sim::oven::set_view(sim::oven::ViewKnob::EyeBubbleBehind, 0);
+        sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
+    }
+    if let Ok(v) = std::env::var("RISE_M") {
+        let m = (v.parse::<f32>().unwrap_or(0.0) * 65536.0) as i32;
+        sim::oven::set_view(sim::oven::ViewKnob::EyeRise, m);
+    }
     if has("--list") {
         println!("arenas:");
         for a in sim::arena::all() {
@@ -105,10 +116,13 @@ fn main() {
             .split(',')
             .filter_map(|n| n.trim().parse().ok())
             .collect();
-        if let [x, z] = v[..] {
+        if let [x, z, ..] = v[..] {
             let (x, z) = (Fx::from_int(x), Fx::from_int(z));
             let ground = world.terrain();
-            let y = ground.ground_under(sim::V3::new(x, Fx::from_int(400), z));
+            // A third number is the height to look down from, for what is
+            // underfoot (as `SHOT_AT`'s): 400 would land on the Shelf.
+            let from = v.get(2).copied().unwrap_or(400);
+            let y = ground.ground_under(sim::V3::new(x, Fx::from_int(from), z));
             world.players[0].pos = sim::V3::new(x, y, z);
         }
     }
