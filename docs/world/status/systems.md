@@ -6,11 +6,17 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Running
 
-- Worker C (Sonnet, worktree): cut C = decision 0108 — A's equipment + a
-  carried mend, a bare Novice between helpless and self-sufficient, loot
-  found without luck, and a plan for moving armour/mend into the sim
-  (today `play` applies them, so tapes do not reproduce). Branch
-  `claude/world-systems-c`, `start underfall novice-c`.
+- Cut C merged here (3299970d, head f6e13cc9): `start underfall novice-c`.
+  Bare Novice = full sword, one swing a second; spear 45 / maul 26 landed
+  blows; salve +350, carry 2, four places; the wagon is heard from 120 m
+  and named in `start` and `obs`. Mend is in the SIM as an input word
+  (`Travel::MEND`, free credit byte 0x1E, applied in `World::step`) and
+  replays bit for bit -- touches engine ground, to be flagged at the offer.
+  Armour soak still applied by `play` (plan: two more free input words,
+  worst case 8 B; not built). Worker's checks: fmt, clippy, 2499 tests,
+  versus-check 51 + TIMING OK; World 26,400 B unchanged.
+- Blind walks round 2: C/Haiku (slot 1), A/Haiku control (slot 2), C/Sonnet
+  (slot 3).
 - Morph worker (Sonnet, worktree): brief 02, two different cuts X / Y of
   the morph's evolution (eats every so often; found in the wreck; a
   discoverable sign in the Underfall that it is fed). Branch
