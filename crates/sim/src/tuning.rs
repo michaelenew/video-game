@@ -5753,3 +5753,40 @@ pub fn slope_slide_back() -> Fx {
 pub fn slope_round() -> bool {
     oven::scalar(Scalar::SlopeRound) != 0
 }
+
+// ---------------------------------------------------------------------------
+// The Novice's wreck gear (`crate::novice`)
+// ---------------------------------------------------------------------------
+
+/// Percent of every hit a jerkin turns.
+pub fn novice_jerkin_soak() -> i32 {
+    oven::scalar(Scalar::NoviceJerkinSoak)
+}
+/// Damage a jerkin turns before it falls apart.
+pub fn novice_jerkin_worth() -> i32 {
+    oven::scalar(Scalar::NoviceJerkinWorth)
+}
+/// Percent of every hit a mail coat turns.
+pub fn novice_mail_soak() -> i32 {
+    oven::scalar(Scalar::NoviceMailSoak)
+}
+/// Damage a mail coat turns before it falls apart.
+pub fn novice_mail_worth() -> i32 {
+    oven::scalar(Scalar::NoviceMailWorth)
+}
+/// Frames after a dodge the weight of mail keeps the next one away.
+pub fn novice_mail_lock() -> i32 {
+    oven::scalar(Scalar::NoviceMailLock)
+}
+/// Swings a looted spear lasts.
+pub fn novice_spear_swings() -> i32 {
+    oven::scalar(Scalar::NoviceSpearSwings)
+}
+/// Swings a looted maul lasts.
+pub fn novice_maul_swings() -> i32 {
+    oven::scalar(Scalar::NoviceMaulSwings)
+}
+/// Percent of the plain swing's damage that lands from bare hands.
+pub fn novice_bare_share() -> i32 {
+    oven::scalar(Scalar::NoviceBareShare)
+}

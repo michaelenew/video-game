@@ -1487,6 +1487,17 @@ scalars! {
     // slope faces (`Terrain::steep_by`), the band with it.
     // Off: the per-axis reading, as it was.
     SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
+    // **The Novice's wreck gear** (2026-12-16, systems cut A, `crate::novice`):
+    // what is looted from the caravan changes the Novice's clicks and how a hit
+    // lands. Appended for the reason every knob above is.
+    NoviceJerkinSoak,     "Novice",   "Jerkin, share of every hit it turns (%)",            Percent, 0, 100;
+    NoviceJerkinWorth,    "Novice",   "Jerkin, damage it turns before it falls apart",      Int, 1, 5000;
+    NoviceMailSoak,       "Novice",   "Mail, share of every hit it turns (%)",              Percent, 0, 100;
+    NoviceMailWorth,      "Novice",   "Mail, damage it turns before it falls apart",        Int, 1, 5000;
+    NoviceMailLock,       "Novice",   "Mail, the dodge is not ready again for",             Frames, 0, 300;
+    NoviceSpearSwings,    "Novice",   "Spear, swings before the shaft splinters",           Int, 1, 100;
+    NoviceMaulSwings,     "Novice",   "Maul, swings before the head works loose",           Int, 1, 100;
+    NoviceBareShare,      "Novice",   "Bare hands, share of the swing's damage that lands (%)", Percent, 0, 100;
 }
 
 // ---------------------------------------------------------------------------

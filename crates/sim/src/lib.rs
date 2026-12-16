@@ -43,6 +43,7 @@ pub mod meadow;
 pub mod monster;
 pub mod moves;
 pub mod noise;
+pub mod novice;
 pub mod objective;
 pub mod oven;
 pub mod pack;

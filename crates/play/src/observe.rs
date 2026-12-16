@@ -84,7 +84,7 @@ impl Session {
         Fx::from_raw(self.aim as i32)
     }
 
-    fn off_look(&self, to: V3) -> f32 {
+    pub(crate) fn off_look(&self, to: V3) -> f32 {
         let want = atan2_turns(to.z, to.x);
         m(wrap_turns(want.sub(self.aim_turns()))) * 360.0
     }
@@ -586,6 +586,7 @@ impl Session {
         }
         out.push_str(&self.sounds());
         out.push_str(&self.signs_text());
+        out.push_str(&self.loot_text());
         out.push_str(&self.ground_text());
         out.push_str(&self.hall_text());
         out

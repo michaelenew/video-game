@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 864] = [
+pub const SCALARS: [i32; 872] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -872,6 +872,14 @@ pub const SCALARS: [i32; 864] = [
               25, // valley.slope_band,_uphill_pace_in_the_scramble_(%_of_a_walk) = 25
                0, // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0
                0, // valley.slope_limit_is_the_same_in_every_direction = off
+              25, // novice.jerkin,_share_of_every_hit_it_turns_(%) = 25
+             300, // novice.jerkin,_damage_it_turns_before_it_falls_apart = 300
+              50, // novice.mail,_share_of_every_hit_it_turns_(%) = 50
+             600, // novice.mail,_damage_it_turns_before_it_falls_apart = 600
+              90, // novice.mail,_the_dodge_is_not_ready_again_for = 90
+              14, // novice.spear,_swings_before_the_shaft_splinters = 14
+               7, // novice.maul,_swings_before_the_head_works_loose = 7
+              40, // novice.bare_hands,_share_of_the_swing's_damage_that_lands_(%) = 40
 ];
 
 #[rustfmt::skip]
