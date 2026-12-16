@@ -3,6 +3,7 @@
 | # | cut | model | slot | outcome |
 | --- | --- | --- | --- | --- |
 | 1 | B | Sonnet | 2 | killed Brackenmaw on bare sword; lance wasted on clock |
+| 3 | A | Sonnet | 1 | maul did ~240 of 7000 then broke; bare hands useless; ended 119 hp, no heal |
 | 2 | A | Haiku | 1 | took all four pieces in 11 s; never attacked; hit 4x, armour turned ~300 |
 
 ## Walk 1 — B, Sonnet (36,044 frames, ~10 min game time)
@@ -41,3 +42,25 @@
 - Read: A's loot was easy to find and take, and the swap rule was
   understood; but a Haiku walker without a fight tells nothing of whether
   the weapons matter.
+
+## Walk 3 — A, Sonnet (36,117 frames)
+
+- Same loot in the first 11 s (mail + maul). Fought the Brackenmaw with the
+  maul: two hits landed (144, 48), then "the maul's head works loose" after
+  5 swings. **Bare hands did nothing visible** to a 7000 hp beast; a 120 hp
+  lakestilt was killed by punches. Ended at 119/1000, mail coat used up,
+  never healed.
+- Verbatim: "I expected the maul to matter more." "bare hands against the
+  7000-hp brackenmaw did nothing visible, so I had no way to win and no
+  goal." "heal or rest. Hp only went down in the whole session." "the
+  caravan wreck held a weapon that could really hurt a 7000-hp beast, and
+  some hint of what the real goal is." "I swapped it for the maul without a
+  warning that I would drop it."
+- Would go on: "Somewhat" — the dodge timing was fun; no aim after the maul.
+
+## Between A and B so far
+
+The bare Novice is the hinge. In B it swings the Champion's sword at full
+damage and won alone (walk 1); in A it is 40 % and was helpless (walk 3).
+So B's loot did not matter and A's loot mattered but ran out. Both
+Sonnet walkers asked for healing/recovery; both found loot only by turning.
