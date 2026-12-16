@@ -259,3 +259,10 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - The whole workspace suite: 2564 passed, 0 failed. Camcheck passed.
 - Fault: the wall is plain boxes and reads as a dark backdrop.
 - Next: `up4` (Sonnet, /home/user/wt-up4) is building the way up beside the fall, ending at the den mouth.
+
+### Teeming merged (7c1778fc)
+- `teem4` (Sonnet, about 3 h): by rule, 855 bones round the carcass and scattered elsewhere; 2858 ferns and more bushes under the crystals (`growth::glow`).
+- No new solids. The table went from 23968 to 28158 entries and was re-pinned. Build time once: 517 ms before, 610-740 ms after.
+- Whole suite on teem4: 2566 passed, 0 failed.
+- Faults: bones draw as grey stone and ferns as sedge until Look adds the two variants (sent).
+- Next: `trees4` (Sonnet, /home/user/wt-trees4) is making trees climbable columns.
