@@ -99,7 +99,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   2. The crystals and their light: emissive drawn, a light field baked at load, a pool of about 8 point lights for what moves.
   3. The roof and the side walls as cave rock.
   4. The plants re-ruled under the holes.
-  - Alongside step 1, a FAULT TO FIX in the shipped work: plants shrink and regrow as you walk (the cover's sink at 20-32 m; the growth's sink cross-fade). Against the owner's rule for the first area. The fix is a hashed per-tuft thinning and a dithered form swap.
+  - Alongside step 1 (agreed by the coordinator), a FAULT TO FIX in the shipped work: plants shrink and regrow as you walk (the cover's sink at 20-32 m; the growth's sink cross-fade). Against the owner's rule for the first area. The fix is a hashed per-tuft thinning and a dithered form swap.
   - Then: a tree between the camera and the fighter goes see-through, as the great wood's do; then the bar and the creature cues.
 - **Coming (the owner, via the Underfall lead, 2026-12-16): the Underfall is roofed.**
   - Daylight comes only down two holes: the fall's, and the one over the wreck.
