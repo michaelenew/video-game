@@ -80,3 +80,22 @@ The rest of the walk is for other seats:
 - **Creatures:** the Brackenmaw "limps away to its den" at about 4,000 hp. The herd bolts, and running targets dodge bolts.
   A herd tagged "far" took no damage at 3-7 m.
 - **Underfall:** the water column cannot be walked into, and the walk was long and empty.
+
+## Walk 22 (Sonnet, `start underfall morph elementalist`, 36,094 frames, died once), on 729c962c: seconds of fighting
+
+The meal rule could not be judged, because she hardly landed damage. `score` showed
+bolts **16 thrown, 0 landed**, with her look pitch at -45 to -77 up close (the
+rig's known look-pitch drift). Her first damage on the Brackenmaw came at frame 2589:
+a 33 from a fissure. Later she landed a few cinder sprays, cataclysms and one fissure on
+the herd. The morph read **6 s fought** for the whole walk and never got hungry.
+A rule of seconds fought cannot feed a player who lands damage in 6 seconds out of 600.
+Whether 60 is too many waits on walk 23, a melee newcomer.
+
+Other findings in this walk:
+- **Kill drops:** a young lakestilt's kill dropped a talon, and it was picked up. This is confirmed.
+- **She expected the morph to fight beside her** ("it only follows"), as walk 21 did. It is a pet,
+  not a fighter. Whether it should fight is a design question for the owner, not something to build yet.
+- **Rig:** bolts aimed into the ground at close range (look pitch). `do dodge l` barely moves,
+  while `raw a+dodge` works. `goto` said "stuck" during hitstun.
+- **Creatures:** the Brackenmaw tracks at walking speed for about 5,000 frames, then limps away to its den.
+- **Underfall:** an 8 m wall stands back up to the spawn plateau, against a jump of about 5 m.
