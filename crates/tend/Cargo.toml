@@ -7,7 +7,7 @@ license.workspace = true
 
 # The morph in the wreck: what a `--morph` session keeps (the cage, the parts
 # on the ground, the bag, what has been eaten) and the words it says. It was
-# `sim::appetite`, which held Vecs and Strings and play state outside the
+# `sim::feeding`, which held Vecs and Strings and play state outside the
 # `World` where the allocation test could not see it. `game` and `play` use
 # it; `sim` keeps only the fixed-point rules (`sim::appetite`).
 [dependencies]

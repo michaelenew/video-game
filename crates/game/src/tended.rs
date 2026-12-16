@@ -325,7 +325,10 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
     if let Some((said, until)) = &sim.morph_note
         && sim.cur.frame < *until
     {
-        lines.push(said.clone());
+        // A feeding's reply ends with the bag, which the line above already
+        // prints: said once, not twice.
+        let said: Vec<&str> = said.lines().filter(|l| !l.starts_with("bag:")).collect();
+        lines.push(said.join("\n"));
     }
     let s = lines.join("\n");
     if t.0 != s {
