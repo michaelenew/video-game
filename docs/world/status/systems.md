@@ -21,10 +21,15 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   coordinator to clear the engine ground). Branch `claude/world-systems-d`.
 - After D: worker E puts `--novice` into the game for the owner (Novice
   body, the wreck's pieces as stand-in shapes, take/mend keys). Then offer.
-- Morph worker (Sonnet, worktree): brief 02, two different cuts X / Y of
-  the morph's evolution (eats every so often; found in the wreck; a
-  discoverable sign in the Underfall that it is fed). Branch
-  `claude/world-systems-morph`, `start underfall morph-x` / `morph-y`.
+- Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
+  0 bytes; not merged here yet). X: found under a crate; eats once per
+  30 s; cue = the morph "nosing at your pack" when hungry; feeding gives
+  its look only. Y: found in a cage that rattles at a carried part;
+  feeding frees it; eats again only after 120 damage dealt to creatures;
+  a meal lends the part's virtue 45 s (ward 30 % / edge 40 %).
+- Morph blind walks running on the morph branch's `play` binary (copied
+  to the main tree's `target/release/play`): X/Haiku, Y/Haiku, X/Sonnet;
+  Y/Sonnet next.
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
