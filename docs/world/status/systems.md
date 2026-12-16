@@ -19,6 +19,11 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Decided
 
+- Novice movement floor (coordinator, 2026-12-16): walk, a 3.9 m plain
+  held jump, at most one plain dash. The Underfall is sized to it; both cuts
+  must meet it and report their movement numbers. Any shortfall goes to the
+  coordinator at once.
+
 - Carried things start from the existing precedent (`sim::keep`, owner
   2026-10-19): the bag is the player's game's, outside `World`; use is an
   input. No bytes taken without a bytes plan to the coordinator.
