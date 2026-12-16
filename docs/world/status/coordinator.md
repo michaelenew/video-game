@@ -823,3 +823,5 @@ both read. Seats: Look, Underfall.
   rubble stairs fix the way back. Round 4: "up, beside the fall" must read
   from the start; cliffs, den.
 - Look offer 299be476 (growth forms, thin-box crash fix) in the gate.
+- Merged Look 299be476 (trees, bushes, boulders as forms; thin-box crash
+  fix). Gate (drawing only): fmt, clippy, game/view/look/manual tests, clean.
