@@ -266,3 +266,12 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - Whole suite on teem4: 2566 passed, 0 failed.
 - Faults: bones draw as grey stone and ferns as sedge until Look adds the two variants (sent).
 - Next: `trees4` (Sonnet, /home/user/wt-trees4) is making trees climbable columns.
+
+### The way up beside the fall merged (afdb616c)
+- `up4` (Sonnet, about 3.3 h): `underfall/spray.rs`.
+  - Measured: there is no wall beside the fall. The fall comes through the lid's hole over a flat lake bed (y -3).
+  - So it built a pale three-tier crag west of the fall (tops at 31, 57 and 83 m), four ledges to a porch 9.9 m up, a den mouth 18 m deep, and stones in the spray by rule.
+  - tests/fall_way.rs: up and down for every mover. Whole suite 2571 passed, 0 failed. Camcheck passed.
+- How it reads: from the wake spot it is the one pale shape beside the fall, a stepped mass. The ledges and the den don't read at 546 m.
+- Lead's call: the stepped crag promises a climb to the top that the place doesn't keep. Next, `crag4` (Sonnet) makes every tier climbable, with the top a perch looking into the fall's hole.
+- Faults for the Look lead: the crag is plain boxes; the den has no light (a warm glow would read at range); the foot of the climb is 3 m under the lake.
