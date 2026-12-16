@@ -108,9 +108,16 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Round 6 build (running, Sonnet x2): worker H (`claude/world-systems-h`)
   paces the morph's meals (about one a minute of fighting, measured),
   growth past 100%, parts easy to pick up and `take`, `feed <name>`.
-  Worker I (`claude/world-systems-i`) merges the Underfall (rubble flights,
-  hulk), puts the wreck's pieces, wagon, cage and parts at their hulk from
-  `underfall::wreck::pieces()`, and reproduces "frozen after waking".
+  Worker I: **done, merged** (113b0ea0). The Underfall (1d4ed3ad) is merged
+  in with no conflicts. `salvage::WRECK` reads `underfall::wreck::pieces()`,
+  the wagon is the hulk, and the cage and parts sit on the hulk's south side;
+  picture `systems/shots/wreck_at_the_hulk.png`, a DEMO frame rather than the
+  fighter's camera. Clippy and versus-check pass. Three play tests were fixed
+  after the merge; the full workspace has not been re-run since. "Frozen
+  after waking" is diagnosed (`systems/frozen-after-waking.md`): the
+  Underfall's lost-hunt branch in `World::advance` never leaves
+  `RoundOver`. The one-line fix and the ignored repro were sent to the
+  Underfall lead; the fault is still live here.
 
 - Underfall lead (2026-12-16): the way back is built, `claude/world-underfall`
   a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
