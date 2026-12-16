@@ -779,3 +779,18 @@ both read. Seats: Look, Underfall.
   (with the Underfall's cut, reed fix and pool banks) was lost and is
   running again.
 - Rig: still parked on its refused worker; with the owner.
+
+## 2026-12-16 01:40
+
+- Owner: the class-movement job for blind testers (and goto that knows walking
+  cannot reach everywhere) moves from the Rig lead to the engine lead and is
+  **parked**: the Underfall opening will be played by the Novice, so it is not
+  needed there. Both leads told. The rig's next job, when the Novice lands, is
+  walks played as the Novice.
+- Underfall lead's lists against the pit premise are in; coordinator's working
+  reading (not the owner's ruling): a roofed pit with two holes; the 10-15
+  minutes comes from things to overcome, not distance (today's walk is ~2 min).
+- Merged creatures 3f39a474 (with Underfall 9b28f7a1: ten lures cut, reed fix,
+  broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
+  51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
+  head merged whole.
