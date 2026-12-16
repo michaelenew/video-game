@@ -5169,6 +5169,11 @@ impl World {
                 None => h.write_u32(0),
             }
         }
+        // The table was 128 slots when the checksums were pinned; the 32
+        // it lost were always empty, and say so, so no pin moves.
+        for _ in MAX_EFFECTS..128 {
+            h.write_u32(0);
+        }
         // Her ground, only while there is any: every fight without a Blood
         // mage in it hashes as it did before there was ground.
         if self.ground.iter().any(|g| g.live()) {
