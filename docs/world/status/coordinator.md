@@ -804,3 +804,5 @@ both read. Seats: Look, Underfall.
   the fall is the objective; stops, not paths; density over size; teeming.
 - Coordinator's sizing call until the Novice lands: walk, a 3.9 m plain jump,
   at most one plain dash.
+- Merged the rig's whole head b443529f (rig, play, eye and playtest records
+  only). Gate: fmt, clippy, play/eye/manual tests, rig script tests, clean.
