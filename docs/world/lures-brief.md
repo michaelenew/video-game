@@ -36,6 +36,12 @@ last section of `docs/world/lead-brief.md`).**
   be."
 - **The Novice plays it.** The opening "will now be played by the novice".
   Size what you build for the Novice's movement, not the classes'.
+  Until the Novice lands, use the coordinator's sizing rule (12-16): size
+  every way in the opening to the weakest mover, using only walking, a plain
+  held jump (3.9 m, the fight-space "jump") and at most one plain dash. No
+  wall-jump, no class ability, no second jump. The chimney's wall-jump may
+  not be the only way anywhere the opening needs. Keep the existing `MOVERS`
+  tests as they are; the Novice is added to them when it exists.
 
 So each ideator competes on three things:
 - **Paths to the fall:** several of them, each with something to overcome
