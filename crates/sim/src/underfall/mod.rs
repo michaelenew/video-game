@@ -25,6 +25,7 @@ use crate::valley::{Kind, Place};
 
 pub mod cover;
 pub mod crag;
+pub mod debris;
 pub mod growth;
 pub mod layout;
 pub mod ledge;
@@ -139,6 +140,7 @@ pub fn plan() -> Plan {
         band: None,
     });
     lures3_a::put(&mut plan, &land);
+    debris::put(&mut plan);
     plan.land = Some(land);
     plan
 }
