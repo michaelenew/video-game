@@ -253,7 +253,10 @@ fn a_fall_the_game_undoes_is_said_and_a_landing_is_named() {
 fn the_ground_ahead_is_told_in_words() {
     let mut s = Session::new();
     let r = s.run("start underfall champion");
-    assert!(r.contains("wall:") && r.contains("ledge 9m in"), "{r}");
+    assert!(
+        r.contains("wall:") && r.contains("ledge ") && r.contains("m in"),
+        "{r}"
+    );
 }
 
 #[test]

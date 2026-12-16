@@ -12,20 +12,22 @@ fn walk(s: &mut Session, to: &[(f32, f32)]) {
     }
 }
 
+/// Round the cage at the Underfall's hulk (`play::morph`): the three teeth
+/// first, the feather, the egg, then the cage itself.
 const ROUND: [(f32, f32); 7] = [
-    (-24.0, 6.8),
-    (-27.0, 3.8),
-    (-35.0, 4.8),
-    (-25.0, -3.2),
-    (-36.0, -2.2),
-    (-30.0, 1.8),
-    (-30.0, 1.8),
+    (-34.0, 82.0),
+    (-33.0, 84.0),
+    (-42.0, 83.0),
+    (-41.0, 80.0),
+    (-39.0, 83.0),
+    (-36.0, 82.0),
+    (-36.0, 82.0),
 ];
 
 #[test]
 fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
     let mut s = Session::new();
-    s.run("start underfall morph; look 270; step 10");
+    s.run("start underfall morph; look 116; step 10");
     let obs = s.run("obs");
     assert!(obs.contains("part "), "parts in the wreck: {obs}");
     walk(&mut s, &ROUND);
@@ -50,14 +52,14 @@ fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
 #[test]
 fn the_old_name_is_the_same_thing() {
     let mut s = Session::new();
-    s.run("start underfall morph-y; look 270; step 10");
+    s.run("start underfall morph-y; look 116; step 10");
     assert!(s.run("obs").contains("cage"));
 }
 
 #[test]
 fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
     let mut s = Session::new();
-    s.run("start underfall morph champion; look 270; step 10");
+    s.run("start underfall morph champion; look 116; step 10");
     walk(&mut s, &ROUND[..6]);
     s.run("feed 1");
     for _ in 0..4 {

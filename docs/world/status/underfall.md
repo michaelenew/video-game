@@ -115,3 +115,116 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - This is a real fault exposed, not a test window. Not fixed here: the stalk path should not mount cover (creature), and moving the boulder would change the player's cover.
   - The assertion is not loosened.
 - 12-15, coordinator: the head 9b28f7a1 is held until the creature lead fixes the stalk (a stalking hunter never mounts cover) on top of it and offers one head. My worker slot went to the creature lead. No worker, runner or tester until a slot is freed. Next when freed: round 2 trials on the parked builds (lures2-a columns, lures2-b fall, lures2-c near), mixed, both starts, half Haiku and half Sonnet testers, at most two live agents.
+- 12-15, the owner's opening (the caravan) and rulings, from world-engagement.md §2g on the line (merged at 3b72b11e). The ideator brief is rewritten as "Round 3" in the owner's words, with a question list for the caravan start (wreck, pass, waking, morph, the one way ahead, the monster, the first mid-sized goal). In lures.md, the round-2 builds are ruled: the Draught, the tower and the bracket spiral are dead; the Terraces and the stems are raw material; C22 and C23 are unjudged. No slot is held. First slot: ideators on the caravan start and the fall's jump course. Trials wait on the rig's movement pass.
+- 12-15, more from the owner (§2g end), folded into the round 3 brief in their words: the columns are trees whose top branches canopy the Underfall or punch up as smaller trees; crystals grow irregularly from the ceiling for light, with leafy growth clustering under them, stalactite style; this is a direct extension of what's built (the terraces become the pass's rubble, with the caravan's wreck and dead on it); and an opening cutscene ends where the player comes to. Caravan questions answered by this are struck.
+- NEEDS (for the coordinator, owner, creature and engine leads; not designed here). A build of the wreck would need:
+  - things that exist in the world to be picked up: armour, basic weapons, and the morph (the morph is in the wreckage);
+  - a place for them to go when picked up: the fighter's carried state, in the snapshot (engine);
+  - a way for a pick-up to change the fighter (what armour and a weapon do);
+  - something that shows and names them, to a player and to the play tool's obs;
+  - for "acquire ... to help survive", whatever the survival subsystem turns out to be ("unclear yet");
+  - for the cutscene, the point and facing where the player comes to, given by each build.
+- 12-16, the owner's revision folded into the round 3 brief, in their words: the Underfall is a pit you fell into through a second hole; the waterfall's hole is a creek's widened leak, with stalagmites; the hollow is the old tunnels, with a caved-in narrow part left for later; the objective is to get up, by the fall, in 10-15 minutes naive; a pillar near the start, off the straight path; blind cave dwellers are the creature lead's.
+- For the coordinator, (1) the built Underfall against a pit:
+  - Contradicts, or needs reading anew:
+    - The Lip is a high natural shelf you spawn on and walk off. In a pit you fell in, so you come to where you landed, on the debris.
+    - The rent's open sky and the lit meadow: does the pit have an open top, or a roof (the lid, its underside at 135) with holes? Today it is both.
+    - The lid and its stems as the hollow's roof: "surface collapsed" says open, "the pillars would be part of giant trees up top" says a roof you rise through.
+    - The far plain out past 1 km, and the growth to 890 m: a pit you leave in 10-15 minutes has an end; there is no tunnel mouth or cave-in today.
+    - There are no stalagmites at the fall.
+    - The chimney's wall-jump back up to the Lip contradicts nothing ("no path up" is to the surface) but means something new.
+    - The herd and the hunter live in the open light today, not as cave dwellers.
+  - Stays as it is: the fall itself, the lake, the plunge pool and its new banks, the terraces (now the debris), the herd's water and the cover, the den, the growth table (its habitat rule takes the crystals' clustering), no_traps, and the catch.
+- (2) Time today, from the spawn on the Lip to the great fall's foot (0,583), for a mover at walk speed 7 m/s:
+  - The way down is about 90 m of path with free drops.
+  - The floor from its foot (-8,100) to (0,583) is about 485 m.
+  - Total about 575 m: roughly 1.5 to 2 minutes of plain walking.
+  - This is ARITHMETIC, not a timed walk: the lake bed and water may be slower, and the hunter is not counted.
+  - So 10-15 minutes is about 5 to 10 times what stands between you and the fall today.
+- 12-16, the owner: a roofed pit with two holes; the waterfall is the objective; many interesting paths to it; density over size (cut empty space behind the fall); teeming, with a question why; the Novice plays the opening. The round 3 brief is rewritten so ideators compete on paths to the fall, on teeming and its question, and on where the walls close in behind the fall.
+- CONFLICT raised with the coordinator: every Underfall traversal test (no_traps, the pool's 8-bearings test, catch, the descent, the lures' climbs) is sized to `sim::class::MOVERS`. The Novice does not exist in sim yet. The way down, the pool's banks and any jump course need the Novice's walk and jump to be sized against, and the tests need it among their walkers.
+- 12-16, round 3 started (one worker slot). The Novice's first numbers, from the Systems lead: walk 7 m/s, held jump about 4.0 m, one dodge of 3.5 m. Everything the Novice must cross is sized to these. Evidence (docs/world/systems/walks-01.md on claude/world-systems): in 3 of 4 blind Novice walks, the Novice was pinned under 6-9 m walls and could not get back up to the wreck. Worker `lures3`: ideas in volume, then the cheapest build of several stops together.
+
+## 12-16 — share raised to 2 Sonnet + 2 Haiku
+
+Coordinator: my share is now at most 2 Sonnet and 2 Haiku at once. Running: the round 3 Sonnet builder (`lures3`) and a Haiku ideator (`lures3-h1`, ideas only, at least 20, to docs/world/lures3-ideas-h1.md). Trials will split walks Haiku (newcomer check) / Sonnet (does the stop work), reported per model.
+
+## 12-16 — Novice traps
+
+Systems' 8 blind Novice walks: deaths trace to wall pockets and 6-9 m drops a plain jump can't climb back (ours). A wagon cue led 3 of 3 walkers to the loot. Sonnet worker `novtraps` extends no_traps with a Novice placeholder table (4.0 m jump, 3.5 m dodge); if the pit fails it, the pockets are listed in docs/world/novice-traps.md rather than the test loosened. Running: `lures3` (Sonnet), `novtraps` (Sonnet). Haiku ideas merged (0601aaae).
+
+## 12-16 — round 3 build merged (ba918899)
+
+`lures3` (9a5230ef) merged: six stops in `underfall/lures3_a.rs`, 162 boxes (7.8 KB), no drift, nothing in the snapshot. Root stair (-70,205), hulk (-37,88), echo ring (30,290), drip garden (-50,540), plug (-154,252), gouge (-98,272). Cues L3-1..6 added. 16 ideas in docs/world/lures3-ideas.md, 22 more in lures3-ideas-h1.md. Worker's whole sim suite: 1859 passed, 0 failed. Sized against the Champion's held jump (3.97 m) with no dodge, every step at most 3 m.
+
+Honest reading of the pictures (docs/world/lures3/): the stops read poorly from a distance. The ring reads only from about 55 m, the plug is hidden behind the shore trees, and lumps draw as blocks. The "plain" is knee-deep water. Good enough for a cheap blind trial, and not an offer.
+
+Found for others:
+- Look: `game::stream` panics (clamp min>max) on any box thinner than about 0.24 m. Lumps need outline drawing like ledge.rs.
+- Creature and Systems needs are listed in lures3-ideas.md.
+
+Next: wait for `novtraps`, then run blind trials (Haiku for the newcomer check, Sonnet for whether the stops work).
+
+## 12-16 — Novice traps: merged; the real gap is the way back
+
+`novtraps` (0cf64b72) merged: `nothing_traps_the_novice` passes with 0 pockets, with "4.0 m" read as length (rise 1.71 m). It cannot see the Systems walkers' deaths, because those were one-way drops. They fell off the 9 m terraces and could not get back up to the wagon and loot (walks-01/02 on claude/world-systems). Our tests only prove the way down to the herd's water; "the way back to the start exists" is untested. Sonnet worker `novback` adds that test under both readings of 4.0 m (length and height) and lists the one-way drops in docs/world/novice-one-way.md, without changing the level. QUESTION for the coordinator/Systems: is the Novice's 4.0 m the held jump's height or its length?
+
+Answer (Systems lead, 12-16): the Novice's 4.0 m is its HEIGHT. About 54 frames in the air, 6.4 m long running from a walk. Walk 7.0 m/s. One dodge of 3.7 m in 27 frames (6 to start, then 21). It is the Champion's body. `novback` was told to gate on the height reading and to update the placeholder to match.
+
+## 12-16 — no way back up the Lip; debris stairs started
+
+`novback` merged (decf2866). Using the Novice's height reading, 260,918 of 264,777 reachable nodes (98.5%) cannot get back to the spawn. The cause is the Lip's five 9 m terraces: the only climb is the chimney's wall-jump. The hulk stop is fine (0 stranded). The test is #[ignore] until fixed, with the drops listed in docs/world/novice-one-way.md. The jump measurement in no_traps is fixed: it had been clipped to 2.83 m by the proving ground's walls, and the Champion's full hold now measures 6.30 m long and 3.97 m high. Decision (mine, from the owner's "terraces are the fall's debris" and "the way back exists"): rubble stairs up the terraces in at least two places, rises of 3 m or less, then un-ignore the test. The Sonnet worker `debris` is running.
+
+## 12-16 — debris stairs merged (a6d89a9d); round 3 trials started
+
+`debris` (6c934da4) merged. Two columns of rubble flights up all four 9 m faces at x -21 (ending under the spawn) and x 79. Rises are 2.25 m or less, with no gaps, in 88 boxes (underfall/debris.rs; tests/debris.rs). `the_novice_can_get_back_to_where_it_came_to` is un-ignored and passes: 0 of 264,844 nodes are stranded from the spawn or the hulk. Whole sim suite: 1863 passed, 0 failed. The camcheck route passes. One narrow exemption in our own `underfall_rocks.rs` sky test skips heap footprints. Pictures are in docs/world/lip/built/debris_*.png. Honest read: the flights are clearly climbable but read as built steps, not fallen rock. NEED (Look): a rubble-heap form for these boxes; DryStone is refused because a terrace "hangs" over the land's y 0.
+
+Trials: runner 4 (session_018Vt8YzQdY3fACiSeSZbED3), pinned to a6d89a9d, runs four walks. `underfall` and `underfall_walk`, Champion standing in for the Novice, one Haiku and one Sonnet tester on each, at most two live. Results go to docs/world/lures3-trials.md on `trials3`.
+
+12-16: Systems lays the wreck's eight pieces at the start (`Travel::NOVICE`, `salvage::WRECK`), currently at about (-30, 2), behind the spawn. Agreed: the place owns where they lie. When the wreck is final, the Underfall gives them a table of spots for salvage::WRECK to read. The trial runner pushes its results to claude/world-underfall (its rules forbid a new branch).
+
+## 12-16 — round 3 trials: 0 of 24 chosen; five stops cut
+
+Trials (docs/world/lures3-trials.md, a6d89a9d; 2 Haiku and 2 Sonnet, Champion standing in for the Novice). No deaths and no permanent stranding: two testers went into the low water and came out. All six cues were seen by all four testers, but no stop was chosen. The one "reached" (the hulk's roof, H-hunt) happened mid-fight. All four went for the Brackenmaw first. None set out for the waterfall by name. The closest was Haiku H-hunt, 14 m from its foot while following the herd. What they wanted next, all four: a way UP the cliffs, the Brackenmaw's den, a heal, something to do after the kill. Every one of the four said each of these.
+
+By model:
+- Haiku: 2 of 2 got within 74 m of the fall.
+- Sonnet: 0 of 2 got nearer than 146 m; they roamed far, out to 1332 m.
+
+Decision: cut the root stair, ring, drip garden, plug and gouge (deleted). Keep the hulk as the wreck, where Systems' pieces will lie (`PIECES` table). Sonnet worker `cut3` is running.
+
+Reading for round 4: a stop can't compete with a visible creature, and it can't be found if it doesn't read. Their asks point at the objective itself: up, the den, recovery.
+
+Rig note for the rig lead: the hunted Haiku tester sent `save` with the runner's scratchpad path, so the path leaked into its context.
+
+Coordinator (12-16), on round 4:
+(1) The finding that matters most is that nobody went to the fall. Is it the place or the testers? Get a tester's-eye picture of the fall from the start. A Haiku worker (`fallpic`) is taking those pictures.
+(2) Fights finding the player fits the owner's plan. Kill drops and healing belong to Systems.
+(3) A way up and the den are ours: going up should be rewarded.
+Offer the rubble stairs on their own once they're clean, after the whole sim suite runs, with pictures. Plan: run the whole suite once `cut3` lands, then offer.
+
+Fall view (docs/world/fall-view/, 93a00777): the tester's first picture is 320×180, with the rig's creature labels printed over the fall, and it names no landmark. In the real game the fall is dead centre from the spawn (about 22% of the frame's height). Nothing beside it reads as a way up. Reported to the coordinator, with an ask that the rig label landmarks like creatures, or nothing.
+
+## 12-16 — OFFER: the way back (rubble stairs) and the round 3 cut, head below
+
+Whole `cargo test --release -p sim` on 1f404da4: 1859 passed, 0 failed, 6 ignored (log at target/suite-1f404da4.log).
+
+| what | evidence |
+| --- | --- |
+| Rubble stairs up the Lip's four 9 m faces, at x -21 and x 79, rises of 2.25 m or less (debris.rs, 88 boxes) | `the_novice_can_get_back_to_where_it_came_to` passes: 0 of 264,844 nodes stranded, against 98.5% before. tests/debris.rs |
+| Five round-3 stops cut, the hulk kept as `underfall::wreck`, plus a `PIECES` table for Systems | 148 boxes and about 7 KB deleted. tests/wreck.rs |
+| `debris::heap` for Look's rubble form | tests/debris.rs |
+| no_traps jump measurement un-clipped | Champion's full jump measures 6.30 m (it read 2.83 m before) |
+
+Pictures: docs/world/lip/built/debris_*.png (they read as built steps; Look is drawing a rubble form) and docs/world/fall-view/.
+Known: play's `goto::the_ground_ahead_is_told_in_words` fails here, because the stairs changed the start's readout. It is fixed on claude/world-rig 6afd8124 and arrives with the rig head.
+Time: lead about 40 min. Workers about 6 h: debris 3.7 h, cut 0.8 h, novback 0.7 h, novtraps 0.5 h, pictures 0.5 h.
+
+## 12-16 — THE ROOF first (owner)
+
+Owner: "I still see the sky from the underfall." Orders (coordinator):
+(1) The roof first, ahead of round 4: a roofed pit with two holes (the fall's, and the one over the wreck), daylight only down those, walls closing the pit behind the fall, and crystal clusters on the ceiling (we place them; Look draws them).
+(2) Teeming by rule, like the great wood's generator.
+(3) Offer 6e04b045 is next in the gate after Systems.
+Running: Sonnet `roof` (find why the sky shows, close it cheaply, a crystals table, pictures from the start) and Haiku `teem` (research the wood's generator, then a plan in docs/world/teeming-by-rule.md).
+NEED (Look): draw the crystals and their light from the `roof` worker's table once it lands.

@@ -407,45 +407,43 @@ pub fn armour_worth(a: Armour) -> i32 {
     }
 }
 
-/// **The caravan's wreck**, in the Underfall's own coordinates (x, z, and the
-/// floor under each is asked for). The wagon went over the edge of the road
-/// onto the Lip behind where the Novice wakes (what lies about it), and the
-/// cart behind it broke on the way down the ledges and the plain: salve pots
-/// rolled from it, so a Novice who is hurt below has one within a walk. Each
-/// place was walked to (`do goto`). Eight pieces, and [`LOOSE`] is eight.
-pub const WRECK: [(Piece, i32, i32); 8] = [
-    (Piece::Armour(Armour::Jerkin), -14, 8),
-    (Piece::Salve, -16, 12),
-    (Piece::Weapon(Weapon::Spear), -2, -6),
-    (Piece::Weapon(Weapon::Maul), 14, -14),
-    (Piece::Armour(Armour::Mail), 30, -26),
-    // Down the ledge, where the road came off the Lip.
-    (Piece::Salve, -6, 57),
-    // On the plain, short of the herd.
-    (Piece::Salve, -4, 84),
-    // Out on the plain, where the herd's grazing and the creature's hunt is:
-    // the last of them, the nearest to a fight.
-    (Piece::Salve, -30, 104),
+/// **What the caravan's wreck holds**, piece by piece, in the order of
+/// [`crate::underfall::wreck::PIECES`] -- the one table of where they lie
+/// (the Underfall's, at its hulk). The armour and the weapons are in the
+/// hulk's lee, where a Novice who climbs to it comes to them together; the
+/// salves have rolled out toward the plain. Eight pieces, and [`LOOSE`] is eight.
+pub const WRECK: [Piece; 8] = [
+    Piece::Armour(Armour::Jerkin),
+    Piece::Weapon(Weapon::Spear),
+    Piece::Weapon(Weapon::Maul),
+    Piece::Armour(Armour::Mail),
+    Piece::Salve,
+    Piece::Salve,
+    Piece::Salve,
+    Piece::Salve,
 ];
 
-/// Where the wagon itself is: the heart of what lies about the Lip.
-pub const WAGON: (i32, i32) = (-4, 2);
+/// Where the wagon itself is: the Underfall's hulk, `(x, z)` in map metres.
+pub const WAGON: (i32, i32) = crate::underfall::wreck::HULK;
 
 impl World {
-    /// Where a place's `(x, z)` is on the floor, asked from a little above
-    /// seat `i`'s feet: the highest floor under a point four metres above the
-    /// woken Novice's feet would miss the plain, so the plain is asked from
-    /// its own height.
-    fn wreck_at(&self, from: usize, x: i32, z: i32) -> V3 {
-        let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-        let above = self.players[from].pos.y.add(Fx::from_int(4));
-        let y = self.terrain().ground_under(V3::new(x, above, z));
-        V3::new(x, y, z)
+    /// Where a map point is in the world's own coordinates
+    /// (`underfall::wreck::pieces` is on the floor in map coordinates; the
+    /// world runs in its place's, `World::map_origin`).
+    fn wreck_at(&self, at: V3) -> V3 {
+        at.sub(self.map_origin())
     }
 
-    /// Where the wagon is, as the Novice's seat `from` stands.
-    pub fn wagon_at(&self, from: usize) -> V3 {
-        self.wreck_at(from, WAGON.0, WAGON.1)
+    /// Where the wagon is (the hulk), as the world holds it. The hulk is a
+    /// box, so its floor is read from a piece lying in its lee.
+    pub fn wagon_at(&self, _from: usize) -> V3 {
+        let lee = self.wreck_at(crate::underfall::wreck::pieces()[0]);
+        let o = self.map_origin();
+        V3::new(
+            Fx::from_int(WAGON.0).sub(o.x),
+            lee.y,
+            Fx::from_int(WAGON.1).sub(o.z),
+        )
     }
 
     /// **Seat `i` wakes as a Novice** (`Destination::Novice`): bare hands and
@@ -465,8 +463,9 @@ impl World {
         if lying || !crate::underfall::is(self.arena) {
             return;
         }
-        for (piece, x, z) in WRECK {
-            let at = self.wreck_at(i, x, z);
+        let spots = crate::underfall::wreck::pieces();
+        for (piece, spot) in WRECK.into_iter().zip(spots) {
+            let at = self.wreck_at(spot);
             self.lay(Item::Gear(piece), at);
         }
     }

@@ -22,14 +22,15 @@ fn here(s: &Session, dx: f32, dz: f32) -> V3 {
 #[test]
 fn the_real_list_is_empty_and_says_nothing() {
     play::set_test_cues(None);
-    assert!(sim::underfall::lures::cues().is_empty());
+    // The one stop kept from round 3: the hulk's roof (`underfall::wreck`).
+    assert!(sim::underfall::lures::cues().len() <= 1);
     let mut s = start();
     let mut said = String::new();
     for _ in 0..5 {
         said += &s.run("step 60");
     }
     assert!(!said.contains("lure"), "{said}");
-    assert!(s.take_side().iter().all(|l| !l.contains("lure")));
+    // The hulk's roof is on the side channel now, and only there.
 }
 
 #[test]

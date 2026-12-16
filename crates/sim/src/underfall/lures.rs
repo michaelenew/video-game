@@ -15,7 +15,23 @@ pub struct Cue {
     pub reach: Fx,
 }
 
-/// Every cue now in the Underfall. None.
+const fn m(v: i32) -> Fx {
+    Fx::from_int(v)
+}
+
+const fn cue(name: &'static str, x: i32, y: i32, z: i32, reach: i32) -> Cue {
+    Cue {
+        name,
+        at: V3::new(m(x), m(y), m(z)),
+        reach: m(reach),
+    }
+}
+
+/// **The wreck** (`docs/world/lures.md` row `L3-2`, the one round-3 stop kept):
+/// the point of it a player would say they had got to, standing height.
+const WRECK: [Cue; 1] = [cue("the hulk's roof", -37, 3, 90, 3)];
+
+/// Every cue now in the Underfall: the wreck's.
 pub fn cues() -> &'static [Cue] {
-    &[]
+    &WRECK
 }

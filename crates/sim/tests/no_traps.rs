@@ -107,14 +107,24 @@ fn measure(class: Class) -> Mover {
     let mut speed = Fx::ZERO;
     for hold in [3u32, 8, 60] {
         let mut w = World::with_classes([class, class]);
-        // Up to speed, along +x, on the flat.
-        let look = |keys: u16| Input::looking_at(keys, 0, 0);
+        // **Along +z, from the south wall.** The proving ground is 28 m
+        // square with a 1.5 m platform 5 m east of the spawn: run along +x
+        // from the spawn and every hold of every class was cut off at
+        // 2.83 m (measured 2026-12-16), the jump's length being the room
+        // the platform left, not the jump. Along +z from the wall there are
+        // 26 m clear, which is a run-up and the longest jump. Recorded
+        // forward along the run and sideways to its right, as flown along +x.
+        w.players[0].pos = V3::new(Fx::ZERO, Fx::ZERO, m(-13));
+        w.players[1].pos = V3::new(m(10), Fx::ZERO, m(10));
+        let yaw = 0x4000;
+        let look = |keys: u16| Input::looking_at(keys, yaw, 0);
+        // Up to speed, on the flat.
         for _ in 0..40 {
             w.advance([look(Input::W), Input::default()]);
         }
         let p0 = w.players[0].pos;
         w.advance([look(Input::W), Input::default()]);
-        speed = w.players[0].pos.x.sub(p0.x).div(DT);
+        speed = w.players[0].pos.z.sub(p0.z).div(DT);
         let start = w.players[0].pos;
         let mut at = vec![(0, 0, 0)];
         let mut left = false;
@@ -127,8 +137,8 @@ fn measure(class: Class) -> Mover {
             w.advance([look(keys), Input::default()]);
             let p = w.players[0].pos;
             at.push((
-                p.x.sub(start.x).raw(),
                 p.z.sub(start.z).raw(),
+                start.x.sub(p.x).raw(),
                 p.y.sub(start.y).raw(),
             ));
             if !w.players[0].grounded {
@@ -508,11 +518,16 @@ fn steady(lands: &[Option<V3>]) -> Vec<V3> {
 /// (and from everything they reach): a jump may land somewhere new, which is
 /// walked on from like any other.
 fn add_jumps(terr: &Terrain, g: &mut Graph, mover: &Mover, home: u32) {
-    let dirs = bearings();
     let stuck = reach_goal(g, home);
-    let mut frontier: Vec<u32> = (0..g.at.len() as u32)
+    let frontier: Vec<u32> = (0..g.at.len() as u32)
         .filter(|&i| !stuck[i as usize])
         .collect();
+    add_jumps_from(terr, g, mover, frontier);
+}
+
+/// `add_jumps`, from the nodes given (and everything they reach).
+fn add_jumps_from(terr: &Terrain, g: &mut Graph, mover: &Mover, mut frontier: Vec<u32>) {
+    let dirs = bearings();
     for &id in &frontier {
         g.jumped[id as usize] = true;
     }
@@ -597,6 +612,17 @@ fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
 }
 
 fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<Trap>, usize) {
+    let (traps, n, _, _) = novice_traps(terr, spawn, walked, mover);
+    (traps, n)
+}
+
+/// `traps_for`, keeping the graph and the pockets' nodes for a report.
+fn novice_traps(
+    terr: &Terrain,
+    spawn: V3,
+    walked: &Graph,
+    mover: &Mover,
+) -> (Vec<Trap>, usize, Graph, Vec<Vec<u32>>) {
     // Home: the plain's water, where the herd stands.
     let (hx, hz) = underfall::HERD_HOME;
     let mut g = walked.clone();
@@ -647,7 +673,8 @@ fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<T
         .filter(|&i| !ok[i as usize])
         .collect();
     let mut traps = Vec::new();
-    for c in clumps(&g, &bad) {
+    let pockets = clumps(&g, &bad);
+    for c in &pockets {
         let r = |f: fn(&V3) -> Fx| {
             let v: Vec<i32> = c
                 .iter()
@@ -663,7 +690,8 @@ fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<T
             y: r(|p| p.y),
         });
     }
-    (traps, g.at.len())
+    let n = g.at.len();
+    (traps, n, g, pockets)
 }
 
 fn all_traps() -> (Graph, Vec<Trap>) {
@@ -959,5 +987,447 @@ fn no_solid_on_the_underfall_is_a_post_a_body_can_hang_from() {
         "{} posts, first {:?}",
         posts.len(),
         &posts[..posts.len().min(5)]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The Novice: a weak body that is not in the simulation yet
+// ---------------------------------------------------------------------------
+
+/// **The Novice's limits** (the Systems lead, 2026-12-16, measured once each
+/// on the flat Lip; the Novice is the Champion's body): walks 7 m/s; a full
+/// held jump **rises 4.0 m** (its "4.0 m" is a *height*) in about 54 frames
+/// in the air and flies about 6.4 m running from a walk; one plain dodge
+/// covers 3.7 m in 27 frames (about 6 to start, 21 of dodge); no wall-jump,
+/// no class abilities. The Novice is not a `Class`, so it is built here from
+/// the Champion's own measured arcs ([`measure`], a tap, a short hold and the
+/// full hold, flown through the same real collision as any class's), the
+/// rise scaled to exactly 4.0 m ([`NOVICE_RISE`]; the Champion's is 3.97) and
+/// the length left as measured (6.3 m, the lead's "about 6.4"). These numbers
+/// live in this file only -- not in the Oven, not in shared code -- until the
+/// class exists.
+///
+/// The dodge is not modelled: a grounded dash carries no further across a gap
+/// than a walk does, so leaving it out is the stricter choice.
+///
+/// **The older reading**, kept as a side figure ([`novice_length`]): "4.0 m" as
+/// the jump's *length*: 4.0 m flown at 7 m/s is 0.571 s in the air and, under
+/// gravity 42 m/s^2, an arc that peaks at 1.71 m. The Systems lead settled on
+/// height; this reading is reported, never gates anything.
+const NOVICE_SPEED_MPS: i32 = 7;
+/// How high a full held jump rises, metres (the Systems lead, 12-16).
+const NOVICE_RISE: i32 = 4;
+/// How far a plain held jump flies on the flat on the length reading, metres.
+const NOVICE_JUMP_LEN: (i32, i32) = (4, 1);
+/// A tap and a short hold, as shares of the full rise (parts per 100), on the
+/// length reading.
+const NOVICE_JUMP_SHARES: [i32; 3] = [35, 57, 100];
+
+/// **The Novice**, height reading: the Champion's measured jumps with the rise
+/// scaled to [`NOVICE_RISE`].
+fn novice() -> Mover {
+    let mut mover = measure(Class::Champion);
+    let full_rise = mover
+        .jumps
+        .last()
+        .unwrap()
+        .at
+        .iter()
+        .map(|a| a.2)
+        .max()
+        .unwrap() as i64;
+    let want = (NOVICE_RISE as i64) << 16;
+    for j in &mut mover.jumps {
+        for a in &mut j.at {
+            a.2 = (a.2 as i64 * want / full_rise) as i32;
+        }
+    }
+    mover.speed = m(NOVICE_SPEED_MPS);
+    mover
+}
+
+/// **The Novice**, length reading: arcs of the same flight time scaled by
+/// share; the full one is `NOVICE_JUMP_LEN` long at the walk speed.
+fn novice_length() -> Mover {
+    let speed = m(NOVICE_SPEED_MPS);
+    let g = sim::tuning::gravity().abs();
+    // Full flight time t = len / speed; rise = g (t/2)^2 / 2.
+    let t = Fx::ratio(NOVICE_JUMP_LEN.0, NOVICE_JUMP_LEN.1).div(speed);
+    let half = t.div(m(2));
+    let full_rise = g.mul(half).mul(half).div(m(2));
+    let mut jumps = Vec::new();
+    for share in NOVICE_JUMP_SHARES {
+        let rise = full_rise.mul(Fx::ratio(share, 100));
+        // v0 = sqrt(2 g h) via the time to the top: t_up = sqrt(2h/g).
+        let up = sim::math::sqrt(rise.mul(m(2)).div(g));
+        let v0 = g.mul(up);
+        let mut at = vec![(0, 0, 0)];
+        let (mut x, mut y) = (Fx::ZERO, Fx::ZERO);
+        let mut vy = v0;
+        for _ in 0..400 {
+            vy = vy.sub(g.mul(DT));
+            x = x.add(speed.mul(DT));
+            y = y.add(vy.mul(DT));
+            at.push((x.raw(), 0, y.raw()));
+            if y.raw() <= 0 {
+                break;
+            }
+        }
+        jumps.push(Jump { at });
+    }
+    Mover {
+        class: Class::Champion, // a label only: the Novice has no class yet
+        speed,
+        jumps,
+    }
+}
+
+/// The height of the highest floor in the eight cells round a node that are
+/// not themselves in the pocket, relative to the node: `(lowest, highest)`.
+fn rim_of(terr: &Terrain, g: &Graph, clump: &[u32]) -> (i32, i32) {
+    let inside: std::collections::HashSet<Cell> =
+        clump.iter().map(|&i| cell_of(g.at[i as usize])).collect();
+    let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+    for &i in clump {
+        let p = g.at[i as usize];
+        let c = cell_of(p);
+        for (dx, dz) in WALKS {
+            let n = (c.0 + dx, c.1 + dz);
+            if inside.contains(&n) {
+                continue;
+            }
+            let (x, z) = middle(n);
+            let floor = terr.floor_below(V3::new(x, p.y.add(m(30)), z));
+            let up = floor.sub(p.y).raw() >> 16;
+            if up > 0 {
+                lo = lo.min(up);
+                hi = hi.max(up);
+            }
+        }
+    }
+    (if lo == i32::MAX { 0 } else { lo }, hi.max(0))
+}
+
+/// **Nothing traps the Novice**: the same flood and reverse search as
+/// `nothing_traps`, with the Novice's limits. Pockets, if any, are printed one
+/// `POCKET` line each (map x, z, floor y, the lowest and highest wall round
+/// it, the drop into it).
+///
+/// Finding when this was written: on the 2 m lattice, with `TRAP_WALK=1`,
+/// *every* node the walk reaches can walk home (0 nodes cannot), so the jump
+/// is never consulted and any jump limit passes. This test cannot see a pocket
+/// that is only a pocket to a body of the Novice's size or that is entered
+/// below the lattice's grain, nor fall damage from a 6-9 m drop.
+#[test]
+fn nothing_traps_the_novice() {
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let spawn = w.players[0].pos;
+    let mover = novice();
+    let top = mover
+        .jumps
+        .last()
+        .unwrap()
+        .at
+        .iter()
+        .map(|a| a.2)
+        .max()
+        .unwrap();
+    assert!(
+        (top - m(NOVICE_RISE).raw()).abs() < Fx::ratio(1, 20).raw(),
+        "the Novice's full hold rises {} raw, 4.0 m",
+        top
+    );
+    // The walk is the movers' own (a walk is a walk: 7 m/s for the Novice too).
+    let walked = flood_walk(&terr, spawn, mover.speed);
+    assert_it_went_where_players_go(&walked);
+    let (traps, _n, g, bad_clumps) = novice_traps(&terr, spawn, &walked, &mover);
+    for (t, c) in traps.iter().zip(&bad_clumps) {
+        let (rim_lo, rim_hi) = rim_of(&terr, &g, c);
+        // How far down the way in drops: the highest node outside the pocket
+        // with an edge into it, over the pocket's own highest floor.
+        let set: std::collections::HashSet<u32> = c.iter().copied().collect();
+        let mut drop = 0;
+        for (a, outs) in g.out.iter().enumerate() {
+            if set.contains(&(a as u32)) {
+                continue;
+            }
+            for &b in outs {
+                if set.contains(&b) {
+                    drop = drop.max((g.at[a].y.sub(g.at[b as usize].y).raw()) >> 16);
+                }
+            }
+        }
+        eprintln!(
+            "POCKET x {:?} z {:?} floor y {:?} cells {} rim {}..{} m drop-in {} m",
+            t.x, t.z, t.y, t.nodes, rim_lo, rim_hi, drop
+        );
+    }
+    eprintln!("NOVICE: {} pockets", traps.len());
+    assert!(
+        traps.is_empty(),
+        "{} pockets the Novice walks into and cannot get out of",
+        traps.len()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The way back: everywhere the Novice can get to, it can get back from
+// ---------------------------------------------------------------------------
+
+/// Nodes that can reach any of `goals`, by a search backward from them.
+fn reach_any(g: &Graph, goals: &[u32]) -> Vec<bool> {
+    let n = g.at.len();
+    let mut back: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (a, outs) in g.out.iter().enumerate() {
+        for &b in outs {
+            back[b as usize].push(a as u32);
+        }
+    }
+    let mut seen = vec![false; n];
+    let mut stack: Vec<u32> = Vec::new();
+    for &gl in goals {
+        if !seen[gl as usize] {
+            seen[gl as usize] = true;
+            stack.push(gl);
+        }
+    }
+    while let Some(v) = stack.pop() {
+        for &u in &back[v as usize] {
+            if !seen[u as usize] {
+                seen[u as usize] = true;
+                stack.push(u);
+            }
+        }
+    }
+    seen
+}
+
+/// Strongly connected components (Kosaraju, iterative): `comp[i]` for each node.
+fn components(g: &Graph) -> Vec<u32> {
+    let n = g.at.len();
+    let mut back: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (a, outs) in g.out.iter().enumerate() {
+        for &b in outs {
+            back[b as usize].push(a as u32);
+        }
+    }
+    let mut seen = vec![false; n];
+    let mut order = Vec::with_capacity(n);
+    for r in 0..n {
+        if seen[r] {
+            continue;
+        }
+        seen[r] = true;
+        let mut stack = vec![(r as u32, 0usize)];
+        while let Some(&mut (v, ref mut k)) = stack.last_mut() {
+            if let Some(&w) = g.out[v as usize].get(*k) {
+                *k += 1;
+                if !seen[w as usize] {
+                    seen[w as usize] = true;
+                    stack.push((w, 0));
+                }
+            } else {
+                order.push(v);
+                stack.pop();
+            }
+        }
+    }
+    let mut comp = vec![u32::MAX; n];
+    let mut c = 0;
+    for &r in order.iter().rev() {
+        if comp[r as usize] != u32::MAX {
+            continue;
+        }
+        comp[r as usize] = c;
+        let mut stack = vec![r];
+        while let Some(v) = stack.pop() {
+            for &u in &back[v as usize] {
+                if comp[u as usize] == u32::MAX {
+                    comp[u as usize] = c;
+                    stack.push(u);
+                }
+            }
+        }
+        c += 1;
+    }
+    comp
+}
+
+/// One-way drops, grouped by the ground left and the ground landed on (a
+/// strongly connected component each: ground the Novice can walk and jump
+/// about on and come back to): the boxes of both, in whole metres, the most
+/// the drop falls, and how many lattice nodes the landing ground holds (what
+/// the drop strands, before it drops again).
+struct Drop {
+    left: ((i32, i32), (i32, i32), (i32, i32)),
+    landed: ((i32, i32), (i32, i32), (i32, i32)),
+    climb: i32,
+    strands: usize,
+    edges: usize,
+}
+
+/// What a return search found: the nodes that cannot get back, and the
+/// one-way drops that strand them.
+struct Way {
+    reached: usize,
+    goal_nodes: usize,
+    stranded: usize,
+    drops: Vec<Drop>,
+}
+
+type Boxed = ((i32, i32), (i32, i32), (i32, i32));
+
+fn grow(b: &mut Option<Boxed>, p: V3) {
+    let (x, z, y) = (p.x.raw() >> 16, p.z.raw() >> 16, p.y.raw() >> 16);
+    *b = Some(match *b {
+        None => ((x, x), (z, z), (y, y)),
+        Some((bx, bz, by)) => (
+            (bx.0.min(x), bx.1.max(x)),
+            (bz.0.min(z), bz.1.max(z)),
+            (by.0.min(y), by.1.max(y)),
+        ),
+    });
+}
+
+/// Flood the mover from the spawn, jumping from every footing's edge, and ask
+/// which of what it reached cannot get back to `goal` (the nodes it counts as
+/// being there). The drops that strand it are the edges that leave a
+/// component for a stranded one that cannot return, grouped by the two
+/// components.
+fn way_back(terr: &Terrain, walked: &Graph, mover: &Mover, goal: &dyn Fn(V3) -> bool) -> Way {
+    let mut g = walked.clone();
+    let all: Vec<u32> = (0..g.at.len() as u32).collect();
+    add_jumps_from(terr, &mut g, mover, all);
+    let goals: Vec<u32> = (0..g.at.len() as u32)
+        .filter(|&i| goal(g.at[i as usize]))
+        .collect();
+    let ok = reach_any(&g, &goals);
+    let n = g.at.len();
+    let bad: Vec<bool> = ok.iter().map(|&o| !o).collect();
+    let comp = components(&g);
+    let mut size: HashMap<u32, usize> = HashMap::new();
+    for &c in &comp {
+        *size.entry(c).or_default() += 1;
+    }
+    type Acc = (Option<Boxed>, Option<Boxed>, i32, usize);
+    let mut groups: HashMap<(u32, u32), Acc> = HashMap::new();
+    for a in 0..n {
+        for &b in &g.out[a] {
+            if bad[b as usize] && comp[a] != comp[b as usize] {
+                let climb = (g.at[a].y.sub(g.at[b as usize].y).raw() + 0x8000) >> 16;
+                if climb < 2 {
+                    continue;
+                }
+                let e = groups
+                    .entry((comp[a], comp[b as usize]))
+                    .or_insert((None, None, 0, 0));
+                grow(&mut e.0, g.at[a]);
+                grow(&mut e.1, g.at[b as usize]);
+                e.2 = e.2.max(climb);
+                e.3 += 1;
+            }
+        }
+    }
+    let mut drops: Vec<Drop> = groups
+        .into_iter()
+        .map(|((_, cb), (l, d, climb, edges))| Drop {
+            left: l.unwrap(),
+            landed: d.unwrap(),
+            climb,
+            strands: size[&cb],
+            edges,
+        })
+        .collect();
+    drops.sort_by_key(|d| (std::cmp::Reverse(d.strands), d.left, d.landed));
+    Way {
+        reached: n,
+        goal_nodes: goals.len(),
+        stranded: bad.iter().filter(|&&b| b).count(),
+        drops,
+    }
+}
+
+fn print_way(name: &str, w: &Way) {
+    eprintln!(
+        "RETURN {name}: reached {} nodes, goal {} nodes, {} cannot get back, {} one-way drops",
+        w.reached,
+        w.goal_nodes,
+        w.stranded,
+        w.drops.len()
+    );
+    for d in w.drops.iter().take(25) {
+        eprintln!(
+            "  DROP left x {:?} z {:?} floor y {:?} -> landed x {:?} z {:?} y {:?}; climb back {} m; strands {} nodes ({} edges)",
+            d.left.0,
+            d.left.1,
+            d.left.2,
+            d.landed.0,
+            d.landed.1,
+            d.landed.2,
+            d.climb,
+            d.strands,
+            d.edges
+        );
+    }
+}
+
+/// **The way back to the start exists** (the blind walks: a Novice dropped off
+/// a 6-9 m terrace of the Lip and could never get back up to the wagon and
+/// loot near where it began). Every node the Novice can reach -- walking,
+/// dropping, and jumping from every footing's edge -- must be able to get back
+/// to the spawn's region, and separately to the round-3 hulk's stop
+/// (`underfall::wreck::HULK`, the cue "the hulk's roof"). Run on the height
+/// reading of "4.0 m" (gates) and on the length reading (reported only).
+///
+/// The goal is a region on the 2 m lattice: nodes within 6 m of the spawn
+/// across and 2 m of its floor, and nodes within the cue's reach of the hulk's
+/// roof and 1.5 m of its height.
+#[test]
+fn the_novice_can_get_back_to_where_it_came_to() {
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let spawn = w.players[0].pos;
+    let hulk = underfall::lures::cues()
+        .iter()
+        .find(|c| c.name == "the hulk's roof")
+        .expect("the hulk's cue");
+    let near = |p: V3, at: V3, reach: Fx, up: Fx| {
+        flat_between(p, at).raw() <= reach.raw() && p.y.sub(at.y).abs().raw() <= up.raw()
+    };
+    let at_spawn = |p: V3| near(p, spawn, m(6), m(2));
+    let at_hulk = |p: V3| near(p, hulk.at, hulk.reach, Fx::ratio(3, 2));
+    eprintln!("spawn {:?}, hulk cue {:?}", spawn, hulk.at);
+
+    let mut failures = Vec::new();
+    for (reading, mover, gates) in [
+        ("height", novice(), true),
+        ("length", novice_length(), false),
+    ] {
+        let walked = flood_walk(&terr, spawn, mover.speed);
+        for (goal_name, goal) in [
+            ("spawn", &at_spawn as &dyn Fn(V3) -> bool),
+            ("hulk", &at_hulk as &dyn Fn(V3) -> bool),
+        ] {
+            let t = std::time::Instant::now();
+            let way = way_back(&terr, &walked, &mover, goal);
+            print_way(&format!("{reading} -> {goal_name}"), &way);
+            eprintln!("  ({:.0}s)", t.elapsed().as_secs_f32());
+            assert!(
+                way.goal_nodes > 0,
+                "no node of the flood is at the {goal_name}"
+            );
+            if gates && way.stranded > 0 {
+                failures.push(format!(
+                    "{reading} -> {goal_name}: {} of {} nodes cannot get back",
+                    way.stranded, way.reached
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "the Novice gets to places it cannot get back from:\n{}",
+        failures.join("\n")
     );
 }

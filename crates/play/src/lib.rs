@@ -112,7 +112,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
 §n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
-§zMORPH  start underfall morph: a cage in the wreck behind the spawn; walk to parts to take them up;
+§zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
 §zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
