@@ -97,7 +97,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **The Underfall lead's asks (2026-12-16):**
   - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
   - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid) -> Option<usize>` (claude/world-underfall 512ea09b: column*4 + level; column 0 is x -21, 1 is x 79; level 0 is at the Lip's face, through 3 at the plain) once it is on the line, built on the boulders' worn-rock form.
-- **Offer 2: the growth's forms** (look/growth-forms 5178d70f, merged 47cf24da, reviewed; no blockers).
+- **Offered (2026-12-16), offer 2: the growth's forms** (look/growth-forms 5178d70f, merged 47cf24da, reviewed; no blockers).
   - Trees: tapered, flared trunks with buttress roots and limbs; crowns of 14-18 clumps with gaps; conifers in drooping tiers; four silhouettes by variant. The far forms are the same habit at a fifth of the clumps.
   - Bushes: stems, a dark skirt, 9-15 clumps.
   - Boulders and the shore's leaning slabs (`Prop::Lean`, the blue pillows): worn stone, lent the shade's light.
