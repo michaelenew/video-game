@@ -58,3 +58,22 @@ spend bytes than write that code, unless the room is needed.
 exact. Today the rule counts a second if any creature lost health while something of the
 seat's was alive. Inside `advance` that is decided from World alone, so it is deterministic,
 though only approximate.
+
+## The engine lead's answer (2026-12-16): option A, with an amendment and three conditions
+
+- **Seats, the amendment:** **8**, so `[MorphSeat; MAX_PLAYERS]` costs 1,344 B and World goes to 24,640.
+  Every seat can hold a morph:
+  - `World::players` is `[Player; MAX_PLAYERS]`;
+  - `keep::Keep::eggs` is already `[u32; MAX_PLAYERS]`, so any seat can carry the egg a morph hatches from;
+  - `game::bag::Held` keeps one morph per seat.
+
+  The "x 4" in the `Lent` request was worker N's guess, not a constraint. No smaller
+  `MAX_MORPHS` is true today.
+- **Not option B.** A packer is a lasting source of desync bugs. Packing is a later, reversible change with
+  its own round-trip test, made only if room gets tight.
+- **Condition 1:** the bag uses the same `Item` as `keep::Loose` and the Novice's kit, so World has one item type.
+  Pick-up from Loose into the bag and set-down from the bag into Loose stay in step, inside `advance`.
+- **Condition 2:** gated by `world_bytes`, net's checkpoint and the budget tests. Report the size of the late-join message,
+  which grows by about 1.3 KB.
+- **Condition 3:** one test pins the new `leaning()` tie-break: in a tie, the species eaten last wins.
+- `last_hurt_by` stays out.
