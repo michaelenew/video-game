@@ -2,6 +2,7 @@
 
 | # | cut | model | slot | outcome |
 | --- | --- | --- | --- | --- |
+| 11 | Y (blood) | Sonnet | 3 | freed it with the egg; 4 refusals; killed herd + Brackenmaw; fed after the fight (ward lent); 2 meals in 36k frames |
 | 10 | X (clock) | Haiku | 1 | fed 5 parts over 10 min, refused 14x, never learned the rule; never fought; bored |
 | 9 | X (clock) | Sonnet | 3 | found it, fed all 5 parts by waiting 30 s x4 by the wreck; grown 100 %, flies; never fought |
 
@@ -33,3 +34,20 @@
 - Read, X across both walks: the clock is invisible (0/2 understood it from
   the game) and does not stop easy-part spam (both fed every easy part by
   waiting, no fight). The morph growing is the draw (2/2).
+
+## Walk 11 — Y, Sonnet (36,110 frames)
+
+- The cage rattled once it carried parts (f193); `feed` with the egg freed
+  it: "the bars give way". Then 4 refusals; waiting 600 frames changed
+  nothing. Went and fought: killed two lakestilts and **the Brackenmaw**.
+  The morph turned "restless, eyes on your pack" from the first kill, and
+  after the fight it ate the feather: wings, and "Something hard settles
+  over you" (a ward ~36 s). Further feeds refused; 2 meals in the walk.
+- The rule held against spam: 6 easy parts carried, only 2 eaten, and the
+  second only after a real fight. But the tester did not learn the rule:
+  "It accepted the feather ... only after it showed 'restless, eyes on
+  your pack'. I do not know what changed."
+- Verbatim: "the morph's mood ... came with a hint about which item it
+  wants." "the Brackenmaw's kill dropped a part for the morph." "the ward
+  from the feather were visible and lasted longer." "The Brackenmaw fight
+  and the cage opening were satisfying."
