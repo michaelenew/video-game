@@ -825,3 +825,12 @@ both read. Seats: Look, Underfall.
 - Look offer 299be476 (growth forms, thin-box crash fix) in the gate.
 - Merged Look 299be476 (trees, bushes, boulders as forms; thin-box crash
   fix). Gate (drawing only): fmt, clippy, game/view/look/manual tests, clean.
+
+## 2026-12-16 12:50
+
+- Merged Systems offer 01 (26643d8b): the Novice with its kit in World,
+  `--novice`, the morph's appetite in `play`, effects table 128 -> 96 (World
+  23,264 B). Full gate clean on 52cf047f; 26643d8b differs by one named
+  constant and docs (checked by diff). Engine lead's three conditions met.
+- Owner: build by rule then tune; the roof is overdue -- now the Underfall
+  lead's first job.
