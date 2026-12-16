@@ -94,6 +94,10 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
+- **The Underfall lead's asks (2026-12-16):**
+  - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
+  - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid)` once it is on the line, built on the boulders' worn-rock form.
+- **Offer 2 in review: the growth's forms** (look/growth-forms 5178d70f).
 - **Then the queue:**
   - the bar top right;
   - the Underfall's ambient on the fighter;
