@@ -22,8 +22,32 @@ playtest evidence; the lead does not want hypotheses, only results.
 
 ## Round 3 (12-15, revised 12-16): the owner's opening and rulings
 
-**The coordinator's working reading (12-16), until the owner says
-otherwise.** This is the coordinator's reading, not the owner's words.
+**What you compete on this round (the owner, 12-16, latest; verbatim in the
+last section of `docs/world/lead-brief.md`).**
+
+- **The waterfall is the objective.** "The waterfall is now the draw of this
+  section... it's the objective of the section. The focus is now making many
+  paths to the waterfall interesting and rewarding."
+- **Density over size.** "You can also remove some of the large empty space
+  behind the waterfall, I would rather the space be interesting than big, so
+  density is better than size."
+- **Teeming, and why.** "I need ... the underfall to feel teeming and alive.
+  I want it to tickle the player's brain with the question of why that would
+  be."
+- **The Novice plays it.** The opening "will now be played by the novice".
+  Size what you build for the Novice's movement, not the classes'.
+
+So each ideator competes on three things:
+- **Paths to the fall:** several of them, each with something to overcome
+  and something gained.
+- **What makes the place teem, and the question it raises:** life, sign,
+  growth or sound. Creatures themselves are the creature lead's; you build
+  where life is and what it leaves.
+- **Where the pit's walls close in behind the fall:** what is cut, and what
+  stays.
+
+**The coordinator's reading, ruled right by the owner (12-16):** "Roofed pit
+with two holes is right."
 - The pit is roofed, with two holes. It is not open-topped: the owner asked
   for crystals growing from the ceiling and for trees punching through to
   the next floor.

@@ -141,3 +141,5 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
   - Total about 575 m: roughly 1.5 to 2 minutes of plain walking.
   - This is ARITHMETIC, not a timed walk: the lake bed and water may be slower, and the hunter is not counted.
   - So 10-15 minutes is about 5 to 10 times what stands between you and the fall today.
+- 12-16, the owner: a roofed pit with two holes; the waterfall is the objective; many interesting paths to it; density over size (cut empty space behind the fall); teeming, with a question why; the Novice plays the opening. The round 3 brief is rewritten so ideators compete on paths to the fall, on teeming and its question, and on where the walls close in behind the fall.
+- CONFLICT raised with the coordinator: every Underfall traversal test (no_traps, the pool's 8-bearings test, catch, the descent, the lures' climbs) is sized to `sim::class::MOVERS`. The Novice does not exist in sim yet. The way down, the pool's banks and any jump course need the Novice's walk and jump to be sized against, and the tests need it among their walkers.
