@@ -66,3 +66,6 @@ Table read (2026-12-12): the jam was never the arm -- looking up a slope reads a
 
 ### Held (2026-12-16, the owner via the coordinator)
 Teaching blind testers class movement (jumps, dashes, abilities that make height) and making `goto` honest about places walking cannot reach: moved here from the Rig lead, PARKED. Not started, no workers. Reason: the Underfall opening is played by the Novice, so class movement is not needed for it.
+
+### Reviewed (2026-12-16): the Systems lead's Novice-kit byte plan (claude/world-systems cd25373a)
+Yes, on conditions: the effects table goes 128 -> 96 first (its own commit, headroom re-run, engine's to do or to review), then the kit's +96 B (26,496 of 26,624); armour turned in `Player::wound` after the ward, `turned` from what was turned; `World::step_worn` (a whole-World copy and a second step a frame) and the trial `MEND` (heals from nothing on any peer's word) never reach the line.
