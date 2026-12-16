@@ -974,7 +974,7 @@ impl Session {
             "list" | "ls" => self.list(),
             "start" => self.start(args),
             "gear" => self.camp_gear(),
-            "take" => self.camp_take(),
+            "take" => self.camp_take(args),
             "use" | "mend" => self.camp_use(),
             "kit" if self.camp.is_some() => self.camp_kit(),
             "kit" => self.kit(),

@@ -92,6 +92,41 @@ fn ev(at: u32, text: String) -> Ev {
     }
 }
 
+/// What a piece does, in the Oven's numbers, before it is taken.
+fn does(p: Piece) -> String {
+    match p {
+        Piece::Weapon(Weapon::Spear) => format!(
+            "lmb becomes a spear, reach 3.4 m, ~{} landed blows then it splinters",
+            t::salvage_spear_blows()
+        ),
+        Piece::Weapon(Weapon::Maul) => format!(
+            "lmb becomes a maul, heavy three-hit string, ~{} landed blows then it comes apart",
+            t::salvage_maul_blows()
+        ),
+        Piece::Armour(Armour::Jerkin) => format!(
+            "turns {}% of every hit, ~{} damage then it splits; no dodge cost",
+            t::salvage_jerkin_soak(),
+            t::salvage_jerkin_worth()
+        ),
+        Piece::Armour(Armour::Mail) => format!(
+            "turns {}% of every hit, ~{} damage then it gives; the dodge is not ready for {} frames after one",
+            t::salvage_mail_soak(),
+            t::salvage_mail_worth(),
+            t::salvage_mail_lock()
+        ),
+        Piece::Salve => format!(
+            "`use` mends {}; only when you are missing at least {}",
+            t::salvage_salve_heals(),
+            t::salvage_salve_heals() / 2
+        ),
+    }
+}
+
+/// The most health a Novice may have and still use a salve.
+fn hurt_enough(full: i32) -> i32 {
+    full - t::salvage_salve_heals() / 2
+}
+
 fn behind(off: f32) -> &'static str {
     if off.abs() > 110.0 {
         " (behind you: turn round)"
@@ -188,7 +223,7 @@ impl Session {
 
     /// `take`: the nearest piece within reach. A piece for a slot that is
     /// full sets down what is in it, where you stand -- and says so.
-    pub(crate) fn camp_take(&mut self) -> String {
+    pub(crate) fn camp_take(&mut self, args: &[&str]) -> String {
         let me = self.w.players[0].pos;
         let reach = t::salvage_reach().to_f32_for_render();
         let Some(c) = self.camp.as_mut() else {
@@ -198,15 +233,35 @@ impl Session {
                 "`start underfall novice`",
             );
         };
-        let near = c
+        // `take <name>` picks the piece whose name holds every word given
+        // ("take salve", "take mail"); bare `take` is the nearest.
+        let named = |p: &Piece| args.iter().all(|a| p.name().contains(&a.to_lowercase()));
+        let within: Vec<(usize, f32)> = c
             .ground
             .iter()
             .enumerate()
             .filter(|(_, (_, at))| (at.y.sub(me.y).abs().raw() as f32) < 3.0 * 65536.0)
             .map(|(i, (_, at))| (i, flat_gap(*at, me)))
             .filter(|(_, d)| *d <= reach)
+            .collect();
+        let near = within
+            .iter()
+            .copied()
+            .filter(|(i, _)| named(&c.ground[*i].0))
             .min_by(|a, b| a.1.total_cmp(&b.1));
         let Some((i, _)) = near else {
+            if !within.is_empty() {
+                let here: Vec<&str> = within.iter().map(|(i, _)| c.ground[*i].0.name()).collect();
+                return err(
+                    "no_such_piece",
+                    format!(
+                        "no piece like `{}` within reach; here: {}",
+                        args.join(" "),
+                        here.join(", ")
+                    ),
+                    "`take <name>` with part of one of those names",
+                );
+            }
             return err(
                 "nothing_near",
                 "nothing within reach",
@@ -258,7 +313,7 @@ impl Session {
             return err("down", "you are down", "");
         }
         let heals = t::salvage_salve_heals();
-        if hp >= full || full - hp < heals / 2 {
+        if hp > hurt_enough(full) || hp >= full {
             return err(
                 "unhurt",
                 format!(
@@ -335,6 +390,43 @@ impl Session {
         )
     }
 
+    /// The one line of `obs` that says what is held and what is left of it:
+    /// blows left on the weapon, what the armour can still turn, the pots, and
+    /// the health at which a salve will be taken.
+    fn camp_held(&self) -> String {
+        let Some(c) = self.camp.as_ref() else {
+            return String::new();
+        };
+        let (w, a) = c.carry.left();
+        let weapon = match (c.carry.weapon, w) {
+            (Some(k), Some(l)) => format!(
+                "{} {l} blows left",
+                if k == Weapon::Spear { "spear" } else { "maul" }
+            ),
+            _ => "bare hands".to_string(),
+        };
+        let armour = match (c.carry.armour, a) {
+            (Some(k), Some(l)) => format!(
+                "{} {l} damage left to turn",
+                if k == Armour::Jerkin {
+                    "jerkin"
+                } else {
+                    "mail"
+                }
+            ),
+            _ => "no armour".to_string(),
+        };
+        let (hp, full) = (self.w.players[0].health, self.w.players[0].full_health());
+        let ok = hp <= hurt_enough(full) && hp < full;
+        format!(
+            "\nheld {weapon}; {armour}; salves {}/{}, a salve is taken at hp <= {} ({})",
+            c.carry.salves,
+            t::salvage_salve_carry(),
+            hurt_enough(full),
+            if ok { "you may now" } else { "not yet" }
+        )
+    }
+
     /// `loot` and `wreck` lines for `obs`.
     pub(crate) fn camp_text(&self) -> String {
         let Some(c) = self.camp.as_ref() else {
@@ -343,6 +435,7 @@ impl Session {
         let me = self.w.players[0].pos;
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
+        out.push_str(&self.camp_held());
         let mut unseen = 0;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();
@@ -368,10 +461,15 @@ impl Session {
                     None => " (take)".to_string(),
                 }
             };
+            let what = if gap <= 12.0 {
+                format!(": {}", does(*p))
+            } else {
+                String::new()
+            };
             seen.push((
                 gap,
                 format!(
-                    "\nloot {} d{gap:.0} {} @{:.1},{:.1}{take}",
+                    "\nloot {} d{gap:.0} {} @{:.1},{:.1}{take}{what}",
                     p.name(),
                     bearing_text(off),
                     m(at.x),
