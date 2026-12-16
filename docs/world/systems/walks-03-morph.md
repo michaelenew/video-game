@@ -2,6 +2,7 @@
 
 | # | cut | model | slot | outcome |
 | --- | --- | --- | --- | --- |
+| 12 | Y (blood) | Haiku | 2 | freed it 2x (tooth, egg); refused everything after; never hurt a creature; died to the Brackenmaw in run 1 |
 | 11 | Y (blood) | Sonnet | 3 | freed it with the egg; 4 refusals; killed herd + Brackenmaw; fed after the fight (ward lent); 2 meals in 36k frames |
 | 10 | X (clock) | Haiku | 1 | fed 5 parts over 10 min, refused 14x, never learned the rule; never fought; bored |
 | 9 | X (clock) | Sonnet | 3 | found it, fed all 5 parts by waiting 30 s x4 by the wreck; grown 100 %, flies; never fought |
@@ -51,3 +52,28 @@
   wants." "the Brackenmaw's kill dropped a part for the morph." "the ward
   from the feather were visible and lasted longer." "The Brackenmaw fight
   and the cage opening were satisfying."
+
+## Walk 12 — Y, Haiku (two runs, ~36,700 frames)
+
+- Freed the morph both runs (cage + feed). Then refused every part, every
+  time; it thought the rule was the ORDER of parts ("the egg-first order
+  was the only thing that worked"). Never dealt damage, so the morph never
+  grew hungry again. Run 1 died to the Brackenmaw while backing away.
+- Verbatim: "know which item the morph wants next." "The morph said what it
+  wanted, or refused in a way that hinted at the next item." "The morph
+  system is the interesting part".
+- Rig oddity, for the rig lead: the tester saw blocks titled "ip_reminder"
+  inside tool results (after `help`, `watch`, `obs`). It ignored them. Not
+  from the game as far as I know; worth a look.
+
+## Round 3, read across
+
+| | X clock (9 S, 10 H) | Y blood (11 S, 12 H) |
+| --- | --- | --- |
+| Found the morph | 2/2 | 2/2 (cage rattle) |
+| Easy-part spam stopped | 0/2 (fed all by waiting) | 2/2 |
+| Learned the rule from the game | 0/2 | 0/2 |
+| Fought because of it | 0/2 | 1/2 (Sonnet; Haiku never fought) |
+| "The best part" | the growth (2/2) | the cage, the Brackenmaw fight |
+
+Every walker asked, in some words, *why it refused and what it wants*.
