@@ -98,6 +98,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   1. Daylight from the two holes; the pit no longer lit as open.
   2. The crystals and their light: emissive drawn, a light field baked at load, a pool of about 8 point lights for what moves.
   3. The roof and the side walls as cave rock.
+  - Next after the step-1 merge, a Haiku-sized pass (the Underfall lead, 7c1778fc on claude/world-underfall, not yet on the line): `forms::growth` arms for the two new variants: Scree 4 (`growth::BONES`, 855 pale elongated bones, r the long half, h 3-14 cm; drawn as grey stones now) and Sedge 5 (`growth::FERN`, 2858 fern fans under the crystals; drawn as tussocks now). `growth::glow(x,z)` (0..=1000, crystal light on dry ground) is a candidate input to step 2's baked light field. Waits for the line so it does not collide with look/roof-light.
   4. The plants re-ruled under the holes.
   - Alongside step 1 (agreed by the coordinator), a FAULT TO FIX in the shipped work: plants shrink and regrow as you walk (the cover's sink at 20-32 m; the growth's sink cross-fade). Against the owner's rule for the first area. The fix is a hashed per-tuft thinning and a dithered form swap.
   - Then: a tree between the camera and the fighter goes see-through, as the great wood's do; then the bar and the creature cues.
