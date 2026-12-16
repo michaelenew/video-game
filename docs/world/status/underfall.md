@@ -219,3 +219,12 @@ Whole `cargo test --release -p sim` on 1f404da4: 1859 passed, 0 failed, 6 ignore
 Pictures: docs/world/lip/built/debris_*.png (they read as built steps; Look is drawing a rubble form) and docs/world/fall-view/.
 Known: play's `goto::the_ground_ahead_is_told_in_words` fails here, because the stairs changed the start's readout. It is fixed on claude/world-rig 6afd8124 and arrives with the rig head.
 Time: lead about 40 min. Workers about 6 h: debris 3.7 h, cut 0.8 h, novback 0.7 h, novtraps 0.5 h, pictures 0.5 h.
+
+## 12-16 — THE ROOF first (owner)
+
+Owner: "I still see the sky from the underfall." Orders (coordinator):
+(1) The roof first, ahead of round 4: a roofed pit with two holes (the fall's, and the one over the wreck), daylight only down those, walls closing the pit behind the fall, and crystal clusters on the ceiling (we place them; Look draws them).
+(2) Teeming by rule, like the great wood's generator.
+(3) Offer 6e04b045 is next in the gate after Systems.
+Running: Sonnet `roof` (find why the sky shows, close it cheaply, a crystals table, pictures from the start) and Haiku `teem` (research the wood's generator, then a plan in docs/world/teeming-by-rule.md).
+NEED (Look): draw the crystals and their light from the `roof` worker's table once it lands.
