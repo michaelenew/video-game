@@ -70,3 +70,20 @@ fn every_rise_is_a_jump_and_a_flight_stands_on_its_terrace() {
         }
     }
 }
+
+#[test]
+fn every_heap_box_is_known_by_its_heap_and_nothing_else_is() {
+    use sim::underfall::debris;
+    let all = debris::solids();
+    for (c, &x) in debris::FLIGHTS.iter().enumerate() {
+        for level in 0..4 {
+            for b in debris::flight_at(level, x) {
+                assert_eq!(debris::heap(&b), Some(c * 4 + level));
+            }
+        }
+    }
+    let mut other = all[0];
+    other.min.y.0 += 500 << 16;
+    other.max.y.0 += 500 << 16;
+    assert_eq!(debris::heap(&other), None);
+}
