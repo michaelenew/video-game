@@ -25,6 +25,7 @@ use crate::valley::{Kind, Place};
 
 pub mod cover;
 pub mod crag;
+pub mod crystals;
 pub mod debris;
 pub mod growth;
 pub mod layout;
@@ -32,6 +33,7 @@ pub mod ledge;
 pub mod lip;
 pub mod lures;
 pub mod rent;
+pub mod roof;
 pub mod signs;
 pub mod trail;
 pub mod wreck;
@@ -141,6 +143,7 @@ pub fn plan() -> Plan {
     });
     wreck::put(&mut plan, &land);
     debris::put(&mut plan);
+    roof::put(&mut plan);
     plan.land = Some(land);
     plan
 }

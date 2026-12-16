@@ -739,7 +739,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
             rise[i] = ((s.rise.raw() as i64 * 100) >> 16) as i32;
             wet[i] = s.water.is_some();
             // Under the lid: past its ragged rim and not under the rent.
-            deep_under_lid[i] = z > rent::front_z(x / 100) * 100
+            deep_under_lid[i] = z > rent::shade_front_z(x / 100) * 100
                 && !rent::contains_cm(x, z)
                 && z < rent::Z_FAR * 100;
         }
