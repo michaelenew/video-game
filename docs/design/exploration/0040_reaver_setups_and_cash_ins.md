@@ -1,5 +1,5 @@
 ---
-status: built 2026-12-15; the promise card played 2026-12-16, one line missed and argued (R11, worst window)
+status: built 2026-12-15; the promise card played 2026-12-16, one line missed and argued (R11, worst window); the art pass played 2026-12-16, A10 missed, A5's hit-stop argued
 started: 2026-12-15
 depends: 0039_class_advancement.md (section "Shadow Reaver"), 0014_shadow_reaver_marks_and_throws.md, ../kits/shadow-reaver.md
 ---
@@ -181,3 +181,61 @@ line with nothing on screen is missed.
 | **A10** | The lotus thrown to the crosshair reads as thrown | The shadow flying out to the spot and the blades riding it are seen as one throw | 0040 (R12's fix) |
 | **A11** | Floating pips cast no shadows | No dark blobs on the ground under the marks | the pictures of 2026-12-16 |
 | **A12** | Nothing costs a hitch | Every new material is warmed (`game::warm`, `tests/warm.rs`); `view`'s frame does not allocate and stays in its budget | CLAUDE.md |
+
+## The art pass: plan (written before building, 2026-12-16)
+
+The pictures of the battery showed what is weak: four marks are faint violet specks, the flicker is the
+whole ring blinking in blocks of three frames, the break is five dots drifting, the Plunge's stagger is a
+small ring, the Sentence and echo are thin floor rings near her, and the floating pips cast shadows. What
+was decided, in order of how much it moves:
+
+- **One module draws everything the Reaver puts on a body** (`crates/game/src/marks.rs`, replacing the
+  pips, crown and Sentence rings that were in `main.rs`); **its colours and curves are in
+  `look::marks`** (CLAUDE.md: colour is decided in `look`, and it can be tested without a fight).
+- **The count is a row, not a ring.** One to four marks are a horizontal row over the head turned to face
+  the camera, so it is *counted by eye*; the fifth is thrown into a turning crimson ring, so five is a
+  different picture and not four-and-a-bit. Every pip is a bright unlit ember with a dark rim shell, so it
+  reads on any floor or sky, and is drawn larger the further the body is (`look::marks::apparent`, 1x to
+  2.6x past 6 m), so a count survives a duel's distances and Gallows' eleven metres (A1, A9).
+- **Five lands as an event**: the row snaps into the ring with an overshoot, a flash and a ring expanding
+  off the head (A2). **The hold is a clock**: for its last 72 frames the ring closes to half its width and
+  pulses ever faster and hotter, smoothly, all five held until the instant they go (A3). **The break**
+  throws the five out in every direction, streaked, with a flash and a ring (A4).
+- **A cash-in** is a flash, two rings and a spray of shards on *him*, sized by the marks it spent
+  (`look::marks::cash_flash`; five is 2.7 m across against one's 0.95 m), held through the blow's freeze (A5).
+- **The Plunge** throws him into a **reel** (`view::play::reel_over`: hips driven back and down, knees
+  gone, trunk and head thrown back, arms flung -- a pose laid over the stagger clip, a function of the
+  frames since it landed) and puts a **shock** on the floor under him: a dome, two rings spreading to
+  6.5 m and dust thrown along the floor (A6).
+- **The Sentence** is a column of light, a cage of four bars and a ring that rides the column's top *down*
+  as the four seconds run out, with a ring on the floor under him, all standing on the victim (A7). **The
+  echo** is a flash and rings on him sized by what it dealt (`echo_share`), and the two marks it lays are
+  thrown in from his chest (A8).
+- **Nothing casts a shadow**; every material is a `StandardMaterial` made at startup, so `game::warm` has
+  it (A11, A12).
+
+Presentation state that had to enter the snapshot, hashed only while there is one (so every other fight
+is the number it was): `echo_share` (what the echo dealt, per cent of his bar), `cashed`/`cashed_for` (marks
+a cash-in spent, 28 frames of picture) and `plunged`/`plunged_for` (a Plunge, and whether it caught an
+attack). No gameplay number changed.
+
+## The art pass: promise card, played (2026-12-16)
+
+Filmed from the Reaver's own camera in real sequences (`SHOT_PRESS` / `SHOT_PRESS2`, frames chosen with
+`SHOT_LOG=1`, which prints the frame each picture changes on), in
+[../gallery/reaver/art/](../gallery/README.md). Judged by looking. Card unchanged; verdicts:
+
+| ID | Verdict | What the picture shows |
+| --- | --- | --- |
+| A1 | **kept** | One, two, three, four marks are a row of violet embers with dark rims, countable at 8 m; four counted at 4 m and at 15 m (about 2x the size of a melee-range pip); five is a crimson ring. (`a1_...`) |
+| A2 | **kept** | f193: the row of four becomes five, flares, a ring goes out off his head; f196 the five are mid-snap into the ring (overshooting); f203 settled and crimson. Moves, not only a colour change. |
+| A3 | **kept** | f390 open ring; f410 closed to about two thirds and pulsing hot; f425 a tight clump; f436 closed and white-hot; all five held to the frame they go. Smooth: no block of frames off. |
+| A4 | **kept** | f436 clump, f438 five streaks thrown out across the screen, f441 far out with a flash and a ring, f445 gone and the ring still going out. The streaks read as fat petals at this distance: a fault of taste, not of the line. |
+| A5 | **kept in part** | The burst is a flash, two rings and a spray on him, sized by the marks spent: one mark a small flash, five a ball two and a half metres across (`a5_...`), held through the freeze. **The hit-stop is unchanged** (Reave 6 frames, Plunge 8, Gallows 9 -- the moves' own): scaling it with the marks changes a gameplay number the brief said to leave alone, so that clause of the line is **missed** and argued: the flash holds for the whole freeze and past it. The shards are small and mostly lost in the flash. |
+| A6 | **kept** | Seen from the side (`SHOT_PORTRAIT`) he is thrown back off his heels, arms flung out, knees gone, over three frames, held, eased out; the floor shock spreads to 6.5 m with dust along it. From her camera the reel is half behind her own body (she lands on him); what shows is the shock and him buckled below her. |
+| A7 | **kept** | A column of light, a four-bar cage and a ring on him, standing above her silhouette from behind her; the ring rides the top down the column as the 240 frames run out (f100 high, f200 lower, f290 near the floor and pulsing faster). |
+| A8 | **kept** | f307 a ring on him; f310 a flash and rings sized by the echo (15% of his bar is 6.2 m) and the two marks flying up from his chest; f316 the rings going out. |
+| A9 | **kept** | After Gallows the two kept marks are two violet pips over a jumper 11 m away and still readable (f262). |
+| A10 | **MISSED** | f10: the shadow flies out as a white figure and the blades are twelve small specks scattered ahead of it, faint violet, a pixel or two each; f67 they are a small fan at him. They are not read as one throw. Not changed: it wants a trail between the shadow and its blades, which is the lotus's own art, not the marks'. |
+| A11 | **kept** | Pips and everything here are `NotShadowCaster`; no blob under them in any picture. |
+| A12 | **kept** | Every piece is a `StandardMaterial` spawned at startup (`game::warm` primes it); nothing in `view` or the simulation allocates (the reel is arithmetic on a `Pose`). `tests/warm.rs`, `view`'s budget and the sim's pass (see the feel log for the runs). |

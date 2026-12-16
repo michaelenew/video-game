@@ -117,6 +117,12 @@ pub struct PlayerView {
     /// snapshot, so a rollback redraws the same shake. Presentation only: it
     /// moves the drawn hips, never the body, the camera or the aim.
     pub shudder: f32,
+    /// **A body reeling from the Plunge** (2026-12-16, the art pass A6): 0 for
+    /// none, 1 for a Plunge that landed, 2 for one that stopped an attack
+    /// coming, and how many frames ago. A pure function of the snapshot's
+    /// `plunged` and `plunged_for`, so a rollback redraws the same reel.
+    pub reel: u8,
+    pub reel_age: u8,
     /// The whole body turned over, in character space on top of the facing:
     /// the Reaver's dash jump flip and her Tumble (2026-10-10), and **every
     /// class's grounded dodge**, a dive roll (2026-10-21, `crate::dodge`).
@@ -471,6 +477,12 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
             _ => None,
         },
         shudder: shudder_of(c),
+        reel: if c.plunged_for > 0 && matches!(c.action, Action::Stagger { .. }) {
+            c.plunged
+        } else {
+            0
+        },
+        reel_age: sim::shadow::PICTURE_FOR.saturating_sub(c.plunged_for),
         roll,
         roll_about: now.about,
         roll_height: lerp(was.height, now.height, a),

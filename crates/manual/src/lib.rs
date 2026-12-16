@@ -1112,6 +1112,10 @@ pub const SECTIONS: &[Section] = &[
                 "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
+                "SHOT_LOG=1",
+                "Print a line to stderr on every frame the Shadow Reaver's picture on a body changes -- marks, a hold breaking, the Sentence going on and off, an echo, a cash-in, a Plunge -- so a SHOT_PRESS capture can be asked for by the frame it is wanted on (2026-12-16). Pair it with a long SHOT_FRAME and read the log; `cargo run -p sim --example shotplan` does the same off the simulation alone.",
+            ),
+            e(
                 "SHOT_BLOOD=1",
                 "With the Blood mage as player one, start her in front of her own work -- three thralls and a heart out ahead on her ground, and the Black vines to one side -- so a capture can look at them without playing up to them. Pair it with SHOT_FRAME and DEMO=0. SHOT_BLOOD=swim starts her sunk in her ground too, for SHOT_FRAME=0; SHOT_BLOOD=ground stages nothing but her ground under her and her heart meter full. SHOT_BLOOD=trail stages a bleed's trail instead -- five stains a stride apart across her view six metres out, the other fighter at its end -- for a spike setting off the chain.",
             ),

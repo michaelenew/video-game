@@ -138,3 +138,17 @@ the victim was in them -- the dark figure under the pips -- but small, the same 
 behind him, and `SHOT_TALLY` stood him six metres in front of her in front of the Anvil's box with
 the marks drawn at head height over it. Wrong staging and low contrast, not a missing body. The
 marks are drawn in the right place.
+
+## The Reaver's art pass, filmed (2026-12-16)
+
+Real sequences from her camera (the scripts S1-S4 above, plus `Q:2,_:90` for the lotus), each frame
+a separate run stopped on `SHOT_FRAME` and waited for with `SHOT_LOG=1`; in `reaver/art/`, one sheet a
+line of the card in [0040](../exploration/0040_reaver_setups_and_cash_ins.md). Faults:
+
+| | |
+| --- | --- |
+| ![](reaver/art/a1_count_1to4_and_five_at_4_8_15m.jpg) **A1**, 1-4 marks at 8 m, four at 4 and 15 m, five at 4 and 15 m (`SHOT_TALLY`). The 4 m shots are framed badly: the row is cut by the edge. | ![](reaver/art/a2_five_lands_f186_193_196_203.jpg) **A2**, the fifth landing: the row, the flare, the snap, the ring. The flare's pale pink is the tonemapper's. |
+| ![](reaver/art/a3_hold_runs_down_f390_410_425_436.jpg) **A3**, the hold running down: the ring closing to a clump. | ![](reaver/art/a4_break_f436_438_441_445_450.jpg) **A4**, the break: streaks that read as fat petals. |
+| ![](reaver/art/a5_cash_in_one_mark_five_marks_gallows.jpg) **A5**, a one-mark Reave, a five-mark Reave (`SHOT_TALLY=1@2.2@0`, `L:2`), then Gallows: the big ball hides the victim. | ![](reaver/art/a6_plunge_reel_side_then_her_camera.jpg) **A6**, the reel from the side, then from her camera, where her own body hides most of it. |
+| ![](reaver/art/a7_sentence_lands_and_counts_down.jpg) **A7**, the Sentence at landing and 32, 132, 222 frames in. | ![](reaver/art/a8_echo_f290_307_310_316.jpg) **A8**, the echo; the flash is modest at a small echo. |
+| ![](reaver/art/a9_gallows_kept_marks_f247_262.jpg) **A9**, two kept marks on a jumper 11 m off. | ![](reaver/art/a10_lotus_thrown_f10_18_67.jpg) **A10 (missed)**: the lotus thrown, the shadow and the blades not one thing. |

@@ -909,6 +909,8 @@ pub fn is_cashing(p: &Player) -> bool {
 /// middle of a finisher on this body ([`is_cashing`]): nothing fades then.
 pub fn fade_mark(p: &mut Player, cashed: bool) {
     p.mark_broke = p.mark_broke.saturating_sub(1);
+    p.cashed_for = p.cashed_for.saturating_sub(1);
+    p.plunged_for = p.plunged_for.saturating_sub(1);
     if cashed && p.marks > 0 {
         return;
     }
@@ -934,6 +936,11 @@ pub fn fade_mark(p: &mut Player, cashed: bool) {
 /// only, in the snapshot because a clock the renderer kept would pop on a
 /// rollback.
 pub const BROKEN_FOR: u8 = 24;
+
+/// How many frames the pictures of a cash-in and of a Plunge's shock are kept
+/// (2026-12-16, the art pass): presentation only, in the snapshot for the
+/// same reason as [`BROKEN_FOR`].
+pub const PICTURE_FOR: u8 = 28;
 
 /// **The Sentence lands** (2026-12-15): lay the death mark on `victim`, whose
 /// health after the blow is `health`. A second Sentence on the same body runs
@@ -977,6 +984,7 @@ pub fn echo_of(victim: &mut Player) -> i32 {
     let echo = (victim.sentence_pool * t::sentence_echo() / 100).min(most);
     victim.sentence_pool = 0;
     victim.sentence_pop = t::sentence_pop();
+    victim.echo_share = (echo * 100 / victim.full_health().max(1)).clamp(1, 100) as u8;
     echo
 }
 

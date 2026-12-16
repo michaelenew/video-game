@@ -10562,3 +10562,18 @@ The sparring bot's Reaver changed with it, deliberately (`crates/hunt/src/duel/m
 somebody who has left the floor with marks on him, and `Q` thrown from the heel (65% of the time
 it would have sent the shadow) -- both pinned hunts of hers (`pin.rs`, `ridgeback_pin.rs`) moved,
 and only hers.
+
+## 2026-12-16 -- Reaver: the art pass (A1-A12)
+
+Every pip, the crown and the Sentence's rings moved out of `main.rs` into `game/src/marks.rs`, with the
+colours and curves in `look::marks`. Tried and changed on the way, from the pictures: the first pips were
+too big and blown to white by the tonemapper (halved, and the HDR colours brought down); the break's
+streaks were petals the size of the victim (stretch halved); the Plunge's dome hid the victim (shrunk
+to a fifth of the area); the reel's trunk, first thrown back 77 degrees, laid him flat on his back and
+through the wall (halved); the first reel's signs were the wrong way round and bent him forward; the
+cash-in's ball covered the victim (shrunk by a third, but still the biggest thing on screen);
+the hold's ring closed by 42%, which could not be seen (now 50% linear, and the pulse gated by how
+near the end it is). Not done: the lotus's art (A10), the hit-stop scaling (gameplay), a tidier 4 m
+framing. Snapshot: `echo_share`, `cashed`, `cashed_for`, `plunged`, `plunged_for`, hashed only while
+one is live. A capture bug found: a frame asked for on a loaded machine was sometimes not the frame
+taken; `SHOT_LOG=1` prints `SHOT_LOG at f<N>` when the stop is reached.

@@ -604,6 +604,22 @@ pub struct Player {
     pub sentence_hp: i32,
     /// Frames since the echo went off, counting down: for the picture of it.
     pub sentence_pop: u8,
+    /// **What the echo dealt, as a share of his full bar (per cent)**
+    /// (2026-12-16, the art pass A8): the burst on him is sized by it. Set when
+    /// the echo goes off and read while `sentence_pop` counts down.
+    pub echo_share: u8,
+    /// **The picture of a cash-in** (2026-12-16, A5): how many marks the
+    /// blow that just landed on this body spent, and frames left of the
+    /// burst it is drawn as. Presentation only; in the snapshot so a rollback
+    /// redraws the same burst, and sized by what was spent -- five is plainly
+    /// more than one.
+    pub cashed: u8,
+    pub cashed_for: u8,
+    /// **The picture of a Plunge stagger** (2026-12-16, A6): 1 for a Plunge
+    /// that landed, 2 for one that caught an attack coming, and the frames
+    /// left of the shock on the floor and the reel it throws the body into.
+    pub plunged: u8,
+    pub plunged_for: u8,
     /// Frames of **haste** left, and the mirror of `slowed`.
     ///
     /// One source in the game: standing in the field a Judgement left, which is
@@ -1670,6 +1686,11 @@ impl Default for Player {
             sentence_pool: 0,
             sentence_hp: 0,
             sentence_pop: 0,
+            echo_share: 0,
+            cashed: 0,
+            cashed_for: 0,
+            plunged: 0,
+            plunged_for: 0,
             thrown_at: Fx::ONE,
             bound: 0,
             mechanic_held: false,
@@ -4410,6 +4431,8 @@ impl World {
                         let frames =
                             t::plunge_stagger() + if caught { t::plunge_catch() } else { 0 };
                         stagger_for(&mut self.players[defender], frames);
+                        self.players[defender].plunged = if caught { 2 } else { 1 };
+                        self.players[defender].plunged_for = shadow::PICTURE_FOR;
                     }
                     if staggers {
                         stagger_the_cashed(&mut self.players[defender]);
@@ -12959,13 +12982,23 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     // The Reaver's death mark and the picture of a tally breaking (2026-12-15):
     // hashed only while there is one, so every fight without a Sentence in it
     // is the number it was.
-    if p.mark_broke != 0 || p.sentence != 0 || p.sentence_pop != 0 {
+    if p.mark_broke != 0
+        || p.sentence != 0
+        || p.sentence_pop != 0
+        || p.cashed_for != 0
+        || p.plunged_for != 0
+    {
         h.write_u32(p.mark_broke as u32);
         h.write_u32(p.sentence as u32);
         h.write_u32(p.sentence_by as u32);
         h.write_u32(p.sentence_pool as u32);
         h.write_u32(p.sentence_hp as u32);
         h.write_u32(p.sentence_pop as u32);
+        h.write_u32(p.echo_share as u32);
+        h.write_u32(p.cashed as u32);
+        h.write_u32(p.cashed_for as u32);
+        h.write_u32(p.plunged as u32);
+        h.write_u32(p.plunged_for as u32);
     }
     h.write_i32(p.thrown_at.raw());
     h.write_u32(p.bound as u32);
@@ -14125,6 +14158,9 @@ fn cash_the_tally(
     };
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
+    // The burst is sized by what was spent, not what is left.
+    players[defender].cashed = marks - kept;
+    players[defender].cashed_for = shadow::PICTURE_FOR;
     shadow::full_tally(marks)
 }
 

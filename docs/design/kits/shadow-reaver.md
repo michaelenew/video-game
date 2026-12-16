@@ -503,6 +503,19 @@ the three clicks freed. Against fighters only (REAVER-3 in
 she takes nothing, stands `Deadly mistake, behind them` metres behind the attacker facing his
 back, and the shadow waits where she stood.
 
+## What the marks look like (the art pass, 2026-12-16)
+
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md) has the card. In short, every piece is
+drawn on *him*: **one to four marks are a row of embers over his head turned to face the camera**
+(counted by eye, drawn larger with distance); **five is a crimson ring** thrown into place with a
+flare, which **closes and pulses faster for its last 72 frames** and **bursts outward** when it goes;
+**the Sentence is a column and a cage with a ring that falls down it** as its four seconds run out,
+and its echo a flash sized by what it dealt with the two marks it lays thrown in from his chest;
+**a cash-in** is a flash, rings and shards sized by the marks spent; **the Plunge** puts a shock on
+the floor under him and throws his body back off its heels (`view::play::reel_over`). Colours and
+curves are `look::marks`; the drawing is `crates/game/src/marks.rs`. `SHOT_LOG=1` prints the frame
+each of them starts on, for filming.
+
 ## Why the two buttons are swapped
 
 This class is the only one where `E` is not the mechanic, and where right click is. It
