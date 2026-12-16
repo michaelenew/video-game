@@ -19,10 +19,14 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   26,624. No effects trim needed. Armour then turned in `Player::wound`,
   not by a second run of the frame. Sent to the coordinator for the
   engine lead's review.
-- Worker E (Sonnet, running): `--novice` in the game for the owner (the
-  wreck's pieces as stand-in shapes, take/mend keys, a kit line on the
-  HUD). Branch `claude/world-systems-e`. Then the offer, after the engine
-  lead's answer on the bytes plan.
+- `--novice` in the game (E merged, 3c32bdd0): `cargo run --release -p
+  game -- --novice` (`?novice` in the browser). X takes, Z uses a salve;
+  pieces are stand-ins under coloured columns (blue weapon, amber armour,
+  green salve); a kit line and the wagon line bottom-left. The wreck's
+  rules moved to `sim::wreck`, one copy for `play` and the game. Pictures:
+  `docs/world/systems/shots/novice_*.png`. Not yet: hand-played X/Z; the
+  browser smoke test; online (offline only). The HUD still says
+  "Champion" and "sword / rush ready" over the Novice (stand-in body).
 - Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
   0 bytes; not merged here yet). X: found under a crate; eats once per
   30 s; cue = the morph "nosing at your pack" when hungry; feeding gives
