@@ -245,3 +245,10 @@ Four workers, within 2 Sonnet + 2 Haiku:
 - Sonnet `teem4` (/home/user/wt-teem4): teeming by rule. Bones round the carcass, leafy growth under the crystals, and one more drawn-only kind if cheap; table re-pinned; pictures in docs/world/teem/.
 - Haiku ideators: stops placed by rule (docs/world/stops4-ideas-h.md); "up beside the fall", the cliffs and the den (docs/world/up4-ideas-h.md).
 Next: pick from the ideas and build the stops and the way up with Sonnet once the wall or teem worker frees a slot.
+
+### Round 4 pick (from stops4-ideas-h.md and up4-ideas-h.md)
+Both lists point at the fall. Build next, as Sonnet slots free:
+1. A way up beside the fall: shelves and stones in the spray at the fall's foot, placed by rule, densest at the fall, sized to the Novice. Ends at the den mouth in the wall beside the fall, about four ledges up.
+2. Trees as columns with branch ledges, by rule (the owner's own idea).
+3. Stepping stones across the lake toward the fall's foot, by rule.
+Held: crystal density over the climbs (needs the teem worker's crystals reading first), the drag trail to the den, the hunter's perch (the creature lead's animal), the pillar near the start.
