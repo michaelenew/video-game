@@ -25,6 +25,23 @@ fn mutating(line: &str) -> bool {
     })
 }
 
+/// The side channel: lines for the rig's log, appended to `--lure-log`, never
+/// printed (a player who reads one has been told where to go).
+fn side(session: &mut play::Session, path: &Option<String>) {
+    let lines = session.take_side();
+    if let (Some(p), false) = (path, lines.is_empty()) {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+        {
+            for l in lines {
+                let _ = writeln!(f, "{l}");
+            }
+        }
+    }
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut log: Option<String> = None;
@@ -36,7 +53,34 @@ fn main() {
         log = Some(args.remove(i + 1));
         args.remove(i);
     }
+    let mut lure_log: Option<String> = None;
+    if let Some(i) = args.iter().position(|a| a == "--lure-log") {
+        if i + 1 >= args.len() {
+            eprintln!("--lure-log wants a file");
+            std::process::exit(2);
+        }
+        lure_log = Some(args.remove(i + 1));
+        args.remove(i);
+    }
     let mut session = play::Session::new();
+    if let Some(i) = args.iter().position(|a| a == "--sight") {
+        match args.get(i + 1).map(String::as_str) {
+            Some("text") => {}
+            Some("scene") => session.set_scene_words(true),
+            Some("picture") => session.set_picture(true),
+            Some("round") => session.set_sight_round(true),
+            Some("both") => {
+                session.set_picture(true);
+                session.set_scene_words(true);
+            }
+            _ => {
+                eprintln!("--sight wants `scene`, `picture`, `both`, `round` or `text`");
+                std::process::exit(2);
+            }
+        }
+        args.remove(i + 1);
+        args.remove(i);
+    }
     if let Some(i) = args.iter().position(|a| a == "--shots") {
         if i + 1 >= args.len() {
             eprintln!("--shots wants a directory");
@@ -56,12 +100,14 @@ fn main() {
         for line in past.lines() {
             session.replay(line);
         }
+        session.take_side();
         let line = args.join(" ");
         if line.is_empty() {
             println!("{}", play::help_for(None));
             return;
         }
         let reply = session.run(&line);
+        side(&mut session, &lure_log);
         println!("{reply}");
         if mutating(&line) {
             if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -80,6 +126,7 @@ fn main() {
     let mut out = std::io::stdout().lock();
     if !args.is_empty() {
         let reply = session.run(&args.join(" "));
+        side(&mut session, &lure_log);
         let _ = writeln!(out, "{reply}\n.");
     } else {
         let _ = writeln!(
@@ -95,6 +142,7 @@ fn main() {
             break;
         }
         let reply = session.run(&line);
+        side(&mut session, &lure_log);
         let _ = writeln!(out, "{reply}\n.");
         let _ = out.flush();
     }

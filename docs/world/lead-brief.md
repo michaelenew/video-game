@@ -184,3 +184,70 @@ exploration 0039 (class advancement) and plan §2g. The Novice does not exist
 yet. Until it does: build and walk with today's movers, size nothing so that
 only a full class's mobility gets through, and say in any offer what in it
 would have to change for a fighter with a plain jump and one dash.
+
+## Standing direction, 2026-12-16: the Underfall is a pit, and the way is up
+
+Plan §2g, the owner's revision at its end (the later word wins over the
+pass). You were attacked on the surface by something enormous moving
+through the ground; a hole opened and everyone fell through; you cannot go
+back up it. The Underfall is a hollow of that thing's old tunnels; the
+waterfall's hole is an old leak widened over time, with stalagmites round
+it; a cave-in has closed a narrow part of the tunnel and you are on the
+waterfall's side (rubble that could later be cleared). The objective is to
+get UP, by the waterfall: 10 to 15 minutes for a naive, reasonably straight
+play. One tree-pillar stands near the start, off the straight line to the
+fall, so going to it teaches that going up pays. The dwellers here are
+blind and half-blind cave animals.
+
+## 2026-12-16: the waterfall is the objective; dense, teeming, many paths
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
+## 2026-12-16: the limit is raised (the owner)
+
+> Keep the 2 max concurrent leads, but for anything sonnet you can have up to
+> 4 and haiku you can have 4 more on top of that
+
+This replaces "two at a time". Fleet-wide, at once: at most **two leads**
+working, at most **four Sonnet** agents and at most **four Haiku** agents
+(workers, runners, ideators and blind testers all count). The coordinator
+hands out the shares; a lead never takes more than its share. Leads still
+only steer. Blind walks are still reported per model: Sonnet judges whether
+a thing works, Haiku whether a newcomer understands it.

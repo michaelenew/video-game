@@ -35,13 +35,24 @@ before this landed must be restarted: the servers and agents exist only in new s
 After a pull and rebuild the server notices the new binary on the next call, starts a fresh game and prefixes the reply
 `[rig: the game was rebuilt -- a fresh game was started; send start again]`; the line `restart` relaunches the game by hand.
 
+Each slot shows its tester what `--sight` says (set by `PLAY_SIGHT` in `.mcp.json`; the game's own
+default is `text`): `text`; `scene` (`obs` and `start` add what fills the view, in neutral words); `picture` (the
+frame comes with every reply that ends time); `both` (the picture **and** the scene words in the same reply, with
+the short obs; decision 0003: pictures alone moved testers toward the columns, the words alone named the
+waterfall); `round` (the whole surroundings are described). **All three slots are `both` by default
+(2026-12-12)**; the other modes stay selectable by editing `PLAY_SIGHT`. **A lead compares modes by giving each slot a tester** on the
+same scenario and class; each run log opens with a `SIGHT` record and `walk-report.py` prints it.
+
 Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
 what it still wanted). Evidence per walk, without reading a transcript:
 `python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX'`
 prints game time, first looks and goings, positions over time, lures reached (lines matching the
 marker, default `cue[: ]`), stuck lines, stalls, deaths and the tester's own wants. The audit
 (`rig/audit-transcript.py`) takes the slot's tool from the agent type, not a literal; tests:
-`python3 -m unittest discover -s rig -p 'test_*.py'`. Full recipe in `rig/README.md`.
+`python3 -m unittest discover -s rig -p 'test_*.py'`. Every reply the rig returns ends with
+`[session time m:ss -- the session runs at least 10:00]`; `python3 rig/walk-status.py <run log>` says
+whether the minimum was met and gives the neutral message to resume the same tester with. Full recipe in
+`rig/README.md`.
 
 ## What a reply looks like
 
@@ -80,6 +91,33 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
   (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
   at -3.0,22.0` and wakes (`woke: fell`).
+* **On the Underfall maps the session never ends** (`start underfall`, `underfall_walk`), because
+  the game's own rules do not (`sim::state`, the valley arm of the round-over pause): a won hunt
+  is `ev won the hunt is won -- the world goes on`, the place goes quiet after the 2.5 s pause and
+  time keeps running; a death stands the fighter back up, whole, on the last cairn (or the seam
+  it came in by), the herd and creature as they were, and is told the frame hp reaches 0:
+  `ev dead you died -- you wake at <x>,<z> in <n> s` (`woke: dead`, map coordinates; it always
+  stops a run, `wake -dead` cannot silence it). hp stays 0 through the pause, then `ev fell -- you
+  wake at <x>,<z>, whole`: **that is not the end, step on.** There is no `over`
+  there. Hunts (`start hunt`, `gnawers`) and halls end as before: `error over`.
+* **A drain you cannot place** on a Dual mage is her own magic: she burns whenever her dark and
+  light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
+  the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
+  dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
+* **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
+  answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
+  that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
+  (`aim::look_onto_closely`, checked against `camera::eye`). A close target is aimed at by looking
+  almost straight down; step back to a few metres for a shallower look.
+* **Underfall lures are told to the log, never to the player** (`start underfall` and `underfall_walk`
+  only): `lure reached: <cue name>` the first frame the feet satisfy a cue's own `reached`
+  (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>` the first
+  frame its point is on the screen and in sight (`aim::in_view`, every 4th frame, within 250 m), once a
+  cue per session. They are **not in any reply, not an event and not a wake** (a tester who read "lure"
+  followed the cue ids): `Session::take_side` hands them to the binary, which appends `f<frame> lure ...`
+  to the file named by `--lure-log <path>` (not in `help`). `rig/play-mcp.py` passes one, copies the lines
+  into the run log as `lure seen: X` / `lure reached: X` (and `SIDE` records with the frame), and strips
+  any such line from a reply as a second guard. Cost about 30 us a frame.
 * **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
   their `near` resolve only against bodies on screen now or remembered (last seen place, up
   to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last
@@ -109,6 +147,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 | `raw <keys> <n\|2s> [wake]` | hold keys (`w+lmb`, `w+dodge`; `-` is none) |
 | `do <intent> [target] [8s]` | reflex layer: `auto` (the creature's scripted hunter plan; species marked `*`), `approach` `attack` `circle-left` `circle-right` `retreat` `wait` `dodge [l\|r\|b\|f]` `next` `prev` (hall rooms). Target `c3`, `m0`, `d1` or `near` |
 | `watch <N>s [every <k>s]` | stand idle N seconds; with `every`, a picture each k seconds (`f123 eye: path` in the log); one log line per change of a visible creature's move or state, with the frame; wake events stop it |
+| `look round` | in every sight mode: turn all the way round through eight bearings (the frames a hand's turn takes are run) and say what dominates each |
 | `look <yaw> [pitch]` / `look +20` / `look at <id>` | set the WANTED look (degrees; yaw 0 = +x, 90 = +z; pitch < 0 is down) |
 | `wake [+hit -windup new=on seen windup=10]` | which events stop `do`/`watch`/`step ... wake` (done, cap, won, dead always do) |
 | `save <path>` / `score` | write the tape; the hunter's judge's report |
@@ -196,3 +235,6 @@ frames, about 70 ms. Pictures are the dearest thing, and still milliseconds.
 | Real picture | The game itself under a software driver: from the Lip looking 17 deg down, the lake, cliffs, falls and stems, the herd as 3-4 dark pixels | ~40 s per look (one launch each; land streams in for 20-40 s), ~40 ms per simulated frame after; a rebuild after source changes is ~7.5 min. Rationed to key moments |
 
 A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg down): a tester has to look down.
+
+A runner may **pin a slot to one scenario** (`rig/slot-start/<N>`, or `PLAY_START`): `start` of any other is
+refused (`error pinned`) and `list` shows only that one and the classes (rig/README.md).

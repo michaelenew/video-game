@@ -1,7 +1,7 @@
 //! **The shore's cover is natural ground** (the owner, 2026-12-08, and the
 //! Look lead's list of what natural shore cover is): boulders in clusters,
-//! some half sunk; slabs leaning together; a ragged reed bed of thin stalks;
-//! driftwood. One table (`sim::underfall::cover::PROPS`) that the collision
+//! some half sunk; slabs leaning together; a ragged reed bed of thin stalks (drawn, not
+//! collided: a body hung from them); driftwood. One table (`sim::underfall::cover::PROPS`) that the collision
 //! and the drawing read. What is asked here is what a fighter needs of it:
 //! from each named spot the herd's home and the fallen body are in sight,
 //! and a line to the herd is covered at a crouch -- cover you can see over
@@ -141,7 +141,9 @@ fn the_cover_keeps_its_place() {
     let w = world();
     let (hx, hz) = sim::underfall::HERD_HOME;
     let solids = layout::shore(&layout::land());
-    assert!(solids.len() >= 50, "{} solids of cover", solids.len());
+    // Boulders, slabs and logs only: the reed stalks carry no collision (a
+    // body hung from them), so this is what the cover collides as.
+    assert!(solids.len() >= 37, "{} solids of cover", solids.len());
     for s in &solids {
         let (mx, mz) = s.middle();
         let (mx, mz) = (mx.to_f32_for_render(), mz.to_f32_for_render());
@@ -186,7 +188,7 @@ fn the_cover_keeps_its_place() {
 }
 
 /// The table is what it says: every kind is there, none of it is a plain
-/// ruled box but the stalks, and the stalks are thin.
+/// ruled box (the reeds are in the table and drawn, but carry no collision).
 #[test]
 fn the_cover_is_boulders_slabs_reeds_and_logs() {
     let w = world();
@@ -219,18 +221,14 @@ fn the_cover_is_boulders_slabs_reeds_and_logs() {
             Shape::Turned { .. } => turned += 1,
             Shape::Box => {
                 boxes += 1;
-                // The only boxes are stalks.
-                assert!(
-                    s.max.x.sub(s.min.x).to_f32_for_render() <= 0.7
-                        && s.max.z.sub(s.min.z).to_f32_for_render() <= 0.7,
-                    "a ruled box of cover: {s:?}"
-                );
+                // Stalks had the only boxes, and they no longer collide.
+                panic!("a ruled box of cover: {s:?}");
             }
         }
     }
     eprintln!(
-        "{} solids of cover: {round} round, {turned} turned, {boxes} stalks",
+        "{} solids of cover: {round} round, {turned} turned, {boxes} boxes",
         solids.len()
     );
-    assert!(round >= 12 && turned >= 6 && boxes >= 8);
+    assert!(round >= 12 && turned >= 6 && boxes == 0);
 }

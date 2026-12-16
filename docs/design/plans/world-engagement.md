@@ -326,6 +326,77 @@ A seat made by the owner (2026-12-16):
   prevent people spam feeding it a bunch of easy monster parts, and it needs
   a discoverable way in the underfall for the player to know to feed it."
 
+The owner's revision of the premise and three level rulings (2026-12-16).
+Where this differs from the caravan-at-a-pass text above, **this is the
+later word and it wins**:
+
+- **A pillar near the start.** "Since the pillars are a way to move around,
+  we should put one closer to the player and off the straight path to the
+  waterfall. A player choosing to go there will learn quickly that you get
+  rewarded for going up."
+- **The length.** "I want a naive playthrough of the underfall to breaching
+  the waterfall to total 10 to 15 minutes for most reasonably straight paths
+  to the waterfall. The objective is to get up."
+- **The Underfall is a pit.** "I am also wondering if the underfall ought
+  not be a pit, like a large hollow whose surface collapsed, and that's why
+  there is no 'back', only 'up'. I need the world to make sense."
+- **What made it.** "I still like the idea that the underfall is actually
+  connected to other parts under the ground and something enormous is
+  changing the underground, or perhaps the underfall is just part of an old
+  burrow or tunnel system left by this thing that's now active again. All
+  unbeknownst to the player at the outset of course."
+- **The waterfall's hole, and yours.** "Maybe the waterfall was a creek or
+  stream that leaked a bit down here, so there are stalagmites of various
+  sizes around it, and the hole widened over time. You were attacked on the
+  surface by this thing moving through the ground, causing a second hole that
+  everyone fell through while fighting but you cannot get out of (simply no
+  path up). That's a decent story for why the underfall has no meaningful
+  place to go but up, and some cool vibes to set up some blind and semi blind
+  cave dwellers in this section."
+- **Room left for later.** "We can leave room visually for rubble to later
+  get cleared so the player can explore more of the tunnel system (looping
+  back on itself). As in, the collapse does cave in a narrow part of the
+  tunnel and you happen to get stuck on the side with the waterfall."
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

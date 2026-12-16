@@ -17,9 +17,13 @@
 
 mod intent;
 mod loot_c;
+mod lures;
 mod morph;
+#[doc(hidden)]
+pub use lures::set_test_cues;
 mod observe;
 mod path;
+mod round;
 
 use std::path::PathBuf;
 
@@ -50,6 +54,8 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
+        look round (any sight mode): turn all the way round, eight bearings, and
+        say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
         over the next frames. keys are relative to the look: w=forward a=left s=back d=right
 KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
@@ -267,8 +273,15 @@ pub struct Session {
     governed: u32,
     /// Where `eye` and `watch` put their pictures.
     shots: PathBuf,
+    /// `--sight picture`: replies that end a run of time carry a quick-eye
+    /// picture of the view, and the text observation is shorter.
+    pub(crate) picture: bool,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
+    /// `--sight scene`: obs says what fills the view, in neutral words
+    /// (`eye::words`), and the cost of the last one, in milliseconds.
+    scene_words: bool,
+    pub scene_ms: f32,
     /// What the line being run has done so far.
     chain: Chain,
     progress: Progress,
@@ -281,6 +294,15 @@ pub struct Session {
     pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
+    /// The Underfall's lures already told this session (`lures.rs`).
+    lure_reached: Vec<&'static str>,
+    lure_seen: Vec<&'static str>,
+    lure_points: Vec<(&'static str, [f32; 3])>,
+    /// `--sight round`: the opening reply and `look round` describe the whole
+    /// surroundings in eight bearings (`round.rs`).
+    sight_round: bool,
+    /// Lines for the side channel only (`take_side`): never in a reply.
+    side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -339,7 +361,10 @@ impl Session {
             gov: [Governor::new(); 2],
             governed: 0,
             shots: PathBuf::from("shots"),
+            picture: false,
             replaying: false,
+            scene_words: false,
+            scene_ms: 0.0,
             chain: Chain::default(),
             progress: Progress::default(),
             wake: Kind::Hit.bit()
@@ -360,6 +385,11 @@ impl Session {
             heard: Vec::new(),
             bolted: false,
             last_seen: Vec::new(),
+            lure_reached: Vec::new(),
+            lure_seen: Vec::new(),
+            lure_points: Vec::new(),
+            sight_round: false,
+            side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
@@ -379,8 +409,25 @@ impl Session {
         self.visible(point)
     }
 
+    /// Stand the fighter's feet on a map point (metres), for tests of what
+    /// the tool tells of a place: the world is changed, the tape is not.
+    #[doc(hidden)]
+    pub fn stand_at(&mut self, x: f32, y: f32, z: f32) {
+        let o = self.w.map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
+    }
+
     pub fn world(&self) -> &World {
         &self.w
+    }
+
+    /// The world, to change, for tests that need an end the fight would take
+    /// minutes to reach (a creature at zero, a fighter down). The tape is not
+    /// told.
+    #[doc(hidden)]
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.w
     }
 
     /// The Meadow, to read: the distant herds the quick eye and `obs` list
@@ -624,6 +671,8 @@ impl Session {
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.lure_reached.clear();
+        self.lure_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
@@ -654,11 +703,22 @@ impl Session {
             self.heard.clear();
         }
         self.chain.need_obs = true;
-        format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}",
+        // With a picture the reply's obs follows and carries the words itself.
+        let scene = if self.picture {
+            String::new()
+        } else {
+            self.scene_text()
+        };
+        let opening = format!(
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
             if novice { "Novice" } else { class.name() },
             self.camp_waking(),
-        )
+        );
+        if self.sight_round {
+            let round = self.round_lines();
+            return format!("{opening}\n{round}");
+        }
+        opening
     }
 
     /// **Let the Brackenmaw's first take happen, with nobody near it**, and
@@ -775,6 +835,7 @@ impl Session {
                 text,
             });
         }
+        self.lure_events();
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -786,7 +847,49 @@ impl Session {
         if self.heard.len() > 200 {
             self.heard.drain(..100);
         }
-        if let Phase::RoundOver { winner, .. } = self.w.phase {
+        if let Phase::RoundOver { winner, .. } = self.w.phase
+            && before.valley.on
+            && sim::underfall::is(self.w.arena)
+        {
+            // **The Underfall is a place, not a hunt**: the game plays on
+            // through the round-over pause -- a kill quiets the place, a
+            // death stands you back up on your cairn (`state.rs`, the valley
+            // arm of RoundOver) -- so the session does not end. A death is
+            // told when you wake (`detect`).
+            if winner != QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                evs.push(Ev {
+                    kind: Kind::Won,
+                    at: self.ran,
+                    text: "the hunt is won -- the world goes on".to_string(),
+                });
+            } else if winner == QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                // Told the frame it happens, not at the waking: hp 0 for the
+                // length of the pause reads as the end of the game. Where she
+                // wakes is found by running a copy through the pause. Dead
+                // always stops a run; the wake list cannot turn it off.
+                let Phase::RoundOver { left, .. } = self.w.phase else {
+                    unreachable!()
+                };
+                let mut ahead = self.w.clone();
+                for _ in 0..=left {
+                    ahead.advance([Input::default(), Input::default()]);
+                    if ahead.players[0].health > 0 {
+                        break;
+                    }
+                }
+                let o = ahead.map_origin();
+                evs.push(Ev {
+                    kind: Kind::Dead,
+                    at: self.ran,
+                    text: format!(
+                        "you died -- you wake at {:.0},{:.0} in {:.1} s",
+                        m(ahead.players[0].pos.x.add(o.x)),
+                        m(ahead.players[0].pos.z.add(o.z)),
+                        f32::from(left) / 60.0
+                    ),
+                });
+            }
+        } else if let Phase::RoundOver { winner, .. } = self.w.phase {
             let (kind, text) = if winner == QUARRY {
                 (Kind::Dead, "you are dead; the creature won")
             } else {
@@ -957,8 +1060,26 @@ impl Session {
                 out.push(r);
             }
         }
+        let asked = line.split(';').any(|p| {
+            matches!(
+                p.split_whitespace().next(),
+                Some("start" | "obs" | "o" | "look?")
+            )
+        });
+        let pic = self.picture && self.started && !self.replaying && (self.chain.need_obs || asked);
         if self.chain.need_obs && self.started {
             out.push(self.observe());
+        }
+        if pic {
+            // Not the `eye` command's picture: a player's, with no name tags.
+            out.push(match self.sight() {
+                Ok(p) => format!("eye: {}", p.display()),
+                Err(e) => err(
+                    "io",
+                    e,
+                    "--shots <dir> names a directory that can be written",
+                ),
+            });
         }
         if let Some(w) = self.chain.woke.take() {
             out.push(w);
@@ -968,10 +1089,54 @@ impl Session {
 
     /// [`Session::run`] for a log being replayed: nothing is written to
     /// disk, so a picture is not taken twice.
+    /// What the side channel has collected since the last call (`lures.rs`):
+    /// lines for the rig's log, never for the player. Replies do not carry them.
+    pub fn take_side(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.side)
+    }
+
     pub fn replay(&mut self, line: &str) {
         self.replaying = true;
         self.run(line);
         self.replaying = false;
+    }
+
+    /// `--sight picture`: the frame is shown with every reply that ends time.
+    pub fn set_picture(&mut self, on: bool) {
+        self.picture = on;
+    }
+
+    /// `--sight scene`: obs, and the reply to `start`, say what fills the view.
+    pub fn set_scene_words(&mut self, on: bool) {
+        self.scene_words = on;
+    }
+
+    /// What fills the view, in lines for a reply (empty without the flag).
+    pub(crate) fn scene_text(&mut self) -> String {
+        if !self.scene_words || self.replaying {
+            return String::new();
+        }
+        let t = std::time::Instant::now();
+        let mut opts = eye::Options::new(320, 180);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.overlay = false;
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        let mut out = String::from("\nview fills with:");
+        for l in eye::words::describe(&img) {
+            out.push_str("\n- ");
+            out.push_str(&l);
+        }
+        self.scene_ms = t.elapsed().as_secs_f32() * 1000.0;
+        out
+    }
+
+    /// `--sight round`: describe the whole surroundings (`round.rs`).
+    pub fn set_sight_round(&mut self, on: bool) {
+        self.sight_round = on;
     }
 
     /// Where `eye` and `watch` put their pictures.
@@ -1184,6 +1349,7 @@ impl Session {
         let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
         match args {
             [] => {}
+            ["round"] => return self.look_round(),
             ["at", rest @ ..] => {
                 let name = rest.first().copied().unwrap_or("near");
                 match self.resolve(name) {
@@ -1280,6 +1446,22 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        img.write_png(&path.to_string_lossy())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    /// The picture a player at the screen has: no names, no distances.
+    fn sight(&self) -> Result<PathBuf, String> {
+        let path = self.next_shot()?;
+        let mut opts = eye::Options::new(480, 270);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.names = false;
         opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())

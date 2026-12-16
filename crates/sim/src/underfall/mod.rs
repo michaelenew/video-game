@@ -29,6 +29,7 @@ pub mod growth;
 pub mod layout;
 pub mod ledge;
 pub mod lip;
+pub mod lures;
 pub mod rent;
 pub mod signs;
 pub mod trail;

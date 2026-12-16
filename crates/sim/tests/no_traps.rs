@@ -832,3 +832,132 @@ fn a_player_in_the_pool_can_get_out_of_it() {
     }
     assert!(failed.is_empty(), "stuck in the pool: {failed:?}");
 }
+
+/// **The whole bank, not one way up it** (a blind tester, round 2: five
+/// minutes in the pool, `goto` east and west, `w+jump` up the west bank,
+/// never the north chute). Somebody who picks a direction and walks it must
+/// get out. Every mover is stood at nine places on the pool's floor and
+/// walks straight at each of the eight compass bearings, holding forward and
+/// tapping jump, for forty seconds: out is above -5 m or 120 m from the
+/// pool's middle.
+///
+/// **Why six of eight**: a bank is allowed its cliffs (it is a pool), and
+/// with breaks round it a bearing that meets a stretch between two of them
+/// goes nowhere, however it jumps. What must not be true is that the way out
+/// is a place somebody has to know of: at least three bearings in four
+/// leave from every start, so that of any two directions a player tries, one
+/// at least gets out.
+const BEARINGS: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+fn walk_straight(class: Class, from: (i32, i32), way: (i32, i32)) -> bool {
+    let mut w = world(class);
+    let t = w.terrain();
+    let (x, z) = (m(from.0), m(from.1));
+    let floor = t.ground_under(V3::new(x, m(-20), z));
+    w.players[0].pos = V3::new(x, floor, z);
+    w.players[0].vel = V3::ZERO;
+    w.players[0].grounded = true;
+    let aim = atan(m(way.1), m(way.0));
+    for f in 0..2400u32 {
+        let p = w.players[0].pos;
+        let (dx, dz) = (p.x.raw() >> 16, p.z.raw() >> 16);
+        let far = (dx * dx + (dz - POOL.1) * (dz - POOL.1)) > 120 * 120;
+        if p.y.raw() > m(-5).raw() || far {
+            return true;
+        }
+        let keys = if f % 70 < 10 {
+            Input::W | Input::SPACE
+        } else {
+            Input::W
+        };
+        w.advance([Input::looking_at(keys, aim, -1500), Input::new(0)]);
+    }
+    false
+}
+
+#[test]
+fn a_player_who_walks_out_of_the_pool_in_any_direction_gets_out() {
+    let starts: [(i32, i32); 9] = [
+        POOL,
+        (-40, 730),
+        (40, 730),
+        (0, 690),
+        (0, 770),
+        (-28, 702),
+        (28, 702),
+        (-28, 758),
+        (28, 758),
+    ];
+    let jobs: Vec<(Class, (i32, i32))> = MOVERS
+        .iter()
+        .flat_map(|&c| starts.iter().map(move |&s| (c, s)))
+        .collect();
+    let results = par(&jobs, |&(class, from)| {
+        let out: Vec<bool> = BEARINGS
+            .iter()
+            .map(|&b| walk_straight(class, from, b))
+            .collect();
+        (class, from, out)
+    });
+    let mut short = Vec::new();
+    for (class, from, out) in &results {
+        let n = out.iter().filter(|&&o| o).count();
+        let marks: String = out.iter().map(|&o| if o { 'o' } else { '.' }).collect();
+        eprintln!("{class:?} from {from:?}: {n}/8 out  [{marks}]");
+        if n < 6 {
+            short.push((*class, *from, n));
+        }
+    }
+    assert!(short.is_empty(), "fewer than six bearings leave: {short:?}");
+}
+
+/// **Nothing on the Underfall is a post to hang from** (the blind playtest,
+/// 2026-12-12: a blood mage caught the top of a reed stalk, 1.9 m up and a
+/// hand wide, and `w`, `w+jump` and a goto held it there for 324 frames: into
+/// the wall climbs only a top with room on it, and only away from the wall or
+/// crouch lets go). A catch on a ledge is by design; one with no top to climb
+/// onto, in the open, is a trap for anyone who does not know the way off. So
+/// no solid of the place rises past a hand's reach from the floor under it
+/// with a top narrower than a body each way and under four metres tall, if it is grass (stone's thin
+/// risers are stairs, climbed from the piece above).
+#[test]
+fn no_solid_on_the_underfall_is_a_post_a_body_can_hang_from() {
+    let w = world(Class::BloodMage);
+    let terr = w.terrain();
+    let width = sim::tuning::body_radius().add(sim::tuning::body_radius());
+    let mut posts = Vec::new();
+    for s in terr.solids() {
+        let (ex, ez) = (s.max.x.sub(s.min.x), s.max.z.sub(s.min.z));
+        // A plant: stone's thin risers are stairs, climbed by the
+        // piece above.
+        if !matches!(s.material, sim::arena::Material::Grass)
+            || ex.max(ez).raw() >= width.raw()
+            || s.max.y.sub(s.min.y).raw() > Fx::from_int(4).raw()
+        {
+            continue;
+        }
+        let under = terr.floor_below(V3::new(
+            s.min.x.add(ex.div(Fx::from_int(2))),
+            s.min.y,
+            s.min.z.add(ez.div(Fx::from_int(2))),
+        ));
+        if s.max.y.sub(under).raw() > sim::tuning::ledge_reach_low().raw() {
+            posts.push((s.material, s.min, s.max));
+        }
+    }
+    assert!(
+        posts.is_empty(),
+        "{} posts, first {:?}",
+        posts.len(),
+        &posts[..posts.len().min(5)]
+    );
+}
