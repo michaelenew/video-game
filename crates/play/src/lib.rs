@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod loot;
 mod observe;
 mod path;
 
@@ -36,7 +37,7 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
-        kit | save <path> | score | help
+        kit | gear | take | save <path> | score | help
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -96,6 +97,8 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
+NOVICE  start underfall novice-a: a Novice (lmb, dodge, jump) and a caravan wreck; `obs` lists
+        `loot <thing> d<m> <bearing> @x,z`; walk within 3 m and `take`; `gear` shows what is held
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// What wakes the agent.
@@ -257,6 +260,8 @@ pub struct Session {
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
     over: Option<String>,
+    /// The Novice's gear and the wreck's contents (`start .. novice-a`).
+    pub(crate) novice: Option<loot::Novice>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -323,6 +328,7 @@ impl Session {
             parked: None,
             hunter: None,
             over: None,
+            novice: None,
             ran: 0,
         }
     }
@@ -429,6 +435,9 @@ impl Session {
 
     fn start(&mut self, args: &[&str]) -> String {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
+        let novice = args.contains(&"novice-a");
+        let args: Vec<&str> = args.iter().copied().filter(|a| *a != "novice-a").collect();
+        let args = &args[..];
         let Some(&scn) = args.first() else {
             return err("usage", "start what?", usage);
         };
@@ -561,6 +570,7 @@ impl Session {
             );
         }
         self.class = class;
+        self.novice = novice.then(|| loot::Novice::wake(&self.w));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -599,7 +609,7 @@ impl Session {
         self.chain.need_obs = true;
         format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
-            class.name(),
+            if novice { "Novice-a" } else { class.name() },
         )
     }
 
@@ -644,6 +654,9 @@ impl Session {
     }
 
     fn kit(&self) -> String {
+        if self.novice.is_some() {
+            return self.novice_kit();
+        }
         let kit = hunt::duel::Kit::learn(self.class);
         let mut out = format!(
             "{} buttons (startup/active/recovery frames, dmg, reach m):",
@@ -686,6 +699,10 @@ impl Session {
         if let Some(h) = self.hunter.as_mut() {
             h.watch(&self.w);
         }
+        let mut pre = Vec::new();
+        let mut want = want;
+        want.bits = self.novice_hands(want.bits, &mut pre);
+        let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let input = self.gov[0].step(&self.w.players[0], want);
         let other = self.gov[1].step(&self.w.players[1], Input::default());
@@ -698,6 +715,8 @@ impl Session {
         self.books.record(&self.w, all);
         self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
+        self.novice_armour(hp_before, &mut pre);
+        self.novice_blows(&before);
         self.aim = input.aim;
         self.pitch = input.pitch;
         self.ran += 1;
@@ -705,6 +724,7 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        evs.append(&mut pre);
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -919,6 +939,8 @@ impl Session {
             "list" | "ls" => self.list(),
             "start" => self.start(args),
             "kit" => self.kit(),
+            "gear" => self.gear_text(),
+            "take" => self.take_cmd(),
             "obs" | "o" | "look?" => match self.can_see() {
                 Err(e) => e,
                 Ok(()) => {
