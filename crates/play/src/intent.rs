@@ -199,9 +199,26 @@ impl Session {
         let Some(mut intent) = self.intent.take() else {
             return (Input::default(), Some("no intent".into()));
         };
-        let out = self.step_intent(&mut intent);
+        let (input, why) = self.step_intent(&mut intent);
         self.intent = Some(intent);
-        out
+        (self.novice_buttons(input), why)
+    }
+
+    /// A Novice has the stick, jump, crouch, dodge and the left
+    /// click. The class plans behind `attack`
+    /// and `auto` press the whole Champion kit; a press of a button the Novice
+    /// has not got is a press of the left click instead, never a dead button.
+    fn novice_buttons(&self, mut input: Input) -> Input {
+        if !self.is_novice() {
+            return input;
+        }
+        let gone = Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        let side = Input::SIDE_A | Input::SIDE_B | Input::KEY_F | Input::KEY_R;
+        if input.bits & gone != 0 {
+            input.bits |= Input::LEFT;
+        }
+        input.bits &= !(gone | side);
+        input
     }
 
     fn step_intent(&mut self, intent: &mut Intent) -> (Input, Option<String>) {

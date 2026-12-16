@@ -16,7 +16,9 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod loot_c;
 mod lures;
+mod morph;
 #[doc(hidden)]
 pub use lures::set_test_cues;
 mod observe;
@@ -40,7 +42,10 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
-        kit | save <path> | score | help
+        start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
+        kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
+§n       gear | take [name] | use    (the Novice)
+§z       bag | feed <n> | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -102,7 +107,37 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
+§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
+§n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
+§n        (mends once; pots are carried, none lapse).
+§zMORPH  start underfall morph: a cage in the wreck behind the spawn; walk to parts to take them up;
+§zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
+
+/// The help text. `cut` is `Some('n')` for a Novice session, so a
+/// tester sees only the commands that work; `None` shows all.
+pub fn help_for(cut: Option<char>) -> String {
+    let mut out = String::new();
+    for line in HELP.lines() {
+        match line.strip_prefix('§') {
+            Some(rest) => {
+                let (tag, text) = rest.split_at(1);
+                if cut.is_none() || cut == tag.chars().next() {
+                    out.push_str(text);
+                    out.push('\n');
+                }
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    out.pop();
+    out
+}
 
 /// What wakes the agent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -121,13 +156,15 @@ pub enum Kind {
     Fell,
     Won,
     Task,
+    /// A find taken, put down, lent or spent.
+    Loot,
     Done,
     Stuck,
     Cap,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 13] = [
+    const ALL: [(Kind, &'static str); 14] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -138,6 +175,7 @@ impl Kind {
         (Kind::Fell, "fell"),
         (Kind::Won, "won"),
         (Kind::Task, "task"),
+        (Kind::Loot, "loot"),
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
@@ -279,6 +317,10 @@ pub struct Session {
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
     over: Option<String>,
+    /// The Novice's carry and the wreck (`start underfall novice`).
+    pub(crate) camp: Option<loot_c::Camp>,
+    /// The morph in the wreck (`start .. morph`).
+    pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -335,6 +377,7 @@ impl Session {
                 | Kind::Fell.bit()
                 | Kind::Won.bit()
                 | Kind::Task.bit()
+                | Kind::Loot.bit()
                 | Kind::Done.bit()
                 | Kind::Stuck.bit()
                 | Kind::Cap.bit(),
@@ -353,6 +396,8 @@ impl Session {
             parked: None,
             hunter: None,
             over: None,
+            camp: None,
+            morph: None,
             ran: 0,
         }
     }
@@ -469,13 +514,23 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
 
     fn start(&mut self, args: &[&str]) -> String {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
+        // `start underfall novice` (`novice-c` is the name it had as a cut);
+        // `start underfall morph` (`morph-y` the name of the cut it came from).
+        let novice = args.contains(&"novice") || args.contains(&"novice-c");
+        let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
+        let args: Vec<&str> = args
+            .iter()
+            .copied()
+            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y"))
+            .collect();
+        let args = &args[..];
         let Some(&scn) = args.first() else {
             return err("usage", "start what?", usage);
         };
@@ -608,6 +663,8 @@ impl Session {
             );
         }
         self.class = class;
+        self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
+        self.morph = morph_on.then(|| morph::Play::wake(&self.w));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -653,8 +710,9 @@ impl Session {
             self.scene_text()
         };
         let opening = format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{scene}",
-            class.name(),
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
+            if novice { "Novice" } else { class.name() },
+            self.camp_waking(),
         );
         if self.sight_round {
             let round = self.round_lines();
@@ -746,8 +804,11 @@ impl Session {
         if let Some(h) = self.hunter.as_mut() {
             h.watch(&self.w);
         }
+        let mut pre = Vec::new();
+        let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
-        let input = self.gov[0].step(&self.w.players[0], want);
+        let mut input = self.gov[0].step(&self.w.players[0], want);
+        input.travel = self.camp_word();
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let inputs = [input, other];
@@ -758,6 +819,7 @@ impl Session {
         self.books.record(&self.w, all);
         self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
+        self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
         self.ran += 1;
@@ -765,6 +827,14 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        evs.append(&mut pre);
+        for text in self.morph_frame(&before, hp_before) {
+            evs.push(Ev {
+                kind: Kind::Loot,
+                at: self.ran,
+                text,
+            });
+        }
         self.lure_events();
         // Sounds.
         for c in cues.iter() {
@@ -1080,9 +1150,18 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => HELP.to_string(),
+            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
+                Some(p.tag())
+            } else {
+                self.camp.is_some().then_some('n')
+            }),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
+            "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
+            "gear" => self.camp_gear(),
+            "take" => self.camp_take(args),
+            "use" | "mend" => self.camp_use(),
+            "kit" if self.camp.is_some() => self.camp_kit(),
             "kit" => self.kit(),
             "obs" | "o" | "look?" => match self.can_see() {
                 Err(e) => e,
@@ -1159,10 +1238,35 @@ impl Session {
             "score" => {
                 let tape = self.tape();
                 match hunt::replay::judge(&tape) {
-                    Ok(j) => j.render(&tape, false),
+                    Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
             }
+            // A knob of the Oven, for trying a number before it is baked
+            // (`bake_tuning --set` writes what is kept): `knob <id> <raw>`.
+            "knob" => match (
+                args.first(),
+                args.get(1).and_then(|v| v.parse::<i32>().ok()),
+            ) {
+                (Some(id), Some(raw)) => {
+                    match sim::oven::all_knobs().iter().find(|k| k.id() == *id) {
+                        Some(k) => {
+                            k.set_raw(raw);
+                            format!("{id} = {raw}")
+                        }
+                        None => err(
+                            "no_knob",
+                            format!("no knob called {id}"),
+                            "the id is the comment in tuned.rs",
+                        ),
+                    }
+                }
+                _ => err(
+                    "usage",
+                    "knob <id> <raw integer>",
+                    "e.g. knob salvage.spear,_blows_that_land_before_the_shaft_splinters 40",
+                ),
+            },
             "quit" | "exit" => "bye".into(),
             _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
         }
