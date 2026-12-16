@@ -597,6 +597,17 @@ fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
 }
 
 fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<Trap>, usize) {
+    let (traps, n, _, _) = novice_traps(terr, spawn, walked, mover);
+    (traps, n)
+}
+
+/// `traps_for`, keeping the graph and the pockets' nodes for a report.
+fn novice_traps(
+    terr: &Terrain,
+    spawn: V3,
+    walked: &Graph,
+    mover: &Mover,
+) -> (Vec<Trap>, usize, Graph, Vec<Vec<u32>>) {
     // Home: the plain's water, where the herd stands.
     let (hx, hz) = underfall::HERD_HOME;
     let mut g = walked.clone();
@@ -647,7 +658,8 @@ fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<T
         .filter(|&i| !ok[i as usize])
         .collect();
     let mut traps = Vec::new();
-    for c in clumps(&g, &bad) {
+    let pockets = clumps(&g, &bad);
+    for c in &pockets {
         let r = |f: fn(&V3) -> Fx| {
             let v: Vec<i32> = c
                 .iter()
@@ -663,7 +675,8 @@ fn traps_for(terr: &Terrain, spawn: V3, walked: &Graph, mover: &Mover) -> (Vec<T
             y: r(|p| p.y),
         });
     }
-    (traps, g.at.len())
+    let n = g.at.len();
+    (traps, n, g, pockets)
 }
 
 fn all_traps() -> (Graph, Vec<Trap>) {
@@ -959,5 +972,165 @@ fn no_solid_on_the_underfall_is_a_post_a_body_can_hang_from() {
         "{} posts, first {:?}",
         posts.len(),
         &posts[..posts.len().min(5)]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The Novice: a weak body that is not in the simulation yet
+// ---------------------------------------------------------------------------
+
+/// **PLACEHOLDER: the Novice's limits** (the Underfall lead's first numbers:
+/// walks 7 m/s, "a plain held jump of about 4.0 m", one dodge of 3.5 m, no
+/// wall-jump, no class abilities). The Novice is not a `Class`, so it cannot
+/// be run through the sim the way `MOVERS` are; its jump is synthesised here
+/// as a ballistic arc under the game's own gravity and replayed through the
+/// same real collision (`jump`) as a recorded one. These numbers live in this
+/// file only -- not in the Oven, not in shared code -- until the class exists.
+///
+/// **Which reading of "4.0 m"**: the test models reach as a *trajectory*
+/// (rise and length both), so the figure could be how high or how far. The
+/// movers measure (`measure`) as: Champion, the lowest, a full hold rises
+/// 3.97 m (the fight-space doc's J = 3.9 m is a *height*); a tap 1.39 m. The
+/// stricter reading is *length*: 4.0 m flown at 7 m/s is 0.571 s in the air,
+/// and under gravity 42 m/s^2 that arc peaks at g*(t/2)^2/2 = 1.71 m. That is
+/// both a shorter reach and a lower rise than the height reading (3.9 m up
+/// and 6.0 m long), and it is physically consistent (no arc is invented: it is
+/// the flat-ground arc of that length). The arc is plain gravity throughout,
+/// not the hold's discounted gravity, which is the shorter-flying choice too.
+/// So `NOVICE_JUMP_LEN` is the figure used and the rise follows from it.
+/// The tap and the short hold are the Champion's shares of its full hold
+/// (1.39/3.97 and 2.28/3.97 of the rise), scaled the same way.
+///
+/// The dodge (3.5 m) is not modelled: it is a grounded dash, which carries no
+/// further across a gap than a walk does, and the walk and jump already
+/// over-credit nothing; leaving it out is the stricter choice. No wall-jump.
+const NOVICE_SPEED_MPS: i32 = 7;
+/// How far a plain held jump flies on the flat, metres (the stricter reading).
+const NOVICE_JUMP_LEN: (i32, i32) = (4, 1);
+/// A tap and a short hold, as shares of the full rise (parts per 100).
+const NOVICE_JUMP_SHARES: [i32; 3] = [35, 57, 100];
+
+/// The Novice's jumps: arcs of the same flight time scaled by share; the
+/// full one is `NOVICE_JUMP_LEN` long at the walk speed.
+fn novice() -> Mover {
+    let speed = m(NOVICE_SPEED_MPS);
+    let g = sim::tuning::gravity().abs();
+    // Full flight time t = len / speed; rise = g (t/2)^2 / 2.
+    let t = Fx::ratio(NOVICE_JUMP_LEN.0, NOVICE_JUMP_LEN.1).div(speed);
+    let half = t.div(m(2));
+    let full_rise = g.mul(half).mul(half).div(m(2));
+    let mut jumps = Vec::new();
+    for share in NOVICE_JUMP_SHARES {
+        let rise = full_rise.mul(Fx::ratio(share, 100));
+        // v0 = sqrt(2 g h) via the time to the top: t_up = sqrt(2h/g).
+        let up = sim::math::sqrt(rise.mul(m(2)).div(g));
+        let v0 = g.mul(up);
+        let mut at = vec![(0, 0, 0)];
+        let (mut x, mut y) = (Fx::ZERO, Fx::ZERO);
+        let mut vy = v0;
+        for _ in 0..400 {
+            vy = vy.sub(g.mul(DT));
+            x = x.add(speed.mul(DT));
+            y = y.add(vy.mul(DT));
+            at.push((x.raw(), 0, y.raw()));
+            if y.raw() <= 0 {
+                break;
+            }
+        }
+        jumps.push(Jump { at });
+    }
+    Mover {
+        class: Class::Champion, // a label only: the Novice has no class yet
+        speed,
+        jumps,
+    }
+}
+
+/// The height of the highest floor in the eight cells round a node that are
+/// not themselves in the pocket, relative to the node: `(lowest, highest)`.
+fn rim_of(terr: &Terrain, g: &Graph, clump: &[u32]) -> (i32, i32) {
+    let inside: std::collections::HashSet<Cell> =
+        clump.iter().map(|&i| cell_of(g.at[i as usize])).collect();
+    let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+    for &i in clump {
+        let p = g.at[i as usize];
+        let c = cell_of(p);
+        for (dx, dz) in WALKS {
+            let n = (c.0 + dx, c.1 + dz);
+            if inside.contains(&n) {
+                continue;
+            }
+            let (x, z) = middle(n);
+            let floor = terr.floor_below(V3::new(x, p.y.add(m(30)), z));
+            let up = floor.sub(p.y).raw() >> 16;
+            if up > 0 {
+                lo = lo.min(up);
+                hi = hi.max(up);
+            }
+        }
+    }
+    (if lo == i32::MAX { 0 } else { lo }, hi.max(0))
+}
+
+/// **Nothing traps the Novice**: the same flood and reverse search as
+/// `nothing_traps`, with the Novice's limits. Pockets, if any, are printed one
+/// `POCKET` line each (map x, z, floor y, the lowest and highest wall round
+/// it, the drop into it).
+///
+/// Finding when this was written: on the 2 m lattice, with `TRAP_WALK=1`,
+/// *every* node the walk reaches can walk home (0 nodes cannot), so the jump
+/// is never consulted and any jump limit passes. This test cannot see a pocket
+/// that is only a pocket to a body of the Novice's size or that is entered
+/// below the lattice's grain, nor fall damage from a 6-9 m drop.
+#[test]
+fn nothing_traps_the_novice() {
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let spawn = w.players[0].pos;
+    let mover = novice();
+    let top = mover
+        .jumps
+        .last()
+        .unwrap()
+        .at
+        .iter()
+        .map(|a| a.2)
+        .max()
+        .unwrap();
+    assert!(
+        top < m(2).raw(),
+        "the Novice's full hold rises {} raw, under 2 m",
+        top
+    );
+    // The walk is the movers' own (a walk is a walk: 7 m/s for the Novice too).
+    let walked = flood_walk(&terr, spawn, mover.speed);
+    assert_it_went_where_players_go(&walked);
+    let (traps, _n, g, bad_clumps) = novice_traps(&terr, spawn, &walked, &mover);
+    for (t, c) in traps.iter().zip(&bad_clumps) {
+        let (rim_lo, rim_hi) = rim_of(&terr, &g, c);
+        // How far down the way in drops: the highest node outside the pocket
+        // with an edge into it, over the pocket's own highest floor.
+        let set: std::collections::HashSet<u32> = c.iter().copied().collect();
+        let mut drop = 0;
+        for (a, outs) in g.out.iter().enumerate() {
+            if set.contains(&(a as u32)) {
+                continue;
+            }
+            for &b in outs {
+                if set.contains(&b) {
+                    drop = drop.max((g.at[a].y.sub(g.at[b as usize].y).raw()) >> 16);
+                }
+            }
+        }
+        eprintln!(
+            "POCKET x {:?} z {:?} floor y {:?} cells {} rim {}..{} m drop-in {} m",
+            t.x, t.z, t.y, t.nodes, rim_lo, rim_hi, drop
+        );
+    }
+    eprintln!("NOVICE: {} pockets", traps.len());
+    assert!(
+        traps.is_empty(),
+        "{} pockets the Novice walks into and cannot get out of",
+        traps.len()
     );
 }
