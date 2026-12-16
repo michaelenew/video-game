@@ -19,21 +19,33 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   26,624. No effects trim needed. Armour then turned in `Player::wound`,
   not by a second run of the frame. Sent to the coordinator for the
   engine lead's review.
-- Worker E (Sonnet, running): `--novice` in the game for the owner (the
-  wreck's pieces as stand-in shapes, take/mend keys, a kit line on the
-  HUD). Branch `claude/world-systems-e`. Then the offer, after the engine
-  lead's answer on the bytes plan.
+- `--novice` in the game (E merged, 3c32bdd0): `cargo run --release -p
+  game -- --novice` (`?novice` in the browser). X takes, Z uses a salve;
+  pieces are stand-ins under coloured columns (blue weapon, amber armour,
+  green salve); a kit line and the wagon line bottom-left. The wreck's
+  rules moved to `sim::wreck`, one copy for `play` and the game. Pictures:
+  `docs/world/systems/shots/novice_*.png`. Not yet: hand-played X/Z; the
+  browser smoke test; online (offline only). The HUD still says
+  "Champion" and "sword / rush ready" over the Novice (stand-in body).
 - Morph cuts built (`claude/world-systems-morph` ba4364b2; checks green,
   0 bytes; not merged here yet). X: found under a crate; eats once per
   30 s; cue = the morph "nosing at your pack" when hungry; feeding gives
   its look only. Y: found in a cage that rattles at a carried part;
   feeding frees it; eats again only after 120 damage dealt to creatures;
   a meal lends the part's virtue 45 s (ward 30 % / edge 40 %).
-- Round 3 (morph) done, `walks-03-morph.md`; decision 0109: Y's rule (eats
-  after the hunt). Worker Z (Sonnet): X out, Y made legible (refusals say
-  why, hunger rises visibly as you fight), virtue's bytes estimated.
-  Branch `claude/world-systems-morph-z`, `start underfall morph`.
-- `target/release/play` rebuilt from this branch (4a8c70bd), 07:25.
+- Morph Z merged (abd243eb): `start underfall morph` (`morph-y` alias); X
+  gone. Y's rule (eats again after 120 damage dealt to creatures), refusals
+  say why, hunger read in four steps and announced as blows land. Virtue
+  still lent by `play` (in `World` it would be ~16-32 B, after the kit).
+  Z's checks: fmt, workspace tests, versus-check 51 + TIMING OK; its clippy
+  exit status unconfirmed -- to run myself before any offer.
+- Round 4 (morph Z): Haiku 2 + Sonnet 1 done (`walks-04-morph.md`). The rule is
+  learned (3/3 fed after fights; round 3 was 0/4); spam held 3/3; but 3/3
+  ran out of parts and kills drop none, so the loop does not close.
+- Worker F (Sonnet, running, `claude/world-systems-f`): the effects cut
+  128 -> 96 (own commit, for the engine lead), then the kit in `World` on
+  the engine lead's conditions; `step_worn` and the trust words go.
+- `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
@@ -76,14 +88,29 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- Worker F (Sonnet, when a Sonnet slot frees): the effects cut (OURS,
-  coordinator 2026-12-16; own commit, read by the engine lead), then the kit in `World` on those
-  conditions; `step_worn` and the trust words go. After E lands, so the
-  game uses the real thing.
-
-- Blind walks of the morph cuts X / Y once built (Haiku + Sonnet).
+- When E and F land: merge, full checks myself, the Novice walked blind
+  on the real kit, then the offer (cut + kit + `--novice`, one head).
+- **Kills drop a part** (coordinator 2026-12-16, ours; the owner after
+  playing: "I was hoping to get something from the fight with whatever
+  that first animal was"). After F: a kill leaves one piece in
+  `keep::Loose` where the body fell, taken by the same `Take`; 8 slots,
+  the oldest part goes when full, the wreck's pieces never evicted; one
+  placeholder part per species in a table keyed by species, for the
+  creature lead to name and give meaning later. Trialled in the next
+  morph walks.
+- Then the morph's virtue into `World`, out of the room the cut frees.
 
 ## Needs from other seats
+
+- (Taken back by us, coordinator 2026-12-16: kills drop a part; the
+  creature lead names each species' part later.) Was: **the morph's food must come from the hunt.**
+  Round 4, 2/2 walkers emptied the wreck's six parts by ~frame 13,500,
+  killed creatures, got nothing ("pressed f ... nothing came into my
+  bag"), and spent the rest with a hungry morph. A kill should leave a
+  part (a tooth, a horn, a feather) to take up; or the place should hold
+  more. The rule (eats after 120 damage dealt) wants a part per fight.
+- Rig: `do retreat` reported "done, 14m clear" in 0 frames with the
+  Brackenmaw 18.8 m away (walk 14).
 
 - Rig: (1) `do dodge` ends after 2 frames; `raw x+dodge 6` gives the real
   21-frame dodge. (2) `goto` walks testers into the Brackenmaw (4/4 walks):

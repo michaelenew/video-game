@@ -58,6 +58,9 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // Where the caravan's wreck lies in the Underfall, and the metres a
+    // blow is counted within: level data, walked to by `play`.
+    "wreck.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -153,6 +156,14 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const MOST_SALVES: i32 = 7",
+        "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",
+    ),
+    (
+        "let above = self.players[from].pos.y.add(Fx::from_int(4))",
+        "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
+    ),
     (
         "const LAND_STEP: i32 = 4",
         "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
