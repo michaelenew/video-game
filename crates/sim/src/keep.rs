@@ -288,6 +288,18 @@ impl World {
         }
     }
 
+    /// Seat `i` took a salve (`Destination::Mend`, `crate::salvage`): it
+    /// mends by the Oven's amount, up to full, if it is standing. Whether it
+    /// had one to take is its game's to know, as with `Feed`.
+    pub(crate) fn mended(&mut self, i: usize) {
+        let heals = t::salvage_salve_heals();
+        if let Some(p) = self.players.get_mut(i)
+            && p.health > 0
+        {
+            p.health = (p.health + heals).min(p.full_health());
+        }
+    }
+
     /// Seat `i` was given an item from the `--dev` panel: an egg carried,
     /// a trophy put in `picked` for its game to keep.
     pub(crate) fn granted(&mut self, i: usize, item: Item) {

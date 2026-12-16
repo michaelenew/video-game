@@ -183,7 +183,16 @@ pub enum Destination {
     /// machine. Not [`Destination::Ready`], which is done choosing a class in
     /// a round's pick.
     Start,
+    /// **The sender takes a salve** from what they carry (`crate::salvage`):
+    /// they mend by what the Oven says, on the frame it arrives, on every
+    /// machine. What is carried is the sender's own game's (the owner,
+    /// 2026-10-19, as `Feed`); the world only checks the sender is standing.
+    Mend,
 }
+
+// Every creature's credit byte lies below the mend byte.
+const _: () =
+    assert!(crate::species::COUNT + Travel::CREDIT as usize <= Travel::MEND_BYTE as usize);
 
 const _: () = assert!(
     crate::class::ALL_CLASSES.len() < Travel::READY_INDEX as usize
@@ -207,6 +216,11 @@ impl Travel {
     /// which no creature reaches ([`Travel::credit`] refuses it).
     pub const START: Travel = Travel(Travel::START_BYTE);
     const START_BYTE: u16 = Travel::CLASS - 1;
+    /// See [`Destination::Mend`]: the byte below the ready byte, which the
+    /// credits' range would reach only with a twenty-third creature.
+    const MEND_BYTE: u16 = Travel::START_BYTE - 1;
+    /// See [`Destination::Mend`].
+    pub const MEND: Travel = Travel(Travel::MEND_BYTE);
     /// `7`, the cairn in the high byte: see [`Destination::Cairn`].
     const CAIRN: u16 = 7;
     /// `000c cccc` from eight: a creature credited, see [`Destination::Credit`].
@@ -271,7 +285,7 @@ impl Travel {
     /// Credit a creature to the valley's journey. A species past what the
     /// byte holds is no request.
     pub const fn credit(species: SpeciesId) -> Travel {
-        if species.0 as u32 + Travel::CREDIT as u32 >= Travel::START_BYTE as u32 {
+        if species.0 as u32 + Travel::CREDIT as u32 >= Travel::MEND_BYTE as u32 {
             Travel::NONE
         } else {
             Travel(Travel::CREDIT + species.0 as u16)
@@ -355,10 +369,14 @@ impl Travel {
     }
 
     pub const fn destination(self) -> Option<Destination> {
+        let low = self.0 & Travel::LOW;
+        // A salve taken: its own byte, and nothing in the high one.
+        if self.0 == Travel::MEND_BYTE {
+            return Some(Destination::Mend);
+        }
         // An item, fed or granted: a credit's byte with the item in the
         // high byte.
-        let low = self.0 & Travel::LOW;
-        if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::START_BYTE {
+        if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::MEND_BYTE {
             let s = SpeciesId((low - Travel::CREDIT) as u8);
             let high = self.0 >> 8;
             let item = match (high & !Travel::FED) as usize {
@@ -414,7 +432,7 @@ impl Travel {
             5 => Some(Destination::Valley),
             6 => Some(Destination::Left),
             Travel::START_BYTE => Some(Destination::Start),
-            b if b >= Travel::CREDIT && b < Travel::CLASS => {
+            b if b >= Travel::CREDIT && b < Travel::MEND_BYTE => {
                 Some(Destination::Credit(SpeciesId((b - Travel::CREDIT) as u8)))
             }
             b if b & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS => {

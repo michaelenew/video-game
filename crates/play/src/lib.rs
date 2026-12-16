@@ -18,6 +18,7 @@
 mod intent;
 mod loot_a;
 mod loot_b;
+mod loot_c;
 mod observe;
 mod path;
 
@@ -38,9 +39,11 @@ pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
-        start underfall novice-a | novice-b: the Underfall as a Novice, two cuts of looting (NOVICE below)
-        kit | save <path> | score | help
+        start underfall novice-c: the Underfall as a Novice, the cut the lead chose (NOVICE below);
+        novice-a and novice-b are the two it was chosen from
+        kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
 §a       gear | take          (the Novice, cut a)
+§c       gear | take | use    (the Novice, cut c)
 §b       pack | use <n> | drop <n>   (the Novice, cut b)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
@@ -101,13 +104,17 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
+§cNOVICE  start underfall novice-c: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§c        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`;
+§c        walk within 3 m and `take` (a full slot is set down, and it says so); `gear` shows what is held and
+§c        what is left of it; `use` takes a salve (mends once; pots are carried, none lapse).
 §bNOVICE  start underfall novice-b: a Novice lent things from a wreck; `obs` lists finds; walk near and
 §b        they are taken up; `pack`, `use <n>` (arm a find), `drop <n>`.
 §aNOVICE  start underfall novice-a: a Novice (lmb, dodge, jump) and a caravan wreck; `obs` lists
 §a        `loot <thing> d<m> <bearing> @x,z`; walk within 3 m and `take`; `gear` shows what is held
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
-/// The help text. `cut` is the Novice cut running (`'a'` or `'b'`), so a
+/// The help text. `cut` is the Novice cut running (`'a'`, `'b'` or `'c'`), so a
 /// tester sees only the loot commands that work; with none running, both.
 pub fn help_for(cut: Option<char>) -> String {
     let mut out = String::new();
@@ -301,6 +308,8 @@ pub struct Session {
     over: Option<String>,
     /// The Novice's gear and the wreck's contents (`start .. novice-a`).
     pub(crate) novice: Option<loot_a::Novice>,
+    /// Cut C's carry and the wreck (`start .. novice-c`).
+    pub(crate) camp: Option<loot_c::Camp>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -372,6 +381,7 @@ impl Session {
             skip: None,
             over: None,
             novice: None,
+            camp: None,
             ran: 0,
         }
     }
@@ -482,11 +492,12 @@ impl Session {
         // `start underfall novice-b` (`underfall-b` is the old name of the latter).
         let novice_a = args.contains(&"novice-a");
         let novice_b = args.contains(&"novice-b") || args.first() == Some(&"underfall-b");
+        let novice_c = args.contains(&"novice-c");
         let args: Vec<&str> = args
             .iter()
             .copied()
             .map(|a| if a == "underfall-b" { "underfall" } else { a })
-            .filter(|a| *a != "novice-a" && *a != "novice-b")
+            .filter(|a| *a != "novice-a" && *a != "novice-b" && *a != "novice-c")
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
@@ -622,6 +633,7 @@ impl Session {
         }
         self.class = class;
         self.novice = novice_a.then(|| loot_a::Novice::wake(&self.w));
+        self.camp = novice_c.then(|| loot_c::Camp::wake(&self.w));
         self.gear = novice_b.then(sim::scavenge::Gear::default);
         self.skip = None;
         self.wreck = if novice_b {
@@ -667,14 +679,17 @@ impl Session {
         }
         self.chain.need_obs = true;
         format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
-            if novice_a {
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}",
+            if novice_c {
+                "Novice-c"
+            } else if novice_a {
                 "Novice-a"
             } else if novice_b {
                 "Novice-b"
             } else {
                 class.name()
             },
+            self.camp_waking(),
         )
     }
 
@@ -767,6 +782,7 @@ impl Session {
         let mut pre = Vec::new();
         let mut want = want;
         want.bits = self.novice_hands(want.bits, &mut pre);
+        want.bits = self.camp_hands(want.bits);
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
@@ -788,6 +804,7 @@ impl Session {
                 });
             }
         }
+        input.travel = self.camp_word();
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let inputs = [input, other];
@@ -800,6 +817,7 @@ impl Session {
         self.books.confirm_through(self.w.frame, &self.w);
         self.novice_armour(hp_before, &mut pre);
         self.novice_blows(&before);
+        self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
         self.ran += 1;
@@ -1026,7 +1044,9 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => help_for(if self.novice.is_some() {
+            "help" | "h" | "?" => help_for(if self.camp.is_some() {
+                Some('c')
+            } else if self.novice.is_some() {
                 Some('a')
             } else if self.gear.is_some() {
                 Some('b')
@@ -1035,8 +1055,12 @@ impl Session {
             }),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
+            "gear" if self.camp.is_some() => self.camp_gear(),
+            "take" if self.camp.is_some() => self.camp_take(),
+            "use" | "mend" if self.camp.is_some() => self.camp_use(),
             "gear" => self.gear_text(),
             "take" => self.take_cmd(),
+            "kit" if self.camp.is_some() => self.camp_kit(),
             "kit" => self.scrap_kit().unwrap_or_else(|| self.kit()),
             "pack" | "use" | "drop" => self.gear_cmd(cmd, args),
             "obs" | "o" | "look?" => match self.can_see() {
@@ -1114,10 +1138,35 @@ impl Session {
             "score" => {
                 let tape = self.tape();
                 match hunt::replay::judge(&tape) {
-                    Ok(j) => j.render(&tape, false),
+                    Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
             }
+            // A knob of the Oven, for trying a number before it is baked
+            // (`bake_tuning --set` writes what is kept): `knob <id> <raw>`.
+            "knob" => match (
+                args.first(),
+                args.get(1).and_then(|v| v.parse::<i32>().ok()),
+            ) {
+                (Some(id), Some(raw)) => {
+                    match sim::oven::all_knobs().iter().find(|k| k.id() == *id) {
+                        Some(k) => {
+                            k.set_raw(raw);
+                            format!("{id} = {raw}")
+                        }
+                        None => err(
+                            "no_knob",
+                            format!("no knob called {id}"),
+                            "the id is the comment in tuned.rs",
+                        ),
+                    }
+                }
+                _ => err(
+                    "usage",
+                    "knob <id> <raw integer>",
+                    "e.g. knob salvage.spear,_blows_that_land_before_the_shaft_splinters 40",
+                ),
+            },
             "quit" | "exit" => "bye".into(),
             _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
         }

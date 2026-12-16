@@ -1507,6 +1507,21 @@ scalars! {
     ScrapTracesCharges,   "Scraps", "Hauling traces lend this many rushes",              Int, 1, 9;
     ScrapMend,            "Scraps", "A resin pot mends (health)",                        Int, 0, 1000;
     ScrapReach,           "Scraps", "A find is taken from within (m)",                   Fixed, fx(1,2), fx(6,1);
+    // **Salvage** (`crate::salvage`, systems cut C, decision 0108): the wreck's
+    // gear as equipment that lasts a fight, a carried salve, and bare hands
+    // that are slow rather than weak. Appended for the reason every knob above is.
+    SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 300;
+    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 300;
+    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 300;
+    SalvageJerkinSoak,    "Salvage",  "Jerkin, share of every hit it turns (%)",                Percent, 0, 100;
+    SalvageJerkinWorth,   "Salvage",  "Jerkin, damage it turns before it splits",               Int, 1, 5000;
+    SalvageMailSoak,      "Salvage",  "Mail, share of every hit it turns (%)",                  Percent, 0, 100;
+    SalvageMailWorth,     "Salvage",  "Mail, damage it turns before it gives",                  Int, 1, 5000;
+    SalvageMailLock,      "Salvage",  "Mail, the dodge is not ready again for",                 Frames, 0, 300;
+    SalvageSalveHeals,    "Salvage",  "A salve heals (health)",                                 Int, 0, 1000;
+    SalvageSalveCarry,    "Salvage",  "Salves carried at most",                                 Int, 1, 6;
+    SalvageReach,         "Salvage",  "A piece of the wreck is taken from within (m)",          Fixed, fx(1,2), fx(6,1);
+    SalvageHeard,         "Salvage",  "The wagon's creak carries (m)",                  Fixed, fx(10,1), fx(300,1);
 }
 
 // ---------------------------------------------------------------------------
