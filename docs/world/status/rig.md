@@ -1,5 +1,5 @@
 # Rig lead -- status (2026-12-16)
-- Offered at 3ee701ae: line a99d8b10 + Underfall f2daaf8 merged; play reads only `sim::underfall::lures::cues()` (empty now; side channel only); lure leak fix; Underfall sessions go on after a kill or a death (the game's own rule: wake at your last cairn); `look round` in every mode; Dual mage's own burn named; `--sight both` (picture + scene words) the default in all slots.
+- Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
 ## Parked (the owner, via the coordinator, 2026-12-16)
