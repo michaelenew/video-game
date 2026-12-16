@@ -58,7 +58,7 @@ fn main() {
         }
         let line = args.join(" ");
         if line.is_empty() {
-            println!("{}", play::HELP);
+            println!("{}", play::help_for(None));
             return;
         }
         let reply = session.run(&line);
