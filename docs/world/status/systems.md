@@ -29,11 +29,18 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   its look only. Y: found in a cage that rattles at a carried part;
   feeding frees it; eats again only after 120 damage dealt to creatures;
   a meal lends the part's virtue 45 s (ward 30 % / edge 40 %).
-- Round 3 (morph) done, `walks-03-morph.md`; decision 0109: Y's rule (eats
-  after the hunt). Worker Z (Sonnet): X out, Y made legible (refusals say
-  why, hunger rises visibly as you fight), virtue's bytes estimated.
-  Branch `claude/world-systems-morph-z`, `start underfall morph`.
-- `target/release/play` rebuilt from this branch (4a8c70bd), 07:25.
+- Morph Z merged (abd243eb): `start underfall morph` (`morph-y` alias); X
+  gone. Y's rule (eats again after 120 damage dealt to creatures), refusals
+  say why, hunger read in four steps and announced as blows land. Virtue
+  still lent by `play` (in `World` it would be ~16-32 B, after the kit).
+  Z's checks: fmt, workspace tests, versus-check 51 + TIMING OK; its clippy
+  exit status unconfirmed -- to run myself before any offer.
+- Round 4 (morph Z) running: two Haiku blind walks (champion, reaver).
+  Sonnet walks when a slot frees.
+- Worker F (Sonnet, running, `claude/world-systems-f`): the effects cut
+  128 -> 96 (own commit, for the engine lead), then the kit in `World` on
+  the engine lead's conditions; `step_worn` and the trust words go.
+- `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
 - Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
@@ -76,12 +83,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- Worker F (Sonnet, when a Sonnet slot frees): the effects cut (OURS,
-  coordinator 2026-12-16; own commit, read by the engine lead), then the kit in `World` on those
-  conditions; `step_worn` and the trust words go. After E lands, so the
-  game uses the real thing.
-
-- Blind walks of the morph cuts X / Y once built (Haiku + Sonnet).
+- When E and F land: merge, full checks myself, the Novice walked blind
+  on the real kit, then the offer (cut + kit + `--novice`, one head).
+- Then the morph's virtue into `World`, out of the room the cut frees.
 
 ## Needs from other seats
 
