@@ -62,6 +62,7 @@ mod lightwell;
 mod menu;
 mod models;
 mod novice;
+mod tended;
 mod online;
 mod opening;
 mod outline;
@@ -155,7 +156,7 @@ fn chosen_start(opts: &platform::Options) -> picker::Start {
     // `--underfall` (web `?underfall`): the Underfall's own map
     // (`sim::underfall`), a second atlas beside the valley's, rather than
     // the valley.
-    if start.hunt.is_none() && (opts.flag("--underfall") || opts.flag("--novice")) {
+    if start.hunt.is_none() && (opts.flag("--underfall") || opts.flag("--novice") || opts.flag("--morph")) {
         start.arena = Some(sim::underfall::START);
     }
     // **The valley is where a run starts** (`docs/design/valley.md`): Hearth's
@@ -542,6 +543,7 @@ fn main() {
                     keep::update_text,
                     keep::draw_bag,
                     (novice::place, novice::update_text),
+                    (tended::place, tended::update_text),
                 ),
             )
                 .chain()
@@ -561,7 +563,7 @@ fn main() {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
-        .add_systems(Startup, novice::setup)
+        .add_systems(Startup, (novice::setup, tended::setup))
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
         .add_systems(
@@ -678,6 +680,13 @@ pub struct Sim {
     pub camp: Option<sim::wreck::Camp>,
     /// The last thing that happened to the kit, and the frame it fades on.
     pub camp_note: Option<(String, u32)>,
+    /// **`--morph`** (`tended`, `sim::feeding`): the cage, the parts, the
+    /// bag and the morph. The player's own game's, not the world's -- except
+    /// the virtue a meal lends, which `Kept::tick` writes into the world
+    /// (see `sim::feeding`).
+    pub morph: Option<sim::feeding::Kept>,
+    /// The last thing told about the morph, and the frame it fades on.
+    pub morph_note: Option<(String, u32)>,
 }
 
 /// A tape on its way through the game. See [`Sim::playing`].
@@ -908,6 +917,9 @@ impl Default for Sim {
             camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
+            morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
+                .then(|| sim::feeding::Kept::wake(&seed, false)),
+            morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
             tunes: palette::Moved::default(),
@@ -2182,7 +2194,7 @@ const UNDERFALL_PITCH: f32 = -0.15;
 
 impl Default for Look {
     fn default() -> Self {
-        let underfall = platform::flag("--underfall") || novice::wanted();
+        let underfall = platform::flag("--underfall") || novice::wanted() || tended::wanted();
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
             yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
@@ -8082,6 +8094,25 @@ fn tick_sim(
             sim.camp_note = Some((said, frame + 60 * 6));
         }
     }
+    // **The morph's two keys** (`--morph`, `tended`): `X` takes the nearest
+    // part in reach, `Z` feeds the morph (`Shift+Z`: yes, even if it starts
+    // a grown one over).
+    if !focus.keyboard && !sim.driver.online() && sim.morph.is_some() {
+        let frame = sim.cur.frame;
+        let (shot_x, shot_z) = shot_morph(&mut sim, frame);
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        let me = sim.cur.players[0].pos;
+        let said = match sim.morph.as_mut() {
+            Some(k) if keys.just_pressed(KeyCode::KeyX) || shot_x => Some(tended::take(k, me)),
+            Some(k) if keys.just_pressed(KeyCode::KeyZ) || shot_z => {
+                Some(tended::feed(k, frame, me, shift))
+            }
+            _ => None,
+        };
+        if let Some(said) = said {
+            sim.morph_note = Some((said, frame + 60 * 8));
+        }
+    }
     // `Enter`: done choosing, in the pick before a versus round.
     if keys.just_pressed(KeyCode::Enter)
         && matches!(sim.cur.phase, sim::state::Phase::Picking { .. })
@@ -8335,6 +8366,26 @@ fn tick_sim(
             }
             let frame = sim.cur.frame;
             sim.tunes.went(frame);
+            // **The morph's frame**: at heel, what was struck, what a meal
+            // lent -- or a restart, which wakes the cage again.
+            if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
+                sim.morph = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
+                    .then(|| sim::feeding::Kept::wake(&sim.cur, false));
+            } else {
+                let Sim {
+                    morph,
+                    prev,
+                    cur,
+                    morph_note,
+                    ..
+                } = &mut *sim;
+                if let Some(k) = morph.as_mut() {
+                    let hp = prev.players[0].health;
+                    if let Some(said) = k.tick(prev, cur, hp).into_iter().next_back() {
+                        *morph_note = Some((said, frame + 60 * 6));
+                    }
+                }
+            }
             // What the frame did to the kit: a blow that landed, a wound the
             // armour turned, what broke -- or a restart, which wakes again.
             if asked == sim::input::Travel::RESTART && sim.camp.is_some() {
@@ -8575,6 +8626,52 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
                     p.pos = sim::V3::new(at.x.sub(sim::Fx::ONE), at.y, at.z);
                     p.vel = sim::V3::ZERO;
                     p.facing = sim::V3::new(sim::Fx::ONE, sim::Fx::ZERO, sim::Fx::ZERO);
+                }
+            }
+            _ => {}
+        }
+    }
+    (x, z)
+}
+
+/// `SHOT_MORPH=NEAR@5:1,X@6,CAGE@10,Z@20,FIGHT@30:60,Z@40` for `--morph`:
+/// `X` and `Z` pressed at those simulation frames; `NEAR@f:n` stands player
+/// one a metre off the nth part lying about, facing it; `CAGE@f` stands them
+/// three metres from the cage, facing it; `FIGHT@f:s` counts `s` seconds of
+/// fighting to the morph's hunger without a fight; `HURT@f:hp` sets player
+/// one's health. **A screenshot hook only**, like `SHOT_NOVICE`: it acts on
+/// the local world and the keeper, and nothing in the simulation reads it.
+/// Returns whether `X` and `Z` are pressed this frame.
+fn shot_morph(sim: &mut Sim, frame: u32) -> (bool, bool) {
+    let Some(spec) = platform::env("SHOT_MORPH") else {
+        return (false, false);
+    };
+    let (mut x, mut z) = (false, false);
+    for step in spec.split(',') {
+        let Some((what, at)) = step.trim().split_once('@') else {
+            continue;
+        };
+        let (at, arg) = at.split_once(':').unwrap_or((at, ""));
+        if at.trim().parse::<u32>() != Ok(frame) {
+            continue;
+        }
+        let Sim { cur, morph, .. } = &mut *sim;
+        let Some(k) = morph.as_mut() else { continue };
+        let mut stand = |at: sim::V3, gap: i32| {
+            let p = &mut cur.players[0];
+            p.pos = sim::V3::new(at.x.sub(sim::Fx::from_int(gap)), at.y, at.z);
+            p.vel = sim::V3::ZERO;
+            p.facing = sim::V3::new(sim::Fx::ONE, sim::Fx::ZERO, sim::Fx::ZERO);
+        };
+        match what.trim().to_uppercase().as_str() {
+            "X" => x = true,
+            "Z" => z = true,
+            "HURT" => cur.players[0].health = arg.trim().parse().unwrap_or(30),
+            "FIGHT" => k.appetite.fought_for(arg.trim().parse().unwrap_or(60)),
+            "CAGE" => stand(k.home, 3),
+            "NEAR" => {
+                if let Some(&(_, at)) = k.ground.get(arg.trim().parse().unwrap_or(0)) {
+                    stand(at, 1);
                 }
             }
             _ => {}
