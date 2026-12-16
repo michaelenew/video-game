@@ -1384,7 +1384,6 @@ fn print_way(name: &str, w: &Way) {
 /// across and 2 m of its floor, and nodes within the cue's reach of the hulk's
 /// roof and 1.5 m of its height.
 #[test]
-#[ignore = "one-way drops listed in docs/world/novice-one-way.md"]
 fn the_novice_can_get_back_to_where_it_came_to() {
     let w = world(Class::Champion);
     let terr = w.terrain();
