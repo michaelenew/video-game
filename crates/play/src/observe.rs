@@ -1327,7 +1327,6 @@ mod after_the_hunt {
     //! The hunter's end is told in plain words, wherever it happens -- on the
     //! screen or off it -- and once (`sim::species::brackenmaw::said`).
     use crate::Session;
-    use sim::species::brackenmaw;
 
     /// The Underfall from the Lip, turned to face away from the hunter, so
     /// that it is not on the screen.
