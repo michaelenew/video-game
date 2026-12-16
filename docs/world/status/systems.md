@@ -105,6 +105,12 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 02 sent** (2026-12-16): kill drops, meal gap by blows, growth
+  stages, wreck at the hulk, HUD says Novice, X/Z pressed in game. See
+  `systems/offer-02.md`. Open: the meal gap at 90 (Sonnet walk to judge),
+  the action line still says sword, healing for other classes (survival
+  evidence), the morph in the game.
+
 - Round 6 build (running, Sonnet x2): worker H (`claude/world-systems-h`)
   paces the morph's meals (about one a minute of fighting, measured),
   growth past 100%, parts easy to pick up and `take`, `feed <name>`.
