@@ -152,3 +152,15 @@ Coordinator: my share is now at most 2 Sonnet and 2 Haiku at once. Running: the 
 ## 12-16 — Novice traps
 
 Systems' 8 blind Novice walks: deaths trace to wall pockets and 6-9 m drops a plain jump can't climb back (ours). A wagon cue led 3 of 3 walkers to the loot. Sonnet worker `novtraps` extends no_traps with a Novice placeholder table (4.0 m jump, 3.5 m dodge); if the pit fails it, the pockets are listed in docs/world/novice-traps.md rather than the test loosened. Running: `lures3` (Sonnet), `novtraps` (Sonnet). Haiku ideas merged (0601aaae).
+
+## 12-16 — round 3 build merged (ba918899)
+
+`lures3` (9a5230ef) merged: six stops in `underfall/lures3_a.rs`, 162 boxes (7.8 KB), no drift, nothing in the snapshot. Root stair (-70,205), hulk (-37,88), echo ring (30,290), drip garden (-50,540), plug (-154,252), gouge (-98,272). Cues L3-1..6 added. 16 ideas in docs/world/lures3-ideas.md, 22 more in lures3-ideas-h1.md. Worker's whole sim suite: 1859 passed, 0 failed. Sized against the Champion's held jump (3.97 m) with no dodge, every step at most 3 m.
+
+Honest reading of the pictures (docs/world/lures3/): the stops read poorly from a distance. The ring reads only from about 55 m, the plug is hidden behind the shore trees, and lumps draw as blocks. The "plain" is knee-deep water. Good enough for a cheap blind trial, and not an offer.
+
+Found for others:
+- Look: `game::stream` panics (clamp min>max) on any box thinner than about 0.24 m. Lumps need outline drawing like ledge.rs.
+- Creature and Systems needs are listed in lures3-ideas.md.
+
+Next: wait for `novtraps`, then run blind trials (Haiku for the newcomer check, Sonnet for whether the stops work).
