@@ -198,3 +198,33 @@ get UP, by the waterfall: 10 to 15 minutes for a naive, reasonably straight
 play. One tree-pillar stands near the start, off the straight line to the
 fall, so going to it teaches that going up pays. The dwellers here are
 blind and half-blind cave animals.
+
+## 2026-12-16: the waterfall is the objective; dense, teeming, many paths
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
