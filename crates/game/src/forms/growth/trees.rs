@@ -216,7 +216,7 @@ fn broadleaf(kit: &mut Kit, t: &Tree) {
             kit,
             c,
             Vec3::new(rc, rc * 0.74, rc),
-            t.seed ^ (j + 1) * 97,
+            t.seed ^ ((j + 1) * 97),
             (rings, sides),
             heart,
             0.55,
@@ -269,7 +269,7 @@ fn gnarled(kit: &mut Kit, t: &Tree) {
         let a = i as f32 / n as f32 * TAU + t.hash(i, 50) * 1.2;
         let dir = Vec3::new(a.cos(), 0.0, a.sin());
         // Long, almost level, bending over; the leaves a pad at each end.
-        let reach = h * (0.38 + 0.14 * t.hash(i, 51));
+        let reach = h * (0.3 + 0.12 * t.hash(i, 51));
         let end =
             fork + dir * reach + Vec3::Y * h * (0.05 + 0.1 * t.hash(i, 52)) + t.way * h * 0.05;
         if t.near {
@@ -281,7 +281,7 @@ fn gnarled(kit: &mut Kit, t: &Tree) {
                 kit,
                 mid,
                 Vec3::new(rc, rc * 0.4, rc),
-                t.seed ^ (i + 1) * 13,
+                t.seed ^ ((i + 1) * 13),
                 (2, 7),
                 heart,
                 0.5,
@@ -289,13 +289,13 @@ fn gnarled(kit: &mut Kit, t: &Tree) {
                 &paint,
             );
         }
-        let rc = h * (0.15 + 0.05 * t.hash(i, 53)) * if t.near { 1.0 } else { 1.3 };
+        let rc = h * (0.13 + 0.04 * t.hash(i, 53)) * if t.near { 1.0 } else { 1.3 };
         let paint = t.crown(t.leaf_tone(i, dry, 0.9), depth_of);
         lump(
             kit,
             end + Vec3::Y * rc * 0.2,
             Vec3::new(rc, rc * 0.45, rc),
-            t.seed ^ (i + 3) * 29,
+            t.seed ^ ((i + 3) * 29),
             (rings, sides),
             heart,
             0.5,
@@ -359,7 +359,7 @@ fn willow(kit: &mut Kit, t: &Tree) {
                 kit,
                 c,
                 Vec3::new(w, len * 0.5, w * 1.4),
-                t.seed ^ (i * 8 + s + 1) * 71,
+                t.seed ^ ((i * 8 + s + 1) * 71),
                 (rings, sides),
                 heart,
                 0.35,
@@ -379,7 +379,7 @@ fn willow(kit: &mut Kit, t: &Tree) {
             kit,
             c,
             Vec3::new(rc, rc * 0.6, rc),
-            t.seed ^ (j + 5) * 53,
+            t.seed ^ ((j + 5) * 53),
             (2, 7),
             heart,
             0.5,
@@ -417,6 +417,8 @@ fn conifer(kit: &mut Kit, t: &Tree) {
         let y = h * (0.14 + 0.8 * f.powf(0.92));
         let radius = widest * (1.0 - 0.92 * f).powf(0.9) * (0.88 + 0.24 * t.hash(k as u32, 70));
         let droop = radius * (0.6 + 0.25 * (1.0 - f)) * if t.near { 1.0 } else { 1.25 };
+        // A rim never hangs below the ground it stands on.
+        let droop = droop.min(((y - 0.1) / 1.05).max(0.15));
         let c = t.base + Vec3::Y * y + lean * f;
         // Tiers are not level: each leans a little off the trunk.
         skirt(

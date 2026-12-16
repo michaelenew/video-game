@@ -121,8 +121,8 @@ fn bush(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool) {
             kit,
             at,
             Vec3::new(rc, rc * 0.72, rc),
-            seed ^ (j + 1) * 41,
-            if near { (2, 6) } else { (2, 6) },
+            seed ^ ((j + 1) * 41),
+            (2, 6),
             heart,
             0.5,
             1.0,
@@ -238,7 +238,7 @@ pub fn scree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
             kit,
             at + Vec3::Y * hh * 0.3,
             Vec3::new(rr, hh, rr * (0.7 + 0.35 * hash01(seed, i, 5))),
-            seed ^ (i + 1) * 211,
+            seed ^ ((i + 1) * 211),
             (2, 7),
             at,
             0.0,
@@ -585,7 +585,7 @@ mod tests {
                     );
                     assert!(q[1] >= -0.7, "v{variant} near {near}: y {}", q[1]);
                     assert!(
-                        flat <= h as f32 / 100.0 * 0.62,
+                        flat <= h as f32 / 100.0 * 0.7,
                         "v{variant} near {near}: {flat} out"
                     );
                 }

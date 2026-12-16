@@ -64,9 +64,9 @@ pub fn lump(
     for (j, row) in ring.iter_mut().enumerate().take(rings) {
         let t = -1.0 + 2.0 * (j + 1) as f32 / (rings + 1) as f32;
         let rho = (1.0 - t * t).sqrt();
-        for k in 0..sides {
+        for (k, slot) in row.iter_mut().enumerate().take(sides) {
             let a = (k as f32 + 0.5 * (j & 1) as f32) / sides as f32 * TAU + off;
-            row[k] = put(
+            *slot = put(
                 kit,
                 Vec3::new(a.cos() * rho, t, a.sin() * rho),
                 (j * 32 + k) as u32,
