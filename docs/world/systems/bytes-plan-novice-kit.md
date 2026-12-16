@@ -65,3 +65,24 @@ What differs from the plan above:
 - **Armour** is `Carry::turn`, called from `Player::wound` right after `dual::through_the_ward`: the Oven's share of the wound (`damage * share / 100`, rounded down), no more than the armour has left, counted in `turned`, removed when `turned` reaches its worth. `spend_health` (the Blood mage's cost, the Dual mage's meter) never goes through `wound`; the one self-inflicted wound that does is the Dual mage's own beings (`unbidden_damage`), and the Dual mage cannot wear armour.
 - **Wear**: counted where the sim resolves a landed blow on a creature or a critter (`trade_with`, the critter swing). A blow on another fighter is not counted (no Novice fights one).
 - **Left in the plan, not built**: the replay judge's `landed` column (`score`) still counts a Novice's spear as the judge sees it (0), not as the kit does; the sim's own count is `Carry::landed()`.
+
+## 7. Accounted (the lead, 2026-12-16, for the engine lead)
+
+
+| Commit | `effects` | `loose` | `picked` | fields | `World` |
+| --- | --- | --- | --- | --- | --- |
+| 13470a91 (before) | 11,264 (128 x 88) | 80 (5 x 16) | 16 | 26,394 | 26,400 |
+| cut | 8,064 (96 x 84) | 80 | 16 | 23,194 | 23,200 |
+| kit | 8,064 | 128 (8 x 16) | 24 | 23,250 | 23,264 |
+
+- **The cut freed 3,200 B, not the plan's 2,816.** 32 slots x 88 B =
+  2,816, and **every remaining slot shrank by 4 B** (88 -> 84): an
+  effect's `drank` mask is `Bits<{ words_for(MAX_EFFECTS) }>`
+  (`effects.rs`), one bit per effect slot, so 128 bits (four words) became
+  96 (three). 96 x 4 = 384. The plan said `Drank` stays 128 bits; it does
+  not -- it follows the table.
+- **The kit cost 64 B, not the plan's 96.** `Player::kit` (6 B) went into
+  `Player`'s padding: `players` is 5,760 before and after. `loose` 5 -> 8
+  slots is +48; `picked` grew 2 -> 3 B a slot (`Item` gained `Gear(Piece)`),
+  +8; the struct's own padding +8.
+- 26,400 - 2,816 - 384 + 48 + 8 + 8 = 23,264.

@@ -1,6 +1,6 @@
 # Systems offer 01: the Novice, looting, the morph's appetite (2026-12-16)
 
-Head: `claude/world-systems` 2ace0e20 or later (code as at eeb0edc7; later commits are documents only). It merges clean into
+Head: `claude/world-systems` (re-offer, see below). **History rewritten** at the engine lead's request (2026-12-16): the effects hash fix moved from the kit commit into the cut commit (8ec1e2b7 -> baae76c9, 2ad5d308 -> 2ffe4a2f; each holds the hunt pins alone), every later commit re-parented with its tree unchanged, and the 128 named as `PINNED_EFFECT_SLOTS` (74ef0790). The tree differs from the first offer (52cf047f) only by that constant and these documents. It merges clean into
 `claude/world-engagement-plan-x5amk6` (the line is merged in at eeb0edc7).
 
 ## What is in it
@@ -16,10 +16,10 @@ Head: `claude/world-systems` 2ace0e20 or later (code as at eeb0edc7; later commi
   armour is turned in `Player::wound` after the ward, in whole numbers; a
   seat with no kit is exactly what it was. The trial words and the
   double-run step are deleted.
-- **The effects table cut 128 -> 96** (8ec1e2b7, for the engine lead to
-  read; peak 44). The effects hash writes the 32 cut slots as zeros so the
-  hunt pins hold; **that fix is in 2ad5d308, the kit commit, not the cut
-  commit**.
+- **The effects table cut 128 -> 96** (baae76c9, with the effects hash
+  fix in the same commit: the hash still writes 128 slots,
+  `PINNED_EFFECT_SLOTS`, the 32 cut ones as zeros, so the pins recorded
+  before the cut hold; peak 44).
 - **`--novice` in the game** (`?novice` in the browser): X takes, Z uses a
   salve, stand-in pieces under coloured columns, a kit line and the wagon
   line. One copy of the rules, in `sim::salvage` / `sim::wreck`.
@@ -38,7 +38,9 @@ Head: `claude/world-systems` 2ace0e20 or later (code as at eeb0edc7; later commi
   (Haiku 2, Sonnet 1): the rule learned 3/3 by action, 2/3 in words (round
   3: 0/4); spam held 3/3; **3/3 ran out of parts** -- kills drop none yet.
 
-## Checks (the lead's own, on eeb0edc7)
+## Checks
+
+On the re-cut head 74ef0790 (worker R): fmt exit 0; clippy exit 0; `cargo test --workspace --no-fail-fast` exit 0, 253 result lines, none failed; versus-check PASS (51), TIMING OK; `hunt --test pin` passes at the cut commit and at the kit commit each alone. The lead's own, on eeb0edc7 (the same tree less the constant):
 
 - `cargo fmt --all --check`: exit 0.
 - `cargo clippy --workspace --all-targets`: exit 0.
@@ -52,6 +54,26 @@ Head: `claude/world-systems` 2ace0e20 or later (code as at eeb0edc7; later commi
 - Step: alternating runs of `budget.rs`, after no worse than before (worker
   F: ~107-125k ns after, 166-258k before, noisy; budget 347k). A frame with
   armour worn is a few integer operations.
+
+## Where the bytes went (measured with `world_bytes` at each commit)
+
+| Commit | `effects` | `loose` | `picked` | fields | `World` |
+| --- | --- | --- | --- | --- | --- |
+| 13470a91 (before) | 11,264 (128 x 88) | 80 (5 x 16) | 16 | 26,394 | 26,400 |
+| cut | 8,064 (96 x 84) | 80 | 16 | 23,194 | 23,200 |
+| kit | 8,064 | 128 (8 x 16) | 24 | 23,250 | 23,264 |
+
+- **The cut freed 3,200 B, not the plan's 2,816.** 32 slots x 88 B =
+  2,816, and **every remaining slot shrank by 4 B** (88 -> 84): an
+  effect's `drank` mask is `Bits<{ words_for(MAX_EFFECTS) }>`
+  (`effects.rs`), one bit per effect slot, so 128 bits (four words) became
+  96 (three). 96 x 4 = 384. The plan said `Drank` stays 128 bits; it does
+  not -- it follows the table.
+- **The kit cost 64 B, not the plan's 96.** `Player::kit` (6 B) went into
+  `Player`'s padding: `players` is 5,760 before and after. `loose` 5 -> 8
+  slots is +48; `picked` grew 2 -> 3 B a slot (`Item` gained `Gear(Piece)`),
+  +8; the struct's own padding +8.
+- 26,400 - 2,816 - 384 + 48 + 8 + 8 = 23,264.
 
 ## Pictures
 
