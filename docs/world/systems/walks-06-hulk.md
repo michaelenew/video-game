@@ -57,3 +57,26 @@ work in the morph scenario.
   off, a known fault. Move names (repel, whirl, skewer) mean nothing to a newcomer.
 - **Underfall:** they found a cave with water and a hole to the sky (walk 20, frame 29,194).
   The roof is already on the Underfall's list.
+
+## Walk 21 (Sonnet, `start underfall morph elementalist`, 36,836 frames, died once)
+
+This is the Sonnet judgement on the meal gap, and it is a **fail by class**. The
+Elementalist took the Brackenmaw from 7000 to about 4056 hp across two fights
+(Cataclysm, Fire pillar with burn ticks, bolts). She killed a lakestilt and
+wounded others. The morph read "5 blows struck" by frame 8919, sat at "sated 0 of
+4" for the whole walk, and never ate a second time. She could not work out
+what feeds it.
+
+A melee fighter lands 40-128 blows a minute, and a caster lands a few big ones.
+Damage over time is not counted at all. Counting blows starves casters, just as counting
+damage overfed crowds. **The rule is changing to seconds of fighting**: a
+second counts if any damage of hers landed on a creature, burns included, about
+60 a meal. This is worker M, `claude/world-systems-m`.
+
+The rest of the walk is for other seats:
+- **Survival:** health did not come back at 340 for about 4,000 frames.
+- **Engine and Underfall:** the death woke her at the spawn and she walked on. The waking fix holds, and the morph
+  survived her death.
+- **Creatures:** the Brackenmaw "limps away to its den" at about 4,000 hp. The herd bolts, and running targets dodge bolts.
+  A herd tagged "far" took no damage at 3-7 m.
+- **Underfall:** the water column cannot be walked into, and the walk was long and empty.
