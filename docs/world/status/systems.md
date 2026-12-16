@@ -35,7 +35,9 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   still lent by `play` (in `World` it would be ~16-32 B, after the kit).
   Z's checks: fmt, workspace tests, versus-check 51 + TIMING OK; its clippy
   exit status unconfirmed -- to run myself before any offer.
-- Round 4 (morph Z) running: two Haiku blind walks (champion, reaver).
+- Round 4 (morph Z): Haiku 2/2 done (`walks-04-morph.md`). The rule is
+  learned (2/2 fed after fights; round 3 was 0/4); spam held 2/2; but 2/2
+  ran out of parts and kills drop none, so the loop does not close.
   Sonnet walks when a slot frees.
 - Worker F (Sonnet, running, `claude/world-systems-f`): the effects cut
   128 -> 96 (own commit, for the engine lead), then the kit in `World` on
@@ -88,6 +90,15 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Then the morph's virtue into `World`, out of the room the cut frees.
 
 ## Needs from other seats
+
+- Creatures (and Underfall): **the morph's food must come from the hunt.**
+  Round 4, 2/2 walkers emptied the wreck's six parts by ~frame 13,500,
+  killed creatures, got nothing ("pressed f ... nothing came into my
+  bag"), and spent the rest with a hungry morph. A kill should leave a
+  part (a tooth, a horn, a feather) to take up; or the place should hold
+  more. The rule (eats after 120 damage dealt) wants a part per fight.
+- Rig: `do retreat` reported "done, 14m clear" in 0 frames with the
+  Brackenmaw 18.8 m away (walk 14).
 
 - Rig: (1) `do dodge` ends after 2 frames; `raw x+dodge 6` gives the real
   21-frame dodge. (2) `goto` walks testers into the Brackenmaw (4/4 walks):

@@ -19,3 +19,31 @@ Brackenmaw 12.8 m away and following.
 | Stuck/lost | 500-994 did not know how it fills (then learned). 24,421-28,767 `goto` against a cliff 4,346 frames (rig). 35,325-36,609 the Brackenmaw shadowing (creatures, as round 2). |
 
 Ran out of parts at 9,739 with the morph hungry: six parts, no more found.
+
+## Walk 14 -- Haiku, champion, slot 1
+
+Did not die; stopped at frame 36,153, hp 760/1000.
+
+| Question | Evidence (frame: what the walker said) |
+| --- | --- |
+| Found the cage? | 0-60: looked behind, saw the wreck's parts and "a cage with a shape inside"; 395 fed a tooth, freed it. |
+| Learned the rule? | **Acted on it**: fed it each time it said hungry after fighting (11,383, 11,478, 12,477). Did not say the rule in words. |
+| Growth liked? | "the morph growing (55% to 70%, a wing, a ward) were fun." |
+| Ran out | 13,532: bag empty, morph hungry. "the morph stayed 'hungry, nothing in your pack to give it' for about 22000 frames because I found no more parts. I walked the map ... and was mostly bored." |
+| Kills give nothing | 13,532-13,792: walked to the dead leader, pressed f: "Nothing came into my bag." |
+| Wishes | See what a corpse holds; know which parts a creature gives before hunting it; the morph's hunger to say which part it wants and where. |
+| Rig | 3,525: `do retreat` said "done, 14m clear" in 0 frames with the Brackenmaw at 18.8 m. |
+
+## Read across (Haiku 2/2; Sonnet walks to come)
+
+- **The rule is learned now**: 2/2 fed after fighting, 1/2 said the rule
+  in words (round 3: 0/4). The refusal's "it fills as you hurt
+  creatures" and the hunger steps did it. Z's legibility holds.
+- **Spam held** 2/2: no meal while sated.
+- **The loop does not close**: 2/2 ran out of parts within ~13,500
+  frames and then had a hungry morph and nothing to do. Kills give no
+  parts. The morph needs food to come from the hunt it asks for: the
+  creatures must drop parts (the creature lead's seat), or the place
+  must hold more (the Underfall lead's). Asked of both in Needs.
+- Healing asked for again (1/2) -- the Novice's salve answers it when the
+  morph rides with the Novice.
