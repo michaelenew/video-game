@@ -11,7 +11,7 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   found without luck, and a plan for moving armour/mend into the sim
   (today `play` applies them, so tapes do not reproduce). Branch
   `claude/world-systems-c`, `start underfall novice-c`.
-- Full `cargo test --workspace` on this branch's head (owed since the mix).
+- Full `cargo test --workspace` on head 6ea882c3+: passed (246 result lines, 0 failed, exit 0).
 
 ## Done
 
