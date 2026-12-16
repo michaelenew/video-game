@@ -51,7 +51,13 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   23,264 (+64 B, padding took the rest), 3,360 B spare. `play` and the game
   read the kit from `World`; no rule left in either. F's checks all green.
   My own full checks running on 3cacddbe.
-- Worker G (Sonnet, running, `claude/world-systems-g`): kills drop a part.
+- **OFFER 01 sent** (2026-12-16, 52cf047f; `offer-01.md`): the Novice with
+  its kit in `World`, `--novice`, the morph's appetite, the effects cut.
+  Lead's checks on eeb0edc7 all green. Awaiting the coordinator's gate.
+- Kill drops merged (G, 3ce591b5): a kill within 20 m of a fighter lays
+  its species' part where it fell; walked over, it goes in the morph's
+  bag. World 23,296. Round 5 (morph with drops) running: Haiku x2, Sonnet
+  x1. Full checks on this head running in `target/lead`.
 - `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
@@ -99,8 +105,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
   x -21 and x 79; the Novice reaches spawn and wreck from all 264,844
   reachable spots. Merge it before the next Novice walk. The place will
-  own where the wreck's pieces lie: a table of spots on their branch for
-  `salvage::WRECK` to read, when their hulk is final; until then (-30, 2).
+  own where the wreck's pieces lie: READY at `claude/world-underfall`
+  6e04b045, `sim::underfall::wreck::PIECES` (8 spots round the hulk at
+  about (-37,88)) and `wreck::pieces()`. `salvage::WRECK` to read them,
+  after offer 01 is re-cut.
 
 - When E and F land: merge, full checks myself, the Novice walked blind
   on the real kit, then the offer (cut + kit + `--novice`, one head).
