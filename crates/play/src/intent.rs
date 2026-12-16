@@ -204,21 +204,15 @@ impl Session {
         (self.novice_buttons(input), why)
     }
 
-    /// A Novice (either cut) has the stick, jump, crouch, dodge and the left
-    /// click, and what a find lends (cut b). The class plans behind `attack`
+    /// A Novice has the stick, jump, crouch, dodge and the left
+    /// click. The class plans behind `attack`
     /// and `auto` press the whole Champion kit; a press of a button the Novice
     /// has not got is a press of the left click instead, never a dead button.
     fn novice_buttons(&self, mut input: Input) -> Input {
-        let lent = self
-            .gear
-            .as_ref()
-            .and_then(|g| g.lent)
-            .and_then(|l| l.find.lends())
-            .unwrap_or(0);
         if !self.is_novice() {
             return input;
         }
-        let gone = (Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC) & !lent;
+        let gone = Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
         let side = Input::SIDE_A | Input::SIDE_B | Input::KEY_F | Input::KEY_R;
         if input.bits & gone != 0 {
             input.bits |= Input::LEFT;

@@ -188,11 +188,19 @@ pub enum Destination {
     /// machine. What is carried is the sender's own game's (the owner,
     /// 2026-10-19, as `Feed`); the world only checks the sender is standing.
     Mend,
+    /// **The sender wears armour this frame** (`crate::salvage`): `share` per
+    /// cent of every wound they take on the frame it arrives is turned
+    /// ([`crate::state::World::advance`] works it out), and `mend` is
+    /// [`Destination::Mend`] sent in the same word, since a frame carries one.
+    /// Said again every frame the armour is on, so the world keeps nothing of
+    /// it: it is part of the tape and of nothing else. What is worn is the
+    /// sender's own game's to know (the owner, 2026-10-19, as `Feed`).
+    Worn { share: u8, mend: bool },
 }
 
-// Every creature's credit byte lies below the mend byte.
+// Every creature's credit byte lies below the worn byte.
 const _: () =
-    assert!(crate::species::COUNT + Travel::CREDIT as usize <= Travel::MEND_BYTE as usize);
+    assert!(crate::species::COUNT + Travel::CREDIT as usize <= Travel::WORN_BYTE as usize);
 
 const _: () = assert!(
     crate::class::ALL_CLASSES.len() < Travel::READY_INDEX as usize
@@ -219,8 +227,32 @@ impl Travel {
     /// See [`Destination::Mend`]: the byte below the ready byte, which the
     /// credits' range would reach only with a twenty-third creature.
     const MEND_BYTE: u16 = Travel::START_BYTE - 1;
+    /// See [`Destination::Worn`]: the byte below the mend byte, the share in
+    /// the high byte (`1..=100`, and `0x80` over it for a mend as well).
+    const WORN_BYTE: u16 = Travel::MEND_BYTE - 1;
+    /// The high byte's mark of a mend sent with the armour.
+    const WORN_MEND: u16 = 0x80;
     /// See [`Destination::Mend`].
     pub const MEND: Travel = Travel(Travel::MEND_BYTE);
+    /// See [`Destination::Worn`]: `share` per cent (1 to 100) turned, with a
+    /// mend as well if `mend`. No share is no word.
+    pub const fn worn(share: u8, mend: bool) -> Travel {
+        if share == 0 || share > 100 {
+            return if mend { Travel::MEND } else { Travel::NONE };
+        }
+        let high = share as u16 | if mend { Travel::WORN_MEND } else { 0 };
+        Travel(Travel::WORN_BYTE | high << 8)
+    }
+    /// The share per cent a [`Travel::worn`] word turns, if it is one.
+    pub const fn worn_share(self) -> u8 {
+        if self.0 & Travel::LOW == Travel::WORN_BYTE {
+            let share = (self.0 >> 8) & !Travel::WORN_MEND;
+            if share >= 1 && share <= 100 {
+                return share as u8;
+            }
+        }
+        0
+    }
     /// `7`, the cairn in the high byte: see [`Destination::Cairn`].
     const CAIRN: u16 = 7;
     /// `000c cccc` from eight: a creature credited, see [`Destination::Credit`].
@@ -285,7 +317,7 @@ impl Travel {
     /// Credit a creature to the valley's journey. A species past what the
     /// byte holds is no request.
     pub const fn credit(species: SpeciesId) -> Travel {
-        if species.0 as u32 + Travel::CREDIT as u32 >= Travel::MEND_BYTE as u32 {
+        if species.0 as u32 + Travel::CREDIT as u32 >= Travel::WORN_BYTE as u32 {
             Travel::NONE
         } else {
             Travel(Travel::CREDIT + species.0 as u16)
@@ -374,9 +406,19 @@ impl Travel {
         if self.0 == Travel::MEND_BYTE {
             return Some(Destination::Mend);
         }
+        // Armour worn: its own byte, the share in the high one.
+        if low == Travel::WORN_BYTE {
+            return match self.worn_share() {
+                0 => None,
+                share => Some(Destination::Worn {
+                    share,
+                    mend: self.0 >> 8 & Travel::WORN_MEND != 0,
+                }),
+            };
+        }
         // An item, fed or granted: a credit's byte with the item in the
         // high byte.
-        if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::MEND_BYTE {
+        if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::WORN_BYTE {
             let s = SpeciesId((low - Travel::CREDIT) as u8);
             let high = self.0 >> 8;
             let item = match (high & !Travel::FED) as usize {
@@ -432,7 +474,7 @@ impl Travel {
             5 => Some(Destination::Valley),
             6 => Some(Destination::Left),
             Travel::START_BYTE => Some(Destination::Start),
-            b if b >= Travel::CREDIT && b < Travel::MEND_BYTE => {
+            b if b >= Travel::CREDIT && b < Travel::WORN_BYTE => {
                 Some(Destination::Credit(SpeciesId((b - Travel::CREDIT) as u8)))
             }
             b if b & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS => {

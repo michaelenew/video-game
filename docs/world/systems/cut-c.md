@@ -182,3 +182,22 @@ says DOES NOT REPRODUCE.
   crate's, not changed here; C counts its own wear correctly).
 - A `goto` still routes through the Brackenmaw (the rig's); the plain is a
   basin a plain jump does not leave (the Underfall's, and the Novice floor).
+
+## Worker D (2026-12-16): armour is in the simulation now, as a word
+
+**`Travel::worn(share, mend)` / `Destination::Worn`** (the byte below
+`MEND`, 29; the share 1-100 in the high byte, `0x80` over it for a mend sent
+in the same word). A Novice's game says it every frame the armour is on; the
+world (`World::step_worn`, called from `advance_with`) turns that share of
+every wound the seat takes that frame, so **a blow that would have killed is
+cut before it lands**, which the old refund could not do. Nothing is kept:
+no field, **0 `World` bytes (26,400 before and after), no layout change**.
+How, with no field to carry it: the frame is run once on a copy with the
+wearer given a frame's health to spare, the share of what that copy took is
+added to the wearer, and the frame is run for real. Cost only on frames where
+a seat says `Worn`; every other frame pays a loop over the words. `play` no
+longer touches health: it sends the word, and wears the armour from what got
+through (`Carry::wear`). `tests/salvage.rs`: the word, the share, the
+lethal blow, and a tape of a walk where armour turned hits replaying bit for
+bit. What the sim cannot do is refuse armour the sender does not hold (same
+trust as `Feed`/`Mend`); see `bytes-plan-novice-kit.md`.

@@ -22,8 +22,9 @@
 //!
 //! **None of the kit is in the `World`** (the owner, 2026-10-19): it is what
 //! a player's own game carries, like `game::bag`. What the world hears of it
-//! is the buttons it is given, the `Mend` word, and -- not yet built, see the
-//! doc -- armour's share of a hit.
+//! is the buttons it is given, the `Mend` word, and the `Worn` word, said every
+//! frame armour is on, which the world turns that share of every wound by
+//! (`World::advance`): all of it on the wire and so on a tape.
 
 use crate::input::Input;
 use crate::tuning as t;
@@ -159,22 +160,39 @@ impl Carry {
         None
     }
 
-    /// A hit of `damage` landed: how much of it the armour turned, and the
-    /// armour if that was its last.
-    pub fn soak(&mut self, damage: i32) -> (i32, Option<Broke>) {
-        let (pct, worth) = match self.armour {
-            Some(Armour::Jerkin) => (t::salvage_jerkin_soak(), t::salvage_jerkin_worth()),
-            Some(Armour::Mail) => (t::salvage_mail_soak(), t::salvage_mail_worth()),
+    /// The share per cent of every wound the armour on turns: what the
+    /// player's game says on the wire each frame (`Travel::worn`), and what
+    /// the world then does. Zero with none.
+    pub fn worn(&self) -> u8 {
+        match self.armour {
+            Some(Armour::Jerkin) => t::salvage_jerkin_soak().clamp(0, 100) as u8,
+            Some(Armour::Mail) => t::salvage_mail_soak().clamp(0, 100) as u8,
+            None => 0,
+        }
+    }
+
+    /// A wound got through the armour for `landed`, so the armour turned
+    /// `landed * share / (100 - share)` more than that, which is what it
+    /// wears by: how much that was, and the armour if it was its last.
+    pub fn wear(&mut self, landed: i32) -> (i32, Option<Broke>) {
+        let share = self.worn() as i32;
+        let worth = match self.armour {
+            Some(Armour::Jerkin) => t::salvage_jerkin_worth(),
+            Some(Armour::Mail) => t::salvage_mail_worth(),
             None => return (0, None),
         };
-        let back = damage.max(0) * pct / 100;
-        self.turned += back;
+        let turned = if share >= 100 {
+            0
+        } else {
+            landed.max(0) * share / (100 - share)
+        };
+        self.turned += turned;
         if self.turned >= worth {
             let gone = self.armour.take();
             self.turned = 0;
-            return (back, gone.map(Broke::Armour));
+            return (turned, gone.map(Broke::Armour));
         }
-        (back, None)
+        (turned, None)
     }
 
     /// What taking `piece` would set down: the piece in the slot it fills,
