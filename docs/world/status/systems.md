@@ -28,6 +28,14 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 - Movement (both): walk 7 m/s, held jump ~4.0 m; dodge reported 3.5 m (A,
   loose) vs 7.4 m (B) -- to be measured once on the mix.
 
+- Mix merged onto this branch (6bd1218f): `start underfall novice-a` /
+  `novice-b`; play helpers no longer press buttons the Novice lacks. The
+  merge worker could not run `cargo test --workspace` whole (disk full from
+  worktree builds; freed 56 GB since): sim+play tests, versus-check (51,
+  TIMING OK) passed. The full suite is still owed before an offer.
+- Blind walks round 1: slot 1 A/Haiku, slot 2 B/Sonnet (running). Round 2:
+  A/Sonnet, B/Haiku.
+
 ## Next
 
 - Read both workers' self-played walks; then blind walks of both cuts mixed
