@@ -99,3 +99,26 @@ Other findings in this walk:
   while `raw a+dodge` works. `goto` said "stuck" during hitstun.
 - **Creatures:** the Brackenmaw tracks at walking speed for about 5,000 frames, then limps away to its den.
 - **Underfall:** an 8 m wall stands back up to the spawn plateau, against a jump of about 5 m.
+
+## Walk 23 (Haiku, `start underfall morph champion`, 36,093 frames, no death; lowest 120/1000), on 729c962c
+
+The Champion fought the herd hard from frame 3,317 to 6,581, killing about eight
+lakestilts in about a minute. The morph went **stirring (1 of 4) at 5,006 and restless (2 of 4) at 6,546**,
+then stayed at 2 for the rest of the walk. A whole herd fight is about **30 s fought**,
+half a meal at 60. There was no second meal in ten minutes.
+
+**Call (systems lead): `MorphFight` 60 -> 30.** This is one meal per real fight, judged across walks
+19-23. Since the gap was lengthened, no walk has seen a second meal inside ten
+minutes except walk 19's at 7.4 min. At 30 a fight like this one feeds it once, which is still
+far from the old meal every 10 s that the owner wanted stopped. Kill drops gave talons
+to feed it with.
+
+**Health, third walk in a row:** 120/1000 from frame 12,581 to the end with no way to
+mend. "Every fight became a risk". This is the third piece of healing evidence, after walks 19 and 21.
+
+**Other notes:**
+- **Hits:** `score` gave sword 66 thrown, 4 landed against fleeing lakestilts. The herd outruns a
+  Champion (creatures).
+- **Getting lost:** long walks with nothing in view; they wished for a compass or map.
+- **Rig:** the walker saw an "ip_reminder" block inside several tool results. That is the
+  harness, not the game's text, but the rig lead should know testers see it.
