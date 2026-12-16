@@ -10,66 +10,14 @@
 use sim::fixed::Fx;
 use sim::input::Travel;
 use sim::math::V3;
-use sim::salvage::{Armour, Broke, Carry, Piece, Refused, Weapon};
-use sim::state::{Action, World};
+use sim::salvage::{Armour, Broke, Piece, Refused, Weapon};
+use sim::state::World;
 use sim::tuning as t;
+use sim::wreck::{NoSalve, Note};
 
 use crate::{Ev, Kind, Session, bearing_text, err, flat_gap, m};
 
-/// The wreck, in the Underfall's own coordinates. The caravan's wagon went
-/// over the edge of the road onto the Lip behind where the Novice wakes
-/// (what lies about it), and the cart behind it broke on the way down the
-/// ledges and the plain: salve pots rolled from it, so a Novice who is hurt
-/// below has one within a walk. Each place was walked to (`do goto`).
-const WRECK: [(Piece, i32, i32); 8] = [
-    (Piece::Armour(Armour::Jerkin), -14, 8),
-    (Piece::Salve, -16, 12),
-    (Piece::Weapon(Weapon::Spear), -2, -6),
-    (Piece::Weapon(Weapon::Maul), 14, -14),
-    (Piece::Armour(Armour::Mail), 30, -26),
-    // Down the ledge, where the road came off the Lip.
-    (Piece::Salve, -6, 57),
-    // On the plain, short of the herd.
-    (Piece::Salve, -4, 84),
-    // Out on the plain, where the herd's grazing and the creature's hunt is:
-    // the last of them, the nearest to a fight.
-    (Piece::Salve, -30, 104),
-];
-
-/// Where the wagon itself is: the heart of what lies about the Lip.
-const WAGON: (i32, i32) = (-4, 2);
-
-/// What a Novice session of cut C holds.
-pub(crate) struct Camp {
-    pub carry: Carry,
-    /// What lies about, and where.
-    pub ground: Vec<(Piece, V3)>,
-    /// A salve taken, to be sent as a word on the next frame.
-    pub mend_next: bool,
-    wagon: V3,
-}
-
-impl Camp {
-    pub fn wake(w: &World) -> Camp {
-        let terrain = w.terrain();
-        let at = |x: i32, z: i32| {
-            let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-            // From a little above where the floor is for the Lip, and from
-            // the Lip's height for what lies below it: the highest floor
-            // under a point four metres above the woken Novice's feet would
-            // miss the plain, so the plain is asked from its own height.
-            let from = w.players[0].pos.y.add(Fx::from_int(4));
-            let y = terrain.ground_under(V3::new(x, from, z));
-            V3::new(x, y, z)
-        };
-        Camp {
-            carry: Carry::default(),
-            ground: WRECK.iter().map(|&(p, x, z)| (p, at(x, z))).collect(),
-            mend_next: false,
-            wagon: at(WAGON.0, WAGON.1),
-        }
-    }
-}
+pub(crate) use sim::wreck::{Camp, hurt_enough};
 
 fn say(b: Broke) -> String {
     match b {
@@ -122,11 +70,6 @@ fn does(p: Piece) -> String {
     }
 }
 
-/// The most health a Novice may have and still use a salve.
-fn hurt_enough(full: i32) -> i32 {
-    full - t::salvage_salve_heals() / 2
-}
-
 fn behind(off: f32) -> &'static str {
     if off.abs() > 110.0 {
         " (behind you: turn round)"
@@ -144,7 +87,7 @@ impl Session {
     /// A frame's buttons as the Novice's hands send them.
     pub(crate) fn camp_hands(&mut self, bits: u16) -> u16 {
         match self.camp.as_mut() {
-            Some(c) => c.carry.press(bits),
+            Some(c) => c.hands(bits),
             None => bits,
         }
     }
@@ -154,10 +97,7 @@ impl Session {
     /// tape records the word).
     pub(crate) fn camp_word(&mut self) -> Travel {
         match self.camp.as_mut() {
-            Some(c) => {
-                let mend = std::mem::take(&mut c.mend_next);
-                Travel::worn(c.carry.worn(), mend)
-            }
+            Some(c) => c.word(),
             None => Travel::NONE,
         }
     }
@@ -169,56 +109,19 @@ impl Session {
         let Some(c) = self.camp.as_mut() else {
             return;
         };
-        // A blow landing: a creature or a small body near enough to have been
-        // struck loses health on a frame the Novice's swing is out. (The blow
-        // lands on the frame a swing turns from startup into active, so that
-        // frame counts as well as the ones after it.)
-        let was = before.players[0];
-        let out = |a: Action| matches!(a, Action::Active { .. });
-        let me = self.w.players[0].pos;
-        if out(was.action) || out(self.w.players[0].action) {
-            let near = 8.0;
-            let hit_creature = before
-                .monsters
-                .iter()
-                .zip(self.w.monsters.iter())
-                .any(|(b, a)| {
-                    matches!((b, a), (Some(b), Some(a))
-                        if a.health < b.health && flat_gap(a.pos, me) < near + 6.0)
-                });
-            let hit_critter = before
-                .critters
-                .all
-                .iter()
-                .zip(self.w.critters.all.iter())
-                .any(|(b, a)| a.health < b.health && flat_gap(a.pos, me) < near);
-            if hit_creature || hit_critter {
-                match c.carry.landed_blow() {
-                    Some(b) => evs.push(ev(at, say(b))),
-                    None if c.carry.left().0 == Some(5) => evs.push(ev(
-                        at,
-                        "your weapon is cracked: about 5 more blows and it is gone".into(),
-                    )),
-                    None => {}
-                }
-            }
-        }
-        let hp = self.w.players[0].health;
-        if hp > 0 && hp < hp_before {
-            // What got through the armour; the world turned the rest.
-            let (back, broke) = c.carry.wear(hp_before - hp);
-            if back > 0 {
-                evs.push(ev(
-                    at,
-                    format!(
-                        "your armour turns {back} of the {} that would have landed",
-                        hp_before - hp + back
-                    ),
-                ));
-            }
-            if let Some(b) = broke {
-                evs.push(ev(at, say(b)));
-            }
+        for n in c.after(before, &self.w, hp_before) {
+            evs.push(ev(
+                at,
+                match n {
+                    Note::Broke(b) => say(b),
+                    Note::Cracked => {
+                        "your weapon is cracked: about 5 more blows and it is gone".into()
+                    }
+                    Note::Turned { back, of } => {
+                        format!("your armour turns {back} of the {of} that would have landed")
+                    }
+                },
+            ));
         }
     }
 
@@ -269,8 +172,7 @@ impl Session {
                 "walk to a `loot` line from `obs` (within 3 m) and `take`",
             );
         };
-        let piece = c.ground[i].0;
-        match c.carry.take(piece) {
+        match c.take_index(i) {
             Err(Refused::Full) => err(
                 "hands_full",
                 format!(
@@ -279,15 +181,13 @@ impl Session {
                 ),
                 "`use` one when you are hurt, then take this",
             ),
-            Ok(set_down) => {
-                let (_, at) = c.ground.remove(i);
+            Ok((piece, set_down)) => {
                 let mut out = format!("took the {}.", piece.name());
                 if let Some(old) = set_down {
                     out.push_str(&format!(
                         " SET DOWN the {} where you stand: it lies here, and a `take` here would pick it up again and set this one down.",
                         old.name()
                     ));
-                    c.ground.push((old, at));
                 }
                 out.push('\n');
                 out.push_str(&self.camp_gear());
@@ -303,36 +203,27 @@ impl Session {
         let Some(c) = self.camp.as_mut() else {
             return err("no_loot", "nothing to use", "`start underfall novice`");
         };
-        if c.carry.salves == 0 {
-            return err(
+        let heals = t::salvage_salve_heals();
+        match c.use_salve(hp, full) {
+            Err(NoSalve::None) => err(
                 "no_salve",
                 "you carry no salve",
                 "`gear` shows what you carry",
-            );
-        }
-        if hp <= 0 {
-            return err("down", "you are down", "");
-        }
-        let heals = t::salvage_salve_heals();
-        if hp > hurt_enough(full) || hp >= full {
-            return err(
+            ),
+            Err(NoSalve::Down) => err("down", "you are down", ""),
+            Err(NoSalve::Unhurt) => err(
                 "unhurt",
                 format!(
                     "you are not hurt enough (hp {hp}/{full}) for a salve that mends {heals}; it keeps"
                 ),
                 "use it when you are missing about half of what it mends",
-            );
+            ),
+            Err(NoSalve::Busy) => err("busy", "you are already taking one", "step a frame"),
+            Ok(to) => format!(
+                "you rub the salve into the wounds: hp {hp} -> {to} on the next frame ({} pots left)",
+                c.carry.salves
+            ),
         }
-        if c.mend_next {
-            return err("busy", "you are already taking one", "step a frame");
-        }
-        c.carry.drink();
-        c.mend_next = true;
-        let to = (hp + t::salvage_salve_heals()).min(full);
-        format!(
-            "you rub the salve into the wounds: hp {hp} -> {to} on the next frame ({} pots left)",
-            c.carry.salves
-        )
     }
 
     /// What is held, and how much is left of it.
