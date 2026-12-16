@@ -1377,7 +1377,7 @@ fn print_way(name: &str, w: &Way) {
 /// loot near where it began). Every node the Novice can reach -- walking,
 /// dropping, and jumping from every footing's edge -- must be able to get back
 /// to the spawn's region, and separately to the round-3 hulk's stop
-/// (`underfall::lures3_a::HULK`, the cue "the hulk's roof"). Run on the height
+/// (`underfall::wreck::HULK`, the cue "the hulk's roof"). Run on the height
 /// reading of "4.0 m" (gates) and on the length reading (reported only).
 ///
 /// The goal is a region on the 2 m lattice: nodes within 6 m of the spawn

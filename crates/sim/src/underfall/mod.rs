@@ -31,10 +31,10 @@ pub mod layout;
 pub mod ledge;
 pub mod lip;
 pub mod lures;
-pub mod lures3_a;
 pub mod rent;
 pub mod signs;
 pub mod trail;
+pub mod wreck;
 
 use Material::{Grass, Rock, Stone};
 
@@ -139,7 +139,7 @@ pub fn plan() -> Plan {
         pad: false,
         band: None,
     });
-    lures3_a::put(&mut plan, &land);
+    wreck::put(&mut plan, &land);
     debris::put(&mut plan);
     plan.land = Some(land);
     plan

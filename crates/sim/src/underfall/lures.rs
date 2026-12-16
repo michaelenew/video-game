@@ -27,18 +27,11 @@ const fn cue(name: &'static str, x: i32, y: i32, z: i32, reach: i32) -> Cue {
     }
 }
 
-/// **Round 3, ideator A** (`docs/world/lures.md` rows `L3-1` .. `L3-6`): the
-/// point of each stop a player would say they had got to, standing height.
-const ROUND_3_A: [Cue; 6] = [
-    cue("the root gallery", -70, 8, 200, 4),
-    cue("the hulk's roof", -37, 3, 90, 3),
-    cue("the ring's stone", 30, 3, 290, 4),
-    cue("the drip garden's crown", -33, 8, 564, 4),
-    cue("the plug's ledge", -154, 13, 252, 4),
-    cue("the gouge's floor", -50, 0, 291, 5),
-];
+/// **The wreck** (`docs/world/lures.md` row `L3-2`, the one round-3 stop kept):
+/// the point of it a player would say they had got to, standing height.
+const WRECK: [Cue; 1] = [cue("the hulk's roof", -37, 3, 90, 3)];
 
-/// Every cue now in the Underfall: round 3's.
+/// Every cue now in the Underfall: the wreck's.
 pub fn cues() -> &'static [Cue] {
-    &ROUND_3_A
+    &WRECK
 }

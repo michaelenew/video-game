@@ -1,7 +1,9 @@
-//! **Round 3, ideator A: six stops** (`sim::underfall::lures3_a`, rows `L3-1`
-//! .. `L3-6` of `docs/world/lures.md`). That they are on the map and stand
-//! clear of everything that grows and of the lid; and that a **Novice-sized
-//! body** walks every stop and back out of it.
+//! **The wreck** (`sim::underfall::wreck`, row `L3-2` of `docs/world/lures.md`,
+//! the one round-3 stop kept). That it is on the map and stands clear of
+//! everything that grows and of the lid; that a **Novice-sized body** walks
+//! it and back out of it; and that each of the Systems lead's eight
+//! [`PIECES`](sim::underfall::wreck::PIECES) lies on walkable floor, outside
+//! every box, and is a walk from the hulk.
 //!
 //! **No Novice exists in sim yet**, so the body is the weakest mover: the
 //! Champion (its full held jump is the fight-space "jump", 3.9 m), driven by
@@ -14,7 +16,7 @@
 use sim::arena::{ArenaId, Material, Solid};
 use sim::atlas;
 use sim::underfall::lures;
-use sim::underfall::lures3_a as s;
+use sim::underfall::wreck as s;
 use sim::underfall::{growth, layout};
 use sim::{Class, Fx, Input, V3, World, valley};
 
@@ -219,41 +221,6 @@ fn a_novice_jumps_about_four_metres() {
 }
 
 #[test]
-fn all_six_are_on_the_map_and_cost_what_they_say() {
-    let land = layout::land();
-    let mine = s::solids(&land);
-    let a = atlas::underfall();
-    assert!(!mine.is_empty());
-    for b in &mine {
-        assert!(a.solids.contains(b), "a box of the stops is on the map");
-    }
-    println!(
-        "L3 boxes: {} ({} bytes each, {} total)",
-        mine.len(),
-        std::mem::size_of::<Solid>(),
-        mine.len() * std::mem::size_of::<Solid>()
-    );
-    // By stop, from where they stand.
-    let by = |lo: (i32, i32), hi: (i32, i32)| {
-        mine.iter()
-            .filter(|b| {
-                let (x, z) = (b.min.x.raw() >> 16, b.min.z.raw() >> 16);
-                x >= lo.0 && x <= hi.0 && z >= lo.1 && z <= hi.1
-            })
-            .count()
-    };
-    println!(
-        "root {} hulk {} ring {} garden {} plug {} gouge {}",
-        by((-90, 180), (-50, 230)),
-        by((-50, 80), (-20, 100)),
-        by((10, 270), (55, 310)),
-        by((-90, 520), (-20, 580)),
-        by((-170, 230), (-125, 275)),
-        by((-110, 260), (-0, 300))
-    );
-}
-
-#[test]
 fn they_stand_clear_of_everything_and_under_the_lid() {
     let land = layout::land();
     let mine = s::solids(&land);
@@ -275,53 +242,6 @@ fn they_stand_clear_of_everything_and_under_the_lid() {
     }
 }
 
-#[test]
-fn every_step_is_a_novice_step() {
-    let land = layout::land();
-    // The root stair: each top from the one before (the first from the plain).
-    // The plain is a little under or over its floor in whole metres: the
-    // first step is measured from its real height.
-    let real = land
-        .height(Fx::from_int(s::PILLAR.0), Fx::from_int(s::PILLAR.1))
-        .to_f32_for_render();
-    let mut prev = real;
-    for &(_, _, top) in s::ROOTS.iter() {
-        let up = top as f32 - prev;
-        assert!(up <= 3.4, "a root step of {up}");
-        prev = top as f32;
-    }
-    assert!(s::GALLERY_Y as f32 - prev <= 3.4);
-    assert!(
-        s::GALLERY_Y <= 9,
-        "every edge of the gallery is a free drop"
-    );
-    // The plug's stair.
-    let steps = s::plug_steps(&land);
-    let mut prev = land
-        .height(Fx::from_int(steps[0].0 + 5), Fx::from_int(steps[0].1))
-        .to_f32_for_render();
-    let mut last_x = steps[0].0 + 6;
-    for &(x, z, top) in &steps {
-        println!("plug step ({x},{z}) top {top} from {prev:.2}");
-        assert!(
-            top as f32 - prev <= 3.4 && top as f32 > prev,
-            "a plug step of {}",
-            top as f32 - prev
-        );
-        assert!(last_x - x <= 10, "a gap of {} m between lumps", last_x - x);
-        prev = top as f32;
-        last_x = x;
-    }
-    // The garden: each three over the last, the first three over the bed.
-    let g = s::garden_tops(&land);
-    for k in 1..4 {
-        assert!(g[k] - g[k - 1] <= s::STEP);
-    }
-    // The ring: every slab and the stone a hop from the floor.
-    assert!(s::RING_STONE <= s::STEP);
-    assert!(s::BERM_TOP <= s::STEP);
-}
-
 fn cue_named(name: &str) -> lures::Cue {
     *lures::cues().iter().find(|c| c.name == name).expect(name)
 }
@@ -337,31 +257,6 @@ fn reached(w: &World, name: &str) {
         (x, y, z),
         (cx, cy, cz)
     );
-}
-
-#[test]
-fn the_root_stair_is_climbed_and_come_down() {
-    let mut w = world();
-    let (px, pz) = (s::PILLAR.0 as f32, s::PILLAR.1 as f32);
-    stand(&mut w, px + 2.8, pz - 16.5);
-    let mut k = Walker::new(&w);
-    let mut stops: Vec<(f32, f32)> = Vec::new();
-    for &(deg, dist, _) in s::ROOTS.iter() {
-        let (c, sn) = s::cos_sin(deg);
-        stops.push((
-            px + dist as f32 * c as f32 / 100_000.0,
-            pz + dist as f32 * sn as f32 / 100_000.0,
-        ));
-    }
-    stops.push((px, pz - 4.8));
-    k.tour(&mut w, "root stair up", &stops);
-    assert!(at(&w).1 > 7.5, "on the gallery: {:?}", at(&w));
-    reached(&w, "the root gallery");
-    // Down again, the way it came, and out to the plain.
-    let mut down: Vec<(f32, f32)> = stops[..3].iter().rev().cloned().collect();
-    down.push((px + 2.8, pz - 16.5));
-    k.tour(&mut w, "root stair down", &down);
-    assert!(at(&w).1 < 1.5, "back on the plain: {:?}", at(&w));
 }
 
 #[test]
@@ -389,111 +284,75 @@ fn the_hulk_is_climbed_and_left() {
 }
 
 #[test]
-fn the_ring_is_entered_stood_in_hopped_and_left() {
-    let mut w = world();
-    let (rx, rz) = (s::RING.0 as f32, s::RING.1 as f32);
-    let r = s::RING_R as f32 / 100.0;
-    // In by the south gap, to the stone, up on it.
-    stand(&mut w, rx, rz - r - 8.0);
-    let mut k = Walker::new(&w);
-    k.tour(&mut w, "ring in", &[(rx, rz - r + 2.0), (rx, rz - 1.2)]);
-    k.tour(&mut w, "the stone", &[(rx, rz)]);
-    assert!(at(&w).1 > 2.5, "on the stone: {:?}", at(&w));
-    reached(&w, "the ring's stone");
-    // Hop out over a slab on the east (angle 0), down the far side.
-    k.tour(
-        &mut w,
-        "over a slab",
-        &[(rx + r - 2.5, rz), (rx + r + 6.0, rz)],
-    );
-    // Back round the outside to the west gap and the gouge's end.
-    k.tour(&mut w, "west gap", &[(rx - r - 8.0, rz)]);
-}
-
-#[test]
-fn the_garden_is_climbed_from_the_bed_and_left() {
+fn the_wreck_is_on_the_map() {
     let land = layout::land();
-    let mut w = world();
-    let g = s::GARDEN;
-    let tops = s::garden_tops(&land);
-    // On the bed, 14 m in front of the first step.
-    stand(
-        &mut w,
-        g[0].0 as f32 / 100.0 - 6.0,
-        g[0].1 as f32 / 100.0 - 12.0,
-    );
-    let mut k = Walker::new(&w);
-    let steps: Vec<(f32, f32)> = g
-        .iter()
-        .map(|&(x, z, _, _)| (x as f32 / 100.0, z as f32 / 100.0))
-        .collect();
-    k.tour(&mut w, "garden up", &steps);
-    let (_, y, _) = at(&w);
-    assert!(
-        (y - tops[3] as f32).abs() < 1.0,
-        "on the crown: y {y}, top {}",
-        tops[3]
-    );
-    reached(&w, "the drip garden's crown");
-    let mut down: Vec<(f32, f32)> = steps[..3].iter().rev().cloned().collect();
-    down.push((g[0].0 as f32 / 100.0 - 6.0, g[0].1 as f32 / 100.0 - 12.0));
-    k.tour(&mut w, "garden down", &down);
-    assert!(at(&w).1 < tops[0] as f32 - 1.0, "back on the bed");
-}
-
-#[test]
-fn the_plug_is_climbed_and_left() {
-    let land = layout::land();
-    let steps = s::plug_steps(&land);
-    let mut w = world();
-    stand(&mut w, (steps[0].0 + 12) as f32, steps[0].1 as f32);
-    let mut k = Walker::new(&w);
-    let up: Vec<(f32, f32)> = steps
-        .iter()
-        .map(|&(x, z, _)| (x as f32, z as f32))
-        .collect();
-    k.tour(&mut w, "plug up", &up);
-    let (_, y, _) = at(&w);
-    let top = steps.last().unwrap().2 as f32;
-    assert!((y - top).abs() < 1.2, "on the ledge: y {y}, top {top}");
-    reached(&w, "the plug's ledge");
-    let mut down: Vec<(f32, f32)> = up[..up.len() - 1].iter().rev().cloned().collect();
-    down.push(((steps[0].0 + 12) as f32, steps[0].1 as f32));
-    k.tour(&mut w, "plug down", &down);
-}
-
-#[test]
-fn the_gouge_is_walked_crossed_and_left() {
-    let mut w = world();
-    stand(&mut w, s::GOUGE[0].0 as f32 - 8.0, s::GOUGE[0].1 as f32);
-    let mut k = Walker::new(&w);
-    let line: Vec<(f32, f32)> = s::GOUGE
-        .iter()
-        .map(|&(x, z)| (x as f32, z as f32))
-        .collect();
-    k.tour(&mut w, "gouge along", &line[..6]);
-    reached(&w, "the gouge's floor");
-    k.tour(&mut w, "gouge on", &line[6..]);
-    // Out over a berm (station 5, north) and back over it.
-    let (x, z) = s::GOUGE[5];
-    k.tour(
-        &mut w,
-        "over the berm",
-        &[(x as f32, z as f32 + 14.0), (x as f32, z as f32)],
-    );
-    k.tour(
-        &mut w,
-        "over the south berm",
-        &[(x as f32, z as f32 - 14.0)],
+    let mine = s::solids(&land);
+    let a = atlas::underfall();
+    assert!(!mine.is_empty());
+    for b in &mine {
+        assert!(a.solids.contains(b), "a box of the wreck is on the map");
+    }
+    println!(
+        "wreck boxes: {} ({} bytes each, {} total)",
+        mine.len(),
+        std::mem::size_of::<Solid>(),
+        mine.len() * std::mem::size_of::<Solid>()
     );
 }
 
 #[test]
-fn the_cues_are_named_and_on_the_map() {
+fn the_cue_is_named_and_the_only_one() {
     let names: Vec<&str> = lures::cues().iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 6);
+    assert_eq!(names, ["the hulk's roof"]);
     for c in lures::cues() {
         assert!(c.reach.raw() > 0);
-        assert!(!c.name.is_empty());
+    }
+}
+
+/// **Every piece lies on the floor, clear of every box, and is a walk from
+/// the hulk** by a body that only walks and holds one jump.
+#[test]
+fn the_pieces_lie_on_walkable_floor_and_are_a_walk_from_the_hulk() {
+    let land = layout::land();
+    let atlas = atlas::underfall();
+    let spots = s::pieces();
+    let (hx, hz) = (s::HULK.0 as f32, s::HULK.1 as f32);
+    assert_eq!(spots.len(), s::PIECES.len());
+    for (k, (&(px, pz), p)) in s::PIECES.iter().zip(spots.iter()).enumerate() {
+        // Within about 12 m of the hulk.
+        let d = ((px as f32 - hx).powi(2) + (pz as f32 - hz).powi(2)).sqrt();
+        assert!(d <= 12.5, "piece {k} is {d} m from the hulk");
+        // On the floor: the land's own height there, not the top of a box.
+        let y = f(p.y);
+        let land_y = f(land.height(Fx::from_int(px), Fx::from_int(pz)));
+        assert!(
+            (y - land_y).abs() < 0.3,
+            "piece {k} at {:?} stands at {y}, the floor is {land_y}",
+            (px, pz)
+        );
+        // Outside every solid on the map, a body's height up.
+        for b in atlas.solids.iter() {
+            let inside = f(b.min.x) - 0.2 < px as f32
+                && (px as f32) < f(b.max.x) + 0.2
+                && f(b.min.z) - 0.2 < pz as f32
+                && (pz as f32) < f(b.max.z) + 0.2
+                && f(b.min.y) < y + 1.8
+                && f(b.max.y) > y + 0.05;
+            assert!(!inside, "piece {k} at {:?} is inside a box", (px, pz));
+        }
+        // Reachable on foot from the hulk's foot, there and back.
+        let mut w = world();
+        stand(&mut w, hx - 1.0, hz - 4.0);
+        let mut walker = Walker::new(&w);
+        walker.tol2 = 1.0;
+        let r = walker.walk(&mut w, (px as f32, pz as f32), 2000);
+        assert!(r.is_ok(), "piece {k} at {:?}: {r:?}", (px, pz));
+        assert!(
+            walker.worst <= MOST_RISE,
+            "piece {k}: a jump rose {:.2} m",
+            walker.worst
+        );
+        let r = walker.walk(&mut w, (hx - 1.0, hz - 4.0), 2000);
+        assert!(r.is_ok(), "piece {k} back to the hulk: {r:?}");
     }
 }
