@@ -307,6 +307,56 @@ impl Kit {
         }
     }
 
+    /// **One smooth vertex**: its place, its normal, its colour (an albedo,
+    /// at or under one) and the vertex alpha, which `paint.wgsl` reads as a
+    /// lift of the ambient term alone (one is none; `Palette::bounce`). The
+    /// index comes back, for [`Kit::tri`]. What a lump, a limb or a tier is
+    /// made of: vertices shared between faces, so a crown of twenty clumps
+    /// is a few hundred of them rather than a few thousand.
+    pub fn vert(&mut self, p: Vec3, n: Vec3, rgb: [f32; 3], alpha: f32) -> u32 {
+        let c = lin(rgb);
+        self.p.push(p.to_array());
+        self.n.push(n.normalize_or(Vec3::Y).to_array());
+        self.c.push([c[0], c[1], c[2], alpha]);
+        self.p.len() as u32 - 1
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face the way the
+    /// vertices' normals do, so a caller never has to know its own winding.
+    pub fn tri(&mut self, a: u32, b: u32, c: u32) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let n = Vec3::from(self.n[a as usize])
+            + Vec3::from(self.n[b as usize])
+            + Vec3::from(self.n[c as usize]);
+        if (pb - pa).cross(pc - pa).dot(n) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face **away from
+    /// `centre`**: the outside of the thing, which is what the renderer
+    /// culls by -- the vertices' *shading* normals are leaned on purpose (a
+    /// crown's toward its whole) and may disagree with a face's own side.
+    pub fn tri_about(&mut self, a: u32, b: u32, c: u32, centre: Vec3) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let out = (pa + pb + pc) / 3.0 - centre;
+        if (pb - pa).cross(pc - pa).dot(out) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
     /// A mesh made elsewhere, moved by `t`, keeping the colours it has.
     pub fn keep(&mut self, m: &Mesh, t: Transform) {
         let from = self.p.len();
@@ -1167,7 +1217,9 @@ fn cordwood(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let posts = ((length / 3.5).round() as u32).max(1);
     for k in 0..=posts {
         let a = -length * 0.5 + length * k as f32 / posts as f32;
-        let a = a.clamp(-length * 0.5 + 0.16, length * 0.5 - 0.16);
+        // A wall shorter than two posts' 0.32 m would cross the bounds and panic.
+        let room = (length * 0.5 - 0.16).max(0.0);
+        let a = a.clamp(-room, room);
         for side in [-1.0f32, 1.0] {
             let at = dir * a + across * side * (thick * 0.5 - 0.15);
             kit.tube(
@@ -1642,13 +1694,16 @@ fn deck(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     for k in 0..=beams {
         let t = -0.5 + k as f32 / beams as f32;
         let (lo, hi) = if along_x {
-            let x = (t * size.x).clamp(-half.x + 0.12, half.x - 0.12);
+            // A box thinner than the beam's 0.24 m would cross the bounds and panic.
+            let room = (half.x - 0.12).max(0.0);
+            let x = (t * size.x).clamp(-room, room);
             (
                 Vec3::new(x - 0.12, half.y - plank - beam, -half.z),
                 Vec3::new(x + 0.12, half.y - plank, half.z),
             )
         } else {
-            let z = (t * size.z).clamp(-half.z + 0.12, half.z - 0.12);
+            let room = (half.z - 0.12).max(0.0);
+            let z = (t * size.z).clamp(-room, room);
             (
                 Vec3::new(-half.x, half.y - plank - beam, z - 0.12),
                 Vec3::new(half.x, half.y - plank, z + 0.12),
@@ -2319,6 +2374,44 @@ fn clip(ring: &[Vec2], axis: usize, at: f32, keep_above: bool) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **A thin box never panics a form** (the Underfall lead's report,
+    /// 2026-12-16: `stream` panicked, clamp min > max, on any box thinner than
+    /// about 0.24 m -- the deck's beams and the cordwood's posts were spaced
+    /// inside bounds that crossed).
+    #[test]
+    fn a_thin_box_never_panics_a_form() {
+        let p = look::palette::of(ArenaId::GNAWERS);
+        let forms = [
+            Form::Masonry,
+            Form::DryStone,
+            Form::Cordwood,
+            Form::Log,
+            Form::Trunk,
+            Form::Column,
+            Form::Menhir,
+            Form::Spire,
+            Form::Island,
+            Form::Drum,
+            Form::Deck,
+            Form::Basalt,
+            Form::Skyfall,
+        ];
+        let thin = [
+            Vec3::new(4.0, 1.0, 0.1),
+            Vec3::new(0.1, 1.0, 4.0),
+            Vec3::new(0.2, 0.2, 0.2),
+            Vec3::new(0.05, 3.0, 0.05),
+            Vec3::new(0.3, 0.02, 0.3),
+        ];
+        for form in forms {
+            for size in thin {
+                for near in [true, false] {
+                    let _ = build_parts(form, size, 7, Material::Grass, &p, near);
+                }
+            }
+        }
+    }
 
     /// Every form's vertices lie in its box -- but an island's roots, which
     /// hang out of its bottom.

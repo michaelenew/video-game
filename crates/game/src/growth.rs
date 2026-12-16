@@ -31,9 +31,13 @@ use crate::stream::{Pace, drawn_only};
 /// **Two forms of everything that is seen far off** (2026-12-09, measured
 /// in docs/world/ground/cover-budget.md: the growth added 15-24 % to a frame,
 /// all of it vertices, 400,000 of trees and 515,000 of bushes and reeds):
-/// the near form (`forms::growth::draw`) and a far form of a fifth of the
-/// vertices (`forms::growth::draw_far`: a crown of two lumps on a thin trunk,
-/// two cones; one lump for a bush; three stalks for a clump).
+/// the near form (`forms::growth::draw`) and a far form
+/// (`forms::growth::draw_far`) that is **the same plant with a fifth of the
+/// clumps and no limbs**: a tree is its habit's crown as five lumps on a
+/// thin trunk, a conifer five drooping tiers, a bush three lumps, a clump of
+/// reeds three stalks. Trees are smooth, shared-vertex shapes
+/// (`forms::growth::shapes`), so the far form is about 100 vertices and the
+/// near one 400 to 800 -- both under what the flat-shaded forms cost.
 ///
 /// **A plant is drawn once, in one form**: the chunks of the two forms overlap
 /// by the fade's band ([`TREE_FADE`], [`LOW_FADE`]), and within it each
