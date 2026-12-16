@@ -141,7 +141,7 @@ impl Session {
         self.camp.is_some()
     }
 
-    /// A frame's buttons as cut C's hands send them.
+    /// A frame's buttons as the Novice's hands send them.
     pub(crate) fn camp_hands(&mut self, bits: u16) -> u16 {
         match self.camp.as_mut() {
             Some(c) => c.carry.press(bits),
@@ -149,14 +149,16 @@ impl Session {
         }
     }
 
-    /// The word this frame carries: a salve taken.
+    /// The word this frame carries: the armour worn, and a salve taken if
+    /// one is (the world turns the share of every wound and mends, and the
+    /// tape records the word).
     pub(crate) fn camp_word(&mut self) -> Travel {
         match self.camp.as_mut() {
-            Some(c) if c.mend_next => {
-                c.mend_next = false;
-                Travel::MEND
+            Some(c) => {
+                let mend = std::mem::take(&mut c.mend_next);
+                Travel::worn(c.carry.worn(), mend)
             }
-            _ => Travel::NONE,
+            None => Travel::NONE,
         }
     }
 
@@ -203,15 +205,14 @@ impl Session {
         }
         let hp = self.w.players[0].health;
         if hp > 0 && hp < hp_before {
-            let (back, broke) = c.carry.soak(hp_before - hp);
-            let full = self.w.players[0].full_health();
-            self.w.players[0].health = (hp + back).min(full);
+            // What got through the armour; the world turned the rest.
+            let (back, broke) = c.carry.wear(hp_before - hp);
             if back > 0 {
                 evs.push(ev(
                     at,
                     format!(
-                        "your armour turns {back} of the {} that landed",
-                        hp_before - hp
+                        "your armour turns {back} of the {} that would have landed",
+                        hp_before - hp + back
                     ),
                 ));
             }
@@ -568,7 +569,7 @@ impl Session {
             out.push('\n');
         }
         out.push_str(
-            "  (a Novice swings what it holds on the left click, so the table names what was held, not a Champion's move; its armour turns hits in the player's game, outside the simulation, so a tape of a hurt Novice may not reproduce)\n",
+            "  (a Novice swings what it holds on the left click, so the table names what was held, not a Champion's move; armour and salves are words on the tape, so a Novice's walk replays)\n",
         );
         out
     }

@@ -2440,6 +2440,7 @@ impl World {
             | Destination::Left
             | Destination::Start
             | Destination::Mend
+            | Destination::Worn { .. }
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3353,7 +3354,7 @@ impl World {
         }
         crate::oven::adopt(&self.edits);
         let edits = self.edits;
-        self.step(all);
+        self.step_worn(all);
         self.edits = edits;
         self.away = away;
         self.park_absent();
@@ -3387,6 +3388,63 @@ impl World {
         }
         for r in want[..n].iter().flatten() {
             self.crowd.follow(*r);
+        }
+    }
+
+    /// **A frame, with armour** (`Destination::Worn`). A seat that says it
+    /// wears armour has that share of every wound it takes this frame
+    /// turned, whoever dealt it, and the turned share is never owed: a blow
+    /// that would have killed is cut before it lands, which a refund after
+    /// the frame cannot do. Nothing is kept of it: the word is said every
+    /// frame it holds, so it is in the tape and in no field of the world.
+    ///
+    /// How: the frame is run once on a copy, with the wearer given a
+    /// frame's worth of health to spare so that the blow is measured whole;
+    /// the share of what it took is added to the wearer's health, and the
+    /// frame is run for real. A frame with nobody in armour -- every frame
+    /// but a Novice's -- costs a loop over the words.
+    fn step_worn(&mut self, wire: [Input; MAX_PLAYERS]) {
+        let mut wire = wire;
+        let mut share = [0u8; MAX_PLAYERS];
+        let mut any = false;
+        for (i, input) in wire.iter_mut().enumerate() {
+            let s = input.travel.worn_share();
+            if s != 0 {
+                share[i] = s;
+                any = true;
+                if let Some(Destination::Worn { mend: true, .. }) = input.travel.destination() {
+                    self.mended(i);
+                }
+                input.travel = Travel::NONE;
+            }
+        }
+        if !any {
+            return self.step(wire);
+        }
+        let mut probe = self.clone();
+        let mut spare = [0i32; MAX_PLAYERS];
+        for (i, s) in share.iter().enumerate() {
+            if *s != 0 && probe.players[i].health > 0 {
+                spare[i] = probe.players[i].full_health();
+                probe.players[i].health += spare[i];
+            }
+        }
+        probe.step(wire);
+        for (i, s) in share.iter().enumerate() {
+            if spare[i] != 0 {
+                let was = self.players[i].health + spare[i];
+                let took = was - probe.players[i].health;
+                if took > 0 {
+                    self.players[i].health += took * *s as i32 / 100;
+                }
+            }
+        }
+        self.step(wire);
+        for (i, s) in share.iter().enumerate() {
+            if *s != 0 {
+                let p = &mut self.players[i];
+                p.health = p.health.min(p.full_health());
+            }
         }
     }
 
