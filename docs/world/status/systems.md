@@ -61,7 +61,25 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   thing (sim refuses what is not held). `--novice` may ship on this branch
   first for the owner.
 
+- Engine lead (2026-12-16, on cd25373a): YES to the kit in `World`, if:
+  (1) the effects table is cut 128 -> 96 first, in its own commit (the
+  effects' own factor in `MAX_EFFECTS`, not `POOLED_FOR`; peak from
+  `effects_headroom` in the commit; gated by versus-check, net checkpoint
+  and budget tests, `world_bytes`); the engine will do it, or we do it and
+  they review; (2) 6 B x 8 seats, 8 `Loose` slots not 10, true cost
+  measured after; (3) armour turned in `Player::wound` after
+  `dual::through_the_ward`, whole numbers rounded the same everywhere,
+  `turned` counted from what was turned, a seat with no kit unchanged,
+  self-costs never through `wound`; (4) not on the line: `step_worn`
+  (delete it) and the trial `MEND` until the sim refuses it without a
+  salve. Note in the plan: a 23rd creature collides with `MEND_BYTE`.
+
 ## Next
+
+- Worker F (Sonnet, when a Sonnet slot frees): the effects cut (own
+  commit, for the engine lead), then the kit in `World` on those
+  conditions; `step_worn` and the trust words go. After E lands, so the
+  game uses the real thing.
 
 - Blind walks of the morph cuts X / Y once built (Haiku + Sonnet).
 
