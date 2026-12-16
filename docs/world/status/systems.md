@@ -51,7 +51,17 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   23,264 (+64 B, padding took the rest), 3,360 B spare. `play` and the game
   read the kit from `World`; no rule left in either. F's checks all green.
   My own full checks running on 3cacddbe.
-- Worker G (Sonnet, running, `claude/world-systems-g`): kills drop a part.
+- **OFFER 01 re-sent at 26643d8b** (history rewritten at the engine lead's
+  request: hash fix in the cut commit baae76c9, `PINNED_EFFECT_SLOTS`, the
+  byte accounting). First sent at 52cf047f (`offer-01.md`): the Novice with
+  its kit in `World`, `--novice`, the morph's appetite, the effects cut.
+  Lead's checks on eeb0edc7 all green. Awaiting the coordinator's gate.
+- Kill drops merged (G, 3ce591b5): a kill within 20 m of a fighter lays
+  its species' part where it fell; walked over, it goes in the morph's
+  bag. World 23,296. Round 5 (morph with drops) running: Haiku x2, Sonnet
+  x1. Full checks on the drops head (88598668, old history): clippy 0, tests 0,
+  versus PASS. Drops re-applied on the re-cut history (tree = that head +
+  the constant + docs).
 - `target/release/play` rebuilt from this branch (abd243eb).
 - Share (coordinator, 2026-12-16): at most 2 Sonnet + 2 Haiku at once.
   Haiku for blind walks and chores; Sonnet builds and judges.
@@ -95,12 +105,34 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 02 sent** (2026-12-16): kill drops, meal gap by blows, growth
+  stages, wreck at the hulk, HUD says Novice, X/Z pressed in game. See
+  `systems/offer-02.md`. Open: the meal gap at 90 (Sonnet walk to judge),
+  the action line still says sword, healing for other classes (survival
+  evidence), the morph in the game.
+
+- Round 6 build (running, Sonnet x2): worker H (`claude/world-systems-h`)
+  paces the morph's meals (about one a minute of fighting, measured),
+  growth past 100%, parts easy to pick up and `take`, `feed <name>`.
+  Worker I: **done, merged** (113b0ea0). The Underfall (1d4ed3ad) is merged
+  in with no conflicts. `salvage::WRECK` reads `underfall::wreck::pieces()`,
+  the wagon is the hulk, and the cage and parts sit on the hulk's south side;
+  picture `systems/shots/wreck_at_the_hulk.png`, a DEMO frame rather than the
+  fighter's camera. Clippy and versus-check pass. Three play tests were fixed
+  after the merge; the full workspace has not been re-run since. "Frozen
+  after waking" is diagnosed (`systems/frozen-after-waking.md`): the
+  Underfall's lost-hunt branch in `World::advance` never leaves
+  `RoundOver`. The one-line fix and the ignored repro were sent to the
+  Underfall lead; the fault is still live here.
+
 - Underfall lead (2026-12-16): the way back is built, `claude/world-underfall`
   a6d89a9d -- rubble flights (rises <= 2.25 m) up the four 9 m terraces at
   x -21 and x 79; the Novice reaches spawn and wreck from all 264,844
   reachable spots. Merge it before the next Novice walk. The place will
-  own where the wreck's pieces lie: a table of spots on their branch for
-  `salvage::WRECK` to read, when their hulk is final; until then (-30, 2).
+  own where the wreck's pieces lie: READY at `claude/world-underfall`
+  6e04b045, `sim::underfall::wreck::PIECES` (8 spots round the hulk at
+  about (-37,88)) and `wreck::pieces()`. `salvage::WRECK` to read them,
+  after offer 01 is re-cut.
 
 - When E and F land: merge, full checks myself, the Novice walked blind
   on the real kit, then the offer (cut + kit + `--novice`, one head).

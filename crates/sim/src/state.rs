@@ -1869,6 +1869,10 @@ pub struct World {
     pub meadow: crate::meadow::Link,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
+    /// Which creatures were alive at the end of the last valley frame, a bit
+    /// a slot (`crate::keep::World::mourn`): what a death is read against.
+    /// Derived from the bodies; not hashed.
+    pub living: u64,
     /// What each seat picked up this frame, or was given (`crate::keep`):
     /// how a game hears of a trophy for its bag. Emptied every frame.
     pub picked: [Option<crate::keep::Item>; MAX_PLAYERS],
@@ -1942,6 +1946,7 @@ impl World {
             crowd: crate::crowd::Field::NONE,
             meadow: crate::meadow::Link::OFF,
             loose: [None; crate::keep::LOOSE],
+            living: 0,
             picked: [None; MAX_PLAYERS],
             hill: crate::versus::Koth::NONE,
             front: crate::versus::Front::NONE,

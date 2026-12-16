@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 884] = [
+pub const SCALARS: [i32; 889] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -884,7 +884,7 @@ pub const SCALARS: [i32; 884] = [
                2, // salvage.salves_carried_at_most = 2
           196608, // salvage.a_piece_of_the_wreck_is_taken_from_within_(m) = 3
          7864320, // salvage.the_wagon's_creak_carries_(m) = 120
-             120, // morph.it_eats_again_once_you_have_dealt_(damage) = 120
+              90, // morph.it_eats_again_after_this_many_blows_have_landed_on_creatures = 90
                4, // morph.its_hunger_is_read_in_this_many_steps_up_to_eating = 4
             2700, // morph.a_meal's_virtue_is_lent_for = 2700
               30, // morph.a_hide_part_turns_this_share_of_every_hit_(%) = 30
@@ -892,6 +892,11 @@ pub const SCALARS: [i32; 884] = [
           196608, // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
           589824, // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
               50, // salvage.a_salve_is_taken_only_when_missing_this_share_of_what_it_mends_(%) = 50
+               1, // keep.parts_a_kill_leaves_where_the_body_fell = 1
+         1310720, // keep.a_kill_leaves_its_part_when_a_fighter_is_within_(m) = 20
+          196608, // keep.a_dropped_part_is_taken_up_from_within_(m) = 3
+            8192, // morph.a_grown_morph's_next_stage_adds_to_its_size_(share) = 0.125
+               3, // morph.stages_a_grown_morph_passes_beyond_its_growth = 3
 ];
 
 #[rustfmt::skip]

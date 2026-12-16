@@ -21,26 +21,23 @@ use sim::tuning as t;
 
 use crate::{Session, bearing_text, err, flat_gap, m};
 
-/// What the wreck holds, as offsets from where the fighter wakes (metres
-/// east, metres north): the cage with the morph, an egg beside it,
-/// and parts that stand in for what creatures will drop. Three of them are
-/// the same easy part on purpose: they are what a spammer would feed.
-const CRATE: (i32, i32) = (-9, -22);
+/// What the wreck holds, in whole map metres (x, z) round the Underfall's
+/// hulk (`sim::underfall::wreck::HULK`), on its open south side where the
+/// salvage pieces are not: the cage with the morph, an egg beside it, and
+/// parts that stand in for what creatures will drop. Three of them are the
+/// same easy part on purpose: they are what a spammer would feed.
+const CRATE: (i32, i32) = (-36, 83);
 const WRECK: [(Item, i32, i32); 6] = [
-    (Item::Egg(SpeciesId::HORNBACK), -6, -20),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), 0, -14),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -3, -17),
-    (
-        Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS),
-        -14,
-        -19,
-    ),
+    (Item::Egg(SpeciesId::HORNBACK), -39, 83),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -33, 84),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -34, 82),
+    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -42, 83),
     (
         Item::Trophy(TrophyKind::Feather, SpeciesId::GALEWING),
-        -15,
-        -26,
+        -41,
+        80,
     ),
-    (Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK), -4, -27),
+    (Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK), -35, 78),
 ];
 
 /// What a morph session holds.
@@ -60,15 +57,27 @@ pub(crate) struct Play {
     at: V3,
     meals: u32,
     refusals: u32,
+    /// Blows landed on creatures since it woke (told by `morph`, for pacing).
+    blows: u32,
+    /// Whether last frame drew blood (a blow still landing).
+    struck: bool,
+    /// Parts eaten, by species: what it is turning into is what it has
+    /// eaten most of (a game's own, like the bag; none of it is in the `World`).
+    eaten: Vec<(SpeciesId, u32)>,
 }
 
 impl Play {
     pub fn wake(w: &sim::World) -> Play {
         let terrain = w.terrain();
         let me = w.players[0].pos;
-        let place = |dx: i32, dz: i32| {
-            let (x, z) = (me.x.add(Fx::from_int(dx)), me.z.add(Fx::from_int(dz)));
-            let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(4)), z));
+        // Map metres to the world's own coordinates (`World::map_origin`).
+        let origin = w.map_origin();
+        let place = |mx: i32, mz: i32| {
+            let (x, z) = (
+                Fx::from_int(mx).sub(origin.x),
+                Fx::from_int(mz).sub(origin.z),
+            );
+            let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(40)), z));
             V3::new(x, y, z)
         };
         let base = archetypes::of_species(SpeciesId::GNAWERS)
@@ -90,6 +99,9 @@ impl Play {
             at: home,
             meals: 0,
             refusals: 0,
+            blows: 0,
+            struck: false,
+            eaten: Vec::new(),
         }
     }
 
@@ -101,6 +113,52 @@ impl Play {
 
 fn kind_name(k: TrophyKind) -> String {
     format!("{k:?}").to_lowercase()
+}
+
+/// **STOPGAP, the creature lead's to replace.** A species with no genome
+/// (`archetypes::of_species` is `None`: the lakestilts, the brackenmaw) is
+/// eaten as the nearest creature that has one, by what it is: a long-legged
+/// wader is a galewing's kin, a clawed beast a mantis's. When a species is
+/// given its own genome this table has no row for it, and its parts are its
+/// own. Anything not listed here is eaten as the gnawers it hatched from.
+const STAND_IN: [(SpeciesId, SpeciesId); 2] = [
+    (SpeciesId::LAKESTILTS, SpeciesId::GALEWING),
+    (SpeciesId::BRACKENMAW, SpeciesId::MANTIS),
+];
+
+/// The genome a species' parts are eaten as, and whether it is its own.
+fn donor_genome(s: SpeciesId) -> (&'static sim::breed::Genome, bool) {
+    if let Some(g) = archetypes::of_species(s) {
+        return (g, true);
+    }
+    let to = STAND_IN
+        .iter()
+        .find(|(from, _)| *from == s)
+        .map_or(SpeciesId::GNAWERS, |(_, to)| *to);
+    (
+        archetypes::of_species(to).unwrap_or(&archetypes::GNAWER),
+        false,
+    )
+}
+
+impl Play {
+    /// What it has eaten most of (the earlier on a tie), if it has eaten.
+    fn leaning(&self) -> Option<(SpeciesId, u32)> {
+        let mut best: Option<(SpeciesId, u32)> = None;
+        for &(s, n) in &self.eaten {
+            if best.is_none_or(|(_, b)| n > b) {
+                best = Some((s, n));
+            }
+        }
+        best
+    }
+
+    fn tally(&mut self, s: SpeciesId) {
+        match self.eaten.iter_mut().find(|(x, _)| *x == s) {
+            Some((_, n)) => *n += 1,
+            None => self.eaten.push((s, 1)),
+        }
+    }
 }
 
 fn species_name(s: SpeciesId) -> String {
@@ -176,6 +234,15 @@ impl Session {
             }
         }
 
+        // **A kill's part**: laid where the body fell by the sim
+        // (`World::mourn`) and picked up by walking into it, like any trophy;
+        // the sim says so in `picked`, and it goes into the same bag. The one
+        // rule is the sim's, so this only listens.
+        if let Some(item @ Item::Trophy(..)) = self.w.picked[0] {
+            said.push(format!("picked up the {}", item_name(item)));
+            p.bag.push(item);
+        }
+
         // The morph at heel keeps its distance.
         if p.free {
             let to = V3::new(me.x.sub(p.at.x), Fx::ZERO, me.z.sub(p.at.z));
@@ -230,7 +297,16 @@ impl Session {
                 }
             }
         }
-        p.appetite.bled(drawn);
+        // **A blow is what fills it, not the damage** (systems morph cut H):
+        // damage ran 30 times as fast on a crowd as on a lone creature (a
+        // sweep through a herd was nine hundred in six seconds), so a
+        // meal every ten seconds of fighting. A run of frames in which
+        // something of ours was struck is one blow, however many it hit.
+        if drawn > 0 && !p.struck {
+            p.appetite.bled(1);
+            p.blows += 1;
+        }
+        p.struck = drawn > 0;
         // Its hunger, said as it rises: once a step, in the reply to the
         // blow that took it there.
         if p.free {
@@ -281,75 +357,56 @@ impl Session {
         match cmd {
             "bag" => bag_text(p),
             "morph" => morph_text_full(p, frame),
-            _ => {
-                let Some(n) = args.first().and_then(|a| a.parse::<usize>().ok()) else {
-                    return err("usage", "feed wants a number", "feed <n>; `bag` lists them");
-                };
-                if n == 0 || n > p.bag.len() {
-                    return err(
-                        "no_item",
-                        format!("no item {n}"),
-                        "`bag` lists what you carry",
-                    );
-                }
-                // Something has to be there to eat it.
-                let there = if p.free {
-                    true
-                } else {
-                    flat_gap(p.home, me) <= m(t::morph_reach())
-                };
-                if !there {
-                    return err("nothing_here", "there is nothing here to feed", "");
-                }
-                let item = p.bag[n - 1];
-                if p.appetite.ask().is_err() {
-                    p.refusals += 1;
-                    // The one reason there is: it is not hungry. No part is
-                    // refused for what it is, and the reply says so.
-                    let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
-                    return format!(
-                        "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you hurt creatures.",
-                        hunger_word(step, n),
-                        item_name(item)
-                    );
-                }
-                p.bag.remove(n - 1);
-                p.appetite.ate();
-                p.told = 0;
-                p.meals += 1;
-                let mut out = format!("the morph eats the {}.", item_name(item));
-                if !p.free {
-                    p.free = true;
-                    out.push_str(" The bars give way; it comes out after you.");
-                }
-                match item {
-                    Item::Egg(s) => {
-                        if let Some(g) = archetypes::of_species(s) {
-                            p.morph.eat_egg(g, s.0);
-                        }
-                        out.push_str(&format!(" It starts over as a young {}.", species_name(s)));
-                    }
-                    Item::Trophy(k, s) => {
-                        if let Some(g) = archetypes::of_species(s) {
-                            let f = p.morph.eat(k, g);
-                            let lines: Vec<String> = f.iter().map(say).collect();
-                            if !lines.is_empty() {
-                                out.push_str(&format!(" {}.", capital(&lines.join("; "))));
-                            }
-                        }
-                        let l = Lent::of(k, frame);
-                        p.lent = Some(l);
-                        out.push_str(match l.virtue {
-                            Virtue::Ward => " Something hard settles over you.",
-                            Virtue::Edge => " Your hands feel sharper.",
-                        });
-                    }
-                    // The Novice's wreck is taken with `take`, never fed.
-                    Item::Gear(_) => {}
-                }
-                out
+            _ => feed(p, frame, me, args),
+        }
+    }
+
+    /// `take [name]`: reach for the nearest part (one whose name holds every
+    /// word) within [`TAKE_SEEN`], by walking to its spot -- a part is taken
+    /// by getting within `KeepPartReach`, and `goto` leaves you inside it.
+    /// A part already in reach was taken as you came. Not for the Novice's
+    /// wreck, which is `take` in `loot_c`.
+    pub(crate) fn morph_take(&mut self, args: &[&str]) -> String {
+        let Some(p) = self.morph.as_ref() else {
+            return err("no_loot", "nothing to take here", "`start underfall morph`");
+        };
+        let me = self.w.players[0].pos;
+        let fallen = self
+            .w
+            .loose
+            .iter()
+            .flatten()
+            .filter(|l| matches!(l.item, Item::Trophy(..)))
+            .map(|l| (l.item, l.at));
+        let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
+        let mut best: Option<(f32, Item, V3)> = None;
+        for (item, at) in p.ground.iter().copied().chain(fallen) {
+            let name = item_name(item);
+            // An egg only when asked for by name, as `feed` has it.
+            if !want.iter().all(|w| name.contains(w.as_str()))
+                || matches!(item, Item::Egg(_)) && !want.iter().any(|w| w == "egg")
+            {
+                continue;
+            }
+            let gap = flat_gap(at, me);
+            if gap <= TAKE_SEEN && best.is_none_or(|(g, ..)| gap < g) {
+                best = Some((gap, item, at));
             }
         }
+        let Some((gap, item, at)) = best else {
+            return err(
+                "nothing_near",
+                if args.is_empty() {
+                    "no part within reach".to_string()
+                } else {
+                    format!("no part like `{}` within reach", args.join(" "))
+                },
+                "`obs` lists `part` lines; `take <name>` goes for the nearest that matches",
+            );
+        };
+        let (x, z) = (m(at.x), m(at.z));
+        let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
+        format!("going for the {} ({gap:.0} m).\n{go}", item_name(item))
     }
 
     /// The morph's and the wreck's lines in `obs`.
@@ -361,7 +418,17 @@ impl Session {
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
-        for (item, at) in &p.ground {
+        // What a kill left on the floor (`World::loose`, the sim's own).
+        let fallen = self
+            .w
+            .loose
+            .iter()
+            .flatten()
+            .filter(|l| matches!(l.item, Item::Trophy(..)))
+            .map(|l| (l.item, l.at));
+        for (item, at) in p.ground.iter().copied().chain(fallen) {
+            let at = &at;
+            let item = &item;
             let gap = flat_gap(*at, me);
             if gap > 90.0 || !self.visible(up(*at)) {
                 continue;
@@ -457,21 +524,35 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
     if !p.free {
         return "you have no morph with you".to_string();
     }
-    let of = if p.morph.of == Morph::UNFORMED {
-        "formless".to_string()
-    } else {
-        format!("a young {}", species_name(SpeciesId(p.morph.of)))
-    };
     let caps = sim::breed::plan::assess(&p.morph.genome).caps;
+    let more = if p.morph.grown() {
+        format!(
+            ", stage {} of {}",
+            p.morph.tier.min(t::morph_stages() as u8),
+            t::morph_stages()
+        )
+    } else {
+        String::new()
+    };
+    let lean = p.leaning().map_or(String::new(), |(s, n)| {
+        format!("; leaning {} ({n} parts eaten)", species_name(s))
+    });
     format!(
-        "morph: {of}, {} meals, grown {:.0}%{}{}; hunger {} of {}; refused {} times",
+        "morph: {} {}, {} meals, grown {:.0}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck",
+        p.morph.stage(),
+        if p.morph.of == Morph::UNFORMED {
+            "formless".to_string()
+        } else {
+            species_name(SpeciesId(p.morph.of))
+        },
         p.meals,
         p.morph.growth.to_f32_for_render() * 100.0,
         if caps.flies { ", flies" } else { "" },
         if caps.burrows { ", burrows" } else { "" },
         p.appetite.step(),
         t::morph_steps().max(1),
-        p.refusals
+        p.refusals,
+        p.blows
     ) + &p
         .lent
         .filter(|l| l.holds(frame))
@@ -485,4 +566,191 @@ fn capital(s: &str) -> String {
     c.next().map_or(String::new(), |f| {
         f.to_uppercase().collect::<String>() + c.as_str()
     })
+}
+
+/// How far off `take` will go for a part.
+const TAKE_SEEN: f32 = 30.0;
+
+/// Which bag slot a `feed` names: a number, or the words of a name (every
+/// word held by it; an egg only if the words say `egg`, so a part is never
+/// the egg by mistake). `Err` is the reply that says what to say instead.
+fn which(p: &Play, words: &[&str]) -> Result<usize, String> {
+    if let Some(n) = words.first().and_then(|a| a.parse::<usize>().ok()) {
+        if n == 0 || n > p.bag.len() {
+            return Err(err(
+                "no_item",
+                format!("no item {n}"),
+                &format!("{}; `bag` lists what you carry", bag_text(p)),
+            ));
+        }
+        return Ok(n - 1);
+    }
+    let want: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    let eggs = want.iter().any(|w| w == "egg");
+    let hits: Vec<usize> = (0..p.bag.len())
+        .filter(|&i| {
+            let name = item_name(p.bag[i]);
+            (eggs || !matches!(p.bag[i], Item::Egg(_)))
+                && want.iter().all(|w| name.contains(w.as_str()))
+        })
+        .collect();
+    let Some(&first) = hits.first() else {
+        return Err(err(
+            "no_item",
+            format!("nothing in your pack is `{}`", words.join(" ")),
+            &format!("{}; `feed <n>` or `feed <name>`", bag_text(p)),
+        ));
+    };
+    let name = item_name(p.bag[first]);
+    if hits.iter().any(|&i| item_name(p.bag[i]) != name) {
+        return Err(err(
+            "ambiguous",
+            format!("`{}` is more than one thing in your pack", words.join(" ")),
+            &format!("{}; say more of the name", bag_text(p)),
+        ));
+    }
+    Ok(first)
+}
+
+/// `feed <n>` or `feed <name>`; `yes` after an egg's name to let it restart
+/// a morph that has grown.
+fn feed(p: &mut Play, frame: u32, me: V3, args: &[&str]) -> String {
+    let confirmed = args.iter().any(|a| matches!(*a, "yes" | "confirm"));
+    let words: Vec<&str> = args
+        .iter()
+        .copied()
+        .filter(|a| !matches!(*a, "yes" | "confirm"))
+        .collect();
+    if words.is_empty() {
+        return err(
+            "usage",
+            "feed wants a number or a name",
+            &format!(
+                "feed <n> or feed <name>, as in `feed talon`; {}",
+                bag_text(p)
+            ),
+        );
+    }
+    let i = match which(p, &words) {
+        Ok(i) => i,
+        Err(e) => return e,
+    };
+    // Something has to be there to eat it.
+    let there = p.free || flat_gap(p.home, me) <= m(t::morph_reach());
+    if !there {
+        return err("nothing_here", "there is nothing here to feed", "");
+    }
+    let item = p.bag[i];
+    if p.appetite.ask().is_err() {
+        p.refusals += 1;
+        // The one reason there is: it is not hungry. No part is refused for
+        // what it is, and the reply says so.
+        let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
+        return format!(
+            "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you hurt creatures.\n{}",
+            hunger_word(step, n),
+            item_name(item),
+            bag_text(p)
+        );
+    }
+    // An egg starts a morph over: not by a slip of a number.
+    if matches!(item, Item::Egg(_)) && p.morph.generation > 0 && !confirmed {
+        return err(
+            "restarts_it",
+            format!(
+                "the {} would start your morph over (now {} {}, {} meals)",
+                item_name(item),
+                p.morph.stage(),
+                p.morph_kind(),
+                p.meals
+            ),
+            &format!("`feed {} yes` if you mean it; {}", i + 1, bag_text(p)),
+        );
+    }
+    p.bag.remove(i);
+    p.appetite.ate();
+    p.told = 0;
+    p.meals += 1;
+    let mut out = format!("the morph eats the {}.", item_name(item));
+    if !p.free {
+        p.free = true;
+        out.push_str(" The bars give way; it comes out after you.");
+    }
+    match item {
+        Item::Egg(s) => {
+            if let Some(g) = archetypes::of_species(s) {
+                p.morph.eat_egg(g, s.0);
+            }
+            p.eaten.clear();
+            out.push_str(&format!(" It starts over as a young {}.", species_name(s)));
+        }
+        Item::Trophy(k, s) => {
+            p.tally(s);
+            // A grown morph is pulled toward what it has eaten most, not
+            // only toward this part's creature: that is what it is turning
+            // into. A young one takes each part as it comes.
+            let grown = p.morph.grown();
+            let lean = p.leaning().map_or(s, |(l, _)| l);
+            let from = if grown { lean } else { s };
+            let (g, own) = donor_genome(from);
+            let tier = p.morph.tier;
+            let f = p.morph.eat(k, g);
+            let lines: Vec<String> = f.iter().map(say).collect();
+            if !lines.is_empty() {
+                out.push_str(&format!(" {}.", capital(&lines.join("; "))));
+            }
+            if p.morph.tier > tier {
+                out.push_str(&format!(
+                    " It has passed a stage: now {} ({} of {}).",
+                    p.morph.stage(),
+                    p.morph.tier,
+                    t::morph_stages()
+                ));
+            } else if grown && lines.is_empty() {
+                out.push_str(" It is as grown as it will get; the meal only lends its virtue.");
+            }
+            if grown && from != s {
+                out.push_str(&format!(
+                    " It leans toward the {}, which it has eaten most.",
+                    species_name(from)
+                ));
+            }
+            if !own {
+                out.push_str(&format!(
+                    " (The {} has no body of its own yet: eaten as {}.)",
+                    species_name(from),
+                    species_name(
+                        STAND_IN
+                            .iter()
+                            .find(|(a, _)| *a == from)
+                            .map_or(SpeciesId::GNAWERS, |(_, b)| *b)
+                    )
+                ));
+            }
+            let l = Lent::of(k, frame);
+            p.lent = Some(l);
+            out.push_str(match l.virtue {
+                Virtue::Ward => " Something hard settles over you.",
+                Virtue::Edge => " Your hands feel sharper.",
+            });
+        }
+        // The Novice's wreck is taken with `take`, never fed.
+        Item::Gear(_) => {}
+    }
+    out.push('\n');
+    out.push_str(&bag_text(p));
+    out
+}
+
+impl Play {
+    /// What it is, by name: its egg's creature, or what it leans toward.
+    fn morph_kind(&self) -> String {
+        if self.morph.of != Morph::UNFORMED {
+            species_name(SpeciesId(self.morph.of))
+        } else if let Some((s, _)) = self.leaning() {
+            format!("thing leaning {}", species_name(s))
+        } else {
+            "formless thing".to_string()
+        }
+    }
 }

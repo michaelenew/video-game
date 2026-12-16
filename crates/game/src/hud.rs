@@ -1431,14 +1431,21 @@ pub fn update(
         // Between fighters, how far the next blow throws this one, where Smash
         // shows its percent: the number that decides whether a hit is a shove
         // or a round ender. See `docs/design/stun.md`.
+        // A Novice session (`--novice`) is a Champion body underneath
+        // (`sim.camp` is the Novice's own play); it is named for what it is.
+        let class_name = if sim.camp.is_some() && seat(&sim, tag.0) == 0 {
+            "Novice"
+        } else {
+            p.class.name()
+        };
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(
                 "{}   launch x{:.1}",
-                p.class.name(),
+                class_name,
                 sim::state::launch_scale(p).to_f32_for_render()
             )
         } else {
-            p.class.name().to_string()
+            class_name.to_string()
         };
         set_text(
             &mut text,
@@ -1983,7 +1990,12 @@ pub fn update_class_buttons(
         };
     }
     for (label, mut text) in labels.iter_mut() {
-        let name = sim.cur.players[seat(&sim, label.0)].class.name();
+        let at = seat(&sim, label.0);
+        let name = if sim.camp.is_some() && at == 0 {
+            "Novice"
+        } else {
+            sim.cur.players[at].class.name()
+        };
         if text.0 != name {
             *text = Text::new(name);
         }
