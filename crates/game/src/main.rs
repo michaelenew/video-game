@@ -31,6 +31,7 @@ mod bred;
 mod brushwork;
 mod cairns;
 mod carapace;
+mod cave;
 mod claimed;
 mod coat;
 mod contour;
@@ -348,6 +349,7 @@ fn main() {
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
         .add_plugins(paint::PaintPlugin)
         .add_plugins(still::StillPlugin)
+        .add_plugins(cave::CavePlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -2816,7 +2818,7 @@ fn setup(
 
     commands.spawn((
         DirectionalLight {
-            illuminance: 11_000.0,
+            illuminance: cave::OPEN_SUN,
             shadows_enabled: true,
             ..default()
         },
@@ -2839,16 +2841,16 @@ fn setup(
     // reaches what is already lit, and both of those have to be true here too.
     commands.spawn((
         DirectionalLight {
-            illuminance: 2_900.0,
+            illuminance: cave::OPEN_FILL,
             shadows_enabled: false,
             ..default()
         },
-        Transform::from_xyz(-8.0, 6.0, -7.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(cave::OPEN_FILL_AT).looking_at(Vec3::ZERO, Vec3::Y),
         arenas::Skylight,
     ));
     commands.insert_resource(AmbientLight {
         color: Color::srgb(0.65, 0.72, 0.85),
-        brightness: 130.0,
+        brightness: cave::OPEN_AMBIENT,
         ..default()
     });
 

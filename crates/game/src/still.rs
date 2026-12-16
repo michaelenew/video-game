@@ -437,6 +437,14 @@ fn axes(sun: Vec3) -> (Quat, Vec3, Vec3) {
     (turn, turn * Vec3::X, turn * Vec3::Y)
 }
 
+/// The sun: where it points, and whether it casts a shadow to map.
+type Suns<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Transform, &'static DirectionalLight),
+    (With<crate::arenas::Sun>, Without<MapCamera>),
+>;
+
 /// **Draw the next tile, or start a map, or finish one.** In the map's own
 /// coordinates throughout, so the world's frame moving under the fighters
 /// does not count as the camera walking.
@@ -445,7 +453,7 @@ fn draw(
     stream: Res<crate::stream::Stream>,
     mut maps: ResMut<Maps>,
     // Neither has a parent, so its transform is where it is.
-    suns: Query<&Transform, (With<crate::arenas::Sun>, Without<MapCamera>)>,
+    suns: Suns,
     eyes: Query<&Transform, (With<crate::MainCamera>, Without<MapCamera>)>,
     mut camera: Query<(&mut Camera, &mut Transform), With<MapCamera>>,
 ) {
@@ -453,7 +461,13 @@ fn draw(
         return;
     };
     let origin = origin_of(&sim, &stream);
-    let (Some(origin), Ok(sun), Ok(eye)) = (origin, suns.single(), eyes.single()) else {
+    // A sun that is off (a roofed place's, `crate::cave`) casts no shadow to map.
+    let sun = suns
+        .single()
+        .ok()
+        .filter(|(_, l)| l.shadows_enabled)
+        .map(|(t, _)| t);
+    let (Some(origin), Some(sun), Ok(eye)) = (origin, sun, eyes.single()) else {
         // Nothing put down yet: nothing to draw, and nothing to read.
         *maps = Maps {
             told: maps.told,
