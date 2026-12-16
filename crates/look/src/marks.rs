@@ -16,17 +16,28 @@
 pub type Rgb = [f32; 3];
 
 /// A mark of one to four: a violet ember, pale at the heart.
-pub const PIP: Rgb = [0.55, 0.14, 1.5];
-/// A mark of a full tally: crimson, hotter than anything else on the screen.
-pub const FIVE: Rgb = [2.0, 0.05, 0.16];
-/// The last instant of a hold, and the instant a mark lands: white-hot.
-pub const HOT: Rgb = [2.6, 1.0, 1.2];
+pub const PIP: Rgb = [0.25, 0.02, 0.85];
+/// A mark of a full tally: crimson. It was `[2.0, 0.05, 0.16]`, and past one
+/// the tonemapper turned it salmon pink (the art pass's second round, A14).
+pub const FIVE: Rgb = [0.70, 0.006, 0.04];
+/// The last instant of a hold, and the instant a mark lands: the hottest the
+/// marks get, and still **red**. It was a white-hot [2.6, 1.0, 1.2] and the
+/// tonemapper made it white (the art pass's second round, A14).
+pub const HOT: Rgb = [0.85, 0.03, 0.10];
 /// The dark rim every pip is outlined in, so it reads against any background.
 pub const RIM: Rgb = [0.025, 0.008, 0.04];
 /// The Sentence: a crimson that is light and not matter.
 pub const SENTENCE: Rgb = [1.7, 0.12, 0.30];
-/// The echo and the cash-in's flash: a white with a violet cast.
-pub const FLASH: Rgb = [2.4, 1.5, 3.0];
+/// **The two hues of every burst** (the art pass's second round, A14): the
+/// echo, the break and a cash-in are made of these and nothing else. Judged
+/// lit: the tonemapper's knee takes the largest channel past about one
+/// toward white and pulls the others up with it, so each is held under
+/// one with the other channels near nothing, which keeps it the colour it was
+/// on the screen (a linear 0.07 is already 74 of 255 once it is shown: a
+/// hot-pink "red" is a green channel that was not low enough). [`CRIMSON`] is the Reaver's own; [`VIOLET`] the marks'.
+pub const CRIMSON: Rgb = [0.85, 0.008, 0.05];
+/// See [`CRIMSON`].
+pub const VIOLET: Rgb = [0.30, 0.02, 0.90];
 /// The Plunge's shock on the floor.
 pub const SHOCK: Rgb = [1.6, 0.8, 2.6];
 
@@ -156,6 +167,26 @@ mod tests {
         assert_eq!(ease_out_back(0.0), 0.0);
         assert!((ease_out_back(1.0) - 1.0).abs() < 1e-5);
         assert!(ease_out_back(0.7) > 1.0);
+    }
+
+    /// A14: nothing a burst is made of may be able to come out white. The
+    /// tonemapper takes a channel past one toward white and lifts the others
+    /// with it, so every hue stays under one, and a *colour* is its smallest
+    /// channel being far under its largest.
+    #[test]
+    fn no_burst_colour_can_wash_to_white() {
+        for (name, c) in [
+            ("pip", PIP),
+            ("five", FIVE),
+            ("hot", HOT),
+            ("crimson", CRIMSON),
+            ("violet", VIOLET),
+        ] {
+            let top = c[0].max(c[1]).max(c[2]);
+            let low = c[0].min(c[1]).min(c[2]);
+            assert!(top < 1.0, "{name} is past one: the tonemapper whitens it");
+            assert!(low < 0.12 * top, "{name} is not saturated enough");
+        }
     }
 
     #[test]

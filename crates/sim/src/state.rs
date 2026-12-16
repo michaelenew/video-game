@@ -4205,6 +4205,21 @@ impl World {
                 // of a hold, not a distance.
                 let mut born = Effect::cast(leaves, i as u8, p.class, kind, from, along, m.reach);
                 born.power = depth(&p);
+                // **A lotus thrown remembers where it was thrown from**
+                // (2026-12-16, the art pass's A10): its `home`, which nothing
+                // reads for a lotus, is the heel the shadow left, so the
+                // picture can draw the throw as a path from there to where
+                // the blades are. Only when this press sent the shadow
+                // (`Ghost::Casting`, age 0); a lotus cast where the shadow
+                // already stood keeps `home` at the spot, as it always did.
+                if leaves == EffectKind::GuillotineLotus {
+                    if let Some(Ghost::Casting {
+                        from: heel, age: 0, ..
+                    }) = shadow::of(&self.players[i]).map(|s| s.doing)
+                    {
+                        born.home = heel;
+                    }
+                }
                 // The Blood mage's cloud is as wide as its row's radius -- its
                 // reach is how far away it can be put.
                 if p.class == Class::BloodMage && leaves == EffectKind::Plague {

@@ -6692,7 +6692,9 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         EffectKind::GuillotineLotus if part < LOTUS_BLADES => Some(
             shuriken(
                 fx3(effect.lotus_at(part, effect.pos)),
-                effect.field_radius().to_f32_for_render() * 2.0,
+                // Nearly twice a blade's cutting size across its tips: at a
+                // duel's distance a 0.44 m star is two pixels (A10).
+                effect.field_radius().to_f32_for_render() * 3.6,
                 effect.age,
                 part,
             )

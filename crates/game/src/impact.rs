@@ -37,9 +37,11 @@ use sim::state::{Action, MAX_PLAYERS};
 /// it throws.
 const LIFE: f32 = 17.0 / 60.0;
 const SHARDS: usize = 14;
-/// Her violet, hot: the flash is nearly white at its heart.
-const FLASH: [f32; 3] = [1.6, 1.0, 2.6];
-const RING: [f32; 3] = [0.9, 0.45, 1.8];
+/// Her violet and her crimson, saturated: the flash was `[1.6, 1.0, 2.6]`, a
+/// white at its heart once the tonemapper had it (the art pass's second
+/// round, A14), so it is held at or under one with its other channels low.
+const FLASH: [f32; 3] = look::marks::VIOLET;
+const RING: [f32; 3] = look::marks::CRIMSON;
 /// Bursts shared by her thrown blades, and how big one is against a blow's.
 const SPARKS: usize = 6;
 const SPARK: f32 = 0.6;

@@ -152,3 +152,17 @@ line of the card in [0040](../exploration/0040_reaver_setups_and_cash_ins.md). F
 | ![](reaver/art/a5_cash_in_one_mark_five_marks_gallows.jpg) **A5**, a one-mark Reave, a five-mark Reave (`SHOT_TALLY=1@2.2@0`, `L:2`), then Gallows: the big ball hides the victim. | ![](reaver/art/a6_plunge_reel_side_then_her_camera.jpg) **A6**, the reel from the side, then from her camera, where her own body hides most of it. |
 | ![](reaver/art/a7_sentence_lands_and_counts_down.jpg) **A7**, the Sentence at landing and 32, 132, 222 frames in. | ![](reaver/art/a8_echo_f290_307_310_316.jpg) **A8**, the echo; the flash is modest at a small echo. |
 | ![](reaver/art/a9_gallows_kept_marks_f247_262.jpg) **A9**, two kept marks on a jumper 11 m off. | ![](reaver/art/a10_lotus_thrown_f10_18_67.jpg) **A10 (missed)**: the lotus thrown, the shadow and the blades not one thing. |
+
+## The Reaver's art pass, second round (2026-12-16)
+
+The lotus thrown as one figure (A10), and no white wash (A13, A14). Sheets `b10_*`, `b13_*`, `b14_*` in
+`reaver/art/`, six frames to a sheet from her camera, each frame filmed on its own run
+(`SHOT_FRAME`, `SHOT_LOG=1`); the `a*` sheets above are the before. Verdicts and faults in
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md).
+
+| | |
+| --- | --- |
+| ![](reaver/art/b10_lotus_thrown_8m_f10_11_12_14_17_22.jpg) **A10**, `Q:2` at about 8 m: path, spokes, ring and bigger stars. | ![](reaver/art/b10_lotus_thrown_15m_f10_12_14_20_30_45.jpg) **A10** at about 15 m. |
+| ![](reaver/art/b13_five_mark_reave_f10_13_16_20_24_28.jpg) **A13/A14**, a five-mark Reave at melee range (`SHOT_TALLY=full@2.2@0`, `L:2`). | ![](reaver/art/b13_gallows_cash_f234_235_237_240_244_250.jpg) A Gallows cash-in on a jumper. |
+| ![](reaver/art/b13_echo_f308_310_312_314_317_322.jpg) The full echo. | ![](reaver/art/b14_break_f436_438_440_443_447_452.jpg) The break, crimson and violet. |
+| ![](reaver/art/b14_count_4_at_8m_4_at_15m_5_at_15m.jpg) The count after the colours changed: four at 8 m, four at 15 m, five at 15 m. | |

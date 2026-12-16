@@ -1,5 +1,5 @@
 ---
-status: built 2026-12-15; the promise card played 2026-12-16, one line missed and argued (R11, worst window); the art pass played 2026-12-16, A10 missed, A5's hit-stop argued
+status: built 2026-12-15; the promise card played 2026-12-16, one line missed and argued (R11, worst window); the art pass played 2026-12-16, A10 missed, A5's hit-stop argued; its second round played 2026-12-16 (A10, A13, A14 kept, with faults)
 started: 2026-12-15
 depends: 0039_class_advancement.md (section "Shadow Reaver"), 0014_shadow_reaver_marks_and_throws.md, ../kits/shadow-reaver.md
 ---
@@ -249,3 +249,56 @@ The owner, after the first round's pictures: "Fix the lotus throw and the white 
 | **A10** | (unchanged) The lotus thrown to the crosshair reads as one throw | Consecutive frames from her camera at 8-15 m: a single visible path from her shadow to the spot, the blades riding it as one cluster, each blade bigger than a speck at 15 m; it arrives as one thing, not twelve |
 | **A13** | No cash-in, echo or break hides the victim | In every frame of a five-mark Reave, a Gallows and a full echo, his silhouette (head and shoulders at least) is visible through or around the effect, from her camera at melee range |
 | **A14** | The burst reads as colour, not white | The brightest part of a cash-in, echo or break is crimson/violet on screen, not a white or pale pink disk; size and spread still grow with the marks spent (A5 otherwise unchanged); judged lit, on the screenshot, never by the material's albedo |
+
+## The art pass, second round: plan (written 2026-12-16)
+
+What the first round's pictures show, and what is done about it. **No gameplay number changes**
+(hit-stop included); the only thing that reaches the simulation is where a lotus remembers it was
+thrown from (below), which no rule reads.
+
+- **Why it was white (A13, A14).** Every burst was an *additive*, unlit sphere in a colour past one
+  (`FLASH` 2.4/1.5/3.0, dimmed *up* by `1 + fade`): additive onto a pale floor, then the tonemapper's
+  knee, takes it to white, and a ball three metres across hides the man in it. So: **no ball at all**.
+  A burst is two rings facing the camera (tight and wide), one on the floor, and streaks thrown out from
+  clear of his body, all in two saturated hues (`look::marks::CRIMSON`, `VIOLET`, each channel at or
+  under one with the others near nothing, which the knee leaves alone), drawn as solid colour rather
+  than light added on the floor. Sized by what was spent / dealt exactly as before (`cash_flash`,
+  `echo_flash`); streak count grows with it. The break and the echo use the same pieces. The hottest
+  mark colour (`HOT`) becomes a red; the generic hit flash (`impact.rs`) loses its white heart too.
+- **Why the lotus is twelve specks (A10).** `Q` from the heel puts the lotus on a shadow that is *flying*:
+  its centre is the shadow, live, for the ten frames of the flight, so twelve 0.44 m stars erupt round
+  a thing that crosses the field in a sixth of a second, and nothing joins them. Not a gameplay
+  problem (the blades are where the hit test says); a picture problem. So the throw is **one figure**:
+  a crimson path from her heel to the shadow (thick on the throw, thinning over half a second), a violet
+  spoke from the flower's hub to each blade, a crimson ring on the floor at the reach the blades are at,
+  and the stars nearly twice the size across (0.8 m, still bigger than what cuts, argued in the table).
+  It needs one remembered fact -- where the throw began -- which is the effect's `home` (a lotus never
+  read it), set to the heel only when the press sent the shadow.
+- **Filmed from her camera**, consecutive frames (`SHOT_PRESS`, `SHOT_LOG`), sheets `b10_*`, `b13_*`,
+  `b14_*` in `gallery/reaver/art/`; the `a*` sheets stay as the before. Each judged by looking.
+
+## The art pass, second round: promise card, played (2026-12-16)
+
+Filmed from the Reaver's own camera in played sequences (the same scripts and `SHOT_LOG` frames as the
+first round; the five-mark Reave is `SHOT_TALLY=full@2.2@0` with `L:2`, melee range), six consecutive
+or near-consecutive frames to a sheet, in [../gallery/reaver/art/](../gallery/README.md) as
+`b10_*`, `b13_*`, `b14_*`; the `a*` sheets stay as the before. Card unchanged. Judged by looking.
+
+| ID | Verdict | What the picture shows |
+| --- | --- | --- |
+| A10 | **kept, with faults** | `b10_lotus_thrown_8m_...` f10-f22: a crimson path runs from her heel to the flower from the first frame of the throw and thins over the next half second; a violet spoke runs from the hub to every blade and a crimson ring lies on the floor at the blades' reach, so the shadow, the path and the twelve blades are one figure that crosses the floor together (f10 at her feet, f12 half way, f14 at him, f22 settled). The stars are 0.8 m across (they were 0.44) and read at 8 m as stars; `b10_lotus_thrown_15m_...` (the crosshair on the far wall, about 15 m): the path, the ring and the spokes read at once, the stars are small white-violet marks a few pixels across. **Faults:** it is a busy wheel, closer to an umbrella than a flower (the spokes are the part a player may not want: they are one constant away, `0.035`); the path is a straight stripe through her own body at the start; the blades themselves are still small at 15 m and the figure is read from the ring and path more than the stars; the stars are bigger than what cuts (0.8 m against a 0.44 m cutting size), a picture that claims a little more than the rule. The "white figure" of the first round is not in these: see below |
+| A13 | **kept** | In every frame filmed his head and shoulders are visible: the five-mark Reave (`b13_five_mark_reave_...`, f10-f28) is two rings round him and a spray of streaks from clear of his body, nothing over him; Gallows (`b13_gallows_cash_...`, f234-f250) the same on a jumper in the air; the full echo (`b13_echo_...`, f308-f322) two rings and streaks round him, the two marks it lays above his head. At melee range from behind her the rings cross his body, but they are a thin line. |
+| A14 | **kept, with a fault** | Everything in a cash-in, echo and break is crimson or violet on screen: no white or pale pink disk anywhere in `b13_*` and `b14_break_*`. Cause: the burst colours were past one, drawn additively onto a pale floor, then tonemapped; they are now two saturated hues under one, drawn as solid colour (`look::marks::CRIMSON`, `VIOLET`; a unit test holds it), and the pip red, which was salmon at `[2.0, 0.05, 0.16]`, is `[0.7, 0.006, 0.04]`. Size and spread still grow with the marks spent (the ring facing the camera 3.9 m across for five against 1.3 m for one, the floor ring 4.3 m against 1.5 m, streaks 4 + 4 a mark up to 24). **Fault:** the blow's own impact flash (`impact.rs`, her thrown blade or blade tip at the contact) is a small violet disc and ring drawn additively, which still reads a pale pink at the contact (`b13_gallows_cash_f244`, f250), about half a metre across. It is the blow's, not the cash-in's, and is smaller than the old ball by an order of magnitude, but it is the brightest spot in the picture. The streaks are also thin: at 8 m an echo's read as a handful of lines. |
+
+**Not done, argued.** (1) The hit-stop is untouched (A5's clause stays missed, a gameplay number the
+brief said to leave). (2) **The "white figure"**: both her and the shadow came out as a flat pale-blue
+silhouette in some frames of some sheets (f12, f18) when three captures ran at once, and not in the same
+frame filmed alone three times running; it is a capture artefact of a loaded machine (a model drawn
+before its pipeline is ready), not something the game draws, so it is **not fixed**, and every sheet
+here was re-filmed so that none shows it. If a person sees it playing, it is a real fault and not this one.
+(3) The echo's two marks and the impact flash are the same pinkish when arriving (the fresh pip fades
+from `HOT`, now a hot red), which is as designed.
+
+**What reaches the simulation.** One thing: a lotus thrown from the heel keeps where it began in its
+`Effect::home` (`state.rs`, beside the rule that sends the shadow), which nothing reads for a lotus and
+`valley::open` already shifts, so a crossing, a rollback and the hash agree. No gameplay number moved. It is hashed, so the Reaver's pinned ridgeback hunt (`ridgeback_pin.rs`) moved, hers alone, and was re-pinned with its reason; `reavercheck` is every line kept, `reaver_battery` 5 of 5, and the workspace's tests 2193 passed, 0 failed.

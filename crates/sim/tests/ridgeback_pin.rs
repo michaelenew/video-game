@@ -223,7 +223,10 @@ const PINNED: [(Class, u64); 6] = [
     // Sentence (exploration 0040). Every other class is the number it was.
     // And again 2026-12-16, hers alone: a finisher's press holds the tally, the
     // lotus is thrown with the shadow at her heel, Gallows ends on a body.
-    (Class::ShadowReaver, 0xe6e040a497213580),
+    // And 2026-12-16 (the art pass's second round), hers alone, with no
+    // change of hers: a lotus thrown from the heel keeps where it began in
+    // `Effect::home`, which is hashed, so the pictures can draw the throw.
+    (Class::ShadowReaver, 0x1a17288f0c595f41),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red

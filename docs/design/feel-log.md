@@ -10577,3 +10577,21 @@ near the end it is). Not done: the lotus's art (A10), the hit-stop scaling (game
 framing. Snapshot: `echo_share`, `cashed`, `cashed_for`, `plunged`, `plunged_for`, hashed only while
 one is live. A capture bug found: a frame asked for on a loaded machine was sometimes not the frame
 taken; `SHOT_LOG=1` prints `SHOT_LOG at f<N>` when the stop is reached.
+
+## 2026-12-16 -- Reaver: the art pass, second round (A10, A13, A14)
+
+No number moved. The white wash was three things at once: every burst colour past one (`FLASH`
+2.4/1.5/3.0, dimmed *up* with `1 + fade`), drawn *additively* onto a pale floor, then tonemapped; and a
+sphere three metres across over the victim. Tried and changed, from the pictures: rings and streaks round
+him in `CRIMSON`/`VIOLET` kept under one (additive: a crimson on the sand came out salmon, so the bursts
+are now solid colour); the first streaks were the steel-dark `blades::shard` and read black, now a plain
+cone; the first rings were as wide as the screen at an echo's size (6 m) and as thick as a road (a finer
+torus, a third the reach); the first pip red `[0.85, 0.015, 0.07]` was still hot pink on the screen
+because a linear 0.07 is 74 of 255 once shown, so the greens and blues went down to a few thousandths.
+The lotus: a path alone did not join the blades; the spokes and the floor ring did (and are a busy wheel:
+the spokes 0.06 m thick were thinned to 0.035, the ring to a twentieth of its width). The blades are
+drawn at 0.8 m, not the 1.0 m first tried, to claim less than what cuts. **Reverted:** nothing was moved
+in the simulation but `Effect::home` for a thrown lotus. **Found:** screenshots taken three at a time on
+this machine sometimes draw her and the shadow as a flat pale silhouette; the same frame alone, three
+times, never does. Film one at a time. The generic hit flash (`impact.rs`) lost its white heart too
+(`[1.6, 1.0, 2.6]` to the burst violet) and still reads pink where it is added over sand.

@@ -20,14 +20,19 @@
 //! - **Five is an event**: the row snaps into a turning ring with a flare and
 //!   a shock ring, and the ring is crimson.
 //! - **The hold is a clock**: in its last 72 frames the ring closes and the
-//!   pulse quickens, smoothly, and goes white-hot.
+//!   pulse quickens, smoothly, and goes hot red.
 //! - **The break is a burst**: the five go out in all directions, streaked.
 //! - **The Sentence** is a column of light with a cage and a ring that falls
 //!   down it as the four seconds run out, standing on the victim.
-//! - **The echo** is a flash and a burst on him sized by what it dealt, and the
+//! - **The echo** is rings and streaks round him sized by what it dealt, and the
 //!   marks it lays are thrown in from his chest.
-//! - **A cash-in** is a flash, two rings and a spray of shards on him sized by
-//!   the marks it spent.
+//! - **A cash-in** is two rings, one on the floor, and a spray of streaks round
+//!   him sized by the marks it spent. Neither is ever a ball over him, nor
+//!   white (A13, A14).
+//! - **The lotus thrown** (A10) is one figure: a path from her heel to where
+//!   the shadow is, a spoke from the flower's hub to every blade and a ring on
+//!   the floor at the flower's reach, so twelve blades and a shadow read as one
+//!   throw.
 //! - **A Plunge** is a shock that spreads over the floor from under him, and
 //!   dust thrown out along it (the reel of his body is `view::play::reel_over`).
 //!
@@ -51,6 +56,10 @@ const MAX_PIPS: usize = 12;
 /// Shards a cash-in throws, and dust a Plunge does.
 const SPRAY: usize = 24;
 const DUST: usize = 14;
+/// Streaks an echo, a break or a landing throws.
+const STREAKS: usize = 16;
+/// The lotus's blades, which a spoke runs to each of.
+const SPOKES: usize = sim::effects::LOTUS_BLADES;
 /// Bars in the cage round a sentenced body.
 const BARS: usize = 4;
 
@@ -76,6 +85,14 @@ enum Mat {
     EvRing,
     CashFlash,
     CashRing,
+    /// The second hue of the spray, and of the event's: a burst is two
+    /// colours, never one white.
+    CashStreak,
+    EvStreak,
+    /// The lotus thrown: the path and the ring (crimson), and the spokes
+    /// (violet).
+    Path,
+    Spoke,
     Shock,
     Sent,
     Column,
@@ -86,9 +103,10 @@ enum What {
     Pip(u8),
     Rim(u8),
     Crown,
-    /// 0 a flash, 1 a ring facing the camera, 2 a ring flat on the floor.
+    /// 0 a tight ring and 1 a wide one facing the camera, 2 a ring flat on
+    /// the floor, then the streaks from 3. No ball: it hid him (2026-12-16).
     Event(u8),
-    /// The same, then the spray from 3.
+    /// The same, then the streaks from 3.
     Cash(u8),
     /// 0 a dome, 1 and 2 rings on the floor, then the dust from 3.
     Shock(u8),
@@ -97,6 +115,9 @@ enum What {
     Top,
     FloorOuter,
     FloorInner,
+    /// The lotus thrown: 0 the path, 1 the ring on the floor, then a spoke
+    /// to each blade from 2. Placed by the fighter who threw it.
+    Throw(u8),
 }
 
 #[derive(Component, Clone, Copy)]
@@ -110,7 +131,7 @@ struct Piece {
 #[derive(Resource)]
 struct Looks {
     rim: Handle<StandardMaterial>,
-    of: Vec<[Handle<StandardMaterial>; 10]>,
+    of: Vec<[Handle<StandardMaterial>; 14]>,
 }
 
 impl Looks {
@@ -127,6 +148,10 @@ impl Looks {
             Mat::Shock => self.of[body][7].clone(),
             Mat::Sent => self.of[body][8].clone(),
             Mat::Column => self.of[body][9].clone(),
+            Mat::CashStreak => self.of[body][10].clone(),
+            Mat::EvStreak => self.of[body][11].clone(),
+            Mat::Path => self.of[body][12].clone(),
+            Mat::Spoke => self.of[body][13].clone(),
         }
     }
 }
@@ -153,8 +178,14 @@ fn spawn(
 ) {
     let ball = meshes.add(Sphere::new(0.5).mesh().ico(2).unwrap());
     let hoop = meshes.add(Torus::new(0.45, 0.5));
+    // A burst's ring: a finer line than the crown's, so a ring of six metres
+    // is a hoop and not a road.
+    let band = meshes.add(Torus::new(0.475, 0.5));
     let cylinder = meshes.add(Cylinder::new(0.5, 1.0));
     let shard = meshes.add(crate::blades::shard());
+    // A burst's streak: a plain cone, no vertex colour, so it wears exactly
+    // the hue it is given (the shard is steel-dark).
+    let spike = meshes.add(Cone::new(0.5, 1.0));
     let rim = materials.add(StandardMaterial {
         base_color: Color::linear_rgb(hue::RIM[0], hue::RIM[1], hue::RIM[2]),
         unlit: true,
@@ -169,13 +200,20 @@ fn spawn(
             materials.add(glow(false)),
             materials.add(glow(false)),
             materials.add(glow(true)),
+            // The bursts (event flash and ring, cash flash and ring) are
+            // solid colour, not light added to the picture: added to a pale
+            // floor a crimson comes out salmon (A14).
+            materials.add(glow(false)),
+            materials.add(glow(false)),
+            materials.add(glow(false)),
+            materials.add(glow(false)),
             materials.add(glow(true)),
             materials.add(glow(true)),
             materials.add(glow(true)),
-            materials.add(glow(true)),
-            materials.add(glow(true)),
-            materials.add(glow(true)),
-            materials.add(glow(true)),
+            materials.add(glow(false)),
+            materials.add(glow(false)),
+            materials.add(glow(false)),
+            materials.add(glow(false)),
         ]);
     }
     let looks = Looks { rim, of };
@@ -201,18 +239,27 @@ fn spawn(
             put(&mut commands, body, What::Rim(i), &ball, Mat::Rim);
         }
         put(&mut commands, body, What::Crown, &hoop, Mat::Crown);
-        put(&mut commands, body, What::Event(0), &ball, Mat::EvFlash);
-        put(&mut commands, body, What::Event(1), &hoop, Mat::EvRing);
-        put(&mut commands, body, What::Event(2), &hoop, Mat::EvRing);
-        put(&mut commands, body, What::Cash(0), &ball, Mat::CashFlash);
-        put(&mut commands, body, What::Cash(1), &hoop, Mat::CashRing);
-        put(&mut commands, body, What::Cash(2), &hoop, Mat::CashRing);
+        put(&mut commands, body, What::Event(0), &band, Mat::EvFlash);
+        put(&mut commands, body, What::Event(1), &band, Mat::EvRing);
+        put(&mut commands, body, What::Event(2), &band, Mat::EvRing);
+        for k in 0..STREAKS as u8 {
+            put(
+                &mut commands,
+                body,
+                What::Event(3 + k),
+                &spike,
+                Mat::EvStreak,
+            );
+        }
+        put(&mut commands, body, What::Cash(0), &band, Mat::CashFlash);
+        put(&mut commands, body, What::Cash(1), &band, Mat::CashRing);
+        put(&mut commands, body, What::Cash(2), &band, Mat::CashRing);
         for k in 0..SPRAY as u8 {
             put(
                 &mut commands,
                 body,
                 What::Cash(3 + k),
-                &shard,
+                &spike,
                 Mat::CashFlash,
             );
         }
@@ -221,6 +268,19 @@ fn spawn(
         put(&mut commands, body, What::Shock(2), &hoop, Mat::Shock);
         for k in 0..DUST as u8 {
             put(&mut commands, body, What::Shock(3 + k), &shard, Mat::Shock);
+        }
+        if body < MAX_PLAYERS {
+            put(&mut commands, body, What::Throw(0), &cylinder, Mat::Path);
+            put(&mut commands, body, What::Throw(1), &hoop, Mat::Path);
+            for k in 0..SPOKES as u8 {
+                put(
+                    &mut commands,
+                    body,
+                    What::Throw(2 + k),
+                    &cylinder,
+                    Mat::Spoke,
+                );
+            }
         }
         put(&mut commands, body, What::Column, &cylinder, Mat::Column);
         for k in 0..BARS as u8 {
@@ -526,50 +586,98 @@ fn lay_crown(b: &Body) -> Placed {
     ))
 }
 
+/// A streak thrown out from a body, radiating in the plane of the picture
+/// round him (a little toward and away from the camera), starting clear of
+/// his silhouette and flying out: `j` of `n`, `t` through its life. The shard
+/// mesh points up from its foot, so the foot is placed and the tip leads.
+#[allow(clippy::too_many_arguments)]
+fn streak(
+    b: &Body,
+    centre: Vec3,
+    seed: u32,
+    j: u32,
+    n: u32,
+    t: f32,
+    clear: f32,
+    reach: f32,
+    width: f32,
+    long: f32,
+    mat: Mat,
+    colour: hue::Rgb,
+) -> Placed {
+    let theta = (j as f32 + hash(seed, j) * 0.8) / n.max(1) as f32 * std::f32::consts::TAU;
+    let depth = (hash(seed + 1, j) - 0.5) * 0.7;
+    let dir = (b.right * theta.cos() + Vec3::Y * theta.sin() + b.to_cam * depth).normalize();
+    let out = clear + reach * (0.35 + 0.65 * hue::ease_out(t)) * (0.7 + 0.5 * hash(seed + 2, j));
+    let len = long * (1.0 - t * t) * (0.7 + 0.6 * hash(seed + 3, j));
+    if len < 0.02 {
+        return None;
+    }
+    Some((
+        at(
+            centre + dir * (out + len * 0.5),
+            Vec3::new(width, len, width),
+            Quat::from_rotation_arc(Vec3::Y, dir),
+        ),
+        mat,
+        colour,
+    ))
+}
+
 /// The mark-side bursts: the echo, the break, the fifth landing, the Sentence
 /// landing -- the first of them that is going on.
+///
+/// **Rings and streaks round him, never a ball over him** (the art pass's
+/// second round, A13/A14): a solid flash hid the victim and, hot, the
+/// tonemapper washed it white. Each is two saturated hues at a brightness the
+/// tonemapper keeps coloured (`look::marks::VIOLET`, `CRIMSON`), a tight ring and
+/// a wide one facing the camera, one flat on the floor, and streaks flying
+/// out from clear of his body, all sized by what it is.
 fn lay_event(b: &Body, part: u8) -> Placed {
     let k = b.k();
     let m = hue::moment(b.dist);
     let pop_for = sim::tuning::sentence_pop().max(1) as f32;
     let whole = sim::tuning::sentence_for() as f32;
-    // (centre, age in frames, size, colour, floor level)
-    let (centre, age, size, colour, flat_at, life) = if b.pop > 0 {
-        let flash = hue::echo_flash(b.echo_share);
+    // (centre, age in frames, size, hues, floor level, life, streaks)
+    let (centre, age, size, hues, flat_at, life, count) = if b.pop > 0 {
         (
             b.chest,
             pop_for - b.pop as f32,
-            flash,
-            hue::mix(hue::FLASH, hue::SENTENCE, 0.35),
+            hue::echo_flash(b.echo_share),
+            (hue::VIOLET, hue::CRIMSON),
             b.feet + Vec3::Y * 0.15,
             pop_for.min(26.0),
+            8 + (b.echo_share.min(24) as u32) / 2,
         )
     } else if b.broke > 0 && b.marks == 0 {
         (
             b.top + Vec3::Y * 0.4 * k,
             (sim::shadow::BROKEN_FOR - b.broke) as f32,
             1.5 * m,
-            hue::mix(hue::HOT, hue::FIVE, 0.4),
+            (hue::CRIMSON, hue::VIOLET),
             b.feet + Vec3::Y * 0.15,
             16.0,
+            10,
         )
     } else if sim::shadow::full_tally(b.marks) && b.since_mark() < 16.0 {
         (
             b.top + Vec3::Y * 0.4 * k,
             b.since_mark(),
             1.2 * m,
-            hue::FIVE,
+            (hue::CRIMSON, hue::VIOLET),
             b.feet + Vec3::Y * 0.15,
             16.0,
+            6,
         )
     } else if b.sentence > 0 && (whole - b.sentence as f32) < 16.0 {
         (
             b.chest,
             whole - b.sentence as f32,
             2.2,
-            hue::SENTENCE,
+            (hue::CRIMSON, hue::VIOLET),
             b.feet + Vec3::Y * 0.12,
             16.0,
+            8,
         )
     } else {
         return None;
@@ -578,42 +686,71 @@ fn lay_event(b: &Body, part: u8) -> Placed {
     if t >= 1.0 {
         return None;
     }
+    let (core, accent) = hues;
     match part {
         0 => {
-            // A hot point that swells in three frames and is gone by a third
-            // of the way through.
-            let swell = hue::ease_out((age / 3.0).min(1.0));
-            let fade = (1.0 - t * 2.4).max(0.0);
-            if fade <= 0.0 {
+            let r = size * (0.3 + 0.6 * hue::ease_out((age / 6.0).min(1.0)));
+            if age > 8.0 {
                 return None;
             }
-            let r = size * 0.55 * swell;
             Some((
-                at(centre, Vec3::splat(r), Quat::IDENTITY),
+                at(
+                    b.chest + (centre - b.chest),
+                    Vec3::new(r, r * 0.12, r),
+                    facing(b),
+                ),
                 Mat::EvFlash,
-                hue::dim(colour, 1.0 + fade),
+                core,
             ))
         }
         1 => {
-            let r = size * (0.3 + 1.7 * hue::ease_out(t));
+            let r = size * (0.35 + 1.0 * hue::ease_out(t));
             Some((
                 at(centre, Vec3::new(r, r * 0.12, r), facing(b)),
                 Mat::EvRing,
-                hue::dim(colour, (1.0 - t).powi(2) * 1.3),
+                accent,
             ))
         }
-        _ => {
-            let r = size * (0.3 + 2.6 * hue::ease_out(t));
+        2 => {
+            let r = size * (0.25 + 1.5 * hue::ease_out(t));
             Some((
                 at(flat_at, Vec3::new(r, r * 0.06, r), Quat::IDENTITY),
                 Mat::EvRing,
-                hue::dim(colour, (1.0 - t).powi(2) * 1.0),
+                accent,
             ))
+        }
+        s => {
+            let j = (s - 3) as u32;
+            if j >= count.min(STREAKS as u32) {
+                return None;
+            }
+            let (mat, colour) = if j % 2 == 0 {
+                (Mat::EvFlash, core)
+            } else {
+                (Mat::EvStreak, accent)
+            };
+            streak(
+                b,
+                centre,
+                21,
+                j,
+                count,
+                t,
+                0.55,
+                size * 0.9,
+                0.07 + 0.015 * size.min(4.0),
+                0.5 + 0.28 * size,
+                mat,
+                colour,
+            )
         }
     }
 }
 
-/// A cash-in on him: a flash, two rings and a spray, sized by what it spent.
+/// A cash-in on him: two rings facing the camera, one on the floor and a
+/// spray of streaks flung out from clear of his body, sized by what it spent.
+/// No ball (A13) and no white (A14): violet and crimson, held through the
+/// blow's freeze and gone.
 fn lay_cash(b: &Body, part: u8) -> Placed {
     if b.cashed_for == 0 || b.cashed == 0 {
         return None;
@@ -622,72 +759,71 @@ fn lay_cash(b: &Body, part: u8) -> Placed {
     let age = (sim::shadow::PICTURE_FOR - b.cashed_for) as f32;
     // It holds through the blow's freeze (six to nine frames), then goes.
     let hold = 4.0 + spent as f32;
-    let fade = 1.0 - ((age - hold) / 14.0).clamp(0.0, 1.0);
-    if fade <= 0.0 {
+    let life = hold + 14.0;
+    if age >= life {
         return None;
     }
     let size = hue::cash_flash(spent);
     let centre = b.chest;
-    let t = (age / 22.0).clamp(0.0, 1.0);
-    let tone = hue::mix(
-        hue::FLASH,
-        hue::FIVE,
-        0.25 + (spent as f32 / 5.0).min(1.0) * 0.5,
-    );
+    let t = (age / life).clamp(0.0, 1.0);
+    let (core, accent) = (hue::VIOLET, hue::CRIMSON);
     match part {
         0 => {
-            let swell = hue::ease_out((age / 3.0).min(1.0));
-            let r = size * swell * (0.6 + 0.4 * fade);
+            let r = size * (0.45 + 0.9 * hue::ease_out((age / 6.0).min(1.0)));
+            if age > hold {
+                return None;
+            }
             Some((
-                at(centre, Vec3::splat(r), Quat::IDENTITY),
+                at(centre, Vec3::new(r, r * 0.1, r), facing(b)),
                 Mat::CashFlash,
-                hue::dim(tone, 0.45 + 0.4 * fade),
+                core,
             ))
         }
         1 => {
-            let r = size * (0.6 + 1.4 * hue::ease_out(t));
+            let r = size * (0.4 + 1.0 * hue::ease_out(t));
             Some((
-                at(
-                    centre,
-                    Vec3::new(r, r * 0.1, r),
-                    Quat::from_rotation_arc(Vec3::Y, b.to_cam),
-                ),
+                at(centre, Vec3::new(r, r * 0.1, r), facing(b)),
                 Mat::CashRing,
-                hue::dim(tone, fade * fade * 1.3),
+                accent,
             ))
         }
         2 => {
-            let r = size * (0.5 + 1.8 * hue::ease_out(t));
+            let r = size * (0.35 + 1.2 * hue::ease_out(t));
             Some((
-                at(centre, Vec3::new(r, r * 0.07, r), Quat::IDENTITY),
+                at(
+                    b.feet + Vec3::Y * 0.12,
+                    Vec3::new(r, r * 0.07, r),
+                    Quat::IDENTITY,
+                ),
                 Mat::CashRing,
-                hue::dim(tone, fade * fade),
+                accent,
             ))
         }
         s => {
             let j = (s - 3) as u32;
-            let shards = (3 + 3 * spent as usize).min(SPRAY) as u32;
-            if j >= shards {
+            let n = (4 + 4 * spent as usize).min(SPRAY) as u32;
+            if j >= n {
                 return None;
             }
-            let seed = 11 + spent as u32;
-            let theta = hash(seed, j) * std::f32::consts::TAU;
-            let lift = hash(seed, j + 50) * 2.0 - 0.7;
-            let dir = Vec3::new(theta.cos(), lift, theta.sin()).normalize();
-            let speed = (5.0 + 1.4 * spent as f32) * (0.6 + 0.8 * hash(seed, j + 99));
-            let secs = age / 60.0;
-            let pos = centre + dir * speed * secs * (1.0 - 0.45 * t) - Vec3::Y * 3.0 * secs * secs;
-            let width = (0.07 + 0.012 * spent as f32) * (1.0 - t * 0.7);
-            let len = width * (6.0 + 6.0 * (1.0 - t));
-            Some((
-                at(
-                    pos,
-                    Vec3::new(width, len, width),
-                    Quat::from_rotation_arc(Vec3::Y, dir),
-                ),
-                Mat::CashFlash,
-                hue::dim(tone, 1.0 + fade),
-            ))
+            let (mat, colour) = if j % 2 == 0 {
+                (Mat::CashFlash, core)
+            } else {
+                (Mat::CashStreak, accent)
+            };
+            streak(
+                b,
+                centre,
+                11 + spent as u32,
+                j,
+                n,
+                t,
+                0.6,
+                size * 1.0,
+                0.05 + 0.007 * spent as f32,
+                0.7 + 0.35 * spent as f32,
+                mat,
+                colour,
+            )
         }
     }
 }
@@ -847,6 +983,108 @@ fn lay_sentence(b: &Body, what: What) -> Placed {
     }
 }
 
+/// A lotus out on the field, as the picture needs it.
+struct Throw {
+    /// Where the shadow was thrown from, at the flower's height.
+    from: Vec3,
+    /// The flower's hub, live.
+    hub: Vec3,
+    /// The floor under the hub.
+    floor: Vec3,
+    /// Each blade's head.
+    heads: [Vec3; SPOKES],
+    age: u16,
+    /// Frames the blades take to go out, hold and come home.
+    life: u16,
+    /// Was it thrown (the shadow sent with it), so there is a path to draw.
+    thrown: bool,
+}
+
+/// Every Reaver's lotus in the snapshot, by owner.
+fn throws_of(w: &World) -> [Option<Throw>; MAX_PLAYERS] {
+    let mut out = [const { None }; MAX_PLAYERS];
+    for e in w.effects.iter().flatten() {
+        if e.kind != sim::effects::EffectKind::GuillotineLotus || e.owner as usize >= MAX_PLAYERS {
+            continue;
+        }
+        let up = Vec3::Y * sim::tuning::lotus_height().to_f32_for_render();
+        let hub = crate::fx3(e.lotus_hub(e.pos));
+        let mut heads = [Vec3::ZERO; SPOKES];
+        for (blade, head) in heads.iter_mut().enumerate() {
+            *head = crate::fx3(e.lotus_at(blade, e.pos));
+        }
+        let from = crate::fx3(e.home) + up;
+        let apart = Vec3::new(from.x - hub.x, 0.0, from.z - hub.z).length();
+        out[e.owner as usize] = Some(Throw {
+            from,
+            hub,
+            floor: hub - up,
+            heads,
+            age: e.age,
+            life: e.life,
+            thrown: apart > 1.5,
+        });
+    }
+    out
+}
+
+/// A cylinder laid between two points, `width` across.
+fn rod(a: Vec3, b: Vec3, width: f32) -> Transform {
+    let d = b - a;
+    let len = d.length().max(0.001);
+    at(
+        (a + b) * 0.5,
+        Vec3::new(width, len, width),
+        Quat::from_rotation_arc(Vec3::Y, d / len),
+    )
+}
+
+/// **The lotus thrown, as one figure** (the art pass's second round, A10).
+///
+/// What was drawn was a shadow flying ten frames and twelve small blades
+/// scattered round it: nothing joined them, so it read as thirteen things. A
+/// crimson path from where she threw it to where it is -- thick on the throw,
+/// thinning over the next half second -- a violet spoke from the hub to every
+/// blade, and a crimson ring on the floor at the reach the blades are at, so
+/// the flower is one shape that travels. All of it is the simulation's own
+/// numbers (`lotus_at`, `lotus_hub`, the throw's `home`), so what is drawn is
+/// what cuts.
+fn lay_throw(t: &Throw, part: u8) -> Placed {
+    let age = t.age as f32;
+    match part {
+        0 => {
+            if !t.thrown || age > 28.0 {
+                return None;
+            }
+            let w = 0.34 * (1.0 - age / 28.0).powi(2) + 0.03;
+            Some((rod(t.from, t.hub, w), Mat::Path, hue::CRIMSON))
+        }
+        1 => {
+            let reach = Vec3::new(t.heads[0].x - t.hub.x, 0.0, t.heads[0].z - t.hub.z).length();
+            if reach < 0.3 {
+                return None;
+            }
+            let r = reach * 2.0;
+            Some((
+                at(
+                    t.floor + Vec3::Y * 0.1,
+                    Vec3::new(r, r * 0.05, r),
+                    Quat::IDENTITY,
+                ),
+                Mat::Path,
+                hue::CRIMSON,
+            ))
+        }
+        s => {
+            let k = (s - 2) as usize;
+            if k >= SPOKES || t.age >= t.life {
+                return None;
+            }
+            Some((rod(t.hub, t.heads[k], 0.035), Mat::Spoke, hue::VIOLET))
+        }
+    }
+}
+
 fn lay(b: &Body, what: What) -> Placed {
     match what {
         What::Pip(i) => lay_pip(b, i, false),
@@ -886,8 +1124,15 @@ fn place(
     let bodies: Vec<Option<Body>> = (0..BODIES)
         .map(|body| body_of(&sim.cur, body, eye).filter(|b| b.busy()))
         .collect();
+    let throws = throws_of(&sim.cur);
     for (piece, mut tf, mut vis, mut mat) in parts.iter_mut() {
-        let placed = bodies[piece.body].as_ref().and_then(|b| lay(b, piece.what));
+        let placed = match piece.what {
+            What::Throw(k) => throws
+                .get(piece.body)
+                .and_then(|t| t.as_ref())
+                .and_then(|t| lay_throw(t, k)),
+            _ => bodies[piece.body].as_ref().and_then(|b| lay(b, piece.what)),
+        };
         let Some((to, which, colour)) = placed else {
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;

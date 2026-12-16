@@ -511,7 +511,7 @@ drawn on *him*: **one to four marks are a row of embers over his head turned to 
 flare, which **closes and pulses faster for its last 72 frames** and **bursts outward** when it goes;
 **the Sentence is a column and a cage with a ring that falls down it** as its four seconds run out,
 and its echo a flash sized by what it dealt with the two marks it lays thrown in from his chest;
-**a cash-in** is a flash, rings and shards sized by the marks spent; **the Plunge** puts a shock on
+**a cash-in** is two rings (one on the floor) and a spray of streaks round him, sized by the marks spent, and never a ball over him or white (the second round, [0040](../exploration/0040_reaver_setups_and_cash_ins.md): the echo and the break are the same pieces, in crimson and violet kept under one so the tonemapper cannot wash them); **the lotus thrown from her heel** is one figure -- a crimson path from where she threw it to the shadow, a spoke from the flower's hub to each blade, a ring on the floor at the blades' reach; **the Plunge** puts a shock on
 the floor under him and throws his body back off its heels (`view::play::reel_over`). Colours and
 curves are `look::marks`; the drawing is `crates/game/src/marks.rs`. `SHOT_LOG=1` prints the frame
 each of them starts on, for filming.
