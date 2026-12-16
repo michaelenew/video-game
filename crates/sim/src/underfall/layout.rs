@@ -178,15 +178,10 @@ pub const CHIMNEY_GAP: i32 = 4;
 /// over the next, so by design none climbs the way, or the chimney --
 /// unverified until the ledge hunter exists.
 fn walls() -> Vec<Solid> {
-    vec![
-        // The chimney: this wall and the face are 4 m apart, 12 m broad, and
-        // it stands 3 m over the Lip, so a wall-jump up it ends on a catch.
-        boxm(
-            [CHIMNEY.0, LIP_Y - 15, FACE + CHIMNEY_GAP],
-            [CHIMNEY.1, LIP_Y + 3, FACE + CHIMNEY_GAP + 2],
-            Material::Rock,
-        ),
-    ]
+    // The chimney: this wall and the face are 4 m apart, 12 m broad, and it
+    // stands 3 m over the Lip, so a wall-jump up it ends on a catch. Rock
+    // with a natural outline that leans back as it rises (`super::crag`).
+    super::crag::slices(&super::crag::CRAGS[0])
 }
 
 /// **The land**: the headwall's foot and the shore plain, the lake (shallows
@@ -244,6 +239,96 @@ pub fn land() -> Land {
                 vec![at(-1000, 73000, -3000, 7000), at(1000, 73000, -3000, 7000)],
                 Some(3000),
             ),
+            // **The way out of the pool** (`tests/no_traps.rs`: the owner,
+            // 2026-12-12, walked into the pool under the great fall and could
+            // not get out). The pool's bank is one steep wall all the way
+            // round, 27 m of it at a slope of 1.3 and more, and the one
+            // place the land's per-axis rule lets a body up it is a
+            // diagonal nobody walks. This is a slide of fallen ground,
+            // a chute worn into the north bank where the shallows' ground
+            // meets it: from the lake's shelf at 3 m under, down to the
+            // pool's floor at 30 m, a slope of 0.35 to 0.45 the whole way,
+            // well inside what a body walks (1.05). It is a *path* to the
+            // land (`Way::path`): the one kind of way that holds the ground
+            // up to its floor, so the bank is filled where the wall would
+            // have stood over it, and its sides fall off at 45 degrees. It
+            // bends as it goes and its width is nobody's: 30 m at the top,
+            // a bottleneck 22 m across a third of the way down, 24 m at the
+            // foot (widened from 22, 12 and 18, with the slumps beside it).
+            Way {
+                points: vec![
+                    at(3400, 60000, -300, 1500),
+                    at(2600, 62200, -1350, 1100),
+                    at(1600, 64400, -2300, 1100),
+                    at(900, 66700, -2990, 1200),
+                ],
+                path: true,
+                water: None,
+            },
+            // **Slumped banks** (`tests/no_traps.rs`: a walker who picks a
+            // direction gets out, the blind tester's five minutes): the
+            // chute above was one exit in a bowl 200 m across. Round the
+            // rest of it the bank has slid in nine broad places, each a
+            // fan of fallen ground from the lip down onto the pool's floor,
+            // 40 to 60 m across, filling the wall at 0.4 to 0.55 where the
+            // bank itself runs at 1.4. They are paths for the land's sake
+            // (the kind of way that holds the ground up to its floor) and
+            // are not made alike: each bends, narrows and widens its own
+            // way, and between them the old bank stands as broken cliff.
+            slump(&[
+                (12800, 73000, -100, 2500),
+                (10400, 73300, -900, 2300),
+                (8100, 72700, -2000, 2100),
+                (5900, 73000, -3000, 2000),
+            ]),
+            slump(&[
+                (7600, 64800, -300, 3000),
+                (6700, 66800, -1100, 2700),
+                (5200, 68800, -2100, 2700),
+                (3800, 70100, -3000, 2200),
+            ]),
+            slump(&[
+                (-8400, 65000, -300, 3000),
+                (-7400, 67000, -1100, 2600),
+                (-5500, 68900, -2100, 2600),
+                (-4000, 70200, -3000, 2100),
+            ]),
+            slump(&[
+                (-12900, 73300, -100, 3400),
+                (-10300, 73000, -900, 3000),
+                (-8200, 73400, -2000, 2700),
+                (-5800, 73000, -3000, 2000),
+            ]),
+            slump(&[
+                (-9200, 82000, 0, 4200),
+                (-8000, 79800, -1000, 4000),
+                (-5600, 77800, -2100, 3400),
+                (-3800, 76400, -3000, 2400),
+            ]),
+            slump(&[
+                (-1200, 83800, 100, 3600),
+                (-300, 81600, -900, 3200),
+                (-900, 79400, -2000, 3000),
+                (-100, 77600, -3000, 2300),
+            ]),
+            slump(&[
+                (8600, 81200, 0, 3200),
+                (7000, 79300, -1000, 2900),
+                (5300, 78000, -2100, 3000),
+                (4000, 76500, -3000, 2400),
+            ]),
+            slump(&[
+                (-2600, 63200, -350, 3000),
+                (-2100, 65200, -1200, 2700),
+                (-1700, 67200, -2200, 2800),
+                (-900, 69200, -3000, 2300),
+            ]),
+            slump(&[
+                (4600, 83600, 150, 2200),
+                (3800, 81400, -900, 2000),
+                (2300, 79600, -2000, 2200),
+                (1500, 77800, -3000, 2000),
+            ]),
             // The far plain under the Shelf.
             way(
                 vec![
@@ -255,6 +340,16 @@ pub fn land() -> Land {
         ],
         Vec::new(),
     )
+}
+
+/// One slumped bank of the pool ([`land`]): a trodden-kind way, from the
+/// lip down onto the floor, as (x, z, floor, half-width) in centimetres.
+fn slump(points: &[(i32, i32, i32, i32)]) -> Way {
+    Way {
+        points: points.iter().map(|&(x, z, y, h)| at(x, z, y, h)).collect(),
+        path: true,
+        water: None,
+    }
 }
 
 /// The ground's height on the land alone, in whole metres.
@@ -276,7 +371,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     // **The way down is rock** ([`super::ledge`]): the landing, the footing
     // along the face and the three terraces under them, each tiled to its
     // outline. The renderer draws each from the outline as one
-    // mesh, hung from the last of its slices (its carrier, which stays in
+    // mesh, hung from the broadest of its slices (its carrier, which stays in
     // view; the others, `rest`, go with the hidden range below).
     let (carriers, rest) = super::ledge::pieces();
     let mut out = carriers;
@@ -322,10 +417,11 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     }
     // **The spill**: the channel a small fall will run down, 6 m wide, cut
     // in the Lip's own face at the foot of the way (x 44..50), 45 m into the
-    // plain: a rib of wet rock for now. Not `Material::Water`: the renderer
+    // plain: a rib of wet rock for now, an outline that leans back as it rises
+    // (`super::crag`). Not `Material::Water`: the renderer
     // draws every water box as a fall off the lid's edge
     // (`game::forms::MOUTHS`); the Picture lead draws this one's water.
-    out.push(boxm([44, -1, FACE], [50, LIP_Y, FACE + 2], Material::Rock));
+    out.extend(super::crag::slices(&super::crag::CRAGS[1]));
     out.extend(shore(land));
     out.extend(carcass(land));
     // What grows and lies on the ground: the trunks, boulders and big logs

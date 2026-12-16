@@ -9,7 +9,7 @@
 //! critter (`critter::CritterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 267] = [
+pub const KNOBS: [i32; 271] = [
            65536, // lakestilts.size_(x) = 1
             7000, // lakestilts.health = 7000
              500, // lakestilts.breakable_part_health = 500
@@ -130,6 +130,10 @@ pub const KNOBS: [i32; 267] = [
             3600, // lakestilts_·_mourn.it_gives_up_getting_there_after = 3600
           157286, // lakestilts_·_kick....or_another_of_the_herd_pressed_this_near = 2.4
           393216, // lakestilts_·_charge.it_runs_to_this_far_from_a_fighter_and_stops = 6
+              70, // lakestilts_·_ease.adults_down_at_once,_at_ease = 70
+              50, // lakestilts_·_ease.a_sentinel_at_ease_keeps_its_head_up_for_(%_of_usual) = 50
+         1966080, // lakestilts_·_ease.a_fighter_within_this_of_the_herd_when_the_hunter_fell_was_there = 30
+              50, // lakestilts_·_ease....and_is_then_seen_only_within_(%_of_the_sight) = 50
                0, // lakestilts.bolt.startup = 0
                0, // lakestilts.bolt.active = 0
                0, // lakestilts.bolt.recovery = 0

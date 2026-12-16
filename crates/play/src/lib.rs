@@ -16,8 +16,14 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod intent;
+mod loot_c;
+mod lures;
+mod morph;
+#[doc(hidden)]
+pub use lures::set_test_cues;
 mod observe;
 mod path;
+mod round;
 
 use std::path::PathBuf;
 
@@ -35,7 +41,11 @@ pub use observe::{Ent, View};
 pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
-        kit | save <path> | score | help
+        start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
+        start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
+        kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
+§n       gear | take [name] | use    (the Novice)
+§z       bag | feed <n> | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -44,6 +54,8 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
+        look round (any sight mode): turn all the way round, eight bearings, and
+        say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
         over the next frames. keys are relative to the look: w=forward a=left s=back d=right
 KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
@@ -95,7 +107,37 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
+§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
+§n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
+§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
+§n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
+§n        (mends once; pots are carried, none lapse).
+§zMORPH  start underfall morph: a cage in the wreck behind the spawn; walk to parts to take them up;
+§zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
+
+/// The help text. `cut` is `Some('n')` for a Novice session, so a
+/// tester sees only the commands that work; `None` shows all.
+pub fn help_for(cut: Option<char>) -> String {
+    let mut out = String::new();
+    for line in HELP.lines() {
+        match line.strip_prefix('§') {
+            Some(rest) => {
+                let (tag, text) = rest.split_at(1);
+                if cut.is_none() || cut == tag.chars().next() {
+                    out.push_str(text);
+                    out.push('\n');
+                }
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    out.pop();
+    out
+}
 
 /// What wakes the agent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -114,13 +156,15 @@ pub enum Kind {
     Fell,
     Won,
     Task,
+    /// A find taken, put down, lent or spent.
+    Loot,
     Done,
     Stuck,
     Cap,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 13] = [
+    const ALL: [(Kind, &'static str); 14] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -131,6 +175,7 @@ impl Kind {
         (Kind::Fell, "fell"),
         (Kind::Won, "won"),
         (Kind::Task, "task"),
+        (Kind::Loot, "loot"),
         (Kind::Done, "done"),
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
@@ -228,8 +273,15 @@ pub struct Session {
     governed: u32,
     /// Where `eye` and `watch` put their pictures.
     shots: PathBuf,
+    /// `--sight picture`: replies that end a run of time carry a quick-eye
+    /// picture of the view, and the text observation is shorter.
+    pub(crate) picture: bool,
     /// Silent replay of a log: no pictures are written.
     replaying: bool,
+    /// `--sight scene`: obs says what fills the view, in neutral words
+    /// (`eye::words`), and the cost of the last one, in milliseconds.
+    scene_words: bool,
+    pub scene_ms: f32,
     /// What the line being run has done so far.
     chain: Chain,
     progress: Progress,
@@ -242,6 +294,15 @@ pub struct Session {
     pub(crate) bolted: bool,
     /// For each creature (by label) the last frame it was on the screen.
     last_seen: Vec<(Ent, u32, V3)>,
+    /// The Underfall's lures already told this session (`lures.rs`).
+    lure_reached: Vec<&'static str>,
+    lure_seen: Vec<&'static str>,
+    lure_points: Vec<(&'static str, [f32; 3])>,
+    /// `--sight round`: the opening reply and `look round` describe the whole
+    /// surroundings in eight bearings (`round.rs`).
+    sight_round: bool,
+    /// Lines for the side channel only (`take_side`): never in a reply.
+    side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
     newcomers: Vec<(Ent, bool)>,
     /// Creature health at the start, for "hp 300/900".
@@ -256,6 +317,10 @@ pub struct Session {
     /// `do auto` picks up with its memory of the last quarter second.
     pub(crate) hunter: Option<hunt::Hunter>,
     over: Option<String>,
+    /// The Novice's carry and the wreck (`start underfall novice`).
+    pub(crate) camp: Option<loot_c::Camp>,
+    /// The morph in the wreck (`start .. morph`).
+    pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
 }
@@ -265,6 +330,10 @@ impl Default for Session {
         Session::new()
     }
 }
+
+/// The most frames `start underfall_walk` lets the first take take (it takes
+/// about 9,000: two and a half minutes).
+const WALK_CAP: u32 = 20_000;
 
 impl Session {
     pub fn new() -> Session {
@@ -292,7 +361,10 @@ impl Session {
             gov: [Governor::new(); 2],
             governed: 0,
             shots: PathBuf::from("shots"),
+            picture: false,
             replaying: false,
+            scene_words: false,
+            scene_ms: 0.0,
             chain: Chain::default(),
             progress: Progress::default(),
             wake: Kind::Hit.bit()
@@ -305,6 +377,7 @@ impl Session {
                 | Kind::Fell.bit()
                 | Kind::Won.bit()
                 | Kind::Task.bit()
+                | Kind::Loot.bit()
                 | Kind::Done.bit()
                 | Kind::Stuck.bit()
                 | Kind::Cap.bit(),
@@ -312,12 +385,19 @@ impl Session {
             heard: Vec::new(),
             bolted: false,
             last_seen: Vec::new(),
+            lure_reached: Vec::new(),
+            lure_seen: Vec::new(),
+            lure_points: Vec::new(),
+            sight_round: false,
+            side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
             parked: None,
             hunter: None,
             over: None,
+            camp: None,
+            morph: None,
             ran: 0,
         }
     }
@@ -329,8 +409,25 @@ impl Session {
         self.visible(point)
     }
 
+    /// Stand the fighter's feet on a map point (metres), for tests of what
+    /// the tool tells of a place: the world is changed, the tape is not.
+    #[doc(hidden)]
+    pub fn stand_at(&mut self, x: f32, y: f32, z: f32) {
+        let o = self.w.map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        self.w.players[0].pos = V3::new(f(x), f(y), f(z)).sub(o);
+    }
+
     pub fn world(&self) -> &World {
         &self.w
+    }
+
+    /// The world, to change, for tests that need an end the fight would take
+    /// minutes to reach (a creature at zero, a fighter down). The tape is not
+    /// told.
+    #[doc(hidden)]
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.w
     }
 
     /// The Meadow, to read: the distant herds the quick eye and `obs` list
@@ -417,13 +514,23 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
 
     fn start(&mut self, args: &[&str]) -> String {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
+        // `start underfall novice` (`novice-c` is the name it had as a cut);
+        // `start underfall morph` (`morph-y` the name of the cut it came from).
+        let novice = args.contains(&"novice") || args.contains(&"novice-c");
+        let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
+        let args: Vec<&str> = args
+            .iter()
+            .copied()
+            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y"))
+            .collect();
+        let args = &args[..];
         let Some(&scn) = args.first() else {
             return err("usage", "start what?", usage);
         };
@@ -443,6 +550,7 @@ impl Session {
             draft: false,
         };
         let class;
+        let mut walk = false;
         let label = if scn == "hall" {
             class = match class_at(1) {
                 Ok(c) => c,
@@ -504,6 +612,19 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
+        } else if scn == "underfall_walk" {
+            // The Underfall as a second visit: the same place and spawn, the
+            // Brackenmaw's first take already over (`after_the_take`).
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(arena) = sim::arena::named("underfall") else {
+                return err("no_arena", "no arena `underfall`", "`list` names them");
+            };
+            start.arena = Some(arena.id);
+            walk = true;
+            "place underfall_walk".to_string()
         } else if sim::species::named(scn).is_none()
             && let Some(arena) = sim::arena::named(scn)
         {
@@ -534,13 +655,24 @@ impl Session {
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        if walk && !self.after_the_take() {
+            return err(
+                "no_walk",
+                "the Brackenmaw never fed and came home",
+                "`start underfall` is the place with the hunt under way",
+            );
+        }
         self.class = class;
+        self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
+        self.morph = morph_on.then(|| morph::Play::wake(&self.w));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.lure_reached.clear();
+        self.lure_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
@@ -571,10 +703,62 @@ impl Session {
             self.heard.clear();
         }
         self.chain.need_obs = true;
-        format!(
-            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.",
-            class.name(),
-        )
+        // With a picture the reply's obs follows and carries the words itself.
+        let scene = if self.picture {
+            String::new()
+        } else {
+            self.scene_text()
+        };
+        let opening = format!(
+            "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
+            if novice { "Novice" } else { class.name() },
+            self.camp_waking(),
+        );
+        if self.sight_round {
+            let round = self.round_lines();
+            return format!("{opening}\n{round}");
+        }
+        opening
+    }
+
+    /// **Let the Brackenmaw's first take happen, with nobody near it**, and
+    /// stop the frame it is back at its den, fed and calm: what
+    /// `start underfall_walk` hands over. It is the real hunt (nothing is set
+    /// on the creature: a tape could not replay that), played out by a
+    /// fighter standing idle at the spawn, 100 m off. The idle frames are
+    /// recorded on the tape from frame 0 like any other, so a saved tape
+    /// replays from the ordinary `underfall` start. False if it never got
+    /// there (a sim change), with the world as it then stands.
+    fn after_the_take(&mut self) -> bool {
+        use sim::species::brackenmaw::{TakePhase, take_phase};
+        let (hx, hz) = sim::underfall::HERD_HOME;
+        let den = (hx + sim::underfall::DEN.0, hz + sim::underfall::DEN.1);
+        let mut fed = false;
+        for _ in 0..WALK_CAP {
+            let idle = [Input::default(); 2];
+            self.tape.record(self.w.frame, idle);
+            let mut all = [Input::default(); MAX_PLAYERS];
+            all[..2].copy_from_slice(&idle);
+            self.books.record(&self.w, all);
+            self.books.advance(&mut self.w, idle);
+            self.books.confirm_through(self.w.frame, &self.w);
+            let o = self.w.map_origin();
+            let Some(m) = self.w.monsters[0].as_ref() else {
+                return false;
+            };
+            match take_phase(m) {
+                TakePhase::Feed => fed = true,
+                TakePhase::None if fed => {
+                    let dx = m.pos.x.add(o.x).to_f32_for_render() - den.0 as f32;
+                    let dz = m.pos.z.add(o.z).to_f32_for_render() - den.1 as f32;
+                    if dx * dx + dz * dz <= 16.0 {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     fn kit(&self) -> String {
@@ -620,8 +804,11 @@ impl Session {
         if let Some(h) = self.hunter.as_mut() {
             h.watch(&self.w);
         }
+        let mut pre = Vec::new();
+        let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
-        let input = self.gov[0].step(&self.w.players[0], want);
+        let mut input = self.gov[0].step(&self.w.players[0], want);
+        input.travel = self.camp_word();
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let inputs = [input, other];
@@ -632,6 +819,7 @@ impl Session {
         self.books.record(&self.w, all);
         self.books.advance(&mut self.w, inputs);
         self.books.confirm_through(self.w.frame, &self.w);
+        self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
         self.ran += 1;
@@ -639,6 +827,15 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        evs.append(&mut pre);
+        for text in self.morph_frame(&before, hp_before) {
+            evs.push(Ev {
+                kind: Kind::Loot,
+                at: self.ran,
+                text,
+            });
+        }
+        self.lure_events();
         // Sounds.
         for c in cues.iter() {
             self.heard.push(Heard {
@@ -650,7 +847,49 @@ impl Session {
         if self.heard.len() > 200 {
             self.heard.drain(..100);
         }
-        if let Phase::RoundOver { winner, .. } = self.w.phase {
+        if let Phase::RoundOver { winner, .. } = self.w.phase
+            && before.valley.on
+            && sim::underfall::is(self.w.arena)
+        {
+            // **The Underfall is a place, not a hunt**: the game plays on
+            // through the round-over pause -- a kill quiets the place, a
+            // death stands you back up on your cairn (`state.rs`, the valley
+            // arm of RoundOver) -- so the session does not end. A death is
+            // told when you wake (`detect`).
+            if winner != QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                evs.push(Ev {
+                    kind: Kind::Won,
+                    at: self.ran,
+                    text: "the hunt is won -- the world goes on".to_string(),
+                });
+            } else if winner == QUARRY && !matches!(before.phase, Phase::RoundOver { .. }) {
+                // Told the frame it happens, not at the waking: hp 0 for the
+                // length of the pause reads as the end of the game. Where she
+                // wakes is found by running a copy through the pause. Dead
+                // always stops a run; the wake list cannot turn it off.
+                let Phase::RoundOver { left, .. } = self.w.phase else {
+                    unreachable!()
+                };
+                let mut ahead = self.w.clone();
+                for _ in 0..=left {
+                    ahead.advance([Input::default(), Input::default()]);
+                    if ahead.players[0].health > 0 {
+                        break;
+                    }
+                }
+                let o = ahead.map_origin();
+                evs.push(Ev {
+                    kind: Kind::Dead,
+                    at: self.ran,
+                    text: format!(
+                        "you died -- you wake at {:.0},{:.0} in {:.1} s",
+                        m(ahead.players[0].pos.x.add(o.x)),
+                        m(ahead.players[0].pos.z.add(o.z)),
+                        f32::from(left) / 60.0
+                    ),
+                });
+            }
+        } else if let Phase::RoundOver { winner, .. } = self.w.phase {
             let (kind, text) = if winner == QUARRY {
                 (Kind::Dead, "you are dead; the creature won")
             } else {
@@ -821,8 +1060,26 @@ impl Session {
                 out.push(r);
             }
         }
+        let asked = line.split(';').any(|p| {
+            matches!(
+                p.split_whitespace().next(),
+                Some("start" | "obs" | "o" | "look?")
+            )
+        });
+        let pic = self.picture && self.started && !self.replaying && (self.chain.need_obs || asked);
         if self.chain.need_obs && self.started {
             out.push(self.observe());
+        }
+        if pic {
+            // Not the `eye` command's picture: a player's, with no name tags.
+            out.push(match self.sight() {
+                Ok(p) => format!("eye: {}", p.display()),
+                Err(e) => err(
+                    "io",
+                    e,
+                    "--shots <dir> names a directory that can be written",
+                ),
+            });
         }
         if let Some(w) = self.chain.woke.take() {
             out.push(w);
@@ -832,10 +1089,54 @@ impl Session {
 
     /// [`Session::run`] for a log being replayed: nothing is written to
     /// disk, so a picture is not taken twice.
+    /// What the side channel has collected since the last call (`lures.rs`):
+    /// lines for the rig's log, never for the player. Replies do not carry them.
+    pub fn take_side(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.side)
+    }
+
     pub fn replay(&mut self, line: &str) {
         self.replaying = true;
         self.run(line);
         self.replaying = false;
+    }
+
+    /// `--sight picture`: the frame is shown with every reply that ends time.
+    pub fn set_picture(&mut self, on: bool) {
+        self.picture = on;
+    }
+
+    /// `--sight scene`: obs, and the reply to `start`, say what fills the view.
+    pub fn set_scene_words(&mut self, on: bool) {
+        self.scene_words = on;
+    }
+
+    /// What fills the view, in lines for a reply (empty without the flag).
+    pub(crate) fn scene_text(&mut self) -> String {
+        if !self.scene_words || self.replaying {
+            return String::new();
+        }
+        let t = std::time::Instant::now();
+        let mut opts = eye::Options::new(320, 180);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.overlay = false;
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        let mut out = String::from("\nview fills with:");
+        for l in eye::words::describe(&img) {
+            out.push_str("\n- ");
+            out.push_str(&l);
+        }
+        self.scene_ms = t.elapsed().as_secs_f32() * 1000.0;
+        out
+    }
+
+    /// `--sight round`: describe the whole surroundings (`round.rs`).
+    pub fn set_sight_round(&mut self, on: bool) {
+        self.sight_round = on;
     }
 
     /// Where `eye` and `watch` put their pictures.
@@ -849,9 +1150,18 @@ impl Session {
             return String::new();
         };
         match cmd {
-            "help" | "h" | "?" => HELP.to_string(),
+            "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
+                Some(p.tag())
+            } else {
+                self.camp.is_some().then_some('n')
+            }),
             "list" | "ls" => self.list(),
             "start" => self.start(args),
+            "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
+            "gear" => self.camp_gear(),
+            "take" => self.camp_take(args),
+            "use" | "mend" => self.camp_use(),
+            "kit" if self.camp.is_some() => self.camp_kit(),
             "kit" => self.kit(),
             "obs" | "o" | "look?" => match self.can_see() {
                 Err(e) => e,
@@ -928,10 +1238,35 @@ impl Session {
             "score" => {
                 let tape = self.tape();
                 match hunt::replay::judge(&tape) {
-                    Ok(j) => j.render(&tape, false),
+                    Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
             }
+            // A knob of the Oven, for trying a number before it is baked
+            // (`bake_tuning --set` writes what is kept): `knob <id> <raw>`.
+            "knob" => match (
+                args.first(),
+                args.get(1).and_then(|v| v.parse::<i32>().ok()),
+            ) {
+                (Some(id), Some(raw)) => {
+                    match sim::oven::all_knobs().iter().find(|k| k.id() == *id) {
+                        Some(k) => {
+                            k.set_raw(raw);
+                            format!("{id} = {raw}")
+                        }
+                        None => err(
+                            "no_knob",
+                            format!("no knob called {id}"),
+                            "the id is the comment in tuned.rs",
+                        ),
+                    }
+                }
+                _ => err(
+                    "usage",
+                    "knob <id> <raw integer>",
+                    "e.g. knob salvage.spear,_blows_that_land_before_the_shaft_splinters 40",
+                ),
+            },
             "quit" | "exit" => "bye".into(),
             _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
         }
@@ -1014,6 +1349,7 @@ impl Session {
         let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
         match args {
             [] => {}
+            ["round"] => return self.look_round(),
             ["at", rest @ ..] => {
                 let name = rest.first().copied().unwrap_or("near");
                 match self.resolve(name) {
@@ -1110,6 +1446,22 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        opts.distant = eye::distant(&self.w, self.meadow());
+        let img = eye::draw_with(&self.w, 0, &opts);
+        img.write_png(&path.to_string_lossy())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    /// The picture a player at the screen has: no names, no distances.
+    fn sight(&self) -> Result<PathBuf, String> {
+        let path = self.next_shot()?;
+        let mut opts = eye::Options::new(480, 270);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.names = false;
         opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())

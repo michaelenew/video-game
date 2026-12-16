@@ -47,6 +47,13 @@ use crate::tuning as t;
 /// fight). Four until then, the match it was built as.
 pub const MAX_PLAYERS: usize = 8;
 
+/// How many effect slots the checksum still writes. The hash writes 128 slots,
+/// as it did when the hunt pins were recorded before the table was cut to
+/// `MAX_EFFECTS`; slots 96-127 were always empty, because the measured peak
+/// (`hunt/tests/effects_headroom.rs`) is 44. Changing this moves every pin.
+pub const PINNED_EFFECT_SLOTS: usize = 128;
+const _: () = assert!(PINNED_EFFECT_SLOTS >= MAX_EFFECTS);
+
 /// What the pools of things fighters leave in the world -- effects, bolts,
 /// gusts, shards -- were measured against: four fighters' worth of
 /// spectacle, which is a fight's, however many slots the world has. Full,
@@ -669,6 +676,9 @@ pub struct Player {
     /// on the same frame. In the snapshot for the same reason every edge is:
     /// a frame re-simulated must consume the same pool.
     pub blinked: u16,
+    /// **What a Novice carries** (`crate::salvage`): six bytes, all zero on
+    /// every seat that is not one, and then nothing here is touched.
+    pub kit: crate::salvage::Carry,
     /// Frames of **bleed** left, from a Blood mage's Haemorrhage. Every
     /// `tuning::bleed_tick` frames it takes `tuning::bleed_damage` and spills
     /// that under you wherever you are standing, so a bleeding fighter walks
@@ -1354,6 +1364,11 @@ impl Player {
         // The Dual mage standing in her own sigil is warded: every wound is
         // cut on its way in, whoever dealt it. See `dual::through_the_ward`.
         let damage = dual::through_the_ward(self, damage);
+        // **A Novice's armour** (`crate::salvage`): its share turned, after
+        // the ward, in whole numbers, and counted from what it turned. A seat
+        // with no kit meets `damage` exactly as it was. Not here: what a
+        // fighter pays itself (`spend_health`) never comes through `wound`.
+        let damage = self.kit.turn(damage).0;
         let dealt = damage.min(self.health).max(0);
         self.health -= dealt;
         if self.class.wounds_go_grey() {
@@ -1654,6 +1669,7 @@ impl Default for Player {
             space_ago: u8::MAX,
             leap_used: false,
             blinked: NO_POOL,
+            kit: crate::salvage::Carry::NONE,
             bleeding: 0,
             bled_by: u8::MAX,
             hauled_in: false,
@@ -2439,6 +2455,9 @@ impl World {
             | Destination::Step
             | Destination::Left
             | Destination::Start
+            | Destination::Mend
+            | Destination::Take
+            | Destination::Novice
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3394,6 +3413,18 @@ impl World {
         self.frame = self.frame.wrapping_add(1);
         self.picked = [None; MAX_PLAYERS];
 
+        // The Novice's words (`crate::salvage`), seat by seat, in or out of
+        // the valley, on the frame they arrive: a waking, a piece taken, a
+        // salve taken (which the world refuses unless it is held and wanted).
+        for (i, input) in wire.iter().enumerate() {
+            match input.travel.destination() {
+                Some(Destination::Novice) => self.woken(i),
+                Some(Destination::Take) => self.taken(i),
+                Some(Destination::Mend) => self.mended(i),
+                _ => {}
+            }
+        }
+
         // A creature credited to the valley's journey from somebody's
         // trophies (`Destination::Credit`): a bit, on the frame it arrives,
         // before anything this frame reads the waystones.
@@ -3519,7 +3550,15 @@ impl World {
             return;
         }
 
-        let wire = self.steer_the_balls(wire);
+        let mut wire = self.steer_the_balls(wire);
+        // **A Novice's hands** (`crate::salvage`): the buttons it has, the
+        // click as the weapon, the bare hands' rest and the mail's lock. A
+        // seat with no kit is not touched.
+        for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
+            if p.kit.is_novice() {
+                input.bits = p.kit.press(input.bits);
+            }
+        }
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -3537,7 +3576,7 @@ impl World {
                 for p in self.players.iter_mut().take(present) {
                     settle(p, here);
                     advance_clocks(p);
-                    step_aloft(p, &field, here);
+                    step_aloft(p, &field, here, None);
                 }
                 return;
             }
@@ -3566,6 +3605,9 @@ impl World {
                             self.stand_back(i, place);
                         }
                     }
+                    // And out of the round's end, or every frame after
+                    // stands her up again and nothing else runs.
+                    self.phase = Phase::Fighting;
                 } else if range.is_some() || den != self.arena {
                     // **Lost on a range**, or far from the room it began in:
                     // nothing to wake outside of. The creature goes back to
@@ -3836,7 +3878,7 @@ impl World {
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
             advance_clocks(p);
-            step_aloft(p, &field, here);
+            step_aloft(p, &field, here, Some(input));
             fade_grey(p, frame);
         }
         // And a body that let go of one keeps its speed.
@@ -5101,6 +5143,11 @@ impl World {
                 Some(e) => hash_effect(&mut h, e),
                 None => h.write_u32(0),
             }
+        }
+        // The table was 128 slots when the checksums were pinned; the 32
+        // it lost were always empty, and say so, so no pin moves.
+        for _ in MAX_EFFECTS..PINNED_EFFECT_SLOTS {
+            h.write_u32(0);
         }
         // Her ground, only while there is any: every fight without a Blood
         // mage in it hashes as it did before there was ground.
@@ -13024,6 +13071,18 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     } else {
         p.blinked as u32
     });
+    // Only a Novice's: every other seat hashes as it always did.
+    if p.kit != crate::salvage::Carry::NONE {
+        let k = p.kit;
+        h.write_u32(
+            k.weapon().map_or(1, |w| 2 + w as u32)
+                | k.armour().map_or(0, |a| 1 + a as u32) << 4
+                | (k.salves() as u32) << 8
+                | (k.landed() as u32) << 16,
+        );
+        h.write_u32(k.turned() as u32);
+        h.write_u32(k.rest_and_wait());
+    }
     h.write_u32(p.bleeding as u32);
     h.write_u32(p.bled_by as u32);
     h.write_u32(p.hauled_in as u32);
@@ -13334,7 +13393,7 @@ pub const PARRY_FLOURISH: u16 = 14;
 /// was actually looking at when they pressed the button -- the renderer draws
 /// frame *n-1*'s snapshot while frame *n*'s input is being made. Stepping this
 /// first would aim against a framing nobody had seen yet.
-fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
+fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input>) {
     // How far the feet are above whatever they would land on. **Not `pos.y`**:
     // standing on a platform, on a stone or on the creature's back is
     // standing, and a framing that measured height from the world's origin
@@ -13346,7 +13405,14 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
         p.pos.y.sub(aim::settle(p.pos, field, arena).y)
     };
     p.aloft = camera::aloft_step(p.aloft, camera::aloft_target(height));
-    p.clear = camera::clear_step(p.clear, height);
+    // What the camera may know of the floor: under the feet in the air, and
+    // on the land the floor behind them too (`camera::room_behind`).
+    let room = if p.grounded {
+        camera::room_behind(p.pos, look, arena)
+    } else {
+        height
+    };
+    p.clear = camera::clear_step(p.clear, room);
 }
 
 /// Advance the clocks the renderer needs and combat does not.
@@ -20986,6 +21052,8 @@ impl World {
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
+                    // A Novice's weapon wears by the blows that land.
+                    self.players[i].kit.landed_blow();
                 }
                 if dealt > 0 {
                     self.drink_over(i, &m, box_out.from, box_out.to, None, 0);
@@ -21242,6 +21310,8 @@ impl World {
             self.players[i].heal(m.leeched(dealt));
             self.players[i].hit_used = true;
             if dealt > 0 {
+                // A Novice's weapon wears by the blows that land.
+                self.players[i].kit.landed_blow();
                 dual::landed_a_hit(&mut self.players[i]);
                 spell_lands_on_creature(&mut beast, &mut self.players, i, kind);
             }

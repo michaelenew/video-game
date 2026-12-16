@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 859] = [
+pub const SCALARS: [i32; 884] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -867,6 +867,31 @@ pub const SCALARS: [i32; 859] = [
               55, // creature_worth.elementalist,_damage_on_a_creature_(%) = 55
              160, // creature_worth.blood_mage,_damage_on_a_creature_(%) = 160
              140, // creature_worth.dual_mage,_damage_on_a_creature_(%) = 140
+           22938, // valley.slope_band,_width_under_the_steepest_(slope;_0_is_off) = 0.35
+              60, // valley.slope_band,_scramble_from_this_share_of_it_(%) = 60
+              25, // valley.slope_band,_uphill_pace_in_the_scramble_(%_of_a_walk) = 25
+               0, // valley.slope_band,_slide_back_past_the_edge_(m/s) = 0
+               1, // valley.slope_limit_is_the_same_in_every_direction = on
+              60, // salvage.bare_hands,_frames_from_one_swing_sent_to_the_next = 60
+              45, // salvage.spear,_blows_that_land_before_the_shaft_splinters = 45
+              26, // salvage.maul,_blows_that_land_before_the_head_works_loose = 26
+              25, // salvage.jerkin,_share_of_every_hit_it_turns_(%) = 25
+             350, // salvage.jerkin,_damage_it_turns_before_it_splits = 350
+              50, // salvage.mail,_share_of_every_hit_it_turns_(%) = 50
+             600, // salvage.mail,_damage_it_turns_before_it_gives = 600
+              90, // salvage.mail,_the_dodge_is_not_ready_again_for = 90
+             350, // salvage.a_salve_heals_(health) = 350
+               2, // salvage.salves_carried_at_most = 2
+          196608, // salvage.a_piece_of_the_wreck_is_taken_from_within_(m) = 3
+         7864320, // salvage.the_wagon's_creak_carries_(m) = 120
+             120, // morph.it_eats_again_once_you_have_dealt_(damage) = 120
+               4, // morph.its_hunger_is_read_in_this_many_steps_up_to_eating = 4
+            2700, // morph.a_meal's_virtue_is_lent_for = 2700
+              30, // morph.a_hide_part_turns_this_share_of_every_hit_(%) = 30
+              40, // morph.another_part_adds_this_share_to_every_blow_(%) = 40
+          196608, // morph.a_part_or_the_morph_is_taken_up_from_within_(m) = 3
+          589824, // morph.near_enough_to_strain_at_a_part,_or_for_a_blow_to_be_yours_(m) = 9
+              50, // salvage.a_salve_is_taken_only_when_missing_this_share_of_what_it_mends_(%) = 50
 ];
 
 #[rustfmt::skip]
@@ -3632,7 +3657,7 @@ pub const MOVES: [i32; 2730] = [
 ];
 
 #[rustfmt::skip]
-pub const VIEW: [i32; 31] = [
+pub const VIEW: [i32; 34] = [
           602931, // camera.sphere_radius_(m) = 9.2
            13107, // camera.sphere,_at_the_head_(m) = 0.2
               85, // camera.look_down_limit = 85
@@ -3664,4 +3689,7 @@ pub const VIEW: [i32; 31] = [
            16384, // camera.eye_bubble,_most_it_opens_a_frame_(m) = 0.25
            65536, // camera.camera_held_off_by_a_box_this_thick_(m) = 1
           262144, // camera.camera_held_off_by_a_box_this_broad_(m) = 4
+          393216, // camera.eye_bubble,_floor_read_this_far_behind_on_land_(m) = 6
+          196608, // camera.eye_bubble,_may_rise_this_far_instead_of_coming_in_(m) = 3
+            9830, // camera.eye_bubble,_rise_at_most_this_share_of_the_eye's_distance = 0.15
 ];

@@ -88,6 +88,9 @@ fn no_two_kinds_of_trip_share_a_byte() {
                     | Destination::Credit(_)
                     | Destination::Cairn(_)
                     | Destination::Arena(_)
+                    // The mend byte's high byte says which word it is
+                    // (mend, take, novice: `sim::salvage`).
+                    | Destination::Mend
             )
         }) {
             assert_eq!(

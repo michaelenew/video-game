@@ -1467,6 +1467,55 @@ scalars! {
     CreatureWorthElementalist, "Creature worth", "Elementalist, damage on a creature (%)", Percent, 0, 400;
     CreatureWorthBloodMage,  "Creature worth", "Blood mage, damage on a creature (%)",    Percent, 0, 400;
     CreatureWorthDualMage,   "Creature worth", "Dual mage, damage on a creature (%)",     Percent, 0, 400;
+    // **The slope band** (2026-12-12, from play: "you can progress part of
+    // the way up a steep slope then just stop"). The edge of the walkable
+    // land (`TerrainSteepest`) is felt before it is hit: the last `SlopeBand`
+    // of slope under it slows the uphill walk, the last part of that is
+    // at a fixed pace, and past the edge a body is slid back at
+    // `SlopeSlideBack`. **`SlopeBand` at nought switches the whole of it
+    // off**: the edge is the wall it was. Appended for the reason above.
+    SlopeBand,            "Valley", "Slope band, width under the steepest (slope; 0 is off)", Fixed, 0, fx(1,1);
+    SlopeScrambleAt,      "Valley", "Slope band, scramble from this share of it (%)",         Percent, 0, 100;
+    SlopeScramblePace,    "Valley", "Slope band, uphill pace in the scramble (% of a walk)",  Percent, 0, 100;
+    SlopeSlideBack,       "Valley", "Slope band, slide back past the edge (m/s)",             Fixed, 0, fx(30,1);
+    // **One limit in every direction** (2026-12-12, the Underfall lead: "a
+    // sliver of a 1.3-1.6 bank can be climbed on the diagonal only"). The
+    // footing was judged per axis -- the larger of the slope across x and
+    // across z -- so ground facing a diagonal was climbable up to about 1.4
+    // times the steepest, and which way a body faced decided whether it moved.
+    // On, the gradient's whole length is judged, the same whichever way the
+    // slope faces (`Terrain::steep_by`), the band with it.
+    // Off: the per-axis reading, as it was.
+    SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
+    // **Salvage** (`crate::salvage`, systems cut C, decision 0108): the wreck's
+    // gear as equipment that lasts a fight, a carried salve, and bare hands
+    // that are slow rather than weak. Appended for the reason every knob above is.
+    SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 255;
+    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 255;
+    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 255;
+    SalvageJerkinSoak,    "Salvage",  "Jerkin, share of every hit it turns (%)",                Percent, 0, 100;
+    SalvageJerkinWorth,   "Salvage",  "Jerkin, damage it turns before it splits",               Int, 1, 5000;
+    SalvageMailSoak,      "Salvage",  "Mail, share of every hit it turns (%)",                  Percent, 0, 100;
+    SalvageMailWorth,     "Salvage",  "Mail, damage it turns before it gives",                  Int, 1, 5000;
+    SalvageMailLock,      "Salvage",  "Mail, the dodge is not ready again for",                 Frames, 0, 255;
+    SalvageSalveHeals,    "Salvage",  "A salve heals (health)",                                 Int, 0, 1000;
+    SalvageSalveCarry,    "Salvage",  "Salves carried at most",                                 Int, 1, 6;
+    SalvageReach,         "Salvage",  "A piece of the wreck is taken from within (m)",          Fixed, fx(1,2), fx(6,1);
+    SalvageHeard,         "Salvage",  "The wagon's creak carries (m)",                  Fixed, fx(10,1), fx(300,1);
+    // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
+    // when it eats, how its hunger is read, and what a meal lends. Appended
+    // for the reason above.
+    MorphBlood,           "Morph",  "It eats again once you have dealt (damage)",          Int, 1, 5000;
+    MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
+    MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
+    MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
+    MorphEdge,            "Morph",  "Another part adds this share to every blow (%)",      Percent, 0, 100;
+    MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",     Fixed, fx(1,1), fx(8,1);
+    MorphSense,           "Morph",  "Near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
+    // **A salve is not wasted** (the Novice's kit in the world): the world
+    // refuses one unless the seat is missing this share of what it mends.
+    // Appended, as every knob above is.
+    SalvageSalveFloor,    "Salvage",  "A salve is taken only when missing this share of what it mends (%)", Percent, 0, 100;
 }
 
 // ---------------------------------------------------------------------------
@@ -1606,6 +1655,24 @@ view_knobs! {
     // `arena::Solid::holds_the_camera`.
     CameraHeldThick, "Camera held off by a box this thick (m)", Fixed, 0, fx(8,1);
     CameraHeldBroad, "Camera held off by a box this broad (m)", Fixed, 0, fx(20,1);
+    // **The floor behind, on a slope** (2026-12-12, from play: "the camera
+    // gets all tight up to the character"). Walking up a slope and looking up
+    // it, the floor under the fighter is the floor the eye is measured
+    // against -- but the floor under the eye, behind and downhill, is metres
+    // lower, so the bubble held the eye in the head for nothing. On the land
+    // the room is read from the floor this far behind the fighter, and half
+    // as far (the higher of the two). Nought is off. See `state::step_aloft`.
+    EyeBubbleBehind, "Eye bubble, floor read this far behind on land (m)", Fixed, 0, fx(16,1);
+    // Where the floor would bring the arm in, the eye may instead be raised
+    // off it by this much first (nought: the arm comes in, as it did).
+    EyeRise, "Eye bubble, may rise this far instead of coming in (m)", Fixed, 0, fx(6,1);
+    // **And no more than this share of how far back the eye is** (2026-12-15):
+    // a rise carries the fighter down the screen by the rise over the eye's
+    // distance, so an eye raised a third of the way out has the head a quarter
+    // of the screen below the crosshair and the feet off the bottom. Capping
+    // the rise by the distance it buys keeps the fighter in frame. Nought: no
+    // cap (the rise alone, as it was).
+    EyeRiseShare, "Eye bubble, rise at most this share of the eye's distance", Fixed, 0, fx(1,1);
 }
 
 /// Counted from the table rather than written down, the same way

@@ -1,0 +1,305 @@
+//! **`--novice`: the Underfall as the Novice, in the real game** (systems cut
+//! C, `docs/world/systems/cut-c.md`).
+//!
+//! The rules and the kit are the world's (`sim::salvage`, `Player::kit`,
+//! `World::loose`); `sim::wreck` reads them and queues the words a Novice
+//! sends -- `Novice`, `Take`, `Mend` (`Sim::camp`, in `tick_sim`) -- the same
+//! copy `play`'s `start underfall novice` uses. This file only draws:
+//! one stand-in shape and a column of light per piece lying about, a line of
+//! kit, and the wagon's cue. The Look lead's real art replaces the shapes.
+//!
+//! Keys: `X` takes the nearest piece in reach, `Z` uses a salve.
+
+use bevy::prelude::*;
+use sim::salvage::{Armour, Broke, Piece, Weapon};
+use sim::wreck::{NoSalve, NoTake, Note};
+
+/// Pieces that can lie about at once (the wreck's eight, and what swaps set down).
+const SLOTS: usize = 16;
+/// How tall a piece's column of light is, so it is seen across the basin (m).
+const BEAM: f32 = 16.0;
+
+#[derive(Component)]
+pub struct Lying(usize);
+#[derive(Component)]
+pub struct Beam(usize);
+#[derive(Component)]
+pub struct KitText;
+
+#[derive(Resource)]
+pub struct Shapes {
+    long: Handle<Mesh>,
+    slab: Handle<Mesh>,
+    pot: Handle<Mesh>,
+    beam: Handle<Mesh>,
+    steel: Handle<StandardMaterial>,
+    leather: Handle<StandardMaterial>,
+    clay: Handle<StandardMaterial>,
+    beams: [Handle<StandardMaterial>; 3],
+}
+
+fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: Color::srgb(rgb[0], rgb[1], rgb[2]),
+        emissive: LinearRgba::rgb(rgb[0] * 0.5, rgb[1] * 0.5, rgb[2] * 0.5),
+        perceptual_roughness: 0.7,
+        ..default()
+    })
+}
+
+fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], 0.3),
+        emissive: LinearRgba::rgb(rgb[0] * 2.0, rgb[1] * 2.0, rgb[2] * 2.0),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    })
+}
+
+/// Whether this run is the Novice's: `--novice`, `?novice`.
+pub fn wanted() -> bool {
+    crate::platform::flag("--novice")
+}
+
+pub fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    if !wanted() {
+        return;
+    }
+    let shapes = Shapes {
+        long: meshes.add(Cuboid::new(0.14, 0.14, 1.7)),
+        slab: meshes.add(Cuboid::new(0.8, 0.3, 0.6)),
+        pot: meshes.add(Sphere::new(0.28).mesh().ico(2).unwrap()),
+        beam: meshes.add(Cylinder::new(0.15, 1.0)),
+        steel: solid(&mut materials, [0.62, 0.66, 0.72]),
+        leather: solid(&mut materials, [0.55, 0.36, 0.18]),
+        clay: solid(&mut materials, [0.55, 0.78, 0.45]),
+        beams: [
+            light(&mut materials, [0.55, 0.7, 1.0]),
+            light(&mut materials, [1.0, 0.7, 0.25]),
+            light(&mut materials, [0.4, 1.0, 0.45]),
+        ],
+    };
+    for slot in 0..SLOTS {
+        commands.spawn((
+            Mesh3d(shapes.slab.clone()),
+            MeshMaterial3d(shapes.leather.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            Lying(slot),
+        ));
+        commands.spawn((
+            Mesh3d(shapes.beam.clone()),
+            MeshMaterial3d(shapes.beams[0].clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            bevy::pbr::NotShadowCaster,
+            Beam(slot),
+        ));
+    }
+    commands.insert_resource(shapes);
+    commands.spawn((
+        Text::new(""),
+        TextFont {
+            font_size: 16.0,
+            ..default()
+        },
+        TextColor(Color::srgba(0.97, 0.95, 0.88, 0.95)),
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(140.0),
+            left: Val::Px(18.0),
+            max_width: Val::Px(560.0),
+            ..default()
+        },
+        KitText,
+    ));
+}
+
+fn fx3(v: sim::V3) -> Vec3 {
+    Vec3::new(
+        v.x.to_f32_for_render(),
+        v.y.to_f32_for_render(),
+        v.z.to_f32_for_render(),
+    )
+}
+
+/// The wording of what a frame did to the kit.
+pub fn say(n: Note) -> String {
+    match n {
+        Note::Broke(Broke::Weapon(Weapon::Spear)) => "The spear splinters. Bare hands.".into(),
+        Note::Broke(Broke::Weapon(Weapon::Maul)) => "The maul comes apart. Bare hands.".into(),
+        Note::Broke(Broke::Armour(Armour::Jerkin)) => "The jerkin splits and falls off.".into(),
+        Note::Broke(Broke::Armour(Armour::Mail)) => "The mail coat gives; you shrug it off.".into(),
+        Note::Cracked => "Your weapon is cracked: about 5 blows left.".into(),
+        Note::Turned { back, of } => format!("Your armour turns {back} of {of}."),
+    }
+}
+
+/// The wording of a take.
+pub fn said_take(r: Result<(Piece, Option<Piece>), NoTake>) -> String {
+    match r {
+        Err(NoTake::Nothing) => "Nothing within reach to take.".into(),
+        Err(NoTake::Full) => "Your hands are full of salve; use one first.".into(),
+        Err(NoTake::Busy) => "You are already taking one.".into(),
+        Ok((p, None)) => format!("Taking the {}.", p.name()),
+        Ok((p, Some(old))) => format!("Taking the {}; setting down the {}.", p.name(), old.name()),
+    }
+}
+
+/// The wording of a refused salve.
+pub fn said_no(n: NoSalve) -> &'static str {
+    match n {
+        NoSalve::None => "You carry no salve.",
+        NoSalve::Down => "You are down.",
+        NoSalve::Unhurt => "You are not hurt enough for a salve; it keeps.",
+        NoSalve::Busy => "You are already taking one.",
+    }
+}
+
+/// The pieces lying about, drawn as stand-in shapes with a column of light.
+#[allow(clippy::type_complexity)]
+pub fn place(
+    sim: Res<crate::Sim>,
+    time: Res<Time>,
+    shapes: Option<Res<Shapes>>,
+    mut lying: Query<
+        (
+            &Lying,
+            &mut Transform,
+            &mut Visibility,
+            &mut Mesh3d,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<Beam>,
+    >,
+    mut beams: Query<
+        (
+            &Beam,
+            &mut Transform,
+            &mut Visibility,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<Lying>,
+    >,
+) {
+    let Some(shapes) = shapes else {
+        return;
+    };
+    let ground = if sim.camp.is_some() {
+        sim::wreck::ground(&sim.cur)
+    } else {
+        Vec::new()
+    };
+    let t = time.elapsed_secs();
+    for (slot, mut tr, mut vis, mut mesh, mut mat) in lying.iter_mut() {
+        let Some(&(piece, at)) = ground.get(slot.0) else {
+            *vis = Visibility::Hidden;
+            continue;
+        };
+        let (m, k, lift) = match piece {
+            Piece::Weapon(_) => (&shapes.long, &shapes.steel, 0.15),
+            Piece::Armour(_) => (&shapes.slab, &shapes.leather, 0.2),
+            Piece::Salve => (&shapes.pot, &shapes.clay, 0.3),
+        };
+        *tr = Transform {
+            translation: fx3(at)
+                + Vec3::new(0.0, lift + (t * 2.0 + slot.0 as f32).sin() * 0.05, 0.0),
+            rotation: Quat::from_rotation_y(t * 0.8 + slot.0 as f32),
+            scale: Vec3::ONE,
+        };
+        *vis = Visibility::Inherited;
+        if mesh.0 != *m {
+            mesh.0 = m.clone();
+        }
+        if mat.0 != *k {
+            mat.0 = k.clone();
+        }
+    }
+    for (slot, mut tr, mut vis, mut mat) in beams.iter_mut() {
+        let Some(&(piece, at)) = ground.get(slot.0) else {
+            *vis = Visibility::Hidden;
+            continue;
+        };
+        let want = &shapes.beams[match piece {
+            Piece::Weapon(_) => 0,
+            Piece::Armour(_) => 1,
+            Piece::Salve => 2,
+        }];
+        *tr = Transform {
+            translation: fx3(at) + Vec3::new(0.0, BEAM * 0.5, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(1.0, BEAM, 1.0),
+        };
+        *vis = Visibility::Inherited;
+        if mat.0 != *want {
+            mat.0 = want.clone();
+        }
+    }
+}
+
+/// Which way the wagon lies from where the Novice stands and faces.
+fn bearing(to: Vec3, facing: Vec3) -> &'static str {
+    let (fwd, right) = (
+        Vec2::new(facing.x, facing.z),
+        Vec2::new(-facing.z, facing.x),
+    );
+    let d = Vec2::new(to.x, to.z);
+    let (f, r) = (d.dot(fwd), d.dot(right));
+    if f.abs() >= r.abs() {
+        if f >= 0.0 { "ahead" } else { "behind you" }
+    } else if r >= 0.0 {
+        "to your right"
+    } else {
+        "to your left"
+    }
+}
+
+/// The kit line, the wagon's cue and the last thing that happened.
+pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText>>) {
+    let Ok(mut t) = text.single_mut() else {
+        return;
+    };
+    let Some(c) = sim.camp.as_ref() else {
+        return;
+    };
+    let kit = sim.cur.players[0].kit;
+    let (w, a) = kit.left();
+    let weapon = match (kit.weapon(), w) {
+        (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
+        (Some(Weapon::Maul), Some(l)) => format!("wheelwright's maul, {l} blows left"),
+        _ => "bare hands".into(),
+    };
+    let armour = match (kit.armour(), a) {
+        (Some(Armour::Jerkin), Some(l)) => format!("boiled jerkin, turns {l} more"),
+        (Some(Armour::Mail), Some(l)) => format!("mail coat, turns {l} more"),
+        _ => "no armour".into(),
+    };
+    let mut lines = vec![format!(
+        "Kit: {weapon} | {armour} | salves {}/{}   [X take  Z salve]",
+        kit.salves(),
+        sim::tuning::salvage_salve_carry()
+    )];
+    let me = sim.cur.players[0].pos;
+    let gap = fx3(c.wagon) - fx3(me);
+    let metres = Vec2::new(gap.x, gap.z).length();
+    if sim::wreck::ground(&sim.cur).len() > 0 && c.wagon_heard(me) {
+        lines.push(format!(
+            "A wheel creaks on the caravan's wagon, {metres:.0} m {}.",
+            bearing(gap, fx3(sim.cur.players[0].facing))
+        ));
+    }
+    if let Some((said, until)) = &sim.camp_note
+        && sim.cur.frame < *until
+    {
+        lines.push(said.clone());
+    }
+    let s = lines.join("\n");
+    if t.0 != s {
+        *t = Text::new(s);
+    }
+}

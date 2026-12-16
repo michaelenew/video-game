@@ -234,7 +234,9 @@ fn den() -> (i32, i32) {
 
 fn put_on_the_ground(w: &mut World, x: i32, z: i32) -> V3 {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    let y = w.terrain().ground_under(V3::new(x, Fx::from_int(200), z));
+    // From under the roof (2026-12-16: the pit is roofed, its top is 190 m):
+    // asked from 200 m the answer is the roof's top.
+    let y = w.terrain().ground_under(V3::new(x, Fx::from_int(100), z));
     V3::new(x, y, z)
 }
 
@@ -547,6 +549,28 @@ fn hurt_and_with_nobody_near_it_goes_home_unhurt_it_does_not() {
         w.advance(idle());
         assert!(!brackenmaw::going_home(&hunter(&w)), "unhurt it went home");
     }
+}
+
+/// **A dead hunter leaves no thread**: killed on its way home, with marks on
+/// the ground, the ring is cleared on the next frame.
+#[test]
+fn a_hunter_that_dies_on_its_way_home_takes_its_thread_with_it() {
+    let mut w = awake_at(20, 8);
+    let mut frames = 0;
+    while marks_of(&w).len() < 4 && frames < 4000 {
+        w.advance(idle());
+        frames += 1;
+    }
+    assert!(marks_of(&w).len() >= 4, "it never laid a thread");
+    assert!(brackenmaw::going_home(&hunter(&w)));
+    w.monsters[0].as_mut().unwrap().health = 0;
+    w.advance(idle());
+    assert!(!hunter(&w).alive(), "it is dead");
+    assert!(
+        marks_of(&w).is_empty() && w.trail.is_blank(),
+        "{} marks outlived the hunter",
+        marks_of(&w).len()
+    );
 }
 
 /// **The thread moves with the world**: a change of frame shifts every mark

@@ -16,9 +16,27 @@ How to play:
   report must point at them.
 - If the game asks you a question at a pause, answer it honestly in your own
   words, then carry on.
-- If you are dead, finished, or have had enough, stop playing and write your
-  report. Play for a good while first: a few dozen commands at least, unless
-  the game ends sooner.
+- This is a LONG session, not a quick try. Expect to play for many minutes of
+  game time (the game prints frames; sixty make a second, so several minutes is
+  tens of thousands of frames) and a hundred or more commands. A fight or a
+  scare is a thing that happens on the way, not the end: after it, carry on.
+  Time in the game only passes when you spend it, so nothing is lost by
+  stopping to think, and the world will still be there when you come back.
+- Keep going for as long as anything interests you: something you can see and
+  have not reached, something you have not tried, somewhere you have not been.
+  Look in every direction, more than once, and from new places. When one
+  thing ends, pick the next thing you are curious about and go to it.
+- Play for at least 10 minutes of game time (the replies show `t=` frames; 60
+  frames is 1 second, so 36000 frames) and at least a hundred commands. The
+  session is not over before then unless you die or the game says it is over.
+- When you feel done, that is the moment to keep going: write down three things
+  you have not tried yet and try them. Turn round and look far; go somewhere you
+  have not been; climb; use a move you have not used; look at what you passed.
+  Only after that may you stop. Being tired of one thing, or having been hurt or
+  killed once, is not nothing left.
+- A line that starts `woke:` only says why time stopped and handed the controls
+  back to you (including `stuck`, `arrived`, `time`); it is never the end of
+  the session. Decide what to do next and send the next command.
 - Never invent things. If you did not see it, you did not see it.
 
 When you stop, your final message is ONLY the report, in exactly this form:
@@ -36,6 +54,12 @@ REPORT
    First death: (or "did not die")
 
 3. Where I was lost, bored or stuck (frame, and what I tried)
+
+3b. Where I was when I stopped, and why I stopped
+   frame <n>: what I was doing, and which of these it was: dead / the game
+   ended / nothing left I wanted to do / something else (say what)
+   What I still wanted to do next, and what stopped me from doing it
+   (a thing in the game, or just that I decided to stop)
 
 4. I wish I could ...
    (each one a line; say what you were trying to do when you wished it)

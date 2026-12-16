@@ -888,9 +888,20 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
             "from the sky at ({x}, {z}): {sky}"
         );
     }
-    // The herd's own room is the rent's tongue: open sky.
-    assert!(
-        from(hx, hz, 1000) < 3.0,
-        "the herd's room is open to the sky"
+    // The herd's own room was the rent's tongue, open sky; since the owner's
+    // 2026-12-16 order the pit is roofed (`sim::underfall::roof`), and from
+    // the sky it is the roof's top like the rest.
+    // (Off the seam between two boxes, which is at x 0.)
+    let sky = ground
+        .ground_under(V3::new(
+            Fx::ratio(2 * hx + 1, 2),
+            Fx::from_int(1000),
+            Fx::ratio(2 * hz + 1, 2),
+        ))
+        .to_f32_for_render();
+    assert_eq!(
+        sky,
+        layout::SHELF_TOP as f32,
+        "the herd's room is under the roof"
     );
 }

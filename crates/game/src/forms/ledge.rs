@@ -2,7 +2,7 @@
 //! the three pillars, the shelves along the face and the aprons under the
 //! gaps, each from the outline the collision is tiled to. They were Sand
 //! boxes -- a flat tan slab with a ruled front, columns with four straight
-//! sides -- and are now one mesh each, hung from the last slice of the
+//! sides -- and are now one mesh each, hung from the broadest slice of the
 //! rock's collision (its carrier, `arenas::solid_mesh`), in map metres less
 //! that slice's middle.
 //!

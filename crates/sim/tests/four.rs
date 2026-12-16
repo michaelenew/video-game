@@ -222,7 +222,9 @@ fn every_part_against_every_victim_has_its_own_bit() {
 
 #[test]
 fn the_effect_pool_is_large() {
-    const { assert!(MAX_EFFECTS >= 128) };
+    // 96 since 2026-12-16 (was 128): the measured peak over every class and
+    // creature is 44 (`hunt/tests/effects_headroom.rs`), so 96 is twice it.
+    const { assert!(MAX_EFFECTS >= 96) };
 }
 
 #[test]

@@ -591,3 +591,258 @@ both read. Seats: Look, Underfall.
   real tree/bush/boulder forms; grass past 32 m is a later slice, with
   pictures to the owner before committing to a route.
 - Seats (2): Look, Underfall.
+
+## 2026-12-09 14:30
+
+- Merged: Underfall 7d0dde2 — growth table build 0.97 -> 0.40 s native,
+  1233 -> 426 ms wasm, same table (hash pinned); the terrace patch traced
+  to five rocks hung from a sliver slice and fixed with a test;
+  `underfall/crag.rs` gives the chimney and spill rib battered outlines
+  (chimney front left straight for the Champion's climb). Full suite green.
+- For Look: loft the crags between `crag::section` foot and crown; the
+  window paint's ghost footprint (Underfall status, Needs).
+- Seats (1): Look. Underfall parked.
+
+## 2026-12-09 17:40
+
+- Merged: creatures 43d3bab4 (trail cleared on death and on leaving;
+  `tests/world_bytes.rs` byte table; `creatures/after-the-hunt.md`) and
+  Look 69014d2e (dense near ground to 14 m, mottled ground colour;
+  +0-8 % over the thin grass on lavapipe).
+- World: no honest KiB found. effects is 11,264 B (128 slots); creature
+  lead is measuring the peak in use before a cap decision goes to the owner.
+- After the hunt: killing the Brackenmaw ends nothing. Creature lead is
+  building a line, a body that goes, and the herd's answer. Trophies,
+  credit and return wait on the owner.
+- Look faults to fix after the tree offer: dense band ends in a line at
+  14 m; cyan ground patches; no moss on terraces; SHOT_OPEN sometimes
+  unlit (shadow map not ready — engine's opening cover should hold for it).
+- Seats (2): Look, creatures.
+
+## 2026-12-12 — the owner has played it; the fleet is held
+
+- The weekly usage limit was hit 2026-12-09 19:27 UTC. It cut the Look
+  lead's tree/bush/boulder slice mid-worker: nothing was pushed past
+  69014d2e. All six leads idle. The owner: "Don't restart subagents yet."
+  **No lead is woken until the owner says so.**
+- The owner ran `--underfall` on their own machine: "a lot more interesting
+  right off the bat". Notes, each with where it goes when seats reopen:
+  1. Trees between camera and fighter do not go see-through the way the
+     great wood's do; walking through them is hard. -> Look (the wood's
+     camera fade applied to Underfall growth), with Underfall's lens rule.
+  2. Waders group in neat rows and columns. -> creatures (herd spacing).
+  3. The waterfall is a wall of huge facets flashing white tens of times a
+     second; no reward up close. -> Look, and Underfall for what is there
+     at its foot. The flashing is a defect first, the form second.
+  4. "I was hoping to get something from the fight with whatever that
+     first animal was." -> creatures: the reward (the line/body/herd answer
+     of d488abdc is the start; trophies and credit were waiting on the
+     owner and this is the owner asking).
+  5. Trees shrink then grow back as you walk into range: too much for the
+     first area; liked for a magical place later. -> Look: no visible
+     hand-over on the Underfall; keep the technique.
+  6. Direction: animals follow the classes' rules of magic (lead-brief,
+     standing direction 2026-12-12).
+- Creatures d488abdc (after the hunt; effects peak 44 of 128) is being
+  gated by the coordinator, which wakes nobody.
+
+## 2026-12-12 17:10 — resumed, on the owner's new method
+
+- Owner: go ahead; leads at ~0.1 active, 2-3 ideators/playtesters under
+  each, ideas reach a lead only with playtest evidence, tested in mixes
+  (lead-brief, both 2026-12-12 method sections).
+- Woken: Underfall (the basin trap + no-pit test; round 1 of lures by
+  ideators) and engine (steep ground stall and the jammed camera, by
+  competing workers). Both re-briefed to the new method.
+- Queued: Look (see-through trees, waterfall flashing, no visible plant
+  hand-over), creatures (herd spacing, the hunter's reward, the map of
+  creatures onto the classes' magic).
+
+## 2026-12-12 17:40
+
+- Merged: creatures d488abdc — after the hunt (`brackenmaw::said`: "the
+  brackenmaw falls" / "limps away to its den"; the body lies FallenLies
+  75 s then goes; the herd at ease with the hunter dead or denned, and
+  shy of a fighter who killed in front of it only inside 8 m), 0 bytes
+  added. Effects peak measured: 44 of 128 slots
+  (`hunt/tests/effects_headroom.rs`). Full suite green.
+- Open: nothing draws the line yet (HUD/Look); a Meadow round trip may
+  lose the at-ease bit; the reward itself — the owner asked for one.
+- Engine running three competing slope/camera builds (A rise + band,
+  B land-vs-wall + mantle + too-steep query, C pull-in floor + slow climb).
+
+## 2026-12-12 22:00
+
+- Merged: Underfall b6d0df6 — the plunge pool under the great fall was a
+  pit (27 m banks at slope 1.3-1.6); one cut slope out of its north bank,
+  and `tests/no_traps.rs` (every mover, flood and way back). Full suite
+  green. Lead 10 min, worker 3.7 h.
+- Round 1 of lures: first three blind walks gave nothing on any lure —
+  all three went for the hunter in view at f0, played 25-50 s. Rig lead
+  woken: audit script bug, walks that run for minutes, `underfall_walk`
+  start, a per-walk report. Every mix is played with both starts.
+- For engine: `Terrain::downhill` checks steepness per axis (diagonal
+  climbs at ~1.4x the limit). Passed on.
+- Open: Blood mage frozen ~300 f at (-8.6,95.8) (Underfall worker on it);
+  possible pocket behind the Lip's back wall (x 23..47, z -81..-71).
+- Woken: Underfall, engine, rig — each waiting on workers.
+
+## 2026-12-12 22:40
+
+- Merged (as two picked commits, not the branch): rig b5e6dbaa + acc26d6b
+  — audit slot fix, blind walks that run long (the tester's own text
+  licensed stopping), `start underfall_walk <class>`, `rig/walk-report.py`.
+  The rig branch itself carries the Underfall's untested lures (400b363);
+  **no lure goes on the line without blind-walk evidence**, so the branch
+  was not merged. fmt, clippy, play/eye/manual tests, rig's py tests green.
+- Not yet run: one real long walk on the new wording.
+
+## 2026-12-15 21:00 — restarted on the owner's word
+
+- The 5-hour usage limit stopped Underfall, rig and engine at ~23:40 UTC
+  on 12-12, mid-worker; nobody rewoke them (the coordinator only wakes on
+  a message). The owner: "Restart the fleet."
+- Rewoken, each to resume from its status, at most two workers at once
+  (three leads at three workers each spent a window in about seven hours):
+  Underfall (clean head: the real cut, reed fix, broad pool banks; round
+  2 ideators, trials wait on calibration), rig (a head the line can take
+  whole; calibration 2), engine (the slope/camera table, pick, offer).
+- A check-in is set for four hours on, to rewake anything the limit stops
+  silently.
+- Still queued: Look (see-through trees, waterfall flashing, no visible
+  plant hand-over, the hunt's line on screen), creatures (herd spacing,
+  the hunter's reward, the map of creatures onto the classes' magic).
+
+## 2026-12-15 22:20
+
+- Owner: too many subagents at once; two at a time; try Haiku testers.
+  Slots: Underfall 1 (the clean head: take.rs failure, then pool banks),
+  engine 1 (finishing its offer). Rig holds none. When engine offers its
+  slot goes to Underfall.
+- Rig head (3ee701ae + 3165531b) gated: all green except
+  `take.rs::a_long_stalk...` (the hunter 1.80 m tall in its second
+  stalk), which comes with Underfall f2daaf8. Not merged. Underfall is
+  bisecting; every Underfall offer now runs the whole sim suite.
+- Calibration 2: the falls 5/6, going up 6/6 (all stopped by cliffs),
+  columns 0/6. Judged enough to run trials; column verdicts provisional.
+  Rig's columns report: mostly the place (bare 70° cones in water).
+- Engine: camera rise ON, softer stop ON, same-limit-every-direction
+  built but OFF until the pool's NE bank is eased, slow-climb built and
+  OFF — the owner's decision, coming with the offer.
+
+## 2026-12-15 23:30 — the owner's opening (plan §2g)
+
+- The caravan start, and rulings: no slow climb (engine drops the
+  scramble); testers must play class movement before "could not get up"
+  counts (rig's next job, with goto's wording); the fall is a jump course;
+  columns are giant trees with seed pods, branches near the top, canopies
+  in the Underfall, tops through the floor above (seen from the Shelf);
+  ceiling crystals light the canopies, irregular, growth clustered under
+  them; the way down's terraces become the pass's rubble, with the
+  caravan's dead to scavenge armour and basic weapons from; maybe a
+  basic survival subsystem ("unclear yet"); an opening cutscene.
+- Slots (2): creatures (the stalk must not mount cover, on Underfall
+  9b28f7a1), engine (finishing its offer). Underfall and rig parked with
+  briefs rewritten. Next slot: rig (class movement), then Underfall
+  ideators (round 3).
+- Unassigned, for the owner's order: the caravan's monster; rumblings and
+  moving hills; scavenging/armour/weapons and survival (a design question
+  before a build); the cutscene; crystals and canopy light (Look); trees
+  seen from the Shelf (Shelf lead, parked since 12-06).
+
+## 2026-12-16 00:50
+
+- Merged: main (class advancement notes, exploration 0039 — the number
+  clashes with 0039 many lives; both kept), and engine b846717d — the
+  camera rises on a slope instead of closing in (`EyeRiseShare` 15 %),
+  the softer stop (`SlopeBand`), `SlopeRound` built and OFF,
+  `Terrain::footing_at`; the scramble and the mantle removed on the
+  owner's ruling. Full suite green but for the manual's env-var test;
+  the coordinator added the SHOT_BASE and SHOT_SHARE entries.
+- Owner: the Novice plays the opening (plan §2g, lead-brief).
+- Rig: its session's permission check refused its worker; my own message
+  proposing ways round was refused too. Parked; with the owner.
+- In the gate next: creatures 3f39a474 (Underfall 9b28f7a1's cut, reed
+  fix and pool banks + the no-mount fix in `valley::roam`).
+- Slots: none in use.
+
+## 2026-12-16 01:00
+
+- New seat on the owner's word: **Systems lead**
+  (session_018Vt8YwghqpPZA9ZecrcbTz, branch `claude/world-systems`, status
+  `docs/world/status/systems.md`). Owns the Novice, looting, whether a
+  survival subsystem is needed, and the morph's evolution (it eats only
+  every so often; the Underfall must show the player it is fed). First
+  slice: a first cut of the Novice and of looting, by competing workers,
+  played before it is offered. Holds both worker slots.
+- The coordinator's container restarted; the gate on creatures 3f39a474
+  (with the Underfall's cut, reed fix and pool banks) was lost and is
+  running again.
+- Rig: still parked on its refused worker; with the owner.
+
+## 2026-12-16 01:40
+
+- Owner: the class-movement job for blind testers (and goto that knows walking
+  cannot reach everywhere) moves from the Rig lead to the engine lead and is
+  **parked**: the Underfall opening will be played by the Novice, so it is not
+  needed there. Both leads told. The rig's next job, when the Novice lands, is
+  walks played as the Novice.
+- Underfall lead's lists against the pit premise are in; coordinator's working
+  reading (not the owner's ruling): a roofed pit with two holes; the 10-15
+  minutes comes from things to overcome, not distance (today's walk is ~2 min).
+- Merged creatures 3f39a474 (with Underfall 9b28f7a1: ten lures cut, reed fix,
+  broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
+  51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
+  head merged whole.
+
+## 2026-12-16 02:45
+
+- `SlopeRound` (the same climb limit in every direction) turned ON in
+  tuned.rs. Gate with it on: fmt, clippy, 51 pins, timing, whole workspace
+  tests, all clean.
+- Owner's rulings recorded in the plan and brief: roofed pit with two holes;
+  the fall is the objective; stops, not paths; density over size; teeming.
+- Coordinator's sizing call until the Novice lands: walk, a 3.9 m plain jump,
+  at most one plain dash.
+- Merged the rig's whole head b443529f (rig, play, eye and playtest records
+  only). Gate: fmt, clippy, play/eye/manual tests, rig script tests, clean.
+- Owner raised the limit: 2 leads, 4 Sonnet, 4 Haiku at once, fleet-wide.
+  Shares now: Systems 2 Sonnet + 2 Haiku; Underfall 2 Sonnet + 2 Haiku.
+
+## 2026-12-16 11:00
+
+- Queue for the Rig lead (next free lead turn and Sonnet slot): (a) label big
+  landmarks (the fall, columns, wreck) as creatures are labelled, or label
+  nothing -- today the words steer testers to creatures; (b) `goto` steers
+  testers into the hunter; (c) `do retreat` reports done in 0 frames; (d) a
+  Haiku tester learned the runner's scratchpad path; (e) walks as the Novice.
+- Queue for the creature lead: the hunter shadows a Novice who will not fight
+  and never ends its hunt; parts table for kill drops; blind cave dwellers;
+  teeming.
+- Underfall round 3: six stops trialled, five cut, the hulk kept as the wreck;
+  rubble stairs fix the way back. Round 4: "up, beside the fall" must read
+  from the start; cliffs, den.
+- Look offer 299be476 (growth forms, thin-box crash fix) in the gate.
+- Merged Look 299be476 (trees, bushes, boulders as forms; thin-box crash
+  fix). Gate (drawing only): fmt, clippy, game/view/look/manual tests, clean.
+
+## 2026-12-16 12:50
+
+- Merged Systems offer 01 (26643d8b): the Novice with its kit in World,
+  `--novice`, the morph's appetite in `play`, effects table 128 -> 96 (World
+  23,264 B). Full gate clean on 52cf047f; 26643d8b differs by one named
+  constant and docs (checked by diff). Engine lead's three conditions met.
+- Owner: build by rule then tune; the roof is overdue -- now the Underfall
+  lead's first job.
+
+## 2026-12-16 17:20 UTC — Underfall offer merged (roof, stairs, round-3 cut, freeze fix)
+
+Merged `claude/world-underfall` at 775a9d3e whole. Full gate on the merge:
+fmt clean, clippy 0 errors, 51 versus pins, timing OK, whole workspace suite
+with no failures. In it: rubble stairs, the round-3 cut (hulk kept as the
+wreck), the lures test fix, the freeze-after-waking fix, and the roof with
+two holes. Known faults in the picture: roof is plain dark blocks, the pit is
+still lit as if open, side walls read as snowy slopes. Look lead told the
+roof is on the line: light step 1 and the no-shrink fix start now.
+Open for the owner: back wall at z 1150 is far; nearer needs the flood guard
+in the no-traps test changed with it (queued for Underfall round 4).

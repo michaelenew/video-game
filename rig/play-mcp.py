@@ -10,29 +10,81 @@ Usage:   play-mcp.py [play args...]
          touches nothing: the game is launched on the FIRST tool call, one game
          process per server process (so a fresh tester session is a fresh game;
          the game's own `start <scenario>` resets the world within a session).
+         Before each call the binary's (mtime, size) is compared with the one the
+         running game was launched from: if it changed (a rebuild), the old game is
+         stopped, the new binary launched, and the reply starts with REBUILT (the
+         old game's state is gone). A rebuild still under way is waited for, never
+         launched half-written. The tool-level line `restart` (exactly) relaunches
+         the game and replies with its greeting.
          If the binary is missing, that call starts `cargo build --release -p play`
          detached (log: target/play-build.log; the cloud session-start hook starts
          it too), waits up to ~40 s, and if not ready replies (not an error) that the
          game is still being built so the tester sends the same command again.
+         Self-reload: if this script's own file changes (the branch was updated mid-session),
+         the next tools/call stops the game and re-execs the new code on the same pipes;
+         that reply starts with the "play tool was updated" line.
 Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/play)
          PLAY_LOG      session log file (timestamped record of every call/reply);
                        a directory (or a path ending in /) gets one file per run
          PLAY_SLOT     slot number N: the log is slotN-<time>-<pid>.log
          PLAY_TIMEOUT  seconds to wait for one reply (default 120)
+         PLAY_SIGHT    scene | picture | both | round | text: passed to the game as `--sight $PLAY_SIGHT`
+                       (unset: the game's default, text); the first record of each run log
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 """
-import base64, json, os, queue, re, subprocess, sys, threading, time
+import base64, json, os, queue, re, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGPATH = os.environ.get("PLAY_LOG") or "/tmp/blind-logs/"
+LOGDIR = None  # set when LOGPATH is a directory: then every run gets its own file
+_slot = os.environ.get("PLAY_SLOT")
 if LOGPATH and (LOGPATH.endswith("/") or os.path.isdir(LOGPATH)):
-    # a directory: one file per server process, so concurrent testers never mix
-    # PLAY_SLOT=N names it slotN-<time>.log (one tester per slot, see rig/README.md)
-    _slot = os.environ.get("PLAY_SLOT")
-    LOGPATH = os.path.join(LOGPATH, "%s-%s-%d.log" % ("slot" + _slot if _slot else "play",
-                                                      time.strftime("%Y%m%dT%H%M%S", time.gmtime()), os.getpid()))
+    # a directory: one file per RUN (a `start`, a `restart`, a relaunch), so concurrent
+    # testers never mix and a second walk on a slot never appends to the first.
+    # PLAY_SLOT=N names it slotN-<time>-runK.log (one tester per slot, see rig/README.md)
+    LOGDIR = LOGPATH
+    LOGPATH = None
+def pinned():
+    """The scenario this slot is pinned to, or None. Read at every call: the file
+    rig/slot-start/<PLAY_SLOT> (a runner rewrites it per run, no restart) wins over the
+    PLAY_START environment variable (fixed at launch)."""
+    if _slot:
+        try:
+            with open(os.path.join(ROOT, "rig", "slot-start", _slot), encoding="utf-8") as f:
+                v = f.read().strip()
+            if v:
+                return v
+        except OSError:
+            pass
+    return (os.environ.get("PLAY_START") or "").strip() or None
+
+
+def kept_reply(line):
+    """`save` from a tester: the rig keeps every walk itself, and a path a tester
+    makes up is only somewhere on the machine it should not be writing."""
+    words = line.split()
+    if words and words[0] == "save":
+        return "saved: your play is kept for you; nothing more to do. Carry on playing.", False
+    return None
+
+
+def pin_reply(pin, line, play):
+    """What a pinned slot says to `list`, or to a `start` of another scenario; None = pass on."""
+    words = line.split()
+    if words and words[0] in ("list", "ls"):
+        rep, bad = play.send(line)
+        classes = [l for l in rep.split("\n") if l.startswith("classes:")]
+        return "\n".join(["scenario: %s (this slot plays only this one: `start %s <class>`)" % (pin, pin)]
+                          + classes), bad
+    if words and words[0] == "start" and len(words) > 1 and words[1] != pin:
+        return ("error pinned: this slot plays only `%s`, not `%s`. Send `start %s <class>`."
+                % (pin, words[1], pin)), True
+    return None
+
+
+SIGHT = os.environ.get("PLAY_SIGHT") or ""  # scene | picture | both | round | text; empty = the game's default
 SERVER_VERSION = "0.1.0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
@@ -55,16 +107,46 @@ def now():
 
 
 _logf = None
+_run = 0              # K of the current slotN-<time>-runK.log
+_run_started = False  # has the current file seen a `start`?
+
+
+def new_run():
+    """Close the current log file; the next record opens a fresh run file. A file that
+    has seen no `start` yet (a tester's `help`) is carried on, not split."""
+    global _logf, _run_started, LOGPATH
+    if LOGDIR is None or not _run_started:
+        return
+    if _logf is not None:
+        _logf.close()
+    _logf, LOGPATH, _run_started = None, None, False
+
+
+def _mark_started():
+    global _run_started
+    _run_started = True
+
+
+def _open_path():
+    global _run
+    if LOGPATH is None and LOGDIR is not None:
+        _run += 1
+        return os.path.join(LOGDIR, "%s-%s-run%d.log" % (
+            "slot" + _slot if _slot else "play", time.strftime("%Y%m%dT%H%M%S", time.gmtime()), _run))
+    return LOGPATH
 
 
 def log(kind, text):
-    global _logf
-    if not LOGPATH:
+    global _logf, LOGPATH
+    if not LOGPATH and LOGDIR is None:
         return
     try:
         if _logf is None:
+            LOGPATH = _open_path()
             os.makedirs(os.path.dirname(os.path.abspath(LOGPATH)), exist_ok=True)
             _logf = open(LOGPATH, "a", encoding="utf-8")
+            # the first line of every run log names the sight mode (walk-report.py reads it)
+            _logf.write("%s SIGHT\n    %s\n" % (now(), SIGHT or "text"))
         _logf.write("%s %s\n" % (now(), kind))
         for l in str(text).splitlines() or [""]:
             _logf.write("    " + l + "\n")
@@ -77,6 +159,13 @@ class Play:
     """The game process: one line in, lines out until a lone `.`."""
 
     def __init__(self, argv):
+        # The side channel: the game appends what a tester must never read (which cue
+        # it has reached or seen) to this file, never to a reply. We read it after each
+        # reply, put it in the run log, and say nothing of it to the tester.
+        fd, self.side_path = tempfile.mkstemp(prefix="play-side-", suffix=".txt")
+        os.close(fd)
+        self.side_at = 0
+        argv = list(argv) + ["--lure-log", self.side_path]
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, bufsize=1,
                                      cwd=os.environ.get("PLAY_CWD") or None)
@@ -84,6 +173,17 @@ class Play:
         threading.Thread(target=self._pump, daemon=True).start()
         self.greeting = None
         self.greeted = False
+
+    def side(self):
+        """New side-channel lines since the last call."""
+        try:
+            with open(self.side_path, encoding="utf-8", errors="replace") as f:
+                f.seek(self.side_at)
+                data = f.read()
+                self.side_at += len(data.encode("utf-8"))
+        except OSError:
+            return []
+        return [l for l in data.splitlines() if l.strip()]
 
     def _pump(self):
         for l in self.proc.stdout:
@@ -125,6 +225,27 @@ class Play:
         return rep, bad
 
 
+# What a tester must never read, whatever the game printed: belt and braces over the
+# side channel (the game no longer prints either).
+LURE_LINE = re.compile(r"^\s*lure (reached|seen):")
+LURE_WOKE = re.compile(r'^\s*woke:.*ev="?lure\b')
+MIN_FRAMES = 36000  # 10:00 at 60 frames a second
+FRAME = re.compile(r"\bt=(\d+)")
+
+
+def strip_lures(text):
+    return "\n".join(l for l in text.split("\n") if not LURE_LINE.match(l) and not LURE_WOKE.match(l))
+
+
+def mmss(frames):
+    s = max(0, frames) // 60
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+def time_line(frames):
+    return "[session time %s -- the session runs at least 10:00]" % mmss(frames)
+
+
 PNG = re.compile(r"(\S+\.png)")
 
 
@@ -159,6 +280,46 @@ def build_running():
         return r.returncode == 0
     except OSError:
         return False
+
+
+REBUILT = "[rig: the game was rebuilt -- a fresh game was started; send start again]"
+
+
+UPDATED = "[rig: the play tool was updated -- a fresh game was started; send start again]"
+
+
+def stamp(binpath):
+    """(mtime_ns, size) of the binary, or None."""
+    try:
+        st = os.stat(binpath)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+SELF = os.path.abspath(__file__)
+
+
+def stop(play):
+    if play and play.proc.poll() is None:
+        play.proc.terminate()
+        try:
+            play.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            play.proc.kill()
+            play.proc.wait()
+
+
+def wait_rebuild(binpath):
+    """A rebuild is under way over an existing binary: wait (up to BUILD_WAIT) for
+    cargo to finish. Returns an error reply or None."""
+    end = time.time() + BUILD_WAIT
+    while build_running():
+        if time.time() >= end:
+            log("BUILD", "still rebuilding after %ds" % BUILD_WAIT)
+            return STILL_BUILDING
+        time.sleep(1)
+    return None
 
 
 def ensure_binary(binpath):
@@ -197,6 +358,9 @@ def ensure_binary(binpath):
     return "", STILL_BUILDING
 
 
+SELF_STAMP = stamp(SELF)  # what this process started from
+
+
 def main():
     argv = sys.argv[1:]
     binpath = os.environ.get("PLAY_BIN") or os.path.join(ROOT, "target", "release", "play")
@@ -214,6 +378,9 @@ def main():
         except OSError:
             pass
     play = None
+    launched = None
+    base = None   # the frame of this run's `start` reply
+    last = None   # the latest frame seen
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
     def send(obj):
@@ -223,7 +390,22 @@ def main():
     def err(id_, code, msg):
         send({"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": msg}})
 
-    for raw in sys.stdin:
+    # Self-reload: this process is started once per session, so a branch updated after
+    # that leaves it running old code. Before handling a tools/call, if our own file
+    # changed, stop the game and exec the new code on the same pipes; the request
+    # travels in PLAY_MCP_PENDING and is handled first by the new process (the
+    # handshake was already done, and we never gate on `initialize`).
+    reloaded = os.environ.pop("PLAY_MCP_REEXEC", None) is not None
+    pending_req = os.environ.pop("PLAY_MCP_PENDING", None)
+    pending_note = (UPDATED + "\n") if reloaded else ""
+
+    def requests():
+        if pending_req:
+            yield pending_req
+        for r in sys.stdin:
+            yield r
+
+    for raw in requests():
         raw = raw.strip()
         if not raw:
             continue
@@ -253,24 +435,90 @@ def main():
             if not isinstance(line, str):
                 err(id_, -32602, "`line` must be a string")
                 continue
+            if stamp(SELF) != SELF_STAMP:
+                log("RELOAD", "%s changed (%s -> %s); stopping the game and re-executing" % (
+                    SELF, SELF_STAMP, stamp(SELF)))
+                stop(play)
+                os.environ["PLAY_MCP_REEXEC"] = "1"
+                os.environ["PLAY_MCP_PENDING"] = raw
+                sys.stdout.flush()
+                try:
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                except OSError as e:
+                    log("RELOAD", "exec failed: %s" % e)
+                    os.environ.pop("PLAY_MCP_REEXEC", None)
+                    os.environ.pop("PLAY_MCP_PENDING", None)
+                    play = None
             line = "; ".join(p.strip() for p in line.splitlines() if p.strip())
-            note = ""
+            note = pending_note
+            pending_note = ""
             try:
+                restart = line == "restart"
+                if play is not None and (restart or stamp(binpath) != launched):
+                    if not restart:
+                        if build_running():
+                            berr = wait_rebuild(binpath)
+                            if berr:
+                                log("REPLY", berr)
+                                send({"jsonrpc": "2.0", "id": id_, "result": {
+                                    "content": [{"type": "text", "text": berr}], "isError": False}})
+                                continue
+                        note = REBUILT + "\n"
+                    new_run()
+                    log("RELAUNCH", "%s: stopping the old game (binary %s -> %s)" % (
+                        "restart" if restart else "binary changed", launched, stamp(binpath)))
+                    stop(play)
+                    play = None
                 if play is None:
-                    note, berr = ensure_binary(binpath)
+                    n2, berr = ensure_binary(binpath)
+                    note += n2
                     if berr:
                         log("REPLY", berr)
                         send({"jsonrpc": "2.0", "id": id_, "result": {
                             "content": [{"type": "text", "text": berr}],
                             "isError": berr != STILL_BUILDING}})
                         continue
-                    play = Play([binpath] + argv)
-                log("CALL", line)
-                rep, bad = play.send(line)
-                rep = note + rep
+                    launched = stamp(binpath)
+                    play = Play([binpath] + (["--sight", SIGHT] if SIGHT else []) + argv)
+                    if restart:
+                        log("CALL", line)
+                        play.greeting, bad = play.reply()
+                        log("GREETING", play.greeting)
+                        play.greeted = True
+                        rep = note + play.greeting
+                        line = None
+                if line is not None:
+                    is_start = re.match(r"start\b", line) is not None
+                    pin = pinned()
+                    pinned_rep = kept_reply(line) or (pin_reply(pin, line, play) if pin else None)
+                    if pinned_rep is not None:
+                        log("CALL", line)
+                        rep, bad = pinned_rep
+                        line = None
+                if line is not None:
+                    if is_start:
+                        new_run()
+                    log("CALL", line)
+                    if is_start:
+                        _mark_started()
+                    if is_start:
+                        base = last = None
+                    rep, bad = play.send(line)
+                    rep = note + rep
+                    for m in FRAME.finditer(rep):
+                        last = int(m.group(1))
+                        if is_start and base is None:
+                            base = last
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
-            log("REPLY", rep)
+            side = play.side() if play is not None else []
+            # the run log keeps the cue lines (same text, frame from the reply's t=);
+            # the tester's reply never does.
+            log("REPLY", rep + ("\n" + "\n".join(re.sub(r"^f\d+ ", "", l) for l in side) if side else ""))
+            for l in side:
+                log("SIDE", l)
+            rep = strip_lures(rep)
+            rep += "\n" + time_line((last or 0) - (base or 0) if base is not None else 0)
             content = [{"type": "text", "text": rep}]
             for path, data in find_images(rep, base_dirs):
                 content.append({"type": "image", "data": base64.b64encode(data).decode(),
@@ -279,8 +527,7 @@ def main():
             send({"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": bad}})
         else:
             err(id_, -32601, "method not found: %s" % method)
-    if play and play.proc.poll() is None:
-        play.proc.terminate()
+    stop(play)
     log("SERVER END", "")
     return 0
 

@@ -58,6 +58,9 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // Where the caravan's wreck lies in the Underfall, and the metres a
+    // blow is counted within: level data, walked to by `play`.
+    "wreck.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -89,6 +92,13 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's rent: one outline of points, level data like its
     // layout, judged by `tests/rent.rs`.
     "rent.rs",
+    // The Underfall's roof and the table of crystals on it (`roof.rs`: where
+    // the near roof, the rent's infill and the back wall stand, in metres;
+    // `crystals.rs`: the cell, patch and clearance of a rule that places
+    // clusters on the ceiling -- level data of a place and not a feel
+    // number; judged by `tests/roof.rs`).
+    "roof.rs",
+    "crystals.rs",
     // The Underfall's Lip edge (`lip.rs`: one outline of points the
     // collision is tiled to, judged by `tests/lip.rs`) and its shore's
     // cover (`cover.rs`: one table of boulders, leaning slabs, reeds and
@@ -99,10 +109,18 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's way down (`ledge.rs`: one outline a rock, the
     // collision tiled to it, judged by `tests/underfall_rocks.rs`).
     "ledge.rs",
+    // The skyline walls over it (`crag.rs`: one outline each, the collision
+    // tiled to it within a tolerance in centimetres, level data and not a
+    // feel number; judged by `tests/underfall_crag.rs`).
+    "crag.rs",
     // What grows and lies on the Underfall's ground (`growth.rs`: habitat
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
+    // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
+    // how high its steps are and where its pieces lie, level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
+    "wreck.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -149,6 +167,14 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const MOST_SALVES: i32 = 7",
+        "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",
+    ),
+    (
+        "let above = self.players[from].pos.y.add(Fx::from_int(4))",
+        "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
+    ),
     (
         "const LAND_STEP: i32 = 4",
         "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
@@ -239,6 +265,10 @@ const EXEMPT: &[(&str, &str)] = &[
     ),
     (
         "pub const REST: i32 = 8",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const FALLEN: i32 = 9",
         "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
     ),
     (

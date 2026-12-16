@@ -749,6 +749,25 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        title: "The Novice",
+        in_browser: true,
+        blurb: "The Underfall as a Novice, with a caravan's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        entries: &[
+            e(
+                "--novice, ?novice",
+                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. The line at the bottom left says what you hold, and which way the wagon creaks.",
+            ),
+            e(
+                "X",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+            ),
+            e(
+                "Z",
+                "Use a salve: it mends once, and only when you are missing about half of what it mends. A weapon and armour wear out with use.",
+            ),
+        ],
+    },
+    Section {
         title: "Looking at it",
         in_browser: true,
         blurb: "The tools for working out why something happened.",
@@ -1074,6 +1093,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_OUT=<prefix>",
                 "With SHOT_RENDER, where the pictures go: <prefix>_0001.png and so on (target/shot if not given).",
+            ),
+            e(
+                "SHOT_BASE=1",
+                "Take the picture as the game was before the slope work of 2026-12-12: the softer stop near the climb limit, the one limit in every direction and the camera's rise on a slope are all switched off, for a before picture from the same build. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_SHARE=<s>",
+                "How much of the eye's distance the camera may rise by on a slope (0.15 is the game's own), for pictures of one value against another. A capture hook only.",
             ),
             e(
                 "SHOT_ALPHA=<a>",

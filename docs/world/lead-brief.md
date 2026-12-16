@@ -80,3 +80,194 @@ neighbours alike). What a body can hide behind or stand on is placed for
 play and collides; the rest is drawing and costs no simulation. It is held
 to "performant before complete" like everything else: instanced, culled by
 distance, measured against the bare ground by alternating runs.
+
+## Standing direction, 2026-12-12: animals follow the classes' rules
+
+The owner, after first playing the Underfall: "to make the world more
+cohesive the animals need to follow the same rules as the players. So it's
+not 'plausible nature but weirder', it's 'nature, but the animals
+participate in the same rules all the classes do'." Creatures should be able
+to perform elemental magic, blood magic, shadow magic, transformations, dark
+and light magic. "Doesn't have to be the case right away, and it should
+manifest differently in animals vs people, but making the world more
+cohesive and having a through-line is important."
+
+For every lead: a new creature's abilities are tied to one of the classes'
+kinds of magic, shown an animal's way rather than a person's. Nothing
+existing is retrofitted until a slice asks for it.
+
+Also the owner's, same day: plants that visibly shrink and regrow as you
+walk into range are wrong for the first area, and wanted later for a more
+magic-infused place. Keep the technique; the Underfall must not show it.
+
+## Standing method, 2026-12-12: rounds of throwaway lures
+
+The owner: "Rather than try to craft just the right opening, plan to have
+some throwaway ideas on how to draw people in. Throw a bunch of things at
+the wall, spawn agents to see what was interesting and drew them in more,
+cut all the stuff that didn't work, rinse and repeat."
+
+- **The hook is "what's up there" and "what's out there".** The owner's
+  first want was the enormous columns, then the waterfall, then the far
+  ground, and each disappointed: no way, no promise of one, nothing there.
+  Every tall or far thing a player can see has a way to it or a visible
+  promise of one.
+- **The world resists, and pays at once.** A lure is three things: a pull
+  seen from a distance, a challenge between you and it, and something you
+  get the moment you overcome it (and, plan Q2, a sight of the next pull).
+- **A round** is many cheap lures (stand-in art is fine, a day each at
+  most, tests only for what can trap or break), then blind walks on the
+  round, then a cut: what no walker went to, or went to and shrugged at,
+  is deleted, not polished. Lures are written in a table
+  (`docs/world/lures.md`: id, pull, challenge, reward, where, verdict) so
+  the cut is a row.
+- **Nothing traps.** Anywhere a walk gets a mover into, a walk and a jump
+  get every mover out of (the owner was stuck in the treed basin by the
+  falls until switching to the Reaver).
+- **Going up must feel right.** A slope that stops you part-way with the
+  camera jammed against the fighter breaks the exploring mood; that is an
+  engine fault, not a level's.
+
+## Standing method, 2026-12-12 (later the same day): who does what
+
+The owner: "aim to have an average of 0.1 leads active at all times with
+this paradigm, with probably 2-3 active playtesters or ideators going under
+the lead... I want idea volume and trials to happen entirely below the lead
+level, aiming for creative breadth, then the lead picks through and makes a
+call with full evidence; the lead doesn't need detailed hypotheses... there
+should be a half dozen or more competing ideas, and they shouldn't make it
+to the lead until there's some playtest evidence. And don't test things in
+total isolation, put a few ideas together and see how each affects the
+experience."
+
+- A lead writes one short brief (the owner's wants in the owner's words,
+  the hard rules) and goes idle. It does not invent or hypothesise.
+- Two or three Sonnet/Haiku workers run at once, each in its own worktree:
+  they invent (six or more competing ideas between them), build cheap, and
+  get it played blind before anything is reported.
+- Ideas are played in mixed bundles, never one alone.
+- The lead reads an evidence table, picks, cuts and offers. An offer says
+  what the lead/worker split was.
+- This replaces "workers one at a time" for exploratory rounds.
+
+## Standing limit, 2026-12-15: two at a time, fleet-wide
+
+The owner: "You're burning through tokens too fast, too many subagents at
+once. Two at a time. And start spawning some of the playtesters on haiku to
+see how they do."
+
+- At most **two** workers, runners and blind testers running at once across
+  the whole fleet. The coordinator hands out the two slots; a lead without
+  a slot starts nothing.
+- Blind walks are run half on Haiku testers, half on Sonnet, same builds
+  and starts, and reported per model, until the owner has seen how Haiku
+  does.
+- This replaces "two or three at once under each lead".
+
+## Standing direction, 2026-12-15: the opening is the caravan
+
+Read `docs/design/plans/world-engagement.md` §2g, the owner's words. In
+short: you wake a prisoner, the only survivor of a caravan a great monster
+destroyed at a narrow pass it collapsed behind you; one way ahead, into the
+Underfall; escape and survive; the morph is in the wreckage; the world
+rumbles and moves and wants you gone. Going up is jumping and dashing on
+courses that may sway, swing or move by magic -- never a slow climb. The
+waterfall is its own jump course of what elemental magic would make of a
+waterfall. The columns are the trunks of giant trees whose seed pods you
+sail down on. Keep what is built; adapt it to this.
+
+## Standing direction, 2026-12-15: the Novice plays the opening
+
+The owner: "The novice is what will eventually play this section. Advancing
+from this section will quickly let them advance from novice." See
+exploration 0039 (class advancement) and plan §2g. The Novice does not exist
+yet. Until it does: build and walk with today's movers, size nothing so that
+only a full class's mobility gets through, and say in any offer what in it
+would have to change for a fighter with a plain jump and one dash.
+
+## Standing direction, 2026-12-16: the Underfall is a pit, and the way is up
+
+Plan §2g, the owner's revision at its end (the later word wins over the
+pass). You were attacked on the surface by something enormous moving
+through the ground; a hole opened and everyone fell through; you cannot go
+back up it. The Underfall is a hollow of that thing's old tunnels; the
+waterfall's hole is an old leak widened over time, with stalagmites round
+it; a cave-in has closed a narrow part of the tunnel and you are on the
+waterfall's side (rubble that could later be cleared). The objective is to
+get UP, by the waterfall: 10 to 15 minutes for a naive, reasonably straight
+play. One tree-pillar stands near the start, off the straight line to the
+fall, so going to it teaches that going up pays. The dwellers here are
+blind and half-blind cave animals.
+
+## 2026-12-16: the waterfall is the objective; dense, teeming, many paths
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
+## 2026-12-16: the limit is raised (the owner)
+
+> Keep the 2 max concurrent leads, but for anything sonnet you can have up to
+> 4 and haiku you can have 4 more on top of that
+
+This replaces "two at a time". Fleet-wide, at once: at most **two leads**
+working, at most **four Sonnet** agents and at most **four Haiku** agents
+(workers, runners, ideators and blind testers all count). The coordinator
+hands out the shares; a lead never takes more than its share. Leads still
+only steer. Blind walks are still reported per model: Sonnet judges whether
+a thing works, Haiku whether a newcomer understands it.
+
+## 2026-12-16: build by rule, then tune; the roof is overdue
+
+**The owner, 2026-12-16, on building by algorithm and on the roof, verbatim:**
+
+> Something that was really useful when we built other sections was
+> algorithmic environment building. We did it for the great wood and it made
+> it much easier to tweak things like tree spacing and kinds and it offers a
+> reasonable way to achieve "teeming" without hand authoring every detail.
+> Some details are worth hand authoring, some we should write an algorithm
+> that does it for us then tweak until it has the right feel
+>
+> By the way, I still see the sky from the underfall. I am surprised by this
+> after so much time has passed
+
+So: "teeming" is reached by rules with knobs (spacing, kinds, where things
+cluster), tuned by looking, with hand-placing kept for the few details worth
+it -- for animals and small life as much as for plants. And the roof is
+overdue: it is the first job of the Underfall's next round, ahead of new
+stops.
