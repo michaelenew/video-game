@@ -73,7 +73,12 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   outside the sim (our armour/mend, until C's plan lands).
 - Rig: (5) a Haiku tester saw 'ip_reminder' blocks inside `play` tool
   results (walk 12); probably not the game's -- worth a look.
-- Underfall: 3/4 walkers were pinned under 6-9 m walls and could not get
+- Underfall (answered 2026-12-16): rubble stairs up the Lip's five 9 m
+  terraces, rises of 3 m or less, at least two places, on the way. Their own
+  wreck hulk stands at about (-37,88) at the debris foot. Our loot and cage
+  tables sit at the Lip behind the spawn; when the place lands, the loot
+  moves to their wreck (a Need on us, not them).
+- Underfall (was): 3/4 walkers were pinned under 6-9 m walls and could not get
   back up to the wreck with a plain jump + dodge (walks 1, 3, 4).
 - Engine: clearance to use spare `Travel` credit bytes as input words
   (`MEND` 0x1E built; armour next), 0 World bytes -- asked via coordinator.
