@@ -1,6 +1,7 @@
-//! **The light through the rent in the Underfall's lid**, drawn: a patch of
-//! lit water and ground where the sun reaches the basin, and a faint shaft of
-//! lit haze above it. The Bevy half of `look::lightwell`, which says where
+//! **The daylight down the Underfall's two holes**, drawn: under each, a patch
+//! of lit water and ground where the day reaches the pit, a faint shaft of
+//! lit haze above it, and one spot light for what moves (the roof is solid
+//! everywhere else, so nothing but a hole lights the pit by day). The Bevy half of `look::lightwell`, which says where
 //! the sun gets through and in what colours; nothing here decides either.
 //!
 //! Both are **light, not things**: added to the picture rather than laid
@@ -47,15 +48,6 @@ impl Sheet {
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
         .with_inserted_indices(Indices::U32(self.i))
     }
-}
-
-/// **The rent's outline**, in map metres: the points the lid is cut from
-/// (`sim::underfall::rent`), as the lightwell reads them.
-pub fn outline() -> Vec<[f32; 2]> {
-    sim::underfall::rent::OUTLINE
-        .iter()
-        .map(|&(x, z)| [x as f32, z as f32])
-        .collect()
 }
 
 /// **The lit ground**: the basin's floor round the patch, one cell a dozen
@@ -120,7 +112,14 @@ fn pool(sun: Vec3, rent: &[[f32; 2]], patch: Patch, under: f32, top: f32, rgb: [
 /// shells of it cost a frame and a half of overdraw (3.7 M fragments,
 /// measured): its faces are wound inward and culled from behind, so it is
 /// one layer deep from wherever it is seen.
-fn shaft(rent: &[[f32; 2]], floor: f32, slide: [f32; 2], height: f32, rgb: [f32; 3]) -> Mesh {
+fn shaft(
+    rent: &[[f32; 2]],
+    floor: f32,
+    slide: [f32; 2],
+    height: f32,
+    gain: f32,
+    rgb: [f32; 3],
+) -> Mesh {
     let mut sheet = Sheet::default();
     let n = rent.len();
     // Which way round the outline goes, so the faces can face in.
@@ -141,7 +140,7 @@ fn shaft(rent: &[[f32; 2]], floor: f32, slide: [f32; 2], height: f32, rgb: [f32;
             p[1] - slide[1] * (1.0 - v),
         )
     };
-    let gain = SHAFT_GAIN;
+    let gain = SHAFT_GAIN * gain;
     let strength = |v: f32| gain * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v));
     for i in 0..n {
         let (a, b) = (rent[i], rent[(i + 1) % n]);
@@ -197,9 +196,9 @@ const CLOUDS: [(Vec3, Vec3); 6] = [
     ),
 ];
 
-/// What lights the water and the air: the sun's direction, and the rent and
-/// lid it comes through, from the simulation's layout. `centre` is where the
-/// box these hang from has its middle, so the meshes can be in its own
+/// What lights the water and the air: for each of the roof's two holes, the
+/// light that comes down it, from the simulation's layout. `centre` is where
+/// the box these hang from has its middle, so the meshes can be in its own
 /// coordinates.
 pub fn spawn(
     commands: &mut Commands,
@@ -210,20 +209,7 @@ pub fn spawn(
     palette: &Palette,
 ) {
     use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
-    let sun = crate::arenas::sun(sim::arena::ArenaId::UNDERFALL);
-    let rent = outline();
-    let floor = look::lightwell::FLOOR;
-    let Some(patch) = look::lightwell::patch(
-        sun.to_array(),
-        look::lightwell::bounds(&rent),
-        SHELF_UNDER as f32,
-        SHELF_TOP as f32,
-        floor,
-    ) else {
-        return;
-    };
-    let k = (SHELF_UNDER as f32 - floor) / sun.y;
-    let slide = [sun.x * k, sun.z * k];
+    let (under, top) = (SHELF_UNDER as f32, SHELF_TOP as f32);
     // The pool is seen from above only; the shaft from outside and inside,
     // by its faces' own winding (inward), so it is one layer of haze deep
     // from wherever it is seen, not two.
@@ -242,24 +228,77 @@ pub fn spawn(
     let shaft_light = material(materials, Some(bevy::render::render_resource::Face::Back));
     // Everything is built in world coordinates and moved into the box's own.
     let local = Transform::from_translation(-centre);
-    let ground = meshes.add(pool(
-        sun,
-        &rent,
-        patch,
-        SHELF_UNDER as f32,
-        SHELF_TOP as f32,
-        palette.lit_water(),
-    ));
-    let air = meshes.add(shaft(
-        &rent,
-        floor + 0.6,
-        slide,
-        SHELF_UNDER as f32 - floor,
-        palette.shaft(),
-    ));
+    for hole in look::lightwell::holes() {
+        let sun = Vec3::from(hole.to_sun).normalize();
+        let Some(patch) = look::lightwell::patch(
+            sun.to_array(),
+            look::lightwell::bounds(&hole.outline),
+            under,
+            top,
+            hole.floor,
+        ) else {
+            continue;
+        };
+        let k = (under - hole.floor) / sun.y;
+        let slide = [sun.x * k, sun.z * k];
+        let ground = meshes.add(pool(
+            sun,
+            &hole.outline,
+            patch,
+            under,
+            top,
+            palette.lit_water(),
+        ));
+        let air = meshes.add(shaft(
+            &hole.outline,
+            hole.floor + 0.6,
+            slide,
+            under - hole.floor,
+            hole.shaft,
+            palette.shaft(),
+        ));
+        for (mesh, light) in [(ground, pool_light.clone()), (air, shaft_light.clone())] {
+            commands.spawn((
+                Mesh3d(mesh),
+                MeshMaterial3d(light),
+                local,
+                bevy::pbr::NotShadowCaster,
+                ChildOf(parent),
+            ));
+        }
+        // **The spot light down the hole**, for what moves (the pool and the
+        // shaft are drawn, and light nothing): from the hole's middle at the
+        // roof's underside, along the way the day goes, its cone just wide
+        // enough for the hole's own far edge at the floor. No shadows: the
+        // fighter in the pool is lit by it, and the roof is not drawn into
+        // a map to catch what is not in the beam.
+        let (bx, bz) = look::lightwell::bounds(&hole.outline);
+        let middle = Vec3::new((bx[0] + bx[1]) * 0.5, under - 1.0, (bz[0] + bz[1]) * 0.5);
+        let radius = ((bx[1] - bx[0]).max(bz[1] - bz[0])) * 0.5;
+        let reach = (under - hole.floor) / sun.y;
+        let outer = ((radius * 1.1) / reach).atan().clamp(0.2, 1.2);
+        // The light on the axis: an illuminance at the floor's distance, as
+        // lumens (candela is lumens over four pi, and falls off with the
+        // square of the distance).
+        let lumens = look::cave::DAYLIGHT_LUX * reach * reach * 4.0 * std::f32::consts::PI;
+        let c = look::cave::DAYLIGHT;
+        commands.spawn((
+            SpotLight {
+                color: Color::srgb(c[0], c[1], c[2]),
+                intensity: lumens,
+                range: reach * 2.2,
+                radius: 0.0,
+                shadows_enabled: false,
+                inner_angle: outer * 0.55,
+                outer_angle: outer,
+                ..default()
+            },
+            Transform::from_translation(middle - centre).looking_to(-sun, Vec3::X),
+            ChildOf(parent),
+        ));
+    }
     // **Sky to look up at**: a few clouds high over the far side of the lid,
-    // where the rent shows sky 25 to 45 degrees up from the Lip. Lit, and
-    // not shadow casters.
+    // where the holes show sky. Lit, and not shadow casters.
     let horizon = look::skies::of(sim::arena::ArenaId::UNDERFALL)
         .resolved()
         .horizon;
@@ -281,15 +320,6 @@ pub fn spawn(
                 scale: size,
                 ..default()
             },
-            bevy::pbr::NotShadowCaster,
-            ChildOf(parent),
-        ));
-    }
-    for (mesh, light) in [(ground, pool_light), (air, shaft_light)] {
-        commands.spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(light),
-            local,
             bevy::pbr::NotShadowCaster,
             ChildOf(parent),
         ));
