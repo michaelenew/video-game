@@ -107,10 +107,10 @@ const LEVEL_DATA: &[&str] = &[
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
-    // The round 3 stops on the Underfall's plain (`lures3_a.rs`: where six
-    // places stand and how high their steps are, level data sized to a
-    // Novice's jump and not a feel number; judged by `tests/lures3_a.rs`).
-    "lures3_a.rs",
+    // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
+    // how high its steps are and where its pieces lie, level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
+    "wreck.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
