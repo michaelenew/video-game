@@ -100,6 +100,14 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
   - Asked of the crystal table: a growth direction, a seed or variant, and whether a cluster is over floor or water.
   - Plan: light by neighbourhood plus emissive, budgeted first.
   - The roof re-opens the Underfall's lighting: the fighter's ambient, the rock's and the growth's shade lift. Judge them again when it lands.
+  - **Landed at b65c2007 on claude/world-underfall** (not yet on the line).
+    - The crystal table is `crystals::table() -> &[Cluster]`, with fields at, dir (down, leaned up to 0.3), size 1..5, seed and over_water: 1265 clusters, 497 over water.
+    - Ours to fix:
+      1. The roof (roof.rs, underside 134.7, top 190) draws as plain rock boxes stepped in 4 m columns round the new hole.
+      2. look::lightwell still lights from the old rent outline. The holes are now rent::FALL_HOLE and NEW_HOLE_BACK to the lid's FRONT.
+      3. The pit is still brightly lit under the roof.
+      4. growth.rs reads the old rim (`rent::shade_front_z`), so the plants need re-ruling under two holes.
+    - Pictures: docs/world/roof/.
 - **The Underfall lead's asks (2026-12-16):**
   - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
   - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid) -> Option<usize>` (claude/world-underfall 512ea09b: column*4 + level; column 0 is x -21, 1 is x 79; level 0 is at the Lip's face, through 3 at the plain) once it is on the line, built on the boulders' worn-rock form.
