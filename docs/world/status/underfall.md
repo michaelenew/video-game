@@ -252,3 +252,10 @@ Both lists point at the fall. Build next, as Sonnet slots free:
 2. Trees as columns with branch ledges, by rule (the owner's own idea).
 3. Stepping stones across the lake toward the fall's foot, by rule.
 Held: crystal density over the climbs (needs the teem worker's crystals reading first), the drag trail to the den, the hunter's perch (the creature lead's animal), the pillar near the start.
+
+### Back wall merged (94ae2c0f)
+- `wall4` (Sonnet, about 2.5 h): the wall is now at z 960, 90 m behind the pool's last walk-out and 377 m behind the fall's foot.
+- The no_traps flood went from 214k to 152k nodes; the guard is now >130k, and it must reach z 940.
+- The whole workspace suite: 2564 passed, 0 failed. Camcheck passed.
+- Fault: the wall is plain boxes and reads as a dark backdrop.
+- Next: `up4` (Sonnet, /home/user/wt-up4) is building the way up beside the fall, ending at the den mouth.
