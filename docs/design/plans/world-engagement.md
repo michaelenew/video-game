@@ -386,6 +386,17 @@ a bar for the creature and Look leads as much as the Underfall lead, and the
 life should itself pose a question (why is a sealed hollow so alive?) whose
 answer the world holds.
 
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
