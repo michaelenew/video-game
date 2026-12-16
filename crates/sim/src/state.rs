@@ -3537,7 +3537,7 @@ impl World {
                 for p in self.players.iter_mut().take(present) {
                     settle(p, here);
                     advance_clocks(p);
-                    step_aloft(p, &field, here);
+                    step_aloft(p, &field, here, None);
                 }
                 return;
             }
@@ -3836,7 +3836,7 @@ impl World {
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
             advance_clocks(p);
-            step_aloft(p, &field, here);
+            step_aloft(p, &field, here, Some(input));
             fade_grey(p, frame);
         }
         // And a body that let go of one keeps its speed.
@@ -13334,7 +13334,7 @@ pub const PARRY_FLOURISH: u16 = 14;
 /// was actually looking at when they pressed the button -- the renderer draws
 /// frame *n-1*'s snapshot while frame *n*'s input is being made. Stepping this
 /// first would aim against a framing nobody had seen yet.
-fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
+fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input>) {
     // How far the feet are above whatever they would land on. **Not `pos.y`**:
     // standing on a platform, on a stone or on the creature's back is
     // standing, and a framing that measured height from the world's origin
@@ -13346,7 +13346,14 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
         p.pos.y.sub(aim::settle(p.pos, field, arena).y)
     };
     p.aloft = camera::aloft_step(p.aloft, camera::aloft_target(height));
-    p.clear = camera::clear_step(p.clear, height);
+    // What the camera may know of the floor: under the feet in the air, and
+    // on the land the floor behind them too (`camera::room_behind`).
+    let room = if p.grounded {
+        camera::room_behind(p.pos, look, arena)
+    } else {
+        height
+    };
+    p.clear = camera::clear_step(p.clear, room);
 }
 
 /// Advance the clocks the renderer needs and combat does not.

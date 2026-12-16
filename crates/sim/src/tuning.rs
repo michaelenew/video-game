@@ -336,6 +336,10 @@ pub fn terrain_steepest() -> Fx {
 /// How fast a body slides off ground too steep to stand on, in metres a
 /// second.
 pub fn terrain_slide() -> Fx {
+    let back = slope_slide_back();
+    if slope_band().raw() > 0 && back.raw() > 0 {
+        return back;
+    }
     Fx::from_raw(oven::scalar(Scalar::TerrainSlide)).max(Fx::ZERO)
 }
 
@@ -5720,4 +5724,32 @@ pub fn major_dash() -> Fx {
 /// How fast she rises as she dashes out of a major.
 pub fn major_dash_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MajorDashUp)).max(Fx::ZERO)
+}
+
+/// **The slope band's width**, in slope under `terrain_steepest`; nought
+/// switches the band off.
+pub fn slope_band() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SlopeBand)).max(Fx::ZERO)
+}
+
+/// Where the scramble starts, as a share of the band (0..1).
+pub fn slope_scramble_at() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::SlopeScrambleAt).clamp(0, 100), 100)
+}
+
+/// The uphill pace in the scramble, as a share of a walk (0..1).
+pub fn slope_scramble_pace() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::SlopeScramblePace).clamp(0, 100), 100)
+}
+
+/// How fast a body is slid back past the edge, while the band is on.
+pub fn slope_slide_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SlopeSlideBack)).max(Fx::ZERO)
+}
+
+/// Is the steepness of the land judged by the whole length of its gradient
+/// (the same in every direction) rather than per axis? See
+/// `Scalar::SlopeRound`.
+pub fn slope_round() -> bool {
+    oven::scalar(Scalar::SlopeRound) != 0
 }

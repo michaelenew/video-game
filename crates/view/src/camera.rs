@@ -308,6 +308,11 @@ impl CameraRig {
     /// Where the camera is looking from round: the smoothed focus, at the
     /// followed fighter. What the renderer cuts a tree away round the line
     /// to (`game::grove`).
+    /// How much of the arm the geometry has left, 0 to 1 (a measure).
+    pub fn arm_fraction(&self) -> f32 {
+        self.clear
+    }
+
     pub fn focus(&self) -> [f32; 3] {
         self.focus
     }

@@ -45,6 +45,24 @@ pub struct ShotPlugin;
 
 impl Plugin for ShotPlugin {
     fn build(&self, app: &mut App) {
+        // `SHOT_BASE=1` is the build before the slope work (2026-12-12): the
+        // slope band, the camera's floor behind and the one slope limit off,
+        // for a before picture from the same tree. A picture's hook only, as `SHOT_AT` is.
+        if platform::env("SHOT_BASE").is_some() {
+            sim::oven::set_scalar(sim::oven::Scalar::SlopeBand, 0);
+            sim::oven::set_scalar(sim::oven::Scalar::SlopeRound, 0);
+            sim::oven::set_view(sim::oven::ViewKnob::EyeBubbleBehind, 0);
+            sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
+            sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, 0);
+        }
+        // `SHOT_SHARE=0.25` sets how much of the eye's distance a rise may be
+        // (2026-12-15), for pictures of one value against another.
+        if let Some(share) = platform::env_parsed::<f32>("SHOT_SHARE") {
+            sim::oven::set_view(
+                sim::oven::ViewKnob::EyeRiseShare,
+                (share * 65536.0).round() as i32,
+            );
+        }
         let mut rig = Rig {
             out: platform::env("SHOT_OUT").unwrap_or_else(|| "target/shot".into()),
             idle: platform::env("SHOT_IDLE"),
@@ -71,6 +89,7 @@ fn take(
     count: Res<FrameCount>,
     st: Res<stream::Stream>,
     hold: Res<crate::opening::Hold>,
+    sim: Res<crate::Sim>,
     mut exit: EventWriter<AppExit>,
 ) {
     let n = count.0;
@@ -105,7 +124,11 @@ fn take(
         }
     }
     if let Some(path) = rig.idle.clone() {
-        if st.is_settled() {
+        // "Nothing left to build" is true before the world has begun to be
+        // built, which gave a black frame at the default extra: on a map
+        // the opening's cover has to have lifted as well, as the page says.
+        let opened = !sim.cur.valley.on || hold.lifted();
+        if st.is_settled() && opened {
             rig.settled_for += 1;
         } else {
             rig.settled_for = 0;

@@ -1467,6 +1467,26 @@ scalars! {
     CreatureWorthElementalist, "Creature worth", "Elementalist, damage on a creature (%)", Percent, 0, 400;
     CreatureWorthBloodMage,  "Creature worth", "Blood mage, damage on a creature (%)",    Percent, 0, 400;
     CreatureWorthDualMage,   "Creature worth", "Dual mage, damage on a creature (%)",     Percent, 0, 400;
+    // **The slope band** (2026-12-12, from play: "you can progress part of
+    // the way up a steep slope then just stop"). The edge of the walkable
+    // land (`TerrainSteepest`) is felt before it is hit: the last `SlopeBand`
+    // of slope under it slows the uphill walk, the last part of that is
+    // at a fixed pace, and past the edge a body is slid back at
+    // `SlopeSlideBack`. **`SlopeBand` at nought switches the whole of it
+    // off**: the edge is the wall it was. Appended for the reason above.
+    SlopeBand,            "Valley", "Slope band, width under the steepest (slope; 0 is off)", Fixed, 0, fx(1,1);
+    SlopeScrambleAt,      "Valley", "Slope band, scramble from this share of it (%)",         Percent, 0, 100;
+    SlopeScramblePace,    "Valley", "Slope band, uphill pace in the scramble (% of a walk)",  Percent, 0, 100;
+    SlopeSlideBack,       "Valley", "Slope band, slide back past the edge (m/s)",             Fixed, 0, fx(30,1);
+    // **One limit in every direction** (2026-12-12, the Underfall lead: "a
+    // sliver of a 1.3-1.6 bank can be climbed on the diagonal only"). The
+    // footing was judged per axis -- the larger of the slope across x and
+    // across z -- so ground facing a diagonal was climbable up to about 1.4
+    // times the steepest, and which way a body faced decided whether it moved.
+    // On, the gradient's whole length is judged, the same whichever way the
+    // slope faces (`Terrain::steep_by`), the band with it.
+    // Off: the per-axis reading, as it was.
+    SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -1606,6 +1626,24 @@ view_knobs! {
     // `arena::Solid::holds_the_camera`.
     CameraHeldThick, "Camera held off by a box this thick (m)", Fixed, 0, fx(8,1);
     CameraHeldBroad, "Camera held off by a box this broad (m)", Fixed, 0, fx(20,1);
+    // **The floor behind, on a slope** (2026-12-12, from play: "the camera
+    // gets all tight up to the character"). Walking up a slope and looking up
+    // it, the floor under the fighter is the floor the eye is measured
+    // against -- but the floor under the eye, behind and downhill, is metres
+    // lower, so the bubble held the eye in the head for nothing. On the land
+    // the room is read from the floor this far behind the fighter, and half
+    // as far (the higher of the two). Nought is off. See `state::step_aloft`.
+    EyeBubbleBehind, "Eye bubble, floor read this far behind on land (m)", Fixed, 0, fx(16,1);
+    // Where the floor would bring the arm in, the eye may instead be raised
+    // off it by this much first (nought: the arm comes in, as it did).
+    EyeRise, "Eye bubble, may rise this far instead of coming in (m)", Fixed, 0, fx(6,1);
+    // **And no more than this share of how far back the eye is** (2026-12-15):
+    // a rise carries the fighter down the screen by the rise over the eye's
+    // distance, so an eye raised a third of the way out has the head a quarter
+    // of the screen below the crosshair and the feet off the bottom. Capping
+    // the rise by the distance it buys keeps the fighter in frame. Nought: no
+    // cap (the rise alone, as it was).
+    EyeRiseShare, "Eye bubble, rise at most this share of the eye's distance", Fixed, 0, fx(1,1);
 }
 
 /// Counted from the table rather than written down, the same way
