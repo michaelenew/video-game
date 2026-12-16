@@ -168,18 +168,6 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
-        ".ground_under(V3::new(at.x, me.y.add(Fx::from_int(4)), at.z))",
-        "Where the morph at heel's floor is asked from: four metres over the fighter's feet, so the floor it walks on is found and not the one under it. Level data (`sim::feeding`).",
-    ),
-    (
-        "let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(40)), z))",
-        "Where the wreck's floor is asked from: forty metres over the fighter, so the Lip's floor is found whatever it stands on. Level data, as the wreck's coordinates are (`sim::feeding`).",
-    ),
-    (
-        "let step = gap.sub(keep).min(Fx::ratio(1, 5))",
-        "How fast the morph at heel closes a gap, a fifth of a metre a frame: a stand-in's walk that decides no outcome (`sim::feeding`); the real morph's walk is `game::heel`, which reads the Oven.",
-    ),
-    (
         "const MOST_SALVES: i32 = 7",
         "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",
     ),

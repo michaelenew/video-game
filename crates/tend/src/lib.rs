@@ -3,7 +3,7 @@
 //! cuts H, M, Y, Z in `docs/world/systems/`).
 //!
 //! What it holds is [`Kept`]: the cage, the parts lying round it, the bag, the
-//! morph, how hungry it is ([`crate::appetite`]), how long the fighter has
+//! morph, how hungry it is ([`sim::appetite`]), how long the fighter has
 //! fought, what it has eaten. What it decides is the words and the counting:
 //! which seconds are fighting seconds, what a meal does and says, a part
 //! taken, a feeding refused. The rig (`play`, `start underfall morph`) and the
@@ -16,7 +16,7 @@
 //! single-player run nothing replays the frame, so this is harmless there; a
 //! rollback, or a second machine, would see the world without it. What it
 //! would take to move into the snapshot is in
-//! `docs/world/systems/morph-n.md` (a [`crate::appetite::Lent`] is a virtue
+//! `docs/world/systems/morph-n.md` (a [`sim::appetite::Lent`] is a virtue
 //! and a frame: 8 bytes a seat). Everything else here -- hunger, meals, the
 //! tier, the eaten tally, the morph's genome -- decides only what the player
 //! is told and what is drawn, never an outcome.
@@ -24,18 +24,18 @@
 //! Fixed point only, and the words are `String`s: this is run once a frame
 //! on a handful of integers and allocates only when a thing is said.
 
-use crate::appetite::{Appetite, Lent, Virtue};
-use crate::breed::archetypes;
-use crate::breed::cross::TrophyKind;
-use crate::breed::morph::{Line, Morph};
-use crate::fixed::Fx;
-use crate::keep::Item;
-use crate::math::V3;
-use crate::species::{self, SpeciesId};
-use crate::tuning as t;
+use sim::appetite::{Appetite, Lent, Virtue};
+use sim::breed::archetypes;
+use sim::breed::cross::TrophyKind;
+use sim::breed::morph::{Line, Morph};
+use sim::fixed::Fx;
+use sim::keep::Item;
+use sim::math::V3;
+use sim::species::{self, SpeciesId};
+use sim::tuning as t;
 
 /// What the wreck holds, in whole map metres (x, z) round the Underfall's
-/// hulk (`crate::underfall::wreck::HULK`), on its open south side where the
+/// hulk (`sim::underfall::wreck::HULK`), on its open south side where the
 /// salvage pieces are not: the cage with the morph, an egg beside it, and
 /// parts that stand in for what creatures will drop. Three of them are the
 /// same easy part on purpose: they are what a spammer would feed.
@@ -104,7 +104,7 @@ pub struct Kept {
 }
 
 impl Kept {
-    pub fn wake(w: &crate::World, walk_over: bool) -> Kept {
+    pub fn wake(w: &sim::World, walk_over: bool) -> Kept {
         let terrain = w.terrain();
         let me = w.players[0].pos;
         // Map metres to the world's own coordinates (`World::map_origin`).
@@ -237,7 +237,7 @@ fn stood_in_by(s: SpeciesId) -> SpeciesId {
 }
 
 /// The genome a species' parts are eaten as, and whether it is its own.
-fn donor_genome(s: SpeciesId) -> (&'static crate::breed::Genome, bool) {
+fn donor_genome(s: SpeciesId) -> (&'static sim::breed::Genome, bool) {
     if let Some(g) = archetypes::of_species(s) {
         return (g, true);
     }
@@ -297,7 +297,7 @@ pub fn say(l: &Line) -> String {
 /// blow in hand: an effect, a bolt, a gust, a shard, a patch of her ground,
 /// or a creature bleeding from her? What lets a caster's damage, which lands
 /// long after and far from the cast, be hers.
-fn owns(w: &crate::World) -> bool {
+fn owns(w: &sim::World) -> bool {
     w.effects.iter().flatten().any(|e| e.owner == 0)
         || w.bolts.iter().flatten().any(|b| b.owner == 0)
         || w.gusts.iter().flatten().any(|g| g.owner == 0)
@@ -317,8 +317,8 @@ impl Kept {
     /// going in.
     pub fn tick(
         &mut self,
-        before: &crate::World,
-        w: &mut crate::World,
+        before: &sim::World,
+        w: &mut sim::World,
         hp_before: i32,
     ) -> Vec<String> {
         let mut said = Vec::new();
@@ -368,7 +368,7 @@ impl Kept {
         // blood on their hands, so a hit counts while a blow is active and
         // the creature is near.
         let blow =
-            |w: &crate::World| matches!(w.players[0].action, crate::state::Action::Active { .. });
+            |w: &sim::World| matches!(w.players[0].action, sim::state::Action::Active { .. });
         let mine = blow(before) || blow(w);
         let close = t::morph_sense();
         let mut drawn = 0;
@@ -482,7 +482,7 @@ impl Kept {
 /// A hunger step in a word: `0` is just fed, `n` is eating.
 pub fn hunger_word(step: i32, n: i32) -> &'static str {
     const WORDS: [&str; 5] = ["sated", "stirring", "restless", "keen", "hungry"];
-    WORDS[(step.clamp(0, n) * 4 / n.max(1)) as usize]
+    WORDS[sim::appetite::band(step, n, WORDS.len() as i32)]
 }
 
 impl Kept {
@@ -519,7 +519,7 @@ impl Kept {
         if !self.free {
             return "you have no morph with you".to_string();
         }
-        let caps = crate::breed::plan::assess(&self.morph.genome).caps;
+        let caps = sim::breed::plan::assess(&self.morph.genome).caps;
         let more = self
             .stage_of()
             .map_or(String::new(), |(s, n)| format!(", stage {s} of {n}"));

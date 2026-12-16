@@ -5,12 +5,12 @@
 //! The rules of *when it eats* and *what a meal lends* are `sim::appetite`;
 //! the morph and its feeding are `sim::breed::morph`; **what lies in the wreck,
 //! the bag, the morph at heel, the counting of fighting seconds and the words
-//! for all of it are `sim::feeding::Kept`** (cut N: the game's `--morph` keeps
+//! for all of it are `tend::Kept`** (cut N: the game's `--morph` keeps
 //! the same one). This file is the rig's face on it: the commands, `take`
 //! by `goto`, and the `obs` lines.
 
 use sim::appetite::Virtue;
-use sim::feeding::{Declined, hunger_word, item_name};
+use tend::{Declined, hunger_word, item_name};
 use sim::fixed::Fx;
 use sim::keep::Item;
 use sim::math::V3;
@@ -18,7 +18,7 @@ use sim::tuning as t;
 
 use crate::{Session, bearing_text, err, flat_gap, m};
 
-pub(crate) use sim::feeding::Kept as Play;
+pub(crate) use tend::Kept as Play;
 
 fn said(d: Declined) -> String {
     err(d.code, d.said, &d.hint)

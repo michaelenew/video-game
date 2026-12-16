@@ -30,7 +30,6 @@ pub mod dual;
 pub mod effects;
 pub mod envelope;
 pub mod family;
-pub mod feeding;
 pub mod fightspace;
 pub mod fixed;
 pub mod ground;

@@ -682,11 +682,11 @@ pub struct Sim {
     pub camp: Option<sim::wreck::Camp>,
     /// The last thing that happened to the kit, and the frame it fades on.
     pub camp_note: Option<(String, u32)>,
-    /// **`--morph`** (`tended`, `sim::feeding`): the cage, the parts, the
+    /// **`--morph`** (`tended`, `tend`): the cage, the parts, the
     /// bag and the morph. The player's own game's, not the world's -- except
     /// the virtue a meal lends, which `Kept::tick` writes into the world
-    /// (see `sim::feeding`).
-    pub morph: Option<sim::feeding::Kept>,
+    /// (see `tend`).
+    pub morph: Option<tend::Kept>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
 }
@@ -920,7 +920,7 @@ impl Default for Sim {
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
             morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
-                .then(|| sim::feeding::Kept::wake(&seed, false)),
+                .then(|| tend::Kept::wake(&seed, false)),
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -8372,7 +8372,7 @@ fn tick_sim(
             // lent -- or a restart, which wakes the cage again.
             if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
                 sim.morph = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
-                    .then(|| sim::feeding::Kept::wake(&sim.cur, false));
+                    .then(|| tend::Kept::wake(&sim.cur, false));
             } else {
                 let Sim {
                     morph,

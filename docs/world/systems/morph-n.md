@@ -14,7 +14,7 @@ following at heel once freed; parts are small shapes under columns of light
 
 ## Where the state lives
 
-`sim::feeding::Kept` (moved from `play/src/morph.rs`; the rig is a thin face
+`tend::Kept` (moved from `play/src/morph.rs`; the rig is a thin face
 on it, `walk_over` picks parts up by walking as before). The game holds it in
 `Sim::morph`. Counting (`tick`), `feed_at`, `STAND_IN`, the words are written
 once.

@@ -158,3 +158,10 @@ impl Lent {
         }
     }
 }
+
+/// Which of `bands` equal bands of hunger `step` of `n` falls in (`0` is just
+/// fed, the last is eating): the arithmetic under the words the morph's keeper
+/// says, which are not the simulation's.
+pub fn band(step: i32, n: i32, bands: i32) -> usize {
+    (step.clamp(0, n) * (bands - 1) / n.max(1)) as usize
+}

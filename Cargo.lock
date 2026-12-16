@@ -2905,6 +2905,7 @@ dependencies = [
  "regions",
  "sim",
  "sound",
+ "tend",
  "texpresso",
  "view",
  "wasm-bindgen",
@@ -4551,6 +4552,7 @@ dependencies = [
  "regions",
  "sim",
  "sound",
+ "tend",
 ]
 
 [[package]]
@@ -5727,6 +5729,13 @@ dependencies = [
  "grid",
  "serde",
  "slotmap",
+]
+
+[[package]]
+name = "tend"
+version = "0.1.0"
+dependencies = [
+ "sim",
 ]
 
 [[package]]

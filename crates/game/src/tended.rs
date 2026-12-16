@@ -1,7 +1,7 @@
 //! **`--morph`: the morph in the Underfall's wreck, in the real game**
 //! (systems morph cut N, `docs/world/systems/morph-n.md`).
 //!
-//! The rules are the world's and `sim::feeding`'s: when it eats
+//! The rules are the world's and `tend`'s: when it eats
 //! (`sim::appetite`), what a meal does (`sim::breed::morph`), what lies where,
 //! the counting of fighting seconds and the words. This file only draws, as
 //! `novice` does: a cage at the hulk with a shape in it, a stand-in shape and
@@ -14,7 +14,7 @@
 //! over). Nothing else is bound.
 
 use bevy::prelude::*;
-use sim::feeding::{Kept, hunger_word, item_name, species_name};
+use tend::{Kept, hunger_word, item_name, species_name};
 use sim::keep::Item;
 
 use crate::novice::{bearing, fx3};

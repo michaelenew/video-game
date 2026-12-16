@@ -20,7 +20,7 @@ cf93e236 (merged in at 5b5c456d) and offer 02.
    hulk. X takes, Z feeds the first part in the bag, and Shift+Z is the "yes" an egg needs.
    The HUD line shows the stage, the hunger word and n of 4, meals, grown %, stage n of 3, what it leans toward,
    and the lent virtue. The morph is a ball sized by growth; parts sit under light columns.
-   The rule lives in one place, `sim::feeding` (`Kept`): the rig (`play::morph`) and the
+   The rule lives in one place, `tend` (`Kept`): the rig (`play::morph`) and the
    game (`game::tended`) are thin faces on it. The capture hook is `SHOT_MORPH`, documented in the manual.
    Pictures:
    - `shots/morph_cage_before_feeding.png`
@@ -38,7 +38,7 @@ cf93e236 (merged in at 5b5c456d) and offer 02.
 ## Cost
 
 - **World: 23,296 B**, measured with `size_of::<World>()` at dbe21a03. No field was added. The
-  morph's state lives in `sim::feeding::Kept`, outside World.
+  morph's state lives in `tend::Kept`, outside World.
 - **Step:** `Kept::tick` runs once a frame in the game, after `advance`, not inside it.
   On a quiet frame it returns an empty `Vec`, which does not allocate. It allocates a little only on
   a pickup or a meal, for the words it says.
@@ -55,7 +55,7 @@ cf93e236 (merged in at 5b5c456d) and offer 02.
   effect applied inside `advance`. The feed would be an input naming the item, as
   `Travel::feed` already is, at no further bytes. I am asking for those 32 B; `--morph`
   stays single-player until then.
-- **`sim::feeding` holds `Vec`s and `String`s** (the bag, the ground, the words). It is outside the
+- **`tend` holds `Vec`s and `String`s** (the bag, the ground, the words). It is outside the
   frame as the budget tests define it, but it is heap in the sim crate. If the engine lead would
   rather it lived outside `sim`, for example in a small crate both `play` and `game` use, it moves whole.
 
