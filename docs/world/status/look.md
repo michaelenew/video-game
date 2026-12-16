@@ -94,7 +94,7 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
-- **Next, agreed with the coordinator (starts when b65c2007 is on the line; share: 1 Sonnet + 1 Haiku):** the roof's light, by docs/world/roof/light-plan.md.
+- **Now (the roof on the line at 96759423, merged e1bd1a0e): one Sonnet on light step 1 plus the no-shrink fix** (look/roof-light). Agreed plan: the roof's light, by docs/world/roof/light-plan.md.
   1. Daylight from the two holes; the pit no longer lit as open.
   2. The crystals and their light: emissive drawn, a light field baked at load, a pool of about 8 point lights for what moves.
   3. The roof and the side walls as cave rock.
