@@ -184,3 +184,17 @@ exploration 0039 (class advancement) and plan §2g. The Novice does not exist
 yet. Until it does: build and walk with today's movers, size nothing so that
 only a full class's mobility gets through, and say in any offer what in it
 would have to change for a fighter with a plain jump and one dash.
+
+## Standing direction, 2026-12-16: the Underfall is a pit, and the way is up
+
+Plan §2g, the owner's revision at its end (the later word wins over the
+pass). You were attacked on the surface by something enormous moving
+through the ground; a hole opened and everyone fell through; you cannot go
+back up it. The Underfall is a hollow of that thing's old tunnels; the
+waterfall's hole is an old leak widened over time, with stalagmites round
+it; a cave-in has closed a narrow part of the tunnel and you are on the
+waterfall's side (rubble that could later be cleared). The objective is to
+get UP, by the waterfall: 10 to 15 minutes for a naive, reasonably straight
+play. One tree-pillar stands near the start, off the straight line to the
+fall, so going to it teaches that going up pays. The dwellers here are
+blind and half-blind cave animals.
