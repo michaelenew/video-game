@@ -103,3 +103,24 @@ fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
     assert!(s.run("morph").contains("no morph with you"), "still caged");
     assert!(s.run("bag").starts_with("bag:"));
 }
+
+#[test]
+fn one_take_by_name_walks_to_a_piece_and_takes_it() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    walk(&mut s, &[(-30.0, 66.0)]);
+    // The parts at the hulk are taken first: a part picked up on the way
+    // would wake the walk short of the spear.
+    for _ in 0..4 {
+        s.run("take tooth");
+        s.run("take egg");
+        s.run("step 5");
+    }
+    walk(&mut s, &[(-34.0, 82.0)]);
+    // The guard's spear lies out on the plain: one `take` walks there and
+    // takes it, with no second `take` once it is in reach.
+    let went = s.run("take spear");
+    assert!(went.contains("took the guard's spear"), "{went}");
+    assert!(!went.contains("on the next frame"), "{went}");
+    assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
+}
