@@ -4,6 +4,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | B | Sonnet | 2 | killed Brackenmaw on bare sword; lance wasted on clock |
 | 3 | A | Sonnet | 1 | maul did ~240 of 7000 then broke; bare hands useless; ended 119 hp, no heal |
+| 4 | B | Haiku | 2 | juggled pack, traces expired unused, one sword hit; hunted to 15 hp, pot out of reach |
 | 2 | A | Haiku | 1 | took all four pieces in 11 s; never attacked; hit 4x, armour turned ~300 |
 
 ## Walk 1 — B, Sonnet (36,044 frames, ~10 min game time)
@@ -64,3 +65,28 @@ The bare Novice is the hinge. In B it swings the Champion's sword at full
 damage and won alone (walk 1); in A it is 40 % and was helpless (walk 3).
 So B's loot did not matter and A's loot mattered but ran out. Both
 Sonnet walkers asked for healing/recovery; both found loot only by turning.
+
+## Walk 4 — B, Haiku (36,092 frames)
+
+- Took all four finds by dropping to make room twice (dropped the lance,
+  then the resin pot). Armed the traces with nothing near: expired unused.
+  Mallet swing: no visible effect. One sword hit (228). Then hunted for
+  25,000 frames down to **15/1000 hp**, the only heal dropped far behind.
+- Verbatim: "heal, when I was at 340 hp ... Hp did not regenerate and no
+  other heal was in my kit." "a resin pot or other heal sat closer to where
+  a Novice gets hurt." "I would not go on as this Novice."
+
+## Round 1, read across
+
+| Question | A (equip) | B (lend) |
+| --- | --- | --- |
+| Loot understood at once? | yes, both walkers | partly; clock wasted it 2/2 |
+| Loot changed a fight? | yes (maul, mail) but ran out | no (1 traces opener) |
+| Bare Novice | helpless (40 %) | won alone (Sonnet) |
+| Asked for healing | 1/2 | 2/2 |
+
+All four: found loot only by turning; `goto` led them into the Brackenmaw
+(rig); pinned under 6-9 m walls with a plain jump (Underfall).
+Per model: Sonnet walkers fought (2/2 hurt the Brackenmaw by design of
+their own); Haiku walkers barely fought (0 and 1 hits) and spent the walk
+fleeing -- their reports are still usable for what they saw and wanted.
