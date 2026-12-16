@@ -176,6 +176,15 @@ impl Session {
             }
         }
 
+        // **A kill's part**: laid where the body fell by the sim
+        // (`World::mourn`) and picked up by walking into it, like any trophy;
+        // the sim says so in `picked`, and it goes into the same bag. The one
+        // rule is the sim's, so this only listens.
+        if let Some(item @ Item::Trophy(..)) = self.w.picked[0] {
+            said.push(format!("picked up the {}", item_name(item)));
+            p.bag.push(item);
+        }
+
         // The morph at heel keeps its distance.
         if p.free {
             let to = V3::new(me.x.sub(p.at.x), Fx::ZERO, me.z.sub(p.at.z));
@@ -330,7 +339,12 @@ impl Session {
                         out.push_str(&format!(" It starts over as a young {}.", species_name(s)));
                     }
                     Item::Trophy(k, s) => {
-                        if let Some(g) = archetypes::of_species(s) {
+                        // A species with no genome of its own yet (the
+                        // lakestilts, the brackenmaw: the creature lead's)
+                        // is eaten as the base the morph hatched from.
+                        if let Some(g) = archetypes::of_species(s)
+                            .or_else(|| archetypes::of_species(SpeciesId::GNAWERS))
+                        {
                             let f = p.morph.eat(k, g);
                             let lines: Vec<String> = f.iter().map(say).collect();
                             if !lines.is_empty() {
@@ -361,7 +375,17 @@ impl Session {
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
-        for (item, at) in &p.ground {
+        // What a kill left on the floor (`World::loose`, the sim's own).
+        let fallen = self
+            .w
+            .loose
+            .iter()
+            .flatten()
+            .filter(|l| matches!(l.item, Item::Trophy(..)))
+            .map(|l| (l.item, l.at));
+        for (item, at) in p.ground.iter().copied().chain(fallen) {
+            let at = &at;
+            let item = &item;
             let gap = flat_gap(*at, me);
             if gap > 90.0 || !self.visible(up(*at)) {
                 continue;

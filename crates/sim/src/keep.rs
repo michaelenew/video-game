@@ -60,9 +60,44 @@ pub struct Lying {
     pub item: Item,
     /// On the floor, in the place's coordinates.
     pub at: V3,
+    /// The frame it was laid: which of two parts is the older when a full
+    /// floor must give one up (`World::lay_dropped`). Not hashed.
+    pub since: u32,
 }
 
 pub type Loose = [Option<Lying>; LOOSE];
+
+/// **The part a kill of each species leaves** (`World::mourn`), by species
+/// id. **A placeholder, one a species**: the creature lead names each
+/// species' own part and what it means (what the morph makes of it); until
+/// then it is whatever kind of part `appetite` understands that suits the
+/// body, so that a kill is worth something to feed. The array is as long as
+/// the ids are, so a species added without an entry does not build; the id
+/// 15 nobody holds has one too (`tests/kills.rs`).
+pub const PART: [TrophyKind; crate::species::COUNT] = [
+    TrophyKind::Plate,   // 0 Ridgeback
+    TrophyKind::Tooth,   // 1 Gnawers
+    TrophyKind::Horn,    // 2 Hornback
+    TrophyKind::Shell,   // 3 Mireback
+    TrophyKind::Fang,    // 4 Sandmaw
+    TrophyKind::Pelt,    // 5 Pair
+    TrophyKind::Sac,     // 6 Broodmother
+    TrophyKind::Talon,   // 7 Veilstalker
+    TrophyKind::Chitin,  // 8 Mantis
+    TrophyKind::Feather, // 9 Galewing
+    TrophyKind::Shell,   // 10 Siegeshell
+    TrophyKind::Quill,   // 11 Gnats (dev)
+    TrophyKind::Plate,   // 12 Sentinel (dev)
+    TrophyKind::Hoof,    // 13 Warden
+    TrophyKind::Talon,   // 14 Lakestilts: a leg bone, in the kinds there are
+    TrophyKind::Tooth,   // 15 (unregistered)
+    TrophyKind::Claw,    // 16 Brackenmaw
+];
+
+/// The part a kill of `s` leaves.
+pub fn part_of(s: SpeciesId) -> TrophyKind {
+    PART.get(s.0 as usize).copied().unwrap_or(TrophyKind::Tooth)
+}
 
 /// Which creatures' eggs each seat carries: the journey's, so they go with
 /// you through a seam and survive a won hunt, which rebuilds the fighters.
@@ -113,11 +148,100 @@ impl World {
     pub fn lay(&mut self, item: Item, at: V3) -> bool {
         match self.loose.iter_mut().find(|l| l.is_none()) {
             Some(slot) => {
-                *slot = Some(Lying { item, at });
+                *slot = Some(Lying {
+                    item,
+                    at,
+                    since: self.frame,
+                });
                 true
             }
             None => false,
         }
+    }
+
+    /// **A kill's part set down** (`World::mourn`): in a free slot, else in
+    /// place of the oldest *dropped* part (an `Item::Trophy`); the wreck's
+    /// gear and any egg are never given up. With nothing to give, it is not
+    /// laid: `false`.
+    pub fn lay_dropped(&mut self, item: Item, at: V3) -> bool {
+        if self.lay(item, at) {
+            return true;
+        }
+        let oldest = self
+            .loose
+            .iter()
+            .enumerate()
+            .filter_map(|(k, l)| match l {
+                Some(Lying {
+                    item: Item::Trophy(..),
+                    since,
+                    ..
+                }) => Some((k, *since)),
+                _ => None,
+            })
+            // The first of equals: `min_by_key` keeps the first.
+            .min_by_key(|(_, since)| *since)
+            .map(|(k, _)| k);
+        match oldest {
+            Some(k) => {
+                self.loose[k] = Some(Lying {
+                    item,
+                    at,
+                    since: self.frame,
+                });
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// **A creature died** (the valley, once a frame, before anything is
+    /// picked up): each body that was alive at the end of the last frame and
+    /// is dead now leaves **one part of its species**, [`part_of`], where it
+    /// fell -- if a standing fighter is within [`t::kill_witness`] to have
+    /// seen it. Which were alive is `World::living`, a bit a slot (the
+    /// monsters, then the critters), read back off the bodies every frame.
+    /// A walk-in picks the part up like any trophy (`picked`), so a game's
+    /// bag and `feed` need nothing new.
+    pub(crate) fn mourn(&mut self) {
+        let mut now = 0u64;
+        let was = self.living;
+        let seats = self.seats_played();
+        let witnessed = |w: &World, at: V3| {
+            (0..seats).any(|i| {
+                w.players[i].health > 0
+                    && crate::math::wide_flat_dist(w.players[i].pos, at).raw()
+                        <= t::kill_witness().raw()
+            })
+        };
+        let parts = t::kill_parts() > 0;
+        for k in 0..crate::monster::MAX_MONSTERS {
+            let Some(m) = self.monsters[k] else { continue };
+            if m.alive() {
+                now |= 1 << k;
+            } else if was >> k & 1 != 0 && parts && witnessed(self, m.pos) {
+                self.lay_part(m.species, m.pos);
+            }
+        }
+        let base = crate::monster::MAX_MONSTERS;
+        for k in 0..crate::critter::MAX_CRITTERS {
+            let c = self.critters.all[k];
+            if c.alive() {
+                now |= 1 << (base + k);
+            } else if c.state == crate::critter::is::DEAD
+                && was >> (base + k) & 1 != 0
+                && parts
+                && witnessed(self, c.pos)
+            {
+                self.lay_part(self.critters.species, c.pos);
+            }
+        }
+        self.living = now;
+    }
+
+    fn lay_part(&mut self, species: SpeciesId, at: V3) {
+        let at = V3::new(at.x, self.terrain().ground_under(at), at.z);
+        self.lay_dropped(Item::Trophy(part_of(species), species), at);
     }
 
     /// **A hunt begins**: the creature's egg on the floor near it, unless
@@ -224,6 +348,7 @@ impl World {
         if !self.valley.on {
             return;
         }
+        self.mourn();
         let seats = self.seats_played();
         // A fighter down in a hunt drops the eggs they carry where they fell.
         if self.hunting() {

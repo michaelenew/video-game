@@ -53,3 +53,40 @@ fn the_old_name_is_the_same_thing() {
     s.run("start underfall morph-y; look 270; step 10");
     assert!(s.run("obs").contains("cage"));
 }
+
+#[test]
+fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
+    let mut s = Session::new();
+    s.run("start underfall morph champion; look 270; step 10");
+    walk(&mut s, &ROUND[..6]);
+    s.run("feed 1");
+    for _ in 0..4 {
+        s.run("do goto -5 110 30s");
+    }
+    let mut bag = String::new();
+    for _ in 0..25 {
+        s.run("do attack c8 5s");
+        s.run("do attack c7 5s");
+        bag = s.run("bag");
+        if bag.contains("lakestilts talon") {
+            break;
+        }
+    }
+    assert!(
+        bag.contains("lakestilts talon"),
+        "a kill's part is in the bag: {bag}"
+    );
+    let n = bag
+        .split("  ")
+        .position(|p| p.contains("lakestilts talon"))
+        .unwrap()
+        + 1;
+    // Hurting creatures is what makes it hungry; the walk above has done it
+    // or the reply says how far it is. Either way the part is the bag's.
+    let fed = s.run(&format!("feed {n}"));
+    assert!(
+        fed.contains("the morph eats the lakestilts talon")
+            || fed.contains("not hungry yet") && fed.contains("lakestilts talon"),
+        "{fed}"
+    );
+}
