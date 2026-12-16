@@ -61,6 +61,15 @@ def pinned():
     return (os.environ.get("PLAY_START") or "").strip() or None
 
 
+def kept_reply(line):
+    """`save` from a tester: the rig keeps every walk itself, and a path a tester
+    makes up is only somewhere on the machine it should not be writing."""
+    words = line.split()
+    if words and words[0] == "save":
+        return "saved: your play is kept for you; nothing more to do. Carry on playing.", False
+    return None
+
+
 def pin_reply(pin, line, play):
     """What a pinned slot says to `list`, or to a `start` of another scenario; None = pass on."""
     words = line.split()
@@ -481,7 +490,7 @@ def main():
                 if line is not None:
                     is_start = re.match(r"start\b", line) is not None
                     pin = pinned()
-                    pinned_rep = pin_reply(pin, line, play) if pin else None
+                    pinned_rep = kept_reply(line) or (pin_reply(pin, line, play) if pin else None)
                     if pinned_rep is not None:
                         log("CALL", line)
                         rep, bad = pinned_rep
