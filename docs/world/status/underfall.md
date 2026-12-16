@@ -237,3 +237,11 @@ NEED (Look): draw the crystals and their light from the `roof` worker's table on
 - Lines changed in others' tests, each forced by the roof: underfall.rs (the herd's room is now under `SHELF_TOP`), thread.rs (asks from y 100). Nothing loosened.
 - Also: the lures play test fixed (e7cb22a8); frozen-after-waking fixed (dc3efb9f, the Systems lead's find).
 - The whole workspace suite is running on b65c2007; the re-offer waits on it.
+
+## 2026-12-16 — round 4 started (line 96759423; offer 775a9d3e merged)
+
+Four workers, within 2 Sonnet + 2 Haiku:
+- Sonnet `wall4` (/home/user/wt-wall4): the back wall nearer the fall's foot, with no_traps' flood guard changed together; pictures in docs/world/wall/.
+- Sonnet `teem4` (/home/user/wt-teem4): teeming by rule. Bones round the carcass, leafy growth under the crystals, and one more drawn-only kind if cheap; table re-pinned; pictures in docs/world/teem/.
+- Haiku ideators: stops placed by rule (docs/world/stops4-ideas-h.md); "up beside the fall", the cliffs and the den (docs/world/up4-ideas-h.md).
+Next: pick from the ideas and build the stops and the way up with Sonnet once the wall or teem worker frees a slot.
