@@ -6,61 +6,49 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Running
 
-- Brief 01 (`docs/world/systems/brief-01-novice-and-looting.md`): two Sonnet
-  workers in worktrees, competing first cuts of the Novice + looting
-  (branches `claude/world-systems-a`, `-b`). Holds both fleet slots.
+- Worker C (Sonnet, worktree): cut C = decision 0108 — A's equipment + a
+  carried mend, a bare Novice between helpless and self-sufficient, loot
+  found without luck, and a plan for moving armour/mend into the sim
+  (today `play` applies them, so tapes do not reproduce). Branch
+  `claude/world-systems-c`, `start underfall novice-c`.
+- Full `cargo test --workspace` on this branch's head (owed since the mix).
 
-- Cut A in: `claude/world-systems-a` 148b100f, `start underfall novice-a`.
-  Novice = Champion body, one plain swing at 40%; spear/maul remap lmb,
-  jerkin/mail soak 25/50 %, all wear out. 0 World bytes. Gaps: armour and
-  bare damage are applied in `play` around `advance`, not in sim (would need
-  to be an input for netcode); full suite not re-run after its last edit; no
-  morph. Waiting on B before blind walks.
+## Done
 
-- Cut B in: `claude/world-systems-b` 3c711090, `start underfall-b`.
-  Novice = Champion body under an input mask (sword, jump, dodge); finds
-  lend a masked button back for a few uses or 20 s (lance rmb, mallet mmb,
-  traces E = Rush), resin pot mends 400; pack of 2. All four checks green,
-  0 bytes. Gap: the mend writes health from `play` (needs a "use" input).
-- Merge worker: A + B into one build on `claude/world-systems-mix`, start
-  lines `novice-a` / `novice-b`, fixing `do attack` picking masked buttons.
-  Then blind walks: 4 (A and B x Haiku and Sonnet), two at a time.
-- Movement (both): walk 7 m/s, held jump ~4.0 m; dodge reported 3.5 m (A,
-  loose) vs 7.4 m (B) -- to be measured once on the mix.
-
-- Mix merged onto this branch (6bd1218f): `start underfall novice-a` /
-  `novice-b`; play helpers no longer press buttons the Novice lacks. The
-  merge worker could not run `cargo test --workspace` whole (disk full from
-  worktree builds; freed 56 GB since): sim+play tests, versus-check (51,
-  TIMING OK) passed. The full suite is still owed before an offer.
-- Blind walks round 1: slot 1 A/Haiku, slot 2 B/Sonnet (running). Round 2:
-  A/Sonnet, B/Haiku.
-
-## Next
-
-- Read both workers' self-played walks; then blind walks of both cuts mixed
-  in one build, half Haiku / half Sonnet testers, per model.
-- Then: the morph's evolution (feed cooldown; a discoverable cue in the
-  Underfall), and the survival-subsystem call with evidence from the walks.
+- Brief 01; cuts A (148b100f) and B (3c711090), both on this branch as
+  `start underfall novice-a` / `novice-b`; four blind walks
+  (`docs/world/systems/walks-01.md`), decision 0108.
 
 ## Decided
 
-- Novice movement floor (coordinator, 2026-12-16): walk, a 3.9 m plain
-  held jump, at most one plain dash. The Underfall is sized to it; both cuts
-  must meet it and report their movement numbers. Any shortfall goes to the
-  coordinator at once.
+- Looting is equipment that changes your clicks, plus a carried mend
+  (0108). B's lend clock is dropped.
+- Survival subsystem: not needed yet (0108) — walkers asked for healing,
+  which a mend answers; nobody asked for hunger or cold.
+- Novice movement floor (coordinator): walk, 3.9 m held jump, at most one
+  plain dash. Both cuts: walk 7 m/s, held jump ~4.0 m, one dodge (3.5 m in
+  A loosely, 7.4 m in B; C measures it once).
+- Carried things follow `sim::keep` (the bag outside World, use as input).
+  0 World bytes so far.
 
-- Carried things start from the existing precedent (`sim::keep`, owner
-  2026-10-19): the bag is the player's game's, outside `World`; use is an
-  input. No bytes taken without a bytes plan to the coordinator.
+## Next
+
+- Blind walks of C (mixed with A as the control), Haiku and Sonnet.
+- Then the morph's evolution brief: competing cuts of "eats only every so
+  often" and "how the Underfall shows you it is fed".
 
 ## Needs from other seats
 
-- Rig: the `play` text game must show a tester an item on the ground, what
-  they carry, and how to use it. Workers will add the least needed; the rig
-  lead should review it.
-- Engine: none yet (no `World` bytes requested).
+- Rig: (1) `do dodge` ends after 2 frames; `raw x+dodge 6` gives the real
+  21-frame dodge. (2) `goto` walks testers into the Brackenmaw (4/4 walks):
+  a way to keep clear of a named creature. (3) `obs` lists loot only on
+  screen. (4) `score` says DOES NOT REPRODUCE for anything `play` applies
+  outside the sim (our armour/mend, until C's plan lands).
+- Underfall: 3/4 walkers were pinned under 6-9 m walls and could not get
+  back up to the wreck with a plain jump + dodge (walks 1, 3, 4).
+- Engine: none yet.
 
 ## Open questions for the owner
 
-- None yet.
+- None blocking. (0108's survival call is provisional; the owner may
+  overrule it.)
