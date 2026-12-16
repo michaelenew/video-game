@@ -1505,7 +1505,7 @@ scalars! {
     // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
     // when it eats, how its hunger is read, and what a meal lends. Appended
     // for the reason above.
-    MorphBlood,           "Morph",  "It eats again after this many blows have landed on creatures", Int, 1, 5000;
+    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it)", Int, 1, 5000;
     MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
     MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
     MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;

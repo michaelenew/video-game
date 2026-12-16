@@ -61,6 +61,10 @@ pub(crate) struct Play {
     blows: u32,
     /// Whether last frame drew blood (a blow still landing).
     struck: bool,
+    /// Seconds in which damage of the fighter's landed, since it woke.
+    fought: u32,
+    /// The second (`frame / 60`) last counted, so a second counts once.
+    counted: Option<u32>,
     /// Parts eaten, by species: what it is turning into is what it has
     /// eaten most of (a game's own, like the bag; none of it is in the `World`).
     eaten: Vec<(SpeciesId, u32)>,
@@ -101,6 +105,8 @@ impl Play {
             refusals: 0,
             blows: 0,
             struck: false,
+            fought: 0,
+            counted: None,
             eaten: Vec::new(),
         }
     }
@@ -207,6 +213,22 @@ fn say(l: &Line) -> String {
     }
 }
 
+/// Is anything of the fighter's (seat 0) at work in the world other than a
+/// blow in hand: an effect, a bolt, a gust, a shard, a patch of her ground,
+/// or a creature bleeding from her? What lets a caster's damage, which lands
+/// long after and far from the cast, be hers.
+fn owns(w: &sim::World) -> bool {
+    w.effects.iter().flatten().any(|e| e.owner == 0)
+        || w.bolts.iter().flatten().any(|b| b.owner == 0)
+        || w.gusts.iter().flatten().any(|g| g.owner == 0)
+        || w.debris.iter().flatten().any(|d| d.owner == 0)
+        || w.ground.iter().any(|g| g.live() && g.owner == 0)
+        || w.monsters
+            .iter()
+            .flatten()
+            .any(|b| b.bleeding > 0 && b.bled_by == 0)
+}
+
 impl Session {
     /// Once a frame: the morph at heel, what is underfoot taken up, the blood
     /// the fighter drew and the ward or edge a meal lent (applied round
@@ -303,10 +325,37 @@ impl Session {
         // meal every ten seconds of fighting. A run of frames in which
         // something of ours was struck is one blow, however many it hit.
         if drawn > 0 && !p.struck {
-            p.appetite.bled(1);
             p.blows += 1;
         }
         p.struck = drawn > 0;
+        // **Fighting time is what fills it** (systems morph cut M): a blow
+        // count starved the caster (a Cataclysm, a pillar's burn, a bolt are
+        // a handful of "blows" for most of a minute of fighting). A second
+        // counts if any creature lost health in it while something of the
+        // fighter's own was at work: a blow of hers (as above), or anything
+        // she owns in the world -- an effect, a bolt, a gust, a shard, a
+        // patch of her ground -- or a bleed she opened. One count a second
+        // however many creatures or hits.
+        let lost = before
+            .monsters
+            .iter()
+            .zip(self.w.monsters.iter())
+            .any(|(a, b)| matches!((a, b), (Some(a), Some(b)) if b.health < a.health))
+            || before
+                .critters
+                .all
+                .iter()
+                .zip(self.w.critters.all.iter())
+                .any(|(a, b)| b.health < a.health && a.health > 0);
+        let hers = drawn > 0 || (lost && (owns(before) || owns(&self.w)));
+        if hers {
+            let second = frame / 60;
+            if p.counted != Some(second) {
+                p.counted = Some(second);
+                p.appetite.fought_for(1);
+                p.fought += 1;
+            }
+        }
         // Its hunger, said as it rises: once a step, in the reply to the
         // blow that took it there.
         if p.free {
@@ -538,7 +587,7 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
         format!("; leaning {} ({n} parts eaten)", species_name(s))
     });
     format!(
-        "morph: {} {}, {} meals, grown {:.0}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck",
+        "morph: {} {}, {} meals, grown {:.0}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck; {} s fought",
         p.morph.stage(),
         if p.morph.of == Morph::UNFORMED {
             "formless".to_string()
@@ -552,7 +601,8 @@ fn morph_text_full(p: &Play, frame: u32) -> String {
         p.appetite.step(),
         t::morph_steps().max(1),
         p.refusals,
-        p.blows
+        p.blows,
+        p.fought
     ) + &p
         .lent
         .filter(|l| l.holds(frame))
@@ -647,7 +697,7 @@ fn feed(p: &mut Play, frame: u32, me: V3, args: &[&str]) -> String {
         // what it is, and the reply says so.
         let (step, n) = (p.appetite.step(), t::morph_steps().max(1));
         return format!(
-            "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you hurt creatures.\n{}",
+            "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you fight creatures (a second of fighting at a time).\n{}",
             hunger_word(step, n),
             item_name(item),
             bag_text(p)

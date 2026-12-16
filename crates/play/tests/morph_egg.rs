@@ -7,7 +7,7 @@ use sim::oven::{Scalar, set_scalar};
 
 #[test]
 fn an_egg_restarts_a_fed_morph_only_when_told_yes() {
-    set_scalar(Scalar::MorphBlood, 1);
+    set_scalar(Scalar::MorphFight, 1);
     let mut s = Session::new();
     s.run("start underfall morph champion; look 116; step 10");
     for (x, z) in [

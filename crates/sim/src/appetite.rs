@@ -3,17 +3,17 @@
 //!
 //! The morph is kept by its player's own game, outside the `World`
 //! (`crate::keep`); so is this. An [`Appetite`] is a few integers that a
-//! feeding input and the blows struck since decide, so both machines that saw
+//! feeding input and the seconds fought since decide, so both machines that saw
 //! the same inputs agree on it without ever having been asked to hold it.
 //!
 //! The rule is one: **the morph eats again only after the hunt.** The first
 //! meal is free; after it, it will not eat until the one feeding it has dealt
-//! `MorphBlood` blows have landed on creatures (what counts as a blow is the
-//! game's: `play::morph`). Waiting buys nothing and ten easy parts are one
-//! meal and a hunt. What makes the rule legible is that the hunger is
+//! `MorphFight` seconds of fighting creatures (a second counts if any damage
+//! of the fighter's own landed in it: `play::morph`). Waiting buys nothing and ten easy parts are one
+//! meal and a minute's fight. What makes the rule legible is that the hunger is
 //! readable *on the way*: [`Appetite::step`] says how far up it is, in
 //! `MorphSteps` steps, so a refusal can say "not yet, and this far" and a
-//! blow that lands can say "it stirred".
+//! second of fighting can say "it stirred".
 //!
 //! [`Lent`] is the other half: a meal's virtue, lent to the fighter for a
 //! while -- a hide part is a ward, anything else an edge.
@@ -27,9 +27,9 @@ use crate::tuning as t;
 pub struct Appetite {
     /// Whether it has eaten at all; the first meal is free.
     pub fed: bool,
-    /// Blows landed on creatures since the last meal (what the game feeds
-    /// [`Appetite::bled`]: one for a blow, not a hit point).
-    pub blood: i32,
+    /// Seconds spent fighting creatures since the last meal (what the game
+    /// feeds [`Appetite::fought_for`]: one for a second, whatever landed in it).
+    pub fought: i32,
 }
 
 impl Default for Appetite {
@@ -42,13 +42,13 @@ impl Appetite {
     pub fn new() -> Appetite {
         Appetite {
             fed: false,
-            blood: 0,
+            fought: 0,
         }
     }
 
     /// Would it eat now?
     pub fn hungry(&self) -> bool {
-        !self.fed || self.blood >= t::morph_blood()
+        !self.fed || self.fought >= t::morph_fight()
     }
 
     /// How far up its hunger is: `0` just after a meal, `MorphSteps` when it
@@ -58,7 +58,7 @@ impl Appetite {
         if self.hungry() {
             return n;
         }
-        (self.blood.max(0) as i64 * n as i64 / t::morph_blood().max(1) as i64) as i32
+        (self.fought.max(0) as i64 * n as i64 / t::morph_fight().max(1) as i64) as i32
     }
 
     /// Whether it eats: `Refusal::Eating` is the answer when not (it is full,
@@ -74,13 +74,13 @@ impl Appetite {
     /// It ate.
     pub fn ate(&mut self) {
         self.fed = true;
-        self.blood = 0;
+        self.fought = 0;
     }
 
-    /// The one feeding it landed `blows` on creatures.
-    pub fn bled(&mut self, blows: i32) {
-        if blows > 0 {
-            self.blood = self.blood.saturating_add(blows);
+    /// The one feeding it fought creatures for `secs` more seconds.
+    pub fn fought_for(&mut self, secs: i32) {
+        if secs > 0 {
+            self.fought = self.fought.saturating_add(secs);
         }
     }
 }

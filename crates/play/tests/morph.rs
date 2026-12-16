@@ -147,9 +147,59 @@ fn feed_by_name_lists_the_bag_it_leaves() {
     );
 }
 
-/// Cut H: a whole fight with the herd (about forty blows in under half a
-/// minute) is not a meal every ten seconds -- the first meal and at most one
-/// more. It was four or five, before blows filled the morph.
+/// Seconds of fighting the morph line reports.
+fn fought(morph: &str) -> u32 {
+    morph
+        .split("; ")
+        .find_map(|p| p.strip_suffix(" s fought")?.parse().ok())
+        .unwrap()
+}
+
+/// Cut M: hunger fills by seconds in which damage of the fighter's own
+/// landed, so a caster fills it as a melee class does. The Elementalist throws
+/// her kit at the herd and the count rises with fighting time, not with the
+/// handful of blows a pillar and a bolt are; one count a second at most.
+#[test]
+fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
+    let mut seen = Vec::new();
+    for class in ["champion", "elementalist"] {
+        let mut s = Session::new();
+        s.run(&format!("start underfall morph {class}; look 116; step 10"));
+        walk(&mut s, &ROUND[..6]);
+        s.run("feed tooth");
+        for _ in 0..4 {
+            s.run("do goto -5 110 30s");
+        }
+        for _ in 0..30 {
+            let obs = s.run("obs");
+            let id = obs
+                .lines()
+                .find(|l| l.starts_with('c') && l.contains(" lakestilt "))
+                .and_then(|l| l.split(' ').next())
+                .unwrap_or("m0")
+                .to_string();
+            s.run(&format!("do attack {id} 6s"));
+            if class == "elementalist" {
+                for k in ["lmb", "lmb", "rmb", "q", "e", "f"] {
+                    s.run(&format!("raw {k} 24"));
+                }
+            }
+        }
+        let morph = s.run("morph");
+        let secs = fought(&morph);
+        assert!(secs >= 10, "{class} fought for a while: {morph}");
+        assert!(secs <= 100, "one count a second at most: {morph}");
+        seen.push(secs);
+    }
+    assert!(
+        seen[1] * 3 >= seen[0],
+        "the caster is within a third of the melee class's seconds: {seen:?}"
+    );
+}
+
+/// Cut H, then M: a whole fight with the herd is not a meal every ten
+/// seconds -- the first meal and at most one more. It was four or five, when
+/// damage and then blows filled the morph.
 #[test]
 fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
     let mut s = Session::new();
