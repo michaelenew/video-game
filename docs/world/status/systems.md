@@ -10,6 +10,13 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
   workers in worktrees, competing first cuts of the Novice + looting
   (branches `claude/world-systems-a`, `-b`). Holds both fleet slots.
 
+- Cut A in: `claude/world-systems-a` 148b100f, `start underfall novice-a`.
+  Novice = Champion body, one plain swing at 40%; spear/maul remap lmb,
+  jerkin/mail soak 25/50 %, all wear out. 0 World bytes. Gaps: armour and
+  bare damage are applied in `play` around `advance`, not in sim (would need
+  to be an input for netcode); full suite not re-run after its last edit; no
+  morph. Waiting on B before blind walks.
+
 ## Next
 
 - Read both workers' self-played walks; then blind walks of both cuts mixed
