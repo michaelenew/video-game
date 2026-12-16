@@ -461,6 +461,12 @@ impl World {
     /// Seat `i` was given an item from the `--dev` panel: an egg carried,
     /// a trophy put in `picked` for its game to keep.
     pub(crate) fn granted(&mut self, i: usize, item: Item) {
+        // A seat with a morph is handed the part for its bag (a level's own
+        // parts, `tend`): not carried, not `picked`.
+        if self.morphs.get(i).is_some_and(|m| m.has) {
+            self.morphs[i].put(item);
+            return;
+        }
         if let Item::Egg(s) = item {
             self.valley.keep.carry_egg(i, s);
         }

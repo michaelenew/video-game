@@ -2469,6 +2469,7 @@ impl World {
             | Destination::Mend
             | Destination::Take
             | Destination::Novice
+            | Destination::Morph
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
@@ -3438,6 +3439,7 @@ impl World {
         for (i, input) in wire.iter().enumerate() {
             match input.travel.destination() {
                 Some(Destination::Novice) => self.woken(i),
+                Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
                 _ => {}

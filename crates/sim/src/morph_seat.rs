@@ -41,11 +41,11 @@
 use crate::appetite::{Appetite, Lent, Virtue};
 use crate::breed::archetypes;
 use crate::breed::morph::{Feeding, Morph};
+use crate::critter::MAX_CRITTERS;
 use crate::fixed::Fx;
 use crate::keep::{Item, Refusal};
 use crate::math::V3;
 use crate::monster::MAX_MONSTERS;
-use crate::critter::MAX_CRITTERS;
 use crate::species::{self, SpeciesId};
 use crate::state::{Action, Fnv, MAX_PLAYERS, World};
 use crate::tuning as t;
@@ -75,6 +75,9 @@ pub struct MorphSeat {
     /// What the Ward turned back this frame, for the one who tells it. Said
     /// by `tend`, **not hashed**: emptied every frame, like `World::picked`.
     pub turned: u16,
+    /// The damage this seat's own blows drew from creatures this frame, before
+    /// any edge was added: what `tend` counts blows by. Said, **not hashed**.
+    pub drew: u16,
     /// Parts eaten since its egg, by species id (saturating).
     pub eaten: [u8; species::COUNT],
     /// The species eaten last: what wins a tie in [`MorphSeat::leaning`].
@@ -154,6 +157,7 @@ impl MorphSeat {
         lent: None,
         meals: 0,
         turned: 0,
+        drew: 0,
         eaten: [0; species::COUNT],
         last: NO_SPECIES,
         bag: [None; BAG],
@@ -468,7 +472,10 @@ impl World {
         self.bolts.iter().flatten().for_each(|b| set(b.owner));
         self.gusts.iter().flatten().for_each(|g| set(g.owner));
         self.debris.iter().flatten().for_each(|d| set(d.owner));
-        self.ground.iter().filter(|g| g.live()).for_each(|g| set(g.owner));
+        self.ground
+            .iter()
+            .filter(|g| g.live())
+            .for_each(|g| set(g.owner));
         self.monsters
             .iter()
             .flatten()
@@ -509,6 +516,7 @@ impl World {
             if has[i] {
                 self.morphs[i].clamp(frame);
                 self.morphs[i].turned = 0;
+                self.morphs[i].drew = 0;
             }
         }
         // The blood each seat drew this frame, and the edge on it. Only what
@@ -520,16 +528,14 @@ impl World {
                 && (seen.blow >> i & 1 != 0
                     || matches!(self.players[i].action, Action::Active { .. }))
         });
-        let near = |w: &World, i: usize, at: V3| {
-            at.sub(w.players[i].pos).flat_len().raw() <= close.raw()
-        };
+        let near =
+            |w: &World, i: usize, at: V3| at.sub(w.players[i].pos).flat_len().raw() <= close.raw();
         let mut drawn = [0i32; MAX_PLAYERS];
         let mut lost = false;
         for (k, was) in seen.monsters.iter().enumerate() {
-            let (Some(was), Some((health, at))) = (
-                *was,
-                self.monsters[k].as_ref().map(|m| (m.health, m.pos)),
-            ) else {
+            let (Some(was), Some((health, at))) =
+                (*was, self.monsters[k].as_ref().map(|m| (m.health, m.pos)))
+            else {
                 continue;
             };
             if health >= was {
@@ -583,6 +589,7 @@ impl World {
             let hers = drawn[i] > 0 || (lost && owned >> i & 1 != 0);
             let second = frame / 60 + 1;
             let m = &mut self.morphs[i];
+            m.drew = drawn[i].clamp(0, u16::MAX as i32) as u16;
             if hers && m.counted != second {
                 m.counted = second;
                 m.appetite.fought_for(1);

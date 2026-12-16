@@ -31,7 +31,7 @@ use sim::appetite::Virtue;
 use sim::breed::cross::TrophyKind;
 use sim::breed::morph::{Line, Morph};
 use sim::fixed::Fx;
-use sim::input::Travel;
+use sim::input::{Destination, Travel};
 use sim::keep::Item;
 use sim::math::V3;
 use sim::morph_seat::MorphSeat;
@@ -104,9 +104,10 @@ pub struct Kept {
 
 impl Kept {
     /// **Wake the morph in seat 0**: a young formless one, caged, and the
-    /// wreck's parts laid round it. The seat is set in the world.
-    pub fn wake(w: &mut World, walk_over: bool) -> Kept {
-        w.wake_morph(0);
+    /// wreck's parts laid round it. The seat is set in the world by the first
+    /// word it sends ([`Travel::MORPH`]), on the first frame, so that a tape
+    /// of the run reproduces it.
+    pub fn wake(w: &World, walk_over: bool) -> Kept {
         let terrain = w.terrain();
         let me = w.players[0].pos;
         // Map metres to the world's own coordinates (`World::map_origin`).
@@ -134,13 +135,32 @@ impl Kept {
             struck: false,
             fought: 0,
             walk_over,
-            words: Vec::new(),
+            // The world wakes the morph on a word, so that a tape has it.
+            words: vec![Travel::MORPH],
         }
     }
 
-    /// The morph's seat in the world: all that decides is in it.
-    pub fn seat<'a>(&self, w: &'a World) -> &'a MorphSeat {
-        &w.morphs[self.seat.min(sim::state::MAX_PLAYERS - 1)]
+    /// The morph's seat, **as the world will have it once the words queued
+    /// here have been sent**: a feeding or a part handed over takes a frame to
+    /// land, and the player is told of it at once. What is in the world is
+    /// all that decides; this is the same seat with the words run on a copy.
+    pub fn seat(&self, w: &World) -> MorphSeat {
+        let mut s = w.morphs[self.seat.min(sim::state::MAX_PLAYERS - 1)];
+        if !s.has && self.words.contains(&Travel::MORPH) {
+            s = MorphSeat::wake(self.seat);
+        }
+        for word in &self.words {
+            match word.destination() {
+                Some(Destination::Grant(i)) => {
+                    s.put(i);
+                }
+                Some(Destination::Feed(i)) => {
+                    let _ = s.feed(i, w.frame.wrapping_add(1));
+                }
+                _ => {}
+            }
+        }
+        s
     }
 
     /// Out of the cage, and at heel: it has eaten.
@@ -192,21 +212,19 @@ impl Kept {
         self.free(w) || flat(self.home, me).raw() <= t::morph_reach().raw()
     }
 
-    /// `item` is a part taken up from the floor: into the world's bag, and
-    /// said. (A kill's part is the sim's: it puts it in the bag itself.)
-    fn pick(&mut self, w: &mut World, item: Item, said: &mut Vec<String>) -> bool {
-        if !w.put_in_bag(self.seat, item) {
-            return false;
-        }
+    /// `item` is a part taken up from the wreck's floor: handed to the world as
+    /// a word (`Travel::grant`) for its bag, and said. (A kill's part is the
+    /// sim's: it puts it in the bag itself.)
+    fn pick(&mut self, item: Item, said: &mut Vec<String>) {
+        self.words.push(Travel::grant(item));
         said.push(format!("picked up the {}", item_name(item)));
-        true
     }
 
     /// The nearest part lying about (not a kill's: the world gives those)
     /// within `reach` of `me`, taken into the bag. What the game's take key
     /// does; the rig walks onto them instead (`walk_over`). A full bag takes
     /// nothing.
-    pub fn take_near(&mut self, w: &mut World, me: V3, reach: Fx) -> Option<Item> {
+    pub fn take_near(&mut self, w: &World, me: V3, reach: Fx) -> Option<Item> {
         if !self.seat(w).has_room() {
             return None;
         }
@@ -218,7 +236,7 @@ impl Kept {
             .filter(|(_, gap)| gap.raw() <= reach.raw())
             .min_by_key(|(_, gap)| gap.raw())?;
         let (item, _) = self.ground.remove(k);
-        w.put_in_bag(self.seat, item);
+        self.words.push(Travel::grant(item));
         Some(item)
     }
 }
@@ -286,9 +304,8 @@ impl Kept {
     /// and the ward on a hit taken were made by `advance` itself
     /// (`sim::morph_seat`); this reads them off the two worlds. `before` is
     /// the world going into the frame, `w` the world it made, and `hp_before`
-    /// the fighter's health going in. (`w` is mutable only to take the
-    /// wreck's parts into the bag, which is level setup.)
-    pub fn tick(&mut self, before: &World, w: &mut World, hp_before: i32) -> Vec<String> {
+    /// the fighter's health going in. (The wreck's parts are handed over as words.)
+    pub fn tick(&mut self, before: &World, w: &World, hp_before: i32) -> Vec<String> {
         let mut said = Vec::new();
         let me = w.players[0].pos;
         let reach = t::morph_reach();
@@ -300,7 +317,7 @@ impl Kept {
             while k < self.ground.len() {
                 if near(self.ground[k].1) && self.seat(w).has_room() {
                     let (item, _) = self.ground.remove(k);
-                    self.pick(w, item, &mut said);
+                    self.pick(item, &mut said);
                 } else {
                     k += 1;
                 }
@@ -329,32 +346,10 @@ impl Kept {
             }
         }
 
-        // The blood drawn this frame, for the count of blows. Only what the
-        // fighter's own blow did: a hit counts while a blow is active and the
-        // creature is near. (The edge on it was laid by the world.)
-        let blow = |w: &World| matches!(w.players[self.seat].action, sim::state::Action::Active { .. });
-        let mine = blow(before) || blow(w);
-        let close = t::morph_sense();
-        let mut drawn = 0;
-        for (i, was) in before.monsters.iter().enumerate() {
-            if let (Some(was), Some(now)) = (was, w.monsters[i].as_ref())
-                && mine
-                && now.health < was.health
-                && flat(now.pos, me).raw() <= close.raw()
-            {
-                drawn += was.health - now.health;
-            }
-        }
-        for (i, was) in before.critters.all.iter().enumerate() {
-            let now = &w.critters.all[i];
-            if mine
-                && now.health < was.health
-                && was.health > 0
-                && flat(now.pos, me).raw() <= close.raw()
-            {
-                drawn += (was.health - now.health) as i32;
-            }
-        }
+        // The blood drawn this frame, for the count of blows: what the
+        // fighter's own blow did to a creature near it, the world's own
+        // reading (`MorphSeat::drew`), before any edge was added.
+        let drawn = w.morphs[self.seat].drew;
         // **A blow is what fills it, not the damage** (systems morph cut H): a
         // run of frames in which something of ours was struck is one blow,
         // however many it hit.
@@ -363,7 +358,7 @@ impl Kept {
         }
         self.struck = drawn > 0;
         // The seconds the world counted (`counted` moves once a second).
-        let (was, now) = (&before.morphs[self.seat], self.seat(w));
+        let (was, now) = (&before.morphs[self.seat], &w.morphs[self.seat]);
         if was.has && now.has && was.counted != now.counted {
             self.fought += 1;
         }
@@ -465,9 +460,12 @@ impl Kept {
             self.refusals,
             self.blows,
             self.fought
-        ) + &s.lent.filter(|l| l.holds(frame)).map_or(String::new(), |l| {
-            format!("; lent {:?} {}s", l.virtue, l.left(frame) / 60)
-        })
+        ) + &s
+            .lent
+            .filter(|l| l.holds(frame))
+            .map_or(String::new(), |l| {
+                format!("; lent {:?} {}s", l.virtue, l.left(frame) / 60)
+            })
     }
 
     /// Which bag slot a `feed` names: a number, or the words of a name (every
@@ -558,14 +556,7 @@ impl Kept {
                 "",
             ));
         }
-        if !self.words.is_empty() {
-            return Err(declined(
-                "busy",
-                "the last feeding has not landed yet",
-                "step a frame",
-            ));
-        }
-        let seat = *self.seat(w);
+        let seat = self.seat(w);
         let Some(item) = seat.items().nth(i) else {
             return Err(declined("no_item", format!("no item {}", i + 1), ""));
         };
@@ -592,11 +583,7 @@ impl Kept {
                     self.kind(w),
                     seat.meals
                 ),
-                format!(
-                    "`feed {} yes` if you mean it; {}",
-                    i + 1,
-                    self.bag_text(w)
-                ),
+                format!("`feed {} yes` if you mean it; {}", i + 1, self.bag_text(w)),
             ));
         }
         // The world's own rule, on a copy: what the frame that carries the

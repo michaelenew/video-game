@@ -894,10 +894,6 @@ impl Default for Sim {
                 }
             }
         });
-        // **`--morph`**: seat 0 wakes with a morph, in the snapshot (the
-        // seed carries it, so a replay of this run starts with it too).
-        let morph = (tended::wanted() && w.arena == sim::arena::ArenaId::UNDERFALL)
-            .then(|| tend::Kept::wake(&mut w, false));
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {
@@ -924,7 +920,8 @@ impl Default for Sim {
             camp: (novice::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
                 .then(|| sim::wreck::Camp::wake(&seed)),
             camp_note: None,
-            morph,
+            morph: (tended::wanted() && seed.arena == sim::arena::ArenaId::UNDERFALL)
+                .then(|| tend::Kept::wake(&seed, false)),
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -8393,9 +8390,8 @@ fn tick_sim(
             // **The morph's frame**: at heel, what was struck, what a meal
             // lent -- or a restart, which wakes the cage again.
             if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
-                let woken = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
-                    .then(|| tend::Kept::wake(&mut sim.cur, false));
-                sim.morph = woken;
+                sim.morph = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
+                    .then(|| tend::Kept::wake(&sim.cur, false));
             } else {
                 let Sim {
                     morph,

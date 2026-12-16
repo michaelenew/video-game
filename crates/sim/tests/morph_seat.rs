@@ -268,3 +268,25 @@ fn a_morph_replays_bit_for_bit() {
     };
     assert_eq!(run(), run());
 }
+
+#[test]
+fn a_word_wakes_the_morph_on_the_frame_it_arrives_and_only_once() {
+    let r = ranges::RANGES
+        .iter()
+        .find(|r| r.species == SpeciesId::MANTIS)
+        .unwrap();
+    let mut w = World::arrive(
+        [Class::Champion],
+        valley::Journey::default(),
+        r.arena,
+        Some(0),
+        1,
+    );
+    assert!(!w.morphs[0].has);
+    w.advance(say(Travel::MORPH));
+    assert!(w.morphs[0].has);
+    assert!(w.put_in_bag(0, TOOTH));
+    // A second word does not start it over.
+    w.advance(say(Travel::MORPH));
+    assert_eq!(w.morphs[0].carried(), 1);
+}

@@ -51,7 +51,10 @@ impl Session {
                 // **A feeding is an input**: it rides the next frame, which is
                 // taken here so that the reply is of a morph that has eaten
                 // (`feed` then `morph` is one thing to a player).
-                if self.morph.as_ref().is_some_and(|p| p.pending()) {
+                for _ in 0..32 {
+                    if !self.morph.as_ref().is_some_and(|p| p.pending()) {
+                        break;
+                    }
                     let _ = self.raw(0, 1, false);
                 }
                 said

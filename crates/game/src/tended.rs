@@ -403,7 +403,7 @@ pub fn headline(k: &Kept, w: &sim::World) -> String {
 }
 
 /// `X`: take the nearest part in reach, and say so.
-pub fn take(k: &mut Kept, w: &mut sim::World, me: sim::V3) -> String {
+pub fn take(k: &mut Kept, w: &sim::World, me: sim::V3) -> String {
     if !k.seat(w).has_room() {
         return "Your pack is full.".to_string();
     }
