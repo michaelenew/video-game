@@ -76,8 +76,8 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
-- Worker F (Sonnet, when a Sonnet slot frees): the effects cut (own
-  commit, for the engine lead), then the kit in `World` on those
+- Worker F (Sonnet, when a Sonnet slot frees): the effects cut (OURS,
+  coordinator 2026-12-16; own commit, read by the engine lead), then the kit in `World` on those
   conditions; `step_worn` and the trust words go. After E lands, so the
   game uses the real thing.
 
