@@ -163,6 +163,10 @@ pub enum Destination {
     /// It names the item, not where it was in a bag: the bag is the
     /// sender's own, and the other machine only has to agree it was used.
     Feed(crate::keep::Item),
+    /// **Set this item down from the bag** (`crate::morph_seat`): onto the
+    /// floor ahead of the sender, as a part is picked up from it. Refused
+    /// unless the sender's bag holds it.
+    SetDown(crate::keep::Item),
     /// **A dev's grant** from the `--dev` item panel: an egg carried, a
     /// trophy handed to the sender's game through `World::picked`.
     Grant(crate::keep::Item),
@@ -248,6 +252,8 @@ impl Travel {
     const CREDIT: u16 = 8;
     /// The high byte's mark of a feeding.
     const FED: u16 = 0x80;
+    /// The high byte's mark of a part set down.
+    const SET: u16 = 0x40;
     const HUNT: u16 = 0x80;
     /// `01aa aaaa`: no creature, in arena `a` -- its low six bits, the rest
     /// in the high byte.
@@ -367,6 +373,11 @@ impl Travel {
         Travel::item(item, Travel::FED)
     }
 
+    /// Set `item` down from the sender's bag.
+    pub const fn set_down(item: crate::keep::Item) -> Travel {
+        Travel::item(item, Travel::SET)
+    }
+
     /// Give the sender `item` (`--dev`).
     pub const fn grant(item: crate::keep::Item) -> Travel {
         Travel::item(item, 0)
@@ -404,7 +415,11 @@ impl Travel {
         if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::MEND_BYTE {
             let s = SpeciesId((low - Travel::CREDIT) as u8);
             let high = self.0 >> 8;
-            let item = match (high & !Travel::FED) as usize {
+            // Both marks at once is nothing.
+            if high & Travel::FED != 0 && high & Travel::SET != 0 {
+                return None;
+            }
+            let item = match (high & !(Travel::FED | Travel::SET)) as usize {
                 1 => crate::keep::Item::Egg(s),
                 k if k >= 2 && k - 2 < crate::breed::cross::TrophyKind::ALL.len() => {
                     crate::keep::Item::Trophy(crate::breed::cross::TrophyKind::ALL[k - 2], s)
@@ -413,6 +428,8 @@ impl Travel {
             };
             return Some(if high & Travel::FED != 0 {
                 Destination::Feed(item)
+            } else if high & Travel::SET != 0 {
+                Destination::SetDown(item)
             } else {
                 Destination::Grant(item)
             });
