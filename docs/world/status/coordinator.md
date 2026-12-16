@@ -846,3 +846,15 @@ still lit as if open, side walls read as snowy slopes. Look lead told the
 roof is on the line: light step 1 and the no-shrink fix start now.
 Open for the owner: back wall at z 1150 is far; nearer needs the flood guard
 in the no-traps test changed with it (queued for Underfall round 4).
+
+## 2026-12-16 20:20 UTC — Systems offer 02 merged
+
+Merged `claude/world-systems` at 509cf4c5 whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). First gate run was void: a parallel fetch in the main repo
+skipped the merge step; rerun was clean. In it: kill drops, blow-paced
+appetite, grown-morph stages, loot at the hulk, HUD says Novice. World
+23,296 B. Follow-up on the Systems branch (5f74a9d3, not yet gated): action
+line names what is held; hunger by seconds of fighting, 30 a meal; morph in
+the game in progress. For the owner, nothing built: mending for every class
+(three walks), and whether the morph fights beside the player (two walks).
