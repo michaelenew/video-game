@@ -45,7 +45,7 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
 §n       gear | take [name] | use    (the Novice)
-§z       bag | feed <n> | morph   (the morph)
+§z       bag | feed <n|name> | take [name] | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -113,7 +113,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
-§zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
+§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (near the cage, or with it at heel); `morph`.
+§zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
@@ -1159,6 +1160,7 @@ impl Session {
             "start" => self.start(args),
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
+            "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
             "take" => self.camp_take(args),
             "use" | "mend" => self.camp_use(),
             "kit" if self.camp.is_some() => self.camp_kit(),

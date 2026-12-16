@@ -8,8 +8,9 @@
 //!
 //! The rule is one: **the morph eats again only after the hunt.** The first
 //! meal is free; after it, it will not eat until the one feeding it has dealt
-//! `MorphBlood` damage to creatures. Waiting buys nothing and ten easy parts
-//! are one meal and a hunt. What makes the rule legible is that the hunger is
+//! `MorphBlood` blows have landed on creatures (what counts as a blow is the
+//! game's: `play::morph`). Waiting buys nothing and ten easy parts are one
+//! meal and a hunt. What makes the rule legible is that the hunger is
 //! readable *on the way*: [`Appetite::step`] says how far up it is, in
 //! `MorphSteps` steps, so a refusal can say "not yet, and this far" and a
 //! blow that lands can say "it stirred".
@@ -26,7 +27,8 @@ use crate::tuning as t;
 pub struct Appetite {
     /// Whether it has eaten at all; the first meal is free.
     pub fed: bool,
-    /// Damage dealt to creatures since the last meal.
+    /// Blows landed on creatures since the last meal (what the game feeds
+    /// [`Appetite::bled`]: one for a blow, not a hit point).
     pub blood: i32,
 }
 
@@ -75,10 +77,10 @@ impl Appetite {
         self.blood = 0;
     }
 
-    /// The one feeding it dealt `damage` to a creature.
-    pub fn bled(&mut self, damage: i32) {
-        if damage > 0 {
-            self.blood = self.blood.saturating_add(damage);
+    /// The one feeding it landed `blows` on creatures.
+    pub fn bled(&mut self, blows: i32) {
+        if blows > 0 {
+            self.blood = self.blood.saturating_add(blows);
         }
     }
 }

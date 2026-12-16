@@ -1505,7 +1505,7 @@ scalars! {
     // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
     // when it eats, how its hunger is read, and what a meal lends. Appended
     // for the reason above.
-    MorphBlood,           "Morph",  "It eats again once you have dealt (damage)",          Int, 1, 5000;
+    MorphBlood,           "Morph",  "It eats again after this many blows have landed on creatures", Int, 1, 5000;
     MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
     MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
     MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
@@ -1521,6 +1521,15 @@ scalars! {
     // Appended, as every knob above is.
     KeepKillParts,        "Keep",     "Parts a kill leaves where the body fell",                Int, 0, 1;
     KeepKillWitness,      "Keep",     "A kill leaves its part when a fighter is within (m)",    Fixed, fx(1,1), fx(300,1);
+    // **A part is easy to take** and **a grown morph goes on** (systems
+    // morph cut H): a dropped part is taken from further than an egg is, wide
+    // enough that `goto` to its listed spot takes it; and a morph already at
+    // full growth that eats again passes a stage (`breed::morph`), each adding
+    // this share of size, for at most this many stages. Appended, as every
+    // knob above is.
+    KeepPartReach,        "Keep",     "A dropped part is taken up from within (m)",             Fixed, fx(1,4), fx(6,1);
+    MorphElder,           "Morph",    "A grown morph's next stage adds to its size (share)",    Fixed, 0, fx(1,2);
+    MorphStages,          "Morph",    "Stages a grown morph passes beyond its growth",          Int, 0, 6;
 }
 
 // ---------------------------------------------------------------------------

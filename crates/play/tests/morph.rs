@@ -92,3 +92,86 @@ fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
         "{fed}"
     );
 }
+
+/// Cut H: one `goto` to a part's listed spot takes it (it leaves you inside
+/// the reach), and `take <name>` goes for the nearest one that matches.
+#[test]
+fn a_part_is_taken_by_one_goto_or_by_take() {
+    let mut s = Session::new();
+    s.run("start underfall morph champion; look 270; step 10");
+    let said = s.run("do goto -24 6.8");
+    assert!(said.contains("picked up the gnawers tooth"), "{said}");
+    assert!(s.run("bag").contains("1) gnawers tooth"));
+    let none = s.run("take unicorn");
+    assert!(none.starts_with("error nothing_near"), "{none}");
+    let mut bag = String::new();
+    for _ in 0..4 {
+        let said = s.run("take horn");
+        assert!(said.contains("going for the hornback horn"), "{said}");
+        bag = s.run("bag");
+        if bag.contains("hornback horn") {
+            break;
+        }
+    }
+    assert!(bag.contains("hornback horn"), "take went for it: {bag}");
+}
+
+/// Cut H: feed by name, and the bag comes back with the reply so the numbers
+/// never shift under the player.
+#[test]
+fn feed_by_name_lists_the_bag_it_leaves() {
+    let mut s = Session::new();
+    s.run("start underfall morph champion; look 270; step 10");
+    walk(&mut s, &ROUND);
+    let bag = s.run("bag");
+    assert!(bag.contains("hornback egg"), "{bag}");
+    let bad = s.run("feed unicorn");
+    assert!(
+        bad.starts_with("error no_item") && bad.contains("bag:"),
+        "{bad}"
+    );
+    let fed = s.run("feed horn");
+    assert!(fed.contains("the morph eats the hornback horn"), "{fed}");
+    assert!(
+        fed.contains("bag: ") && !fed.contains("horn  ") && fed.contains("hornback egg"),
+        "the reply lists what is left: {fed}"
+    );
+    // A part named alone never picks the egg.
+    assert!(!fed.contains("starts over"), "{fed}");
+    let no = s.run("feed tooth");
+    assert!(
+        no.contains("not hungry yet") && no.contains("bag: "),
+        "{no}"
+    );
+}
+
+/// Cut H: a whole fight with the herd (about forty blows in under half a
+/// minute) is not a meal every ten seconds -- the first meal and at most one
+/// more. It was four or five, before blows filled the morph.
+#[test]
+fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
+    let mut s = Session::new();
+    s.run("start underfall morph champion; look 270; step 10");
+    walk(&mut s, &ROUND[..6]);
+    s.run("feed tooth");
+    for _ in 0..4 {
+        s.run("do goto -5 110 30s");
+    }
+    for _ in 0..30 {
+        s.run("do attack c8 5s");
+        s.run("do attack c7 5s");
+        s.run("feed tooth");
+        s.run("feed horn");
+        s.run("feed feather");
+        s.run("feed talon");
+    }
+    let morph = s.run("morph");
+    let meals: u32 = morph
+        .split("morph: ")
+        .nth(1)
+        .and_then(|r| r.split(" meals").next())
+        .and_then(|r| r.rsplit(", ").next())
+        .and_then(|n| n.trim().parse().ok())
+        .unwrap();
+    assert!((1..=2).contains(&meals), "{morph}");
+}

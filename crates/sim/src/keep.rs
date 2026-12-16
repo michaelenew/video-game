@@ -366,7 +366,7 @@ impl World {
         }
         // Underfoot: one thing a seat a frame. An egg is carried; a
         // trophy is the game's to keep (`picked`).
-        let reach = t::pickup_reach();
+        let (egg_reach, part_reach) = (t::pickup_reach(), t::part_reach());
         for i in 0..seats {
             if self.players[i].health <= 0 || self.picked[i].is_some() {
                 continue;
@@ -378,6 +378,11 @@ impl World {
                 if matches!(l.item, Item::Gear(_)) {
                     continue;
                 }
+                let reach = if matches!(l.item, Item::Egg(_)) {
+                    egg_reach
+                } else {
+                    part_reach
+                };
                 let flat = V3::new(l.at.x.sub(p.x), Fx::ZERO, l.at.z.sub(p.z)).len();
                 let up = l.at.y.sub(p.y).abs();
                 if flat <= reach && up <= t::body_height() {
