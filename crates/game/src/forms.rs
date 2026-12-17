@@ -29,6 +29,7 @@ use sim::arena::{ArenaId, Material, Solid};
 use crate::shapes::hash01;
 
 mod bluff;
+pub mod cavern;
 pub mod growth;
 pub mod ledge;
 mod lid;

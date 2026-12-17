@@ -61,6 +61,9 @@ struct Paint {
 const GLOW_MIN: vec2<f32> = vec2<f32>(-640.0, -80.0);
 const GLOW_SPAN: f32 = 1280.0;
 const GLOW_GAIN: f32 = 360.0;
+const GLOW_SHAPE_STEP: f32 = 12.0;
+const GLOW_SHAPE_FLOOR: f32 = 0.2;
+const GLOW_SHAPE_TURN: f32 = 0.35;
 // **Above the roof it is day**: what stands higher than the roof's
 // underside (the lid's top, a tree on it, seen through a hole) is lit by the
 // sky, which the sun being off for the pit would leave black
@@ -605,7 +608,19 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (paint.glow.w > 0.0) {
         let uv = clamp((in.world_position.xz + paint.glow.xy - GLOW_MIN) / GLOW_SPAN, vec2<f32>(0.002), vec2<f32>(0.998));
         let g = textureSampleLevel(glow_tex, glow_sampler, uv, 0.0);
-        lit += base.rgb * g.rgb * (GLOW_GAIN * (0.7 + 0.3 * clamp(n.y, -1.0, 1.0)));
+        // **Rock shows its shape under the crystals' light**: the light is the
+        // roof's, so a face turned up takes the most, one turned away from
+        // the glow's bright side the least, and a face turned toward it
+        // (the field's slope, read a few metres either way) more than its
+        // neighbour. Without it every face of a crag took the same flat add
+        // and the rock was one blue.
+        let e = vec2<f32>(GLOW_SHAPE_STEP / GLOW_SPAN, 0.0);
+        let gx = textureSampleLevel(glow_tex, glow_sampler, uv + e.xy, 0.0).g - textureSampleLevel(glow_tex, glow_sampler, uv - e.xy, 0.0).g;
+        let gz = textureSampleLevel(glow_tex, glow_sampler, uv + e.yx, 0.0).g - textureSampleLevel(glow_tex, glow_sampler, uv - e.yx, 0.0).g;
+        let slope = vec2<f32>(gx, gz);
+        let toward = slope / (length(slope) + 0.004);
+        let shape = clamp(GLOW_SHAPE_FLOOR + (1.0 - GLOW_SHAPE_FLOOR) * clamp(n.y * 0.6 + 0.4, 0.0, 1.0) + GLOW_SHAPE_TURN * dot(n.xz, toward), 0.1, 1.25);
+        lit += base.rgb * g.rgb * (GLOW_GAIN * shape);
         if (in.world_position.y + paint.glow.z > DAY_Y) {
             lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)));
         }

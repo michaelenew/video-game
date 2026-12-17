@@ -148,13 +148,19 @@ pub struct Crystals {
     index: HashMap<(Layer, i32, i32), Vec<u32>>,
     made: bool,
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
+    /// The halos of a chunk, drawn with it and dropped with it.
+    halos: HashMap<(Layer, i32, i32), Entity>,
     material: Option<Handle<StandardMaterial>>,
+    glow: Option<Handle<StandardMaterial>>,
 }
 
 impl Crystals {
     /// Drop every chunk drawn: the place the world is in has no roof.
     pub fn clear(&mut self, commands: &mut Commands) {
         for (_, (e, _)) in self.drawn.drain() {
+            commands.entity(e).despawn();
+        }
+        for (_, e) in self.halos.drain() {
             commands.entity(e).despawn();
         }
     }
@@ -329,6 +335,31 @@ fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     }
 }
 
+/// **A cluster's halo**: three soft discs through its middle, one across its
+/// axis and two along it, so that it is a glow from every side (seen up its
+/// own axis from below, which is how the pit sees it, the one across the
+/// axis is what shows). A fan of twelve a ring each, a colour at the
+/// middle and nothing at the rim, laid in light added to the picture
+/// (`look::crystal::HALO`).
+fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
+    let (at, dir) = (at_of(c) - origin, dir_of(c));
+    let size = c.size;
+    let centre = at + dir * (0.55 * size as f32);
+    let r = look::crystal::halo_radius(size);
+    let lin = look::tint::linear(look::crystal::HALO);
+    let a = look::crystal::halo_core(size);
+    let core = [lin[0], lin[1], lin[2], a];
+    let side = dir.any_orthonormal_vector();
+    let other = dir.cross(side);
+    for (u, v) in [(side, other), (dir, side), (dir, other)] {
+        let ring: [Vec3; 12] = std::array::from_fn(|k| {
+            let t = std::f32::consts::TAU * k as f32 / 12.0;
+            centre + (u * t.cos() + v * t.sin()) * r
+        });
+        kit.halo(centre, &ring, core);
+    }
+}
+
 /// **Load and drop the crystals round the camera.** `at` is the camera on
 /// the map, metres; true if more wait to be built. Only for the Underfall.
 #[allow(clippy::too_many_arguments)]
@@ -359,6 +390,9 @@ pub fn update(
         if let Some((e, _)) = l.drawn.remove(&k) {
             commands.entity(e).despawn();
         }
+        if let Some(e) = l.halos.remove(&k) {
+            commands.entity(e).despawn();
+        }
     }
     let mut wanted: Vec<(f32, (Layer, i32, i32))> = l
         .index
@@ -384,6 +418,21 @@ pub fn update(
             })
         })
         .clone();
+    // The halos: light added to the picture, unfogged (a lamp is not dimmed
+    // by the air it shines through), each disc fading to nothing at its rim.
+    let glow = l
+        .glow
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                base_color: Color::WHITE,
+                unlit: true,
+                cull_mode: None,
+                alpha_mode: AlphaMode::Add,
+                fog_enabled: false,
+                ..default()
+            })
+        })
+        .clone();
     let table = crystals::table();
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
@@ -398,13 +447,30 @@ pub fn update(
         let s = layer.side() as f32;
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
+        let mut lamps = Kit::new();
         for &i in &l.index[&key] {
             let c = &table[i as usize];
             match layer {
                 Layer::Near => cluster_near(&mut kit, origin, c),
                 Layer::Far => cluster_far(&mut kit, origin, c),
             }
+            halo(&mut lamps, origin, c);
         }
+        let lamps = lamps.build();
+        let lamp_aabb = bevy::render::mesh::MeshAabb::compute_aabb(&lamps).unwrap_or_default();
+        let lamp = commands
+            .spawn((
+                Mesh3d(meshes.add(drawn_only(lamps))),
+                MeshMaterial3d(glow.clone()),
+                lamp_aabb,
+                Transform::from_translation(origin),
+                Visibility::default(),
+                ChildOf(root),
+                bevy::pbr::NotShadowCaster,
+                Name::new("crystal halos"),
+            ))
+            .id();
+        l.halos.insert(key, lamp);
         let mesh = kit.build();
         let vertices = mesh.count_vertices();
         let aabb = bevy::render::mesh::MeshAabb::compute_aabb(&mesh).unwrap_or_default();
@@ -671,6 +737,18 @@ mod tests {
                 look::crystal::CELL * look::crystal::SIDE as f32
             ),
             format!("const GLOW_GAIN: f32 = {:.1};", look::crystal::GAIN),
+            format!(
+                "const GLOW_SHAPE_STEP: f32 = {:.1};",
+                look::crystal::SHAPE_STEP
+            ),
+            format!(
+                "const GLOW_SHAPE_FLOOR: f32 = {:.1};",
+                look::crystal::SHAPE_FLOOR
+            ),
+            format!(
+                "const GLOW_SHAPE_TURN: f32 = {:.2};",
+                look::crystal::SHAPE_TURN
+            ),
             format!("const DAY_Y: f32 = {:.1};", look::crystal::DAY_Y),
             format!("const DAY_LUX: f32 = {:.1};", look::crystal::DAY_LUX),
         ] {
