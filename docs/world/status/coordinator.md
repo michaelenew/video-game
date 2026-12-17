@@ -879,3 +879,17 @@ appetite rule. `--morph` is single-player. Not yet offered: `--novice
 --morph`, and the 1,344 B morph state in World (engine lead chose option A).
 One walk's replay did not reproduce; likely the lent virtue outside
 `advance`; Systems to confirm after the bytes land.
+
+## 2026-12-17 04:15 UTC — build profile; Systems offer 04 merged; creature generator
+
+- Build: `release` no longer has thin LTO and one codegen unit; those are
+  the new `ship` profile (launchers, browser build). Measured on 4 cores,
+  all test binaries after a one-line change: 2,674 s before, 221 s after.
+  Full gate clean on the new profile.
+- Merged `claude/world-systems` at d88a5d6c whole after the full gate (fmt,
+  clippy 0, 51 pins, timing, workspace suite clean): `--novice --morph`,
+  the morph in World (24,704 B), a kill stays a kill.
+- The owner: creatures come from a baked generator, variety of body, limb
+  and behaviour first (plan §2g). Creature lead started on it; Systems
+  holds to keep two leads at once... Look and Underfall are still running,
+  so the count is three until one of them offers.
