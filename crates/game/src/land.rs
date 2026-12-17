@@ -107,6 +107,42 @@ fn patches(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
     top + (bottom - top) * sv
 }
 
+/// **The walls of the Underfall's pit as cave rock** (`look::cave::wall`):
+/// ground too steep to stand on, or high above the floor, is beds of stone,
+/// cool and damp at the foot, where `rgb` is the ground's own colour for
+/// everything else. A soft blend, so the foot of a wall has no line.
+#[allow(clippy::too_many_arguments)]
+fn cave_wall(
+    atlas: &Atlas,
+    rgb: [f32; 3],
+    m: Material,
+    slope: f32,
+    steepest: f32,
+    rise: f32,
+    x: f32,
+    z: f32,
+) -> [f32; 3] {
+    if m == Material::Water {
+        return rgb;
+    }
+    let smooth = |v: f32| {
+        let v = v.clamp(0.0, 1.0);
+        v * v * (3.0 - 2.0 * v)
+    };
+    let steep = smooth((slope - steepest * 0.5) / (steepest * 0.5));
+    let high = smooth((rise - 30.0) / 20.0);
+    let y = f(atlas.relief_at(fx(x), fx(z)));
+    // Only what is under the roof: the land above the lid, seen through a
+    // hole, is the day's, and is not rock of the cave.
+    let under = 1.0 - smooth((y - (sim::underfall::layout::SHELF_UNDER as f32 - 12.0)) / 10.0);
+    let w = steep.max(high) * under;
+    if w <= 0.0 {
+        return rgb;
+    }
+    let rock = look::cave::wall(y, patches(x, z, 19.0, 41), patches(x, z, 5.0, 43));
+    look::tint::mix(rgb, rock, w)
+}
+
 /// **One tile of land**, `cells` to a side, its vertices relative to the
 /// tile's corner at (`tx`, `tz`) tiles: the mesh, and the water's surface over
 /// it if any of it is under water.
@@ -179,9 +215,24 @@ pub fn area_mesh(
                     }
                 }
             }
-            let rgb = ground_colour(&palette, m, slope, steepest, rise, path, x, z);
+            // **Under the roof there is no snow** (the sides of the pit read as
+            // mountainsides): the land is coloured without it, and what is
+            // steep, or high enough to be a wall of the pit, is cave rock.
+            let rgb = ground_colour(
+                &palette,
+                m,
+                slope,
+                steepest,
+                if underfall { 0.0 } else { rise },
+                path,
+                x,
+                z,
+            );
             if underfall {
-                crate::cover::far_ground(atlas, &palette, rgb, m, x, z)
+                // The cover's tint first, then the rock over it: the cover is
+                // what grows on ground, and a wall has none.
+                let ground = crate::cover::far_ground(atlas, &palette, rgb, m, x, z);
+                cave_wall(atlas, ground, m, slope, steepest, rise, x, z)
             } else {
                 rgb
             }

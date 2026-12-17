@@ -114,13 +114,16 @@ fn pool_on() -> bool {
 enum Layer {
     Near,
     Far,
+    /// The halos: their own layer, so that each cluster has one, whichever
+    /// of the shards' forms it is drawn in.
+    Halo,
 }
 
 impl Layer {
     fn side(self) -> i32 {
         match self {
             Layer::Near => NEAR_CHUNK,
-            Layer::Far => FAR_CHUNK,
+            Layer::Far | Layer::Halo => FAR_CHUNK,
         }
     }
 
@@ -128,6 +131,7 @@ impl Layer {
         match self {
             Layer::Near => (0.0, NEAR_REACH),
             Layer::Far => (FAR_FROM, FAR_REACH),
+            Layer::Halo => (0.0, FAR_REACH),
         }
     }
 
@@ -149,6 +153,7 @@ pub struct Crystals {
     made: bool,
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
     material: Option<Handle<StandardMaterial>>,
+    glow: Option<Handle<StandardMaterial>>,
 }
 
 impl Crystals {
@@ -165,8 +170,8 @@ impl Crystals {
     }
 
     /// Vertices resident, near and far.
-    pub fn vertices(&self) -> [usize; 2] {
-        let mut v = [0; 2];
+    pub fn vertices(&self) -> [usize; 3] {
+        let mut v = [0; 3];
         for (&(layer, ..), &(_, n)) in &self.drawn {
             v[layer as usize] += n;
         }
@@ -209,7 +214,7 @@ fn dir_of(c: &Cluster) -> Vec3 {
 fn make_index(l: &mut Crystals) {
     l.made = true;
     for (i, c) in crystals::table().iter().enumerate() {
-        for layer in [Layer::Near, Layer::Far] {
+        for layer in [Layer::Near, Layer::Far, Layer::Halo] {
             let k = chunk_of(
                 layer,
                 c.at.x.to_f32_for_render(),
@@ -329,6 +334,31 @@ fn cluster_far(kit: &mut Kit, origin: Vec3, c: &Cluster) {
     }
 }
 
+/// **A cluster's halo**: three soft discs through its middle, one across its
+/// axis and two along it, so that it is a glow from every side (seen up its
+/// own axis from below, which is how the pit sees it, the one across the
+/// axis is what shows). A fan of twelve a ring each, a colour at the
+/// middle and nothing at the rim, laid in light added to the picture
+/// (`look::crystal::HALO`).
+fn halo(kit: &mut Kit, origin: Vec3, c: &Cluster) {
+    let (at, dir) = (at_of(c) - origin, dir_of(c));
+    let size = c.size;
+    let centre = at + dir * (0.55 * size as f32);
+    let r = look::crystal::halo_radius(size);
+    let lin = look::tint::linear(look::crystal::HALO);
+    let a = look::crystal::halo_core(size);
+    let core = [lin[0], lin[1], lin[2], a];
+    let side = dir.any_orthonormal_vector();
+    let other = dir.cross(side);
+    for (u, v) in [(side, other), (dir, side), (dir, other)] {
+        let ring: [Vec3; 12] = std::array::from_fn(|k| {
+            let t = std::f32::consts::TAU * k as f32 / 12.0;
+            centre + (u * t.cos() + v * t.sin()) * r
+        });
+        kit.halo(centre, &ring, core);
+    }
+}
+
 /// **Load and drop the crystals round the camera.** `at` is the camera on
 /// the map, metres; true if more wait to be built. Only for the Underfall.
 #[allow(clippy::too_many_arguments)]
@@ -384,6 +414,21 @@ pub fn update(
             })
         })
         .clone();
+    // The halos: light added to the picture, unfogged (a lamp is not dimmed
+    // by the air it shines through), each disc fading to nothing at its rim.
+    let glow = l
+        .glow
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                base_color: Color::WHITE,
+                unlit: true,
+                cull_mode: None,
+                alpha_mode: AlphaMode::Add,
+                fog_enabled: false,
+                ..default()
+            })
+        })
+        .clone();
     let table = crystals::table();
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
@@ -403,6 +448,7 @@ pub fn update(
             match layer {
                 Layer::Near => cluster_near(&mut kit, origin, c),
                 Layer::Far => cluster_far(&mut kit, origin, c),
+                Layer::Halo => halo(&mut kit, origin, c),
             }
         }
         let mesh = kit.build();
@@ -411,7 +457,11 @@ pub fn update(
         let e = commands
             .spawn((
                 Mesh3d(meshes.add(drawn_only(mesh))),
-                MeshMaterial3d(material.clone()),
+                MeshMaterial3d(if layer == Layer::Halo {
+                    glow.clone()
+                } else {
+                    material.clone()
+                }),
                 aabb,
                 Transform::from_translation(origin),
                 Visibility::default(),
@@ -420,6 +470,7 @@ pub fn update(
                 Name::new(match layer {
                     Layer::Near => "crystals",
                     Layer::Far => "far crystals",
+                    Layer::Halo => "crystal halos",
                 }),
             ))
             .id();
@@ -660,6 +711,12 @@ mod tests {
     use super::*;
 
     /// The shader reads the grid where `look` baked it.
+    /// A colour as the shader writes it: linear, four places.
+    fn vec3(c: [f32; 3]) -> String {
+        let l = look::tint::linear(c);
+        format!("vec3<f32>({:.4}, {:.4}, {:.4})", l[0], l[1], l[2])
+    }
+
     #[test]
     fn the_shader_reads_the_grid_where_it_was_baked() {
         let wgsl = include_str!("paint.wgsl");
@@ -671,6 +728,22 @@ mod tests {
                 look::crystal::CELL * look::crystal::SIDE as f32
             ),
             format!("const GLOW_GAIN: f32 = {:.1};", look::crystal::GAIN),
+            format!(
+                "const GLOW_LIGHT: vec3<f32> = {};",
+                vec3(look::crystal::LIGHT)
+            ),
+            format!(
+                "const GLOW_SKY: vec3<f32> = {};",
+                vec3(look::crystal::SKY_LIGHT)
+            ),
+            format!(
+                "const GLOW_SHAPE_FLOOR: f32 = {:.1};",
+                look::crystal::SHAPE_FLOOR
+            ),
+            format!(
+                "const GLOW_SHAPE_TURN: f32 = {:.2};",
+                look::crystal::SHAPE_TURN
+            ),
             format!("const DAY_Y: f32 = {:.1};", look::crystal::DAY_Y),
             format!("const DAY_LUX: f32 = {:.1};", look::crystal::DAY_LUX),
         ] {

@@ -94,3 +94,81 @@ DEMO=0`, Xvfb, lavapipe), `SHOT_OPEN` with the spot's `SHOT_AT`, `SHOT_YAW`:
 With `SHOT_AT` z above 100 the fighter stood at z 100 (the rig's focus, measured), and
 the eye 8.1 m from it: with a yaw of 4.7124 the eye is at z 108.1, with 1.5708 at z 91.9.
 A tree is in the way when its z lies between the fighter's and the eye's.
+
+## Light, step 3 (Look developer, 2026-12-17)
+
+Pictures `light3_*_after.png`, the same stops and commands as step 2 (`light2_*_after.png` is the
+before), `game --novice`, fight camera. Extras: `light3_roof_up_after.png` is the pit's middle
+looking up (`SHOT_AT=0,330,100 SHOT_FACE=90 SHOT_PITCH=1.0`); `light3_wall_after.png` is the same
+spot turned to the west wall (`SHOT_YAW=3.14 SHOT_PITCH=0.1`).
+
+What the code does:
+
+- **The roof, the throats and the end wall are cave rock** (`game::forms::cavern`, colours
+  `look::cave::rock` and `wall`). Every roof slab (`sim::underfall::roof`) is drawn with its
+  underside lifted into the box by a noise of the *world* point (so neighbours agree): domes and
+  hollows, pendants at the low points, fins along creases, a few stalactites of their own, none of it
+  below the box, and brought back to the box's plane within 16 m of the lid's seam or a hole. A dark cap
+  above the relief means a hairline between slabs is rock, not sky. A slab face on a hole is the
+  hole's wall, in 5 m by 7 m cells, lit from the sky end down (the old gain, vertex alpha); a *short*
+  face (12 m or less) is also cut back into the slab in beds, the long ones are flat (see "still
+  wrong"). The end wall is stacked beds each cut back a different amount with a tread between.
+  `forms::throat` now holds only the distance to a hole.
+- **The sides of the pit** (`land::cave_wall`): in the Underfall the land is coloured without snow, and
+  what is steep or high is `look::cave::wall`, beds of slate by height.
+- **Rock shows its shape** (`paint.wgsl`, the glow term): the crystals' add is no longer flat. A face
+  turned up takes all of it, one turned down a fifth, and a face turned toward the bright side of the
+  field takes more than one turned from it (the field's slope, read 12 m either way). One texture read,
+  as before: the grid's four channels are the crystals' level, the sky's share and the crystal light's
+  slope (baked from the crystals alone, not the sky), so the shader fetches colour and direction at once.
+- **Crystal heads** (`look::crystal::shard`, `game::crystal::halo`): shards stay a saturated aqua or
+  blue-violet to the tip (the white tips were what read as snow), and each cluster has a halo: three
+  soft discs through its middle (one across its axis, two along it), 12-sided, in light added to the
+  picture (`AlphaMode::Add`, unlit, no fog), a bell from the cluster's colour at the middle to nothing at
+  the rim, 4.6 to 11 m across by size. **A layer of its own** (`Layer::Halo`, 96 m chunks, 0 to 1.3 km),
+  so each cluster has exactly one, whichever form its shards are in, and none doubles or pops as the
+  shards' layers hand over. No bloom pass.
+- **The sky through a hole lights the ground** (`look::crystal::sky_at`, baked into the same grid):
+  the whole of a cell inside a hole's outline, falling off as `exp(-d/42 m)` outside the new hole and
+  `/60 m` outside the fall's, at 0.8 of the grid's light, in the sky's own colour.
+
+Cost, lavapipe release `--profile --novice`, three runs alternating before (f15228da) and after, median of the
+later half of each run's frame times, then the median of the three, ms a frame. The machine was shared and
+noisy (runs of one binary differ by 20 % or more), so nothing here is a result but "not slower":
+
+| view | before | after |
+| --- | --- | --- |
+| open | 426 | 343 |
+| the bank | 425 | 390 |
+| the wreck's plain | 372 | 377 |
+
+Other arenas: `--arena waterfall` at render frame 400 is pixel-identical (0 pixels); `--arena pinewood` differs in
+109 pixels in a 17 x 10 patch, where two runs of the *same* binary differ by 173 to 264 (a moving creature).
+
+Still wrong: the throat's long faces are flat (a face cut back opens a gap to the void where it meets a
+neighbour's shorter face, so only faces of 12 m or less are cut back); the lid's own torn face round the new hole
+and the fall is still its soil-and-strata colouring; the end wall and the far roof go to fog colour; the halos are
+three crossed discs and show as faint rays at a grazing angle; the side walls are coloured, not shaped (they are
+the land, whose relief is the simulation's).
+
+### Review fixes (2026-12-17)
+
+Halos in one layer; the pit's cave rock only under the roof (the land above the lid, seen through a
+hole, is as it was) and over the cover's tint, not under it; the end wall's chunks closed to the back
+of their boxes, with a cap at the lid (`light3_end_wall_along_after.png` looks along it, no crack);
+`near` honoured (`forms::cavern::roof`, a 16 m lattice and no stalactites for far blocks; the stream
+rebuilds a roof slab at 60 m flat, as it does masonry); the dead parameters gone.
+`light3_crag_from_the_lake_after.png` is the crag from the lake
+(`SHOT_AT=-70,470,40 SHOT_YAW=1.57 SHOT_PITCH=0.3`): the faces turned up and toward the roof's glow are
+lighter and the stair and the hollows darker; it is still a blue rock.
+
+The bake (`look::crystal::bake`, 65 536 texels) takes 24 ms (`cargo test --release -p look
+the_bake_takes -- --ignored --nocapture`), once, on first entering the Underfall.
+
+Cost at `SHOT_OPEN` (the Novice's start), lavapipe release `--profile --novice`, 3 runs alternating before
+(f15228da) and after, median of each run's later-half frame times: before 453 ms (382, 453, 512 ms), after 360
+ms (315, 360, 419 ms): no slower, within a noisy shared machine. Triangles in view at the same stop: 2.02 M
+before, 1.22 M after (the old throat bands and boxes were heavier than the roof drawn on a 16 m lattice far off).
+Stream cost per frame: mean 0.009 / max 0.060 ms before, 0.008 / 0.029 ms after. Crystal vertices resident:
+18 900 near, 22 338 far, 94 875 halo. Pixel diffs against f15228da at render frame 400: `--arena waterfall` 0
+pixels; `--arena pinewood` 150 pixels (a moving creature; two runs of one binary differ by 173 to 264).
