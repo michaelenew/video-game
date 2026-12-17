@@ -944,3 +944,19 @@ engine lead's yes on the derived half kept outside the snapshot. World
 estimate was 1.8). Follow-ups to the Creature lead: warm wherever a World
 is taken in; the CLAUDE.md clause; ranged and effect hits; a flinch;
 hunters that pick a fight; a pool of ~40 per place, nearest four awake.
+
+## 2026-12-17 18:25 UTC — Creature round and Rig offer merged
+
+- Merged `claude/world-creatures` at c08e9964 whole after the full gate
+  (fmt, clippy 0, wasm check, 51 pins, timing, workspace suite clean):
+  every class's shots reach bred creatures, flinch, hunters pick a fight,
+  clingers perch, swarms drawn as many, pool of 29 (nearest four awake),
+  warm on every way a World is taken in. World 25,440 B.
+- Merged `claude/world-rig` at abe1647c after the light gate (fmt, clippy 0,
+  play/eye/manual tests, rig python tests; nothing outside the rig): goto
+  refuses the unwalkable early, retreat, pinned binary, unlabelled pictures.
+- Traced into the game by the Rig lead: a Novice who dies wakes with no kit
+  (Systems has it); the camera's steep look at short bodies (engine lead,
+  parked, not blocking).
+- Leads running: Look, Systems; Creature restarted below makes three until
+  one offers -- held instead: Creature waits.
