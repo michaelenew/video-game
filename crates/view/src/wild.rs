@@ -48,8 +48,7 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     let now = w.frame as i32;
     let mut at = [sim::V3::ZERO; sim::breed::mind::MAX_SWARM];
     let mut n = 0;
-    for slot in 0..LIVE {
-        let l = &w.bred.live[slot];
+    for (slot, l) in w.bred.live.iter().enumerate().take(LIVE) {
         let Some(record) = world::swarm_of(l) else {
             continue;
         };

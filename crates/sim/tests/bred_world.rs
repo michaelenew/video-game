@@ -244,11 +244,11 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
         .map(|l| sim::math::wide_len(here.sub(l.pos())))
         .max_by_key(|d| d.raw())
         .unwrap();
-    for k in 0..KINDS {
+    for (k, home) in homes.iter().enumerate() {
         if after.contains(&k) || w.bred.slain >> k & 1 != 0 {
             continue;
         }
-        let d = sim::math::wide_len(here.sub(homes[k]));
+        let d = sim::math::wide_len(here.sub(*home));
         assert!(
             d.raw() + Fx::from_int(1).raw() >= far_awake.raw() || d > near,
             "kind {k} sleeps {} m off while one awake is {} m",
@@ -556,12 +556,22 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
         world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
         0
     );
-    // A swarm's body for a blow to meet is a few balls, not a count of them.
+    // And a swarm's body for a blow to meet is the creature's one body, a few
+    // balls to the part, whatever the count of its members.
+    let w = World::bred_hunt([Class::Champion; 2], kind, 12);
+    let mut w = w;
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
     let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
-    let live = World::bred_hunt([Class::Champion; 2], kind, 12);
-    let _ = live;
-    assert!(world::MAX_BALLS < 255);
-    let _ = &mut balls;
+    let n = world::balls(
+        &w.bred.live[w.bred.slot_of(kind).unwrap()],
+        w.frame as i32,
+        w.map_origin(),
+        &mut balls,
+    );
+    assert!(n > 0 && n <= world::MAX_BALLS);
+    assert!(n < TABLE[kind].genome.mind.swarm.count as usize);
 }
 
 #[test]

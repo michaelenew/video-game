@@ -305,8 +305,7 @@ impl Kind {
         let member = {
             let body = build::body_in(&actor.genome, &actor.posture);
             let (mut best, mut volume) = (V3::ZERO, Fx::ZERO);
-            for i in 0..body.part_count {
-                let p = &body.parts[i];
+            for p in &body.parts[..body.part_count] {
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 let v = half.x.mul(half.y).mul(half.z);
                 if v >= volume {
@@ -442,6 +441,17 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
         }
         (n, top)
     })
+}
+
+/// Where a kind's home is in the world on the flat, no floor under it: what a
+/// distance to it is taken to.
+fn home_flat(kind: usize, origin: V3) -> V3 {
+    let (x, z) = homes::home(kind);
+    V3::new(
+        Fx::from_int(x).sub(origin.x),
+        Fx::ZERO,
+        Fx::from_int(z).sub(origin.z),
+    )
 }
 
 /// Where a kind's home is in the world: the map's point, less the origin the
@@ -706,27 +716,39 @@ impl Pool {
                 *l = Live::EMPTY;
             }
         }
-        // Wake those a fighter has come to, the nearest to one first.
-        for _ in 0..2 * LIVE {
-            let mut best: Option<(Fx, usize, V3, V3)> = None;
-            for kind in 0..KINDS {
-                if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
+        // Which sleepers a fighter is within reach of, and the nearest fighter
+        // to each: once a frame (a swap changes who is awake, not where a
+        // home is). A home that is further than `near` along either axis is
+        // out before it costs a square root.
+        let mut reach: [Option<(Fx, V3)>; KINDS] = [None; KINDS];
+        for (kind, r) in reach.iter_mut().enumerate() {
+            if self.slain >> kind & 1 != 0 {
+                continue;
+            }
+            let flat = home_flat(kind, map_origin);
+            for f in fighters {
+                if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
                     continue;
                 }
-                let home = home_in(kind, map_origin, place);
-                let flat = V3::new(home.x, Fx::ZERO, home.z);
-                let Some((d, who)) = fighters
-                    .iter()
-                    .map(|f| (gap(f.at, flat), f.at))
-                    .min_by_key(|(d, _)| d.raw())
-                else {
-                    continue;
-                };
-                if d <= near && best.is_none_or(|(b, _, _, _)| d < b) {
-                    best = Some((d, kind, home, who));
+                let d = gap(f.at, flat);
+                if d <= near && r.is_none_or(|(b, _)| d < b) {
+                    *r = Some((d, f.at));
                 }
             }
-            let Some((d, kind, home, who)) = best else {
+        }
+        // Wake those a fighter has come to, the nearest to one first.
+        for _ in 0..2 * LIVE {
+            let mut best: Option<(Fx, usize, V3)> = None;
+            for (kind, r) in reach.iter().enumerate() {
+                let Some((d, who)) = *r else { continue };
+                if self.slot_of(kind).is_some() {
+                    continue;
+                }
+                if best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, kind, who));
+                }
+            }
+            let Some((d, kind, who)) = best else {
                 break;
             };
             let slot = match self.live.iter().position(|l| !l.here()) {
@@ -755,6 +777,7 @@ impl Pool {
                 }
             };
             // It wakes facing whoever woke it.
+            let home = home_in(kind, map_origin, place);
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
             self.live[slot] = born(kind, home, facing, place, map_origin);
         }
