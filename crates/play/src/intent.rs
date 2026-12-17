@@ -121,6 +121,15 @@ impl Intent {
                 let o = s.w.map_origin();
                 let at = |v: f32| Fx::from_raw((v * 65536.0) as i32);
                 let goal = V3::new(at(x), Fx::ZERO, at(z)).add(o);
+                // Said before a step is taken: a place walking cannot reach.
+                if let crate::reach::Verdict::Shut(why) = crate::reach::can_walk(&s.w, goal.sub(o))
+                {
+                    return Err(err(
+                        "not_walkable",
+                        format!("{x:.0},{z:.0} cannot be reached on foot: {why}"),
+                        "`obs` and `look round` say what is round you; other places can still be gone to",
+                    ));
+                }
                 // Cut short by a wake and asked again on the same frame: the
                 // same walk, with its rehearsed way and the leg in hand.
                 let path = match &s.parked {
