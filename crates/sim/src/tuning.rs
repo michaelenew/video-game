@@ -5241,6 +5241,11 @@ pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))
 }
 
+/// How many times as far a drinking eye drinks while it casts.
+pub fn breed_drink_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDrinkWide))
+}
+
 // ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------

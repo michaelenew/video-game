@@ -355,7 +355,7 @@ impl Brain {
             let far = flat.len();
             match me.genome.organ.magic {
                 super::Magic::Shadow
-                    if far > len.mul(Fx::from_int(2))
+                    if far > len.mul(tuning::breed_run_lengths())
                         && far <= spec.reach
                         && self.rng.chance(fx(1, 6)) =>
                 {

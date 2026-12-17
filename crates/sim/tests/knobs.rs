@@ -79,6 +79,14 @@ const LEVEL_DATA: &[&str] = &[
     // every extreme of them within the caps. How a mind *behaves* is the
     // Oven's, every distance and share of it.
     "mind.rs",
+    // **What an organ may be** (`organ.rs`, `build/organs.rs`, generator
+    // Pass C): the dimmest a glow burns, and the least a slab, a spray, a
+    // blink or a burst reaches -- the shape of an animal's cast, judged by
+    // `tests/breed.rs` building every extreme of it within the caps. How far
+    // it reaches in its own lengths, and everything it does to the light,
+    // is the Oven's (`breed_conjure_*`, `breed_drink*`, `breed_lure_*`).
+    "organ.rs",
+    "organs.rs",
     "build.rs",
     "cross.rs",
     "plan.rs",

@@ -563,14 +563,14 @@ impl Actor {
             });
         let dark = (self.genome.organ.magic == super::Magic::Dark).then(|| {
             // Always open, and wide through the cast: it drinks the light
-            // round it at all times, and twice as far as it looks.
+            // round it at all times, and wider through the cast.
             let wide = matches!(self.striking(), Some((s, f, _))
                 if s.kind == MoveKind::Conjure && f >= s.startup);
             organ::Lamp {
                 at,
                 level: crate::tuning::breed_drink(),
                 radius: if wide {
-                    reach.mul(Fx::from_int(2))
+                    reach.mul(crate::tuning::breed_drink_wide())
                 } else {
                     reach
                 },
@@ -587,7 +587,7 @@ impl Actor {
     /// by, and a curious one goes to.
     pub fn subject(&self) -> Subject {
         let mut s = Subject::standing(self.at, self.velocity);
-        s.size = self.posture.root.mul(Fx::from_int(2));
+        s.size = self.posture.root.add(proportions(&self.genome).half_h);
         s.grounded = self.surface == Surface::Floor;
         s.lit = self
             .glow()
