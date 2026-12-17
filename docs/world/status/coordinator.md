@@ -902,3 +902,13 @@ play, net or tend. Crystals light the pit, the fall reads from the wake
 spot, throats glow. Known faults: far crystals read as snow flecks, flat
 teal lake, fighter dim on the lake, stepped mint throats, dashes in the
 fall up close, roof and walls not rock; Underfall not loaded in a browser.
+
+## 2026-12-17 04:55 UTC — Underfall round 4 merged, with the crag sent back for shape
+
+Merged `claude/world-underfall` at 93f25b15 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Back wall at z 960,
+bones and ferns by rule, the crag, tree columns. The crag is a stepped
+block pyramid with a straight stair: it breaks the owner's natural-shape
+rule and is the lead's next job, with pictures retaken under the cave
+light from the Novice's camera. Look lead woken for step 3 and see-through
+trees. Leads running: Underfall, Creature, Look is the third -- see below.
