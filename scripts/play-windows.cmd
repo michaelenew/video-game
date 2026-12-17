@@ -25,7 +25,7 @@ exit /b %CODE%
 #   - Git for Windows, to fetch the game and its updates.
 #   - Rust (rustup, cargo), which builds the game.
 # Then clones the game into %USERPROFILE%\video-game (or pulls the latest if
-# it is already there) and runs it with `cargo run --release -p game`.
+# it is already there) and runs it with `cargo run --profile ship -p game`.
 # Arguments are passed to the game.
 #
 # Run it again any time: what is installed is skipped, and only what changed
@@ -168,5 +168,5 @@ Say 'Building and starting the game'
 Write-Host '    The first build takes a long while - often 10 to 30 minutes, and several GB of disk.'
 Write-Host '    Later runs only rebuild what changed. The game opens in its own window when it is ready.'
 Set-Location $Checkout
-cargo run --release -p game -- @GameArgs
+cargo run --profile ship -p game -- @GameArgs
 exit $LASTEXITCODE
