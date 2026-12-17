@@ -535,3 +535,37 @@ fn after_giving_up_nothing_begins_for_the_cool_down() {
     p.begin();
     assert!(p.chasing(), "a new chase may begin after");
 }
+
+// ---------------------------------------------------------------------------
+// Every blow has a tell a person can answer
+// ---------------------------------------------------------------------------
+
+/// **Every Brackenmaw and Lakestilt blow has a tell of at least a human
+/// reaction** (monster-design M1): the haunch swing and the jab the blind
+/// walks called "from nowhere" are 28 and 36 frames, announced before they
+/// land. What was missing was the report (`play`'s hit text named a striker
+/// only from sounds), not the tell.
+#[test]
+fn every_brackenmaw_and_lakestilt_blow_has_a_tell_of_a_human_reaction() {
+    use sim::species::SpeciesId;
+    use sim::tuning::HUMAN_REACTION_FRAMES;
+    for id in [SpeciesId::BRACKENMAW, SpeciesId::LAKESTILTS] {
+        let sp = id.get();
+        let mut hurting = 0;
+        for (i, decl) in sp.moves.iter().enumerate() {
+            let a = sp.attack(i as u8);
+            if a.damage <= 0 {
+                continue;
+            }
+            hurting += 1;
+            assert!(
+                a.startup >= HUMAN_REACTION_FRAMES,
+                "{}'s {} hurts with a tell of {} frames (a reaction is {HUMAN_REACTION_FRAMES})",
+                sp.name,
+                decl.name,
+                a.startup
+            );
+        }
+        assert!(hurting >= 3, "{} has blows", sp.name);
+    }
+}
