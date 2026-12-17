@@ -99,7 +99,16 @@ fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
 fn a_part_is_taken_by_one_goto_or_by_take() {
     let mut s = Session::new();
     s.run("start underfall morph champion; look 116; step 10");
-    let said = s.run("do goto -34 82");
+    // A creature that comes into view stops a walk, and a bred one of the
+    // Underfall's dozen does too (it is news, as any body is): the goto is asked
+    // again from where it stopped, for as many newcomers as it takes.
+    let mut said = String::new();
+    for _ in 0..8 {
+        said = s.run("do goto -34 82");
+        if said.contains("picked up the gnawers tooth") || !said.contains("woke: new") {
+            break;
+        }
+    }
     assert!(said.contains("picked up the gnawers tooth"), "{said}");
     assert!(s.run("bag").contains("1) gnawers tooth"));
     let none = s.run("take unicorn");

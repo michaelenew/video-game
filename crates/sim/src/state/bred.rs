@@ -175,7 +175,9 @@ impl World {
     /// the Brackenmaw and the herd taken out of it, fighter one standing
     /// `standoff` metres from where creature `kind` sleeps (on the open side of
     /// it, facing it) and every other seat a little further round. What the
-    /// hunter fights (`hunt`'s bred plan) and the play tool's `--bred`.
+    /// hunter fights (`crates/hunt/src/bred.rs`, which calls this). The play
+    /// tool does not start one: it starts the Underfall, and a creature wakes
+    /// when a fighter comes within reach of its home.
     pub fn bred_hunt<const N: usize>(classes: [Class; N], kind: usize, standoff: i32) -> World {
         let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::UNDERFALL);
         w.monsters = [None; MAX_MONSTERS];
