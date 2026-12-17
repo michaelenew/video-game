@@ -29,6 +29,7 @@
 //! every plan shares: the reaction delay, the keyboard, the jump, and the loop
 //! that plays a hunt and hands back a [`Report`].
 
+pub mod bred;
 pub mod class;
 pub mod duel;
 pub mod hand;

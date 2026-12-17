@@ -41,6 +41,7 @@ fn the_snapshot_by_field() {
         starting,
         crowd,
         meadow,
+        bred,
         loose,
         picked,
         morphs,

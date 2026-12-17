@@ -22,7 +22,7 @@ Earlier: decisions 0001-0003, 0005; story proposals with the owner.
 **Slice built (12-07, "the first ten minutes as ground, Lip to herd"):** spawn moved to z 23.8 (1.2 m from the face; the camera starts 7 degrees left of straight out and 0.07 rad down so the herd is not behind the fighter's legs and the turf is the bottom fifth, `slice_first.png`; in the real frame the basin is haze-white and no herd is drawn -- fog, a Look call). The way folds back (Q6): leg A out (1-5), a 16 m hairpin ledge east (6), leg B back toward the face (7-8, the rim above in sight, the herd behind the ledges you came down), a 16 m turn east (9), leg C out toward the small fall (10-11); the foot is at (50, 97), the carcass (ribs, solid) at (58, 112) is the first sign and the prints start by it. Shore: two 2 m outcrops and five reed stalks 30-36 m from the herd's home, outside its room; 196 covered stand points at 25-40 m (`tests/underfall.rs`). Drops: all 9 m (free) but the 12 m at ledge 3 (75 of 1000, 0 held into its slide wall). camcheck PASS (0 jumps, 0 snaps, 0 walls cut, 0 eye in land, cramped 2.5%). Step cost, release: Lip 45.6 us, mid-way 44.8, shore 47-48 (herd alone 38-39).
 **Sun behind the Lip (12-07, merged 4778dfa, not passed by eye):** the rent's light was landing on the meadow (x -218..-2, z 28..319). Giving the Underfall its own sun (0,14,-12.6) in `game::arenas::sun` moves the lit patch onto the lake (x -120..120, z 366..626, the fall's foot inside); the other two fixes (move the rent 340 m, flood the meadow) cost the first frame or the herd's shore. Nothing in the sim changes. But the real frame (`lip/built/sun_behind.png`) shows the basin as a white haze: the lake and the lit pool cannot be seen, and the Lip's turf goes bright. To judge again after the new spawn; the Look lead's eye wanted.
 
-**Start dense (12-08, branch `dense`, not pushed):** the owner's rule, "330 m is far too many". The Lip is 45 m over the plain (was 120), the way down is a landing and three ledges (was twelve; drops 9/9/9/9/8 m, all free; the 12 m slide drop went), the lid came down with it (`SHELF_UNDER` 150, top 205: 105 m over the Lip, 65 m over the Strider's head; the Funnel's sag is 65 m, not 145), the herd is homed at (0, 125) in a new near-shallows bowl (lake grows toward the foot, the deep water and the great fall are where they were), carcass (52, 70), prints (46,74) -> (-2,100), cover (outcrops and reeds at z 89-99), a small fall site ("the spill", a rock rib x 44..50 on the Lip face, water to be drawn). Run speed 7.0 m/s; spawn to the cover ~23 s for every mover. First frame: the lake, the lit pool and the herd (101 m, 24 degrees down) are in the one picture; start pitch is now -0.18 (negative looks down; at the old 0.07 the Lip's turf edge hides the herd). Light: sun unchanged; lid 150..205 through the rent lights z 295..555, x -120..120. Not done: the ledges are still boxes; the spill is a water box like the great fall; the rent outline is the other worker's.
+**Start dense (12-08, branch `dense`, not pushed):** the owner's rule, "330 m is far too many". The Lip is 45 m over the plain (was 120), the way down is a landing and three ledges (was twelve; drops 9/9/9/9/8 m, all free; the 12 m slide drop went), the lid came down with it (`SHELF_UNDER` 150, top 205: 105 m over the Lip, 65 m over the Strider's head; the Funnel's sag is 65 m, not 145), the herd is homed at (0, 125) in a new near-shallows bowl (lake grows toward the foot, the deep water and the great fall are where they were), carcass at x 8-14, z 78 (`crates/sim/src/underfall/layout.rs` `carcass()`, line 542; this note said (52, 70) until 2026-12-17), prints (46,74) -> (-2,100), cover (outcrops and reeds at z 89-99), a small fall site ("the spill", a rock rib x 44..50 on the Lip face, water to be drawn). Run speed 7.0 m/s; spawn to the cover ~23 s for every mover. First frame: the lake, the lit pool and the herd (101 m, 24 degrees down) are in the one picture; start pitch is now -0.18 (negative looks down; at the old 0.07 the Lip's turf edge hides the herd). Light: sun unchanged; lid 150..205 through the rent lights z 295..555, x -120..120. Not done: the ledges are still boxes; the spill is a water box like the great fall; the rent outline is the other worker's.
 
 **Slice offered (12-07, 8eb73f9):** walkable end to end Lip -> fold -> carcass -> shore cover in the sim (every mover, tests). Combined first frame (new spawn + sun behind the Lip): `lip/built/slice_both.png` -- the basin is still haze-white (it was before the sun moved too, `slice_first.png`), so the lake, the lit pool and the herd are not seen; and a red bar crosses the middle of the frame at the horizon. **The blind playtest did not run**: the `blind-playtester` agent was refused at spawn ("zero tools: unrecognized [mcp__play__command]") -- the rig's inline `play` server does not load here.
 
@@ -237,3 +237,70 @@ NEED (Look): draw the crystals and their light from the `roof` worker's table on
 - Lines changed in others' tests, each forced by the roof: underfall.rs (the herd's room is now under `SHELF_TOP`), thread.rs (asks from y 100). Nothing loosened.
 - Also: the lures play test fixed (e7cb22a8); frozen-after-waking fixed (dc3efb9f, the Systems lead's find).
 - The whole workspace suite is running on b65c2007; the re-offer waits on it.
+
+## 2026-12-16 — round 4 started (line 96759423; offer 775a9d3e merged)
+
+Four workers, within 2 Sonnet + 2 Haiku:
+- Sonnet `wall4` (/home/user/wt-wall4): the back wall nearer the fall's foot, with no_traps' flood guard changed together; pictures in docs/world/wall/.
+- Sonnet `teem4` (/home/user/wt-teem4): teeming by rule. Bones round the carcass, leafy growth under the crystals, and one more drawn-only kind if cheap; table re-pinned; pictures in docs/world/teem/.
+- Haiku ideators: stops placed by rule (docs/world/stops4-ideas-h.md); "up beside the fall", the cliffs and the den (docs/world/up4-ideas-h.md).
+Next: pick from the ideas and build the stops and the way up with Sonnet once the wall or teem worker frees a slot.
+
+### Round 4 pick (from stops4-ideas-h.md and up4-ideas-h.md)
+Both lists point at the fall. Build next, as Sonnet slots free:
+1. A way up beside the fall: shelves and stones in the spray at the fall's foot, placed by rule, densest at the fall, sized to the Novice. Ends at the den mouth in the wall beside the fall, about four ledges up.
+2. Trees as columns with branch ledges, by rule (the owner's own idea).
+3. Stepping stones across the lake toward the fall's foot, by rule.
+Held: crystal density over the climbs (needs the teem worker's crystals reading first), the drag trail to the den, the hunter's perch (the creature lead's animal), the pillar near the start.
+
+### Back wall merged (94ae2c0f)
+- `wall4` (Sonnet, about 2.5 h): the wall is now at z 960, 90 m behind the pool's last walk-out and 377 m behind the fall's foot.
+- The no_traps flood went from 214k to 152k nodes; the guard is now >130k, and it must reach z 940.
+- The whole workspace suite: 2564 passed, 0 failed. Camcheck passed.
+- Fault: the wall is plain boxes and reads as a dark backdrop.
+- Next: `up4` (Sonnet, /home/user/wt-up4) is building the way up beside the fall, ending at the den mouth.
+
+### Teeming merged (7c1778fc)
+- `teem4` (Sonnet, about 3 h): by rule, 855 bones round the carcass and scattered elsewhere; 2858 ferns and more bushes under the crystals (`growth::glow`).
+- No new solids. The table went from 23968 to 28158 entries and was re-pinned. Build time once: 517 ms before, 610-740 ms after.
+- Whole suite on teem4: 2566 passed, 0 failed.
+- Faults: bones draw as grey stone and ferns as sedge until Look adds the two variants (sent).
+- Next: `trees4` (Sonnet, /home/user/wt-trees4) is making trees climbable columns.
+
+### The way up beside the fall merged (afdb616c)
+- `up4` (Sonnet, about 3.3 h): `underfall/spray.rs`.
+  - Measured: there is no wall beside the fall. The fall comes through the lid's hole over a flat lake bed (y -3).
+  - So it built a pale three-tier crag west of the fall (tops at 31, 57 and 83 m), four ledges to a porch 9.9 m up, a den mouth 18 m deep, and stones in the spray by rule.
+  - tests/fall_way.rs: up and down for every mover. Whole suite 2571 passed, 0 failed. Camcheck passed.
+- How it reads: from the wake spot it is the one pale shape beside the fall, a stepped mass. The ledges and the den don't read at 546 m.
+- Lead's call: the stepped crag promises a climb to the top that the place doesn't keep. Next, `crag4` (Sonnet) makes every tier climbable, with the top a perch looking into the fall's hole.
+- Faults for the Look lead: the crag is plain boxes; the den has no light (a warm glow would read at range); the foot of the climb is 3 m under the lake.
+
+### The crag climbable to the top, merged (cb0e64fa)
+- `crag4` (Sonnet, about 2 h): 23 ledges in switchbacks up the three tiers, with a cairn on each top. Every mover climbs up and back down.
+- Whole suite 2577 passed, 0 failed. no_traps passes.
+- Seen from the lake, the climb reads as stair-stepped pillars (docs/world/crag4/2).
+- Open faults:
+  1. camcheck up the crag FAILS the bar (6.6% cramped against 5%, 1.3% snapped against 1%): the camera cramps against the face when a fighter faces out. That's the engine lead's camera; reported to the coordinator.
+  2. The picture from the top shows no hole. The worker is retaking it; whether the top really shows the way out is open.
+  3. Falls over about 49 m kill (fall_free 9 m, 25 a metre, 1000 health), so a jump off the upper tiers to the lake floor is death, but not a strand.
+
+### Trees as columns merged
+- `trees4` (Sonnet, about 5 h): `underfall/columns.rs` reads growth's table and picks 8 trees by rule. 41 boxes: wooden boards spiralling up each trunk to a perch.
+  - Two of the perches cross to the 9 m terrace. Six are views of the fall; the giant at (99,110) has a 14 m perch.
+  - Every mover goes up and down. Suite 2572 passed, 0 failed. Camcheck passes up the giant.
+  - The growth pin is unchanged.
+- Our own tests/underfall.rs shore test now skips within 7 m of a column trunk, because the giant's boards are over its strip.
+- Faults:
+  - Nothing says "climb": from the wake spot and from the ground they read as ordinary trees.
+  - The boards are plain dark boxes and clash with the drawn crowns.
+  - The perches sit under the canopy.
+  - For the Look lead: boards as limbs with a pale fungus or light mark, so the spiral reads from below.
+
+- 12-17: whole workspace on 9fc3e036 (columns merged, conflict fixed): 2583 passed, 0 failed, 18 ignored; fmt and clippy clean. Waiting on the crag4 reshape (camcheck up the crag, the dive) before offering round 4.
+- 12-17: crag4 reshape merged (eee7cd3e): a 46-step stair, camcheck up the crag 0.6% cramped / 0.7% snapped (was 6.6/1.3, FAIL); a rim with a gap on the top's lake edge; drops from the upper tiers land on lower shelves. Picture 4 retaken (the old one was the camera facing north): the fall rises into the lid, but the hole does not read as an opening (unlit). Whole suite running on the merge.
+- 12-17: round 4 offered at 93f25b15 (suite 2583/0/18; one clippy warning in novice.rs, the Systems lead's, told them).
+- 12-17: round 4 merged by the coordinator (line 12912d56, light step 2 merged here). Orders: (1) the crag rebuilt by rule as broken natural rock, several ways up, camcheck and dive shelves kept; (2) every round-4 picture retaken under cave light from --novice, subject visible; (3) tree columns say "climb" from the ground; then stops by rule. Workers: rock5 (Sonnet, crag), climb5 (Sonnet, columns + their pictures), shots5 (Haiku, wall/teem/den pictures).
+- 12-17: disk full (161 MB) from old worker targets; removed 12 merged worktrees and their builds -> 40 GB free. Rule from now: a worker's target is deleted when its work merges. Back-wall picture retaken (docs/world/shots5/wall_1_back_wall.png).
+- 12-17: climb5 merged (c91ec0fd): column boards and view perches under each crown (crown floor per habit), first board 1.7 m; the giant from the south shows the spiral (docs/world/trees5/). Faults: the wake spot still sees no column; crossings' boards hidden in conifer tiers; boards drawn as dark Deck boxes (asked Look).
+- 12-17: crag rebuilt as broken rock merged (f3f413c5, 4064a840): strips, skirts, outcrops, slumps, nine heaps on three separate routes; camcheck all three pass (porch way 0.9% snapped, near the line); 5,655 dives, 0 into the lake, except a known hole: a north leap off the back edge kills (old crag had it too); back5 worker closing it by shape. 199 boxes. Faults: heaps draw as spires/columns, pictures murky, crag small and still tiered from the wake spot. Suite running on d824af0a.

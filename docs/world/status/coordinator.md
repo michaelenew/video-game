@@ -902,3 +902,45 @@ play, net or tend. Crystals light the pit, the fall reads from the wake
 spot, throats glow. Known faults: far crystals read as snow flecks, flat
 teal lake, fighter dim on the lake, stepped mint throats, dashes in the
 fall up close, roof and walls not rock; Underfall not loaded in a browser.
+
+## 2026-12-17 04:55 UTC — Underfall round 4 merged, with the crag sent back for shape
+
+Merged `claude/world-underfall` at 93f25b15 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Back wall at z 960,
+bones and ferns by rule, the crag, tree columns. The crag is a stepped
+block pyramid with a straight stair: it breaks the owner's natural-shape
+rule and is the lead's next job, with pictures retaken under the cave
+light from the Novice's camera. Look lead woken for step 3 and see-through
+trees. Leads running: Underfall, Creature, Look is the third -- see below.
+
+## 2026-12-17 10:35 UTC — Underfall round 5 merged; generator offer sent back
+
+- Merged `claude/world-underfall` at 09841aeb whole after the full gate
+  (fmt, clippy 0, 51 pins, timing, workspace suite clean): the crag as
+  broken rock with three ways up, no dive reaches the lake, boards under
+  the crowns. Its pictures are too dark to judge the crag's shape.
+- Creature offer 1c5eebd8 NOT merged: `manual` completeness test fails
+  (the `generate` bin is not listed). Sent back.
+- Correction to the 04:55 entry: the Look lead was not woken then. It was
+  woken at 09:50 for step 3. Leads running: Creature, Look. Underfall and
+  Systems hold.
+- Engine: bred creatures get at most 512 B of World (4 live slots).
+
+## 2026-12-17 11:45 UTC — Creature generator merged (rounds 1-3)
+
+Merged `claude/world-creatures` at 15a54dc5 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Wider genome (bodies,
+senses, behaviours, organs), the `generate` bin, a baked dozen each for the
+Underfall and the great wood. Nothing in the World runs a bred creature
+yet; that is the lead's next slice (4 live slots, 512 B). The ~40 sunlit
+draft animals in web-underfall.md are with the owner: retire or keep some.
+
+## 2026-12-17 13:20 UTC — bred creatures in the World, merged
+
+Merged `claude/world-creatures` at 06341e60 whole after the full gate (fmt,
+clippy 0, wasm check, 51 pins, timing, workspace suite clean) and the
+engine lead's yes on the derived half kept outside the snapshot. World
+25,408 B (1,216 spare). Measured +10.7 µs per advance with 4 awake (the
+estimate was 1.8). Follow-ups to the Creature lead: warm wherever a World
+is taken in; the CLAUDE.md clause; ranged and effect hits; a flinch;
+hunters that pick a fight; a pool of ~40 per place, nearest four awake.

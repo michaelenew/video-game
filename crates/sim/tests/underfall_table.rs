@@ -49,6 +49,8 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 23968;
-const TABLE_HASH: u64 = 0x4d8bedb47fadccf3;
-const SOLIDS_HASH: u64 = 0x4c839fcca4ee708f;
+const TABLE_LEN: usize = 28596;
+const TABLE_HASH: u64 = 0x5c328ce26bbd2dc9;
+const SOLIDS_HASH: u64 = 0xc62346db10d82c03;
+// Re-pinned 2026-12-17 for the crag's talus (`spray::talus`): the footprint
+// the growth keeps clear is wider (z to 700) and the pool's chute moved.

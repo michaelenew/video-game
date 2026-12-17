@@ -23,12 +23,14 @@
 
 use super::actor::{Actor, wrap_half};
 use super::build::{self, MoveKind, proportions};
+use super::mind::{Fear, Mind};
+use super::senses::{self, Subject, Surroundings};
 use super::strike::{Delivery, MOST_TURN};
 use super::verdict::{self, Extent, Lane, Reading};
 use super::{Rng, fx};
 use crate::fixed::Fx;
 use crate::math::{V3, atan2_turns};
-use crate::tuning::HUMAN_REACTION_FRAMES;
+use crate::tuning::{self, HUMAN_REACTION_FRAMES};
 
 /// How many glances it remembers: enough to hold one a reaction old
 /// however often it glances (one a frame, at the Oven's least).
@@ -40,6 +42,37 @@ pub struct Glance {
     /// Metres a frame.
     pub velocity: V3,
     pub frame: i32,
+    /// What it made of what it saw (generator B3, B5, B6).
+    pub look: Look,
+}
+
+/// What a glance took of the thing it was at, besides where: how large it
+/// stood, whether it was a fallen body, whether it carried a light, whether
+/// it crouched. [`Look::NONE`] is a glance that was not told.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Look {
+    pub size: Fx,
+    pub fallen: bool,
+    pub lit: bool,
+    pub crouched: bool,
+}
+
+impl Look {
+    pub const NONE: Look = Look {
+        size: Fx::ZERO,
+        fallen: false,
+        lit: false,
+        crouched: false,
+    };
+
+    fn of(s: &Subject) -> Look {
+        Look {
+            size: s.size,
+            fallen: s.fallen,
+            lit: s.lit,
+            crouched: s.crouched,
+        }
+    }
 }
 
 /// What it decided this frame.
@@ -58,11 +91,16 @@ pub enum Choice {
         share: Fx,
         turn: Fx,
     },
+    /// **Lie still** (generator B2, B4, B5): stop where it is.
+    Stand,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Brain {
     glances: [Option<Glance>; MEMORY],
+    /// How many of the ring's slots it uses: [`MEMORY`], or [`LEAN`] in the
+    /// lean mode ([`Brain::lean`]) a creature in the world's snapshot has.
+    span: usize,
     next: usize,
     last_glance: i32,
     rng: Rng,
@@ -72,6 +110,21 @@ pub struct Brain {
     rest_until: i32,
     /// Which moves it has thrown, by kit index: its variety.
     pub thrown: [u32; build::MAX_MOVES],
+    /// What it senses and decides by (generator Pass B).
+    mind: Mind,
+    /// Its length, how high its eyes are, how far its longest blow reaches
+    /// past its body.
+    len: Fx,
+    eye: Fx,
+    reach: Fx,
+    /// A den guard's home: where it first stood, unless told.
+    home: Option<V3>,
+    /// A guard going home, and not to be turned.
+    returning: bool,
+    /// An ambusher that has sprung.
+    sprung: bool,
+    /// Aggression a guard at home, or a creature in the dark, is given.
+    fury: Fx,
 }
 
 impl Brain {
@@ -86,8 +139,24 @@ impl Brain {
                 readings[k] = Some(verdict::read(g, q, &rest, spec, m));
             }
         }
+        let len = proportions(g).len;
+        let reach = readings
+            .iter()
+            .flatten()
+            .filter(|r| r.damaging && r.lane != Lane::Aboard)
+            .map(|r| r.beyond)
+            .fold(Fx::ZERO, Fx::max);
         Brain {
+            mind: g.mind,
+            len,
+            eye: len.mul(tuning::breed_eye()),
+            reach,
+            home: None,
+            returning: false,
+            sprung: false,
+            fury: Fx::ZERO,
             glances: [None; MEMORY],
+            span: MEMORY,
             next: 0,
             last_glance: i32::MIN / 2,
             rng: Rng::new(seed ^ g.fingerprint()),
@@ -101,21 +170,83 @@ impl Brain {
 
     /// Take a glance, if one is due.
     pub fn glance(&mut self, now: i32, at: V3, velocity: V3) {
-        if now - self.last_glance < crate::tuning::breed_glance() {
+        self.glance_of(now, at, velocity, Look::NONE);
+    }
+
+    /// Frames between glances: the Oven's, and in the lean mode no fewer than
+    /// the ring needs to hold one a reaction old.
+    fn gap(&self) -> i32 {
+        let asked = crate::tuning::breed_glance();
+        if self.span >= MEMORY {
+            return asked;
+        }
+        // `span - 1` glances back is as far as the ring reaches.
+        let reach = (self.span as i32 - 1).max(1);
+        asked.max((HUMAN_REACTION_FRAMES as i32 + reach - 1) / reach)
+    }
+
+    fn glance_of(&mut self, now: i32, at: V3, velocity: V3, look: Look) {
+        if now - self.last_glance < self.gap() {
             return;
         }
         self.glances[self.next] = Some(Glance {
             at,
             velocity,
             frame: now,
+            look,
         });
-        self.next = (self.next + 1) % MEMORY;
+        self.next = (self.next + 1) % self.span;
         self.last_glance = now;
+    }
+
+    /// **Take a glance at what it can sense** (generator B1): of every
+    /// `subject`, what its senses ([`senses::sample`]) give it, and of those
+    /// the one it cares for -- the nearest live one, or for a scavenger the
+    /// nearest fallen body before any. A glance that senses nobody keeps
+    /// the old one, which it keeps leading until it forgets
+    /// ([`tuning::breed_memory`]). With no sense gene it is the old glance.
+    pub fn notice(&mut self, now: i32, me: &Actor, subjects: &[Subject], around: &Surroundings) {
+        if now - self.last_glance < self.gap() {
+            return;
+        }
+        let eye = me.at.add(V3::new(Fx::ZERO, self.eye, Fx::ZERO));
+        let mut best: Option<((bool, Fx), senses::Sample, Look)> = None;
+        for s in subjects {
+            // A hunter has no use for the dead.
+            if s.fallen && !self.mind.scavenger {
+                continue;
+            }
+            let Some(sample) = senses::sample(me, eye, s, around) else {
+                continue;
+            };
+            let d = crate::math::wide_flat_dist(me.at, sample.at);
+            // A scavenger takes the dead before the living.
+            let key = (!(s.fallen && self.mind.scavenger), d);
+            if best.is_none_or(|(k, _, _)| key < k) {
+                best = Some((key, sample, Look::of(s)));
+            }
+        }
+        if let Some((_, sample, look)) = best {
+            self.glance_of(now, sample.at, sample.velocity, look);
+        }
+    }
+
+    /// Where its home is, if it has one: set it, or it is where the guard
+    /// first stood.
+    pub fn home_at(&mut self, p: V3) {
+        self.home = Some(p);
     }
 
     /// Where it believes the target is now: its newest glance at least a
     /// reaction old, carried forward along the velocity it saw.
     pub fn believes(&self, now: i32) -> Option<V3> {
+        self.believed(now).map(|(at, _)| at)
+    }
+
+    /// [`Brain::believes`], and what it made of it. A creature that senses
+    /// forgets what it has not sensed for [`tuning::breed_memory`] frames;
+    /// one that does not never does, as it never did.
+    fn believed(&self, now: i32) -> Option<(V3, Look)> {
         let old = HUMAN_REACTION_FRAMES as i32;
         let seen = self
             .glances
@@ -123,10 +254,14 @@ impl Brain {
             .flatten()
             .filter(|g| now - g.frame >= old)
             .max_by_key(|g| g.frame)?;
-        Some(
+        if self.mind.senses.any() && now - seen.frame > old + tuning::breed_memory() {
+            return None;
+        }
+        Some((
             seen.at
                 .add(seen.velocity.scale(Fx::from_int(now - seen.frame))),
-        )
+            seen.look,
+        ))
     }
 
     /// How far a point in its own frame is outside its body, on the floor.
@@ -163,20 +298,95 @@ impl Brain {
         }
     }
 
-    /// Decide, for this frame.
+    /// Decide, for this frame, on open ground: [`Brain::think_in`] where
+    /// nobody has said what the place is.
     pub fn think(&mut self, me: &Actor, now: i32) -> Choice {
+        self.think_in(me, now, &Surroundings::OPEN)
+    }
+
+    /// Decide, for this frame, in a place and among its own kind. A creature
+    /// with no mind gene goes straight to [`Brain::fight`], which is all
+    /// `think` ever was.
+    pub fn think_in(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Choice {
         if me.under() {
             return self.under(me, now);
         }
         if !me.idle() || now < self.rest_until {
             return Choice::Hold;
         }
+        if self.mind != Mind::NONE {
+            if let Some(choice) = self.decide(me, now, around) {
+                return choice;
+            }
+            // A creature that senses and has lost what it was after stops,
+            // rather than going on as it was.
+            if self.believed(now).is_none() {
+                return Choice::Stand;
+            }
+        }
+        self.fight(me, now)
+    }
+
+    /// What it does when nothing else decides: attack what can land, close
+    /// in, face it, circle it.
+    fn fight(&mut self, me: &Actor, now: i32) -> Choice {
         let Some(target) = self.believes(now) else {
             return Choice::Hold;
         };
         let rel = me.to_own(target);
         let bearing = atan2_turns(rel.z, rel.x);
         let dist = self.outside(rel);
+        let len = proportions(&me.genome).len;
+        // **From the roof** (generator A4): it hangs still, and lets go onto
+        // whoever is under it. Nothing else it has reaches from there.
+        if me.on_roof() {
+            let Some(k) = me.kind_at(MoveKind::Drop) else {
+                return Choice::Hold;
+            };
+            let Some((spec, _)) = me.kit[k] else {
+                return Choice::Hold;
+            };
+            let flat = V3::new(target.x.sub(me.at.x), Fx::ZERO, target.z.sub(me.at.z)).len();
+            if flat <= spec.reach {
+                return self.commit(me, k, rel, bearing, now);
+            }
+            return Choice::Hold;
+        }
+        // **A ball** (A6) curls when something is on top of it, when it
+        // guards at all.
+        if let Some(k) = me.kind_at(MoveKind::Curl)
+            && dist < len.mul(fx(3, 2))
+            && self.rng.chance(me.genome.sliders.guard)
+        {
+            return self.commit(me, k, rel, Fx::ZERO, now);
+        }
+        // **A magic that hits nothing** (C3): the shadow blinks to close a
+        // gap and the dark eye opens when something is near. Neither is a
+        // blow, so neither is weighed with them.
+        if let Some(k) = me.kind_at(MoveKind::Conjure)
+            && let Some((spec, _)) = me.kit[k]
+            && spec.damage == 0
+        {
+            let flat = V3::new(rel.x, Fx::ZERO, rel.z);
+            let far = flat.len();
+            match me.genome.organ.magic {
+                super::Magic::Shadow
+                    if far > len.mul(tuning::breed_run_lengths())
+                        && far <= spec.reach
+                        && self.rng.chance(fx(1, 6)) =>
+                {
+                    // To the foot of it, not through it.
+                    let short = flat.scale(far.sub(len).max(fx(1, 2)).div(far));
+                    return self.commit(me, k, short, bearing, now);
+                }
+                super::Magic::Dark
+                    if far <= spec.reach.mul(fx(3, 2)) && self.rng.chance(fx(1, 8)) =>
+                {
+                    return self.commit(me, k, rel, Fx::ZERO, now);
+                }
+                _ => {}
+            }
+        }
         // Every move that can land from here, weighed.
         let mut weights = [Fx::ZERO; build::MAX_MOVES];
         let mut total = Fx::ZERO;
@@ -298,6 +508,231 @@ impl Brain {
         Choice::Go { share, turn }
     }
 
+    /// **What its genes decide before it fights** (generator B2 to B6), in
+    /// the order they outrank each other: a den guard goes home, a creature
+    /// that shuns light leaves it, prey flees what outmatches it, a
+    /// scavenger goes to the dead, an ambusher lies still. `None` is "none
+    /// of them has an opinion": it fights as it always did. Table-driven:
+    /// every distance and share is an Oven knob (`breed_*`).
+    fn decide(&mut self, me: &Actor, now: i32, around: &Surroundings) -> Option<Choice> {
+        let m = self.mind;
+        let place = around.place;
+        let seen = self.believed(now);
+        self.fury = Fx::ZERO;
+
+        // B4, the den: it holds a home, chases out to its leash, and goes
+        // back. Near home it fights hardest.
+        if m.den > Fx::ZERO {
+            let leash = self.len.mul(m.den);
+            let home = *self.home.get_or_insert(me.at);
+            let away = crate::math::wide_flat_dist(me.at, home);
+            let at_home = away <= tuning::breed_home_reach();
+            let chasing =
+                seen.is_some_and(|(at, _)| crate::math::wide_flat_dist(at, home) <= leash);
+            if at_home {
+                self.returning = false;
+            } else if away > leash || !chasing {
+                self.returning = true;
+            }
+            if self.returning {
+                return Some(self.toward(me, home, Fx::ONE));
+            }
+            if !chasing {
+                return Some(Choice::Stand);
+            }
+            if away <= leash.mul(fx(1, 2)) {
+                self.fury = self.fury.add(tuning::breed_den_fury());
+            }
+        }
+
+        // B6, light-shy: it shuns light, and a lit fighter, and is bold in
+        // the dark.
+        if m.shy {
+            let lamp = tuning::breed_lamp();
+            if let Some((at, _)) = seen.filter(|(_, l)| l.lit && !l.fallen) {
+                let d = crate::math::wide_flat_dist(me.at, at);
+                if d < lamp.add(tuning::breed_shy_step()) {
+                    return Some(self.run_from(me, at, &[], Fx::ZERO));
+                }
+                return Some(Choice::Stand);
+            }
+            let here = place.light(me.at.x, me.at.z);
+            if here > tuning::breed_shy_above() {
+                // The darkest of the places round it: eight ways, at a
+                // step, two and four of them. Nearer is kept on a tie.
+                let step = tuning::breed_shy_step();
+                let mut best: Option<(Fx, V3)> = None;
+                for ring in [Fx::ONE, fx(2, 1), fx(4, 1)] {
+                    for k in 0..8 {
+                        let a = Fx::ratio(k, 8);
+                        let reach = step.mul(ring);
+                        let p = me.at.add(V3::new(
+                            crate::fixed::cos_turns(a).mul(reach),
+                            Fx::ZERO,
+                            crate::fixed::sin_turns(a).mul(reach),
+                        ));
+                        let l = place.light(p.x, p.z);
+                        if best.is_none_or(|(b, _)| l < b) {
+                            best = Some((l, p));
+                        }
+                    }
+                }
+                if let Some((l, p)) = best
+                    && l < here
+                {
+                    return Some(self.toward(me, p, Fx::ONE));
+                }
+                return Some(match seen {
+                    Some((at, _)) => self.run_from(me, at, &[], Fx::ZERO),
+                    None => Choice::Stand,
+                });
+            }
+            self.fury = self.fury.add(tuning::breed_den_fury());
+        }
+
+        // C1, curious: it goes to a light, as a moth does, and stops near
+        // it. What is not lit is nothing to it.
+        if m.curious {
+            return Some(match seen {
+                Some((at, look)) if look.lit && !look.fallen => {
+                    let d = crate::math::wide_flat_dist(me.at, at);
+                    if d <= tuning::breed_eat() {
+                        Choice::Stand
+                    } else {
+                        let share = self.pace_to(d);
+                        self.toward(me, at, share)
+                    }
+                }
+                _ => Choice::Stand,
+            });
+        }
+
+        // B3, prey: what is larger than it is, it does not fight.
+        if m.fear != Fear::Fight
+            && let Some((at, look)) = seen.filter(|(_, l)| !l.fallen)
+        {
+            let stature = if look.crouched {
+                look.size.mul(tuning::breed_crouch())
+            } else {
+                look.size
+            };
+            if stature > self.len.mul(tuning::breed_outmatch()) {
+                if crate::math::wide_flat_dist(me.at, at) >= tuning::breed_wary() {
+                    return Some(Choice::Stand);
+                }
+                let pull = if m.fear == Fear::Flock {
+                    tuning::breed_flock_pull()
+                } else {
+                    Fx::ZERO
+                };
+                return Some(self.run_from(me, at, around.mates, pull));
+            }
+        }
+
+        // B5, the scavenger: it goes to the dead, and keeps out of fights.
+        if m.scavenger {
+            return Some(match seen {
+                Some((at, look)) if look.fallen => {
+                    let d = crate::math::wide_flat_dist(me.at, at);
+                    if d <= tuning::breed_eat() {
+                        Choice::Stand
+                    } else {
+                        let share = self.pace_to(d);
+                        self.toward(me, at, share)
+                    }
+                }
+                Some((at, _)) => {
+                    if crate::math::wide_flat_dist(me.at, at) < tuning::breed_wary() {
+                        self.run_from(me, at, &[], Fx::ZERO)
+                    } else {
+                        Choice::Stand
+                    }
+                }
+                None => Choice::Stand,
+            });
+        }
+
+        // B2, the ambush: it lies still until prey is within reach, then
+        // fights as it does, and lies down again when it is lost.
+        if m.ambush {
+            let Some((at, _)) = seen else {
+                self.sprung = false;
+                return Some(Choice::Stand);
+            };
+            let dist = self.outside(me.to_own(at));
+            let spring = self.reach.mul(tuning::breed_ambush_reach());
+            if dist <= spring {
+                self.sprung = true;
+            } else if self.sprung && dist > spring.mul(tuning::breed_ambush_give_up()) {
+                self.sprung = false;
+            }
+            if !self.sprung {
+                return Some(Choice::Stand);
+            }
+        }
+        None
+    }
+
+    /// How fast to go to something `d` metres off: flat out when it is far.
+    fn pace_to(&self, d: Fx) -> Fx {
+        let run = self
+            .len
+            .mul(tuning::breed_run_lengths())
+            .max(tuning::breed_run_at_least());
+        if d > run { Fx::ONE } else { fx(2, 5) }
+    }
+
+    /// Head for `bearing` (turns off its facing) at `share` of its pace:
+    /// turning on the spot first when it is facing well away.
+    fn steer(&self, bearing: Fx, share: Fx) -> Choice {
+        let turn = if bearing.abs() < fx(1, 64) {
+            Fx::ZERO
+        } else if bearing > Fx::ZERO {
+            Fx::ONE
+        } else {
+            Fx::ONE.neg()
+        };
+        if bearing.abs() > fx(1, 6) {
+            Choice::Go {
+                share: fx(1, 20),
+                turn,
+            }
+        } else {
+            Choice::Go { share, turn }
+        }
+    }
+
+    /// Go to a point in the world.
+    fn toward(&self, me: &Actor, p: V3, share: Fx) -> Choice {
+        let rel = me.to_own(p);
+        self.steer(atan2_turns(rel.z, rel.x), share)
+    }
+
+    /// **Run from a point**: the way directly away, and with a flock a
+    /// share of the way toward where its mates are (their middle), so a
+    /// herd runs together.
+    fn run_from(&self, me: &Actor, from: V3, mates: &[V3], pull: Fx) -> Choice {
+        let rel = me.to_own(from);
+        let (ax, az) = flat_unit(rel.x.neg(), rel.z.neg());
+        let (mut dx, mut dz) = (ax, az);
+        if pull > Fx::ZERO && !mates.is_empty() {
+            let n = Fx::from_int(mates.len() as i32);
+            let (mut sx, mut sz) = (Fx::ZERO, Fx::ZERO);
+            for p in mates {
+                sx = sx.add(p.x);
+                sz = sz.add(p.z);
+            }
+            let middle = me.to_own(V3::new(sx.div(n), me.at.y, sz.div(n)));
+            let (mx, mz) = flat_unit(middle.x, middle.z);
+            let keep = Fx::ONE.sub(pull);
+            (dx, dz) = flat_unit(
+                ax.mul(keep).add(mx.mul(pull)),
+                az.mul(keep).add(mz.mul(pull)),
+            );
+        }
+        self.steer(atan2_turns(dz, dx), Fx::ONE)
+    }
+
     /// Under the floor: steer toward where it believes the target is, and
     /// come up under them once they are within its reach -- or when it
     /// must, wherever it is.
@@ -359,8 +794,9 @@ impl Brain {
         self.last = Some(k);
         self.thrown[k] += 1;
         // A beat between moves, which aggression shortens.
+        let aggression = me.genome.sliders.aggression.add(self.fury).min(Fx::ONE);
         let pause = Fx::from_int(crate::tuning::breed_pause())
-            .mul(Fx::ONE.sub(me.genome.sliders.aggression))
+            .mul(Fx::ONE.sub(aggression))
             .to_int();
         self.rest_until = now + super::strike::frames(&spec) + pause;
         Choice::Strike {
@@ -382,6 +818,170 @@ impl Brain {
                 me.strike_at(index, bearing, distance);
             }
             Choice::Go { share, turn } => me.go(share, turn),
+            Choice::Stand => me.stand(),
         }
+    }
+}
+
+/// **How many glances a lean brain keeps** (the world's mode of the same
+/// brain, [`Brain::lean`]): with the glance gap raised to
+/// `ceil(HUMAN_REACTION_FRAMES / (LEAN - 1))` the newest of them that is a
+/// reaction old is always one still in the ring.
+pub const LEAN: usize = 3;
+
+/// One glance, as the snapshot holds it: sixteen bytes. Positions are
+/// centimetres off an origin the caller names (the creature's home), the
+/// frame its low sixteen bits.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Seen {
+    pub x: i16,
+    pub y: i16,
+    pub z: i16,
+    pub vx: i16,
+    pub vz: i16,
+    pub frame: u16,
+    /// Its size, in 1/1024 m.
+    pub size: u16,
+    /// Bit 0 fallen, 1 lit, 2 crouched; bit 7 a glance is here at all.
+    pub flags: u8,
+}
+
+/// **What a brain is, as state**: what a lean brain carries from one frame to
+/// the next, and nothing it can work out again from its body ([`Brain::new`]
+/// reads the kit; the mind, length, eye and reach follow from the genome).
+/// Its variety (`thrown`) is not kept: nothing decides by it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Lean {
+    /// Oldest first.
+    pub seen: [Seen; LEAN],
+    pub rng: [u32; 2],
+    /// The kit index it threw last, or [`Lean::NO_MOVE`].
+    pub last: u8,
+    /// Frames it still rests.
+    pub rest: u16,
+    /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung.
+    pub flags: u8,
+}
+
+impl Lean {
+    pub const NO_MOVE: u8 = u8::MAX;
+}
+
+fn cm_of(v: Fx) -> i16 {
+    (v.raw() as i64 * 100 / 65536).clamp(i16::MIN as i64, i16::MAX as i64) as i16
+}
+
+fn from_cm(c: i16) -> Fx {
+    Fx::from_raw((c as i64 * 65536 / 100) as i32)
+}
+
+impl Brain {
+    /// **The same brain in the world's mode**: a ring of [`LEAN`] glances and
+    /// a gap between them long enough to reach back a reaction.
+    pub fn lean(mut self) -> Brain {
+        self.span = LEAN;
+        self.glances = [None; MEMORY];
+        self.next = 0;
+        self
+    }
+
+    /// Its state, as the snapshot keeps it, at frame `now`; glances are kept
+    /// as centimetres off `origin`.
+    pub fn keep(&self, now: i32, origin: V3) -> Lean {
+        let mut ring: [(i32, Glance); LEAN] = [(
+            0,
+            Glance {
+                at: V3::ZERO,
+                velocity: V3::ZERO,
+                frame: 0,
+                look: Look::NONE,
+            },
+        ); LEAN];
+        let mut n = 0;
+        // Oldest first: from where it writes next, round the ring.
+        for k in 0..self.span {
+            let slot = (self.next + k) % self.span;
+            if let Some(g) = self.glances[slot]
+                && now - g.frame < 0x7FFF
+            {
+                ring[n] = (g.frame, g);
+                n += 1;
+            }
+        }
+        let mut seen = [Seen::default(); LEAN];
+        for (out, (_, g)) in seen.iter_mut().zip(ring.iter()).take(n) {
+            let rel = g.at.sub(origin);
+            let size = (g.look.size.raw() >> 6).clamp(0, u16::MAX as i32) as u16;
+            *out = Seen {
+                x: cm_of(rel.x),
+                y: cm_of(rel.y),
+                z: cm_of(rel.z),
+                vx: g.velocity.x.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+                vz: g.velocity.z.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+                frame: g.frame as u16,
+                size,
+                flags: 0x80
+                    | g.look.fallen as u8
+                    | (g.look.lit as u8) << 1
+                    | (g.look.crouched as u8) << 2,
+            };
+        }
+        Lean {
+            seen,
+            rng: [self.rng.0 as u32, (self.rng.0 >> 32) as u32],
+            last: self.last.map_or(Lean::NO_MOVE, |k| k as u8),
+            rest: (self.rest_until - now).clamp(0, u16::MAX as i32) as u16,
+            flags: self.returning as u8 | (self.sprung as u8) << 1,
+        }
+    }
+
+    /// Take a state back, at frame `now`. `home` is where a den guard's
+    /// home is (`None` for one that has none).
+    pub fn resume(&mut self, l: &Lean, now: i32, origin: V3, home: Option<V3>) {
+        self.glances = [None; MEMORY];
+        let mut n = 0;
+        let mut newest = i32::MIN / 2;
+        for s in l.seen.iter().filter(|s| s.flags & 0x80 != 0) {
+            let frame = now - (now.wrapping_sub(s.frame as i32) & 0xFFFF);
+            newest = newest.max(frame);
+            self.glances[n] = Some(Glance {
+                at: origin.add(V3::new(from_cm(s.x), from_cm(s.y), from_cm(s.z))),
+                velocity: V3::new(
+                    Fx::from_raw(s.vx as i32),
+                    Fx::ZERO,
+                    Fx::from_raw(s.vz as i32),
+                ),
+                frame,
+                look: Look {
+                    size: Fx::from_raw((s.size as i32) << 6),
+                    fallen: s.flags & 1 != 0,
+                    lit: s.flags & 2 != 0,
+                    crouched: s.flags & 4 != 0,
+                },
+            });
+            n += 1;
+        }
+        self.span = LEAN;
+        self.next = n % LEAN;
+        self.last_glance = newest;
+        self.rng = Rng(l.rng[0] as u64 | (l.rng[1] as u64) << 32);
+        self.last = (l.last != Lean::NO_MOVE).then_some(l.last as usize);
+        self.rest_until = now + l.rest as i32;
+        self.returning = l.flags & 1 != 0;
+        self.sprung = l.flags & 2 != 0;
+        self.fury = Fx::ZERO;
+        self.home = home;
+        self.thrown = [0; build::MAX_MOVES];
+    }
+}
+
+/// A direction in the floor plane, as a unit pair: dead ahead if there is
+/// none to give.
+fn flat_unit(x: Fx, z: Fx) -> (Fx, Fx) {
+    let len = V3::new(x, Fx::ZERO, z).len();
+    if len < fx(1, 100) {
+        (Fx::ONE, Fx::ZERO)
+    } else {
+        (x.div(len), z.div(len))
     }
 }

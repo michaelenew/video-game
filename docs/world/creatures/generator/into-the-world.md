@@ -1,0 +1,310 @@
+# Getting the bred creatures into the world: what exists
+
+2026-12-17. Read-only map for the next slice: the Underfall's baked dozen spawned in the `World`, drawn, and fought by a
+test hunter (at least three of them). Every number below was measured on this head with `--release`, or read from the
+file cited. Estimates are marked **est.** Probe programs that measured sizes and times live outside the repo, in
+`/tmp/claude-0/s/135256672461/scratchpad/` (`sizes*.rs`, `bench.rs`, `bodycost.rs`, `newcost.rs`, `newsplit.rs`), each
+compiled with `rustc -O` against `target/release/libsim.rlib`.
+
+## Landed (2026-12-17, the same day): option (c), at its smallest
+
+Everything below this section is the map that was read first; this is what was built from it
+(`crates/sim/src/breed/world.rs`, `homes.rs`, `state/bred.rs`; the fights are in [`fights.md`](fights.md)).
+
+- **In the snapshot, 420 bytes** (the engine lead's grant was 512): `World::bred: Pool`, four `Live` records of
+  **104 B** (`size_of`) and a `slain: u16`, one bit a row of the table. World **24,988 B before, 25,408 B after**
+  (`tests/world_bytes.rs`; **the 23,296 B the map quotes is not this head's** -- it left out `morphs`, 1,696 B, and a
+  few small fields), under the 26,624 B cap with 1,216 B to spare.
+- **Dormant is a row, not a record.** A creature that is not awake is its row in `breed::homes`, a fixed map point
+  chosen by a rule off its genes: a creature that is not a land animal lives in the near shallows, one that clings at the
+  foot of the way down's last terrace, the rest spread over the basin floor, all at least 67 m from the start. So a
+  dormant creature has no position in the snapshot and **none in `World::shift`** (the point is the map's own); the awake
+  ones are in `Pool::shift`, and `tests/bred_world.rs` holds both.
+- **Wake and rest are inside `advance`, from the snapshot alone**: a fighter within `bred_near` (45 m) of a home wakes
+  that creature, whole, facing the fighter, the nearest first; every fighter beyond `bred_far` (70 m) puts it back, at
+  full health; a dead one stays dead (`slain`). Four at once, the most; the hunter never needed a fifth.
+- **The derived half is outside, by kind and the Oven's edit count** (`with_kind`, a per-thread table; `warm()` builds the
+  dozen, about 4 ms each, when the Underfall is stocked). Every field a step reads is overwritten from the record first,
+  so **a rollback cannot tell whether it was warm** (`tests/bred_world.rs`: cold, warm and rebuilt-mid-fight agree;
+  net's `ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake`).
+- **The brain is the same brain in a mode** (`Brain::lean`): a ring of **3** glances, not 32, kept 16 bytes each, the gap
+  between them raised to `ceil(15 / 2) = 8` frames so one a reaction old is always in the ring, and no record of how
+  often it has thrown each move. `Brain::keep` and `resume` take it in and out of a 60-byte `Lean`; a brain run through
+  them every frame makes the same choices (`a_lean_brain_that_is_kept_and_resumed...`). `tests/breed.rs` is untouched.
+- **Cost, four awake and fighting** (`tests/bred_cost.rs`, interleaved, thread CPU time, medians of 11): **+10.7 us an
+  advance** (7.6 -> 18.4 us; the budget is 347 us) and **+76.6 us a 12-frame rollback burst** (69 -> 146 us; the
+  quarter-frame is 4.17 ms). A frame with them awake allocates nothing.
+- **Drawn as boxes** (`crates/game/src/wild.rs`): one box a part of the built body, posed from the record by the creature's
+  own drive. No skin; no swarm of 77; no interpolation between snapshots.
+- **Fought** by `hunt::bred` (`bredfight`): twelve hunts, ten won, two unresolved; see `fights.md`.
+
+**Stubbed or not real:** the ranged classes cannot hurt them (only melee `hitbox` blows do); a hit does not flinch
+or knock back; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
+(the lid is out of the roof query's reach; the holes and the crystals are not modelled); light-shy and light-drawn genes
+therefore see no lamp but a lit fighter's; the wall clingers start on the floor at a wall's foot and only climb if they
+walk at it; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
+thread is fine and a native build with several builds each thread's own.
+
+## Summary
+
+- **Nothing bred is in the World.** `breed::` is not referenced by `state.rs`, `pack.rs`, `monster.rs`, `critter.rs` or
+  `valley.rs`, and no spawn path reads `breed::bred::TABLE` (its readers are `breedcheck`, `generate` and the generator's
+  tests). A bred creature has no `SpeciesId`, and every spawn, step, hit and draw path is keyed on one.
+- **The World has two creature slots, 216 B each** (`MAX_MONSTERS` 2, `monster.rs:52`), a 32-slot critter table at 60 B
+  a body (`MAX_CRITTERS` 32, `critter.rs:52`), and a pack. Both are species-table driven.
+- **A bred `Actor` is 31,280 B and costs 3.5 ms to build** (plus 0.6 ms for its `Brain`). It cannot be in the snapshot,
+  and it cannot be rebuilt each advance. Its derived half has to be built once per genome and cached outside the snapshot.
+- **Byte budget:** 23,296 B of 26,624 B, headroom 3,328 B. A lean bred record (**est.** 120 B) fits 12 creatures with
+  1,440 B to spare. A faithful one (**est.** 370 B) does not fit 12.
+- **Time is not the constraint.** Measured: 0.45 us per bred creature per advance for step and think; 12 creatures ~5.4 us
+  of a 347 us advance.
+- **The hunter** reads only `World` (`Plan::act(&self, w: &World)`) and fights `w.monster()`, the first slot only.
+
+---
+
+## 1. How a creature gets into the World today
+
+**The World's creature fields** (`crates/sim/src/state.rs`, `pub struct World` at 1731):
+
+| Field | Line | Bytes (measured) | What |
+| --- | --- | --- | --- |
+| `monsters: Herd` | 1766 | 432 (2 x 216) | Hand-written creatures, one per slot. `Herd = [Option<Monster>; MAX_MONSTERS]` (`monster.rs:56`). |
+| `critters: Critters` | 1776 | 1,924 | One pack's small bodies, up to 32 (`critter.rs:67`, `MAX_CRITTERS` at `critter.rs:52`). |
+| `pack: Option<Pack>` | 1780 | 460 | The pack's brain (`pack.rs:146`). A pack without a body (the Gnawers) has this and no monster. |
+
+**`Monster`** (`monster.rs:681`, 216 B measured): `species: SpeciesId`, `temper`, `pos`, `yaw`, `yaw_rate`, `speed`,
+`health`, `poise`, `strain`, `breaks: [i32; MAX_BREAKABLE]`, `doing`, `brain: monster::Brain` (`monster.rs:616`),
+`hit_used`, `frozen`, `stride`, `beat`, `slowed`, `rooted`, `marks`, `bleeding`, `curse`, and the rest. Everything
+species-specific is read through `species.get()`. The creature's mind is `monster::Brain`, which is hand-written per
+species, not the breed brain.
+
+**`Critter`** (`critter.rs:212`, 60 B): one small body of a pack. Its fields are `pos` (12), `vel` (12), `yaw` (u16),
+`health` (i16), `timer`, `clock`, `kind` (index into the pack's `CritterKind`s, `critter.rs:741`), `state`, `act`,
+`flags`, `role`, `slot`, `target`, `mount`, `perch` (6), `seared` (8), `swung`, `struck_objectives`. The pack species is
+one per World (`Critters.species`, `critter.rs:67`).
+
+**Spawn: hunts and the valley.**
+- `World::hunt_all` (`state.rs:2007`) takes `[Option<SpeciesId>; MAX_MONSTERS]`. For each named species it sets
+  `w.monsters[slot] = Some(Monster::new(id))` (line 2025) and makes the first pack's `Pack`. Everything in the world is
+  reached from a `SpeciesId`.
+- `World::arrive_all` (`state.rs:2083`): a valley `Room` takes its herd from `replay::herd_of(species)`; anything else
+  calls `hunt_all` with no creatures. The Underfall is not on the valley's map (`underfall/mod.rs`, top comment), so
+  `valley/ranges.rs` and the valley `SpeciesId` lists do not place Underfall creatures.
+- **The Underfall's creatures** (`underfall/mod.rs`). `stock` (line 200) is called from `hunt_all` when the valley is on
+  and the arena is the Underfall. It sets `w.meadow` (the herds live in the Meadow, `meadow.rs`
+  `Link` at line 89) and calls `brackenmaw(w)` (line 227), which builds the Brackenmaw's `Monster`, sets `DEN` and
+  `LOOP` offsets, and stores it at **`w.monsters[0] = Some(m)` (line 263)**. The Lakestilt herd is not spawned by
+  `stock`. It is Meadow records (`meadow.rs:210-224`, `Record` at 143) that promote to a pack near a fighter.
+  `stock_whole` (line 209) is the no-Meadow test path: `pack::muster(LAKESTILTS, ...)` (`pack.rs:608`).
+- The **Brackenmaw** is the only Underfall creature in a `Monster` slot. The **Lakestilts** are a pack of
+  `Critter` bodies, with Meadow records outside the snapshot.
+
+**Step.** `World::advance` (`state.rs:3316`) steps creatures first, then the pack:
+- monsters: the loop at `state.rs:3712` calls `beast.step_with(...)` per slot, with a deliberately small `Quarry`
+  window (no buttons).
+- pack: `pack::step` at `state.rs:3755`, after the creatures, so riders are carried by a final pose.
+- the species' own rules follow.
+
+**Draw.** Hand-written creatures are drawn by `crates/game/src/beast.rs`:
+- `place` (line 461) poses every part from `sim::beast::Rig` and the species' own part table. One box per part, a sphere
+  at each joint. `BODIES = MAX_MONSTERS + 1 + sighted::BODIES` (line 117) = 2 + 1 + 10 = 13 pools.
+- The **Brackenmaw** is drawn as an animal by `crates/game/src/brackenmaw.rs` (`draws()` at line 53; `place` at 662),
+  posed by `view::brackenmaw::pose` from its snapshot.
+- The **Lakestilts** are drawn by `crates/game/src/waders.rs` (skinned, posed by `view::waders::pose`).
+- A pack's other small bodies are ten boxes per slot in `crates/game/src/critters.rs` (`place` at 426).
+
+**Not found:** any spawn path that reads `breed::bred::TABLE`, any `SpeciesId` for a bred creature, any World field
+holding a `breed::actor::Actor`.
+
+## 2. How the breed system runs a creature
+
+| Type | File:line | Size (measured) | Role |
+| --- | --- | --- | --- |
+| `Genome` | `breed/mod.rs:628` | 128 B | The genes. Static: the baked rows are in `bred::TABLE` (`breed/bred.rs:20`). |
+| `Actor` | `breed/actor.rs:87` | **31,280 B** | The body in the world: `genome`, `posture` (132), `at`, `facing`, `act`, `kit: [Option<(MoveSpec, Motion)>; 20]` (23,840, of which `Motion` is 1,160 each), `velocity`, `caps` (12), `surface`, `in_water`, `roll`, `age`, and a `cache: Option<(Drive, Body)>` (7,016). |
+| `Body` | `breed/build.rs:75` | 6,656 | The built boxes for one drive. Rebuilt when the drive changes. |
+| `Brain` | `breed/brain.rs:99` | **2,392** | The mind: `glances: [Option<Glance>; 32]` (`brain.rs:100`, 36 B each, 1,152 total), `next`, `last_glance`, `rng`, `readings: [Option<Reading>; 20]`, `extent`, `last`, `rest_until`, `thrown: [u32; 20]` (`brain.rs:109`, its variety), `mind` (24), `len`, `eye`, `reach`, `home`, `returning`, `sprung`, `fury`. |
+| `Drive` | `breed/drive.rs:45` | 356 | One frame of motion (lift, surge, pitch, feet, trunk, curl, arms, wings, beat). Derived each frame from the gait and move; not state. |
+| `Place` | `breed/place.rs:18` | (trait) | The questions an actor asks of its floor: `floor`, `water`, `roof`, `wall`, `clear`, `room`, `light`, `slope`. `impl Place for Terrain` at `place.rs:67`. `World::terrain()` is at `state.rs:2414`. |
+
+**Is any of it in the World snapshot?** No. `World` holds none of these types. The breed types are read only inside
+`breed/` and by `keep.rs`/`appetite.rs`/`input.rs` for the trophy enum, which is not a creature.
+
+**How it runs.** `Actor::step_in(&dyn Place)` (`actor.rs:627`) moves the body; `Brain::think(&Actor, now)` (`brain.rs:287`)
+decides; `Brain::act(choice, &mut Actor)` (`brain.rs:794`) starts a move. `Actor::hit` (`actor.rs:754`) and
+`hit_in` (`actor.rs:773`) build the body to test a strike. Nothing in `sim/src` outside `breed/` calls them, so a bred
+creature has no live hit path today.
+
+**Measured construction.** `Actor::new(&Genome, at, facing)` (`actor.rs:169`) takes **3.5 ms** per creature, and
+`Brain::new` (`brain.rs:129`) takes **0.63 ms**. That is the posture, the kit and the `verdict::read` of every move. It
+must be done once per genome, at load or bake time, and cached outside the snapshot. The Brain's `readings` are derived too.
+
+**What a bred creature needs in the World per frame.** The static half is the genome index (a `u8` into `bred::TABLE`)
+and the derived kit and posture (cached per genome). The dynamic half, with sizes **est.**:
+
+| Field | Bytes, lean | Bytes, faithful | Why |
+| --- | --- | --- | --- |
+| table index | 1 | 1 | which genome |
+| `at` x, z (cm, i32) | 8 | 8 | position; `y` from `Place::floor`: 2 (lean) / 4 |
+| `facing` (u16) | 2 | 2 | heading |
+| `velocity` x, z (i16) | 4 | 12 | last frame's travel (glanced by others) |
+| `act` (kind, index, frame, bearing, distance, phase, turn) | 8 | 16 | the move in progress or the walk |
+| `health` (i16), `age` (u16) | 4 | 8 | |
+| brain: `target`, `rest_until`, `rng`, `last`, `flags` | 11 | 22 | the decision state |
+| brain: `home` (guards only) | 0 | 12 | |
+| brain: `thrown` (variety) | 20 (u8 each) | 80 (u32 each) | |
+| brain: glance ring | 56 (4 x 14: pos, vel, frame) | 224 (8 x 28, i32 frame) | the reaction window; 15 frames = `HUMAN_REACTION_FRAMES` |
+| **total** | **est. 120** | **est. 370** | |
+
+The full `Actor` plus `Brain` as built is 33,672 B. Only the dynamic record of about 120 or 370 B can be in the snapshot.
+
+## 3. The World's byte budget
+
+Measured this run with `cargo test --release -p sim --test world_bytes -- --nocapture` (passed):
+
+| Field | Bytes |
+| --- | ---: |
+| `effects` (96 slots) | 8,064 |
+| `players` (8) | 5,760 |
+| `ground` (128 patches) | 2,048 |
+| `critters` | 1,924 |
+| `lore` | 1,156 |
+| `debris` | 1,008 |
+| `crowd` | 768 |
+| `pack` | 460 |
+| `monsters` (2 x 216) | 432 |
+| the other 22 fields | 1,662 |
+| **World, total** (the fields sum to 23,282; the struct is 23,296) | **23,296** |
+
+- **Cap:** `SNAPSHOT_CAP` = 26 x 1024 = **26,624 B** (`tests/budget.rs:142`, `tests/lore.rs:15`).
+- **Headroom: 3,328 B.** This matches `afford.md`, §3. The status notes' 26,400 B is not this head.
+- A bred record of 120 B for 12 creatures: 1,440 B, World 24,736 B, headroom 1,888 B.
+- A faithful 370 B record for 12: 4,440 B. It does **not** fit (3,328 B).
+- The two `Monster` slots that exist cost 432 B. Ten more would add 2,160 B: World 25,456 B, headroom 1,168 B.
+
+## 4. How the game draws
+
+**`crates/game/src/bred.rs`** (864 lines). What it draws:
+- `anatomy_of(g, body)` (line 52) takes a genome's built body and grows it through `grown::grow` (`grown.rs:565`), which
+  is the cast's own flesh and plates. `build_of` (218) reads the genes as growing knobs (feathers, beak, paw, talons,
+  scythe, armour, rings). The colour is blended from the cast by `affinity` (309).
+- It is **a static mesh per genome**, drawn once. Animation (`locomotion::drive` plus `build::body_driven`, line 703)
+  is in a test (`bred_gait`, line 669), not in a live path.
+- **Its only live callers** are `game/src/touch.rs:275` (`touched`), which the `lines()` exploration (`bred.rs:466`) and
+  its tests use. `heel.rs` and `keep.rs` use `breed::locomotion`, `breed::build` and `breed::morph` for a morph at heel,
+  and the morph's state is held by the game in `bag.rs` (`Morph`, 140 B), not in the World. That is the one bred body
+  that is drawn live. It does not fight.
+- **Trunks:** not handled. `Form.trunk` (`breed/mod.rs:491`) and `Drive.trunk` are not read by `game/`.
+- **Limbless bodies:** `Stance::Limbless` (`breed/mod.rs:115`) is not matched. The stance match is `Level` and `Upright`
+  only (`bred.rs:200`, `256`).
+- **Fins:** `Tip::Fin` (`breed/mod.rs:274`) is not in the foot match, which covers Talon, Claw/Pad, Pad/Claw and Hoof only
+  (`bred.rs:235-238`). The sim builds a fin as a blade box (`build.rs:1629`).
+- Nothing was run: these are from reading the code. The game is not run here.
+
+**Hand-written monsters** (see section 1): `game/src/beast.rs:461` from the species' part table and `sim::beast::Rig`;
+`game/src/brackenmaw.rs` and `view::brackenmaw` for the animal; `game/src/waders.rs` and `view::waders` for the Lakestilts.
+
+## 5. The hunter
+
+**What it is.** `crates/hunt` is the scripted player, "not simulation" (`hunt/src/lib.rs`, top). Its `Plan` trait
+(`lib.rs:74`) has `watch(&mut self, w: &World)`, `act(&mut self, w: &World) -> Input`, and `intent`. A plan sees **only
+the World**. The reaction delay is `REACTION` = 15 frames (`lib.rs:54`).
+
+**Pick and fight.** The hunter is keyed on `SpeciesId`:
+- `plans::card(id)` (`hunt/src/plans/mod.rs:90`) returns a `Card` with the plan, the words, and which moves buck a rider.
+- `play_card_in_with` (`hunt/src/lib.rs:423`) builds the world with `World::hunt_in(classes, [Some(species), None], place)`
+  or `hunt_of` (`lib.rs:435-437`).
+- The plan targets **`w.monster()`**, which is the first Monster slot only (`state.rs:3060`; the Brackenmaw plan reads it at
+  `plans/brackenmaw.rs:145` and `166`). With two slots and one hunter, the bot sees one creature.
+- The report takes `species: &'static Species` (`hunt/src/report.rs:73`, filled at `358`). It needs a `Species` to print
+  per-move and per-part lines.
+
+**What a bred creature needs for the hunter:**
+1. A `Species` value (or a generalised report) so the report can name its moves and parts.
+2. A `Card`, or a generic bred plan that is a `Plan`. Its input must come from the World, so the bred record must be in
+   the World. The plan can read no more than a player can (it "does not read the creature's mind", `lib.rs`, top).
+3. Target selection beyond `w.monster()`: a loop over the bred pool, or one hunt per creature.
+4. Three fights: the slice says "at least three". Either three separate hunts (three worlds, one creature each, no
+   change to `MAX_MONSTERS`), or three creatures in one world (needs a pool, section 7).
+
+**Not found:** a bred plan, a bred `Card`, any `SpeciesId` mapping from a genome, a test hunter that fights a bred creature.
+
+**What M3, M5 and M6 ask a fight test to show** (`docs/design/monster-design.md`):
+- **M3 · One line and a number** (line 33). The creature's document has one line naming the fight and the approach it
+  teaches, and the harness shows the number that makes the line true (for example, the share of hits landed from above).
+  A test should print that number. Not found: any test that reads the line.
+- **M5 · Size against the whole kit** (line 45, with L7, `level-design.md:71`). The creature's height and its soft
+  places are set against what the five movers reach with everything they have (the reach tables in `courses.md` and
+  `cargo run -p sim --bin frametable`). The numbers are written down. `sim::fightspace` already measures a reach of 25 m
+  and a jump of 3.9 m (`CLAUDE.md`); a creature-level check does not exist. Not found: a test that compares a creature's
+  height to those numbers.
+- **M6 · Tested before it is tuned by hand** (line 50). The hunter's report (wins, fight length, what landed, the
+  unanswerable count) is in the creature's document before the owner is asked to play. M2 makes the unanswerable count
+  zero (line 28). The report is printed by `cargo run -p hunt --bin fight` (`hunt/src/bin/fight.rs`). M6 is a process
+  rule, and no test enforces it.
+- **M1** (line 19) is the gate: a creature is loadable only once a body collides, parts can be hit, a move telegraphs, it
+  notices and turns, and "a fight the scripted hunter can play".
+
+## 6. Cost per frame
+
+**Budget.** `TICK_HZ` = 60 (`crates/sim/src/lib.rs:80`). A frame is 16.67 ms. One `advance` is 1/48 of a frame, **347 us**
+(`tests/budget.rs:99-110`). A rollback burst gets a quarter of the frame, 4.17 ms (`CLAUDE.md`). A sim frame may not
+allocate (`CLAUDE.md`, `tests/budget.rs`).
+
+**Measured bred creature, one advance** (release, one run, wall clock, 600 frames x 12 creatures, a flat floor, each
+creature glancing at a target 4 m away; `bench.rs`, `bodycost.rs`):
+
+| Cost | Per creature | 12 creatures | Share of a 347 us advance |
+| --- | ---: | ---: | ---: |
+| `step_in` plus `think`, the sim's per-frame cost | 0.45 us (441-449 ns) | 5.4 us | 1.6 % |
+| plus `body()` every frame (the game's drawing, or a hit test) | 3.05 us | 37 us | 10.5 % |
+| `Actor::new` + `Brain::new`, once per genome | 4.2 ms | 50 ms, one-off | not per frame |
+
+The body rebuild ran about 44 % of frames (3,138 builds over 7,200 creature-frames). The bench did not call `hit()`, so it
+does not include a strike's hit test (`actor.rs:754`), which also builds the body.
+
+**Rollback.** 12 creatures x 12 re-simulated frames = 65 us, inside the 4.17 ms quarter.
+
+**The existing per-body figures** (`afford.md`, measured 2026-12-17). A critter costs 0.44 us per advance, plus a
+quadratic from `pack::keep_apart` (`pack.rs:1705`): 0.014 us x N^2. A bred body in the World would not go through
+`keep_apart` unless it joins a pack, so the 0.44 us figure is the right comparison. A Meadow record costs about 9 ns per
+confirmed frame (`meadow.rs:466`). The view costs 2.0-2.2 us per skinned wader (`afford.md`, section 2); bred drawing has
+no measurement.
+
+**Estimate for 12 bred creatures stepping at once: est. 5-6 us per advance for the sim, plus 12-40 us if all are drawn
+or hit-tested each frame.** That is under 15 % of a 347 us advance.
+
+## 7. The smallest honest path: options
+
+Each row is a way to get the dozen into the World. Bytes are against the 3,328 B headroom.
+
+| Option | What it touches | Bytes (World) | Per frame | Verdict |
+| --- | --- | --- | --- | --- |
+| **(a)** Bred creatures in the existing `Monster` slots | `monster.rs:52` (`MAX_MONSTERS`); `state.rs:2007` (`hunt_all`) and `3712` (step); `species/mod.rs` (a `SpeciesId` per bred creature, 17 rows today); `game/beast.rs:117` (`BODIES`: 13 pools, +1 per slot); hunt plans | +216 B per slot; 12 slots = +2,160 B; World 25,456 B; headroom 1,168 B | Monster step cost **not measured** | Cheap in bytes, but it runs the species' hand-written `monster::Brain`, not the breed `Brain`. It would show bred shapes with hand-written minds. Two fights at a time. Not the smallest honest path. |
+| **(b)** A new pool of bred actors in the World | A new `World` field (`bred: [Option<Slot>; N]`), hashed, and in `World::shift` (position fields must be there, `CLAUDE.md`); a step hook in `advance`, after the monsters and before the pack; a `Place` for the map (`World::terrain()`, `state.rs:2414`); a static per-genome cache of `Actor` (3.5 ms each, built once, outside the snapshot); a game pool in `game/bred.rs` or a new file; a hunt `Card` or bred plan | Lean 120 B x 12 = 1,440 B, World 24,736 B, headroom 1,888 B. Faithful 370 B x 12 = 4,440 B: **does not fit** | 0.45 us per creature sim (5.4 us for 12); +3 us per creature each frame it is drawn or hit-tested | **Smallest honest slice.** It fits, the time is cheap, and the hunter can see it through the World. It needs the lean brain (drop the glance ring to 4 entries, and the `thrown` counters to u8). |
+| **(c)** Only nearby creatures are live; the rest are dormant records | A Meadow-style record outside the snapshot (`meadow.rs:143`, `Record` 32 B, `Meadow` 2,176 B, `Link` 16 B in the snapshot); promotion to the live pool when a fighter is within the near line (the Lakestilt mechanism, `meadow.rs:210-224`); demotion back to a record | Snapshot: 16 B `Link`, plus live slots: 4 live x 120 B = 480 B. Dormant: 12-26 records x 32 B outside the snapshot | Dormant: ~9 ns per record per confirmed frame; live: 0.45 us each | Fits the teeming goal and the existing machinery. More work than (b): a new record type for a bred genome, and a promotion rule. Right for the whole Underfall (26 creatures or more), not for the first slice. |
+| **(d)** Game-side only, like the bag's morphs | `game/` only (`bag.rs`, `heel.rs` pattern) | 0 | Drawing only | Draws the dozen with no fight. Satisfies "the game draws their bodies" and nothing else. Not a path to the hunter. |
+
+**Recommendation for the first slice (a judgement, not a measurement):** option (b), with 12 slots of the lean record
+(est. 120 B), a per-genome `Actor` cache built once at load, and three separate hunts for the three-fights check. Option
+(c) is the way to the full Underfall once the first slice works. Option (a) is the cheapest in bytes and does not run
+bred behaviour.
+
+**Open questions for the builder:**
+- The lean record's brain loses memory (glance ring and `thrown` counters). Does the breed brain still choose the same
+  moves with a 4-entry ring? `breed::brain` tests should decide this, not the estimate above.
+- Is `Actor::new` (3.5 ms) fast enough in a test to build 12 per fight? A bake-time table is the safe answer.
+- Where does the drive come from for a bred creature's body on the map? Only `Place::floor` is read today
+  (`place.rs:67`), so `Terrain::relief_at` is the floor for an actor on the Underfall (`World::terrain()`).
+- The hit path (`Actor::hit`) has no caller in `sim/src` yet, so it is new work.
+
+## 8. Not found
+
+- Any spawn of a bred creature in `World` or in any arena (`underfall/mod.rs` has `ARENA.creature: None` and
+  `hunt: None`).
+- Any `SpeciesId` for a bred creature.
+- Any live call to `Actor::hit` or `hit_in` in `sim/src` outside `breed/`.
+- Any game draw of a bred creature that poses it from a `Drive` in a live path (the `bred_gait` pose is a test).
+- Any hunter plan or report for a bred creature.
+- A test that enforces M3, M5 or M6 for a creature.
+- Trunk, limbless or fin handling in `game/src/bred.rs`.

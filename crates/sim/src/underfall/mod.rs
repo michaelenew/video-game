@@ -23,6 +23,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod columns;
 pub mod cover;
 pub mod crag;
 pub mod crystals;
@@ -35,6 +36,7 @@ pub mod lures;
 pub mod rent;
 pub mod roof;
 pub mod signs;
+pub mod spray;
 pub mod trail;
 pub mod wreck;
 
@@ -143,6 +145,8 @@ pub fn plan() -> Plan {
     });
     wreck::put(&mut plan, &land);
     debris::put(&mut plan);
+    spray::put(&mut plan);
+    columns::put(&mut plan);
     roof::put(&mut plan);
     plan.land = Some(land);
     plan
@@ -199,6 +203,10 @@ pub const SURFACE: i32 = 0;
 /// herd, which is [`stock_whole`] for a test of the herd itself.
 pub fn stock(w: &mut crate::state::World) {
     w.meadow = crate::meadow::Link { on: true, fed: 0 };
+    // **The dozen sleep at their homes** (`crate::breed::homes`), and wake
+    // as a fighter comes. Their bodies are built now, not in a frame.
+    w.bred.on = true;
+    crate::breed::world::warm();
     // The hunter is one body, in the world from the start: its loop and its
     // den are the shore's whether or not a fighter is near the herds.
     brackenmaw(w);

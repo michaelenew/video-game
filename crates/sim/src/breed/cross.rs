@@ -46,6 +46,21 @@ pub struct Rates {
     pub mutation_minor: Fx,
     /// Chance a major mutates at random.
     pub mutation_major: Fx,
+    /// **Chance each form gene mutates** (generator Pass A): a trunk, the
+    /// choice of burrowing, the medium, a ball. Nought in the lineages that
+    /// were here before the forms, so none of them drifts into one; the
+    /// generator raises it.
+    pub mutation_form: Fx,
+    /// **Chance each mind gene mutates** (generator Pass B): a sense, a
+    /// fear, an ambush, a den, a taste for the dead, a shyness of light, a
+    /// swarm. Nought in every lineage that was here before them, as
+    /// [`Rates::mutation_form`] is.
+    pub mutation_mind: Fx,
+    /// **Chance each organ gene mutates** (generator Pass C): a glow, a
+    /// spit, a kind of magic, and the two behaviours that go with a light
+    /// (curiosity, the lure). Nought in every lineage that was here before
+    /// them.
+    pub mutation_organ: Fx,
     /// How much harder a trophy pulls the sliders than the slow rate: one
     /// for a lineage, more for a morph that has to change while you watch.
     pub slider_gain: Fx,
@@ -59,6 +74,9 @@ impl Rates {
         mutation_sigma: fx(3, 100),
         mutation_minor: fx(1, 200),
         mutation_major: fx(1, 400),
+        mutation_form: Fx::ZERO,
+        mutation_mind: Fx::ZERO,
+        mutation_organ: Fx::ZERO,
         slider_gain: Fx::ONE,
     };
 }
@@ -295,6 +313,89 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
     if rng.chance(fx(1, 2)) && b.head != a.head {
         g.head = b.head;
         moved.head = true;
+    }
+    // The forms, each from either parent. Only drawn when the parents
+    // differ in them, so a lineage that has none is the lineage it was.
+    if a.form != b.form {
+        if rng.chance(fx(1, 2)) {
+            g.form.trunk = b.form.trunk;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.burrow = b.form.burrow;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.medium = b.form.medium;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.ball = b.form.ball;
+        }
+    }
+    // The minds likewise: each gene from either parent, drawn only when
+    // the parents differ.
+    if a.mind != b.mind {
+        let (x, y) = (&a.mind, &b.mind);
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.eyes = y.senses.eyes;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.dark = y.senses.dark;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.motion = y.senses.motion;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.hearing = y.senses.hearing;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.vibration = y.senses.vibration;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.smell = y.senses.smell;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.ambush = y.ambush;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.fear = y.fear;
+        }
+        if rng.chance(fx(1, 2)) {
+            // A leash is a blend of the two, when both have one.
+            g.mind.den = if x.den > Fx::ZERO && y.den > Fx::ZERO {
+                x.den.add(y.den).mul(fx(1, 2))
+            } else {
+                y.den
+            };
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.scavenger = y.scavenger;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.shy = y.shy;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.swarm = y.swarm;
+        }
+    }
+    // The organs, and the behaviours of a light, each from either parent.
+    // Drawn on a stream of their own, and only when the parents differ, so
+    // a lineage that has none rolls what it always did.
+    if a.organ != b.organ || a.mind.curious != b.mind.curious || a.mind.lure != b.mind.lure {
+        let mut o = Rng::new(rng.0 ^ 0x0c00_0c05);
+        if o.chance(fx(1, 2)) {
+            g.organ.glow = b.organ.glow;
+        }
+        if o.chance(fx(1, 2)) {
+            g.organ.spit = b.organ.spit;
+        }
+        if o.chance(fx(1, 2)) {
+            g.organ.magic = b.organ.magic;
+        }
+        if o.chance(fx(1, 2)) {
+            g.mind.curious = b.mind.curious;
+        }
+        if o.chance(fx(1, 2)) {
+            g.mind.lure = b.mind.lure;
+        }
     }
     if rng.chance(fx(1, 2)) && b.segments != a.segments {
         g.segments = b.segments;
@@ -795,7 +896,115 @@ pub fn mutate(g: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
     finish(out, moved)
 }
 
+/// The forms drift on a stream of their own, so adding them moved nothing
+/// of what the rest of a lineage rolls: a rare change of each. A trunk appears at a short length and grows or shrinks by a segment.
+fn mutate_form(g: &mut Genome, rates: &Rates, seed: u64) {
+    let mut rng = Rng::new(seed ^ 0xf04d_0001);
+    if rng.chance(rates.mutation_form) {
+        g.form.trunk = match (g.form.trunk, rng.below(3)) {
+            (0, _) => 2 + rng.below(4) as u8,
+            (n, 0) => n.saturating_sub(1),
+            (n, 1) => n + 1,
+            (_, _) => 0,
+        };
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.burrow = super::Burrow::ALL[rng.below(super::Burrow::ALL.len())];
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.medium = super::Medium::ALL[rng.below(super::Medium::ALL.len())];
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.ball = !g.form.ball;
+    }
+}
+
+/// The minds drift on a stream of their own, as the forms do: a rare flip
+/// of each gene. A den appears at a leash of a few lengths, a swarm at a
+/// few tens.
+fn mutate_mind(g: &mut Genome, rates: &Rates, seed: u64) {
+    use super::mind::Eyes;
+    let mut rng = Rng::new(seed ^ 0xb1d0_0001);
+    let p = rates.mutation_mind;
+    let m = &mut g.mind;
+    if rng.chance(p) {
+        m.senses.eyes = Eyes::ALL[rng.below(Eyes::ALL.len())];
+    }
+    if rng.chance(p) {
+        m.senses.dark = !m.senses.dark;
+    }
+    if rng.chance(p) {
+        m.senses.motion = !m.senses.motion;
+    }
+    if rng.chance(p) {
+        m.senses.hearing = !m.senses.hearing;
+    }
+    if rng.chance(p) {
+        m.senses.vibration = !m.senses.vibration;
+    }
+    if rng.chance(p) {
+        m.senses.smell = !m.senses.smell;
+    }
+    if rng.chance(p) {
+        m.ambush = !m.ambush;
+    }
+    if rng.chance(p) {
+        m.fear = super::Fear::ALL[rng.below(super::Fear::ALL.len())];
+    }
+    if rng.chance(p) {
+        m.den = if m.den > Fx::ZERO {
+            Fx::ZERO
+        } else {
+            Fx::from_int(4 + rng.below(12) as i32)
+        };
+    }
+    if rng.chance(p) {
+        m.scavenger = !m.scavenger;
+    }
+    if rng.chance(p) {
+        m.shy = !m.shy;
+    }
+    if rng.chance(p) {
+        m.swarm = if m.swarm.count > 0 {
+            super::Swarm::NONE
+        } else {
+            super::Swarm {
+                count: 8 + rng.below(240) as u8,
+                spread: Fx::from_int(2 + rng.below(8) as i32),
+            }
+        };
+    }
+}
+
+/// The organs drift on a stream of their own too: a rare flip of each.
+fn mutate_organ(g: &mut Genome, rates: &Rates, seed: u64) {
+    let mut rng = Rng::new(seed ^ 0x0c00_0d01);
+    let p = rates.mutation_organ;
+    if rng.chance(p) {
+        g.organ.glow = if g.organ.glows() {
+            Fx::ZERO
+        } else {
+            fx(1, 5).add(rng.unit().mul(fx(4, 5)))
+        };
+    }
+    if rng.chance(p) {
+        g.organ.spit = !g.organ.spit;
+    }
+    if rng.chance(p) {
+        g.organ.magic = super::Magic::ALL[rng.below(super::Magic::ALL.len())];
+    }
+    if rng.chance(p) {
+        g.mind.curious = !g.mind.curious;
+    }
+    if rng.chance(p) {
+        g.mind.lure = !g.mind.lure;
+    }
+}
+
 fn mutate_in_place(g: &mut Genome, rates: &Rates, rng: &mut Rng, moved: &mut Moved) {
+    mutate_form(g, rates, rng.0);
+    mutate_mind(g, rates, rng.0);
+    mutate_organ(g, rates, rng.0);
     for s in Slider::ALL {
         let v = g.sliders.get(s);
         g.sliders
