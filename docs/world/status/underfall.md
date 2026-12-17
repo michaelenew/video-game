@@ -296,3 +296,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - The boards are plain dark boxes and clash with the drawn crowns.
   - The perches sit under the canopy.
   - For the Look lead: boards as limbs with a pale fungus or light mark, so the spiral reads from below.
+
+- 12-17: whole workspace on 9fc3e036 (columns merged, conflict fixed): 2583 passed, 0 failed, 18 ignored; fmt and clippy clean. Waiting on the crag4 reshape (camcheck up the crag, the dive) before offering round 4.
