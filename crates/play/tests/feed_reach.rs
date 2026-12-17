@@ -3,15 +3,35 @@
 //! there first, as `take` goes to a part.
 
 use play::Session;
+use sim::fixed::Fx;
+use sim::keep::Item;
+use sim::math::V3;
+use sim::species::SpeciesId;
+
+/// Stand the fighter on the floor at a map point (metres), wherever a walk
+/// would or would not have ended.
+fn stand(s: &mut Session, x: i32, z: i32) {
+    let o = s.world().map_origin();
+    let p = V3::new(
+        Fx::from_int(x).sub(o.x),
+        Fx::from_int(200),
+        Fx::from_int(z).sub(o.z),
+    );
+    let y = s.world().terrain().ground_under(p);
+    s.stand_at(x as f32, y.to_f32_for_render(), z as f32);
+    s.run("step 2");
+    // The teleport shows the fighter things new to them; a walk is not to be
+    // cut short by the first sight of the cage's morph.
+    s.run("wake -new -seen");
+}
 
 /// A morph session that carries a part, standing 17 m or so from the cage.
 fn carrying() -> Session {
     let mut s = Session::new();
     s.run("start underfall morph champion; look 116; step 10");
-    for _ in 0..3 {
-        s.run("do goto -30 66");
-    }
-    s.run("take tooth");
+    stand(&mut s, -30, 66);
+    // The part goes into the bag directly, not by a walk that may end anywhere.
+    assert!(s.world_mut().morphs[0].put(Item::Egg(SpeciesId::HORNBACK)));
     assert!(s.run("bag").contains("1)"), "{}", s.run("bag"));
     s
 }
@@ -31,10 +51,8 @@ fn the_help_says_how_near_the_cage_feed_reaches() {
 #[test]
 fn feed_far_from_the_cage_says_how_far_and_how_near() {
     let mut s = carrying();
-    // Back up the slope, more than `feed` will walk for.
-    for _ in 0..10 {
-        s.run("do goto -10 40");
-    }
+    // Up the slope, 35 m from the cage: more than `feed` will walk for.
+    stand(&mut s, -36, 48);
     let said = s.run("feed 1");
     assert!(said.contains("m off, and feed reaches"), "{said}");
     assert!(said.contains("the cage is 3"), "{said}");
@@ -43,12 +61,11 @@ fn feed_far_from_the_cage_says_how_far_and_how_near() {
 #[test]
 fn feed_within_30_m_of_the_cage_walks_there_and_feeds() {
     let mut s = carrying();
-    // The tooth was picked up beside the cage: step back out of reach.
-    for _ in 0..6 {
-        s.run("do goto -21 24");
-    }
+    // 23 m from the cage: out of reach, within what `feed` walks for.
+    stand(&mut s, -36, 60);
     let said = s.run("feed 1");
     assert!(said.contains("going to the cage"), "{said}");
     assert!(said.contains("the morph eats"), "{said}");
-    assert!(!s.run("bag").contains("hornback horn"), "{}", s.run("bag"));
+    assert!(said.contains("eats the hornback egg"), "{said}");
+    assert!(!s.run("bag").contains("hornback egg"), "{}", s.run("bag"));
 }
