@@ -55,7 +55,7 @@ pub const MIN_SPACING: i32 = 10;
 /// The near shallows, round the lake's middle (x, z): the first six were the
 /// dozen's, the rest are found the same way (wet, the floor level a body
 /// length round it, nothing over it) by walking a lattice of the bowl.
-const SHALLOWS: [(i32, i32); 12] = [
+pub const SHALLOWS: [(i32, i32); 12] = [
     (-8, 115),
     (14, 128),
     (-22, 140),
@@ -71,7 +71,7 @@ const SHALLOWS: [(i32, i32); 12] = [
 ];
 /// Under the last terrace's front (z 73): a creature that climbs finds its
 /// wall a step ahead (x, z).
-const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
+pub const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
 /// **The Great Wood's homes**, in the valley map's metres (`x`, `z`; the Wood's
 /// own origin is the map's, `sim::atlas`). Level data like the Underfall's:
 /// found by laying a six-metre lattice over the clearing -- from 236 m to 440 m
@@ -90,9 +90,9 @@ const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76
 /// face, as the Underfall's do (`PERCH`); **none of the Wood's does** (the
 /// table has no clinger), so no perch is kept and one added later sleeps at
 /// the foot until somebody gives it a face.
-const GROVE: [(i32, i32); 4] = [(-123, -326), (-95, -433), (102, -424), (122, -317)];
+pub const GROVE: [(i32, i32); 4] = [(-123, -326), (-95, -433), (102, -424), (122, -317)];
 /// Open and level ground, as far from the trees as the clearing goes.
-const BURROW: [(i32, i32); 6] = [
+pub const BURROW: [(i32, i32); 6] = [
     (-170, -236),
     (166, -236),
     (-170, -398),
@@ -101,7 +101,7 @@ const BURROW: [(i32, i32); 6] = [
     (-116, -266),
 ];
 /// The clearing, away from the trees.
-const CLEARING: [(i32, i32); 11] = [
+pub const CLEARING: [(i32, i32); 11] = [
     (-170, -440),
     (-170, -278),
     (124, -236),
@@ -115,7 +115,7 @@ const CLEARING: [(i32, i32); 11] = [
     (-134, -236),
 ];
 /// Anywhere in the Wood that is not on a root, nearer the trees.
-const WILD: [(i32, i32); 10] = [
+pub const WILD: [(i32, i32); 10] = [
     (-2, -326),
     (4, -434),
     (-26, -236),
@@ -132,7 +132,7 @@ const WILD: [(i32, i32); 10] = [
 /// west and east of the bowl and below the way down (x, z): rows eleven
 /// metres apart from z 88, every other row half a step along, a point kept
 /// where it is dry, level, roofless and far from the start.
-const FLOOR: [(i32, i32); 40] = [
+pub const FLOOR: [(i32, i32); 40] = [
     (-72, 88),
     (-60, 88),
     (-48, 88),
