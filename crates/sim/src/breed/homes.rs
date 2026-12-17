@@ -1,5 +1,7 @@
 //! **Where the Underfall's kinds live** (a dozen in the first slice of putting bred
-//! creatures into the world, [`super::world::KINDS`] since round four; `docs/world/creatures/generator/fights.md`).
+//! creatures into the world, [`super::world::KINDS`] since round four; `docs/world/creatures/generator/fights.md`)
+//! **and the Great Wood's** ([`super::world::WOOD_KINDS`], round five): the Wood's rule is
+//! [`wood_haunt`] and its four tables are [`GROVE`], [`BURROW`], [`CLEARING`] and [`WILD`].
 //!
 //! A simple rule, read off the genes, with no ecology in it: a creature that
 //! is not a land animal (`Form::medium` is water, or both) lives in **the
@@ -17,8 +19,8 @@
 //! table's own.
 
 use super::bred::TABLE;
-use super::world::KINDS;
-use super::{Genome, Medium};
+use super::world::{ALL, KINDS};
+use super::{Diet, Genome, Medium};
 use std::sync::OnceLock;
 
 /// Where a creature lives, from its genes.
@@ -30,7 +32,20 @@ pub enum Haunt {
     Wall = 1,
     /// The basin floor.
     Floor = 2,
+    /// **The Great Wood**: at the foot of a giant, where what flies or clings
+    /// keeps to the trees.
+    Grove = 3,
+    /// The Wood's open ground, level and far from any trunk's roots, where
+    /// what burrows has soft floor to dig in.
+    Burrow = 4,
+    /// The Wood's clearing, in the open away from the trees: what grazes.
+    Clearing = 5,
+    /// The rest of the Wood's creatures, spread over it, nearer the trees.
+    Wild = 6,
 }
+
+/// How many haunts there are.
+const HAUNTS: usize = 7;
 
 /// The least two homes of the table may be apart, metres (round 4: forty
 /// creatures to a place, and no two asleep on top of each other).
@@ -57,6 +72,62 @@ const SHALLOWS: [(i32, i32); 12] = [
 /// Under the last terrace's front (z 73): a creature that climbs finds its
 /// wall a step ahead (x, z).
 const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
+/// **The Great Wood's homes**, in the valley map's metres (`x`, `z`; the Wood's
+/// own origin is the map's, `sim::atlas`). Level data like the Underfall's:
+/// found by laying a six-metre lattice over the clearing -- from 236 m to 440 m
+/// south of Hearth's gate and no wider than 170 m either side, where the land
+/// is level -- keeping the points clear of every giant (`arena::wood::GIANTS`,
+/// by the trunk's surface: 45 m for the open haunts, 14 m for the rest) and
+/// far from where a fighter arrives (the Needle's seam is at z -145, so the
+/// nearest home is 85 m from it, and `bred_near` is 45), and taking the
+/// farthest point from every home already chosen, a haunt at a time
+/// ([`GROVE`], [`BURROW`], [`CLEARING`], [`WILD`]), so no two are nearer than
+/// [`MIN_SPACING`]. `tests/bred_world.rs` stands a body on every one.
+///
+/// **At the foot of a giant**: nine metres off the trunk's surface, on the
+/// side away from the Great Tree, for four of the six trees that stand
+/// round it. A creature that clings would hold the trunk and wait on its
+/// face, as the Underfall's do (`PERCH`); **none of the Wood's does** (the
+/// table has no clinger), so no perch is kept and one added later sleeps at
+/// the foot until somebody gives it a face.
+const GROVE: [(i32, i32); 4] = [(-123, -326), (-95, -433), (102, -424), (122, -317)];
+/// Open and level ground, as far from the trees as the clearing goes.
+const BURROW: [(i32, i32); 6] = [
+    (-170, -236),
+    (166, -236),
+    (-170, -398),
+    (166, -380),
+    (166, -440),
+    (-116, -266),
+];
+/// The clearing, away from the trees.
+const CLEARING: [(i32, i32); 11] = [
+    (-170, -440),
+    (-170, -278),
+    (124, -236),
+    (166, -278),
+    (-170, -356),
+    (166, -338),
+    (-134, -380),
+    (124, -374),
+    (100, -266),
+    (142, -410),
+    (-134, -236),
+];
+/// Anywhere in the Wood that is not on a root, nearer the trees.
+const WILD: [(i32, i32); 10] = [
+    (-2, -326),
+    (4, -434),
+    (-26, -236),
+    (-56, -374),
+    (52, -374),
+    (34, -272),
+    (-62, -302),
+    (64, -320),
+    (-2, -380),
+    (-44, -422),
+];
+
 /// The basin floor, a hex lattice twelve metres a side over the dry floor
 /// west and east of the bowl and below the way down (x, z): rows eleven
 /// metres apart from z 88, every other row half a step along, a point kept
@@ -104,7 +175,7 @@ const FLOOR: [(i32, i32); 40] = [
     (-54, 143),
 ];
 
-/// Which haunt a genome has.
+/// Which haunt a genome has in the Underfall.
 pub fn haunt(g: &Genome) -> Haunt {
     if g.form.medium != Medium::Land {
         Haunt::Shallows
@@ -115,15 +186,38 @@ pub fn haunt(g: &Genome) -> Haunt {
     }
 }
 
+/// **Which haunt a genome has in the Great Wood**, by the same kind of rule
+/// read off its genes: what **flies or clings** keeps to the trees
+/// ([`Haunt::Grove`]); what **burrows** to open soft ground ([`Haunt::Burrow`]);
+/// **a grazer** to the clearing ([`Haunt::Clearing`]); the rest are spread
+/// over the Wood ([`Haunt::Wild`]). (The Wood has no water: a swimmer has no
+/// home here, and the generator bred none for it.)
+pub fn wood_haunt(g: &Genome) -> Haunt {
+    let caps = super::plan::assess(g).caps;
+    if caps.flies || caps.clings {
+        Haunt::Grove
+    } else if caps.burrows {
+        Haunt::Burrow
+    } else if g.diet() == Diet::Grazer {
+        Haunt::Clearing
+    } else {
+        Haunt::Wild
+    }
+}
+
 /// Where each kind sleeps: the next free point of its haunt's table, in the
 /// order of the rows, worked out once from the genes.
-fn placed() -> &'static [(Haunt, usize); KINDS] {
-    static PLACED: OnceLock<[(Haunt, usize); KINDS]> = OnceLock::new();
+fn placed() -> &'static [(Haunt, usize); ALL] {
+    static PLACED: OnceLock<[(Haunt, usize); ALL]> = OnceLock::new();
     PLACED.get_or_init(|| {
-        let mut out = [(Haunt::Floor, 0usize); KINDS];
-        let mut used = [0usize; 3];
+        let mut out = [(Haunt::Floor, 0usize); ALL];
+        let mut used = [0usize; HAUNTS];
         for (k, o) in out.iter_mut().enumerate() {
-            let mine = haunt(&TABLE[k].genome);
+            let mine = if k < KINDS {
+                haunt(&TABLE[k].genome)
+            } else {
+                wood_haunt(&TABLE[k].genome)
+            };
             let which = mine as usize;
             *o = (mine, used[which]);
             used[which] += 1;
@@ -135,7 +229,7 @@ fn placed() -> &'static [(Haunt, usize); KINDS] {
 /// How many kinds of the Underfall have each haunt: shallows, wall, floor.
 pub fn crowd() -> [usize; 3] {
     let mut n = [0; 3];
-    for (h, _) in placed() {
+    for (h, _) in &placed()[..KINDS] {
         n[*h as usize] += 1;
     }
     n
@@ -144,17 +238,40 @@ pub fn crowd() -> [usize; 3] {
 /// How many points each haunt's table holds: shallows, wall, floor.
 pub const CAPACITY: [usize; 3] = [SHALLOWS.len(), WALL.len(), FLOOR.len()];
 
+/// How many kinds of the Great Wood have each haunt: grove, burrow,
+/// clearing, wild.
+pub fn wood_crowd() -> [usize; 4] {
+    let mut n = [0; 4];
+    for (h, _) in &placed()[KINDS..] {
+        n[*h as usize - Haunt::Grove as usize] += 1;
+    }
+    n
+}
+
+/// How many points each of the Wood's haunts' tables holds, in the same order.
+pub const WOOD_CAPACITY: [usize; 4] = [GROVE.len(), BURROW.len(), CLEARING.len(), WILD.len()];
+
 /// The map point (metres, `x` and `z`) the creature of table row `kind`
 /// sleeps at: the next free one of its haunt's table, in the order of the
 /// rows. A table that ran out would wrap round and stack two homes, which
-/// `tests/bred_world.rs` forbids by counting.
+/// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
+/// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
     let (mine, ordinal) = placed()[kind];
     match mine {
         Haunt::Shallows => SHALLOWS[ordinal % SHALLOWS.len()],
         Haunt::Wall => WALL[ordinal % WALL.len()],
         Haunt::Floor => FLOOR[ordinal % FLOOR.len()],
+        Haunt::Grove => GROVE[ordinal % GROVE.len()],
+        Haunt::Burrow => BURROW[ordinal % BURROW.len()],
+        Haunt::Clearing => CLEARING[ordinal % CLEARING.len()],
+        Haunt::Wild => WILD[ordinal % WILD.len()],
     }
+}
+
+/// Which haunt the creature of row `kind` has.
+pub fn haunt_of(kind: usize) -> Haunt {
+    placed()[kind].0
 }
 
 /// **Where a clinger hangs** while it waits: on the face of the last terrace,

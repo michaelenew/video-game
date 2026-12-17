@@ -20,7 +20,7 @@
 
 use bevy::prelude::*;
 use sim::beast::MAX_PARTS;
-use sim::breed::world::{self, KINDS, LIVE, PartBox};
+use sim::breed::world::{self, ALL, LIVE, PartBox};
 use sim::fixed::Fx;
 use view::wild::{MAX_MITES, Mite, mites};
 
@@ -51,10 +51,10 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let alive = (0..KINDS)
+    let alive = (0..ALL)
         .map(|k| {
             // A hue a kind, by the golden angle so neighbours differ: which of
-            // the Underfall's kinds it is.
+            // the pool's kinds it is, the Underfall's and the Wood's.
             let hue = (k as f32 * 0.618_034).fract() * 360.0;
             materials.add(StandardMaterial {
                 base_color: Color::hsl(hue, 0.55, 0.5),
@@ -142,7 +142,7 @@ pub fn place_mites(
             scale: halves[m.slot as usize],
         };
         let kind = w.bred.live[m.slot as usize].kind as usize;
-        material.0 = coats.alive[kind.min(KINDS - 1)].clone();
+        material.0 = coats.alive[kind.min(ALL - 1)].clone();
         *visible = Visibility::Inherited;
     }
 }
@@ -203,7 +203,7 @@ pub fn place(
             scale: Vec3::new(f(b.half.x) * 2.0, f(b.half.z) * 2.0, f(b.half.y) * 2.0),
         };
         material.0 = if live.alive() {
-            coats.alive[(live.kind as usize).min(KINDS - 1)].clone()
+            coats.alive[(live.kind as usize).min(ALL - 1)].clone()
         } else {
             coats.dead.clone()
         };
