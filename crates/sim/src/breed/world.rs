@@ -170,6 +170,7 @@ impl Live {
             last: Lean::NO_MOVE,
             rest: 0,
             flags: 0,
+            pursuit: crate::pursuit::Pursuit::NONE,
         },
         facing: 0,
         health: 0,
@@ -321,6 +322,15 @@ impl Pool {
             }
             put(l.brain.rng[0] as u64 | (l.brain.rng[1] as u64) << 32);
             put(l.brain.last as u64 | (l.brain.rest as u64) << 8 | (l.brain.flags as u64) << 24);
+            // Only when a chase is running or cooling, so a creature that
+            // never chased hashes as it did.
+            let p = l.brain.pursuit;
+            if p != crate::pursuit::Pursuit::NONE {
+                put(0x9A5E
+                    | (p.chase as u64) << 16
+                    | (p.unseen as u64) << 32
+                    | (p.cool as u64) << 48);
+            }
         }
     }
 }
@@ -789,6 +799,9 @@ impl Pool {
                     }
                     _ => None,
                 };
+                if blow.is_some() {
+                    k.brain.landed();
+                }
                 store(k, l, share, now, origin);
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {

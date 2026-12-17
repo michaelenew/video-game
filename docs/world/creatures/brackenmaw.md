@@ -217,6 +217,15 @@ Each can be read before the animal is seen.
   full and shivers (`FinShiver`) for the whole of the gather, then drops as the
   rush begins. `brackenmaw::wake` is the ripple cue (strength while it wades and
   moves, nothing when it is still).
+- **A chase ends** (built, 2026-12-17, `sim::pursuit`): unhurt, it stalks and
+  hunts but it is not a chore. Awake it gives up -- back to its loop, as calm as
+  it is; hurt, home by its thread -- when the fighter or it is past `Leash` of
+  its den, when the chase has run `Stamina` without a blow landing, or when it
+  has not sensed the fighter for `Memory` (it sees through `aim::sight_clear`,
+  in a cone, to `SightRange`, and feels a body underfoot within the row's
+  `FeelRadius`; it no longer sees through walls). Then it starts no chase for
+  `Cooldown`; only a blow wakes it sooner. The way out for a bare-handed
+  fighter is a wall between them and then staying out of its eye for `Memory`.
 - **The thread** (built, slice 4): hurt below `BreakOff` (35%) between blows --
   or hurt and with no fighter within `LostRange` for `LostFrames` -- it goes
   home to its den by `underfall::WAY_HOME` and lies there, alive, with its
