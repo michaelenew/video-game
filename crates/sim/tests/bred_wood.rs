@@ -40,8 +40,8 @@ fn cm(v: i32) -> Fx {
 fn the_wood_has_thirty_one_kinds_a_pool_serves_both_places_and_the_record_is_the_same() {
     assert_eq!(WOOD_KINDS, 31, "the Great Wood's rows");
     assert_eq!(ALL, KINDS + WOOD_KINDS);
-    for k in KINDS..ALL {
-        assert_eq!(TABLE[k].place, 1, "row {k} is not the Wood's");
+    for (k, row) in TABLE.iter().enumerate().take(ALL).skip(KINDS) {
+        assert_eq!(row.place, 1, "row {k} is not the Wood's");
     }
     assert_eq!(world::kinds_of(ArenaId::WOOD), KINDS..ALL);
     assert_eq!(world::kinds_of(ArenaId::UNDERFALL), 0..KINDS);
