@@ -77,3 +77,7 @@
 - Owed: a creature sent back to rest mid-fight comes back whole (healed); several abilities still walk `self.monsters` only; the hunter cannot look up; the wood's 31 have no homes.
 - 12-17: c08e9964 in the coordinator's full gate. HOLD, no workers, until they report. The camera tilt at small creatures is the Rig lead's to trace (not ours). After the go: the healed-on-rest exploit; the remaining abilities reaching bred creatures; homes for the wood's 31; then the ecology run. 29 accepted for now; bring with the ecology offer what body vocabulary would reach 40.
 - 12-17: c08e9964 merged into the line (28d518e2, with the Rig lead's fixes: goto refuses the unwalkable early, walks run a pinned binary). Still holding, no workers: Look and Systems have the turns; we are next when one offers.
+
+### 12-17 Our turn again (the coordinator's order)
+1. Chases end, as a rule (distance, time, lost senses, cool-down; a Novice can break one) -- shared by bred brains and the Brackenmaw. 2. Blows have a readable wind-up and a placeable source (lakestilt jab, Brackenmaw haunch). 3. The healed-on-rest exploit. 4. Remaining abilities reach bred creatures. 5. Homes for the wood's 31. 6. Then the ecology run and placement. Plus: what vocabulary reaches 40.
+- Running: Sonnet "chase-ends" (1, 2); Sonnet "bred-fixes" (3, 4, 5); Haiku on the vocabulary for forty. Line merged at 83ec9041.
