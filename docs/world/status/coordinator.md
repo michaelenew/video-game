@@ -925,3 +925,12 @@ trees. Leads running: Underfall, Creature, Look is the third -- see below.
   woken at 09:50 for step 3. Leads running: Creature, Look. Underfall and
   Systems hold.
 - Engine: bred creatures get at most 512 B of World (4 live slots).
+
+## 2026-12-17 11:45 UTC — Creature generator merged (rounds 1-3)
+
+Merged `claude/world-creatures` at 15a54dc5 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Wider genome (bodies,
+senses, behaviours, organs), the `generate` bin, a baked dozen each for the
+Underfall and the great wood. Nothing in the World runs a bred creature
+yet; that is the lead's next slice (4 live slots, 512 B). The ~40 sunlit
+draft animals in web-underfall.md are with the owner: retire or keep some.
