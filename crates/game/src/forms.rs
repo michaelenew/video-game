@@ -2184,6 +2184,8 @@ fn turf_lump(
 /// the water that runs is `crate::falls`, which is drawn from a table and
 /// close enough to see.
 fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    /// How far behind its front face a fall's back face stands, metres.
+    const BACK_OF_THE_SHEET: f32 = 0.05;
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
@@ -2207,6 +2209,10 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         let w = wide * (0.85 + 0.15 * (1.0 - f));
         w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
     };
+    // Each row is its own tone; in the Underfall, where the fall is the thing the
+    // eye goes to and is lit by its own hole, the steps between rows are kept
+    // small so the water reads as one sheet and not a stack of slats.
+    let row_spread = if p.height_tone > 0.0 { 0.08 } else { 0.25 };
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2218,12 +2224,22 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
         let shade = p.down_the_height(
-            p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35)),
+            p.fall_shade(0.5 + row_spread * hash01(s, j as u32, 35)),
             (f0 + f1) * 0.5,
         );
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
-        kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+        // **The back face stands a little behind the front.** The depth prepass
+        // draws both faces of a material (the colour pass only the front), so two
+        // coplanar sheets fight for the depth buffer, row by row, and the
+        // outline pass (which reads depth alone) inks the fight as dark dashes
+        // across the water. Behind the front it can never win from the front.
+        let behind = Vec3::Z * BACK_OF_THE_SHEET;
+        kit.poly(
+            &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+            Vec3::Z,
+            c,
+        );
     }
     // The ropes: narrow, white, standing a little in front of the sheet,
     // each starting and stopping where it likes.
