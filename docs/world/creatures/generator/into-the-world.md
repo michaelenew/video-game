@@ -6,6 +6,45 @@ file cited. Estimates are marked **est.** Probe programs that measured sizes and
 `/tmp/claude-0/s/135256672461/scratchpad/` (`sizes*.rs`, `bench.rs`, `bodycost.rs`, `newcost.rs`, `newsplit.rs`), each
 compiled with `rustc -O` against `target/release/libsim.rlib`.
 
+## Landed (2026-12-17, the same day): option (c), at its smallest
+
+Everything below this section is the map that was read first; this is what was built from it
+(`crates/sim/src/breed/world.rs`, `homes.rs`, `state/bred.rs`; the fights are in [`fights.md`](fights.md)).
+
+- **In the snapshot, 420 bytes** (the engine lead's grant was 512): `World::bred: Pool`, four `Live` records of
+  **104 B** (`size_of`) and a `slain: u16`, one bit a row of the table. World **24,988 B before, 25,408 B after**
+  (`tests/world_bytes.rs`; **the 23,296 B the map quotes is not this head's** -- it left out `morphs`, 1,696 B, and a
+  few small fields), under the 26,624 B cap with 1,216 B to spare.
+- **Dormant is a row, not a record.** A creature that is not awake is its row in `breed::homes`, a fixed map point
+  chosen by a rule off its genes: a creature that is not a land animal lives in the near shallows, one that clings at the
+  foot of the way down's last terrace, the rest spread over the basin floor, all at least 67 m from the start. So a
+  dormant creature has no position in the snapshot and **none in `World::shift`** (the point is the map's own); the awake
+  ones are in `Pool::shift`, and `tests/bred_world.rs` holds both.
+- **Wake and rest are inside `advance`, from the snapshot alone**: a fighter within `bred_near` (45 m) of a home wakes
+  that creature, whole, facing the fighter, the nearest first; every fighter beyond `bred_far` (70 m) puts it back, at
+  full health; a dead one stays dead (`slain`). Four at once, the most; the hunter never needed a fifth.
+- **The derived half is outside, by kind and the Oven's edit count** (`with_kind`, a per-thread table; `warm()` builds the
+  dozen, about 4 ms each, when the Underfall is stocked). Every field a step reads is overwritten from the record first,
+  so **a rollback cannot tell whether it was warm** (`tests/bred_world.rs`: cold, warm and rebuilt-mid-fight agree;
+  net's `ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake`).
+- **The brain is the same brain in a mode** (`Brain::lean`): a ring of **3** glances, not 32, kept 16 bytes each, the gap
+  between them raised to `ceil(15 / 2) = 8` frames so one a reaction old is always in the ring, and no record of how
+  often it has thrown each move. `Brain::keep` and `resume` take it in and out of a 60-byte `Lean`; a brain run through
+  them every frame makes the same choices (`a_lean_brain_that_is_kept_and_resumed...`). `tests/breed.rs` is untouched.
+- **Cost, four awake and fighting** (`tests/bred_cost.rs`, interleaved, thread CPU time, medians of 11): **+10.7 us an
+  advance** (7.6 -> 18.4 us; the budget is 347 us) and **+76.6 us a 12-frame rollback burst** (69 -> 146 us; the
+  quarter-frame is 4.17 ms). A frame with them awake allocates nothing.
+- **Drawn as boxes** (`crates/game/src/wild.rs`): one box a part of the built body, posed from the record by the creature's
+  own drive. No skin; no swarm of 77; no interpolation between snapshots.
+- **Fought** by `hunt::bred` (`bredfight`): twelve hunts, ten won, two unresolved; see `fights.md`.
+
+**Stubbed or not real:** the ranged classes cannot hurt them (only melee `hitbox` blows do); a hit does not flinch
+or knock back; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
+(the lid is out of the roof query's reach; the holes and the crystals are not modelled); light-shy and light-drawn genes
+therefore see no lamp but a lit fighter's; the wall clingers start on the floor at a wall's foot and only climb if they
+walk at it; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
+thread is fine and a native build with several builds each thread's own.
+
 ## Summary
 
 - **Nothing bred is in the World.** `breed::` is not referenced by `state.rs`, `pack.rs`, `monster.rs`, `critter.rs` or

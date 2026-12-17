@@ -69,7 +69,10 @@ fn show(f: &Fight) {
 fn m5(kinds: &[usize]) {
     let w = sim::World::with_classes([sim::Class::Champion; 2]);
     let chest = sim::tuning::cast_height();
-    println!("M5: heights in metres; a mover's chest is {:.2} m up on the floor and its hop adds the apex", chest.raw() as f32 / 65536.0);
+    println!(
+        "M5: heights in metres; a mover's chest is {:.2} m up on the floor and its hop adds the apex",
+        chest.raw() as f32 / 65536.0
+    );
     for class in sim::class::MOVERS {
         let hw = sim::World::with_classes([class; 2]);
         let poke = sim::moves::get(class, sim::state::SLOT_POKE);
@@ -95,8 +98,16 @@ fn m5(kinds: &[usize]) {
             len.raw() as f32 / 65536.0,
             top.raw() as f32 / 65536.0,
             soft,
-            if soft > 0 { format!(" (highest {:.2} m)", at.raw() as f32 / 65536.0) } else { String::new() },
-            if low.is_empty() { "none".to_string() } else { low.join(", ") }
+            if soft > 0 {
+                format!(" (highest {:.2} m)", at.raw() as f32 / 65536.0)
+            } else {
+                String::new()
+            },
+            if low.is_empty() {
+                "none".to_string()
+            } else {
+                low.join(", ")
+            }
         );
     }
 }
