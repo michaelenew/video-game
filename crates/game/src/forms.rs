@@ -32,6 +32,8 @@ mod bluff;
 pub mod growth;
 pub mod ledge;
 mod lid;
+pub mod limb;
+pub mod rubble;
 pub mod shore;
 pub mod throat;
 pub mod trail;
@@ -478,6 +480,15 @@ pub enum Form {
     /// strata. Natural, so no ruled line; its top is exactly where the box's
     /// is under the spawn and only ever dips below it (see [`bluff`]).
     Bluff,
+    /// **A heap of fallen rock** (`sim::underfall::spray::which_heap`,
+    /// `debris::heap`): the Underfall's slides of broken rock, drawn as a heap of
+    /// boulders and stones. See [`rubble`].
+    Rubble,
+    /// **A board of a giant's trunk** (`sim::underfall::columns`): a shelf of
+    /// bracket fungus growing out of the bark, the spiral's climb. See [`limb`].
+    Limb,
+    /// **A perch at a giant's top**: a broad shelf of the same fungus. See [`limb`].
+    Perch,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -532,6 +543,16 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
     // The Underfall's Lip is rim rock, not a block of turf.
     if is_lip(arena, s) {
         return Form::Bluff;
+    }
+    // The Underfall's fallen rock and the trees' boards are their own forms.
+    if arena == ArenaId::UNDERFALL {
+        if s.material == Material::Wood {
+            if let Some(f) = limb::board_form(s) {
+                return f;
+            }
+        } else if rubble::heap_seed(s).is_some() {
+            return Form::Rubble;
+        }
     }
     // The Waterfall is basalt, wherever it is put down.
     if sim::arena::waterfall::part_of(s) {
@@ -940,6 +961,9 @@ pub fn build_parts(
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Rubble => rubble::rubble(&mut kit, size, seed, p),
+        Form::Limb => limb::shelf(&mut kit, size, seed, false, p),
+        Form::Perch => limb::shelf(&mut kit, size, seed, true, p),
         // Whole, with its own normals and no settling at its foot.
         Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
@@ -2414,6 +2438,9 @@ mod tests {
             Form::Deck,
             Form::Basalt,
             Form::Skyfall,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
         ];
         let thin = [
             Vec3::new(4.0, 1.0, 0.1),
@@ -2452,6 +2479,9 @@ mod tests {
             Form::Skyfall,
             Form::Shelf,
             Form::Bluff,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),

@@ -15,12 +15,12 @@
 
 use bevy::prelude::*;
 use look::Palette;
-use sim::underfall::growth::{Kind, Plant};
+use sim::underfall::growth::{BONES, FERN, Kind, Plant};
 
 use super::Kit;
 use crate::shapes::hash01;
 
-mod shapes;
+pub(super) mod shapes;
 mod trees;
 
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
@@ -179,8 +179,12 @@ pub fn reeds(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
     }
 }
 
-/// **A sedge tussock**: a low fountain of blades.
+/// **A sedge tussock**: a low fountain of blades -- or, as variant
+/// [`FERN`], a fan of fern fronds ([`fern`]).
 pub fn sedge(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
+    if p.variant == FERN {
+        return fern(kit, o, p, pal, true);
+    }
     let c = plant_at(p, o);
     let (r, h) = (p.r as f32 / 100.0, p.h as f32 / 100.0);
     let seed = seed_of(p);
@@ -205,8 +209,12 @@ pub fn sedge(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
 
 /// **A few loose stones**: one to three rounded lumps with a flat bed, pale
 /// like the Lip's rock, lichened, mossed on top and damp dark at the foot,
-/// lent the shade's light as the boulders are (`Palette::bounce`).
+/// lent the shade's light as the boulders are (`Palette::bounce`). As variant
+/// [`BONES`], a long pale bone ([`bones`]).
 pub fn scree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
+    if p.variant == BONES {
+        return bones(kit, o, p, pal);
+    }
     let c = plant_at(p, o);
     let (r, h) = (p.r as f32 / 100.0, p.h as f32 / 100.0);
     let seed = seed_of(p);
@@ -245,6 +253,71 @@ pub fn scree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
             0.45,
             &paint,
         );
+    }
+    lift(kit, from, pal);
+}
+
+/// **A fern**: a fan of fronds from one root, each a rachis that arches out
+/// and droops, with leaflets off it on both sides, every one a triangle, drawn
+/// both ways round so a frond is seen from under as well as over. Near: five
+/// fronds of three leaflets a side, about 180 vertices; far: two of two, and
+/// one way round.
+fn fern(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool) {
+    let c = plant_at(p, o);
+    let h = (p.h as f32 / 100.0).max(0.1);
+    let seed = seed_of(p);
+    let from = kit.len();
+    let (fronds, pinnae) = if near { (5u32, 3u32) } else { (2, 2) };
+    for f in 0..fronds {
+        let a = f as f32 / fronds as f32 * std::f32::consts::TAU + 0.6 * hash01(seed, f, 1);
+        let out = Vec3::new(a.cos(), 0.0, a.sin());
+        let len = h * (0.75 + 0.5 * hash01(seed, f, 2));
+        // The rachis: out, and up, then over and down at the tip.
+        let at = |t: f32| c + out * (len * 0.9 * t) + Vec3::Y * (len * (0.85 * t - 0.45 * t * t));
+        for i in 0..pinnae {
+            let t = 0.25 + 0.6 * i as f32 / (pinnae - 1).max(1) as f32;
+            let base = at(t);
+            let d = (at(t + 0.05) - base).normalize_or(out);
+            let side = d.cross(Vec3::Y).normalize_or(Vec3::X);
+            let plen = len * (0.42 - 0.2 * t) * (0.85 + 0.3 * hash01(seed, f * 8 + i, 3));
+            let tip_lean = 0.5 * d - 0.35 * Vec3::Y;
+            let rgb = look::fallen::frond(pal, t);
+            for s in [-1.0f32, 1.0] {
+                let dir = (side * s * 0.8 + tip_lean).normalize_or(side * s);
+                let tip = base + dir * plen;
+                let next = at(t + 0.05);
+                let out_n = (side * s + Vec3::Y * 0.6).normalize_or(Vec3::Y);
+                let pts = [base, tip, next];
+                kit.poly(&pts, out_n, rgb);
+                if near {
+                    kit.poly(&pts, -out_n, rgb);
+                }
+            }
+        }
+    }
+    lift(kit, from, pal);
+}
+
+/// **A bone** on the scree (variant [`BONES`]): a pale shaft lying along the
+/// plant's yaw, its ends knobbed, `r` the long half (metres) and `h` the
+/// height of its knobs (3 to 14 cm). Vertices: about 70.
+pub fn bones(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
+    let c = plant_at(p, o);
+    let r = (p.r as f32 / 100.0).max(0.05);
+    let h = (p.h as f32 / 100.0).max(0.03);
+    let seed = seed_of(p);
+    let a = p.yaw as f32 / 65536.0 * std::f32::consts::TAU;
+    let axis = Vec3::new(a.cos(), 0.0, a.sin());
+    let from = kit.len();
+    let knob = h * 0.5;
+    let shaft = h * 0.22;
+    let at = c + Vec3::Y * knob * 0.8;
+    let (lo, hi) = (at - axis * (r - knob), at + axis * (r - knob));
+    let rgb = look::fallen::bone(pal, hash01(seed, 4, 1));
+    kit.tube(lo, hi, shaft, shaft, 5, rgb, None);
+    for end in [lo, hi] {
+        let k = look::fallen::bone(pal, hash01(seed, end.x.to_bits(), 2));
+        kit.nugget(end, Vec3::splat(knob * 2.2), seed ^ 0x51, k);
     }
     lift(kit, from, pal);
 }
@@ -457,6 +530,9 @@ fn reeds_far(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
 }
 
 fn sedge_far(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
+    if p.variant == FERN {
+        return fern(kit, o, p, pal, false);
+    }
     let c = plant_at(p, o);
     let (r, h) = (p.r as f32 / 100.0, p.h as f32 / 100.0);
     let seed = seed_of(p);
@@ -548,6 +624,31 @@ mod tests {
     }
 
     /// A bush is about two hundred vertices near and under fifty far.
+    /// **A fern** (`growth::FERN`, a sedge's variant): the budget its header
+    /// gives, near about 180 vertices and far a few dozen, for any size.
+    #[test]
+    fn a_fern_stays_in_its_budget() {
+        for r in [20, 40, 60] {
+            for h in [30, 50, 80] {
+                let p = plant(Kind::Sedge, sim::underfall::growth::FERN, h, r);
+                let (near, _) = vertices(&p, true);
+                let (far, _) = vertices(&p, false);
+                assert!(near <= 200, "h {h} r {r}: {near} near");
+                assert!(far <= 40, "h {h} r {r}: {far} far");
+            }
+        }
+    }
+
+    /// **A bone** (`growth::BONES`, a scree's variant): a few dozen vertices.
+    #[test]
+    fn a_bone_stays_in_its_budget() {
+        for h in [3, 8, 14] {
+            let p = plant(Kind::Scree, sim::underfall::growth::BONES, h, 15);
+            let (near, _) = vertices(&p, true);
+            assert!(near <= 80, "h {h}: {near} near");
+        }
+    }
+
     #[test]
     fn a_bush_stays_in_its_budget() {
         for variant in 0..4u8 {

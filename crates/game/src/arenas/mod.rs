@@ -993,6 +993,24 @@ pub fn solid_mesh(
                 material: solid.material,
                 ..local
             };
+            // **A board or a perch of a giant** (`sim::underfall::columns`):
+            // a shelf of fungus out of the bark, not a log.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                let form = crate::forms::form_of(look.id, solid, hangs);
+                if matches!(form, crate::forms::Form::Limb | crate::forms::Form::Perch)
+                    && let Some((mut mesh, _)) = crate::forms::build_parts(
+                        form,
+                        own,
+                        crate::forms::seed_of(at, own),
+                        solid.material,
+                        palette,
+                        near,
+                    )
+                {
+                    crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                    return Some((mesh, None, at));
+                }
+            }
             // **A fallen trunk of the Underfall** (`sim::underfall::growth`,
             // `cover`'s driftwood): a log, grey and barkless, with stubs where
             // limbs were.
@@ -1057,14 +1075,14 @@ pub fn solid_mesh(
     // **A form**, where the box is one (`crate::forms`): a wall in courses,
     // a log, a column, an island. Built in the box's own coordinates.
     let form = crate::forms::form_of(look.id, solid, hangs);
-    if let Some((mesh, relief)) = crate::forms::build_parts(
-        form,
-        size,
-        crate::forms::seed_of(at, size),
-        solid.material,
-        palette,
-        near,
-    ) {
+    // A heap's stones are told apart by which heap they are (`rubble`).
+    let seed = match (form, crate::forms::rubble::heap_seed(solid)) {
+        (crate::forms::Form::Rubble, Some(h)) => h,
+        _ => crate::forms::seed_of(at, size),
+    };
+    if let Some((mesh, relief)) =
+        crate::forms::build_parts(form, size, seed, solid.material, palette, near)
+    {
         return Some((mesh, relief, at));
     }
     // The form follows the material (`docs/design/forms.md`): bare rock
