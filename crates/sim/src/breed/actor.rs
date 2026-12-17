@@ -17,6 +17,7 @@
 use super::build::{self, Body, MoveKind, MoveSpec, proportions};
 use super::drive::Drive;
 use super::locomotion::{self, FPS, Gait};
+use super::place::Place;
 use super::posture::{self, Posture};
 use super::strike::{self, Hit, Motion};
 use super::{Genome, fx};
@@ -59,6 +60,25 @@ pub struct Mark {
     pub radius: Fx,
     /// It is coming up here: an eruption's windup.
     pub rising: bool,
+    /// **How high the ground swells over it**, metres (generator A5): the
+    /// public cue a burrower gives. A body travelling under pushes the floor
+    /// up in a low ridge as it goes; coming up, the swell grows through the
+    /// whole windup to the height of the column it bursts out as. Nothing
+    /// here draws it: `look` and the game read the cue.
+    pub swell: Fx,
+}
+
+/// What a body is standing, hanging or climbing on (generator A4). Its own
+/// frame turns with it: on a roof it is upside down, on a wall its back is
+/// to the wall and its head is up it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Surface {
+    Floor,
+    /// A wall, `normal` flat and unit, pointing out of it into the room.
+    Wall {
+        normal: V3,
+    },
+    Roof,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -75,6 +95,14 @@ pub struct Actor {
     pub kit_len: usize,
     /// Its travel last frame, metres: what somebody glancing at it sees.
     pub velocity: V3,
+    /// What its plan can do ([`super::plan::assess`]), read once.
+    pub caps: super::plan::Caps,
+    /// What it is on (a clinger's): the floor, a wall, or the roof.
+    pub surface: Surface,
+    /// It is in water this frame (a swimmer's gait, a Water body's depth).
+    pub in_water: bool,
+    /// A ball's roll, metres a frame: where the slope is carrying it.
+    pub roll: V3,
     cache: Option<(Drive, Body)>,
     /// How many times the body has been built, for the cache's test.
     pub builds: u32,
@@ -93,6 +121,45 @@ pub fn wrap_half(t: Fx) -> Fx {
     if w >= fx(1, 2) { w.sub(Fx::ONE) } else { w }
 }
 
+/// A vector in a body's own frame as the world has it, for the surface it
+/// is on: turned by its facing on the floor; rolled over, on the roof, so
+/// that its up is down; and on a wall with its back to the wall and its
+/// head up it. `yaw` is turned over its facing, as a move's is.
+pub fn dir_of(surface: Surface, facing: Fx, p: V3, yaw: Fx) -> V3 {
+    match surface {
+        Surface::Floor => spin(p, facing.add(yaw)),
+        Surface::Roof => spin(V3::new(p.x, p.y.neg(), p.z.neg()), facing.add(yaw)),
+        Surface::Wall { normal } => {
+            let (x, y, z) = (
+                V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                normal,
+                V3::new(normal.z, Fx::ZERO, normal.x.neg()),
+            );
+            x.scale(p.x).add(y.scale(p.y)).add(z.scale(p.z))
+        }
+    }
+}
+
+/// The inverse of [`dir_of`] without the yaw: a world vector in the body's
+/// frame.
+pub fn own_of(surface: Surface, facing: Fx, d: V3) -> V3 {
+    match surface {
+        Surface::Floor => spin(d, facing.neg()),
+        Surface::Roof => {
+            let q = spin(d, facing.neg());
+            V3::new(q.x, q.y.neg(), q.z.neg())
+        }
+        Surface::Wall { normal } => {
+            let z = V3::new(normal.z, Fx::ZERO, normal.x.neg());
+            V3::new(
+                d.y,
+                d.x.mul(normal.x).add(d.z.mul(normal.z)),
+                d.x.mul(z.x).add(d.z.mul(z.z)),
+            )
+        }
+    }
+}
+
 impl Actor {
     pub fn new(genome: &Genome, at: V3, facing: Fx) -> Actor {
         let q = posture::posture(genome);
@@ -106,6 +173,10 @@ impl Actor {
             kit,
             kit_len,
             velocity: V3::ZERO,
+            caps: super::plan::assess(genome).caps,
+            surface: Surface::Floor,
+            in_water: false,
+            roll: V3::ZERO,
             cache: None,
             builds: 0,
         }
@@ -145,7 +216,17 @@ impl Actor {
         if !self.idle() {
             return;
         }
-        let gait = locomotion::at(&self.genome, &self.posture, share);
+        let gait = if self.in_water && self.genome.form.medium != super::Medium::Land {
+            locomotion::swimming(&self.genome, &self.posture, share)
+        } else {
+            locomotion::at(&self.genome, &self.posture, share)
+        };
+        // On a wall or a roof it goes at its own pace.
+        let gait = if self.surface == Surface::Floor {
+            gait
+        } else {
+            gait.slowed(crate::tuning::breed_cling_speed())
+        };
         let phase = match self.act {
             Act::Go { phase, .. } => phase,
             _ => Fx::ZERO,
@@ -172,6 +253,8 @@ impl Actor {
         let under = self.under();
         let allowed = match spec.kind {
             MoveKind::Erupt => under,
+            // From the roof or nowhere.
+            MoveKind::Drop => self.idle() && self.surface == Surface::Roof,
             _ => self.idle(),
         };
         if !allowed {
@@ -214,17 +297,24 @@ impl Actor {
             && frame < spec.startup + spec.active
         {
             let up = spin(V3::new(m.struck.surge, Fx::ZERO, Fx::ZERO), m.struck.yaw);
+            // The swell grows through the whole windup, from the ridge it
+            // travelled under to the column it comes up as.
+            let radius = strike::mark_radius(len);
+            let grown = Fx::ratio(frame.min(spec.startup), spec.startup.max(1));
             return Some(Mark {
                 at: self.to_world(up),
-                radius: strike::mark_radius(len),
+                radius,
                 rising: true,
+                swell: radius.mul(fx(1, 6).add(grown.mul(fx(1, 3)))),
             });
         }
         if self.under() {
+            let radius = strike::mark_radius(len).mul(fx(1, 2));
             return Some(Mark {
                 at: self.at,
-                radius: strike::mark_radius(len).mul(fx(1, 2)),
+                radius,
                 rising: false,
+                swell: radius.mul(fx(1, 3)),
             });
         }
         None
@@ -269,7 +359,12 @@ impl Actor {
             }
             Act::Go { gait, phase, turn } => {
                 self.facing = wrap_half(self.facing.add(turn.mul(rate)));
-                let ahead = spin(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO), self.facing);
+                let ahead = dir_of(
+                    self.surface,
+                    self.facing,
+                    V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+                    Fx::ZERO,
+                );
                 self.at = self.at.add(ahead.scale(gait.speed.div(Fx::from_int(FPS))));
                 let cycle = Fx::from_int(gait.cycle.max(1));
                 let next = phase.add(Fx::ONE.div(cycle));
@@ -301,9 +396,11 @@ impl Actor {
                 {
                     // Where the move carried it, facing the way it ended.
                     let end = strike::aimed(&m, *bearing, *distance).struck;
-                    let carried = spin(
+                    let carried = dir_of(
+                        self.surface,
+                        self.facing,
                         V3::new(end.surge, Fx::ZERO, Fx::ZERO),
-                        self.facing.add(end.yaw),
+                        end.yaw,
                     );
                     self.at = self.at.add(carried);
                     self.facing = wrap_half(self.facing.add(end.yaw));
@@ -320,9 +417,11 @@ impl Actor {
     /// travel so far.
     pub fn root(&self) -> V3 {
         let d = self.drive();
-        self.at.add(spin(
+        self.at.add(dir_of(
+            self.surface,
+            self.facing,
             V3::new(d.surge, Fx::ZERO, Fx::ZERO),
-            self.facing.add(d.yaw),
+            d.yaw,
         ))
     }
 
@@ -366,12 +465,139 @@ impl Actor {
 
     /// A point of its body in the world.
     pub fn to_world(&self, p: V3) -> V3 {
-        self.at.add(spin(p, self.facing))
+        self.at.add(dir_of(self.surface, self.facing, p, Fx::ZERO))
     }
 
     /// A point in the world in its own frame: ahead `+x`, its left `+z`.
     pub fn to_own(&self, p: V3) -> V3 {
-        spin(p.sub(self.at), self.facing.neg())
+        own_of(self.surface, self.facing, p.sub(self.at))
+    }
+
+    /// Whether it is curled into a ball: a [`MoveKind::Curl`] past its
+    /// windup (generator A6). A public cue; what a ball takes of a blow is
+    /// the game's to read from it.
+    pub fn curled(&self) -> bool {
+        matches!(self.striking(), Some((spec, frame, _))
+            if spec.kind == MoveKind::Curl && frame >= spec.startup)
+    }
+
+    /// Whether it hangs from the roof.
+    pub fn on_roof(&self) -> bool {
+        self.surface == Surface::Roof
+    }
+
+    /// One frame on, in a place: [`Actor::step`], and then what the place
+    /// has to say about where the body now is -- a swimmer's depth, and the
+    /// edge of its water; a clinger's wall, roof and drop; a ball rolling
+    /// down the slope under it; the floor under everything else.
+    pub fn step_in(&mut self, place: &dyn Place) {
+        let before = self.at;
+        self.step();
+        self.settle(place, before);
+    }
+
+    fn settle(&mut self, place: &dyn Place, before: V3) {
+        let len = proportions(&self.genome).len;
+        // A water body never leaves water: where its step would take it dry
+        // it stays where it was, and turns to look for the way along.
+        if self.genome.form.medium == super::Medium::Water
+            && place.water(self.at.x, self.at.z).is_none()
+        {
+            self.at.x = before.x;
+            self.at.z = before.z;
+            self.facing = wrap_half(self.facing.add(fx(1, 4)));
+        }
+        let wet = place.water(self.at.x, self.at.z);
+        self.in_water = wet.is_some();
+
+        // A drop: held on the roof through its windup, then down.
+        if let Some((spec, frame, _)) = self.striking()
+            && spec.kind == MoveKind::Drop
+            && frame >= spec.startup
+        {
+            let floor = place.floor(self.at.x, self.at.z);
+            let roof = place.roof(self.at.x, self.at.z).unwrap_or(floor);
+            let t = Fx::ratio(
+                (frame - spec.startup + 1).min(spec.active),
+                spec.active.max(1),
+            );
+            self.surface = Surface::Floor;
+            self.at.y = roof.add(floor.sub(roof).mul(t));
+            return;
+        }
+
+        // A ball: carried by the slope while it is curled.
+        if self.curled() {
+            let (gx, gz) = place.slope(self.at.x, self.at.z);
+            let per_frame = crate::tuning::breed_roll_speed().div(Fx::from_int(FPS));
+            let target = V3::new(gx.neg().mul(per_frame), Fx::ZERO, gz.neg().mul(per_frame));
+            self.roll = self.roll.add(target.sub(self.roll).scale(fx(1, 8)));
+            self.at = self.at.add(self.roll);
+        } else {
+            self.roll = V3::ZERO;
+        }
+
+        match self.surface {
+            Surface::Floor => {
+                let floor = place.floor(self.at.x, self.at.z);
+                self.at.y = match wet {
+                    // A swimmer holds a depth: part of the way down.
+                    Some(depth) if self.caps.swims => floor
+                        .add(depth.sub(depth.mul(crate::tuning::breed_swim_hold())))
+                        .max(floor),
+                    _ => floor,
+                };
+                if self.caps.clings {
+                    self.try_wall(place, len);
+                }
+            }
+            Surface::Wall { normal } => {
+                let floor = place.floor(self.at.x, self.at.z);
+                let reach = len.max(Fx::ONE);
+                let held = place.wall(self.at, normal, reach.mul(fx(1, 2)));
+                if let Some(roof) = place.roof(self.at.x, self.at.z)
+                    && roof.sub(self.at.y) <= reach
+                {
+                    // Up to the roof: out onto it, away from the wall.
+                    self.surface = Surface::Roof;
+                    self.at.y = roof;
+                    self.facing = crate::math::atan2_turns(normal.z, normal.x);
+                } else if held < reach.mul(fx(1, 4)) || self.at.y <= floor {
+                    // Out of wall, or back down to the floor.
+                    self.surface = Surface::Floor;
+                    self.at.y = floor;
+                }
+            }
+            Surface::Roof => match place.roof(self.at.x, self.at.z) {
+                Some(roof) => self.at.y = roof,
+                // The roof has ended under it: it falls.
+                None => {
+                    self.surface = Surface::Floor;
+                    self.at.y = place.floor(self.at.x, self.at.z);
+                }
+            },
+        }
+    }
+
+    /// A clinger walking at a wall goes up it: the face has to be there
+    /// ahead of its nose, a body's length high.
+    fn try_wall(&mut self, place: &dyn Place, len: Fx) {
+        if !matches!(self.act, Act::Go { .. }) {
+            return;
+        }
+        let ahead = dir_of(
+            Surface::Floor,
+            self.facing,
+            V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+            Fx::ZERO,
+        );
+        let at = self.at.add(ahead.scale(len.mul(fx(1, 2))));
+        let normal = ahead.scale(Fx::ONE.neg());
+        let height = len.max(Fx::ONE);
+        if place.wall(at, normal, height) >= height.mul(fx(1, 2)) {
+            self.surface = Surface::Wall { normal };
+            self.at = at;
+        }
     }
 
     /// What it hits this frame, in the world.

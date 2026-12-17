@@ -68,6 +68,9 @@ pub enum GaitKind {
     /// each a little behind the one in front of it, so the lifting travels
     /// down the body from the rear -- a centipede's, a millipede's.
     Ripple,
+    /// **In water** (generator A3): a wave down the body and paddling
+    /// fins, in a medium that holds it up -- no feet on any floor.
+    Swim,
 }
 
 impl GaitKind {
@@ -87,6 +90,7 @@ impl GaitKind {
             GaitKind::Slither => "slither",
             GaitKind::Fly => "fly",
             GaitKind::Ripple => "ripple",
+            GaitKind::Swim => "swim",
         }
     }
 
@@ -104,7 +108,7 @@ impl GaitKind {
             GaitKind::Tripod => fx(11, 20),
             GaitKind::Tetrapod => fx(3, 5),
             GaitKind::Crawl => fx(7, 10),
-            GaitKind::Slither | GaitKind::Fly => fx(1, 1),
+            GaitKind::Slither | GaitKind::Fly | GaitKind::Swim => fx(1, 1),
         }
     }
 }
@@ -416,6 +420,72 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     }
 }
 
+impl Gait {
+    /// The same gait at `k` of its speed (a clinger's pace on a roof): the
+    /// stride kept, so the cycle is longer.
+    pub fn slowed(self, k: Fx) -> Gait {
+        let mut g = self;
+        g.speed = self.speed.mul(k);
+        if g.speed > fx(1, 100) {
+            g.cycle = g
+                .stride
+                .div(g.speed)
+                .mul(Fx::from_int(FPS))
+                .to_int()
+                .clamp(8, 480);
+        }
+        g
+    }
+}
+
+/// **The gait in water** (generator A3), at a share of its top speed: the
+/// body's wave down its length, a paddling stroke at the fins. Its pace is
+/// its top walking speed times the Oven's swim speed, and a stroke is a
+/// body length at about a third of its length a second.
+pub fn swimming(g: &Genome, q: &Posture, share: Fx) -> Gait {
+    let top = at(g, q, Fx::ONE);
+    let p = proportions(g);
+    let share = super::unit(share);
+    let kind = if share <= Fx::ZERO {
+        GaitKind::Stand
+    } else {
+        GaitKind::Swim
+    };
+    let speed = top.speed.mul(crate::tuning::breed_swim_speed()).mul(share);
+    let stride = p.len.mul(fx(2, 5));
+    let cycle = if speed > fx(1, 100) {
+        stride
+            .div(speed)
+            .mul(Fx::from_int(FPS))
+            .to_int()
+            .clamp(8, 240)
+    } else {
+        FPS
+    };
+    // Left and right fins half a cycle apart; each pair a quarter on.
+    let mut offset = [[Fx::ZERO; 2]; STATIONS];
+    let mut walks = [false; STATIONS];
+    for i in 0..STATIONS {
+        if g.limbs[i].is_some() {
+            walks[i] = true;
+            offset[i] = [
+                fx(1, 4).mul(Fx::from_int(i as i32)),
+                fx(1, 2).add(fx(1, 4).mul(Fx::from_int(i as i32))),
+            ];
+        }
+    }
+    Gait {
+        kind,
+        froude: top.froude.mul(share),
+        speed,
+        stride,
+        cycle,
+        duty: GaitKind::Swim.duty(),
+        offset,
+        walks,
+    }
+}
+
 fn wrap(x: Fx) -> Fx {
     let w = x.sub(Fx::from_int(x.to_int()));
     if w < Fx::ZERO { w.add(Fx::ONE) } else { w }
@@ -507,6 +577,18 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
         GaitKind::Slither => {
             d.wave = Some((phase, fx(1, 12)));
         }
+        GaitKind::Swim => {
+            // Nothing to stand on: no bob. The body throws its wave -- a
+            // limbless one's the whole of it, a finned one's a sway -- and
+            // the fins stroke.
+            let sway = if g.stance == Stance::Limbless {
+                fx(1, 10)
+            } else {
+                fx(1, 40)
+            };
+            d.wave = Some((phase, sway));
+            d.tail_yaw = sin_turns(phase).mul(fx(1, 30));
+        }
         GaitKind::Ripple => {
             // The body hardly bobs: a hundred feet carry it. It sways, a
             // wave down its length as the legs' wave goes.
@@ -536,7 +618,17 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
             continue;
         }
         for side in 0..2 {
-            d.feet[i][side] = foot_at(gait, &p, i, side, phase, turn);
+            d.feet[i][side] = if gait.kind == GaitKind::Swim {
+                // A stroke: the fin sweeps back and forward, lifting on
+                // the recovery.
+                let a = phase.add(gait.offset[i][side]);
+                Foot {
+                    forward: sin_turns(a).mul(fx(1, 3)),
+                    lift: fx(1, 8).mul(cos_turns(a).max(Fx::ZERO)),
+                }
+            } else {
+                foot_at(gait, &p, i, side, phase, turn)
+            };
         }
     }
     // A trunk's legs, each in its place in the wave down the body.

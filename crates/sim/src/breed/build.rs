@@ -1618,7 +1618,26 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             let up = r.segment(n0, hip, upper, girth);
             let lo = r.segment(n1, knee, lower, girth);
             // The foot sits on the floor: its box rises from the sole.
-            let foot_half = v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth);
+            let foot_half = match pair.tip {
+                // A fin is a blade: broad across, thin through.
+                Tip::Fin => v3(
+                    girth.mul(fx(3, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(5, 2)),
+                ),
+                // A sucker is a disc, a hook a thin curved claw.
+                Tip::Sucker => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 3)),
+                    girth.mul(fx(2, 1)),
+                ),
+                Tip::Hook => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(1, 3)),
+                ),
+                _ => v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth),
+            };
             r.boxed(
                 names[2],
                 foot_bone,
@@ -2338,7 +2357,12 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     if damage > 0 && !answer.positional() {
         startup = startup.max(HUMAN_REACTION_FRAMES as i32 + super::strike::lead(answer));
     }
-    let active = (startup / 3).max(2);
+    // A ball stays a ball: the curl holds for six windups before it opens.
+    let active = if kind == MoveKind::Curl {
+        startup * 6
+    } else {
+        (startup / 3).max(2)
+    };
     // Every move holds still long enough after it to be punished
     // (§1.9): a third of its recovery, never under eight frames.
     let recovery = Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24);
