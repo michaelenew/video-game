@@ -30,7 +30,7 @@ fn fx(n: i32, d: i32) -> Fx {
 
 #[test]
 fn the_grid_has_a_hundred_and_fifty_distinct_cells() {
-    let mut seen = vec![false; habitat::CELLS];
+    let mut seen = [false; habitat::CELLS];
     for band in Band::ALL {
         for feeding in Feeding::ALL {
             for mode in Mode::ALL {

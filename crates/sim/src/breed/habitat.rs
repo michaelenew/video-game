@@ -632,7 +632,7 @@ pub const RULES: [Rule; 9] = [
     },
     Rule {
         name: "finless-swimmer",
-        why: "a body that lives only in water has fins or no limbs",
+        why: "a body that lives only in water is limbless, or its limbs end in fins",
         penalty: fx(3, 20),
         broken: |g| g.form.medium == Medium::Water && g.stance != Stance::Limbless && !has_fin(g),
     },
