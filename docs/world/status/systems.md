@@ -105,6 +105,13 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 04 held** (2026-12-17): worker S put the morph into World
+  (`claude/world-systems-s` 22a37fd1; World about 24,704 B; the replay check now
+  reproduces), but the scripted meal pacing jumped from 0 to 6 meals, and to 29 in
+  the blood run. Lead's diagnosis: the lent Edge's `max(1)` revives a creature
+  the blow killed, so nothing dies while an Edge is lent, and the loop feeds itself.
+  Worker U is fixing and re-measuring. S is not merged into this branch until U lands.
+
 - **Offer 02 sent** (2026-12-16): kill drops, meal gap by blows, growth
   stages, wreck at the hulk, HUD says Novice, X/Z pressed in game. See
   `systems/offer-02.md`. Open: the meal gap at 90 (Sonnet walk to judge),
