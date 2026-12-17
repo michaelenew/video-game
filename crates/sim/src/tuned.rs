@@ -949,7 +949,7 @@ pub const SCALARS: [i32; 942] = [
              120, // bred_creatures.a_blow_worth_all_its_health_adds_this_long_to_a_flinch = 120
             1311, // bred_creatures.a_blow_worth_less_than_this_share_of_its_health_does_not_flinch_it = 0.02
               40, // bred_creatures.a_flinch_holds_a_creature_at_most_this_long = 40
-              45, // bred_creatures.a_creature_that_has_flinched_cannot_flinch_again_for = 45
+              45, // bred_creatures.a_flinched_creature_cannot_be_flinched_again_for = 45
 ];
 
 #[rustfmt::skip]

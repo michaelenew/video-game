@@ -1591,7 +1591,7 @@ scalars! {
     BredFlinchScale,  "Bred creatures", "A blow worth all its health adds this long to a flinch", Frames, 0, 600;
     BredFlinchLeast,  "Bred creatures", "A blow worth less than this share of its health does not flinch it", Fixed, 0, fx(1,1);
     BredFlinchMax,    "Bred creatures", "A flinch holds a creature at most this long", Frames, 0, 180;
-    BredFlinchGrace,  "Bred creatures", "A creature that has flinched cannot flinch again for", Frames, 0, 300;
+    BredFlinchGrace,  "Bred creatures", "A flinched creature cannot be flinched again for", Frames, 0, 300;
 }
 
 // ---------------------------------------------------------------------------
