@@ -42,3 +42,7 @@
 ### 12-17 Generator first proof merged
 - `generate` bin (24 s, deterministic) bakes `breed/bred.rs`: a dozen for the Underfall and a dozen for the great wood, every asked-for cell filled, plus Lakestilts and Brackenmaw genomes as stand-ins. Sheets in `docs/world/creatures/generator/sheets/`. Whole sim suite green here (156 test binaries); worker ran clippy and versus-check green.
 - Lead's verdict (in first-proof.md): it works, but the variety is not there yet -- near-duplicate bodies, the new forms barely win, "reads" saturated. Round 2 (variety term, shape rules, seeds) next.
+
+### 12-17 Generator round 2 merged -- offered
+- Variety term (body-shape distance, greedy dozen), five shape rules (a gene brings its body), seeding from every example with the armoured cast capped, "reads" that varies (0.82-0.97). Five or six body plans per dozen. `generate` ~2 min. Whole sim suite green here after the merge (156 binaries); worker ran versus-check green.
+- Lead's verdict in first-proof.md: offered as a first proof; still gene stacks, some slabs, no trunk won a cell, three fliers in the roofed pit, the hunter has fought none.
