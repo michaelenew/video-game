@@ -431,6 +431,13 @@ is a baked table, like the Oven's, so nothing is simulated in a frame. The
 Creature lead owns it; the Underfall is its first place. Hand-authoring is
 kept for the few creatures worth it (the hunter, the caravan's monster).
 
+The owner, the same day, on the shape above: "Baked, and we need much more
+variety in the types of body, limb, behavior, etc to prevent staleness".
+Reading: the result is a baked table (settled), and widening the genome's
+vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
+behaving -- is the first job, ahead of the ecology run: a generator can only
+vary what the genome can say.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

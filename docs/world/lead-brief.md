@@ -286,3 +286,10 @@ follows where the generator says each one feeds and dens.
 Also 2026-12-17: `--release` is now the fast everyday build; what a player
 runs is `--profile ship`. Your first build after merging the line rebuilds
 everything once.
+
+The owner, the same day, on the shape above: "Baked, and we need much more
+variety in the types of body, limb, behavior, etc to prevent staleness".
+Reading: the result is a baked table (settled), and widening the genome's
+vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
+behaving -- is the first job, ahead of the ecology run: a generator can only
+vary what the genome can say.
