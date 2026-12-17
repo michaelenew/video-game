@@ -1072,6 +1072,116 @@ pub const EXAMPLES: [(&str, &Genome); 23] = [
     ("C3 dark: Drinker", &DRINKER),
 ];
 
+// ---------------------------------------------------------------------------
+// Stand-ins (generator first proof): the two hand-written creatures of the
+// Underfall, as close as the vocabulary allows. Not in `CAST` or `EXAMPLES`
+// (their counts are pinned): the generator's table carries them as entries
+// of their own, and `docs/world/creatures/generator/first-proof.md` says what
+// each one cannot be.
+// ---------------------------------------------------------------------------
+
+/// The Lakestilts' adult (`docs/world/creatures/lakestilts.md`): a pale egg
+/// of a body, 1.4 m long, riding on two thin long legs with a raised head, a
+/// grazer that wades knee-deep, with sharp eyes and ears, that bolts with its
+/// herd and kicks when cornered.
+pub const LAKESTILT: Genome = Genome {
+    stance: Stance::Level,
+    head: HeadKind::Raised,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::None,
+    },
+    limbs: [
+        None,
+        None,
+        None,
+        pair(Role::Both, Build::Spindle, Tip::Claw, (4, 5), (1, 5)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Grinder,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Skin,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (14, 50),
+        (1, 5),
+        (0, 1),
+        (3, 5),
+        (3, 5),
+        (1, 5),
+        (1, 2),
+        (3, 10),
+    ),
+    form: Form {
+        medium: Medium::Both,
+        ..Form::NONE
+    },
+    mind: Mind {
+        senses: Senses {
+            eyes: Eyes::Sharp,
+            hearing: true,
+            ..Senses::NONE
+        },
+        fear: Fear::Flock,
+        ..Mind::NONE
+    },
+    organ: Organ::NONE,
+};
+
+/// The Brackenmaw (`docs/world/creatures/brackenmaw.md`): 5.5 m of long, low
+/// hunter, a stretched hound with a heron's neck, four legs with strong
+/// hooked forepaws, a club of bone at the end of the tail and a ridge of
+/// plates down the spine; it lies still at the fern edge, hunts by scent and
+/// by what light there is, and goes back to its den at the lake.
+pub const BRACKENMAW: Genome = Genome {
+    stance: Stance::Level,
+    head: HeadKind::Low,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::Level,
+    },
+    limbs: [
+        pair(Role::Both, Build::Column, Tip::Claw, (2, 5), (1, 2)),
+        None,
+        None,
+        pair(Role::Walk, Build::Column, Tip::Pad, (2, 5), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Fangs,
+        crown: Crown::None,
+        tail_tip: TailTip::Club,
+        hide: Hide::Skin,
+        back: Back::Ridge,
+    },
+    sliders: sliders(
+        (29, 50),
+        (1, 2),
+        (0, 1),
+        (1, 2),
+        (1, 2),
+        (3, 5),
+        (7, 20),
+        (3, 10),
+    ),
+    form: Form::NONE,
+    mind: Mind {
+        senses: Senses {
+            eyes: Eyes::Sharp,
+            dark: true,
+            smell: true,
+            ..Senses::NONE
+        },
+        ambush: true,
+        den: fx(8, 1),
+        ..Mind::NONE
+    },
+    organ: Organ::NONE,
+};
+
 /// A species' genome, by its id: what its egg is and its trophies come
 /// from. None for one with no genome (a dev pack).
 pub fn of_species(id: SpeciesId) -> Option<&'static Genome> {

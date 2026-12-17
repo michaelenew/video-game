@@ -1,0 +1,434 @@
+//! The creature generator's first proof: the score's three parts, the grid,
+//! the search, and the baked table (`docs/world/creatures/generator/first-proof.md`).
+//!
+//! The one slow test, that the committed `src/breed/bred.rs` is what the
+//! search writes, is `#[ignore]`d with its reason: it runs the whole search,
+//! about twenty-five seconds in release and many minutes in debug. Run it
+//! with `cargo test --release -p sim --test generate -- --ignored`. The fast
+//! test beside it checks every baked creature is still whole and still
+//! scores what the table says, which is what catches a change to the
+//! builder or the score that the table has not been rebaked for.
+
+use sim::breed::archetypes::{
+    BORER, CARRIONER, GECKO, GNAWER, LAKESTILT, LURKER, MOTES, MOTH, PADDLER, PILLBUG, SKITTER,
+    SPITTER,
+};
+use sim::breed::habitat::{
+    self, Band, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL,
+};
+use sim::breed::search::{self, Config};
+use sim::breed::{Burrow, Eyes, Fear, Genome, Medium, Tip, bred, build, plan};
+use sim::fixed::Fx;
+
+fn fx(n: i32, d: i32) -> Fx {
+    Fx::ratio(n, d)
+}
+
+// ---------------------------------------------------------------------------
+// The grid
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_grid_has_a_hundred_and_fifty_distinct_cells() {
+    let mut seen = vec![false; habitat::CELLS];
+    for band in Band::ALL {
+        for feeding in Feeding::ALL {
+            for mode in Mode::ALL {
+                let i = Cell {
+                    band,
+                    feeding,
+                    mode,
+                }
+                .index();
+                assert!(!seen[i], "two cells share index {i}");
+                seen[i] = true;
+            }
+        }
+    }
+    assert!(seen.iter().all(|s| *s));
+}
+
+#[test]
+fn the_examples_land_in_the_cells_their_genes_name() {
+    assert_eq!(habitat::feeding(&CARRIONER), Feeding::Scavenge);
+    assert_eq!(habitat::mode(&MOTES), Mode::Swarm);
+    assert_eq!(habitat::mode(&SPITTER), Mode::Ranged);
+    assert_eq!(habitat::mode(&LURKER), Mode::Ambush);
+    assert_eq!(habitat::mode(&PILLBUG), Mode::Armour);
+    assert_eq!(habitat::mode(&SKITTER), Mode::Flees);
+    assert_eq!(habitat::mode(&GNAWER), Mode::Charge);
+    let mut water = GNAWER;
+    water.form.medium = Medium::Water;
+    water.minors.jaw = sim::breed::Jaw::Grinder;
+    water.sliders.aggression = fx(1, 10);
+    assert_eq!(habitat::feeding(&water), Feeding::Filter);
+}
+
+#[test]
+fn bands_follow_the_length_in_metres() {
+    assert_eq!(Band::of_length(fx(1, 2)), Band::Tiny);
+    assert_eq!(Band::of_length(fx(4, 5)), Band::Small);
+    assert_eq!(Band::of_length(Fx::from_int(2)), Band::Medium);
+    assert_eq!(Band::of_length(Fx::from_int(4)), Band::Large);
+    assert_eq!(Band::of_length(Fx::from_int(9)), Band::Huge);
+    // The smallest the builder makes is already a tiny one.
+    let mut g = GNAWER;
+    g.sliders.size = Fx::ZERO;
+    assert_eq!(Band::of(&g), Band::Tiny);
+}
+
+// ---------------------------------------------------------------------------
+// (a) Fits the place
+// ---------------------------------------------------------------------------
+
+fn dark_blind() -> Genome {
+    let mut g = GNAWER;
+    g.mind.senses.eyes = Eyes::None;
+    g.mind.senses.vibration = true;
+    g
+}
+
+fn day_sighted() -> Genome {
+    let mut g = GNAWER;
+    g.mind.senses.eyes = Eyes::Sharp;
+    g
+}
+
+#[test]
+fn senses_suit_the_light() {
+    let blind = dark_blind();
+    let eyed = day_sighted();
+    assert!(
+        habitat::fit(&blind, &UNDERFALL) > habitat::fit(&eyed, &UNDERFALL),
+        "a blind creature that feels the floor suits the dark pit better than eyes that need light"
+    );
+    assert!(
+        habitat::fit(&eyed, &GREAT_WOOD) > habitat::fit(&blind, &GREAT_WOOD),
+        "eyes suit the lit wood better than a blind creature"
+    );
+    let mut dark_eyed = GNAWER;
+    dark_eyed.mind.senses.eyes = Eyes::Sharp;
+    dark_eyed.mind.senses.dark = true;
+    assert!(
+        habitat::perceives(&dark_eyed, false) > habitat::perceives(&eyed, false),
+        "sight in the dark sees in the dark and ordinary eyes do not"
+    );
+    assert!(
+        habitat::perceives(&dark_eyed, true) < habitat::perceives(&eyed, true),
+        "and is blinded by light"
+    );
+}
+
+#[test]
+fn a_swimmer_needs_water() {
+    let mut g = PADDLER;
+    g.form.medium = Medium::Water;
+    assert!(habitat::fit(&g, &UNDERFALL) > habitat::fit(&g, &GREAT_WOOD));
+    let dry = habitat::terms(&g, &GREAT_WOOD);
+    assert_eq!(dry[1].name, "water");
+    assert_eq!(dry[1].value, Fx::ZERO, "a water-only body in a dry place");
+}
+
+#[test]
+fn a_clinger_needs_walls_and_a_roof() {
+    let flat = Habitat {
+        height: Fx::ZERO,
+        cover: Fx::ZERO,
+        ..UNDERFALL
+    };
+    let g = GECKO;
+    assert!(habitat::fit(&g, &UNDERFALL) > habitat::fit(&g, &flat));
+    let t = habitat::terms(&g, &flat);
+    assert_eq!(t[2].name, "grip");
+    assert_eq!(t[2].value, Fx::ZERO);
+    // A body that does not cling does not care.
+    assert_eq!(habitat::terms(&GNAWER, &flat)[2].value, Fx::ONE);
+}
+
+#[test]
+fn burrowing_suits_soft_footing() {
+    let g = BORER;
+    assert!(habitat::fit(&g, &GREAT_WOOD) > habitat::fit(&g, &UNDERFALL));
+}
+
+#[test]
+fn a_glow_suits_the_dark_and_shyness_too() {
+    let mut glow = GNAWER;
+    glow.organ.glow = Fx::ONE;
+    assert!(habitat::fit(&glow, &UNDERFALL) > habitat::fit(&glow, &GREAT_WOOD));
+    let mut shy = GNAWER;
+    shy.mind.shy = true;
+    assert!(habitat::fit(&shy, &UNDERFALL) > habitat::fit(&shy, &GREAT_WOOD));
+}
+
+#[test]
+fn size_suits_the_cover() {
+    let mut big = GNAWER;
+    big.sliders.size = fx(3, 5);
+    let mut small = GNAWER;
+    small.sliders.size = fx(1, 4);
+    let tight = Habitat {
+        cover: fx(95, 100),
+        ..GREAT_WOOD
+    };
+    let tt = |g: &Genome| habitat::terms(g, &tight)[6];
+    assert_eq!(tt(&small).name, "size");
+    assert!(tt(&small).value > tt(&big).value);
+}
+
+#[test]
+fn food_follows_where_it_is() {
+    let carrion = CARRIONER;
+    let t = |g: &Genome, h: &Habitat| habitat::terms(g, h)[7];
+    assert_eq!(t(&carrion, &UNDERFALL).name, "food");
+    assert!(
+        t(&carrion, &UNDERFALL).value > t(&carrion, &GREAT_WOOD).value,
+        "the Underfall has a carcass and the Wood has none"
+    );
+}
+
+#[test]
+fn a_magic_the_ground_has_not_got_is_a_little_out_of_place() {
+    let mut g = GNAWER;
+    g.organ.magic = sim::breed::Magic::Stone;
+    assert!(habitat::fit(&g, &UNDERFALL) < habitat::fit(&GNAWER, &UNDERFALL));
+    let stony = Habitat {
+        magic: sim::breed::Magic::Stone,
+        ..UNDERFALL
+    };
+    assert!(habitat::fit(&g, &stony) > habitat::fit(&g, &UNDERFALL));
+    assert_eq!(UNDERFALL.magic, sim::breed::Magic::None);
+    assert_eq!(GREAT_WOOD.magic, sim::breed::Magic::None);
+}
+
+// ---------------------------------------------------------------------------
+// (b) Plausible
+// ---------------------------------------------------------------------------
+
+fn broken_by(g: &Genome, name: &str) -> bool {
+    let i = RULES.iter().position(|r| r.name == name).expect("a rule");
+    habitat::broken(g) & (1 << i) != 0
+}
+
+#[test]
+fn every_rule_fires_on_the_combination_it_names_and_not_on_the_cast() {
+    let mut filter = GNAWER;
+    filter.form.medium = Medium::Water;
+    filter.minors.jaw = sim::breed::Jaw::Grinder;
+    filter.sliders.aggression = fx(1, 10);
+    filter.organ.spit = true;
+    let mut swarm = MOTES;
+    swarm.sliders.size = fx(3, 10);
+    let mut scav = CARRIONER;
+    scav.sliders.aggression = fx(9, 10);
+    let mut ball = PILLBUG;
+    ball.form.medium = Medium::Water;
+    let mut digger = BORER;
+    digger.form.medium = Medium::Water;
+    let mut giant = GECKO;
+    giant.sliders.size = fx(3, 5);
+    let mut finless = GNAWER;
+    finless.form.medium = Medium::Water;
+    let mut moth = MOTH;
+    moth.mind.senses.eyes = Eyes::None;
+    let mut shy = GNAWER;
+    shy.mind.shy = true;
+    shy.organ.glow = fx(1, 2);
+    let cases: [(&str, &Genome); 9] = [
+        ("filter-hunter", &filter),
+        ("huge-swarm", &swarm),
+        ("scavenger-brawler", &scav),
+        ("ball-swimmer", &ball),
+        ("burrow-aloft", &digger),
+        ("clinger-giant", &giant),
+        ("finless-swimmer", &finless),
+        ("blind-moth", &moth),
+        ("shy-glower", &shy),
+    ];
+    assert_eq!(cases.len(), RULES.len(), "a rule with no test");
+    for (name, g) in cases {
+        assert!(broken_by(g, name), "{name} should fire");
+        assert!(
+            habitat::plausible(g) < sim::breed::plan::assess(g).plausibility,
+            "{name} should cost plausibility"
+        );
+    }
+    for (_, name, g, _) in sim::breed::archetypes::CAST {
+        assert_eq!(habitat::broken(g), 0, "{name} breaks a rule");
+        assert_eq!(habitat::tricks(g), 0);
+    }
+}
+
+#[test]
+fn a_pile_of_tricks_costs_and_a_few_do_not() {
+    let mut g = GNAWER;
+    g.mind.senses.eyes = Eyes::None;
+    g.mind.senses.vibration = true;
+    g.mind.ambush = true;
+    assert!(habitat::tricks(&g) <= habitat::TRICKS_FREE);
+    let base = plan::assess(&g).plausibility;
+    assert_eq!(habitat::plausible(&g), base);
+    g.mind.senses.hearing = true;
+    g.mind.senses.smell = true;
+    g.mind.scavenger = true;
+    g.mind.fear = Fear::Flee;
+    assert!(habitat::tricks(&g) > habitat::TRICKS_FREE);
+    assert!(habitat::plausible(&g) < base);
+}
+
+// ---------------------------------------------------------------------------
+// (c) Fights and reads well
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_cast_reads_and_a_kit_of_nothing_does_not() {
+    for (_, name, g, _) in sim::breed::archetypes::CAST {
+        let r = habitat::read_kit(g);
+        assert!(r.damaging >= 1, "{name} has no damaging move");
+        assert!(habitat::reads(g) > fx(1, 2), "{name} does not read");
+    }
+    let r = habitat::read_kit(&sim::breed::archetypes::RIDGEBACK);
+    assert_eq!(r.reaction, Fx::ONE, "every tell is a human reaction long");
+    let mut mute = GNAWER;
+    mute.limbs = [None; 4];
+    mute.stance = sim::breed::Stance::Limbless;
+    mute.minors.jaw = sim::breed::Jaw::Grinder;
+    mute.sliders.size = Fx::ZERO;
+    if habitat::read_kit(&mute).damaging == 0 {
+        assert!(habitat::reads(&mute) < fx(1, 2));
+    }
+}
+
+#[test]
+fn judging_asks_the_budget_first() {
+    // `judge` is `None` exactly where `build::budget` says a bone, part or
+    // move was dropped. The repair keeps every genome it is given within
+    // the caps (`tests/breed.rs`), so the search's own count of rejections
+    // is nought; what is checked here is that the two agree on the extremes
+    // a trunk reaches.
+    for n in [2u8, 7, 13] {
+        let mut g = sim::breed::archetypes::CENTIPEDE;
+        g.form.trunk = n;
+        plan::repair(&mut g);
+        assert_eq!(
+            habitat::judge(&g).is_some(),
+            !build::budget(&g).overflow,
+            "{n} segments"
+        );
+    }
+    assert!(habitat::judge(&sim::breed::archetypes::CENTIPEDE).is_some());
+}
+
+// ---------------------------------------------------------------------------
+// The search
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_search_is_deterministic() {
+    let cfg = Config {
+        seed: 7,
+        rounds: 60,
+    };
+    let a = search::emit(&search::run(&cfg));
+    let b = search::emit(&search::run(&cfg));
+    assert_eq!(a, b, "the same seed gives the same table");
+    let c = search::emit(&search::run(&Config { seed: 8, ..cfg }));
+    assert_ne!(a, c, "another seed gives another one");
+}
+
+#[test]
+fn what_the_search_keeps_stands_up_and_fits_the_caps() {
+    let out = search::run(&Config {
+        seed: 3,
+        rounds: 200,
+    });
+    for e in &out.entries {
+        assert!(!build::budget(&e.genome).overflow, "{}", e.description);
+        if e.name.is_empty() {
+            let mut again = e.genome;
+            plan::repair(&mut again);
+            assert_eq!(again, e.genome, "repair moved {}", e.description);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The baked table
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_table_has_a_dozen_a_place_and_two_stand_ins() {
+    for (p, h) in PLACES.iter().enumerate() {
+        let bred: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| e.place as usize == p && e.name.is_empty())
+            .collect();
+        assert_eq!(bred.len(), DOZEN, "{}", h.name);
+        let wanted = bred.iter().filter(|e| !e.want.is_empty()).count();
+        assert_eq!(
+            wanted,
+            habitat::wants(p).len(),
+            "{}: a wanted cell is unfilled",
+            h.name
+        );
+        let mut cells: Vec<_> = bred.iter().map(|e| e.cell.index()).collect();
+        let n = cells.len();
+        cells.sort();
+        cells.dedup();
+        assert!(cells.len() >= n - habitat::wants(p).len(), "{}", h.name);
+    }
+    let names: Vec<_> = bred::TABLE
+        .iter()
+        .map(|e| e.name)
+        .filter(|n| !n.is_empty())
+        .collect();
+    assert_eq!(names, ["Lakestilts (stand-in)", "Brackenmaw (stand-in)"]);
+}
+
+#[test]
+fn every_baked_creature_is_whole_and_scores_what_the_table_says() {
+    for e in bred::TABLE {
+        let g = &e.genome;
+        assert!(!build::budget(g).overflow, "{}", e.description);
+        if e.name.is_empty() {
+            let mut again = *g;
+            plan::repair(&mut again);
+            assert_eq!(
+                &again, g,
+                "repair moves a baked creature: {}",
+                e.description
+            );
+        }
+        assert_eq!(habitat::cell_of(g), e.cell, "{}", e.description);
+        let s = habitat::score(g, &PLACES[e.place as usize]).expect("within the caps");
+        assert_eq!(
+            s,
+            e.score(),
+            "{}: rebake with the generate bin",
+            e.description
+        );
+        assert_eq!(search::describe(g), e.description);
+    }
+}
+
+#[test]
+fn the_stand_ins_are_the_two_the_game_has() {
+    let l = &LAKESTILT;
+    assert_eq!(l.form.medium, Medium::Both);
+    assert_eq!(l.mind.fear, Fear::Flock);
+    assert!(l.limbs.iter().flatten().all(|p| p.tip != Tip::Hoof));
+    assert_eq!(BORER.form.burrow, Burrow::Always);
+}
+
+#[test]
+#[ignore = "runs the whole search: about 25 s in release, many minutes in debug; run with --release -- --ignored"]
+fn the_committed_table_is_what_the_search_writes() {
+    let wanted = search::emit(&search::run(&search::CONFIG));
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/breed/bred.rs");
+    let have = std::fs::read_to_string(path).expect("bred.rs is readable");
+    assert!(
+        have == wanted,
+        "src/breed/bred.rs is not what the search writes: \
+         run `cargo run --release -p sim --bin generate` and commit it"
+    );
+}

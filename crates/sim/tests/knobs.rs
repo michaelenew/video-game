@@ -103,6 +103,17 @@ const LEVEL_DATA: &[&str] = &[
     // spacings a leg is long, how far out a foot stands -- an animal's
     // shape judged by `tests/breed.rs` building every length of it within
     // the bone budget and walking it.
+    // **The generator** (`habitat.rs`, `search.rs`, `bred.rs`, and the
+    // `generate` bin, `docs/world/creatures/generator/first-proof.md`): a
+    // place's eight numbers, the score's weights and thresholds, the
+    // search's rounds and rates, and the baked table of genomes are
+    // creature and place data of an offline tool, judged by
+    // `tests/generate.rs` and by looking at the contact sheets. Nothing
+    // in a fight reads them; the baked table is only read back to be drawn.
+    "habitat.rs",
+    "search.rs",
+    "bred.rs",
+    "generate.rs",
     "trunk.rs",
     "locomotion.rs",
     "strike.rs",
