@@ -631,6 +631,29 @@ fn repair_makes_any_genome_stand_and_is_idempotent() {
     );
 }
 
+/// **The guard** (generator round 1, step 0): a bone past 40, a part past
+/// 48, a leg past the leg cap or a move past 20 used to be dropped without a
+/// word. Now the build says so, and this is where it is caught: no archetype
+/// and no repaired random genome overflows.
+#[test]
+fn nothing_is_dropped_for_want_of_room() {
+    for (_, name, g, _) in CAST {
+        let b = build::budget(g);
+        assert!(
+            !b.overflow,
+            "{name}: over budget (bones {}, parts {}, legs {}, moves {})",
+            b.bones, b.parts, b.legs, b.moves
+        );
+    }
+    let mut rng = Rng::new(4242);
+    for i in 0..600 {
+        let mut g = random_genome(&mut rng);
+        plan::repair(&mut g);
+        let b = build::budget(&g);
+        assert!(!b.overflow, "genome {i} over budget: {b:?}\n{g:?}");
+    }
+}
+
 #[test]
 fn repair_names_what_it_changed() {
     let mut g = RIDGEBACK;

@@ -91,6 +91,12 @@ pub struct Body {
     /// up), centred where the part sits. The game draws a part in its
     /// bone's rotated frame; this is that frame, written down.
     pub axes: [V3; MAX_PARTS],
+    /// **The guard**: something was dropped because a count was past its
+    /// cap -- a bone past [`MAX_BONES`], a part past [`MAX_PARTS`], a leg
+    /// past [`MAX_LEGS`]. A body that overflowed is missing pieces that the
+    /// genome asked for, and is never a creature to bake: `tests/breed.rs`
+    /// asserts it false for every archetype and every gene's extremes.
+    pub overflow: bool,
 }
 
 /// Vector arithmetic the builder needs and `V3` does not carry.
@@ -244,6 +250,7 @@ impl Rig {
                 span: Fx::ZERO,
                 pitch: Fx::ZERO,
                 axes: [V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO); MAX_PARTS],
+                overflow: false,
             },
         }
     }
@@ -253,6 +260,8 @@ impl Rig {
         if i < MAX_BONES {
             self.body.bones[i] = bone(name, parent, rest, side);
             self.body.bone_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_BONES - 1)
     }
@@ -262,6 +271,8 @@ impl Rig {
         if i < MAX_PARTS {
             self.body.parts[i] = part(name, bone, min, max, 0);
             self.body.part_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_PARTS - 1)
     }
@@ -328,6 +339,8 @@ impl Rig {
                 side,
             };
             self.body.leg_count += 1;
+        } else {
+            self.body.overflow = true;
         }
     }
 }
@@ -2236,6 +2249,9 @@ pub const MAX_MOVES: usize = 20;
 pub struct MoveSet {
     pub items: [Option<MoveSpec>; MAX_MOVES],
     pub count: usize,
+    /// **The guard**: a move the plan gave rose past [`MAX_MOVES`] and was
+    /// dropped. Asserted false by `tests/breed.rs`.
+    pub overflow: bool,
 }
 
 impl MoveSet {
@@ -2253,9 +2269,14 @@ impl MoveSet {
 
     /// Add a move, if it is not there and there is room.
     pub fn push(&mut self, spec: MoveSpec) {
-        if !self.has(spec.kind) && self.count < MAX_MOVES {
+        if self.has(spec.kind) {
+            return;
+        }
+        if self.count < MAX_MOVES {
             self.items[self.count] = Some(spec);
             self.count += 1;
+        } else {
+            self.overflow = true;
         }
     }
 }
@@ -2268,7 +2289,11 @@ struct Deriver<'a> {
 
 impl Deriver<'_> {
     fn add(&mut self, kind: MoveKind, reach: Fx) {
-        if self.set.has(kind) || self.set.count >= MAX_MOVES {
+        if self.set.has(kind) {
+            return;
+        }
+        if self.set.count >= MAX_MOVES {
+            self.set.overflow = true;
             return;
         }
         self.set.items[self.set.count] = Some(spec_for(self.g, kind, reach));
@@ -2326,6 +2351,34 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     }
 }
 
+/// **What a genome costs against the caps** (the guard): the bones, parts,
+/// legs and moves it builds to, and whether any was dropped. Nothing is
+/// allocated. `tests/breed.rs` asserts [`Budget::overflow`] false for every
+/// archetype and every gene's extremes, so a generator can never bake a
+/// creature that silently lost a leg.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Budget {
+    pub bones: usize,
+    pub parts: usize,
+    pub legs: usize,
+    pub moves: usize,
+    pub overflow: bool,
+}
+
+/// The body at rest and the full kit, counted against the caps.
+pub fn budget(g: &Genome) -> Budget {
+    let q = super::posture::posture(g);
+    let body = body_in(g, &q);
+    let (_, moves, kit_over) = super::strike::kit_checked(g, &q);
+    Budget {
+        bones: body.bone_count,
+        parts: body.part_count,
+        legs: body.leg_count,
+        moves,
+        overflow: body.overflow || kit_over,
+    }
+}
+
 /// The move set a plan produces.
 pub fn moves(g: &Genome) -> MoveSet {
     let a = assess(g);
@@ -2336,6 +2389,7 @@ pub fn moves(g: &Genome) -> MoveSet {
         set: MoveSet {
             items: [None; MAX_MOVES],
             count: 0,
+            overflow: false,
         },
     };
     let s = &g.sliders;

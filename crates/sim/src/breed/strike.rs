@@ -2103,6 +2103,16 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
 /// covers it: a rush for mid and long, which runs through both, and a
 /// shoulder or a stomp up close.
 pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize) {
+    let (out, n, _) = kit_checked(g, q);
+    (out, n)
+}
+
+/// [`kit`], and whether the guard fired: a move the plan gave, or one the
+/// kit adds to cover a range, was dropped for want of a slot.
+pub fn kit_checked(
+    g: &Genome,
+    q: &Posture,
+) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize, bool) {
     let mut set = build::moves(g);
     let len = proportions(g).len;
     let rest = build::body_in(g, q);
@@ -2178,5 +2188,5 @@ pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_
         used[k] = true;
         m.cry = Some(Cry::ALL[k]);
     }
-    (out, n)
+    (out, n, set.overflow)
 }
