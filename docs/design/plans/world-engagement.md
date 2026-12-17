@@ -415,6 +415,22 @@ it -- for animals and small life as much as for plants. And the roof is
 overdue: it is the first job of the Underfall's next round, ahead of new
 stops.
 
+### 2026-12-17: the creature generator -- build the thing that builds the thing (the owner)
+
+> "On the subject of "teeming", we're going to need an algorithmic creature generator that can help us populating this area and others. We have the evolution system that can offer most of this system, but we need to flesh it out more so that it can capture environments like "cave" and others so that it can produce a range of creatures (large, small, predators, prey) that belong in a specific area. Probably it is reasonable to build something that sims out the evolution, predation, prey, survival mechanics of an area and uses that to construct the creatures that live, then we place those according to what makes sense.
+>
+> I want to stop attacking this with thought about how each thing should be built. We should build the thing that builds the thing."
+
+The coordinator's reading: creatures for a place are no longer designed one
+at a time. A place is described by a few numbers (light, water, cover, how
+tall it is, what food arrives and where, which magic is in the ground); a
+generator run offline over the genome in `sim::breed` simulates who eats
+whom there and keeps a spread of survivors -- large and small, hunters and
+hunted -- and where each lives falls out of where its food is. The output
+is a baked table, like the Oven's, so nothing is simulated in a frame. The
+Creature lead owns it; the Underfall is its first place. Hand-authoring is
+kept for the few creatures worth it (the hunter, the caravan's monster).
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
