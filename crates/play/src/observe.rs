@@ -949,6 +949,7 @@ impl Session {
         now: &sim::state::Player,
         cues: &sound::cue::Cues,
         bred: Option<usize>,
+        striker: Option<String>,
     ) -> String {
         let lost = was.health - now.health;
         let (mx, mz) = (m(now.pos.x), m(now.pos.z));
@@ -996,6 +997,16 @@ impl Session {
                 bearing_text(self.off_look(to))
             );
         }
+        // **A creature's or a critter's blow**: named by the body whose move
+        // connected this frame, and where it stands. These make no `strike`
+        // or `step` sound at the one they hit (a swing and a thud of flesh,
+        // or nothing), so the sounds alone left every such blow "from
+        // nowhere you can place" -- the Brackenmaw's haunch swing, the
+        // Lakestilt's jab -- when the move was announced a windup earlier
+        // and the body was beside you.
+        if let Some(who) = striker {
+            return format!("-{lost} from {who} hp{hp}");
+        }
         // **Her own magic**: the Dual mage burns while her two bars are further
         // apart than the band (`sim::dual::step`) -- a few health a second, up
         // to the cap, never past 1 hp -- and the screen shows it as the two
@@ -1026,6 +1037,71 @@ impl Session {
         }
     }
 
+    /// **Who struck, when the blow was a creature's or a critter's**: the body
+    /// whose move connected this frame (its `hit_used` is new), the nearest
+    /// if two did, said as the screen would -- what it is, which move, where
+    /// it stands off the look and how far, and whether it is on the screen.
+    /// Never an id.
+    pub(crate) fn striker(&self, before: &World) -> Option<String> {
+        let w = &self.w;
+        let me = w.players[0].pos;
+        let mut best: Option<(f32, V3, String)> = None;
+        let mut consider = |pos: V3, what: String| {
+            let d = flat_gap(pos, me);
+            if best.as_ref().is_none_or(|(b, _, _)| d < *b) {
+                best = Some((d, pos, what));
+            }
+        };
+        for (b, a) in before.monsters.iter().zip(w.monsters.iter()) {
+            let (Some(b), Some(a)) = (b, a) else {
+                continue;
+            };
+            if b.hit_used || !a.hit_used {
+                continue;
+            }
+            let (Doing::Active { kind, .. } | Doing::Startup { kind, .. }) =
+                (if matches!(a.doing, Doing::Active { .. }) {
+                    a.doing
+                } else {
+                    b.doing
+                })
+            else {
+                continue;
+            };
+            consider(
+                a.pos,
+                format!(
+                    "the {}'s {}",
+                    lower(a.sp().name),
+                    lower(a.sp().attack(kind).name)
+                ),
+            );
+        }
+        let sp = w.critters.sp();
+        for (i, (b, a)) in before.critters.iter().zip(w.critters.iter()).enumerate() {
+            let used = |c: &sim::critter::Critter| c.has(sim::critter::flag::HIT_USED);
+            if !a.alive() || used(b) || !used(a) {
+                continue;
+            }
+            consider(
+                a.body(sp).middle(),
+                format!(
+                    "the {}'s {}",
+                    self.critter_name(i),
+                    lower(sp.attack(a.act).name)
+                ),
+            );
+        }
+        let (d, pos, what) = best?;
+        let side = bearing_text(self.off_look(pos.sub(me)));
+        let screen = if self.visible(pos) {
+            ""
+        } else {
+            ", off the screen"
+        };
+        Some(format!("{what}, {side}, {d:.1} m{screen}"))
+    }
+
     /// What happened between `before` and the world as it stands.
     pub(crate) fn detect(&mut self, before: &World, cues: &sound::cue::Cues) -> Vec<Ev> {
         let mut evs = Vec::new();
@@ -1050,10 +1126,15 @@ impl Session {
                             .any(|b| b.kind == l.kind && b.struck & 1 != 0)
                 })
                 .map(|l| l.kind as usize);
+            let striker = if bred.is_some() {
+                None
+            } else {
+                self.striker(before)
+            };
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: self.hit_text(&was, &now, cues, bred),
+                text: self.hit_text(&was, &now, cues, bred, striker),
             });
         }
         // **A fall the game undid**: dead on the ground, stood back up where
@@ -1490,5 +1571,84 @@ mod after_the_hunt {
         assert!(told[0].contains("limps away to its den"), "{r}");
         let r = s.run("step 120");
         assert!(ends(&r).is_empty(), "and not again: {r}");
+    }
+}
+
+#[cfg(test)]
+mod blows_have_a_source {
+    //! A blow taken is named by the body that struck it, and where it stands
+    //! -- the Brackenmaw's haunch swing and the Lakestilt's jab were told as
+    //! "from nowhere you can place" because the tool named a striker only by
+    //! the sound it made at the one struck.
+    use crate::Session;
+    use sim::monster::Doing;
+
+    fn started() -> Session {
+        let mut s = Session::new();
+        s.run("start underfall bloodmage");
+        s
+    }
+
+    #[test]
+    fn a_haunch_swing_that_lands_names_the_brackenmaw_and_where_it_stands() {
+        let mut s = started();
+        let before = s.w.clone();
+        let me = s.w.players[0].pos;
+        let m = s.w.monsters[0].as_mut().unwrap();
+        m.pos = me.add(sim::V3::new(
+            sim::Fx::from_int(3),
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+        ));
+        m.doing = Doing::Active {
+            kind: sim::species::brackenmaw::HAUNCH_SWING,
+            left: 3,
+        };
+        m.hit_used = true;
+        s.w.players[0].health -= 105;
+        let evs = s.detect(&before, &sound::cue::Cues::default());
+        let hit = evs
+            .iter()
+            .find(|e| e.kind == crate::Kind::Hit)
+            .expect("a hit");
+        println!("{}", hit.text);
+        assert!(
+            hit.text.contains("the brackenmaw's haunch swing"),
+            "{}",
+            hit.text
+        );
+        assert!(!hit.text.contains("from nowhere"), "{}", hit.text);
+        assert!(hit.text.contains(" m"), "a distance: {}", hit.text);
+    }
+
+    #[test]
+    fn a_jab_that_lands_names_the_lakestilt() {
+        let mut s = started();
+        // The herd as a pack in the world, wherever the fighter is.
+        s.w.meadow = sim::meadow::Link::OFF;
+        sim::underfall::stock_whole(&mut s.w);
+        let c = (0..sim::critter::MAX_CRITTERS)
+            .find(|&c| s.w.critters[c].alive())
+            .expect("the herd is in the world");
+        let before = s.w.clone();
+        let me = s.w.players[0].pos;
+        let body = &mut s.w.critters[c];
+        body.pos = me.add(sim::V3::new(
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+            sim::Fx::from_int(2),
+        ));
+        body.act = sim::species::lakestilts::JAB;
+        body.state = sim::critter::is::ACTIVE;
+        body.set(sim::critter::flag::HIT_USED, true);
+        s.w.players[0].health -= 50;
+        let evs = s.detect(&before, &sound::cue::Cues::default());
+        let hit = evs
+            .iter()
+            .find(|e| e.kind == crate::Kind::Hit)
+            .expect("a hit");
+        println!("{}", hit.text);
+        assert!(hit.text.contains("lakestilt's jab"), "{}", hit.text);
+        assert!(!hit.text.contains("from nowhere"), "{}", hit.text);
     }
 }
