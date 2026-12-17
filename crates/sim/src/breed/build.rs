@@ -14,6 +14,8 @@
 //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
 //! the startup -- and its appetite off the disposition.
 
+pub mod trunk;
+
 use super::drive::{Drive, Wings};
 use super::plan::{Caps, assess};
 use super::{
@@ -63,8 +65,9 @@ pub fn length_m(size: Fx) -> Fx {
 // The body
 // ---------------------------------------------------------------------------
 
-/// The most legs a body has: two per station.
-pub const MAX_LEGS: usize = super::STATIONS * 2;
+/// The most legs a body has: two per station, or two per segment of a
+/// trunk -- the most the bone budget carries.
+pub const MAX_LEGS: usize = super::MAX_TRUNK * 2;
 
 /// A built body.
 #[derive(Clone, Copy, Debug)]
@@ -646,6 +649,9 @@ impl WingLook {
 }
 
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    if g.form.trunk > 0 && trunk::template(g).is_some() {
+        return trunk::build(g, d, &proportions(g));
+    }
     let mut r = Rig::new();
     let flies = super::plan::assess(g).caps.flies;
     // In the air: off the floor by half its length, legs trailing.
@@ -654,7 +660,7 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let spread = d.wings != Wings::Folded && g.has_wings();
     let look = WingLook::of(g.minors.hide);
     let p = proportions(g);
-    let swell = Fx::ONE.add(d.swell).max(fx(1, 2));
+    let swell = Fx::ONE.add(d.swell).add(d.curl.mul(fx(1, 6))).max(fx(1, 2));
     let (len, torso, half_w, half_h) = (p.len, p.torso, p.half_w.mul(swell), p.half_h.mul(swell));
     let pitch = q.pitch.add(d.pitch);
     let along = v3(cos_turns(pitch), sin_turns(pitch), Fx::ZERO);
@@ -2095,6 +2101,12 @@ pub enum MoveKind {
     /// Up out of it, under where it was aimed: the floor churns there
     /// through the whole windup, and that is the tell.
     Erupt,
+    /// **Down from the roof onto you** (generator A4): a clinger hanging
+    /// from the ceiling lets go. Only played from a roof.
+    Drop,
+    /// **Curled into a ball** (generator A6): armoured outside, nothing
+    /// reaching out of it. A guard that is a shape.
+    Curl,
     // the back and hide
     SpikeSpray,
     QuillFling,
@@ -2160,6 +2172,8 @@ impl MoveKind {
             Shoulder => (18, 60, Pace::Even),
             Rush => (32, 110, Pace::Heavy),
             Burrow => (36, 0, Pace::Heavy),
+            Drop => (30, 140, Pace::Heavy),
+            Curl => (12, 0, Pace::Quick),
             Erupt => (44, 170, Pace::Heavy),
             SpikeSpray => (34, 60, Pace::Even),
             QuillFling => (20, 50, Pace::Quick),
@@ -2224,6 +2238,8 @@ impl MoveKind {
             Wallow => "wallow",
             Shrug => "shrug",
             Shed => "shed",
+            Drop => "drop",
+            Curl => "curl",
         }
     }
 }
@@ -2508,7 +2524,10 @@ pub fn moves(g: &Genome) -> MoveSet {
     }
     if g.stance == Stance::Limbless {
         d.add(MoveKind::RiseBite, len.mul(fx(1, 2)));
-        d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        // A dive into the ground is for a body that goes under it.
+        if d.caps.burrows {
+            d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        }
         d.add(MoveKind::Spit, len);
         if g.segments.tail != Tail::None {
             d.add(MoveKind::Lash, len.mul(fx(1, 2)));
@@ -2517,6 +2536,12 @@ pub fn moves(g: &Genome) -> MoveSet {
     if d.caps.burrows {
         d.add(MoveKind::Burrow, Fx::ZERO);
         d.add(MoveKind::Erupt, len.mul(fx(3, 2)).max(Fx::from_int(4)));
+    }
+    if d.caps.clings {
+        d.add(MoveKind::Drop, len.mul(fx(3, 2)));
+    }
+    if d.caps.rolls {
+        d.add(MoveKind::Curl, Fx::ZERO);
     }
     if d.caps.mountable {
         d.add(MoveKind::Shake, Fx::ZERO);

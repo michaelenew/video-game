@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 889] = [
+pub const SCALARS: [i32; 894] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -897,6 +897,11 @@ pub const SCALARS: [i32; 889] = [
           196608, // keep.a_dropped_part_is_taken_up_from_within_(m) = 3
             8192, // morph.a_grown_morph's_next_stage_adds_to_its_size_(share) = 0.125
                3, // morph.stages_a_grown_morph_passes_beyond_its_growth = 3
+          196608, // breeding.water_is_this_deep_where_a_place_says_only_that_it_is_water_(m) = 3
+           32768, // breeding.a_swimmer_holds_this_share_of_the_depth_below_the_surface = 0.5
+           39322, // breeding.swims_at_(x_its_walking_top_speed) = 0.6
+           32768, // breeding.moves_on_a_wall_or_a_roof_at_(x_its_top_speed) = 0.5
+          786432, // breeding.a_ball_rolls_downhill_at_(m/s_per_share_of_slope) = 12
 ];
 
 #[rustfmt::skip]

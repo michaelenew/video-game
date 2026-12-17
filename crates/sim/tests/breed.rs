@@ -16,7 +16,7 @@ use sim::breed::cross::{self, Rates, Trophy, TrophyKind};
 use sim::breed::plan::{self, Fix};
 use sim::breed::rear::{Fed, Food, Stage, Ward};
 use sim::breed::{
-    Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
+    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
     Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
@@ -594,6 +594,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
             tempo: rng.unit(),
             guard: rng.unit(),
         },
+        form: Form::NONE,
     }
 }
 
@@ -847,4 +848,132 @@ fn disposition_is_read_into_appetite() {
         charge_t >= bite_t,
         "slow: bite {bite_t:?} charge {charge_t:?}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The forms (generator round 1, Pass A)
+// ---------------------------------------------------------------------------
+
+use sim::breed::MAX_TRUNK;
+use sim::breed::actor::Actor;
+use sim::breed::archetypes::{CENTIPEDE, EXAMPLES};
+use sim::breed::locomotion::GaitKind;
+use sim::math::V3;
+
+/// **Every example fits its caps and is a legal plan**: repair leaves it
+/// alone, and the build drops nothing.
+#[test]
+fn every_form_example_stands_and_fits() {
+    for (name, g) in EXAMPLES {
+        let mut r = *g;
+        let fixes = plan::repair(&mut r);
+        assert_eq!(fixes.count, 0, "{name}: repair changed it: {fixes:?}");
+        assert_eq!(r, *g, "{name}");
+        let b = build::budget(g);
+        assert!(!b.overflow, "{name}: over budget {b:?}");
+        assert!(b.bones <= 40 && b.parts <= 48 && b.moves <= 20, "{name}");
+        stands_up(g).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+}
+
+#[allow(dead_code)]
+fn walk(g: &Genome, share: Fx, frames: i32) -> Actor {
+    let mut a = Actor::new(g, V3::ZERO, Fx::ZERO);
+    for _ in 0..frames {
+        a.go(share, Fx::ZERO);
+        a.step();
+    }
+    a
+}
+
+/// **A1**: a trunk of every length builds within the budget, with a leg
+/// pair per segment -- up to thirteen segments and twenty-six legs, the
+/// most the forty bones carry -- at every size and in every hide.
+#[test]
+fn a_trunk_of_any_length_fits_and_has_a_pair_a_segment() {
+    for n in 2..=MAX_TRUNK as u8 {
+        for size in [Fx::ZERO, fx(1, 2), Fx::ONE] {
+            for hide in Hide::ALL {
+                let mut g = CENTIPEDE;
+                g.form.trunk = n;
+                g.sliders.size = size;
+                g.minors.hide = hide;
+                g.minors.back = Back::Ridge;
+                g.minors.crown = Crown::Horns;
+                g.minors.jaw = Jaw::Maw;
+                plan::repair(&mut g);
+                assert_eq!(g.form.trunk, n);
+                let b = build::budget(&g);
+                assert!(!b.overflow, "{n} segments, size {size:?}, {hide:?}: {b:?}");
+                assert_eq!(b.legs, 2 * n as usize, "{n} segments");
+            }
+        }
+    }
+    let b = build::budget(&CENTIPEDE);
+    assert_eq!(b.legs, 26, "the most legs the bone budget carries");
+    assert!(b.bones <= 40, "{b:?}");
+    // Past the budget is repaired back, never dropped silently.
+    let mut g = CENTIPEDE;
+    g.form.trunk = 40;
+    let fixes = plan::repair(&mut g);
+    assert!(fixes.has(Fix::TrunkCount));
+    assert_eq!(g.form.trunk as usize, MAX_TRUNK);
+    // With a knee in every leg, seven segments and fourteen legs.
+    let mut g = CENTIPEDE;
+    g.form.trunk = 7;
+    let body = build::body(&g);
+    assert_eq!((body.leg_count, body.bone_count), (14, 36));
+    assert!(body.legs().iter().all(|l| l.hip != l.knee));
+}
+
+/// **A1**: the legs step in a wave down the body -- a leg lifts a little
+/// after the one behind it, the same step each, the right side half a
+/// cycle behind the left -- and the creature gets somewhere.
+#[test]
+fn a_trunks_legs_step_in_a_wave_down_the_body() {
+    use sim::breed::build::trunk;
+    let n = CENTIPEDE.form.trunk as usize;
+    let step = |k: usize| trunk::offsets(n, k)[0];
+    // Front to rear, the offset rises by one step a leg: each leg lifts a
+    // step of the cycle after the one behind it.
+    let waves = (n / 6).max(1) as i32;
+    for k in 1..n {
+        let d = step(k).sub(step(k - 1));
+        let want = Fx::ratio(waves, n as i32);
+        let wrapped = if d < Fx::ZERO { d.add(Fx::ONE) } else { d };
+        assert!(
+            wrapped.sub(want).abs() < fx(1, 100),
+            "leg {k}: {:?} after the last, want {want:?}",
+            wrapped
+        );
+    }
+    for k in 0..n {
+        let [l, r] = trunk::offsets(n, k);
+        let half = r.sub(l).abs();
+        assert!(half.sub(fx(1, 2)).abs() < fx(1, 100));
+    }
+    // Over a walk: every leg lifts, never all at once, and it advances.
+    let mut a = Actor::new(&CENTIPEDE, V3::ZERO, Fx::ZERO);
+    let mut lifted_ever = vec![false; n];
+    let mut most_up = 0;
+    let mut first_gait = None;
+    for _ in 0..240 {
+        a.go(fx(1, 2), Fx::ZERO);
+        a.step();
+        let d = a.drive();
+        let up = (0..n).filter(|&k| d.trunk[k][0].lift > fx(1, 100)).count();
+        most_up = most_up.max(up);
+        for k in 0..n {
+            if d.trunk[k][0].lift > fx(1, 100) {
+                lifted_ever[k] = true;
+            }
+        }
+        if let sim::breed::actor::Act::Go { gait, .. } = a.act {
+            first_gait.get_or_insert(gait.kind);
+        }
+    }
+    assert_eq!(first_gait, Some(GaitKind::Ripple));
+    assert!(lifted_ever.iter().all(|&x| x), "a leg never stepped");
+    assert!(most_up < n, "every leg off the floor at once");
+    assert!(f(a.at.x) > 2.0, "went {} m", f(a.at.x));
 }

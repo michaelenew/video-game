@@ -64,6 +64,10 @@ pub enum GaitKind {
     Crawl,
     Slither,
     Fly,
+    /// **A trunk's metachronal wave** (generator A1): a leg on every segment,
+    /// each a little behind the one in front of it, so the lifting travels
+    /// down the body from the rear -- a centipede's, a millipede's.
+    Ripple,
 }
 
 impl GaitKind {
@@ -82,6 +86,7 @@ impl GaitKind {
             GaitKind::Crawl => "crawl",
             GaitKind::Slither => "slither",
             GaitKind::Fly => "fly",
+            GaitKind::Ripple => "ripple",
         }
     }
 
@@ -95,7 +100,7 @@ impl GaitKind {
             GaitKind::Bound => fx(7, 20),
             GaitKind::Run => fx(7, 20),
             GaitKind::Hop => fx(3, 10),
-            GaitKind::Wave => fx(3, 4),
+            GaitKind::Wave | GaitKind::Ripple => fx(3, 4),
             GaitKind::Tripod => fx(11, 20),
             GaitKind::Tetrapod => fx(3, 5),
             GaitKind::Crawl => fx(7, 10),
@@ -168,7 +173,7 @@ fn pow_three_tenths(x: Fx) -> Fx {
 /// back by weight, by a low splayed stance, and to a crawl by legs too
 /// weak for it.
 pub fn top_froude(g: &Genome, q: &Posture) -> Fx {
-    if q.bellied {
+    if q.bellied && g.form.trunk == 0 {
         return fx(1, 10);
     }
     let s = &g.sliders;
@@ -188,7 +193,10 @@ pub fn top_froude(g: &Genome, q: &Posture) -> Fx {
 /// The gait at a share of top speed (nought standing, one flat out).
 pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     let p = proportions(g);
-    let h = if g.stance == Stance::Limbless {
+    let trunk = super::build::trunk::measure(g, &p);
+    let h = if let Some(t) = trunk {
+        t.root
+    } else if g.stance == Stance::Limbless {
         p.half_w.mul(Fx::from_int(4))
     } else {
         q.root.max(fx(1, 10))
@@ -201,6 +209,8 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     });
     let kind = if share <= Fx::ZERO {
         GaitKind::Stand
+    } else if trunk.is_some() {
+        GaitKind::Ripple
     } else if g.stance == Stance::Limbless {
         GaitKind::Slither
     } else if q.bellied {
@@ -258,7 +268,11 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     let shortest = (0..n)
         .map(|k| p.limb[pairs[k]])
         .fold(Fx::from_int(1000), |a, b| a.min(b));
-    let stride = if n > 0 && !matches!(kind, GaitKind::Slither | GaitKind::Crawl) {
+    let stride = if let Some(t) = trunk {
+        // A trunk's feet never meet: each leg has the room of its own
+        // segment's side. Only its own leg's reach limits the stride.
+        stride.min(MAX_REACH.mul(Fx::from_int(2)).mul(t.leg).div(kind.duty()))
+    } else if n > 0 && !matches!(kind, GaitKind::Slither | GaitKind::Crawl) {
         let duty = kind.duty();
         let mut stride = stride.min(MAX_REACH.mul(Fx::from_int(2)).mul(shortest).div(duty));
         // **And no further than the room between one pair's feet and the
@@ -493,6 +507,12 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
         GaitKind::Slither => {
             d.wave = Some((phase, fx(1, 12)));
         }
+        GaitKind::Ripple => {
+            // The body hardly bobs: a hundred feet carry it. It sways, a
+            // wave down its length as the legs' wave goes.
+            d.lift = h.mul(fx(1, 100)).mul(cos_turns(two));
+            d.wave = Some((phase, fx(1, 90)));
+        }
         GaitKind::Fly | GaitKind::Stand => {}
     }
     // A belly barely off the floor cannot bob down onto it: the bob is no
@@ -517,6 +537,18 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
         }
         for side in 0..2 {
             d.feet[i][side] = foot_at(gait, &p, i, side, phase, turn);
+        }
+    }
+    // A trunk's legs, each in its place in the wave down the body.
+    if let Some(t) = super::build::trunk::measure(g, &p) {
+        let mut own = *gait;
+        let mut pp = p;
+        pp.limb[t.station] = t.leg;
+        for k in 0..t.n {
+            own.offset[t.station] = super::build::trunk::offsets(t.n, k);
+            for side in 0..2 {
+                d.trunk[k][side] = foot_at(&own, &pp, t.station, side, phase, turn);
+            }
         }
     }
     // A striking pair carries itself: the leading arm a little out.

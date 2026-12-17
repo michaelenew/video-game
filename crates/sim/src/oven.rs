@@ -1530,6 +1530,14 @@ scalars! {
     KeepPartReach,        "Keep",     "A dropped part is taken up from within (m)",             Fixed, fx(1,4), fx(6,1);
     MorphElder,           "Morph",    "A grown morph's next stage adds to its size (share)",    Fixed, 0, fx(1,2);
     MorphStages,          "Morph",    "Stages a grown morph passes beyond its growth",          Int, 0, 6;
+    // **The forms the generator learned in round 1** (`breed::place`,
+    // `breed::actor`): water as a medium, a foot that holds a roof, a body
+    // rolled into a ball. Appended, as every knob above is.
+    BreedWaterDepth,      "Breeding", "Water is this deep where a place says only that it is water (m)", Fixed, fx(1,2), fx(20,1);
+    BreedSwimHold,        "Breeding", "A swimmer holds this share of the depth below the surface", Fixed, 0, fx(1,1);
+    BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
+    BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
+    BreedRollSpeed,       "Breeding", "A ball rolls downhill at (m/s per share of slope)",  Fixed, fx(1,1), fx(40,1);
 }
 
 // ---------------------------------------------------------------------------

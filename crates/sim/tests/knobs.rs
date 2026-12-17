@@ -83,6 +83,12 @@ const LEVEL_DATA: &[&str] = &[
     // bends a body is its shape; the bestiary contract its judge measures
     // against is `HUMAN_REACTION_FRAMES`, already a tuning constant.
     "drive.rs",
+    // **A trunk** (`build/trunk.rs`, generator A1): the body of a chain of
+    // leg-bearing segments is creature data like `build.rs`'s -- how many
+    // spacings a leg is long, how far out a foot stands -- an animal's
+    // shape judged by `tests/breed.rs` building every length of it within
+    // the bone budget and walking it.
+    "trunk.rs",
     "locomotion.rs",
     "strike.rs",
     "verdict.rs",

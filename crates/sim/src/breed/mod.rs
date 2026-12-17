@@ -70,6 +70,7 @@ pub mod cross;
 pub mod drive;
 pub mod locomotion;
 pub mod morph;
+pub mod place;
 pub mod plan;
 pub mod posture;
 pub mod rear;
@@ -256,17 +257,36 @@ pub enum Tip {
     Blade,
     /// Feathers, for a wing.
     Feather,
+    /// **A fin or a paddle** (generator A3): the limb ends in a broad blade
+    /// that pushes water. On land it is a flipper, and the body that has
+    /// them walks badly. What makes a swimmer's limbs read as a swimmer's.
+    Fin,
+    /// **A sucker** (A4): the foot holds a wall or a roof by suction, as a
+    /// gecko's or a tree frog's does. Any grounded pair with it clings.
+    Sucker,
+    /// **A hook** (A4): the foot holds by a hooked claw, as a bat's or a
+    /// sloth's does. Clings the way a sucker does; a hooked foot lets go
+    /// the instant it is lifted, a sucker's lingers.
+    Hook,
 }
 
 impl Tip {
-    pub const ALL: [Tip; 6] = [
+    pub const ALL: [Tip; 9] = [
         Tip::Pad,
         Tip::Hoof,
         Tip::Claw,
         Tip::Talon,
         Tip::Blade,
         Tip::Feather,
+        Tip::Fin,
+        Tip::Sucker,
+        Tip::Hook,
     ];
+
+    /// Does a foot with this tip hold to a wall or a roof?
+    pub const fn clings(self) -> bool {
+        matches!(self, Tip::Sucker | Tip::Hook)
+    }
 }
 
 /// One pair of limbs.
@@ -403,6 +423,84 @@ impl Back {
     pub const ALL: [Back; 4] = [Back::Plain, Back::Ridge, Back::Sacs, Back::Burden];
 }
 
+// ---------------------------------------------------------------------------
+// Forms: the ways a body is built and moves that the stations cannot say
+// ---------------------------------------------------------------------------
+
+/// The most leg-bearing segments a trunk has ([`Form::trunk`]). What the
+/// bone budget allows: one bone a segment and one a leg is
+/// `13 + 26 + head = 40`. With two-boned legs (a knee) it is seven.
+pub const MAX_TRUNK: usize = 13;
+
+/// The most segments a trunk has with a knee in every leg (two bones a
+/// leg, five a segment, `7 * 5 + head = 36`).
+pub const KNEED_TRUNK: usize = 7;
+
+/// Whether a body goes under the ground, as a choice (generator A2, A5).
+/// Today's rule -- a limbless body burrows, and a legged one that stands on
+/// spades -- is [`Burrow::Auto`], which is every creature in the cast.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Burrow {
+    /// Whatever the plan implies: limbless or spades.
+    Auto,
+    /// Never: a limbless body keeps to the surface and undulates over it, a
+    /// snake's way (A2); a body on spades only digs claws in.
+    Never,
+    /// It goes under whatever it stands on: it travels beneath the floor,
+    /// the ground swelling over it, and surfaces to bite (A5).
+    Always,
+}
+
+impl Burrow {
+    pub const ALL: [Burrow; 3] = [Burrow::Auto, Burrow::Never, Burrow::Always];
+}
+
+/// What a body lives in (generator A3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Medium {
+    /// On the ground. Water is a place it wades or avoids.
+    Land,
+    /// In water and out of it: an otter's, a crocodile's.
+    Both,
+    /// **In water only**: it holds a depth, and a place with no water under
+    /// it is a place it never goes ([`place::Place`]).
+    Water,
+}
+
+impl Medium {
+    pub const ALL: [Medium; 3] = [Medium::Land, Medium::Both, Medium::Water];
+}
+
+/// The genes that say a body is built or moves in a way the four stations
+/// and the minors cannot (generator round 1, Pass A,
+/// `docs/world/creatures/generator/cut-round-1.md`). Every one is free to
+/// combine with every other gene; [`plan::repair`] settles the ones that
+/// cannot stand together. [`Form::NONE`] is the cast: all of them off.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct Form {
+    /// **A1, the many-legged trunk.** Leg-bearing segments in a chain, one
+    /// pair each, walking in a metachronal wave down the body; `0` is off.
+    /// Their legs are built like the first walking pair the stations hold
+    /// (the template: length, girth, tip). Up to [`MAX_TRUNK`].
+    pub trunk: u8,
+    /// **A2 and A5**: surface or under.
+    pub burrow: Burrow,
+    /// **A3**: where it lives.
+    pub medium: Medium,
+    /// **A6, the ball defence.** It rolls up, armoured on the outside, and
+    /// rolls downhill.
+    pub ball: bool,
+}
+
+impl Form {
+    pub const NONE: Form = Form {
+        trunk: 0,
+        burrow: Burrow::Auto,
+        medium: Medium::Land,
+        ball: false,
+    };
+}
+
 /// The minors together.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Minors {
@@ -523,6 +621,8 @@ pub struct Genome {
     pub limbs: [Option<LimbPair>; STATIONS],
     pub minors: Minors,
     pub sliders: Sliders,
+    /// The forms (generator Pass A): [`Form::NONE`] for the cast.
+    pub form: Form,
 }
 
 impl Genome {
@@ -584,6 +684,14 @@ impl Genome {
         h.word(self.minors.back as u32);
         for s in Slider::ALL {
             h.word(self.sliders.get(s).raw() as u32);
+        }
+        // A form that is off hashes to nothing, so the cast's fingerprints
+        // (which seed each body's own idle) are what they always were.
+        if self.form != Form::NONE {
+            h.word(self.form.trunk as u32);
+            h.word(self.form.burrow as u32);
+            h.word(self.form.medium as u32);
+            h.word(self.form.ball as u32);
         }
         h.finish()
     }

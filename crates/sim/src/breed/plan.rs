@@ -456,6 +456,15 @@ pub enum Fix {
     MiddleOutgrown,
     /// A merged head on a body that walks upright.
     MergedUpright,
+    /// A trunk of one segment, or past the bone budget.
+    TrunkCount,
+    /// A trunk's body is a chain: one pair's legs, no wings, no neck, no
+    /// tail.
+    TrunkBody,
+    /// A ball with wings does not curl up.
+    BallWinged,
+    /// A ball wants armour on the outside.
+    BallArmour,
 }
 
 /// The most fixes one repair records.
@@ -615,6 +624,86 @@ fn pass(g: &mut Genome, fixes: &mut Fixes) {
         g.head = HeadKind::Forward;
         fixes.push(Fix::MergedUpright);
     }
+
+    forms(g, fixes);
+}
+
+/// The forms settle (generator Pass A): the rules that let a many-legged
+/// trunk, a ball and a swimmer be what they say. Each changes the least it
+/// can.
+fn forms(g: &mut Genome, fixes: &mut Fixes) {
+    // A trunk is none or two to thirteen segments; no more than the bone
+    // budget carries.
+    let most = super::MAX_TRUNK as u8;
+    if g.form.trunk == 1 || g.form.trunk > most {
+        g.form.trunk = g.form.trunk.clamp(2, most);
+        fixes.push(Fix::TrunkCount);
+    }
+    if g.form.trunk > 0 {
+        // The legs are one pair's, repeated: keep the first that walks and
+        // let the rest go -- no wings on a chain of rings, no blades.
+        let keep = (0..STATIONS).find(|&i| g.limbs[i].is_some_and(|l| l.role.grounded()));
+        let keep = keep.or((0..STATIONS).find(|&i| g.limbs[i].is_some()));
+        let mut changed = false;
+        for i in 0..STATIONS {
+            if Some(i) != keep && g.limbs[i].is_some() {
+                g.limbs[i] = None;
+                changed = true;
+            }
+        }
+        if let Some(l) = keep.and_then(|i| g.limbs[i].as_mut()) {
+            if l.role != Role::Walk {
+                l.role = Role::Walk;
+                changed = true;
+            }
+            if matches!(l.build, Build::Wing | Build::Raptorial) {
+                l.build = Build::Stub;
+                changed = true;
+            }
+            if l.tip == super::Tip::Feather {
+                l.tip = super::Tip::Claw;
+                changed = true;
+            }
+        }
+        if g.stance != Stance::Lowslung {
+            g.stance = Stance::Lowslung;
+            changed = true;
+        }
+        if g.head != HeadKind::Merged {
+            g.head = HeadKind::Merged;
+            changed = true;
+        }
+        let seg = g.segments;
+        if seg.thorax || seg.abdomen || seg.tail != Tail::None {
+            g.segments = super::Segments {
+                thorax: false,
+                abdomen: false,
+                tail: Tail::None,
+            };
+            changed = true;
+        }
+        if g.minors.tail_tip != TailTip::Plain {
+            g.minors.tail_tip = TailTip::Plain;
+            changed = true;
+        }
+        if matches!(g.minors.back, Back::Sacs | Back::Burden) {
+            g.minors.back = Back::Plain;
+            changed = true;
+        }
+        if changed {
+            fixes.push(Fix::TrunkBody);
+        }
+    }
+    // A ball is armoured on the outside, and has no wings to fold in.
+    if g.form.ball {
+        if g.has_wings() {
+            g.form.ball = false;
+            fixes.push(Fix::BallWinged);
+        } else if !matches!(g.minors.hide, Hide::Plates | Hide::Shell | Hide::Chitin) {
+            g.minors.hide = Hide::Plates;
+            fixes.push(Fix::BallArmour);
+        }
+    }
 }
 
 fn hindmost(g: &mut Genome) -> Option<&mut LimbPair> {
@@ -648,6 +737,14 @@ pub struct Caps {
     /// Its legs cannot lift it ([`leg_strength`] under a half): it rests
     /// on its belly and nothing it does is quick.
     pub weak_legs: bool,
+    /// **A foot that holds** (generator A4): a sucker or a hook on a walking
+    /// pair. It goes up a wall and hangs from a roof, and can drop.
+    pub clings: bool,
+    /// **In water** (generator A3): it lives in it or can; a body with
+    /// [`super::Medium::Water`] lives nowhere else.
+    pub swims: bool,
+    /// **A ball** (generator A6): it can curl up armoured and roll.
+    pub rolls: bool,
 }
 
 /// The verdict on a genome.
@@ -720,7 +817,16 @@ pub fn assess(g: &Genome) -> Assessment {
         guards: s.guard >= fx(1, 2)
             || g.pairs()
                 .any(|(_, p)| p.build == Build::Raptorial && p.role != Role::Walk),
-        burrows: g.stance == Stance::Limbless || digs(g, weak),
+        // Whether it burrows is a gene's choice when the gene is set, the
+        // plan's own rule (limbless, or on spades) when it is not.
+        burrows: match g.form.burrow {
+            super::Burrow::Auto => g.stance == Stance::Limbless || digs(g, weak),
+            super::Burrow::Never => false,
+            super::Burrow::Always => true,
+        },
+        clings: g.pairs().any(|(_, p)| p.role.grounded() && p.tip.clings()),
+        swims: g.form.medium != super::Medium::Land,
+        rolls: g.form.ball,
         mountable: s.size >= fx(2, 5) && g.stance != Stance::Upright,
         swallows: g.minors.jaw == Jaw::Maw && s.size >= fx(1, 2),
     };
