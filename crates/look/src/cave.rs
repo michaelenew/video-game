@@ -66,6 +66,13 @@ pub const THROAT_FALL: f32 = 1.4;
 pub const THROAT_REACH: f32 = 7.0;
 pub const THROAT_UNDER_GAIN: f32 = 40.0;
 pub const THROAT_UNDER_FADE: f32 = 9.0;
+/// How much of a throat's lighting is its face's own tilt: a cut-back bed turns
+/// its triangles a long way from the wall's, and this is how much of that the
+/// light is given (the rest is the wall's own direction), 1 a flat wall.
+pub const THROAT_FACET: f32 = 0.6;
+/// The share of the sky's gain a throat triangle takes by how far it faces up
+/// (-1 to 1): `[at level, per unit up, least, most]`.
+pub const THROAT_SKY: [f32; 4] = [0.3, 0.9, 0.05, 1.0];
 
 /// **Cave rock** (`docs/world/roof/light-plan.md`, step 3): what the roof's
 /// underside, the walls of the pit and the throats are made of. A slate that

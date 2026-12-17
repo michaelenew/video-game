@@ -47,13 +47,6 @@ const WORLD: u32 = 0x5ea1;
 const THROAT_AT: f32 = 8.0;
 /// A throat's cell, metres along and up.
 const THROAT_CELL: [f32; 2] = [5.0, 7.0];
-/// How much of a throat's lighting is its face's own tilt: a cut-back bed turns
-/// its triangles a long way from the wall's, and this is how much of that the
-/// light is given (the rest is the wall's own direction), 1 a flat wall.
-const THROAT_FACET: f32 = 0.6;
-/// The share of the sky's gain a throat triangle takes by how far it faces up
-/// (-1 to 1): `[at level, per unit up, least, most]`.
-const THROAT_SKY: [f32; 4] = [0.3, 0.9, 0.05, 1.0];
 /// How far along a face from where it ends, or from where a neighbour stands
 /// against it, the cut is brought back to the face's plane, metres.
 const THROAT_RAMP: f32 = 4.0;
@@ -363,13 +356,17 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     kit.build()
 }
 
-/// The roof's slabs, as (min, max) corners in metres, once: what a face asks
-/// when it wants to know who stands against it.
+/// Every box a roof slab's face can stand against, as (min, max) corners in
+/// metres, once: the roof's own slabs, **the lid** (`layout::lid`, whose
+/// undersides begin 30 cm over theirs) and the pit's back wall. What a face
+/// asks when it wants to know who stands against it.
 fn slabs() -> &'static [([f32; 3], [f32; 3])] {
     static SLABS: std::sync::OnceLock<Vec<([f32; 3], [f32; 3])>> = std::sync::OnceLock::new();
     SLABS.get_or_init(|| {
         let mut all = sim::underfall::roof::near();
         all.extend(sim::underfall::roof::infill());
+        all.extend(sim::underfall::roof::wall());
+        all.extend(sim::underfall::layout::lid());
         all.iter()
             .map(|s| {
                 let f = |v: sim::Fx| v.to_f32_for_render();
@@ -386,7 +383,7 @@ fn slabs() -> &'static [([f32; 3], [f32; 3])] {
 /// coordinates, `lo..hi` being the face's own) that a neighbour covers, from
 /// the roof's whole table. `plane` is the face's coordinate on its own axis, `out`
 /// which way it faces. A neighbour that begins at the plane and reaches
-/// outward, over the face's whole height, hides that stretch: it is not on the
+/// outward, over any of the face's height, hides that stretch: it is not on the
 /// hole, and it is where a cut must be nothing.
 fn covered_by_neighbours(
     out: Vec3,
@@ -396,10 +393,26 @@ fn covered_by_neighbours(
     y0: f32,
     y1: f32,
 ) -> Vec<(f32, f32)> {
+    covered_in(slabs(), out, plane, lo, hi, y0, y1)
+}
+
+/// [`covered_by_neighbours`] against a given table of boxes.
+fn covered_in(
+    table: &[([f32; 3], [f32; 3])],
+    out: Vec3,
+    plane: f32,
+    lo: f32,
+    hi: f32,
+    y0: f32,
+    y1: f32,
+) -> Vec<(f32, f32)> {
     const EPS: f32 = 0.06;
     let mut found: Vec<(f32, f32)> = Vec::new();
-    for (mn, mx) in slabs() {
-        if mn[1] > y0 + EPS || mx[1] < y1 - EPS {
+    for (mn, mx) in table.iter() {
+        // Any vertical overlap: the lid's boxes begin above the roof's
+        // bottoms, and a neighbour of another height still hides the stretch
+        // it covers (a cut of nothing is always safe).
+        if mn[1] > y1 - EPS || mx[1] < y0 + EPS {
             continue;
         }
         // The slab's two extents: across the face's axis and along it.
@@ -539,12 +552,14 @@ fn throat(
                 // far it faces up, so the beds' steps show as light and shade
                 // instead of one pale wash across the whole wall.
                 let up = (raw.normalize_or(out) * raw.dot(out).signum()).y;
-                let sky = (THROAT_SKY[0] + THROAT_SKY[1] * up).clamp(THROAT_SKY[2], THROAT_SKY[3]);
+                let sky = (look::cave::THROAT_SKY[0] + look::cave::THROAT_SKY[1] * up)
+                    .clamp(look::cave::THROAT_SKY[2], look::cave::THROAT_SKY[3]);
                 let c = t.map(|k| {
                     let (rgb, gain) = colour(k, tone, stain);
                     (rgb, 1.0 + (gain - 1.0) * sky)
                 });
-                let lit = (raw.normalize_or(out) * raw.dot(out).signum() + out * THROAT_FACET)
+                let lit = (raw.normalize_or(out) * raw.dot(out).signum()
+                    + out * look::cave::THROAT_FACET)
                     .normalize_or(out);
                 kit.glow_tri([pt[t[0]], pt[t[1]], pt[t[2]]], out, lit, c);
             }
@@ -742,5 +757,64 @@ mod tests {
         }
         // On the new hole's back edge there is none.
         assert!(lift(-38.0, -22.0) < 0.05);
+    }
+
+    type Table = [([f32; 3], [f32; 3])];
+
+    #[allow(non_snake_case)]
+    fn B(x0: f32, x1: f32, z0: f32, z1: f32) -> ([f32; 3], [f32; 3]) {
+        ([x0, 0.0, z0], [x1, 10.0, z1])
+    }
+
+    /// A face of the box at x 0..4, on its +x side (the plane x = 4), along z
+    /// 0..20, against a table.
+    fn on_east(table: &Table) -> Vec<(f32, f32)> {
+        covered_in(table, Vec3::X, 4.0, 0.0, 20.0, 0.0, 10.0)
+    }
+
+    #[test]
+    fn a_neighbour_that_runs_into_the_face_covers_its_stretch() {
+        // A T-junction: a column from the plane outward, along z 6..12.
+        assert_eq!(on_east(&[B(4.0, 9.0, 6.0, 12.0)]), vec![(6.0, 12.0)]);
+        // A partial overlap past the face's end is clipped to it.
+        assert_eq!(on_east(&[B(4.0, 9.0, 16.0, 30.0)]), vec![(16.0, 20.0)]);
+    }
+
+    #[test]
+    fn a_corner_touch_or_a_neighbour_the_other_way_covers_nothing() {
+        // Touches at one z only; stands on the face's own side; away from it.
+        assert!(on_east(&[B(4.0, 9.0, 20.0, 30.0)]).is_empty());
+        assert!(on_east(&[B(-5.0, 4.0, 6.0, 12.0)]).is_empty());
+        assert!(on_east(&[B(6.0, 9.0, 6.0, 12.0)]).is_empty());
+    }
+
+    #[test]
+    fn a_neighbour_of_another_height_covers_where_it_overlaps() {
+        let short = ([4.0, 0.3, 6.0], [9.0, 5.0, 12.0]);
+        let tall = ([4.0, -5.0, 2.0], [9.0, 30.0, 4.0]);
+        let above = ([4.0, 11.0, 14.0], [9.0, 20.0, 18.0]);
+        assert_eq!(
+            on_east(&[short, tall, above]),
+            vec![(6.0, 12.0), (2.0, 4.0)]
+        );
+    }
+
+    #[test]
+    fn the_lid_and_the_back_wall_are_neighbours_too() {
+        use sim::underfall::layout::SHELF_UNDER;
+        // A roof slab's face and a lid box standing against it: the lid begins
+        // 30 cm over the slab's bottom.
+        let (y0, y1) = (SHELF_UNDER as f32 - 0.3, SHELF_TOP as f32);
+        let lid = ([4.0, SHELF_UNDER as f32, 6.0], [30.0, y1, 12.0]);
+        let c = covered_in(&[lid], Vec3::X, 4.0, 0.0, 20.0, y0, y1);
+        assert_eq!(c, vec![(6.0, 12.0)]);
+        // And the real table holds them: the lid's near rim columns and the
+        // back wall's chunks are in it.
+        let all = slabs();
+        let n = sim::underfall::roof::near().len()
+            + sim::underfall::roof::infill().len()
+            + sim::underfall::roof::wall().len()
+            + sim::underfall::layout::lid().len();
+        assert_eq!(all.len(), n);
     }
 }
