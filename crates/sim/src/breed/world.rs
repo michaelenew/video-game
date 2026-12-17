@@ -15,7 +15,8 @@
 //! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`], a `u64`): 448 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), and two bits a kind
+//!   for the wounds they went to rest with ([`Pool::wounds`]): 456 bytes in all.
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in
@@ -187,6 +188,15 @@ pub struct Pool {
     /// A bit a row of [`TABLE`]: killed, and not to wake again. Sixty-four kinds
     /// at most ([`KINDS`] is asserted under it).
     pub slain: u64,
+    /// **Wounds outlast a rest**: two bits a row of [`TABLE`], how much of its
+    /// health a creature sent back to rest had lost, in quarters, rounded to
+    /// the nearest and never past three (a wounded creature is never one
+    /// blow from dead on waking). Thirty-two rows to a word. It wakes with
+    /// that much gone ([`Pool::wound_of`]); a kind that is slain needs none.
+    /// It does not mend while it sleeps: a sleeper has no clock, and a clock
+    /// a kind is bytes the pool has not got. A fresh world (a restart, the
+    /// next match) is the only thing that heals them.
+    pub wounds: [u64; 2],
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -195,13 +205,39 @@ impl Pool {
     pub const NONE: Pool = Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
+        wounds: [0; 2],
         on: false,
     };
 
     /// Whether anything of it need be hashed: a place that has woken nobody
     /// and lost nobody hashes as it did before there were any.
     pub fn stirring(&self) -> bool {
-        self.slain != 0 || self.live.iter().any(Live::here)
+        self.slain != 0 || self.wounds != [0; 2] || self.live.iter().any(Live::here)
+    }
+
+    /// How many quarters of its health a resting kind is down (0 to 3).
+    pub fn wound_of(&self, kind: usize) -> u8 {
+        (self.wounds[kind / 32] >> (2 * (kind % 32)) & 3) as u8
+    }
+
+    fn set_wound(&mut self, kind: usize, quarters: u8) {
+        let at = 2 * (kind % 32);
+        let w = &mut self.wounds[kind / 32];
+        *w = *w & !(3u64 << at) | (quarters.min(3) as u64) << at;
+    }
+
+    /// **Send a creature back to rest** with what it has lost kept: the
+    /// wound rule. A carcass is not kept (it is slain, and stays so).
+    fn rest(&mut self, slot: usize) {
+        let l = self.live[slot];
+        if l.alive() {
+            let kind = l.kind as usize;
+            let full = health_of(kind).max(1);
+            let lost = (full - l.health as i32).clamp(0, full);
+            let quarters = ((lost * 4 + full / 2) / full).clamp(0, 3) as u8;
+            self.set_wound(kind, quarters);
+        }
+        self.live[slot] = Live::EMPTY;
     }
 
     /// The slot a kind is live in.
@@ -223,6 +259,11 @@ impl Pool {
     pub fn fold(&self, mut put: impl FnMut(u64)) {
         put(self.slain);
         put(self.on as u64);
+        // A pool nobody has hurt and sent to rest hashes as it did.
+        if self.wounds != [0; 2] {
+            put(self.wounds[0]);
+            put(self.wounds[1]);
+        }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
@@ -709,12 +750,18 @@ impl Pool {
     fn tend(&mut self, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
-        // Rest those every fighter has left.
-        for l in self.live.iter_mut().filter(|l| l.here()) {
+        // Rest those every fighter has left, wounds kept.
+        let mut gone = [0usize; LIVE];
+        let mut n_gone = 0;
+        for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
-                *l = Live::EMPTY;
+                gone[n_gone] = i;
+                n_gone += 1;
             }
+        }
+        for &slot in &gone[..n_gone] {
+            self.rest(slot);
         }
         // Which sleepers a fighter is within reach of, and the nearest fighter
         // to each: once a frame (a swap changes who is awake, not where a
@@ -776,10 +823,13 @@ impl Pool {
                     slot
                 }
             };
-            // It wakes facing whoever woke it.
+            // It wakes facing whoever woke it, with the wounds it went to rest
+            // with; the one it takes the place of goes back to rest with its.
             let home = home_in(kind, map_origin, place);
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.live[slot] = born(kind, home, facing, place, map_origin);
+            self.rest(slot);
+            let wound = self.wound_of(kind);
+            self.live[slot] = born(kind, home, facing, place, map_origin, wound);
         }
     }
 
@@ -847,7 +897,7 @@ impl Pool {
 /// A fresh creature at its home, facing `facing`: **a clinger on the face
 /// of the cliff it hangs from** (`homes::perch`), high above where a fighter
 /// walks at its foot, and everything else on its floor.
-fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) -> Live {
+fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wound: u8) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
@@ -865,7 +915,7 @@ fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) ->
             l.surface = 1;
             l.wall = normal as u16;
         }
-        l.health = k.health as i16;
+        l.health = (k.health - k.health * wound as i32 / 4).max(1) as i16;
         l.facing = super::actor::wrap_half(facing)
             .raw()
             .clamp(i16::MIN as i32, i16::MAX as i32) as i16;

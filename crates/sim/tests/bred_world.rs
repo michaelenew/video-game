@@ -1119,3 +1119,109 @@ fn every_perch_is_a_place_the_wall_holds_a_body() {
     }
     assert!(seen >= 2, "the two clingers have perches");
 }
+
+/// **Wounds outlast a rest** (`Pool::wounds`): a creature sent back to rest
+/// -- because every fighter left, or because a nearer one woke and took its
+/// slot -- wakes with what it had lost (to the nearest quarter), not whole.
+/// Walking toward another creature is not a way to heal one.
+#[test]
+fn a_wound_outlasts_a_rest() {
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    w.monsters = Default::default();
+    w.meadow = sim::meadow::Link::OFF;
+    let t = w.terrain();
+    let origin = w.map_origin();
+    let idle = [Input::default(); 2];
+    let stand = |w: &mut World, x: Fx, z: Fx| {
+        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+        w.players[0].pos = at;
+        w.players[1].pos = at;
+    };
+    let homes: Vec<V3> = (0..KINDS)
+        .map(|k| {
+            let h = world::home_in(k, origin, &t);
+            V3::new(h.x, Fx::ZERO, h.z)
+        })
+        .collect();
+    // The middle of the floor: more than four homes in reach.
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    let here = w.players[0].pos;
+    let awake: Vec<usize> = w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .map(|l| l.kind as usize)
+        .collect();
+    assert_eq!(awake.len(), LIVE);
+    // The nearest sleeper not awake: standing at its home, it is nearer than
+    // any of the four, so the farthest of them goes back.
+    let newcomer = (0..KINDS)
+        .filter(|k| !awake.contains(k))
+        .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
+        .unwrap();
+    let to = homes[newcomer];
+    let far_one = *awake
+        .iter()
+        .max_by_key(|&&k| sim::math::wide_len(to.sub(homes[k])).raw())
+        .unwrap();
+    // Half its health gone.
+    let full = world::health_of(far_one);
+    let slot = w.bred.slot_of(far_one).unwrap();
+    w.bred.hurt(slot, full / 2);
+    let left = w.bred.live[slot].health as i32;
+    assert!(left < full && left > 0);
+
+    // A nearer one wakes and takes its slot.
+    stand(&mut w, to.x.add(Fx::from_int(2)), to.z);
+    w.advance(idle);
+    assert!(w.bred.slot_of(newcomer).is_some());
+    assert!(
+        w.bred.slot_of(far_one).is_none(),
+        "{far_one} was not sent back to rest"
+    );
+    assert_eq!(w.bred.wound_of(far_one), 2, "half is two quarters");
+
+    // Back it comes, as hurt as it went.
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    if let Some(s) = w.bred.slot_of(far_one) {
+        let h = w.bred.live[s].health as i32;
+        assert_eq!(h, full - full * 2 / 4, "it woke whole-ish: {h} of {full}");
+        assert!(h < full);
+    }
+
+    // And every fighter leaving rests one the same way: the far side of the
+    // basin, then back.
+    let Some(s) = w.bred.slot_of(far_one) else {
+        panic!("{far_one} did not wake again at the middle");
+    };
+    w.bred.hurt(s, full / 4);
+    let quarters_before = w.bred.live[s].health as i32;
+    w.players[0].pos = V3::new(Fx::from_int(0), Fx::from_int(45), Fx::from_int(-20));
+    w.players[1].pos = w.players[0].pos;
+    w.advance(idle);
+    assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
+    assert!(w.bred.wound_of(far_one) >= 2);
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    if let Some(s) = w.bred.slot_of(far_one) {
+        let h = w.bred.live[s].health as i32;
+        assert!(h < full, "it came back whole after every fighter left");
+        assert!(h <= quarters_before + full / 8);
+    }
+
+    // The record is two bits a kind and costs the pool eight bytes.
+    assert!(std::mem::size_of::<Pool>() <= 512);
+    // And a wound the pool holds is hashed (a rest nobody can undo).
+    let mut c = w.clone();
+    c.bred.wounds = [0; 2];
+    assert_ne!(c.checksum(), w.checksum());
+}
