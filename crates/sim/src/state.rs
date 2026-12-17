@@ -2158,13 +2158,17 @@ impl World {
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
             // came in by, with the journey kept.
-            return World::arrive_all(
-                classes,
-                self.valley,
-                self.arena,
-                self.valley.came.checked_sub(1),
-                self.seats,
-            );
+            // The morph is the seat's own progress, like the journey: kept.
+            return World {
+                morphs: self.morphs,
+                ..World::arrive_all(
+                    classes,
+                    self.valley,
+                    self.arena,
+                    self.valley.came.checked_sub(1),
+                    self.seats,
+                )
+            };
         }
         World::hunt_all(classes, self.hunted(), self.arena)
             .tempered(self.temper())
@@ -2482,9 +2486,10 @@ impl World {
             | Destination::SetDown(_)
             | Destination::Grant(_)
             | Destination::Cairn(_) => return None,
-            Destination::Valley => {
-                World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
-            }
+            Destination::Valley => World {
+                morphs: self.morphs,
+                ..World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
+            },
             Destination::Restart => self.restarted(classes),
             Destination::Versus => World::with_classes(classes),
             Destination::Hunt(species, temper) => {
