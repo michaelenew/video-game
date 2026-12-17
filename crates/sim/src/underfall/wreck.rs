@@ -54,7 +54,14 @@ pub fn pieces() -> [V3; 8] {
 /// **Where the morph's six parts lie** (`crate::morph_seat::WRECK`, which
 /// part is which), `(x, z)` in whole map metres, on the open south side of the
 /// hulk where no piece is, round the cage at `(-36, 83)`.
-pub const PARTS: [(i32, i32); 6] = [(-39, 83), (-33, 84), (-34, 82), (-42, 83), (-41, 80), (-35, 78)];
+pub const PARTS: [(i32, i32); 6] = [
+    (-39, 83),
+    (-33, 84),
+    (-34, 82),
+    (-42, 83),
+    (-41, 80),
+    (-35, 78),
+];
 
 /// [`PARTS`] standing on the floor, in map coordinates, as [`pieces`] are.
 pub fn parts() -> [V3; 6] {

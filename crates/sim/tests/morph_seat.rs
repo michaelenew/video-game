@@ -354,11 +354,10 @@ fn a_take_word_finds_the_wreck_part_itself_and_a_forged_one_gets_nothing() {
     w.wake_morph(0);
     // Far from every part: nothing.
     let mut far = w.clone();
-    far.players[0].pos = spots[4].sub(origin).add(sim::math::V3::new(
-        Fx::from_int(30),
-        Fx::ZERO,
-        Fx::ZERO,
-    ));
+    far.players[0].pos =
+        spots[4]
+            .sub(origin)
+            .add(sim::math::V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
     far.advance(two(Travel::TAKE));
     assert_eq!(far.morphs[0].carried(), 0);
     assert_eq!(far.morphs[0].taken, 0);
