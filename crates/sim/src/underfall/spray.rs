@@ -27,6 +27,17 @@
 //! deep, a floor and a roof the height of a hall, with no step in it: the
 //! way back is the way in.
 //!
+//! **The climb up the crag** ([`climb`], 2026-12-17): the crag's silhouette is a
+//! stair, so it is one. From the porch a switchback of ledges runs west up the
+//! lowest tier's face, east up the middle's, west up the top's and round its
+//! west corner, each ledge [`CLIMB_LEDGE`] long, [`CLIMB_GAP`] from the last and
+//! [`CLIMB_DEEP`] out of the face, a share of the way up each time (2.4 to
+//! 2.8 m a step). Each tier's top is a place to stand and look
+//! ([`cairns`]); from the highest, 83 m over the floor, the fall's hole in the
+//! lid is in plain view. (`tuning::fall_free` is 9 m and a fall costs 25 a
+//! metre past it of 1000: a fall past about 49 m kills, and lands on the floor
+//! or a lower tier, both of which walk out.)
+//!
 //! **The stones in the spray** ([`stones`]): slabs standing out of the
 //! lake's floor in front of the fall, by a rule. A jittered grid of cells
 //! over the field; a cell holds a stone with a chance that falls off
@@ -60,7 +71,7 @@ pub const TIERS: i32 = 3;
 /// How far each tier above the first is drawn in at the sides, and how much
 /// further back its face is than the tier below it.
 pub const TIER_SIDE: i32 = 1200;
-pub const TIER_BACK: i32 = 600;
+pub const TIER_BACK: i32 = 900;
 
 /// **The den's mouth**, in `x` from, to; its height; how deep the tunnel
 /// runs; how far a corbel cuts in at the top (to a rounder hole).
@@ -114,6 +125,34 @@ pub const STONE_MAX: i32 = 340;
 pub const CLEAR: i32 = 400;
 /// The great fall's water box in `x` and `z` (`layout`, `rent::FALLS`).
 pub const WATER: ((i32, i32), (i32, i32)) = ((-1800, 1800), (58600, 59800));
+
+/// **The climb up the crag** ([`climb`]): the same kind of rule as the foot
+/// ledges, carried up each tier's face to its top, so that the stair the
+/// silhouette promises is one. Each run lays [`CLIMB_LEDGE`] long ledges,
+/// [`CLIMB_GAP`] apart, standing [`CLIMB_DEEP`] out of a face, every top
+/// the same share of the way from what it starts on to the tier's top
+/// (about 2.6 to 2.9 m a step: a Novice's held jump rises 4.0, and 3.5 is
+/// the most the plan wants). The three runs go west, east, west -- the
+/// way a switchback does -- so a body arrives at the end of one where the
+/// next begins; the last run turns the corner of the top tier's west side.
+/// Ledge, gap and depth, with jitter, in centimetres.
+pub const CLIMB_LEDGE: (i32, i32) = (350, 40);
+pub const CLIMB_GAP: (i32, i32) = (230, 40);
+pub const CLIMB_DEEP: (i32, i32) = (400, 40);
+/// The tops' own jitter about an even rise.
+pub const CLIMB_RISE_JITTER: i32 = 15;
+/// How many ledges each run of the climb has: along the lowest tier's face
+/// (west of the porch), along the middle's (east), along the top's (west)
+/// and round the top's west corner.
+pub const CLIMB_RUNS: [(usize, usize); 3] = [(7, 0), (8, 0), (6, 2)];
+/// How far in front of the top tier's face the first ledge round its corner
+/// begins, so that the hop to it is straight sideways.
+pub const CLIMB_CORNER: i32 = 100;
+/// How far in from the end of a face the first ledge of a run stands.
+pub const CLIMB_START: i32 = 200;
+/// A cairn on each tier's top, in the clear of the way: its side and height
+/// ([`cairns`]).
+pub const CAIRN: (i32, i32) = (140, 150);
 
 fn mix(seed: u32, k: u32) -> u32 {
     let mut h = seed.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA6B);
@@ -186,6 +225,84 @@ pub fn ledges() -> Vec<Ledge> {
             z: (FACE_Z - deep, FACE_Z),
             top: tops[i],
         };
+    }
+    out
+}
+
+/// The height of tier `k`'s top (0 the lowest).
+pub fn tier_top(k: i32) -> i32 {
+    FLOOR + BASE_TOP + k * TIER_RISE
+}
+
+/// The face of tier `k` (0 the lowest): its `z`.
+pub fn tier_face(k: i32) -> i32 {
+    if k == 0 {
+        FACE_Z
+    } else {
+        FACE_Z + TUNNEL_DEEP + (k - 1) * TIER_BACK
+    }
+}
+
+/// Tier `k`'s `x` from, to.
+pub fn tier_x(k: i32) -> (i32, i32) {
+    (CRAG_X.0 + k * TIER_SIDE, CRAG_X.1 - k * TIER_SIDE)
+}
+
+/// **The climb**, in order from the porch up: the ledges to the top of the
+/// lowest tier (west of the porch), along the middle's face (east), and
+/// along the top's (west) and round its west corner. See [`CLIMB_LEDGE`].
+pub fn climb() -> Vec<Ledge> {
+    let mut out: Vec<Ledge> = Vec::new();
+    let porch = ledges()[STEPS - 1];
+    let mut at = porch.top;
+    let mut seed = 300u32;
+    for (tier, &(face_n, side_n)) in CLIMB_RUNS.iter().enumerate() {
+        let tier = tier as i32;
+        let west = tier != 1;
+        let face = tier_face(tier);
+        let (x0, x1) = tier_x(tier);
+        let end = tier_top(tier);
+        let steps = (face_n + side_n) as i32 + 1;
+        // Where the first ledge's near edge is: from the porch's west end;
+        // else a little in from the end of the face the last run left.
+        let mut x = match tier {
+            0 => porch.x.0 - CLIMB_GAP.0,
+            1 => x0 + CLIMB_START,
+            _ => x1 - CLIMB_START,
+        };
+        let mut z = face - CLIMB_CORNER;
+        for i in 0..face_n + side_n {
+            seed += 1;
+            let len = CLIMB_LEDGE.0 + jitter(seed, 1, CLIMB_LEDGE.1);
+            let gap = CLIMB_GAP.0 + jitter(seed, 2, CLIMB_GAP.1);
+            let deep = CLIMB_DEEP.0 + jitter(seed, 3, CLIMB_DEEP.1);
+            let last = i as i32 + 1 == steps;
+            let top = at
+                + (end - at) * (i as i32 + 1) / steps
+                + if last {
+                    0
+                } else {
+                    jitter(seed, 4, CLIMB_RISE_JITTER)
+                };
+            if i < face_n {
+                let (a, b) = if west { (x - len, x) } else { (x, x + len) };
+                out.push(Ledge {
+                    x: (a, b),
+                    z: (face - deep, face),
+                    top,
+                });
+                x = if west { a - gap } else { b + gap };
+            } else {
+                // Round the west corner of the face, up its side.
+                out.push(Ledge {
+                    x: (x0 - deep, x0),
+                    z: (z, z + len),
+                    top,
+                });
+                z += len + gap;
+            }
+        }
+        at = end;
     }
     out
 }
@@ -312,9 +429,34 @@ fn clear_of(b: &Solid, route: &[Ledge]) -> bool {
         && apart(WATER.0, WATER.1)
 }
 
+/// **The cairns**: one on each tier's top, where the view is, off the way:
+/// the lowest and middle at the east end (over the lake, the fall beside
+/// it), the top's in the middle of its south edge, looking into the fall's
+/// hole in the lid.
+pub fn cairns() -> Vec<Solid> {
+    let mut out = Vec::new();
+    for k in 0..TIERS {
+        let (x0, x1) = tier_x(k);
+        let (cx, cz) = match k {
+            0 => (x1 - 150, tier_face(1) - 700),
+            1 => (x1 - 100, tier_face(2) - 400),
+            _ => ((x0 + x1) / 2, tier_face(2) + 300),
+        };
+        let top = tier_top(k);
+        out.push(Solid::cm(
+            [cx - CAIRN.0 / 2, top - 100, cz - CAIRN.0 / 2],
+            [cx + CAIRN.0 / 2, top + CAIRN.1, cz + CAIRN.0 / 2],
+            Material::Rock,
+        ));
+    }
+    out
+}
+
 /// **Every box**, for the plan.
 pub fn solids() -> Vec<Solid> {
     let mut out: Vec<Solid> = ledges().iter().map(Ledge::solid).collect();
+    out.extend(climb().iter().map(Ledge::solid));
+    out.extend(cairns());
     out.push(spill());
     out.extend(crag());
     out.extend(stones());

@@ -1,7 +1,10 @@
 //! **The way up beside the great fall** (`sim::underfall::spray`): four
 //! ledges along the foot of a crag to a den in its face, every hop jumped
 //! by every mover and every hop down jumped back, and the den a place a
-//! body walks into and out of.
+//! body walks into and out of -- and **the climb above it**
+//! ([`spray::climb`]): a switchback of ledges up each of the crag's three
+//! tiers, from the porch to the top, so that the stair the silhouette
+//! promises is one. Every mover jumps all of it and jumps all of it back.
 //!
 //! Round 4's blind testers asked for "a way up the cliffs" and "the den";
 //! this is what answers them, and what holds it: a Novice's numbers (walk
@@ -82,7 +85,7 @@ fn the_way_is_sized_for_the_novice_on_paper() {
 #[test]
 fn every_box_is_thick_enough_and_clear_of_the_water() {
     let solids = spray::solids();
-    assert!(solids.len() < 90, "{} boxes", solids.len());
+    assert!(solids.len() < 130, "{} boxes", solids.len());
     for s in &solids {
         let (w, h, d) = (
             cm(s.max.x) - cm(s.min.x),
@@ -260,5 +263,207 @@ fn nothing_stands_in_the_tunnel() {
             && s.min.z.raw() < b.z.raw()
             && s.max.z.raw() > a.z.raw();
         assert!(!inside, "a box stands in the den: {s:?}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The climb: the porch to the top of the crag
+// ---------------------------------------------------------------------------
+
+/// What a body stands on at the top of tier `k`, as the box the pilot lands
+/// on and starts from: the strip along its face (and the ledges' depth
+/// clear of it), at the tier's top height. The top tier's is its whole top.
+fn tier_walk(k: i32) -> Solid {
+    let (x0, x1) = spray::tier_x(k);
+    let z1 = if k + 1 < spray::TIERS {
+        spray::tier_face(k + 1) - spray::CLIMB_DEEP.0 - spray::CLIMB_DEEP.1 - 50
+    } else {
+        spray::BACK_Z
+    };
+    let z0 = if k == 0 {
+        spray::FACE_Z
+    } else {
+        spray::tier_face(k)
+    };
+    Solid::cm(
+        [x0, spray::FLOOR, z0],
+        [x1, spray::tier_top(k), z1],
+        sim::arena::Material::Sand,
+    )
+}
+
+/// The route in order, each with the box a body stands on to leave it:
+/// the porch, the ledges of the climb, and a tier's top where a stage ends.
+fn route() -> Vec<(String, Solid)> {
+    let mut out = vec![(
+        "the porch".to_string(),
+        spray::ledges()[spray::STEPS - 1].solid(),
+    )];
+    let mut at = 0;
+    for (k, &(face, side)) in spray::CLIMB_RUNS.iter().enumerate() {
+        for i in 0..face + side {
+            out.push((
+                format!("tier {k}, ledge {i}"),
+                spray::climb()[at + i].solid(),
+            ));
+        }
+        at += face + side;
+        out.push((format!("the top of tier {k}"), tier_walk(k as i32)));
+    }
+    out
+}
+
+/// The sides of a ledge in `x` and `z`, in centimetres.
+fn rect(l: &spray::Ledge) -> ((i32, i32), (i32, i32)) {
+    (l.x, l.z)
+}
+
+/// How far apart two rectangles are on the ground, cm.
+fn apart(a: ((i32, i32), (i32, i32)), b: ((i32, i32), (i32, i32))) -> i32 {
+    let d = |p: (i32, i32), q: (i32, i32)| (q.0 - p.1).max(p.0 - q.1).max(0) as i64;
+    let (dx, dz) = (d(a.0, b.0), d(a.1, b.1));
+    (dx * dx + dz * dz).isqrt() as i32
+}
+
+#[test]
+fn the_climb_is_sized_for_the_novice_on_paper() {
+    let climb = spray::climb();
+    let n: usize = spray::CLIMB_RUNS.iter().map(|&(a, b)| a + b).sum();
+    assert_eq!(climb.len(), n);
+    // The tops of the tiers are the 31, 57 and 83 m the silhouette says.
+    for (k, over) in [(0, 3100), (1, 5700), (2, 8300)] {
+        assert_eq!(spray::tier_top(k) - FLOOR, over, "tier {k}");
+    }
+    // Every rise is 3.5 m at the most (aiming at 3), every gap 5 m, a
+    // ledge deep enough to land on and as thick as a box may be.
+    let mut under = spray::porch_top();
+    let mut at = 0;
+    for (k, &(face, side)) in spray::CLIMB_RUNS.iter().enumerate() {
+        let k = k as i32;
+        for i in 0..face + side {
+            let l = climb[at + i];
+            assert!(
+                (150..=330).contains(&(l.top - under)),
+                "tier {k} ledge {i}: a rise of {}",
+                l.top - under
+            );
+            assert!(
+                l.x.1 - l.x.0 >= 300 && l.z.1 - l.z.0 >= 300,
+                "tier {k} ledge {i} is {:?}",
+                rect(&l)
+            );
+            if i > 0 {
+                let gap = apart(rect(&climb[at + i - 1]), rect(&l));
+                assert!(
+                    (100..=500).contains(&gap),
+                    "tier {k} ledge {i}: a gap of {gap}"
+                );
+            }
+            under = l.top;
+        }
+        let top = spray::tier_top(k);
+        assert!(
+            (150..=330).contains(&(top - under)),
+            "tier {k}'s last step is {}",
+            top - under
+        );
+        at += face + side;
+        under = top;
+    }
+    // None stands in the den's way or off the crag's edge.
+    let (lo, hi) = spray::mouth();
+    for l in &climb {
+        let in_the_way = l.x.1 > lo[0] && l.x.0 < hi[0] && l.z.1 > lo[2] - 100 && l.z.0 < hi[2];
+        assert!(
+            !in_the_way || l.top > hi[1] + 100,
+            "a ledge in the den's mouth"
+        );
+        assert!(l.x.0 > spray::CRAG_X.0 - 400 && l.x.1 < spray::CRAG_X.1 + 400);
+        assert!(l.z.1 <= spray::BACK_Z);
+    }
+}
+
+/// **Up**: every mover jumps every hop, from the porch to the top of the
+/// highest tier, and walks along each tier's top to where the next climb
+/// begins.
+#[test]
+fn every_mover_climbs_to_the_top_of_the_crag() {
+    let route = route();
+    let mut failed = Vec::new();
+    for class in MOVERS {
+        let mut w = world(class);
+        for pair in route.windows(2) {
+            let (a, b) = (pilot::local(&w, pair[0].1), pilot::local(&w, pair[1].1));
+            if let Err(e) = pilot::jump(&mut w, a, b) {
+                failed.push(format!(
+                    "{}: {} to {}: {e}",
+                    class.name(),
+                    pair[0].0,
+                    pair[1].0
+                ));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// **Down**: every hop back, from the top of the highest tier to the porch.
+#[test]
+fn every_mover_gets_back_down_from_the_top_of_the_crag() {
+    let route = route();
+    let mut failed = Vec::new();
+    for class in MOVERS {
+        let mut w = world(class);
+        for pair in route.windows(2).rev() {
+            let (a, b) = (pilot::local(&w, pair[1].1), pilot::local(&w, pair[0].1));
+            if let Err(e) = pilot::jump(&mut w, a, b) {
+                failed.push(format!(
+                    "{}: {} to {}: {e}",
+                    class.name(),
+                    pair[1].0,
+                    pair[0].0
+                ));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// **The top says "next is there"**: from the highest tier's top, a clear
+/// line to the middle of the fall's hole in the lid, and to its near edge.
+#[test]
+fn the_top_of_the_crag_looks_into_the_hole_in_the_lid() {
+    let w = world(MOVERS[0]);
+    let t = w.terrain();
+    let o = w.map_origin();
+    let m = |v: i32| sim::arena::cm(v);
+    let top = spray::tier_top(2);
+    let from = V3::new(m(-6800), m(top + 170), m(spray::tier_face(2) + 300)).sub(o);
+    for (x, z, y) in [(-20, 540, 13000), (0, 520, 13000), (-10, 575, 12900)] {
+        let to = V3::new(m(x * 100), m(y), m(z * 100)).sub(o);
+        let mut blocked = None;
+        for i in 0..=100 {
+            let p = V3::new(
+                from.x.add(to.x.sub(from.x).mul(Fx::ratio(i, 100))),
+                from.y.add(to.y.sub(from.y).mul(Fx::ratio(i, 100))),
+                from.z.add(to.z.sub(from.z).mul(Fx::ratio(i, 100))),
+            );
+            let q = V3::new(m(10), m(10), m(10));
+            for s in t.near(p.sub(q), p.add(q)) {
+                let inside = p.x.raw() > s.min.x.raw()
+                    && p.x.raw() < s.max.x.raw()
+                    && p.y.raw() > s.min.y.raw()
+                    && p.y.raw() < s.max.y.raw()
+                    && p.z.raw() > s.min.z.raw()
+                    && p.z.raw() < s.max.z.raw();
+                if inside {
+                    blocked = Some((i, s.min, s.max));
+                }
+            }
+        }
+        assert!(
+            blocked.is_none(),
+            "the line to ({x}, {z}) is blocked: {blocked:?}"
+        );
     }
 }
