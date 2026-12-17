@@ -34,7 +34,7 @@ arithmetic. Units: sim and view are per frame, microseconds; the frame budget is
 | bred cold build | n/a | 31,280 B per Actor, **outside** the snapshot (M) | **1,540** M (`Actor::new`) + 630 E (`Brain::new`) | n/a | a hitch of about 2 ms if done on a wake; so do it at load |
 | **4. Ambient life, purely visual** | **0** | 0 | 0 | 0 | nothing; the place is still between the fighter and the herds |
 
-*Bytes for the table's bred slots are the coordinator's 512 B budget; a live swarm slot that stores only its
+*Bytes for the table's bred slots are the engine lead's 512 B ceiling; a live swarm slot that stores only its
 `SwarmRecord` is 24 B (M). Storing the full bred record instead is 120 B lean (E, `into-the-world.md`).*
 
 ## 1. Swarms
@@ -135,7 +135,7 @@ work; the Underfall's designed motes (`web-underfall.md`, "Motes 0.12 m") were n
 
 | piece | visible animals | World bytes | sim us | view us |
 | --- | ---: | ---: | ---: | ---: |
-| 4 bred slots, as the coordinator's budget: 2 swarms of 60 (24 B each, M) and 2 singles | 122 | **512 budget** | 1.0 swarms (E) + 0.9 singles (M per body) | 15 swarms (E) + 4 singles (E) |
+| 4 bred slots, within the engine lead's ceiling: 2 swarms of 60 (24 B each, M) and 2 singles | 122 | **512 budget** | 1.0 swarms (E) + 0.9 singles (M per body) | 15 swarms (E) + 4 singles (E) |
 | 10 live Lakestilts, near herd (M) | 10 | 1,924 + 16 (M, already in the World) | 6 (E) | 21 (M) |
 | 20 Lakestilts as far sightings (M) | 20 | 0 (outside the snapshot) | 0.6 (M) | 1.4 (M) |
 | **total** | **about 152 in view** | **World about 23,808 B** (23,296 + 512; headroom about 2,800 B of 26,624) | **about 9** of 348 | **about 41** of 2,083 |
