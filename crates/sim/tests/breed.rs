@@ -2172,3 +2172,55 @@ fn a_scavenger_goes_to_the_dead_over_the_living_and_avoids_a_fight() {
     let idle = watch(&hunter, at(0, 0), Fx::ZERO, &OPEN, 600, |_| vec![carcass]);
     assert_eq!(idle.actor.at, at(0, 0), "a hunter went to a carcass");
 }
+
+/// **B6, light-shy**: it leaves a lit place for the dark and stays there,
+/// does not go near a fighter who carries a light, and fights an unlit one
+/// -- boldly -- in the dark.
+#[test]
+fn a_light_shy_creature_leaves_the_light_and_keeps_from_a_lamp() {
+    let lit_east = Gloaming {
+        west: fx(1, 20),
+        east: Fx::ONE,
+    };
+    let east = Surroundings {
+        place: &lit_east,
+        mates: &[],
+    };
+    // Out in the light, nobody about: it makes for the dark, and stays.
+    let w = watch(&GLOOMER, at(10, 0), Fx::ZERO, &east, 900, |_| vec![]);
+    assert!(
+        w.actor.at.x < Fx::ZERO,
+        "it stayed in the light at {} m",
+        f(w.actor.at.x)
+    );
+    assert!(moved_late(&w, 20) < 0.01, "it did not settle in the dark");
+    // A creature with no shyness stays where it was put.
+    let mut bold = GLOOMER;
+    bold.mind.shy = false;
+    let w = watch(&bold, at(10, 0), Fx::ZERO, &east, 300, |_| vec![]);
+    assert_eq!(w.actor.at, at(10, 0));
+
+    // In the dark, an unlit fighter in front of it is prey: it goes for it.
+    let dim = Gloaming {
+        west: fx(1, 20),
+        east: fx(1, 20),
+    };
+    let dark = Surroundings {
+        place: &dim,
+        mates: &[],
+    };
+    let body = Subject::standing(at(12, 0), V3::ZERO);
+    let fights = watch(&GLOOMER, at(0, 0), Fx::ZERO, &dark, 400, |_| vec![body]);
+    assert!(!fights.thrown.is_empty(), "it would not fight in the dark");
+    // The same fighter with a lamp in hand is not: it keeps its distance,
+    // and never strikes.
+    let mut lamp = body;
+    lamp.lit = true;
+    let shuns = watch(&GLOOMER, at(0, 0), Fx::ZERO, &dark, 600, |_| vec![lamp]);
+    assert!(shuns.thrown.is_empty(), "it fought a lit fighter");
+    assert!(
+        gap(shuns.actor.at, lamp.at) > 12.0,
+        "it did not keep off the light ({} m)",
+        gap(shuns.actor.at, lamp.at)
+    );
+}

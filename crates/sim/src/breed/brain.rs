@@ -298,10 +298,15 @@ impl Brain {
         if !me.idle() || now < self.rest_until {
             return Choice::Hold;
         }
-        if self.mind != Mind::NONE
-            && let Some(choice) = self.decide(me, now, around)
-        {
-            return choice;
+        if self.mind != Mind::NONE {
+            if let Some(choice) = self.decide(me, now, around) {
+                return choice;
+            }
+            // A creature that senses and has lost what it was after stops,
+            // rather than going on as it was.
+            if self.believed(now).is_none() {
+                return Choice::Stand;
+            }
         }
         self.fight(me, now)
     }
@@ -510,19 +515,23 @@ impl Brain {
             }
             let here = place.light(me.at.x, me.at.z);
             if here > tuning::breed_shy_above() {
-                // The darkest of eight places round it.
+                // The darkest of the places round it: eight ways, at a
+                // step, two and four of them. Nearer is kept on a tie.
                 let step = tuning::breed_shy_step();
                 let mut best: Option<(Fx, V3)> = None;
-                for k in 0..8 {
-                    let a = Fx::ratio(k, 8);
-                    let p = me.at.add(V3::new(
-                        crate::fixed::cos_turns(a).mul(step),
-                        Fx::ZERO,
-                        crate::fixed::sin_turns(a).mul(step),
-                    ));
-                    let l = place.light(p.x, p.z);
-                    if best.is_none_or(|(b, _)| l < b) {
-                        best = Some((l, p));
+                for ring in [Fx::ONE, fx(2, 1), fx(4, 1)] {
+                    for k in 0..8 {
+                        let a = Fx::ratio(k, 8);
+                        let reach = step.mul(ring);
+                        let p = me.at.add(V3::new(
+                            crate::fixed::cos_turns(a).mul(reach),
+                            Fx::ZERO,
+                            crate::fixed::sin_turns(a).mul(reach),
+                        ));
+                        let l = place.light(p.x, p.z);
+                        if best.is_none_or(|(b, _)| l < b) {
+                            best = Some((l, p));
+                        }
                     }
                 }
                 if let Some((l, p)) = best
