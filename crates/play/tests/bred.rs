@@ -25,7 +25,7 @@ fn an_awake_bred_creature_is_named_by_its_body() {
         let w = s.world();
         let origin = w.map_origin();
         let ground = w.terrain();
-        let homes: Vec<V3> = (0..world::DOZEN)
+        let homes: Vec<V3> = (0..world::KINDS)
             .map(|k| world::home_in(k, origin, &ground))
             .collect();
         let middle = V3::new(
@@ -33,13 +33,13 @@ fn an_awake_bred_creature_is_named_by_its_body() {
             Fx::ZERO,
             Fx::from_int(96).sub(origin.z),
         );
-        (0..world::DOZEN)
+        (0..world::KINDS)
             .find_map(|k| {
                 let home = homes[k];
                 let out =
                     V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
                 let at = home.add(out.scale(Fx::from_int(30)));
-                let nearer = (0..world::DOZEN)
+                let nearer = (0..world::KINDS)
                     .filter(|&j| j != k && flat_m(homes[j], at) <= 30.0)
                     .count();
                 (nearer <= 2).then_some((k, home, at))

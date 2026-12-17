@@ -13,7 +13,7 @@
 
 use bevy::prelude::*;
 use sim::beast::MAX_PARTS;
-use sim::breed::world::{self, DOZEN, LIVE, PartBox};
+use sim::breed::world::{self, KINDS, LIVE, PartBox};
 use sim::fixed::Fx;
 
 /// One box of the pool: which creature slot, which part.
@@ -39,10 +39,10 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let alive = (0..DOZEN)
+    let alive = (0..KINDS)
         .map(|k| {
             // Twelve hues round the wheel: which of the dozen it is.
-            let hue = k as f32 / DOZEN as f32 * 360.0;
+            let hue = k as f32 / KINDS as f32 * 360.0;
             materials.add(StandardMaterial {
                 base_color: Color::hsl(hue, 0.55, 0.5),
                 perceptual_roughness: 0.8,
@@ -121,7 +121,7 @@ pub fn place(
             scale: Vec3::new(f(b.half.x) * 2.0, f(b.half.z) * 2.0, f(b.half.y) * 2.0),
         };
         material.0 = if live.alive() {
-            coats.alive[(live.kind as usize).min(DOZEN - 1)].clone()
+            coats.alive[(live.kind as usize).min(KINDS - 1)].clone()
         } else {
             coats.dead.clone()
         };

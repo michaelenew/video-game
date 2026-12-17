@@ -7,7 +7,7 @@ use sim::{Class, World};
 #[test]
 fn a_world_off_the_wire_arrives_with_its_creatures_built() {
     let bytes = {
-        let w = World::bred_hunt([Class::Champion; 2], 10, 6);
+        let w = World::bred_hunt([Class::Champion; 2], 23, 6);
         net::raw::world_bytes(&w)
     };
     // A fresh thread has built nothing: this is a newcomer's machine.

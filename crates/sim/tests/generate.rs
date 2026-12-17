@@ -14,11 +14,10 @@ use sim::breed::archetypes::{
     MOTES, MOTH, PADDLER, PILLBUG, RIDGEBACK, SKITTER, SPITTER,
 };
 use sim::breed::habitat::{
-    self, Band, CONTRADICTIONS, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES,
-    UNDERFALL,
+    self, Band, CONTRADICTIONS, Cell, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL,
 };
 use sim::breed::search::{self, Config};
-use sim::breed::shape::{self, MIN_APART, PLANS, Plan, Shape};
+use sim::breed::shape::{self, MIN_APART, MIN_SILHOUETTE, PLANS, Plan, Shape, Silhouette};
 use sim::breed::{Burrow, Eyes, Fear, Genome, Medium, Tip, bred, build, plan};
 use sim::fixed::Fx;
 
@@ -680,6 +679,38 @@ fn a_near_copy_at_another_size_is_no_distance_from_what_it_copies() {
 }
 
 #[test]
+fn a_silhouette_is_the_same_at_any_size_and_tells_the_cast_apart() {
+    // Round 4. What a body looks like from the side and the front, scaled by
+    // its own length: the same animal at another size is the same outline
+    // (a cell or two at the edge is all the size moves), and bodies of
+    // different plans are far apart.
+    let mut big = GNAWER;
+    big.sliders.size = fx(3, 5);
+    let (a, b) = (Silhouette::of(&GNAWER), Silhouette::of(&big));
+    let same = shape::silhouette_distance(&a, &b);
+    assert!(
+        same < MIN_SILHOUETTE,
+        "{same}: one animal at two sizes must read as one"
+    );
+    assert_eq!(shape::silhouette_distance(&a, &a), 0);
+    assert!(
+        a.filled().0 > 0 && a.filled().1 > 0,
+        "a body has an outline"
+    );
+    for (x, y) in [
+        (&GNAWER, &CENTIPEDE),
+        (&GNAWER, &ADDER),
+        (&ADDER, &PILLBUG),
+        (&CENTIPEDE, &GECKO),
+    ] {
+        let (sx, sy) = (Silhouette::of(x), Silhouette::of(y));
+        let d = shape::silhouette_distance(&sx, &sy);
+        assert!(d >= MIN_SILHOUETTE, "{d} is too near for two plans");
+        assert_eq!(d, shape::silhouette_distance(&sy, &sx), "symmetric");
+    }
+}
+
+#[test]
 fn every_body_plan_is_one_the_archive_keeps_apart() {
     assert_eq!(PLANS, Plan::ALL.len());
     assert_eq!(Plan::of(&CENTIPEDE), Plan::Trunk);
@@ -712,6 +743,20 @@ fn no_two_of_a_dozen_are_near_copies_and_a_dozen_has_four_plans() {
                 assert!(
                     d >= MIN_APART,
                     "{}: `{}` and `{}` are {d:?} apart",
+                    h.name,
+                    a.description,
+                    b.description
+                );
+            }
+        }
+        // Round 4: nor twins by silhouette, from the side and from the front.
+        let sils: Vec<_> = bred.iter().map(|e| Silhouette::of(&e.genome)).collect();
+        for (i, a) in bred.iter().enumerate() {
+            for (j, b) in bred.iter().enumerate().skip(i + 1) {
+                let d = shape::silhouette_distance(&sils[i], &sils[j]);
+                assert!(
+                    d >= MIN_SILHOUETTE,
+                    "{}: `{}` and `{}` look alike ({d}/1000 apart)",
                     h.name,
                     a.description,
                     b.description
@@ -774,6 +819,17 @@ fn the_dozen_is_chosen_for_variety_not_just_for_score() {
                 assert!(
                     d >= MIN_APART,
                     "{}: `{}` / `{}`",
+                    place.name,
+                    a.description,
+                    b.description
+                );
+                let looks = shape::silhouette_distance(
+                    &Silhouette::of(&a.genome),
+                    &Silhouette::of(&b.genome),
+                );
+                assert!(
+                    looks >= MIN_SILHOUETTE,
+                    "{}: `{}` / `{}` look alike ({looks})",
                     place.name,
                     a.description,
                     b.description
@@ -892,13 +948,21 @@ fn what_the_search_keeps_stands_up_and_fits_the_caps() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn the_table_has_a_dozen_a_place_and_two_stand_ins() {
+fn the_table_has_about_forty_a_place_and_two_stand_ins() {
     for (p, h) in PLACES.iter().enumerate() {
         let bred: Vec<_> = bred::TABLE
             .iter()
             .filter(|e| e.place as usize == p && e.name.is_empty())
             .collect();
-        assert_eq!(bred.len(), DOZEN, "{}", h.name);
+        // Round 4: about forty a place. The search keeps what it can find that is
+        // coherent (plausibility), distinct (body plan and silhouette) and under
+        // the share caps; the committed run found 37 and 36.
+        assert!(
+            (habitat::LEAST_PER_PLACE..=habitat::PER_PLACE).contains(&bred.len()),
+            "{}: {} creatures",
+            h.name,
+            bred.len()
+        );
         let wanted = bred.iter().filter(|e| !e.want.is_empty()).count();
         assert_eq!(
             wanted,

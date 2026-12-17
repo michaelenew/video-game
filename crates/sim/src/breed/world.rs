@@ -53,8 +53,19 @@ use crate::tuning;
 
 /// How many creatures are in the world at once.
 pub const LIVE: usize = 4;
-/// How many the Underfall keeps: the first rows of [`TABLE`].
-pub const DOZEN: usize = 12;
+/// How many kinds the Underfall keeps: the first rows of [`TABLE`], the ones
+/// the generator bred for place 0 (the stand-ins and the Great Wood's follow).
+/// Round 4 grew it from twelve to the whole of the Underfall's table, so it is
+/// counted, not written.
+pub const KINDS: usize = {
+    let mut n = 0;
+    while n < TABLE.len() && TABLE[n].place == 0 && TABLE[n].name.is_empty() {
+        n += 1;
+    }
+    n
+};
+// A bit a kind in `Pool::slain`, and a kind is a byte with `NONE` over it.
+const _: () = assert!(KINDS <= 64 && KINDS < NONE as usize);
 /// A slot with nobody in it.
 pub const NONE: u8 = u8::MAX;
 
@@ -172,8 +183,9 @@ impl Live {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pool {
     pub live: [Live; LIVE],
-    /// A bit a row of [`TABLE`]: killed, and not to wake again.
-    pub slain: u16,
+    /// A bit a row of [`TABLE`]: killed, and not to wake again. Sixty-four kinds
+    /// at most ([`KINDS`] is asserted under it).
+    pub slain: u64,
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -208,7 +220,8 @@ impl Pool {
 
     /// Fold what it holds into a hash.
     pub fn fold(&self, mut put: impl FnMut(u64)) {
-        put(self.slain as u64 | (self.on as u64) << 16);
+        put(self.slain);
+        put(self.on as u64);
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
@@ -299,14 +312,14 @@ impl Kind {
 thread_local! {
     /// The derived halves, by row of [`TABLE`], each with the Oven's edit
     /// count it was built under.
-    static KINDS: RefCell<[Option<Kind>; DOZEN]> =
-        const { RefCell::new([const { None }; DOZEN]) };
+    static BUILT: RefCell<[Option<Kind>; KINDS]> =
+        const { RefCell::new([const { None }; KINDS]) };
 }
 
 /// Run `f` on a kind's derived half, built first if it is not there or the
 /// Oven has moved since.
 fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
-    KINDS.with_borrow_mut(|all| {
+    BUILT.with_borrow_mut(|all| {
         let slot = &mut all[kind];
         let edits = crate::oven::edits();
         if slot.as_ref().map(|k| k.edits) != Some(edits) {
@@ -322,7 +335,7 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
 /// **Build every kind now**, so no frame does: what stocking the Underfall
 /// calls. About 4 ms each, once a thread, again only if a knob moves.
 pub fn warm() {
-    for kind in 0..DOZEN {
+    for kind in 0..KINDS {
         with_kind(kind, |_| ());
     }
 }
@@ -337,10 +350,16 @@ pub fn warm_for(w: &crate::state::World) {
     }
 }
 
+/// What the derived halves of every kind take on a thread once built, bytes:
+/// [`KINDS`] of them, in the thread's own table. Not in the snapshot.
+pub const fn derived_bytes() -> usize {
+    std::mem::size_of::<Option<Kind>>() * KINDS
+}
+
 /// Whether every kind is built on this thread, under the Oven as it is.
 pub fn is_warm() -> bool {
     let edits = crate::oven::edits();
-    KINDS.with_borrow(|all| {
+    BUILT.with_borrow(|all| {
         all.iter()
             .all(|k| k.as_ref().map(|k| k.edits) == Some(edits))
     })
@@ -649,6 +668,16 @@ impl Pool {
     }
 
     /// **Wake and rest**: from the fighters' places and this table alone.
+    ///
+    /// **The four nearest are the ones awake** (round 4: forty kinds, four
+    /// slots). A sleeper whose home a fighter has come within `bred_near`
+    /// of is a candidate; the nearest candidate to any fighter takes a free
+    /// slot, and with none free it takes the place of whichever awake one is
+    /// **farthest from a fighter** (a carcass first, then by where the
+    /// creature stands now) if the candidate's home is nearer than that: the
+    /// farthest goes back to rest whole, as one the fighters left does. Each
+    /// swap lowers the sum of the awake ones' distances, so it ends, and a
+    /// frame has at most `LIVE` of them. Ties go to the lower row.
     fn tend(&mut self, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
@@ -660,9 +689,9 @@ impl Pool {
             }
         }
         // Wake those a fighter has come to, the nearest to one first.
-        while let Some(slot) = self.live.iter().position(|l| !l.here()) {
+        for _ in 0..2 * LIVE {
             let mut best: Option<(Fx, usize, V3, V3)> = None;
-            for kind in 0..DOZEN {
+            for kind in 0..KINDS {
                 if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
                     continue;
                 }
@@ -679,8 +708,33 @@ impl Pool {
                     best = Some((d, kind, home, who));
                 }
             }
-            let Some((_, kind, home, who)) = best else {
+            let Some((d, kind, home, who)) = best else {
                 break;
+            };
+            let slot = match self.live.iter().position(|l| !l.here()) {
+                Some(slot) => slot,
+                None => {
+                    // Full: the farthest awake one, if the newcomer is nearer.
+                    let mut farthest: Option<((bool, i32, u8), usize)> = None;
+                    for (slot, l) in self.live.iter().enumerate() {
+                        let away = fighters
+                            .iter()
+                            .map(|f| gap(f.at, l.pos()))
+                            .min_by_key(|d| d.raw())
+                            .unwrap_or(Fx::ZERO);
+                        let key = (!l.alive(), away.raw(), l.kind);
+                        if farthest.is_none_or(|(k, _)| key > k) {
+                            farthest = Some((key, slot));
+                        }
+                    }
+                    let Some(((dead, away, _), slot)) = farthest else {
+                        break;
+                    };
+                    if !dead && d.raw() >= away {
+                        break;
+                    }
+                    slot
+                }
             };
             // It wakes facing whoever woke it.
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
@@ -697,7 +751,7 @@ impl Pool {
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
-            self.slain |= 1 << l.kind;
+            self.slain |= 1u64 << l.kind;
             l.act = 0;
             l.index = 0;
             l.stun = 0;

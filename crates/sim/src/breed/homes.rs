@@ -17,45 +17,91 @@
 //! table's own.
 
 use super::bred::TABLE;
+use super::world::KINDS;
 use super::{Genome, Medium};
+use std::sync::OnceLock;
 
 /// Where a creature lives, from its genes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Haunt {
     /// The knee-deep bowl of the near lake.
-    Shallows,
+    Shallows = 0,
     /// The foot of a wall.
-    Wall,
+    Wall = 1,
     /// The basin floor.
-    Floor,
+    Floor = 2,
 }
 
-/// The near shallows, east of the waders' middle and round it (x, z).
-const SHALLOWS: [(i32, i32); 6] = [
+/// The least two homes of the table may be apart, metres (round 4: forty
+/// creatures to a place, and no two asleep on top of each other).
+/// `tests/bred_world.rs` measures every pair, across the three tables.
+pub const MIN_SPACING: i32 = 10;
+
+/// The near shallows, round the lake's middle (x, z): the first six were the
+/// dozen's, the rest are found the same way (wet, the floor level a body
+/// length round it, nothing over it) by walking a lattice of the bowl.
+const SHALLOWS: [(i32, i32); 12] = [
     (-8, 115),
     (14, 128),
     (-22, 140),
     (20, 142),
     (-4, 152),
     (8, 164),
+    (-8, 100),
+    (-24, 108),
+    (12, 108),
+    (24, 116),
+    (-32, 120),
+    (0, 128),
 ];
 /// Under the last terrace's front (z 73): a creature that climbs finds its
 /// wall a step ahead (x, z).
 const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
-/// The basin floor, west and east of the bowl and below the way down (x, z).
-const FLOOR: [(i32, i32); 12] = [
-    (-46, 88),
-    (38, 90),
-    (-18, 86),
-    (-58, 108),
-    (54, 106),
-    (8, 84),
-    (-34, 124),
-    (40, 124),
-    (-64, 92),
-    (64, 90),
-    (22, 96),
-    (-30, 100),
+/// The basin floor, a hex lattice twelve metres a side over the dry floor
+/// west and east of the bowl and below the way down (x, z): rows eleven
+/// metres apart from z 88, every other row half a step along, a point kept
+/// where it is dry, level, roofless and far from the start.
+const FLOOR: [(i32, i32); 40] = [
+    (-72, 88),
+    (-60, 88),
+    (-48, 88),
+    (-24, 88),
+    (-12, 88),
+    (0, 88),
+    (12, 88),
+    (24, 88),
+    (36, 88),
+    (48, 88),
+    (60, 88),
+    (-66, 99),
+    (-54, 99),
+    (-42, 99),
+    (-30, 99),
+    (-18, 99),
+    (6, 99),
+    (30, 99),
+    (42, 99),
+    (54, 99),
+    (66, 99),
+    (-72, 110),
+    (-60, 110),
+    (-48, 110),
+    (-36, 110),
+    (36, 110),
+    (48, 110),
+    (60, 110),
+    (-66, 121),
+    (-54, 121),
+    (-42, 121),
+    (42, 121),
+    (54, 121),
+    (66, 121),
+    (-72, 132),
+    (-60, 132),
+    (-48, 132),
+    (60, 132),
+    (-66, 143),
+    (-54, 143),
 ];
 
 /// Which haunt a genome has.
@@ -69,15 +115,41 @@ pub fn haunt(g: &Genome) -> Haunt {
     }
 }
 
+/// Where each kind sleeps: the next free point of its haunt's table, in the
+/// order of the rows, worked out once from the genes.
+fn placed() -> &'static [(Haunt, usize); KINDS] {
+    static PLACED: OnceLock<[(Haunt, usize); KINDS]> = OnceLock::new();
+    PLACED.get_or_init(|| {
+        let mut out = [(Haunt::Floor, 0usize); KINDS];
+        let mut used = [0usize; 3];
+        for (k, o) in out.iter_mut().enumerate() {
+            let mine = haunt(&TABLE[k].genome);
+            let which = mine as usize;
+            *o = (mine, used[which]);
+            used[which] += 1;
+        }
+        out
+    })
+}
+
+/// How many kinds of the Underfall have each haunt: shallows, wall, floor.
+pub fn crowd() -> [usize; 3] {
+    let mut n = [0; 3];
+    for (h, _) in placed() {
+        n[*h as usize] += 1;
+    }
+    n
+}
+
+/// How many points each haunt's table holds: shallows, wall, floor.
+pub const CAPACITY: [usize; 3] = [SHALLOWS.len(), WALL.len(), FLOOR.len()];
+
 /// The map point (metres, `x` and `z`) the creature of table row `kind`
 /// sleeps at: the next free one of its haunt's table, in the order of the
-/// rows.
+/// rows. A table that ran out would wrap round and stack two homes, which
+/// `tests/bred_world.rs` forbids by counting.
 pub fn home(kind: usize) -> (i32, i32) {
-    let mine = haunt(&TABLE[kind].genome);
-    let ordinal = (0..kind)
-        .filter(|&k| TABLE[k].place == 0 && TABLE[k].name.is_empty())
-        .filter(|&k| haunt(&TABLE[k].genome) == mine)
-        .count();
+    let (mine, ordinal) = placed()[kind];
     match mine {
         Haunt::Shallows => SHALLOWS[ordinal % SHALLOWS.len()],
         Haunt::Wall => WALL[ordinal % WALL.len()],
@@ -120,14 +192,10 @@ const PERCH: [Option<(i32, i32, i32)>; 6] = [
 /// `(x, z, rise)` and the turn its wall's normal points -- out of the cliff,
 /// toward the basin, `+z`. `None` for one that sleeps on the ground.
 pub fn perch(kind: usize) -> Option<((i32, i32, i32), i32)> {
-    let mine = haunt(&TABLE[kind].genome);
+    let (mine, ordinal) = placed()[kind];
     if mine != Haunt::Wall {
         return None;
     }
-    let ordinal = (0..kind)
-        .filter(|&k| TABLE[k].place == 0 && TABLE[k].name.is_empty())
-        .filter(|&k| haunt(&TABLE[k].genome) == Haunt::Wall)
-        .count();
     // A quarter turn: +z.
     PERCH[ordinal % PERCH.len()].map(|p| (p, 16384))
 }

@@ -207,7 +207,7 @@ impl World {
         w.meadow = crate::meadow::Link::OFF;
         w.bred.on = true;
         // The others are not here: only this one wakes.
-        w.bred.slain = !(1u16 << kind) & ((1 << world::DOZEN) - 1);
+        w.bred.slain = !(1u64 << kind) & ((1u64 << world::KINDS) - 1);
         let ground = w.terrain();
         let origin = w.map_origin();
         let home = world::home_in(kind, origin, &ground);

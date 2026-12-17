@@ -40,9 +40,9 @@
 
 use super::archetypes::{BRACKENMAW, CAST, EXAMPLES, LAKESTILT};
 use super::cross::{self, Rates};
-use super::habitat::{self, Cell, DOZEN, Judged, PLACES, Score, Want};
+use super::habitat::{self, Cell, Judged, PER_PLACE, PLACES, Score, Want};
 use super::organ::Magic;
-use super::shape::{self, MIN_APART, PLANS, Plan, Shape};
+use super::shape::{self, MIN_APART, MIN_SILHOUETTE, PLANS, Plan, Shape, Silhouette};
 use super::{Eyes, Fear, Genome, Hide, Medium, Rng, Slider, Tip, fx};
 use crate::fixed::Fx;
 use std::collections::HashSet;
@@ -444,17 +444,30 @@ pub const KEEP_FLOOR: Fx = fx(3, 4);
 /// niche filled, by the best that can be bred, but not by a heap of parts.
 pub const WANT_FLOOR: Fx = fx(3, 5);
 
+/// The least a creature's plausibility may be, however well it scores
+/// overall (round 4: with forty to a place the last few picks were bodies
+/// whose genes contradict each other, carried by a high fit and a high
+/// read; the dozen's least was 0.53).
+pub const PLAUSIBLE_FLOOR: Fx = fx(1, 2);
+
 /// The most armoured bodies (plates or a shell) in a dozen: the first proof's
 /// dozens were armoured nearly throughout, and in round 2's first bake two
 /// thirds of them still were, from what mutation keeps of a seed's hide.
-pub const ARMOUR_CAP: usize = 5;
+pub const ARMOUR_CAP: usize = of_forty(5);
 
 fn armoured(g: &Genome) -> bool {
     matches!(g.minors.hide, Hide::Shell | Hide::Plates)
 }
 
-/// The most of one body plan in a dozen.
-pub const PLAN_CAP: usize = 3;
+/// A cap that was written for a dozen, kept at the same share of
+/// [`PER_PLACE`] (round 4: a place keeps forty, and "at most three of one
+/// way of fighting" is a quarter of twelve, not of forty).
+pub const fn of_forty(of_a_dozen: usize) -> usize {
+    (of_a_dozen * PER_PLACE + 6) / 12
+}
+
+/// The most of one body plan in a place's table.
+pub const PLAN_CAP: usize = of_forty(3);
 
 /// The most of a plan in a place's dozen (round 3): [`PLAN_CAP`], but two
 /// balls (the "armour" cells are where they win and a dozen of armadillos is
@@ -463,7 +476,7 @@ pub const PLAN_CAP: usize = 3;
 pub fn plan_cap(place: usize, plan: Plan) -> usize {
     match plan {
         Plan::Flier if PLACES[place].roof < habitat::ROOFED_BELOW => 1,
-        Plan::Ball => 2,
+        Plan::Ball => of_forty(2),
         _ => PLAN_CAP,
     }
 }
@@ -471,14 +484,20 @@ pub fn plan_cap(place: usize, plan: Plan) -> usize {
 /// A candidate's worth to the dozen being chosen: its total, raised by how
 /// far its body is from the nearest already kept; or nothing if it is within
 /// [`MIN_APART`] of one (a near-copy, at another size or not).
-fn marginal(h: &Held, shape: &Shape, kept: &[Shape], floor: Fx) -> Option<Fx> {
-    if h.score.total < floor {
+fn marginal(
+    h: &Held,
+    shape: &Shape,
+    sil: &Silhouette,
+    kept: &[(Shape, Silhouette)],
+    floor: Fx,
+) -> Option<Fx> {
+    if h.score.total < floor || h.score.plausible < PLAUSIBLE_FLOOR {
         return None;
     }
     let mut near = VARIETY_CAP;
-    for k in kept {
+    for (k, ks) in kept {
         let d = shape::distance(shape, k);
-        if d < MIN_APART {
+        if d < MIN_APART || shape::silhouette_distance(sil, ks) < MIN_SILHOUETTE {
             return None;
         }
         near = near.min(d);
@@ -500,7 +519,15 @@ fn better(worth: Fx, h: &Held, best: &Option<(Fx, &Held)>) -> bool {
 /// one way of feeding, and [`PLAN_CAP`] of one body plan.
 fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
     let wants = habitat::wants(place);
-    let mut kept: Vec<Shape> = Vec::new();
+    // What each candidate looks like, built once: a body each.
+    let silhouettes = |held: &[Option<Held>]| -> Vec<Option<Silhouette>> {
+        held.iter()
+            .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+            .collect()
+    };
+    let want_sil = silhouettes(&a.wants);
+    let cell_sil = silhouettes(&a.cells);
+    let mut kept: Vec<(Shape, Silhouette)> = Vec::new();
     let mut chosen: Vec<Option<&Held>> = vec![None; wants.len()];
     let plan_full =
         |held: &[&Held], p: Plan| held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p);
@@ -515,11 +542,14 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
         {
             let mut best: Option<(Fx, &Held)> = None;
             let mut valid = 0;
-            for h in a.wants[i * PLANS..(i + 1) * PLANS].iter().flatten() {
+            for (j, h) in a.wants[i * PLANS..(i + 1) * PLANS].iter().enumerate() {
+                let (Some(h), Some(sil)) = (h, &want_sil[i * PLANS + j]) else {
+                    continue;
+                };
                 if plan_full(&held, h.plan) || !habitat::room_to_fly(&h.genome, &PLACES[place]) {
                     continue;
                 }
-                let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, WANT_FLOOR) else {
+                let Some(w) = marginal(h, &Shape::of(&h.genome), sil, &kept, WANT_FLOOR) else {
                     continue;
                 };
                 valid += 1;
@@ -535,7 +565,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
         }
         let Some((i, _, _, h)) = pick else { break };
         chosen[i] = Some(h);
-        kept.push(Shape::of(&h.genome));
+        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
         held.push(h);
     }
     let mut out: Vec<Entry> = Vec::new();
@@ -546,9 +576,12 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             cells_used.push(h.cell);
         }
     }
-    while out.len() < DOZEN {
+    while out.len() < PER_PLACE {
         let mut best: Option<(Fx, &Held)> = None;
-        for h in a.cells.iter().flatten() {
+        for (j, h) in a.cells.iter().enumerate() {
+            let (Some(h), Some(sil)) = (h, &cell_sil[j]) else {
+                continue;
+            };
             if cells_used.contains(&h.cell)
                 || plan_full(&held, h.plan)
                 || !habitat::room_to_fly(&h.genome, &PLACES[place])
@@ -566,23 +599,25 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
                 .iter()
                 .filter(|e| e.cell.feeding == h.cell.feeding)
                 .count();
-            if same_mode >= 3 + wanted_of_mode(place, h.cell.mode)
-                || same_band >= 4
-                || same_feeding >= 4
+            if same_mode >= of_forty(3) + wanted_of_mode(place, h.cell.mode)
+                || same_band >= of_forty(4)
+                || same_feeding >= of_forty(4)
             {
                 continue;
             }
-            let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, KEEP_FLOOR) else {
+            let Some(w) = marginal(h, &Shape::of(&h.genome), sil, &kept, KEEP_FLOOR) else {
                 continue;
             };
             if better(w, h, &best) {
                 best = Some((w, h));
             }
         }
-        let Some((_, h)) = best else { break };
+        let Some((_, h)) = best else {
+            break;
+        };
         out.push(entry(place, h, ""));
         cells_used.push(h.cell);
-        kept.push(Shape::of(&h.genome));
+        kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
         held.push(h);
     }
     out

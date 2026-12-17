@@ -25,6 +25,7 @@
 use super::build::proportions;
 use super::{Genome, Medium, Stance, Tail, TailTip, Tip, fx};
 use crate::fixed::Fx;
+use crate::math::V3;
 
 /// What a body looks like apart from its size: the things the owner's "types
 /// of body, limb" names. Proportions are shares of the body's length, so a
@@ -266,3 +267,229 @@ pub fn distance(a: &Shape, b: &Shape) -> Fx {
 /// The least distance two creatures of one place's dozen may have: under
 /// this a creature is a near-copy of one already kept.
 pub const MIN_APART: Fx = fx(2, 1);
+
+// ---------------------------------------------------------------------------
+// Silhouette (round 4): what the body looks like from the side and the front
+// ---------------------------------------------------------------------------
+
+/// The cells along a side of a silhouette's grid.
+pub const GRID: usize = 24;
+/// Words a view needs: [`GRID`] squared bits.
+/// How many cells off a filled cell of the other view still matches it.
+const NEAR: usize = 1;
+const WORDS: usize = (GRID * GRID).div_ceil(64);
+
+/// **What a body looks like at rest, from the side and from the front**, as
+/// two coarse occupancy grids ([`GRID`] by [`GRID`]) over the built parts'
+/// boxes. Both are scaled by the same number -- the body's longest extent --
+/// so a body at any size has the same grids (size is not what makes a twin),
+/// the side one standing on its lowest point from its nose, the front one
+/// centred across and standing on the same line.
+///
+/// It is what [`distance`] cannot see: that is a count of legs, tails and
+/// necks, and two bodies can agree on every one and still be the same
+/// crawler with another number of feet. A silhouette is the thing a person
+/// looking at a row of them takes for "the same animal".
+///
+/// **Offline only**: it builds a body (the generator's selection, a test).
+/// No frame asks for one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Silhouette {
+    side: [u64; WORDS],
+    front: [u64; WORDS],
+    /// The same two, each cell grown by [`NEAR`] cells every way: what a
+    /// cell of the other has to land in to count as matched.
+    side_near: [u64; WORDS],
+    front_near: [u64; WORDS],
+}
+
+/// Whether a point of the plane `(a, b)` is covered by any part's box when
+/// looked through along the axis `free` (0, 1 or 2, of the body's frame): the
+/// line of sight through the cell is a line in the body, and it meets a box
+/// where three slabs agree on one interval.
+fn covered(boxes: &[([V3; 3], V3, V3)], free: usize, at: [Fx; 3]) -> bool {
+    let comp = |v: V3, i: usize| match i {
+        0 => v.x,
+        1 => v.y,
+        _ => v.z,
+    };
+    'boxes: for (axes, centre, half) in boxes {
+        let (mut lo, mut hi) = (Fx::from_int(-1000), Fx::from_int(1000));
+        for (k, axis) in axes.iter().enumerate() {
+            // Distance along this axis from the box's centre, as the line
+            // runs: `d(t) = a + b t`.
+            let d = V3::new(
+                at[0].sub(centre.x),
+                at[1].sub(centre.y),
+                at[2].sub(centre.z),
+            );
+            let a = d.x.mul(axis.x).add(d.y.mul(axis.y)).add(d.z.mul(axis.z));
+            let b = comp(*axis, free);
+            let h = comp(*half, k);
+            if b.abs() < fx(1, 500) {
+                if a.abs() > h {
+                    continue 'boxes;
+                }
+                continue;
+            }
+            let (t0, t1) = (h.neg().sub(a).div(b), h.sub(a).div(b));
+            lo = lo.max(t0.min(t1));
+            hi = hi.min(t0.max(t1));
+            if lo > hi {
+                continue 'boxes;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+impl Silhouette {
+    /// The silhouette of the body a genome builds, standing at rest.
+    pub fn of(g: &Genome) -> Silhouette {
+        let body = super::build::body(g);
+        let mut boxes: Vec<([V3; 3], V3, V3)> = Vec::new();
+        let (mut lo, mut hi) = (
+            V3::new(Fx::from_int(1000), Fx::from_int(1000), Fx::from_int(1000)),
+            V3::new(
+                Fx::from_int(-1000),
+                Fx::from_int(-1000),
+                Fx::from_int(-1000),
+            ),
+        );
+        for i in 0..body.part_count {
+            let p = &body.parts[i];
+            let (v, w) = super::build::frame(body.axes[i]);
+            let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+            boxes.push(([body.axes[i], v, w], body.centre(i), half));
+            for c in body.corners(i) {
+                lo = V3::new(lo.x.min(c.x), lo.y.min(c.y), lo.z.min(c.z));
+                hi = V3::new(hi.x.max(c.x), hi.y.max(c.y), hi.z.max(c.z));
+            }
+        }
+        if boxes.is_empty() {
+            return Silhouette {
+                side: [0; WORDS],
+                front: [0; WORDS],
+                side_near: [0; WORDS],
+                front_near: [0; WORDS],
+            };
+        }
+        let scale =
+            hi.x.sub(lo.x)
+                .max(hi.y.sub(lo.y))
+                .max(hi.z.sub(lo.z))
+                .max(fx(1, 100));
+        let cell = scale.div(Fx::from_int(GRID as i32));
+        let middle = lo.z.add(hi.z).mul(fx(1, 2));
+        let mut s = Silhouette {
+            side: [0; WORDS],
+            front: [0; WORDS],
+            side_near: [0; WORDS],
+            front_near: [0; WORDS],
+        };
+        for row in 0..GRID {
+            // Top row is the highest.
+            let y = lo.y.add(cell.mul(Fx::from_int(row as i32).add(fx(1, 2))));
+            for col in 0..GRID {
+                let off = cell.mul(Fx::from_int(col as i32).add(fx(1, 2)));
+                // Side: along the body from its nose; looked through z.
+                if covered(&boxes, 2, [lo.x.add(off), y, Fx::ZERO]) {
+                    s.side[(row * GRID + col) / 64] |= 1 << ((row * GRID + col) % 64);
+                }
+                // Front: across, centred; looked through x.
+                let across = middle.add(off).sub(cell.mul(Fx::from_int(GRID as i32 / 2)));
+                if covered(&boxes, 0, [Fx::ZERO, y, across]) {
+                    s.front[(row * GRID + col) / 64] |= 1 << ((row * GRID + col) % 64);
+                }
+            }
+        }
+        s.side_near = grown(&s.side);
+        s.front_near = grown(&s.front);
+        s
+    }
+
+    /// How many cells of the side and front views are filled.
+    pub fn filled(&self) -> (u32, u32) {
+        (
+            self.side.iter().map(|w| w.count_ones()).sum(),
+            self.front.iter().map(|w| w.count_ones()).sum(),
+        )
+    }
+
+    /// The grid as rows of text, for a look: the side view, then the front.
+    pub fn rows(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for view in [&self.side, &self.front] {
+            for row in (0..GRID).rev() {
+                out.push(
+                    (0..GRID)
+                        .map(|col| {
+                            let i = row * GRID + col;
+                            if view[i / 64] >> (i % 64) & 1 == 1 {
+                                '#'
+                            } else {
+                                '.'
+                            }
+                        })
+                        .collect(),
+                );
+            }
+        }
+        out
+    }
+}
+
+/// A view with every filled cell grown by [`NEAR`] cells in every direction.
+fn grown(v: &[u64; WORDS]) -> [u64; WORDS] {
+    let mut out = [0u64; WORDS];
+    for row in 0..GRID {
+        for col in 0..GRID {
+            if v[(row * GRID + col) / 64] >> ((row * GRID + col) % 64) & 1 == 0 {
+                continue;
+            }
+            for r in row.saturating_sub(NEAR)..=(row + NEAR).min(GRID - 1) {
+                for c in col.saturating_sub(NEAR)..=(col + NEAR).min(GRID - 1) {
+                    out[(r * GRID + c) / 64] |= 1 << ((r * GRID + c) % 64);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// How far apart two views are, nought to a thousand: the share of the cells
+/// of the two that have no cell of the other within [`NEAR`] of them. A
+/// body a cell higher or a leg a cell over is the same body; a pair of legs
+/// where there were none, or a torso half as deep, is not.
+fn views_apart(
+    a: &[u64; WORDS],
+    a_near: &[u64; WORDS],
+    b: &[u64; WORDS],
+    b_near: &[u64; WORDS],
+) -> i32 {
+    let (mut matched, mut total) = (0u32, 0u32);
+    for i in 0..WORDS {
+        matched += (a[i] & b_near[i]).count_ones() + (b[i] & a_near[i]).count_ones();
+        total += a[i].count_ones() + b[i].count_ones();
+    }
+    if total == 0 {
+        return 0;
+    }
+    (1000 * (total - matched) / total) as i32
+}
+
+/// **How far apart two silhouettes are**, in thousandths: the side view's and
+/// the front view's share of cells that only one fills, averaged. Identical
+/// outlines are `0` and bodies that share no cell are `1000`.
+pub fn silhouette_distance(a: &Silhouette, b: &Silhouette) -> i32 {
+    (views_apart(&a.side, &a.side_near, &b.side, &b.side_near)
+        + views_apart(&a.front, &a.front_near, &b.front, &b.front_near))
+        / 2
+}
+
+/// The least [`silhouette_distance`] two creatures of one place may have, in
+/// thousandths: under this, from the side and from the front both, they are
+/// the same animal. See `docs/world/creatures/generator/first-proof.md`,
+/// round 4, for what it was set from.
+pub const MIN_SILHOUETTE: i32 = 100;

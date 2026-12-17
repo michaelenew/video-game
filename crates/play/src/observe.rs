@@ -374,7 +374,7 @@ impl Session {
         // one is a point on the map, not a body, so it is not listed; a
         // first-time player meets it when it wakes, and is told it by its body.
         if w.bred.on {
-            for kind in 0..sim::breed::world::DOZEN {
+            for kind in 0..sim::breed::world::KINDS {
                 let Some(slot) = w.bred.slot_of(kind) else {
                     continue;
                 };
