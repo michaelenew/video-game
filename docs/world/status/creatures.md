@@ -32,3 +32,9 @@
 - Sonnet built B1-B7: senses as genes (eyes none/poor/sharp, dark-sight blinded by light, motion-only, hearing, floor vibration, smell) read through `crate::perception` and `aim::terrain_sight`; ambush by stillness; flee/flock by relative size; den guard on a leash; scavenger; light-shy; swarm as one 24 B record with pure member offsets parting round solids. 27 knobs. A mind changes no bone, part or move (new `body_fingerprint`). Merged here: breed 47/47, one_aim, knobs, oven green; worker ran the full gate green (sim 1933, view/hunt/game/play 431, versus PASS).
 - Not real yet: no creature in the World runs a `Brain`; the swarm is not in the snapshot; map light is daylight or a fixed gloom under a roof; hearing gives an exact position; `Subject` (size, lit, crouched, trail) is filled by the caller.
 - Pass C (glow and lure, spitter, the magic gene by class kind) launched to one Sonnet.
+
+### 12-17 Generator round 1, Pass C merged
+- Sonnet built C1-C3: glow organ and lure (a lit part, light the senses read through `organ::Lit`, a curious mind that comes to it); spitter (the existing Spit move on any body, telegraph at least human reaction, stopped at rock by `Place::room` -> `aim::room_along`); the magic gene, one gland and one `Conjure` move per class kind (stone, air, fire, blood, shadow, light, dark), each citing its class doc line. 10 knobs; new `frame_fingerprint` so an organ never moves posture.
+- Merged here: whole sim suite green (154 test binaries). Worker: view/hunt/game/play green, versus PASS.
+- Not real yet: stone makes no standing slab, air no knockback, fire lights nothing, blood no pool or heal, shadow no invulnerability; light/dark are real only through the senses. Nothing is wired into the World.
+- Vocabulary round done. Next: the baked generator bin.
