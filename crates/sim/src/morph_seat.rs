@@ -550,7 +550,13 @@ impl World {
                     if !cut && let Some(l) = self.morphs[i].lent {
                         cut = true;
                         let more = l.extra(frame, dealt);
-                        if let Some(now) = self.monsters[k].as_mut() {
+                        // A blow that killed stays a kill: the edge cuts only
+                        // what the blow left standing, and never past 1 hp (a
+                        // monster set below 0 after its step has no death to
+                        // show -- `Doing::Dead` is set in the hit).
+                        if let Some(now) = self.monsters[k].as_mut()
+                            && now.health > 0
+                        {
                             now.health = (now.health - more).max(1);
                         }
                     }
@@ -573,7 +579,9 @@ impl World {
                         cut = true;
                         let more = l.extra(frame, dealt);
                         let now = &mut self.critters.all[k];
-                        now.health = (now.health as i32 - more).max(1) as i16;
+                        if now.health > 0 {
+                            now.health = (now.health as i32 - more).max(1) as i16;
+                        }
                     }
                 }
             }
@@ -629,5 +637,55 @@ impl World {
                 m.hash(h);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::appetite::Lent;
+    use crate::breed::cross::TrophyKind;
+    use crate::class::Class;
+    use crate::valley::{self, ranges};
+
+    /// A lent Edge cuts what a blow left standing and never keeps alive what
+    /// the blow killed: raised to 1 hp, a dead creature drew blood on every
+    /// frame after, each second counted, each meal lent another Edge.
+    #[test]
+    fn a_lent_edge_never_keeps_alive_a_creature_a_blow_killed() {
+        let r = ranges::RANGES
+            .iter()
+            .find(|r| r.species == SpeciesId::MANTIS)
+            .unwrap();
+        let mut w = World::arrive(
+            [Class::Champion],
+            valley::Journey::default(),
+            r.arena,
+            Some(0),
+            1,
+        );
+        w.wake_morph(0);
+        w.morphs[0].lent = Some(Lent::of(TrophyKind::Tooth, w.frame));
+        let at = w.players[0].pos;
+        w.monsters[0].as_mut().unwrap().pos = at;
+        w.monsters[0].as_mut().unwrap().health = 100;
+        let mut seen = w.morph_seen().unwrap();
+        seen.blow |= 1;
+        // The blow leaves it standing: the edge cuts further, to 1 at most.
+        w.monsters[0].as_mut().unwrap().health = 50;
+        w.morph_after(&seen);
+        let h = w.monsters[0].as_ref().unwrap().health;
+        assert!(
+            h > 0 && h < 50,
+            "the edge cut a creature left standing: {h}"
+        );
+        // The blow kills: it stays dead, and the edge adds nothing.
+        w.monsters[0].as_mut().unwrap().health = 100;
+        let mut seen = w.morph_seen().unwrap();
+        seen.blow |= 1;
+        w.monsters[0].as_mut().unwrap().health = -5;
+        w.morph_after(&seen);
+        assert_eq!(w.monsters[0].as_ref().unwrap().health, -5);
+        assert!(!w.monsters[0].as_ref().unwrap().alive());
     }
 }
