@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 921] = [
+pub const SCALARS: [i32; 930] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -929,6 +929,15 @@ pub const SCALARS: [i32; 921] = [
           393216, // breeding.it_looks_for_the_dark_this_far_round_it_(m) = 6
            26214, // breeding.a_swarm's_members_wander_at_(turns_a_second) = 0.4
             9830, // breeding.a_swarm's_members_wander_this_share_of_its_spread = 0.15
+             120, // breeding.a_lure's_glow_dangles_on_this_cycle = 120
+           32768, // breeding.a_lure_is_bright_this_share_of_its_cycle = 0.5
+           26214, // breeding.a_glow_this_bright_lights_what_is_round_it_as_a_lamp_does_(share) = 0.4
+          262144, // breeding.a_spit_flies_this_many_of_its_body_lengths = 4
+          655360, // breeding.a_spit_flies_at_least_(m) = 10
+          131072, // breeding.magic_reaches_(a_slab,_a_blink,_a_spray)_this_many_of_its_lengths = 2
+           98304, // breeding.a_gust_or_a_flash_bursts_this_many_of_its_lengths_wide = 1.5
+           19661, // breeding.a_blood_spray_heals_its_caster_this_share_of_what_it_dealt = 0.3
+           52429, // breeding.a_drinking_eye_takes_this_share_of_the_light_it_looks_on = 0.8
 ];
 
 #[rustfmt::skip]

@@ -12,9 +12,9 @@
 use super::build::MoveKind;
 use super::cross::TrophyKind;
 use super::{
-    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Medium,
-    Mind, Minors, Rng, Role, STATIONS, Segments, Senses, Sliders, Stance, Swarm, Tail, TailTip,
-    Tip, fx,
+    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Magic,
+    Medium, Mind, Minors, Organ, Rng, Role, STATIONS, Segments, Senses, Sliders, Stance, Swarm,
+    Tail, TailTip, Tip, fx,
 };
 use crate::species::SpeciesId;
 
@@ -95,6 +95,7 @@ pub const RIDGEBACK: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A duellist: an upright thorax on a trailing abdomen, two folded blades
@@ -132,6 +133,7 @@ pub const MANTIS: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A raptor: level on two taloned legs, wings as long as the body at the
@@ -169,6 +171,7 @@ pub const GALEWING: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A spider: low on eight spindle legs, the fore pair stabbing, a huge
@@ -206,6 +209,7 @@ pub const BROODMOTHER: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A walking hill: six pillars splayed out from under a shell, a load on
@@ -243,6 +247,7 @@ pub const SIEGESHELL: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// One of the two cats: level, sprung, clawed at the fore, fanged, furred,
@@ -280,6 +285,7 @@ pub const PAIR: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// The animal you never see: a bigger cat with a raised tail that ends in
@@ -317,6 +323,7 @@ pub const VEILSTALKER: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A toad: low and wide on four stubs, no neck, a maw with a tongue in it,
@@ -354,6 +361,7 @@ pub const MIREBACK: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// A worm: no limbs, a column of segments with a maw at the front and a
@@ -386,6 +394,7 @@ pub const SANDMAW: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// The herd's bull: a level grazer with a low head and horns, hooves,
@@ -423,6 +432,7 @@ pub const HORNBACK: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// One gnawer: knee-high, sprung, toothed, quick and aggressive.
@@ -459,6 +469,7 @@ pub const GNAWER: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// The genome of a species the bestiary has, if it is one of the eleven.
@@ -664,6 +675,7 @@ pub const CENTIPEDE: Genome = Genome {
         ..Form::NONE
     },
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// **A2**: a snake. No limbs, and it keeps to the surface, throwing its
@@ -700,6 +712,7 @@ pub const ADDER: Genome = Genome {
         ..Form::NONE
     },
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// **A3**: a paddler. Four fins on a low body and a tail to drive it: it
@@ -740,6 +753,7 @@ pub const PADDLER: Genome = Genome {
         ..Form::NONE
     },
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// **A4**: a gecko. Suckered feet that hold a wall or a roof; it hangs
@@ -777,6 +791,7 @@ pub const GECKO: Genome = Genome {
     ),
     form: Form::NONE,
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// **A5**: a borer. It does not need spades: it goes under the ground when
@@ -818,6 +833,7 @@ pub const BORER: Genome = Genome {
         ..Form::NONE
     },
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 /// **A6**: a pill-bug. Plates on its back and a ball when it is hurt: it
@@ -858,6 +874,7 @@ pub const PILLBUG: Genome = Genome {
         ..Form::NONE
     },
     mind: Mind::NONE,
+    organ: Organ::NONE,
 };
 
 // ---------------------------------------------------------------------------
@@ -953,8 +970,83 @@ pub const MOTES: Genome = Genome {
     ..GNAWER
 };
 
+// ---------------------------------------------------------------------------
+// The organs' examples (generator Pass C): the same gnawer's body, so the
+// gene is the only thing that is different.
+// ---------------------------------------------------------------------------
+
+/// **C1**: a blind gnawer with a lit bead on its back, that lies still and
+/// dangles it -- brightening and dimming it on a clock -- for anything
+/// curious to come to. It feels the floor for what comes.
+pub const ANGLER: Genome = Genome {
+    organ: Organ {
+        glow: fx(4, 5),
+        ..Organ::NONE
+    },
+    mind: Mind {
+        ambush: true,
+        lure: true,
+        senses: Senses {
+            eyes: Eyes::None,
+            vibration: true,
+            ..Senses::NONE
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **C1**: a gnawer that goes to a light and stops by it. Sharp eyes: what
+/// it goes to it has to see.
+pub const MOTH: Genome = Genome {
+    mind: Mind {
+        curious: true,
+        senses: Senses {
+            eyes: Eyes::Sharp,
+            ..Senses::NONE
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **C2**: a gnawer that spits: a telegraphed windup, then a shot along the
+/// floor, stopped by the first solid thing.
+pub const SPITTER: Genome = Genome {
+    organ: Organ {
+        spit: true,
+        ..Organ::NONE
+    },
+    ..GNAWER
+};
+
+const fn gifted(magic: Magic) -> Genome {
+    Genome {
+        organ: Organ {
+            magic,
+            ..Organ::NONE
+        },
+        ..GNAWER
+    }
+}
+
+/// **C3**, the Elementalist's stone: the floor ahead churns, a slab comes up.
+pub const SLABBER: Genome = gifted(Magic::Stone);
+/// **C3**, the Elementalist's air: a gust round the body.
+pub const GUSTER: Genome = gifted(Magic::Air);
+/// **C3**, the Elementalist's fire: cinders thrown.
+pub const EMBERER: Genome = gifted(Magic::Fire);
+/// **C3**, the Blood mage's: a spray that heals the one who throws it.
+pub const BLEEDER: Genome = gifted(Magic::Blood);
+/// **C3**, the Reaver's shadow: it veils itself and is further on.
+pub const SHADE: Genome = gifted(Magic::Shadow);
+/// **C3**, the Dual mage's light: a flash that blinds the dark's eyes.
+pub const FLASHER: Genome = gifted(Magic::Light);
+/// **C3**, the Dual mage's dark: an eye that drinks the light.
+pub const DRINKER: Genome = gifted(Magic::Dark);
+
 /// The forms' example creatures, by the gene each shows.
-pub const EXAMPLES: [(&str, &Genome); 13] = [
+pub const EXAMPLES: [(&str, &Genome); 23] = [
     ("A1 trunk: Centipede", &CENTIPEDE),
     ("A2 surface limbless: Adder", &ADDER),
     ("A3 swimmer: Paddler", &PADDLER),
@@ -968,6 +1060,16 @@ pub const EXAMPLES: [(&str, &Genome); 13] = [
     ("B5 scavenger: Carrioner", &CARRIONER),
     ("B6 light-shy: Gloomer", &GLOOMER),
     ("B7 swarm: Motes", &MOTES),
+    ("C1 glow and lure: Angler", &ANGLER),
+    ("C1 curious: Moth", &MOTH),
+    ("C2 spitter: Spitter", &SPITTER),
+    ("C3 stone: Slabber", &SLABBER),
+    ("C3 air: Guster", &GUSTER),
+    ("C3 fire: Emberer", &EMBERER),
+    ("C3 blood: Bleeder", &BLEEDER),
+    ("C3 shadow: Shade", &SHADE),
+    ("C3 light: Flasher", &FLASHER),
+    ("C3 dark: Drinker", &DRINKER),
 ];
 
 /// A species' genome, by its id: what its egg is and its trophies come

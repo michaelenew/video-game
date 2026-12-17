@@ -5196,6 +5196,51 @@ pub fn breed_swarm_buzz() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwarmBuzz))
 }
 
+/// Frames a lure's glow takes to brighten and dim once.
+pub fn breed_lure_every() -> i32 {
+    oven::scalar(Scalar::BreedLureEvery).max(2)
+}
+
+/// The share of its cycle a lure is bright.
+pub fn breed_lure_lit() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLureLit))
+}
+
+/// How bright a glow must burn to light its surroundings as a lamp does.
+pub fn breed_glow_bright() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedGlowBright))
+}
+
+/// How many of its body lengths a spit flies.
+pub fn breed_spit_lengths() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSpitLengths))
+}
+
+/// The least a spit flies, metres.
+pub fn breed_spit_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSpitLeast))
+}
+
+/// How many of its lengths a conjured slab, blink or spray reaches.
+pub fn breed_conjure_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedConjureReach))
+}
+
+/// How many of its lengths wide a gust or a flash bursts.
+pub fn breed_conjure_burst() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedConjureBurst))
+}
+
+/// The share of what a blood spray dealt that heals its caster.
+pub fn breed_blood_heal() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedBloodHeal))
+}
+
+/// The share of the light a drinking eye takes.
+pub fn breed_drink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDrink))
+}
+
 // ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------

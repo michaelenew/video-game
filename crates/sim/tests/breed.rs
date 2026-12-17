@@ -18,8 +18,8 @@ use sim::breed::cross::{self, Rates, Trophy, TrophyKind};
 use sim::breed::plan::{self, Fix};
 use sim::breed::rear::{Fed, Food, Stage, Ward};
 use sim::breed::{
-    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Mind, Minors, Rng, Role,
-    STATIONS, Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
+    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Mind, Minors, Organ, Rng,
+    Role, STATIONS, Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
 
@@ -598,6 +598,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
         },
         form: Form::NONE,
         mind: Mind::NONE,
+        organ: Organ::NONE,
     }
 }
 
@@ -2359,6 +2360,8 @@ fn every_mind_at_its_extremes_changes_no_bone_part_or_move() {
             count: 255,
             spread: m(20),
         },
+        curious: true,
+        lure: true,
     };
     let mut checked = 0;
     for (name, base) in &bases {
@@ -2484,5 +2487,735 @@ fn minds_are_inherited_and_drift_within_budget() {
         let mut m = **g;
         m.mind.ambush = true;
         assert_ne!(m.fingerprint(), g.fingerprint());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// What a creature shows (generator round 1, Pass C)
+// ---------------------------------------------------------------------------
+
+use sim::breed::Magic;
+use sim::breed::archetypes::{
+    ANGLER, BLEEDER, DRINKER, EMBERER, FLASHER, GUSTER, MOTH, SHADE, SLABBER, SPITTER,
+};
+use sim::breed::organ::{self, Lamp, Lit, expression};
+use sim::breed::senses::OpenGround;
+use sim::breed::strike::{self, Delivery};
+
+/// Black, as a place: nothing but the dark.
+fn night() -> Gloaming {
+    Gloaming {
+        west: fx(1, 20),
+        east: fx(1, 20),
+    }
+}
+
+/// **C1, a glow is a lit part and a cue**: the body has a part for it, the
+/// cue says which and how bright, the lure dangles it on a clock of the
+/// actor's own, and a creature without one has neither.
+#[test]
+fn a_glow_is_a_lit_part_that_a_lure_dangles() {
+    let plain = Actor::new(&sim::breed::archetypes::GNAWER, at(0, 0), Fx::ZERO);
+    assert!(plain.glow().is_none() && plain.lamps().iter().all(Option::is_none));
+    assert!(
+        !build::body(&sim::breed::archetypes::GNAWER)
+            .parts()
+            .iter()
+            .any(|p| p.name == "lamp")
+    );
+
+    let body = build::body(&ANGLER);
+    assert!(body.parts().iter().any(|p| p.name == "lamp"), "no lit part");
+    let mut lit = Actor::new(&ANGLER, at(0, 0), Fx::ZERO);
+    let (mut bright, mut dim) = (0, 0);
+    for _ in 0..600 {
+        lit.step();
+        let cue = lit.glow().expect("a glowing creature has a cue");
+        assert_eq!(cue.part, "lamp");
+        if cue.level >= ANGLER.organ.glow {
+            bright += 1;
+        } else {
+            dim += 1;
+        }
+    }
+    assert!(
+        bright > 100 && dim > 100,
+        "a lure did not dangle: {bright}/{dim}"
+    );
+    // The same light with no lure burns steadily.
+    let steady = steady_angler();
+    let mut a = Actor::new(&steady, at(0, 0), Fx::ZERO);
+    for _ in 0..600 {
+        a.step();
+        assert_eq!(a.glow().unwrap().level, steady.organ.glow);
+    }
+    // And a brighter glow is a bigger bead.
+    let mut faint = ANGLER;
+    faint.organ.glow = fx(1, 5);
+    let bead = |g: &Genome| {
+        let b = build::body(g);
+        let p = b.parts().iter().find(|p| p.name == "lamp").unwrap().shape;
+        f(p.max.x.sub(p.min.x))
+    };
+    assert!(bead(&ANGLER) > bead(&faint));
+}
+
+fn steady_angler() -> Genome {
+    let mut g = ANGLER;
+    g.mind.lure = false;
+    g
+}
+
+/// **C1, the glow's light is seen by the senses**: a fighter beside a glow
+/// is seen in a dark place by ordinary eyes that saw nothing without it;
+/// eyes made for the dark are blinded by it; a creature that shuns light
+/// keeps from the glowing one.
+#[test]
+fn the_glows_light_is_what_the_senses_read() {
+    let dark = night();
+    let lantern = Actor::new(&steady_angler(), at(10, 0), Fx::ZERO);
+    let body = Subject::standing(at(10, 2), V3::ZERO);
+    let lamps: Vec<Lamp> = lantern.lamps().into_iter().flatten().collect();
+    assert_eq!(lamps.len(), 1);
+    let lit = Lit {
+        place: &dark,
+        lamps: &lamps,
+    };
+    assert!(lit.light(m(10), m(2)) > fx(1, 4), "the glow lit nothing");
+    assert_eq!(lit.light(m(-30), m(0)), fx(1, 20), "it lit the whole place");
+
+    let believes = |g: &Genome, place: &dyn Place, from: V3, s: Subject| {
+        let around = Surroundings { place, mates: &[] };
+        let a = Actor::new(g, from, Fx::ZERO);
+        let mut brain = Brain::new(&a, 1);
+        brain.notice(0, &a, &[s], &around);
+        brain.believes(60).is_some()
+    };
+    let mut eyed = MOTH;
+    eyed.mind.curious = false;
+    // Ordinary eyes: blind in the dark, seeing by the glow.
+    assert!(!believes(&eyed, &dark, at(0, 0), body));
+    assert!(
+        believes(&eyed, &lit, at(0, 0), body),
+        "it did not see by the glow"
+    );
+    // Eyes made for the dark: they see in it, and the glow puts them out.
+    let near = Subject::standing(at(18, 0), V3::ZERO);
+    let by_glow = Actor::new(&steady_angler(), at(11, 0), Fx::ZERO);
+    let lamps: Vec<Lamp> = by_glow.lamps().into_iter().flatten().collect();
+    let lit = Lit {
+        place: &dark,
+        lamps: &lamps,
+    };
+    assert!(believes(&GLOOMER, &dark, at(10, 0), near));
+    assert!(
+        !believes(&GLOOMER, &lit, at(10, 0), near),
+        "a glow did not blind eyes made for the dark"
+    );
+    // The creature itself is what a light-shy one runs from: lit when its
+    // glow is up, as a carried lamp is.
+    let mut up = Actor::new(&steady_angler(), at(12, 0), Fx::ZERO);
+    up.step();
+    assert!(up.subject().lit);
+    let around = Surroundings {
+        place: &dark,
+        mates: &[],
+    };
+    let w = watch(&GLOOMER, at(0, 0), Fx::ZERO, &around, 600, |_| {
+        vec![up.subject()]
+    });
+    assert!(w.thrown.is_empty(), "it fought a glowing thing");
+    assert!(
+        gap(w.actor.at, up.at) > 12.0,
+        "it did not keep off the light ({} m)",
+        gap(w.actor.at, up.at)
+    );
+}
+
+/// **C1, the lure**: a lurer dangling its light draws a curious creature in
+/// from across a dark place, to within the lurer's reach; the same creature
+/// beside the same lurer with no glow never comes.
+#[test]
+fn a_lure_brings_the_curious_within_reach() {
+    let dark = night();
+    let run = |bait: &Genome| {
+        let mut lurer = Actor::new(bait, at(0, 0), Fx::ZERO);
+        let mut prey = Actor::new(&MOTH, at(30, 0), fx(1, 2));
+        let (mut bl, mut bp) = (Brain::new(&lurer, 3), Brain::new(&prey, 5));
+        let mut closest = f32::MAX;
+        for now in 0..1800 {
+            let lamps: Vec<Lamp> = lurer.lamps().into_iter().flatten().collect();
+            let lit = Lit {
+                place: &dark,
+                lamps: &lamps,
+            };
+            let around = Surroundings {
+                place: &lit,
+                mates: &[],
+            };
+            bl.notice(now, &lurer, &[prey.subject()], &around);
+            bp.notice(now, &prey, &[lurer.subject()], &around);
+            let cl = bl.think_in(&lurer, now, &around);
+            let cp = bp.think_in(&prey, now, &around);
+            Brain::act(cl, &mut lurer);
+            Brain::act(cp, &mut prey);
+            lurer.step_in(&lit);
+            prey.step_in(&lit);
+            closest = closest.min(gap(lurer.at, prey.at));
+        }
+        closest
+    };
+    let reach = Actor::new(&ANGLER, at(0, 0), Fx::ZERO)
+        .kit
+        .iter()
+        .flatten()
+        .map(|(s, _)| f(s.reach))
+        .fold(0.0, f32::max);
+    let drawn = run(&ANGLER);
+    assert!(
+        drawn < reach,
+        "the lure drew it to {drawn} m, not within the lurer's reach of {reach} m"
+    );
+    let mut unlit = ANGLER;
+    unlit.organ = Organ::NONE;
+    unlit.mind.lure = false;
+    let alone = run(&unlit);
+    assert!(
+        alone > 20.0,
+        "the curious came to something with no light ({alone} m)"
+    );
+}
+
+/// **C2, the spitter**: a telegraphed windup at least a reaction long, then
+/// a shot that reaches a fighter in range -- and stops at a wall.
+#[test]
+fn a_spitter_spits_at_a_fighter_in_range_and_the_spit_stops_at_a_wall() {
+    let a = Actor::new(&SPITTER, at(0, 0), Fx::ZERO);
+    let k = a.kind_at(MoveKind::Spit).expect("the spitter has no spit");
+    let (spec, mo) = a.kit[k].unwrap();
+    assert_eq!(mo.delivery, Delivery::Thrown);
+    assert!(spec.damage > 0);
+    assert!(
+        spec.startup >= sim::tuning::HUMAN_REACTION_FRAMES as i32,
+        "a spit with a windup of {} frames is not a telegraph",
+        spec.startup
+    );
+    assert!(
+        spec.reach >= fx(10, 1),
+        "a spit that flies {} m",
+        f(spec.reach)
+    );
+    assert!(
+        !Actor::new(&sim::breed::archetypes::GNAWER, at(0, 0), Fx::ZERO)
+            .kit
+            .iter()
+            .flatten()
+            .any(|(s, _)| s.kind == MoveKind::Spit),
+        "the control spat"
+    );
+
+    // Its brain spits at a fighter who stands in range.
+    let target = Subject::standing(at(9, 0), V3::ZERO);
+    let w = watch(&SPITTER, at(0, 0), Fx::ZERO, &OPEN, 1500, |_| vec![target]);
+    assert!(
+        w.thrown.contains(&MoveKind::Spit),
+        "it never spat: {:?}",
+        w.thrown
+    );
+
+    // The shot itself, flown by hand: it reaches the fighter, and on
+    // open ground goes past.
+    let fly = |from: V3, place: &dyn Place| {
+        let mut flown = Actor::new(&SPITTER, from, Fx::ZERO);
+        assert!(flown.strike_at(k, Fx::ZERO, m(9)));
+        let (mut far, mut n) = (f32::MIN, 0);
+        for _ in 0..strike::frames(&spec) {
+            flown.step_in(place);
+            for s in flown.hit_in(place).iter() {
+                n += 1;
+                far = far.max(f(s.at.x));
+            }
+        }
+        (far, n)
+    };
+    let (reached, n) = fly(at(0, 0), &OpenGround);
+    assert!(n > 0 && reached >= 9.0, "the spit reached {reached} m");
+
+    // A wall seven metres high at 8 m: the spit stops short of it.
+    let ground = Terrain::bare(&WALLED);
+    let (far, hits) = fly(at(2, 0), &ground);
+    assert!(hits > 0, "the spit hit nothing before the wall");
+    assert!(far < 8.5, "the spit went through the wall to {far} m");
+    // The same spit with the wall gone goes on.
+    let (past, _) = fly(at(2, 0), &OpenGround);
+    assert!(
+        past > far + 2.0,
+        "the wall made no difference ({past} vs {far})"
+    );
+}
+
+/// **C3, one expression a kind**: each kind of magic yields a gland on the
+/// body, a conjured move in the kit, an expression that cites the class
+/// rule it follows, and fits the caps; the cast has none of them.
+#[test]
+fn every_kind_of_magic_yields_its_expression_and_fits_the_caps() {
+    let kinds = [
+        (Magic::Stone, SLABBER),
+        (Magic::Air, GUSTER),
+        (Magic::Fire, EMBERER),
+        (Magic::Blood, BLEEDER),
+        (Magic::Shadow, SHADE),
+        (Magic::Light, FLASHER),
+        (Magic::Dark, DRINKER),
+    ];
+    assert_eq!(kinds.len(), Magic::ALL.len() - 1, "a kind has no example");
+    assert!(expression(Magic::None).is_none());
+    for (magic, g) in kinds {
+        assert_eq!(g.organ.magic, magic);
+        let e = expression(magic).unwrap_or_else(|| panic!("{magic:?} has no expression"));
+        assert!(
+            e.rule.contains(".md,"),
+            "{magic:?} cites no doc: {}",
+            e.rule
+        );
+        assert!(!e.does.is_empty());
+        let body = build::body(&g);
+        assert!(
+            body.parts().iter().any(|p| p.name == e.organ),
+            "{magic:?}: no {} on the body",
+            e.organ
+        );
+        let a = Actor::new(&g, at(0, 0), Fx::ZERO);
+        let k = a
+            .kind_at(MoveKind::Conjure)
+            .unwrap_or_else(|| panic!("{magic:?}: no conjured move in the kit"));
+        let (spec, _) = a.kit[k].unwrap();
+        // A cast that hurts is a telegraph; one that does not is a tell.
+        if spec.damage > 0 && !strike::answer_for(&g, spec.kind).positional() {
+            assert!(
+                spec.startup >= sim::tuning::HUMAN_REACTION_FRAMES as i32,
+                "{magic:?}"
+            );
+        }
+        let b = build::budget(&g);
+        assert!(
+            !b.overflow && b.parts <= 48 && b.moves <= 20,
+            "{magic:?}: {b:?}"
+        );
+        // And it is its own kind: no other kind's body is this one's.
+        for (other, h) in kinds {
+            if other != magic {
+                assert_ne!(g.body_fingerprint(), h.body_fingerprint());
+            }
+        }
+    }
+    // The cast has no gland, no conjured move.
+    for (_, name, g, _) in CAST {
+        assert!(!build::moves(g).has(MoveKind::Conjure), "{name} conjures");
+        assert!(
+            !build::body(g)
+                .parts()
+                .iter()
+                .any(|p| p.name.starts_with("gland"))
+        );
+    }
+}
+
+/// Play a conjured move through, in a place.
+fn cast_through(g: &Genome, from: V3, bearing: Fx, distance: Fx, place: &dyn Place) -> Actor {
+    let mut a = Actor::new(g, from, Fx::ZERO);
+    let k = a.kind_at(MoveKind::Conjure).unwrap();
+    let (spec, _) = a.kit[k].unwrap();
+    assert!(a.strike_at(k, bearing, distance));
+    for _ in 0..strike::frames(&spec) {
+        a.step_in(place);
+    }
+    a
+}
+
+/// **C3, stone** (`elementalist-v2.md`, Quake): the floor ahead churns
+/// through the windup -- the cue -- and then a slab comes up there and hits
+/// what stands on it; the caster does not move.
+#[test]
+fn a_stone_gland_churns_the_floor_ahead_and_raises_a_slab_there() {
+    let mut a = Actor::new(&SLABBER, at(0, 0), Fx::ZERO);
+    let k = a.kind_at(MoveKind::Conjure).unwrap();
+    let (spec, _) = a.kit[k].unwrap();
+    assert!(a.mark().is_none());
+    a.strike_at(k, Fx::ZERO, m(3));
+    let mut churned = false;
+    let mut slab = None;
+    for frame in 0..strike::frames(&spec) {
+        a.step_in(&OpenGround);
+        if frame < spec.startup - 1 {
+            let mark = a.mark().expect("the floor did not churn in the windup");
+            assert!(mark.rising && gap(mark.at, at(3, 0)) < 0.5, "{:?}", mark.at);
+            assert_eq!(a.cast().unwrap().magic, Magic::Stone);
+            assert!(!a.cast().unwrap().striking);
+            churned = true;
+        }
+        for s in a.hit().iter() {
+            slab = Some(*s);
+        }
+    }
+    let s = slab.expect("no slab came up");
+    assert!(churned);
+    assert!(gap(s.at, at(3, 0)) < 0.5, "the slab came up at {:?}", s.at);
+    assert_eq!(s.height, strike::SLAB_HEIGHT);
+    assert_eq!(a.at, at(0, 0), "the caster went with it");
+    assert!(a.mark().is_none() && a.cast().is_none());
+    // Aimed further, it comes up further, to its reach and no more.
+    let reach = f(spec.reach);
+    let mut b = Actor::new(&SLABBER, at(0, 0), Fx::ZERO);
+    b.strike_at(k, Fx::ZERO, m(500));
+    let mut at_x = 0.0;
+    for _ in 0..strike::frames(&spec) {
+        b.step_in(&OpenGround);
+        for s in b.hit().iter() {
+            at_x = f(s.at.x);
+        }
+    }
+    assert!((at_x - reach).abs() < 0.5, "{at_x} vs reach {reach}");
+}
+
+/// **C3, air and light**: a burst round the body -- the gust a rap, the
+/// flash a light that dazzles eyes made for the dark.
+#[test]
+fn a_gust_bursts_round_the_body_and_a_flash_lights_the_place_and_blinds_the_dark() {
+    for g in [GUSTER, FLASHER] {
+        let mut a = Actor::new(&g, at(0, 0), Fx::ZERO);
+        let k = a.kind_at(MoveKind::Conjure).unwrap();
+        let (spec, mo) = a.kit[k].unwrap();
+        assert!(matches!(mo.delivery, Delivery::Area(_)));
+        a.strike_at(k, Fx::ZERO, Fx::ZERO);
+        let mut widest = 0.0f32;
+        for _ in 0..strike::frames(&spec) {
+            a.step_in(&OpenGround);
+            for s in a.hit().iter() {
+                widest = widest.max(f(s.radius));
+            }
+        }
+        assert!(
+            widest >= 1.0,
+            "{:?}: a burst {widest} m wide",
+            g.organ.magic
+        );
+    }
+    let gust = Actor::new(&GUSTER, at(0, 0), Fx::ZERO);
+    let rap = gust.kit[gust.kind_at(MoveKind::Conjure).unwrap()]
+        .unwrap()
+        .0
+        .damage;
+    let hardest = gust
+        .kit
+        .iter()
+        .flatten()
+        .map(|(s, _)| s.damage)
+        .max()
+        .unwrap();
+    assert!(rap < hardest, "a gust of {rap} is no rap beside {hardest}");
+
+    // The flash: dark until the strike, then full, and every creature near
+    // it that sees by the dark is blind for as long.
+    let dark = night();
+    let mut a = Actor::new(&FLASHER, at(20, 0), Fx::ZERO);
+    let k = a.kind_at(MoveKind::Conjure).unwrap();
+    let (spec, _) = a.kit[k].unwrap();
+    assert!(a.glow().is_none(), "it glowed before it flashed");
+    let seer = |a: &Actor| {
+        let lamps: Vec<Lamp> = a.lamps().into_iter().flatten().collect();
+        let lit = Lit {
+            place: &dark,
+            lamps: &lamps,
+        };
+        let around = Surroundings {
+            place: &lit,
+            mates: &[],
+        };
+        let me = Actor::new(&GLOOMER, at(22, 0), Fx::ZERO);
+        let mut brain = Brain::new(&me, 1);
+        brain.notice(0, &me, &[Subject::standing(at(30, 0), V3::ZERO)], &around);
+        brain.believes(60).is_some()
+    };
+    assert!(seer(&a), "it could not see in the dark");
+    a.strike_at(k, Fx::ZERO, Fx::ZERO);
+    let (mut rose, mut full, mut blinded) = (false, false, false);
+    let mut last = Fx::ZERO;
+    for _ in 0..strike::frames(&spec) {
+        a.step_in(&OpenGround);
+        if let Some(c) = a.glow() {
+            assert_eq!(c.part, "gland.light");
+            rose |= c.level > last && c.level < Fx::ONE;
+            full |= c.level == Fx::ONE;
+            blinded |= !seer(&a);
+            last = c.level;
+        }
+    }
+    assert!(rose && full, "the flash did not build and break");
+    assert!(blinded, "the flash did not blind eyes made for the dark");
+}
+
+/// **C3, dark** (`dual-mage-v2.md`): an eye that drinks the light round it
+/// -- the day dims beside it, and a fighter standing at it is unseen by
+/// eyes that need light.
+#[test]
+fn a_drinking_eye_dims_the_place_and_hides_what_stands_in_it() {
+    let day = Gloaming {
+        west: Fx::ONE,
+        east: Fx::ONE,
+    };
+    let eye = Actor::new(&DRINKER, at(10, 0), Fx::ZERO);
+    let lamps: Vec<Lamp> = eye.lamps().into_iter().flatten().collect();
+    assert!(lamps.len() == 1 && lamps[0].drinks);
+    let dim = Lit {
+        place: &day,
+        lamps: &lamps,
+    };
+    assert!(dim.light(m(10), m(0)) < fx(1, 4), "it drank nothing");
+    assert_eq!(dim.light(m(-20), m(0)), Fx::ONE, "it drank the whole day");
+    let sees = |place: &dyn Place| {
+        let around = Surroundings { place, mates: &[] };
+        let mut eyed = MOTH;
+        eyed.mind.curious = false;
+        let me = Actor::new(&eyed, at(0, 0), Fx::ZERO);
+        let mut brain = Brain::new(&me, 1);
+        brain.notice(0, &me, &[Subject::standing(at(10, 0), V3::ZERO)], &around);
+        brain.believes(60).is_some()
+    };
+    assert!(sees(&day));
+    assert!(!sees(&dim), "a fighter in the dark was seen");
+    // And the light-shy one is bold in it, as it is in any dark.
+    let bold = Surroundings {
+        place: &dim,
+        mates: &[],
+    };
+    let w = watch(&GLOOMER, at(10, 1), Fx::ZERO, &bold, 300, |_| vec![]);
+    assert!(
+        gap(w.actor.at, at(10, 1)) < 0.5,
+        "it left the dark for the day"
+    );
+    let a = cast_through(&DRINKER, at(0, 0), Fx::ZERO, Fx::ZERO, &OpenGround);
+    assert!(a.at == at(0, 0));
+}
+
+/// **C3, fire and blood**: a spray thrown along the floor, stopped by the
+/// first solid thing; the blood one heals what threw it, a share of what it
+/// dealt.
+#[test]
+fn cinders_and_blood_are_thrown_and_stopped_by_a_wall_and_blood_heals() {
+    let ground = Terrain::bare(&WALLED);
+    for g in [EMBERER, BLEEDER] {
+        let a = Actor::new(&g, at(4, 0), Fx::ZERO);
+        let k = a.kind_at(MoveKind::Conjure).unwrap();
+        let (spec, mo) = a.kit[k].unwrap();
+        assert_eq!(mo.delivery, Delivery::Thrown, "{:?}", g.organ.magic);
+        let go = |place: &dyn Place| {
+            let mut a = Actor::new(&g, at(4, 0), Fx::ZERO);
+            let (mut far, mut n) = (f32::MIN, 0);
+            a.strike_at(k, Fx::ZERO, m(5));
+            for _ in 0..strike::frames(&spec) {
+                a.step_in(place);
+                for s in a.hit_in(place).iter() {
+                    far = far.max(f(s.at.x));
+                    n += 1;
+                }
+            }
+            (far, n)
+        };
+        let (open, n) = go(&OpenGround);
+        assert!(n > 0, "{:?} threw nothing", g.organ.magic);
+        let (stopped, _) = go(&ground);
+        assert!(stopped < 8.5 && open > stopped + 1.0, "{open} vs {stopped}");
+    }
+    assert!(organ::blood_heal(100) > 0 && organ::blood_heal(100) < 100);
+    assert_eq!(organ::blood_heal(0), 0);
+}
+
+/// **C3, shadow** (`shadow-reaver-v2.md`): it veils itself and is further
+/// on, in a line, short of the first solid thing; it hits nothing, and its
+/// brain uses it to close a gap.
+#[test]
+fn a_shadow_gland_blinks_along_a_line_short_of_a_wall() {
+    let a = cast_through(&SHADE, at(0, 0), Fx::ZERO, m(6), &OpenGround);
+    assert!(
+        (f(a.at.x) - 6.0).abs() < 0.6 && f(a.at.z).abs() < 0.1,
+        "it blinked to {:?}",
+        a.at
+    );
+    let ground = Terrain::bare(&WALLED);
+    let b = cast_through(&SHADE, at(2, 0), Fx::ZERO, m(500), &ground);
+    assert!(
+        f(b.at.x) < 8.5,
+        "it blinked through a wall to {}",
+        f(b.at.x)
+    );
+    assert!(f(b.at.x) > 2.5, "it did not blink at all ({})", f(b.at.x));
+    let none = Actor::new(&SHADE, at(0, 0), Fx::ZERO);
+    let (spec, mo) = none.kit[none.kind_at(MoveKind::Conjure).unwrap()].unwrap();
+    assert_eq!((spec.damage, mo.delivery), (0, Delivery::None));
+    // Its brain blinks across a gap to something far off.
+    let far = Subject::standing(at(14, 0), V3::ZERO);
+    let w = watch(&SHADE, at(0, 0), Fx::ZERO, &OPEN, 600, |_| vec![far]);
+    assert!(w.thrown.contains(&MoveKind::Conjure), "it never blinked");
+}
+
+/// A gene that is off adds nothing: the cast's fingerprints are the ones
+/// they were, a pure behaviour is not in the body's, and a lit part, a
+/// spit and a gland are.
+#[test]
+fn the_organs_are_in_the_fingerprint_only_when_on_and_only_the_body_ones_in_the_body() {
+    for (_, _, g, _) in CAST.iter() {
+        let mut c = **g;
+        c.organ = Organ::NONE;
+        c.mind.curious = false;
+        c.mind.lure = false;
+        assert_eq!(c.fingerprint(), g.fingerprint());
+        assert_eq!(c.body_fingerprint(), g.body_fingerprint());
+        let mut curious = **g;
+        curious.mind.curious = true;
+        assert_ne!(curious.fingerprint(), g.fingerprint());
+        assert_eq!(curious.body_fingerprint(), g.body_fingerprint());
+        for organ in [
+            Organ {
+                glow: fx(1, 2),
+                ..Organ::NONE
+            },
+            Organ {
+                spit: true,
+                ..Organ::NONE
+            },
+            Organ {
+                magic: Magic::Fire,
+                ..Organ::NONE
+            },
+        ] {
+            let mut o = **g;
+            o.organ = organ;
+            assert_ne!(o.body_fingerprint(), g.body_fingerprint());
+        }
+    }
+}
+
+/// **The guard**: every organ at its extremes, on every creature at its
+/// smallest and its largest, with every trunk length -- repaired, the
+/// build drops nothing, and a glow, a spit and a gland add parts and moves
+/// and nothing else.
+#[test]
+fn every_organ_at_its_extremes_fits_its_caps() {
+    let bases: Vec<(&str, Genome)> = CAST
+        .iter()
+        .map(|(_, n, g, _)| (*n, **g))
+        .chain(EXAMPLES.iter().map(|(n, g)| (*n, **g)))
+        .collect();
+    let mut checked = 0;
+    for (name, base) in &bases {
+        for trunk in [0u8, MAX_TRUNK as u8] {
+            for size in [Fx::ZERO, Fx::ONE] {
+                for glow in [Fx::ZERO, Fx::ONE] {
+                    for spit in [false, true] {
+                        for magic in Magic::ALL {
+                            let mut g = *base;
+                            g.form.trunk = trunk;
+                            g.sliders.size = size;
+                            g.organ = Organ { glow, spit, magic };
+                            plan::repair(&mut g);
+                            let b = build::budget(&g);
+                            assert!(
+                                !b.overflow,
+                                "{name} trunk {trunk} size {size:?} {:?}: {b:?}",
+                                g.organ
+                            );
+                            let mut bare = g;
+                            bare.organ = Organ::NONE;
+                            let plain = build::budget(&bare);
+                            assert!(
+                                b.bones == plain.bones && b.legs == plain.legs,
+                                "{name} trunk {trunk} size {size:?} {:?}: {b:?} {plain:?}",
+                                g.organ
+                            );
+                            assert!(b.parts <= plain.parts + 2, "{name}: {b:?} {plain:?}");
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 1000, "only {checked} bodies");
+    // What does not stand together is settled, and said.
+    let mut g = ANGLER;
+    g.organ.glow = fx(1, 100);
+    assert!(plan::repair(&mut g).has(Fix::GlowSettled));
+    assert_eq!(g.organ.glow, organ::GLOW_LEAST);
+    let mut g = ANGLER;
+    g.organ = Organ::NONE;
+    assert!(plan::repair(&mut g).has(Fix::LureWithoutGlow));
+    assert!(!g.mind.lure);
+    let mut g = ANGLER;
+    g.mind.ambush = false;
+    assert!(plan::repair(&mut g).has(Fix::LureLiesStill));
+    assert!(g.mind.ambush);
+    let mut g = MOTH;
+    g.mind.shy = true;
+    assert!(plan::repair(&mut g).has(Fix::CuriousNotShy));
+    assert!(!g.mind.shy && g.mind.curious);
+}
+
+/// The organs are genes like any other: a child has them from either
+/// parent, a lineage drifts into and out of them only when told to, and
+/// whatever comes out stands up and fits.
+#[test]
+fn organs_are_inherited_and_drift_within_budget() {
+    let bases: Vec<Genome> = CAST
+        .iter()
+        .map(|(_, _, g, _)| **g)
+        .chain(EXAMPLES.iter().map(|(_, g)| **g))
+        .collect();
+    let mut rng = Rng::new(2718);
+    let rates = Rates::DEFAULT;
+    let (mut glows, mut spits, mut magics, mut curious, mut lures) = (0, 0, 0, 0, 0);
+    let mut inherited = 0;
+    for i in 0..500 {
+        let a = bases[rng.below(bases.len())];
+        let b = bases[rng.below(bases.len())];
+        let mut child = cross::breed(&a, &b, &rates, &mut rng).genome;
+        inherited += (child.organ != a.organ) as u32;
+        for _ in 0..6 {
+            child = cross::mutate(
+                &child,
+                &Rates {
+                    mutation_organ: fx(1, 6),
+                    ..rates
+                },
+                &mut rng,
+            )
+            .genome;
+        }
+        glows += child.organ.glows() as u32;
+        spits += child.organ.spit as u32;
+        magics += (child.organ.magic != Magic::None) as u32;
+        curious += child.mind.curious as u32;
+        lures += child.mind.lure as u32;
+        stands_up(&child).unwrap_or_else(|e| panic!("child {i}: {e}"));
+        let b = build::budget(&child);
+        assert!(!b.overflow, "child {i} over budget {b:?}\n{child:?}");
+        let mut again = child;
+        assert_eq!(
+            plan::repair(&mut again).count,
+            0,
+            "child {i} was not settled"
+        );
+    }
+    assert!(inherited > 10, "no organ was ever inherited");
+    assert!(
+        glows > 5 && spits > 5 && magics > 5 && curious > 5 && lures > 0,
+        "an organ never moved: {glows} {spits} {magics} {curious} {lures}"
+    );
+    // No organs, no change.
+    for _ in 0..50 {
+        let c = cross::breed(&RIDGEBACK, &MANTIS, &rates, &mut rng).genome;
+        assert_eq!(c.organ, Organ::NONE);
+        let d = cross::mutate(&c, &rates, &mut rng).genome;
+        assert_eq!(d.organ, Organ::NONE);
     }
 }

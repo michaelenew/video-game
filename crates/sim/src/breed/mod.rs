@@ -71,6 +71,7 @@ pub mod drive;
 pub mod locomotion;
 pub mod mind;
 pub mod morph;
+pub mod organ;
 pub mod place;
 pub mod plan;
 pub mod posture;
@@ -81,6 +82,7 @@ pub mod swarm;
 pub mod verdict;
 
 pub use mind::{Eyes, Fear, Mind, Senses, Swarm};
+pub use organ::{Magic, Organ};
 
 use crate::fixed::Fx;
 
@@ -631,6 +633,8 @@ pub struct Genome {
     /// How it senses and decides (generator Pass B): [`Mind::NONE`] for
     /// the cast.
     pub mind: Mind,
+    /// What it shows (generator Pass C): [`Organ::NONE`] for the cast.
+    pub organ: Organ,
 }
 
 impl Genome {
@@ -670,17 +674,30 @@ impl Genome {
     /// [`Genome::body_fingerprint`], which a mind does not move: what a
     /// creature knows and decides is not what it looks like.
     pub fn fingerprint(&self) -> u64 {
-        let mut h = self.body_hasher();
+        let mut h = self.frame_hasher();
+        self.hash_organ(&mut h);
         self.hash_mind(&mut h);
         h.finish()
     }
 
     /// [`Genome::fingerprint`] of the body alone: every gene but the mind.
     pub fn body_fingerprint(&self) -> u64 {
-        self.body_hasher().finish()
+        let mut h = self.frame_hasher();
+        self.hash_organ(&mut h);
+        h.finish()
     }
 
-    fn body_hasher(&self) -> Hasher {
+    /// **What a body's own stance and idle are seeded by**: every gene of
+    /// its frame -- the plan, the limbs, the minors, the sliders, the forms
+    /// -- and none of what is added to it. A lit part, a gland and a spit
+    /// are parts and a move on a body that stands as it stood
+    /// ([`Genome::body_fingerprint`] has them; this does not), so giving a
+    /// creature an organ never changes how it holds itself.
+    pub fn frame_fingerprint(&self) -> u64 {
+        self.frame_hasher().finish()
+    }
+
+    fn frame_hasher(&self) -> Hasher {
         let mut h = Hasher::new();
         h.word(self.stance as u32);
         h.word(self.head as u32);
@@ -718,6 +735,17 @@ impl Genome {
         h
     }
 
+    fn hash_organ(&self, h: &mut Hasher) {
+        // So is an organ: a lit part, a spit and a gland are a body and a
+        // kit, not a decision, so they are in the body's fingerprint.
+        if self.organ != Organ::NONE {
+            h.word(0x0c00_0001);
+            h.word(self.organ.glow.raw() as u32);
+            h.word(self.organ.spit as u32);
+            h.word(self.organ.magic as u32);
+        }
+    }
+
     fn hash_mind(&self, h: &mut Hasher) {
         // So is a mind: off, it adds nothing.
         if self.mind != Mind::NONE {
@@ -735,6 +763,14 @@ impl Genome {
             h.word(m.shy as u32);
             h.word(m.swarm.count as u32);
             h.word(m.swarm.spread.raw() as u32);
+            // Pass C's behaviours hash only when on, so a mind from before
+            // them is the mind it was.
+            if m.curious {
+                h.word(0x0c00_0002);
+            }
+            if m.lure {
+                h.word(0x0c00_0003);
+            }
         }
     }
 }

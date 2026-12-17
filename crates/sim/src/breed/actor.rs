@@ -17,8 +17,10 @@
 use super::build::{self, Body, MoveKind, MoveSpec, proportions};
 use super::drive::Drive;
 use super::locomotion::{self, FPS, Gait};
+use super::organ;
 use super::place::Place;
 use super::posture::{self, Posture};
+use super::senses::Subject;
 use super::strike::{self, Hit, Motion};
 use super::{Genome, fx};
 use crate::fixed::{Fx, cos_turns, sin_turns};
@@ -103,6 +105,9 @@ pub struct Actor {
     pub in_water: bool,
     /// A ball's roll, metres a frame: where the slope is carrying it.
     pub roll: V3,
+    /// Frames it has been stepped: the clock a lure's glow dangles on, kept
+    /// here so it is the actor's own and never the renderer's.
+    pub age: i32,
     cache: Option<(Drive, Body)>,
     /// How many times the body has been built, for the cache's test.
     pub builds: u32,
@@ -177,6 +182,7 @@ impl Actor {
             surface: Surface::Floor,
             in_water: false,
             roll: V3::ZERO,
+            age: 0,
             cache: None,
             builds: 0,
         }
@@ -308,6 +314,22 @@ impl Actor {
                 swell: radius.mul(fx(1, 6).add(grown.mul(fx(1, 3)))),
             });
         }
+        // A slab is coming up: the floor ahead churns through the whole
+        // windup and the strike, as an eruption's does (generator C3).
+        if let Some((spec, frame, m)) = self.striking()
+            && spec.kind == MoveKind::Conjure
+            && self.genome.organ.magic == super::Magic::Stone
+            && frame < spec.startup + spec.active
+        {
+            let radius = strike::mark_radius(len);
+            let grown = Fx::ratio(frame.min(spec.startup), spec.startup.max(1));
+            return Some(Mark {
+                at: self.to_world(strike::slab_at(&m, &spec, m.struck.yaw)),
+                radius,
+                rising: true,
+                swell: radius.mul(fx(1, 6).add(grown.mul(fx(1, 3)))),
+            });
+        }
         if self.under() {
             let radius = strike::mark_radius(len).mul(fx(1, 2));
             return Some(Mark {
@@ -337,6 +359,7 @@ impl Actor {
 
     /// One frame on.
     pub fn step(&mut self) {
+        self.age += 1;
         let before = self.root();
         let rate = self.turn_rate();
         match &mut self.act {
@@ -486,13 +509,140 @@ impl Actor {
         self.surface == Surface::Roof
     }
 
+    /// **Which part glows and how bright, now** (generator C1): the cue the
+    /// renderer draws. A lit part burns at its gene; a lure dangles it,
+    /// bright for [`crate::tuning::breed_lure_lit`] of its cycle and dim
+    /// for the rest; a light gland brightens through its windup and
+    /// flashes full on the strike. `None` for a creature with neither.
+    pub fn glow(&self) -> Option<organ::GlowCue> {
+        if let Some((spec, frame, _)) = self.striking()
+            && spec.kind == MoveKind::Conjure
+            && self.genome.organ.magic == super::Magic::Light
+        {
+            let rise = Fx::ratio(frame.min(spec.startup), spec.startup.max(1));
+            let strike = frame >= spec.startup && frame < spec.startup + spec.active;
+            return Some(organ::GlowCue {
+                part: organ::expression(super::Magic::Light)?.organ,
+                level: if strike { Fx::ONE } else { rise.mul(fx(1, 2)) },
+            });
+        }
+        let o = &self.genome.organ;
+        if !o.glows() {
+            return None;
+        }
+        let level = if self.genome.mind.lure {
+            let period = crate::tuning::breed_lure_every();
+            let phase = Fx::ratio(self.age.rem_euclid(period), period);
+            if phase < crate::tuning::breed_lure_lit() {
+                o.glow
+            } else {
+                o.glow.mul(fx(1, 8))
+            }
+        } else {
+            o.glow
+        };
+        Some(organ::GlowCue {
+            part: "lamp",
+            level,
+        })
+    }
+
+    /// The lights it puts in the place it is in: its glow, round it as far
+    /// as a lamp reaches at that brightness, and a drinking eye's dimming.
+    pub fn lamps(&self) -> [Option<organ::Lamp>; 2] {
+        let at = self.root();
+        let reach = crate::tuning::breed_lamp();
+        let light = self
+            .glow()
+            .filter(|c| c.level > Fx::ZERO)
+            .map(|c| organ::Lamp {
+                at,
+                level: c.level,
+                radius: reach.mul(c.level),
+                drinks: false,
+            });
+        let dark = (self.genome.organ.magic == super::Magic::Dark).then(|| {
+            // Always open, and wide through the cast: it drinks the light
+            // round it at all times, and twice as far as it looks.
+            let wide = matches!(self.striking(), Some((s, f, _))
+                if s.kind == MoveKind::Conjure && f >= s.startup);
+            organ::Lamp {
+                at,
+                level: crate::tuning::breed_drink(),
+                radius: if wide {
+                    reach.mul(Fx::from_int(2))
+                } else {
+                    reach
+                },
+                drinks: true,
+            }
+        });
+        [light, dark]
+    }
+
+    /// What another creature's senses take of this one: where it is, and
+    /// whether it is **lit** -- its glow burning bright enough to be a
+    /// carried lamp ([`crate::tuning::breed_glow_bright`]), which a
+    /// light-shy creature keeps from and eyes made for the dark are blinded
+    /// by, and a curious one goes to.
+    pub fn subject(&self) -> Subject {
+        let mut s = Subject::standing(self.at, self.velocity);
+        s.size = self.posture.root.mul(Fx::from_int(2));
+        s.grounded = self.surface == Surface::Floor;
+        s.lit = self
+            .glow()
+            .is_some_and(|c| c.level >= crate::tuning::breed_glow_bright());
+        s
+    }
+
+    /// **What a kind of magic shows while it plays** (generator C3): where
+    /// and how wide, and whether it has reached its strike yet. The slab's
+    /// floor, the gust's ring, the shadow's veil.
+    pub fn cast(&self) -> Option<organ::CastCue> {
+        let (spec, frame, m) = self.striking()?;
+        if spec.kind != MoveKind::Conjure || frame >= spec.startup + spec.active {
+            return None;
+        }
+        let magic = self.genome.organ.magic;
+        let len = proportions(&self.genome).len;
+        let (at, radius) = match magic {
+            super::Magic::Stone => (
+                self.to_world(strike::slab_at(&m, &spec, m.struck.yaw)),
+                strike::mark_radius(len),
+            ),
+            _ => (self.root(), spec.reach.max(len)),
+        };
+        Some(organ::CastCue {
+            magic,
+            at,
+            radius,
+            striking: frame >= spec.startup,
+        })
+    }
+
     /// One frame on, in a place: [`Actor::step`], and then what the place
     /// has to say about where the body now is -- a swimmer's depth, and the
     /// edge of its water; a clinger's wall, roof and drop; a ball rolling
     /// down the slope under it; the floor under everything else.
     pub fn step_in(&mut self, place: &dyn Place) {
         let before = self.at;
+        let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
+            && self.genome.organ.magic == super::Magic::Shadow;
         self.step();
+        // A blink carried it where it was aimed: short of the first solid
+        // thing on the way (generator C3).
+        if blinking && self.idle() && self.at != before {
+            let flat = V3::new(self.at.x.sub(before.x), Fx::ZERO, self.at.z.sub(before.z));
+            let far = flat.len();
+            if far > fx(1, 100) {
+                let dir = flat.scale(Fx::ONE.div(far));
+                let from = V3::new(before.x, before.y.add(Fx::ONE), before.z);
+                let room = place.room(from, dir, far).max(Fx::ZERO);
+                if room < far {
+                    self.at = before.add(dir.scale(room));
+                }
+            }
+        }
         self.settle(place, before);
     }
 
@@ -613,6 +763,46 @@ impl Actor {
         for s in hit.spheres[..hit.count].iter_mut() {
             s.at = self.to_world(s.at);
         }
+        hit
+    }
+
+    /// [`Actor::hit`] **in a place**: a thing thrown (a spit, a spray) flies
+    /// only as far as the place lets it -- the first solid thing on its
+    /// lane stops it ([`Place::room`], which on the map is
+    /// [`crate::aim::room_along`]) -- and what is past that is not hit.
+    pub fn hit_in(&mut self, place: &dyn Place) -> Hit {
+        let mut hit = self.hit();
+        let Some((spec, frame, motion)) = self.striking() else {
+            return hit;
+        };
+        if motion.delivery != strike::Delivery::Thrown || hit.count == 0 {
+            return hit;
+        }
+        let body = self.body();
+        let from = self.to_world(strike::thrown_from(&body, &motion));
+        let from = V3::new(from.x, self.at.y.add(Fx::ONE), from.z);
+        let yaw = strike::drive_at(&self.genome, &motion, &spec, frame).yaw;
+        let dir = dir_of(
+            self.surface,
+            self.facing,
+            V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+            yaw,
+        );
+        let room = place.room(from, dir, spec.reach).max(Fx::ZERO);
+        let mut kept = 0;
+        for k in 0..hit.count {
+            let s = hit.spheres[k];
+            let along =
+                s.at.x
+                    .sub(from.x)
+                    .mul(dir.x)
+                    .add(s.at.z.sub(from.z).mul(dir.z));
+            if along <= room {
+                hit.spheres[kept] = s;
+                kept += 1;
+            }
+        }
+        hit.count = kept;
         hit
     }
 }

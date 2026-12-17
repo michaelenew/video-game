@@ -15,6 +15,7 @@
 //! | B5 [`Mind::scavenger`] | it is drawn to a fallen body over live prey, and keeps out of fights |
 //! | B6 [`Mind::shy`] | it retreats from light, and from a lit fighter, and is bold in the dark |
 //! | B7 [`Swarm`] | one record drawn as many ([`super::swarm`]) |
+//! | C1 [`Mind::curious`], [`Mind::lure`] | it goes to a light; it dangles one |
 //!
 //! None of them adds a bone, a part or a move: they are read by
 //! [`super::brain::Brain`], through [`super::senses`], and the body that is
@@ -148,6 +149,13 @@ pub struct Mind {
     pub shy: bool,
     /// B7.
     pub swarm: Swarm,
+    /// **C1, curious**: it is drawn to a light, as a moth is, and stops
+    /// near it.
+    pub curious: bool,
+    /// **C1, the lure**: it lies still like an ambusher and dangles its
+    /// glow, brightening and dimming it, to draw the curious in. Needs a
+    /// glow ([`super::Organ::glow`]).
+    pub lure: bool,
 }
 
 impl Mind {
@@ -160,5 +168,7 @@ impl Mind {
         scavenger: false,
         shy: false,
         swarm: Swarm::NONE,
+        curious: false,
+        lure: false,
     };
 }

@@ -474,6 +474,14 @@ pub enum Fix {
     /// A swarm of one, of nothing, too wide or too narrow, or of a body too
     /// big to be drawn many times over.
     SwarmSettled,
+    /// A glow too faint to see, or past full.
+    GlowSettled,
+    /// A lure with no light to dangle.
+    LureWithoutGlow,
+    /// A lure lies still, as an ambusher does.
+    LureLiesStill,
+    /// A creature drawn to light that is also shy of it: curious wins.
+    CuriousNotShy,
 }
 
 /// The most fixes one repair records.
@@ -636,6 +644,31 @@ fn pass(g: &mut Genome, fixes: &mut Fixes) {
 
     forms(g, fixes);
     minds(g, fixes);
+    organs(g, fixes);
+}
+
+/// The organs settle (generator Pass C): a glow is bright enough to be seen
+/// and no brighter than full, a lure has a light to dangle and lies still
+/// to dangle it, and what is drawn to light is not also shy of it.
+fn organs(g: &mut Genome, fixes: &mut Fixes) {
+    use super::organ::GLOW_LEAST;
+    let glow = g.organ.glow;
+    if glow > Fx::ZERO && (glow < GLOW_LEAST || glow > Fx::ONE) {
+        g.organ.glow = glow.clamp(GLOW_LEAST, Fx::ONE);
+        fixes.push(Fix::GlowSettled);
+    }
+    if g.mind.lure && !g.organ.glows() {
+        g.mind.lure = false;
+        fixes.push(Fix::LureWithoutGlow);
+    }
+    if g.mind.lure && !g.mind.ambush {
+        g.mind.ambush = true;
+        fixes.push(Fix::LureLiesStill);
+    }
+    if g.mind.curious && g.mind.shy {
+        g.mind.shy = false;
+        fixes.push(Fix::CuriousNotShy);
+    }
 }
 
 /// The minds settle (generator Pass B): a creature that senses has eyes or

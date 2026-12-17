@@ -1569,6 +1569,16 @@ scalars! {
     // **A swarm drawn as many** (B7, `breed::swarm`).
     BreedSwarmRate,       "Breeding", "A swarm's members wander at (turns a second)",        Fixed, fx(1,20), fx(4,1);
     BreedSwarmBuzz,       "Breeding", "A swarm's members wander this share of its spread",   Fixed, 0, fx(1,2);
+    // **What a creature shows** (generator Pass C, `breed::organ`). Appended.
+    BreedLureEvery,   "Breeding", "A lure's glow dangles on this cycle", Frames, 1, 600;
+    BreedLureLit,     "Breeding", "A lure is bright this share of its cycle", Fixed, 0, fx(1,1);
+    BreedGlowBright,  "Breeding", "A glow this bright lights what is round it as a lamp does (share)", Fixed, 0, fx(1,1);
+    BreedSpitLengths, "Breeding", "A spit flies this many of its body lengths", Fixed, fx(1,1), fx(30,1);
+    BreedSpitLeast,   "Breeding", "A spit flies at least (m)", Fixed, fx(1,1), fx(60,1);
+    BreedConjureReach,"Breeding", "Magic reaches (a slab, a blink, a spray) this many of its lengths", Fixed, fx(1,2), fx(10,1);
+    BreedConjureBurst,"Breeding", "A gust or a flash bursts this many of its lengths wide", Fixed, fx(1,4), fx(8,1);
+    BreedBloodHeal,   "Breeding", "A blood spray heals its caster this share of what it dealt", Fixed, 0, fx(1,1);
+    BreedDrink,       "Breeding", "A drinking eye takes this share of the light it looks on", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

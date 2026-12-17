@@ -56,6 +56,11 @@ pub struct Rates {
     /// swarm. Nought in every lineage that was here before them, as
     /// [`Rates::mutation_form`] is.
     pub mutation_mind: Fx,
+    /// **Chance each organ gene mutates** (generator Pass C): a glow, a
+    /// spit, a kind of magic, and the two behaviours that go with a light
+    /// (curiosity, the lure). Nought in every lineage that was here before
+    /// them.
+    pub mutation_organ: Fx,
     /// How much harder a trophy pulls the sliders than the slow rate: one
     /// for a lineage, more for a morph that has to change while you watch.
     pub slider_gain: Fx,
@@ -71,6 +76,7 @@ impl Rates {
         mutation_major: fx(1, 400),
         mutation_form: Fx::ZERO,
         mutation_mind: Fx::ZERO,
+        mutation_organ: Fx::ZERO,
         slider_gain: Fx::ONE,
     };
 }
@@ -368,6 +374,27 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
         }
         if rng.chance(fx(1, 2)) {
             g.mind.swarm = y.swarm;
+        }
+    }
+    // The organs, and the behaviours of a light, each from either parent.
+    // Drawn on a stream of their own, and only when the parents differ, so
+    // a lineage that has none rolls what it always did.
+    if a.organ != b.organ || a.mind.curious != b.mind.curious || a.mind.lure != b.mind.lure {
+        let mut o = Rng::new(rng.0 ^ 0x0c00_0c05);
+        if o.chance(fx(1, 2)) {
+            g.organ.glow = b.organ.glow;
+        }
+        if o.chance(fx(1, 2)) {
+            g.organ.spit = b.organ.spit;
+        }
+        if o.chance(fx(1, 2)) {
+            g.organ.magic = b.organ.magic;
+        }
+        if o.chance(fx(1, 2)) {
+            g.mind.curious = b.mind.curious;
+        }
+        if o.chance(fx(1, 2)) {
+            g.mind.lure = b.mind.lure;
         }
     }
     if rng.chance(fx(1, 2)) && b.segments != a.segments {
@@ -949,9 +976,35 @@ fn mutate_mind(g: &mut Genome, rates: &Rates, seed: u64) {
     }
 }
 
+/// The organs drift on a stream of their own too: a rare flip of each.
+fn mutate_organ(g: &mut Genome, rates: &Rates, seed: u64) {
+    let mut rng = Rng::new(seed ^ 0x0c00_0d01);
+    let p = rates.mutation_organ;
+    if rng.chance(p) {
+        g.organ.glow = if g.organ.glows() {
+            Fx::ZERO
+        } else {
+            fx(1, 5).add(rng.unit().mul(fx(4, 5)))
+        };
+    }
+    if rng.chance(p) {
+        g.organ.spit = !g.organ.spit;
+    }
+    if rng.chance(p) {
+        g.organ.magic = super::Magic::ALL[rng.below(super::Magic::ALL.len())];
+    }
+    if rng.chance(p) {
+        g.mind.curious = !g.mind.curious;
+    }
+    if rng.chance(p) {
+        g.mind.lure = !g.mind.lure;
+    }
+}
+
 fn mutate_in_place(g: &mut Genome, rates: &Rates, rng: &mut Rng, moved: &mut Moved) {
     mutate_form(g, rates, rng.0);
     mutate_mind(g, rates, rng.0);
+    mutate_organ(g, rates, rng.0);
     for s in Slider::ALL {
         let v = g.sliders.get(s);
         g.sliders

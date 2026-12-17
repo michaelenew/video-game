@@ -39,6 +39,14 @@ pub trait Place {
         true
     }
 
+    /// **How far a thing thrown from `from` along `dir` flies before
+    /// something solid stops it**, up to `reach` ([`crate::aim::room_along`]
+    /// on the map): what a spit asks of its lane (generator C2). A place
+    /// with nothing in it answers `reach`, the default.
+    fn room(&self, _from: V3, _dir: V3, reach: Fx) -> Fx {
+        reach
+    }
+
     /// **How much light there is at a point**, nought (black) to one
     /// (daylight): what a creature that sees by it, or shuns it, asks
     /// (generator B1, B6). A place that says nothing is daylight.
@@ -77,6 +85,10 @@ impl Place for Terrain {
 
     fn clear(&self, from: V3, to: V3) -> bool {
         crate::aim::terrain_sight(from, to, self)
+    }
+
+    fn room(&self, from: V3, dir: V3, reach: Fx) -> Fx {
+        crate::aim::room_along(from, dir, reach, self)
     }
 
     /// **A stub, and honest about it**: the map has no light yet -- no sun,

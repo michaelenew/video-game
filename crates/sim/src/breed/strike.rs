@@ -301,8 +301,30 @@ pub const fn answer(kind: MoveKind) -> Answer {
         Drop => Answer::OffTheMark,
         // A ball is not attacking: wait it out, or go round.
         Curl => Answer::Hold,
+        // By the kind of magic: see [`answer_for`].
+        Conjure => Answer::Sidestep,
     }
 }
+
+/// How a move is answered **on this body**: [`answer`], except that a kind
+/// of magic is answered as what it does (generator C3) -- a slab that comes
+/// up where it was aimed is a mark to step off, a spray is cover to get
+/// behind, a gust or a flash is a range to be out of.
+pub fn answer_for(g: &Genome, kind: MoveKind) -> Answer {
+    use super::Magic::*;
+    if kind != MoveKind::Conjure {
+        return answer(kind);
+    }
+    match g.organ.magic {
+        Stone => Answer::OffTheMark,
+        Fire | Blood => Answer::Cover,
+        Air | Light | Dark => Answer::BackOff,
+        Shadow | None => Answer::Hold,
+    }
+}
+
+/// How tall the slab a stone gland raises is: no jump clears it.
+pub const SLAB_HEIGHT: Fx = fx(3, 2);
 
 /// Every move kind's motion, for this body.
 pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
@@ -1048,6 +1070,44 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             s = c;
             delivery = Delivery::None;
         }
+        Conjure => {
+            // The gland swollen and the body hunched over it, the head
+            // low: the same gathering whatever it is gathering.
+            c.swell = fx(1, 8);
+            c.lift = h.mul(fx(-1, 14));
+            c.neck_pitch = fx(-1, 20);
+            s.swell = fx(-1, 40);
+            strikers = ["gland", "", "", ""];
+            let reach = super::build::organs::conjure_reach(g.organ.magic, len);
+            delivery = match g.organ.magic {
+                // The floor ahead is what it looks at.
+                super::Magic::Stone => {
+                    c.lift = h.mul(fx(-1, 8));
+                    c.neck_pitch = fx(1, 12);
+                    Delivery::Area(fx(1, 3))
+                }
+                super::Magic::Air => {
+                    c.swell = fx(1, 5);
+                    Delivery::Area(crate::tuning::breed_conjure_burst())
+                }
+                super::Magic::Light => {
+                    c.swell = fx(1, 5);
+                    Delivery::Area(crate::tuning::breed_conjure_burst())
+                }
+                super::Magic::Fire | super::Magic::Blood => {
+                    c.neck_pitch = fx(1, 8);
+                    s.neck_reach = fx(1, 4);
+                    Delivery::Thrown
+                }
+                // Drawn down into itself, then out where it was aimed.
+                super::Magic::Shadow => {
+                    c.lift = h.mul(fx(-1, 5));
+                    s.surge = reach;
+                    Delivery::None
+                }
+                super::Magic::Dark | super::Magic::None => Delivery::None,
+            };
+        }
         Shed => {
             // Risen tall, the plates lifting off it.
             c.swell = fx(1, 5);
@@ -1098,7 +1158,7 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
         struck: s,
         strikers,
         delivery,
-        answer: answer(kind),
+        answer: answer_for(g, kind),
         arc,
         aim_at: Fx::ZERO,
         from,
@@ -1799,6 +1859,11 @@ pub fn aimed(m: &Motion, bearing: Fx, distance: Fx) -> Motion {
         out.cocked.surge = distance.min(reach);
         out.struck.surge = distance.min(reach);
     }
+    // A blink goes as far as it was aimed, short of its own reach: the one
+    // conjured move that carries the body (the shadow's).
+    if m.kind == MoveKind::Conjure && m.struck.surge > Fx::ZERO && distance > Fx::ZERO {
+        out.struck.surge = distance.min(m.struck.surge);
+    }
     out.cocked.yaw = out.cocked.yaw.add(b);
     out.struck.yaw = out.struck.yaw.add(b);
     out
@@ -2046,6 +2111,15 @@ pub fn hit_at(g: &Genome, q: &Posture, m: &Motion, spec: &MoveSpec, frame: i32) 
     hit_on(g, &body, m, spec, frame)
 }
 
+/// Where a thrown move leaves from: the middle of the striking parts, in
+/// the body's frame.
+pub fn thrown_from(body: &Body, m: &Motion) -> V3 {
+    let mut parts = Hit::EMPTY;
+    striking_spheres(body, &m.strikers, &mut parts);
+    let sum = parts.iter().map(|s| s.at).fold(V3::ZERO, |a, b| a.add(b));
+    sum.scale(Fx::ratio(1, parts.count.max(1) as i32))
+}
+
 /// What a move hits at a frame, on a body already built for that frame.
 pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) -> Hit {
     let mut hit = Hit::EMPTY;
@@ -2062,6 +2136,15 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
             let at = super::actor::spin(V3::new(d.surge, Fx::ZERO, Fx::ZERO), d.yaw);
             hit.push(at, mark_radius(len));
             hit.spheres[hit.count - 1].height = ERUPT_HEIGHT;
+        }
+        // A slab: the ground ahead, where it was aimed, up to its reach,
+        // every strike frame -- what comes up comes up there.
+        Delivery::Area(_)
+            if m.kind == MoveKind::Conjure && g.organ.magic == super::Magic::Stone =>
+        {
+            let at = slab_at(m, spec, drive_at(g, m, spec, frame).yaw);
+            hit.push(at, mark_radius(len));
+            hit.spheres[hit.count - 1].height = SLAB_HEIGHT;
         }
         Delivery::Area(share) => {
             // On the last strike frame, where the parts came down.
@@ -2094,10 +2177,7 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
         Delivery::Thrown => {
             // A line from the striking parts out to the reach, spread
             // through the strike frames: a shot's flight is its strike.
-            let mut parts = Hit::EMPTY;
-            striking_spheres(body, &m.strikers, &mut parts);
-            let from = parts.iter().map(|s| s.at).fold(V3::ZERO, |a, b| a.add(b));
-            let from = from.scale(Fx::ratio(1, parts.count.max(1) as i32));
+            let from = thrown_from(body, m);
             // Along the way the move faces, from this frame's start of
             // its flight to its end, strung close enough that nothing
             // passes between: a shot is tested along its path, not where
@@ -2139,6 +2219,17 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
         Delivery::None => {}
     }
     hit
+}
+
+/// Where a conjured slab comes up, in the body's frame: ahead, as far as it
+/// was aimed and its reach allows.
+pub fn slab_at(m: &Motion, spec: &MoveSpec, yaw: Fx) -> V3 {
+    let ahead = if m.aim_at > Fx::ZERO {
+        m.aim_at.min(spec.reach)
+    } else {
+        spec.reach
+    };
+    super::actor::spin(V3::new(ahead, Fx::ZERO, Fx::ZERO), yaw)
 }
 
 /// Every move this body has, with its motion -- and, when nothing in it

@@ -344,6 +344,33 @@ impl Brain {
         {
             return self.commit(me, k, rel, Fx::ZERO, now);
         }
+        // **A magic that hits nothing** (C3): the shadow blinks to close a
+        // gap and the dark eye opens when something is near. Neither is a
+        // blow, so neither is weighed with them.
+        if let Some(k) = me.kind_at(MoveKind::Conjure)
+            && let Some((spec, _)) = me.kit[k]
+            && spec.damage == 0
+        {
+            let flat = V3::new(rel.x, Fx::ZERO, rel.z);
+            let far = flat.len();
+            match me.genome.organ.magic {
+                super::Magic::Shadow
+                    if far > len.mul(Fx::from_int(2))
+                        && far <= spec.reach
+                        && self.rng.chance(fx(1, 6)) =>
+                {
+                    // To the foot of it, not through it.
+                    let short = flat.scale(far.sub(len).max(fx(1, 2)).div(far));
+                    return self.commit(me, k, short, bearing, now);
+                }
+                super::Magic::Dark
+                    if far <= spec.reach.mul(fx(3, 2)) && self.rng.chance(fx(1, 8)) =>
+                {
+                    return self.commit(me, k, rel, Fx::ZERO, now);
+                }
+                _ => {}
+            }
+        }
         // Every move that can land from here, weighed.
         let mut weights = [Fx::ZERO; build::MAX_MOVES];
         let mut total = Fx::ZERO;
@@ -545,6 +572,23 @@ impl Brain {
                 });
             }
             self.fury = self.fury.add(tuning::breed_den_fury());
+        }
+
+        // C1, curious: it goes to a light, as a moth does, and stops near
+        // it. What is not lit is nothing to it.
+        if m.curious {
+            return Some(match seen {
+                Some((at, look)) if look.lit && !look.fallen => {
+                    let d = crate::math::wide_flat_dist(me.at, at);
+                    if d <= tuning::breed_eat() {
+                        Choice::Stand
+                    } else {
+                        let share = self.pace_to(d);
+                        self.toward(me, at, share)
+                    }
+                }
+                _ => Choice::Stand,
+            });
         }
 
         // B3, prey: what is larger than it is, it does not fight.

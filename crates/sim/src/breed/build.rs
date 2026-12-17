@@ -14,6 +14,7 @@
 //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
 //! the startup -- and its appetite off the disposition.
 
+pub mod organs;
 pub mod trunk;
 
 use super::drive::{Drive, Wings};
@@ -649,6 +650,11 @@ impl WingLook {
 }
 
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    let body = build_body(g, q, d);
+    organs::attach(g, body)
+}
+
+fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     if g.form.trunk > 0 && trunk::template(g).is_some() {
         return trunk::build(g, d, &proportions(g));
     }
@@ -2126,6 +2132,9 @@ pub enum MoveKind {
     /// **Curled into a ball** (generator A6): armoured outside, nothing
     /// reaching out of it. A guard that is a shape.
     Curl,
+    /// **A kind of magic, as an animal does it** (generator C3): which one
+    /// is [`super::organ::Magic`], in the genome.
+    Conjure,
     // the back and hide
     SpikeSpray,
     QuillFling,
@@ -2193,6 +2202,7 @@ impl MoveKind {
             Burrow => (36, 0, Pace::Heavy),
             Drop => (30, 140, Pace::Heavy),
             Curl => (12, 0, Pace::Quick),
+            Conjure => (30, 100, Pace::Even),
             Erupt => (44, 170, Pace::Heavy),
             SpikeSpray => (34, 60, Pace::Even),
             QuillFling => (20, 50, Pace::Quick),
@@ -2259,6 +2269,7 @@ impl MoveKind {
             Shed => "shed",
             Drop => "drop",
             Curl => "curl",
+            Conjure => "conjure",
         }
     }
 }
@@ -2353,7 +2364,18 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     // may be, and a small quick body's bite is slowed to it.
     // An answer that takes time to do -- a jump has to rise clear --
     // needs that much more tell.
-    let answer = super::strike::answer(kind);
+    let answer = super::strike::answer_for(g, kind);
+    // What a kind of magic does to a body: the shadow's blink and the dark's
+    // eye hit nothing, the air is a rap.
+    let damage = if kind == MoveKind::Conjure {
+        match g.organ.magic {
+            super::Magic::Shadow | super::Magic::Dark | super::Magic::None => 0,
+            super::Magic::Air => damage / 3,
+            _ => damage,
+        }
+    } else {
+        damage
+    };
     if damage > 0 && !answer.positional() {
         startup = startup.max(HUMAN_REACTION_FRAMES as i32 + super::strike::lead(answer));
     }
@@ -2434,6 +2456,14 @@ pub fn moves(g: &Genome) -> MoveSet {
     };
     let s = &g.sliders;
     let head_reach = len.mul(fx(1, 4));
+
+    // The organs (generator Pass C): a spit, and a kind of magic.
+    if g.organ.spit {
+        d.add(MoveKind::Spit, organs::spit_reach(len));
+    }
+    if g.organ.magic != super::Magic::None {
+        d.add(MoveKind::Conjure, organs::conjure_reach(g.organ.magic, len));
+    }
 
     // The jaw.
     match g.minors.jaw {
