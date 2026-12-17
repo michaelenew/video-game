@@ -10595,3 +10595,16 @@ in the simulation but `Effect::home` for a thrown lotus. **Found:** screenshots 
 this machine sometimes draw her and the shadow as a flat pale silhouette; the same frame alone, three
 times, never does. Film one at a time. The generic hit flash (`impact.rs`) lost its white heart too
 (`[1.6, 1.0, 2.6]` to the burst violet) and still reads pink where it is added over sand.
+
+## 2026-12-17 -- Reaver: the art pass, third round (A15-A17)
+
+No number moved, and nothing in the simulation. The owner on the second round: "Make it not ugly." The
+wheel, spokes, stripe and floor ring were a targeting diagram and the stars were nearly twice what cuts;
+all four are deleted (`marks.rs` lost `What::Throw`, `Mat::Path`/`Spoke`, `throws_of`, `lay_throw` and two
+materials), and the blades are drawn at 0.44 m. A thrown lotus is one cluster while the shadow flies
+(drawn at 0.12 of its reach first, 0.16 after the first look, so the twelve read as blades and not a
+single smear; the difference is slight) and opens as it lands; each blade's trail alternates violet and crimson. Tried and changed: the
+trail first three frames back in flight, which on a bundle crossing the field away from her was a curtain
+of vertical streaks; now two in flight, three open. Left: the stars read pale (steel), and at 15 m a
+hanging lotus is specks -- the price of not enlarging it. The mark pip at range is a large magenta disc in
+the 15 m pictures; not this round.

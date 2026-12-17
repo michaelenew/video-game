@@ -29,10 +29,9 @@
 //! - **A cash-in** is two rings, one on the floor, and a spray of streaks round
 //!   him sized by the marks it spent. Neither is ever a ball over him, nor
 //!   white (A13, A14).
-//! - **The lotus thrown** (A10) is one figure: a path from her heel to where
-//!   the shadow is, a spoke from the flower's hub to every blade and a ring on
-//!   the floor at the flower's reach, so twelve blades and a shadow read as one
-//!   throw.
+//! - **The lotus thrown** is not here: it is the blades themselves, drawn at
+//!   the size that cuts (`effect_piece` in `main.rs`), a tight cluster in the
+//!   air while the shadow flies. Nothing of it is laid on the floor (A15).
 //! - **A Plunge** is a shock that spreads over the floor from under him, and
 //!   dust thrown out along it (the reel of his body is `view::play::reel_over`).
 //!
@@ -58,8 +57,6 @@ const SPRAY: usize = 24;
 const DUST: usize = 14;
 /// Streaks an echo, a break or a landing throws.
 const STREAKS: usize = 16;
-/// The lotus's blades, which a spoke runs to each of.
-const SPOKES: usize = sim::effects::LOTUS_BLADES;
 /// Bars in the cage round a sentenced body.
 const BARS: usize = 4;
 
@@ -89,10 +86,6 @@ enum Mat {
     /// colours, never one white.
     CashStreak,
     EvStreak,
-    /// The lotus thrown: the path and the ring (crimson), and the spokes
-    /// (violet).
-    Path,
-    Spoke,
     Shock,
     Sent,
     Column,
@@ -115,9 +108,6 @@ enum What {
     Top,
     FloorOuter,
     FloorInner,
-    /// The lotus thrown: 0 the path, 1 the ring on the floor, then a spoke
-    /// to each blade from 2. Placed by the fighter who threw it.
-    Throw(u8),
 }
 
 #[derive(Component, Clone, Copy)]
@@ -131,7 +121,7 @@ struct Piece {
 #[derive(Resource)]
 struct Looks {
     rim: Handle<StandardMaterial>,
-    of: Vec<[Handle<StandardMaterial>; 14]>,
+    of: Vec<[Handle<StandardMaterial>; 12]>,
 }
 
 impl Looks {
@@ -150,8 +140,6 @@ impl Looks {
             Mat::Column => self.of[body][9].clone(),
             Mat::CashStreak => self.of[body][10].clone(),
             Mat::EvStreak => self.of[body][11].clone(),
-            Mat::Path => self.of[body][12].clone(),
-            Mat::Spoke => self.of[body][13].clone(),
         }
     }
 }
@@ -212,8 +200,6 @@ fn spawn(
             materials.add(glow(true)),
             materials.add(glow(false)),
             materials.add(glow(false)),
-            materials.add(glow(false)),
-            materials.add(glow(false)),
         ]);
     }
     let looks = Looks { rim, of };
@@ -268,19 +254,6 @@ fn spawn(
         put(&mut commands, body, What::Shock(2), &hoop, Mat::Shock);
         for k in 0..DUST as u8 {
             put(&mut commands, body, What::Shock(3 + k), &shard, Mat::Shock);
-        }
-        if body < MAX_PLAYERS {
-            put(&mut commands, body, What::Throw(0), &cylinder, Mat::Path);
-            put(&mut commands, body, What::Throw(1), &hoop, Mat::Path);
-            for k in 0..SPOKES as u8 {
-                put(
-                    &mut commands,
-                    body,
-                    What::Throw(2 + k),
-                    &cylinder,
-                    Mat::Spoke,
-                );
-            }
         }
         put(&mut commands, body, What::Column, &cylinder, Mat::Column);
         for k in 0..BARS as u8 {
@@ -983,108 +956,6 @@ fn lay_sentence(b: &Body, what: What) -> Placed {
     }
 }
 
-/// A lotus out on the field, as the picture needs it.
-struct Throw {
-    /// Where the shadow was thrown from, at the flower's height.
-    from: Vec3,
-    /// The flower's hub, live.
-    hub: Vec3,
-    /// The floor under the hub.
-    floor: Vec3,
-    /// Each blade's head.
-    heads: [Vec3; SPOKES],
-    age: u16,
-    /// Frames the blades take to go out, hold and come home.
-    life: u16,
-    /// Was it thrown (the shadow sent with it), so there is a path to draw.
-    thrown: bool,
-}
-
-/// Every Reaver's lotus in the snapshot, by owner.
-fn throws_of(w: &World) -> [Option<Throw>; MAX_PLAYERS] {
-    let mut out = [const { None }; MAX_PLAYERS];
-    for e in w.effects.iter().flatten() {
-        if e.kind != sim::effects::EffectKind::GuillotineLotus || e.owner as usize >= MAX_PLAYERS {
-            continue;
-        }
-        let up = Vec3::Y * sim::tuning::lotus_height().to_f32_for_render();
-        let hub = crate::fx3(e.lotus_hub(e.pos));
-        let mut heads = [Vec3::ZERO; SPOKES];
-        for (blade, head) in heads.iter_mut().enumerate() {
-            *head = crate::fx3(e.lotus_at(blade, e.pos));
-        }
-        let from = crate::fx3(e.home) + up;
-        let apart = Vec3::new(from.x - hub.x, 0.0, from.z - hub.z).length();
-        out[e.owner as usize] = Some(Throw {
-            from,
-            hub,
-            floor: hub - up,
-            heads,
-            age: e.age,
-            life: e.life,
-            thrown: apart > 1.5,
-        });
-    }
-    out
-}
-
-/// A cylinder laid between two points, `width` across.
-fn rod(a: Vec3, b: Vec3, width: f32) -> Transform {
-    let d = b - a;
-    let len = d.length().max(0.001);
-    at(
-        (a + b) * 0.5,
-        Vec3::new(width, len, width),
-        Quat::from_rotation_arc(Vec3::Y, d / len),
-    )
-}
-
-/// **The lotus thrown, as one figure** (the art pass's second round, A10).
-///
-/// What was drawn was a shadow flying ten frames and twelve small blades
-/// scattered round it: nothing joined them, so it read as thirteen things. A
-/// crimson path from where she threw it to where it is -- thick on the throw,
-/// thinning over the next half second -- a violet spoke from the hub to every
-/// blade, and a crimson ring on the floor at the reach the blades are at, so
-/// the flower is one shape that travels. All of it is the simulation's own
-/// numbers (`lotus_at`, `lotus_hub`, the throw's `home`), so what is drawn is
-/// what cuts.
-fn lay_throw(t: &Throw, part: u8) -> Placed {
-    let age = t.age as f32;
-    match part {
-        0 => {
-            if !t.thrown || age > 28.0 {
-                return None;
-            }
-            let w = 0.34 * (1.0 - age / 28.0).powi(2) + 0.03;
-            Some((rod(t.from, t.hub, w), Mat::Path, hue::CRIMSON))
-        }
-        1 => {
-            let reach = Vec3::new(t.heads[0].x - t.hub.x, 0.0, t.heads[0].z - t.hub.z).length();
-            if reach < 0.3 {
-                return None;
-            }
-            let r = reach * 2.0;
-            Some((
-                at(
-                    t.floor + Vec3::Y * 0.1,
-                    Vec3::new(r, r * 0.05, r),
-                    Quat::IDENTITY,
-                ),
-                Mat::Path,
-                hue::CRIMSON,
-            ))
-        }
-        s => {
-            let k = (s - 2) as usize;
-            if k >= SPOKES || t.age >= t.life {
-                return None;
-            }
-            Some((rod(t.hub, t.heads[k], 0.035), Mat::Spoke, hue::VIOLET))
-        }
-    }
-}
-
 fn lay(b: &Body, what: What) -> Placed {
     match what {
         What::Pip(i) => lay_pip(b, i, false),
@@ -1124,15 +995,8 @@ fn place(
     let bodies: Vec<Option<Body>> = (0..BODIES)
         .map(|body| body_of(&sim.cur, body, eye).filter(|b| b.busy()))
         .collect();
-    let throws = throws_of(&sim.cur);
     for (piece, mut tf, mut vis, mut mat) in parts.iter_mut() {
-        let placed = match piece.what {
-            What::Throw(k) => throws
-                .get(piece.body)
-                .and_then(|t| t.as_ref())
-                .and_then(|t| lay_throw(t, k)),
-            _ => bodies[piece.body].as_ref().and_then(|b| lay(b, piece.what)),
-        };
+        let placed = bodies[piece.body].as_ref().and_then(|b| lay(b, piece.what));
         let Some((to, which, colour)) = placed else {
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;

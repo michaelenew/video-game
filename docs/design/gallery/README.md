@@ -166,3 +166,14 @@ The lotus thrown as one figure (A10), and no white wash (A13, A14). Sheets `b10_
 | ![](reaver/art/b13_five_mark_reave_f10_13_16_20_24_28.jpg) **A13/A14**, a five-mark Reave at melee range (`SHOT_TALLY=full@2.2@0`, `L:2`). | ![](reaver/art/b13_gallows_cash_f234_235_237_240_244_250.jpg) A Gallows cash-in on a jumper. |
 | ![](reaver/art/b13_echo_f308_310_312_314_317_322.jpg) The full echo. | ![](reaver/art/b14_break_f436_438_440_443_447_452.jpg) The break, crimson and violet. |
 | ![](reaver/art/b14_count_4_at_8m_4_at_15m_5_at_15m.jpg) The count after the colours changed: four at 8 m, four at 15 m, five at 15 m. | |
+
+## The Reaver's art pass, third round (2026-12-17)
+
+The lotus as a thrown thing (A15-A17): no floor diagram, the blades at 0.44 m flying as a tight cluster
+with short violet and crimson trails and opening where it lands. `c15_*` in `reaver/art/`, six frames to a
+sheet from her camera, one capture at a time; the `b10_*` sheets above are the before. Verdicts in
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md).
+
+| | |
+| --- | --- |
+| ![](reaver/art/c15_lotus_thrown_8m_f10_11_12_14_17_22.jpg) **A15**, `Q:2` at about 8 m. | ![](reaver/art/c15_lotus_thrown_15m_f10_12_14_17_22_40.jpg) **A16**, at about 15 m; the disc over the target is a mark pip, not the lotus. |

@@ -6689,25 +6689,66 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         }
         EffectKind::Reaping => reaping_cut(effect, part),
         EffectKind::Claw => claw_marks(effect, part),
-        EffectKind::GuillotineLotus if part < LOTUS_BLADES => Some(
-            shuriken(
-                fx3(effect.lotus_at(part, effect.pos)),
-                // Nearly twice a blade's cutting size across its tips: at a
-                // duel's distance a 0.44 m star is two pixels (A10).
-                effect.field_radius().to_f32_for_render() * 3.6,
-                effect.age,
-                part,
+        // **The lotus is its blades, at the size that cuts** (the art pass's
+        // third round, A15-A17): twelve stars 0.44 m across, no wheel and no
+        // line on the floor. Thrown from her heel they fly with the shadow
+        // as one tight swirling cluster and open into the flower where it
+        // lands; each leaves a short trail in the air, alternately crimson
+        // and violet, which is what reads at fifteen metres.
+        EffectKind::GuillotineLotus if part < LOTUS_BLADES => {
+            let radius = effect.field_radius().to_f32_for_render();
+            let hub = fx3(effect.lotus_hub(effect.pos));
+            let head = fx3(effect.lotus_at(part, effect.pos));
+            let (gather, tint, trail) = lotus_look(effect, part);
+            Some(
+                shuriken(hub + (head - hub) * gather, radius * 2.0, effect.age, part)
+                    .leaving(Leaves::streak(part as u8, radius * 0.5, tint, trail)),
             )
-            .leaving(Leaves::streak(
-                part as u8,
-                effect.field_radius().to_f32_for_render() * 0.8,
-                SHADOW_TINT,
-                4.0,
-            )),
-        ),
+        }
         _ => None,
     }
 }
+
+/// How many frames back a lotus blade's trail reaches, in flight and after:
+/// short, so it is a tail on the blade and not a curtain across the air.
+const LOTUS_TRAIL_FLYING: f32 = 2.0;
+const LOTUS_TRAIL_OPEN: f32 = 3.0;
+
+/// The share of the flower's reach the lotus is *drawn* at, and the colour of
+/// a blade's trail. **A thrown lotus is one tight cluster while its shadow is
+/// in the air**, and opens as the shadow lands: a picture only -- the hit test
+/// is `lotus_span`, untouched, and no blade is ever drawn past where it cuts.
+/// A lotus cast where the shadow stood opens as the simulation says.
+fn lotus_look(effect: &sim::effects::Effect, part: usize) -> (f32, Color, f32) {
+    use look::marks as hue;
+    let flight = sim::tuning::shadow_send_frames();
+    let age = effect.age;
+    let apart = (fx3(effect.pos) - fx3(effect.home)).with_y(0.0).length();
+    let thrown = age < flight + 8 && apart > 1.0;
+    let gather = if thrown {
+        // Held tight to the end of the flight, then out over eight frames.
+        let open = (age as f32 - (flight as f32 - 2.0)) / 8.0;
+        let open = open.clamp(0.0, 1.0);
+        let eased = 1.0 - (1.0 - open) * (1.0 - open);
+        LOTUS_GATHERED + (1.0 - LOTUS_GATHERED) * eased
+    } else {
+        1.0
+    };
+    let c = if part % 2 == 0 {
+        hue::VIOLET
+    } else {
+        hue::CRIMSON
+    };
+    let trail = if thrown && age < flight {
+        LOTUS_TRAIL_FLYING
+    } else {
+        LOTUS_TRAIL_OPEN
+    };
+    (gather, Color::linear_rgb(c[0], c[1], c[2]), trail)
+}
+
+/// How much of its reach a thrown lotus is drawn at while it flies.
+const LOTUS_GATHERED: f32 = 0.16;
 
 /// One of the Reaver's throwing stars (`blades::shuriken`), `size` across
 /// its tips, lying flat and spinning on the simulation's clock: a turn every

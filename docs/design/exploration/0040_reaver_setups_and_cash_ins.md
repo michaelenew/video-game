@@ -312,3 +312,27 @@ The owner, on the second round's lotus (a red floor wheel with spokes, a stripe 
 | **A15** | The lotus is a thrown thing, not a floor diagram | From her camera, consecutive frames: no wheel, spokes, stripe or ring drawn flat on the floor. What is seen is the blades themselves flying from her shadow to the spot as one tight swirling cluster, with short trails in the air behind them, and opening into the flower where it lands |
 | **A16** | It is no bigger than what cuts | Nothing drawn for the lotus reaches past the blades' real cutting reach; the blades are drawn at their real size, readable at 15 m by their trails and motion rather than by being enlarged |
 | **A17** | It looks like the Reaver | Her violet and crimson, held as colour on screen (A14), in the same family as her marks and shadow; judged lit, on the screenshot |
+
+### The art pass, third round: plan (written 2026-12-17)
+
+What the second round's pictures (`b10_*`) show: a red wheel on the floor the size of the flower, twelve violet spokes, a crimson stripe from her heel and stars 0.8 m across -- a targeting diagram, bigger than what cuts. The plan, with **no gameplay number changed** (hit volumes, the Oven, the simulation untouched):
+
+- **Take it all off the floor.** The path, the ring and the spokes (`marks.rs`: `What::Throw`, `Mat::Path`/`Spoke`, `throws_of`, `lay_throw`) are deleted, with their two materials. Nothing of the lotus is laid on the ground.
+- **The blades are drawn at the size that cuts**: `field_radius * 2`, 0.44 m, not 0.8 m (A16). They are the only thing drawn.
+- **Thrown from her heel they are one tight cluster.** While the shadow is in the air (`shadow_send_frames`, 10 frames, told from the effect's `home` being away from where it is) each blade is drawn a tenth of the way out from the hub at the shadow's waist, still spinning on the simulation's clock, so twelve blades swirl as one knot; from two frames before the shadow lands they open over eight frames to the real flower the simulation cuts with (A15). A picture only: the cluster is *inside* the cutting reach, never past it.
+- **Short trails in the air**: each blade keeps the existing streak (three frames back, half its width), alternately `look::marks::VIOLET` and `CRIMSON`, solid and under one (A14's colours, A17). Motion is what reads at 15 m; size is not changed to get it.
+- **Film** from her camera, one capture at a time, `c15_*` sheets at about 8 m and 15 m; judged by looking; whatever is tried and reverted goes in the feel log.
+
+### The art pass, third round: promise card, played (2026-12-17)
+
+Filmed from her own camera in a played sequence (`--versus --p1 reaver --p2 bulwark`, `DEMO=1`, `SHOT_PRESS=Q:2,_:90`, `SHOT_FRAME` with `SHOT_LOG=1`, one capture at a time, `SHOT_LOOK=-4133` for about 8 m and `-2200` for the far side of the box, about 15 m), six frames to a sheet: [../gallery/reaver/art/](../gallery/README.md) `c15_*`; the `b10_*` sheets stay as the before. Card unchanged. Judged by looking.
+
+| ID | Verdict | What the picture shows |
+| --- | --- | --- |
+| A15 | **kept** | `c15_lotus_thrown_8m_...`: f10 a tight knot of twelve blades at the shadow's waist, a short violet and crimson tail on each; f11-f12 the knot crossing the sand with the shadow, the tails a few frames long; f14 it has landed and the blades are beginning to part; f17 they are out in the flower, tails along their paths; f22 twelve separate stars in the open flower. No wheel, spoke, stripe or ring on the floor in any frame. **Fault:** while it crosses, the tails on a bundle seen from behind her read as a short curtain of streaks, more a plume than twelve blades; at f17 the opening tails are rays, close to the spokes of the old wheel for one frame, but they are blades moving. |
+| A16 | **kept** | The blades are 0.44 m across (they were 0.8 m) and nothing else is drawn; the bundle is drawn inside the flower's reach, never past it. At 15 m (`c15_lotus_thrown_15m_...`) the lotus is read from its trails while it moves (f12, f17) and is twelve pale specks a few pixels each once it hangs (f22, f40): readable as something there, not as a flower. That is the price of not enlarging it. |
+| A17 | **kept, with a fault** | Trails alternate `look::marks::VIOLET` and `CRIMSON`, solid, under one: saturated purple and red against the sand, no white wash. **Fault:** the stars themselves are the steel skin and read pale lilac with a white edge, so the cluster's body is paler than its tails; the family is right and the heart is not quite. |
+
+**Not done / seen and left.** (1) While the shadow is in the air the cluster is drawn gathered to a sixth of its reach and opens from two frames before it lands, over eight; the simulation opens the flower over its own seven, so for a few frames blades cut at a reach wider than the picture (inside what is drawn, never past it). Gameplay is untouched, so this is argued rather than fixed. (2) The large magenta disc over the Bulwark in the 15 m sheets is the Reaver's mark pip at a distance (A1, the first round), not the lotus; it is the ugliest thing left in those pictures and is not in this round's lines.
+
+**Runs.** `reavercheck`: every line kept. `reaver_battery`: 5 of 5. Workspace tests: 2193 passed, 0 failed (one run of the sim's timing budget failed while the machine was loaded by captures and passed alone and in the rerun). `cargo fmt` clean; clippy shows only warnings that were there before, none in the files changed. No simulation file changed.
