@@ -120,3 +120,55 @@ fn a_seat_that_is_not_a_novice_stays_without_a_kit_through_a_death() {
     }
     assert_eq!(w.players[0].kit, Carry::NONE);
 }
+
+/// **A Novice's kit is kept through a restart and a valley word**, as the
+/// morph is (`aa9d6e8f`): the same weapon in hand, armour on and salves in the
+/// bag, with the moments of the fight started again. The Valley word moves a
+/// seat only where the valley has a Hearth to walk to (the Underfall does
+/// not), so the kit there is given by hand, and the Underfall's wreck is what
+/// a restart there is checked against.
+#[test]
+fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
+    for (place, travel) in [
+        (ArenaId::UNDERFALL, Travel::RESTART),
+        (ArenaId::UNDERFALL, Travel::VALLEY),
+        (ArenaId::HEARTH, Travel::RESTART),
+        (ArenaId::HEARTH, Travel::VALLEY),
+    ] {
+        let mut w = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt: None,
+            arena: Some(place),
+            temper: 0,
+            seats: 1,
+            draft: false,
+        }
+        .tidied()
+        .world();
+        w.advance(ask(Travel::NOVICE));
+        if place == ArenaId::UNDERFALL {
+            take_first(&mut w, |p| p == Piece::Weapon(Weapon::Spear));
+            take_first(&mut w, |p| p == Piece::Armour(Armour::Jerkin));
+            take_first(&mut w, |p| p == Piece::Salve);
+        } else {
+            let k = &mut w.players[0].kit;
+            k.take(Piece::Weapon(Weapon::Spear)).unwrap();
+            k.take(Piece::Armour(Armour::Jerkin)).unwrap();
+            k.take(Piece::Salve).unwrap();
+        }
+        w.players[0].kit.landed_blow();
+        w.players[0].kit.turn(10);
+        let before = w.players[0].kit;
+
+        w.advance(ask(travel));
+        w.advance(idle());
+
+        let after = w.players[0].kit;
+        let at = format!("{place:?} {travel:?}");
+        assert!(after.is_novice(), "{at}: still a Novice");
+        assert_eq!(after.weapon(), Some(Weapon::Spear), "{at}");
+        assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
+        assert_eq!(after.salves(), 1, "{at}");
+        assert_eq!(after, before.kept_through_death(), "{at}");
+    }
+}
