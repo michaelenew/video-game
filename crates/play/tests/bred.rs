@@ -1,4 +1,4 @@
-//! A bred creature of the Underfall's dozen is listed once it wakes, and it is
+//! A bred creature of the Underfall is listed once it wakes, and it is
 //! named the way a first-time player would name it: by its body, in plain
 //! words. Never by its row, its genes or the generator's vocabulary.
 
@@ -18,14 +18,15 @@ fn flat_m(a: V3, b: V3) -> f32 {
 fn an_awake_bred_creature_is_named_by_its_body() {
     let mut s = Session::new();
     s.run("start underfall champion");
-    // A spot 30 m out from a home, on the side of the plain, with at most two
-    // other homes nearer to it: the four slots go to the nearest, so the
-    // creature aimed at is one of them.
+    // A spot 5 m out from a home, on the side of the plain, with no other home
+    // nearer to it: the four slots go to the nearest (round four: twenty-nine
+    // homes twelve metres apart, so thirty metres out is among a dozen of them),
+    // so the creature aimed at is one of them.
     let (kind, home, at) = {
         let w = s.world();
         let origin = w.map_origin();
         let ground = w.terrain();
-        let homes: Vec<V3> = (0..world::DOZEN)
+        let homes: Vec<V3> = (0..world::KINDS)
             .map(|k| world::home_in(k, origin, &ground))
             .collect();
         let middle = V3::new(
@@ -33,16 +34,16 @@ fn an_awake_bred_creature_is_named_by_its_body() {
             Fx::ZERO,
             Fx::from_int(96).sub(origin.z),
         );
-        (0..world::DOZEN)
+        (0..world::KINDS)
             .find_map(|k| {
                 let home = homes[k];
                 let out =
                     V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
-                let at = home.add(out.scale(Fx::from_int(30)));
-                let nearer = (0..world::DOZEN)
-                    .filter(|&j| j != k && flat_m(homes[j], at) <= 30.0)
+                let at = home.add(out.scale(Fx::from_int(5)));
+                let nearer = (0..world::KINDS)
+                    .filter(|&j| j != k && flat_m(homes[j], at) <= flat_m(home, at))
                     .count();
-                (nearer <= 2).then_some((k, home, at))
+                (nearer == 0).then_some((k, home, at))
             })
             .expect("some home has few others near it")
     };

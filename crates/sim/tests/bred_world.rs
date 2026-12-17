@@ -7,7 +7,7 @@ use sim::breed::brain::{Brain, Choice, LEAN};
 use sim::breed::bred::TABLE;
 use sim::breed::homes::{self, Haunt};
 use sim::breed::place::Place;
-use sim::breed::world::{self, DOZEN, LIVE, Live, Pool};
+use sim::breed::world::{self, KINDS, LIVE, Live, Pool};
 use sim::fixed::Fx;
 use sim::state::World;
 use sim::{Class, Input, V3};
@@ -44,18 +44,24 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
     ALLOCATIONS.with(Cell::get) - before
 }
 
+/// **The kind these tests fight when any hunter will do**: a large two-legged
+/// armoured hunter of the Underfall's floor (row 20 of round 4's table: it
+/// winds up, strikes and flinches the way the dozen's eight-legged ambusher,
+/// row 10 of round 3, did). A rebake that moves it moves this.
+const HUNTER: usize = 20;
+
 fn m(x: f64) -> f64 {
     x
 }
 
 #[test]
 fn the_dozen_are_the_first_rows_and_the_record_fits_the_grant() {
-    for (k, row) in TABLE.iter().take(DOZEN).enumerate() {
+    for (k, row) in TABLE.iter().take(KINDS).enumerate() {
         assert_eq!(row.place, 0, "row {k} is not the Underfall's");
         assert!(row.name.is_empty(), "row {k} is a stand-in");
     }
     assert!(
-        TABLE[DOZEN].place != 0 || !TABLE[DOZEN].name.is_empty(),
+        TABLE[KINDS].place != 0 || !TABLE[KINDS].name.is_empty(),
         "the dozen has a thirteenth"
     );
     let live = std::mem::size_of::<Live>();
@@ -84,7 +90,7 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
     let t = w.terrain();
     let spawns = [w.players[0].pos, w.players[1].pos];
     let mut seen = Vec::new();
-    for k in 0..DOZEN {
+    for k in 0..KINDS {
         let (x, z) = homes::home(k);
         assert!(!seen.contains(&(x, z)), "two creatures share home {x},{z}");
         seen.push((x, z));
@@ -113,6 +119,152 @@ fn every_home_is_footing_in_its_own_haunt_and_far_from_the_start() {
         }
     }
     let _ = m(0.0);
+}
+
+#[test]
+fn the_table_has_a_home_for_every_kind_and_no_two_are_stacked() {
+    // Round 4: thirty-seven kinds. A haunt's table must hold as many as the
+    // genes send there (a table that ran out would wrap and stack two), and
+    // every pair of homes, across the three haunts, is at least
+    // `MIN_SPACING` apart.
+    let crowd = homes::crowd();
+    for (h, (&n, &room)) in crowd.iter().zip(homes::CAPACITY.iter()).enumerate() {
+        assert!(n <= room, "haunt {h}: {n} kinds, {room} homes");
+    }
+    assert_eq!(crowd.iter().sum::<usize>(), KINDS);
+    let all: Vec<(i32, i32)> = (0..KINDS).map(homes::home).collect();
+    for (i, a) in all.iter().enumerate() {
+        for (j, b) in all.iter().enumerate().skip(i + 1) {
+            let d2 = (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2);
+            assert!(
+                d2 >= homes::MIN_SPACING.pow(2),
+                "kinds {i} and {j} sleep {} m apart ({a:?}, {b:?})",
+                (d2 as f64).sqrt()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest() {
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    w.monsters = Default::default();
+    w.meadow = sim::meadow::Link::OFF;
+    let t = w.terrain();
+    let origin = w.map_origin();
+    let near = sim::tuning::bred_near();
+    let idle = [Input::default(); 2];
+    let stand = |w: &mut World, x: Fx, z: Fx| {
+        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+        w.players[0].pos = at;
+        w.players[1].pos = at;
+    };
+    let homes: Vec<V3> = (0..KINDS)
+        .map(|k| {
+            let h = world::home_in(k, origin, &t);
+            V3::new(h.x, Fx::ZERO, h.z)
+        })
+        .collect();
+    let awake_of = |w: &World| -> Vec<usize> {
+        let mut v: Vec<usize> = w
+            .bred
+            .live
+            .iter()
+            .filter(|l| l.here())
+            .map(|l| l.kind as usize)
+            .collect();
+        v.sort();
+        v
+    };
+
+    // In the middle of the floor, more than four homes are in reach.
+    let (ax, az) = (Fx::from_int(0), Fx::from_int(99));
+    stand(&mut w, ax, az);
+    let here = w.players[0].pos;
+    let in_reach = homes
+        .iter()
+        .filter(|h| sim::math::wide_len(here.sub(**h)) <= near)
+        .count();
+    assert!(in_reach > LIVE, "only {in_reach} homes in reach");
+    w.advance(idle);
+    let mut want: Vec<(i32, usize)> = (0..KINDS)
+        .filter(|&k| sim::math::wide_len(here.sub(homes[k])) <= near)
+        .map(|k| (sim::math::wide_len(here.sub(homes[k])).raw(), k))
+        .collect();
+    want.sort();
+    let mut want: Vec<usize> = want.iter().take(LIVE).map(|p| p.1).collect();
+    want.sort();
+    assert_eq!(
+        awake_of(&w),
+        want,
+        "the four nearest homes are the four awake"
+    );
+
+    // Walk to the home of a sleeper that is not among them: it is now the
+    // nearest, the slots are full, and the farthest of the four goes back.
+    let newcomer = (0..KINDS)
+        .filter(|k| !want.contains(k))
+        .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
+        .unwrap();
+    let before = awake_of(&w);
+    let to = homes[newcomer];
+    stand(&mut w, to.x.add(Fx::from_int(2)), to.z);
+    let here = w.players[0].pos;
+    let farthest = *w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .max_by_key(|l| (sim::math::wide_len(here.sub(l.pos())).raw(), l.kind))
+        .map(|l| &l.kind)
+        .unwrap() as usize;
+    w.advance(idle);
+    let after = awake_of(&w);
+    assert!(after.len() <= LIVE);
+    assert!(
+        after.contains(&newcomer),
+        "the nearer one did not wake: {after:?}"
+    );
+    assert!(
+        !after.contains(&farthest) || before == after,
+        "the farthest ({farthest}) stayed awake: {before:?} -> {after:?}"
+    );
+    // Nothing asleep within reach is nearer than the farthest awake.
+    let far_awake = w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .map(|l| sim::math::wide_len(here.sub(l.pos())))
+        .max_by_key(|d| d.raw())
+        .unwrap();
+    for (k, home) in homes.iter().enumerate() {
+        if after.contains(&k) || w.bred.slain >> k & 1 != 0 {
+            continue;
+        }
+        let d = sim::math::wide_len(here.sub(*home));
+        assert!(
+            d.raw() + Fx::from_int(1).raw() >= far_awake.raw() || d > near,
+            "kind {k} sleeps {} m off while one awake is {} m",
+            d.raw() as f64 / 65536.0,
+            far_awake.raw() as f64 / 65536.0
+        );
+    }
+    // The one sent back is whole when it wakes again: back where it was.
+    stand(&mut w, ax, az);
+    w.advance(idle);
+    for l in w.bred.live.iter().filter(|l| l.here()) {
+        assert_eq!(l.health as i32, world::health_of(l.kind as usize));
+        assert_eq!(l.act, 0, "a creature woke in the middle of a move");
+    }
+    // The pool at its size and the rule at its most: never more than four.
+    assert!(w.bred.live.iter().filter(|l| l.here()).count() <= LIVE);
 }
 
 #[test]
@@ -145,17 +297,21 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
         c.checksum()
     });
 
-    // Stand a fighter beside the spider's home.
+    // Stand a fighter beside the hunter's home: three metres off, so it is
+    // the nearest of the many homes this far into the basin.
     let t = w.terrain();
-    let home = world::home_in(10, w.map_origin(), &t);
-    let (x, z) = (home.x, home.z.sub(Fx::from_int(20)));
+    let home = world::home_in(HUNTER, w.map_origin(), &t);
+    let (x, z) = (home.x, home.z.sub(Fx::from_int(3)));
     w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
     w.advance(idle);
-    assert_eq!(w.bred.slot_of(10).map(|s| w.bred.live[s].kind), Some(10));
+    assert_eq!(
+        w.bred.slot_of(HUNTER).map(|s| w.bred.live[s].kind),
+        Some(HUNTER as u8)
+    );
     let awake = w.bred.live.iter().filter(|l| l.here()).count();
     assert!(awake <= LIVE);
-    let health = w.bred.live[w.bred.slot_of(10).unwrap()].health;
-    assert_eq!(health as i32, world::health_of(10));
+    let health = w.bred.live[w.bred.slot_of(HUNTER).unwrap()].health;
+    assert_eq!(health as i32, world::health_of(HUNTER));
 
     // Gone: the far side of the basin, and everything goes back to sleep.
     w.players[0].pos = V3::new(Fx::from_int(0), Fx::from_int(45), Fx::from_int(-20));
@@ -165,17 +321,17 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
     // Back it comes, whole.
     w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
     w.advance(idle);
-    assert!(w.bred.slot_of(10).is_some());
+    assert!(w.bred.slot_of(HUNTER).is_some());
 
     // A dead one stays dead.
-    let slot = w.bred.slot_of(10).unwrap();
+    let slot = w.bred.slot_of(HUNTER).unwrap();
     w.bred.hurt(slot, 5000);
-    assert!(w.bred.slain >> 10 & 1 == 1);
+    assert!(w.bred.slain >> HUNTER & 1 == 1);
     w.players[0].pos = V3::new(Fx::from_int(0), Fx::from_int(45), Fx::from_int(-20));
     w.advance(idle);
     w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
     w.advance(idle);
-    assert!(w.bred.slot_of(10).is_none(), "the dead woke again");
+    assert!(w.bred.slot_of(HUNTER).is_none(), "the dead woke again");
 }
 
 /// A scripted fight with one kind: walks at it and swings, with the other
@@ -205,7 +361,7 @@ fn fight(kind: usize, frames: u32) -> World {
 
 #[test]
 fn a_fight_with_a_bred_creature_is_the_same_fight_twice_and_after_a_rollback() {
-    for kind in [3usize, 4, 10] {
+    for kind in [3usize, 4, HUNTER] {
         let a = fight(kind, 360);
         let b = fight(kind, 360);
         assert_eq!(a, b, "kind {kind}: two runs differ");
@@ -232,15 +388,15 @@ fn a_fight_with_a_bred_creature_is_the_same_fight_twice_and_after_a_rollback() {
 #[test]
 fn a_rollback_cannot_tell_whether_the_derived_half_was_warm() {
     // Cold: a fresh thread builds each kind the frame it first needs it.
-    let cold = std::thread::spawn(|| fight(10, 300)).join().unwrap();
+    let cold = std::thread::spawn(|| fight(HUNTER, 300)).join().unwrap();
     // Warm: this thread has built it.
     world::warm();
-    let warm = fight(10, 300);
+    let warm = fight(HUNTER, 300);
     assert_eq!(cold, warm);
     assert_eq!(cold.checksum(), warm.checksum());
     // And one that has been rebuilt under it, as a knob moved and moved back.
     let rebuilt = {
-        let mut w = World::bred_hunt([Class::Champion; 2], 10, 6);
+        let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
         for f in 0..300 {
             if f == 150 {
                 let s = sim::oven::Scalar::BreedPause;
@@ -256,8 +412,171 @@ fn a_rollback_cannot_tell_whether_the_derived_half_was_warm() {
 }
 
 #[test]
+fn warming_every_kind_takes_what_the_load_can_bear() {
+    // Round 4: thirty-seven kinds at about 4 ms each. A fresh thread builds
+    // them all once; the number is printed for the report and bounded so a
+    // change of kind (a build that scans, a cache that never holds) is seen.
+    use std::time::Instant;
+    let (ms, warm) = std::thread::spawn(|| {
+        assert!(!world::is_warm());
+        let t0 = Instant::now();
+        world::warm();
+        (t0.elapsed().as_secs_f64() * 1000.0, world::is_warm())
+    })
+    .join()
+    .unwrap();
+    println!(
+        "warm(): {KINDS} kinds in {ms:.0} ms ({:.1} ms each)",
+        ms / KINDS as f64
+    );
+    println!(
+        "derived halves: {} B a thread ({} B a kind)",
+        world::derived_bytes(),
+        world::derived_bytes() / KINDS
+    );
+    assert!(warm);
+    assert!(ms < 2000.0, "{ms:.0} ms to warm the Underfall's kinds");
+}
+
+/// The kinds of the Underfall that are swarms, by their genes.
+fn swarms() -> Vec<usize> {
+    (0..KINDS)
+        .filter(|&k| TABLE[k].genome.mind.swarm.count > 0)
+        .collect()
+}
+
+#[test]
+fn an_awake_swarm_is_its_count_of_members_the_same_every_time_and_never_in_a_solid() {
+    let swarms = swarms();
+    assert!(swarms.len() >= 3, "{swarms:?}");
+    let mut mites = [V3::ZERO; 255];
+    let mut again = [V3::ZERO; 255];
+    for kind in swarms {
+        let count = TABLE[kind].genome.mind.swarm.count as usize;
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for _ in 0..90 {
+            w.advance([Input::default(); 2]);
+        }
+        let slot = w.bred.slot_of(kind).expect("the swarm woke");
+        let l = w.bred.live[slot];
+        assert!(l.alive());
+        let ground = w.terrain();
+        let now = w.frame as i32;
+        let n = world::swarm_members(&l, now, &ground, &mut mites);
+        assert_eq!(n, count, "kind {kind}: a swarm of {count} drew {n}");
+        // The same every time, and the same from a copy of the world.
+        let m = world::swarm_members(&l, now, &ground, &mut again);
+        assert_eq!((n, &mites[..n]), (m, &again[..m]));
+        let copy = w.clone();
+        let m = world::swarm_members(&copy.bred.live[slot], now, &copy.terrain(), &mut again);
+        assert_eq!((n, &mites[..n]), (m, &again[..m]));
+        // And they move: another frame, another place for most of them.
+        world::swarm_members(&l, now + 7, &ground, &mut again);
+        assert!(
+            mites[..n]
+                .iter()
+                .zip(&again[..n])
+                .filter(|(a, b)| a != b)
+                .count()
+                > n / 2,
+            "kind {kind}: the swarm stood still"
+        );
+        // Never inside a solid: where it woke, and standing along the foot
+        // of the terrace and the bowl's edges, where there is something to
+        // be inside.
+        let mut spots = vec![(l.pos().x, l.pos().z)];
+        for x in (-60..=70).step_by(10) {
+            for z in [76, 78, 82] {
+                spots.push((Fx::from_int(x), Fx::from_int(z)));
+            }
+        }
+        for (x, z) in spots {
+            let y = ground.floor_below(V3::new(x, Fx::from_int(500), z));
+            let mut at = l;
+            at.x = x.raw();
+            at.y = y.raw();
+            at.z = z.raw();
+            for frame in [now, now + 11, now + 23] {
+                let n = world::swarm_members(&at, frame, &ground, &mut mites);
+                assert_eq!(n, count);
+                for (i, p) in mites[..n].iter().enumerate() {
+                    let where_ = (
+                        p.x.raw() as f64 / 65536.0,
+                        p.y.raw() as f64 / 65536.0,
+                        p.z.raw() as f64 / 65536.0,
+                    );
+                    // Not inside a solid: over its footprint (its own shape,
+                    // round or boxed) and between its bottom and its top.
+                    for solid in ground.near(*p, *p) {
+                        let inside = solid.over(p.x, p.z, Fx::ZERO)
+                            && p.y > solid.min.y
+                            && p.y < solid.max.y
+                            && !ground.hangs(&solid);
+                        assert!(
+                            !inside,
+                            "kind {kind}: member {i} is inside a solid at {where_:?}: {:?} to {:?} (swarm at {:?})",
+                            (
+                                solid.min.x.raw() as f64 / 65536.0,
+                                solid.min.y.raw() as f64 / 65536.0,
+                                solid.min.z.raw() as f64 / 65536.0
+                            ),
+                            (
+                                solid.max.x.raw() as f64 / 65536.0,
+                                solid.max.y.raw() as f64 / 65536.0,
+                                solid.max.z.raw() as f64 / 65536.0
+                            ),
+                            (x.raw() as f64 / 65536.0, z.raw() as f64 / 65536.0)
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
+    let kind = swarms()[0];
+    let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(kind).expect("woke");
+    // One health for the whole swarm: a blow takes it off the record, and
+    // the members are the one body's, not separately killable.
+    let full = w.bred.live[slot].health;
+    let dealt = w.bred.hurt(slot, 1);
+    assert_eq!(w.bred.live[slot].health, full - dealt as i16);
+    assert!(world::swarm_of(&w.bred.live[slot]).is_some());
+    w.bred.hurt(slot, 100_000);
+    assert!(world::swarm_of(&w.bred.live[slot]).is_none());
+    let mut mites = [V3::ZERO; 255];
+    let ground = w.terrain();
+    assert_eq!(
+        world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
+        0
+    );
+    // And a swarm's body for a blow to meet is the creature's one body, a few
+    // balls to the part, whatever the count of its members.
+    let w = World::bred_hunt([Class::Champion; 2], kind, 12);
+    let mut w = w;
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    let n = world::balls(
+        &w.bred.live[w.bred.slot_of(kind).unwrap()],
+        w.frame as i32,
+        w.map_origin(),
+        &mut balls,
+    );
+    assert!(n > 0 && n <= world::MAX_BALLS);
+    assert!(n < TABLE[kind].genome.mind.swarm.count as usize);
+}
+
+#[test]
 fn a_frame_with_creatures_awake_allocates_nothing() {
-    let mut w = World::bred_hunt([Class::Champion; 2], 10, 6);
+    let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
     for f in 0..60 {
         w.advance(script(f));
     }
@@ -272,12 +591,12 @@ fn a_frame_with_creatures_awake_allocates_nothing() {
 
 #[test]
 fn a_change_of_frame_carries_the_live_ones() {
-    let w = fight(10, 90);
-    let l = w.bred.live[w.bred.slot_of(10).unwrap()];
+    let w = fight(HUNTER, 90);
+    let l = w.bred.live[w.bred.slot_of(HUNTER).unwrap()];
     let d = V3::new(Fx::from_int(300), Fx::ZERO, Fx::from_int(-120));
     let mut moved = w.clone();
     moved.shift(d);
-    let k = moved.bred.live[moved.bred.slot_of(10).unwrap()];
+    let k = moved.bred.live[moved.bred.slot_of(HUNTER).unwrap()];
     assert_eq!(k.pos(), l.pos().add(d));
     assert_eq!(k.health, l.health);
     assert_eq!(
@@ -290,7 +609,7 @@ fn a_change_of_frame_carries_the_live_ones() {
 fn a_lean_brain_that_is_kept_and_resumed_every_frame_chooses_as_one_that_is_not() {
     // The same brain in the world's mode, once run through and once put into
     // a record and taken back out each frame: it must make the same choices.
-    let genome = &TABLE[10].genome;
+    let genome = &TABLE[HUNTER].genome;
     let kit = |a: &sim::breed::actor::Actor| Brain::new(a, 77).lean();
     let mut a = sim::breed::actor::Actor::new(genome, V3::ZERO, Fx::from_int(0));
     let mut run = kit(&a);
@@ -345,7 +664,7 @@ fn awake(kind: usize, class: Class) -> World {
 #[test]
 fn a_path_runs_into_a_bred_creature_and_a_shot_hurts_it() {
     use sim::aim::{self, Contact, Path, Targets};
-    for kind in [3usize, 10] {
+    for kind in [3usize, HUNTER] {
         let mut w = awake(kind, Class::Elementalist);
         let slot = w.bred.slot_of(kind).expect("live");
         let at = w.bred.live[slot].pos();
@@ -414,10 +733,18 @@ fn a_path_runs_into_a_bred_creature_and_a_shot_hurts_it() {
 fn what_a_path_costs_against_the_dozen() {
     use sim::aim::{self, Path, Targets};
     use std::time::Instant;
-    let w = awake(10, Class::Elementalist);
-    let slot = w.bred.slot_of(10).expect("live");
-    let at = w.bred.live[slot].pos();
-    let mid = V3::new(at.x, at.y.add(Fx::from_int(2)), at.z);
+    let w = awake(HUNTER, Class::Elementalist);
+    let slot = w.bred.slot_of(HUNTER).expect("live");
+    let mid = {
+        let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+        world::balls(
+            &w.bred.live[slot],
+            w.frame as i32,
+            w.map_origin(),
+            &mut balls,
+        );
+        balls[0].0
+    };
     let ground = w.terrain();
     let stones = sim::stones::gather(&w.players);
     let scene = aim::Scene {
@@ -497,14 +824,14 @@ fn walk_to(w: &World, who: usize, to: V3, within: Fx) -> Input {
 #[test]
 fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
     use sim::tuning;
-    let mut w = World::bred_hunt([Class::Champion; 2], 10, 6);
-    let (moves, count) = world::moves_of(10);
+    let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
+    let (moves, count) = world::moves_of(HUNTER);
     let spec_of = |l: &Live| moves[..count][l.index as usize].expect("a move");
     // Frames of the fight until it has begun a windup.
     let mut windup = None;
     for f in 0..900 {
         w.advance(script(f));
-        let Some(s) = w.bred.slot_of(10) else {
+        let Some(s) = w.bred.slot_of(HUNTER) else {
             continue;
         };
         let l = w.bred.live[s];
@@ -514,7 +841,7 @@ fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
         }
     }
     let slot = windup.expect("the spider never wound up a move");
-    let full = world::health_of(10);
+    let full = world::health_of(HUNTER);
 
     // Too small a blow does nothing but hurt.
     let small = (full as i64 * tuning::bred_flinch_least().raw() as i64 / 65536) as i32 / 2;
@@ -561,11 +888,11 @@ fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
 
 #[test]
 fn a_blow_in_the_active_frames_does_not_flinch_it() {
-    let mut w = World::bred_hunt([Class::Champion; 2], 10, 6);
-    let (moves, count) = world::moves_of(10);
+    let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
+    let (moves, count) = world::moves_of(HUNTER);
     for f in 0..900 {
         w.advance(script(f));
-        let Some(s) = w.bred.slot_of(10) else {
+        let Some(s) = w.bred.slot_of(HUNTER) else {
             continue;
         };
         let l = w.bred.live[s];
@@ -574,7 +901,7 @@ fn a_blow_in_the_active_frames_does_not_flinch_it() {
         }
         let spec = moves[..count][l.index as usize].expect("a move");
         if strike::beat(&spec, l.act_a as i32) == Beat::Strike {
-            w.bred.hurt(s, world::health_of(10) / 5);
+            w.bred.hurt(s, world::health_of(HUNTER) / 5);
             assert_eq!(w.bred.live[s].stun, 0, "a live blow was interrupted");
             return;
         }
@@ -587,11 +914,11 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
     // The ones with no prey's fear and no scavenger's restraint: the genes,
     // not a list of names. (The ambushers wait for the fighter to be in
     // reach, as they do; this fighter walks at them.)
-    let hunters: Vec<usize> = (0..DOZEN)
+    let hunters: Vec<usize> = (0..KINDS)
         .filter(|&k| TABLE[k].genome.mind.hunts())
         .collect();
     assert!(hunters.len() >= 4, "{hunters:?}");
-    for kind in [2usize, 3, 4, 10] {
+    for kind in [2usize, 3, 4, HUNTER] {
         assert!(hunters.contains(&kind), "row {kind} is a hunt-diet row");
     }
     let limit = 20 * 60;
@@ -628,45 +955,75 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 11 flees, row 5 flees and is curious).
-    for kind in [11usize, 5, 1] {
+    // Prey (row 1 flees from what is larger; rows 18, 22 and 26 are prey too).
+    for kind in [1usize, 18, 22, 26] {
         assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
     }
-    let mut w = World::bred_hunt([Class::Champion; 2], 11, 12);
+    let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
     w.players[1].health = 0;
     let mut began = false;
     for f in 0..600 {
-        let to = w
-            .bred
-            .slot_of(11)
-            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
+        let to = w.bred.slot_of(1).map_or(V3::ZERO, |s| w.bred.live[s].pos());
         let go = if f > 60 {
             walk_toward(&w, 0, to)
         } else {
             Input::default()
         };
         w.advance([go, Input::default()]);
-        if w.bred.slot_of(11).is_some_and(|s| w.bred.live[s].act == 3) {
+        if w.bred.slot_of(1).is_some_and(|s| w.bred.live[s].act == 3) {
             began = true;
         }
     }
     assert!(!began, "prey picked a fight");
 
-    // Row 8 holds a den and eats the fallen: a fighter inside its leash is
-    // fought, one outside it is not.
-    let mut w = World::bred_hunt([Class::Champion; 2], 8, 3);
-    w.players[1].health = 0;
-    let mut began = false;
-    for f in 0..900 {
-        let to = w.bred.slot_of(8).map_or(V3::ZERO, |s| w.bred.live[s].pos());
-        let go = walk_toward(&w, 0, to);
-        w.advance([go, Input::default()]);
-        if f > 20 && w.bred.slot_of(8).is_some_and(|s| w.bred.live[s].act == 3) {
-            began = true;
-            break;
+    // Every den guard of the table (round 4: one, row 23, which runs from the
+    // large). One that fights is fought by a fighter inside its leash, as
+    // row 8 of round 3 was; one that fears the fighter does not come out
+    // after it, and **keeps to its leash** -- which is what the den's origin
+    // in the record is for: the glances are off the home, and a creature
+    // woken, kept and resumed every frame still knows where home is.
+    let guards: Vec<usize> = (0..KINDS)
+        .filter(|&k| TABLE[k].genome.mind.den > Fx::ZERO)
+        .collect();
+    assert!(!guards.is_empty(), "no den guard in the table");
+    for kind in guards {
+        let fights = TABLE[kind].genome.mind.fear == sim::breed::Fear::Fight;
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 3);
+        w.players[1].health = 0;
+        let t = w.terrain();
+        let home = world::home_in(kind, w.map_origin(), &t);
+        let leash = TABLE[kind].genome.mind.den.mul(world::size_of(kind).0);
+        let (mut began, mut out) = (false, Fx::ZERO);
+        for f in 0..900 {
+            let to = w
+                .bred
+                .slot_of(kind)
+                .map_or(V3::ZERO, |s| w.bred.live[s].pos());
+            let go = walk_toward(&w, 0, to);
+            w.advance([go, Input::default()]);
+            if let Some(s) = w.bred.slot_of(kind) {
+                let l = w.bred.live[s];
+                if f > 20 && l.act == 3 {
+                    began = true;
+                }
+                let d = sim::math::wide_flat_len(l.pos().sub(home));
+                out = out.max(d);
+            }
+        }
+        if fights {
+            assert!(began, "a den guard did not guard");
+        } else {
+            // Slack: the leash is the ground it chases to, and it turns for
+            // home some way short; a body length and a few metres.
+            let slack = world::size_of(kind).0.add(Fx::from_int(4));
+            assert!(
+                out <= leash.add(slack),
+                "row {kind} wandered {} m from its den (leash {} m)",
+                out.raw() as f64 / 65536.0,
+                leash.raw() as f64 / 65536.0
+            );
         }
     }
-    assert!(began, "a den guard did not guard");
 }
 
 #[test]
@@ -743,7 +1100,7 @@ fn every_perch_is_a_place_the_wall_holds_a_body() {
     let o = w.map_origin();
     let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
     let mut seen = 0;
-    for kind in 0..DOZEN {
+    for kind in 0..KINDS {
         let Some(((x, z, rise), normal)) = homes::perch(kind) else {
             continue;
         };

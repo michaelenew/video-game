@@ -25,13 +25,18 @@ use sim::{Class, Fx, Input, V3, World, valley};
 const MOST_RISE: f32 = 4.2;
 
 fn world() -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // A test of the ground, not of what lives on it: the bred creatures (round
+    // four, twenty-nine homes a dozen metres apart on the floor the way down
+    // lands on) would wake and hurt a walker that is being asked about a fall.
+    w.bred.on = false;
+    w
 }
 
 fn f(v: Fx) -> f32 {

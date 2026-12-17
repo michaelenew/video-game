@@ -346,3 +346,70 @@ cannot shorten a tell; the hunter counts reactable moves as it did), **M2** (not
 unchanged and the counts are in the tables), **M3** (the lines above, with their numbers), **M5** (unchanged, and a creature
 hung on a wall is a body at a height: the Drop reaches the floor under it). Not applied: **L1-L13** (no place was built;
 the clingers' perches are level data in `breed::homes`, swept by a test).
+
+
+## Round three: all twenty-nine kinds (12-17)
+
+The table was re-bred (`first-proof.md`, round 4): **29 kinds in the Underfall**, the first four rows as before (the
+mite swarm, the armoured trunk, the two clingers) and the rest new; rows 0 to 28 of `breed::bred::TABLE` are what the
+pool holds (`world::KINDS`). Each fought by the Champion with the same scripted hunter, `bredfight --kind 0,1,...,28
+--class champion` (120 s, one seed, the fighter alone at 24 m from the home), 2026-12-17:
+
+**24 won, none lost, 5 unresolved.**
+
+| row | what | outcome | time | to it (of its health) / to the fighter | begun / reactable / landed |
+| --- | --- | --- | --- | --- | --- |
+| 0 | tiny, a swarm of 64, sees in the dark, hears you move | **won** | 8.3 s | 269 of 269 / 0 | 0 / 0 / 0 |
+| 1 | small, sees in the dark, 3 legged segments, long-legged | **won** | 5.7 s | 334 of 334 / 0 | 0 / 0 / 0 |
+| 2 | small, sees in the dark, hears you move, four-legged | unresolved | 120 s | 64 of 331 / 62 | 7 / 5 / 3 |
+| 3 | medium, sharp-eyed, sees only what moves, feels the floor | **won** | 8.9 s | 555 of 555 / 0 | 3 / 1 / 0 |
+| 4 | large, sees in the dark, eight-legged, long-legged | **won** | 11.0 s | 784 of 784 / 0 | 4 / 4 / 0 |
+| 5 | small, a swarm of 70, sharp-eyed, feels the floor | **won** | 6.0 s | 340 of 340 / 0 | 3 / 3 / 0 |
+| 6 | large, sees in the dark, hears you move, broad | unresolved | 120 s | 0 of 896 / 0 | 0 / 0 / 0 |
+| 7 | huge, sees in the dark, hears you move, six-legged | **won** | 12.2 s | 1158 of 1158 / 0 | 0 / 0 / 0 |
+| 8 | medium, sees in the dark, feels the floor, hears you move | **won** | 7.2 s | 388 of 388 / 0 | 0 / 0 / 0 |
+| 9 | large, sees in the dark, hears you move, 2 legged segments | unresolved | 120 s | 908 of 1097 / 0 | 0 / 0 / 0 |
+| 10 | large, sharp-eyed, feels the floor, follows scent | **won** | 6.6 s | 680 of 680 / 0 | 0 / 0 / 0 |
+| 11 | medium, sees in the dark, sees only what moves, four-legged | **won** | 9.6 s | 439 of 439 / 0 | 0 / 0 / 0 |
+| 12 | small, sees in the dark, blade tail, limbless | unresolved | 120 s | 192 of 329 / 150 | 14 / 14 / 5 |
+| 13 | huge, sees in the dark, broad, long tail | **won** | 15.9 s | 1970 of 1970 / 471 | 6 / 6 / 2 |
+| 14 | large, sees in the dark, four-legged, swims and wades | **won** | 7.7 s | 659 of 659 / 38 | 5 / 2 / 2 |
+| 15 | tiny, sees in the dark, low and flat, rolls into a ball | **won** | 14.9 s | 285 of 285 / 0 | 7 / 3 / 0 |
+| 16 | huge, sharp-eyed, feels the floor, 6 legged segments | **won** | 10.1 s | 1132 of 1132 / 0 | 4 / 3 / 0 |
+| 17 | huge, sharp-eyed, feels the floor, hears you move | **won** | 16.4 s | 1511 of 1511 / 638 | 6 / 6 / 2 |
+| 18 | large, sees in the dark, two-legged, long tail | **won** | 10.3 s | 1080 of 1080 / 0 | 6 / 6 / 0 |
+| 19 | medium, sharp-eyed, feels the floor, hears you move | **won** | 7.4 s | 387 of 387 / 41 | 3 / 3 / 1 |
+| 20 | large, sees in the dark, follows scent, two-legged | **won** | 10.5 s | 882 of 882 / 0 | 6 / 4 / 0 |
+| 21 | large, sharp-eyed, sees only what moves, feels the floor | **won** | 9.6 s | 764 of 764 / 0 | 4 / 4 / 0 |
+| 22 | medium, sees in the dark, feels the floor, follows scent | **won** | 9.4 s | 548 of 548 / 0 | 3 / 3 / 0 |
+| 23 | medium, sees in the dark, feels the floor, hears you move | **won** | 7.4 s | 405 of 405 / 0 | 0 / 0 / 0 |
+| 24 | medium, sees in the dark, feels the floor, six-legged | **won** | 10.1 s | 468 of 468 / 0 | 4 / 4 / 0 |
+| 25 | tiny, a swarm of 220, sees in the dark, follows scent | **won** | 84.2 s | 266 of 266 / 295 | 51 / 49 / 11 |
+| 26 | medium, sees in the dark, two-legged, low and flat | unresolved | 120 s | 0 of 572 / 0 | 0 / 0 / 0 |
+| 27 | tiny, sharp-eyed, feels the floor, hears you move | **won** | 14.5 s | 266 of 266 / 0 | 0 / 0 / 0 |
+| 28 | large, two-legged, long tail, armoured | **won** | 7.1 s | 684 of 684 / 92 | 3 / 3 / 1 |
+
+**Read honestly.**
+
+- **No fight was lost.** Eleven creatures begin no move at all against a hunter that walks at them (rows 0, 1, 6 to 11,
+  23, 26 and 27: prey that bolts, scavengers that keep out of fights, a den guard that runs from the large); the Champion
+  simply takes them down, or cannot catch them. That is the genes saying "do not fight this", not a creature that fights
+  and loses.
+- **Five did not end.** **Row 2** is the clinger, unresolved as in round two (the hunter cannot look up at a face it was
+  dropped from). **Row 6** is the ball that never uncurls, as before. **Row 9** (a large ball that spits, runs from nothing
+  and strikes nothing) had 189 of 1,097 left at 120 s: the hunter is slow on it, not stopped. **Row 12** (small, limbless,
+  blade tail) fights back and is not caught: 14 moves begun, 5 landed, 150 taken, 192 of 329 dealt in two minutes.
+  **Row 26** (medium, low and flat, stinging tail, spits, runs from the large) is a fleer the hunter cannot close on, as row
+  0 was in round one. All of them are the hunter (no path-finding, level swings, no looking up) before they are the creature.
+- **The ones that fight do land blows**: they cost the Champion 20 to 638 of its 1,000 (row 17, the huge ball-trunk, took
+  638; row 13, the huge ball, 471; row 25, the swarm, 295).
+- **Swarms**: rows 0, 5 and 25 (64, 70 and 220). A swarm is one record and one body, so the hunter fights it as one:
+  rows 0 and 5 are won in 8.3 s and 6.0 s. **Row 25, the 220**, fights back (51 moves begun, 11 landed, 295 taken) and
+  falls at 84.2 s, the slowest win. It is drawn as 220 members (`view::wild`); the hunter hits the one body at their middle.
+
+### Standards followed
+
+I followed these principles for this: **D1-D7** (plan from the engine lead's list, the play check by `bredfight` on every
+row and `tests/bred_world.rs`, this report with its failures), **M1/M2** (nothing here shortens a tell; the counts of
+reactable moves are in the table), **M3** (the table is the check). Not applied: **L1-L13** (no place was built; the homes
+are level data in `breed::homes`, held by `tests/bred_world.rs`).
