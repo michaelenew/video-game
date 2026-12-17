@@ -42,7 +42,8 @@ fn main() {
     }
     let Config { seed, rounds } = cfg;
     let started = Instant::now();
-    let out = search::run(&cfg);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let out = search::run_on(&cfg, threads);
     let took = started.elapsed();
     let s = out.stats;
     println!(

@@ -339,15 +339,22 @@ fn measure_all(todo: &[Genome], threads: usize) -> Vec<Option<Fx>> {
     })
 }
 
-/// Run the search.
+/// Run the search on one thread. The table does not depend on the thread
+/// count (batches are offered in order), so this is what the tests call.
 pub fn run(cfg: &Config) -> Output {
+    run_on(cfg, 1)
+}
+
+/// Run the search, measuring each batch on up to `threads` threads. The
+/// caller chooses the count -- the `generate` bin asks the machine -- so the
+/// library never asks anything of the platform.
+pub fn run_on(cfg: &Config, threads: usize) -> Output {
     let mut rng = Rng::new(cfg.seed);
     let seeds = seeds();
     let weights = seed_weights(&seeds);
     let mut archives = [Archive::new(0), Archive::new(1)];
     let mut seen: HashSet<u64> = HashSet::new();
     let mut stats = Stats::default();
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
 
     // One batch: filter what is cheap to filter, measure what is left (in
     // parallel), offer the results in the order they were bred.
