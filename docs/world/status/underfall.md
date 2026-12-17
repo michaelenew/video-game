@@ -298,3 +298,4 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - For the Look lead: boards as limbs with a pale fungus or light mark, so the spiral reads from below.
 
 - 12-17: whole workspace on 9fc3e036 (columns merged, conflict fixed): 2583 passed, 0 failed, 18 ignored; fmt and clippy clean. Waiting on the crag4 reshape (camcheck up the crag, the dive) before offering round 4.
+- 12-17: crag4 reshape merged (eee7cd3e): a 46-step stair, camcheck up the crag 0.6% cramped / 0.7% snapped (was 6.6/1.3, FAIL); a rim with a gap on the top's lake edge; drops from the upper tiers land on lower shelves. Picture 4 retaken (the old one was the camera facing north): the fall rises into the lid, but the hole does not read as an opening (unlit). Whole suite running on the merge.
