@@ -30,6 +30,7 @@ use super::verdict::{self, Extent, Lane, Reading};
 use super::{Rng, fx};
 use crate::fixed::Fx;
 use crate::math::{V3, atan2_turns};
+use crate::pursuit::Pursuit;
 use crate::tuning::{self, HUMAN_REACTION_FRAMES};
 
 /// How many glances it remembers: enough to hold one a reaction old
@@ -125,6 +126,12 @@ pub struct Brain {
     sprung: bool,
     /// Aggression a guard at home, or a creature in the dark, is given.
     fury: Fx,
+    /// **How its chase ends** ([`crate::pursuit`]): the same rule the
+    /// hand-written creatures ask.
+    pursuit: Pursuit,
+    /// Where it leashes to: its home, a fixed point of the map (`None` for a
+    /// brain out of the world, which has no leash).
+    anchor: Option<V3>,
 }
 
 impl Brain {
@@ -155,6 +162,8 @@ impl Brain {
             returning: false,
             sprung: false,
             fury: Fx::ZERO,
+            pursuit: Pursuit::NONE,
+            anchor: None,
             glances: [None; MEMORY],
             span: MEMORY,
             next: 0,
@@ -311,8 +320,14 @@ impl Brain {
         if me.under() {
             return self.under(me, now);
         }
+        self.pursue(me, now);
         if !me.idle() || now < self.rest_until {
             return Choice::Hold;
+        }
+        // **It has given up** ([`crate::pursuit`]): it goes home, and what it
+        // was after is nothing to it until the cool-down is over.
+        if self.pursuit.cooling() {
+            return self.retreat(me);
         }
         if self.mind != Mind::NONE {
             if let Some(choice) = self.decide(me, now, around) {
@@ -324,7 +339,43 @@ impl Brain {
                 return Choice::Stand;
             }
         }
+        // Going after somebody: a chase begins (unless it is cooling).
+        if self.believed(now).is_some() {
+            self.pursuit.begin();
+        }
         self.fight(me, now)
+    }
+
+    /// **A frame of its pursuit** ([`crate::pursuit`]): what it senses
+    /// restarts its memory, and it gives up when the chase has gone too far
+    /// from home, on too long, or out of its senses too long.
+    fn pursue(&mut self, me: &Actor, now: i32) {
+        if now - self.last_glance <= self.gap() {
+            self.pursuit.sensed();
+        }
+        let t = tuning::bred_pursuit();
+        let far = self.anchor.is_some_and(|home| {
+            let quarry = self.believed(now).map_or(me.at, |(at, _)| at);
+            Pursuit::beyond_leash(&t, home, me.at, quarry)
+        });
+        if self.pursuit.step(&t, far).is_some() {
+            self.sprung = false;
+        }
+    }
+
+    /// **Going home having given up**: to its home and standing there.
+    fn retreat(&self, me: &Actor) -> Choice {
+        match self.anchor {
+            Some(home) if crate::math::wide_flat_dist(me.at, home) > tuning::breed_home_reach() => {
+                self.toward(me, home, Fx::ONE)
+            }
+            _ => Choice::Stand,
+        }
+    }
+
+    /// A blow of its landed: the one thing that gives a chase more time.
+    pub fn landed(&mut self) {
+        self.pursuit.landed();
     }
 
     /// What it does when nothing else decides: attack what can land, close
@@ -879,6 +930,8 @@ pub struct Lean {
     pub rest: u16,
     /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung.
     pub flags: u8,
+    /// How its chase is going ([`crate::pursuit`]): nought for none.
+    pub pursuit: Pursuit,
 }
 
 impl Lean {
@@ -950,6 +1003,7 @@ impl Brain {
             last: self.last.map_or(Lean::NO_MOVE, |k| k as u8),
             rest: (self.rest_until - now).clamp(0, u16::MAX as i32) as u16,
             flags: self.returning as u8 | (self.sprung as u8) << 1,
+            pursuit: self.pursuit,
         }
     }
 
@@ -988,6 +1042,8 @@ impl Brain {
         self.returning = l.flags & 1 != 0;
         self.sprung = l.flags & 2 != 0;
         self.fury = Fx::ZERO;
+        self.pursuit = l.pursuit;
+        self.anchor = Some(origin);
         self.home = home;
         self.thrown = [0; build::MAX_MOVES];
     }

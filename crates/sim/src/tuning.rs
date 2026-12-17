@@ -5250,6 +5250,16 @@ pub fn breed_drink_wide() -> Fx {
 // Bred creatures in the world (`sim::breed::world`)
 // ---------------------------------------------------------------------------
 
+/// **How a bred creature's chase ends** (`crate::pursuit`).
+pub fn bred_pursuit() -> crate::pursuit::Terms {
+    crate::pursuit::Terms {
+        leash: Fx::from_raw(oven::scalar(Scalar::BredLeash)),
+        stamina: oven::scalar(Scalar::BredStamina).max(1),
+        memory: oven::scalar(Scalar::BredChaseMemory).max(1),
+        cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+    }
+}
+
 /// How near a fighter has to come for a resting bred creature to wake.
 pub fn bred_near() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredNear))
