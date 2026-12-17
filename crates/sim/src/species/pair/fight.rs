@@ -588,6 +588,7 @@ pub fn frame(w: &mut World) {
         effects: &effects,
         quarry: &quarry,
         critters: &crowd,
+        bred: Default::default(),
         arena: &ground,
     };
     let mut sees = [false; MAX_MONSTERS];

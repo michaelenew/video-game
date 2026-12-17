@@ -34,29 +34,15 @@ use sim::fixed::Fx;
 use sim::input::{Destination, Travel};
 use sim::keep::Item;
 use sim::math::V3;
-use sim::morph_seat::MorphSeat;
+use sim::morph_seat::{MorphSeat, WRECK};
 pub use sim::morph_seat::{STAND_IN, donor_genome, stood_in_by};
 use sim::species::{self, SpeciesId};
 use sim::tuning as t;
 
-/// What the wreck holds, in whole map metres (x, z) round the Underfall's
-/// hulk (`sim::underfall::wreck::HULK`), on its open south side where the
-/// salvage pieces are not: the cage with the morph, an egg beside it, and
-/// parts that stand in for what creatures will drop. Three of them are the
-/// same easy part on purpose: they are what a spammer would feed.
+/// Where the cage stands, in whole map metres (x, z), on the Underfall's
+/// open south side beside the parts (`sim::underfall::wreck::PARTS`, which
+/// part is which is `sim::morph_seat::WRECK`).
 pub const CRATE: (i32, i32) = (-36, 83);
-pub const WRECK: [(Item, i32, i32); 6] = [
-    (Item::Egg(SpeciesId::HORNBACK), -39, 83),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -33, 84),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -34, 82),
-    (Item::Trophy(TrophyKind::Tooth, SpeciesId::GNAWERS), -42, 83),
-    (
-        Item::Trophy(TrophyKind::Feather, SpeciesId::GALEWING),
-        -41,
-        80,
-    ),
-    (Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK), -35, 78),
-];
 
 /// Why a feeding did not happen: the one shape every refusal takes
 /// (`code`, what, and what to say instead).
@@ -83,6 +69,9 @@ pub struct Kept {
     /// The hunger step last told to the player, so each rise is said once.
     pub told: i32,
     pub ground: Vec<(Item, V3)>,
+    /// Which of `sim::morph_seat::WRECK` each of `ground` is, by index: so
+    /// what the world says was taken ([`MorphSeat::taken`]) comes off it.
+    which: Vec<u8>,
     /// The cage.
     pub home: V3,
     /// Where the morph at heel is, once it is out.
@@ -99,7 +88,9 @@ pub struct Kept {
     /// when asked for ([`Kept::take_near`], the game's key).
     pub walk_over: bool,
     /// What the next frames send: a feeding, as the word it is.
-    words: Vec<Travel>,
+    /// A take also says which part it is expected to be (the sim finds it:
+    /// the nearest, as [`Kept::take_near`] does), for the bag as it will be.
+    words: Vec<(Travel, Option<Item>)>,
 }
 
 impl Kept {
@@ -121,13 +112,17 @@ impl Kept {
             V3::new(x, y, z)
         };
         let home = place(CRATE.0, CRATE.1);
+        // The parts lie where the sim says (`sim::underfall::wreck::parts`).
+        let lying = sim::underfall::wreck::parts();
         Kept {
             seat: 0,
             told: 0,
             ground: WRECK
                 .iter()
-                .map(|&(i, dx, dz)| (i, place(dx, dz)))
+                .zip(lying)
+                .map(|(&item, at)| (item, at.sub(origin)))
                 .collect(),
+            which: (0..WRECK.len() as u8).collect(),
             home,
             at: home,
             refusals: 0,
@@ -136,7 +131,7 @@ impl Kept {
             fought: 0,
             walk_over,
             // The world wakes the morph on a word, so that a tape has it.
-            words: vec![Travel::MORPH],
+            words: vec![(Travel::MORPH, None)],
         }
     }
 
@@ -146,13 +141,15 @@ impl Kept {
     /// all that decides; this is the same seat with the words run on a copy.
     pub fn seat(&self, w: &World) -> MorphSeat {
         let mut s = w.morphs[self.seat.min(sim::state::MAX_PLAYERS - 1)];
-        if !s.has && self.words.contains(&Travel::MORPH) {
+        if !s.has && self.words.iter().any(|(w, _)| *w == Travel::MORPH) {
             s = MorphSeat::wake(self.seat);
         }
-        for word in &self.words {
+        for (word, took) in &self.words {
             match word.destination() {
-                Some(Destination::Grant(i)) => {
-                    s.put(i);
+                Some(Destination::Take) => {
+                    if let Some(i) = took {
+                        s.put(*i);
+                    }
                 }
                 Some(Destination::Feed(i)) => {
                     let _ = s.feed(i, w.frame.wrapping_add(1));
@@ -175,7 +172,7 @@ impl Kept {
         if self.words.is_empty() {
             Travel::NONE
         } else {
-            self.words.remove(0)
+            self.words.remove(0).0
         }
     }
 
@@ -212,12 +209,29 @@ impl Kept {
         self.free(w) || flat(self.home, me).raw() <= t::morph_reach().raw()
     }
 
-    /// `item` is a part taken up from the wreck's floor: handed to the world as
-    /// a word (`Travel::grant`) for its bag, and said. (A kill's part is the
-    /// sim's: it puts it in the bag itself.)
+    /// `item` is a part taken up from the wreck's floor: a take word, which
+    /// names nothing -- the world finds the part and puts it in the bag -- and
+    /// said. (A kill's part is the sim's: it puts it in the bag itself.)
     fn pick(&mut self, item: Item, said: &mut Vec<String>) {
-        self.words.push(Travel::grant(item));
+        self.words.push((Travel::TAKE, Some(item)));
         said.push(format!("picked up the {}", item_name(item)));
+    }
+
+    fn drop_ground(&mut self, k: usize) -> Item {
+        self.which.remove(k);
+        self.ground.remove(k).0
+    }
+
+    /// The index in `ground` of the nearest part within `reach` of `me`: the
+    /// first of equals, as the world's own take finds it.
+    fn nearest_within(&self, me: V3, reach: Fx) -> Option<usize> {
+        self.ground
+            .iter()
+            .enumerate()
+            .map(|(k, (_, at))| (k, flat(*at, me)))
+            .filter(|(_, gap)| gap.raw() <= reach.raw())
+            .min_by_key(|(_, gap)| gap.raw())
+            .map(|(k, _)| k)
     }
 
     /// The nearest part lying about (not a kill's: the world gives those)
@@ -228,15 +242,10 @@ impl Kept {
         if !self.seat(w).has_room() {
             return None;
         }
-        let (k, _) = self
-            .ground
-            .iter()
-            .enumerate()
-            .map(|(k, (_, at))| (k, flat(*at, me)))
-            .filter(|(_, gap)| gap.raw() <= reach.raw())
-            .min_by_key(|(_, gap)| gap.raw())?;
-        let (item, _) = self.ground.remove(k);
-        self.words.push(Travel::grant(item));
+        // The world takes only from `morph_reach`, whatever is asked here.
+        let k = self.nearest_within(me, reach.min(t::morph_reach()))?;
+        let item = self.drop_ground(k);
+        self.words.push((Travel::TAKE, Some(item)));
         Some(item)
     }
 }
@@ -309,18 +318,26 @@ impl Kept {
         let mut said = Vec::new();
         let me = w.players[0].pos;
         let reach = t::morph_reach();
-        let near = |a: V3| flat(a, me).raw() <= reach.raw();
-
-        // What is underfoot.
-        if self.walk_over {
+        // What the world says was taken is gone from the floor.
+        let taken = w.morphs[self.seat].taken;
+        if taken != 0 {
             let mut k = 0;
-            while k < self.ground.len() {
-                if near(self.ground[k].1) && self.seat(w).has_room() {
-                    let (item, _) = self.ground.remove(k);
-                    self.pick(item, &mut said);
+            while k < self.which.len() {
+                if taken >> self.which[k] & 1 != 0 {
+                    self.drop_ground(k);
                 } else {
                     k += 1;
                 }
+            }
+        }
+
+        // What is underfoot.
+        if self.walk_over {
+            while self.seat(w).has_room()
+                && let Some(k) = self.nearest_within(me, reach)
+            {
+                let item = self.drop_ground(k);
+                self.pick(item, &mut said);
             }
         }
 
@@ -550,10 +567,14 @@ impl Kept {
         let me = w.players[self.seat].pos;
         // Something has to be there to eat it.
         if !self.there(w, me) {
+            let off = flat(self.home, me).to_f32_for_render();
+            let reach = t::morph_reach().to_f32_for_render();
             return Err(declined(
                 "nothing_here",
-                "there is nothing here to feed",
-                "",
+                format!(
+                    "there is nothing here to feed: the cage is {off:.0} m off, and feed reaches {reach:.0} m"
+                ),
+                "walk to the cage (or let the morph out to follow you), then `feed`",
             ));
         }
         let seat = self.seat(w);
@@ -593,7 +614,7 @@ impl Kept {
         let Some(meal) = ghost.eat_slot(i, w.frame.wrapping_add(1)) else {
             return Err(declined("no_item", format!("no item {}", i + 1), ""));
         };
-        self.words.push(Travel::feed(item));
+        self.words.push((Travel::feed(item), None));
         self.told = 0;
         let mut out = format!("the morph eats the {}.", item_name(item));
         if !was_free {

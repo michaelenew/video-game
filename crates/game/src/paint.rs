@@ -301,6 +301,11 @@ impl Material for Paint {
             }
             if !sway.is_growth() {
                 descriptor.primitive.cull_mode = None;
+            } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
+                // A windowed plant culls its back faces as any window does
+                // (below): the far side of a crown stands in the depth
+                // otherwise, and the hole is the sky.
+                descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
             }
         } else if key.bind_group_data.two_sided {
             descriptor.primitive.cull_mode = None;

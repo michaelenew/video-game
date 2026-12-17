@@ -16,7 +16,7 @@
 //! the root moves in metres (a gait or a move works those out from the
 //! body's proportions).
 
-use super::{STATIONS, fx};
+use super::{MAX_TRUNK, STATIONS, fx};
 use crate::fixed::Fx;
 
 /// Where one foot is, against where it would stand.
@@ -77,6 +77,13 @@ pub struct Drive {
     pub swell: Fx,
     /// Each foot, by station and side (left, right).
     pub feet: [[Foot; 2]; STATIONS],
+    /// **A trunk's feet** (generator A1), by segment and side: one pair a
+    /// segment, each in its own place in the wave down the body. Unused
+    /// (nought) on a body with no trunk.
+    pub trunk: [[Foot; 2]; MAX_TRUNK],
+    /// **Curled up** (generator A6): nought open, one a ball. The body folds
+    /// on itself, head and tail to its belly, legs tucked, the armour out.
+    pub curl: Fx,
     /// A striking pair's arm, by side: `-1` cocked high and back, nought
     /// folded, one thrust out.
     pub arms: [Fx; 2],
@@ -105,6 +112,11 @@ impl Drive {
             forward: Fx::ZERO,
             lift: Fx::ZERO,
         }; 2]; STATIONS],
+        trunk: [[Foot {
+            forward: Fx::ZERO,
+            lift: Fx::ZERO,
+        }; 2]; MAX_TRUNK],
+        curl: Fx::ZERO,
         arms: [Fx::ZERO; 2],
         wings: Wings::Folded,
         beat: Fx::ZERO,
@@ -136,6 +148,13 @@ impl Drive {
                 out.feet[i][s].lift = out.feet[i][s].lift.add(other.feet[i][s].lift);
             }
         }
+        for i in 0..MAX_TRUNK {
+            for s in 0..2 {
+                out.trunk[i][s].forward = out.trunk[i][s].forward.add(other.trunk[i][s].forward);
+                out.trunk[i][s].lift = out.trunk[i][s].lift.add(other.trunk[i][s].lift);
+            }
+        }
+        out.curl = out.curl.add(other.curl);
         for s in 0..2 {
             out.arms[s] = out.arms[s].add(other.arms[s]);
         }
@@ -171,6 +190,13 @@ impl Drive {
                 out.feet[i][side].lift = s(self.feet[i][side].lift);
             }
         }
+        for i in 0..MAX_TRUNK {
+            for side in 0..2 {
+                out.trunk[i][side].forward = s(self.trunk[i][side].forward);
+                out.trunk[i][side].lift = s(self.trunk[i][side].lift);
+            }
+        }
+        out.curl = s(self.curl);
         for side in 0..2 {
             out.arms[side] = s(self.arms[side]);
         }

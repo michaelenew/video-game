@@ -100,6 +100,7 @@ mod veil;
 mod waders;
 mod warm;
 mod wash;
+mod wild;
 mod window;
 
 use bevy::input::mouse::MouseMotion;
@@ -508,6 +509,10 @@ fn main() {
         // and their overlay with the creature's. Their own tuple because the
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
+        // The Underfall's bred creatures, a box a part (`wild`).
+        .add_systems(Startup, wild::setup)
+        .add_systems(Update, wild::place.after(sighted::update))
+        .add_systems(Update, wild::place_mites.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)
@@ -864,7 +869,11 @@ impl Default for Sim {
         } else {
             starting_dummy()
         };
-        let mut w = start_world(opts, dummy);
+        // **The `--dev` item panel's world** (`World::dev`): set here, at the
+        // run's own start, and not from a room's link -- a room's peers must
+        // agree on the flag, and a developer's build does not share its
+        // world with a player's.
+        let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
         shot_momentum(&mut w);
@@ -8046,7 +8055,7 @@ fn tick_sim(
     // Dev only, because it takes the controls away from you.
     if training && dev_mode() && keys.just_pressed(KeyCode::KeyG) {
         let classes = [sim::Class::Elementalist, sim.cur.players[1].class];
-        let w = World::with_classes(classes);
+        let w = World::with_classes(classes).developer(dev_mode());
         sim.prev = w.clone();
         sim.tape = sim::replay::Tape::begin(&w, build());
         scape.restart(w.frame);

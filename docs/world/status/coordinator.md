@@ -925,3 +925,66 @@ trees. Leads running: Underfall, Creature, Look is the third -- see below.
   woken at 09:50 for step 3. Leads running: Creature, Look. Underfall and
   Systems hold.
 - Engine: bred creatures get at most 512 B of World (4 live slots).
+
+## 2026-12-17 11:45 UTC — Creature generator merged (rounds 1-3)
+
+Merged `claude/world-creatures` at 15a54dc5 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Wider genome (bodies,
+senses, behaviours, organs), the `generate` bin, a baked dozen each for the
+Underfall and the great wood. Nothing in the World runs a bred creature
+yet; that is the lead's next slice (4 live slots, 512 B). The ~40 sunlit
+draft animals in web-underfall.md are with the owner: retire or keep some.
+
+## 2026-12-17 13:20 UTC — bred creatures in the World, merged
+
+Merged `claude/world-creatures` at 06341e60 whole after the full gate (fmt,
+clippy 0, wasm check, 51 pins, timing, workspace suite clean) and the
+engine lead's yes on the derived half kept outside the snapshot. World
+25,408 B (1,216 spare). Measured +10.7 µs per advance with 4 awake (the
+estimate was 1.8). Follow-ups to the Creature lead: warm wherever a World
+is taken in; the CLAUDE.md clause; ranged and effect hits; a flinch;
+hunters that pick a fight; a pool of ~40 per place, nearest four awake.
+
+## 2026-12-17 18:25 UTC — Creature round and Rig offer merged
+
+- Merged `claude/world-creatures` at c08e9964 whole after the full gate
+  (fmt, clippy 0, wasm check, 51 pins, timing, workspace suite clean):
+  every class's shots reach bred creatures, flinch, hunters pick a fight,
+  clingers perch, swarms drawn as many, pool of 29 (nearest four awake),
+  warm on every way a World is taken in. World 25,440 B.
+- Merged `claude/world-rig` at abe1647c after the light gate (fmt, clippy 0,
+  play/eye/manual tests, rig python tests; nothing outside the rig): goto
+  refuses the unwalkable early, retreat, pinned binary, unlabelled pictures.
+- Traced into the game by the Rig lead: a Novice who dies wakes with no kit
+  (Systems has it); the camera's steep look at short bodies (engine lead,
+  parked, not blocking).
+- Leads running: Look, Systems; Creature restarted below makes three until
+  one offers -- held instead: Creature waits.
+
+## 2026-12-17 19:10 UTC — Look step 3 merged
+
+- Look lead's offer `claude/world-picture` e4c3ce67 merged whole (203c28d0). Drawing-only
+  check on the merge: no change in sim, play, net or tend; fmt clean; clippy 0 errors;
+  browser type-check passes; game, view, look and manual tests pass.
+- What it is: roof and walls drawn as rock, see-through trees near the camera, glowing
+  crystal heads, rubble, shelf fungus, ferns, bones. Lead's measured cost at the wake
+  spot on the software renderer: 453 -> 360 ms a frame, triangles 2.02M -> 1.22M.
+- Seen by the coordinator in the pictures, still wrong: the crag by the fall still reads
+  as stacked boxes; the fall up close shows fine horizontal striping; the right-hand tree
+  column is a near-black mass.
+- Leads working now: Systems, Engine. Creature lead waits for a free slot (two-lead limit);
+  its order opens with the Brackenmaw never giving up and the lakestilt's unplaceable jabs.
+- Look lead holds.
+
+## 2026-12-17 22:45 UTC — Systems offer 05 merged
+
+- `claude/world-systems` 2753f297 merged whole. Full check on the merge: fmt clean,
+  clippy 0 errors, 51 versus pins unmoved, timing OK, whole workspace's tests pass.
+- In it: a dead Novice wakes a Novice with its kit; morph and kit survive Restart and
+  the Valley word; take and feed say why and walk into reach; Grant only in a dev world;
+  the Edge kills through the normal death. Rig's take_after_death was rewritten (it
+  pinned the old bug) — tell the Rig lead at its next turn.
+- Not working, by the lead's own list: kit dropped on Restart in a hunt/arena; morph
+  dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
+  call, asked); dev-world replay fails its start check.
+- Leads working: Creature. Systems holds. Underfall is next for the free slot.

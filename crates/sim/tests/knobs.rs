@@ -72,6 +72,21 @@ const LEVEL_DATA: &[&str] = &[
     // become Oven knobs with the first egg in the game; until then the
     // generations in `tests/breed.rs` are what they are judged by.
     "archetypes.rs",
+    // **The limits of the minds** (`mind.rs`, generator Pass B): the widest
+    // a swarm spreads, the largest body that is drawn many times, the
+    // shortest and longest leash a guard keeps -- what a gene may say, as
+    // `MAX_TRUNK` is what a trunk may, judged by `tests/breed.rs` building
+    // every extreme of them within the caps. How a mind *behaves* is the
+    // Oven's, every distance and share of it.
+    "mind.rs",
+    // **What an organ may be** (`organ.rs`, `build/organs.rs`, generator
+    // Pass C): the dimmest a glow burns, and the least a slab, a spray, a
+    // blink or a burst reaches -- the shape of an animal's cast, judged by
+    // `tests/breed.rs` building every extreme of it within the caps. How far
+    // it reaches in its own lengths, and everything it does to the light,
+    // is the Oven's (`breed_conjure_*`, `breed_drink*`, `breed_lure_*`).
+    "organ.rs",
+    "organs.rs",
     "build.rs",
     "cross.rs",
     "plan.rs",
@@ -83,6 +98,26 @@ const LEVEL_DATA: &[&str] = &[
     // bends a body is its shape; the bestiary contract its judge measures
     // against is `HUMAN_REACTION_FRAMES`, already a tuning constant.
     "drive.rs",
+    // **A trunk** (`build/trunk.rs`, generator A1): the body of a chain of
+    // leg-bearing segments is creature data like `build.rs`'s -- how many
+    // spacings a leg is long, how far out a foot stands -- an animal's
+    // shape judged by `tests/breed.rs` building every length of it within
+    // the bone budget and walking it.
+    // **The generator** (`habitat.rs`, `search.rs`, `shape.rs`, `bred.rs`, and the
+    // `generate` bin, `docs/world/creatures/generator/first-proof.md`): a
+    // place's eight numbers, the score's weights and thresholds, the
+    // search's rounds and rates, and the baked table of genomes are
+    // creature and place data of an offline tool, judged by
+    // `tests/generate.rs` and by looking at the contact sheets. Nothing
+    // in a fight reads them; the baked table is only read back to be drawn.
+    "habitat.rs",
+    "search.rs",
+    // `shape.rs` (round 2): the weights of the body-shape distance and the
+    // proportions of the slab, judged by `tests/generate.rs` and the sheets.
+    "shape.rs",
+    "bred.rs",
+    "generate.rs",
+    "trunk.rs",
     "locomotion.rs",
     "strike.rs",
     "verdict.rs",
@@ -174,6 +209,18 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "pub const MIN_SPACING: i32 = 10",
+        "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
+    ),
+    (
+        "const STEP: Fx = fx(2, 1)",
+        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found and a wall beside it is not. Not a feel number; how far a swarm spreads is its gene.",
+    ),
+    (
+        "const GOLDEN: Fx = Fx::from_raw(25_033)",
+        "A mathematical constant, not a tuning value: the golden angle (the fraction of a turn, 0.381966, that spaces a spiral's members so none lines up behind another), in `breed::swarm`. How far a swarm spreads is its gene and how fast it wanders is the Oven's.",
+    ),
     (
         "const MOST_SALVES: i32 = 7",
         "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",

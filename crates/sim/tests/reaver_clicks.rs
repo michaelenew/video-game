@@ -350,6 +350,7 @@ fn gallows_drives_exactly_where_the_crosshair_points_when_it_points_up() {
             effects: &effects,
             quarry: &w.monsters,
             critters: &sim::critter::Critters::NONE,
+            bred: Default::default(),
             arena: &w.terrain(),
         };
         sim::aim::sight(0, look, reach, &scene).at
@@ -824,6 +825,7 @@ fn the_send_does_not_put_the_shadow_where_she_could_not_walk() {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     let on_top = V3::new(dais.min.x.add(metres(1.0)), dais.max.y, mid_z);

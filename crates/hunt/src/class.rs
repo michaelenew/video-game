@@ -1446,6 +1446,7 @@ impl Hands {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: w.bred_view(),
             arena: &ground,
         };
         let look = self.look(me, at, 0);

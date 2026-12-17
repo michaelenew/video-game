@@ -1011,6 +1011,7 @@ fn sense(w: &mut World, m: &Monster) {
         effects: &effects,
         quarry: &[None; MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let tower = perch_top(w);
@@ -1428,6 +1429,7 @@ fn downwash(w: &mut World, m: &Monster) {
         effects: &effects,
         quarry: &[None; MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for (i, p) in fighters.iter().enumerate() {
@@ -1915,6 +1917,7 @@ fn lees(w: &World, under: V3, out: &mut Signs) {
         effects: &effects,
         quarry: &[None; MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let r = Knob::WashRadius.fx();

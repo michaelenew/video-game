@@ -9,21 +9,18 @@ player. A **~** marks an animal that crosses between the Underfall and the Shelf
 
 ## Light, and what it does to who lives where
 
-Two kinds of dusk fall on the basin, and the web is built on the difference.
+The basin's light is not the sun's. The owner ruled on 2026-12-16 that the Underfall is a roofed pit with two holes
+in its roof (`docs/world/roof/light-plan.md`). Daylight comes down only through those two holes: the great fall's hole
+(`crates/sim/src/underfall/rent.rs`, `FALL_HOLE`) and the new hole over the wreck (`rent.rs`, `new_hole_back`), each
+lighting a pool on the floor beneath it (`crates/look/src/lightwell.rs`, `holes()`). Everywhere else the light is the
+roof's crystals (1265 clusters: `crates/sim/src/underfall/crystals.rs`, `table()`) and the cave's own
+low, cool ambient (`crates/look/src/cave.rs`, `AMBIENT`, `FILL`). So the pit has no sunlit ground, no Shelf shadow,
+no moving shade and no leading edge, and no clear afterwards.
 
-- **The Shelf's own shadow never moves.** The Shelf stands in the sun and throws a fixed shadow over part of the
-  basin. Inside it, it is always dusk: the **Understory** and the **foot of the Stem**. Outside it, the **Lip**, the
-  **Plunge**, the camp rock and the **Fallfield** are lit.
-- **The moving shade is cast by the island that drifts above the Shelf.** Its shadow crosses the basin for about five
-  minutes, three times an hour, the first arriving at 4:00 in. Its **leading edge** is a moving line of dusk with the
-  ground still bright in front of it and lit behind it. The ten minutes after it has gone are **the clear**.
-
-So the animals sort into two groups. **Dusk animals** live in the Understory and the Stem's foot, where they are never
-without their light, and a few of them come out across the basin when the moving shade makes the lit ground dusky
-too; they go home as it lifts. **Lit animals** live where the sun is. Most go quiet when the moving shade passes
-over them, and the reasons are plain: their prey and their hunters have changed, they cannot see, or the warm air they
-fly on has stopped rising. The hunters that follow the moving shade are dusk animals out for a few minutes on ground
-that is never theirs.
+The dusk and lit split that the sun made, and the two animal groups built on it, are withdrawn with it. The districts,
+the timeline and the counts below still use the sun, and stand only as the draft until the owner chooses what
+replaces them. Until then, every animal that needs sun or open sky is unsupported
+(`docs/world/creatures/generator/places.md`).
 
 Places: the Lip, the Plunge (the lake under the great fall), the Understory (giant ferns), the Fallfield, the Sinks
 (karst holes; lit, but a shaft is its own dark), the Stem.
@@ -127,4 +124,5 @@ Each has one prey and one way of taking it.
 
 ## Counts
 
-Small life 10, grazers and prey 7, hunters 9, great ones 3, the Strider 1: thirty. The Plunge, Lip, Fallfield and camp are lit; the Understory and the Stem's foot are always dusk.
+Small life 10, grazers and prey 7, hunters 9, great ones 3, the Strider 1: thirty. The lit and dusk split that this line
+used to give is withdrawn with the sun (see Light): no district is lit by the sun, and the pit's light is the roof's holes and crystals.

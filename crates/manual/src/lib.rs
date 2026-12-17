@@ -929,6 +929,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every fight measured in the game's own units -- a reach (the movers' second-longest pointed reach) and a jump (their shortest full held jump): its size, its starts' distance from the point, how much of it is out of reach of the middle, its levels, where its structure is, and what in it moves you. With `-- --plan <arena>` it prints that place's plan from above as SVG. docs/design/fight-spaces.md.",
             ),
             e(
+                "cargo run --release -p hunt --bin bredfight",
+                "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
                 "cargo run -p sim --bin goad",
                 "The Dual mage's two bars, driven by named input scripts -- alternate, one-sided, finisher, idle, ascend -- in an empty arena and against a dummy. Prints when each tier is reached, when the band is left, how long the lower bar lasts outside it, what the burn cost, and whether she ascended. Name one script for it frame by frame.",
             ),
@@ -979,6 +983,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "python3 scripts/breed-sheet.py <dir>",
                 "Draw the sheets in docs/design/gallery/breed/ from `breedcheck -- boxes` dumps in <dir>/lines/: one row per lineage, the generations across, each body isometric on a gridded ground, a red frame where a major moved. Needs Pillow.",
+            ),
+            e(
+                "cargo run --release -p sim --bin generate",
+                "The creature generator: searches genomes for each place (a place is a few numbers -- light, water, cover, height, food, footing, magic) over a grid of size, diet and how it fights, scores each on fitting the place, plausibility and how it reads, keeps a varied dozen, and bakes them to crates/sim/src/breed/bred.rs. The same seed gives the same file; `--dry` prints without writing, `--rounds N` searches less. docs/world/creatures/generator/first-proof.md.",
+            ),
+            e(
+                "python3 scripts/bred-sheet.py <dumps> <outdir>",
+                "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
             ),
             e(
                 "python3 scripts/sleeper/pose.py [out.png]",

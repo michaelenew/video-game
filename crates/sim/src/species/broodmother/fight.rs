@@ -791,6 +791,7 @@ fn scene_of<R>(w: &World, ask: impl FnOnce(&crate::aim::Scene) -> R) -> R {
         effects: &effects,
         quarry: &[None; crate::monster::MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     ask(&scene)

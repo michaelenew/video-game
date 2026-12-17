@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 889] = [
+pub const SCALARS: [i32; 942] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -897,6 +897,59 @@ pub const SCALARS: [i32; 889] = [
           196608, // keep.a_dropped_part_is_taken_up_from_within_(m) = 3
             8192, // morph.a_grown_morph's_next_stage_adds_to_its_size_(share) = 0.125
                3, // morph.stages_a_grown_morph_passes_beyond_its_growth = 3
+          196608, // breeding.water_is_this_deep_where_a_place_says_only_that_it_is_water_(m) = 3
+           32768, // breeding.a_swimmer_holds_this_share_of_the_depth_below_the_surface = 0.5
+           39322, // breeding.swims_at_(x_its_walking_top_speed) = 0.6
+           32768, // breeding.moves_on_a_wall_or_a_roof_at_(x_its_top_speed) = 0.5
+          786432, // breeding.a_ball_rolls_downhill_at_(m/s_per_share_of_slope) = 12
+           19661, // breeding.eyes_are_this_share_of_its_length_off_the_floor = 0.3
+          655360, // breeding.poor_eyes_see_to_(m) = 10
+         2621440, // breeding.sharp_eyes_see_to_(m) = 40
+           16384, // breeding.eyes_see_this_far_off_its_facing_(turns,_half-angle) = 0.25
+         1638400, // breeding.hears_a_moving_body_to_(m) = 25
+         1310720, // breeding.feels_a_body_moving_on_the_floor_to_(m) = 20
+          983040, // breeding.smells_a_trail_within_(m) = 15
+         1966080, // breeding.smells_a_fallen_body_to_(m) = 30
+           32768, // breeding.a_body_moving_slower_than_this_is_still_(m/s) = 0.5
+           16384, // breeding.ordinary_eyes_need_this_much_light_(share) = 0.25
+           39322, // breeding.eyes_made_for_the_dark_are_blinded_above_this_light_(share) = 0.6
+          524288, // breeding.a_carried_light_lights_this_far_round_it_(m) = 8
+            6554, // breeding.the_light_under_a_roof,_where_a_place_has_no_light_of_its_own_(share) = 0.1
+              90, // breeding.a_creature_that_senses_forgets_what_it_stopped_sensing_after = 90
+           81920, // breeding.an_ambusher_springs_when_prey_is_within_(x_its_reach) = 1.25
+          196608, // breeding.a_sprung_ambusher_lies_down_again_beyond_(x_its_spring) = 3
+           81920, // breeding.prey_flees_what_is_longer_than_this_many_of_its_own_lengths = 1.25
+           32768, // breeding.a_crouching_body_counts_as_this_share_of_its_height = 0.5
+           32768, // breeding.a_flock_runs_this_share_toward_its_mates,_not_away = 0.5
+          131072, // breeding.a_den_guard_is_home_within_(m) = 2
+           32768, // breeding.a_guard_near_its_den,_or_a_creature_in_the_dark,_gains_this_aggression = 0.5
+           98304, // breeding.a_scavenger_feeds_within_(m) = 1.5
+          917504, // breeding.a_scavenger,_or_a_creature_that_bolts,_keeps_this_far_off_what_it_avoids_(m) = 14
+           32768, // breeding.a_light-shy_creature_retreats_above_this_light_(share) = 0.5
+          393216, // breeding.it_looks_for_the_dark_this_far_round_it_(m) = 6
+           26214, // breeding.a_swarm's_members_wander_at_(turns_a_second) = 0.4
+            9830, // breeding.a_swarm's_members_wander_this_share_of_its_spread = 0.15
+             120, // breeding.a_lure's_glow_dangles_on_this_cycle = 120
+           32768, // breeding.a_lure_is_bright_this_share_of_its_cycle = 0.5
+           26214, // breeding.a_glow_this_bright_lights_what_is_round_it_as_a_lamp_does_(share) = 0.4
+          262144, // breeding.a_spit_flies_this_many_of_its_body_lengths = 4
+          655360, // breeding.a_spit_flies_at_least_(m) = 10
+          131072, // breeding.magic_reaches_(a_slab,_a_blink,_a_spray)_this_many_of_its_lengths = 2
+           98304, // breeding.a_gust_or_a_flash_bursts_this_many_of_its_lengths_wide = 1.5
+           19661, // breeding.a_blood_spray_heals_its_caster_this_share_of_what_it_dealt = 0.3
+           52429, // breeding.a_drinking_eye_takes_this_share_of_the_light_it_looks_on = 0.8
+          131072, // breeding.a_drinking_eye_drinks_this_many_times_the_reach_while_it_casts = 2
+         2949120, // bred_creatures.a_resting_creature_wakes_when_a_fighter_is_within_(m) = 45
+         4587520, // bred_creatures.a_waking_creature_goes_back_to_rest_when_every_fighter_is_further_than_(m) = 70
+        13107200, // bred_creatures.health_of_a_creature_before_its_size_is_counted = 200
+         9830400, // bred_creatures.health_for_each_metre_of_its_length = 150
+              18, // bred_creatures.a_blow_of_theirs_holds_a_fighter_this_long = 18
+           98304, // bred_creatures.a_blow_of_theirs_pushes_a_fighter_this_far_(m) = 1.5
+              10, // bred_creatures.a_flinch_holds_a_creature_at_least_this_long = 10
+             120, // bred_creatures.a_blow_worth_all_its_health_adds_this_long_to_a_flinch = 120
+            1311, // bred_creatures.a_blow_worth_less_than_this_share_of_its_health_does_not_flinch_it = 0.02
+              40, // bred_creatures.a_flinch_holds_a_creature_at_most_this_long = 40
+              45, // bred_creatures.a_flinched_creature_cannot_be_flinched_again_for = 45
 ];
 
 #[rustfmt::skip]

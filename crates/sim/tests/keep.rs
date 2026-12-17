@@ -202,7 +202,8 @@ fn an_item_rides_the_wire_by_what_it_is() {
 #[test]
 fn a_dev_grant_carries_an_egg_and_hands_over_a_trophy() {
     use sim::breed::cross::TrophyKind;
-    let mut w = World::arrive(CLASSES, valley::Journey::default(), valley::START, None, 1);
+    let mut w =
+        World::arrive(CLASSES, valley::Journey::default(), valley::START, None, 1).developer(true);
     let feather = Item::Trophy(TrophyKind::Feather, SpeciesId::MANTIS);
     w.advance([Input::new(0).travelling(Travel::grant(feather))]);
     assert_eq!(w.picked[0], Some(feather));

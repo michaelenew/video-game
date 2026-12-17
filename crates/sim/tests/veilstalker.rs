@@ -208,6 +208,7 @@ fn it_never_commits_to_a_decloak_outside_the_target_s_glanced_view() {
                     effects: &before.effects,
                     quarry: &before.monsters,
                     critters: &before.critters,
+                    bred: Default::default(),
                     arena: &ground,
                 };
                 let (pos, yaw) = fight::led_look(&before.lore, target);

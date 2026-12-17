@@ -203,6 +203,10 @@ pub const SURFACE: i32 = 0;
 /// herd, which is [`stock_whole`] for a test of the herd itself.
 pub fn stock(w: &mut crate::state::World) {
     w.meadow = crate::meadow::Link { on: true, fed: 0 };
+    // **The dozen sleep at their homes** (`crate::breed::homes`), and wake
+    // as a fighter comes. Their bodies are built now, not in a frame.
+    w.bred.on = true;
+    crate::breed::world::warm();
     // The hunter is one body, in the world from the start: its loop and its
     // den are the shore's whether or not a fighter is near the herds.
     brackenmaw(w);

@@ -201,6 +201,43 @@ impl Kind {
     }
 }
 
+/// **The live bred creatures, as a path meets them**: the pool and what a
+/// body needs to be posed from it -- the frame and the map's origin. Cheap to
+/// carry (a reference and four words); a body is posed only for a path that
+/// comes within its coarse bound.
+#[derive(Clone, Copy)]
+pub struct BredView<'a> {
+    pub pool: Option<&'a crate::breed::world::Pool>,
+    pub now: i32,
+    pub origin: V3,
+}
+
+impl<'a> BredView<'a> {
+    /// A view of `pool` at frame `now`; empty when nothing of it stirs.
+    pub fn of(pool: &'a crate::breed::world::Pool, now: i32, origin: V3) -> BredView<'a> {
+        if !pool.on || !pool.stirring() {
+            return BredView::NONE;
+        }
+        BredView {
+            pool: Some(pool),
+            now,
+            origin,
+        }
+    }
+
+    pub const NONE: BredView<'static> = BredView {
+        pool: None,
+        now: 0,
+        origin: V3::ZERO,
+    };
+}
+
+impl Default for BredView<'_> {
+    fn default() -> Self {
+        BredView::NONE
+    }
+}
+
 /// Everything a ray can meet.
 ///
 /// One bundle rather than an argument each, because "what can be aimed at" is a
@@ -214,6 +251,10 @@ pub struct Scene<'a> {
     pub quarry: &'a Herd,
     /// Every small body (`crate::critter`). All empty outside a pack fight.
     pub critters: &'a Critters,
+    /// The Underfall's bred creatures, live (`crate::breed::world`): a body
+    /// a path runs into as it runs into a creature's part. Empty anywhere
+    /// else, and `Default` is that.
+    pub bred: BredView<'a>,
     /// Where the fight is, as it stands this frame: the arena's solids and
     /// the ones the fight has raised are terrain to every ray here, and the
     /// floor hazards are what [`sight_clear`] sees through or not.
@@ -342,6 +383,24 @@ fn stands_along(who: usize, eye: V3, dir: V3, near: Fx, limit: Fx, scene: &Scene
                 },
             );
         }
+    }
+    // **The dozen**: a body of its own height, standing where it is.
+    let far = limit.min(t::bred_far());
+    for slot in 0..crate::breed::world::LIVE {
+        let Some(hit) = bred_along(scene, slot, eye, dir, far, Fx::ZERO) else {
+            continue;
+        };
+        let l = &scene
+            .bred
+            .pool
+            .map_or(&crate::breed::world::Live::EMPTY, |p| &p.live[slot]);
+        keep(
+            Some(hit),
+            Stand {
+                height: crate::breed::world::size_of(l.kind as usize).1,
+                at: Some(l.pos()),
+            },
+        );
     }
     last.map_or(Stand::fighter(), |(_, s)| s)
 }
@@ -1699,21 +1758,17 @@ pub fn in_view_of(eye: V3, look: V3, at: V3, half_angle: Fx, scene: &Scene) -> b
 /// or above it, so the floor is never *between* two of them.
 fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
     let span = b.sub(a);
-    // Wide: a line across the valley is longer than 16.16 can square, and
-    // below a hundred metres these are `len` and `normalized` exactly.
     let reach = crate::math::wide_len(span);
     if reach.raw() <= 0 {
         return true;
     }
     let dir = crate::math::wide_normalized(span);
+    if !solids_clear(a, dir, reach, scene.arena) {
+        return false;
+    }
     // Short of the far end, so a line that arrives exactly on the surface the
     // other body is standing on has not been stopped by it.
     let stopped = |hit: Option<Fx>| hit.is_some_and(|d| d.raw() < reach.raw());
-    for solid in scene.arena.along(a, dir, reach, Fx::ONE) {
-        if stopped(crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)) {
-            return false;
-        }
-    }
     for stone in scene.stones.iter().flatten() {
         if stopped(crate::math::ray_hits_cylinder(
             a,
@@ -1726,6 +1781,47 @@ fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
         }
     }
     land_clear(a, dir, reach, scene.arena)
+}
+
+/// The terrain's half of [`nothing_between`]: the ground's solids and the
+/// rise of the land, with no structures and no bodies on it. What a body
+/// that is not in a fight -- a bred creature stepped by `breed::actor` on a
+/// [`Terrain`] and nothing else -- asks of a line.
+fn terrain_between(a: V3, b: V3, terrain: &Terrain) -> bool {
+    let span = b.sub(a);
+    let reach = crate::math::wide_len(span);
+    if reach.raw() <= 0 {
+        return true;
+    }
+    let dir = crate::math::wide_normalized(span);
+    solids_clear(a, dir, reach, terrain) && land_clear(a, dir, reach, terrain)
+}
+
+/// Does a line of `reach` along `dir` from `a` stop short of every solid
+/// near it? Wide: a line across the valley is longer than 16.16 can square,
+/// and below a hundred metres these are `len` and `normalized` exactly.
+fn solids_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    for solid in terrain.along(a, dir, reach, Fx::ONE) {
+        if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
+            .is_some_and(|d| d.raw() < reach.raw())
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// **[`sight_clear`] on the terrain alone**: nothing solid between them, the
+/// land does not rise between them, no floor hazard that blocks sight. The
+/// question a bred creature asks from its head with no fight about it
+/// (`breed::place::Place::clear`, generator B1): the same lines the scene's
+/// version asks, minus the structures and the bodies a scene carries.
+pub fn terrain_sight(a: V3, b: V3, terrain: &Terrain) -> bool {
+    terrain_between(a, b, terrain)
+        && !terrain
+            .floor
+            .sight_blockers()
+            .any(|h| crate::math::segment_meets_column(a, b, h.a, h.radius, h.height))
 }
 
 /// **Is the line over the land all the way?** The floor is never a thing
@@ -1977,7 +2073,10 @@ pub fn shadowstep_to(
     let body = met.filter(|c| {
         matches!(
             c,
-            Contact::Fighter { .. } | Contact::Quarry { .. } | Contact::Critter { .. }
+            Contact::Fighter { .. }
+                | Contact::Quarry { .. }
+                | Contact::Critter { .. }
+                | Contact::Bred { .. }
         ) && (c.dist().raw() <= reach.raw() || (cursed(*c) && c.dist().raw() <= cursed_reach.raw()))
     });
     // Behind a fighter or a critter; against a creature, whose far side may
@@ -2343,6 +2442,12 @@ pub enum Contact {
         index: usize,
         dist: Fx,
     },
+    /// One of the Underfall's bred creatures: which slot of `World::bred`.
+    /// Asked for by [`Targets::quarry`], with the creatures.
+    Bred {
+        slot: usize,
+        dist: Fx,
+    },
 }
 
 impl Contact {
@@ -2353,6 +2458,7 @@ impl Contact {
             | Contact::Fire { dist, .. }
             | Contact::Quarry { dist, .. }
             | Contact::Critter { dist, .. }
+            | Contact::Bred { dist, .. }
             | Contact::Terrain { dist } => dist,
         }
     }
@@ -2486,6 +2592,7 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         (Contact::Stone { index: x, .. }, Contact::Stone { index: y, .. })
         | (Contact::Fighter { index: x, .. }, Contact::Fighter { index: y, .. })
         | (Contact::Critter { index: x, .. }, Contact::Critter { index: y, .. })
+        | (Contact::Bred { slot: x, .. }, Contact::Bred { slot: y, .. })
         | (Contact::Fire { effect: x, .. }, Contact::Fire { effect: y, .. }) => x == y,
         (
             Contact::Quarry {
@@ -2497,6 +2604,31 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         ) => x == y && px == py,
         _ => false,
     }
+}
+
+/// **How far along a ray the dozen's creature in `slot` is first met**, `girth`
+/// thick: a coarse sphere first, then the body's own balls at the pose it has
+/// this frame (`breed::world::balls`) -- the same volumes a fighter's swing is
+/// tested against, so a shot and a blow agree about where a creature is.
+fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: Fx) -> Option<Fx> {
+    let pool = scene.bred.pool?;
+    let l = &pool.live[slot];
+    if !l.alive() {
+        return None;
+    }
+    let bound = crate::breed::world::bound_of(l.kind as usize).add(girth);
+    crate::math::ray_hits_capsule(from, dir, limit, l.pos(), l.pos(), bound)?;
+    let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
+    let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+    let mut nearest: Option<Fx> = None;
+    for (c, r) in &balls[..n] {
+        if let Some(dist) = crate::math::ray_hits_capsule(from, dir, limit, *c, *c, r.add(girth))
+            && nearest.is_none_or(|b| dist.raw() < b.raw())
+        {
+            nearest = Some(dist);
+        }
+    }
+    nearest
 }
 
 /// What [`first_along`] and [`every_along`] both walk: every meeting of the
@@ -2637,6 +2769,13 @@ fn each_along(
                 ) {
                     keep(Contact::Critter { index, dist });
                 }
+            }
+        }
+    }
+    if targets.quarry {
+        for slot in 0..crate::breed::world::LIVE {
+            if let Some(dist) = bred_along(scene, slot, from, dir, limit, girth) {
+                keep(Contact::Bred { slot, dist });
             }
         }
     }
