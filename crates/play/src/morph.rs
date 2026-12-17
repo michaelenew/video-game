@@ -78,7 +78,40 @@ impl Session {
             "bag" => p.bag_text(&self.w),
             "morph" => p.morph_text(&self.w),
             _ => {
-                let said = p.feed(&self.w, args).unwrap_or_else(said);
+                let mut walked = String::new();
+                // The cage within `take`'s 30 m but out of reach: go to it, as `take`
+                // goes to a part, and feed on arrival.
+                let first = p.feed(&self.w, args);
+                let first = match first {
+                    Err(d) if d.code == "nothing_here" => {
+                        let home = p.home;
+                        let gap = flat_gap(home, self.w.players[0].pos);
+                        if gap <= TAKE_SEEN {
+                            let goal = [
+                                "goto".to_string(),
+                                format!("{:.1}", m(home.x)),
+                                format!("{:.1}", m(home.z)),
+                                "8s".to_string(),
+                            ];
+                            let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
+                            let mut go = self.do_intent(&goal);
+                            for _ in 0..4 {
+                                let p = self.morph.as_ref().expect("a morph");
+                                if p.there(&self.w, self.w.players[0].pos) || !self.woke_by_news() {
+                                    break;
+                                }
+                                go = self.do_intent(&goal);
+                            }
+                            walked = format!("going to the cage ({gap:.0} m).\n{go}\n");
+                            let p = self.morph.as_mut().expect("a morph");
+                            p.feed(&self.w, args)
+                        } else {
+                            Err(d)
+                        }
+                    }
+                    other => other,
+                };
+                let said = format!("{walked}{}", first.unwrap_or_else(said));
                 // **A feeding is an input**: it rides the next frame, which is
                 // taken here so that the reply is of a morph that has eaten
                 // (`feed` then `morph` is one thing to a player).
@@ -223,9 +256,28 @@ impl Session {
             return bag_full(&name);
         }
         let (x, z) = (m(at.x), m(at.z));
-        let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
+        let goal = [
+            "goto".to_string(),
+            format!("{x:.1}"),
+            format!("{z:.1}"),
+            "8s".to_string(),
+        ];
+        let goal: Vec<&str> = goal.iter().map(String::as_str).collect();
+        let mut go = self.do_intent(&goal);
         if !piece {
             return format!("going for the {name} ({gap:.0} m).\n{go}");
+        }
+        // A part picked up on the way wakes the walk (`ev loot picked up ...`) short of
+        // the piece: that is not an arrival, so carry on to it, a few times.
+        for _ in 0..4 {
+            let here = self
+                .w
+                .piece_within_reach(0)
+                .is_some_and(|(_, p)| named(p.name()));
+            if here || !self.woke_by_news() {
+                break;
+            }
+            go = self.do_intent(&goal);
         }
         // A piece is taken on arrival, as a part is: the take is asked for
         // now and its frame stepped. A walk that stopped short (a part taken
@@ -241,6 +293,16 @@ impl Session {
         }
         let taken = self.camp_take_at(args, true);
         format!("going for the {name} ({gap:.0} m).\n{go}\n{taken}")
+    }
+
+    /// The walk just run stopped for news rather than arriving: a part picked
+    /// up on the way (`loot`) or something seen (`seen`) wakes it short of
+    /// where it was going.
+    fn woke_by_news(&self) -> bool {
+        self.chain
+            .woke
+            .as_deref()
+            .is_some_and(|w| w.starts_with("woke: loot ") || w.starts_with("woke: seen "))
     }
 
     /// The morph's and the wreck's lines in `obs`.
