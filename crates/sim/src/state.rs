@@ -2057,6 +2057,9 @@ impl World {
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
             crate::atlas::of(w.arena);
+            // **And the Wood's creatures** are kept (their pool wakes only
+            // the place's own rows).
+            w.keep_the_wood();
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2115,6 +2118,8 @@ impl World {
             came: at.map_or(crate::valley::NONE, |k| k + 1),
             ..crate::valley::Journey::default()
         };
+        // A room's hunt, then the next place on, is still the valley.
+        w.keep_the_wood();
         if let Some(seam) = at.and_then(|k| place.and_then(|p| p.seam(k))) {
             // On the map, the ground under a mark is the land's.
             let here = w.terrain();

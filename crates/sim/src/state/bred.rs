@@ -35,8 +35,27 @@ impl World {
             n += 1;
         }
         let origin = self.map_origin();
-        self.bred
-            .step(self.frame as i32, &fighters[..n], here, origin)
+        // **The place's own creatures** wake: the Underfall's rows in the
+        // Underfall, the Wood's in the Wood (`world::kinds_of`); anywhere
+        // else none do, and the ones already up rest as the fighters leave.
+        self.bred.step(
+            self.frame as i32,
+            &fighters[..n],
+            here,
+            origin,
+            world::kinds_of(self.arena),
+        )
+    }
+
+    /// **Keep the Wood's creatures in a world of the valley**: the pool is on
+    /// and their bodies are built now, because a fighter may walk into the
+    /// Wood on any frame and no frame builds one. Called as a world of the
+    /// valley is built, and costs nothing once a thread is warm.
+    pub(super) fn keep_the_wood(&mut self) {
+        if !crate::underfall::is(self.arena) {
+            self.bred.on = true;
+            world::warm_wood();
+        }
     }
 
     /// **Both directions of the exchange with the dozen**, once everybody has
@@ -243,6 +262,10 @@ impl World {
     /// tool does not start one: it starts the Underfall, and a creature wakes
     /// when a fighter comes within reach of its home.
     pub fn bred_hunt<const N: usize>(classes: [Class; N], kind: usize, standoff: i32) -> World {
+        assert!(
+            kind < world::KINDS,
+            "bred_hunt fights the Underfall's rows; row {kind} is the Wood's"
+        );
         let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::UNDERFALL);
         w.monsters = [None; MAX_MONSTERS];
         w.meadow = crate::meadow::Link::OFF;

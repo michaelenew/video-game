@@ -590,6 +590,47 @@ fn a_frame_with_creatures_awake_allocates_nothing() {
 }
 
 #[test]
+fn a_frame_in_the_wood_with_creatures_awake_allocates_nothing() {
+    use sim::arena::ArenaId;
+    // The Wood's kinds are built as a world of the valley is (the Needle's, the
+    // town's, any): no frame builds one.
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        ArenaId::WOOD,
+        Some(0),
+        2,
+    );
+    assert!(
+        world::is_wood_warm(),
+        "arriving did not build the Wood's kinds"
+    );
+    w.players[1].health = 0;
+    // A fighter at a creature's home, so it is up and has somebody to go at.
+    let k = KINDS + 10;
+    let (x, z) = homes::home(k);
+    let t = w.terrain();
+    let (px, pz) = (Fx::from_int(x), Fx::from_int(z - 6));
+    w.players[0].pos = V3::new(px, t.floor_below(V3::new(px, Fx::from_int(500), pz)), pz);
+    for f in 0..60 {
+        w.advance(script(f));
+    }
+    assert!(
+        w.bred.live.iter().any(Live::here),
+        "nothing woke in the Wood"
+    );
+    let n = allocations_during(|| {
+        for f in 60..360 {
+            w.advance(script(f));
+        }
+    });
+    assert_eq!(
+        n, 0,
+        "{n} allocations in 300 frames with a Wood creature awake"
+    );
+}
+
+#[test]
 fn a_change_of_frame_carries_the_live_ones() {
     let w = fight(HUNTER, 90);
     let l = w.bred.live[w.bred.slot_of(HUNTER).unwrap()];
