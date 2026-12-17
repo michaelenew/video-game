@@ -284,3 +284,15 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   1. camcheck up the crag FAILS the bar (6.6% cramped against 5%, 1.3% snapped against 1%): the camera cramps against the face when a fighter faces out. That's the engine lead's camera; reported to the coordinator.
   2. The picture from the top shows no hole. The worker is retaking it; whether the top really shows the way out is open.
   3. Falls over about 49 m kill (fall_free 9 m, 25 a metre, 1000 health), so a jump off the upper tiers to the lake floor is death, but not a strand.
+
+### Trees as columns merged
+- `trees4` (Sonnet, about 5 h): `underfall/columns.rs` reads growth's table and picks 8 trees by rule. 41 boxes: wooden boards spiralling up each trunk to a perch.
+  - Two of the perches cross to the 9 m terrace. Six are views of the fall; the giant at (99,110) has a 14 m perch.
+  - Every mover goes up and down. Suite 2572 passed, 0 failed. Camcheck passes up the giant.
+  - The growth pin is unchanged.
+- Our own tests/underfall.rs shore test now skips within 7 m of a column trunk, because the giant's boards are over its strip.
+- Faults:
+  - Nothing says "climb": from the wake spot and from the ground they read as ordinary trees.
+  - The boards are plain dark boxes and clash with the drawn crowns.
+  - The perches sit under the canopy.
+  - For the Look lead: boards as limbs with a pale fungus or light mark, so the spiral reads from below.
