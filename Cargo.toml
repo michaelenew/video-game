@@ -17,7 +17,18 @@ license = "UNLICENSED"
 [profile.dev]
 opt-level = 1
 
+# `release` is what everybody builds all day: the tests, the pins, the play
+# rig. It is optimised, and that is all. Thin LTO with one codegen unit made
+# every one of the workspace's test binaries re-optimise the engine at link
+# time, on one core, after any change (2026-12-17: the owner, "agents are
+# going to be waiting 20+ minutes for a compile"). What is shipped to a
+# player is `ship`, below.
 [profile.release]
+
+# What a player runs: the launchers and the browser build. Slow to build,
+# on purpose, and built rarely.
+[profile.ship]
+inherits = "release"
 lto = "thin"
 codegen-units = 1
 
@@ -29,7 +40,7 @@ codegen-units = 1
 # "What a browser frame costs"): the page's own work a frame went from 15.8
 # ms to 12.9 ms for 5% more download; `3` was 12.0 ms for about a quarter more.
 [profile.wasm-release]
-inherits = "release"
+inherits = "ship"
 opt-level = "s"
 panic = "abort"
 strip = true
@@ -39,4 +50,8 @@ strip = true
 [profile.dev.build-override]
 opt-level = 3
 [profile.release.build-override]
+opt-level = 3
+[profile.ship.build-override]
+opt-level = 3
+[profile.wasm-release.build-override]
 opt-level = 3

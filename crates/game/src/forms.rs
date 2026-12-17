@@ -33,6 +33,7 @@ pub mod growth;
 pub mod ledge;
 mod lid;
 pub mod shore;
+pub mod throat;
 pub mod trail;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
@@ -2226,7 +2227,11 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     // The ropes: narrow, white, standing a little in front of the sheet,
     // each starting and stopping where it likes.
     let ahead = size.x * 0.01;
-    for r in 0..22u32 {
+    // None in the Underfall: a rope standing off the sheet is a depth step the
+    // outline pass inks, which shows as black dashes across a lit fall. The
+    // fall's white is carried by `scale::streaks` there, blended and moving.
+    let ropes = if p.height_tone > 0.0 { 0 } else { 22u32 };
+    for r in 0..ropes {
         let u0 = (hash01(s, r, 36) - 0.5) * 2.0 * wide * 0.78;
         let wr = wide * (0.07 + 0.12 * hash01(s, r, 37));
         let j0 = (hash01(s, r, 38) * rows as f32 * 0.55) as usize;
@@ -2254,6 +2259,19 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
             );
             kit.poly(&q, -Vec3::Z, c);
             kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+        }
+    }
+    // **The Underfall's fall is lit by its own hole**: the ambient term's
+    // gain, in the vertex alpha, as the rock's bounce is carried.
+    if p.height_tone > 0.0 {
+        for c in &mut kit.c {
+            let tint = look::cave::FALL_TINT;
+            *c = [
+                c[0] * tint[0],
+                c[1] * tint[1],
+                c[2] * tint[2],
+                look::cave::FALL_GAIN,
+            ];
         }
     }
     // **No mist here**: it was solid puffs, and an opaque puff reads as a

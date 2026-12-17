@@ -38,6 +38,7 @@ mod contour;
 mod cover;
 mod critters;
 mod crosshair;
+mod crystal;
 mod debug;
 mod falls;
 mod far_waders;
@@ -353,6 +354,7 @@ fn main() {
         .add_plugins(paint::PaintPlugin)
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
+        .add_plugins(crystal::CrystalPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -425,7 +427,6 @@ fn main() {
                     stream::stream,
                     valley::update,
                     falls::update,
-                    scale::update,
                     sky::follow,
                     sound::play,
                     sound::setup,
