@@ -75,3 +75,22 @@ Dev flags for the cost split: `--no-crystals` (not drawn), `--no-glow` (the fiel
 daylight above the roof), `--no-crystal-lights` (the pool).
 
 Cost: see `docs/world/roof/light-plan.md`, step 2, "As built".
+
+## Trees in the way (Look developer, 2026-12-17, branch `look/tree-window`)
+
+The Underfall's grown trees and low growth (`game::growth`) are now windows like the
+boxes and the great wood: each chunk is drawn with `Paint::window` (cut along the line
+from the eye to the fighter, `window::WIDTH`) and a `Ghost` child drawn over the cut
+while that line is near the chunk. Only the Underfall builds growth, so no other place
+changes (`--arena pinewood`, render frame 30: 0 pixels differ from f15228da).
+
+Pictures `window_{a,b,c}_{before,after}.png`, all `game --novice` (`WGPU_BACKEND=vulkan
+DEMO=0`, Xvfb, lavapipe), `SHOT_OPEN` with the spot's `SHOT_AT`, `SHOT_YAW`:
+
+- a: `SHOT_AT=-72.8,100,100 SHOT_YAW=4.7124` (a trunk stands in front of the fighter)
+- b: `SHOT_AT=-95.6,100,100 SHOT_YAW=4.7124` (a crown fills the picture; the fighter is behind it)
+- c: `SHOT_AT=-91.4,100,100 SHOT_YAW=1.5708` (a tree hides the fighter)
+
+With `SHOT_AT` z above 100 the fighter stood at z 100 (the rig's focus, measured), and
+the eye 8.1 m from it: with a yaw of 4.7124 the eye is at z 108.1, with 1.5708 at z 91.9.
+A tree is in the way when its z lies between the fighter's and the eye's.
