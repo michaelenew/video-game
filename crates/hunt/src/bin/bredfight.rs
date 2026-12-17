@@ -129,6 +129,7 @@ fn main() {
         m5(&kinds);
         return;
     }
+    let novice = std::env::args().any(|a| a == "--novice");
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -137,7 +138,7 @@ fn main() {
         let row = &sim::breed::bred::TABLE[kind];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
-            let f = bred::play(kind, class, seed, limit);
+            let f = bred::play_as(kind, class, novice, seed, limit);
             println!(" {} seed {seed}:", f.class);
             show(&f);
         }

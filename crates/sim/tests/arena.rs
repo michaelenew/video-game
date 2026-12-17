@@ -528,6 +528,7 @@ fn the_eye_is_held_under_the_cave_vault_and_nowhere_else() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let up = Input::looking_at(0, 0, 60 * 182);

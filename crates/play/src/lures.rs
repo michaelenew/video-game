@@ -121,6 +121,7 @@ impl Session {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);

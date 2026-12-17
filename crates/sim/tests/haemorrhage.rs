@@ -72,6 +72,7 @@ fn pitch_at(w: &World, target: V3) -> i16 {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     let middle = sim::aim::standing_middle(target, sim::tuning::body_height());
@@ -297,6 +298,7 @@ fn a_spike_on_the_trail_chains_to_the_bleeding_fighter() {
             effects: &effects,
             quarry: &w.monsters,
             critters: &sim::critter::Critters::NONE,
+            bred: Default::default(),
             arena: &w.terrain(),
         };
         (-40..=80)

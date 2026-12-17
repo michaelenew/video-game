@@ -51,6 +51,21 @@ impl World {
         let origin = self.map_origin();
         let now = self.frame as i32;
 
+        // An effect that cuts once a pass has been through them once: that
+        // lasts while its fighter has one out.
+        for i in 0..MAX_PLAYERS {
+            let out = self
+                .effects
+                .iter()
+                .flatten()
+                .any(|e| e.owner as usize == i && e.kind.once_a_pass());
+            if !out {
+                for l in self.bred.live.iter_mut() {
+                    l.seared &= !(1 << i);
+                }
+            }
+        }
+
         // What the creatures have out.
         for blow in blows.blows.iter().flatten() {
             let slot = blow.slot;
@@ -156,6 +171,14 @@ impl World {
                 let dealt = self.bred.hurt(slot, worth);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
+                    // Her double duty: spill under what the blade struck.
+                    self.spill(
+                        i as u8,
+                        attacker.class,
+                        kind,
+                        floor_under(self.arena(), l.pos()),
+                        dealt,
+                    );
                     feed_the_momentum(&mut self.players[i], Some(kind));
                     self.players[i].kit.landed_blow();
                     self.players[i].heal(m.leeched(dealt));
@@ -209,5 +232,114 @@ impl World {
             p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
         }
         w
+    }
+}
+
+impl World {
+    /// **The live dozen as a path meets them** (`aim::Scene::bred`): empty
+    /// when nothing of them stirs, so a scene built in any other place costs
+    /// what it did.
+    pub fn bred_view(&self) -> aim::BredView<'_> {
+        if !self.bred.on || !self.bred.stirring() {
+            return aim::BredView::NONE;
+        }
+        aim::BredView {
+            pool: Some(&self.bred),
+            now: self.frame as i32,
+            origin: self.map_origin(),
+        }
+    }
+}
+
+impl World {
+    /// The dozen as a scene wants them where `self` is borrowed mutably while
+    /// the scene is alive: a copy of the pool (empty when nothing stirs, so
+    /// nothing is copied), the frame and the map's origin.
+    pub(super) fn bred_copy(&self) -> (world::Pool, i32, V3) {
+        let pool = if self.bred.on && self.bred.stirring() {
+            self.bred
+        } else {
+            world::Pool::NONE
+        };
+        (pool, self.frame as i32, self.map_origin())
+    }
+}
+
+impl World {
+    /// **An effect landing on the dozen**: the shape it reaches with against
+    /// each live creature's body at the pose it has -- the balls a fighter's
+    /// blow is tested against (`world::balls`) -- once a creature for the
+    /// effects that cut once a pass, through the same door as a fighter's
+    /// (`Pool::hurt`). Returns what went in.
+    pub(super) fn gore_bred_by(
+        &mut self,
+        effect: &mut Effect,
+        reach: EffectReach,
+        share: Fx,
+    ) -> i32 {
+        if !self.bred.on || !self.bred.stirring() {
+            return 0;
+        }
+        let once = effect.kind.once_a_pass();
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let raw = Fx::from_int(effect.damage())
+            .mul(share)
+            .mul(preying(effect.class, false))
+            .to_int();
+        let origin = self.map_origin();
+        let now = self.frame as i32;
+        let mut total = 0;
+        for slot in 0..world::LIVE {
+            let l = self.bred.live[slot];
+            if !l.alive() || (once && l.seared >> owner & 1 != 0) {
+                continue;
+            }
+            let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+            let n = world::balls(&l, now, origin, &mut balls);
+            let inside = balls[..n].iter().any(|(c, r)| match reach {
+                EffectReach::Column(at, radius) => {
+                    crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
+                        && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
+                        && at.y.raw() <= c.y.add(*r).raw()
+                }
+                EffectReach::Line(a, b, radius) => {
+                    crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
+                }
+                EffectReach::Slab(a, b, radius, half) => {
+                    let level = |v: V3| V3::new(v.x, c.y, v.z);
+                    crate::math::segment_gap(level(a), level(b), *c, *c).raw()
+                        <= radius.add(*r).raw()
+                        && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
+                }
+            });
+            if !inside {
+                continue;
+            }
+            if once {
+                self.bred.live[slot].seared |= 1 << owner;
+            }
+            let from = match reach {
+                EffectReach::Column(at, _) => at,
+                EffectReach::Line(a, _, _) => a,
+                EffectReach::Slab(..) => effect.pos,
+            };
+            let dealt = self.bred.hurt(slot, raw);
+            if dealt > 0 && effect.spills_nothing() {
+                self.credit(effect.owner, dealt);
+            }
+            if dealt > 0 && !effect.spills_nothing() {
+                let m = effect.source();
+                self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
+                self.spill(
+                    effect.owner,
+                    effect.class,
+                    effect.slot,
+                    floor_under(self.arena(), l.pos()),
+                    dealt.max(raw),
+                );
+            }
+            total += dealt;
+        }
+        total
     }
 }

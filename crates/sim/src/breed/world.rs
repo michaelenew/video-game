@@ -96,6 +96,13 @@ pub struct Live {
     /// Which fighters' swings have landed on it, one bit each, for the swing
     /// in hand.
     pub swung: u8,
+    /// Which fighters' once-a-pass effects have landed on it, one bit each,
+    /// while that fighter has one out.
+    pub seared: u8,
+    /// Frames of flinch left: held where it is, no windup in hand.
+    pub stun: u8,
+    /// Frames left before another blow can flinch it.
+    pub grace: u8,
 }
 
 impl Live {
@@ -134,6 +141,9 @@ impl Live {
         surface: 0,
         struck: 0,
         swung: 0,
+        seared: 0,
+        stun: 0,
+        grace: 0,
     };
 
     pub const fn here(&self) -> bool {
@@ -212,7 +222,10 @@ impl Pool {
                 | (l.index as u64) << 8
                 | (l.surface as u64) << 16
                 | (l.struck as u64) << 24
-                | (l.swung as u64) << 32);
+                | (l.swung as u64) << 32
+                | (l.seared as u64) << 40
+                | (l.stun as u64) << 48
+                | (l.grace as u64) << 56);
             for s in &l.brain.seen {
                 put((s.x as u16 as u64) | (s.y as u16 as u64) << 16 | (s.z as u16 as u64) << 32);
                 put((s.vx as u16 as u64)
@@ -244,6 +257,9 @@ struct Kind {
     brain: Brain,
     fresh: Lean,
     health: i32,
+    /// A sphere round its position that holds the body at any pose, metres:
+    /// the coarse test a path makes before posing it.
+    bound: Fx,
     edits: u32,
 }
 
@@ -258,11 +274,23 @@ impl Kind {
             .add(tuning::bred_health_length().mul(length))
             .to_int()
             .clamp(1, i16::MAX as i32);
+        let bound = {
+            let body = build::body_in(&actor.genome, &actor.posture);
+            let mut far = Fx::ZERO;
+            for i in 0..body.part_count {
+                let p = &body.parts[i];
+                let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+                far = far.max(body.centre(i).len().add(half.x.max(half.y).max(half.z)));
+            }
+            // A limb in a stride or a strike goes further than at rest.
+            far.add(length).add(Fx::ONE)
+        };
         Kind {
             actor,
             brain,
             fresh,
             health,
+            bound,
             edits,
         }
     }
@@ -297,6 +325,31 @@ pub fn warm() {
     for kind in 0..DOZEN {
         with_kind(kind, |_| ());
     }
+}
+
+/// **Warm for a world taken in**: if its place keeps the dozen, build them
+/// now. Every way a `World` arrives that is not `World::arrive` -- bytes off the
+/// wire, a restart's copy, a merge, a replay's start -- calls this, so no
+/// frame builds a kind (4 ms, and an allocation). Free when warm.
+pub fn warm_for(w: &crate::state::World) {
+    if w.bred.on {
+        warm();
+    }
+}
+
+/// Whether every kind is built on this thread, under the Oven as it is.
+pub fn is_warm() -> bool {
+    let edits = crate::oven::edits();
+    KINDS.with_borrow(|all| {
+        all.iter()
+            .all(|k| k.as_ref().map(|k| k.edits) == Some(edits))
+    })
+}
+
+/// The radius of a sphere round a creature's position that holds it at any
+/// pose.
+pub fn bound_of(kind: usize) -> Fx {
+    with_kind(kind, |k| k.bound)
 }
 
 /// A creature's health at full.
@@ -542,10 +595,29 @@ impl Pool {
             }
             let kind = l.kind as usize;
             let origin = origin_of(kind, map_origin);
+            let stunned = l.stun > 0;
+            if stunned {
+                // A flinch: the windup in hand is lost, and it stands.
+                l.stun -= 1;
+                l.grace = l.grace.max(if l.stun == 0 {
+                    tuning::bred_flinch_grace().clamp(0, u8::MAX as i32) as u8
+                } else {
+                    0
+                });
+                l.act = 0;
+                l.index = 0;
+                l.struck = 0;
+            } else {
+                l.grace = l.grace.saturating_sub(1);
+            }
             out.blows[slot] = with_kind(kind, |k| {
                 load(k, l, now, origin);
                 k.brain.notice(now, &k.actor, &subjects[..n], &around);
-                let choice = k.brain.think_in(&k.actor, now, &around);
+                let choice = if stunned {
+                    Choice::Stand
+                } else {
+                    k.brain.think_in(&k.actor, now, &around)
+                };
                 let share = match choice {
                     Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
                     _ => l.share,
@@ -612,7 +684,7 @@ impl Pool {
             };
             // It wakes facing whoever woke it.
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.live[slot] = born(kind, home, facing);
+            self.live[slot] = born(kind, home, facing, place, map_origin);
         }
     }
 
@@ -628,19 +700,76 @@ impl Pool {
             self.slain |= 1 << l.kind;
             l.act = 0;
             l.index = 0;
+            l.stun = 0;
+        } else {
+            self.flinch(slot, dealt);
         }
         dealt
     }
+
+    /// **A flinch**: a hit that is worth enough of its health holds a creature
+    /// for `base` frames and a share of `scale` for how much of it the blow
+    /// was, at most `max`, and loses it any windup it was in -- but not a
+    /// blow it has begun to throw (the active frames and what follows stand,
+    /// as a species' flinch does not interrupt a live hitbox), and not twice
+    /// within `grace` of the last. A tell is as long as it was drawn: this
+    /// takes a move away, it never shortens one (M1).
+    fn flinch(&mut self, slot: usize, dealt: i32) {
+        let l = &mut self.live[slot];
+        if l.stun > 0 || l.grace > 0 || dealt <= 0 {
+            return;
+        }
+        let full = health_of(l.kind as usize).max(1);
+        let share = Fx::ratio(dealt, full);
+        if share.raw() < tuning::bred_flinch_least().raw() {
+            return;
+        }
+        if l.act == 3 {
+            let spec = with_kind(l.kind as usize, |k| {
+                k.actor
+                    .kit
+                    .get(l.index as usize)
+                    .copied()
+                    .flatten()
+                    .map(|(s, _)| s)
+            });
+            if let Some(spec) = spec
+                && strike::beat(&spec, l.act_a as i32) != Beat::Windup
+            {
+                return;
+            }
+        }
+        let frames = tuning::bred_flinch_base()
+            + share
+                .mul(Fx::from_int(tuning::bred_flinch_scale()))
+                .to_int();
+        l.stun = frames
+            .clamp(0, tuning::bred_flinch_max())
+            .clamp(0, u8::MAX as i32) as u8;
+    }
 }
 
-/// A fresh creature at its home, facing `facing`.
-fn born(kind: usize, home: V3, facing: Fx) -> Live {
+/// A fresh creature at its home, facing `facing`: **a clinger on the face
+/// of the cliff it hangs from** (`homes::perch`), high above where a fighter
+/// walks at its foot, and everything else on its floor.
+fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
         l.x = home.x.raw();
         l.y = home.y.raw();
         l.z = home.z.raw();
+        if k.actor.caps.clings
+            && let Some(((x, z, rise), normal)) = homes::perch(kind)
+        {
+            let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
+            let (px, pz) = (cm(x).sub(map_origin.x), cm(z).sub(map_origin.z));
+            l.x = px.raw();
+            l.z = pz.raw();
+            l.y = place.floor(px, pz).add(cm(rise)).raw();
+            l.surface = 1;
+            l.wall = normal as u16;
+        }
         l.health = k.health as i16;
         l.facing = super::actor::wrap_half(facing)
             .raw()

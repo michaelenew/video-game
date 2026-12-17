@@ -38,11 +38,13 @@ Everything below this section is the map that was read first; this is what was b
   own drive. No skin; no swarm of 77; no interpolation between snapshots.
 - **Fought** by `hunt::bred` (`bredfight`): twelve hunts, ten won, two unresolved; see `fights.md`.
 
-**Stubbed or not real:** the ranged classes cannot hurt them (only melee `hitbox` blows do); a hit does not flinch
-or knock back; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
+**Stubbed or not real** (2026-12-17 round two, [`fights.md`](fights.md#round-two-every-class-a-flinch-hunters-that-fight-clingers-on-the-face):
+the ranged classes now hurt them -- a path meets them (`aim::Contact::Bred`) and every effect's reach goes through `gore_critters_by`;
+a hit flinches (five Oven knobs); the hunters pick a fight; the clingers start on the terrace face): knock-back is still
+not a thing, a few abilities (`shoulder`, `bite_for`, the Dual mage's storm and chain) walk `self.monsters` themselves and
+do not reach them; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
 (the lid is out of the roof query's reach; the holes and the crystals are not modelled); light-shy and light-drawn genes
-therefore see no lamp but a lit fighter's; the wall clingers start on the floor at a wall's foot and only climb if they
-walk at it; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
+therefore see no lamp but a lit fighter's; the clingers hang five metres up the last terrace's face (`homes::perch`) and drop; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
 thread is fine and a native build with several builds each thread's own.
 
 ## Summary
@@ -309,6 +311,6 @@ bred behaviour.
 - A test that enforces M3, M5 or M6 for a creature.
 - Trunk, limbless or fin handling in `game/src/bred.rs`.
 
-## Follow-up owed (the engine lead, 12-17, not blocking)
+## Follow-up owed (the engine lead, 12-17, not blocking) -- done 12-17
 
-A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group restart -- builds each kind inside its first awake frame (about 4 ms, allocating), because only stocking the Underfall calls `breed::world::warm()`. Fix: call `warm()` wherever a World is taken in, or start an allocation test cold.
+A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group restart -- built each kind inside its first awake frame (about 4 ms, allocating), because only stocking the Underfall called `breed::world::warm()`. **Now every way a World is taken in warms**: `breed::world::warm_for(&world)` (free when warm) is called from `net::raw::read_world` (every world off the wire: `carry_from`, `world_from`), `net::drop_in::DropIn::start` (a newcomer let in, a lineup change), `net::ggrs_glue` on a load of a saved cell, and `net::group::Session::take_merged` and the merged world of a hand-over. A replay (`sim::replay::Start::world`) and a game's restart go through `World::arrive`, which stocks. `net/tests/bred_warm.rs` starts a fresh thread (nothing built) and takes a world off the wire.

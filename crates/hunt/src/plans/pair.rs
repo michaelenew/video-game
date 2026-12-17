@@ -208,6 +208,7 @@ fn scene_of<'a>(
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: w.bred_view(),
         arena: ground,
     }
 }

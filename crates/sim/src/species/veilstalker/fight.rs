@@ -1732,6 +1732,7 @@ fn quills(w: &mut World, m: &mut Monster, slot: usize, den: &crate::arena::Den) 
         effects: &effects,
         quarry: &[None; MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let reach = Knob::QuillReach.fx();
@@ -2378,6 +2379,7 @@ fn sense(w: &mut World, m: &Monster, slot: usize) {
         effects: &effects,
         quarry: &herd,
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let cone = Knob::ViewCone.fx();
