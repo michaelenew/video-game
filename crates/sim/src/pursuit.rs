@@ -97,6 +97,13 @@ impl Pursuit {
         }
     }
 
+    /// **It is no longer after anybody** for some other reason (it went home
+    /// hurt, say): the chase is over, with no cool-down.
+    pub fn stand_down(&mut self) {
+        self.chase = 0;
+        self.unseen = 0;
+    }
+
     /// **It senses the quarry now**: its memory starts over. Not its stamina.
     pub fn sensed(&mut self) {
         self.unseen = 0;

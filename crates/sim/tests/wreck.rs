@@ -142,7 +142,19 @@ impl Walker {
             let hanging = w.players[0].ledge != sim::state::Ledge::NONE;
             self.hang = if hanging { self.hang + 1 } else { 0 };
             let keys = if hanging {
-                if self.hang % 40 < 4 { 0 } else { Input::W }
+                if self.hang > 120 {
+                    // **Hung under a roof, where there is no top to climb
+                    // on to** (`Terrain::room_on_top`): pressing in does
+                    // nothing, for ever. It let go of the lip only when the
+                    // Brackenmaw came and hit it off (the hunter saw through
+                    // walls, and arrived); a body that only walks lets go
+                    // itself (2026-12-17: the hunter no longer does).
+                    Input::CROUCH
+                } else if self.hang % 40 < 4 {
+                    0
+                } else {
+                    Input::W
+                }
             } else if self.hold > 0 {
                 self.hold -= 1;
                 Input::W | Input::SPACE

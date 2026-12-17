@@ -385,6 +385,7 @@ pub fn frame(w: &mut World) {
             // The cool-down runs on its loop; and while it does, a fighter
             // being near is no reason to wake (only a blow is).
             let t = terms(m);
+            m.pursuit.stand_down();
             m.pursuit.step(&t, false);
             let reach = match take::phase(m) {
                 take::HOME => None,
