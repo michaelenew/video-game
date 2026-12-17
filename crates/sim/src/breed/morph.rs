@@ -94,6 +94,13 @@ pub struct Morph {
     /// third a feeding ([`Morph::stance_blend`]).
     pub stance_was: Stance,
     pub settled: u8,
+    /// **Stages passed once grown** (systems morph cut H): a morph at full
+    /// growth that eats a part which moves it nowhere visible -- it has come
+    /// to be the creature it was fed -- is not finished; it passes a stage
+    /// ([`Morph::mature`]), larger each time, up to `MorphStages`. Growth
+    /// before it is the young one's; this is what comes after, so that
+    /// feeding a grown morph is never a meal that changes nothing.
+    pub tier: u8,
 }
 
 impl Morph {
@@ -113,7 +120,36 @@ impl Morph {
             seat,
             stance_was: egg.stance,
             settled: Morph::SETTLING,
+            tier: 0,
         }
+    }
+
+    /// Whether it has reached full growth (what a stage needs).
+    pub fn grown(&self) -> bool {
+        // Growth comes in the Oven's steps and the last may stop a hair
+        // short of one in 16.16: a hundredth is full.
+        self.growth >= Fx::ONE.sub(Fx::ratio(1, 100))
+    }
+
+    /// Where it is, in a word: young until grown, then a stage a meal.
+    pub fn stage(&self) -> &'static str {
+        const WORDS: [&str; 4] = ["grown", "elder", "great", "ancient"];
+        if !self.grown() {
+            return "young";
+        }
+        WORDS[(self.tier as usize).min(WORDS.len() - 1)]
+    }
+
+    /// **A stage past growth**: its size up by `MorphElder`, one more tier.
+    /// Nothing happens past `MorphStages`. Returns whether it passed one.
+    pub fn mature(&mut self) -> bool {
+        if !self.grown() || self.tier as i32 >= crate::tuning::morph_stages() {
+            return false;
+        }
+        self.tier += 1;
+        let size = self.genome.sliders.size.add(crate::tuning::morph_elder());
+        self.genome.sliders.set(super::Slider::Size, size);
+        true
     }
 
     /// Fed an egg of species `of`: it starts over as that creature, young.
@@ -140,6 +176,7 @@ impl Morph {
             kind,
             donor: *donor,
         };
+        let was_grown = self.grown();
         let mut rng = self.rng();
         let out = cross::feed(&before, &trophy, &mut rng);
         self.genome = out.genome;
@@ -156,6 +193,11 @@ impl Morph {
         }
         self.generation = self.generation.saturating_add(1);
         self.growth = self.growth.add(crate::tuning::morph_grows()).min(Fx::ONE);
+        // Grown and moved nowhere by this part: it passes a stage instead,
+        // which is a visible change of its own (its size).
+        if was_grown && !cross::visible(&before, &self.genome) {
+            self.mature();
+        }
         changes(&before, &self.genome, Some(kind))
     }
 

@@ -94,10 +94,35 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
+- **Offered (light step 2 plus review fixes, look/roof-light-2 58348b0d, merged on claude/world-picture): the fall lit with moving streaks, crystals drawn with a lazily baked light field in paint and an 8-light pool for bodies, throats glowing, soft cloud over the holes; nothing leaks outside the Underfall (mist, light pool, crystal chunks, pond water fixed after review). Web smoke: the page starts clean; its replay step times out identically on a2def350 (pre-existing, not this change). Waiting for the coordinator.**
+- **Was (step 1 merged on the line, a2def350): one Sonnet on light step 2** (look/roof-light-2): first the fall readable as falling water from the wake spot (the objective), then the crystals drawn and lighting the pit (baked field plus a pool of about 8 point lights), then the hole throats sky-lit, then the sky through the holes. The bones and fern forms wait for the Underfall's round 4 on the line.
+- **Merged (light step 1 plus no-shrink, look/roof-light 7fd00d7d, merged ada2839c; review fix: the mid band hands over at the near band's distance):** the sun and sky stop lighting the pit; a pool, a shaft and a spot light per hole; cave air; no plant changes size anywhere. Cost on lavapipe: start 432 to 406 ms, bank 384 to 315, wreck plain 373 to 289. Still wrong: far too dark until the crystals; the holes' own throats are black; pools light only ground and water; the new hole's shaft is a hard pale wedge; the fall's mist hides the falling water; the sky through the holes is flat blue. Pictures docs/world/roof/light1_*. Waiting for the coordinator before step 2.
+- **Was (the roof on the line at 96759423, merged e1bd1a0e): one Sonnet on light step 1 plus the no-shrink fix** (look/roof-light). Agreed plan: the roof's light, by docs/world/roof/light-plan.md.
+  1. Daylight from the two holes; the pit no longer lit as open.
+  2. The crystals and their light: emissive drawn, a light field baked at load, a pool of about 8 point lights for what moves.
+  3. The roof and the side walls as cave rock.
+  - Next after the step-1 merge, a Haiku-sized pass (the Underfall lead, 7c1778fc on claude/world-underfall, not yet on the line): `forms::growth` arms for the two new variants: Scree 4 (`growth::BONES`, 855 pale elongated bones, r the long half, h 3-14 cm; drawn as grey stones now) and Sedge 5 (`growth::FERN`, 2858 fern fans under the crystals; drawn as tussocks now). `growth::glow(x,z)` (0..=1000, crystal light on dry ground) is a candidate input to step 2's baked light field. Waits for the line so it does not collide with look/roof-light.
+  4. The plants re-ruled under the holes.
+  - Alongside step 1 (agreed by the coordinator), a FAULT TO FIX in the shipped work: plants shrink and regrow as you walk (the cover's sink at 20-32 m; the growth's sink cross-fade). Against the owner's rule for the first area. The fix is a hashed per-tuft thinning and a dithered form swap.
+  - Then: a tree between the camera and the fighter goes see-through, as the great wood's do; then the bar and the creature cues.
+- **Coming (the owner, via the Underfall lead, 2026-12-16): the Underfall is roofed.**
+  - Daylight comes only down two holes: the fall's, and the one over the wreck.
+  - Elsewhere the light is crystals growing irregularly from the ceiling, with leafy growth under them. Their look and their light are ours.
+  - Asked of the crystal table: a growth direction, a seed or variant, and whether a cluster is over floor or water.
+  - Plan: light by neighbourhood plus emissive, budgeted first.
+  - The roof re-opens the Underfall's lighting: the fighter's ambient, the rock's and the growth's shade lift. Judge them again when it lands.
+  - **Landed at b65c2007 on claude/world-underfall** (not yet on the line).
+    - The crystal table is `crystals::table() -> &[Cluster]`, with fields at, dir (down, leaned up to 0.3), size 1..5, seed and over_water: 1265 clusters, 497 over water.
+    - Ours to fix:
+      1. The roof (roof.rs, underside 134.7, top 190) draws as plain rock boxes stepped in 4 m columns round the new hole.
+      2. look::lightwell still lights from the old rent outline. The holes are now rent::FALL_HOLE and NEW_HOLE_BACK to the lid's FRONT.
+      3. The pit is still brightly lit under the roof.
+      4. growth.rs reads the old rim (`rent::shade_front_z`), so the plants need re-ruling under two holes.
+    - Pictures: docs/world/roof/.
 - **The Underfall lead's asks (2026-12-16):**
   - The stream's clamp panic on boxes under 0.24 m: FIXED (3e8b9967; the deck's beams and the cordwood's posts, with a thin-box test).
   - Rubble heaps for the debris stairs: QUEUED, keyed on `debris::heap(&Solid) -> Option<usize>` (claude/world-underfall 512ea09b: column*4 + level; column 0 is x -21, 1 is x 79; level 0 is at the Lip's face, through 3 at the plain) once it is on the line, built on the boulders' worn-rock form.
-- **Offer 2: the growth's forms** (look/growth-forms 5178d70f, merged 47cf24da, reviewed; no blockers).
+- **Offered (2026-12-16), offer 2: the growth's forms** (look/growth-forms 5178d70f, merged 47cf24da, reviewed; no blockers).
   - Trees: tapered, flared trunks with buttress roots and limbs; crowns of 14-18 clumps with gaps; conifers in drooping tiers; four silhouettes by variant. The far forms are the same habit at a fifth of the clumps.
   - Bushes: stems, a dark skirt, 9-15 clumps.
   - Boulders and the shore's leaning slabs (`Prop::Lean`, the blue pillows): worn stone, lent the shade's light.

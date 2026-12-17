@@ -22,6 +22,7 @@ manual = { path = "../manual" }
 net = { path = "../net" }
 regions = { path = "../regions" }
 sim = { path = "../sim" }
+tend = { path = "../tend" }
 view = { path = "../view" }
 # Squeezes the characters' textures into the GPU's own compressed formats as
 # they load (`src/squeeze.rs`): pure Rust, so the browser build has it too.

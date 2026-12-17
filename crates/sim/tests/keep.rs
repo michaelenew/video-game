@@ -129,7 +129,11 @@ fn beaten_it_drops_trophies_and_the_morph_eats_them() {
             "{:?}",
             w.picked[0]
         );
-        w.advance(idle());
+        // A pickup is that frame's alone: stood well clear, the next frame
+        // hands nothing over. (The kill's own part lies where the body fell,
+        // a reach from each trophy, so standing still would take it.)
+        let clear = V3::new(t.x.add(Fx::from_int(20)), t.y, t.z);
+        step_onto(&mut w, clear);
         assert_eq!(w.picked[0], None, "a pickup is that frame's alone");
     }
     assert!(

@@ -83,10 +83,14 @@ screenshot after showed the same kit line, read from `World`).
 
 ## What does not work
 
-- The HUD says "Champion" and "sword / rush ready" over the Novice (the
-  body is a stand-in).
-- X and Z not yet pressed by a person in the game; the browser page not
-  loaded (wasm type-check only); offline only.
+- The HUD names the Novice "Novice" now (`hud.rs`, from `Sim::camp`); the
+  body is still a Champion's, so its action line still reads "sword / rush
+  ready".
+- X and Z were pressed in the running game by a scripted hook
+  (`SHOT_NOVICE`, `shot_novice` in `main.rs`), not by a person at the
+  keyboard: `shots/novice_x_before_salve_in_reach.png`,
+  `novice_x_after_salve_taken_hurt.png`, `novice_z_after_salve_mended.png`.
+  The browser page not loaded (wasm type-check only); offline only.
 - The wreck's eight pieces fill the eight `Loose` slots: an egg or trophy
   waits for room until the Novice takes something.
 - The morph lives in `play` (no `--morph` in the game yet); its virtue is

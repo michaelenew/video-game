@@ -5071,6 +5071,32 @@ pub fn egg_behind() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepEggBehind))
 }
 
+/// Parts a creature's death leaves where its body fell (0 or 1).
+pub fn kill_parts() -> i32 {
+    oven::scalar(Scalar::KeepKillParts)
+}
+
+/// A death leaves its part only with a fighter this near to see it.
+pub fn kill_witness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepKillWitness))
+}
+
+/// A dropped part is taken from within this (an egg is taken from
+/// [`pickup_reach`]).
+pub fn part_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepPartReach))
+}
+
+/// What a grown morph's next stage adds to its size, as a share.
+pub fn morph_elder() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphElder))
+}
+
+/// Stages a grown morph can pass.
+pub fn morph_stages() -> i32 {
+    oven::scalar(Scalar::MorphStages)
+}
+
 /// How many trophies a beaten creature drops.
 pub fn trophies_dropped() -> i32 {
     oven::scalar(Scalar::KeepTrophies)
@@ -5817,9 +5843,9 @@ pub fn salvage_heard() -> Fx {
 // The morph's appetite (`crate::appetite`)
 // ---------------------------------------------------------------------------
 
-/// Damage dealt to creatures between one meal and the next.
-pub fn morph_blood() -> i32 {
-    oven::scalar(Scalar::MorphBlood)
+/// Seconds of fighting creatures between one meal and the next.
+pub fn morph_fight() -> i32 {
+    oven::scalar(Scalar::MorphFight)
 }
 /// The steps its hunger is read in, from sated up to eating.
 pub fn morph_steps() -> i32 {

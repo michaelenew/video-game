@@ -338,7 +338,10 @@ pub fn dress(
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
     // the horizon so that sliver is never a different colour from the sky.
-    let h = sky.horizon;
+    // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
+    // the clear colour fade to it, and the dome keeps the sky for the holes.
+    let air = look::cave::air(arena.id, sky);
+    let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     sky::raise(
         &mut commands,
@@ -355,13 +358,13 @@ pub fn dress(
     // Fog on the camera rather than on the scene, because it is a property of
     // looking rather than of the things looked at.
     if let Ok(eye) = camera.single_mut() {
-        commands.entity(eye).insert(sky::fog(sky));
+        commands.entity(eye).insert(sky::fog(&air));
         // The line fades over the same distance the air does -- where there is
         // a line at all.
         if crate::platform::draws_outlines() {
             commands
                 .entity(eye)
-                .insert(crate::outline::Outline::over(look::edge::LINE, sky));
+                .insert(crate::outline::Outline::over(look::edge::LINE, &air));
         }
     }
     // The pooled hazard and raised-solid materials take this arena's colours.
@@ -370,7 +373,7 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = look.palette.shade;
+    let shade = crate::cave::shade(arena.id, look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);
@@ -898,6 +901,22 @@ pub fn solid_mesh(
             (fx(solid.min.z) + fx(solid.max.z)) * 0.5,
         );
         return Some((crate::forms::ledge::rock(k, centre, palette), None, at));
+    }
+    // **A slab of the Underfall's roof near one of its two holes**
+    // (`sim::underfall::roof`): the rock the day comes down, drawn so that
+    // its inner wall is lit by the sky (`forms::throat`).
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Rock
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && (fx(solid.min.y) - (sim::underfall::layout::SHELF_UNDER as f32 - 0.3)).abs() < 0.01
+        && fx(solid.max.y) == sim::underfall::layout::SHELF_TOP as f32
+        && let Some(mesh) = crate::forms::throat::slab(
+            Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)),
+            Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)),
+            palette,
+        )
+    {
+        return Some((mesh, None, at));
     }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.

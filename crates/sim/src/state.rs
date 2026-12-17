@@ -1869,9 +1869,18 @@ pub struct World {
     pub meadow: crate::meadow::Link,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
+    /// Which creatures were alive at the end of the last valley frame, a bit
+    /// a slot (`crate::keep::World::mourn`): what a death is read against.
+    /// Derived from the bodies; not hashed.
+    pub living: u64,
     /// What each seat picked up this frame, or was given (`crate::keep`):
     /// how a game hears of a trophy for its bag. Emptied every frame.
     pub picked: [Option<crate::keep::Item>; MAX_PLAYERS],
+    /// **Each seat's morph** (`crate::morph_seat`): its body, hunger, what it
+    /// has eaten, what a meal lent and the bag its parts are carried in.
+    /// Plain, 168 bytes a seat. Hashed only for a seat that has one: a world
+    /// with no morph hashes exactly as it did before there was one.
+    pub morphs: [crate::morph_seat::MorphSeat; MAX_PLAYERS],
     /// **King of the Hill** (`crate::versus`): the capture point, both
     /// sides' clocks, and who is waiting to stand back up. Off, and not
     /// hashed, on every arena that has no hill.
@@ -1942,7 +1951,9 @@ impl World {
             crowd: crate::crowd::Field::NONE,
             meadow: crate::meadow::Link::OFF,
             loose: [None; crate::keep::LOOSE],
+            living: 0,
             picked: [None; MAX_PLAYERS],
+            morphs: [crate::morph_seat::MorphSeat::NONE; MAX_PLAYERS],
             hill: crate::versus::Koth::NONE,
             front: crate::versus::Front::NONE,
             draft: false,
@@ -2458,9 +2469,11 @@ impl World {
             | Destination::Mend
             | Destination::Take
             | Destination::Novice
+            | Destination::Morph
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
+            | Destination::SetDown(_)
             | Destination::Grant(_)
             | Destination::Cairn(_) => return None,
             Destination::Valley => {
@@ -2690,6 +2703,7 @@ impl World {
         World {
             frame: self.frame,
             paused: self.paused,
+            morphs: self.morphs,
             ..World::arrive_all(classes, self.valley, seam.to, Some(seam.at), self.seats)
         }
         .drafting(self.draft)
@@ -2716,6 +2730,7 @@ impl World {
             None => World {
                 frame: self.frame,
                 paused: self.paused,
+                morphs: self.morphs,
                 ..World::arrive(
                     self.players.map(|p| p.class),
                     self.valley,
@@ -3371,7 +3386,12 @@ impl World {
         }
         crate::oven::adopt(&self.edits);
         let edits = self.edits;
+        // What the morphs will read of the frame, if any seat has one.
+        let seen = self.morph_seen();
         self.step(all);
+        if let Some(seen) = seen {
+            self.morph_after(&seen);
+        }
         self.edits = edits;
         self.away = away;
         self.park_absent();
@@ -3419,6 +3439,7 @@ impl World {
         for (i, input) in wire.iter().enumerate() {
             match input.travel.destination() {
                 Some(Destination::Novice) => self.woken(i),
+                Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
                 _ => {}
@@ -3439,6 +3460,7 @@ impl World {
             for (i, input) in wire.iter().enumerate() {
                 match input.travel.destination() {
                     Some(Destination::Feed(item)) => self.fed(i, item),
+                    Some(Destination::SetDown(item)) => self.morph_set_down(i, item),
                     Some(Destination::Grant(item)) => self.granted(i, item),
                     _ => {}
                 }
@@ -5258,6 +5280,8 @@ impl World {
                 self.hash_keep(&mut h);
             }
         }
+        // Each seat's morph, only for a seat that has one.
+        self.hash_morphs(&mut h);
         // Who has left, only when somebody has: every match with everybody
         // still in it hashes exactly as it did before anybody could leave.
         if self.away.any() {

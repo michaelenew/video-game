@@ -12,6 +12,7 @@ license.workspace = true
 # `sim` alone) for what a player would hear.
 [dependencies]
 sim = { path = "../sim" }
+tend = { path = "../tend" }
 hunt = { path = "../hunt" }
 regions = { path = "../regions" }
 sound = { path = "../sound" }

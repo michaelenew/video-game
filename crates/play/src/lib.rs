@@ -43,9 +43,10 @@ play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
+        start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
 §n       gear | take [name] | use    (the Novice)
-§z       bag | feed <n> | morph   (the morph)
+§z       bag | feed <n|name> | take [name] | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
 TIME    step <n|2s> [wake]        wait, no buttons
         raw <keys> <n|2s> [wake]  hold keys, e.g. raw w+lmb 30 ; raw w+dodge 6
@@ -112,8 +113,14 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
 §n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
-§zMORPH  start underfall morph: a cage in the wreck behind the spawn; walk to parts to take them up;
-§zMORPH  what you carry is `bag`; `feed <n>` gives the morph item n (near the cage, or with it at heel); `morph`.
+§zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
+§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (near the cage, or with it at heel); `morph`.
+§zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
+§bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
+§bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
+§bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
+§bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
+§bBOTH   `bag`/`feed <n|name> [yes]`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
@@ -124,7 +131,11 @@ pub fn help_for(cut: Option<char>) -> String {
         match line.strip_prefix('§') {
             Some(rest) => {
                 let (tag, text) = rest.split_at(1);
-                if cut.is_none() || cut == tag.chars().next() {
+                let tag = tag.chars().next();
+                // `b`: a Novice with the morph, so the Novice's lines, the
+                // morph's, and the lines for both.
+                if cut.is_none() || cut == tag || cut == Some('b') && matches!(tag, Some('n' | 'z'))
+                {
                     out.push_str(text);
                     out.push('\n');
                 }
@@ -514,7 +525,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes",
         );
         out
     }
@@ -664,7 +675,7 @@ impl Session {
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = morph_on.then(|| morph::Play::wake(&self.w));
+        self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -713,7 +724,7 @@ impl Session {
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{scene}",
             if novice { "Novice" } else { class.name() },
             self.camp_waking(),
-        );
+        ) + &self.morph_waking();
         if self.sight_round {
             let round = self.round_lines();
             return format!("{opening}\n{round}");
@@ -1151,7 +1162,7 @@ impl Session {
         };
         match cmd {
             "help" | "h" | "?" => help_for(if let Some(p) = self.morph.as_ref() {
-                Some(p.tag())
+                Some(if self.camp.is_some() { 'b' } else { p.tag() })
             } else {
                 self.camp.is_some().then_some('n')
             }),
@@ -1159,6 +1170,8 @@ impl Session {
             "start" => self.start(args),
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
+            "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
+            "take" if self.morph.is_some() => self.take_any(args),
             "take" => self.camp_take(args),
             "use" | "mend" => self.camp_use(),
             "kit" if self.camp.is_some() => self.camp_kit(),

@@ -271,3 +271,25 @@ cluster), tuned by looking, with hand-placing kept for the few details worth
 it -- for animals and small life as much as for plants. And the roof is
 overdue: it is the first job of the Underfall's next round, ahead of new
 stops.
+
+## 2026-12-17: creatures come from a generator (the owner)
+
+> "On the subject of "teeming", we're going to need an algorithmic creature generator that can help us populating this area and others. We have the evolution system that can offer most of this system, but we need to flesh it out more so that it can capture environments like "cave" and others so that it can produce a range of creatures (large, small, predators, prey) that belong in a specific area. Probably it is reasonable to build something that sims out the evolution, predation, prey, survival mechanics of an area and uses that to construct the creatures that live, then we place those according to what makes sense.
+>
+> I want to stop attacking this with thought about how each thing should be built. We should build the thing that builds the thing."
+
+For every lead: do not design a creature for your place by hand unless it
+is a set piece. Say what your place is (light, water, cover, height, food,
+magic) and ask the Creature lead's generator for its animals. Placement
+follows where the generator says each one feeds and dens.
+
+Also 2026-12-17: `--release` is now the fast everyday build; what a player
+runs is `--profile ship`. Your first build after merging the line rebuilds
+everything once.
+
+The owner, the same day, on the shape above: "Baked, and we need much more
+variety in the types of body, limb, behavior, etc to prevent staleness".
+Reading: the result is a baked table (settled), and widening the genome's
+vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
+behaving -- is the first job, ahead of the ecology run: a generator can only
+vary what the genome can say.

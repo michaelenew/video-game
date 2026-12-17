@@ -248,13 +248,16 @@ pub fn weather(
     let sky = look::skies::of(home).toward(look::skies::of(other), t);
     let sun = crate::arenas::key(home).lerp(crate::arenas::key(other), t);
     meshes.insert(&mesh.0, self::dome(&sky, sun));
-    commands.entity(eye).insert(fog(&sky));
+    // Under a roof the fog and the clear colour are the cave's, and the dome
+    // keeps the sky for the holes (`look::cave::air`).
+    let air = look::cave::air(home, &sky);
+    commands.entity(eye).insert(fog(&air));
     for mut lens in &mut lenses {
         reach_to(&mut lens, &sky);
     }
-    let h = sky.horizon;
+    let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
-    let shade = look::palette::Palette::under(&sky).shade;
+    let shade = crate::cave::shade(home, look::palette::Palette::under(&sky).shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);

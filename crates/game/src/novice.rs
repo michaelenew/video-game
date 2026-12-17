@@ -8,7 +8,11 @@
 //! one stand-in shape and a column of light per piece lying about, a line of
 //! kit, and the wagon's cue. The Look lead's real art replaces the shapes.
 //!
-//! Keys: `X` takes the nearest piece in reach, `Z` uses a salve.
+//! Keys: `X` takes the nearest piece in reach, `Z` uses a salve. With
+//! `--morph` too (the morph's cage and parts, `tended`): `X` takes whichever
+//! of a piece or a part is nearer, `Z` is still the salve, and `F` feeds the
+//! morph (`Shift+F` the egg's yes) -- a Novice's hands send no `F`, so it is
+//! free, where the morph alone has `Z` for feeding.
 
 use bevy::prelude::*;
 use sim::salvage::{Armour, Broke, Piece, Weapon};
@@ -113,14 +117,18 @@ pub fn setup(
             position_type: PositionType::Absolute,
             bottom: Val::Px(140.0),
             left: Val::Px(18.0),
-            max_width: Val::Px(560.0),
+            max_width: Val::Px(if crate::tended::wanted() {
+                760.0
+            } else {
+                560.0
+            }),
             ..default()
         },
         KitText,
     ));
 }
 
-fn fx3(v: sim::V3) -> Vec3 {
+pub(crate) fn fx3(v: sim::V3) -> Vec3 {
     Vec3::new(
         v.x.to_f32_for_render(),
         v.y.to_f32_for_render(),
@@ -243,7 +251,7 @@ pub fn place(
 }
 
 /// Which way the wagon lies from where the Novice stands and faces.
-fn bearing(to: Vec3, facing: Vec3) -> &'static str {
+pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
     let (fwd, right) = (
         Vec2::new(facing.x, facing.z),
         Vec2::new(-facing.z, facing.x),
@@ -279,15 +287,20 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
         (Some(Armour::Mail), Some(l)) => format!("mail coat, turns {l} more"),
         _ => "no armour".into(),
     };
+    let both = sim.morph.is_some();
     let mut lines = vec![format!(
-        "Kit: {weapon} | {armour} | salves {}/{}   [X take  Z salve]",
+        "Kit: {weapon} | {armour} | salves {}/{}{}",
         kit.salves(),
-        sim::tuning::salvage_salve_carry()
+        sim::tuning::salvage_salve_carry(),
+        if both { "" } else { "   [X take  Z salve]" }
     )];
+    // With the morph's cage and parts too, its lines follow the kit's, and
+    // one hint line says the three keys.
+    lines.extend(crate::tended::lines(&sim, ""));
     let me = sim.cur.players[0].pos;
     let gap = fx3(c.wagon) - fx3(me);
     let metres = Vec2::new(gap.x, gap.z).length();
-    if sim::wreck::ground(&sim.cur).len() > 0 && c.wagon_heard(me) {
+    if !sim::wreck::ground(&sim.cur).is_empty() && c.wagon_heard(me) {
         lines.push(format!(
             "A wheel creaks on the caravan's wagon, {metres:.0} m {}.",
             bearing(gap, fx3(sim.cur.players[0].facing))
@@ -298,8 +311,41 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
     {
         lines.push(said.clone());
     }
+    if both {
+        lines.push(KEYS_BOTH.to_string());
+    }
     let s = lines.join("\n");
     if t.0 != s {
         *t = Text::new(s);
+    }
+}
+
+/// The hint line when the Novice has the morph too. `Z` stays the salve, as
+/// it is with `--novice` alone; feeding takes `F`, which a Novice's hands do
+/// not send (`sim::salvage::Carry::press` keeps its four buttons), so it
+/// costs it nothing; `X` is the one take, for whichever is nearer.
+pub const KEYS_BOTH: &str =
+    "[X take nearest, piece or part | Z salve | F feed the morph (Shift+F: yes to an egg)]";
+
+/// `X` with both a wreck and a morph: take whichever of the nearest piece
+/// and the nearest part is nearer (a piece when they are level) -- the same
+/// reaches as each alone -- and say what happened.
+pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &sim::World) -> String {
+    let me = w.players[0].pos;
+    let piece = w
+        .piece_within_reach(0)
+        .and_then(|(i, _)| w.loose[i])
+        .map(|l| tend::flat(l.at, me).raw());
+    let part = k
+        .ground
+        .iter()
+        .map(|(_, at)| tend::flat(*at, me).raw())
+        .filter(|g| *g <= sim::tuning::morph_sense().raw())
+        .min();
+    match (piece, part) {
+        (Some(p), Some(q)) if q < p => crate::tended::take(k, w, me),
+        (None, Some(_)) => crate::tended::take(k, w, me),
+        (Some(_), _) => said_take(c.take_nearest(w)),
+        (None, None) => "Nothing within reach to take.".into(),
     }
 }

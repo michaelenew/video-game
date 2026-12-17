@@ -35,6 +35,8 @@ pub const HAZE_PER_M: f32 = 0.0012;
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
 pub const MIST_GAIN: f32 = 0.42;
+/// The roofed Underfall's, lower, so the fall shows through it.
+pub const MIST_GAIN_CAVE: f32 = 0.24;
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid
@@ -44,6 +46,81 @@ pub const MIST_GAIN: f32 = 0.42;
 /// from.
 pub fn haze(distance: f32) -> f32 {
     (1.0 - (-distance.max(0.0) * HAZE_PER_M).exp()).min(0.85)
+}
+
+/// **A hole in the roof**: the outline daylight comes through (`x`, `z` in map
+/// metres), the way the light travels down it (`to_sun`, pointing toward the
+/// sun), and the lowest ground it reaches. The roof's two holes and nothing
+/// else (the owner, 2026-12-16): `sim::underfall::rent` says where they are.
+#[derive(Clone, Debug)]
+pub struct Hole {
+    pub outline: Vec<[f32; 2]>,
+    pub to_sun: [f32; 3],
+    pub floor: f32,
+    /// How bright the shaft of haze under it is, against [`SHAFT_GAIN`]: the
+    /// new hole is a room the fighters stand inside, not a column seen from
+    /// outside, so its shaft is held low enough not to wash the picture.
+    pub shaft: f32,
+}
+
+/// Where the daylight down the new hole comes from: behind the Lip's
+/// spawn, so the pool of light is thrown out toward the bank, 0.9 m for each
+/// metre it falls, where the fights are (the old rent's own sun, which put its
+/// pool on the lake).
+pub const TO_SUN_NEW: [f32; 3] = [0.0, 14.0, -12.6];
+/// How much of a cloud card's colour is laid over the sky at its middle.
+pub const CLOUD_GAIN: f32 = 0.8;
+/// The fall's hole's shaft: the water is what is seen there, and a pale
+/// haze laid over it hides it (the owner: the fall is the objective).
+pub const SHAFT_FALL: f32 = 0.22;
+/// The new hole's shaft, as a share of [`SHAFT_GAIN`].
+pub const SHAFT_NEW: f32 = 0.12;
+/// And down the fall's hole: steeper, so the pool lies under the hole and the
+/// water falling through it, not out past the fall.
+pub const TO_SUN_FALL: [f32; 3] = [0.0, 24.0, -6.0];
+
+fn pts(poly: &[(i32, i32)]) -> Vec<[f32; 2]> {
+    poly.iter().map(|&(x, z)| [x as f32, z as f32]).collect()
+}
+
+/// **The fall's hole** as an outline: `rent::FALL_HOLE`.
+pub fn fall_hole() -> Vec<[f32; 2]> {
+    pts(sim::underfall::rent::FALL_HOLE)
+}
+
+/// **The new hole over the wreck** as an outline: the roof's back edge
+/// (`rent::NEW_HOLE_BACK`, west to east) and, coming back, the lid's own
+/// near rim (`rent::FRONT`) between its two ends.
+pub fn new_hole() -> Vec<[f32; 2]> {
+    use sim::underfall::rent::{FRONT, NEW_HOLE_BACK, NEW_HOLE_X};
+    let mut out = pts(NEW_HOLE_BACK);
+    let (w, e) = NEW_HOLE_X;
+    out.extend(
+        FRONT
+            .iter()
+            .rev()
+            .filter(|&&(x, _)| x > w && x < e)
+            .map(|&(x, z)| [x as f32, z as f32]),
+    );
+    out
+}
+
+/// The roof's two holes, the new one first.
+pub fn holes() -> [Hole; 2] {
+    [
+        Hole {
+            outline: new_hole(),
+            to_sun: TO_SUN_NEW,
+            floor: FLOOR,
+            shaft: SHAFT_NEW,
+        },
+        Hole {
+            outline: fall_hole(),
+            to_sun: TO_SUN_FALL,
+            floor: FLOOR,
+            shaft: SHAFT_FALL,
+        },
+    ]
 }
 
 /// A rectangle on the floor: `x` and `z` ranges, in metres.
@@ -149,6 +226,34 @@ pub fn margin(to_sun: [f32; 3], rent: &[[f32; 2]], under: f32, top: f32, at: [f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_holes_are_the_roofs_openings_and_nothing_else() {
+        use sim::underfall::rent::open_to_sky;
+        let [new, fall] = holes();
+        for h in [&new, &fall] {
+            let (bx, bz) = bounds(&h.outline);
+            let mut inside = 0;
+            let mut x = bx[0] - 6.0;
+            while x < bx[1] + 6.0 {
+                let mut z = bz[0] - 6.0;
+                while z < bz[1] + 6.0 {
+                    let d = depth_in(&h.outline, x, z);
+                    // Two metres in from an edge is open sky; two out is not.
+                    if d > 2.0 {
+                        inside += 1;
+                        assert!(open_to_sky(x as i32, z as i32), "{x},{z} is in a hole");
+                    }
+                    if d < -2.0 {
+                        assert!(!open_to_sky(x as i32, z as i32), "{x},{z} is roof");
+                    }
+                    z += 3.0;
+                }
+                x += 3.0;
+            }
+            assert!(inside > 100, "a hole has a floor's worth of light");
+        }
+    }
 
     #[test]
     fn haze_thickens_with_distance_and_stops_short_of_the_horizon() {

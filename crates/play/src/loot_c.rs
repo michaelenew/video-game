@@ -93,10 +93,16 @@ impl Session {
     /// The word this frame carries, if one is queued: the world decides what
     /// it does, and the tape records it.
     pub(crate) fn camp_word(&mut self) -> Travel {
-        match self.camp.as_mut() {
+        let camp = match self.camp.as_mut() {
             Some(c) => c.word(),
             None => Travel::NONE,
+        };
+        // A feeding queued for the morph rides a frame the kit has no word
+        // for (`tend::Kept::word`).
+        if camp != Travel::NONE {
+            return camp;
         }
+        self.morph.as_mut().map_or(Travel::NONE, |p| p.word())
     }
 
     /// What this frame did to the kit, read off the world before and after.
@@ -124,6 +130,16 @@ impl Session {
     /// `take`: the nearest piece within reach. The world does it, on the next
     /// frame, or refuses; what it would set down is said here.
     pub(crate) fn camp_take(&mut self, args: &[&str]) -> String {
+        self.camp_take_at(args, false)
+    }
+
+    /// `take`, with `now`: the frame the world takes the piece on is stepped
+    /// inside the command, and the reply says whether it was taken. A
+    /// `take <name>` that walked to its piece uses this (`take_any`), so one
+    /// `take` both walks and takes. Otherwise as [`Session::camp_take`].
+    pub(crate) fn camp_take_at(&mut self, args: &[&str], now: bool) -> String {
+        // The slot the nearest piece lies in, read before the world decides.
+        let slot = self.w.piece_within_reach(0).map(|(i, _)| i);
         let Some(c) = self.camp.as_mut() else {
             return err(
                 "no_loot",
@@ -162,6 +178,10 @@ impl Session {
                 "`use` one when you are hurt, then take this",
             ),
             Err(NoTake::Busy) => err("busy", "you are already taking one", "step a frame"),
+            Ok((piece, set_down)) if now => match slot {
+                Some(i) => self.take_stepped(i, piece, set_down),
+                None => err("nothing_near", "nothing within reach", "`obs` lists `loot`"),
+            },
             Ok((piece, set_down)) => {
                 let mut out = format!("taking the {} on the next frame.", piece.name());
                 if let Some(old) = set_down {
@@ -174,6 +194,33 @@ impl Session {
                 out
             }
         }
+    }
+
+    /// The frame a queued `take` lands on, stepped here: the world takes the
+    /// piece in `slot` or leaves that slot as it was, so a change in the slot
+    /// is the take. Says so, and what it set down, if anything.
+    fn take_stepped(&mut self, slot: usize, piece: Piece, set_down: Option<Piece>) -> String {
+        let was = self.w.loose[slot];
+        let (evs, ran) = self.raw(0, 1, false);
+        if self.w.loose[slot] == was {
+            return err(
+                "not_taken",
+                format!("the {} was not taken", piece.name()),
+                "`gear` shows what you carry; walk to the piece and `take` again",
+            );
+        }
+        let mut out = format!("took the {}.", piece.name());
+        if let Some(old) = set_down {
+            out.push_str(&format!(
+                " It SETS DOWN the {} where you stand: it lies here now, and a `take` here would pick it up again and set this one down.",
+                old.name()
+            ));
+        }
+        if !evs.is_empty() {
+            out.push('\n');
+            out.push_str(&self.timed(ran, &evs));
+        }
+        out
     }
 
     /// `use`: take a salve. The world refuses it unless one is held and the
@@ -260,7 +307,7 @@ impl Session {
             bearing_text(off)
         };
         format!(
-            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- and more has rolled down the slope ahead. Walk to a piece and `take` it; `gear` says what you hold."
+            "\nYou come to among splintered boards, the only one of the caravan who did. A wheel creaks on a broken wagon {d:.0} m {dir}; what it threw lies about it -- armour, a spear, a maul, pots of salve -- far ahead down the plain, where the wagon fell. Walk to a piece and `take` it; `gear` says what you hold."
         )
     }
 

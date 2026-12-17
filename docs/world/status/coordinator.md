@@ -846,3 +846,69 @@ still lit as if open, side walls read as snowy slopes. Look lead told the
 roof is on the line: light step 1 and the no-shrink fix start now.
 Open for the owner: back wall at z 1150 is far; nearer needs the flood guard
 in the no-traps test changed with it (queued for Underfall round 4).
+
+## 2026-12-16 20:20 UTC — Systems offer 02 merged
+
+Merged `claude/world-systems` at 509cf4c5 whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). First gate run was void: a parallel fetch in the main repo
+skipped the merge step; rerun was clean. In it: kill drops, blow-paced
+appetite, grown-morph stages, loot at the hulk, HUD says Novice. World
+23,296 B. Follow-up on the Systems branch (5f74a9d3, not yet gated): action
+line names what is held; hunger by seconds of fighting, 30 a meal; morph in
+the game in progress. For the owner, nothing built: mending for every class
+(three walks), and whether the morph fights beside the player (two walks).
+
+## 2026-12-16 21:45 UTC — Look offer merged (light step 1, no-shrink)
+
+Merged `claude/world-picture` at 66a4809f whole. Drawing gate on the merge:
+fmt clean, clippy 0, tests for game/view/look/manual with no failures;
+nothing in sim, play or net. Sun off in the Underfall, a pool, shaft and spot
+per hole; plants drawn whole or not at all everywhere. Known faults: far too
+dark until the crystals glow (step 2); hole throats black; fall's mist hides
+the water; flat blue sky through the holes; fog snaps at the door. Systems
+offer 03 sent back on the engine lead's verdict: feeding moves out of `sim`
+before it merges; 32 B for `Lent` granted with conditions.
+
+## 2026-12-16 23:40 UTC — Systems offer 03 merged (re-offer)
+
+Merged `claude/world-systems` at 49fe10eb whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). Feeding lives in `crates/tend`; `sim` keeps only the heap-free
+appetite rule. `--morph` is single-player. Not yet offered: `--novice
+--morph`, and the 1,344 B morph state in World (engine lead chose option A).
+One walk's replay did not reproduce; likely the lent virtue outside
+`advance`; Systems to confirm after the bytes land.
+
+## 2026-12-17 04:15 UTC — build profile; Systems offer 04 merged; creature generator
+
+- Build: `release` no longer has thin LTO and one codegen unit; those are
+  the new `ship` profile (launchers, browser build). Measured on 4 cores,
+  all test binaries after a one-line change: 2,674 s before, 221 s after.
+  Full gate clean on the new profile.
+- Merged `claude/world-systems` at d88a5d6c whole after the full gate (fmt,
+  clippy 0, 51 pins, timing, workspace suite clean): `--novice --morph`,
+  the morph in World (24,704 B), a kill stays a kill.
+- The owner: creatures come from a baked generator, variety of body, limb
+  and behaviour first (plan §2g). Creature lead started on it; Systems
+  holds to keep two leads at once... Look and Underfall are still running,
+  so the count is three until one of them offers.
+
+## 2026-12-17 04:25 UTC — Look offer merged (light step 2)
+
+Merged `claude/world-picture` at f18bead9 whole. Drawing gate on the merge:
+fmt clean, clippy 0, game/view/look/manual tests clean; nothing in sim,
+play, net or tend. Crystals light the pit, the fall reads from the wake
+spot, throats glow. Known faults: far crystals read as snow flecks, flat
+teal lake, fighter dim on the lake, stepped mint throats, dashes in the
+fall up close, roof and walls not rock; Underfall not loaded in a browser.
+
+## 2026-12-17 04:55 UTC — Underfall round 4 merged, with the crag sent back for shape
+
+Merged `claude/world-underfall` at 93f25b15 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Back wall at z 960,
+bones and ferns by rule, the crag, tree columns. The crag is a stepped
+block pyramid with a straight stair: it breaks the owner's natural-shape
+rule and is the lead's next job, with pictures retaken under the cave
+light from the Novice's camera. Look lead woken for step 3 and see-through
+trees. Leads running: Underfall, Creature, Look is the third -- see below.
