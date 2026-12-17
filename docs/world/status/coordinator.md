@@ -960,3 +960,18 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   parked, not blocking).
 - Leads running: Look, Systems; Creature restarted below makes three until
   one offers -- held instead: Creature waits.
+
+## 2026-12-17 19:10 UTC — Look step 3 merged
+
+- Look lead's offer `claude/world-picture` e4c3ce67 merged whole (203c28d0). Drawing-only
+  check on the merge: no change in sim, play, net or tend; fmt clean; clippy 0 errors;
+  browser type-check passes; game, view, look and manual tests pass.
+- What it is: roof and walls drawn as rock, see-through trees near the camera, glowing
+  crystal heads, rubble, shelf fungus, ferns, bones. Lead's measured cost at the wake
+  spot on the software renderer: 453 -> 360 ms a frame, triangles 2.02M -> 1.22M.
+- Seen by the coordinator in the pictures, still wrong: the crag by the fall still reads
+  as stacked boxes; the fall up close shows fine horizontal striping; the right-hand tree
+  column is a near-black mass.
+- Leads working now: Systems, Engine. Creature lead waits for a free slot (two-lead limit);
+  its order opens with the Brackenmaw never giving up and the lakestilt's unplaceable jabs.
+- Look lead holds.
