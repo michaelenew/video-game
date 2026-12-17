@@ -1538,6 +1538,37 @@ scalars! {
     BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
     BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
     BreedRollSpeed,       "Breeding", "A ball rolls downhill at (m/s per share of slope)",  Fixed, fx(1,1), fx(40,1);
+    // **What a creature senses and how it decides** (generator Pass B,
+    // `breed::senses`, `breed::brain`). Appended, as every knob above is.
+    BreedEye,             "Breeding", "Eyes are this share of its length off the floor",     Fixed, fx(1,20), fx(1,1);
+    BreedSightPoor,       "Breeding", "Poor eyes see to (m)",                                Fixed, fx(1,1), fx(60,1);
+    BreedSightSharp,      "Breeding", "Sharp eyes see to (m)",                               Fixed, fx(5,1), fx(200,1);
+    BreedSightCone,       "Breeding", "Eyes see this far off its facing (turns, half-angle)", Fixed, fx(1,20), fx(1,2);
+    BreedHear,            "Breeding", "Hears a moving body to (m)",                          Fixed, fx(1,1), fx(100,1);
+    BreedFeel,            "Breeding", "Feels a body moving on the floor to (m)",             Fixed, fx(1,1), fx(60,1);
+    BreedSmell,           "Breeding", "Smells a trail within (m)",                           Fixed, fx(1,1), fx(60,1);
+    BreedCarrion,         "Breeding", "Smells a fallen body to (m)",                         Fixed, fx(1,1), fx(120,1);
+    BreedStill,           "Breeding", "A body moving slower than this is still (m/s)",       Fixed, fx(1,20), fx(4,1);
+    BreedDim,             "Breeding", "Ordinary eyes need this much light (share)",          Fixed, 0, fx(1,1);
+    BreedDazzle,          "Breeding", "Eyes made for the dark are blinded above this light (share)", Fixed, 0, fx(1,1);
+    BreedLamp,            "Breeding", "A carried light lights this far round it (m)",        Fixed, fx(1,1), fx(40,1);
+    BreedGloom,           "Breeding", "The light under a roof, where a place has no light of its own (share)", Fixed, 0, fx(1,1);
+    BreedMemory,          "Breeding", "A creature that senses forgets what it stopped sensing after", Frames, 1, 1200;
+    // **How it decides** (B2 to B6).
+    BreedAmbushReach,     "Breeding", "An ambusher springs when prey is within (x its reach)", Fixed, fx(1,2), fx(4,1);
+    BreedAmbushGiveUp,    "Breeding", "A sprung ambusher lies down again beyond (x its spring)", Fixed, fx(1,1), fx(10,1);
+    BreedOutmatch,        "Breeding", "Prey flees what is longer than this many of its own lengths", Fixed, fx(1,10), fx(20,1);
+    BreedCrouch,          "Breeding", "A crouching body counts as this share of its height",  Fixed, fx(1,10), fx(1,1);
+    BreedFlockPull,       "Breeding", "A flock runs this share toward its mates, not away",   Fixed, 0, fx(1,1);
+    BreedHomeReach,       "Breeding", "A den guard is home within (m)",                      Fixed, fx(1,2), fx(20,1);
+    BreedDenFury,         "Breeding", "A guard near its den, or a creature in the dark, gains this aggression", Fixed, 0, fx(1,1);
+    BreedEat,             "Breeding", "A scavenger feeds within (m)",                        Fixed, fx(1,4), fx(10,1);
+    BreedWary,            "Breeding", "A scavenger, or a creature that bolts, keeps this far off what it avoids (m)",   Fixed, fx(1,1), fx(60,1);
+    BreedShyAbove,        "Breeding", "A light-shy creature retreats above this light (share)", Fixed, 0, fx(1,1);
+    BreedShyStep,         "Breeding", "It looks for the dark this far round it (m)",         Fixed, fx(1,1), fx(30,1);
+    // **A swarm drawn as many** (B7, `breed::swarm`).
+    BreedSwarmRate,       "Breeding", "A swarm's members wander at (turns a second)",        Fixed, fx(1,20), fx(4,1);
+    BreedSwarmBuzz,       "Breeding", "A swarm's members wander this share of its spread",   Fixed, 0, fx(1,2);
 }
 
 // ---------------------------------------------------------------------------

@@ -72,6 +72,13 @@ const LEVEL_DATA: &[&str] = &[
     // become Oven knobs with the first egg in the game; until then the
     // generations in `tests/breed.rs` are what they are judged by.
     "archetypes.rs",
+    // **The limits of the minds** (`mind.rs`, generator Pass B): the widest
+    // a swarm spreads, the largest body that is drawn many times, the
+    // shortest and longest leash a guard keeps -- what a gene may say, as
+    // `MAX_TRUNK` is what a trunk may, judged by `tests/breed.rs` building
+    // every extreme of them within the caps. How a mind *behaves* is the
+    // Oven's, every distance and share of it.
+    "mind.rs",
     "build.rs",
     "cross.rs",
     "plan.rs",
@@ -173,6 +180,10 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const GOLDEN: Fx = Fx::from_raw(25_033)",
+        "A mathematical constant, not a tuning value: the golden angle (the fraction of a turn, 0.381966, that spaces a spiral's members so none lines up behind another), in `breed::swarm`. How far a swarm spreads is its gene and how fast it wanders is the Oven's.",
+    ),
     (
         "const MOST_SALVES: i32 = 7",
         "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",

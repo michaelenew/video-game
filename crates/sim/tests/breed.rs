@@ -18,8 +18,8 @@ use sim::breed::cross::{self, Rates, Trophy, TrophyKind};
 use sim::breed::plan::{self, Fix};
 use sim::breed::rear::{Fed, Food, Stage, Ward};
 use sim::breed::{
-    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
-    Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
+    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Mind, Minors, Rng, Role,
+    STATIONS, Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
 
@@ -597,6 +597,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
             guard: rng.unit(),
         },
         form: Form::NONE,
+        mind: Mind::NONE,
     }
 }
 
@@ -1513,4 +1514,395 @@ fn forms_are_inherited_and_drift_within_budget() {
         let c = cross::breed(&RIDGEBACK, &MANTIS, &rates, &mut rng).genome;
         assert_eq!(c.form, sim::breed::Form::NONE);
     }
+}
+
+// ---------------------------------------------------------------------------
+// The minds (generator round 1, Pass B)
+// ---------------------------------------------------------------------------
+
+use sim::arena::{Arena, ArenaId, Bounds, Mark, Material, Solid, Spawns, Terrain};
+use sim::breed::archetypes::{CARRIONER, DENNER, GLOOMER, LURKER, MOTES, SKITTER, TREMBLER};
+use sim::breed::brain::Choice;
+use sim::breed::senses::{Subject, Surroundings};
+use sim::breed::{Eyes, Fear, Senses, Swarm};
+
+fn m(n: i32) -> Fx {
+    Fx::from_int(n)
+}
+
+fn at(x: i32, z: i32) -> V3 {
+    V3::new(m(x), Fx::ZERO, m(z))
+}
+
+/// Flat distance between two points, metres.
+fn gap(a: V3, b: V3) -> f32 {
+    f(sim::math::wide_flat_dist(a, b))
+}
+
+/// A fighter walking `metres_a_second` along `heading` (a unit step in the
+/// floor plane), as a glance reads it: metres a frame.
+fn walking(from: V3, step: V3, frame: i32) -> Subject {
+    let mut s = Subject::standing(from.add(step.scale(Fx::from_int(frame))), step);
+    s.grounded = true;
+    s
+}
+
+/// What a creature did over a watch.
+struct Watch {
+    actor: Actor,
+    brain: Brain,
+    thrown: Vec<MoveKind>,
+    /// Where it was at the end of every tenth frame.
+    path: Vec<V3>,
+    /// Its least distance from the first subject, and when.
+    closest: f32,
+}
+
+/// **A creature's brain, watched**: every frame it notices what the script
+/// puts there, decides in the place, and does it. The script says where the
+/// subjects are at a frame; nothing else is told the brain.
+fn watch(
+    g: &Genome,
+    from: V3,
+    facing: Fx,
+    around: &Surroundings,
+    frames: i32,
+    mut script: impl FnMut(i32) -> Vec<Subject>,
+) -> Watch {
+    let mut a = Actor::new(g, from, facing);
+    let mut brain = Brain::new(&a, 7);
+    let mut thrown = Vec::new();
+    let mut path = Vec::new();
+    let mut closest = f32::MAX;
+    for now in 0..frames {
+        let subjects = script(now);
+        brain.notice(now, &a, &subjects, around);
+        let choice = brain.think_in(&a, now, around);
+        Brain::act(choice, &mut a);
+        a.step_in(around.place);
+        if let Some((spec, 1, _)) = a.striking() {
+            thrown.push(spec.kind);
+        }
+        if let Some(s) = subjects.first() {
+            closest = closest.min(gap(a.at, s.at));
+        }
+        if now % 10 == 0 {
+            path.push(a.at);
+        }
+    }
+    Watch {
+        actor: a,
+        brain,
+        thrown,
+        path,
+        closest,
+    }
+}
+
+/// How far a creature travelled over the last `frames` tenths of a watch.
+fn moved_late(w: &Watch, tenths: usize) -> f32 {
+    let n = w.path.len();
+    gap(w.path[n - 1], w.path[n - 1 - tenths])
+}
+
+const OPEN: Surroundings<'static> = Surroundings::OPEN;
+
+/// **B1, the floor's tremor**: a blind creature that feels the ground finds
+/// a fighter who walks and loses one who stands still. A fighter who is
+/// still is nothing to it -- it does not move, it does not turn -- and one
+/// who moved and stopped is believed in only as long as it remembers.
+#[test]
+fn a_blind_creature_feels_a_walker_and_loses_one_who_stands_still() {
+    let step = V3::new(Fx::ZERO, Fx::ZERO, fx(1, 20));
+    // The fighter walks up the line x = 8 and the creature, blind, is at the
+    // origin. The sample is whatever its feet say.
+    let w = watch(&TREMBLER, at(0, 0), Fx::ZERO, &OPEN, 1500, |now| {
+        vec![walking(at(8, -30), step, now)]
+    });
+    assert!(
+        w.closest < 3.0,
+        "it never found a fighter walking within feeling ({} m)",
+        w.closest
+    );
+    assert!(!w.thrown.is_empty(), "found, it never struck");
+
+    // The same fighter, still, in the same place: it is not there.
+    let still = watch(&TREMBLER, at(0, 0), Fx::ZERO, &OPEN, 600, |_| {
+        vec![Subject::standing(at(8, 0), V3::ZERO)]
+    });
+    assert_eq!(still.actor.at, at(0, 0), "it went to a body it cannot feel");
+    assert!(still.thrown.is_empty());
+    assert_eq!(still.brain.believes(599), None);
+
+    // One who walks and stops: found, then lost. It believes in him while
+    // he moves, still a little after (it remembers), and then not at all --
+    // and a creature that has lost him stands.
+    let stop = 120;
+    let w = watch(&TREMBLER, at(0, 0), Fx::ZERO, &OPEN, 900, |now| {
+        let k = now.min(stop);
+        let mut s = walking(at(14, -6), step, k);
+        if now >= stop {
+            s.velocity = V3::ZERO;
+        }
+        vec![s]
+    });
+    assert!(
+        w.brain.believes(stop + 20).is_some(),
+        "lost him as he stopped"
+    );
+    assert_eq!(w.brain.believes(899), None, "it never forgot");
+    assert!(
+        moved_late(&w, 20) < 0.01,
+        "a creature that has lost its prey keeps hunting: {} m",
+        moved_late(&w, 20)
+    );
+}
+
+/// **B1, motion only**: it ignores a fighter who stands still, in front of
+/// it, in the light, a few metres off; it sees one who moves. Ordinary eyes
+/// see both.
+#[test]
+fn a_creature_that_sees_motion_ignores_a_still_fighter() {
+    let mut seer = TREMBLER;
+    seer.mind.senses = Senses {
+        eyes: Eyes::Sharp,
+        motion: true,
+        ..Senses::NONE
+    };
+    let mut plain = TREMBLER;
+    plain.mind.senses = Senses {
+        eyes: Eyes::Sharp,
+        ..Senses::NONE
+    };
+    let still = |_| vec![Subject::standing(at(6, 0), V3::ZERO)];
+    let ignored = watch(&seer, at(0, 0), Fx::ZERO, &OPEN, 400, still);
+    assert_eq!(
+        ignored.actor.at,
+        at(0, 0),
+        "went to a body that did not move"
+    );
+    assert!(ignored.thrown.is_empty());
+    let seen = watch(&plain, at(0, 0), Fx::ZERO, &OPEN, 400, still);
+    assert!(
+        !seen.thrown.is_empty(),
+        "ordinary eyes did not take a fighter standing in front of them"
+    );
+    let step = V3::new(Fx::ZERO, Fx::ZERO, fx(1, 40));
+    let moving = watch(&seer, at(0, 0), Fx::ZERO, &OPEN, 600, |now| {
+        vec![walking(at(6, -4), step, now)]
+    });
+    assert!(
+        moving.closest < 3.0,
+        "a fighter moving in front of it was not seen ({} m)",
+        moving.closest
+    );
+}
+
+/// **B1, the rest of the senses**: sight is a cone and a line (it looks
+/// ahead, and not through a wall); hearing is all round and ignores walls;
+/// smell follows a trail to somebody still, and finds a fallen body from
+/// further off; eyes see only to their range.
+#[test]
+fn every_sense_takes_what_it_can_and_nothing_else() {
+    /// A wall across x = 3, from the floor to the sky: nothing sees through.
+    struct Wall;
+    impl Place for Wall {
+        fn floor(&self, _: Fx, _: Fx) -> Fx {
+            Fx::ZERO
+        }
+        fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+            None
+        }
+        fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+            None
+        }
+        fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
+            Fx::ZERO
+        }
+        fn clear(&self, a: V3, b: V3) -> bool {
+            (a.x < m(3)) == (b.x < m(3))
+        }
+    }
+    let walled = Surroundings {
+        place: &Wall,
+        mates: &[],
+    };
+    let believes = |g: &Genome, around: &Surroundings, facing: Fx, s: Subject| {
+        let a = Actor::new(g, at(0, 0), facing);
+        let mut brain = Brain::new(&a, 1);
+        brain.notice(0, &a, &[s], around);
+        brain.believes(60)
+    };
+    let with = |senses: Senses| {
+        let mut g = TREMBLER;
+        g.mind.senses = senses;
+        g
+    };
+    let sharp = with(Senses {
+        eyes: Eyes::Sharp,
+        ..Senses::NONE
+    });
+    let poor = with(Senses {
+        eyes: Eyes::Poor,
+        ..Senses::NONE
+    });
+    let ears = with(Senses {
+        eyes: Eyes::None,
+        hearing: true,
+        ..Senses::NONE
+    });
+    let nose = with(Senses {
+        eyes: Eyes::None,
+        smell: true,
+        ..Senses::NONE
+    });
+    let walker = |x, z| Subject::standing(at(x, z), V3::new(fx(1, 20), Fx::ZERO, Fx::ZERO));
+    let still = |x, z| Subject::standing(at(x, z), V3::ZERO);
+
+    // Eyes: ahead, not behind; within their range; not through a wall.
+    assert!(believes(&sharp, &OPEN, Fx::ZERO, still(20, 0)).is_some());
+    assert!(believes(&sharp, &OPEN, Fx::ZERO, still(-20, 0)).is_none());
+    assert!(believes(&sharp, &OPEN, Fx::ZERO, still(80, 0)).is_none());
+    assert!(believes(&poor, &OPEN, Fx::ZERO, still(5, 0)).is_some());
+    assert!(believes(&poor, &OPEN, Fx::ZERO, still(20, 0)).is_none());
+    assert!(believes(&sharp, &walled, Fx::ZERO, still(8, 0)).is_none());
+    // Ears: all round, through the wall, only what moves, and not far.
+    assert!(believes(&ears, &walled, Fx::ZERO, walker(-8, 0)).is_some());
+    assert!(believes(&ears, &walled, Fx::ZERO, still(-8, 0)).is_none());
+    assert!(believes(&ears, &OPEN, Fx::ZERO, walker(-80, 0)).is_none());
+    // Nose: a trail, nothing of a body that is only there.
+    let mut trailed = still(30, 0);
+    for k in 0..5 {
+        trailed.leave(at(8 + 4 * k, 0));
+    }
+    assert!(believes(&nose, &OPEN, Fx::ZERO, still(8, 0)).is_none());
+    let got = believes(&nose, &OPEN, Fx::ZERO, trailed).expect("no trail smelt");
+    assert!(gap(got, at(0, 0)) < 16.0, "took the trail's far end");
+    let dead = Subject::carcass(at(-25, 0), m(2));
+    assert!(believes(&nose, &OPEN, Fx::ZERO, dead).is_none() || nose.mind.scavenger);
+}
+
+/// A place with light in it: a lit half and a dark one, and nothing else.
+struct Gloaming {
+    /// Light west of `x = 0`; the east is `east`.
+    west: Fx,
+    east: Fx,
+}
+
+impl Place for Gloaming {
+    fn floor(&self, _: Fx, _: Fx) -> Fx {
+        Fx::ZERO
+    }
+    fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+        None
+    }
+    fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
+        Fx::ZERO
+    }
+    fn light(&self, x: Fx, _: Fx) -> Fx {
+        if x < Fx::ZERO { self.west } else { self.east }
+    }
+}
+
+/// **B1, the dark**: ordinary eyes need light and see nothing in the dark;
+/// eyes made for it see in the dark, and are blinded by light -- by the
+/// place's, or by a lamp a fighter carries.
+#[test]
+fn eyes_made_for_the_dark_are_blinded_by_light() {
+    let dim = Gloaming {
+        west: fx(1, 10),
+        east: fx(1, 10),
+    };
+    let day = Gloaming {
+        west: Fx::ONE,
+        east: Fx::ONE,
+    };
+    let believes = |g: &Genome, place: &dyn Place, s: Subject| {
+        let around = Surroundings { place, mates: &[] };
+        let a = Actor::new(g, at(0, 0), Fx::ZERO);
+        let mut brain = Brain::new(&a, 1);
+        brain.notice(0, &a, &[s], &around);
+        brain.believes(60).is_some()
+    };
+    let mut ordinary = GLOOMER;
+    ordinary.mind.senses.dark = false;
+    let night = GLOOMER;
+    let body = Subject::standing(at(8, 0), V3::ZERO);
+    assert!(believes(&ordinary, &day, body) && !believes(&ordinary, &dim, body));
+    assert!(believes(&night, &dim, body) && !believes(&night, &day, body));
+    // A lamp in the fighter's hand puts out the dark's eyes, and lets the
+    // ordinary ones see.
+    let mut lamp = body;
+    lamp.lit = true;
+    assert!(
+        !believes(&night, &dim, lamp),
+        "a lit fighter did not blind it"
+    );
+    assert!(believes(&ordinary, &dim, lamp), "a lamp lit nothing for it");
+}
+
+/// A static arena for the real ground: a seven-metre block at 8..10 m, and
+/// a roof hung over the west.
+static WALLED: Arena = Arena {
+    id: ArenaId::PROVING_GROUND,
+    name: "a wall and a roof",
+    creature: None,
+    bounds: Bounds::cm((-6000, 6000), (-6000, 6000)),
+    floor: Material::Ground,
+    regions: &[],
+    solids: &[
+        Solid::cm([800, 0, -2000], [1000, 700, 2000], Material::Stone),
+        Solid::cm([-4000, 600, -2000], [-2000, 800, 2000], Material::Stone),
+    ],
+    spawns: Spawns {
+        versus: [Mark::cm(-400, 0, (400, 0)), Mark::cm(400, 0, (-400, 0))],
+        hunt: None,
+    },
+    sites: &[],
+    rim: None,
+};
+
+/// **B1 on the real ground**: what a creature sees through is what the
+/// terrain's solids say (`aim::terrain_sight`), and the light is the stub
+/// the map gives it -- daylight, and the gloom under a roof.
+#[test]
+fn the_real_ground_answers_what_a_creature_sees_and_how_light_it_is() {
+    let ground = Terrain::bare(&WALLED);
+    let eye = V3::new(m(2), m(1), Fx::ZERO);
+    assert!(
+        !ground.clear(eye, V3::new(m(14), m(1), Fx::ZERO)),
+        "saw through a wall"
+    );
+    assert!(ground.clear(eye, V3::new(m(6), m(1), Fx::ZERO)));
+    assert!(
+        ground.clear(eye, V3::new(m(14), m(20), Fx::ZERO)),
+        "over it"
+    );
+    assert_eq!(ground.light(m(0), m(0)), Fx::ONE);
+    assert!(
+        ground.light(m(-30), m(0)) < fx(1, 2),
+        "no gloom under a roof"
+    );
+    // And a creature on it does not take a fighter behind the wall.
+    let around = Surroundings {
+        place: &ground,
+        mates: &[],
+    };
+    let mut eyed = TREMBLER;
+    eyed.mind.senses = Senses {
+        eyes: Eyes::Sharp,
+        ..Senses::NONE
+    };
+    let a = Actor::new(&eyed, at(2, 0), Fx::ZERO);
+    let mut brain = Brain::new(&a, 1);
+    brain.notice(0, &a, &[Subject::standing(at(14, 0), V3::ZERO)], &around);
+    assert!(
+        brain.believes(60).is_none(),
+        "a creature saw through a wall"
+    );
+    brain.notice(20, &a, &[Subject::standing(at(6, 0), V3::ZERO)], &around);
+    assert!(brain.believes(80).is_some());
 }

@@ -32,6 +32,20 @@ pub trait Place {
     /// [`Terrain::wall_face`]): the height of face there is to hold to.
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx;
 
+    /// **Can something at `from` see `to`?** Nothing solid between them and
+    /// no smoke ([`crate::aim::terrain_sight`]). A place with nothing in it
+    /// answers yes, the default.
+    fn clear(&self, _from: V3, _to: V3) -> bool {
+        true
+    }
+
+    /// **How much light there is at a point**, nought (black) to one
+    /// (daylight): what a creature that sees by it, or shuns it, asks
+    /// (generator B1, B6). A place that says nothing is daylight.
+    fn light(&self, _x: Fx, _z: Fx) -> Fx {
+        Fx::ONE
+    }
+
     /// The slope of the floor: how much it rises for a metre east and a
     /// metre south, from a half-metre either side of the point.
     fn slope(&self, x: Fx, z: Fx) -> (Fx, Fx) {
@@ -59,5 +73,22 @@ impl Place for Terrain {
 
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.wall_face(at, normal, Fx::ratio(1, 4), height, Fx::ratio(1, 2))
+    }
+
+    fn clear(&self, from: V3, to: V3) -> bool {
+        crate::aim::terrain_sight(from, to, self)
+    }
+
+    /// **A stub, and honest about it**: the map has no light yet -- no sun,
+    /// no night, no lamp, no glow (C1 waits on all of them). What it does
+    /// have is a roof, and under one it is dark, [`crate::tuning::breed_gloom`];
+    /// anywhere else it is daylight. Whoever gives the map its light
+    /// replaces this one function.
+    fn light(&self, x: Fx, z: Fx) -> Fx {
+        if self.roof(x, z).is_some() {
+            crate::tuning::breed_gloom()
+        } else {
+            Fx::ONE
+        }
     }
 }

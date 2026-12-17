@@ -69,13 +69,18 @@ pub mod climb;
 pub mod cross;
 pub mod drive;
 pub mod locomotion;
+pub mod mind;
 pub mod morph;
 pub mod place;
 pub mod plan;
 pub mod posture;
 pub mod rear;
+pub mod senses;
 pub mod strike;
+pub mod swarm;
 pub mod verdict;
+
+pub use mind::{Eyes, Fear, Mind, Senses, Swarm};
 
 use crate::fixed::Fx;
 
@@ -623,6 +628,9 @@ pub struct Genome {
     pub sliders: Sliders,
     /// The forms (generator Pass A): [`Form::NONE`] for the cast.
     pub form: Form,
+    /// How it senses and decides (generator Pass B): [`Mind::NONE`] for
+    /// the cast.
+    pub mind: Mind,
 }
 
 impl Genome {
@@ -692,6 +700,23 @@ impl Genome {
             h.word(self.form.burrow as u32);
             h.word(self.form.medium as u32);
             h.word(self.form.ball as u32);
+        }
+        // So is a mind: off, it adds nothing.
+        if self.mind != Mind::NONE {
+            let m = &self.mind;
+            h.word(m.senses.eyes as u32);
+            h.word(m.senses.dark as u32);
+            h.word(m.senses.motion as u32);
+            h.word(m.senses.hearing as u32);
+            h.word(m.senses.vibration as u32);
+            h.word(m.senses.smell as u32);
+            h.word(m.ambush as u32);
+            h.word(m.fear as u32);
+            h.word(m.den.raw() as u32);
+            h.word(m.scavenger as u32);
+            h.word(m.shy as u32);
+            h.word(m.swarm.count as u32);
+            h.word(m.swarm.spread.raw() as u32);
         }
         h.finish()
     }

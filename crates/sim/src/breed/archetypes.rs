@@ -12,8 +12,9 @@
 use super::build::MoveKind;
 use super::cross::TrophyKind;
 use super::{
-    Back, Build, Burrow, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Medium, Minors, Rng,
-    Role, STATIONS, Segments, Sliders, Stance, Tail, TailTip, Tip, fx,
+    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Medium,
+    Mind, Minors, Rng, Role, STATIONS, Segments, Senses, Sliders, Stance, Swarm, Tail, TailTip,
+    Tip, fx,
 };
 use crate::species::SpeciesId;
 
@@ -93,6 +94,7 @@ pub const RIDGEBACK: Genome = Genome {
         (1, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A duellist: an upright thorax on a trailing abdomen, two folded blades
@@ -129,6 +131,7 @@ pub const MANTIS: Genome = Genome {
         (4, 5),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A raptor: level on two taloned legs, wings as long as the body at the
@@ -165,6 +168,7 @@ pub const GALEWING: Genome = Genome {
         (1, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A spider: low on eight spindle legs, the fore pair stabbing, a huge
@@ -201,6 +205,7 @@ pub const BROODMOTHER: Genome = Genome {
         (1, 5),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A walking hill: six pillars splayed out from under a shell, a load on
@@ -237,6 +242,7 @@ pub const SIEGESHELL: Genome = Genome {
         (3, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// One of the two cats: level, sprung, clawed at the fore, fanged, furred,
@@ -273,6 +279,7 @@ pub const PAIR: Genome = Genome {
         (1, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// The animal you never see: a bigger cat with a raised tail that ends in
@@ -309,6 +316,7 @@ pub const VEILSTALKER: Genome = Genome {
         (1, 5),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A toad: low and wide on four stubs, no neck, a maw with a tongue in it,
@@ -345,6 +353,7 @@ pub const MIREBACK: Genome = Genome {
         (3, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// A worm: no limbs, a column of segments with a maw at the front and a
@@ -376,6 +385,7 @@ pub const SANDMAW: Genome = Genome {
         (0, 1),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// The herd's bull: a level grazer with a low head and horns, hooves,
@@ -412,6 +422,7 @@ pub const HORNBACK: Genome = Genome {
         (2, 5),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// One gnawer: knee-high, sprung, toothed, quick and aggressive.
@@ -447,6 +458,7 @@ pub const GNAWER: Genome = Genome {
         (0, 1),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// The genome of a species the bestiary has, if it is one of the eleven.
@@ -651,6 +663,7 @@ pub const CENTIPEDE: Genome = Genome {
         trunk: 13,
         ..Form::NONE
     },
+    mind: Mind::NONE,
 };
 
 /// **A2**: a snake. No limbs, and it keeps to the surface, throwing its
@@ -686,6 +699,7 @@ pub const ADDER: Genome = Genome {
         medium: Medium::Both,
         ..Form::NONE
     },
+    mind: Mind::NONE,
 };
 
 /// **A3**: a paddler. Four fins on a low body and a tail to drive it: it
@@ -725,6 +739,7 @@ pub const PADDLER: Genome = Genome {
         medium: Medium::Water,
         ..Form::NONE
     },
+    mind: Mind::NONE,
 };
 
 /// **A4**: a gecko. Suckered feet that hold a wall or a roof; it hangs
@@ -761,6 +776,7 @@ pub const GECKO: Genome = Genome {
         (1, 10),
     ),
     form: Form::NONE,
+    mind: Mind::NONE,
 };
 
 /// **A5**: a borer. It does not need spades: it goes under the ground when
@@ -801,6 +817,7 @@ pub const BORER: Genome = Genome {
         burrow: Burrow::Always,
         ..Form::NONE
     },
+    mind: Mind::NONE,
 };
 
 /// **A6**: a pill-bug. Plates on its back and a ball when it is hurt: it
@@ -840,16 +857,117 @@ pub const PILLBUG: Genome = Genome {
         ball: true,
         ..Form::NONE
     },
+    mind: Mind::NONE,
+};
+
+// ---------------------------------------------------------------------------
+// The minds' examples (generator Pass B): one gnawer's body each, so the
+// body is the one the cast already rebuilds, and the gene is the only thing
+// that is different. Each is a mind and nothing else.
+// ---------------------------------------------------------------------------
+
+/// **B1**: a blind gnawer that feels the floor. It finds a fighter who
+/// walks on the ground, from anywhere within feeling, and loses one who
+/// stands still.
+pub const TREMBLER: Genome = Genome {
+    mind: Mind {
+        senses: Senses {
+            eyes: Eyes::None,
+            vibration: true,
+            ..Senses::NONE
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B2**: a gnawer that lies still until prey is within a bite, then
+/// strikes.
+pub const LURKER: Genome = Genome {
+    mind: Mind {
+        ambush: true,
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B3**: a gnawer that flees what is bigger than it is, and bolts with
+/// its kin.
+pub const SKITTER: Genome = Genome {
+    mind: Mind {
+        fear: Fear::Flock,
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B4**: a gnawer that holds a home, chases to a leash of ten lengths
+/// and goes back.
+pub const DENNER: Genome = Genome {
+    mind: Mind {
+        den: fx(10, 1),
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B5**: a gnawer that is drawn to a fallen body over live prey, and
+/// keeps out of fights.
+pub const CARRIONER: Genome = Genome {
+    mind: Mind {
+        scavenger: true,
+        senses: Senses {
+            eyes: Eyes::Poor,
+            smell: true,
+            ..Senses::NONE
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B6**: a gnawer that retreats from light and from a lit fighter, and
+/// sees in the dark.
+pub const GLOOMER: Genome = Genome {
+    mind: Mind {
+        shy: true,
+        senses: Senses {
+            eyes: Eyes::Sharp,
+            dark: true,
+            ..Senses::NONE
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
+};
+
+/// **B7**: a gnawer drawn as two hundred: one record, one body.
+pub const MOTES: Genome = Genome {
+    mind: Mind {
+        swarm: Swarm {
+            count: 200,
+            spread: fx(6, 1),
+        },
+        ..Mind::NONE
+    },
+    ..GNAWER
 };
 
 /// The forms' example creatures, by the gene each shows.
-pub const EXAMPLES: [(&str, &Genome); 6] = [
+pub const EXAMPLES: [(&str, &Genome); 13] = [
     ("A1 trunk: Centipede", &CENTIPEDE),
     ("A2 surface limbless: Adder", &ADDER),
     ("A3 swimmer: Paddler", &PADDLER),
     ("A4 clinger: Gecko", &GECKO),
     ("A5 burrow as a choice: Borer", &BORER),
     ("A6 ball: Pillbug", &PILLBUG),
+    ("B1 senses: Trembler", &TREMBLER),
+    ("B2 ambush: Lurker", &LURKER),
+    ("B3 prey drives: Skitter", &SKITTER),
+    ("B4 den guard: Denner", &DENNER),
+    ("B5 scavenger: Carrioner", &CARRIONER),
+    ("B6 light-shy: Gloomer", &GLOOMER),
+    ("B7 swarm: Motes", &MOTES),
 ];
 
 /// A species' genome, by its id: what its egg is and its trophies come

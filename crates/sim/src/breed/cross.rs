@@ -51,6 +51,11 @@ pub struct Rates {
     /// were here before the forms, so none of them drifts into one; the
     /// generator raises it.
     pub mutation_form: Fx,
+    /// **Chance each mind gene mutates** (generator Pass B): a sense, a
+    /// fear, an ambush, a den, a taste for the dead, a shyness of light, a
+    /// swarm. Nought in every lineage that was here before them, as
+    /// [`Rates::mutation_form`] is.
+    pub mutation_mind: Fx,
     /// How much harder a trophy pulls the sliders than the slow rate: one
     /// for a lineage, more for a morph that has to change while you watch.
     pub slider_gain: Fx,
@@ -65,6 +70,7 @@ impl Rates {
         mutation_minor: fx(1, 200),
         mutation_major: fx(1, 400),
         mutation_form: Fx::ZERO,
+        mutation_mind: Fx::ZERO,
         slider_gain: Fx::ONE,
     };
 }
@@ -316,6 +322,52 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
         }
         if rng.chance(fx(1, 2)) {
             g.form.ball = b.form.ball;
+        }
+    }
+    // The minds likewise: each gene from either parent, drawn only when
+    // the parents differ.
+    if a.mind != b.mind {
+        let (x, y) = (&a.mind, &b.mind);
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.eyes = y.senses.eyes;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.dark = y.senses.dark;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.motion = y.senses.motion;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.hearing = y.senses.hearing;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.vibration = y.senses.vibration;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.senses.smell = y.senses.smell;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.ambush = y.ambush;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.fear = y.fear;
+        }
+        if rng.chance(fx(1, 2)) {
+            // A leash is a blend of the two, when both have one.
+            g.mind.den = if x.den > Fx::ZERO && y.den > Fx::ZERO {
+                x.den.add(y.den).mul(fx(1, 2))
+            } else {
+                y.den
+            };
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.scavenger = y.scavenger;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.shy = y.shy;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.mind.swarm = y.swarm;
         }
     }
     if rng.chance(fx(1, 2)) && b.segments != a.segments {
@@ -840,8 +892,66 @@ fn mutate_form(g: &mut Genome, rates: &Rates, seed: u64) {
     }
 }
 
+/// The minds drift on a stream of their own, as the forms do: a rare flip
+/// of each gene. A den appears at a leash of a few lengths, a swarm at a
+/// few tens.
+fn mutate_mind(g: &mut Genome, rates: &Rates, seed: u64) {
+    use super::mind::Eyes;
+    let mut rng = Rng::new(seed ^ 0xb1d0_0001);
+    let p = rates.mutation_mind;
+    let m = &mut g.mind;
+    if rng.chance(p) {
+        m.senses.eyes = Eyes::ALL[rng.below(Eyes::ALL.len())];
+    }
+    if rng.chance(p) {
+        m.senses.dark = !m.senses.dark;
+    }
+    if rng.chance(p) {
+        m.senses.motion = !m.senses.motion;
+    }
+    if rng.chance(p) {
+        m.senses.hearing = !m.senses.hearing;
+    }
+    if rng.chance(p) {
+        m.senses.vibration = !m.senses.vibration;
+    }
+    if rng.chance(p) {
+        m.senses.smell = !m.senses.smell;
+    }
+    if rng.chance(p) {
+        m.ambush = !m.ambush;
+    }
+    if rng.chance(p) {
+        m.fear = super::Fear::ALL[rng.below(super::Fear::ALL.len())];
+    }
+    if rng.chance(p) {
+        m.den = if m.den > Fx::ZERO {
+            Fx::ZERO
+        } else {
+            Fx::from_int(4 + rng.below(12) as i32)
+        };
+    }
+    if rng.chance(p) {
+        m.scavenger = !m.scavenger;
+    }
+    if rng.chance(p) {
+        m.shy = !m.shy;
+    }
+    if rng.chance(p) {
+        m.swarm = if m.swarm.count > 0 {
+            super::Swarm::NONE
+        } else {
+            super::Swarm {
+                count: 8 + rng.below(240) as u8,
+                spread: Fx::from_int(2 + rng.below(8) as i32),
+            }
+        };
+    }
+}
+
 fn mutate_in_place(g: &mut Genome, rates: &Rates, rng: &mut Rng, moved: &mut Moved) {
     mutate_form(g, rates, rng.0);
+    mutate_mind(g, rates, rng.0);
     for s in Slider::ALL {
         let v = g.sliders.get(s);
         g.sliders

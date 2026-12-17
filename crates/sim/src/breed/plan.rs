@@ -465,6 +465,15 @@ pub enum Fix {
     BallWinged,
     /// A ball wants armour on the outside.
     BallArmour,
+    /// Senses on a creature that has the glance of none: it has eyes now.
+    EyesForSenses,
+    /// Sight in the dark, or of motion only, with no eyes to have it.
+    SightlessSight,
+    /// A den's leash outside what a guard can keep.
+    DenLeash,
+    /// A swarm of one, of nothing, too wide or too narrow, or of a body too
+    /// big to be drawn many times over.
+    SwarmSettled,
 }
 
 /// The most fixes one repair records.
@@ -626,6 +635,46 @@ fn pass(g: &mut Genome, fixes: &mut Fixes) {
     }
 
     forms(g, fixes);
+    minds(g, fixes);
+}
+
+/// The minds settle (generator Pass B): a creature that senses has eyes or
+/// the lack of them, a leash is one a guard can keep, a swarm is a few
+/// small things drawn many times. Each changes the least it can.
+fn minds(g: &mut Genome, fixes: &mut Fixes) {
+    use super::mind::{
+        Eyes, LEASH_LEAST, LEASH_MOST, MAX_SWARM, SWARM_BIGGEST, SWARM_NARROWEST, SWARM_WIDEST,
+    };
+    let s = &mut g.mind.senses;
+    // The old glance is the absence of senses: with any other on, it is
+    // sharp eyes it was missing.
+    if s.eyes == Eyes::Perfect && *s != super::mind::Senses::NONE {
+        s.eyes = Eyes::Sharp;
+        fixes.push(Fix::EyesForSenses);
+    }
+    // Sight of any kind needs eyes.
+    if s.eyes == Eyes::None && (s.dark || s.motion) {
+        s.dark = false;
+        s.motion = false;
+        fixes.push(Fix::SightlessSight);
+    }
+    if g.mind.den != Fx::ZERO && (g.mind.den < LEASH_LEAST || g.mind.den > LEASH_MOST) {
+        g.mind.den = g.mind.den.clamp(LEASH_LEAST, LEASH_MOST);
+        fixes.push(Fix::DenLeash);
+    }
+    let w = g.mind.swarm;
+    let want = if w.count < 2 || g.sliders.size > SWARM_BIGGEST {
+        super::Swarm::NONE
+    } else {
+        super::Swarm {
+            count: w.count.min(MAX_SWARM as u8),
+            spread: w.spread.clamp(SWARM_NARROWEST, SWARM_WIDEST),
+        }
+    };
+    if want != w {
+        g.mind.swarm = want;
+        fixes.push(Fix::SwarmSettled);
+    }
 }
 
 /// The forms settle (generator Pass A): the rules that let a many-legged
