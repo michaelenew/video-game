@@ -169,33 +169,6 @@ fn shaft(
     sheet.build()
 }
 
-/// Where the clouds are, in map metres, and how big: 25 to 45 degrees up
-/// from the Lip's spawn, so the rent shows them above the far rim. Hundreds
-/// of metres across -- that is what says how far off the sky is.
-const CLOUDS: [(Vec3, Vec3); 6] = [
-    (
-        Vec3::new(-120.0, 520.0, 760.0),
-        Vec3::new(300.0, 90.0, 170.0),
-    ),
-    (
-        Vec3::new(140.0, 640.0, 1000.0),
-        Vec3::new(380.0, 100.0, 200.0),
-    ),
-    (Vec3::new(60.0, 430.0, 640.0), Vec3::new(200.0, 60.0, 120.0)),
-    (
-        Vec3::new(-260.0, 760.0, 1250.0),
-        Vec3::new(440.0, 110.0, 220.0),
-    ),
-    (
-        Vec3::new(-40.0, 900.0, 900.0),
-        Vec3::new(340.0, 90.0, 180.0),
-    ),
-    (
-        Vec3::new(260.0, 560.0, 1500.0),
-        Vec3::new(420.0, 100.0, 220.0),
-    ),
-];
-
 /// What lights the water and the air: for each of the roof's two holes, the
 /// light that comes down it, from the simulation's layout. `centre` is where
 /// the box these hang from has its middle, so the meshes can be in its own
@@ -297,31 +270,13 @@ pub fn spawn(
             ChildOf(parent),
         ));
     }
-    // **Sky to look up at**: a few clouds high over the far side of the lid,
-    // where the holes show sky. Lit, and not shadow casters.
+    // **Sky to look up at**: soft cloud high over each hole, where the day
+    // is seen (`scale::clouds`). Light, not lit things: a lit cloud under a
+    // roof with the sun off is a black speck on the sky.
     let horizon = look::skies::of(sim::arena::ArenaId::UNDERFALL)
         .resolved()
         .horizon;
-    let white = palette.cloud(horizon);
-    let cloud = materials.standard.add(StandardMaterial {
-        base_color: Color::srgb(white[0], white[1], white[2]),
-        emissive: LinearRgba::rgb(white[0] * 0.6, white[1] * 0.6, white[2] * 0.6),
-        perceptual_roughness: 1.0,
-        reflectance: 0.0,
-        ..default()
-    });
-    let cloud_mesh = meshes.add(crate::fx::cloud());
-    for (at, size) in CLOUDS {
-        commands.spawn((
-            Mesh3d(cloud_mesh.clone()),
-            MeshMaterial3d(cloud.clone()),
-            Transform {
-                translation: at - centre,
-                scale: size,
-                ..default()
-            },
-            bevy::pbr::NotShadowCaster,
-            ChildOf(parent),
-        ));
-    }
+    crate::scale::clouds(
+        commands, meshes, materials, parent, centre, palette, horizon,
+    );
 }

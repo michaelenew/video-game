@@ -34,6 +34,9 @@ struct Paint {
     cut: vec4<f32>,
     // Where the still world's shadow map is (`still::Shade`).
     shade: still::Shade,
+    // The crystals' glow: the map point the picture's origin is (`xyz`), and
+    // whether there is any (`w`).
+    glow: vec4<f32>,
 }
 
 @group(2) @binding(0) var<uniform> paint: Paint;
@@ -49,6 +52,21 @@ struct Paint {
 // The still world's two shadow maps (`still::MAP_A`, `still::MAP_B`).
 @group(2) @binding(5) var map_a: texture_2d<f32>;
 @group(2) @binding(6) var map_b: texture_2d<f32>;
+// The crystal field (`look::crystal`): the light the roof's crystals give
+// the ground, one texel 5 m, read through the strokes' sampler.
+@group(2) @binding(7) var glow_tex: texture_2d<f32>;
+@group(2) @binding(8) var glow_sampler: sampler;
+// Where it starts and how far it spans, map metres, and how strongly it is
+// added (`look::crystal::MIN`, `CELL * SIDE`, `GAIN`; a test holds them).
+const GLOW_MIN: vec2<f32> = vec2<f32>(-640.0, -80.0);
+const GLOW_SPAN: f32 = 1280.0;
+const GLOW_GAIN: f32 = 360.0;
+// **Above the roof it is day**: what stands higher than the roof's
+// underside (the lid's top, a tree on it, seen through a hole) is lit by the
+// sky, which the sun being off for the pit would leave black
+// (`look::crystal::DAY_Y`, `DAY_LUX`).
+const DAY_Y: f32 = 188.5;
+const DAY_LUX: f32 = 5000.0;
 // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
 // how many angles a rigidity is drawn at (`look::strokes::ANGLES`).
 const STROKE_PERIOD: f32 = 8.0;
@@ -580,6 +598,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     lit = lit * (1.0 + TOP * smoothstep(0.35, 0.95, n.y));
     let pale = dot(lit, vec3<f32>(0.2126, 0.7152, 0.0722));
     lit = mix(lit, mix(lit, vec3<f32>(pale), 0.45) * 1.35, DILUTE * key);
+
+    // **The crystals' light**, where the place has crystals: what they give
+    // the ground here, added to the surface's own colour. Not by the sun's
+    // washes: it is light from the roof, and the roof is everywhere above.
+    if (paint.glow.w > 0.0) {
+        let uv = clamp((in.world_position.xz + paint.glow.xy - GLOW_MIN) / GLOW_SPAN, vec2<f32>(0.002), vec2<f32>(0.998));
+        let g = textureSampleLevel(glow_tex, glow_sampler, uv, 0.0);
+        lit += base.rgb * g.rgb * (GLOW_GAIN * (0.7 + 0.3 * clamp(n.y, -1.0, 1.0)));
+        if (in.world_position.y + paint.glow.z > DAY_Y) {
+            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)));
+        }
+    }
 
     var pbr_input = pbr_input_new();
     pbr_input.material.flags = STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
