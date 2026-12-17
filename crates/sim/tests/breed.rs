@@ -2053,3 +2053,76 @@ fn prey_flees_what_outmatches_it_and_fights_what_does_not() {
     );
     assert!(f(a.actor.at.x) < -3.0 && f(b.actor.at.x) < 0.0);
 }
+
+/// **B4, the den**: it chases what comes within its leash, goes home when
+/// the prey leaves it, and does not go for what stands beyond it; with no
+/// den, the same creature follows its prey as far as it goes.
+#[test]
+fn a_den_guard_chases_to_its_leash_and_goes_home() {
+    let home = at(0, 0);
+    // Prey beyond the leash (ten lengths, twelve metres): not worth it.
+    let far = watch(&DENNER, home, Fx::ZERO, &OPEN, 600, |_| {
+        vec![Subject::standing(at(30, 0), V3::ZERO)]
+    });
+    assert!(
+        gap(far.actor.at, home) < 0.5,
+        "it left its den for what stood out of reach"
+    );
+    assert!(far.thrown.is_empty());
+
+    // Prey that comes within it, takes the bait and runs: the guard goes out
+    // after it and comes back, and stays back.
+    let bait = |now: i32| {
+        if now < 300 {
+            vec![Subject::standing(at(8, 0), V3::ZERO)]
+        } else {
+            // Gone: out across the plain at a run.
+            let k = now - 300;
+            vec![walking(at(8, 0), V3::new(fx(1, 8), Fx::ZERO, Fx::ZERO), k)]
+        }
+    };
+    let guard = watch(&DENNER, home, Fx::ZERO, &OPEN, 1500, bait);
+    assert!(!guard.thrown.is_empty(), "it did not defend its den");
+    let furthest = guard.path.iter().map(|p| gap(*p, home)).fold(0.0, f32::max);
+    assert!(furthest > 3.0, "it never went out ({furthest} m)");
+    assert!(
+        furthest < 12.0 + 16.0,
+        "it chased past its leash ({furthest} m)"
+    );
+    assert!(
+        gap(guard.actor.at, home) < 3.0,
+        "it did not come home: {} m",
+        gap(guard.actor.at, home)
+    );
+    assert!(moved_late(&guard, 20) < 0.01, "it never settled");
+
+    // The same body with no den follows the prey off into the distance.
+    let mut drifter = DENNER;
+    drifter.mind.den = Fx::ZERO;
+    let hound = watch(&drifter, home, Fx::ZERO, &OPEN, 1500, bait);
+    let hounded = hound.path.iter().map(|p| gap(*p, home)).fold(0.0, f32::max);
+    assert!(
+        hounded > 40.0,
+        "the creature with no den stayed within {hounded} m"
+    );
+}
+
+/// **B4, the fury**: near its den it fights hardest -- a beat shorter
+/// between blows than the same creature with no den.
+#[test]
+fn a_den_guard_fights_harder_at_home() {
+    let near = |_| vec![Subject::standing(at(2, 0), V3::ZERO)];
+    let mut plain = DENNER;
+    plain.mind.den = Fx::ZERO;
+    plain.sliders.aggression = fx(1, 5);
+    let mut guard = plain;
+    guard.mind.den = fx(10, 1);
+    let a = watch(&plain, at(0, 0), Fx::ZERO, &OPEN, 1200, near);
+    let b = watch(&guard, at(0, 0), Fx::ZERO, &OPEN, 1200, near);
+    assert!(
+        b.thrown.len() > a.thrown.len(),
+        "the guard threw {} blows at home, the other {}",
+        b.thrown.len(),
+        a.thrown.len()
+    );
+}
