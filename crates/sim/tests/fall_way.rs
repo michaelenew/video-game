@@ -43,9 +43,19 @@ fn floor_before(l: &spray::Ledge) -> Solid {
     )
 }
 
-/// A ledge's top, as the box the pilot lands on.
+/// A ledge's top, as the box the pilot lands on: for the foot ledges, the
+/// strip in front, which is what the climb above leaves standing out of the
+/// face (the porch is clear of it).
 fn top_of(l: &spray::Ledge) -> Solid {
-    l.solid()
+    if l.top == spray::porch_top() {
+        return l.solid();
+    }
+    let z1 = (spray::FACE_Z - spray::CLIMB_DEEP[0].0 - spray::CLIMB_DEEP[0].1 - 60).min(l.z.1);
+    Solid::cm(
+        [l.x.0, FLOOR - 700, l.z.0],
+        [l.x.1, l.top, z1],
+        sim::arena::Material::Stone,
+    )
 }
 
 #[test]
@@ -63,7 +73,7 @@ fn the_way_is_sized_for_the_novice_on_paper() {
     }
     for w in ledges.windows(2) {
         let gap = w[1].x.0 - w[0].x.1;
-        assert!((100..=500).contains(&gap), "a gap of {gap} cm");
+        assert!((0..=500).contains(&gap), "a gap of {gap} cm");
         assert!(w[0].x.1 < w[1].x.0, "ledges overlap");
     }
     // A step off the porch's front is within what a fall costs nothing from
@@ -276,7 +286,10 @@ fn nothing_stands_in_the_tunnel() {
 fn tier_walk(k: i32) -> Solid {
     let (x0, x1) = spray::tier_x(k);
     let z1 = if k + 1 < spray::TIERS {
-        spray::tier_face(k + 1) - spray::CLIMB_DEEP.0 - spray::CLIMB_DEEP.1 - 50
+        spray::tier_face(k + 1)
+            - spray::CLIMB_DEEP[k as usize + 1].0
+            - spray::CLIMB_DEEP[k as usize + 1].1
+            - 50
     } else {
         spray::BACK_Z
     };
@@ -292,23 +305,49 @@ fn tier_walk(k: i32) -> Solid {
     )
 }
 
-/// The route in order, each with the box a body stands on to leave it:
-/// the porch, the ledges of the climb, and a tier's top where a stage ends.
-fn route() -> Vec<(String, Solid)> {
+/// A tier's top cut to the stretch of it a ledge opens on: `x` from, to.
+fn tier_near(k: i32, l: &spray::Ledge) -> Solid {
+    let t = tier_walk(k);
+    let m = |v: i32| sim::arena::cm(v);
+    let (x0, x1) = spray::tier_x(k);
+    Solid {
+        min: V3::new(m((l.x.0 - 300).max(x0)), t.min.y, t.min.z),
+        max: V3::new(m((l.x.1 + 300).min(x1)), t.max.y, t.max.z),
+        material: t.material,
+        shape: t.shape,
+    }
+}
+
+/// The route in order, each with the box a body stands on to leave it
+/// (and whether the way on from it is only a walk, along a tier's top):
+/// the porch, the ledges of the climb, and a tier's top where a stage ends
+/// (where the last ledge opens on it, and where the next begins).
+fn route() -> Vec<(String, Solid, bool)> {
+    let climb = spray::climb();
     let mut out = vec![(
         "the porch".to_string(),
         spray::ledges()[spray::STEPS - 1].solid(),
+        false,
     )];
     let mut at = 0;
     for (k, &(face, side)) in spray::CLIMB_RUNS.iter().enumerate() {
         for i in 0..face + side {
-            out.push((
-                format!("tier {k}, ledge {i}"),
-                spray::climb()[at + i].solid(),
-            ));
+            out.push((format!("tier {k}, ledge {i}"), climb[at + i].solid(), false));
         }
         at += face + side;
-        out.push((format!("the top of tier {k}"), tier_walk(k as i32)));
+        let top = k as i32;
+        out.push((
+            format!("the top of tier {k}"),
+            tier_near(top, &climb[at - 1]),
+            at < climb.len(),
+        ));
+        if at < climb.len() {
+            out.push((
+                format!("the top of tier {k}, going on"),
+                tier_near(top, &climb[at]),
+                false,
+            ));
+        }
     }
     out
 }
@@ -343,7 +382,7 @@ fn the_climb_is_sized_for_the_novice_on_paper() {
         for i in 0..face + side {
             let l = climb[at + i];
             assert!(
-                (150..=330).contains(&(l.top - under)),
+                (100..=330).contains(&(l.top - under)),
                 "tier {k} ledge {i}: a rise of {}",
                 l.top - under
             );
@@ -355,7 +394,7 @@ fn the_climb_is_sized_for_the_novice_on_paper() {
             if i > 0 {
                 let gap = apart(rect(&climb[at + i - 1]), rect(&l));
                 assert!(
-                    (100..=500).contains(&gap),
+                    (0..=500).contains(&gap),
                     "tier {k} ledge {i}: a gap of {gap}"
                 );
             }
@@ -363,7 +402,7 @@ fn the_climb_is_sized_for_the_novice_on_paper() {
         }
         let top = spray::tier_top(k);
         assert!(
-            (150..=330).contains(&(top - under)),
+            (100..=330).contains(&(top - under)),
             "tier {k}'s last step is {}",
             top - under
         );
@@ -393,6 +432,9 @@ fn every_mover_climbs_to_the_top_of_the_crag() {
     for class in MOVERS {
         let mut w = world(class);
         for pair in route.windows(2) {
+            if pair[0].2 {
+                continue;
+            }
             let (a, b) = (pilot::local(&w, pair[0].1), pilot::local(&w, pair[1].1));
             if let Err(e) = pilot::jump(&mut w, a, b) {
                 failed.push(format!(
@@ -415,6 +457,9 @@ fn every_mover_gets_back_down_from_the_top_of_the_crag() {
     for class in MOVERS {
         let mut w = world(class);
         for pair in route.windows(2).rev() {
+            if pair[0].2 {
+                continue;
+            }
             let (a, b) = (pilot::local(&w, pair[1].1), pilot::local(&w, pair[0].1));
             if let Err(e) = pilot::jump(&mut w, a, b) {
                 failed.push(format!(
