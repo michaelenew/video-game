@@ -65,9 +65,11 @@
 //! lowest tier: the heaps, the dressing and two **spurs** ([`SPURS`]), the
 //! back stretch of its top built out at each side. From over 44 m (a fall
 //! into the lake from over it is death: `tuning::fall_free` 9 m, 25 a metre
-//! past it, health 1000) every dive lands on rock -- except a leap north off
-//! the last ten metres of the back, which nothing is built against and which
-//! the test leaves out (docs/world/crag5, known faults).
+//! past it, health 1000) every dive lands on rock, off every edge and
+//! the back too: a leap north comes down on the **talus** ([`talus`]), four
+//! rows of slumped blocks behind the crag, 19 m, 15 m, 8 m and 4.5 m over the
+//! floor, which a body on the bank reaches only by the chute at its south
+//! (`layout`, the pool's slumped banks).
 //!
 //! **The stones in the spray** ([`stones`]): slabs standing out of the
 //! lake's floor in front of the fall, by a rule. A jittered grid of cells
@@ -174,6 +176,27 @@ pub const GULLY: (i32, i32) = (260, 320);
 /// the spread of it, and how far under the top.
 pub const SPURS: [(i32, i32, i32, i32); 2] = [(62200, 750, 250, 40), (61800, 1050, 350, 40)];
 pub const SPUR_W: (i32, i32) = (700, 1300);
+
+/// **The back's talus**: what has slumped off the back of the crag, in rows
+/// going down and away from it -- from the back's foot, each row's top (over
+/// the floor), its least depth and how much deeper a block may run. A body
+/// that leaps north off the upper tiers carries twenty-odd metres of run,
+/// and behind the crag there is the lake: this is the rock it comes down on
+/// instead. The rows are 7-8 m apart, not a stair: nobody climbs the back of
+/// the crag from the lake, and what is on the talus gets down to the bank by
+/// the chute at its south (`layout`). Along `x` the blocks are [`TALUS_W`]
+/// wide, each its own depth and a few centimetres of its own height.
+pub const TALUS_ROWS: [(i32, i32, i32); 4] = [
+    (1900, 800, 400),
+    (1500, 700, 500),
+    (800, 800, 500),
+    (450, 1800, 800),
+];
+pub const TALUS_W: (i32, i32) = (800, 1600);
+pub const TALUS_X: (i32, i32) = (-12800, -1900);
+/// The talus stands on the bank behind the crag, which falls away to the
+/// plunge pool's floor, so its blocks go down to it.
+pub const TALUS_FOOT: i32 = -3200;
 
 /// **The dressing**: each row's block widths (least, most), how far out of
 /// the face a block's front is (least, and the spread), and how high up the
@@ -988,6 +1011,30 @@ pub fn cladding() -> Vec<Solid> {
     out
 }
 
+/// **The talus behind the crag**: rows of blocks, each row lower than the
+/// last and every block its own width, depth and height, under the back where
+/// a leap from the upper tiers comes down.
+pub fn talus() -> Vec<Solid> {
+    let mut out = Vec::new();
+    let mut z = BACK_Z - 100;
+    for (r, &(up, depth, spread)) in TALUS_ROWS.iter().enumerate() {
+        let seed = 7000 + r as u32 * 10;
+        let mut next = i32::MAX;
+        for (i, (a, b)) in spans(seed, TALUS_X.0, TALUS_X.1, TALUS_W)
+            .into_iter()
+            .enumerate()
+        {
+            let i = i as u32;
+            let end = z + depth + pick(seed, 20 + i, 0, spread);
+            let top = FLOOR + up + jitter(seed, 40 + i, 120);
+            out.push(Solid::cm([a, TALUS_FOOT, z], [b, top, end], Material::Rock));
+            next = next.min(end - 150);
+        }
+        z = next;
+    }
+    out
+}
+
 /// **The blocks of every heap**, and what lies at the foot of the porch way:
 /// the foot's own, the other spill, and the blocks that fell beside it.
 pub fn blocks() -> Vec<Solid> {
@@ -1164,6 +1211,7 @@ pub fn rim() -> Vec<Solid> {
 pub fn solids() -> Vec<Solid> {
     let mut out = crag();
     out.extend(blocks());
+    out.extend(talus());
     out.extend(cairns());
     out.extend(rim());
     out.extend(stones());
@@ -1173,7 +1221,7 @@ pub fn solids() -> Vec<Solid> {
 /// **Where the way up stands**, as a box in metres `(x0, x1, z0, z1)` that
 /// nothing else is to be put in (the growth's table asks).
 pub const fn footprint() -> (i32, i32, i32, i32) {
-    (-128, 5, 530, 647)
+    (-128, 5, 530, 700)
 }
 
 /// **Put the way up on the plan**: one call from [`super::plan`].

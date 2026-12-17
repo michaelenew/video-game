@@ -690,12 +690,6 @@ fn a_dive_off_the_upper_tiers_lands_on_rock() {
                 if hm.at(x + 2 * dx, z + 2 * dz) >= t - 300 {
                     continue;
                 }
-                // The back is not dressed: a leap north off its edge, in
-                // the last six metres, is a leap into the lake behind the
-                // crag (docs/world/crag5, known faults).
-                if dz > 0 && z >= spray::BACK_Z / 100 - 10 {
-                    continue;
-                }
                 for dodge_at in [None, Some(5), Some(25)] {
                     runs += 1;
                     if let Some(end) = dive(&mut w, (x, z, t), (dx, dz), dodge_at) {
