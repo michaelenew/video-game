@@ -23,7 +23,7 @@ a tester on the same scenario and class; `walk-report.py` prints each run's sigh
 | `rig/blind-playtester.body.md` | the ONE source of the tester's brief and report form |
 | `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it (`--check` = in sync?) |
 | `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true` |
-| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
+| `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call from a pinned copy of the binary (`slotN-play.bin`, picked up again only at `start` or `restart`) (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
 | `rig/walk-report.py` | one walk's evidence (sight mode, time played, where it went, wants, lures, stalls, deaths) from the slot's log and the report; game time counts from that run's `start` reply, the marker is matched on the stripped line (default regex `cue[: ]`) |
@@ -54,7 +54,16 @@ Consequences:
   not ready it replies (not an error) `[rig: the game is still being built -- send the
   same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to
   use another binary.
-- **A rebuilt binary is picked up.** Before each call the server compares the binary's (mtime, size) with the one the running game was launched from; if it changed, the old game is stopped, the new one launched (noted in the log as `RELAUNCH`) and the reply starts `[rig: the game was rebuilt -- a fresh game was started; send start again]`. A cargo build still running is waited for (same ~40 s, same "still being built" reply), never a half-written file. The line `restart` (exactly) relaunches the game and replies with its greeting. Test: `rig/test_play_mcp.py`.
+- **A walk runs a pinned copy of the binary.** When the game is launched (the first call, a `restart`,
+  or a `start` that finds a newer build), `play-mcp` copies the binary atomically to `slotN-play.bin` beside
+  the run logs (`/tmp/blind-logs/slotN-play.bin`) and runs that copy. A rebuild on disk does **not** touch a
+  walk in progress: no relaunch, no lost state, whatever the cargo build does. A newer build is picked up
+  only at the next `start` (a new walk: the game is relaunched from a fresh copy and the reply starts
+  `[rig: a newer build of the game was picked up -- this walk runs it]`, logged as `RELAUNCH`) or at the line
+  `restart` (exactly), which relaunches and replies with the greeting. A `start` that the pin refuses does not
+  relaunch anything. A cargo build still running at those points is waited for (same ~40 s, same "still being
+  built" reply), never copied half-written. A missing binary is still built on launch as before. Test:
+  `rig/test_play_mcp.py` (`RebuildTest`).
 - **The server reloads itself.** Claude Code starts these servers once per session, so a branch updated mid-session would keep the old `play-mcp.py`. Before each `tools/call` the server compares its own file's (mtime_ns, size) with its start; if changed it logs `RELOAD`, stops the game and re-execs (`PLAY_MCP_REEXEC=1`, the pending request passed in `PLAY_MCP_PENDING`) on the same pipes, no new `initialize`. The reply starts `[rig: the play tool was updated -- a fresh game was started; send start again]`.
 - Logs: `/tmp/blind-logs/slotN-<time>-runK.log`, one file per run (a new file on every `start`, `restart` and relaunch; `help` before the first `start` stays in that run); the
   slot's pictures are in `/tmp/blind-shots/slotN/`. Pictures the game names by a `.png`
