@@ -33,6 +33,31 @@ was never fought.
 **Would they go on?** "Partly": the morph is interesting, the Brackenmaw made the plain
 unplayable for a Novice.
 
-## Walk 27 (Sonnet: does it work?)
+## Walk 27 (Sonnet: does it work?) -- head c9e05c03 (V's three jobs merged), 10:01
 
-Not yet run: it waits for worker V to free the Sonnet slot.
+**Does it work?** Yes. The loop held for ten minutes without a death: a tooth opened the cage
+(frame 870); the feather and horn were refused, "not hungry" (the meal gap works); hunger
+filled by fighting the lakestilt herd and a talon was the second meal (frame 4962, it
+"flies", an edge on the blows); a third meal, the hornback horn, came at frame 26652 during
+the Brackenmaw fight. Three meals in ten minutes, a few minutes of fighting apart.
+"Would I go on? Yes ... feeding the morph and watching its stage names was a real loop."
+
+**The morph and the bred creatures.** It eats them (the lakestilt talon), and fighting the
+herd is what fills it. The herd bolts, so filling it is slow ("chasing it took thousands of
+frames"). The Brackenmaw is fought and survives: it "limps away to its den" twice, and was
+seen "lying still, flank heaving" -- it does give up a chase when hurt (cf. walk 26).
+
+**What went wrong, mine**
+- **`feed` said "nothing here to feed" until a few metres from the cage**, while the help
+  says "near the cage". The words should say how near.
+- **`take` of the maul and the mail coat first only walked toward them**; a second `take`
+  took them. T's take-on-arrival should have done it in one. To check.
+- **Survival:** ended at hp 173 with no armour or salves after the three salves at the
+  wreck were used; "heal without salves, or find more" was a wish. Recorded, not built.
+
+**For other leads**
+- `do attack` held the look about 60 degrees down, the view top-down for most fights (rig).
+- "Hit from nowhere you can place, silently", about -44, repeatedly (frames 27613-30959)
+  (creature / rig).
+- Wishes: say which target the morph attacks (the owner's call on the morph fighting);
+  see the morph's growth (only "flies" in words); a way up to the sky hole (Underfall).
