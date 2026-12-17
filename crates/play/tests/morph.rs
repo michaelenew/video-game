@@ -174,6 +174,10 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
     for class in ["champion", "elementalist"] {
         let mut s = Session::new();
         s.run(&format!("start underfall morph {class}; look 116; step 10"));
+        // A test of the morph's hunger and the herd, not of the bred creatures
+        // (round four: twenty-nine homes on this floor, which wake and fight the
+        // walker): they are put to sleep for it.
+        s.world_mut().bred.on = false;
         walk(&mut s, &ROUND[..6]);
         s.run("feed tooth");
         for _ in 0..4 {

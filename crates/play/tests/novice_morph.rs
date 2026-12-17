@@ -43,6 +43,10 @@ fn it_wakes_a_novice_with_the_morphs_cage_and_parts() {
 fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
+    // A test of taking and feeding, not of the bred creatures (round four:
+    // twenty-nine homes on this floor, one of which wakes and fights a Novice
+    // walking to the hulk's pieces): they are put to sleep for it.
+    s.world_mut().bred.on = false;
     // Within sight of the hulk (`take` goes for what is within 30 m).
     walk(&mut s, &[(-30.0, 66.0)]);
     // A part, by name: it is gone for and put in the bag.
