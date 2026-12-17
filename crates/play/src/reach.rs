@@ -1,0 +1,233 @@
+//! **Can the place be walked to at all?** Asked once, before a `goto` takes a
+//! step, so a tester is told at frame zero what the planner would otherwise
+//! find out after a minute of walking.
+//!
+//! The question is the terrain's, as everywhere here (`Terrain::ground_under`
+//! on a coarse grid; no table of boxes is walked). The grid is *generous*: a
+//! step may climb as high as the best held jump (`CLIMB`), fall as far as a
+//! planned drop (`FALL_LIMIT`), and cross a short void at the same height
+//! (`HOP`). A place the grid cannot reach is therefore out of reach of walking
+//! and jumping over this ground for anybody; a place it can reach may still be
+//! refused later by the planner's rehearsals, which is the old, slower answer.
+//!
+//! What is said is what stops the walk and how big it is -- a face, a drop, a
+//! gap, a fall of water -- never where to go instead.
+
+use sim::fixed::Fx;
+use sim::{V3, World};
+
+use crate::path::FALL_LIMIT;
+use crate::{flat_gap, m};
+
+/// Grid cell, metres.
+const CELL: f32 = 2.5;
+/// The highest step up the grid allows: the movers' shortest full held jump.
+const CLIMB: f32 = 3.9;
+/// The widest void crossed at about the same height, in cells.
+const HOP: i32 = 3;
+/// How far past the two ends the grid reaches, metres.
+const MARGIN: f32 = 40.0;
+/// Cells a side the grid may have; past it nothing is judged.
+const SIDE: i32 = 220;
+
+/// What the grid made of a goal.
+pub(crate) enum Verdict {
+    /// Walking reaches it, or the grid could not judge: carry on.
+    Open,
+    /// Walking does not: what stops it, in words.
+    Shut(String),
+}
+
+/// A point `(i, j)` cells from `me`, at a probed height, on the floor.
+struct Grid<'a> {
+    w: &'a World,
+    me: V3,
+    lo: (i32, i32),
+    n: (i32, i32),
+}
+
+impl Grid<'_> {
+    fn at(&self, i: i32, j: i32) -> (Fx, Fx) {
+        (
+            self.me
+                .x
+                .add(Fx::from_raw((i as f32 * CELL * 65536.0) as i32)),
+            self.me
+                .z
+                .add(Fx::from_raw((j as f32 * CELL * 65536.0) as i32)),
+        )
+    }
+
+    /// The top under the cell, found from `from` metres up the way a body
+    /// there would meet it.
+    fn height(&self, i: i32, j: i32, from: f32) -> f32 {
+        let (x, z) = self.at(i, j);
+        let probe = V3::new(x, Fx::from_raw((from * 65536.0) as i32), z);
+        m(self.w.terrain().ground_under(probe))
+    }
+
+    fn inside(&self, i: i32, j: i32) -> bool {
+        i >= self.lo.0 && j >= self.lo.1 && i < self.lo.0 + self.n.0 && j < self.lo.1 + self.n.1
+    }
+
+    fn index(&self, i: i32, j: i32) -> usize {
+        ((j - self.lo.1) * self.n.0 + (i - self.lo.0)) as usize
+    }
+}
+
+/// Is `goal` (the world's coordinates) walkable from where the fighter stands?
+pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
+    let me = w.players[0].pos;
+    let (gx, gz) = (m(goal.x.sub(me.x)), m(goal.z.sub(me.z)));
+    let lo = (
+        ((gx.min(0.0) - MARGIN) / CELL).floor() as i32,
+        ((gz.min(0.0) - MARGIN) / CELL).floor() as i32,
+    );
+    let hi = (
+        ((gx.max(0.0) + MARGIN) / CELL).ceil() as i32,
+        ((gz.max(0.0) + MARGIN) / CELL).ceil() as i32,
+    );
+    let n = (hi.0 - lo.0 + 1, hi.1 - lo.1 + 1);
+    if n.0 > SIDE || n.1 > SIDE {
+        return Verdict::Open;
+    }
+    let g = Grid { w, me, lo, n };
+    let gcell = ((gx / CELL).round() as i32, (gz / CELL).round() as i32);
+    let gh = g.height(gcell.0, gcell.1, m(me.y) + 60.0);
+    let mut height = vec![f32::NAN; (n.0 * n.1) as usize];
+    let mut queue = std::collections::VecDeque::new();
+    height[g.index(0, 0)] = m(me.y);
+    queue.push_back((0, 0));
+    // The cell nearest the goal that was reached: (flat metres, i, j).
+    let mut nearest = (f32::MAX, 0, 0);
+    let mut found = false;
+    while let Some((i, j)) = queue.pop_front() {
+        let h = height[g.index(i, j)];
+        let flat = ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * CELL;
+        if flat < nearest.0 {
+            nearest = (flat, i, j);
+        }
+        if flat <= 3.0 && (h - gh).abs() <= CLIMB {
+            found = true;
+            break;
+        }
+        for (di, dj) in [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        ] {
+            let (ni, nj) = (i + di, j + dj);
+            if !g.inside(ni, nj) || !height[g.index(ni, nj)].is_nan() {
+                continue;
+            }
+            let hn = match step(&g, i, j, h, di, dj) {
+                Some(hn) => hn,
+                None if di == 0 || dj == 0 => match hop(&g, i, j, h, di, dj) {
+                    Some((hi, hj, hn)) if g.inside(hi, hj) && height[g.index(hi, hj)].is_nan() => {
+                        height[g.index(hi, hj)] = hn;
+                        queue.push_back((hi, hj));
+                        continue;
+                    }
+                    _ => continue,
+                },
+                None => continue,
+            };
+            height[g.index(ni, nj)] = hn;
+            queue.push_back((ni, nj));
+        }
+    }
+    if found {
+        return Verdict::Open;
+    }
+    let (_, ri, rj) = nearest;
+    let (rx, rz) = (ri as f32 * CELL, rj as f32 * CELL);
+    let h = height[g.index(ri, rj)];
+    // What the way from the nearest reached cell toward the goal runs into.
+    let (dx, dz) = (gx - rx, gz - rz);
+    let len = dx.hypot(dz).max(0.01);
+    let (ux, uz) = (dx / len, dz / len);
+    let mut said = None;
+    let mut last = h;
+    let mut d = 1.0;
+    while d <= len.min(40.0) && said.is_none() {
+        let (x, z) = (rx + ux * d, rz + uz * d);
+        let probe = V3::new(
+            me.x.add(Fx::from_raw((x * 65536.0) as i32)),
+            Fx::from_raw(((h + 2.0) * 65536.0) as i32),
+            me.z.add(Fx::from_raw((z * 65536.0) as i32)),
+        );
+        let y = m(w.terrain().ground_under(probe));
+        let wet = |y: f32| {
+            let p = V3::new(probe.x, Fx::from_raw((y * 65536.0) as i32), probe.z);
+            w.terrain().material_under(p) == sim::arena::Material::Water
+        };
+        if y - last > CLIMB {
+            let what = if wet(y) { "a fall of water" } else { "a face" };
+            said = Some(format!("{what} {:.0} m high", y - last));
+        } else if h - y > FALL_LIMIT {
+            said = Some(format!("a drop of {:.0} m", h - y));
+        }
+        last = y;
+        d += 1.0;
+    }
+    let blocker = said.unwrap_or_else(|| {
+        // Nothing sheer on the straight line: the ground beside it.
+        format!(
+            "ground that steps {:.0} m up or {:.0} m down at its edge",
+            CLIMB, FALL_LIMIT
+        )
+    });
+    let short = flat_gap(
+        V3::new(
+            me.x.add(Fx::from_raw((rx * 65536.0) as i32)),
+            Fx::ZERO,
+            me.z.add(Fx::from_raw((rz * 65536.0) as i32)),
+        ),
+        goal,
+    );
+    Verdict::Shut(format!(
+        "walking stops {short:.0} m short of that place: {blocker} lies across the way. \
+         That is the limit of walking over this ground, not of your class"
+    ))
+}
+
+/// One step to a neighbour cell: its height, if a body walks or drops to it.
+fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
+    // The middle of the step as well, so a thin wall is not stepped across.
+    let (mi, mj) = (i as f32 + di as f32 * 0.5, j as f32 + dj as f32 * 0.5);
+    let (mx, mz) = (
+        g.me.x.add(Fx::from_raw((mi * CELL * 65536.0) as i32)),
+        g.me.z.add(Fx::from_raw((mj * CELL * 65536.0) as i32)),
+    );
+    let mid =
+        m(g.w
+            .terrain()
+            .ground_under(V3::new(mx, Fx::from_raw(((h + 2.0) * 65536.0) as i32), mz)));
+    let hn = g.height(i + di, j + dj, h + 2.0);
+    let up = hn - h;
+    ((-FALL_LIMIT..=CLIMB).contains(&up) && mid - h <= CLIMB && h - mid <= FALL_LIMIT).then_some(hn)
+}
+
+/// A short void crossed along an axis: where it lands, if it does.
+fn hop(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<(i32, i32, f32)> {
+    // Only over a void: the cell next to it is a fall, not a wall.
+    if g.height(i + di, j + dj, h + 2.0) - h > -3.0 {
+        return None;
+    }
+    for k in 2..=HOP {
+        let (ti, tj) = (i + di * k, j + dj * k);
+        if !g.inside(ti, tj) {
+            return None;
+        }
+        let hn = g.height(ti, tj, h + 2.0);
+        if (-2.0..=1.5).contains(&(hn - h)) {
+            return Some((ti, tj, hn));
+        }
+    }
+    None
+}

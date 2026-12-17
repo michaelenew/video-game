@@ -56,6 +56,13 @@ const STRAIGHT: f32 = 24.0;
 const RINGS: [f32; 5] = [2.5, 4.0, 5.5, 7.0, 9.0];
 /// A drop that costs nothing (`Oven::FallFree`), metres, with a margin.
 const FREE_DROP: f32 = 8.5;
+/// How near a creature that can hurt a plan lands or runs, metres: the
+/// planner keeps this much between a leg and any live monster, unless the
+/// fighter or the goal is already inside it (then that one is not kept from).
+const MARGIN: f32 = 14.0;
+/// Within this of the goal a leg may land inside the margin: the goal itself
+/// is where it is.
+const CLOSE: f32 = 8.0;
 /// No progress for this long is "stuck": twenty-five seconds.
 const PATIENCE: u32 = 1500;
 
@@ -387,6 +394,7 @@ fn cell(p: V3) -> (i32, i32, i32) {
 /// away from the goal to go as well as toward it.
 fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
     let me = &w.players[0];
+    let keep = keep_from(w, goal);
     let ground = w.terrain();
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
     let mut spots: Vec<(f32, usize, V3, bool)> = Vec::new();
@@ -399,6 +407,9 @@ fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
                 continue;
             }
             let there = V3::new(p.x, y, p.z);
+            if near_any(&keep, there) && flat_gap(there, goal) > CLOSE {
+                continue;
+            }
             if spots
                 .iter()
                 .any(|(_, _, s, _)| flat_gap(*s, there) < 2.0 && m(s.y.sub(y)).abs() < 0.5)
@@ -473,6 +484,24 @@ fn legs_to(w: &World, there: V3, gap: bool) -> Vec<Leg> {
     legs
 }
 
+/// The live monsters a leg keeps [`MARGIN`] from: every one the fighter and
+/// is outside of. (A hunt fought on purpose is not planned round; a goal
+/// beside the creature is still reached, by the last [`CLOSE`] metres.)
+fn keep_from(w: &World, _goal: V3) -> Vec<V3> {
+    let me = w.players[0].pos;
+    w.monsters
+        .iter()
+        .flatten()
+        .filter(|mon| mon.alive())
+        .map(|mon| mon.pos)
+        .filter(|p| flat_gap(*p, me) > MARGIN)
+        .collect()
+}
+
+fn near_any(keep: &[V3], p: V3) -> bool {
+    keep.iter().any(|k| flat_gap(*k, p) <= MARGIN)
+}
+
 /// The straight run toward the goal, as far as the ground stays level.
 fn straight(w: &World, goal: V3) -> Option<V3> {
     let me = &w.players[0];
@@ -494,6 +523,16 @@ fn straight(w: &World, goal: V3) -> Option<V3> {
         reach = next;
     }
     let reach = if reach >= limit { limit } else { reach - 1.0 };
+    let keep = keep_from(w, goal);
+    let clear = |d: f32| {
+        let p = along(me.pos, dir, d);
+        !near_any(&keep, p) || flat_gap(p, goal) <= CLOSE
+    };
+    let reach = if (1..=reach as u32).all(|i| clear(i as f32)) && clear(reach) {
+        reach
+    } else {
+        0.0
+    };
     (reach >= 1.5).then(|| {
         let p = along(me.pos, dir, reach);
         V3::new(p.x, ground.ground_under(up(p, 0.6)), p.z).add(w.map_origin())
@@ -759,4 +798,47 @@ pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The legs of a plan toward the herd's shore never land within the
+    /// margin of a live creature the fighter is clear of (the blind walks
+    /// steered into the hunter).
+    #[test]
+    fn a_plan_keeps_its_margin_from_the_hunter() {
+        let mut s = crate::Session::new();
+        s.run("start underfall champion");
+        // Close enough that the hunter is on the way: eighteen metres short of it.
+        let h = s.world().monsters[0].as_ref().expect("a hunter").pos;
+        let o = s.world().map_origin();
+        let (hx, hz) = (m(h.x.add(o.x)), m(h.z.add(o.z)));
+        let y = m(s.world().terrain().ground_under(V3::new(
+            h.x,
+            h.y.add(Fx::from_int(60)),
+            h.z.sub(Fx::from_int(18)),
+        )));
+        s.stand_at(hx, y, hz - 18.0);
+        let w = s.world().clone();
+        let me = w.players[0].pos;
+        // A goal on the far side of the hunter: the straight way runs through it.
+        let hunter = w.monsters[0].as_ref().expect("a hunter").pos;
+        let to = hunter.sub(me);
+        let len = to.flat_len();
+        let goal = hunter.add(to.scale(Fx::from_int(30).div(len)));
+        let keep = keep_from(&w, goal);
+        assert!(!keep.is_empty(), "a creature to keep from: {me:?}");
+        // Tops to land on are looked for round the fighter on rings out to 9 m,
+        // so with the hunter 18 m off some of them are inside the margin.
+        let spots = candidates(&w, goal);
+        assert!(spots.len() > 3, "tops to try");
+        for (at, _) in spots {
+            assert!(
+                flat_gap(at, hunter) > 13.0 || flat_gap(at, goal) <= CLOSE,
+                "a landing at {at:?} is inside the margin"
+            );
+        }
+    }
 }

@@ -163,6 +163,13 @@ impl Session {
                 "`take` takes the nearest piece within reach; stand by the one you want",
             );
         }
+        if !self.w.players[0].kit.is_novice() {
+            return err(
+                "no_kit",
+                "you hold no kit since you woke, and the world takes nothing from the ground for you",
+                "this is the game's rule after a death, not a reach or a distance; `gear` says what you hold",
+            );
+        }
         match c.take_nearest(&self.w) {
             Err(NoTake::Nothing) => err(
                 "nothing_near",
@@ -319,6 +326,9 @@ impl Session {
             return String::new();
         }
         let kit = self.novice_kit();
+        if !kit.is_novice() {
+            return "\nheld nothing: since you woke you hold no kit, and a piece on the ground cannot be taken".into();
+        }
         let (w, a) = kit.left();
         let weapon = match (kit.weapon(), w) {
             (Some(k), Some(l)) => format!(
@@ -373,7 +383,7 @@ impl Session {
                 continue;
             }
             let off = self.off_look(at.sub(me));
-            let take = if gap > reach {
+            let take = if gap > reach || !kit.is_novice() {
                 String::new()
             } else {
                 match kit.would_set_down(*p) {

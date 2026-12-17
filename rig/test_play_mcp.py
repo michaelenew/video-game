@@ -2,6 +2,7 @@ import json, os, stat, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(HERE, "play-mcp.py")
+PICKED_UP_TEXT = "[rig: a newer build of the game was picked up -- this walk runs it]"
 
 FAKE = """#!/usr/bin/env python3
 import sys
@@ -61,23 +62,76 @@ class RebuildTest(unittest.TestCase):
         self.assertNotIn("rebuilt", r)
         self.assertEqual(self.s.call("again"), "echo: again")
 
-    def test_rebuild_relaunches(self):
-        self.s.call("look")
+    def logs(self):
+        import glob
+        return sorted(glob.glob(self.d.name + "/slot9-*-run*.log"))
+
+    def test_rebuild_mid_walk_does_not_relaunch(self):
+        self.s.call("start x")
         time.sleep(0.05)
         write_fake(self.bin, "two")
-        r = self.s.call("start x")
-        self.assertTrue(r.startswith("[rig: the game was rebuilt -- a fresh game was started; send start again]\n"), r)
+        self.assertEqual(self.s.call("look"), "echo: look")
+        self.assertEqual(self.s.call("more"), "echo: more")
+        text = "".join(open(f).read() for f in self.logs())
+        self.assertNotIn("RELAUNCH", text)
+        self.assertNotIn("PICKED_UP", text)
+
+    def test_the_walk_runs_a_pinned_copy(self):
+        self.s.call("look")
+        pin = os.path.join(self.d.name, "slot9-play.bin")
+        self.assertTrue(os.path.isfile(pin), "the pinned copy is beside the logs")
+        self.assertTrue(os.access(pin, os.X_OK))
+        self.assertNotEqual(os.path.realpath(pin), os.path.realpath(self.bin))
+        write_fake(self.bin, "two")
+        self.assertIn("hello from one", open(pin).read())
+
+    def test_start_picks_up_a_newer_binary(self):
+        self.s.call("start x")
+        time.sleep(0.05)
+        write_fake(self.bin, "two")
+        r = self.s.call("start y")
+        self.assertTrue(r.startswith(PICKED_UP_TEXT + "\n"), r)
         self.assertIn("hello from two", r)
         self.assertNotIn("hello from one", r)
         self.assertEqual(self.s.call("more"), "echo: more")
-        log = [f for f in os.listdir(self.d.name) if f.endswith(".log")]
-        self.assertEqual(len(log), 1)
-        self.assertIn("RELAUNCH", open(os.path.join(self.d.name, log[0])).read())
+        self.assertIn("RELAUNCH", "".join(open(f).read() for f in self.logs()))
+
+    def test_start_with_no_newer_binary_does_not_relaunch(self):
+        self.s.call("start x")
+        r = self.s.call("start y")
+        self.assertEqual(r, "echo: start y")
+        self.assertNotIn("RELAUNCH", "".join(open(f).read() for f in self.logs()))
+
+    def test_refused_start_does_not_relaunch(self):
+        os.makedirs(os.path.join(HERE, "slot-start"), exist_ok=True)
+        pin = os.path.join(HERE, "slot-start", "9")
+        try:
+            with open(pin, "w") as f:
+                f.write("underfall\n")
+            self.s.call("start underfall x")
+            time.sleep(0.05)
+            write_fake(self.bin, "two")
+            r = self.s.call("start other x")
+            self.assertIn("error pinned", r)
+            self.assertNotIn("hello from two", r)
+            self.assertEqual(self.s.call("more"), "echo: more")
+        finally:
+            if os.path.exists(pin):
+                os.remove(pin)
 
     def test_restart(self):
         self.s.call("look")
         r = self.s.call("restart")
         self.assertEqual(r, "hello from one")
+        self.assertEqual(self.s.call("x"), "echo: x")
+
+    def test_restart_picks_up_a_newer_binary(self):
+        self.s.call("look")
+        time.sleep(0.05)
+        write_fake(self.bin, "two")
+        r = self.s.call("restart")
+        self.assertTrue(r.startswith(PICKED_UP_TEXT + "\n"), r)
+        self.assertIn("hello from two", r)
         self.assertEqual(self.s.call("x"), "echo: x")
 
     def test_each_start_is_its_own_log(self):

@@ -10,12 +10,15 @@ Usage:   play-mcp.py [play args...]
          touches nothing: the game is launched on the FIRST tool call, one game
          process per server process (so a fresh tester session is a fresh game;
          the game's own `start <scenario>` resets the world within a session).
-         Before each call the binary's (mtime, size) is compared with the one the
-         running game was launched from: if it changed (a rebuild), the old game is
-         stopped, the new binary launched, and the reply starts with REBUILT (the
-         old game's state is gone). A rebuild still under way is waited for, never
-         launched half-written. The tool-level line `restart` (exactly) relaunches
-         the game and replies with its greeting.
+         A walk runs a PINNED copy of the binary: when the game is launched (the first
+         call, or a `restart`, or a `start` that finds a newer binary) the current
+         binary is copied atomically to slotN-play.bin beside the run logs (play.bin
+         without a slot) and that copy is run. A rebuild on disk does NOT relaunch the
+         game mid-walk. A new build is picked up only at the next `start` (a new walk:
+         the game is relaunched from a fresh copy, and the reply says so) or at the
+         tool-level line `restart` (exactly), which relaunches and replies with the
+         greeting. A rebuild still under way is waited for at those points, never
+         copied half-written.
          If the binary is missing, that call starts `cargo build --release -p play`
          detached (log: target/play-build.log; the cloud session-start hook starts
          it too), waits up to ~40 s, and if not ready replies (not an error) that the
@@ -33,7 +36,7 @@ Env:     PLAY_BIN      path to the play binary (default: <repo>/target/release/p
          PLAY_CWD      working directory for the game (default: ours)
 Python 3 standard library only. Wire format: newline-delimited JSON-RPC 2.0.
 """
-import base64, json, os, queue, re, subprocess, sys, tempfile, threading, time
+import base64, json, os, queue, re, shutil, stat, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = float(os.environ.get("PLAY_TIMEOUT", "120"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,7 +81,7 @@ def pin_reply(pin, line, play):
         classes = [l for l in rep.split("\n") if l.startswith("classes:")]
         return "\n".join(["scenario: %s (this slot plays only this one: `start %s <class>`)" % (pin, pin)]
                           + classes), bad
-    if words and words[0] == "start" and len(words) > 1 and words[1] != pin:
+    if pin_refuses(pin, line):
         return ("error pinned: this slot plays only `%s`, not `%s`. Send `start %s <class>`."
                 % (pin, words[1], pin)), True
     return None
@@ -282,7 +285,7 @@ def build_running():
         return False
 
 
-REBUILT = "[rig: the game was rebuilt -- a fresh game was started; send start again]"
+PICKED_UP = "[rig: a newer build of the game was picked up -- this walk runs it]"
 
 
 UPDATED = "[rig: the play tool was updated -- a fresh game was started; send start again]"
@@ -295,6 +298,36 @@ def stamp(binpath):
         return (st.st_mtime_ns, st.st_size)
     except OSError:
         return None
+
+
+def pinned_bin():
+    """Where this slot's pinned copy of the binary lives: beside the run logs."""
+    if LOGDIR:
+        d = LOGDIR
+    elif LOGPATH:
+        d = os.path.dirname(os.path.abspath(LOGPATH))
+    else:
+        d = tempfile.gettempdir()
+    return os.path.join(d, ("slot%s-play.bin" % _slot) if _slot else "play.bin")
+
+
+def pin_binary(binpath):
+    """Copy the binary to this slot's pinned file (a temp file, then rename: a
+    running copy keeps its own inode). Returns (pinned path, stamp of the source)."""
+    src = stamp(binpath)
+    dst = pinned_bin()
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = "%s.%d.tmp" % (dst, os.getpid())
+    shutil.copyfile(binpath, tmp)
+    shutil.copymode(binpath, tmp)
+    os.replace(tmp, dst)
+    return dst, src
+
+
+def pin_refuses(pin, line):
+    """A `start` of another scenario than the slot's pin (refused, not run)."""
+    words = line.split()
+    return bool(pin and words and words[0] == "start" and len(words) > 1 and words[1] != pin)
 
 
 SELF = os.path.abspath(__file__)
@@ -454,19 +487,25 @@ def main():
             pending_note = ""
             try:
                 restart = line == "restart"
-                if play is not None and (restart or stamp(binpath) != launched):
-                    if not restart:
-                        if build_running():
-                            berr = wait_rebuild(binpath)
-                            if berr:
-                                log("REPLY", berr)
-                                send({"jsonrpc": "2.0", "id": id_, "result": {
-                                    "content": [{"type": "text", "text": berr}], "isError": False}})
-                                continue
-                        note = REBUILT + "\n"
+                is_start = re.match(r"start\b", line) is not None
+                # A new walk (`start`) or `restart` picks up a newer binary; a walk in
+                # progress never does. A `start` the pin refuses is no new walk.
+                newer = stamp(binpath)
+                newer = newer is not None and newer != launched
+                if play is not None and (restart or (is_start and newer)) \
+                        and not pin_refuses(pinned(), line):
+                    if build_running():
+                        berr = wait_rebuild(binpath)
+                        if berr:
+                            log("REPLY", berr)
+                            send({"jsonrpc": "2.0", "id": id_, "result": {
+                                "content": [{"type": "text", "text": berr}], "isError": False}})
+                            continue
+                    if newer:
+                        note = PICKED_UP + "\n" + note
                     new_run()
                     log("RELAUNCH", "%s: stopping the old game (binary %s -> %s)" % (
-                        "restart" if restart else "binary changed", launched, stamp(binpath)))
+                        "restart" if restart else "start", launched, stamp(binpath)))
                     stop(play)
                     play = None
                 if play is None:
@@ -478,8 +517,8 @@ def main():
                             "content": [{"type": "text", "text": berr}],
                             "isError": berr != STILL_BUILDING}})
                         continue
-                    launched = stamp(binpath)
-                    play = Play([binpath] + (["--sight", SIGHT] if SIGHT else []) + argv)
+                    exe, launched = pin_binary(binpath)
+                    play = Play([exe] + (["--sight", SIGHT] if SIGHT else []) + argv)
                     if restart:
                         log("CALL", line)
                         play.greeting, bad = play.reply()
@@ -488,7 +527,6 @@ def main():
                         rep = note + play.greeting
                         line = None
                 if line is not None:
-                    is_start = re.match(r"start\b", line) is not None
                     pin = pinned()
                     pinned_rep = kept_reply(line) or (pin_reply(pin, line, play) if pin else None)
                     if pinned_rep is not None:
