@@ -775,6 +775,7 @@ pub fn stream(
             &mut st.growth,
             root,
             materials.paint,
+            &mut windows,
             at,
             &started,
             pace,
@@ -819,10 +820,10 @@ pub fn stream(
                 crate::platform::log(&st.cover.report());
             }
             let c = st.crystals.vertices();
-            if c != [0; 2] {
+            if c != [0; 3] {
                 crate::platform::log(&format!(
-                    "crystals: vertices resident {} near, {} far",
-                    c[0], c[1]
+                    "crystals: vertices resident {} near, {} far, {} halo",
+                    c[0], c[1], c[2]
                 ));
             }
             let v = st.growth.vertices();
@@ -1425,7 +1426,8 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     let hangs = s.min.y.raw() > atlas.relief_at(x, z).raw();
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
-    let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry;
+    let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry
+        || (look.id == ArenaId::UNDERFALL && crate::forms::cavern::is_roof(s));
     Some((look, v3(place.at), hangs, lod))
 }
 

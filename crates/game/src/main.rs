@@ -512,6 +512,7 @@ fn main() {
         // The Underfall's bred creatures, a box a part (`wild`).
         .add_systems(Startup, wild::setup)
         .add_systems(Update, wild::place.after(sighted::update))
+        .add_systems(Update, wild::place_mites.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)

@@ -856,6 +856,7 @@ pub fn witness(w: &mut World, looks: &[crate::input::Input; crate::state::MAX_PL
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let mut seen = [false; crate::monster::MAX_MONSTERS];

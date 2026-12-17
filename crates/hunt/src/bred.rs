@@ -247,7 +247,16 @@ impl BredPlan {
             let (_, _, swing_wire) = toward(aimed);
             let pitch = sim::aim::look_onto(me.pos, swing_wire, me.aloft, me.clear, aimed);
             let input = Input::looking_at(Input::LEFT, swing_wire, pitch);
-            return self.hands.hit(w, &me, aimed, input, None);
+            // How long the opening has left, in the present: what a class
+            // that plants something before it shoots plans by.
+            let window = match coming {
+                Some(spec) if recovering => {
+                    spec.startup + spec.active + spec.recovery - live.act_a as i32 - REACTION as i32
+                }
+                Some(_) if threatened => (contact - EXIT).max(0),
+                _ => 90,
+            };
+            return self.hands.hit(w, &me, aimed, input, Some(window.max(0)));
         }
 
         // 3. Otherwise walk at it; stay out of what is about to land.
@@ -256,7 +265,14 @@ impl BredPlan {
             // Too close for what is coming: back off a step.
             return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
         }
-        let walk = if reach_to.raw() > reach.mul(Fx::ratio(7, 10)).raw() {
+        // Her scythe's sweep is shorter than half her cast, and a creature that
+        // stands still does not come to her: she closes to the sweep.
+        let keep = if me.class == Class::BloodMage {
+            sim::state::scythe_reach(&me).mul(Fx::ratio(7, 10))
+        } else {
+            reach.mul(Fx::ratio(7, 10))
+        };
+        let walk = if reach_to.raw() > keep.raw() {
             steer(aim, dir)
         } else {
             0
@@ -312,7 +328,17 @@ impl Fight {
 /// **Play one hunt**: the fighter of `class` against creature `kind` of the
 /// dozen, alone in the basin, for up to `limit` frames.
 pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
+    play_as(kind, class, false, seed, limit)
+}
+
+/// [`play`], and `novice`: the fighter is a **Novice** (`sim::salvage`) --
+/// bare hands, one slow swing, no armour -- so the report says how a creature
+/// treats somebody who barely fights.
+pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
     let mut w = World::bred_hunt([class; 2], kind, 24);
+    if novice {
+        w.players[0].kit = sim::salvage::Carry::novice();
+    }
     for p in w.players.iter_mut().skip(1) {
         p.health = 0;
     }
@@ -320,7 +346,7 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
     let mut plan = BredPlan::new(0, kind, seed);
     let mut fight = Fight {
         kind,
-        class: class.name(),
+        class: if novice { "Novice" } else { class.name() },
         creature_health: (world::health_of(kind), world::health_of(kind)),
         fighter_health: (w.players[0].health, w.players[0].health),
         by_move: vec![(0, 0); count],
@@ -336,6 +362,16 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
         w.advance([input, Input::default()]);
         fight.frames = w.frame;
         if std::env::var("HUNT_TRACE").is_ok() && w.frame % 30 == 0 {
+            for e in w.effects.iter().flatten().filter(|e| e.owner == 0) {
+                eprintln!(
+                    "   effect {:?} at ({:.1},{:.1},{:.1}) age {}",
+                    e.kind,
+                    e.pos.x.raw() as f32 / 65536.0,
+                    e.pos.y.raw() as f32 / 65536.0,
+                    e.pos.z.raw() as f32 / 65536.0,
+                    e.age
+                );
+            }
             let l = w.bred.slot_of(kind).map(|s| w.bred.live[s]);
             eprintln!(
                 "f{} {:?} me ({:.1},{:.1}) hp {} {} creature {:?}",

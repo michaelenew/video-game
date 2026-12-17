@@ -1329,6 +1329,7 @@ fn own_hits(w: &mut World, m: &mut Monster, ground: &Terrain) {
         effects: &effects,
         quarry: &[None; crate::monster::MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: ground,
     };
     let mut struck = w.lore.word(word::STRUCK);

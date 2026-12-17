@@ -1424,5 +1424,12 @@ pub fn wants(place: usize) -> &'static [Want] {
     }
 }
 
-/// How many creatures a place's baked table holds.
+/// How many creatures a place's baked table holds, at most (round 4: about
+/// forty; a place whose search cannot find that many coherent, distinct
+/// ones keeps fewer, and `tests/generate.rs` says how few it may).
+pub const PER_PLACE: usize = 40;
+/// The fewest a place's table may hold: what the committed search found
+/// (29 and 31) less a few for a re-run that finds a little less.
+pub const LEAST_PER_PLACE: usize = 24;
+/// What a place held before round 4.
 pub const DOZEN: usize = 12;

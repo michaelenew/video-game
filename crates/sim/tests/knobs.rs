@@ -210,6 +210,14 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "pub const MIN_SPACING: i32 = 10",
+        "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
+    ),
+    (
+        "const STEP: Fx = fx(2, 1)",
+        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found and a wall beside it is not. Not a feel number; how far a swarm spreads is its gene.",
+    ),
+    (
         "const GOLDEN: Fx = Fx::from_raw(25_033)",
         "A mathematical constant, not a tuning value: the golden angle (the fraction of a turn, 0.381966, that spaces a spiral's members so none lines up behind another), in `breed::swarm`. How far a swarm spreads is its gene and how fast it wanders is the Oven's.",
     ),

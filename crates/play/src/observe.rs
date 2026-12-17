@@ -24,6 +24,8 @@ pub enum Ent {
     Critter(usize),
     /// A fighter nobody plays: a hall's dummy (`d1`).
     Fighter(usize),
+    /// One of the Underfall's bred creatures, awake (`b3`): the row of its kind.
+    Bred(usize),
 }
 
 impl Ent {
@@ -32,6 +34,7 @@ impl Ent {
             Ent::Monster(i) => format!("m{i}"),
             Ent::Critter(i) => format!("c{i}"),
             Ent::Fighter(i) => format!("d{i}"),
+            Ent::Bred(i) => format!("b{i}"),
         }
     }
 
@@ -41,6 +44,7 @@ impl Ent {
             b'm' => Some(Ent::Monster(n)),
             b'c' => Some(Ent::Critter(n)),
             b'd' => Some(Ent::Fighter(n)),
+            b'b' => Some(Ent::Bred(n)),
             _ => None,
         }
     }
@@ -68,6 +72,32 @@ pub struct View {
     pub seen: bool,
     /// A record in the Meadow, not a body in the world: its hp is a whole percent.
     pub far: bool,
+}
+
+/// A bred creature as a first-time player names it, from its body alone: how
+/// long it is and how many legs it has. Never its row, its genes or what
+/// kind of animal the generator made of it.
+fn bred_name(kind: usize) -> String {
+    use sim::breed::{shape::Shape, world};
+    let sh = Shape::of(world::genome_of(kind));
+    let (len, _) = world::size_of(kind);
+    let metres = m(len);
+    let size = if metres >= 2.0 {
+        format!("{metres:.0}")
+    } else {
+        format!("{metres:.1}")
+    };
+    let body = if sh.limbless {
+        "legless crawler"
+    } else {
+        match sh.legs {
+            2 => "two-legged creature",
+            4 => "four-legged creature",
+            6 => "six-legged creature",
+            _ => "many-legged crawler",
+        }
+    };
+    format!("a {body}, about {size} m")
 }
 
 /// Whose small bodies the world holds, if it holds any.
@@ -340,6 +370,40 @@ impl Session {
                 false,
             );
         }
+        // **The Underfall's bred creatures**: the awake ones only. A dormant
+        // one is a point on the map, not a body, so it is not listed; a
+        // first-time player meets it when it wakes, and is told it by its body.
+        if w.bred.on {
+            for kind in 0..sim::breed::world::KINDS {
+                let Some(slot) = w.bred.slot_of(kind) else {
+                    continue;
+                };
+                let l = w.bred.live[slot];
+                if !l.alive() {
+                    continue;
+                }
+                let (_, top) = sim::breed::world::size_of(kind);
+                let at = l.pos();
+                let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
+                let doing = match l.act {
+                    1 => "walking",
+                    2 => "under the ground",
+                    3 => "in a move",
+                    _ => "standing",
+                };
+                push(
+                    Ent::Bred(kind),
+                    bred_name(kind),
+                    at,
+                    point,
+                    i32::from(l.health),
+                    doing.to_string(),
+                    None,
+                    false,
+                    false,
+                );
+            }
+        }
         // **The Meadow's herds**: the records the renderer draws (`eye::distant`
         // reads them as `game::sighted` does), listed under the id they keep
         // when they come into the world. What a record shows of what it is
@@ -400,6 +464,7 @@ impl Session {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
@@ -420,6 +485,7 @@ impl Session {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
@@ -524,11 +590,14 @@ impl Session {
                 continue;
             }
             shown += 1;
-            let max = self
-                .max_hp
-                .iter()
-                .find(|(e, _)| *e == v.ent)
-                .map(|(_, h)| *h);
+            let max = match v.ent {
+                Ent::Bred(kind) => Some(sim::breed::world::health_of(kind)),
+                _ => self
+                    .max_hp
+                    .iter()
+                    .find(|(e, _)| *e == v.ent)
+                    .map(|(_, h)| *h),
+            };
             if v.far {
                 out.push_str(&format!(
                     "\n{} {} d{:.1} {} hp{}% {}",
@@ -879,6 +948,7 @@ impl Session {
         was: &sim::state::Player,
         now: &sim::state::Player,
         cues: &sound::cue::Cues,
+        bred: Option<usize>,
     ) -> String {
         let lost = was.health - now.health;
         let (mx, mz) = (m(now.pos.x), m(now.pos.z));
@@ -911,6 +981,20 @@ impl Session {
         if landed && away.is_none() {
             let what = here.map_or("a landing".to_string(), short);
             return format!("-{lost} from underfoot, a hard landing ({what}) hp{hp}");
+        }
+        // **A bred creature's blow**: it makes no sound, so it is named by what
+        // it is, as the observation names it, and where it stands.
+        if let Some(kind) = bred {
+            let name = bred_name(kind);
+            let to = self
+                .w
+                .bred
+                .slot_of(kind)
+                .map_or(V3::ZERO, |s| self.w.bred.live[s].pos().sub(now.pos));
+            return format!(
+                "-{lost} from {name}, {} hp{hp}",
+                bearing_text(self.off_look(to))
+            );
         }
         // **Her own magic**: the Dual mage burns while her two bars are further
         // apart than the band (`sim::dual::step`) -- a few health a second, up
@@ -949,10 +1033,27 @@ impl Session {
         let after = &self.w;
         let (was, now) = (before.players[0], after.players[0]);
         if now.health < was.health {
+            // The bred creature whose blow landed on the fighter this frame: its
+            // `struck` bit is new, and no creature of its kind had it before.
+            let bred = self
+                .w
+                .bred
+                .live
+                .iter()
+                .find(|l| {
+                    l.alive()
+                        && l.struck & 1 != 0
+                        && !before
+                            .bred
+                            .live
+                            .iter()
+                            .any(|b| b.kind == l.kind && b.struck & 1 != 0)
+                })
+                .map(|l| l.kind as usize);
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: self.hit_text(&was, &now, cues),
+                text: self.hit_text(&was, &now, cues, bred),
             });
         }
         // **A fall the game undid**: dead on the ground, stood back up where

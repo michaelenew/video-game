@@ -23,9 +23,11 @@
 //! one box with one health), none can flee or fight on its own, none stands
 //! on a ledge a body would not. Gnats, a shoal, a flock overhead.
 //!
-//! **Not in the `World` snapshot yet.** [`SwarmRecord`] is 24 bytes and
-//! [`SwarmRecord::shift`] is the line it needs in `World::shift` when it is
-//! put there; that is a wiring job for the world and was left for it.
+//! **In the world** (round 4, `world::swarm_of`): the record is not stored,
+//! it is the creature's own [`world::Live`](super::world::Live) -- its place
+//! and its facing -- and its genome's count and spread, so it costs the
+//! snapshot nothing and has nothing to shift. [`SwarmRecord::shift`] is for a
+//! swarm held outside a world.
 //! Nothing here allocates: [`SwarmRecord::fill`] writes into a slice the
 //! caller owns.
 
@@ -36,6 +38,9 @@ use super::place::Place;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
 use crate::tuning;
+
+/// How much higher than the swarm's middle a member may stand on a bank or a step.
+const STEP: Fx = fx(2, 1);
 
 /// How many sectors about its middle a swarm looks for a solid in.
 pub const SECTORS: usize = 8;
@@ -184,9 +189,22 @@ impl SwarmRecord {
                     m = V3::new(m.x.mul(fx(1, 2)), m.y, m.z.mul(fx(1, 2)));
                 }
             }
-            let x = self.at.x.add(m.x);
-            let z = self.at.z.add(m.z);
-            *slot = V3::new(x, place.floor(x, z).add(m.y), z);
+            // On whatever is there to stand on, a bank or a step as well as the
+            // land, up to what the middle could step onto; and out of any solid
+            // the sector's lines passed the corner of, drawn in toward the
+            // middle until it is not in one.
+            let mut at = V3::ZERO;
+            for _ in 0..=4 {
+                let x = self.at.x.add(m.x);
+                let z = self.at.z.add(m.z);
+                let ground = place.top(x, z, self.at.y.add(STEP));
+                at = V3::new(x, ground.add(m.y), z);
+                if !place.buried(at) {
+                    break;
+                }
+                m = V3::new(m.x.mul(fx(1, 2)), m.y, m.z.mul(fx(1, 2)));
+            }
+            *slot = at;
         }
         n
     }

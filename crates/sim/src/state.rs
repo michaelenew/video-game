@@ -3825,12 +3825,14 @@ impl World {
             let beasts = self.monsters;
             let effects = self.effects;
             let nobody = Critters::NONE;
+            let (bred_pool, bred_now, bred_origin) = self.bred_copy();
             let scene = Scene {
                 stones: &field,
                 players: &seen,
                 effects: &effects,
                 quarry: &beasts,
                 critters: &nobody,
+                bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
             // The crowd next door, by the field: what a calm pack hears.
@@ -3957,6 +3959,7 @@ impl World {
                 .any(|v| matches!(v.action, Action::Held { .. }) && v.held_by == i as u8)
         });
         let frame = self.frame;
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         for (i, (p, input)) in self.players.iter_mut().zip(inputs).enumerate() {
             // Held still: no step, no clocks, not a centimetre of travel. The
             // knockback waiting in `vel` is spent when it ends.
@@ -3970,6 +3973,7 @@ impl World {
                 effects: &effects,
                 quarry: &beast,
                 critters: &crowd,
+                bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
@@ -4820,6 +4824,7 @@ impl World {
         self.fire_lights_the_stones();
         let standing = self.effects;
         let versus = self.pvp();
+        let bred_origin = self.map_origin();
         let allies: [u8; MAX_PLAYERS] = std::array::from_fn(|i| self.allies(i));
         bolt::step(
             &mut self.bolts,
@@ -4831,6 +4836,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
         );
@@ -4844,6 +4854,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
         );
@@ -4858,6 +4873,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
             &mut bursts,
@@ -4915,6 +4935,7 @@ impl World {
                 effects: &self.effects,
                 quarry: &self.monsters,
                 critters: &self.critters,
+                bred: self.bred_view(),
                 arena: &ground,
             };
             pack::watch(&mut brain, &self.critters, &inputs, &scene, &signs);
@@ -13734,6 +13755,7 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         let footing = aim::walk_toward(self.players[who].pos, to, &scene);
@@ -13819,6 +13841,7 @@ impl World {
                         effects: &self.effects,
                         quarry: &self.monsters,
                         critters: &self.critters,
+                        bred: self.bred_view(),
                         arena: &self.terrain(),
                     };
                     let path = aim::Path {
@@ -13999,6 +14022,7 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
@@ -14670,6 +14694,7 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // **Is there anything to pull on?** Asked along the arms' own path with
@@ -16436,6 +16461,14 @@ impl World {
 
     /// [`Self::gore_critters`] for any of the shapes an effect reaches with.
     fn gore_critters_by(&mut self, effect: &mut Effect, reach: EffectReach, share: Fx) -> i32 {
+        // The Underfall's bred creatures are small bodies of the same kind to
+        // an effect: the one door every reach goes through.
+        let bred = self.gore_bred_by(effect, reach, share);
+        bred + self.gore_the_pack_by(effect, reach, share)
+    }
+
+    /// [`Self::gore_critters_by`], on the pack's critters alone.
+    fn gore_the_pack_by(&mut self, effect: &mut Effect, reach: EffectReach, share: Fx) -> i32 {
         if !self.critters.any() || self.pack.is_none() {
             return 0;
         }
@@ -17975,6 +18008,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // **Everything on the line, at once** (2026-10-18): every stone and
@@ -18020,6 +18054,7 @@ impl World {
                 Contact::Terrain { .. }
                 | Contact::Fighter { .. }
                 | Contact::Quarry { .. }
+                | Contact::Bred { .. }
                 | Contact::Critter { .. } => {}
             }
         }
@@ -18061,6 +18096,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // Every stone and every fire on the line, as the beam's (2026-10-18).
@@ -18127,6 +18163,7 @@ impl World {
                 Contact::Terrain { .. }
                 | Contact::Fighter { .. }
                 | Contact::Quarry { .. }
+                | Contact::Bred { .. }
                 | Contact::Critter { .. } => {}
             }
         }
@@ -18186,6 +18223,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // Along the floor it was raised on: stopped at an edge rather than
@@ -19744,12 +19782,14 @@ impl World {
         let seen = self.players;
         let effects = self.effects;
         let terrain = self.terrain();
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         let scene = aim::Scene {
             stones: &stones,
             players: &seen,
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
             arena: &terrain,
         };
         let frames;
@@ -19930,6 +19970,7 @@ impl World {
                 effects: &effects,
                 quarry: &self.monsters,
                 critters: &self.critters,
+                bred: self.bred_view(),
                 arena: &self.terrain(),
             };
             let cloud = aim::overhead(near);
@@ -19983,6 +20024,7 @@ impl World {
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         let mut targets = aim::Targets::none()
@@ -20739,12 +20781,14 @@ impl World {
         let effects = self.effects;
         let beasts = self.monsters;
         let crowd = self.critters;
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         let scene = Scene {
             stones: &field,
             players: &seen,
             effects: &effects,
             quarry: &beasts,
             critters: &crowd,
+            bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
             arena: &self.terrain(),
         };
         let p = &mut self.players[who.min(MAX_PLAYERS - 1)];
@@ -21485,6 +21529,7 @@ impl World {
             effects: &effects,
             quarry: &herd,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: ground,
         };
         for (slot, beast) in self.monsters.iter().enumerate() {

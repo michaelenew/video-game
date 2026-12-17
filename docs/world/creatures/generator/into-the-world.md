@@ -38,11 +38,66 @@ Everything below this section is the map that was read first; this is what was b
   own drive. No skin; no swarm of 77; no interpolation between snapshots.
 - **Fought** by `hunt::bred` (`bredfight`): twelve hunts, ten won, two unresolved; see `fights.md`.
 
-**Stubbed or not real:** the ranged classes cannot hurt them (only melee `hitbox` blows do); a hit does not flinch
-or knock back; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
+## Round four (2026-12-17): swarms drawn as many, twenty-nine kinds, the four nearest awake
+
+(`crates/sim/src/breed/world.rs`, `homes.rs`, `swarm.rs`, `crates/view/src/wild.rs`, `crates/game/src/wild.rs`; the
+generator's side is `first-proof.md`, round 4; the fights are `fights.md`, "Round three".)
+
+- **Bytes.** `size_of::<Live>()` is **108 B**, `Pool` **448 B** (four `Live`, `slain` a `u64` for up to 64 kinds, `on`),
+  the engine lead's ceiling 512; **World 25,440 B** (`tests/world_bytes.rs`'s cap is 26,624). Four slots, as granted; no
+  field was added to a `Live`. `slain` growing from a `u16` to a `u64` is the whole cost (and the alignment it brings),
+  and `fold` still hashes the pool only while it is stirring.
+- **A swarm is the `Live` it already is.** A swarm's count and spread are its genome's, its middle is where the creature
+  stands, its heading the way it faces: `world::swarm_of(&Live)` builds `swarm::SwarmRecord` from those, so there is **no
+  extra byte and nothing more for `Pool::shift`**; every member's place is `SwarmRecord::fill`, a pure function of the
+  record, the frame and the floor, so a rollback re-derives them. **A swarm is hit as one body**: `world::balls` is the
+  creature's single body at the middle with one health; members are not separately killable, and a swarm that dies stops
+  being drawn as many (`swarm_of` is `None` for the dead).
+- **Drawn as many.** `view::wild::mites` writes every member of every live swarm into a fixed array (`MAX_MITES`, the
+  table's swarms together: **354**); `game::wild::place_mites` moves a fixed pool of that many boxes to them -- each the
+  biggest part of the creature's own body at rest (`world::member_half`, cached in the derived half), at the swarm's
+  heading, with the creature's coat -- and `place` no longer draws a living swarm's one body. **Cost, measured**
+  (`crates/view/tests/swarm.rs`, release, `World::terrain()` included, best of five, on a shared machine so two runs
+  differ): **a swarm of 77 members 52 to 60 us** a picture (the table's own: 64 members 45 to 49 us, 70 members 19 to
+  27 us, the 220 about 190 to 260 us), **all three swarms awake at once, 354 members, 335 to 395 us** -- about a sixth of the
+  2,083 us eighth-of-a-frame `view` is given, and a 77 about 3 % of it -- and **zero allocations** in 300 pictures,
+  terrain included. About a microsecond a member, almost all of it the floor under each (`Place::top`) and the check it is
+  not inside a solid (`Place::buried`).
+  `Place` gained `top` (the floor and any bank or step on it, which `floor` does not know) and `buried` (inside a solid's
+  own shape): a sector's three lines pass either side of a corner, so a member that was put inside a solid is drawn in
+  toward the middle (`tests/bred_world.rs`: every swarm, at its home and along the terrace's foot, three frames each,
+  has its count of members, the same twice and from a copy, none inside a solid).
+- **Twenty-nine kinds.** `world::KINDS` is counted off the table (the leading Underfall rows) and is asserted under 64.
+  `homes` is three tables worked out from the genes once (`OnceLock`, not per frame): **12 shallows, 6 wall, 40 floor**
+  points, a creature taking the next free one of its haunt (water dwellers in the shallows, clingers at the terrace's
+  foot with their perch, the rest on the floor: 6, 2 and 21 of the 29), a hex lattice twelve metres a side with a
+  **minimum spacing of ten metres between any two homes** across all three tables (`homes::MIN_SPACING`,
+  `tests/bred_world.rs::the_table_has_a_home_for_every_kind_and_no_two_are_stacked`), every one dry or wet as its haunt
+  says, level, roofless, within three metres of the lake's surface and at least 67.5 m (1.5 wake distances) from both starts.
+- **The four nearest are awake** (`Pool::tend`, in `advance`, from the snapshot alone): with a slot free the nearest sleeper
+  a fighter is within `bred_near` of takes it; with none free the newcomer takes the place of the awake one **farthest from
+  a fighter** (a carcass first, then by where it stands now) if its home is nearer, and that one goes back to rest whole.
+  Each swap lowers the sum of the awake distances, so it ends; at most `2 * LIVE` a frame. `tests/bred_world.rs::the_four_
+  nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest`: in the middle of the floor more than four homes are
+  in reach and the four awake are the four nearest; walking to a sleeper's home wakes it and sends the farthest back; none
+  asleep in reach is nearer than the farthest awake; back where it was it wakes whole. `ggrs_synctest` and the determinism
+  tests are green.
+- **The derived cache** builds all 29 kinds on a thread in about **135 to 165 ms** (4.6 to 5.6 ms each, `warm()`, the first call on a fresh
+  thread, release, three runs) and takes **33.8 KB a kind, 0.98 MB a thread** (`world::derived_bytes`); not in the snapshot. A
+  load of 150 ms is noticeable and not a stall: it is done when the Underfall is stocked, and `warm_for` for a world that
+  arrives any other way. A native build with several threads builds each thread's own.
+- **Still not real**: the swarm's members do not collide with fighters or each other and cannot be hit one by one; the
+  dormant ones do not wander; a creature evicted by a nearer one in the middle of a fight goes back to rest whole, so a
+  fighter who walks through the Underfall's floor meets creatures that were awake and leave, and a half-killed one is
+  healed; the homes are a lattice, not an ecology; the Great Wood's table (31) has no homes and is not in the world.
+
+**Stubbed or not real** (2026-12-17 round two, [`fights.md`](fights.md#round-two-every-class-a-flinch-hunters-that-fight-clingers-on-the-face):
+the ranged classes now hurt them -- a path meets them (`aim::Contact::Bred`) and every effect's reach goes through `gore_critters_by`;
+a hit flinches (five Oven knobs); the hunters pick a fight; the clingers start on the terrace face): knock-back is still
+not a thing, a few abilities (`shoulder`, `bite_for`, the Dual mage's storm and chain) walk `self.monsters` themselves and
+do not reach them; the swarms are one body; a fighter's scent is the one point it stands on; the Underfall is gloom everywhere
 (the lid is out of the roof query's reach; the holes and the crystals are not modelled); light-shy and light-drawn genes
-therefore see no lamp but a lit fighter's; the wall clingers start on the floor at a wall's foot and only climb if they
-walk at it; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
+therefore see no lamp but a lit fighter's; the clingers hang five metres up the last terrace's face (`homes::perch`) and drop; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
 thread is fine and a native build with several builds each thread's own.
 
 ## Summary
@@ -56,7 +111,7 @@ thread is fine and a native build with several builds each thread's own.
   and it cannot be rebuilt each advance. Its derived half has to be built once per genome and cached outside the snapshot.
 - **Byte budget:** 23,296 B of 26,624 B, headroom 3,328 B. A lean bred record (**est.** 120 B) fits 12 creatures with
   1,440 B to spare. A faithful one (**est.** 370 B) does not fit 12.
-- **Time is not the constraint.** Measured: 0.45 us per bred creature per advance for step and think; 12 creatures ~5.4 us
+- **Time is not the constraint.** (Before landing, measured in isolation: 0.45 us per bred creature per advance for step and think. **Landed, in the World: +10.7 us an advance with four awake, about 2.7 us each -- about six times the isolated figure** (`tests/bred_cost.rs`; the engine lead, 12-17). Still about 3 % of the advance.) Isolated estimate for 12: ~5.4 us
   of a 347 us advance.
 - **The hunter** reads only `World` (`Plan::act(&self, w: &World)`) and fights `w.monster()`, the first slot only.
 
@@ -308,3 +363,7 @@ bred behaviour.
 - Any hunter plan or report for a bred creature.
 - A test that enforces M3, M5 or M6 for a creature.
 - Trunk, limbless or fin handling in `game/src/bred.rs`.
+
+## Follow-up owed (the engine lead, 12-17, not blocking) -- done 12-17
+
+A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group restart -- built each kind inside its first awake frame (about 4 ms, allocating), because only stocking the Underfall called `breed::world::warm()`. **Now every way a World is taken in warms**: `breed::world::warm_for(&world)` (free when warm) is called from `net::raw::read_world` (every world off the wire: `carry_from`, `world_from`), `net::drop_in::DropIn::start` (a newcomer let in, a lineup change), `net::ggrs_glue` on a load of a saved cell, and `net::group::Session::take_merged` and the merged world of a hand-over. A replay (`sim::replay::Start::world`) and a game's restart go through `World::arrive`, which stocks. `net/tests/bred_warm.rs` starts a fresh thread (nothing built) and takes a world off the wire.

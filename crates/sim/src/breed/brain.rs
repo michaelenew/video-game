@@ -337,9 +337,10 @@ impl Brain {
         let bearing = atan2_turns(rel.z, rel.x);
         let dist = self.outside(rel);
         let len = proportions(&me.genome).len;
-        // **From the roof** (generator A4): it hangs still, and lets go onto
-        // whoever is under it. Nothing else it has reaches from there.
-        if me.on_roof() {
+        // **From the roof, or a wall** (generator A4): it hangs still, and
+        // lets go onto whoever is under it. Nothing else it has reaches from
+        // there.
+        if me.on_roof() || (me.on_wall() && me.kind_at(MoveKind::Drop).is_some()) {
             let Some(k) = me.kind_at(MoveKind::Drop) else {
                 return Choice::Hold;
             };
@@ -591,20 +592,24 @@ impl Brain {
         }
 
         // C1, curious: it goes to a light, as a moth does, and stops near
-        // it. What is not lit is nothing to it.
+        // it. What is not lit is nothing to it -- **unless it is a hunter**
+        // (`Mind::hunts`): a light is where it goes, and a fighter it
+        // senses is still a fight, at the light or away from it.
         if m.curious {
-            return Some(match seen {
+            match seen {
                 Some((at, look)) if look.lit && !look.fallen => {
                     let d = crate::math::wide_flat_dist(me.at, at);
-                    if d <= tuning::breed_eat() {
-                        Choice::Stand
-                    } else {
+                    if d > tuning::breed_eat() {
                         let share = self.pace_to(d);
-                        self.toward(me, at, share)
+                        return Some(self.toward(me, at, share));
+                    }
+                    if !m.hunts() {
+                        return Some(Choice::Stand);
                     }
                 }
-                _ => Choice::Stand,
-            });
+                _ if !m.hunts() => return Some(Choice::Stand),
+                _ => {}
+            }
         }
 
         // B3, prey: what is larger than it is, it does not fight.
@@ -629,27 +634,34 @@ impl Brain {
             }
         }
 
-        // B5, the scavenger: it goes to the dead, and keeps out of fights.
+        // B5, the scavenger: it goes to the dead, and keeps out of fights --
+        // **but a den guard (B4) guards**: a fighter inside its leash (the
+        // den's own rule, above, has sent it home or let it chase) is fought
+        // for what it keeps, where a scavenger without a den slips away.
         if m.scavenger {
-            return Some(match seen {
+            let choice = match seen {
                 Some((at, look)) if look.fallen => {
                     let d = crate::math::wide_flat_dist(me.at, at);
-                    if d <= tuning::breed_eat() {
+                    Some(if d <= tuning::breed_eat() {
                         Choice::Stand
                     } else {
                         let share = self.pace_to(d);
                         self.toward(me, at, share)
-                    }
+                    })
                 }
-                Some((at, _)) => {
+                Some(_) if m.den > Fx::ZERO => None,
+                Some((at, _)) => Some(
                     if crate::math::wide_flat_dist(me.at, at) < tuning::breed_wary() {
                         self.run_from(me, at, &[], Fx::ZERO)
                     } else {
                         Choice::Stand
-                    }
-                }
-                None => Choice::Stand,
-            });
+                    },
+                ),
+                None => Some(Choice::Stand),
+            };
+            if choice.is_some() {
+                return choice;
+            }
         }
 
         // B2, the ambush: it lies still until prey is within reach, then
@@ -659,7 +671,13 @@ impl Brain {
                 self.sprung = false;
                 return Some(Choice::Stand);
             };
-            let dist = self.outside(me.to_own(at));
+            // What hangs from a roof or holds a wall measures along the floor
+            // under it: its own frame has the wall for a floor.
+            let dist = if me.on_roof() || me.on_wall() {
+                crate::math::wide_flat_dist(me.at, at)
+            } else {
+                self.outside(me.to_own(at))
+            };
             let spring = self.reach.mul(tuning::breed_ambush_reach());
             if dist <= spring {
                 self.sprung = true;

@@ -201,6 +201,43 @@ impl Kind {
     }
 }
 
+/// **The live bred creatures, as a path meets them**: the pool and what a
+/// body needs to be posed from it -- the frame and the map's origin. Cheap to
+/// carry (a reference and four words); a body is posed only for a path that
+/// comes within its coarse bound.
+#[derive(Clone, Copy)]
+pub struct BredView<'a> {
+    pub pool: Option<&'a crate::breed::world::Pool>,
+    pub now: i32,
+    pub origin: V3,
+}
+
+impl<'a> BredView<'a> {
+    /// A view of `pool` at frame `now`; empty when nothing of it stirs.
+    pub fn of(pool: &'a crate::breed::world::Pool, now: i32, origin: V3) -> BredView<'a> {
+        if !pool.on || !pool.stirring() {
+            return BredView::NONE;
+        }
+        BredView {
+            pool: Some(pool),
+            now,
+            origin,
+        }
+    }
+
+    pub const NONE: BredView<'static> = BredView {
+        pool: None,
+        now: 0,
+        origin: V3::ZERO,
+    };
+}
+
+impl Default for BredView<'_> {
+    fn default() -> Self {
+        BredView::NONE
+    }
+}
+
 /// Everything a ray can meet.
 ///
 /// One bundle rather than an argument each, because "what can be aimed at" is a
@@ -214,6 +251,10 @@ pub struct Scene<'a> {
     pub quarry: &'a Herd,
     /// Every small body (`crate::critter`). All empty outside a pack fight.
     pub critters: &'a Critters,
+    /// The Underfall's bred creatures, live (`crate::breed::world`): a body
+    /// a path runs into as it runs into a creature's part. Empty anywhere
+    /// else, and `Default` is that.
+    pub bred: BredView<'a>,
     /// Where the fight is, as it stands this frame: the arena's solids and
     /// the ones the fight has raised are terrain to every ray here, and the
     /// floor hazards are what [`sight_clear`] sees through or not.
@@ -342,6 +383,24 @@ fn stands_along(who: usize, eye: V3, dir: V3, near: Fx, limit: Fx, scene: &Scene
                 },
             );
         }
+    }
+    // **The dozen**: a body of its own height, standing where it is.
+    let far = limit.min(t::bred_far());
+    for slot in 0..crate::breed::world::LIVE {
+        let Some(hit) = bred_along(scene, slot, eye, dir, far, Fx::ZERO) else {
+            continue;
+        };
+        let l = &scene
+            .bred
+            .pool
+            .map_or(&crate::breed::world::Live::EMPTY, |p| &p.live[slot]);
+        keep(
+            Some(hit),
+            Stand {
+                height: crate::breed::world::size_of(l.kind as usize).1,
+                at: Some(l.pos()),
+            },
+        );
     }
     last.map_or(Stand::fighter(), |(_, s)| s)
 }
@@ -2014,7 +2073,10 @@ pub fn shadowstep_to(
     let body = met.filter(|c| {
         matches!(
             c,
-            Contact::Fighter { .. } | Contact::Quarry { .. } | Contact::Critter { .. }
+            Contact::Fighter { .. }
+                | Contact::Quarry { .. }
+                | Contact::Critter { .. }
+                | Contact::Bred { .. }
         ) && (c.dist().raw() <= reach.raw() || (cursed(*c) && c.dist().raw() <= cursed_reach.raw()))
     });
     // Behind a fighter or a critter; against a creature, whose far side may
@@ -2380,6 +2442,12 @@ pub enum Contact {
         index: usize,
         dist: Fx,
     },
+    /// One of the Underfall's bred creatures: which slot of `World::bred`.
+    /// Asked for by [`Targets::quarry`], with the creatures.
+    Bred {
+        slot: usize,
+        dist: Fx,
+    },
 }
 
 impl Contact {
@@ -2390,6 +2458,7 @@ impl Contact {
             | Contact::Fire { dist, .. }
             | Contact::Quarry { dist, .. }
             | Contact::Critter { dist, .. }
+            | Contact::Bred { dist, .. }
             | Contact::Terrain { dist } => dist,
         }
     }
@@ -2523,6 +2592,7 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         (Contact::Stone { index: x, .. }, Contact::Stone { index: y, .. })
         | (Contact::Fighter { index: x, .. }, Contact::Fighter { index: y, .. })
         | (Contact::Critter { index: x, .. }, Contact::Critter { index: y, .. })
+        | (Contact::Bred { slot: x, .. }, Contact::Bred { slot: y, .. })
         | (Contact::Fire { effect: x, .. }, Contact::Fire { effect: y, .. }) => x == y,
         (
             Contact::Quarry {
@@ -2534,6 +2604,31 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         ) => x == y && px == py,
         _ => false,
     }
+}
+
+/// **How far along a ray the dozen's creature in `slot` is first met**, `girth`
+/// thick: a coarse sphere first, then the body's own balls at the pose it has
+/// this frame (`breed::world::balls`) -- the same volumes a fighter's swing is
+/// tested against, so a shot and a blow agree about where a creature is.
+fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: Fx) -> Option<Fx> {
+    let pool = scene.bred.pool?;
+    let l = &pool.live[slot];
+    if !l.alive() {
+        return None;
+    }
+    let bound = crate::breed::world::bound_of(l.kind as usize).add(girth);
+    crate::math::ray_hits_capsule(from, dir, limit, l.pos(), l.pos(), bound)?;
+    let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
+    let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+    let mut nearest: Option<Fx> = None;
+    for (c, r) in &balls[..n] {
+        if let Some(dist) = crate::math::ray_hits_capsule(from, dir, limit, *c, *c, r.add(girth))
+            && nearest.is_none_or(|b| dist.raw() < b.raw())
+        {
+            nearest = Some(dist);
+        }
+    }
+    nearest
 }
 
 /// What [`first_along`] and [`every_along`] both walk: every meeting of the
@@ -2674,6 +2769,13 @@ fn each_along(
                 ) {
                     keep(Contact::Critter { index, dist });
                 }
+            }
+        }
+    }
+    if targets.quarry {
+        for slot in 0..crate::breed::world::LIVE {
+            if let Some(dist) = bred_along(scene, slot, from, dir, limit, girth) {
+                keep(Contact::Bred { slot, dist });
             }
         }
     }

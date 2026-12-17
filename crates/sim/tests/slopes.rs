@@ -384,6 +384,7 @@ fn crosshair_onto(w: &World, aim: u16, at: V3) -> i16 {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &ground,
     };
     for degrees in -89..=89 {

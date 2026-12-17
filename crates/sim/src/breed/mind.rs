@@ -159,6 +159,14 @@ pub struct Mind {
 }
 
 impl Mind {
+    /// **It picks a fight**: it has no prey's fear and no scavenger's
+    /// restraint, so what it senses it goes at. The decide table reads this
+    /// where a gene that is not a fight (a light it is drawn to) would
+    /// otherwise be all it did.
+    pub fn hunts(&self) -> bool {
+        self.fear == Fear::Fight && !self.scavenger
+    }
+
     /// The cast: every gene off.
     pub const NONE: Mind = Mind {
         senses: Senses::NONE,

@@ -2,10 +2,11 @@
 //!
 //!     cargo run --release -p hunt --bin bredfight -- --kind 10
 //!     cargo run --release -p hunt --bin bredfight -- --kind 3 --repeats 5 --class champion
-//!     cargo run --release -p hunt --bin bredfight          (the three: 3, 8, 10)
+//!     cargo run --release -p hunt --bin bredfight          (the three: 3, 4, 20)
+//!     cargo run --release -p hunt --bin bredfight -- --kind 0,1,2,...,28   (every kind: `fights.md`, round three)
 //!
-//! `--kind` is a row of `sim::breed::bred::TABLE` (0 to 11 are the Underfall's
-//! dozen). Prints, per fight, how it ended, how long it took, the damage each
+//! `--kind` is a row of `sim::breed::bred::TABLE` (0 to `world::KINDS - 1`, 28
+//! as of round four, are the Underfall's). Prints, per fight, how it ended, how long it took, the damage each
 //! way and what became of every move the creature began (`hunt::bred`).
 
 use hunt::bred::{self, Fight};
@@ -123,12 +124,13 @@ fn main() {
         .unwrap_or(sim::Class::Champion);
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
-        None => vec![3, 8, 10],
+        None => vec![3, 4, 20],
     };
     if std::env::args().any(|a| a == "--m5") {
         m5(&kinds);
         return;
     }
+    let novice = std::env::args().any(|a| a == "--novice");
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
@@ -137,7 +139,7 @@ fn main() {
         let row = &sim::breed::bred::TABLE[kind];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
-            let f = bred::play(kind, class, seed, limit);
+            let f = bred::play_as(kind, class, novice, seed, limit);
             println!(" {} seed {seed}:", f.class);
             show(&f);
         }

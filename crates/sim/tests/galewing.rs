@@ -420,6 +420,7 @@ fn what_is_drawn_through_the_windup_is_where_the_hit_lands() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for at in lees {
@@ -749,6 +750,7 @@ fn a_skillshot_aimed_at_the_circling_galewing_hits_it_inside_its_reach() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let reach = Fx::from_int(22);
@@ -862,6 +864,7 @@ fn a_swing_on_a_banked_back_is_level_with_the_back() {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let up = aim::underfoot_up(0, &scene);

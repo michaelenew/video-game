@@ -23,6 +23,7 @@ mod morph;
 pub use lures::set_test_cues;
 mod observe;
 mod path;
+mod reach;
 mod round;
 
 use std::path::PathBuf;
@@ -1462,6 +1463,10 @@ impl Session {
             aim: self.aim,
             pitch: self.pitch,
         });
+        // Nothing is written on the picture: the game's screen names no
+        // creature and no place, and a name on one thing but not another is
+        // a hint about which to look at.
+        opts.names = false;
         opts.distant = eye::distant(&self.w, self.meadow());
         let img = eye::draw_with(&self.w, 0, &opts);
         img.write_png(&path.to_string_lossy())

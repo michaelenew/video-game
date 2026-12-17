@@ -151,3 +151,13 @@ only if the two peaks coincide (upper bound).
 - The view figures for bred and swarm bodies are not drawn yet; 0.07 and 2.1 us are from other bodies (`afford.md`).
   `fill` is timed in a scratch harness, not in the game's frame. A `--profile` run with the swarm wired settles it.
 - Scratch programs: `/tmp/claude-0/s/135256672461/scratchpad/teem/` (`src/main.rs`, `walk.py`, `walk2.py`, `combo.py`).
+
+## Update (2026-12-17, round four): the swarms are in the world
+
+A swarm is now one `Live` record (no extra byte) drawn as its members by `view::wild`; `fill` is timed in the game's own
+path (`crates/view/tests/swarm.rs`): **a swarm of 77 about 55 us a picture, 220 members 190 to 260 us, all three of the
+Underfall's swarms at once (354) 335 to 395 us** (terrain included, a shared machine), no allocation. That is about a
+microsecond a member and **twenty times the estimate above** ("about 15 us for swarms (E)", which priced a member at what a
+critter's pose costs and not at the floor under it): a 220-swarm is the expensive one, about a tenth of the `view` budget
+(an eighth of a frame) by itself, and all of them a sixth. The members are one box each, the creature's
+own biggest part, not its whole body; they have no collision and are not hit one by one. See `into-the-world.md`, round four.

@@ -23,6 +23,7 @@ pub mod cover;
 pub mod crystal;
 pub mod edge;
 pub mod eyeview;
+pub mod fallen;
 pub mod growth;
 pub mod hide;
 pub mod lightwell;

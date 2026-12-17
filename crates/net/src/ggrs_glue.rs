@@ -179,6 +179,7 @@ fn advance_each(
             }
             GgrsRequest::LoadGameState { cell, .. } => {
                 *world = cell.load().expect("ggrs asked to load an empty cell");
+                sim::breed::world::warm_for(world);
             }
             GgrsRequest::AdvanceFrame { inputs } => {
                 let mut frame_inputs = [Input::default(); MAX_PLAYERS];

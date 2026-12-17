@@ -286,6 +286,7 @@ fn the_way_home_is_open_to_a_fighter_on_foot_and_to_the_hunter_from_anywhere_on_
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for i in 0..underfall::WAY_HOME.len() - 1 {

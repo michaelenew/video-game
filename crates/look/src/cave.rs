@@ -66,6 +66,54 @@ pub const THROAT_FALL: f32 = 1.4;
 pub const THROAT_REACH: f32 = 7.0;
 pub const THROAT_UNDER_GAIN: f32 = 40.0;
 pub const THROAT_UNDER_FADE: f32 = 9.0;
+/// How much of a throat's lighting is its face's own tilt: a cut-back bed turns
+/// its triangles a long way from the wall's, and this is how much of that the
+/// light is given (the rest is the wall's own direction), 1 a flat wall.
+pub const THROAT_FACET: f32 = 0.6;
+/// The share of the sky's gain a throat triangle takes by how far it faces up
+/// (-1 to 1): `[at level, per unit up, least, most]`.
+pub const THROAT_SKY: [f32; 4] = [0.3, 0.9, 0.05, 1.0];
+
+/// **Cave rock** (`docs/world/roof/light-plan.md`, step 3): what the roof's
+/// underside, the walls of the pit and the throats are made of. A slate that
+/// is blue-grey rather than snow, with iron stain in places and the damp
+/// green-teal of wet stone in the hollows. Judged lit, in the cave's own
+/// ambient (40) and the crystals' field, which is why the body is lighter than
+/// a rock in the open would be.
+pub const ROCK_DEEP: [f32; 3] = [0.20, 0.23, 0.31];
+pub const ROCK_BODY: [f32; 3] = [0.36, 0.40, 0.49];
+pub const ROCK_PALE: [f32; 3] = [0.58, 0.61, 0.64];
+pub const ROCK_STAIN: [f32; 3] = [0.46, 0.37, 0.32];
+pub const ROCK_DAMP: [f32; 3] = [0.24, 0.40, 0.42];
+
+/// **A piece of cave rock**: `tone` 0 (deep in a crevice) to 1 (a pale
+/// knuckle standing proud), `stain` 0..1 the iron in it, `damp` 0..1 the wet.
+/// Never above one.
+pub fn rock(tone: f32, stain: f32, damp: f32) -> [f32; 3] {
+    let t = tone.clamp(0.0, 1.0);
+    let base = if t < 0.5 {
+        crate::tint::mix(ROCK_DEEP, ROCK_BODY, t * 2.0)
+    } else {
+        crate::tint::mix(ROCK_BODY, ROCK_PALE, (t - 0.5) * 2.0)
+    };
+    let c = crate::tint::mix(base, ROCK_STAIN, 0.55 * stain.clamp(0.0, 1.0));
+    let c = crate::tint::mix(c, ROCK_DAMP, 0.6 * damp.clamp(0.0, 1.0));
+    c.map(|v| v.clamp(0.0, 1.0))
+}
+
+/// **The wall of the pit at height `y`** (metres over the lake): beds of hard
+/// and soft stone, a few metres to a few tens thick, so a face of it reads as
+/// layered rock and says how tall it is. `broad` and `fine` are 0..1 noise at
+/// the metres of a stain and a stone; the beds wander with `broad`. A little
+/// damper at the foot of the wall.
+pub fn wall(y: f32, broad: f32, fine: f32) -> [f32; 3] {
+    let phase = y * 0.52 + 5.0 * broad;
+    let bed = 0.5 + 0.30 * phase.sin() + 0.20 * (phase * 0.37 + 1.3).sin();
+    let tone = (0.30 + 0.45 * bed + 0.22 * (fine - 0.5)).clamp(0.0, 1.0);
+    let stain = ((broad - 0.45) * 2.4).clamp(0.0, 1.0) * (0.4 + 0.6 * (phase * 0.21).sin().abs());
+    let damp = ((22.0 - y) / 22.0).clamp(0.0, 1.0) * 0.8;
+    rock(tone, stain, damp)
+}
 
 /// The colour of a streak of white water down the fall: the sky's own,
 /// pale and a little warm, at or under one.
@@ -114,7 +162,9 @@ mod tests {
 
     #[test]
     fn the_caves_colours_are_never_above_one() {
-        for c in [AMBIENT, FILL, FOG, DAYLIGHT] {
+        for c in [
+            AMBIENT, FILL, FOG, DAYLIGHT, ROCK_DEEP, ROCK_BODY, ROCK_PALE, ROCK_STAIN, ROCK_DAMP,
+        ] {
             assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
         }
     }

@@ -172,7 +172,7 @@ Score is the total (fit / plausible / reads). Descriptions are generated from th
 The stand-ins (below), scored in the Underfall: **Lakestilts** (medium, filter, flees) 0.713 (0.72 / 0.64 / 0.75) and
 **Brackenmaw** (large, hunt, ambush) 0.879 (0.79 / 0.86 / 1.00).
 
-Sheet: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png).
+Sheet (the dozen, as drawn then; round 4 replaced the file with [`sheets/sheet_underfall_1.png`](sheets/sheet_underfall_1.png) and `_2`).
 
 ### The Great Wood
 
@@ -191,7 +191,7 @@ Sheet: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png).
 | small, browse, ambush | small, sharp-eyed, feels the floor, hears you move, armoured, lies in wait | 0.936 (0.86 / 0.96 / 1.00) |
 | small, hunt, ambush | small, sharp-eyed, hears you move, follows scent, armoured, lies in wait | 0.918 (0.81 / 0.98 / 1.00) |
 
-Sheet: [`sheets/sheet_wood.png`](sheets/sheet_wood.png).
+Sheet (the dozen, as drawn then; round 4's are [`sheets/sheet_wood_1.png`](sheets/sheet_wood_1.png) and `_2`).
 
 ### Faults of the sheets (all of them, under each)
 
@@ -355,7 +355,7 @@ Six body plans: quadruped, ball, limbless, flier, six-legged, eight-legged.
 | large, browse, ranged | flier | large, four-legged, broad, long tail, talons, flies, spits, drawn to light | 0.88 (0.82 / 0.95 / 0.91) |
 | medium, hunt, charge | quadruped | medium, four-legged, low and flat, long tail, sucker feet, clings to walls and roof | 0.87 (0.77 / 0.94 / 0.93) |
 
-Sheets: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png), [`sheets/sheet_wood.png`](sheets/sheet_wood.png).
+Sheets (round 4 redrew them as `sheets/sheet_underfall_1.png`, `_2`, `sheet_wood_1.png`, `_2`).
 What the pictures show that the first ones did not: the spider-shaped clinger (eight long legs on a narrow waist, hooks),
 the low flat clinger with suckers (in both places), the eel (limbless, club tail), the segmented caterpillar-like
 limbless bodies, the winged bodies, the balls, the six- and eight-legged walkers beside the quadrupeds. No two bodies of a
@@ -514,7 +514,7 @@ The stand-ins are unchanged: Lakestilts 0.67, Brackenmaw 0.84. **One flier**, a 
 | large, scavenge, ranged | flier | large, sharp-eyed, four-legged, flies, spits, eats the fallen, drawn to light | 0.85 (0.70 / 0.98 / 0.94) |
 | tiny, scavenge, swarm | eight-legged | tiny, a swarm of 97, sharp-eyed, feels the floor, eight-legged, long-legged, eats the fallen, drawn to light | 0.83 (0.75 / 0.92 / 0.87) |
 
-Sheets: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png), [`sheets/sheet_wood.png`](sheets/sheet_wood.png). Read
+Sheets (round 4 redrew them as `sheets/sheet_underfall_1.png`, `_2`, `sheet_wood_1.png`, `_2`). Read
 off the pictures: the gene stacks are gone (the busiest bodies carry one foot kind and a tail), the millipede on the
 Underfall's roof is the most unlike anything in the cast, the limbless bodies and the stick-legged trunks read as
 different animals from the walkers, and none is a grey brick on legs (the ball at 4.6 m and the tiny ball in the Wood are
@@ -569,3 +569,68 @@ I followed these principles for this: **D1-D7** (`docs/design/delivery.md`) for 
 reported); **L1-L13** and **M1-M6** apply to a place or creature built to be loaded, and nothing here is loaded in the
 game, so they are set aside as before, on the coordinator's brief: the standing rule about "the Underfall's light" was
 followed by reading Look's own field rather than guessing.
+
+
+## Round 4 (12-17): about forty a place, and twins cut by silhouette
+
+Three changes to the offline selection (`breed::search::dozen`, which now chooses a place's table rather than a dozen),
+one new measure (`breed::shape::Silhouette`), and a re-bake. Nothing here runs in a frame.
+
+### The silhouette
+
+`shape::distance` is a count (legs, tails, tips) and two bodies can agree on every count and still be the same crawler
+with a different number of feet. A **silhouette** is what a person takes for "the same animal": the built parts' boxes
+looked through along `z` (the side) and along `x` (the front) at rest, onto a 24 by 24 grid scaled by the body's longest
+extent -- so a body at any size has the same grid, which is the owner's "the same animal at two sizes" -- the side one
+standing on its lowest point from the nose, the front one centred across. Two silhouettes are compared **with a one-cell
+tolerance**: the share of the filled cells of the two that have no filled cell of the other within one cell of them
+(a torso a cell higher or a leg a cell over is the same body; legs where there were none, or half the depth, is not),
+side and front averaged, in thousandths (`silhouette_distance`). Exact at the cell centres (a line through each cell and
+the three slabs of each box), no float, built once per candidate for the selection.
+
+**The threshold, `MIN_SILHOUETTE` = 150 of 1000**, was set from the dozen the owner looked at. The two worms (rows 7 and 8)
+were 2 apart (the same body), the two stick-legged trunks (0 and 1) 92, a thirteen-segment millipede and either worm 41
+and 65, the huge spider and the flier 111; after those five the next closest pair of the round-3 dozen was 198. A first
+forty bred at 100 still held a stick-legged crawler group at 101, 122, 126 and 142 (four rows of one animal on the sheet,
+three to five segments), so **150 is the first threshold above the whole group**. It costs creatures: the same search
+keeps 37 and 36 at 100, 32 and 35 at 130, 29 and 31 at 150, 28 and 26 at 170 (Underfall and Great Wood). `tests/generate.rs` holds
+it for every pair of every place's table (`no_two_of_a_dozen_are_near_copies...`) and for a search of its own
+(`the_dozen_is_chosen_for_variety...`), and that one animal at two sizes is under it and the cast's plans are over it.
+
+### Forty, and what the search found
+
+`habitat::PER_PLACE` is 40. The share caps written for a dozen (three of one way of fighting, four of one size, four of
+one way of feeding, five armoured, three of one plan, two balls) are kept at the same share of forty (`search::of_forty`:
+10, 13, 13, 17, 10, 7); a flier in a roofed place stays one, since that is about the roof and not a share. **A plausibility
+floor of 0.5 is new** (`PLAUSIBLE_FLOOR`): with forty to a place the last picks were bodies whose genes contradict each
+other, carried by a high fit and a high read (0.32, 0.49); the dozen's own least was 0.53.
+
+**The committed run keeps 29 in the Underfall and 31 in the Great Wood**, not 40. The search stops when no candidate in
+the archive is at once in a cell not yet used, under the share caps, above the floors, at least `MIN_APART` from every
+body kept (2.0 of the shape distance) and `MIN_SILHOUETTE` from every silhouette. In an earlier run (threshold 100, before the
+plausibility floor, 38 kept in the Underfall), the candidates left standing when it stopped were turned back by cells
+already used (249), the shape distance (172), plan caps (134), armour (124), the share caps (89), the score floor (32) and
+the silhouette alone (9). More rounds do not help (100,000 found
+36 and 38): the archive holds the best of each cell and plan, and the cells that are left hold near-copies of what is kept.
+`LEAST_PER_PLACE` is 24, so a re-run that finds a little less is not a failure and one that finds a good deal less is.
+The Underfall's kinds are now `world::KINDS` (counted off the table), no longer a dozen.
+
+### What is still weak
+
+- **The silhouette is at rest and from two sides.** A thin-legged centipede at three segments and one at five differ by
+  six cells of legs and read as one animal on the sheet (rows 1 and 17 of the Underfall); a trunk is the plan the metric
+  is worst at, because its legs are thin and its torso a line.
+- **Fewer than forty.** 29 and 31 are what coherent, distinct creatures the vocabulary makes at this threshold; more
+  needs more genes (new bodies), not more search.
+- The sheets are still boxes at rest, isometric, and a swarm is the one body it is drawn from.
+
+Sheets: [`sheets/sheet_underfall_1.png`](sheets/sheet_underfall_1.png), [`sheets/sheet_underfall_2.png`](sheets/sheet_underfall_2.png),
+[`sheets/sheet_wood_1.png`](sheets/sheet_wood_1.png), [`sheets/sheet_wood_2.png`](sheets/sheet_wood_2.png) (twenty to a sheet, five rows of four;
+the Underfall's last holds the two stand-ins in orange).
+
+### Standards followed
+
+I followed these principles for this: **D1-D7** (plan, the checks, this report with its numbers and what is weak) and
+**D6** (the owner's brief set the count at "about 40", and the count is 29 and 31; that is reported, not hidden).
+**L1-L13** and **M1-M6** apply to a place or creature built to be loaded; none is, here (the pool is the next section of
+`into-the-world.md`).
