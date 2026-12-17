@@ -507,10 +507,17 @@ impl World {
         let Some(p) = self.players.get(i) else {
             return;
         };
-        if p.health <= 0 || !p.kit.is_novice() {
+        if p.health <= 0 {
             return;
         }
-        let Some((k, piece)) = self.piece_within_reach(i) else {
+        // A piece of the Novice's wreck first; else a part of the morph's.
+        let piece = if p.kit.is_novice() {
+            self.piece_within_reach(i)
+        } else {
+            None
+        };
+        let Some((k, piece)) = piece else {
+            self.take_part(i);
             return;
         };
         let feet = self.players[i].pos;

@@ -53,6 +53,19 @@ use crate::tuning as t;
 /// Parts a seat can carry at once.
 pub const BAG: usize = 8;
 
+/// **What the wreck holds for a morph**, in the order of
+/// `underfall::wreck::PARTS` (where each lies): an egg, three of the same easy
+/// part (what a spammer would feed), a feather and a horn. A seat's
+/// [`MorphSeat::taken`] says which it has taken.
+pub const WRECK: [Item; 6] = [
+    Item::Egg(SpeciesId::HORNBACK),
+    Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
+    Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
+    Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
+    Item::Trophy(crate::breed::cross::TrophyKind::Feather, SpeciesId::GALEWING),
+    Item::Trophy(crate::breed::cross::TrophyKind::Horn, SpeciesId::HORNBACK),
+];
+
 /// No species: [`MorphSeat::last`] before it has eaten.
 pub const NO_SPECIES: u8 = u8::MAX;
 
@@ -84,6 +97,10 @@ pub struct MorphSeat {
     pub last: u8,
     /// What it will be fed.
     pub bag: [Option<Item>; BAG],
+    /// **Which of the wreck's parts ([`WRECK`]) this seat has taken**, a bit
+    /// each: the sim decides it (`World::take_part`), from a take word that
+    /// names nothing. In the padding of the seat: no bytes of the `World`.
+    pub taken: u8,
 }
 
 /// What one meal was, for the one who tells it.
@@ -161,6 +178,7 @@ impl MorphSeat {
         eaten: [0; species::COUNT],
         last: NO_SPECIES,
         bag: [None; BAG],
+        taken: 0,
     };
 
     /// A morph that has eaten no egg, in the seat: the smallest body there
@@ -272,6 +290,7 @@ impl MorphSeat {
             }
         }
         self.bag = packed;
+        self.taken &= (1u8 << WRECK.len()) - 1;
     }
 
     /// Whether it would eat now.
@@ -360,7 +379,7 @@ impl MorphSeat {
             }
             None => h.write_u32(0),
         }
-        h.write_u32(self.meals as u32 | (self.last as u32) << 16);
+        h.write_u32(self.meals as u32 | (self.last as u32) << 16 | (self.taken as u32) << 24);
         for c in self.eaten.chunks(4) {
             let mut w = [0u8; 4];
             w[..c.len()].copy_from_slice(c);
@@ -418,6 +437,45 @@ impl World {
             .get_mut(seat)
             .filter(|m| m.has)
             .is_some_and(|m| m.put(item))
+    }
+
+    /// **Seat `i` takes the wreck's part within reach** (`Destination::Take`,
+    /// which names nothing): the nearest of [`WRECK`] not yet taken, within
+    /// [`t::morph_reach`] along the floor and a body's height, in the
+    /// Underfall, into the bag if there is room. The sim finds the part; the
+    /// word cannot name one, so a forged word changes nothing. Whether one
+    /// was taken.
+    pub(crate) fn take_part(&mut self, i: usize) -> bool {
+        if self.players[i].health <= 0
+            || !self.morphs[i].has
+            || !crate::underfall::is(self.arena)
+            || !self.morphs[i].has_room()
+        {
+            return false;
+        }
+        let me = self.players[i].pos;
+        let origin = self.map_origin();
+        let reach = t::morph_reach();
+        let mut best: Option<(usize, Fx)> = None;
+        for (k, at) in crate::underfall::wreck::parts().iter().enumerate() {
+            if self.morphs[i].taken >> k & 1 != 0 {
+                continue;
+            }
+            let at = at.sub(origin);
+            let gap = at.sub(me).flat_len();
+            if gap.raw() <= reach.raw()
+                && at.y.sub(me.y).abs().raw() <= t::body_height().raw()
+                && best.is_none_or(|(_, g)| gap.raw() < g.raw())
+            {
+                best = Some((k, gap));
+            }
+        }
+        let Some((k, _)) = best else { return false };
+        if !self.morphs[i].put(WRECK[k]) {
+            return false;
+        }
+        self.morphs[i].taken |= 1 << k;
+        true
     }
 
     /// Seat `i` fed its morph `item` (`Destination::Feed`).

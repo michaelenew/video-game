@@ -48,10 +48,24 @@ fn cm(lo: [i32; 3], hi: [i32; 3], material: Material) -> Solid {
 /// the Underfall's own terrain gives under it (`ground_under`, as the herd's
 /// home and the hunter's are found), in map coordinates.
 pub fn pieces() -> [V3; 8] {
+    stand(PIECES)
+}
+
+/// **Where the morph's six parts lie** (`crate::morph_seat::WRECK`, which
+/// part is which), `(x, z)` in whole map metres, on the open south side of the
+/// hulk where no piece is, round the cage at `(-36, 83)`.
+pub const PARTS: [(i32, i32); 6] = [(-39, 83), (-33, 84), (-34, 82), (-42, 83), (-41, 80), (-35, 78)];
+
+/// [`PARTS`] standing on the floor, in map coordinates, as [`pieces`] are.
+pub fn parts() -> [V3; 6] {
+    stand(PARTS)
+}
+
+fn stand<const N: usize>(at: [(i32, i32); N]) -> [V3; N] {
     let atlas = crate::atlas::underfall();
     let place = atlas.placed(ArenaId::UNDERFALL).expect("the Underfall");
     let ground = Terrain::placed(atlas, place.get());
-    PIECES.map(|(x, z)| {
+    at.map(|(x, z)| {
         let here = place.from_map(V3::new(Fx::from_int(x), Fx::from_int(100), Fx::from_int(z)));
         let y = ground.ground_under(here);
         place.to_map(V3::new(here.x, y, here.z))
