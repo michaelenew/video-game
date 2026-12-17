@@ -6,11 +6,15 @@ Research, 2026-12-17. Read-only: no code or other docs changed. Scales are 0-100
 rock, 100 deep soft soil or mud (the burrower's end). Metres are map metres. "none stated" means the
 docs and code say nothing.
 
-Conflict to settle first: `docs/world/creatures/web-underfall.md` (the food web) assumes a sunlit Lip,
-Plunge and Fallfield with a moving shade. The owner's 2026-12-16 ruling (`docs/world/roof/light-plan.md`,
-`crates/sim/src/underfall/roof.rs`) makes the pit roofed, with daylight only through two holes. The
-numbers below follow the roof. Every web animal that needs sun or open sky is unsupported until the owner
-says otherwise.
+**Conflicts, resolved 2026-12-17.** Two conflicts were open; the coordinator ruled on both.
+1. **Light (resolved).** Ruling: the Underfall is roofed and gets no sunlight. Its light comes from two holes in
+   the roof plus the roof crystals. The owner's 2026-12-16 ruling (`docs/world/roof/light-plan.md`,
+   `crates/sim/src/underfall/roof.rs`) is the basis. `docs/world/creatures/web-underfall.md` assumed a sunlit Lip,
+   Plunge and Fallfield with a moving shade; its Light section is corrected to the roof, and its sun-based
+   districts, timeline and counts are marked as draft until the owner chooses their replacement. The numbers
+   below follow the roof. Every web animal that needs sun or open sky is unsupported until the owner says otherwise.
+2. **Carcass position (resolved).** Ruling: the code is right, at x 8-14, z 78 m. `docs/world/status/underfall.md`
+   said (52, 70); corrected to match `crates/sim/src/underfall/layout.rs` `carcass()` (line 542, `(x0, z0) = (8, 78)`).
 
 ---
 
@@ -105,7 +109,7 @@ That is 5 x 5 x 6 = 150 cells. Each place fills the cells below. The place with 
 
 ## 4. Open points for the owner
 
-1. Light: do the web's sunlit districts (Lip, Plunge, Fallfield) stand, or does the roof rule win everywhere? Every light-driven food item depends on the answer.
-2. Carcass: `layout.rs` `carcass()` puts the ribs at about x 8-14, z 78 m, and `growth.rs` `CARCASS` at (11, 78.5) with radius 8 m. `status/underfall.md` (dense start, branch `dense`) moves it to (52, 70). Check which one the merged code uses.
+1. **Resolved 2026-12-17: the roof rule wins.** Ruling: the Underfall is roofed and gets no sunlight; its light is the two holes plus the roof crystals. The sunlit districts (Lip, Plunge, Fallfield) in `web-underfall.md` are withdrawn as draft. Light-driven food items stay unsupported until the owner names replacements.
+2. **Resolved 2026-12-17: the code is right.** Ruling: the carcass is at x 8-14, z 78 m, per `crates/sim/src/underfall/layout.rs` `carcass()` (line 542). `growth.rs` `CARCASS` (line 254) at (11, 78.5) with radius 8 m agrees. The (52, 70) in `status/underfall.md` was wrong and is corrected.
 3. Wood fauna: the Wood's Edge range has one Hornback body in the table, but the herd in the low-meadow arena is 8 cows and a bull. Confirm which count the Wood should have.
 4. Owner, 2026-12-15 (`status/underfall.md`): "the columns are trees whose top branches canopy the Underfall." Not found in the sim; treat as unbuilt.
