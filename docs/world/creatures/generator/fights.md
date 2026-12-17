@@ -225,7 +225,8 @@ for an `advance` is 347 us.
 | Blood mage | **won** 7.7 s; 1 begun, 0 landed | **won** 5.7 s; 2 begun, 0 landed | **won** 11.2 s; 3 begun, **1 landed** |
 | Novice | **won** 22.0 s; 8 begun, 0 landed | **won** 10.3 s; 4 begun, 0 landed | **won** 37.4 s; 14 begun, 0 landed |
 
-Every fighter took **nothing** but the Blood mage on the spider (one Rush, 128 of 1,000) -- and the first run's
+Every fighter ended at **1,000 of 1,000** (the Blood mage had one Rush land on the spider and drank it back: her
+blows leech) -- and the first run's
 `UNRESOLVED` for the two casters against the spider (the Elementalist 0 dealt / 128 taken, the Blood mage 0 / 384) is
 gone.
 
