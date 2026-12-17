@@ -20,7 +20,7 @@ the same command writes the same file on every machine. `tests/generate.rs` hold
 - fast (1.7 s release): every baked creature builds within the caps, is unchanged by `plan::repair`, is in the cell the
   table says, and **rescores to exactly the numbers in the table**; each rule, each term and each part of the score
   has its own test; the search is deterministic;
-- `#[ignore]`d with its reason (it runs the whole search, about 25 s in release): the committed `bred.rs` is byte for
+- `#[ignore]`d with its reason (it runs the whole search, about 25 s in release, 2 min 7 s from round 2): the committed `bred.rs` is byte for
   byte what the search writes. Run it with `cargo test --release -p sim --test generate -- --ignored`.
 
 The contact sheets:
@@ -291,3 +291,114 @@ The machine works: two places in, a dozen out each, same seed same file, 24 s. T
 - **"Reads" is saturated at 1.00**, so it chooses nothing.
 
 Round 2 therefore: a variety term across the dozen (a body-shape distance, penalising a near-copy of a winner already kept); shape rules in the fit, so a gene brings its body (a clinger is low and flat with gripping feet, a swimmer has fins and a long tail, a burrower is narrow); seed the search from every example so each form starts in play; cap the armour seeds; and make "reads" measure something that varies (telegraph spread, kit variety, silhouette).
+
+
+## Round 2 (12-17): variety
+
+The owner's ask was "much more variety in the types of body, limb, behavior, etc to prevent staleness", and the verdict
+above said the first dozens were not it. Round 2 changes the generator so the dozens are visibly different animals.
+Same two places, same seed, same grid; the sheets in `sheets/` are redrawn.
+
+### What changed
+
+| # | Change | Where | Test (`tests/generate.rs`) |
+| --- | --- | --- | --- |
+| 1 | **A variety term.** A body is a `Shape`: walking legs, segments, limbless, tail and its tip, neck, height/width/leg length as shares of its length, the set of kinds of foot, wings, form. `shape::distance` is the sum of their differences; **size is not in it**, so a near-copy at another size is a distance of nearly nothing. The dozen is chosen **greedily**: the asked-for cells first (the most constrained first), then the best of the rest, each candidate at least `MIN_APART` (2.0) from every body kept, and raised a little (up to 0.12 of the total) the further it is from them. A floor keeps variety from rescuing a bad creature: 0.75 total for the rest, 0.60 for an asked-for cell. At most four of one body plan | `breed/shape.rs`, `search::dozen` | `no_two_of_a_dozen_are_near_copies_and_a_dozen_has_four_plans`, `the_dozen_is_chosen_for_variety_not_just_for_score`, `a_near_copy_at_another_size_is_no_distance_from_what_it_copies` |
+| 2 | **A gene brings its body.** Five new plausibility rules: a clinger is low (top under 0.45 of its length), flat (wider than tall) and every walking foot holds (sucker or hook); a body in water is an eel (limbless) or finned with a tail of 0.3 of its length (a wader, in water and out, may have legs half its length instead); a burrower is narrower than 0.45; a ball is a trunk, or armoured and at least half as wide as long; over six metres the legs are a fifth of the length. **The slab** (torso both deeper than 1.5 and wider than 3 times its longest leg; a ball is exempt) costs 0.25 plausibility. The five rules are in `habitat::RULES` and the cast breaks none; the slab is **not** one of them, because the hand-drawn Mireback is a little of one and the cast test says the cast breaks no rule. `plan::repair` is **not** changed: a rule that scores can be worked around by the search, and one that repairs would alter the cast, which must rebuild exactly | `habitat::RULES`, `habitat::slab` | `every_rule_fires_on_the_combination_it_names_and_not_on_the_cast` (now fourteen), `a_gene_brings_its_body_and_the_examples_that_show_it_are_not_broken_by_it`, `the_slab_is_penalised_and_the_ball_is_allowed_to_be_one` |
+| 3 | **Seeded from every example.** `search::seed_weights`: each of the twenty-three examples at full weight, the unarmoured cast at full weight, the armoured cast (Ridgeback, Siegeshell) at a sixteenth. The archive is also **keyed by body plan** (ball, trunk, limbless, flier, biped, quadruped, six-legged, eight-legged) as well as cell, so the best trunk, limbless body or ball of a cell is kept beside the quadruped that scores a little higher; parents are chosen plan first, then a parent of that plan, so the rare plans are parents as often as the common one | `search::seed_weights`, `Archive`, `pick` | `every_example_seeds_the_search_and_the_armoured_cast_seeds_it_least`, `every_body_plan_is_one_the_archive_keeps_apart` |
+| 4 | **"Reads" varies.** Six parts became nine, still twentieths: M1 (tells at least a human reaction long) is still the heaviest at 6; answerable 3, kit size 2, not all one question 2, punishable 1, ranges 1; new: **spread of tell lengths** 2 (shortest to longest damaging tell, up to three reaction times), **kit variety** 2 (distinct kinds of move, up to five, and distinct deliveries: swept, area, thrown), **silhouette** 1 (the shape's distance from the nearest of the cast, 3.5 being wholly its own). `Reading` carries its delivery now | `habitat::Reads`, `verdict::Reading` | `reads_discriminates_and_still_rewards_a_tell_a_human_can_react_to` |
+| 5 | **Re-bake and redraw.** `generate` re-run, `bred.rs` rewritten, both sheets redrawn; the description line now says the body (legs, low and flat, long-legged, long tail and its tip, feet) | `bred.rs`, `sheets/`, `search::describe` | `every_baked_creature_is_whole_and_scores_what_the_table_says`, `the_committed_table_is_what_the_search_writes` (ignored, 2.5 min) |
+
+`reads` across the baked twenty-four now runs from 0.82 to 0.97 (it was 1.00 for nearly all); fit 0.56 to 0.97; the new
+parts cost the totals a little, which is what a score that discriminates does. One more cap came out of looking at the
+first bake of round 2, in which two thirds of both dozens were still armoured: **`ARMOUR_CAP` (5 a dozen)**, on the choice of
+the rest (the asked-for cells come first), with its own test.
+
+### The Underfall's dozen
+
+Five body plans: flier, six-legged, eight-legged, quadruped, limbless. "Asked" marks a cell `places.md` asked for.
+
+| Cell | Plan | Description | Total (fit / plausible / reads) |
+| --- | --- | --- | --- |
+| tiny, scavenge, swarm (asked) | flier | tiny, a swarm of 176, four-legged, long tail, talons, flies, spits, eats the fallen | 0.86 (0.97 / 0.73 / 0.82) |
+| small, scavenge, flees (asked) | six-legged | small, six-legged, broad, long tail, finned, hooves, armoured, eats the fallen, bolts with its herd | 0.88 (0.97 / 0.74 / 0.86) |
+| small, hunt, ambush (asked: wall clinger) | eight-legged | small, eight-legged, long-legged, hooked feet, hangs by hooks from walls and roof, armoured, glows, drops on prey | 0.76 (0.69 / 0.65 / 0.93) |
+| medium, hunt, ambush (asked: ceiling ambusher) | quadruped | medium, four-legged, low and flat, long tail, sucker feet, clings to walls and roof, drops on prey | 0.86 (0.78 / 0.89 / 0.94) |
+| large, hunt, ambush (asked: deep-pool ambusher) | limbless | large, club tail, limbless, lives in the water, lies in wait | 0.86 (0.79 / 0.93 / 0.90) |
+| small, filter, swarm (asked: shallow-water filter feeder) | eight-legged | small, a swarm of 34, eight-legged, broad, finned, talons, hooves, swims and wades, armoured | 0.85 (0.91 / 0.82 / 0.82) |
+| medium, scavenge, charge | quadruped | medium, four-legged, armoured, eats the fallen | 0.95 (0.96 / 0.98 / 0.93) |
+| large, scavenge, charge | quadruped | large, four-legged, stinging tail, hooves, armoured, eats the fallen | 0.94 (0.95 / 0.94 / 0.92) |
+| small, browse, charge | flier | small, six-legged, broad, hooves, flies | 0.91 (0.88 / 0.94 / 0.92) |
+| large, browse, ambush | flier | large, four-legged, long-legged, flies, lies in wait | 0.89 (0.85 / 0.90 / 0.92) |
+| medium, hunt, ranged | quadruped | medium, four-legged, low and flat, blade tail, talons, spits, lies in wait | 0.88 (0.80 / 0.99 / 0.89) |
+| large, browse, ranged | limbless | large, limbless, spits, drawn to light | 0.87 (0.85 / 0.86 / 0.90) |
+
+The stand-ins are rescored under the new rules: **Lakestilts** 0.67 (0.72 / 0.64 / 0.62), **Brackenmaw** 0.84
+(0.79 / 0.86 / 0.89).
+
+### The Great Wood's dozen
+
+Six body plans: quadruped, ball, limbless, flier, six-legged, eight-legged.
+
+| Cell | Plan | Description | Total (fit / plausible / reads) |
+| --- | --- | --- | --- |
+| large, graze, flees (asked) | quadruped | large, four-legged, long tail, hooves, drawn to light, bolts with its herd | 0.93 (0.90 / 0.99 / 0.91) |
+| huge, browse, armour (asked: turtle-shelled browser) | ball | huge, broad, hooves, rolls into a ball, armoured, guards a den | 0.87 (0.81 / 0.85 / 0.97) |
+| small, hunt, ranged (asked: spitter) | limbless | small, long tail, limbless, spits, lies in wait | 0.89 (0.79 / 0.98 / 0.93) |
+| small, scavenge, swarm (asked: leaf-litter swarm) | ball | small, a swarm of 22, low and flat, rolls into a ball, armoured, eats the fallen | 0.78 (0.56 / 0.98 / 0.88) |
+| large, hunt, ambush (asked: trunk stalker) | flier | large, six-legged, long-legged, flies, lies in wait | 0.89 (0.76 / 0.98 / 0.96) |
+| medium, graze, charge | six-legged | medium, six-legged, broad, long tail, hooves, armoured, drawn to light | 0.96 (0.95 / 0.95 / 0.96) |
+| medium, graze, ranged | eight-legged | medium, eight-legged, broad, hooves, armoured, spits | 0.96 (0.95 / 0.96 / 0.95) |
+| large, graze, ambush | eight-legged | large, eight-legged, long tail, talons, hooves, armoured, lies in wait | 0.93 (0.95 / 0.92 / 0.91) |
+| tiny, hunt, flees | eight-legged | tiny, eight-legged, long-legged, burrows, bolts with its herd | 0.89 (0.79 / 0.96 / 0.95) |
+| small, browse, charge | flier | small, six-legged, broad, hooves, flies | 0.91 (0.88 / 0.94 / 0.92) |
+| large, browse, ranged | flier | large, four-legged, broad, long tail, talons, flies, spits, drawn to light | 0.88 (0.82 / 0.95 / 0.91) |
+| medium, hunt, charge | quadruped | medium, four-legged, low and flat, long tail, sucker feet, clings to walls and roof | 0.87 (0.77 / 0.94 / 0.93) |
+
+Sheets: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png), [`sheets/sheet_wood.png`](sheets/sheet_wood.png).
+What the pictures show that the first ones did not: the spider-shaped clinger (eight long legs on a narrow waist, hooks),
+the low flat clinger with suckers (in both places), the eel (limbless, club tail), the segmented caterpillar-like
+limbless bodies, the winged bodies, the balls, the six- and eight-legged walkers beside the quadrupeds. No two bodies of a
+dozen are within 2.0 of each other (the nearest pairs are 2.09 in the Underfall and 2.29 in the Wood); the first proof's
+pairs were a size apart.
+
+### Run time
+
+`generate` takes **about 2 min 7 s** in release on this machine (one core; it was 24 s): 40 034 candidates, 26 881
+spared the measuring, none over budget, 140 of 150 cells filled, the asked-for cells 6 of 6 and 5 of 5. It is slower for
+a reason worth knowing: the archive holds a slot per cell **and body plan** (up to eight times the slots), so a candidate
+could take a slot far more often and the spare test spared half as many (67 % against 93 %), so more of them are measured at
+about 10 ms. The `--ignored` test that reruns the search takes the same; the fast tests take 3 s. For trying a
+change, `generate -- --dry --rounds 10000` is 46 s.
+
+### What is still not real
+
+- **The bodies are still boxes, and some are still slabs.** The slab penalty catches the extreme ones; the Wood's
+  medium graze/charge and graze/ranged walkers and the Underfall's medium scavenge/charge and hunt/ranged are still a grey
+  block on thin legs on the sheet. Five of each dozen are "armoured" (the cap), against sixteen of twenty-four in the first
+  bake of round 2: seeding the armoured cast less did not stop mutation keeping what it found, and the cap is a patch.
+- **No trunk (`form.trunk`) is in either final dozen**, and neither is a ball in the Underfall (the armour cap took it);
+  an earlier bake had a trunk in each place before the floors went in, so it is a plan the search can make, which the
+  scoring now places below the others. The limbless segmented bodies read like one on the sheet. I did not look into
+  why further.
+- **Several wins are stacks of genes.** "Eight-legged, long tail, talons, hooves, armoured" is a creature with a
+  lot of parts and a random head: the tricks cost is a sixteenth a trick past four, and the dozens still hold three or four
+  with a long list. The variety term cannot say a combination is incoherent, only that it is unlike the others.
+- **Fliers are over-represented** (three in the Underfall, three in the Wood): a wing is a cheap way to be unlike a walker,
+  and "flies" with four legs is a flier that stands; whether they fly where the place lets them is not read (a roof, a
+  canopy, the Underfall's fall).
+- **The shape distance is my guess**, weights and all. It separates a spider from a quadruped from an eel and cannot tell
+  that two eight-legged bodies with different proportions are still the same animal to the eye; the Wood has two. 2.0 is
+  an eyeballed threshold the table clears at 2.09.
+- **Reads still ignores the fight**: the new parts measure the kit's tells, kinds and the body's difference from the cast,
+  not whether the creature is fun to fight (M3, M5, M6 are still not applied). Its silhouette part rewards being unlike
+  the cast, which is variety wearing a different hat.
+- **The ball and the swarm are drawn as one box** (a ball is not curled up; a swarm of 22 is one body); the sheet's
+  "small / scavenge / swarm" ball in the Wood is a wide box with legs, which is the description, not the picture.
+- Everything in "What the generator cannot do yet" above still holds, except that reads no longer saturates.
+
+### Standards followed
+
+I followed these principles for this: **D1-D7** for the plan, the checks and this report; **L1-L13** and **M1-M6** apply
+to a place or creature built to be loaded and nothing here is loaded in the game, so they are set aside as before; M1 (a
+tell at least a human reaction long) stays the heaviest part of the reads score.

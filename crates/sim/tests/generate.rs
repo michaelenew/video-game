@@ -3,7 +3,7 @@
 //!
 //! The one slow test, that the committed `src/breed/bred.rs` is what the
 //! search writes, is `#[ignore]`d with its reason: it runs the whole search,
-//! about twenty-five seconds in release and many minutes in debug. Run it
+//! about two and a quarter minutes in release and many more in debug. Run it
 //! with `cargo test --release -p sim --test generate -- --ignored`. The fast
 //! test beside it checks every baked creature is still whole and still
 //! scores what the table says, which is what catches a change to the
@@ -473,6 +473,21 @@ fn no_two_of_a_dozen_are_near_copies_and_a_dozen_has_four_plans() {
             h.name,
             plans.len()
         );
+        let armoured = bred
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e.genome.minors.hide,
+                    sim::breed::Hide::Shell | sim::breed::Hide::Plates
+                )
+            })
+            .count();
+        // The cap is on the choice of the rest; the asked-for cells come first.
+        assert!(
+            armoured <= search::ARMOUR_CAP.max(habitat::wants(p).len()),
+            "{}: {armoured} armoured",
+            h.name
+        );
         for plan in Plan::ALL {
             let n = bred.iter().filter(|e| Plan::of(&e.genome) == plan).count();
             assert!(n <= search::PLAN_CAP, "{}: {n} {}s", h.name, plan.name());
@@ -488,7 +503,7 @@ fn the_dozen_is_chosen_for_variety_not_just_for_score() {
         seed: 11,
         rounds: 300,
     });
-    for p in 0..PLACES.len() {
+    for (p, place) in PLACES.iter().enumerate() {
         let mine: Vec<_> = out
             .entries
             .iter()
@@ -500,7 +515,7 @@ fn the_dozen_is_chosen_for_variety_not_just_for_score() {
                 assert!(
                     d >= MIN_APART,
                     "{}: `{}` / `{}`",
-                    PLACES[p].name,
+                    place.name,
                     a.description,
                     b.description
                 );
@@ -682,7 +697,7 @@ fn the_stand_ins_are_the_two_the_game_has() {
 }
 
 #[test]
-#[ignore = "runs the whole search: about 25 s in release, many minutes in debug; run with --release -- --ignored"]
+#[ignore = "runs the whole search: about 2 min 15 s in release, many minutes in debug; run with --release -- --ignored"]
 fn the_committed_table_is_what_the_search_writes() {
     let wanted = search::emit(&search::run(&search::CONFIG));
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/breed/bred.rs");

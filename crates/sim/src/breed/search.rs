@@ -29,7 +29,8 @@
 //!    legs, segments, limbless, tail, neck, proportions, the kinds of foot,
 //!    wings, form; size is not in it), raised a little the further it is from
 //!    them; no more than three of one way of fighting beyond those asked for,
-//!    four of one size, four of one way of feeding, [`PLAN_CAP`] of one plan.
+//!    four of one size, four of one way of feeding, [`PLAN_CAP`] of one plan, [`ARMOUR_CAP`]
+//!    armoured.
 //!
 //! **It is deterministic**: one seed, [`Rng`], integer arithmetic, no hash
 //! iteration; the same command gives the same table on every machine.
@@ -381,6 +382,15 @@ pub const KEEP_FLOOR: Fx = fx(3, 4);
 /// niche filled, by the best that can be bred, but not by a heap of parts.
 pub const WANT_FLOOR: Fx = fx(3, 5);
 
+/// The most armoured bodies (plates or a shell) in a dozen: the first proof's
+/// dozens were armoured nearly throughout, and in round 2's first bake two
+/// thirds of them still were, from what mutation keeps of a seed's hide.
+pub const ARMOUR_CAP: usize = 5;
+
+fn armoured(g: &Genome) -> bool {
+    matches!(g.minors.hide, Hide::Shell | Hide::Plates)
+}
+
 /// The most of one body plan in a dozen.
 pub const PLAN_CAP: usize = 4;
 
@@ -466,6 +476,11 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
         let mut best: Option<(Fx, &Held)> = None;
         for h in a.cells.iter().flatten() {
             if cells_used.contains(&h.cell) || plan_full(&held, h.plan) {
+                continue;
+            }
+            if armoured(&h.genome)
+                && held.iter().filter(|k| armoured(&k.genome)).count() >= ARMOUR_CAP
+            {
                 continue;
             }
             let same_mode = out.iter().filter(|e| e.cell.mode == h.cell.mode).count();
