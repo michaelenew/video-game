@@ -5247,6 +5247,40 @@ pub fn breed_drink_wide() -> Fx {
 }
 
 // ---------------------------------------------------------------------------
+// Bred creatures in the world (`sim::breed::world`)
+// ---------------------------------------------------------------------------
+
+/// How near a fighter has to come for a resting bred creature to wake.
+pub fn bred_near() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredNear))
+}
+
+/// How far every fighter has to be for a waking creature to go back to rest.
+pub fn bred_far() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFar))
+}
+
+/// A bred creature's health before its length is counted.
+pub fn bred_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHealth))
+}
+
+/// The health a metre of its length adds.
+pub fn bred_health_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHealthLength))
+}
+
+/// Frames a bred creature's blow holds a fighter.
+pub fn bred_stun() -> i32 {
+    oven::scalar(Scalar::BredStun).max(0)
+}
+
+/// How far a bred creature's blow pushes a fighter.
+pub fn bred_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredKnock))
+}
+
+// ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------
 

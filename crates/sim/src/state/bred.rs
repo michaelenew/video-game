@@ -1,0 +1,167 @@
+//! **The Underfall's bred creatures in the exchange** (`crate::breed::world`):
+//! what the world hands the pool each frame, and how a creature's blow and a
+//! fighter's meet. A child of `state` so it reaches `apply_hit`, `hitbox` and
+//! the rest of the fighters' machinery rather than growing a second copy.
+
+use super::*;
+use crate::breed::senses::Subject;
+use crate::breed::world::{self, MAX_BALLS, Stepped};
+
+impl World {
+    /// **The dozen's frame**: the fighters as the creatures sense them, and the
+    /// pool stepped on them. Returns the blows the creatures have out.
+    pub(super) fn step_the_bred(&mut self, here: &Terrain) -> Stepped {
+        if !self.bred.on {
+            return Stepped {
+                blows: [None; world::LIVE],
+            };
+        }
+        let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
+        let mut n = 0;
+        for p in self.players.iter().take(self.present()) {
+            if p.health <= 0 {
+                continue;
+            }
+            let mut s = Subject::standing(
+                p.pos,
+                V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT),
+            );
+            s.crouched = p.crouching;
+            s.grounded = p.grounded;
+            fighters[n] = s;
+            n += 1;
+        }
+        let origin = self.map_origin();
+        self.bred
+            .step(self.frame as i32, &fighters[..n], here, origin)
+    }
+
+    /// **Both directions of the exchange with the dozen**, once everybody has
+    /// moved: what the creatures have out lands on the fighters it reaches, once
+    /// each a swing, through `apply_hit` as a creature's does; and what the
+    /// fighters have out lands on the creatures, melee only -- the volume
+    /// `hitbox` describes, against the body as balls.
+    pub(super) fn trade_with_the_bred(&mut self, blows: &Stepped) {
+        if !self.bred.on || !self.bred.stirring() {
+            return;
+        }
+        let origin = self.map_origin();
+        let now = self.frame as i32;
+
+        // What the creatures have out.
+        for blow in blows.blows.iter().flatten() {
+            let slot = blow.slot;
+            for i in 0..MAX_PLAYERS {
+                if self.bred.live[slot].struck >> i & 1 != 0 {
+                    continue;
+                }
+                let victim = self.players[i];
+                if victim.health <= 0 || victim.untouchable() {
+                    continue;
+                }
+                if !blow.hit.iter().any(|s| {
+                    world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius())
+                }) {
+                    continue;
+                }
+                let at = self.bred.live[slot].pos();
+                let away = V3::new(victim.pos.x.sub(at.x), Fx::ZERO, victim.pos.z.sub(at.z))
+                    .normalized();
+                let facing_it =
+                    victim.facing.dot(away.scale(Fx::ONE.neg())).raw() >= t::guard_arc_cos().raw();
+                let guarding = victim.action.guarding() && facing_it;
+                let parried = matches!(victim.action, Action::Guard { held } if held < t::parry_window())
+                    && facing_it;
+                let stun = t::bred_stun() as u16;
+                apply_hit(
+                    &mut self.players[i],
+                    Hit {
+                        damage: blow.damage,
+                        hitstun: stun,
+                        blockstun: stun / 2,
+                        knockback: t::bred_knock(),
+                        launch: Fx::ZERO,
+                        grabs: 0,
+                        by: QUARRY,
+                        dir: away,
+                        blocked: guarding,
+                        parried,
+                        interrupts: true,
+                    },
+                );
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(t::creature_freeze(), guarding && !parried),
+                );
+                self.bred.live[slot].struck |= 1 << i;
+            }
+        }
+
+        // What the fighters have out.
+        for i in 0..MAX_PLAYERS {
+            let attacker = self.players[i];
+            let swing = hitbox(&attacker).filter(|_| attacker.health > 0);
+            if swing.is_none() || !attacker.hit_used {
+                for l in self.bred.live.iter_mut() {
+                    l.swung &= !(1 << i);
+                }
+            }
+            let Some(box_out) = swing else { continue };
+            let Some(kind) = attacker.action.attack_kind() else {
+                continue;
+            };
+            if bolt::throws_a_beam(&attacker, kind) || throws_a_cataclysm(&attacker, kind) {
+                continue;
+            }
+            let m = moves::get(attacker.class, kind);
+            let worth = Fx::from_int(
+                bulwark::slam_damage(&attacker, kind, m.damage) + strike_bonus(&attacker, kind),
+            )
+            .mul(preying(attacker.class, false))
+            .mul(grey_power(&attacker, &m))
+            .mul(blood_blow(&attacker, kind))
+            .mul(depth(&attacker))
+            .mul(if box_out.sweet {
+                t::orb_sweet()
+            } else {
+                Fx::ONE
+            })
+            .to_int();
+            let mut any = false;
+            for slot in 0..world::LIVE {
+                let l = self.bred.live[slot];
+                if !l.alive() || l.swung >> i & 1 != 0 {
+                    continue;
+                }
+                let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+                let n = world::balls(&l, now, origin, &mut balls);
+                let touched = balls[..n].iter().any(|(c, r)| {
+                    if box_out.flat {
+                        let near = box_out.flat_nearest(*c);
+                        crate::math::wide_flat_dist(near, *c).raw()
+                            <= box_out.radius.add(*r).raw()
+                    } else {
+                        crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
+                            <= box_out.radius.add(*r).raw()
+                    }
+                });
+                if !touched {
+                    continue;
+                }
+                self.bred.live[slot].swung |= 1 << i;
+                let dealt = self.bred.hurt(slot, worth);
+                confirm_chain(&mut self.players[i], dealt <= 0);
+                if dealt > 0 {
+                    feed_the_momentum(&mut self.players[i], Some(kind));
+                    self.players[i].kit.landed_blow();
+                    self.players[i].heal(m.leeched(dealt));
+                    dual::landed_a_hit(&mut self.players[i]);
+                }
+                any = true;
+            }
+            if any {
+                self.players[i].hit_used = true;
+            }
+        }
+    }
+}

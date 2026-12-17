@@ -117,6 +117,7 @@ pub const SLOT_HEAVY: u8 = 3;
 pub use crate::tuning::max_health;
 
 mod bleeds;
+mod bred;
 
 // The Bulwark's shield and the Reaver's shadow used to keep their numbers here,
 // as `const`s beside the code that read them. They are in the Oven now: a
@@ -1867,6 +1868,10 @@ pub struct World {
     /// it. Sixteen bytes, hashed only when on: a place with no Meadow hashes
     /// exactly as it did before there was one.
     pub meadow: crate::meadow::Link,
+    /// **The Underfall's bred creatures** (`crate::breed::world`): up to four
+    /// of the dozen awake, and which are dead. 420 bytes; hashed only once
+    /// one has woken or fallen, so a place without them hashes as it did.
+    pub bred: crate::breed::world::Pool,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
     /// Which creatures were alive at the end of the last valley frame, a bit
@@ -1950,6 +1955,7 @@ impl World {
             starting: Fighters::EMPTY,
             crowd: crate::crowd::Field::NONE,
             meadow: crate::meadow::Link::OFF,
+            bred: crate::breed::world::Pool::NONE,
             loose: [None; crate::keep::LOOSE],
             living: 0,
             picked: [None; MAX_PLAYERS],
@@ -3783,6 +3789,12 @@ impl World {
             self.pack = Some(brain);
         }
 
+        // **The Underfall's dozen**: woken and put to rest by where the
+        // fighters stand, each sensing, deciding and moving through the breed
+        // actor and brain; what they have out is landed with the creature's
+        // exchange below.
+        let bred_blows = self.step_the_bred(here);
+
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then
         // the ground is placed again -- a vent rides the plate that just moved,
@@ -4737,6 +4749,7 @@ impl World {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
+        self.trade_with_the_bred(&bred_blows);
         self.settle_the_clashes();
 
         self.step_shadows();
@@ -5340,6 +5353,11 @@ impl World {
             for c in self.critters.iter() {
                 hash_critter(&mut h, c);
             }
+        }
+        // The Underfall's dozen, only once one has woken or fallen.
+        if self.bred.stirring() {
+            h.write_u32(0x4252_4544);
+            self.bred.fold(|v| h.write_u64(v));
         }
         // The hunt's lore, last, and only when something is in it: a fight
         // with nothing on the floor, nothing heard and nothing to defend

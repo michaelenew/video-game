@@ -1580,6 +1580,12 @@ scalars! {
     BreedBloodHeal,   "Breeding", "A blood spray heals its caster this share of what it dealt", Fixed, 0, fx(1,1);
     BreedDrink,       "Breeding", "A drinking eye takes this share of the light it looks on", Fixed, 0, fx(1,1);
     BreedDrinkWide,    "Breeding", "A drinking eye drinks this many times the reach while it casts", Fixed, fx(1,1), fx(6,1);
+    BredNear,         "Bred creatures", "A resting creature wakes when a fighter is within (m)", Fixed, fx(5,1), fx(200,1);
+    BredFar,          "Bred creatures", "A waking creature goes back to rest when every fighter is further than (m)", Fixed, fx(10,1), fx(300,1);
+    BredHealth,       "Bred creatures", "Health of a creature before its size is counted", Fixed, fx(10,1), fx(2000,1);
+    BredHealthLength, "Bred creatures", "Health for each metre of its length", Fixed, 0, fx(1000,1);
+    BredStun,         "Bred creatures", "A blow of theirs holds a fighter this long", Frames, 0, 120;
+    BredKnock,        "Bred creatures", "A blow of theirs pushes a fighter this far (m)", Fixed, 0, fx(20,1);
 }
 
 // ---------------------------------------------------------------------------
