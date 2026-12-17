@@ -6,7 +6,9 @@
     ./target/release/breedcheck bred wood      > target/contact/bred_wood.txt
     python3 scripts/bred-sheet.py target/contact docs/world/creatures/generator/sheets
 
-One PNG per place, `sheet_<place>.png`: every creature of the baked table
+One PNG per place, or two when a place keeps more than `PER_SHEET` (round 4: about forty a
+place, five rows of four to a sheet stays legible at full size): `sheet_<place>.png`, or
+`sheet_<place>_1.png` and `sheet_<place>_2.png`. Every creature of the baked table
 (`sim::breed::bred::TABLE`) as its builder boxes at rest, isometric on a
 gridded ground, labelled with its cell, its score and the one-line
 description generated from its genes. It reuses `scripts/breed-sheet.py`'s
@@ -32,6 +34,7 @@ spec.loader.exec_module(bs)
 CELL_W, CELL_H = 380, 360
 ART_H = 230
 COLS = 4
+PER_SHEET = 20
 
 
 def read_dump(path):
@@ -130,12 +133,12 @@ def draw_cell(c):
     return im
 
 
-def sheet(place, cells, out):
+def sheet(place, cells, out, part=""):
     rows = (len(cells) + COLS - 1) // COLS
     legend = 56
     im = Image.new("RGB", (COLS * CELL_W, legend + rows * CELL_H), bs.BG)
     d = ImageDraw.Draw(im)
-    d.text((10, 8), f"{place}: the generator's dozen (and stand-ins, orange)", fill=(20, 20, 20), font=bs.BOLD)
+    d.text((10, 8), f"{place}{part}: the generator's table (and stand-ins, orange)", fill=(20, 20, 20), font=bs.BOLD)
     x = 10
     for tag, col in bs.COL.items():
         d.rectangle([x, 32, x + 14, 46], fill=col)
@@ -154,7 +157,20 @@ def main():
     os.makedirs(dst, exist_ok=True)
     for key, place in (("underfall", "Underfall"), ("wood", "Great Wood")):
         cells = read_dump(os.path.join(src, f"bred_{key}.txt"))
-        sheet(place, cells, os.path.join(dst, f"sheet_{key}.png"))
+        for old in ("", "_1", "_2"):
+            try:
+                os.unlink(os.path.join(dst, f"sheet_{key}{old}.png"))
+            except FileNotFoundError:
+                pass
+        if len(cells) <= PER_SHEET:
+            sheet(place, cells, os.path.join(dst, f"sheet_{key}.png"))
+            continue
+        half = (len(cells) + 1) // 2
+        bred = [c for c in cells if not c["name"]]
+        last = bred[-1]["idx"]
+        sheet(place, cells[:half], os.path.join(dst, f"sheet_{key}_1.png"), f" (1 of 2, rows {cells[0]['idx']}-{cells[half - 1]['idx']})")
+        more = " and the stand-ins" if len(bred) < len(cells) else ""
+        sheet(place, cells[half:], os.path.join(dst, f"sheet_{key}_2.png"), f" (2 of 2, rows {cells[half]['idx']}-{last}{more})")
 
 
 if __name__ == "__main__":

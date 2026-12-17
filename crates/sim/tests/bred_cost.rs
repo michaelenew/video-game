@@ -57,7 +57,7 @@ fn script(frame: u32) -> [Input; 2] {
 
 /// The fighter in the middle of the basin, the dozen on or off.
 fn scene(on: bool) -> World {
-    let mut w = World::bred_hunt([Class::Champion; 2], 23, 6);
+    let mut w = World::bred_hunt([Class::Champion; 2], 20, 6);
     w.bred.slain = 0;
     w.bred.on = on;
     let t = w.terrain();

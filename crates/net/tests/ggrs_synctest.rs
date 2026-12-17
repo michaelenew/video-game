@@ -213,7 +213,7 @@ fn ggrs_synctest_finds_no_desync_with_things_in_flight() {
 /// they add to the snapshot must agree each time.
 #[test]
 fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
-    let mut w = World::bred_hunt([Class::Champion, Class::DualMage], 23, 10);
+    let mut w = World::bred_hunt([Class::Champion, Class::DualMage], 20, 10);
     // Every kind asleep but the neighbours of the middle: four of them wake.
     w.bred.slain = 0;
     let t = w.terrain();

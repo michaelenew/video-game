@@ -45,10 +45,10 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 }
 
 /// **The kind these tests fight when any hunter will do**: a large two-legged
-/// armoured charger of the Underfall's floor (row 23 of round 4's table: it
+/// armoured hunter of the Underfall's floor (row 20 of round 4's table: it
 /// winds up, strikes and flinches the way the dozen's eight-legged ambusher,
 /// row 10 of round 3, did). A rebake that moves it moves this.
-const HUNTER: usize = 31;
+const HUNTER: usize = 20;
 
 fn m(x: f64) -> f64 {
     x
@@ -945,48 +945,75 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 16 flees from what is larger; rows 1, 22 and 27 are prey too).
-    for kind in [16usize, 22, 27, 1] {
+    // Prey (row 1 flees from what is larger; rows 18, 22 and 26 are prey too).
+    for kind in [1usize, 18, 22, 26] {
         assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
     }
-    let mut w = World::bred_hunt([Class::Champion; 2], 16, 12);
+    let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
     w.players[1].health = 0;
     let mut began = false;
     for f in 0..600 {
-        let to = w
-            .bred
-            .slot_of(16)
-            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
+        let to = w.bred.slot_of(1).map_or(V3::ZERO, |s| w.bred.live[s].pos());
         let go = if f > 60 {
             walk_toward(&w, 0, to)
         } else {
             Input::default()
         };
         w.advance([go, Input::default()]);
-        if w.bred.slot_of(16).is_some_and(|s| w.bred.live[s].act == 3) {
+        if w.bred.slot_of(1).is_some_and(|s| w.bred.live[s].act == 3) {
             began = true;
         }
     }
     assert!(!began, "prey picked a fight");
 
-    // Row 34 holds a den: a fighter inside its leash is fought, one outside
-    // it is not.
-    let mut w = World::bred_hunt([Class::Champion; 2], 34, 3);
-    w.players[1].health = 0;
-    let mut began = false;
-    for f in 0..900 {
-        let to = w
-            .bred
-            .slot_of(34)
-            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
-        let go = walk_toward(&w, 0, to);
-        w.advance([go, Input::default()]);
-        if f > 20 && w.bred.slot_of(34).is_some_and(|s| w.bred.live[s].act == 3) {
-            began = true;
-            break;
+    // Every den guard of the table (round 4: one, row 23, which runs from the
+    // large). One that fights is fought by a fighter inside its leash, as
+    // row 8 of round 3 was; one that fears the fighter does not come out
+    // after it, and **keeps to its leash** -- which is what the den's origin
+    // in the record is for: the glances are off the home, and a creature
+    // woken, kept and resumed every frame still knows where home is.
+    let guards: Vec<usize> = (0..KINDS)
+        .filter(|&k| TABLE[k].genome.mind.den > Fx::ZERO)
+        .collect();
+    assert!(!guards.is_empty(), "no den guard in the table");
+    for kind in guards {
+        let fights = TABLE[kind].genome.mind.fear == sim::breed::Fear::Fight;
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 3);
+        w.players[1].health = 0;
+        let t = w.terrain();
+        let home = world::home_in(kind, w.map_origin(), &t);
+        let leash = TABLE[kind].genome.mind.den.mul(world::size_of(kind).0);
+        let (mut began, mut out) = (false, Fx::ZERO);
+        for f in 0..900 {
+            let to = w
+                .bred
+                .slot_of(kind)
+                .map_or(V3::ZERO, |s| w.bred.live[s].pos());
+            let go = walk_toward(&w, 0, to);
+            w.advance([go, Input::default()]);
+            if let Some(s) = w.bred.slot_of(kind) {
+                let l = w.bred.live[s];
+                if f > 20 && l.act == 3 {
+                    began = true;
+                }
+                let d = sim::math::wide_flat_len(l.pos().sub(home));
+                out = out.max(d);
+            }
+        }
+        if fights {
+            assert!(began, "a den guard did not guard");
+        } else {
+            // Slack: the leash is the ground it chases to, and it turns for
+            // home some way short; a body length and a few metres.
+            let slack = world::size_of(kind).0.add(Fx::from_int(4));
+            assert!(
+                out <= leash.add(slack),
+                "row {kind} wandered {} m from its den (leash {} m)",
+                out.raw() as f64 / 65536.0,
+                leash.raw() as f64 / 65536.0
+            );
         }
     }
-    assert!(began, "a den guard did not guard");
 }
 
 #[test]

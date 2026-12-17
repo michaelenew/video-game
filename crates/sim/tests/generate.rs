@@ -956,7 +956,7 @@ fn the_table_has_about_forty_a_place_and_two_stand_ins() {
             .collect();
         // Round 4: about forty a place. The search keeps what it can find that is
         // coherent (plausibility), distinct (body plan and silhouette) and under
-        // the share caps; the committed run found 37 and 36.
+        // the share caps; the committed run found 29 and 31.
         assert!(
             (habitat::LEAST_PER_PLACE..=habitat::PER_PLACE).contains(&bred.len()),
             "{}: {} creatures",

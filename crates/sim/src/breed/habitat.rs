@@ -1429,7 +1429,7 @@ pub fn wants(place: usize) -> &'static [Want] {
 /// ones keeps fewer, and `tests/generate.rs` says how few it may).
 pub const PER_PLACE: usize = 40;
 /// The fewest a place's table may hold: what the committed search found
-/// (37 and 36) less a few for a re-run that finds a little less.
-pub const LEAST_PER_PLACE: usize = 32;
+/// (29 and 31) less a few for a re-run that finds a little less.
+pub const LEAST_PER_PLACE: usize = 24;
 /// What a place held before round 4.
 pub const DOZEN: usize = 12;

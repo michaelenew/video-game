@@ -492,4 +492,4 @@ pub fn silhouette_distance(a: &Silhouette, b: &Silhouette) -> i32 {
 /// thousandths: under this, from the side and from the front both, they are
 /// the same animal. See `docs/world/creatures/generator/first-proof.md`,
 /// round 4, for what it was set from.
-pub const MIN_SILHOUETTE: i32 = 100;
+pub const MIN_SILHOUETTE: i32 = 150;
