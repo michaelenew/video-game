@@ -19,6 +19,23 @@ pub trait Place {
     /// The height of the floor at a point.
     fn floor(&self, x: Fx, z: Fx) -> Fx;
 
+    /// **What there is to stand on at a point, as high as `ceiling`**: the floor
+    /// and any solid's top on it that is no higher than `ceiling` (a low bank, a
+    /// step, a sill -- `floor` is the land's own and does not know them). A
+    /// place with nothing on its floor answers `floor`, the default. What a
+    /// swarm's members stand over, so none is inside a bank.
+    fn top(&self, x: Fx, z: Fx, _ceiling: Fx) -> Fx {
+        self.floor(x, z)
+    }
+
+    /// **Is a point inside a solid?** Over a solid's footprint, its own shape,
+    /// and between its bottom and its top. A place with nothing in it answers no,
+    /// the default. What a swarm's member asks of where it was put, since a
+    /// sector's three lines pass either side of a corner.
+    fn buried(&self, _at: V3) -> bool {
+        false
+    }
+
     /// The depth of the water over the floor there, or `None` where it is
     /// dry.
     fn water(&self, x: Fx, z: Fx) -> Option<Fx>;
@@ -67,6 +84,16 @@ pub trait Place {
 impl Place for Terrain {
     fn floor(&self, x: Fx, z: Fx) -> Fx {
         self.relief_at(x, z)
+    }
+
+    fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
+        self.floor_below(V3::new(x, ceiling, z))
+    }
+
+    fn buried(&self, at: V3) -> bool {
+        self.near(at, at).any(|s| {
+            s.over(at.x, at.z, Fx::ZERO) && at.y > s.min.y && at.y < s.max.y && !self.hangs(&s)
+        })
     }
 
     fn water(&self, x: Fx, z: Fx) -> Option<Fx> {

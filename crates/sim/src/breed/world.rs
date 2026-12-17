@@ -273,6 +273,9 @@ struct Kind {
     /// A sphere round its position that holds the body at any pose, metres:
     /// the coarse test a path makes before posing it.
     bound: Fx,
+    /// Half the extents of the biggest of its parts at rest, along, across
+    /// and up: what one member of a swarm is drawn as ([`member_half`]).
+    member: V3,
     edits: u32,
 }
 
@@ -298,12 +301,26 @@ impl Kind {
             // A limb in a stride or a strike goes further than at rest.
             far.add(length).add(Fx::ONE)
         };
+        let member = {
+            let body = build::body_in(&actor.genome, &actor.posture);
+            let (mut best, mut volume) = (V3::ZERO, Fx::ZERO);
+            for i in 0..body.part_count {
+                let p = &body.parts[i];
+                let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+                let v = half.x.mul(half.y).mul(half.z);
+                if v >= volume {
+                    (best, volume) = (half, v);
+                }
+            }
+            best
+        };
         Kind {
             actor,
             brain,
             fresh,
             health,
             bound,
+            member,
             edits,
         }
     }
@@ -878,6 +895,60 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
         }
         body.part_count
     })
+}
+
+// ---------------------------------------------------------------------------
+// Swarms: one record, drawn as many
+// ---------------------------------------------------------------------------
+
+/// How many members every swarm of the Underfall's kinds has, together: the
+/// most that can be drawn at once, with all of them awake.
+pub const SWARM_TOTAL: usize = {
+    let (mut n, mut total) = (0, 0);
+    while n < KINDS {
+        total += TABLE[n].genome.mind.swarm.count as usize;
+        n += 1;
+    }
+    total
+};
+
+/// **The swarm a live creature is**, if its genes say it is one
+/// ([`super::swarm`], generator B7): its count and spread are its genome's,
+/// its middle is where it stands and its heading is the way it faces. So the
+/// record needs **no byte of the snapshot beyond the [`Live`] it already
+/// is**: every member's place is a pure function of that, the frame and the
+/// floor, and a rollback re-derives them.
+///
+/// **A swarm is hit as one body**: the balls a blow is tested against
+/// ([`balls`]) are the creature's single body at the swarm's middle, with one
+/// health. Members are not separately killable, and the ones drawn when it
+/// dies are none: the body lies where it fell.
+pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
+    if !l.alive() {
+        return None;
+    }
+    let s = TABLE[l.kind as usize].genome.mind.swarm;
+    (s.count > 0).then_some(super::swarm::SwarmRecord {
+        at: l.pos(),
+        heading: l.facing(),
+        spread: s.spread,
+        count: s.count,
+    })
+}
+
+/// **Where every member of a live swarm is** at `now`, in the world: as many
+/// as its count (at most `out.len()`). Returns how many; none for a creature
+/// that is not a swarm, or is dead.
+pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
+    swarm_of(l).map_or(0, |r| r.fill(now, place, out))
+}
+
+/// Half the extents (along, across, up), metres, of the one box a member of
+/// the swarm of `kind` is drawn as: the biggest part of the creature's own
+/// body at rest, so a member is the creature's torso and not a scaled copy
+/// of all its boxes.
+pub fn member_half(kind: usize) -> V3 {
+    with_kind(kind, |k| k.member)
 }
 
 /// How many balls a creature is struck by, at most: a few down each part.

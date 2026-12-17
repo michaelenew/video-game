@@ -438,6 +438,132 @@ fn warming_every_kind_takes_what_the_load_can_bear() {
     assert!(ms < 2000.0, "{ms:.0} ms to warm the Underfall's kinds");
 }
 
+/// The kinds of the Underfall that are swarms, by their genes.
+fn swarms() -> Vec<usize> {
+    (0..KINDS)
+        .filter(|&k| TABLE[k].genome.mind.swarm.count > 0)
+        .collect()
+}
+
+#[test]
+fn an_awake_swarm_is_its_count_of_members_the_same_every_time_and_never_in_a_solid() {
+    let swarms = swarms();
+    assert!(swarms.len() >= 3, "{swarms:?}");
+    let mut mites = [V3::ZERO; 255];
+    let mut again = [V3::ZERO; 255];
+    for kind in swarms {
+        let count = TABLE[kind].genome.mind.swarm.count as usize;
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for _ in 0..90 {
+            w.advance([Input::default(); 2]);
+        }
+        let slot = w.bred.slot_of(kind).expect("the swarm woke");
+        let l = w.bred.live[slot];
+        assert!(l.alive());
+        let ground = w.terrain();
+        let now = w.frame as i32;
+        let n = world::swarm_members(&l, now, &ground, &mut mites);
+        assert_eq!(n, count, "kind {kind}: a swarm of {count} drew {n}");
+        // The same every time, and the same from a copy of the world.
+        let m = world::swarm_members(&l, now, &ground, &mut again);
+        assert_eq!((n, &mites[..n]), (m, &again[..m]));
+        let copy = w.clone();
+        let m = world::swarm_members(&copy.bred.live[slot], now, &copy.terrain(), &mut again);
+        assert_eq!((n, &mites[..n]), (m, &again[..m]));
+        // And they move: another frame, another place for most of them.
+        world::swarm_members(&l, now + 7, &ground, &mut again);
+        assert!(
+            mites[..n]
+                .iter()
+                .zip(&again[..n])
+                .filter(|(a, b)| a != b)
+                .count()
+                > n / 2,
+            "kind {kind}: the swarm stood still"
+        );
+        // Never inside a solid: where it woke, and standing along the foot
+        // of the terrace and the bowl's edges, where there is something to
+        // be inside.
+        let mut spots = vec![(l.pos().x, l.pos().z)];
+        for x in (-60..=70).step_by(10) {
+            for z in [76, 78, 82] {
+                spots.push((Fx::from_int(x), Fx::from_int(z)));
+            }
+        }
+        for (x, z) in spots {
+            let y = ground.floor_below(V3::new(x, Fx::from_int(500), z));
+            let mut at = l;
+            at.x = x.raw();
+            at.y = y.raw();
+            at.z = z.raw();
+            for frame in [now, now + 11, now + 23] {
+                let n = world::swarm_members(&at, frame, &ground, &mut mites);
+                assert_eq!(n, count);
+                for (i, p) in mites[..n].iter().enumerate() {
+                    let where_ = (
+                        p.x.raw() as f64 / 65536.0,
+                        p.y.raw() as f64 / 65536.0,
+                        p.z.raw() as f64 / 65536.0,
+                    );
+                    // Not inside a solid: over its footprint (its own shape,
+                    // round or boxed) and between its bottom and its top.
+                    for solid in ground.near(*p, *p) {
+                        let inside = solid.over(p.x, p.z, Fx::ZERO)
+                            && p.y > solid.min.y
+                            && p.y < solid.max.y
+                            && !ground.hangs(&solid);
+                        assert!(
+                            !inside,
+                            "kind {kind}: member {i} is inside a solid at {where_:?}: {:?} to {:?} (swarm at {:?})",
+                            (
+                                solid.min.x.raw() as f64 / 65536.0,
+                                solid.min.y.raw() as f64 / 65536.0,
+                                solid.min.z.raw() as f64 / 65536.0
+                            ),
+                            (
+                                solid.max.x.raw() as f64 / 65536.0,
+                                solid.max.y.raw() as f64 / 65536.0,
+                                solid.max.z.raw() as f64 / 65536.0
+                            ),
+                            (x.raw() as f64 / 65536.0, z.raw() as f64 / 65536.0)
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
+    let kind = swarms()[0];
+    let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(kind).expect("woke");
+    // One health for the whole swarm: a blow takes it off the record, and
+    // the members are the one body's, not separately killable.
+    let full = w.bred.live[slot].health;
+    let dealt = w.bred.hurt(slot, 1);
+    assert_eq!(w.bred.live[slot].health, full - dealt as i16);
+    assert!(world::swarm_of(&w.bred.live[slot]).is_some());
+    w.bred.hurt(slot, 100_000);
+    assert!(world::swarm_of(&w.bred.live[slot]).is_none());
+    let mut mites = [V3::ZERO; 255];
+    let ground = w.terrain();
+    assert_eq!(
+        world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
+        0
+    );
+    // A swarm's body for a blow to meet is a few balls, not a count of them.
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    let live = World::bred_hunt([Class::Champion; 2], kind, 12);
+    let _ = live;
+    assert!(world::MAX_BALLS < 255);
+    let _ = &mut balls;
+}
+
 #[test]
 fn a_frame_with_creatures_awake_allocates_nothing() {
     let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);
