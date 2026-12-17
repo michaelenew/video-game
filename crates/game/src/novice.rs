@@ -300,7 +300,7 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
     let me = sim.cur.players[0].pos;
     let gap = fx3(c.wagon) - fx3(me);
     let metres = Vec2::new(gap.x, gap.z).length();
-    if sim::wreck::ground(&sim.cur).len() > 0 && c.wagon_heard(me) {
+    if !sim::wreck::ground(&sim.cur).is_empty() && c.wagon_heard(me) {
         lines.push(format!(
             "A wheel creaks on the caravan's wagon, {metres:.0} m {}.",
             bearing(gap, fx3(sim.cur.players[0].facing))

@@ -65,7 +65,7 @@ fn a_world_with_no_morph_hashes_as_it_did_and_one_with_a_morph_does_not() {
 fn a_tie_in_what_it_has_eaten_goes_to_the_species_eaten_last() {
     let mut m = MorphSeat::wake(0);
     assert_eq!(m.leaning(), None);
-    let mut eat = |m: &mut MorphSeat, item: Item| {
+    let eat = |m: &mut MorphSeat, item: Item| {
         assert!(m.put(item));
         m.appetite.fed = false; // hungry: the first meal is free
         m.feed(item, 0).expect("it eats");

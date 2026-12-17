@@ -33,7 +33,7 @@ impl Session {
     /// `hp_before` is the fighter's health going into the frame.
     pub(crate) fn morph_frame(&mut self, before: &sim::World, hp_before: i32) -> Vec<String> {
         match self.morph.as_mut() {
-            Some(p) => p.tick(before, &mut self.w, hp_before),
+            Some(p) => p.tick(before, &self.w, hp_before),
             None => Vec::new(),
         }
     }
