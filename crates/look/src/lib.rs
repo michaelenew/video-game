@@ -20,6 +20,7 @@
 pub mod brackenmaw;
 pub mod cave;
 pub mod cover;
+pub mod crystal;
 pub mod edge;
 pub mod eyeview;
 pub mod growth;

@@ -125,14 +125,14 @@ pub fn mist(
     for d in 0..puffs {
         let u = hash01(s, d, 40) * 2.0 - 1.0;
         let fy = hash01(s, d, 41);
-        let reach = wide * (1.2 + 2.0 * (1.0 - fy));
+        let reach = wide * (0.9 + 1.4 * (1.0 - fy));
         let radius = (
-            wide * (1.2 + 1.0 * hash01(s, d, 42)),
-            m * (0.7 + 0.7 * hash01(s, d, 43)),
+            wide * (0.7 + 0.6 * hash01(s, d, 42)),
+            m * (0.35 + 0.4 * hash01(s, d, 43)),
         );
         let at = Vec3::new(
             u * reach,
-            -half + m * 0.25 + m * 2.4 * fy.powf(1.3),
+            -half + m * 0.12 + m * 1.0 * fy.powf(1.6),
             -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
         );
         // Thinner as it climbs: the foot is where the spray is.
@@ -168,6 +168,208 @@ pub fn mist(
     ));
 }
 
+/// **Cloud over the holes**: soft translucent cards, flat, high up over each
+/// of the roof's holes, in bunches of a few overlapping so that each reads as
+/// a cloud with a lit top and a greyer base. A blended, unlit mesh: no
+/// light to leave it black, no depth for the outline to ink. `centre` is
+/// where the box these hang from has its middle (the meshes are built in
+/// the map's coordinates and moved into its own).
+pub fn clouds(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    parent: Entity,
+    centre: Vec3,
+    palette: &Palette,
+    horizon: [f32; 3],
+) {
+    let white = palette.cloud(horizon);
+    let mut soft = Soft::default();
+    let mut n = 0u32;
+    for hole in look::lightwell::holes() {
+        let (bx, bz) = look::lightwell::bounds(&hole.outline);
+        let mid = Vec3::new((bx[0] + bx[1]) * 0.5, 0.0, (bz[0] + bz[1]) * 0.5);
+        for c in 0..16u32 {
+            n += 1;
+            let at = Vec3::new(
+                mid.x + (hash01(n, c, 71) - 0.5) * 900.0,
+                360.0 + 520.0 * hash01(n, c, 72),
+                mid.z + (hash01(n, c, 73) - 0.5) * 900.0,
+            );
+            let size = 0.6 + 0.9 * hash01(n, c, 74);
+            for k in 0..4u32 {
+                let off = Vec3::new(
+                    (hash01(n, c * 5 + k, 75) - 0.5) * 220.0 * size,
+                    (hash01(n, c * 5 + k, 76) - 0.4) * 30.0,
+                    (hash01(n, c * 5 + k, 77) - 0.5) * 140.0 * size,
+                );
+                let base = (1.0 - 0.14 * (1.0 - off.y.clamp(-12.0, 18.0) / 18.0)).clamp(0.8, 1.0);
+                let rgb = white.map(|v| (v * base).min(1.0));
+                soft.card(
+                    at + off,
+                    Vec3::X,
+                    Vec3::Z,
+                    (
+                        (90.0 + 110.0 * hash01(n, c * 5 + k, 78)) * size,
+                        (60.0 + 70.0 * hash01(n, c * 5 + k, 79)) * size,
+                    ),
+                    rgb,
+                    look::lightwell::CLOUD_GAIN * (0.55 + 0.45 * hash01(n, c * 5 + k, 80)),
+                );
+            }
+        }
+    }
+    let material = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        double_sided: true,
+        fog_enabled: false,
+        ..default()
+    });
+    commands.spawn((
+        Mesh3d(meshes.add(soft.build())),
+        MeshMaterial3d(material),
+        Transform::from_translation(-centre),
+        bevy::pbr::NotShadowCaster,
+        ChildOf(parent),
+    ));
+}
+
+/// A streak of white water running down the fall, in the box's own
+/// coordinates: its width and length, how far down its run goes (`low`
+/// and `high`, the box's `y`), how fast, and where in the run it starts.
+#[derive(Component)]
+pub struct Run {
+    high: f32,
+    low: f32,
+    len: f32,
+    speed: f32,
+    phase: f32,
+    /// Where the fall leans to at the height `y`: its own front, `z`.
+    lean: (f32, f32),
+}
+
+/// A unit strip, tapering to nothing at both ends and soft at both sides:
+/// scaled to a streak.
+fn strip() -> Mesh {
+    let rows = [(-0.5f32, 0.0f32), (-0.3, 0.9), (0.3, 1.0), (0.5, 0.0)];
+    let mut p = Vec::new();
+    let mut c = Vec::new();
+    let mut i = Vec::new();
+    for (k, (y, a)) in rows.iter().enumerate() {
+        let w = 0.5 * if k == 0 || k == 3 { 0.35 } else { 1.0 };
+        for x in [-w, 0.0, w] {
+            p.push([x, *y, 0.0]);
+            let edge = if x == 0.0 { 1.0 } else { 0.0 };
+            c.push([1.0, 1.0, 1.0, a * (0.25 + 0.75 * edge)]);
+        }
+    }
+    for r in 0..3u32 {
+        for k in 0..2u32 {
+            let a = r * 3 + k;
+            i.extend_from_slice(&[a, a + 1, a + 4, a, a + 4, a + 3]);
+        }
+    }
+    let n = vec![[0.0, 0.0, -1.0]; p.len()];
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, n)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, c)
+    .with_inserted_indices(Indices::U32(i))
+}
+
+/// **The fall, running**: streaks of white water carried down its face,
+/// each at its own pace, on the simulation's clock (`run`). Lit by the
+/// daylight down their own hole, so they are the brightest thing in the
+/// pit; blended, so the dark water shows between them. `size` is the fall's
+/// box (it leans out toward `-z` as it falls, as `forms::skyfall` draws it),
+/// `top` how far up the pit's roof lets it be seen (a height in the box's
+/// coordinates).
+pub fn streaks(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    parent: Entity,
+    size: Vec3,
+    top: f32,
+    seed: u32,
+) {
+    let (half, wide) = (size.y * 0.5, size.x * 0.5);
+    let s = seed % 977;
+    let mesh = meshes.add(strip());
+    let c = look::tint::linear(look::cave::FALL_STREAK);
+    let bright = materials.standard.add(StandardMaterial {
+        base_color: Color::linear_rgba(c[0], c[1], c[2], 0.9),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    });
+    let faint = materials.standard.add(StandardMaterial {
+        base_color: Color::linear_rgba(c[0], c[1], c[2], 0.28),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    });
+    let count = if size.x > 20.0 { 72u32 } else { 20 };
+    for r in 0..count {
+        let wide_one = r % 3 == 0;
+        let u = (hash01(s, r, 61) - 0.5) * 2.0 * wide * 0.92;
+        let len = (6.0 + 22.0 * hash01(s, r, 62)) * if wide_one { 1.6 } else { 1.0 };
+        let w = (0.5 + 1.4 * hash01(s, r, 63))
+            * if wide_one { 2.4 } else { 1.0 }
+            * (size.x / 36.0).clamp(0.4, 1.0);
+        commands.spawn((
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(if wide_one {
+                faint.clone()
+            } else {
+                bright.clone()
+            }),
+            Transform::from_translation(Vec3::new(u, top, -size.z * 0.5))
+                .with_scale(Vec3::new(w, len, 1.0)),
+            bevy::pbr::NotShadowCaster,
+            Run {
+                high: top,
+                low: -half + 1.0,
+                len,
+                speed: 16.0 + 12.0 * hash01(s, r, 64),
+                phase: 200.0 * hash01(s, r, 65),
+                lean: (size.z * 0.5, size.y),
+            },
+            ChildOf(parent),
+        ));
+    }
+}
+
+/// **Each frame**: the streaks run down the fall, on the simulation's
+/// clock. A streak enters at the top as a point and leaves at the foot, and
+/// stands a little off the water's face, which leans out as it drops.
+pub fn run(sim: Res<crate::Sim>, mut streaks: Query<(&Run, &mut Transform)>) {
+    if !crate::cave::roofed(&sim) {
+        return;
+    }
+    let seconds = sim.cur.frame as f32 / 60.0;
+    for (r, mut t) in &mut streaks {
+        let span = (r.high - r.low + r.len).max(1.0);
+        let down = (seconds * r.speed + r.phase).rem_euclid(span);
+        let y = r.high + r.len * 0.5 - down;
+        // `f` is how far down the fall it is, 1 at the top to 0 at the foot
+        // of the whole box.
+        let f = ((y + r.lean.1 * 0.5) / r.lean.1).clamp(0.0, 1.0);
+        t.translation.y = y;
+        t.translation.z = -r.lean.0 * (1.0 - f) - 0.4;
+    }
+}
+
 /// A bird drifting: where it circles (in the parent's coordinates), how
 /// wide, how fast, and where in its loop it starts.
 #[derive(Component)]
@@ -181,10 +383,10 @@ pub struct Bird {
 
 /// Where the flocks drift, in map metres: in the rent against the sky, 150 to
 /// 300 m from the Lip's spawn and 22 to 40 degrees up from it.
-const FLOCKS: [(Vec3, f32, usize); 3] = [
-    (Vec3::new(-26.0, 244.0, 236.0), 24.0, 4),
-    (Vec3::new(32.0, 240.0, 268.0), 28.0, 3),
-    (Vec3::new(2.0, 238.0, 304.0), 20.0, 2),
+const FLOCKS: [(Vec3, f32, usize); 0] = [
+    // None under the roof (2026-12-16): they were drawn for the old rent's
+    // sky, and through the new hole they are three dark specks on a bright
+    // sky (the Look lead's step 2, item D).
 ];
 
 /// **A bird**, seen from below: a body, two wings that rise from it (so

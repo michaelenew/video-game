@@ -30,3 +30,48 @@ the ground and water, a shaft of haze, and one spot light for what moves.
 `cover.wgsl` no longer shrinks plants: a tuft or a plant is drawn whole or not
 at all, by a hashed distance of its own (`look::cover::SHRINK` brings the old
 sinking back).
+
+## Light, step 2 (Look developer, 2026-12-16)
+
+Pictures `light2_*_after.png`, same stops and settings as step 1 (`light1_*_after.png` is the
+before): `open` is `SHOT_OPEN=<out>`; `fight` is `SHOT_IDLE=<out> SHOT_AT=-20,100,100
+SHOT_BRACKEN=-20,122,270 SHOT_YAW=1.57 SHOT_FRAME=60 SHOT_IDLE_EXTRA=100`; `newhole` is
+`SHOT_IDLE=<out> SHOT_PITCH=1.1 SHOT_IDLE_EXTRA=200`; `fall` is `SHOT_AT=0,470,100 SHOT_FACE=90
+SHOT_PITCH=0.8`; `middle` is `SHOT_AT=0,330,100 SHOT_FACE=90 SHOT_PITCH=0.25`; `terrace` is
+`SHOT_AT=-40,78,100 SHOT_YAW=1.0 SHOT_PITCH=-0.2` (all the last three with `SHOT_IDLE=<out>
+SHOT_IDLE_EXTRA=200`). Every one is `game --novice` with `WGPU_BACKEND=vulkan DEMO=0` under Xvfb
+(1280x760) and lavapipe, the fight camera, never `SHOT_EYE`. Extras:
+`light2_fall_close.png` is a 4x crop of the fall in `light2_open_after.png`;
+`light2_crystal_ground.png` is `SHOT_AT=-230,300,100 SHOT_YAW=2.0 SHOT_PITCH=-0.1` (a
+hillside far from both holes, crystals overhead); `light2_lake_far.png` is
+`SHOT_AT=-150,380,100 SHOT_YAW=1.3 SHOT_PITCH=-0.1` (the fighter in the lake, 380 m from the new
+hole and 150 m from the fall's). A `SHOT_AT` of two numbers stands on the highest thing, which
+here is the roof's top: give the third (a height to fall from).
+
+What the code does, beyond step 1:
+
+- **The fall** (`forms::skyfall`, `scale::streaks`, `scale::mist`): in the Underfall the sheet is
+  lit by its own hole (`look::cave::FALL_GAIN` on the ambient term, in the vertex alpha, as
+  `Palette::bounce` is carried) and the white ropes standing off it are gone (they were a depth
+  step the outline pass inked as black dashes); in their place 72 streaks of white water (20 on
+  the small fall) run down it, blended, on the simulation's frame (`scale::run`). The mist is
+  smaller, lower and a little more than half as strong; the fall's shaft of haze is a fifth.
+- **The crystals** (`look::crystal`, `game::crystal`): drawn as emissive shards a chunk at a time,
+  near form (hexagonal shards, within 190 m) and far form (two spikes, to 1.3 km); their light is
+  one 256 x 256 texture baked at start (a sum of every cluster's falloff, `look::crystal::bake`)
+  that `paint.wgsl` adds to a surface's own colour where `Paint::glow` says the place has
+  crystals (a flat add, not the vertex-alpha ambient gain: the gain needs every mesh builder to
+  carry it, the texture lights the land, rock, growth and roof alike and costs a read a pixel);
+  and a pool of 8 shadowless point lights given to the clusters nearest the camera, fading as they
+  change hands (`crystal::lights`), for the fighters and creatures, which the paint's field does
+  not reach. The lake is a standard material: it takes the field's colour as an emissive.
+- **The holes' throats** (`forms::throat`): each roof slab near a hole is drawn as its underside
+  (glowing toward the opening) and four sides in bands, brightest at the sky end.
+- **The sky** (`scale::clouds`, `look::skies`): soft blended cloud cards over each hole, no lit
+  mesh, no birds (they were dark specks), the Underfall's zenith a little paler; what stands above
+  the roof (the lid's top, its trees) is lit by day (`paint.wgsl` `DAY_Y`, `DAY_LUX`).
+
+Dev flags for the cost split: `--no-crystals` (not drawn), `--no-glow` (the field and the
+daylight above the roof), `--no-crystal-lights` (the pool).
+
+Cost: see `docs/world/roof/light-plan.md`, step 2, "As built".
