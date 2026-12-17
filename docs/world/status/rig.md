@@ -10,7 +10,7 @@ Line cfbc23a4 merged. Six faults from the last dozen blind walks, in the coordin
 4. creatures labelled, landmarks not -- label both or neither;
 5. `do retreat` done in 0 frames;
 6. a rebuild mid-walk voids the walk -- pin the binary per walk.
-Sonnet worker on 1-4 (branch rig/faults-a), Haiku worker on 5-6 (rig/faults-b), both in worktrees. Light gate:
+Sonnet worker on 1-4 (branch rig/faults-a, running). 5-6 done and merged (rig/faults-b): retreat backs off at least 1 s before its 14 m stop; a walk runs a pinned copy of the binary, a new build is taken only at `start` or `restart`. Light gate:
 `cargo test --release -p play -p eye -p manual` + rig python tests. Then offer one head.
 
 **Still to come (only when the coordinator says):** blind walks run as the Novice. The class-movement job is the
