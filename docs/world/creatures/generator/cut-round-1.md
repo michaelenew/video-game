@@ -50,7 +50,11 @@ How a creature *finds you and decides*. This is what the cave needs most.
 
 ## Waiting for numbers
 
-- **Swarms and schools as one record** (OT-14, ST-01, LS-09): these wait for `afford.md`, which measures how many bodies a frame affords and what a swarm costs as one record. If it is cheap, they go in Pass B.
+- **Swarms and schools as one record** (OT-14, ST-01, LS-09): decided by `afford.md`.
+  - Real bodies cost about 61 B and 0.45 µs each, plus a quadratic `pack::keep_apart`. The snapshot and the clock both bind at about 70 to 90 bodies.
+  - A swarm drawn as one record costs about 61 B and about 0.5 µs of sim, however many animals it draws.
+  - So a **swarm gene goes into Pass B as B7**: one body, drawn as many, that parts round solids and turns as one. Teeming for the eye is swarms and the Meadow. Real bodies are for what a fighter fights.
+  - Making `keep_apart` linear (about 200 bodies at a quarter of the budget instead of 63) is a later engine-side job. It is noted, not taken.
 
 ## Kept for a later round
 
