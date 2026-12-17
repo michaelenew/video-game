@@ -27,3 +27,8 @@
 - Sonnet built the guard plus A1-A6 (trunk up to 26 legs in a ripple gait, surface limbless, swimmer, wall/roof clinger with drop, burrow by choice with a ground swell, ball defence). Five new knobs. Cast rebuilds exactly; breed.rs 33/33 green here after the merge; the worker ran the whole gate green.
 - Not real yet: the game does not draw the new forms; water is one depth knob; wall queries are synthetic; ball armour is a cue only; no lineage drifts into a form until the generator turns `mutation_form` on.
 - Pass B (senses, ambush, prey drives, den guard, scavenger, light-shy, swarm) launched to one Sonnet.
+
+### 12-17 Generator round 1, Pass B merged
+- Sonnet built B1-B7: senses as genes (eyes none/poor/sharp, dark-sight blinded by light, motion-only, hearing, floor vibration, smell) read through `crate::perception` and `aim::terrain_sight`; ambush by stillness; flee/flock by relative size; den guard on a leash; scavenger; light-shy; swarm as one 24 B record with pure member offsets parting round solids. 27 knobs. A mind changes no bone, part or move (new `body_fingerprint`). Merged here: breed 47/47, one_aim, knobs, oven green; worker ran the full gate green (sim 1933, view/hunt/game/play 431, versus PASS).
+- Not real yet: no creature in the World runs a `Brain`; the swarm is not in the snapshot; map light is daylight or a fixed gloom under a roof; hearing gives an exact position; `Subject` (size, lit, crouched, trail) is filled by the caller.
+- Pass C (glow and lure, spitter, the magic gene by class kind) launched to one Sonnet.
