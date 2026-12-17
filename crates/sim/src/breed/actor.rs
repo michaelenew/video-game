@@ -266,8 +266,8 @@ impl Actor {
         let under = self.under();
         let allowed = match spec.kind {
             MoveKind::Erupt => under,
-            // From the roof or nowhere.
-            MoveKind::Drop => self.idle() && self.surface == Surface::Roof,
+            // From the roof or a wall, or nowhere.
+            MoveKind::Drop => self.idle() && (self.on_roof() || self.on_wall()),
             _ => self.idle(),
         };
         if !allowed {
@@ -516,6 +516,11 @@ impl Actor {
         self.surface == Surface::Roof
     }
 
+    /// Whether it holds a wall.
+    pub fn on_wall(&self) -> bool {
+        matches!(self.surface, Surface::Wall { .. })
+    }
+
     /// **Which part glows and how bright, now** (generator C1): the cue the
     /// renderer draws. A lit part burns at its gene; a lure dangles it,
     /// bright for [`crate::tuning::breed_lure_lit`] of its cycle and dim
@@ -672,14 +677,18 @@ impl Actor {
             && spec.kind == MoveKind::Drop
             && frame >= spec.startup
         {
+            // Down from where it hangs -- the roof's underside or a height
+            // up a wall -- a share of what is left each frame, so the last
+            // frame of the drop is the floor and it falls the same way from
+            // either. It is on the floor, to a blow, from the first frame.
             let floor = place.floor(self.at.x, self.at.z);
-            let roof = place.roof(self.at.x, self.at.z).unwrap_or(floor);
-            let t = Fx::ratio(
-                (frame - spec.startup + 1).min(spec.active),
-                spec.active.max(1),
-            );
+            let left = spec.startup + spec.active - frame;
+            self.at.y = if left <= 1 {
+                floor
+            } else {
+                self.at.y.sub(self.at.y.sub(floor).div(Fx::from_int(left)))
+            };
             self.surface = Surface::Floor;
-            self.at.y = roof.add(floor.sub(roof).mul(t));
             return;
         }
 

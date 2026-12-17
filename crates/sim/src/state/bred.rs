@@ -269,7 +269,12 @@ impl World {
     /// blow is tested against (`world::balls`) -- once a creature for the
     /// effects that cut once a pass, through the same door as a fighter's
     /// (`Pool::hurt`). Returns what went in.
-    pub(super) fn gore_bred_by(&mut self, effect: &mut Effect, reach: EffectReach, share: Fx) -> i32 {
+    pub(super) fn gore_bred_by(
+        &mut self,
+        effect: &mut Effect,
+        reach: EffectReach,
+        share: Fx,
+    ) -> i32 {
         if !self.bred.on || !self.bred.stirring() {
             return 0;
         }

@@ -390,7 +390,10 @@ fn stands_along(who: usize, eye: V3, dir: V3, near: Fx, limit: Fx, scene: &Scene
         let Some(hit) = bred_along(scene, slot, eye, dir, far, Fx::ZERO) else {
             continue;
         };
-        let l = &scene.bred.pool.map_or(&crate::breed::world::Live::EMPTY, |p| &p.live[slot]);
+        let l = &scene
+            .bred
+            .pool
+            .map_or(&crate::breed::world::Live::EMPTY, |p| &p.live[slot]);
         keep(
             Some(hit),
             Stand {

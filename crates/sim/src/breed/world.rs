@@ -340,7 +340,10 @@ pub fn warm_for(w: &crate::state::World) {
 /// Whether every kind is built on this thread, under the Oven as it is.
 pub fn is_warm() -> bool {
     let edits = crate::oven::edits();
-    KINDS.with_borrow(|all| all.iter().all(|k| k.as_ref().map(|k| k.edits) == Some(edits)))
+    KINDS.with_borrow(|all| {
+        all.iter()
+            .all(|k| k.as_ref().map(|k| k.edits) == Some(edits))
+    })
 }
 
 /// The radius of a sphere round a creature's position that holds it at any
@@ -681,7 +684,7 @@ impl Pool {
             };
             // It wakes facing whoever woke it.
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.live[slot] = born(kind, home, facing);
+            self.live[slot] = born(kind, home, facing, place, map_origin);
         }
     }
 
@@ -723,7 +726,12 @@ impl Pool {
         }
         if l.act == 3 {
             let spec = with_kind(l.kind as usize, |k| {
-                k.actor.kit.get(l.index as usize).copied().flatten().map(|(s, _)| s)
+                k.actor
+                    .kit
+                    .get(l.index as usize)
+                    .copied()
+                    .flatten()
+                    .map(|(s, _)| s)
             });
             if let Some(spec) = spec
                 && strike::beat(&spec, l.act_a as i32) != Beat::Windup
@@ -732,19 +740,36 @@ impl Pool {
             }
         }
         let frames = tuning::bred_flinch_base()
-            + share.mul(Fx::from_int(tuning::bred_flinch_scale())).to_int();
-        l.stun = frames.clamp(0, tuning::bred_flinch_max()).clamp(0, u8::MAX as i32) as u8;
+            + share
+                .mul(Fx::from_int(tuning::bred_flinch_scale()))
+                .to_int();
+        l.stun = frames
+            .clamp(0, tuning::bred_flinch_max())
+            .clamp(0, u8::MAX as i32) as u8;
     }
 }
 
-/// A fresh creature at its home, facing `facing`.
-fn born(kind: usize, home: V3, facing: Fx) -> Live {
+/// A fresh creature at its home, facing `facing`: **a clinger on the face
+/// of the cliff it hangs from** (`homes::perch`), high above where a fighter
+/// walks at its foot, and everything else on its floor.
+fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
         l.x = home.x.raw();
         l.y = home.y.raw();
         l.z = home.z.raw();
+        if k.actor.caps.clings
+            && let Some(((x, z, rise), normal)) = homes::perch(kind)
+        {
+            let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
+            let (px, pz) = (cm(x).sub(map_origin.x), cm(z).sub(map_origin.z));
+            l.x = px.raw();
+            l.z = pz.raw();
+            l.y = place.floor(px, pz).add(cm(rise)).raw();
+            l.surface = 1;
+            l.wall = normal as u16;
+        }
         l.health = k.health as i16;
         l.facing = super::actor::wrap_half(facing)
             .raw()

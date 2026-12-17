@@ -250,7 +250,9 @@ impl BredPlan {
             // How long the opening has left, in the present: what a class
             // that plants something before it shoots plans by.
             let window = match coming {
-                Some(spec) if recovering => spec.startup + spec.active + spec.recovery - live.act_a as i32 - REACTION as i32,
+                Some(spec) if recovering => {
+                    spec.startup + spec.active + spec.recovery - live.act_a as i32 - REACTION as i32
+                }
                 Some(_) if threatened => (contact - EXIT).max(0),
                 _ => 90,
             };
