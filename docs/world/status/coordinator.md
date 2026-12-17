@@ -934,3 +934,13 @@ senses, behaviours, organs), the `generate` bin, a baked dozen each for the
 Underfall and the great wood. Nothing in the World runs a bred creature
 yet; that is the lead's next slice (4 live slots, 512 B). The ~40 sunlit
 draft animals in web-underfall.md are with the owner: retire or keep some.
+
+## 2026-12-17 13:20 UTC — bred creatures in the World, merged
+
+Merged `claude/world-creatures` at 06341e60 whole after the full gate (fmt,
+clippy 0, wasm check, 51 pins, timing, workspace suite clean) and the
+engine lead's yes on the derived half kept outside the snapshot. World
+25,408 B (1,216 spare). Measured +10.7 µs per advance with 4 awake (the
+estimate was 1.8). Follow-ups to the Creature lead: warm wherever a World
+is taken in; the CLAUDE.md clause; ranged and effect hits; a flinch;
+hunters that pick a fight; a pool of ~40 per place, nearest four awake.
