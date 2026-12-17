@@ -1,13 +1,20 @@
-# Rig lead -- status (2026-12-16)
+# Rig lead -- status (2026-12-17)
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Parked (the owner, via the coordinator, 2026-12-16)
-The class-movement / goto-wording job below is **no longer the rig's**: it went to the engine lead and is parked there,
-because the Underfall opening will be played by the Novice. Do not retry that worker. Rig holds no slot; start nothing.
+## Now (2026-12-17, coordinator: steer, 1 Sonnet + 1 Haiku)
+Line cfbc23a4 merged. Six faults from the last dozen blind walks, in the coordinator's order:
+1. `do attack` at a small creature tilts the camera to the floor -- rig's look or `aim::look_onto`? (if aim/camera: report, do not patch);
+2. `goto` says a place is not walkable only after a long walk, and steers into the hunter -- must say early;
+3. `take` fails on loot listed at 0-2 m after a death;
+4. creatures labelled, landmarks not -- label both or neither;
+5. `do retreat` done in 0 frames;
+6. a rebuild mid-walk voids the walk -- pin the binary per walk.
+Sonnet worker on 1-4 (branch rig/faults-a), Haiku worker on 5-6 (rig/faults-b), both in worktrees. Light gate:
+`cargo test --release -p play -p eye -p manual` + rig python tests. Then offer one head.
 
-**Next rig job (only when the coordinator says):** once the Systems lead's Novice reaches the line, make the blind walks
-run as the Novice.
+**Still to come (only when the coordinator says):** blind walks run as the Novice. The class-movement job is the
+engine lead's (below).
 
 ## Handed to the engine lead (kept for reference)
 The owner, 2026-12-15 (plan §2g):
