@@ -1985,3 +1985,71 @@ fn an_ambusher_lies_still_until_prey_is_within_reach_then_strikes() {
         "it kept hunting what was gone"
     );
 }
+
+/// **B3, prey drives**: it flees what outmatches it -- by size, and by how
+/// the fighter holds itself -- and fights what does not; a flock bolts
+/// toward its mates and a loner just away.
+#[test]
+fn prey_flees_what_outmatches_it_and_fights_what_does_not() {
+    let stands = |_| vec![Subject::standing(at(8, 0), V3::ZERO)];
+    // A standing fighter is over a gnawer's length and a quarter: it runs,
+    // and keeps off, and never strikes.
+    let run = watch(&SKITTER, at(0, 0), Fx::ZERO, &OPEN, 900, stands);
+    assert!(run.thrown.is_empty(), "it fought what outmatched it");
+    assert!(
+        gap(run.actor.at, at(8, 0)) > 13.0,
+        "it did not get away ({} m)",
+        gap(run.actor.at, at(8, 0))
+    );
+    assert!(moved_late(&run, 20) < 0.01, "it never stopped running");
+
+    // The same fighter crouching is not: it goes for them.
+    let low = |_| {
+        let mut s = Subject::standing(at(8, 0), V3::ZERO);
+        s.crouched = true;
+        vec![s]
+    };
+    let fights = watch(&SKITTER, at(0, 0), Fx::ZERO, &OPEN, 400, low);
+    assert!(!fights.thrown.is_empty(), "it fled a crouching fighter");
+
+    // Relative size: the same standing fighter, but a body three times as
+    // long, is not outmatched.
+    let mut big = SKITTER;
+    big.sliders.size = fx(1, 2);
+    plan::repair(&mut big);
+    let stood = watch(&big, at(0, 0), Fx::ZERO, &OPEN, 400, stands);
+    assert!(
+        !stood.thrown.is_empty(),
+        "a big body fled a smaller fighter"
+    );
+
+    // A creature with no fear fights the standing fighter, as it always did.
+    let bold = watch(
+        &sim::breed::archetypes::GNAWER,
+        at(0, 0),
+        Fx::ZERO,
+        &OPEN,
+        400,
+        stands,
+    );
+    assert!(!bold.thrown.is_empty());
+
+    // Flock or flee: the fighter is to the east and its mates are to the
+    // north. A loner runs west; one of a flock runs west and north.
+    let mates = [at(0, 24), at(4, 26), at(-4, 22)];
+    let around = Surroundings {
+        place: &sim::breed::senses::OpenGround,
+        mates: &mates,
+    };
+    let mut loner = SKITTER;
+    loner.mind.fear = Fear::Flee;
+    let a = watch(&loner, at(0, 0), Fx::ZERO, &around, 400, stands);
+    let b = watch(&SKITTER, at(0, 0), Fx::ZERO, &around, 400, stands);
+    assert!(
+        f(b.actor.at.z) > f(a.actor.at.z) + 3.0,
+        "the flock did not bolt toward its mates: {} against {}",
+        f(b.actor.at.z),
+        f(a.actor.at.z)
+    );
+    assert!(f(a.actor.at.x) < -3.0 && f(b.actor.at.x) < 0.0);
+}
