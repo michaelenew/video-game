@@ -28,7 +28,7 @@ One head on `claude/world-systems` (see the message), with the line merged in.
    it, though a pickup on the way wakes the walk (worker AA).
 
 ## Proof, run by the lead
-- On 21c004ea: fmt, clippy, `cargo test --workspace` -- see the message.
+- On 21c004ea: `cargo fmt --all` clean, `cargo clippy --workspace --all-targets` exit 0, `cargo test --workspace` exit 0 (284 result lines, determinism and synctest included).
 - On 6d8cbfc4 (since then only `crates/play/tests` changed): `versus-check` PASS, 51 names,
   pins unmoved; walk 25's `score` "reproduced bit for bit"; World 25,440 B (sum of fields
   25,427). We added no bytes: `dev` and `taken` sit in padding. The +32 is the Creature lead's.

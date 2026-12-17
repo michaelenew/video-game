@@ -105,6 +105,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 05 sent** (2026-12-17; [offer-05](../systems/offer-05.md)): a dead Novice wakes a
+  Novice; morph and kit kept through Restart and the Valley word; wreck parts taken by the
+  sim, Grant only in a dev world; the Edge can kill; take/feed say why. Walks 26-27.
+  No new World bytes (25,440, the Creature lead's +32).
 - **Offer 04 merged** (2026-12-17): passed the full gate; line at 0500adc1. Still holding,
   no workers. Queued for when the coordinator says: the morph surviving a restart and a
   valley trip; wreck parts without forgeable Grant words; blind walks at this head; the
