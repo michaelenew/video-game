@@ -266,4 +266,4 @@ pub fn distance(a: &Shape, b: &Shape) -> Fx {
 
 /// The least distance two creatures of one place's dozen may have: under
 /// this a creature is a near-copy of one already kept.
-pub const MIN_APART: Fx = fx(7, 5);
+pub const MIN_APART: Fx = fx(2, 1);

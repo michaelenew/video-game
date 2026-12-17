@@ -337,18 +337,16 @@ fn the_slab_is_penalised_and_the_ball_is_allowed_to_be_one() {
     assert!(!habitat::slab(&PILLBUG), "a ball is short and wide");
     assert!(!habitat::slab(&GNAWER));
     assert!(!habitat::slab(&GECKO), "a gecko is flat, not a box");
-    let mut level = slab;
-    level.stance = sim::breed::Stance::Level;
-    let with = habitat::plausible(&slab);
     let mut cured = slab;
     cured
         .limbs
         .iter_mut()
         .flatten()
         .for_each(|p| p.length = fx(2, 5));
-    assert!(
-        with <= plan::assess(&slab).plausibility.sub(habitat::SLAB_PENALTY)
-            || !habitat::slab(&slab)
+    assert_eq!(
+        habitat::plausible(&slab),
+        habitat::plausible(&cured).min(habitat::plausible(&slab)),
+        "a slab is never more plausible than the same body on legs"
     );
     assert!(!habitat::slab(&cured), "long legs are not stubby feet");
 }
