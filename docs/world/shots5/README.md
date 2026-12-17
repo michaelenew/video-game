@@ -67,3 +67,22 @@ Not obtained:
   draw from that side, and the frame is sky. The porch is not a usable view of the mouth.
 - Ferns as a separate form: not in any picture, because the Look lead's fern form is not built
   (see `docs/world/teem/README.md`).
+
+## Back wall (wall_1)
+
+5. `wall_1_back_wall.png`
+   `SHOT_AT=400,900,0 SHOT_FACE=90 SHOT_YAW=0 SHOT_PITCH=0.15` (`--underfall --novice`, `DEMO=0`,
+   `SHOT_IDLE=<file> SHOT_IDLE_EXTRA=200`, `WGPU_BACKEND=vulkan`, Xvfb `:99`).
+   The Novice stands on the grass plain behind the pool (x 400, z 900, ground y 0), 60 m short
+   of the wall's near face (`roof::WALL_Z` 960, which runs x -800..800), and looks +z. The
+   wall's lit, mottled blue-grey face fills the centre and left, and the dark roof underside
+   and the wall's upright edge are on the right and across the top. No trees in the frame.
+   Faults: the wall is fog-darkened and reads as a flat rock face, not stone; its top is cut
+   off by the frame, so the height is not in the picture. Grass fills the bottom third. A
+   tan shape at the bottom right edge is not identified. The HUD covers the left and bottom.
+   Tries that did not work, all at pitch and height as above unless noted: `SHOT_AT=0,840`
+   (no height: on the lid, sky only); `-400,870` pitch 0.25 (bushes across the foot, wall
+   only at the right edge) and 0.5 (wall upper right, bushes at the foot); `-150,880`
+   pitch 0.4 and `-600,850` pitch 0.3 (a grove of trees fills the frame); `250,900` pitch 0.3
+   (wall right, a few trees at the left edge); `300,870` (the picture was not written
+   correctly and was not kept). Picture 5 was the eighth try.
