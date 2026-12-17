@@ -105,6 +105,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 05 merged** (2026-12-17): passed the full check; line at b0fc15de. Holding, no
+  workers. Queued for the next turn: the kit through a Restart in a hunt or arena; the
+  morph through Hunt, Arena and Versus trips; `dev` in `replay::Start`; `obs` marking parts
+  un-takeable while the bag is full. Untaken wreck pieces after a Restart: with the owner.
 - **Offer 05 sent** (2026-12-17; [offer-05](../systems/offer-05.md)): a dead Novice wakes a
   Novice; morph and kit kept through Restart and the Valley word; wreck parts taken by the
   sim, Grant only in a dev world; the Edge can kill; take/feed say why. Walks 26-27.
