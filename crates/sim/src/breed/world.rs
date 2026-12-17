@@ -299,6 +299,22 @@ pub fn warm() {
     }
 }
 
+/// **Warm for a world taken in**: if its place keeps the dozen, build them
+/// now. Every way a `World` arrives that is not `World::arrive` -- bytes off the
+/// wire, a restart's copy, a merge, a replay's start -- calls this, so no
+/// frame builds a kind (4 ms, and an allocation). Free when warm.
+pub fn warm_for(w: &crate::state::World) {
+    if w.bred.on {
+        warm();
+    }
+}
+
+/// Whether every kind is built on this thread, under the Oven as it is.
+pub fn is_warm() -> bool {
+    let edits = crate::oven::edits();
+    KINDS.with_borrow(|all| all.iter().all(|k| k.as_ref().map(|k| k.edits) == Some(edits)))
+}
+
 /// A creature's health at full.
 pub fn health_of(kind: usize) -> i32 {
     with_kind(kind, |k| k.health)

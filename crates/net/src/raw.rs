@@ -68,7 +68,11 @@ fn read_world(bytes: &[u8]) -> Option<World> {
         return None;
     }
     // SAFETY: as for a player.
-    Some(unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const World) })
+    let w = unsafe { std::ptr::read_unaligned(bytes.as_ptr() as *const World) };
+    // A world off the wire has not been stocked on this thread: its bred
+    // creatures are built now, not inside its first awake frame.
+    sim::breed::world::warm_for(&w);
+    Some(w)
 }
 
 /// **What a newcomer is sent**: a world and, when its place keeps a Meadow,
