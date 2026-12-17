@@ -48,8 +48,6 @@ impl World {
         if !self.bred.on || !self.bred.stirring() {
             return;
         }
-        let origin = self.map_origin();
-        let now = self.frame as i32;
 
         // An effect that cuts once a pass has been through them once: that
         // lasts while its fighter has one out.
@@ -153,17 +151,7 @@ impl World {
                 if !l.alive() || l.swung >> i & 1 != 0 {
                     continue;
                 }
-                let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-                let n = world::balls(&l, now, origin, &mut balls);
-                let touched = balls[..n].iter().any(|(c, r)| {
-                    if box_out.flat {
-                        let near = box_out.flat_nearest(*c);
-                        crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
-                    } else {
-                        crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
-                            <= box_out.radius.add(*r).raw()
-                    }
-                });
+                let touched = self.bred_swung_at(slot, &box_out);
                 if !touched {
                     continue;
                 }
@@ -194,6 +182,59 @@ impl World {
 }
 
 impl World {
+    /// Whether any of the dozen is out of its bed: the one question every
+    /// ability asks before it looks for a body that is not a monster's.
+    pub(super) fn bred_here(&self) -> bool {
+        self.bred.on && self.bred.stirring()
+    }
+
+    /// **Whether a fighter's swing volume touches the creature in `slot`**:
+    /// the volume `hitbox` describes, against the body as balls -- the one
+    /// rule a blow, a shadow's copy and a stone shield's strike all use.
+    pub(super) fn bred_swung_at(&self, slot: usize, box_out: &Hitbox) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| {
+            if box_out.flat {
+                let near = box_out.flat_nearest(*c);
+                crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
+            } else {
+                crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
+                    <= box_out.radius.add(*r).raw()
+            }
+        })
+    }
+
+    /// **Whether a shape an effect (or a body) reaches with touches the
+    /// creature in `slot`**, against its balls at the pose it has.
+    pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| match reach {
+            EffectReach::Column(at, radius) => {
+                crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
+                    && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
+                    && at.y.raw() <= c.y.add(*r).raw()
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, c.y, v.z);
+                crate::math::segment_gap(level(a), level(b), *c, *c).raw() <= radius.add(*r).raw()
+                    && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
+            }
+        })
+    }
+
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with
     /// the Brackenmaw and the herd taken out of it, fighter one standing
     /// `standoff` metres from where creature `kind` sleeps (on the open side of
@@ -286,32 +327,13 @@ impl World {
             .mul(share)
             .mul(preying(effect.class, false))
             .to_int();
-        let origin = self.map_origin();
-        let now = self.frame as i32;
         let mut total = 0;
         for slot in 0..world::LIVE {
             let l = self.bred.live[slot];
             if !l.alive() || (once && l.seared >> owner & 1 != 0) {
                 continue;
             }
-            let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-            let n = world::balls(&l, now, origin, &mut balls);
-            let inside = balls[..n].iter().any(|(c, r)| match reach {
-                EffectReach::Column(at, radius) => {
-                    crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
-                        && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
-                        && at.y.raw() <= c.y.add(*r).raw()
-                }
-                EffectReach::Line(a, b, radius) => {
-                    crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
-                }
-                EffectReach::Slab(a, b, radius, half) => {
-                    let level = |v: V3| V3::new(v.x, c.y, v.z);
-                    crate::math::segment_gap(level(a), level(b), *c, *c).raw()
-                        <= radius.add(*r).raw()
-                        && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
-                }
-            });
+            let inside = self.bred_reached(slot, reach);
             if !inside {
                 continue;
             }

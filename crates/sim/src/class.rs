@@ -278,6 +278,12 @@ pub struct Met {
 }
 
 impl Met {
+    /// Where the dozen's creatures are in `creatures`: a word of thirty-two
+    /// has room for two monsters, and the bred creatures go above them, so a
+    /// shield that has met none of them hashes as it did and the record has
+    /// not grown a byte.
+    pub const BRED_AT: usize = 16;
+
     pub const NONE: Met = Met {
         critters: crate::critter::CritterSet::EMPTY,
         creatures: crate::bits::Bits::EMPTY,
@@ -288,7 +294,8 @@ impl Met {
     /// ones below the top bit when it does not, and the whole of it follows.
     pub fn compat(&self) -> u32 {
         let fits = (12..crate::critter::CritterSet::CAPACITY).all(|c| !self.critters.has(c))
-            && (0..crate::monster::MAX_MONSTERS).all(|s| s < 4 || !self.creatures.has(s));
+            && (0..crate::monster::MAX_MONSTERS).all(|s| s < 4 || !self.creatures.has(s))
+            && (0..crate::breed::world::LIVE).all(|s| !self.creatures.has(Met::BRED_AT + s));
         if !fits {
             return u32::MAX >> 1;
         }
