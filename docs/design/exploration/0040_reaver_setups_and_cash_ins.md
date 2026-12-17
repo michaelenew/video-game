@@ -302,3 +302,13 @@ from `HOT`, now a hot red), which is as designed.
 **What reaches the simulation.** One thing: a lotus thrown from the heel keeps where it began in its
 `Effect::home` (`state.rs`, beside the rule that sends the shadow), which nothing reads for a lotus and
 `valley::open` already shifts, so a crossing, a rollback and the hash agree. No gameplay number moved. It is hashed, so the Reaver's pinned ridgeback hunt (`ridgeback_pin.rs`) moved, hers alone, and was re-pinned with its reason; `reavercheck` is every line kept, `reaver_battery` 5 of 5, and the workspace's tests 2193 passed, 0 failed.
+
+## The art pass, third round: the lotus (written 2026-12-17 by the coordinator)
+
+The owner, on the second round's lotus (a red floor wheel with spokes, a stripe from her heel, a ring at the blades' reach): "Make it not ugly." The coordinator's reading of what is ugly: it is a diagram painted flat on the floor -- a targeting overlay, not a thing thrown -- and it is bigger than what it does.
+
+| ID | Promise | How it is judged |
+| --- | --- | --- |
+| **A15** | The lotus is a thrown thing, not a floor diagram | From her camera, consecutive frames: no wheel, spokes, stripe or ring drawn flat on the floor. What is seen is the blades themselves flying from her shadow to the spot as one tight swirling cluster, with short trails in the air behind them, and opening into the flower where it lands |
+| **A16** | It is no bigger than what cuts | Nothing drawn for the lotus reaches past the blades' real cutting reach; the blades are drawn at their real size, readable at 15 m by their trails and motion rather than by being enlarged |
+| **A17** | It looks like the Reaver | Her violet and crimson, held as colour on screen (A14), in the same family as her marks and shadow; judged lit, on the screenshot |
