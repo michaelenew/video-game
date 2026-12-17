@@ -1522,7 +1522,6 @@ fn forms_are_inherited_and_drift_within_budget() {
 
 use sim::arena::{Arena, ArenaId, Bounds, Mark, Material, Solid, Spawns, Terrain};
 use sim::breed::archetypes::{CARRIONER, DENNER, GLOOMER, LURKER, MOTES, SKITTER, TREMBLER};
-use sim::breed::brain::Choice;
 use sim::breed::senses::{Subject, Surroundings};
 use sim::breed::{Eyes, Fear, Senses, Swarm};
 
