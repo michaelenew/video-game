@@ -290,3 +290,36 @@ fn a_word_wakes_the_morph_on_the_frame_it_arrives_and_only_once() {
     w.advance(say(Travel::MORPH));
     assert_eq!(w.morphs[0].carried(), 1);
 }
+
+/// **A morph is the seat's progress, kept through a restart and a trip**: the
+/// journey's way (`restarted`, the valley word), with its stage, hunger, what
+/// it ate, its bag and a lent Edge's clock; and through a change of frame.
+#[test]
+fn a_morph_survives_a_restart_a_valley_trip_and_a_change_of_frame() {
+    let mut w = range_of(SpeciesId::MANTIS);
+    w.put_in_bag(0, TOOTH);
+    w.put_in_bag(0, HORN);
+    w.advance(say(Travel::feed(HORN)));
+    w.morphs[0].appetite.fought = 3;
+    let m = w.morphs[0];
+    assert!(m.lent.is_some() && m.meals == 1 && m.carried() == 1);
+    for travel in [Travel::RESTART, Travel::VALLEY] {
+        let mut t = w.clone();
+        t.advance(say(travel));
+        assert_eq!(t.morphs[0].has, true, "{travel:?}");
+        assert_eq!(t.morphs[0].meals, 1);
+        assert_eq!(t.morphs[0].eaten, m.eaten);
+        assert_eq!(t.morphs[0].bag, m.bag);
+        assert_eq!(t.morphs[0].lent, m.lent);
+        assert_eq!(t.morphs[0].morph.generation, m.morph.generation);
+        assert_eq!(t.morphs[0].appetite, m.appetite);
+    }
+    // A change of frame moves positions; a morph holds none.
+    let mut moved = w.clone();
+    moved.shift(sim::math::V3::new(
+        Fx::from_int(40),
+        Fx::ZERO,
+        Fx::from_int(-25),
+    ));
+    assert_eq!(moved.morphs, w.morphs);
+}
