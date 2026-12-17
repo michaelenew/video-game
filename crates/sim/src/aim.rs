@@ -1699,21 +1699,17 @@ pub fn in_view_of(eye: V3, look: V3, at: V3, half_angle: Fx, scene: &Scene) -> b
 /// or above it, so the floor is never *between* two of them.
 fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
     let span = b.sub(a);
-    // Wide: a line across the valley is longer than 16.16 can square, and
-    // below a hundred metres these are `len` and `normalized` exactly.
     let reach = crate::math::wide_len(span);
     if reach.raw() <= 0 {
         return true;
     }
     let dir = crate::math::wide_normalized(span);
+    if !solids_clear(a, dir, reach, scene.arena) {
+        return false;
+    }
     // Short of the far end, so a line that arrives exactly on the surface the
     // other body is standing on has not been stopped by it.
     let stopped = |hit: Option<Fx>| hit.is_some_and(|d| d.raw() < reach.raw());
-    for solid in scene.arena.along(a, dir, reach, Fx::ONE) {
-        if stopped(crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)) {
-            return false;
-        }
-    }
     for stone in scene.stones.iter().flatten() {
         if stopped(crate::math::ray_hits_cylinder(
             a,
@@ -1726,6 +1722,47 @@ fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
         }
     }
     land_clear(a, dir, reach, scene.arena)
+}
+
+/// The terrain's half of [`nothing_between`]: the ground's solids and the
+/// rise of the land, with no structures and no bodies on it. What a body
+/// that is not in a fight -- a bred creature stepped by `breed::actor` on a
+/// [`Terrain`] and nothing else -- asks of a line.
+fn terrain_between(a: V3, b: V3, terrain: &Terrain) -> bool {
+    let span = b.sub(a);
+    let reach = crate::math::wide_len(span);
+    if reach.raw() <= 0 {
+        return true;
+    }
+    let dir = crate::math::wide_normalized(span);
+    solids_clear(a, dir, reach, terrain) && land_clear(a, dir, reach, terrain)
+}
+
+/// Does a line of `reach` along `dir` from `a` stop short of every solid
+/// near it? Wide: a line across the valley is longer than 16.16 can square,
+/// and below a hundred metres these are `len` and `normalized` exactly.
+fn solids_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    for solid in terrain.along(a, dir, reach, Fx::ONE) {
+        if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
+            .is_some_and(|d| d.raw() < reach.raw())
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// **[`sight_clear`] on the terrain alone**: nothing solid between them, the
+/// land does not rise between them, no floor hazard that blocks sight. The
+/// question a bred creature asks from its head with no fight about it
+/// (`breed::place::Place::clear`, generator B1): the same lines the scene's
+/// version asks, minus the structures and the bodies a scene carries.
+pub fn terrain_sight(a: V3, b: V3, terrain: &Terrain) -> bool {
+    terrain_between(a, b, terrain)
+        && !terrain
+            .floor
+            .sight_blockers()
+            .any(|h| crate::math::segment_meets_column(a, b, h.a, h.radius, h.height))
 }
 
 /// **Is the line over the land all the way?** The floor is never a thing

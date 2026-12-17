@@ -1335,7 +1335,7 @@ pub fn posture(g: &Genome) -> Posture {
         g,
         p,
         masses,
-        rng: Rng::new(g.fingerprint()),
+        rng: Rng::new(g.frame_fingerprint()),
         pose: Posture {
             // The slider's pitch, a quarter turn at one -- but a low-slung
             // body lies flat whatever its slider says: its belly is on

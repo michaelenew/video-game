@@ -13,6 +13,8 @@
 //! cargo run -p sim --bin breedcheck -- gaits             # every creature's gaits by speed
 //! cargo run -p sim --bin breedcheck -- boxes <egg> <donor|none> <trophy|none> <every> <seed> <gens> [phase [fly]]
 //!                                            # every generation's body as side-view boxes, for a sheet
+//! cargo run -p sim --bin breedcheck -- bred [underfall|wood|all]
+//!                                            # every creature of the generator's baked table (`breed::bred`) as boxes, for `scripts/bred-sheet.py`
 //! ```
 
 use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, RIDGEBACK};
@@ -570,6 +572,59 @@ fn boxes(args: &[String]) {
     }
 }
 
+/// Every creature of the generator's baked table as its body's boxes at
+/// rest, one block each, for `scripts/bred-sheet.py`.
+///
+/// ```text
+/// creature <place> <index> <cell> | <name> | fit .. plausible .. reads .. total .. | <description> | <length> <top>
+/// gen 0 <stance> <plausibility> <tier> <caps...> | <genome>
+/// obox <tag> <name> <cx> <cy> <cz> <ux> <uy> <uz> <along> <across> <up>
+/// ```
+fn bred(args: &[String]) {
+    use sim::breed::bred::TABLE;
+    use sim::breed::habitat::PLACES;
+    let want = match args.first().map(String::as_str) {
+        Some("underfall") => Some(0),
+        Some("wood") => Some(1),
+        _ => None,
+    };
+    for (i, e) in TABLE.iter().enumerate() {
+        if want.is_some_and(|w| w != e.place as usize) {
+            continue;
+        }
+        let g = &e.genome;
+        let body = build::body(g);
+        let a = plan::assess(g);
+        println!(
+            "creature {} {} {} | {} | fit {:.2} plausible {:.2} reads {:.2} total {:.2} | {} | {:.1} {:.1}",
+            PLACES[e.place as usize].name.replace(' ', "_"),
+            i,
+            e.cell.name(),
+            e.name,
+            f(e.score().fit),
+            f(e.score().plausible),
+            f(e.score().reads),
+            f(e.score().total),
+            e.description,
+            f(body.length),
+            f(body.top())
+        );
+        println!(
+            "gen 0 {:?} {:.2} {} {} | {}",
+            g.stance,
+            f(a.plausibility),
+            a.tier,
+            verdict(g)
+                .split('[')
+                .nth(1)
+                .unwrap_or("")
+                .trim_end_matches(']'),
+            describe(g)
+        );
+        print_boxes(&body);
+    }
+}
+
 /// Every move of a cast member (or all of them), measured against the
 /// bestiary contract: its tell, how much and how early the silhouette
 /// moves, the lane and range its hit reaches, its answer, and the kit's
@@ -683,6 +738,7 @@ fn main() {
         Some("drift") => drift(seed),
         Some("herd") => herd(seed),
         Some("boxes") => boxes(&args[1..]),
+        Some("bred") => bred(&args[1..]),
         Some("gaits") => gaits(),
         Some("film") => film(&args[1..]),
         Some("strides") => strides(&args[1..]),
