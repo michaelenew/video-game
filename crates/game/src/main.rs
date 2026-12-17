@@ -684,10 +684,9 @@ pub struct Sim {
     pub camp: Option<sim::wreck::Camp>,
     /// The last thing that happened to the kit, and the frame it fades on.
     pub camp_note: Option<(String, u32)>,
-    /// **`--morph`** (`tended`, `tend`): the cage, the parts, the
-    /// bag and the morph. The player's own game's, not the world's -- except
-    /// the virtue a meal lends, which `Kept::tick` writes into the world
-    /// (see `tend`).
+    /// **`--morph`** (`tended`, `tend`): the cage, the parts lying round it
+    /// and the words. The morph itself, its bag, its hunger and what a meal
+    /// lent are in the world (`sim::morph_seat`); this only reads them.
     pub morph: Option<tend::Kept>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
@@ -8074,47 +8073,59 @@ fn tick_sim(
         let next = sim.cur.players[me].class.next_in_rotation();
         sim.travel = sim::input::Travel::class(me, next);
     }
-    // **The Novice's two keys** (`--novice`, `novice`): `X` takes the nearest
+    // **The Novice's keys** (`--novice`, `novice`): `X` takes the nearest
     // piece of the wreck in reach, `Z` uses a salve. The kit is this game's
     // own; a salve reaches the world as a word on the next frame.
-    if !focus.keyboard && !sim.driver.online() {
-        let frame = sim.cur.frame;
-        // **A picture's hook** (`SHOT_NOVICE`): the two keys, and a wound, at
-        // chosen frames of a scripted run.
-        let (shot_x, shot_z) = shot_novice(&mut sim.cur, frame);
-        let hp = sim.cur.players[0].health;
-        let Sim { camp, cur, .. } = &mut *sim;
-        let said = match camp.as_mut() {
-            Some(c) if keys.just_pressed(KeyCode::KeyX) || shot_x => {
-                Some(novice::said_take(c.take_nearest(cur)))
-            }
-            Some(c) if keys.just_pressed(KeyCode::KeyZ) || shot_z => Some(match c.use_salve(cur) {
-                Ok(to) => format!("You rub the salve in: hp {hp} -> {to}."),
-                Err(n) => novice::said_no(n).to_string(),
-            }),
-            _ => None,
-        };
-        if let Some(said) = said {
-            sim.camp_note = Some((said, frame + 60 * 6));
-        }
-    }
-    // **The morph's two keys** (`--morph`, `tended`): `X` takes the nearest
+    // **The morph's keys** (`--morph`, `tended`): `X` takes the nearest
     // part in reach, `Z` feeds the morph (`Shift+Z`: yes, even if it starts
     // a grown one over).
-    if !focus.keyboard && !sim.driver.online() && sim.morph.is_some() {
+    // **Both** (`--novice --morph`): `X` takes whichever is nearer, piece or
+    // part (`novice::take_either`); `Z` stays the salve; `F` feeds
+    // (`Shift+F` the yes) -- a Novice's hands send no `F`.
+    if !focus.keyboard && !sim.driver.online() {
         let frame = sim.cur.frame;
-        let (shot_x, shot_z) = shot_morph(&mut sim);
-        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
-        let me = sim.cur.players[0].pos;
-        let said = match sim.morph.as_mut() {
-            Some(k) if keys.just_pressed(KeyCode::KeyX) || shot_x => Some(tended::take(k, me)),
-            Some(k) if keys.just_pressed(KeyCode::KeyZ) || shot_z => {
-                Some(tended::feed(k, frame, me, shift))
-            }
-            _ => None,
+        // **A picture's hooks** (`SHOT_NOVICE`, `SHOT_MORPH`): the keys, and
+        // a wound, at chosen frames of a scripted run.
+        let (novice_x, novice_z) = shot_novice(&mut sim.cur, frame);
+        let (morph_x, morph_z) = if sim.morph.is_some() {
+            shot_morph(&mut sim)
+        } else {
+            (false, false)
         };
-        if let Some(said) = said {
-            sim.morph_note = Some((said, frame + 60 * 8));
+        let both = sim.camp.is_some() && sim.morph.is_some();
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
+        let salve = keys.just_pressed(KeyCode::KeyZ) || novice_z;
+        let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
+        let hp = sim.cur.players[0].health;
+        let me = sim.cur.players[0].pos;
+        let Sim {
+            camp,
+            cur,
+            morph,
+            camp_note,
+            morph_note,
+            ..
+        } = &mut *sim;
+        if take {
+            match (camp.as_mut(), morph.as_mut()) {
+                (Some(c), Some(k)) => {
+                    *camp_note = Some((novice::take_either(c, k, cur), frame + 60 * 6));
+                }
+                (Some(c), None) => {
+                    *camp_note = Some((novice::said_take(c.take_nearest(cur)), frame + 60 * 6));
+                }
+                (None, Some(k)) => *morph_note = Some((tended::take(k, cur, me), frame + 60 * 8)),
+                (None, None) => {}
+            }
+        } else if salve && let Some(c) = camp.as_mut() {
+            let said = match c.use_salve(cur) {
+                Ok(to) => format!("You rub the salve in: hp {hp} -> {to}."),
+                Err(n) => novice::said_no(n).to_string(),
+            };
+            *camp_note = Some((said, frame + 60 * 6));
+        } else if feed && let Some(k) = morph.as_mut() {
+            *morph_note = Some((tended::feed(k, cur, shift), frame + 60 * 8));
         }
     }
     // `Enter`: done choosing, in the pick before a versus round.
@@ -8298,6 +8309,12 @@ fn tick_sim(
             let travel = match sim.camp.as_mut() {
                 Some(c) if asked == sim::input::Travel::NONE => c.word(),
                 _ => asked,
+            };
+            // **A feeding of the morph** (`tend::Kept::word`) rides a frame
+            // nothing else is asked of: the world eats it.
+            let travel = match sim.morph.as_mut() {
+                Some(k) if travel == sim::input::Travel::NONE => k.word(),
+                _ => travel,
             };
             // Two seats at one keyboard: you, and player two or the dummy.
             // The third and fourth are people on other machines (`online`),
@@ -8682,9 +8699,11 @@ fn shot_morph(sim: &mut Sim) -> (bool, bool) {
         };
         match what.trim().to_uppercase().as_str() {
             "X" => x = true,
-            "Z" => z = true,
+            "Z" | "F" => z = true,
             "HURT" => cur.players[0].health = arg.trim().parse().unwrap_or(30),
-            "FIGHT" => k.appetite.fought_for(arg.trim().parse().unwrap_or(60)),
+            "FIGHT" => cur.morphs[0]
+                .appetite
+                .fought_for(arg.trim().parse().unwrap_or(60)),
             "CAGE" => stand(k.home, 3),
             "NEAR" => {
                 if let Some(&(_, at)) = k.ground.get(arg.trim().parse().unwrap_or(0)) {

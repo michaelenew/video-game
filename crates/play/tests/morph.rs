@@ -38,13 +38,13 @@ fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
     assert!(fed.contains("sharper"), "a tooth lends an edge: {fed}");
     assert!(s.run("morph").contains("1 meals"));
     let obs = s.run("obs");
-    assert!(obs.contains("hunger 0 of 4"), "it reads sated: {obs}");
+    assert!(obs.contains("sated (0 of 4)"), "it reads sated: {obs}");
     s.run("step 7200");
     let no = s.run("feed 1");
     assert!(no.contains("not hungry yet"), "says which refusal: {no}");
     assert!(no.contains("hunger 0 of 4"), "and how far: {no}");
     assert!(
-        s.run("obs").contains("hunger 0 of 4"),
+        s.run("obs").contains("sated (0 of 4)"),
         "waiting raises nothing"
     );
 }
@@ -226,4 +226,18 @@ fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
         .and_then(|n| n.trim().parse().ok())
         .unwrap();
     assert!((1..=2).contains(&meals), "{morph}");
+}
+
+#[test]
+fn obs_shows_the_hunger_word_and_step_of_a_free_morph() {
+    let mut s = Session::new();
+    s.run("start underfall morph; look 116; step 10");
+    walk(&mut s, &ROUND);
+    assert!(s.run("feed 1").contains("The bars give way"));
+    let obs = s.run("obs");
+    let line = obs
+        .lines()
+        .find(|l| l.starts_with("morph d") && l.contains("follows"))
+        .unwrap_or_else(|| panic!("a follows line in obs: {obs}"));
+    assert!(line.contains("follows: sated (0 of 4)"), "{line}");
 }

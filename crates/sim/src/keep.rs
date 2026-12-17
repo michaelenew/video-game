@@ -386,6 +386,12 @@ impl World {
                 let flat = V3::new(l.at.x.sub(p.x), Fx::ZERO, l.at.z.sub(p.z)).len();
                 let up = l.at.y.sub(p.y).abs();
                 if flat <= reach && up <= t::body_height() {
+                    // A seat with a morph puts a part in its bag (and leaves
+                    // it where it lies if the bag is full).
+                    let to_bag = self.morphs[i].has && matches!(l.item, Item::Trophy(..));
+                    if to_bag && !self.morphs[i].put(l.item) {
+                        continue;
+                    }
                     self.loose[k] = None;
                     self.picked[i] = Some(l.item);
                     if let Item::Egg(s) = l.item {
@@ -423,6 +429,12 @@ impl World {
     /// too, unless its creature is still hunting them for it, when it is
     /// not eaten at all (and the games, seeing it still carried, agree).
     pub(crate) fn fed(&mut self, i: usize, item: Item) {
+        // A seat with a morph feeds it from its own bag, which the world
+        // holds: what it does not carry changes nothing.
+        if self.morphs.get(i).is_some_and(|m| m.has) {
+            self.morph_feed(i, item);
+            return;
+        }
         if let Item::Egg(s) = item
             && self.refusal(i, item).is_none()
         {
@@ -449,6 +461,12 @@ impl World {
     /// Seat `i` was given an item from the `--dev` panel: an egg carried,
     /// a trophy put in `picked` for its game to keep.
     pub(crate) fn granted(&mut self, i: usize, item: Item) {
+        // A seat with a morph is handed the part for its bag (a level's own
+        // parts, `tend`): not carried, not `picked`.
+        if self.morphs.get(i).is_some_and(|m| m.has) {
+            self.morphs[i].put(item);
+            return;
+        }
         if let Item::Egg(s) = item {
             self.valley.keep.carry_egg(i, s);
         }

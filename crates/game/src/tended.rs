@@ -11,7 +11,9 @@
 //!
 //! Keys: `X` takes the nearest part in reach, `Z` feeds the morph the first
 //! part in the bag (`Shift+Z` is the yes an egg wants to start a grown morph
-//! over). Nothing else is bound.
+//! over). Nothing else is bound. **With `--novice` too** the Novice's `Z` is
+//! its salve, so feeding moves to `F` (`Shift+F` the yes) and `X` takes
+//! whichever of a wreck piece or a part is nearer (`novice::take_either`).
 
 use bevy::prelude::*;
 use sim::keep::Item;
@@ -141,6 +143,10 @@ pub fn setup(
         Body,
     ));
     commands.insert_resource(shapes);
+    // The Novice's text tells the morph too (`lines`).
+    if crate::novice::wanted() {
+        return;
+    }
     commands.spawn((
         Text::new(""),
         TextFont {
@@ -216,6 +222,8 @@ pub fn place(
         return;
     };
     let t = time.elapsed_secs();
+    let (w, free) = (&sim.cur, k.free(&sim.cur));
+    let seat = k.seat(w);
     for (slot, mut tr, mut vis, mut mesh, mut mat) in lying.iter_mut() {
         let Some(&(item, at)) = k.ground.get(slot.0) else {
             *vis = Visibility::Hidden;
@@ -261,7 +269,7 @@ pub fn place(
     }
     // The cage, until the bars give way.
     if let Ok((mut tr, mut vis)) = cage.single_mut() {
-        if k.free {
+        if free {
             *vis = Visibility::Hidden;
         } else {
             *tr = Transform::from_translation(fx3(k.home) + Vec3::new(0.0, 0.85, 0.0));
@@ -271,19 +279,19 @@ pub fn place(
     // The morph: a small shape in the cage, a larger one at heel as it
     // grows. Pink while it has eaten no egg, green once it is something.
     if let Ok((mut tr, mut vis, mut mat)) = body.single_mut() {
-        let at = if k.free { k.at } else { k.home };
-        let grown = k.morph.growth.to_f32_for_render();
-        let size = if k.free {
-            0.7 + grown * 0.7 + k.morph.tier as f32 * 0.2
+        let at = if free { k.at } else { k.home };
+        let grown = seat.morph.growth.to_f32_for_render();
+        let size = if free {
+            0.7 + grown * 0.7 + seat.morph.tier as f32 * 0.2
         } else {
             0.6
         };
-        let want = if k.morph.of == sim::breed::morph::Morph::UNFORMED {
+        let want = if seat.morph.of == sim::breed::morph::Morph::UNFORMED {
             &shapes.pink
         } else {
             &shapes.grown
         };
-        let bob = if k.appetite.hungry() && k.free {
+        let bob = if seat.appetite.hungry() && free {
             (t * 6.0).sin().abs() * 0.12
         } else {
             0.0
@@ -301,20 +309,38 @@ pub fn place(
 }
 
 /// The line about the morph and what you carry, the cage's cue, and the
-/// last thing that happened.
+/// last thing that happened. Alone (`--morph`) it has a text of its own; as
+/// the Novice's (`--novice --morph`) its lines are told in the Novice's
+/// text (`novice::update_text`), because two texts in one corner overlap.
 pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineText>>) {
     let Ok(mut t) = text.single_mut() else {
         return;
     };
-    let Some(k) = sim.morph.as_ref() else {
+    if sim.morph.is_none() {
         return;
+    }
+    let s = lines(&sim, "[X take  Z feed]").join("\n");
+    if t.0 != s {
+        *t = Text::new(s);
+    }
+}
+
+/// What the morph tells: its headline, the bag (with `keys` after it, or
+/// none), the cage's cue and the last thing said of it.
+pub fn lines(sim: &crate::Sim, keys: &str) -> Vec<String> {
+    let Some(k) = sim.morph.as_ref() else {
+        return Vec::new();
     };
     let me = sim.cur.players[0].pos;
     let mut lines = Vec::new();
-    lines.push(headline(k, sim.cur.frame));
-    let bag = k.bag_text();
-    lines.push(format!("{bag}   [X take  Z feed]"));
-    if !k.free {
+    lines.push(headline(k, &sim.cur));
+    let bag = k.bag_text(&sim.cur);
+    lines.push(if keys.is_empty() {
+        bag
+    } else {
+        format!("{bag}   {keys}")
+    });
+    if !k.free(&sim.cur) {
         let gap = fx3(k.home) - fx3(me);
         let metres = Vec2::new(gap.x, gap.z).length();
         lines.push(format!(
@@ -330,42 +356,40 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
         let said: Vec<&str> = said.lines().filter(|l| !l.starts_with("bag:")).collect();
         lines.push(said.join("\n"));
     }
-    let s = lines.join("\n");
-    if t.0 != s {
-        *t = Text::new(s);
-    }
+    lines
 }
 
 /// `Morph: young gnawers | hungry (4 of 4) | 2 meals | stage 1 of 3 | leans
 /// toward lakestilts`, or what the cage holds.
-pub fn headline(k: &Kept, frame: u32) -> String {
-    if !k.free {
+pub fn headline(k: &Kept, w: &sim::World) -> String {
+    if !k.free(w) {
         return "Morph: caged -- feed it a part to let it out".to_string();
     }
-    let (step, n) = (k.appetite.step(), sim::tuning::morph_steps().max(1));
-    let kind = if k.morph.of == sim::breed::morph::Morph::UNFORMED {
+    let (frame, seat) = (w.frame, k.seat(w));
+    let (step, n) = (seat.appetite.step(), sim::tuning::morph_steps().max(1));
+    let kind = if seat.morph.of == sim::breed::morph::Morph::UNFORMED {
         "formless".to_string()
     } else {
-        species_name(sim::species::SpeciesId(k.morph.of))
+        species_name(sim::species::SpeciesId(seat.morph.of))
     };
     let mut out = format!(
         "Morph: {} {kind} | {} ({step} of {n}) | {} meal{} | grown {}%",
-        k.morph.stage(),
+        seat.morph.stage(),
         hunger_word(step, n),
-        k.meals,
-        if k.meals == 1 { "" } else { "s" },
-        k.grown_percent()
+        seat.meals,
+        if seat.meals == 1 { "" } else { "s" },
+        k.grown_percent(w)
     );
-    if let Some((s, of)) = k.stage_of() {
+    if let Some((s, of)) = k.stage_of(w) {
         out.push_str(&format!(" | stage {s} of {of}"));
     }
-    if let Some((s, parts)) = k.leaning() {
+    if let Some((s, parts)) = k.leaning(w) {
         out.push_str(&format!(
             " | leans toward {} ({parts} eaten)",
             species_name(s)
         ));
     }
-    if let Some(l) = k.lent.filter(|l| l.holds(frame)) {
+    if let Some(l) = seat.lent.filter(|l| l.holds(frame)) {
         out.push_str(&format!(
             " | {} {}s",
             match l.virtue {
@@ -379,20 +403,24 @@ pub fn headline(k: &Kept, frame: u32) -> String {
 }
 
 /// `X`: take the nearest part in reach, and say so.
-pub fn take(k: &mut Kept, me: sim::V3) -> String {
-    match k.take_near(me, sim::tuning::morph_sense()) {
+pub fn take(k: &mut Kept, w: &sim::World, me: sim::V3) -> String {
+    if !k.seat(w).has_room() {
+        return "Your pack is full.".to_string();
+    }
+    match k.take_near(w, me, sim::tuning::morph_sense()) {
         Some(item) => format!("Taking the {}.", item_name(item)),
         None => "Nothing within reach to take.".to_string(),
     }
 }
 
 /// `Z`: feed the morph the first part in the bag; the reply is the words of
-/// the feeding, or of its refusal, down to the first line of the bag.
-pub fn feed(k: &mut Kept, frame: u32, me: sim::V3, yes: bool) -> String {
-    let Some(i) = k.next_to_feed() else {
+/// the feeding, or of its refusal, down to the first line of the bag. The
+/// feeding itself is an input, sent on the next frame (`Kept::word`).
+pub fn feed(k: &mut Kept, w: &sim::World, yes: bool) -> String {
+    let Some(i) = k.next_to_feed(w) else {
         return "You carry nothing to feed it.".to_string();
     };
-    match k.feed_at(i, frame, me, yes) {
+    match k.feed_at(w, i, yes) {
         Ok(said) => said,
         Err(d) if d.hint.is_empty() => format!("{}.", capital(&d.said)),
         Err(d) => format!("{}. {}", capital(&d.said), d.hint),
