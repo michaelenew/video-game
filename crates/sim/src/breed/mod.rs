@@ -665,8 +665,22 @@ impl Genome {
     }
 
     /// A number that changes with any gene: for a quick "is it the same
-    /// creature" and for seeding anything derived from it.
+    /// creature" and for seeding anything that is its *doing* (its brain's
+    /// rolls). A body's own idle and its posture are seeded by
+    /// [`Genome::body_fingerprint`], which a mind does not move: what a
+    /// creature knows and decides is not what it looks like.
     pub fn fingerprint(&self) -> u64 {
+        let mut h = self.body_hasher();
+        self.hash_mind(&mut h);
+        h.finish()
+    }
+
+    /// [`Genome::fingerprint`] of the body alone: every gene but the mind.
+    pub fn body_fingerprint(&self) -> u64 {
+        self.body_hasher().finish()
+    }
+
+    fn body_hasher(&self) -> Hasher {
         let mut h = Hasher::new();
         h.word(self.stance as u32);
         h.word(self.head as u32);
@@ -701,6 +715,10 @@ impl Genome {
             h.word(self.form.medium as u32);
             h.word(self.form.ball as u32);
         }
+        h
+    }
+
+    fn hash_mind(&self, h: &mut Hasher) {
         // So is a mind: off, it adds nothing.
         if self.mind != Mind::NONE {
             let m = &self.mind;
@@ -718,7 +736,6 @@ impl Genome {
             h.word(m.swarm.count as u32);
             h.word(m.swarm.spread.raw() as u32);
         }
-        h.finish()
     }
 }
 

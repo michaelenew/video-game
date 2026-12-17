@@ -682,7 +682,7 @@ pub fn wingbeat(g: &Genome) -> i32 {
 /// hair, the tail not quite straight. Rolled once from the genome, so each
 /// creature has its own.
 pub fn rest(g: &Genome) -> Drive {
-    let mut rng = super::Rng::new(g.fingerprint() ^ 0x5e1f);
+    let mut rng = super::Rng::new(g.body_fingerprint() ^ 0x5e1f);
     let lead = if rng.chance(fx(1, 2)) {
         Fx::ONE
     } else {

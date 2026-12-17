@@ -2224,3 +2224,266 @@ fn a_light_shy_creature_leaves_the_light_and_keeps_from_a_lamp() {
         gap(shuns.actor.at, lamp.at)
     );
 }
+
+use sim::breed::mind::MAX_SWARM;
+use sim::breed::swarm::SwarmRecord;
+
+/// **B7, the swarm**: one record, drawn as two hundred. Where each member is
+/// is a pure function of the record, the frame and its index -- the same
+/// twice, nothing allocated, within its spread; the whole turns as one with
+/// the heading; and it parts round a solid, gathering at its face and
+/// nowhere behind it. The record is a few words.
+#[test]
+fn a_swarm_is_one_record_drawn_as_many_that_turns_as_one_and_parts_round_solids() {
+    let a = Actor::new(&MOTES, at(0, 0), Fx::ZERO);
+    let rec = SwarmRecord::of(&a).expect("the motes are a swarm");
+    assert_eq!((rec.count, rec.spread), (200, m(6)));
+    assert!(SwarmRecord::of(&Actor::new(&TREMBLER, at(0, 0), Fx::ZERO)).is_none());
+    // A few words: well under the sixty-one bytes of a body.
+    assert!(std::mem::size_of::<SwarmRecord>() <= 32);
+    let mut moved = rec;
+    moved.shift(at(5, -3));
+    assert_eq!(moved.at, at(5, -3));
+
+    // Deterministic, into a slice the caller owns, as many as it has room.
+    let mut one = [V3::ZERO; MAX_SWARM];
+    let mut two = [V3::ZERO; MAX_SWARM];
+    assert_eq!(
+        rec.fill(100, &sim::breed::senses::OpenGround, &mut one),
+        200
+    );
+    rec.fill(100, &sim::breed::senses::OpenGround, &mut two);
+    assert_eq!(one, two);
+    let mut few = [V3::ZERO; 10];
+    assert_eq!(rec.fill(100, &sim::breed::senses::OpenGround, &mut few), 10);
+    assert_eq!(few[..], one[..10]);
+    // They drift: another frame, another arrangement; within the spread and
+    // its wander, always.
+    rec.fill(160, &sim::breed::senses::OpenGround, &mut two);
+    assert_ne!(one, two);
+    for p in one.iter().chain(two.iter()) {
+        assert!(gap(*p, at(0, 0)) < 6.0 * 1.35, "a member left its swarm");
+    }
+    // And it is a swarm, not a pile and not a ring: spread through its
+    // disc.
+    let near = one[..200]
+        .iter()
+        .filter(|p| gap(**p, at(0, 0)) < 3.0)
+        .count();
+    assert!(
+        (30..120).contains(&near),
+        "{near} of 200 within half the spread"
+    );
+
+    // It turns as one: a quarter turn of heading, the same arrangement
+    // turned a quarter.
+    let mut turned = rec;
+    turned.heading = fx(1, 4);
+    let mut quarter = [V3::ZERO; MAX_SWARM];
+    turned.fill(100, &sim::breed::senses::OpenGround, &mut quarter);
+    for (p, q) in one.iter().zip(quarter.iter()).take(200) {
+        // (x, z) turned a quarter toward +z is (-z, x).
+        assert!(
+            (f(q.x) + f(p.z)).abs() < 0.05 && (f(q.z) - f(p.x)).abs() < 0.05,
+            "{p:?} turned is not {q:?}"
+        );
+        assert!((f(p.y) - f(q.y)).abs() < 0.02);
+    }
+
+    // A wall across x = 3: nothing sees through it, and no member is behind
+    // it -- they gather on this side, where the swarm was thickest.
+    struct Wall;
+    impl Place for Wall {
+        fn floor(&self, _: Fx, _: Fx) -> Fx {
+            Fx::ZERO
+        }
+        fn water(&self, _: Fx, _: Fx) -> Option<Fx> {
+            None
+        }
+        fn roof(&self, _: Fx, _: Fx) -> Option<Fx> {
+            None
+        }
+        fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
+            Fx::ZERO
+        }
+        fn clear(&self, a: V3, b: V3) -> bool {
+            a.x < m(3) && b.x < m(3)
+        }
+    }
+    let mut parted = [V3::ZERO; MAX_SWARM];
+    assert_eq!(rec.fill(100, &Wall, &mut parted), 200);
+    assert!(
+        parted[..200].iter().all(|p| p.x < m(3)),
+        "a member went through the wall: {:?}",
+        parted[..200].iter().find(|p| p.x >= m(3))
+    );
+    let at_the_face = parted[..200].iter().filter(|p| f(p.x) > 2.0).count();
+    assert!(at_the_face >= 5, "the swarm did not gather at the wall");
+    let behind = parted[..200].iter().filter(|p| f(p.x) < -3.0).count();
+    assert!(behind >= 20, "the swarm shrank away from the open side");
+    // Members of the open side are where they would be with no wall.
+    let unmoved = (0..200)
+        .filter(|&i| gap(parted[i], one[i]) < 0.01 && f(one[i].x) < 0.0)
+        .count();
+    assert!(
+        unmoved >= 20,
+        "the whole swarm was disturbed by a wall in one sector"
+    );
+}
+
+/// **B7 and every other mind gene fit the caps at their extremes**: none of
+/// them adds a bone, a part or a move, so the body that is built is the
+/// body the cast already is -- under every mind, on every creature.
+#[test]
+fn every_mind_at_its_extremes_changes_no_bone_part_or_move() {
+    use sim::breed::Mind;
+    let bases: Vec<(&str, Genome)> = CAST
+        .iter()
+        .map(|(_, n, g, _)| (*n, **g))
+        .chain(EXAMPLES.iter().map(|(n, g)| (*n, **g)))
+        .collect();
+    let loud = Mind {
+        senses: Senses {
+            eyes: Eyes::Sharp,
+            dark: true,
+            motion: true,
+            hearing: true,
+            vibration: true,
+            smell: true,
+        },
+        ambush: true,
+        fear: Fear::Flock,
+        den: m(40),
+        scavenger: true,
+        shy: true,
+        swarm: Swarm {
+            count: 255,
+            spread: m(20),
+        },
+    };
+    let mut checked = 0;
+    for (name, base) in &bases {
+        let mut plain = *base;
+        plain.mind = Mind::NONE;
+        let want = build::budget(&plain);
+        for mind in [loud, Mind::NONE] {
+            for size in [Fx::ZERO, fx(1, 5), Fx::ONE] {
+                let mut g = plain;
+                g.mind = mind;
+                g.sliders.size = size;
+                plan::repair(&mut g);
+                let mut again = g;
+                again.mind = Mind::NONE;
+                let got = build::budget(&g);
+                assert!(!got.overflow, "{name}: {got:?}");
+                assert_eq!(
+                    got,
+                    build::budget(&again),
+                    "{name} size {size:?}: a mind changed the body"
+                );
+                if size == plain.sliders.size {
+                    assert_eq!(got, want, "{name}");
+                }
+                // And the swarm is only a few small things.
+                if g.mind.swarm.count > 0 {
+                    assert!(g.sliders.size <= fx(7, 20), "{name}: a giant swarm");
+                    assert!((2..=255).contains(&(g.mind.swarm.count as usize)));
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 100);
+    // Past the limits is repaired back, never silently dropped.
+    let mut g = MOTES;
+    g.mind.swarm = Swarm {
+        count: 1,
+        spread: m(100),
+    };
+    assert!(plan::repair(&mut g).has(Fix::SwarmSettled));
+    assert_eq!(g.mind.swarm, Swarm::NONE);
+    let mut g = MOTES;
+    g.mind.swarm.spread = m(100);
+    plan::repair(&mut g);
+    assert_eq!(g.mind.swarm.spread, m(20));
+    let mut g = DENNER;
+    g.mind.den = fx(1, 2);
+    assert!(plan::repair(&mut g).has(Fix::DenLeash));
+    assert_eq!(g.mind.den, m(1));
+    let mut g = GLOOMER;
+    g.mind.senses.eyes = Eyes::None;
+    assert!(plan::repair(&mut g).has(Fix::SightlessSight));
+    let mut g = TREMBLER;
+    g.mind.senses.eyes = Eyes::Perfect;
+    assert!(plan::repair(&mut g).has(Fix::EyesForSenses));
+    assert_eq!(g.mind.senses.eyes, Eyes::Sharp);
+}
+
+/// **The minds are genes like any other**: a child has them from either
+/// parent, a lineage drifts into and out of them only when told to, and
+/// whatever comes out stands up and fits its caps. A lineage with none is
+/// rolled exactly as it was, and the cast's fingerprints are what they were.
+#[test]
+fn minds_are_inherited_and_drift_within_budget() {
+    let bases: Vec<Genome> = CAST
+        .iter()
+        .map(|(_, _, g, _)| **g)
+        .chain(EXAMPLES.iter().map(|(_, g)| **g))
+        .collect();
+    let mut rng = Rng::new(4242);
+    let rates = Rates::DEFAULT;
+    let (mut seen, mut crossed) = ([0u32; 7], 0);
+    for i in 0..400 {
+        let a = bases[rng.below(bases.len())];
+        let b = bases[rng.below(bases.len())];
+        let mut child = cross::breed(&a, &b, &rates, &mut rng).genome;
+        crossed += (child.mind != a.mind) as u32;
+        for _ in 0..6 {
+            child = cross::mutate(
+                &child,
+                &Rates {
+                    mutation_mind: fx(1, 6),
+                    ..rates
+                },
+                &mut rng,
+            )
+            .genome;
+        }
+        let k = &child.mind;
+        seen[0] += k.senses.any() as u32;
+        seen[1] += k.ambush as u32;
+        seen[2] += (k.fear != Fear::Fight) as u32;
+        seen[3] += (k.den > Fx::ZERO) as u32;
+        seen[4] += k.scavenger as u32;
+        seen[5] += k.shy as u32;
+        seen[6] += (k.swarm.count > 0) as u32;
+        stands_up(&child).unwrap_or_else(|e| panic!("child {i}: {e}"));
+        let b = build::budget(&child);
+        assert!(!b.overflow, "child {i} over budget {b:?}\n{child:?}");
+        let mut again = child;
+        assert_eq!(
+            plan::repair(&mut again).count,
+            0,
+            "child {i} was not settled"
+        );
+    }
+    assert!(crossed > 10, "no mind gene was ever inherited");
+    assert!(
+        seen.iter().all(|&n| n > 5),
+        "a mind gene never moved: {seen:?}"
+    );
+    // No minds, no change: the cast crossed with the cast has none, and
+    // with no rate raised nothing appears.
+    for _ in 0..50 {
+        let c = cross::breed(&RIDGEBACK, &MANTIS, &rates, &mut rng).genome;
+        assert_eq!(c.mind, Mind::NONE);
+        let d = cross::mutate(&c, &rates, &mut rng).genome;
+        assert_eq!(d.mind, Mind::NONE);
+    }
+    // A mind is in the fingerprint; none is not.
+    for (_, _, g, _) in CAST.iter() {
+        let mut m = **g;
+        m.mind.ambush = true;
+        assert_ne!(m.fingerprint(), g.fingerprint());
+    }
+}
