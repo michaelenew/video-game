@@ -45,6 +45,8 @@ pub struct Shape {
     /// as a share of the body's length.
     pub tall: Fx,
     pub wide: Fx,
+    /// The torso's own depth, a share of the body's length: `tall` less the lift of its legs.
+    pub deep: Fx,
     /// How long the walking legs are, a share of the body's length.
     pub leg: Fx,
     /// Which kinds of foot it has, a bit each ([`tip_bit`]).
@@ -116,6 +118,7 @@ impl Shape {
             neck: p.neck_len.div(len),
             tall: lift.add(depth).div(len),
             wide: p.half_w.mul(Fx::from_int(2)).div(len),
+            deep: depth.div(len),
             leg: longest.div(len),
             tips,
             wings: g.has_wings(),
@@ -124,17 +127,13 @@ impl Shape {
         }
     }
 
-    /// The wide box on stubby feet: the torso is both deeper and
-    /// three times wider than the legs it stands on are long.
-    pub fn slab(&self) -> bool {
+    /// How much of a box the torso is: its width times its depth, both as
+    /// shares of the length. A log is 0.03; a slab is over 0.2.
+    pub fn bulk(&self) -> Fx {
         if self.limbless || self.legs == 0 {
-            return false;
+            return Fx::ZERO;
         }
-        let deep = self.tall.sub(match self.stance {
-            Stance::Lowslung => self.leg.mul(fx(1, 3)),
-            _ => self.leg,
-        });
-        deep > self.leg.mul(fx(3, 2)) && self.wide > self.leg.mul(Fx::from_int(3))
+        self.wide.mul(self.deep)
     }
 }
 

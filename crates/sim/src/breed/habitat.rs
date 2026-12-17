@@ -79,6 +79,9 @@ pub struct Habitat {
     /// How rich the food is, nought to one.
     pub food: Fx,
     pub food_where: FoodWhere,
+    /// **Round 3.** Clear air over the floor, in metres: how high a flier has
+    /// before it meets a roof. [`OPEN`] for a place with sky over it.
+    pub roof: Fx,
     /// Nought is hard rock, one is deep soft soil: the burrower's end.
     pub footing: Fx,
     /// The magic in the ground. **None of the docs name one for either
@@ -100,6 +103,11 @@ pub const UNDERFALL: Habitat = Habitat {
     food_where: FoodWhere::WATER
         .with(FoodWhere::CARCASS)
         .with(FoodWhere::ALOFT),
+    // The roof's underside is `SHELF_UNDER` = `LIP_Y` + 90 = 135 m over the
+    // lake (`sim::underfall::layout`). Light stays 10: the roof is closed and
+    // the sun gets in only down the two holes (`look::cave`: ambient 40 against
+    // the open sky's 130, daylight only in the shafts), plus the crystals.
+    roof: fx(135, 1),
     footing: fx(25, 100),
     magic: Magic::None,
 };
@@ -115,9 +123,24 @@ pub const GREAT_WOOD: Habitat = Habitat {
     height: fx(95, 100),
     food: fx(30, 100),
     food_where: FoodWhere::FLOOR.with(FoodWhere::ALOFT),
+    roof: OPEN,
     footing: fx(60, 100),
     magic: Magic::None,
 };
+
+/// A place with sky over it: no roof to meet.
+pub const OPEN: Fx = fx(1000, 1);
+
+/// A flier needs this many of its own lengths of clear air over the floor to
+/// get off it and use its wings: 40, so a 3.4 m flier fills the Underfall's
+/// 135 m. (A guess, in the units of the rest of this file: judged by
+/// `tests/generate.rs` and by looking.)
+pub const FLIGHT_ROOM: i32 = 40;
+
+/// Below this much clear air a place is roofed: wings have no sky to range
+/// over, no thermals and no distance, so a flier there is a short-haul
+/// creature and the dozen keeps at most one.
+pub const ROOFED_BELOW: Fx = fx(300, 1);
 
 /// The two places, in the order the baked table indexes them.
 pub const PLACES: [Habitat; 2] = [UNDERFALL, GREAT_WOOD];
@@ -393,7 +416,7 @@ pub struct Term {
 }
 
 /// How many terms the fit has.
-pub const TERMS: usize = 9;
+pub const TERMS: usize = 10;
 
 /// The terms of the fit, each nought to one:
 ///
@@ -410,7 +433,9 @@ pub const TERMS: usize = 9;
 ///   small one in the bare is exposed;
 /// - **food**: its feeding against where the place's food is, and a big
 ///   mouth against how rich the food is;
-/// - **magic**: a magic the ground does not have is a little out of place.
+/// - **magic**: a magic the ground does not have is a little out of place;
+/// - **air** (round 3): a flier needs [`FLIGHT_ROOM`] of its own lengths of
+///   clear air, and half again of its reach is lost under a roof.
 pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
     let caps = assess(g).caps;
     let len = length_m(g.sliders.size);
@@ -502,6 +527,18 @@ pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
         fx(1, 2)
     };
 
+    // Air: only a flier asks it.
+    let air = if super::plan::assess(g).caps.flies {
+        let room = h
+            .roof
+            .div(len.mul(Fx::from_int(FLIGHT_ROOM)))
+            .min(one);
+        let open = h.roof.div(ROOFED_BELOW).min(one);
+        room.mul(fx(1, 2).add(open.mul(fx(1, 2))))
+    } else {
+        one
+    };
+
     [
         Term {
             name: "senses",
@@ -547,6 +584,11 @@ pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
             name: "magic",
             weight: 2,
             value: magic,
+        },
+        Term {
+            name: "air",
+            weight: 3,
+            value: air,
         },
     ]
 }
@@ -762,15 +804,157 @@ pub const TRICKS_FREE: usize = 4;
 /// What each trick past [`TRICKS_FREE`] costs the plausibility.
 pub const TRICK_COST: Fx = fx(1, 16);
 
-/// What the slab costs the plausibility.
-pub const SLAB_PENALTY: Fx = fx(1, 4);
+/// What a slab costs the plausibility, at the least and at the worst.
+pub const SLAB_PENALTY: Fx = fx(3, 10);
+pub const SLAB_WORST: Fx = fx(7, 10);
 
-/// **The slab**: a wide box on stubby feet, the torso far wider and deeper than
-/// its legs are long ([`Shape::slab`]). A ball is allowed to be short and wide, so
-/// it is not one. Not one of the [`RULES`], which the cast breaks none of: the
-/// Mireback, drawn by hand, is a little of one.
+/// **The slab** (round 3): a body as wide as it is long and a fifth as deep
+/// or more. Measured as `wide x deep`, both shares of the length
+/// ([`Shape::bulk`]); over [`SLAB_FROM`] it is a slab, and the cost grows to
+/// [`SLAB_WORST`] by twice that. A ball is allowed to be short and wide, so it
+/// is not one. Not one of the [`RULES`], which the cast breaks none of: the
+/// Mireback (0.32) and the Siegeshell (0.41), drawn by hand, are slabs.
 pub fn slab(g: &Genome) -> bool {
-    !g.form.ball && Shape::of(g).slab()
+    !g.form.ball && Shape::of(g).bulk() > SLAB_FROM
+}
+
+/// How slab-like a body must be to count as one: 0.20. The slabs the sheets
+/// showed in round 2 were 0.21 to 0.29; the unslabby cast is under 0.18
+/// (the Gecko's flat body is 0.17) and a flier or a walker on long legs 0.12 at most.
+pub const SLAB_FROM: Fx = fx(1, 5);
+
+/// What the slab costs this body: nothing, or from [`SLAB_PENALTY`] up to
+/// [`SLAB_WORST`] as it passes twice [`SLAB_FROM`].
+pub fn slab_cost(g: &Genome) -> Fx {
+    if !slab(g) {
+        return Fx::ZERO;
+    }
+    let past = Shape::of(g)
+        .bulk()
+        .sub(SLAB_FROM)
+        .div(SLAB_FROM)
+        .min(Fx::ONE);
+    SLAB_PENALTY.add(SLAB_WORST.sub(SLAB_PENALTY).mul(past))
+}
+
+/// What each [`CONTRADICTIONS`] pair costs the plausibility.
+pub const CONTRADICTION_COST: Fx = fx(3, 10);
+
+/// The most kinds of foot a body has: one walking kind and one other.
+pub const MAX_TIP_KINDS: u32 = 2;
+
+fn has_tip(g: &Genome, t: Tip) -> bool {
+    g.limbs.iter().flatten().any(|p| p.tip == t)
+}
+
+fn armoured_hide(g: &Genome) -> bool {
+    matches!(g.minors.hide, Hide::Shell | Hide::Plates)
+}
+
+/// **Pairs of genes that contradict each other** (round 3): a gene stack such as
+/// "eight-legged, finned, talons, hooves, armoured" reads as noise, because
+/// each gene is one idea and two of them on one body say opposite things. A
+/// pair costs [`CONTRADICTION_COST`] plausibility each, and the search keeps
+/// no creature that has one (a creature is not a pile of parts). Written
+/// down, with the reason, in `first-proof.md`; the cast breaks none. Three
+/// more pairs are in [`RULES`] already: a filter feeder with a spitter
+/// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
+/// blind creature drawn to light (`blind-moth`).
+pub const CONTRADICTIONS: [Rule; 13] = [
+    Rule {
+        name: "hoof-grip",
+        why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            has_tip(g, Tip::Hoof)
+                && (has_tip(g, Tip::Talon) || has_tip(g, Tip::Sucker) || has_tip(g, Tip::Hook))
+        },
+    },
+    Rule {
+        name: "fins-on-land",
+        why: "a fin pushes water: a body with no water medium has nothing to push",
+        penalty: CONTRADICTION_COST,
+        broken: |g| has_fin(g) && g.form.medium == Medium::Land,
+    },
+    Rule {
+        name: "fin-hoof",
+        why: "a fin and a hoof are a swimmer's foot and a runner's: neither is both",
+        penalty: CONTRADICTION_COST,
+        broken: |g| has_fin(g) && has_tip(g, Tip::Hoof),
+    },
+    Rule {
+        name: "heavy-wings",
+        why: "wings lift a light body: armour on one over a metre long is too heavy to fly",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            g.has_wings() && armoured_hide(g) && length_m(g.sliders.size) >= Fx::from_int(1)
+        },
+    },
+    Rule {
+        name: "swarm-den",
+        why: "a swarm is spread over a place and has no home to hold",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.mind.swarm.count > 0 && g.mind.den > Fx::ZERO,
+    },
+    Rule {
+        name: "ball-wings",
+        why: "a ball rolls up and a flier spreads: it is not both",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.form.ball && g.has_wings(),
+    },
+    Rule {
+        name: "swimmer-wings",
+        why: "a body that lives only in water has no air to open its wings in",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.form.medium == Medium::Water && g.has_wings(),
+    },
+    Rule {
+        name: "trunk-wings",
+        why: "a chain of leg-bearing segments is carried on its legs: it does not fly",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.form.trunk > 0 && g.has_wings(),
+    },
+    Rule {
+        name: "shy-curious",
+        why: "a creature cannot both shun light and be drawn to it",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.mind.shy && g.mind.curious,
+    },
+    Rule {
+        name: "hooved-flier",
+        why: "a hoof is for the ground; a creature that flies has feet for perching or holding",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.has_wings() && has_tip(g, Tip::Hoof),
+    },
+    Rule {
+        name: "armoured-clinger",
+        why: "a body that hangs from a roof by a foot does not carry a shell or plates",
+        penalty: CONTRADICTION_COST,
+        broken: |g| assess(g).caps.clings && armoured_hide(g),
+    },
+    Rule {
+        name: "digger-hoof",
+        why: "a burrower digs with claws, not a hoof or a fin",
+        penalty: CONTRADICTION_COST,
+        broken: |g| assess(g).caps.burrows && (has_tip(g, Tip::Hoof) || has_fin(g)),
+    },
+    Rule {
+        name: "foot-medley",
+        why: "a body has one kind of walking foot and at most one other, not three kinds",
+        penalty: CONTRADICTION_COST,
+        broken: |g| Shape::of(g).tips.count_ones() > MAX_TIP_KINDS,
+    },
+];
+
+/// Which contradictions a genome has, as a bit for each in [`CONTRADICTIONS`].
+pub fn contradictions(g: &Genome) -> u32 {
+    let mut bits = 0;
+    for (i, r) in CONTRADICTIONS.iter().enumerate() {
+        if (r.broken)(g) {
+            bits |= 1 << i;
+        }
+    }
+    bits
 }
 
 /// **(b) Is it an animal**, nought to one: the plan's plausibility
@@ -786,9 +970,13 @@ pub fn plausible(g: &Genome) -> Fx {
     }
     let over = tricks(g).saturating_sub(TRICKS_FREE);
     p = p.sub(TRICK_COST.mul(Fx::from_int(over as i32)));
-    if slab(g) {
-        p = p.sub(SLAB_PENALTY);
+    let bad = contradictions(g);
+    for (i, r) in CONTRADICTIONS.iter().enumerate() {
+        if bad & (1 << i) != 0 {
+            p = p.sub(r.penalty);
+        }
     }
+    p = p.sub(slab_cost(g));
     super::unit(p)
 }
 
@@ -871,8 +1059,23 @@ impl Reads {
 /// How a kit reads, measured on the built body. A creature that runs
 /// ([`Mode::Flees`]) is allowed a kit of one, or of none.
 pub fn read_kit(g: &Genome) -> Reads {
-    let q = posture(g);
-    let v = verdict::judge(g, &q);
+    read_kit_in(g, &posture(g))
+}
+
+/// [`read_kit`] for a posture already solved.
+pub fn read_kit_in(g: &Genome, q: &super::posture::Posture) -> Reads {
+    let (kit, n) = super::strike::kit(g, q);
+    read_kit_with(g, q, &kit, n)
+}
+
+/// [`read_kit`] for a posture and a kit already worked out.
+pub fn read_kit_with(
+    g: &Genome,
+    q: &super::posture::Posture,
+    kit: &[Option<(super::build::MoveSpec, super::strike::Motion)>; build::MAX_MOVES],
+    n: usize,
+) -> Reads {
+    let v = verdict::judge_kit(g, q, kit, n);
     let n = v.damaging;
     let one = Fx::ONE;
     let share = |bad: usize| -> Fx {
@@ -1015,14 +1218,28 @@ pub fn glance(g: &Genome) -> (Cell, Fx) {
     (cell_of(g), plausible(g))
 }
 
+/// **Whether a creature may be a winner at all** (round 3): it has no
+/// contradicting pair of genes ([`CONTRADICTIONS`]) and is no slab ([`slab`]).
+/// Both also cost plausibility; this is what the search keeps no creature
+/// without, since a creature that costs can still win a cell no clean one
+/// reaches.
+pub fn presentable(g: &Genome) -> bool {
+    contradictions(g) == 0 && !slab(g)
+}
+
 /// **The dear half**: how well it reads, or `None` if the genome overflows
 /// the builder's caps ([`build::budget`]): a body that silently lost a leg
 /// is never judged.
 pub fn measure(g: &Genome) -> Option<Fx> {
-    if build::budget(g).overflow {
+    // The budget and the reads both want the kit, which is most of the cost
+    // of either: work it out once.
+    let q = posture(g);
+    let body = build::body_in(g, &q);
+    let (kit, n, kit_over) = super::strike::kit_checked(g, &q);
+    if body.overflow || kit_over {
         return None;
     }
-    Some(reads(g))
+    Some(read_kit_with(g, &q, &kit, n).score())
 }
 
 /// The most a genome can score, if it reads perfectly: what a search checks

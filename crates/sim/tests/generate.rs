@@ -10,11 +10,11 @@
 //! builder or the score that the table has not been rebaked for.
 
 use sim::breed::archetypes::{
-    ADDER, BORER, CARRIONER, CENTIPEDE, GECKO, GNAWER, LAKESTILT, LURKER, MOTES, MOTH, PADDLER,
-    PILLBUG, RIDGEBACK, SKITTER, SPITTER,
+    ADDER, BORER, CARRIONER, CENTIPEDE, GALEWING, GECKO, GNAWER, LAKESTILT, LURKER, MIREBACK,
+    MOTES, MOTH, PADDLER, PILLBUG, RIDGEBACK, SKITTER, SPITTER,
 };
 use sim::breed::habitat::{
-    self, Band, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL,
+    self, Band, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL, CONTRADICTIONS,
 };
 use sim::breed::search::{self, Config};
 use sim::breed::shape::{self, MIN_APART, PLANS, Plan, Shape};
@@ -333,22 +333,255 @@ fn a_gene_brings_its_body_and_the_examples_that_show_it_are_not_broken_by_it() {
 fn the_slab_is_penalised_and_the_ball_is_allowed_to_be_one() {
     let mut slab = PILLBUG;
     slab.form.ball = false;
-    assert!(habitat::slab(&slab), "a wide box on stubby feet");
+    assert!(habitat::slab(&slab), "a wide box");
     assert!(!habitat::slab(&PILLBUG), "a ball is short and wide");
     assert!(!habitat::slab(&GNAWER));
     assert!(!habitat::slab(&GECKO), "a gecko is flat, not a box");
+    assert!(
+        habitat::slab_cost(&slab) >= habitat::SLAB_PENALTY,
+        "a slab costs at least the penalty"
+    );
+    assert_eq!(habitat::slab_cost(&GNAWER), Fx::ZERO);
     let mut cured = slab;
-    cured
-        .limbs
+    for p in cured.limbs.iter_mut().flatten() {
+        p.length = fx(2, 5);
+    }
+    // Round 3: the slab is the torso (width times depth over its length), not
+    // how long its legs are, so the cure is a narrower body.
+    cured.sliders.set(sim::breed::Slider::Mass, Fx::ZERO);
+    assert!(
+        Shape::of(&cured).bulk() < Shape::of(&slab).bulk(),
+        "a narrower body is less of a box"
+    );
+}
+
+#[test]
+fn the_slab_costs_more_the_more_of_one_it_is() {
+    // A slab costs from SLAB_PENALTY to SLAB_WORST, by how far past SLAB_FROM.
+    let mut mild = PILLBUG;
+    mild.form.ball = false;
+    let mut worse = mild;
+    worse.sliders.set(sim::breed::Slider::Mass, Fx::ONE);
+    let (a, b) = (habitat::slab_cost(&mild), habitat::slab_cost(&worse));
+    assert!(a >= habitat::SLAB_PENALTY && b <= habitat::SLAB_WORST);
+    assert!(b >= a, "more of a box, more cost");
+    // The cast's two hand-drawn slabs: the cast is never scored, and the
+    // threshold is above everything else in it.
+    assert!(Shape::of(&MIREBACK).bulk() > habitat::SLAB_FROM);
+    for (_, name, g, _) in sim::breed::archetypes::CAST {
+        if *name != *"Mireback" && *name != *"Siegeshell" {
+            assert!(
+                Shape::of(g).bulk() <= habitat::SLAB_FROM,
+                "{name} is under the slab threshold"
+            );
+        }
+    }
+}
+
+#[test]
+fn no_winner_exceeds_the_slab_threshold() {
+    for e in bred::TABLE.iter().filter(|e| e.name.is_empty()) {
+        assert!(
+            Shape::of(&e.genome).bulk() <= habitat::SLAB_FROM,
+            "`{}` is a slab",
+            e.description
+        );
+        assert!(!habitat::slab(&e.genome), "`{}`", e.description);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Round 3: contradictions
+// ---------------------------------------------------------------------------
+
+fn has_pair(g: &Genome, name: &str) -> bool {
+    let i = CONTRADICTIONS
+        .iter()
+        .position(|r| r.name == name)
+        .expect("a contradiction");
+    habitat::contradictions(g) & (1 << i) != 0
+}
+
+fn set_tip(g: &mut Genome, nth: usize, tip: Tip) {
+    g.limbs
         .iter_mut()
         .flatten()
-        .for_each(|p| p.length = fx(2, 5));
+        .filter(|p| p.role.grounded())
+        .nth(nth)
+        .expect("a walking pair")
+        .tip = tip;
+}
+
+#[test]
+fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
+    let mut hoof_talon = GNAWER;
+    set_tip(&mut hoof_talon, 0, Tip::Hoof);
+    set_tip(&mut hoof_talon, 1, Tip::Talon);
+    let mut fin_land = GNAWER;
+    set_tip(&mut fin_land, 0, Tip::Fin);
+    let mut fin_hoof = PADDLER;
+    set_tip(&mut fin_hoof, 1, Tip::Hoof);
+    let mut heavy = GALEWING;
+    heavy.sliders.set(sim::breed::Slider::Size, fx(1, 1));
+    heavy.minors.hide = sim::breed::Hide::Shell;
+    let mut swarm_den = MOTES;
+    swarm_den.mind.den = fx(1, 2);
+    let mut ball_wing = GALEWING;
+    ball_wing.form.ball = true;
+    let mut sea_wing = GALEWING;
+    sea_wing.form.medium = Medium::Water;
+    let mut trunk_wing = GALEWING;
+    trunk_wing.form.trunk = 3;
+    let mut shy_curious = MOTH;
+    shy_curious.mind.shy = true;
+    let mut hoofed_flier = GALEWING;
+    set_tip(&mut hoofed_flier, 0, Tip::Hoof);
+    let mut armoured_clinger = GECKO;
+    armoured_clinger.minors.hide = sim::breed::Hide::Shell;
+    let mut digger_hoof = BORER;
+    set_tip(&mut digger_hoof, 0, Tip::Hoof);
+    let mut medley = sim::breed::archetypes::BROODMOTHER;
+    set_tip(&mut medley, 0, Tip::Pad);
+    set_tip(&mut medley, 1, Tip::Claw);
+    set_tip(&mut medley, 2, Tip::Talon);
+    let cases: [(&str, &Genome); 13] = [
+        ("hoof-grip", &hoof_talon),
+        ("fins-on-land", &fin_land),
+        ("fin-hoof", &fin_hoof),
+        ("heavy-wings", &heavy),
+        ("swarm-den", &swarm_den),
+        ("ball-wings", &ball_wing),
+        ("swimmer-wings", &sea_wing),
+        ("trunk-wings", &trunk_wing),
+        ("shy-curious", &shy_curious),
+        ("hooved-flier", &hoofed_flier),
+        ("armoured-clinger", &armoured_clinger),
+        ("digger-hoof", &digger_hoof),
+        ("foot-medley", &medley),
+    ];
+    assert_eq!(cases.len(), CONTRADICTIONS.len(), "a pair with no test");
+    for (name, g) in cases {
+        assert!(has_pair(g, name), "{name} should fire");
+        assert!(
+            habitat::plausible(g) < sim::breed::plan::assess(g).plausibility,
+            "{name} should cost plausibility"
+        );
+        assert!(!habitat::presentable(g), "{name} is never a winner");
+    }
+    for (i, r) in CONTRADICTIONS.iter().enumerate() {
+        assert!(!r.why.is_empty());
+        for (j, o) in CONTRADICTIONS.iter().enumerate() {
+            assert!(i == j || r.name != o.name);
+        }
+    }
+}
+
+#[test]
+fn the_cast_and_the_examples_that_show_one_gene_contradict_nothing() {
+    for (_, name, g, _) in sim::breed::archetypes::CAST {
+        assert_eq!(habitat::contradictions(g), 0, "{name} contradicts itself");
+    }
+    for (name, g) in sim::breed::archetypes::EXAMPLES {
+        assert_eq!(habitat::contradictions(g), 0, "{name} contradicts itself");
+    }
+}
+
+#[test]
+fn no_winner_carries_a_contradicting_pair_or_too_many_kinds_of_foot() {
+    for e in bred::TABLE.iter().filter(|e| e.name.is_empty()) {
+        assert_eq!(
+            habitat::contradictions(&e.genome),
+            0,
+            "`{}` carries a contradicting pair",
+            e.description
+        );
+        let kinds = Shape::of(&e.genome).tips.count_ones();
+        assert!(
+            kinds <= habitat::MAX_TIP_KINDS,
+            "`{}` has {kinds} kinds of foot",
+            e.description
+        );
+    }
+}
+
+#[test]
+fn the_search_keeps_no_creature_that_contradicts_itself() {
+    let out = search::run(&Config {
+        seed: 5,
+        rounds: 400,
+    });
+    for e in out.entries.iter().filter(|e| e.name.is_empty()) {
+        assert!(habitat::presentable(&e.genome), "{}", e.description);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Round 3: the trunk, and fliers under a roof
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_chain_of_legs_is_not_penalised_for_having_one_pair() {
+    // The cause of round 2's missing trunk: `assess` counted a trunk's one
+    // pair as one pair of legs, "weak" and short of the two a level body wants,
+    // which scored the Centipede 0.21 and kept it out of every dozen.
+    assert!(plan::assess(&CENTIPEDE).plausibility > fx(1, 2));
     assert_eq!(
-        habitat::plausible(&slab),
-        habitat::plausible(&cured).min(habitat::plausible(&slab)),
-        "a slab is never more plausible than the same body on legs"
+        plan::assess(&CENTIPEDE).plausibility,
+        habitat::plausible(&CENTIPEDE)
     );
-    assert!(!habitat::slab(&cured), "long legs are not stubby feet");
+}
+
+#[test]
+fn a_trunk_wins_a_place_in_at_least_one_dozen() {
+    let trunks: Vec<_> = bred::TABLE
+        .iter()
+        .filter(|e| e.name.is_empty() && Plan::of(&e.genome) == Plan::Trunk)
+        .collect();
+    assert!(!trunks.is_empty(), "no dozen holds a trunk");
+}
+
+#[test]
+fn a_flier_needs_the_air_to_fly_in() {
+    assert!(UNDERFALL.roof < habitat::ROOFED_BELOW, "the Underfall is roofed");
+    assert_eq!(GREAT_WOOD.roof, habitat::OPEN);
+    let air = |g: &Genome, h: &Habitat| {
+        habitat::terms(g, h)
+            .iter()
+            .find(|t| t.name == "air")
+            .expect("an air term")
+            .value
+    };
+    assert_eq!(plan::assess(&GALEWING).caps.flies, true);
+    assert_eq!(air(&GNAWER, &UNDERFALL), Fx::ONE, "a walker asks no air");
+    assert_eq!(air(&GALEWING, &GREAT_WOOD), Fx::ONE);
+    assert!(air(&GALEWING, &UNDERFALL) < air(&GALEWING, &GREAT_WOOD));
+    // Past forty of its own lengths in height, a flier does not fit a roof.
+    let mut huge = GALEWING;
+    huge.sliders.set(sim::breed::Slider::Size, Fx::ONE);
+    let long = build::length_m(huge.sliders.size);
+    assert!(long.mul(Fx::from_int(habitat::FLIGHT_ROOM)) > UNDERFALL.roof);
+    assert!(air(&huge, &UNDERFALL) < air(&GALEWING, &UNDERFALL));
+}
+
+#[test]
+fn the_roofed_dozen_has_at_most_one_flier_and_only_where_its_height_permits() {
+    for (p, h) in PLACES.iter().enumerate() {
+        let fliers: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| {
+                e.place as usize == p && e.name.is_empty() && Plan::of(&e.genome) == Plan::Flier
+            })
+            .collect();
+        assert!(fliers.len() <= search::plan_cap(p, Plan::Flier));
+        if h.roof < habitat::ROOFED_BELOW {
+            assert!(fliers.len() <= 1, "{}: {} fliers", h.name, fliers.len());
+            for f in fliers {
+                let need = build::length_m(f.genome.sliders.size)
+                    .mul(Fx::from_int(habitat::FLIGHT_ROOM));
+                assert!(need <= h.roof, "`{}` needs {need:?} m of air", f.description);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -490,7 +723,12 @@ fn no_two_of_a_dozen_are_near_copies_and_a_dozen_has_four_plans() {
         );
         for plan in Plan::ALL {
             let n = bred.iter().filter(|e| Plan::of(&e.genome) == plan).count();
-            assert!(n <= search::PLAN_CAP, "{}: {n} {}s", h.name, plan.name());
+            assert!(
+                n <= search::plan_cap(p, plan),
+                "{}: {n} {}s",
+                h.name,
+                plan.name()
+            );
         }
     }
 }

@@ -46,7 +46,3 @@
 ### 12-17 Generator round 2 merged -- offered
 - Variety term (body-shape distance, greedy dozen), five shape rules (a gene brings its body), seeding from every example with the armoured cast capped, "reads" that varies (0.82-0.97). Five or six body plans per dozen. `generate` ~2 min. Whole sim suite green here after the merge (156 binaries); worker ran versus-check green.
 - Lead's verdict in first-proof.md: offered as a first proof; still gene stacks, some slabs, no trunk won a cell, three fliers in the roofed pit, the hunter has fought none.
-
-### 12-17 Coordinator's rulings and next order
-- Rulings: the Underfall is roofed, lit by two holes and the roof crystals (Look's baked field); the carcass is where the code puts it. A Haiku is fixing the docs.
-- Order: (1) round 3 on variety (Sonnet, running); (2) bred creatures into the game -- the Underfall's dozen spawn through the creature path, drawn as boxes, the hunter fights three (M3, M5, M6), with frame and byte costs, bytes cleared with the engine lead first (a Haiku is mapping the path now); (3) then the ecology run. Each offered as one head with the whole workspace suite run by me.
