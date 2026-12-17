@@ -13,10 +13,8 @@
 //!   step, so each puff came out as a boulder with a line round it). A
 //!   blended mesh writes no depth, so it has no outline and the fall behind
 //!   it shows through.
-//! - **Birds**, a handful of dark slate silhouettes six metres across
-//!   drifting in the rent against the sky at 150 to 300 m: a bird is a size
-//!   everybody knows. They run on the simulation's frame, so a rollback puts
-//!   them back where they were rather than popping.
+//! - **No birds** (2026-12-16): they were dark slate silhouettes for the old
+//!   rent's sky, and under the roof they are black specks in a hole.
 //! - **The herd's sign** (`sim::underfall::signs`): prints, feathers and
 //!   a pale patch on the shore, each one flat quad on the ground, all one
 //!   mesh. The herd itself is the simulation's; this is only what it left.
@@ -27,7 +25,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
-use look::lightwell::MIST_GAIN;
+use look::lightwell::{MIST_GAIN, MIST_GAIN_CAVE};
 
 use crate::paint::{Materials, Paint};
 use crate::shapes::hash01;
@@ -121,22 +119,38 @@ pub fn mist(
     // height: as it was when the puffs were solid.
     let m = size.x.min(size.y * 0.15);
     let puffs = if size.x > 20.0 { 18u32 } else { 7 };
+    let cave = palette.height_tone > 0.0;
+    let gain = if cave { MIST_GAIN_CAVE } else { MIST_GAIN };
     let mut soft = Soft::default();
     for d in 0..puffs {
         let u = hash01(s, d, 40) * 2.0 - 1.0;
         let fy = hash01(s, d, 41);
-        let reach = wide * (0.9 + 1.4 * (1.0 - fy));
-        let radius = (
-            wide * (0.7 + 0.6 * hash01(s, d, 42)),
-            m * (0.35 + 0.4 * hash01(s, d, 43)),
-        );
-        let at = Vec3::new(
-            u * reach,
-            -half + m * 0.12 + m * 1.0 * fy.powf(1.6),
-            -size.z * 0.5 - m * 0.5 * hash01(s, d, 45),
-        );
+        // The roofed Underfall's mist is smaller, lower and weaker so the
+        // fall shows; every other place's falls keep the mist they had.
+        let reach = if cave {
+            wide * (0.9 + 1.4 * (1.0 - fy))
+        } else {
+            wide * (1.2 + 2.0 * (1.0 - fy))
+        };
+        let radius = if cave {
+            (
+                wide * (0.7 + 0.6 * hash01(s, d, 42)),
+                m * (0.35 + 0.4 * hash01(s, d, 43)),
+            )
+        } else {
+            (
+                wide * (1.2 + 1.0 * hash01(s, d, 42)),
+                m * (0.7 + 0.7 * hash01(s, d, 43)),
+            )
+        };
+        let rise = if cave {
+            -half + m * 0.12 + m * 1.0 * fy.powf(1.6)
+        } else {
+            -half + m * 0.25 + m * 2.4 * fy.powf(1.3)
+        };
+        let at = Vec3::new(u * reach, rise, -size.z * 0.5 - m * 0.5 * hash01(s, d, 45));
         // Thinner as it climbs: the foot is where the spray is.
-        let strength = MIST_GAIN * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
+        let strength = gain * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
         let rgb = palette.mist_puff(hash01(s, d, 46));
         let turn = hash01(s, d, 48) * std::f32::consts::PI;
         for k in 0..3 {
@@ -370,143 +384,17 @@ pub fn run(sim: Res<crate::Sim>, mut streaks: Query<(&Run, &mut Transform)>) {
     }
 }
 
-/// A bird drifting: where it circles (in the parent's coordinates), how
-/// wide, how fast, and where in its loop it starts.
-#[derive(Component)]
-pub struct Bird {
-    home: Vec3,
-    radius: f32,
-    /// Radians a second.
-    pace: f32,
-    phase: f32,
-}
-
-/// Where the flocks drift, in map metres: in the rent against the sky, 150 to
-/// 300 m from the Lip's spawn and 22 to 40 degrees up from it.
-const FLOCKS: [(Vec3, f32, usize); 0] = [
-    // None under the roof (2026-12-16): they were drawn for the old rent's
-    // sky, and through the new hole they are three dark specks on a bright
-    // sky (the Look lead's step 2, item D).
-];
-
-/// **A bird**, seen from below: a body, two wings that rise from it (so
-/// flapping them is a scale in `y`) and a tail, six metres across.
-fn bird_mesh() -> Mesh {
-    let (span, rise) = (3.4, 1.0);
-    let pts = [
-        // The body.
-        [0.0, 0.0, 1.5],
-        [-0.7, 0.0, -0.4],
-        [0.7, 0.0, -0.4],
-        // The left wing, then the right.
-        [-0.6, 0.0, 1.0],
-        [-span, rise, -0.5],
-        [-0.6, 0.0, -1.2],
-        [0.6, 0.0, 1.0],
-        [span, rise, -0.5],
-        [0.6, 0.0, -1.2],
-        // The tail.
-        [-0.55, 0.0, -0.4],
-        [0.0, 0.0, -2.2],
-        [0.55, 0.0, -0.4],
-    ];
-    let idx: [u32; 12] = [0, 1, 2, 3, 4, 5, 6, 8, 7, 9, 10, 11];
-    // Both faces, so it is seen from above and from below.
-    let mut i: Vec<u32> = Vec::new();
-    for t in idx.chunks(3) {
-        i.extend_from_slice(&[t[0], t[1], t[2], t[0], t[2], t[1]]);
-    }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_POSITION,
-        pts.iter().map(|p| p.map(|v| v * 1.15)).collect::<Vec<_>>(),
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; pts.len()])
-    .with_inserted_indices(Indices::U32(i))
-}
-
-/// **What hangs from the lid's strip over the Lip**: the birds in the rent
-/// and the herd's sign on the shore. `centre` is where the box these hang
+/// **What hangs from the lid's strip over the Lip**: the herd's sign on the shore. `centre` is where the box these hang
 /// from has its middle, as for `lightwell::spawn`.
 pub fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Materials,
     white: &Handle<Paint>,
     parent: Entity,
     centre: Vec3,
     palette: &Palette,
 ) {
-    let horizon = look::skies::of(sim::arena::ArenaId::UNDERFALL)
-        .resolved()
-        .horizon;
-    let slate = palette.bird(horizon, look::lightwell::haze(250.0) * 0.25);
-    let c = look::tint::linear(slate);
-    let material = materials.standard.add(StandardMaterial {
-        base_color: Color::linear_rgba(c[0], c[1], c[2], 0.92),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        double_sided: true,
-        ..default()
-    });
-    let mesh = meshes.add(bird_mesh());
-    let mut n = 0u32;
-    for (home, radius, count) in FLOCKS {
-        for k in 0..count {
-            n += 1;
-            commands.spawn((
-                Mesh3d(mesh.clone()),
-                MeshMaterial3d(material.clone()),
-                Transform::from_translation(home - centre),
-                bevy::pbr::NotShadowCaster,
-                Bird {
-                    home: home - centre + Vec3::new(0.0, 7.0 * hash01(7, n, 1) - 3.0, 0.0),
-                    radius: radius * (0.7 + 0.6 * hash01(7, n, 2)),
-                    pace: 0.16 + 0.1 * hash01(7, n, 3),
-                    phase: k as f32 * 0.9 + 4.0 * hash01(7, n, 4),
-                },
-                ChildOf(parent),
-            ));
-        }
-    }
     signs(commands, meshes, white, parent, centre, palette);
-}
-
-/// **Each frame**: the birds circle and beat their wings, on the
-/// simulation's clock (a function of `World::frame` and nothing else).
-pub fn update(sim: Res<crate::Sim>, mut birds: Query<(&Bird, &mut Transform)>) {
-    let seconds = sim.cur.frame as f32 / 60.0;
-    for (b, mut t) in &mut birds {
-        let a = seconds * b.pace + b.phase;
-        // A loop that is longer than it is wide, and rises and settles.
-        let at = b.home
-            + Vec3::new(
-                a.cos() * b.radius,
-                (a * 1.7).sin() * 3.0,
-                a.sin() * b.radius * 0.6,
-            );
-        // Which way it is going: along the loop.
-        let heading = Vec3::new(-a.sin() * b.radius, 0.0, a.cos() * b.radius * 0.6);
-        t.translation = at;
-        t.rotation = Quat::from_rotation_y(heading.x.atan2(heading.z));
-        // Wings: up-stroke and down-stroke, about two beats a second with
-        // glides between them.
-        let flap = (seconds * 11.0 + b.phase * 3.0).sin();
-        let glide = (seconds * 0.7 + b.phase).sin() > 0.35;
-        t.scale = Vec3::new(
-            1.0,
-            if glide {
-                0.55
-            } else {
-                0.15 + 0.85 * (flap * 0.5 + 0.5)
-            },
-            1.0,
-        );
-    }
 }
 
 /// **The herd's sign laid on the bank** (`sim::underfall::signs`, drawn by

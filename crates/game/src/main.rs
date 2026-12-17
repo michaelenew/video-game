@@ -424,7 +424,6 @@ fn main() {
                     stream::stream,
                     valley::update,
                     falls::update,
-                    scale::update,
                     sky::follow,
                     sound::play,
                     sound::setup,
