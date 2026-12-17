@@ -27,6 +27,37 @@ fn said(d: Declined) -> String {
 /// How far off `take` will go for a part.
 const TAKE_SEEN: f32 = 30.0;
 
+/// `take` refused with nothing to go for: the nearest thing that matches is
+/// out of reach (said with its distance), or nothing matching lies about.
+fn no_part(args: &[&str], far: Option<(f32, String)>) -> String {
+    match far {
+        Some((gap, name)) => err(
+            "out_of_reach",
+            format!("the {name} is {gap:.0} m off, and `take` reaches {TAKE_SEEN:.0} m"),
+            "walk closer, then `take`; `obs` gives each part's distance",
+        ),
+        None if args.is_empty() => err(
+            "nothing_near",
+            "nothing lies within reach",
+            "`obs` lists `part` and `loot` lines",
+        ),
+        None => err(
+            "nothing_near",
+            format!("no `{}` lies about here", args.join(" ")),
+            "`obs` lists `part` and `loot` lines; `take <name>` goes for the nearest that matches",
+        ),
+    }
+}
+
+/// `take` refused because the morph's bag has no room for a part.
+fn bag_full(name: &str) -> String {
+    err(
+        "bag_full",
+        format!("the bag is full, so the {name} stays where it lies"),
+        "`feed <n|name>` gives the morph one from the bag (`bag` lists them), then `take` again",
+    )
+}
+
 impl Session {
     /// Once a frame (`Kept::tick`): the morph at heel, what is underfoot
     /// taken up, the blood the fighter drew and the ward or edge a meal lent.
@@ -81,6 +112,8 @@ impl Session {
             .map(|l| (l.item, l.at));
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let mut best: Option<(f32, Item, V3)> = None;
+        // The nearest that matches but is beyond `TAKE_SEEN`, if none is near.
+        let mut far: Option<(f32, String)> = None;
         for (item, at) in p.ground.iter().copied().chain(fallen) {
             let name = item_name(item);
             // An egg only when asked for by name, as `feed` has it.
@@ -90,21 +123,20 @@ impl Session {
                 continue;
             }
             let gap = flat_gap(at, me);
-            if gap <= TAKE_SEEN && best.is_none_or(|(g, ..)| gap < g) {
-                best = Some((gap, item, at));
+            if gap <= TAKE_SEEN {
+                if best.is_none_or(|(g, ..)| gap < g) {
+                    best = Some((gap, item, at));
+                }
+            } else if far.as_ref().is_none_or(|f| gap < f.0) {
+                far = Some((gap, name));
             }
         }
         let Some((gap, item, at)) = best else {
-            return err(
-                "nothing_near",
-                if args.is_empty() {
-                    "no part within reach".to_string()
-                } else {
-                    format!("no part like `{}` within reach", args.join(" "))
-                },
-                "`obs` lists `part` lines; `take <name>` goes for the nearest that matches",
-            );
+            return no_part(args, far);
         };
+        if !p.seat(&self.w).has_room() {
+            return bag_full(&item_name(item));
+        }
         let (x, z) = (m(at.x), m(at.z));
         let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
         format!("going for the {} ({gap:.0} m).\n{go}", item_name(item))
@@ -148,6 +180,8 @@ impl Session {
             .map(|l| (l.item, l.at));
         // (gap, name, where, is a piece)
         let mut best: Option<(f32, String, V3, bool)> = None;
+        // The nearest that matches but is beyond `TAKE_SEEN`.
+        let mut far: Option<(f32, String)> = None;
         let parts = p
             .ground
             .iter()
@@ -164,21 +198,30 @@ impl Session {
             .map(|(pc, at)| (pc.name().to_string(), at, true));
         for (name, at, piece) in parts.chain(pieces) {
             let gap = flat_gap(at, me);
-            if named(&name) && gap <= TAKE_SEEN && best.as_ref().is_none_or(|b| gap < b.0) {
+            if !named(&name) {
+                continue;
+            }
+            if gap > TAKE_SEEN {
+                if far.as_ref().is_none_or(|f| gap < f.0) {
+                    far = Some((gap, name));
+                }
+            } else if best.as_ref().is_none_or(|b| gap < b.0) {
                 best = Some((gap, name, at, piece));
             }
         }
         let Some((gap, name, at, piece)) = best else {
-            return err(
-                "nothing_near",
-                if args.is_empty() {
-                    "nothing within reach".to_string()
-                } else {
-                    format!("nothing like `{}` within reach", args.join(" "))
-                },
-                "`obs` lists `loot` (pieces) and `part` lines; `take <name>` goes for the nearest that matches",
-            );
+            return no_part(args, far);
         };
+        // A part goes in the morph's bag; a full bag leaves it where it lies
+        // (the world's own rule), so going for it would be a walk to nothing.
+        if !piece
+            && !self
+                .morph
+                .as_ref()
+                .is_some_and(|p| p.seat(&self.w).has_room())
+        {
+            return bag_full(&name);
+        }
         let (x, z) = (m(at.x), m(at.z));
         let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
         if !piece {
