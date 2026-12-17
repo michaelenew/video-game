@@ -75,3 +75,4 @@ Morph bytes plan reviewed (09201f2c): Option A (168 B a seat, 1,344 B at 8 seats
 
 ### World bytes ledger (2026-12-17; cap 26,624)
 Today 23,296. Approved, not built: the morph table 1,344 (Systems); bred creatures (A) at most 512 -- 4 live slots and the dozen's dormant state (creature lead; their 12-live (B), ~1,440, refused). Both built: ~25,150, ~1,470 spare.
+Bred creatures offer reviewed (06341e60): yes. The derived half is a mutable scratch cache (unlike climb/rig's read-only ones), sound because `load` sets what a step reads, held by cold/warm/rebuilt, rollback, synctest and zero-allocation tests. Follow-ups: warm on every path a World is taken in (late join, replay), +10.7 us with 4 awake recorded, a CLAUDE.md clause on the scratch trap. Ledger: morph merged, line at 24,988; +420 = 25,408, 1,216 spare.
