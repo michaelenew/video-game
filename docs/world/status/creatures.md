@@ -50,3 +50,4 @@
 ### 12-17 Coordinator's rulings and next order
 - Rulings: the Underfall is roofed, lit by two holes and the roof crystals (Look's baked field); the carcass is where the code puts it. A Haiku is fixing the docs.
 - Order: (1) round 3 on variety (Sonnet, running); (2) bred creatures into the game -- the Underfall's dozen spawn through the creature path, drawn as boxes, the hunter fights three (M3, M5, M6), with frame and byte costs, bytes cleared with the engine lead first (a Haiku is mapping the path now); (3) then the ecology run. Each offered as one head with the whole workspace suite run by me.
+- 12-17: the way in is mapped (`generator/into-the-world.md`): no bred creature is in the World; World 23,296 / 26,624 B; 0.45 us per bred creature a frame. Asked the engine lead for bytes: (A) 4 live slots of about 120 B plus about 16 B for the dozen, about 500 B (preferred), or (B) 12 live slots, about 1,440 B. Waiting on the answer before building.
