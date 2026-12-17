@@ -1,36 +1,41 @@
-//! **The morph in the wreck, as one thing the rig and the game both keep**
+//! **The morph in the wreck, as one thing the rig and the game both read**
 //! (systems morph cut N; it was `play/src/morph.rs` until the game wanted it,
 //! cuts H, M, Y, Z in `docs/world/systems/`).
 //!
-//! What it holds is [`Kept`]: the cage, the parts lying round it, the bag, the
-//! morph, how hungry it is ([`sim::appetite`]), how long the fighter has
-//! fought, what it has eaten. What it decides is the words and the counting:
-//! which seconds are fighting seconds, what a meal does and says, a part
-//! taken, a feeding refused. The rig (`play`, `start underfall morph`) and the
-//! game (`--morph`, `game::tended`) call these and add only their own faces.
+//! **The morph is in the `World`** since 2026-12-16 (`sim::morph_seat`,
+//! `docs/world/systems/bytes-plan-morph.md`): its body, how hungry it is, what
+//! it has eaten, what a meal lent, the bag, and everything that decides an
+//! outcome -- the counting of fighting seconds, a feeding, the lent edge and
+//! ward -- is applied *inside* `advance`, so a rollback or a second machine
+//! sees all of it. This crate is a **reader** of it, as `sim::wreck` is of the
+//! kit. What it keeps is what decides only what is said and drawn:
 //!
-//! **None of it is in the `World`, and one part of it reaches the fight:**
-//! [`Kept::tick`] applies the *lent* virtue to the world after a frame -- an
-//! Edge adds a share to the creature's lost health, a Ward gives back a share
-//! of the hit -- so the world it leaves is not the one `advance` made. In a
-//! single-player run nothing replays the frame, so this is harmless there; a
-//! rollback, or a second machine, would see the world without it. What it
-//! would take to move into the snapshot is in
-//! `docs/world/systems/morph-n.md` (a [`sim::appetite::Lent`] is a virtue
-//! and a frame: 8 bytes a seat). Everything else here -- hunger, meals, the
-//! tier, the eaten tally, the morph's genome -- decides only what the player
-//! is told and what is drawn, never an outcome.
+//! - the **level setup**: the cage, the parts lying round it (`ground`; a part
+//!   taken goes into the world's bag), where the morph at heel walks;
+//! - the **words**: what a feeding changed, a part taken, a feeding refused,
+//!   hunger said as it rises, a ward that turned a hit;
+//! - **counters** that are told and decide nothing: refusals, blows, the
+//!   seconds fought in all.
+//!
+//! A feeding is **an input**: [`Kept::feed_at`] works out the reply from the
+//! world as it will be (the same rule, run on a copy of the seat), queues
+//! `Travel::feed(item)` ([`Kept::word`]), and the driver sends it on the next
+//! frame, where the world eats it -- or, if it cannot (a part it does not
+//! carry), does nothing.
 //!
 //! Fixed point only, and the words are `String`s: this is run once a frame
 //! on a handful of integers and allocates only when a thing is said.
 
-use sim::appetite::{Appetite, Lent, Virtue};
-use sim::breed::archetypes;
+use sim::World;
+use sim::appetite::Virtue;
 use sim::breed::cross::TrophyKind;
 use sim::breed::morph::{Line, Morph};
 use sim::fixed::Fx;
+use sim::input::{Destination, Travel};
 use sim::keep::Item;
 use sim::math::V3;
+use sim::morph_seat::MorphSeat;
+pub use sim::morph_seat::{STAND_IN, donor_genome, stood_in_by};
 use sim::species::{self, SpeciesId};
 use sim::tuning as t;
 
@@ -70,41 +75,39 @@ fn declined(code: &'static str, said: impl Into<String>, hint: impl Into<String>
     }
 }
 
-/// What a morph session holds.
+/// What a morph session keeps outside the world: the level's setup and what
+/// is only told.
 pub struct Kept {
-    pub appetite: Appetite,
+    /// The seat whose morph this is (the fighter).
+    pub seat: usize,
     /// The hunger step last told to the player, so each rise is said once.
     pub told: i32,
-    /// What the last meal lends.
-    pub lent: Option<Lent>,
-    pub morph: Morph,
-    pub bag: Vec<Item>,
     pub ground: Vec<(Item, V3)>,
     /// The cage.
     pub home: V3,
-    /// Out of the cage, and at heel.
-    pub free: bool,
+    /// Where the morph at heel is, once it is out.
     pub at: V3,
-    pub meals: u32,
     pub refusals: u32,
     /// Blows landed on creatures since it woke (told by `morph`, for pacing).
     pub blows: u32,
     /// Whether last frame drew blood (a blow still landing).
     pub struck: bool,
-    /// Seconds in which damage of the fighter's landed, since it woke.
+    /// Seconds counted since it woke, in all (the world counts them; this
+    /// only tallies for the telling).
     pub fought: u32,
-    /// The second (`frame / 60`) last counted, so a second counts once.
-    pub counted: Option<u32>,
-    /// Parts eaten, by species: what it is turning into is what it has
-    /// eaten most of (a game's own, like the bag; none of it is in the `World`).
-    pub eaten: Vec<(SpeciesId, u32)>,
     /// Whether a part is picked up by walking onto it (the rig), or only
     /// when asked for ([`Kept::take_near`], the game's key).
     pub walk_over: bool,
+    /// What the next frames send: a feeding, as the word it is.
+    words: Vec<Travel>,
 }
 
 impl Kept {
-    pub fn wake(w: &sim::World, walk_over: bool) -> Kept {
+    /// **Wake the morph in seat 0**: a young formless one, caged, and the
+    /// wreck's parts laid round it. The seat is set in the world by the first
+    /// word it sends ([`Travel::MORPH`]), on the first frame, so that a tape
+    /// of the run reproduces it.
+    pub fn wake(w: &World, walk_over: bool) -> Kept {
         let terrain = w.terrain();
         let me = w.players[0].pos;
         // Map metres to the world's own coordinates (`World::map_origin`).
@@ -117,32 +120,68 @@ impl Kept {
             let y = terrain.ground_under(V3::new(x, me.y.add(Fx::from_int(40)), z));
             V3::new(x, y, z)
         };
-        let base = archetypes::of_species(SpeciesId::GNAWERS)
-            .copied()
-            .unwrap_or(archetypes::RIDGEBACK);
         let home = place(CRATE.0, CRATE.1);
         Kept {
-            appetite: Appetite::new(),
+            seat: 0,
             told: 0,
-            lent: None,
-            morph: Morph::hatch(&base, 0),
-            bag: Vec::new(),
             ground: WRECK
                 .iter()
                 .map(|&(i, dx, dz)| (i, place(dx, dz)))
                 .collect(),
             home,
-            free: false,
             at: home,
-            meals: 0,
             refusals: 0,
             blows: 0,
             struck: false,
             fought: 0,
-            counted: None,
-            eaten: Vec::new(),
             walk_over,
+            // The world wakes the morph on a word, so that a tape has it.
+            words: vec![Travel::MORPH],
         }
+    }
+
+    /// The morph's seat, **as the world will have it once the words queued
+    /// here have been sent**: a feeding or a part handed over takes a frame to
+    /// land, and the player is told of it at once. What is in the world is
+    /// all that decides; this is the same seat with the words run on a copy.
+    pub fn seat(&self, w: &World) -> MorphSeat {
+        let mut s = w.morphs[self.seat.min(sim::state::MAX_PLAYERS - 1)];
+        if !s.has && self.words.contains(&Travel::MORPH) {
+            s = MorphSeat::wake(self.seat);
+        }
+        for word in &self.words {
+            match word.destination() {
+                Some(Destination::Grant(i)) => {
+                    s.put(i);
+                }
+                Some(Destination::Feed(i)) => {
+                    let _ = s.feed(i, w.frame.wrapping_add(1));
+                }
+                _ => {}
+            }
+        }
+        s
+    }
+
+    /// Out of the cage, and at heel: it has eaten.
+    pub fn free(&self, w: &World) -> bool {
+        let s = self.seat(w);
+        s.has && s.appetite.fed
+    }
+
+    /// The word the next frame carries, if a feeding is waiting to be sent:
+    /// the driver puts it on the wire.
+    pub fn word(&mut self) -> Travel {
+        if self.words.is_empty() {
+            Travel::NONE
+        } else {
+            self.words.remove(0)
+        }
+    }
+
+    /// Whether a feeding is queued and not yet sent.
+    pub fn pending(&self) -> bool {
+        !self.words.is_empty()
     }
 
     /// The help-text tag.
@@ -150,29 +189,18 @@ impl Kept {
         'z'
     }
 
-    /// What it has eaten most of (the earlier on a tie), if it has eaten.
-    pub fn leaning(&self) -> Option<(SpeciesId, u32)> {
-        let mut best: Option<(SpeciesId, u32)> = None;
-        for &(s, n) in &self.eaten {
-            if best.is_none_or(|(_, b)| n > b) {
-                best = Some((s, n));
-            }
-        }
-        best
-    }
-
-    fn tally(&mut self, s: SpeciesId) {
-        match self.eaten.iter_mut().find(|(x, _)| *x == s) {
-            Some((_, n)) => *n += 1,
-            None => self.eaten.push((s, 1)),
-        }
+    /// What it has eaten most of (the one eaten last on a tie), if it has
+    /// eaten.
+    pub fn leaning(&self, w: &World) -> Option<(SpeciesId, u32)> {
+        self.seat(w).leaning()
     }
 
     /// What it is, by name: its egg's creature, or what it leans toward.
-    pub fn kind(&self) -> String {
-        if self.morph.of != Morph::UNFORMED {
-            species_name(SpeciesId(self.morph.of))
-        } else if let Some((s, _)) = self.leaning() {
+    pub fn kind(&self, w: &World) -> String {
+        let s = self.seat(w);
+        if s.morph.of != Morph::UNFORMED {
+            species_name(SpeciesId(s.morph.of))
+        } else if let Some((s, _)) = s.leaning() {
             format!("thing leaning {}", species_name(s))
         } else {
             "formless thing".to_string()
@@ -180,20 +208,26 @@ impl Kept {
     }
 
     /// Whether the cage, or the morph at heel, is within reach of `me`.
-    pub fn there(&self, me: V3) -> bool {
-        self.free || flat(self.home, me).raw() <= t::morph_reach().raw()
+    pub fn there(&self, w: &World, me: V3) -> bool {
+        self.free(w) || flat(self.home, me).raw() <= t::morph_reach().raw()
     }
 
-    /// `p` is a part taken up from the floor: into the bag, and said.
+    /// `item` is a part taken up from the wreck's floor: handed to the world as
+    /// a word (`Travel::grant`) for its bag, and said. (A kill's part is the
+    /// sim's: it puts it in the bag itself.)
     fn pick(&mut self, item: Item, said: &mut Vec<String>) {
+        self.words.push(Travel::grant(item));
         said.push(format!("picked up the {}", item_name(item)));
-        self.bag.push(item);
     }
 
     /// The nearest part lying about (not a kill's: the world gives those)
     /// within `reach` of `me`, taken into the bag. What the game's take key
-    /// does; the rig walks onto them instead (`walk_over`).
-    pub fn take_near(&mut self, me: V3, reach: Fx) -> Option<Item> {
+    /// does; the rig walks onto them instead (`walk_over`). A full bag takes
+    /// nothing.
+    pub fn take_near(&mut self, w: &World, me: V3, reach: Fx) -> Option<Item> {
+        if !self.seat(w).has_room() {
+            return None;
+        }
         let (k, _) = self
             .ground
             .iter()
@@ -202,7 +236,7 @@ impl Kept {
             .filter(|(_, gap)| gap.raw() <= reach.raw())
             .min_by_key(|(_, gap)| gap.raw())?;
         let (item, _) = self.ground.remove(k);
-        self.bag.push(item);
+        self.words.push(Travel::grant(item));
         Some(item)
     }
 }
@@ -215,36 +249,6 @@ pub fn flat(a: V3, b: V3) -> Fx {
 
 fn kind_name(k: TrophyKind) -> String {
     format!("{k:?}").to_lowercase()
-}
-
-/// **STOPGAP, the creature lead's to replace.** A species with no genome
-/// (`archetypes::of_species` is `None`: the lakestilts, the brackenmaw) is
-/// eaten as the nearest creature that has one, by what it is: a long-legged
-/// wader is a galewing's kin, a clawed beast a mantis's. When a species is
-/// given its own genome this table has no row for it, and its parts are its
-/// own. Anything not listed here is eaten as the gnawers it hatched from.
-pub const STAND_IN: [(SpeciesId, SpeciesId); 2] = [
-    (SpeciesId::LAKESTILTS, SpeciesId::GALEWING),
-    (SpeciesId::BRACKENMAW, SpeciesId::MANTIS),
-];
-
-/// The species whose genome stands in for `s`'s.
-fn stood_in_by(s: SpeciesId) -> SpeciesId {
-    STAND_IN
-        .iter()
-        .find(|(from, _)| *from == s)
-        .map_or(SpeciesId::GNAWERS, |(_, to)| *to)
-}
-
-/// The genome a species' parts are eaten as, and whether it is its own.
-fn donor_genome(s: SpeciesId) -> (&'static sim::breed::Genome, bool) {
-    if let Some(g) = archetypes::of_species(s) {
-        return (g, true);
-    }
-    (
-        archetypes::of_species(stood_in_by(s)).unwrap_or(&archetypes::GNAWER),
-        false,
-    )
 }
 
 pub fn species_name(s: SpeciesId) -> String {
@@ -293,31 +297,16 @@ pub fn say(l: &Line) -> String {
     }
 }
 
-/// Is anything of the fighter's (seat 0) at work in the world other than a
-/// blow in hand: an effect, a bolt, a gust, a shard, a patch of her ground,
-/// or a creature bleeding from her? What lets a caster's damage, which lands
-/// long after and far from the cast, be hers.
-fn owns(w: &sim::World) -> bool {
-    w.effects.iter().flatten().any(|e| e.owner == 0)
-        || w.bolts.iter().flatten().any(|b| b.owner == 0)
-        || w.gusts.iter().flatten().any(|g| g.owner == 0)
-        || w.debris.iter().flatten().any(|d| d.owner == 0)
-        || w.ground.iter().any(|g| g.live() && g.owner == 0)
-        || w.monsters
-            .iter()
-            .flatten()
-            .any(|b| b.bleeding > 0 && b.bled_by == 0)
-}
-
 impl Kept {
     /// Once a frame: the morph at heel, what is underfoot taken up, the blood
-    /// the fighter drew and the ward or edge a meal lent (applied round
-    /// `advance`, as `loot_a` does armour). `before` is the world going into
-    /// the frame, `w` the world it made, and `hp_before` the fighter's health
-    /// going in.
-    pub fn tick(&mut self, before: &sim::World, w: &mut sim::World, hp_before: i32) -> Vec<String> {
+    /// the fighter drew, and what the world did to the morph -- said. **None
+    /// of this decides anything**: the seconds fought, the edge a meal lent
+    /// and the ward on a hit taken were made by `advance` itself
+    /// (`sim::morph_seat`); this reads them off the two worlds. `before` is
+    /// the world going into the frame, `w` the world it made, and `hp_before`
+    /// the fighter's health going in. (The wreck's parts are handed over as words.)
+    pub fn tick(&mut self, before: &World, w: &World, hp_before: i32) -> Vec<String> {
         let mut said = Vec::new();
-        let frame = w.frame;
         let me = w.players[0].pos;
         let reach = t::morph_reach();
         let near = |a: V3| flat(a, me).raw() <= reach.raw();
@@ -326,7 +315,7 @@ impl Kept {
         if self.walk_over {
             let mut k = 0;
             while k < self.ground.len() {
-                if near(self.ground[k].1) {
+                if near(self.ground[k].1) && self.seat(w).has_room() {
                     let (item, _) = self.ground.remove(k);
                     self.pick(item, &mut said);
                 } else {
@@ -336,15 +325,14 @@ impl Kept {
         }
 
         // **A kill's part**: laid where the body fell by the sim
-        // (`World::mourn`) and picked up by walking into it, like any trophy;
-        // the sim says so in `picked`, and it goes into the same bag. The one
-        // rule is the sim's, so this only listens.
-        if let Some(item @ Item::Trophy(..)) = w.picked[0] {
-            self.pick(item, &mut said);
+        // (`World::mourn`) and picked up by walking into it, like any trophy,
+        // and put in the bag by the sim, in the same frame. It is said here.
+        if let Some(item @ Item::Trophy(..)) = w.picked[self.seat] {
+            said.push(format!("picked up the {}", item_name(item)));
         }
 
         // The morph at heel keeps its distance.
-        if self.free {
+        if self.free(w) {
             let to = V3::new(me.x.sub(self.at.x), Fx::ZERO, me.z.sub(self.at.z));
             let gap = to.len();
             let keep = t::morph_follow();
@@ -358,88 +346,30 @@ impl Kept {
             }
         }
 
-        // The blood drawn this frame (Y's clock), and the edge on it. Only
-        // what the fighter's own blow did: a creature hurting another is not
-        // blood on their hands, so a hit counts while a blow is active and
-        // the creature is near.
-        let blow =
-            |w: &sim::World| matches!(w.players[0].action, sim::state::Action::Active { .. });
-        let mine = blow(before) || blow(w);
-        let close = t::morph_sense();
-        let mut drawn = 0;
-        let edge = self.lent;
-        for (i, was) in before.monsters.iter().enumerate() {
-            if let (Some(was), Some(now)) = (was, w.monsters[i].as_mut())
-                && mine
-                && now.health < was.health
-                && flat(now.pos, me).raw() <= close.raw()
-            {
-                let lost = was.health - now.health;
-                drawn += lost;
-                if let Some(l) = edge {
-                    now.health = (now.health - l.extra(frame, lost)).max(1);
-                }
-            }
-        }
-        for (i, was) in before.critters.all.iter().enumerate() {
-            let now = &mut w.critters.all[i];
-            if mine
-                && now.health < was.health
-                && was.health > 0
-                && flat(now.pos, me).raw() <= close.raw()
-            {
-                let lost = (was.health - now.health) as i32;
-                drawn += lost;
-                if let Some(l) = edge {
-                    let more = l.extra(frame, lost);
-                    now.health = (now.health as i32 - more).max(1) as i16;
-                }
-            }
-        }
-        // **A blow is what fills it, not the damage** (systems morph cut H):
-        // damage ran 30 times as fast on a crowd as on a lone creature (a
-        // sweep through a herd was nine hundred in six seconds), so a
-        // meal every ten seconds of fighting. A run of frames in which
-        // something of ours was struck is one blow, however many it hit.
+        // The blood drawn this frame, for the count of blows: what the
+        // fighter's own blow did to a creature near it, the world's own
+        // reading (`MorphSeat::drew`), before any edge was added.
+        let drawn = w.morphs[self.seat].drew;
+        // **A blow is what fills it, not the damage** (systems morph cut H): a
+        // run of frames in which something of ours was struck is one blow,
+        // however many it hit.
         if drawn > 0 && !self.struck {
             self.blows += 1;
         }
         self.struck = drawn > 0;
-        // **Fighting time is what fills it** (systems morph cut M): a blow
-        // count starved the caster (a Cataclysm, a pillar's burn, a bolt are
-        // a handful of "blows" for most of a minute of fighting). A second
-        // counts if any creature lost health in it while something of the
-        // fighter's own was at work: a blow of hers (as above), or anything
-        // she owns in the world -- an effect, a bolt, a gust, a shard, a
-        // patch of her ground -- or a bleed she opened. One count a second
-        // however many creatures or hits.
-        let lost = before
-            .monsters
-            .iter()
-            .zip(w.monsters.iter())
-            .any(|(a, b)| matches!((a, b), (Some(a), Some(b)) if b.health < a.health))
-            || before
-                .critters
-                .all
-                .iter()
-                .zip(w.critters.all.iter())
-                .any(|(a, b)| b.health < a.health && a.health > 0);
-        let hers = drawn > 0 || (lost && (owns(before) || owns(w)));
-        if hers {
-            let second = frame / 60;
-            if self.counted != Some(second) {
-                self.counted = Some(second);
-                self.appetite.fought_for(1);
-                self.fought += 1;
-            }
+        // The seconds the world counted (`counted` moves once a second).
+        let (was, now) = (&before.morphs[self.seat], &w.morphs[self.seat]);
+        if was.has && now.has && was.counted != now.counted {
+            self.fought += 1;
         }
         // Its hunger, said as it rises: once a step, in the reply to the
         // blow that took it there.
-        if self.free {
-            let step = self.appetite.step();
+        if self.free(w) {
+            let a = self.seat(w).appetite;
+            let step = a.step();
             if step > self.told {
                 let n = t::morph_steps().max(1);
-                said.push(if self.appetite.hungry() {
+                said.push(if a.hungry() {
                     format!(
                         "the morph is {}: it will eat now ({step} of {n})",
                         hunger_word(step, n)
@@ -451,23 +381,16 @@ impl Kept {
             self.told = step;
         }
 
-        // The ward on a hit taken.
-        let hp = w.players[0].health;
-        if let Some(l) = self.lent
-            && hp > 0
-            && hp < hp_before
-        {
-            let back = l.turned(frame, hp_before - hp);
-            if back > 0 {
-                let full = w.players[0].full_health();
-                w.players[0].health = (hp + back).min(full);
-                said.push(format!("the ward turned {back} of {}", hp_before - hp));
-            }
+        // The ward on a hit taken: the world turned it; this says so.
+        let back = self.seat(w).turned as i32;
+        if back > 0 {
+            let hp = w.players[self.seat].health;
+            said.push(format!(
+                "the ward turned {back} of {}",
+                hp_before - hp + back
+            ));
         }
-        if let Some(l) = self.lent
-            && !l.holds(frame)
-        {
-            self.lent = None;
+        if was.lent.is_some() && now.lent.is_none() {
             said.push("what the morph's meal lent you has gone".to_string());
         }
         said
@@ -481,64 +404,63 @@ pub fn hunger_word(step: i32, n: i32) -> &'static str {
 }
 
 impl Kept {
-    pub fn bag_text(&self) -> String {
-        if self.bag.is_empty() {
+    pub fn bag_text(&self, w: &World) -> String {
+        let s = self.seat(w);
+        if s.carried() == 0 {
             return "bag: empty".to_string();
         }
-        let items: Vec<String> = self
-            .bag
-            .iter()
+        let items: Vec<String> = s
+            .items()
             .enumerate()
-            .map(|(i, it)| format!("{}) {}", i + 1, item_name(*it)))
+            .map(|(i, it)| format!("{}) {}", i + 1, item_name(it)))
             .collect();
         format!("bag: {}", items.join("  "))
     }
 
     /// How grown it is, in whole percent.
-    pub fn grown_percent(&self) -> i32 {
-        ((self.morph.growth.raw() as i64 * 100) >> 16) as i32
+    pub fn grown_percent(&self, w: &World) -> i32 {
+        ((self.seat(w).morph.growth.raw() as i64 * 100) >> 16) as i32
     }
 
     /// The stage it has passed, once grown: `(stage, of)`.
-    pub fn stage_of(&self) -> Option<(u8, i32)> {
-        self.morph.grown().then(|| {
-            (
-                self.morph.tier.min(t::morph_stages() as u8),
-                t::morph_stages(),
-            )
-        })
+    pub fn stage_of(&self, w: &World) -> Option<(u8, i32)> {
+        let m = &self.seat(w).morph;
+        m.grown()
+            .then(|| (m.tier.min(t::morph_stages() as u8), t::morph_stages()))
     }
 
     /// `morph`: what it is, and how hungry.
-    pub fn morph_text(&self, frame: u32) -> String {
-        if !self.free {
+    pub fn morph_text(&self, w: &World) -> String {
+        if !self.free(w) {
             return "you have no morph with you".to_string();
         }
-        let caps = sim::breed::plan::assess(&self.morph.genome).caps;
+        let s = self.seat(w);
+        let frame = w.frame;
+        let caps = sim::breed::plan::assess(&s.morph.genome).caps;
         let more = self
-            .stage_of()
+            .stage_of(w)
             .map_or(String::new(), |(s, n)| format!(", stage {s} of {n}"));
-        let lean = self.leaning().map_or(String::new(), |(s, n)| {
+        let lean = s.leaning().map_or(String::new(), |(s, n)| {
             format!("; leaning {} ({n} parts eaten)", species_name(s))
         });
         format!(
             "morph: {} {}, {} meals, grown {}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck; {} s fought",
-            self.morph.stage(),
-            if self.morph.of == Morph::UNFORMED {
+            s.morph.stage(),
+            if s.morph.of == Morph::UNFORMED {
                 "formless".to_string()
             } else {
-                species_name(SpeciesId(self.morph.of))
+                species_name(SpeciesId(s.morph.of))
             },
-            self.meals,
-            self.grown_percent(),
+            s.meals,
+            self.grown_percent(w),
             if caps.flies { ", flies" } else { "" },
             if caps.burrows { ", burrows" } else { "" },
-            self.appetite.step(),
+            s.appetite.step(),
             t::morph_steps().max(1),
             self.refusals,
             self.blows,
             self.fought
-        ) + &self
+        ) + &s
             .lent
             .filter(|l| l.holds(frame))
             .map_or(String::new(), |l| {
@@ -549,23 +471,24 @@ impl Kept {
     /// Which bag slot a `feed` names: a number, or the words of a name (every
     /// word held by it; an egg only if the words say `egg`, so a part is never
     /// the egg by mistake).
-    pub fn which(&self, words: &[&str]) -> Result<usize, Declined> {
+    pub fn which(&self, w: &World, words: &[&str]) -> Result<usize, Declined> {
+        let bag: Vec<Item> = self.seat(w).items().collect();
         if let Some(n) = words.first().and_then(|a| a.parse::<usize>().ok()) {
-            if n == 0 || n > self.bag.len() {
+            if n == 0 || n > bag.len() {
                 return Err(declined(
                     "no_item",
                     format!("no item {n}"),
-                    format!("{}; `bag` lists what you carry", self.bag_text()),
+                    format!("{}; `bag` lists what you carry", self.bag_text(w)),
                 ));
             }
             return Ok(n - 1);
         }
         let want: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
         let eggs = want.iter().any(|w| w == "egg");
-        let hits: Vec<usize> = (0..self.bag.len())
+        let hits: Vec<usize> = (0..bag.len())
             .filter(|&i| {
-                let name = item_name(self.bag[i]);
-                (eggs || !matches!(self.bag[i], Item::Egg(_)))
+                let name = item_name(bag[i]);
+                (eggs || !matches!(bag[i], Item::Egg(_)))
                     && want.iter().all(|w| name.contains(w.as_str()))
             })
             .collect();
@@ -573,15 +496,15 @@ impl Kept {
             return Err(declined(
                 "no_item",
                 format!("nothing in your pack is `{}`", words.join(" ")),
-                format!("{}; `feed <n>` or `feed <name>`", self.bag_text()),
+                format!("{}; `feed <n>` or `feed <name>`", self.bag_text(w)),
             ));
         };
-        let name = item_name(self.bag[first]);
-        if hits.iter().any(|&i| item_name(self.bag[i]) != name) {
+        let name = item_name(bag[first]);
+        if hits.iter().any(|&i| item_name(bag[i]) != name) {
             return Err(declined(
                 "ambiguous",
                 format!("`{}` is more than one thing in your pack", words.join(" ")),
-                format!("{}; say more of the name", self.bag_text()),
+                format!("{}; say more of the name", self.bag_text(w)),
             ));
         }
         Ok(first)
@@ -589,7 +512,7 @@ impl Kept {
 
     /// `feed <n>` or `feed <name>`; `yes` after an egg's name to let it
     /// restart a morph that has grown.
-    pub fn feed(&mut self, frame: u32, me: V3, args: &[&str]) -> Result<String, Declined> {
+    pub fn feed(&mut self, w: &World, args: &[&str]) -> Result<String, Declined> {
         let confirmed = args.iter().any(|a| matches!(*a, "yes" | "confirm"));
         let words: Vec<&str> = args
             .iter()
@@ -602,135 +525,142 @@ impl Kept {
                 "feed wants a number or a name",
                 format!(
                     "feed <n> or feed <name>, as in `feed talon`; {}",
-                    self.bag_text()
+                    self.bag_text(w)
                 ),
             ));
         }
-        let i = self.which(&words)?;
-        self.feed_at(i, frame, me, confirmed)
+        let i = self.which(w, &words)?;
+        self.feed_at(w, i, confirmed)
     }
 
     /// The slot a key feeds: the first part, and an egg only if that is all
     /// there is.
-    pub fn next_to_feed(&self) -> Option<usize> {
-        self.bag
-            .iter()
+    pub fn next_to_feed(&self, w: &World) -> Option<usize> {
+        let s = self.seat(w);
+        s.items()
             .position(|i| !matches!(i, Item::Egg(_)))
-            .or_else(|| (!self.bag.is_empty()).then_some(0))
+            .or_else(|| (s.carried() > 0).then_some(0))
     }
 
-    /// Feed bag slot `i` (a slot that exists): eaten, or the refusal.
-    pub fn feed_at(
-        &mut self,
-        i: usize,
-        frame: u32,
-        me: V3,
-        confirmed: bool,
-    ) -> Result<String, Declined> {
+    /// Feed bag slot `i` (a slot that exists): the reply, and the feeding
+    /// queued as an input (`word`) -- or the refusal. The world eats it on
+    /// the frame that carries the word; what is said is what that frame will
+    /// do, worked out by the same rule on a copy of the seat.
+    pub fn feed_at(&mut self, w: &World, i: usize, confirmed: bool) -> Result<String, Declined> {
+        let me = w.players[self.seat].pos;
         // Something has to be there to eat it.
-        if !self.there(me) {
+        if !self.there(w, me) {
             return Err(declined(
                 "nothing_here",
                 "there is nothing here to feed",
                 "",
             ));
         }
-        let item = self.bag[i];
-        if self.appetite.ask().is_err() {
+        let seat = self.seat(w);
+        let Some(item) = seat.items().nth(i) else {
+            return Err(declined("no_item", format!("no item {}", i + 1), ""));
+        };
+        if seat.appetite.ask().is_err() {
             self.refusals += 1;
             // The one reason there is: it is not hungry. No part is refused
             // for what it is, and the reply says so.
-            let (step, n) = (self.appetite.step(), t::morph_steps().max(1));
+            let (step, n) = (seat.appetite.step(), t::morph_steps().max(1));
             return Ok(format!(
                 "the morph is not hungry yet ({}, hunger {step} of {n}): it turns from the {} and it stays in your pack. It is not the part; it fills as you fight creatures (a second of fighting at a time).\n{}",
                 hunger_word(step, n),
                 item_name(item),
-                self.bag_text()
+                self.bag_text(w)
             ));
         }
         // An egg starts a morph over: not by a slip of a number.
-        if matches!(item, Item::Egg(_)) && self.morph.generation > 0 && !confirmed {
+        if matches!(item, Item::Egg(_)) && seat.morph.generation > 0 && !confirmed {
             return Err(declined(
                 "restarts_it",
                 format!(
                     "the {} would start your morph over (now {} {}, {} meals)",
                     item_name(item),
-                    self.morph.stage(),
-                    self.kind(),
-                    self.meals
+                    seat.morph.stage(),
+                    self.kind(w),
+                    seat.meals
                 ),
-                format!("`feed {} yes` if you mean it; {}", i + 1, self.bag_text()),
+                format!("`feed {} yes` if you mean it; {}", i + 1, self.bag_text(w)),
             ));
         }
-        self.bag.remove(i);
-        self.appetite.ate();
+        // The world's own rule, on a copy: what the frame that carries the
+        // word will do.
+        let was_free = self.free(w);
+        let mut ghost = seat;
+        let Some(meal) = ghost.eat_slot(i, w.frame.wrapping_add(1)) else {
+            return Err(declined("no_item", format!("no item {}", i + 1), ""));
+        };
+        self.words.push(Travel::feed(item));
         self.told = 0;
-        self.meals += 1;
         let mut out = format!("the morph eats the {}.", item_name(item));
-        if !self.free {
-            self.free = true;
+        if !was_free {
             out.push_str(" The bars give way; it comes out after you.");
         }
         match item {
             Item::Egg(s) => {
-                if let Some(g) = archetypes::of_species(s) {
-                    self.morph.eat_egg(g, s.0);
-                }
-                self.eaten.clear();
                 out.push_str(&format!(" It starts over as a young {}.", species_name(s)));
             }
-            Item::Trophy(k, s) => {
-                self.tally(s);
-                // A grown morph is pulled toward what it has eaten most, not
-                // only toward this part's creature: that is what it is turning
-                // into. A young one takes each part as it comes.
-                let grown = self.morph.grown();
-                let lean = self.leaning().map_or(s, |(l, _)| l);
-                let from = if grown { lean } else { s };
-                let (g, own) = donor_genome(from);
-                let tier = self.morph.tier;
-                let f = self.morph.eat(k, g);
-                let lines: Vec<String> = f.iter().map(say).collect();
+            Item::Trophy(..) => {
+                let lines: Vec<String> = meal.feeding.iter().map(say).collect();
                 if !lines.is_empty() {
                     out.push_str(&format!(" {}.", capital(&lines.join("; "))));
                 }
-                if self.morph.tier > tier {
+                if meal.passed {
                     out.push_str(&format!(
                         " It has passed a stage: now {} ({} of {}).",
-                        self.morph.stage(),
-                        self.morph.tier,
+                        ghost.morph.stage(),
+                        ghost.morph.tier,
                         t::morph_stages()
                     ));
-                } else if grown && lines.is_empty() {
+                } else if meal.was_grown && lines.is_empty() {
                     out.push_str(" It is as grown as it will get; the meal only lends its virtue.");
                 }
-                if grown && from != s {
+                let s = match item {
+                    Item::Trophy(_, s) => s,
+                    _ => meal.from,
+                };
+                if meal.was_grown && meal.from != s {
                     out.push_str(&format!(
                         " It leans toward the {}, which it has eaten most.",
-                        species_name(from)
+                        species_name(meal.from)
                     ));
                 }
-                if !own {
+                if !meal.own {
                     out.push_str(&format!(
                         " (The {} has no body of its own yet: eaten as {}.)",
-                        species_name(from),
-                        species_name(stood_in_by(from))
+                        species_name(meal.from),
+                        species_name(stood_in_by(meal.from))
                     ));
                 }
-                let l = Lent::of(k, frame);
-                self.lent = Some(l);
-                out.push_str(match l.virtue {
-                    Virtue::Ward => " Something hard settles over you.",
-                    Virtue::Edge => " Your hands feel sharper.",
+                out.push_str(match meal.virtue {
+                    Some(Virtue::Ward) => " Something hard settles over you.",
+                    _ => " Your hands feel sharper.",
                 });
             }
             // The Novice's wreck is taken with `take`, never fed.
             Item::Gear(_) => {}
         }
         out.push('\n');
-        out.push_str(&self.bag_text());
+        // What is left: the bag after the meal.
+        out.push_str(&bag_of(&ghost));
         Ok(out)
     }
+}
+
+/// A bag as the line that tells it.
+fn bag_of(s: &MorphSeat) -> String {
+    if s.carried() == 0 {
+        return "bag: empty".to_string();
+    }
+    let items: Vec<String> = s
+        .items()
+        .enumerate()
+        .map(|(i, it)| format!("{}) {}", i + 1, item_name(it)))
+        .collect();
+    format!("bag: {}", items.join("  "))
 }
 
 fn capital(s: &str) -> String {

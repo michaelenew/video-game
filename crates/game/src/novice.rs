@@ -343,8 +343,8 @@ pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &sim::World)
         .filter(|g| *g <= sim::tuning::morph_sense().raw())
         .min();
     match (piece, part) {
-        (Some(p), Some(q)) if q < p => crate::tended::take(k, me),
-        (None, Some(_)) => crate::tended::take(k, me),
+        (Some(p), Some(q)) if q < p => crate::tended::take(k, w, me),
+        (None, Some(_)) => crate::tended::take(k, w, me),
         (Some(_), _) => said_take(c.take_nearest(w)),
         (None, None) => "Nothing within reach to take.".into(),
     }

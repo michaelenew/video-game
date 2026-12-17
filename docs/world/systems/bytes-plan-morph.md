@@ -77,3 +77,17 @@ though only approximate.
   which grows by about 1.3 KB.
 - **Condition 3:** one test pins the new `leaning()` tie-break: in a tie, the species eaten last wins.
 - `last_hurt_by` stays out.
+
+## Built (systems lead worker S, 2026-12-16)
+
+`sim::morph_seat`: `MorphSeat` per seat, option A, plain. **172 B a seat after padding, 1,376 B in
+all (World 23,296 -> 24,672, then 24,704 with the told-only `drew`).** Hashed only for a seat that has a
+morph (`0x40E9` block); `versus-check` pins unmoved. Decided in `advance` (`morph_seen` before the step,
+`morph_after` after it): the fighting seconds (a creature lost health while the seat's own blow landed near
+it, or something it owns was at work: `owners()`), the lent Edge and Ward, the clamps, and a feeding
+(`Destination::Feed` reads the seat's own bag, hungry only). A kill's part walked onto goes into the bag in
+`step_keep`; `Destination::SetDown` puts one back on the floor ahead. `Destination::Morph` wakes the seat
+(first frame of a tape, so `score` reproduces). The wreck's parts are level setup in `tend`, and are handed
+to the bag as `Travel::grant` words (**forgeable until they are `Loose` items**; a dev grant to a seat with a
+morph is the same word). `turned` and `drew` are told-only (not hashed). `leaning()` ties go to the species
+eaten last (`tests/morph_seat.rs`).

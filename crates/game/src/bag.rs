@@ -157,6 +157,11 @@ impl Keeping {
         if before.valley.on {
             h.picked = after.picked;
             for (i, (fed, input)) in h.fed.iter_mut().zip(inputs).enumerate() {
+                // A seat whose morph is in the world (`sim::morph_seat`) eats
+                // from the world's own bag: nothing here to keep.
+                if before.morphs[i].has {
+                    continue;
+                }
                 *fed = match input.travel.destination() {
                     // An egg eaten is an egg let go of, which the world
                     // decides: not while its creature hunts them for it.

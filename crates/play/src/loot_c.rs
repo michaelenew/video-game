@@ -93,10 +93,16 @@ impl Session {
     /// The word this frame carries, if one is queued: the world decides what
     /// it does, and the tape records it.
     pub(crate) fn camp_word(&mut self) -> Travel {
-        match self.camp.as_mut() {
+        let camp = match self.camp.as_mut() {
             Some(c) => c.word(),
             None => Travel::NONE,
+        };
+        // A feeding queued for the morph rides a frame the kit has no word
+        // for (`tend::Kept::word`).
+        if camp != Travel::NONE {
+            return camp;
         }
+        self.morph.as_mut().map_or(Travel::NONE, |p| p.word())
     }
 
     /// What this frame did to the kit, read off the world before and after.
