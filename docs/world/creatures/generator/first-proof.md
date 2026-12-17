@@ -414,3 +414,158 @@ Still wrong, in the order I'd fix them:
 4. **Fliers in a roofed pit**: three Underfall winners fly. Fine under a 85-high roof if the place says so, but nothing checks it.
 5. "Reads" still ignores the fight: the hunter has not fought one.
 6. `generate` now takes about 2 min, up from 24 s.
+
+
+## Round 3 (12-17): coherence
+
+The second lead's verdict listed six faults. Round 3 fixes the first four, keeps everything else, and brings the run
+time back down. Same two places, same seed, same grid; the sheets in `sheets/` are redrawn from the new bake.
+
+### What changed
+
+| # | Fault | Cause and change | Tests (`tests/generate.rs`) |
+| --- | --- | --- | --- |
+| 1 | **Gene stacks** | A written table of thirteen contradicting pairs, `habitat::CONTRADICTIONS` (below); each costs 0.3 plausibility, and the search keeps no creature that has one (`habitat::presentable`), because a creature that costs can still win a cell no clean one reaches. A creature has one walking foot and at most one other kind: three kinds is itself a pair (`foot-medley`) | `every_contradiction_fires_on_the_pair_it_names_and_costs`, `the_cast_and_the_examples_that_show_one_gene_contradict_nothing`, `no_winner_carries_a_contradicting_pair_or_too_many_kinds_of_foot`, `the_search_keeps_no_creature_that_contradicts_itself` |
+| 2 | **Slabs** | Round 2's slab was a leg-length ratio, and none of the slabs on the sheet met it: they are wide, deep torsos on long legs (width 0.67 to 0.80 of the length, depth 0.31 to 0.36). It is now `Shape::bulk`, width times depth as shares of the length, and a body over `SLAB_FROM` (0.20) is a slab: it costs 0.3 plausibility, rising to 0.7 by twice that, and is never kept. A ball is allowed to be short and wide up to `SLAB_FROM_BALL` (0.32; the Pillbug is 0.31), no longer exempt: round 2's "huge ball" was a brick | `the_slab_is_penalised_and_the_ball_is_allowed_to_be_one`, `the_slab_costs_more_the_more_of_one_it_is`, `no_winner_exceeds_the_slab_threshold` |
+| 3 | **No trunk** | **A scoring fault, not seeding or caps.** `plan::assess` counted a trunk's one pair as one pair of legs: "weak legs" (the strength of one pair against the weight of the whole body) and "one pair where a level body wants two". The Centipede example scored plausibility 0.21; trunks sat at 0.45 to 0.78 in the archive against 0.9 for a walker, and the variety bonus (at most 0.12) could not make that up. A trunk now carries its strain over its segments (strength times the chain) and wants no second pair: 0.21 to 0.67. Nothing is forced: a trunk wins a cell in the Underfall and the Wood on the score | `a_chain_of_legs_is_not_penalised_for_having_one_pair`, `a_trunk_wins_a_place_in_at_least_one_dozen` |
+| 4 | **Fliers under a roof** | `Habitat::roof` (metres of clear air): the Underfall's is 135 (`SHELF_UNDER` = `LIP_Y` + 90, `underfall/layout.rs`); the Wood's is `OPEN`. A new tenth term of the fit, **air**: a walker asks nothing; a flier needs `FLIGHT_ROOM` (40) of its own lengths of air (a 3.4 m flier fills the Underfall) and loses half its reach under a roof (`ROOFED_BELOW` 300 m). A roofed place's dozen keeps at most one flier (`search::plan_cap`); balls are capped at two, from the same wish for variety | `a_flier_needs_the_air_to_fly_in`, `the_roofed_dozen_has_at_most_one_flier_and_only_where_its_height_permits` |
+| 5 | **Speed** | See "Run time" | `the_committed_table_is_what_the_search_writes` (ignored) |
+
+**The Underfall's light stays 10.** The coordinator's ruling is that the pit is roofed and sunlit only through two holes
+and the roof's crystals. Look's baked field says the same: `look::cave` makes the ambient 40 against the open sky's
+130 (`AMBIENT_BRIGHTNESS`), turns the sun off except as `DAYLIGHT_LUX` in the two shafts (`lightwell`), and the crystals
+(`sim::underfall::crystals`, about 1265 clusters) are the rest. A hundred-point scale where the open sky is 100 gives
+10 for the holes and the crystals together, so `habitat::UNDERFALL.light` is unchanged; the only edit to the place is
+the new `roof` field, with its source in a comment.
+
+### The contradiction table
+
+Each pair is a function in `habitat::CONTRADICTIONS` and costs `CONTRADICTION_COST` (0.3). Three more pairs from the
+examples in the ask were already rules (`habitat::RULES`): a filter feeder with a spitter, a den or an ambush
+(`filter-hunter`), a swarm too big for its members (`huge-swarm`), a blind creature drawn to light (`blind-moth`).
+
+| Pair | Why |
+| --- | --- |
+| `hoof-grip`: a hoof with a talon, sucker or hook | a hoof is for running and a talon, sucker or hook is for holding: one body has one |
+| `fins-on-land`: a fin on a body with no water medium | a fin pushes water: a body with no water medium has nothing to push |
+| `fin-hoof`: a fin with a hoof | a fin and a hoof are a swimmer's foot and a runner's: neither is both |
+| `heavy-wings`: wings with plates or a shell on a body of a metre or more | wings lift a light body: armour on one over a metre long is too heavy to fly |
+| `swarm-den`: a swarm that holds a den | a swarm is spread over a place and has no home to hold |
+| `ball-wings`: a ball with wings | a ball rolls up and a flier spreads: it is not both |
+| `swimmer-wings`: wings on a body that lives only in water | a body that lives only in water has no air to open its wings in |
+| `trunk-wings`: a chain of legged segments with wings | a chain of leg-bearing segments is carried on its legs: it does not fly |
+| `shy-curious`: shuns light and is drawn to it | a creature cannot both shun light and be drawn to it |
+| `hooved-flier`: wings with a hoof | a hoof is for the ground; a creature that flies has feet for perching or holding |
+| `armoured-clinger`: a roof-hanger with plates or a shell | a body that hangs from a roof by a foot does not carry a shell or plates |
+| `digger-hoof`: a burrower with a hoof or a fin | a burrower digs with claws, not a hoof or a fin |
+| `foot-medley`: more than two kinds of foot (`MAX_TIP_KINDS`) | a body has one kind of walking foot and at most one other, not three kinds |
+
+The cast and all twenty-three examples break none. The pairs are written for the stacks round 2's dozens had (every
+one of "eight-legged, finned, talons, hooves, armoured", "six-legged, finned, hooves, armoured", "flies with hooves"
+breaks at least one); they are a list of what has been seen, not a theory of animals, and the next dozen will show
+what is missing.
+
+### The slab threshold
+
+`SLAB_FROM` is 0.20 of `wide x deep`. The round 2 slabs on the sheet measured 0.21 to 0.29; the cast is under 0.18
+except the **Mireback (0.32)** and the **Siegeshell (0.41)**, two hand-drawn slabs (the Gecko, flat by design, is
+0.17); a walker on long legs is 0.12 at most. A ball's threshold is 0.32, above the Pillbug's 0.31. The cast is never
+scored, so the Mireback and Siegeshell stay; the test says so and checks every other cast member is under the line.
+
+### The two dozens
+
+"Asked" is a cell `places.md` asked for. Totals are fit / plausible / reads.
+
+**The Underfall: 7 body plans** (trunk, quadruped, ball, limbless, six-legged, eight-legged, flier).
+
+| Cell | Plan | Description | Total |
+| --- | --- | --- | --- |
+| tiny, scavenge, swarm (asked) | trunk | tiny, a swarm of 77, sees in the dark, 4 legged segments, eats the fallen | 0.85 (0.94 / 0.86 / 0.73) |
+| small, scavenge, flees (asked) | trunk | small, sees in the dark, 3 legged segments, long-legged, talons, armoured, eats the fallen, runs from the large | 0.90 (0.94 / 0.89 / 0.86) |
+| small, hunt, ambush (asked: wall clinger) | quadruped | small, sees in the dark, hears you move, four-legged, long tail, sucker feet, clings to walls and roof, drops on prey, drawn to light | 0.76 (0.80 / 0.53 / 0.87) |
+| medium, hunt, ambush (asked: ceiling ambusher) | ball | medium, sharp-eyed, sees only what moves, feels the floor, 13 legged segments, low and flat, sucker feet, clings to walls and roof, rolls into a ball, drops on prey | 0.78 (0.70 / 0.68 / 0.94) |
+| large, hunt, ambush (asked: deep-pool ambusher) | quadruped | large, sees in the dark, four-legged, long-legged, swims and wades, lies in wait | 0.87 (0.78 / 0.95 / 0.92) |
+| small, filter, swarm (asked: shallow-water filter feeder) | quadruped | small, a swarm of 56, sees in the dark, hears you move, four-legged, long tail, swims and wades, armoured, drawn to light, runs from the large | 0.84 (0.91 / 0.73 / 0.83) |
+| large, scavenge, armour | ball | large, sees in the dark, hears you move, broad, long tail, rolls into a ball, armoured, eats the fallen | 0.93 (0.95 / 0.88 / 0.94) |
+| tiny, filter, charge | limbless | tiny, sees in the dark, sees only what moves, limbless, lives in the water | 0.92 (0.94 / 0.89 / 0.92) |
+| tiny, scavenge, charge | limbless | tiny, sees in the dark, hears you move, long tail, limbless, guards a den, eats the fallen | 0.91 (0.96 / 0.86 / 0.88) |
+| small, browse, charge | six-legged | small, sharp-eyed, feels the floor, hears you move, follows scent, six-legged, long tail, hooves, drawn to light | 0.87 (0.88 / 0.90 / 0.85) |
+| huge, hunt, ambush | eight-legged | huge, sharp-eyed, follows scent, eight-legged, long-legged, long tail, lies in wait | 0.86 (0.72 / 0.98 / 0.94) |
+| medium, graze, ranged | flier | medium, sees in the dark, hears you move, four-legged, long-legged, club tail, flies, spits, runs from the large | 0.85 (0.73 / 0.91 / 0.94) |
+
+The stand-ins are unchanged: Lakestilts 0.67, Brackenmaw 0.84. **One flier**, a 1.4 m body: forty of its lengths are
+56 m of air against the roof's 135, so its height permits (the first version of this bake kept a 3.7 m flier, which needs
+148 m; `habitat::room_to_fly` now refuses it a place in a roofed dozen).
+
+**The Great Wood: 7 body plans** (flier, ball, limbless, six-legged, eight-legged, quadruped, trunk).
+
+| Cell | Plan | Description | Total |
+| --- | --- | --- | --- |
+| large, graze, flees (asked) | flier | large, sharp-eyed, hears you move, four-legged, long-legged, long tail, flies, guards a den, runs from the large | 0.91 (0.91 / 0.92 / 0.92) |
+| huge, graze, armour (asked) | ball | huge, sharp-eyed, feels the floor, 4 legged segments, low and flat, rolls into a ball, armoured | 0.90 (0.91 / 0.97 / 0.86) |
+| small, hunt, ranged (asked: spitter) | limbless | small, sharp-eyed, follows scent, limbless, spits, lies in wait | 0.90 (0.79 / 1.00 / 0.95) |
+| small, scavenge, swarm (asked) | six-legged | small, a swarm of 119, sharp-eyed, hears you move, six-legged, long-legged, long tail, eats the fallen | 0.84 (0.75 / 0.95 / 0.86) |
+| large, hunt, ambush (asked: trunk stalker) | eight-legged | large, sharp-eyed, hears you move, eight-legged, burrows, lies in wait, bolts with its herd | 0.87 (0.77 / 0.88 / 0.97) |
+| large, graze, ranged | quadruped | large, sharp-eyed, follows scent, four-legged, long tail, hooves, spits | 0.93 (0.91 / 0.97 / 0.93) |
+| medium, graze, charge | limbless | medium, sharp-eyed, feels the floor, follows scent, long tail, limbless | 0.93 (0.95 / 0.98 / 0.87) |
+| huge, hunt, charge | trunk | huge, sharp-eyed, hears you move, 2 legged segments, long-legged, burrows | 0.89 (0.76 / 0.96 / 0.98) |
+| tiny, hunt, armour | ball | tiny, sharp-eyed, feels the floor, broad, long tail, hooves, rolls into a ball, armoured, drawn to light | 0.89 (0.80 / 0.95 / 0.94) |
+| small, browse, charge | eight-legged | small, sharp-eyed, feels the floor, eight-legged, long tail, hooves | 0.88 (0.85 / 0.91 / 0.89) |
+| large, scavenge, ranged | flier | large, sharp-eyed, four-legged, flies, spits, eats the fallen, drawn to light | 0.85 (0.70 / 0.98 / 0.94) |
+| tiny, scavenge, swarm | eight-legged | tiny, a swarm of 97, sharp-eyed, feels the floor, eight-legged, long-legged, eats the fallen, drawn to light | 0.83 (0.75 / 0.92 / 0.87) |
+
+Sheets: [`sheets/sheet_underfall.png`](sheets/sheet_underfall.png), [`sheets/sheet_wood.png`](sheets/sheet_wood.png). Read
+off the pictures: the gene stacks are gone (the busiest bodies carry one foot kind and a tail), the millipede on the
+Underfall's roof is the most unlike anything in the cast, the limbless bodies and the stick-legged trunks read as
+different animals from the walkers, and none is a grey brick on legs (the ball at 4.6 m and the tiny ball in the Wood are
+the closest). 140 of 150 cells are filled in each place, every asked-for cell is filled (6 of 6, 5 of 5), the nearest two bodies in a dozen are at least `MIN_APART`
+(2.0) apart, and `tests/breed.rs` is green with the cast rebuilt exactly.
+
+### Run time
+
+`generate` takes **about 21 s** on four cores and **50 s on one** (`taskset -c 0`), from 2 min 7 s. Two changes, neither
+touching the output's quality:
+
+- the kit was worked out twice for every candidate, once for the budget and once for the reads, and is most of the cost
+  of either (4.3 ms of about 10): `habitat::measure` works it out once (`verdict::judge_kit`, `habitat::read_kit_with`),
+  which is the same number from the same code;
+- the search measures a batch of 48 children at a time on as many threads as the machine has (`search::BATCH`,
+  `measure_all`, `std::thread::scope`) and offers the results to the archives in the order they were bred, so the table is
+  the same on one thread and on eight. A batch's children are bred from the archive as it stood when the batch began,
+  which changes the table a little from round 2's (nothing is lost by it: the same counts, scores and cells), but not
+  between machines. `sim` has still no dependency and no I/O, but it now asks the OS how many threads it has
+  (`std::thread::available_parallelism`); say so if that is not wanted and `BATCH` can stay with `threads = 1`.
+
+A creature that cannot reach a dozen's floor (`KEEP_FLOOR`, `WANT_FLOOR`) no longer takes a slot it could not use, which
+spares a few hundred more measurings.
+
+### What is still weak
+
+- **The variety is by shape, and some of it is one shape.** The Underfall has two limbless worms and two stick-legged
+  trunks that are close cousins to the eye (3 and 4 segments), and the Wood has four spiders on thin legs (eight-legged,
+  a trunk of four segments, a six-legged swarm member, a tiny swarm): different to the shape distance, near cousins to
+  the eye. `MIN_APART` is an eyeballed
+  threshold.
+- **The ceiling is not a place.** `roof` says there are 135 m of air; the clinger's ceiling and the Wood's canopy are
+  still one number (`height`). A flier's room is a gate (`room_to_fly`, 40 lengths of air) and a half-weight on a roof, both guesses; the
+  flier that survives is a 1.4 m one whose air term is still under 1, because a roof costs wings their reach.
+- **Several wanted cells are filled by the least bad, not a good one.** The Underfall's wall clinger scores
+  plausibility 0.53 (a long-tailed quadruped with suckers, drawn to light, which is a bat-gecko, not a mite) and the
+  ceiling ambusher is a rolled millipede (0.68). Both are above `WANT_FLOOR` (0.6 total), and nothing better exists in
+  the vocabulary for the cell.
+- **The contradiction table is a list of what was seen.** Thirteen pairs and the three rules; a new gene will bring new
+  nonsense. The search also drops every candidate that has one outright, so a pair that is a bit too strict is a part
+  the generator will never use (a hoof with a hook is forbidden; a hoofed climbing goat is not a creature here).
+- **The balls are bricks, still, up to 0.32** (the tiny ball in the Wood is a red box), and **a ball is the plan where
+  the "armour" cells win**, so the cap of two is a patch.
+- **Reads still ignores the fight.** M3, M5 and M6 of `monster-design.md` are not applied; nothing here has been
+  hunted. The sheets are still boxes at rest.
+- Everything under "What the generator cannot do yet" in the first proof still holds, except that a trunk is now in play.
+
+### Standards followed
+
+I followed these principles for this: **D1-D7** (`docs/design/delivery.md`) for the plan, the checks and this report
+(the dozens were read off the sheets, the cause of the missing trunk found before it was fixed, and the run time
+reported); **L1-L13** and **M1-M6** apply to a place or creature built to be loaded, and nothing here is loaded in the
+game, so they are set aside as before, on the coordinator's brief: the standing rule about "the Underfall's light" was
+followed by reading Look's own field rather than guessing.

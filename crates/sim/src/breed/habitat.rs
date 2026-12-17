@@ -142,6 +142,14 @@ pub const FLIGHT_ROOM: i32 = 40;
 /// creature and the dozen keeps at most one.
 pub const ROOFED_BELOW: Fx = fx(300, 1);
 
+/// Whether a creature that flies has the height to, here: [`FLIGHT_ROOM`] of
+/// its own lengths of clear air. A walker always has. A flier that does not is
+/// never one of a place's dozen, though it may score (the air term only
+/// lowers its fit).
+pub fn room_to_fly(g: &Genome, h: &Habitat) -> bool {
+    !assess(g).caps.flies || length_m(g.sliders.size).mul(Fx::from_int(FLIGHT_ROOM)) <= h.roof
+}
+
 /// The two places, in the order the baked table indexes them.
 pub const PLACES: [Habitat; 2] = [UNDERFALL, GREAT_WOOD];
 
@@ -529,10 +537,7 @@ pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
 
     // Air: only a flier asks it.
     let air = if super::plan::assess(g).caps.flies {
-        let room = h
-            .roof
-            .div(len.mul(Fx::from_int(FLIGHT_ROOM)))
-            .min(one);
+        let room = h.roof.div(len.mul(Fx::from_int(FLIGHT_ROOM))).min(one);
         let open = h.roof.div(ROOFED_BELOW).min(one);
         room.mul(fx(1, 2).add(open.mul(fx(1, 2))))
     } else {
@@ -811,12 +816,25 @@ pub const SLAB_WORST: Fx = fx(7, 10);
 /// **The slab** (round 3): a body as wide as it is long and a fifth as deep
 /// or more. Measured as `wide x deep`, both shares of the length
 /// ([`Shape::bulk`]); over [`SLAB_FROM`] it is a slab, and the cost grows to
-/// [`SLAB_WORST`] by twice that. A ball is allowed to be short and wide, so it
-/// is not one. Not one of the [`RULES`], which the cast breaks none of: the
+/// [`SLAB_WORST`] by twice that. A ball is allowed to be short and wide, up to
+/// [`SLAB_FROM_BALL`] (the Pillbug's 0.31 is under it); a ball past that is a
+/// brick. Not one of the [`RULES`], which the cast breaks none of: the
 /// Mireback (0.32) and the Siegeshell (0.41), drawn by hand, are slabs.
 pub fn slab(g: &Genome) -> bool {
-    !g.form.ball && Shape::of(g).bulk() > SLAB_FROM
+    Shape::of(g).bulk() > slab_from(g)
 }
+
+/// Where a body's slab begins: [`SLAB_FROM`], and [`SLAB_FROM_BALL`] for a ball.
+pub fn slab_from(g: &Genome) -> Fx {
+    if g.form.ball {
+        SLAB_FROM_BALL
+    } else {
+        SLAB_FROM
+    }
+}
+
+/// A ball's own threshold: 0.32.
+pub const SLAB_FROM_BALL: Fx = fx(8, 25);
 
 /// How slab-like a body must be to count as one: 0.20. The slabs the sheets
 /// showed in round 2 were 0.21 to 0.29; the unslabby cast is under 0.18
@@ -829,11 +847,8 @@ pub fn slab_cost(g: &Genome) -> Fx {
     if !slab(g) {
         return Fx::ZERO;
     }
-    let past = Shape::of(g)
-        .bulk()
-        .sub(SLAB_FROM)
-        .div(SLAB_FROM)
-        .min(Fx::ONE);
+    let from = slab_from(g);
+    let past = Shape::of(g).bulk().sub(from).div(from).min(Fx::ONE);
     SLAB_PENALTY.add(SLAB_WORST.sub(SLAB_PENALTY).mul(past))
 }
 

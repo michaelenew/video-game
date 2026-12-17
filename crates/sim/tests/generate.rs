@@ -3,7 +3,7 @@
 //!
 //! The one slow test, that the committed `src/breed/bred.rs` is what the
 //! search writes, is `#[ignore]`d with its reason: it runs the whole search,
-//! about two and a quarter minutes in release and many more in debug. Run it
+//! about 20 s in release on four cores (50 s on one) and many minutes in debug. Run it
 //! with `cargo test --release -p sim --test generate -- --ignored`. The fast
 //! test beside it checks every baked creature is still whole and still
 //! scores what the table says, which is what catches a change to the
@@ -14,7 +14,8 @@ use sim::breed::archetypes::{
     MOTES, MOTH, PADDLER, PILLBUG, RIDGEBACK, SKITTER, SPITTER,
 };
 use sim::breed::habitat::{
-    self, Band, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL, CONTRADICTIONS,
+    self, Band, CONTRADICTIONS, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES,
+    UNDERFALL,
 };
 use sim::breed::search::{self, Config};
 use sim::breed::shape::{self, MIN_APART, PLANS, Plan, Shape};
@@ -335,6 +336,12 @@ fn the_slab_is_penalised_and_the_ball_is_allowed_to_be_one() {
     slab.form.ball = false;
     assert!(habitat::slab(&slab), "a wide box");
     assert!(!habitat::slab(&PILLBUG), "a ball is short and wide");
+    let mut brick = PILLBUG;
+    brick.sliders.set(sim::breed::Slider::Mass, Fx::ONE);
+    assert!(
+        habitat::slab(&brick),
+        "a ball past SLAB_FROM_BALL is a brick"
+    );
     assert!(!habitat::slab(&GNAWER));
     assert!(!habitat::slab(&GECKO), "a gecko is flat, not a box");
     assert!(
@@ -382,7 +389,7 @@ fn the_slab_costs_more_the_more_of_one_it_is() {
 fn no_winner_exceeds_the_slab_threshold() {
     for e in bred::TABLE.iter().filter(|e| e.name.is_empty()) {
         assert!(
-            Shape::of(&e.genome).bulk() <= habitat::SLAB_FROM,
+            Shape::of(&e.genome).bulk() <= habitat::slab_from(&e.genome),
             "`{}` is a slab",
             e.description
         );
@@ -542,7 +549,10 @@ fn a_trunk_wins_a_place_in_at_least_one_dozen() {
 
 #[test]
 fn a_flier_needs_the_air_to_fly_in() {
-    assert!(UNDERFALL.roof < habitat::ROOFED_BELOW, "the Underfall is roofed");
+    assert!(
+        UNDERFALL.roof < habitat::ROOFED_BELOW,
+        "the Underfall is roofed"
+    );
     assert_eq!(GREAT_WOOD.roof, habitat::OPEN);
     let air = |g: &Genome, h: &Habitat| {
         habitat::terms(g, h)
@@ -551,7 +561,7 @@ fn a_flier_needs_the_air_to_fly_in() {
             .expect("an air term")
             .value
     };
-    assert_eq!(plan::assess(&GALEWING).caps.flies, true);
+    assert!(plan::assess(&GALEWING).caps.flies);
     assert_eq!(air(&GNAWER, &UNDERFALL), Fx::ONE, "a walker asks no air");
     assert_eq!(air(&GALEWING, &GREAT_WOOD), Fx::ONE);
     assert!(air(&GALEWING, &UNDERFALL) < air(&GALEWING, &GREAT_WOOD));
@@ -561,6 +571,12 @@ fn a_flier_needs_the_air_to_fly_in() {
     let long = build::length_m(huge.sliders.size);
     assert!(long.mul(Fx::from_int(habitat::FLIGHT_ROOM)) > UNDERFALL.roof);
     assert!(air(&huge, &UNDERFALL) < air(&GALEWING, &UNDERFALL));
+    assert!(
+        !habitat::room_to_fly(&huge, &UNDERFALL),
+        "too long for the roof"
+    );
+    assert!(habitat::room_to_fly(&huge, &GREAT_WOOD));
+    assert!(habitat::room_to_fly(&GNAWER, &UNDERFALL));
 }
 
 #[test]
@@ -576,9 +592,14 @@ fn the_roofed_dozen_has_at_most_one_flier_and_only_where_its_height_permits() {
         if h.roof < habitat::ROOFED_BELOW {
             assert!(fliers.len() <= 1, "{}: {} fliers", h.name, fliers.len());
             for f in fliers {
-                let need = build::length_m(f.genome.sliders.size)
-                    .mul(Fx::from_int(habitat::FLIGHT_ROOM));
-                assert!(need <= h.roof, "`{}` needs {need:?} m of air", f.description);
+                let need =
+                    build::length_m(f.genome.sliders.size).mul(Fx::from_int(habitat::FLIGHT_ROOM));
+                assert!(
+                    need <= h.roof,
+                    "`{}` needs {need:?} m of air",
+                    f.description
+                );
+                assert!(habitat::room_to_fly(&f.genome, h));
             }
         }
     }
@@ -935,7 +956,7 @@ fn the_stand_ins_are_the_two_the_game_has() {
 }
 
 #[test]
-#[ignore = "runs the whole search: about 2 min 15 s in release, many minutes in debug; run with --release -- --ignored"]
+#[ignore = "runs the whole search: about 20 s in release on four cores, 50 s on one, many minutes in debug; run with --release -- --ignored"]
 fn the_committed_table_is_what_the_search_writes() {
     let wanted = search::emit(&search::run(&search::CONFIG));
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/breed/bred.rs");

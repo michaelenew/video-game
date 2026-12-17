@@ -368,9 +368,9 @@ pub fn run(cfg: &Config) -> Output {
             }
             let (cell, plausible) = habitat::glance(g);
             let plan = Plan::of(g);
-            let wanted = archives.iter().any(|a| {
-                a.could_take(g, cell, plan, habitat::fit(g, &PLACES[a.place]), plausible)
-            });
+            let wanted = archives
+                .iter()
+                .any(|a| a.could_take(g, cell, plan, habitat::fit(g, &PLACES[a.place]), plausible));
             if !wanted {
                 stats.spared += 1;
                 continue;
@@ -495,9 +495,8 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
     let wants = habitat::wants(place);
     let mut kept: Vec<Shape> = Vec::new();
     let mut chosen: Vec<Option<&Held>> = vec![None; wants.len()];
-    let plan_full = |held: &[&Held], p: Plan| {
-        held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p)
-    };
+    let plan_full =
+        |held: &[&Held], p: Plan| held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p);
     let mut held: Vec<&Held> = Vec::new();
     loop {
         // The open want with the fewest valid candidates.
@@ -510,7 +509,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             let mut best: Option<(Fx, &Held)> = None;
             let mut valid = 0;
             for h in a.wants[i * PLANS..(i + 1) * PLANS].iter().flatten() {
-                if plan_full(&held, h.plan) {
+                if plan_full(&held, h.plan) || !habitat::room_to_fly(&h.genome, &PLACES[place]) {
                     continue;
                 }
                 let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, WANT_FLOOR) else {
@@ -543,7 +542,10 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
     while out.len() < DOZEN {
         let mut best: Option<(Fx, &Held)> = None;
         for h in a.cells.iter().flatten() {
-            if cells_used.contains(&h.cell) || plan_full(&held, h.plan) {
+            if cells_used.contains(&h.cell)
+                || plan_full(&held, h.plan)
+                || !habitat::room_to_fly(&h.genome, &PLACES[place])
+            {
                 continue;
             }
             if armoured(&h.genome)
