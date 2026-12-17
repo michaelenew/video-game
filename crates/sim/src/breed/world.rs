@@ -478,7 +478,8 @@ fn store(k: &Kind, l: &mut Live, share: u16, now: i32, origin: V3) {
     if !matches!(a.act, Act::Strike { .. }) {
         l.struck = 0;
     }
-    l.brain = k.brain.keep(now, origin);
+    // Kept as of the next frame, which is when it is read back.
+    l.brain = k.brain.keep(now + 1, origin);
 }
 
 // ---------------------------------------------------------------------------
@@ -593,19 +594,23 @@ impl Pool {
                 *l = Live::EMPTY;
             }
         }
-        // Wake those a fighter has come to, nearest the table's start first.
-        for kind in 0..DOZEN {
-            if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
-                continue;
+        // Wake those a fighter has come to, the nearest to one first.
+        while let Some(slot) = self.live.iter().position(|l| !l.here()) {
+            let mut best: Option<(Fx, usize, V3)> = None;
+            for kind in 0..DOZEN {
+                if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
+                    continue;
+                }
+                let home = home_in(kind, map_origin, place);
+                let flat = V3::new(home.x, Fx::ZERO, home.z);
+                let Some(d) = fighters.iter().map(|f| gap(f.at, flat)).min() else {
+                    continue;
+                };
+                if d <= near && best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, kind, home));
+                }
             }
-            let Some(slot) = self.live.iter().position(|l| !l.here()) else {
-                break;
-            };
-            let home = home_in(kind, map_origin, place);
-            let home_flat = V3::new(home.x, Fx::ZERO, home.z);
-            if !fighters.iter().any(|f| gap(f.at, home_flat) <= near) {
-                continue;
-            }
+            let Some((_, kind, home)) = best else { break };
             self.live[slot] = born(kind, home, now, origin_of(kind, map_origin));
         }
     }
@@ -636,8 +641,7 @@ fn born(kind: usize, home: V3, now: i32, origin: V3) -> Live {
         l.y = home.y.raw();
         l.z = home.z.raw();
         l.health = k.health as i16;
-        // Facing the Lip, which is where the fighters come from.
-        l.facing = fx(-1, 4).raw() as i16;
+        l.facing = facing_of(kind).raw() as i16;
         l.brain = k.fresh;
         l.brain.rng = k.fresh.rng;
         let _ = (now, origin);
@@ -645,10 +649,21 @@ fn born(kind: usize, home: V3, now: i32, origin: V3) -> Live {
     })
 }
 
-/// Metres between two points, along the floor and up, no sooner than the
-/// Oven's near line for height: the lip over a creature is not near it.
+/// **Which way a creature faces as it wakes**: toward the Lip, where the
+/// fighters come from -- and for one that lives at a wall, out of it, its back
+/// to the rock.
+pub fn facing_of(kind: usize) -> Fx {
+    if homes::haunt(genome_of(kind)) == homes::Haunt::Wall {
+        fx(1, 4)
+    } else {
+        fx(-1, 4)
+    }
+}
+
+/// Metres between two points, as the crow flies: the Lip over a creature is
+/// not near it.
 fn gap(a: V3, b: V3) -> Fx {
-    crate::math::wide_flat_dist(a, b).max(a.y.sub(b.y).abs())
+    crate::math::wide_len(a.sub(b))
 }
 
 // ---------------------------------------------------------------------------
