@@ -1901,6 +1901,14 @@ pub struct World {
     /// fights it on the first frame. Only a versus fight drafts: a hunt, a
     /// course and the valley change class whenever anybody asks.
     pub draft: bool,
+    /// **A developer's world** (`--dev`, and the test harnesses that grant
+    /// items): the one kind of world a `Destination::Grant` is heard in
+    /// ([`World::granted`]). Set only as a world is made
+    /// ([`World::developer`]), carried through every rebuild, and never
+    /// changed by a travel word or a frame -- so a play world cannot be handed
+    /// an item by a peer's word. Hashed only while set, so every pinned
+    /// checksum stays pinned.
+    pub dev: bool,
 }
 
 impl World {
@@ -1963,6 +1971,7 @@ impl World {
             hill: crate::versus::Koth::NONE,
             front: crate::versus::Front::NONE,
             draft: false,
+            dev: false,
         };
         for (p, class) in w.players.iter_mut().zip(classes.iter()) {
             *p = Player::new(*class);
@@ -2168,11 +2177,13 @@ impl World {
                     self.valley.came.checked_sub(1),
                     self.seats,
                 )
-            };
+            }
+            .developer(self.dev);
         }
         World::hunt_all(classes, self.hunted(), self.arena)
             .tempered(self.temper())
             .seated(self.seats)
+            .developer(self.dev)
     }
 
     /// The same fight with every creature in it at temper `n` -- its bodies
@@ -2298,6 +2309,7 @@ impl World {
             paused: self.paused,
             ..World::versus_in(classes, place).seated(self.seats)
         }
+        .developer(self.dev)
     }
 
     /// **Which seat a newcomer takes**: a free one on the smaller side
@@ -2509,7 +2521,8 @@ impl World {
                 paused: self.paused,
                 ..world.seated(self.seats)
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         )
     }
 
@@ -2718,6 +2731,7 @@ impl World {
             ..World::arrive_all(classes, self.valley, seam.to, Some(seam.at), self.seats)
         }
         .drafting(self.draft)
+        .developer(self.dev)
     }
 
     /// **A hunt in the valley, lost**: you wake outside, at the seam you went
@@ -2759,7 +2773,8 @@ impl World {
                     self.seats,
                 )
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         }
     }
 
@@ -2943,6 +2958,15 @@ impl World {
             self.open_pick();
             self.park_absent();
         }
+        self
+    }
+
+    /// **The world as a developer's or not** ([`World::dev`]): set as the
+    /// world is built, by the game's `--dev` start and by test harnesses,
+    /// and carried through every rebuild. Part of a fight's initial state,
+    /// like [`World::drafting`].
+    pub fn developer(mut self, on: bool) -> World {
+        self.dev = on;
         self
     }
 
@@ -5239,6 +5263,11 @@ impl World {
         // Drafting, only while set: every world built bare hashes as it did.
         if self.draft {
             h.write_u32(0xD4AF);
+        }
+        // A developer's world, only while set: every play world hashes as it
+        // did before there was a dev flag.
+        if self.dev {
+            h.write_u32(0xDE5);
         }
         // The hill, only where there is one: every other fight hashes as it
         // did before there were hills.
