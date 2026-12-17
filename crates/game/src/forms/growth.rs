@@ -623,7 +623,6 @@ mod tests {
         }
     }
 
-    /// A bush is about two hundred vertices near and under fifty far.
     /// **A fern** (`growth::FERN`, a sedge's variant): the budget its header
     /// gives, near about 180 vertices and far a few dozen, for any size.
     #[test]
@@ -649,6 +648,7 @@ mod tests {
         }
     }
 
+    /// A bush is about two hundred vertices near and under fifty far.
     #[test]
     fn a_bush_stays_in_its_budget() {
         for variant in 0..4u8 {

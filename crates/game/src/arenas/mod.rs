@@ -1075,14 +1075,24 @@ pub fn solid_mesh(
     // **A form**, where the box is one (`crate::forms`): a wall in courses,
     // a log, a column, an island. Built in the box's own coordinates.
     let form = crate::forms::form_of(look.id, solid, hangs);
-    // A heap's stones are told apart by which heap they are (`rubble`).
+    // A heap's stones are told apart by which heap they are (`rubble`), and a
+    // spray stand is built from its visible part only: the part under the floor
+    // is never seen.
     let seed = match (form, crate::forms::rubble::heap_seed(solid)) {
         (crate::forms::Form::Rubble, Some(h)) => h,
         _ => crate::forms::seed_of(at, size),
     };
-    if let Some((mesh, relief)) =
-        crate::forms::build_parts(form, size, seed, solid.material, palette, near)
+    let buried = match form {
+        crate::forms::Form::Rubble => crate::forms::rubble::buried(solid).min(size.y * 0.8),
+        _ => 0.0,
+    };
+    let visible = Vec3::new(size.x, size.y - buried, size.z);
+    if let Some((mut mesh, relief)) =
+        crate::forms::build_parts(form, visible, seed, solid.material, palette, near)
     {
+        if buried > 0.0 {
+            crate::forms::rubble::lift_mesh(&mut mesh, buried * 0.5);
+        }
         return Some((mesh, relief, at));
     }
     // The form follows the material (`docs/design/forms.md`): bare rock

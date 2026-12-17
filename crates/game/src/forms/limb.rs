@@ -59,11 +59,16 @@ pub fn board_form(s: &Solid) -> Option<super::Form> {
 /// **A shelf of fungus** (a board, or a perch if `perch`), in the box's own
 /// coordinates: `size.x` its length (the trunk's end at `-x/2`), `size.z` its
 /// width, `size.y` its thickness, its top at `+size.y/2`.
-pub fn shelf(kit: &mut Kit, size: Vec3, seed: u32, perch: bool, p: &Palette) {
+pub fn shelf(kit: &mut Kit, size: Vec3, seed: u32, perch: bool, p: &Palette, near: bool) {
     let from = kit.len();
     let half = size * 0.5;
     let (h, w) = (half.x, half.z);
-    let sides = if perch { 24 } else { 16 };
+    let sides = match (perch, near) {
+        (true, true) => 24,
+        (true, false) => 12,
+        (false, true) => 16,
+        (false, false) => 8,
+    };
     let lobes = if perch { 5.0 } else { 3.0 };
     let amp = if perch { 0.10 } else { 0.07 };
     let phase = hash01(seed, 1, 301) * std::f32::consts::TAU;
@@ -72,7 +77,9 @@ pub fn shelf(kit: &mut Kit, size: Vec3, seed: u32, perch: bool, p: &Palette) {
     // A superellipse at a bearing, `a` round: its corners worn round.
     let plan = |a: f32, s: f32| -> Vec2 {
         let (c, sn) = (a.cos(), a.sin());
-        let f = |v: f32| v.signum() * v.abs().powf(0.6);
+        // A squarer outline than a shelf's usual: the corners of the box stand
+        // on fungus, not on air (|x|^P, P about 8).
+        let f = |v: f32| v.signum() * v.abs().powf(0.25);
         Vec2::new(h * f(c), w * f(sn)) * (m(a) * s)
     };
     // Heights at a ring's share `s` (0 middle, 1 rim): the top sinks at the

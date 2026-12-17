@@ -550,7 +550,7 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
             if let Some(f) = limb::board_form(s) {
                 return f;
             }
-        } else if rubble::heap_seed(s).is_some() {
+        } else if s.material == Material::Rock && rubble::heap_seed(s).is_some() {
             return Form::Rubble;
         }
     }
@@ -961,9 +961,9 @@ pub fn build_parts(
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
-        Form::Rubble => rubble::rubble(&mut kit, size, seed, p),
-        Form::Limb => limb::shelf(&mut kit, size, seed, false, p),
-        Form::Perch => limb::shelf(&mut kit, size, seed, true, p),
+        Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
+        Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
+        Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
         Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
@@ -2489,6 +2489,8 @@ mod tests {
             Vec3::new(8.0, 1.5, 1.0),
             Vec3::new(5.0, 3.0, 5.0),
             Vec3::new(36.0, 3.0, 1.5),
+            Vec3::new(3.6, 88.0, 3.6),
+            Vec3::new(6.3, 2.1, 6.2),
         ];
         for form in forms {
             // A shelf is a lid a long way across and thin: a box a metre wide
