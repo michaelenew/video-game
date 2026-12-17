@@ -196,13 +196,12 @@ impl World {
         if out.flat_len().raw() == 0 {
             out = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
         }
-        for i in 0..N.min(MAX_PLAYERS) {
+        for (i, p) in w.players.iter_mut().enumerate().take(N.min(MAX_PLAYERS)) {
             let back = Fx::from_int(standoff + 2 * i as i32);
             let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
             let x = home.x.add(out.x.mul(back)).add(side.x);
             let z = home.z.add(out.z.mul(back)).add(side.z);
             let y = ground.floor_below(V3::new(x, Fx::from_int(1000), z));
-            let p = &mut w.players[i];
             p.pos = V3::new(x, y, z);
             p.vel = V3::ZERO;
             p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
