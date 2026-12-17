@@ -204,6 +204,10 @@ fn make_index(l: &mut Layers) {
     }
 }
 
+/// How far a plant's crown may reach past the edge of the chunk it stands
+/// in, metres: the ghost's footprint is padded by it (`Ghost::over`).
+const OVERHANG: f32 = 8.0;
+
 /// **Load and drop the growth round the camera.** `at` is the camera on the
 /// map, metres; true if more wait to be built. Only for the Underfall.
 #[allow(clippy::too_many_arguments)]
@@ -258,7 +262,7 @@ pub fn update(
         .paints
         .get_or_insert_with(|| {
             [Sway::TreeNear, Sway::TreeFar, Sway::LowNear, Sway::LowFar].map(|sway| {
-                windows.of(
+                windows.kept(
                     paints,
                     Paint {
                         sway,
@@ -346,7 +350,13 @@ pub fn update(
             Transform::default(),
             Visibility::Hidden,
             bevy::pbr::NotShadowCaster,
-            Ghost::over(origin, origin + Vec3::new(s, 0.0, s)),
+            // Padded by a crown's overhang: a crown leaning past the chunk's
+            // edge is cut by the window too, and must not be cut without its
+            // ghost.
+            Ghost::over(
+                origin - Vec3::new(OVERHANG, 0.0, OVERHANG),
+                origin + Vec3::new(s + OVERHANG, 0.0, s + OVERHANG),
+            ),
             ChildOf(id),
         ));
         l.drawn.insert(key, (id, vertices));
