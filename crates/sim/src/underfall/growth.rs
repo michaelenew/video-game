@@ -562,6 +562,9 @@ struct Fields {
     foot: Vec<i32>,
     edge: Vec<i32>,
     shore: Vec<i32>,
+    /// How richly the roof's crystals hang over dry ground here, `0..=1000`
+    /// ([`crystal_glow`]): what the leafy growth under them reads.
+    glow: Vec<i32>,
 }
 
 struct Growth {
@@ -849,6 +852,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
         .map(|i| if wet[i] { -dry_d[i] } else { water_d[i] })
         .collect();
     Fields {
+        glow: crystal_glow(),
         shore,
         damp,
         lee,
@@ -857,6 +861,62 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
         foot,
         edge,
     }
+}
+
+// ----------------------------------------------------------- the crystals
+
+/// **How far a cluster's richness reaches over the floor**, centimetres, by
+/// its size 1..=5: a few small crystals shade a metre or two, a great knot
+/// the best part of ten.
+const GLOW_REACH_BASE: i32 = 300;
+const GLOW_REACH_PER_SIZE: i32 = 220;
+/// **What a cluster is worth**, thousandths at its foot, by its size: the
+/// small ones are nearly nothing, so the leafy patch follows the rich roof.
+const GLOW_WORTH: [i32; 6] = [0, 80, 200, 420, 720, 1000];
+
+/// **Where the roof's crystals feed what grows under them**, a grid like the
+/// other fields (`0..=1000`): each dry-ground cluster
+/// ([`super::crystals::table`]) lays a cone of its worth, falling off with
+/// the distance from the point under it, and the richest wins where cones
+/// meet (a knot of clusters is richer because each is, not by adding up).
+fn crystal_glow() -> Vec<i32> {
+    let mut out = vec![0i32; NX * NZ];
+    for c in super::crystals::table() {
+        if c.over_water {
+            continue;
+        }
+        let (x, z) = ((c.at.x.raw() >> 16) * 100, (c.at.z.raw() >> 16) * 100);
+        let sz = (c.size as usize).min(5);
+        let (reach, worth) = (
+            GLOW_REACH_BASE + GLOW_REACH_PER_SIZE * sz as i32,
+            GLOW_WORTH[sz],
+        );
+        let Some((c0, r0)) = cell_of(x, z) else {
+            continue;
+        };
+        let k = reach / CELL + 1;
+        for dr in -k..=k {
+            for dc in -k..=k {
+                let (cc, rr) = (c0 as i32 + dc, r0 as i32 + dr);
+                if cc < 0 || rr < 0 || cc as usize >= NX || rr as usize >= NZ {
+                    continue;
+                }
+                let (cx, cz) = centre(cc as usize, rr as usize);
+                let d = dist(x, z, cx, cz);
+                if d < reach {
+                    let i = idx(cc as usize, rr as usize);
+                    out[i] = out[i].max(worth * (reach - d) / reach);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// **Crystal richness**, `0..=1000`: how much the roof's crystals hang over
+/// the dry ground here. Leafy growth reads it: bushes thicken, ferns come.
+pub fn glow(x: i32, z: i32) -> i32 {
+    look(&g().f.glow, x, z)
 }
 
 /// **Wetness**, `0..=1000`: see the module doc.
@@ -980,6 +1040,8 @@ struct Site<'a> {
     margin: i32,
     foot: i32,
     edge: i32,
+    /// Under a rich patch of the roof's crystals, on dry ground ([`crystal_glow`]).
+    glow: i32,
     terrace: bool,
     /// On the Lip's own top, or past the ledges' reach: nothing grows from
     /// this table there.
@@ -1015,6 +1077,7 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site<'_> {
         margin: look(&f.margin, x, z),
         foot: look(&f.foot, x, z),
         edge: look(&f.edge, x, z),
+        glow: look(&f.glow, x, z),
         terrace: y > ground + 200 || z < layout::FACE * 100,
         lip: z < layout::FACE * 100 && z <= super::lip::edge_z_cm(x) + 60,
         beyond: z < layout::FACE * 100 && x.abs() > 10400,
@@ -1114,7 +1177,8 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             // foot of the face; thin on rock and trodden ground.
             let edge = if s.terrace && s.edge < 1100 { 700 } else { 0 };
             let lit = if s.lit { 260 } else { 0 };
-            let b = 60 + s.lee * 6 / 10 + s.damp * 4 / 10 + edge + lit;
+            // **Under the crystals**: the light that is not daylight feeds them.
+            let b = 60 + s.lee * 6 / 10 + s.damp * 4 / 10 + edge + lit + s.glow * GLOW_BUSH / 1000;
             // A terrace's own stone is thin soil, but a bush finds it.
             let rockless = if s.terrace {
                 1000 - s.rock / 3
@@ -1162,6 +1226,44 @@ fn density_at(kind: Kind, s: &Site) -> i32 {
             let t = clamp1000(1000 - ((s.shore - 380).abs()) * 1000 / 700);
             (t * 8 / 10 + 80) * (1000 - s.trod * 7 / 10) / 1000
         }
+    };
+    clamp1000(d)
+}
+
+/// **A sort's own rule**, `0..=1000` (the kind's `density_at` is not asked).
+fn sort_density(kind: Kind, sort: Sort, s: &Site) -> i32 {
+    if sort == 0 {
+        return density_at(kind, s);
+    }
+    if s.beyond || s.lip || s.depth > 5 || s.z > Z_LAND || s.slope() > 1100 {
+        return 0;
+    }
+    let d = match (kind, sort) {
+        (Kind::Scree, BONES) => {
+            let d = dist(s.x, s.z, CARCASS.0, CARCASS.1);
+            // Thick about the body, then a ring that thins to nothing; where
+            // nothing died, a scatter in the lee of rock.
+            let ring = if d < BONE_CORE {
+                BONE_PEAK / 2
+            } else if d < BONE_RING.0 {
+                BONE_PEAK
+            } else if d < BONE_RING.1 {
+                BONE_PEAK * (BONE_RING.1 - d) / (BONE_RING.1 - BONE_RING.0)
+            } else {
+                0
+            };
+            ring.max(BONE_SCATTER + s.lee / 25)
+        }
+        (Kind::Sedge, FERN) => {
+            if s.terrace || s.glow < FERN_FLOOR {
+                return 0;
+            }
+            // Wetter and sheltered ground takes it first; bare rock not.
+            (s.glow * 9 / 10 + s.damp / 8 + s.lee / 8) * (1000 - s.trod) / 1000
+                * (1000 - s.rock.min(900))
+                / 1000
+        }
+        _ => 0,
     };
     clamp1000(d)
 }
@@ -1309,15 +1411,18 @@ struct Habit {
     clump: i32,
     /// How much the noise matters: 0 none, 1000 a gap where it is low.
     gaps: i32,
+    /// 0, or the [`Sort`] of the kind this habit is for.
+    sort: Sort,
 }
 
-const HABITS: [Habit; 7] = [
+const HABITS: [Habit; 9] = [
     Habit {
         kind: Kind::Tree,
         cell: 560,
         tries: 3,
         clump: 2600,
         gaps: 800,
+        sort: 0,
     },
     Habit {
         kind: Kind::Boulder,
@@ -1325,6 +1430,7 @@ const HABITS: [Habit; 7] = [
         tries: 2,
         clump: 3200,
         gaps: 900,
+        sort: 0,
     },
     Habit {
         kind: Kind::Log,
@@ -1332,6 +1438,7 @@ const HABITS: [Habit; 7] = [
         tries: 1,
         clump: 2000,
         gaps: 600,
+        sort: 0,
     },
     Habit {
         kind: Kind::Bush,
@@ -1339,6 +1446,7 @@ const HABITS: [Habit; 7] = [
         tries: 3,
         clump: 1500,
         gaps: 800,
+        sort: 0,
     },
     Habit {
         kind: Kind::Scree,
@@ -1346,6 +1454,7 @@ const HABITS: [Habit; 7] = [
         tries: 2,
         clump: 900,
         gaps: 800,
+        sort: 0,
     },
     Habit {
         kind: Kind::Deadwood,
@@ -1353,6 +1462,7 @@ const HABITS: [Habit; 7] = [
         tries: 1,
         clump: 1600,
         gaps: 500,
+        sort: 0,
     },
     Habit {
         kind: Kind::Reed,
@@ -1360,8 +1470,54 @@ const HABITS: [Habit; 7] = [
         tries: 2,
         clump: 1400,
         gaps: 650,
+        sort: 0,
+    },
+    // **Bones**, after everything else a body can lie among: a pale scree.
+    Habit {
+        kind: Kind::Scree,
+        cell: 120,
+        tries: 3,
+        clump: 700,
+        gaps: 450,
+        sort: BONES,
+    },
+    // **Ferns** under the crystals: a leafy sedge on dry ground.
+    Habit {
+        kind: Kind::Sedge,
+        cell: 200,
+        tries: 3,
+        clump: 900,
+        gaps: 500,
+        sort: FERN,
     },
 ];
+
+/// How much a bush's density gains under the richest crystals (per-mille).
+const GLOW_BUSH: i32 = 700;
+
+/// **What a habit is a kind of**: 0 the kind itself; otherwise a sort of the
+/// kind that only has a rule of its own and a `variant` for the Look lead to
+/// draw it by. A sort rides on an existing kind, so the form that draws the
+/// kind draws it with no change (the note, `docs/world/teeming-by-rule.md`).
+type Sort = u8;
+/// **Bones**: [`Kind::Scree`] with this variant: small, pale, drawn-only;
+/// thick in a ring round [`CARCASS`], a scatter elsewhere.
+pub const BONES: Sort = 4;
+/// **Fern**: [`Kind::Sedge`] with this variant (sedge has four of its own): a low leafy tussock on dry
+/// ground under the roof's crystals, drawn as the sedge is.
+pub const FERN: Sort = 5;
+
+/// Bones: how thick the ring is (per-mille) in its zones, in centimetres.
+const BONE_CORE: i32 = 250;
+const BONE_RING: (i32, i32) = (700, 1700);
+const BONE_PEAK: i32 = 950;
+const BONE_SCATTER: i32 = 70;
+/// Bones are only tried within this of the carcass, or at this per-mille of
+/// the ground elsewhere (what the scatter costs to look up).
+const BONE_NEAR: i32 = 1800;
+const BONE_FAR_TRY: u32 = 28;
+/// Ferns: a try is made only where the glow is at least this.
+const FERN_FLOOR: i32 = 60;
 
 /// A size from a hash: many small, a few large, `lo..=hi`.
 fn sized(seed: u32, a: i32, b: i32, lo: i32, hi: i32, skew: i32) -> i32 {
@@ -1495,7 +1651,7 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
             let mut cx = 0;
             while x0 < -X0 {
                 for t in 0..habit.tries {
-                    let seed = kind as u32 * 31 + 5;
+                    let seed = kind as u32 * 31 + 5 + habit.sort as u32 * 1009;
                     let (jx, jz) = (
                         pick(seed, cx, cz, t * 2, habit.cell),
                         pick(seed, cx, cz, t * 2 + 1, habit.cell),
@@ -1506,12 +1662,16 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
                     }
                     // Cheap rejection from the coarse fields before the exact
                     // sample is taken.
-                    let coarse = coarse_ok(gr, kind, x, z);
+                    let coarse = if habit.sort == 0 {
+                        coarse_ok(gr, kind, x, z)
+                    } else {
+                        sort_ok(gr, habit.sort, seed, x, z)
+                    };
                     if !coarse {
                         continue;
                     }
                     let s = site(gr, x, z);
-                    let d = density_at(kind, &s);
+                    let d = sort_density(kind, habit.sort, &s);
                     if d == 0 {
                         continue;
                     }
@@ -1524,6 +1684,7 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
                         continue;
                     }
                     let mut c = candidate(gr, kind, &s, cx * 7 + t, cz);
+                    sorted(&mut c, habit.sort, &s, cx * 7 + t, cz);
                     let solidly = c.hard || kind == Kind::Tree;
                     if solidly {
                         // Off the ground the table keeps clear.
@@ -1610,6 +1771,43 @@ fn coarse_ok(gr: &Growth, kind: Kind, x: i32, z: i32) -> bool {
         Kind::Tree | Kind::Bush | Kind::Deadwood => z < Z_LAND,
         Kind::Boulder => z < Z_LAND,
         Kind::Scree | Kind::Log => z < Z_LAND,
+    }
+}
+
+/// A cheap test that a sort can be here at all, before the exact sample.
+fn sort_ok(gr: &Growth, sort: Sort, seed: u32, x: i32, z: i32) -> bool {
+    if z >= Z_LAND {
+        return false;
+    }
+    match sort {
+        BONES => {
+            dist(x, z, CARCASS.0, CARCASS.1) < BONE_NEAR
+                || (hash(seed, x, z, 3) % 1000) < BONE_FAR_TRY
+        }
+        _ => look(&gr.f.glow, x, z) >= FERN_FLOOR,
+    }
+}
+
+/// **A sort's own size and shape**, over what the kind's candidate made.
+fn sorted(p: &mut Plant, sort: Sort, s: &Site, a: i32, b: i32) {
+    if sort == 0 {
+        return;
+    }
+    let seed = p.kind as u32 + 211;
+    p.variant = sort;
+    match p.kind {
+        // A bone: a hand's length to a ribcage's, lying low.
+        Kind::Scree => {
+            // Sizes spread wide in both, so that a dense ring has few that are
+            // alike (`relax`) and keeps its bones.
+            p.r = sized(seed, a, b, 6, 34, 2);
+            p.h = 3 + sized(seed, a, b, 0, 11, 1);
+        }
+        // A fern: a low spreading tuft, never above a knee.
+        _ => {
+            p.r = sized(seed, a, b, 30, 70, 2);
+            p.h = 30 + pick(seed, a, b, 14, 22) + s.glow / 40;
+        }
     }
 }
 
@@ -1756,6 +1954,7 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         tries: 3,
         clump: 1100,
         gaps: 700,
+        sort: 0,
     };
     let mut z0 = 2600 - 2600 % habit.cell;
     let mut cz = 0;
@@ -1993,7 +2192,8 @@ fn splat(gr: &mut Growth) {
         }
     }
     for p in &gr.plants {
-        if !matches!(p.kind, Kind::Boulder | Kind::Scree) {
+        // Bones lie on the ground; they are not stone to make it rock.
+        if !matches!(p.kind, Kind::Boulder | Kind::Scree) || p.variant == BONES {
             continue;
         }
         let reach = p.r * 13 / 10 + 80;

@@ -862,8 +862,20 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
     };
     // The strip that was wrong: the lid's first slice past the tongue's tip,
     // across the basin's flat floor.
+    // Not under a tree column's boards (`underfall::columns`): a perch is a
+    // floor of its own, 12 m up, and from under the lid it is the answer.
+    let columns = sim::underfall::columns::columns();
+    let under_a_column = |x: i32, z: i32| {
+        columns.iter().any(|c| {
+            let (dx, dz) = (c.tree.x / 100 - x, c.tree.z / 100 - z);
+            dx * dx + dz * dz <= 7 * 7
+        })
+    };
     for x in (-100..=-12).chain(22..=100) {
         for z in [111, 112, 114] {
+            if under_a_column(x, z) {
+                continue;
+            }
             let shore = from(x, z, 100);
             assert!(shore < 12.0, "from under the lid at ({x}, {z}): {shore}");
             assert_eq!(

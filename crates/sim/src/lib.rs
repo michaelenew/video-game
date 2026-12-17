@@ -42,6 +42,7 @@ pub mod lore;
 pub mod math;
 pub mod meadow;
 pub mod monster;
+pub mod morph_seat;
 pub mod moves;
 pub mod noise;
 pub mod objective;

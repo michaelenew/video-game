@@ -728,7 +728,13 @@ fn all_traps() -> (Graph, Vec<Trap>) {
 fn assert_it_went_where_players_go(g: &Graph) {
     let went = |f: &dyn Fn(V3) -> bool| g.at.iter().any(|&p| f(p));
     let flat = |p: V3| ((p.x.raw() >> 16), (p.z.raw() >> 16), (p.y.raw() >> 16));
-    assert!(g.at.len() > 200_000, "the flood was {} nodes", g.at.len());
+    // Sized with the back wall (`roof::WALL_Z`, z 960): the flood is 152 358
+    // nodes with the pit shut there (214 124 when the wall stood at z 1150,
+    // each metre of wall about 330). The guard sits well under that, so it
+    // fails when the flood is cut short by a bug and not when the wall moves
+    // a few metres; and the reach below is just short of the wall's nearest
+    // face, so the flood must run the whole length of the pit.
+    assert!(g.at.len() > 130_000, "the flood was {} nodes", g.at.len());
     assert!(
         went(&|p| flat(p).2 > 40 && flat(p).1 < 30),
         "the Lip is the flood's start"
@@ -745,8 +751,8 @@ fn assert_it_went_where_players_go(g: &Graph) {
         "the plunge pool's floor, the one place the first flood found a pit, is walked into"
     );
     assert!(
-        went(&|p| flat(p).1 > 900),
-        "the far plain under the Shelf is walked to"
+        went(&|p| flat(p).1 > 940),
+        "the far plain under the Shelf is walked to, up to the back wall"
     );
 }
 

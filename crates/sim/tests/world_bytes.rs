@@ -43,6 +43,7 @@ fn the_snapshot_by_field() {
         meadow,
         loose,
         picked,
+        morphs,
         hill,
         front,
         draft

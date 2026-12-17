@@ -133,6 +133,10 @@ const LEVEL_DATA: &[&str] = &[
     // clusters on the ceiling -- level data of a place and not a feel
     // number; judged by `tests/roof.rs`).
     "roof.rs",
+    // The way up beside the great fall (`spray.rs`): where a crag, its
+    // ledges and a field of stones stand, and the rule that places them --
+    // level data, walked by `tests/fall_way.rs`.
+    "spray.rs",
     "crystals.rs",
     // The Underfall's Lip edge (`lip.rs`: one outline of points the
     // collision is tiled to, judged by `tests/lip.rs`) and its shore's
@@ -152,6 +156,9 @@ const LEVEL_DATA: &[&str] = &[
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
     "growth.rs",
+    // The Underfall's tree columns (`columns.rs`: which trees, how far apart
+    // the branches, sized to a Novice's jump; judged by `tests/underfall_columns.rs`).
+    "columns.rs",
     // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
     // how high its steps are and where its pieces lie, level data sized to a
     // Novice's jump and not a feel number; judged by `tests/wreck.rs`).

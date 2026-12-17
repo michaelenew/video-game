@@ -879,3 +879,36 @@ appetite rule. `--morph` is single-player. Not yet offered: `--novice
 --morph`, and the 1,344 B morph state in World (engine lead chose option A).
 One walk's replay did not reproduce; likely the lent virtue outside
 `advance`; Systems to confirm after the bytes land.
+
+## 2026-12-17 04:15 UTC — build profile; Systems offer 04 merged; creature generator
+
+- Build: `release` no longer has thin LTO and one codegen unit; those are
+  the new `ship` profile (launchers, browser build). Measured on 4 cores,
+  all test binaries after a one-line change: 2,674 s before, 221 s after.
+  Full gate clean on the new profile.
+- Merged `claude/world-systems` at d88a5d6c whole after the full gate (fmt,
+  clippy 0, 51 pins, timing, workspace suite clean): `--novice --morph`,
+  the morph in World (24,704 B), a kill stays a kill.
+- The owner: creatures come from a baked generator, variety of body, limb
+  and behaviour first (plan §2g). Creature lead started on it; Systems
+  holds to keep two leads at once... Look and Underfall are still running,
+  so the count is three until one of them offers.
+
+## 2026-12-17 04:25 UTC — Look offer merged (light step 2)
+
+Merged `claude/world-picture` at f18bead9 whole. Drawing gate on the merge:
+fmt clean, clippy 0, game/view/look/manual tests clean; nothing in sim,
+play, net or tend. Crystals light the pit, the fall reads from the wake
+spot, throats glow. Known faults: far crystals read as snow flecks, flat
+teal lake, fighter dim on the lake, stepped mint throats, dashes in the
+fall up close, roof and walls not rock; Underfall not loaded in a browser.
+
+## 2026-12-17 04:55 UTC — Underfall round 4 merged, with the crag sent back for shape
+
+Merged `claude/world-underfall` at 93f25b15 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Back wall at z 960,
+bones and ferns by rule, the crag, tree columns. The crag is a stepped
+block pyramid with a straight stair: it breaks the owner's natural-shape
+rule and is the lead's next job, with pictures retaken under the cave
+light from the Novice's camera. Look lead woken for step 3 and see-through
+trees. Leads running: Underfall, Creature, Look is the third -- see below.
