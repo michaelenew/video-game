@@ -201,9 +201,7 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
 fn side_of(level: usize, x: i32, k: u32) -> i32 {
     if level == 0 {
         -1
-    } else if x < 0 {
-        1
-    } else if k % 2 == 0 {
+    } else if x < 0 || k % 2 == 0 {
         1
     } else {
         -1
