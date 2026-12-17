@@ -222,22 +222,29 @@ impl Actor {
         if !self.idle() {
             return;
         }
+        let gait = self.gait_for(share);
+        let phase = match self.act {
+            Act::Go { phase, .. } => phase,
+            _ => Fx::ZERO,
+        };
+        self.act = Act::Go { gait, phase, turn };
+    }
+
+    /// **The gait it would go at** `share` of its top speed where it is: a
+    /// swimmer's in water, slowed on a wall or a roof. What [`Actor::go`]
+    /// sets, and what a creature kept as a share is given back.
+    pub fn gait_for(&self, share: Fx) -> Gait {
         let gait = if self.in_water && self.genome.form.medium != super::Medium::Land {
             locomotion::swimming(&self.genome, &self.posture, share)
         } else {
             locomotion::at(&self.genome, &self.posture, share)
         };
         // On a wall or a roof it goes at its own pace.
-        let gait = if self.surface == Surface::Floor {
+        if self.surface == Surface::Floor {
             gait
         } else {
             gait.slowed(crate::tuning::breed_cling_speed())
-        };
-        let phase = match self.act {
-            Act::Go { phase, .. } => phase,
-            _ => Fx::ZERO,
-        };
-        self.act = Act::Go { gait, phase, turn };
+        }
     }
 
     /// Start move `index` of its kit, aimed at `bearing` turns off its

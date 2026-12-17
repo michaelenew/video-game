@@ -70,6 +70,7 @@ pub mod climb;
 pub mod cross;
 pub mod drive;
 pub mod habitat;
+pub mod homes;
 pub mod locomotion;
 pub mod mind;
 pub mod morph;
@@ -84,6 +85,7 @@ pub mod shape;
 pub mod strike;
 pub mod swarm;
 pub mod verdict;
+pub mod world;
 
 pub use mind::{Eyes, Fear, Mind, Senses, Swarm};
 pub use organ::{Magic, Organ};

@@ -98,6 +98,9 @@ pub enum Choice {
 #[derive(Clone, Copy, Debug)]
 pub struct Brain {
     glances: [Option<Glance>; MEMORY],
+    /// How many of the ring's slots it uses: [`MEMORY`], or [`LEAN`] in the
+    /// lean mode ([`Brain::lean`]) a creature in the world's snapshot has.
+    span: usize,
     next: usize,
     last_glance: i32,
     rng: Rng,
@@ -153,6 +156,7 @@ impl Brain {
             sprung: false,
             fury: Fx::ZERO,
             glances: [None; MEMORY],
+            span: MEMORY,
             next: 0,
             last_glance: i32::MIN / 2,
             rng: Rng::new(seed ^ g.fingerprint()),
@@ -169,8 +173,20 @@ impl Brain {
         self.glance_of(now, at, velocity, Look::NONE);
     }
 
+    /// Frames between glances: the Oven's, and in the lean mode no fewer than
+    /// the ring needs to hold one a reaction old.
+    fn gap(&self) -> i32 {
+        let asked = crate::tuning::breed_glance();
+        if self.span >= MEMORY {
+            return asked;
+        }
+        // `span - 1` glances back is as far as the ring reaches.
+        let reach = (self.span as i32 - 1).max(1);
+        asked.max((HUMAN_REACTION_FRAMES as i32 + reach - 1) / reach)
+    }
+
     fn glance_of(&mut self, now: i32, at: V3, velocity: V3, look: Look) {
-        if now - self.last_glance < crate::tuning::breed_glance() {
+        if now - self.last_glance < self.gap() {
             return;
         }
         self.glances[self.next] = Some(Glance {
@@ -179,7 +195,7 @@ impl Brain {
             frame: now,
             look,
         });
-        self.next = (self.next + 1) % MEMORY;
+        self.next = (self.next + 1) % self.span;
         self.last_glance = now;
     }
 
@@ -190,7 +206,7 @@ impl Brain {
     /// the old one, which it keeps leading until it forgets
     /// ([`tuning::breed_memory`]). With no sense gene it is the old glance.
     pub fn notice(&mut self, now: i32, me: &Actor, subjects: &[Subject], around: &Surroundings) {
-        if now - self.last_glance < tuning::breed_glance() {
+        if now - self.last_glance < self.gap() {
             return;
         }
         let eye = me.at.add(V3::new(Fx::ZERO, self.eye, Fx::ZERO));
@@ -804,6 +820,158 @@ impl Brain {
             Choice::Go { share, turn } => me.go(share, turn),
             Choice::Stand => me.stand(),
         }
+    }
+}
+
+/// **How many glances a lean brain keeps** (the world's mode of the same
+/// brain, [`Brain::lean`]): with the glance gap raised to
+/// `ceil(HUMAN_REACTION_FRAMES / (LEAN - 1))` the newest of them that is a
+/// reaction old is always one still in the ring.
+pub const LEAN: usize = 3;
+
+/// One glance, as the snapshot holds it: sixteen bytes. Positions are
+/// centimetres off an origin the caller names (the creature's home), the
+/// frame its low sixteen bits.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Seen {
+    pub x: i16,
+    pub y: i16,
+    pub z: i16,
+    pub vx: i16,
+    pub vz: i16,
+    pub frame: u16,
+    /// Its size, in 1/1024 m.
+    pub size: u16,
+    /// Bit 0 fallen, 1 lit, 2 crouched; bit 7 a glance is here at all.
+    pub flags: u8,
+}
+
+/// **What a brain is, as state**: what a lean brain carries from one frame to
+/// the next, and nothing it can work out again from its body ([`Brain::new`]
+/// reads the kit; the mind, length, eye and reach follow from the genome).
+/// Its variety (`thrown`) is not kept: nothing decides by it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Lean {
+    /// Oldest first.
+    pub seen: [Seen; LEAN],
+    pub rng: [u32; 2],
+    /// The kit index it threw last, or [`Lean::NO_MOVE`].
+    pub last: u8,
+    /// Frames it still rests.
+    pub rest: u16,
+    /// Bit 0: a guard going home. Bit 1: an ambusher that has sprung.
+    pub flags: u8,
+}
+
+impl Lean {
+    pub const NO_MOVE: u8 = u8::MAX;
+}
+
+fn cm_of(v: Fx) -> i16 {
+    (v.raw() as i64 * 100 / 65536).clamp(i16::MIN as i64, i16::MAX as i64) as i16
+}
+
+fn from_cm(c: i16) -> Fx {
+    Fx::from_raw((c as i64 * 65536 / 100) as i32)
+}
+
+impl Brain {
+    /// **The same brain in the world's mode**: a ring of [`LEAN`] glances and
+    /// a gap between them long enough to reach back a reaction.
+    pub fn lean(mut self) -> Brain {
+        self.span = LEAN;
+        self.glances = [None; MEMORY];
+        self.next = 0;
+        self
+    }
+
+    /// Its state, as the snapshot keeps it, at frame `now`; glances are kept
+    /// as centimetres off `origin`.
+    pub fn keep(&self, now: i32, origin: V3) -> Lean {
+        let mut ring: [(i32, Glance); LEAN] = [(
+            0,
+            Glance {
+                at: V3::ZERO,
+                velocity: V3::ZERO,
+                frame: 0,
+                look: Look::NONE,
+            },
+        ); LEAN];
+        let mut n = 0;
+        // Oldest first: from where it writes next, round the ring.
+        for k in 0..self.span {
+            let slot = (self.next + k) % self.span;
+            if let Some(g) = self.glances[slot]
+                && now - g.frame < 0x7FFF
+            {
+                ring[n] = (g.frame, g);
+                n += 1;
+            }
+        }
+        let mut seen = [Seen::default(); LEAN];
+        for (out, (_, g)) in seen.iter_mut().zip(ring.iter()).take(n) {
+            let rel = g.at.sub(origin);
+            let size = (g.look.size.raw() >> 6).clamp(0, u16::MAX as i32) as u16;
+            *out = Seen {
+                x: cm_of(rel.x),
+                y: cm_of(rel.y),
+                z: cm_of(rel.z),
+                vx: g.velocity.x.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+                vz: g.velocity.z.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+                frame: g.frame as u16,
+                size,
+                flags: 0x80
+                    | g.look.fallen as u8
+                    | (g.look.lit as u8) << 1
+                    | (g.look.crouched as u8) << 2,
+            };
+        }
+        Lean {
+            seen,
+            rng: [self.rng.0 as u32, (self.rng.0 >> 32) as u32],
+            last: self.last.map_or(Lean::NO_MOVE, |k| k as u8),
+            rest: (self.rest_until - now).clamp(0, u16::MAX as i32) as u16,
+            flags: self.returning as u8 | (self.sprung as u8) << 1,
+        }
+    }
+
+    /// Take a state back, at frame `now`. `home` is where a den guard's
+    /// home is (`None` for one that has none).
+    pub fn resume(&mut self, l: &Lean, now: i32, origin: V3, home: Option<V3>) {
+        self.glances = [None; MEMORY];
+        let mut n = 0;
+        let mut newest = i32::MIN / 2;
+        for s in l.seen.iter().filter(|s| s.flags & 0x80 != 0) {
+            let frame = now - (now.wrapping_sub(s.frame as i32) & 0xFFFF);
+            newest = newest.max(frame);
+            self.glances[n] = Some(Glance {
+                at: origin.add(V3::new(from_cm(s.x), from_cm(s.y), from_cm(s.z))),
+                velocity: V3::new(
+                    Fx::from_raw(s.vx as i32),
+                    Fx::ZERO,
+                    Fx::from_raw(s.vz as i32),
+                ),
+                frame,
+                look: Look {
+                    size: Fx::from_raw((s.size as i32) << 6),
+                    fallen: s.flags & 1 != 0,
+                    lit: s.flags & 2 != 0,
+                    crouched: s.flags & 4 != 0,
+                },
+            });
+            n += 1;
+        }
+        self.span = LEAN;
+        self.next = n % LEAN;
+        self.last_glance = newest;
+        self.rng = Rng(l.rng[0] as u64 | (l.rng[1] as u64) << 32);
+        self.last = (l.last != Lean::NO_MOVE).then_some(l.last as usize);
+        self.rest_until = now + l.rest as i32;
+        self.returning = l.flags & 1 != 0;
+        self.sprung = l.flags & 2 != 0;
+        self.fury = Fx::ZERO;
+        self.home = home;
+        self.thrown = [0; build::MAX_MOVES];
     }
 }
 

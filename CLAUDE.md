@@ -244,6 +244,23 @@ the 64 boxes on big shapes and let relief, updrafts and drifts
 versus stage by `crates/sim/tests/fight_space.rs`; every way a stage
 promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
+## Bred creatures are two halves: a record in the snapshot, a body outside it
+
+The Underfall's dozen (`crates/sim/src/breed/world.rs`,
+[`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
+are in the `World` as **four `Live` records and a bit per kind that has died --
+420 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and a
+dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
+has no position to shift. The derived half (the `Actor`, 31 KB, and the lean
+`Brain`) is a pure function of the genome and the Oven, kept per thread by kind
+and the Oven's edit count (`warm()` builds them when the Underfall is stocked),
+and **every field of it that a step reads is overwritten from the record
+first**: a rollback cannot tell whether it was warm. Waking and resting happen
+in `advance` from fighter positions and the slain bits alone. Enforced by
+`tests/bred_world.rs` and net's `ggrs_synctest`. **Hash the pool only when it
+is stirring** (`Pool::stirring`), so no pin moves; a new field in a `Live` is
+bytes against the 512, and a new position in one goes into `Pool::shift`.
+
 ## Tuning: every magnitude is a knob in the Oven
 
 Feel numbers live in the Oven (`crates/sim/src/oven.rs`), are edited in the
