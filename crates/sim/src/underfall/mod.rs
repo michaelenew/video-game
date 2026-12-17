@@ -145,11 +145,8 @@ pub fn plan() -> Plan {
     });
     wreck::put(&mut plan, &land);
     debris::put(&mut plan);
-<<<<<<< HEAD
     spray::put(&mut plan);
-=======
     columns::put(&mut plan);
->>>>>>> trees4
     roof::put(&mut plan);
     plan.land = Some(land);
     plan
