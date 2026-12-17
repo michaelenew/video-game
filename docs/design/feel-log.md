@@ -10667,3 +10667,20 @@ now `Walk` or `Wall` against the live limit. The rim is held as it was
 (`docs/world/pictures/slope_look_*`); 0.25 and 0.2 were tried and left the
 boots on the edge. The eye is `eye_under` for the drawing and the aim alike, so
 the aim moves with it by construction.
+
+## 2026-12-17: a chase has an end
+
+Two blind walks had the Brackenmaw on a Novice for about four minutes, re-finding
+them at two to six metres after every escape. It saw through walls (its
+perception filter was "awake") and it only calmed when nobody was within 120 m.
+One rule now (`sim::pursuit`, the same for the Brackenmaw and every bred
+creature): out past the leash from home, a chase that has run its stamina with
+no blow landed, or the quarry out of its senses for its memory, and it gives up
+and cannot begin another for a cool-down. Brackenmaw defaults: leash 120 m,
+stamina 2400 f, memory 480 f, cool-down 3600 f, sight 90 m, feel 4 m. Bred:
+60 m, 1800 f, 150 f, 1800 f. A stamina of 600 f was not tried; 2400 f is long
+enough to be frightening and short enough to end before a second take.
+Tried and not done: the clock refreshed by seeing the quarry (a fighter who
+stays in view would never be let go). The leash is from home, not from where the
+chase began, so the rule keeps no position (nothing to shift, six bytes a
+creature).
