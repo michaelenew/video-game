@@ -207,3 +207,14 @@ as light and shade and the long walls are no longer a pale wash; and a larger sh
 their own tilt goes into their lighting (`THROAT_FACET`). Pictures
 `throat_{newhole,below}_{before,after}.png` (`newhole` is `SHOT_PITCH=1.1` from the
 spawn, `below` the same at `SHOT_PITCH=1.35`, both `SHOT_IDLE_EXTRA=200`).
+
+## The throats' seams and the ropes (Look developer, 2026-12-17, branch `look/throat-seam`)
+
+The throat cut now treats the lid (`layout::lid`) and the back wall (`roof::wall`) as neighbours
+too, with any vertical overlap counting (`covered_in`, tested in `forms/cavern.rs`). Pictures
+`seam_a.png` (the new hole's front, `SHOT_AT=-60,30,100 SHOT_YAW=1.57 SHOT_PITCH=0.85`) and
+`seam_b.png` (the fall hole's far end, `SHOT_AT=0,520,100 SHOT_YAW=1.57 SHOT_PITCH=0.9`), both
+`--underfall --novice`: no gap to the void; a few hundred pixels of thin lines along the lid
+seam differ from before. The fall's ropes' back faces now stand 5 cm behind (as the sheet's):
+`--arena waterfall` with the fall in frame (`SHOT_PITCH=0.3`, render frame 400) is
+pixel-identical before and after (`ropes_{before,after}.png`): no dashes were there.

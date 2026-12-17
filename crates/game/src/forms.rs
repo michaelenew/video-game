@@ -2299,7 +2299,13 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
                 foot(j),
             );
             kit.poly(&q, -Vec3::Z, c);
-            kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+            // The back stands behind the front, as the sheet's does.
+            let behind = Vec3::Z * BACK_OF_THE_SHEET;
+            kit.poly(
+                &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+                Vec3::Z,
+                c,
+            );
         }
     }
     // **The Underfall's fall is lit by its own hole**: the ambient term's
