@@ -324,65 +324,6 @@ fn lean(land: &Land, p: &Prop) -> Vec<Solid> {
     out
 }
 
-/// A reed bed's stalks: thin boxes at places picked by the table's numbers.
-/// The bed's reach swings with the bearing (a lobe or two), the stalks thin
-/// out toward the edge, and no stalk is within a body's width of another.
-fn reeds(land: &Land, p: &Prop) -> Vec<Solid> {
-    let Prop::Reeds {
-        x,
-        z,
-        rx,
-        rz,
-        n,
-        tall,
-        seed,
-    } = *p
-    else {
-        return Vec::new();
-    };
-    let mut out: Vec<(i32, i32)> = Vec::new();
-    let mut tries = 0;
-    while (out.len() as i32) < n && tries < n * 40 {
-        tries += 1;
-        // A spot in the oval, more of them near the middle: the product of
-        // two draws is thin at the edge. The lobes make the edge ragged.
-        let (u, v) = (
-            mix(seed, tries, 1, 2001) - 1000,
-            mix(seed, tries, 2, 2001) - 1000,
-        );
-        let lobe = 70 + mix(seed, u / 250, 3, 40) + 12 * ((u / 200) % 3).abs();
-        let (px, pz) = (
-            x + rx * u / 1000 * lobe / 100,
-            z + rz * v / 1000 * lobe / 100,
-        );
-        let edge = (u * u / 1000 + v * v / 1000).min(1000);
-        if mix(seed, tries, 4, 1000) < edge {
-            continue;
-        }
-        if out
-            .iter()
-            .any(|&(qx, qz)| (qx - px).abs() < 90 && (qz - pz).abs() < 90)
-        {
-            continue;
-        }
-        out.push((px, pz));
-    }
-    out.iter()
-        .enumerate()
-        .map(|(i, &(px, pz))| {
-            let ground = land.height(cm(px), cm(pz));
-            let h = tall * (62 + mix(seed, i as i32, 5, 38)) / 100;
-            let w = 12 + mix(seed, i as i32, 6, 8);
-            Solid {
-                min: crate::math::V3::new(cm(px - w), ground.sub(cm(20)), cm(pz - w)),
-                max: crate::math::V3::new(cm(px + w), ground.add(cm(h)), cm(pz + w)),
-                material: Material::Grass,
-                shape: crate::arena::Shape::Box,
-            }
-        })
-        .collect()
-}
-
 /// A log lying on the ground.
 fn log(land: &Land, p: &Prop) -> Vec<Solid> {
     let Prop::Log {
