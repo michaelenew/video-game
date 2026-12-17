@@ -902,6 +902,22 @@ pub fn solid_mesh(
         );
         return Some((crate::forms::ledge::rock(k, centre, palette), None, at));
     }
+    // **A slab of the Underfall's roof near one of its two holes**
+    // (`sim::underfall::roof`): the rock the day comes down, drawn so that
+    // its inner wall is lit by the sky (`forms::throat`).
+    if look.id == ArenaId::UNDERFALL
+        && solid.material == Material::Rock
+        && matches!(solid.shape, sim::arena::Shape::Box)
+        && (fx(solid.min.y) - (sim::underfall::layout::SHELF_UNDER as f32 - 0.3)).abs() < 0.01
+        && fx(solid.max.y) == sim::underfall::layout::SHELF_TOP as f32
+        && let Some(mesh) = crate::forms::throat::slab(
+            Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)),
+            Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)),
+            palette,
+        )
+    {
+        return Some((mesh, None, at));
+    }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
     if look.id == ArenaId::UNDERFALL

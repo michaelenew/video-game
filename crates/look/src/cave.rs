@@ -43,7 +43,33 @@ pub const FOG: [f32; 3] = [0.075, 0.10, 0.135];
 /// lights (`skin.wgsl`, `Detail::on.w`): the fighter and the creatures, which
 /// no bounce lifts, so they read as well as the Brackenmaw's own fill
 /// (`brackenmaw::FILL`, 0.30) does in the open Underfall's shade.
-pub const BODY_FILL: f32 = 0.30;
+pub const BODY_FILL: f32 = 0.40;
+
+/// **The fall is lit by its own hole**: the great fall drops through
+/// `rent::FALL_HOLE`, so it is the one thing in the pit the sky reaches the
+/// whole way down. Its mesh carries this gain on the ambient term alone
+/// (the vertex alpha, as `Palette::bounce` does for rock), which with the
+/// cave's low ambient puts it at the brightest thing in the picture.
+pub const FALL_GAIN: f32 = 340.0;
+/// The warmth of the day on the water, multiplied into the fall's albedo
+/// (each channel at or under one), which the cave's cool ambient would
+/// otherwise turn blue.
+pub const FALL_TINT: [f32; 3] = [1.0, 0.90, 0.76];
+
+/// **The throats of the holes**: the gain on the ambient term at the sky end
+/// of a hole's inner wall, how it falls toward the cave (the height share to
+/// this power), how far from a hole's edge a wall counts as its throat, and
+/// the same for the underside round the opening (gain at the edge, metres it
+/// fades over).
+pub const THROAT_GAIN: f32 = 140.0;
+pub const THROAT_FALL: f32 = 1.4;
+pub const THROAT_REACH: f32 = 7.0;
+pub const THROAT_UNDER_GAIN: f32 = 40.0;
+pub const THROAT_UNDER_FADE: f32 = 9.0;
+
+/// The colour of a streak of white water down the fall: the sky's own,
+/// pale and a little warm, at or under one.
+pub const FALL_STREAK: [f32; 3] = [0.92, 0.97, 1.0];
 
 /// **Daylight**: the colour of the sun down a hole, and the illuminance the
 /// spot light down it gives on the axis of its beam, in lux. The open sky's

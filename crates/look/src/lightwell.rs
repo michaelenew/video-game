@@ -35,6 +35,8 @@ pub const HAZE_PER_M: f32 = 0.0012;
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
 pub const MIST_GAIN: f32 = 0.42;
+/// The roofed Underfall's, lower, so the fall shows through it.
+pub const MIST_GAIN_CAVE: f32 = 0.24;
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid
@@ -66,6 +68,11 @@ pub struct Hole {
 /// metre it falls, where the fights are (the old rent's own sun, which put its
 /// pool on the lake).
 pub const TO_SUN_NEW: [f32; 3] = [0.0, 14.0, -12.6];
+/// How much of a cloud card's colour is laid over the sky at its middle.
+pub const CLOUD_GAIN: f32 = 0.8;
+/// The fall's hole's shaft: the water is what is seen there, and a pale
+/// haze laid over it hides it (the owner: the fall is the objective).
+pub const SHAFT_FALL: f32 = 0.22;
 /// The new hole's shaft, as a share of [`SHAFT_GAIN`].
 pub const SHAFT_NEW: f32 = 0.12;
 /// And down the fall's hole: steeper, so the pool lies under the hole and the
@@ -111,7 +118,7 @@ pub fn holes() -> [Hole; 2] {
             outline: fall_hole(),
             to_sun: TO_SUN_FALL,
             floor: FLOOR,
-            shaft: 1.0,
+            shaft: SHAFT_FALL,
         },
     ]
 }

@@ -132,3 +132,38 @@ the valley a player has met so far, and the sinking is kept only behind
 `look::cover::SHRINK` (mirrored in `cover.wgsl`, held equal by a test) for
 the magic place later. The mid band (not drawn, `MID_BAND = false`) takes
 over at the near band's own hashed distance, so a tuft is never drawn twice.
+
+**As built, step 2 (look/roof-light-2):** the fall reads as water (streaks on the sim's
+frame, lit by its hole, the mist tamed), the crystals are drawn and light the ground, rock,
+growth, roof and lake, a pool of 8 point lights lights what moves, the holes' throats are the
+brightest rock, and the sky through them is bright with soft cloud and no specks.
+`docs/world/roof/README.md` has the pictures and commands. Decisions:
+
+- **The field is added in the paint shader, not carried in the vertex alpha.** The plan said the
+  ambient gain in the vertex alpha. That needs every mesh builder (the land, the cover, the
+  growth's twelve forms, the boxes) to carry a baked gain per vertex, and the baked grid is the
+  same 256 x 256 numbers either way; one texture read in `paint.wgsl`, gated by a uniform
+  (`Paint::glow`, zero in every other place), lights all of them at once and cannot be forgotten
+  by the next form. Cost: one texture binding on every paint (7 and 8), which WebGL2's 16-unit
+  limit may feel; `cargo check` for wasm passes, the page was not loaded.
+- **The point lights light the skins only** (fighters, creatures, herd): the paint shader loops
+  over directional lights alone, as it always has, so the still world takes the baked field.
+- **The lake** is a standard material and cannot read the texture: in a roofed place it takes
+  the field's colour as a constant emissive. It does not vary across the lake.
+
+Cost, lavapipe release `--profile --novice`, three rounds alternating before (a2def350) and
+after, median of the later frame-time readings, median of the three runs, ms a frame (noise
+between runs of one binary is about +-10 %, so differences under that are not a result):
+
+| view | before | crystals drawn | + field | + point lights |
+| --- | --- | --- | --- | --- |
+| open (`SHOT_OPEN`) | 417 | 328 | 335 | 332 |
+| the bank (`SHOT_AT=-20,100,100 SHOT_YAW=1.57`) | 321 | 308 | 334 | 304 |
+| the wreck's plain (`SHOT_AT=-40,78,100`) | 306 | 293 | 304 | 303 |
+
+None of the three adds a cost this machine can tell from its noise. Open reads cheaper than before,
+probably because the mist, the fall's haze shaft and the lit cloud meshes (blended, so paid for
+in every pixel they cover) are smaller or gone; that was not isolated. A real GPU's clustered lights are the one unknown lavapipe cannot speak to.
+
+Other arenas: a picture of `--arena pinewood` from before and after is pixel-identical outside
+one small region at the top of the frame that differs between two runs of the same binary.
