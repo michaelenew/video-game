@@ -26,8 +26,13 @@ Nothing is a flat face or one straight stair any more. All integer, seeded, in c
   a shelf for a body that dives off the tier above.
 - Kept: porch (9.9 m over the floor, `PORCH_TOP`), spill (3.3 m under it), den mouth 8 x 7 x 18 m, stones in the
   spray, the three cairns (moved), a parapet rim on the top's lip (now on the strips, `RIM`), the top's view gap.
-- Boxes: 199 (was ~90): mass 34, cladding 63, blocks 82, cairns 3, rim 2, stones 15. Test cap raised 130 -> 240.
-  `footprint()` widened to x -128..5, z 530..647 (heaps stand 8 m out of the lowest tier's sides).
+- **Talus** (`talus`, `TALUS_ROWS`): four rows of slumped blocks behind the crag, `x` -128..-19, from the back's foot (`z` 640)
+  to about 690, tops 19, 15, 8 and 4.5 m over the floor (7-8 m apart, not a stair: nobody climbs the back from the lake), blocks
+  8-16 m wide each its own depth and a few cm of height, standing on the bank to the pool's floor (`TALUS_FOOT`). 35 boxes.
+  The pool's north-west chute (`layout::land`, third slump) now starts on the talus's lowest row instead of at the shelf
+  (`a_player_in_the_pool_can_get_out_of_it`).
+- Boxes: 234 (was ~90): mass 34, cladding 63, blocks 82, cairns 3, rim 2, stones 15, talus 35. Test cap raised 130 -> 240.
+  `footprint()` widened to x -128..5, z 530..700 (heaps stand 8 m out of the lowest tier's sides; the talus reaches z 690).
 
 ## The three routes (`routes`)
 
@@ -73,12 +78,16 @@ ROUTE 2 all (the east flank): -15.0,600.6,-1.0; -19.8,600.6,2.3; -20.1,604.8,5.4
 
 `a_dive_off_the_upper_tiers_lands_on_rock`: from every third edge cell over 44 m (a fall into the lake from there is
 death: `fall_free` 9 m, 25 a metre past, health 1000), every mover, 8 directions, jump held, no dodge / dodge at 5 / dodge
-at 25 frames: **5,655 dives, 0 reach the lake.** The lowest tier's lip may be over water (31 m, about 550 of 1000).
+at 25 frames: **7,170 dives (every edge, the back too), 0 reach the lake.** The lowest tier's lip may be over water (31 m, about 550 of 1000).
 Measured on the old crag with the same harness (Champion, no height filter): 116 lake landings in ~2,660 dives, from
 the middle tier's east edge and the old climb's west ledges, so the old "a 6 m jump cannot clear them" was not true.
-Honest limits: a body falling 55 m carries ~20-25 m of run, so a 12 m shelf cannot hold it; what holds is the heaps,
-dressing and spurs. **A leap north off the last 10 m of the back is not covered** (the test leaves it out): it lands in
-the lake behind the crag, from 54 or 80 m, which kills. The old crag had the same hole.
+Honest limits: a body falling 55 m carries ~20-25 m of run (a leap north off the back, up to 34 m), so a 12 m shelf cannot hold it;
+what holds is the heaps, dressing, spurs and, at the back, the talus. **The back's hole is closed** (it was: a leap north off the
+last 10 m of the back landed in the lake behind the crag, from 54 or 80 m, and the test left it out): the first draft of the
+talus (a stair of 2-3 m steps from the lowest tier's lip down to the bank) made the back a climb for the Novice and failed
+`the_novice_can_get_back...`; one with the top row at 23 m gave the Dual mage a landing it could not leave
+(`nothing_traps`); tall rows 7-8 m apart with the top at 19 m do neither. Landing on the talus from 80 m is still a fall of
+over 49 m in damage terms (fall rules unchanged): it is rock, the same as the spurs.
 `no_traps` (`the_novice_can_get_back_to_where_it_came_to`): 0 cannot get back, 0 one-way drops (height reading).
 
 ## Pictures
@@ -103,6 +112,8 @@ none is in a frame).
   draw them as fallen rock; I did not touch drawing.
 - The fall's water is drawn with the glitched triangle strips seen in picture 3 (not from this change).
 - Pictures 1 and 3 are murky; 1 and 2 are close (the camera is pulled in by blocks); the subject of 4 is small.
-- Back dives (above). Spurs are level slabs (pieces differ in depth and by a few cm in height only).
+- The talus's blocks are pillars to the pool's floor (`TALUS_FOOT`), and `forms` draws them as spires, like the heaps' (not
+  drawn by me, not looked at from the lake: the talus is behind the crag, out of sight from the wake spot).
+- Spurs are level slabs (pieces differ in depth and by a few cm in height only).
 - A fighter put on the top's lip *in front of* a gully (inside it) has the camera against the strips' face: stand on the top proper.
 - Camcheck porch way 0.9 % snapped is inside the bar by little.
