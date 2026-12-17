@@ -1375,10 +1375,8 @@ fn a_ball_curls_armoured_and_rolls_downhill() {
     ring.form.ball = true;
     plan::repair(&mut ring);
     assert!(ring.form.ball);
-    for g in [&ring] {
-        let (open, shut) = (extent(g, Fx::ZERO), extent(g, Fx::ONE));
-        assert!(shut < open.mul(fx(4, 5)), "curled {shut:?} of {open:?}");
-    }
+    let (open, shut) = (extent(&ring, Fx::ZERO), extent(&ring, Fx::ONE));
+    assert!(shut < open.mul(fx(4, 5)), "curled {shut:?} of {open:?}");
     // Curled, on a slope, it rolls down it; uncurled, it does not.
     let hill = Room {
         pool: None,
@@ -1467,4 +1465,52 @@ fn every_form_at_its_extremes_fits_its_caps() {
         }
     }
     assert!(checked > 1000, "only {checked} bodies");
+}
+
+/// The forms are genes like any other: a child has them from either
+/// parent, a lineage drifts into and out of them, and whatever comes out is
+/// a body that fits its caps -- and a lineage with none of them is rolled
+/// exactly as it was.
+#[test]
+fn forms_are_inherited_and_drift_within_budget() {
+    let bases: Vec<Genome> = CAST
+        .iter()
+        .map(|(_, _, g, _)| **g)
+        .chain(EXAMPLES.iter().map(|(_, g)| **g))
+        .collect();
+    let mut rng = Rng::new(31337);
+    let rates = Rates::DEFAULT;
+    let (mut trunks, mut balls, mut waters, mut burrows) = (0, 0, 0, 0);
+    for i in 0..400 {
+        let a = bases[rng.below(bases.len())];
+        let b = bases[rng.below(bases.len())];
+        let mut child = cross::breed(&a, &b, &rates, &mut rng).genome;
+        for _ in 0..6 {
+            child = cross::mutate(
+                &child,
+                &Rates {
+                    mutation_form: fx(1, 6),
+                    ..rates
+                },
+                &mut rng,
+            )
+            .genome;
+        }
+        trunks += (child.form.trunk > 0) as u32;
+        balls += child.form.ball as u32;
+        waters += (child.form.medium != Medium::Land) as u32;
+        burrows += (child.form.burrow != Burrow::Auto) as u32;
+        stands_up(&child).unwrap_or_else(|e| panic!("child {i}: {e}"));
+        let b = build::budget(&child);
+        assert!(!b.overflow, "child {i} over budget {b:?}\n{child:?}");
+    }
+    assert!(
+        trunks > 5 && balls > 5 && waters > 5 && burrows > 5,
+        "the forms never moved: {trunks} {balls} {waters} {burrows}"
+    );
+    // A lineage with no form genes in either parent has none in the child.
+    for _ in 0..50 {
+        let c = cross::breed(&RIDGEBACK, &MANTIS, &rates, &mut rng).genome;
+        assert_eq!(c.form, sim::breed::Form::NONE);
+    }
 }

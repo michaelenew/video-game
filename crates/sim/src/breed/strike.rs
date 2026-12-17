@@ -1020,10 +1020,8 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                     swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 3));
                 }
             }
-            for k in 0..super::MAX_TRUNK {
-                for side in 0..2 {
-                    c.trunk[k][side].lift = fx(1, 3);
-                }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 3);
             }
             s.jaw = Fx::ONE;
             s.neck_reach = fx(2, 5);
@@ -1044,10 +1042,8 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                     swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 2));
                 }
             }
-            for k in 0..super::MAX_TRUNK {
-                for side in 0..2 {
-                    c.trunk[k][side].lift = fx(1, 2);
-                }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 2);
             }
             s = c;
             delivery = Delivery::None;

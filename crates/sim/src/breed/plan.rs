@@ -645,9 +645,26 @@ fn forms(g: &mut Genome, fixes: &mut Fixes) {
         let keep = (0..STATIONS).find(|&i| g.limbs[i].is_some_and(|l| l.role.grounded()));
         let keep = keep.or((0..STATIONS).find(|&i| g.limbs[i].is_some()));
         let mut changed = false;
-        for i in 0..STATIONS {
-            if Some(i) != keep && g.limbs[i].is_some() {
-                g.limbs[i] = None;
+        // A body with no legs that grows a trunk grows the pair it is built
+        // from: short, squat, clawed.
+        let keep = match keep {
+            Some(i) => i,
+            None => {
+                g.limbs[Station::Hind.index()] = Some(super::LimbPair {
+                    role: Role::Walk,
+                    build: Build::Stub,
+                    tip: super::Tip::Claw,
+                    length: fx(1, 8),
+                    girth: fx(1, 2),
+                });
+                changed = true;
+                Station::Hind.index()
+            }
+        };
+        let keep = Some(keep);
+        for (i, limb) in g.limbs.iter_mut().enumerate() {
+            if Some(i) != keep && limb.is_some() {
+                *limb = None;
                 changed = true;
             }
         }

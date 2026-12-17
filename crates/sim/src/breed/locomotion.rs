@@ -636,10 +636,10 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
         let mut own = *gait;
         let mut pp = p;
         pp.limb[t.station] = t.leg;
-        for k in 0..t.n {
+        for (k, feet) in d.trunk.iter_mut().enumerate().take(t.n) {
             own.offset[t.station] = super::build::trunk::offsets(t.n, k);
-            for side in 0..2 {
-                d.trunk[k][side] = foot_at(&own, &pp, t.station, side, phase, turn);
+            for (side, foot) in feet.iter_mut().enumerate() {
+                *foot = foot_at(&own, &pp, t.station, side, phase, turn);
             }
         }
     }
