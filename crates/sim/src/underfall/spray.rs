@@ -119,17 +119,20 @@ pub const PORCH_TOP: i32 = FLOOR + 3 * FOOT_RISE;
 /// The porch is as wide as the mouth and this much more at each side.
 pub const PORCH_MARGIN: i32 = 200;
 pub const PORCH_DEEP: i32 = 900;
+/// A slab: `x`, `z`, and a height (a top, or over the floor).
+pub type Slab = ((i32, i32), (i32, i32), i32);
+
 /// The first block of the foot, and the two spilled slabs under the porch
 /// (`x`, `z`; the second is the lower and lies beside the first, an
 /// alternative way and the loose end of a spill).
 pub const FOOT_BLOCK: ((i32, i32), (i32, i32)) = ((-4450, -3900), (57700, 58250));
-pub const SPILLS: [((i32, i32), (i32, i32), i32); 2] = [
+pub const SPILLS: [Slab; 2] = [
     ((-4700, -3980), (58500, 59100), PORCH_TOP - FOOT_RISE),
     ((-3980, -3500), (58700, 59100), PORCH_TOP - FOOT_RISE - 30),
 ];
 /// Blocks that fell beside the foot and lie as they fell: `x`, `z`, height
 /// over the floor.
-pub const FOOT_SCATTER: [((i32, i32), (i32, i32), i32); 3] = [
+pub const FOOT_SCATTER: [Slab; 3] = [
     ((-5200, -4560), (57800, 58350), 160),
     ((-3820, -3240), (57450, 57950), 220),
     ((-5350, -4850), (58500, 59000), 270),
