@@ -937,7 +937,7 @@ pub const CONTRADICTIONS: [Rule; 13] = [
     },
     Rule {
         name: "hooved-flier",
-        why: "a hoof is for the ground; a creature that flies has feet for perching or holding",
+        why: "a hoof is for the ground; a flier's feet are for perching or holding",
         penalty: CONTRADICTION_COST,
         broken: |g| g.has_wings() && has_tip(g, Tip::Hoof),
     },

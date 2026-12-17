@@ -455,7 +455,7 @@ examples in the ask were already rules (`habitat::RULES`): a filter feeder with 
 | `swimmer-wings`: wings on a body that lives only in water | a body that lives only in water has no air to open its wings in |
 | `trunk-wings`: a chain of legged segments with wings | a chain of leg-bearing segments is carried on its legs: it does not fly |
 | `shy-curious`: shuns light and is drawn to it | a creature cannot both shun light and be drawn to it |
-| `hooved-flier`: wings with a hoof | a hoof is for the ground; a creature that flies has feet for perching or holding |
+| `hooved-flier`: wings with a hoof | a hoof is for the ground; a flier's feet are for perching or holding |
 | `armoured-clinger`: a roof-hanger with plates or a shell | a body that hangs from a roof by a foot does not carry a shell or plates |
 | `digger-hoof`: a burrower with a hoof or a fin | a burrower digs with claws, not a hoof or a fin |
 | `foot-medley`: more than two kinds of foot (`MAX_TIP_KINDS`) | a body has one kind of walking foot and at most one other, not three kinds |

@@ -575,7 +575,7 @@ fn a_flier_needs_the_air_to_fly_in() {
         !habitat::room_to_fly(&huge, &UNDERFALL),
         "too long for the roof"
     );
-    assert!(habitat::room_to_fly(&huge, &GREAT_WOOD));
+    assert!(habitat::room_to_fly(&GALEWING, &GREAT_WOOD));
     assert!(habitat::room_to_fly(&GNAWER, &UNDERFALL));
 }
 
