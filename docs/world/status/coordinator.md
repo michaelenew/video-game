@@ -893,3 +893,12 @@ One walk's replay did not reproduce; likely the lent virtue outside
   and behaviour first (plan §2g). Creature lead started on it; Systems
   holds to keep two leads at once... Look and Underfall are still running,
   so the count is three until one of them offers.
+
+## 2026-12-17 04:25 UTC — Look offer merged (light step 2)
+
+Merged `claude/world-picture` at f18bead9 whole. Drawing gate on the merge:
+fmt clean, clippy 0, game/view/look/manual tests clean; nothing in sim,
+play, net or tend. Crystals light the pit, the fall reads from the wake
+spot, throats glow. Known faults: far crystals read as snow flecks, flat
+teal lake, fighter dim on the lake, stepped mint throats, dashes in the
+fall up close, roof and walls not rock; Underfall not loaded in a browser.
