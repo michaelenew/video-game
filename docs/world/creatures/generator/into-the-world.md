@@ -56,7 +56,7 @@ thread is fine and a native build with several builds each thread's own.
   and it cannot be rebuilt each advance. Its derived half has to be built once per genome and cached outside the snapshot.
 - **Byte budget:** 23,296 B of 26,624 B, headroom 3,328 B. A lean bred record (**est.** 120 B) fits 12 creatures with
   1,440 B to spare. A faithful one (**est.** 370 B) does not fit 12.
-- **Time is not the constraint.** Measured: 0.45 us per bred creature per advance for step and think; 12 creatures ~5.4 us
+- **Time is not the constraint.** (Before landing, measured in isolation: 0.45 us per bred creature per advance for step and think. **Landed, in the World: +10.7 us an advance with four awake, about 2.7 us each -- about six times the isolated figure** (`tests/bred_cost.rs`; the engine lead, 12-17). Still about 3 % of the advance.) Isolated estimate for 12: ~5.4 us
   of a 347 us advance.
 - **The hunter** reads only `World` (`Plan::act(&self, w: &World)`) and fights `w.monster()`, the first slot only.
 
@@ -308,3 +308,7 @@ bred behaviour.
 - Any hunter plan or report for a bred creature.
 - A test that enforces M3, M5 or M6 for a creature.
 - Trunk, limbless or fin handling in `game/src/bred.rs`.
+
+## Follow-up owed (the engine lead, 12-17, not blocking)
+
+A World taken in by another path -- net `take_world`/`DropIn`, a replay, a group restart -- builds each kind inside its first awake frame (about 4 ms, allocating), because only stocking the Underfall calls `breed::world::warm()`. Fix: call `warm()` wherever a World is taken in, or start an allocation test cold.

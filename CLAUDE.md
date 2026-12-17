@@ -255,7 +255,7 @@ has no position to shift. The derived half (the `Actor`, 31 KB, and the lean
 `Brain`) is a pure function of the genome and the Oven, kept per thread by kind
 and the Oven's edit count (`warm()` builds them when the Underfall is stocked),
 and **every field of it that a step reads is overwritten from the record
-first**: a rollback cannot tell whether it was warm. Waking and resting happen
+first**, so the derived half is scratch: a field a step newly reads must be loaded in `load`, or a rollback diverges -- the warm test catches it only if the fight exercises that field. A rollback cannot tell whether it was warm. Waking and resting happen
 in `advance` from fighter positions and the slain bits alone. Enforced by
 `tests/bred_world.rs` and net's `ggrs_synctest`. **Hash the pool only when it
 is stirring** (`Pool::stirring`), so no pin moves; a new field in a `Live` is
