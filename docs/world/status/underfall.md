@@ -237,3 +237,65 @@ NEED (Look): draw the crystals and their light from the `roof` worker's table on
 - Lines changed in others' tests, each forced by the roof: underfall.rs (the herd's room is now under `SHELF_TOP`), thread.rs (asks from y 100). Nothing loosened.
 - Also: the lures play test fixed (e7cb22a8); frozen-after-waking fixed (dc3efb9f, the Systems lead's find).
 - The whole workspace suite is running on b65c2007; the re-offer waits on it.
+
+## 2026-12-16 — round 4 started (line 96759423; offer 775a9d3e merged)
+
+Four workers, within 2 Sonnet + 2 Haiku:
+- Sonnet `wall4` (/home/user/wt-wall4): the back wall nearer the fall's foot, with no_traps' flood guard changed together; pictures in docs/world/wall/.
+- Sonnet `teem4` (/home/user/wt-teem4): teeming by rule. Bones round the carcass, leafy growth under the crystals, and one more drawn-only kind if cheap; table re-pinned; pictures in docs/world/teem/.
+- Haiku ideators: stops placed by rule (docs/world/stops4-ideas-h.md); "up beside the fall", the cliffs and the den (docs/world/up4-ideas-h.md).
+Next: pick from the ideas and build the stops and the way up with Sonnet once the wall or teem worker frees a slot.
+
+### Round 4 pick (from stops4-ideas-h.md and up4-ideas-h.md)
+Both lists point at the fall. Build next, as Sonnet slots free:
+1. A way up beside the fall: shelves and stones in the spray at the fall's foot, placed by rule, densest at the fall, sized to the Novice. Ends at the den mouth in the wall beside the fall, about four ledges up.
+2. Trees as columns with branch ledges, by rule (the owner's own idea).
+3. Stepping stones across the lake toward the fall's foot, by rule.
+Held: crystal density over the climbs (needs the teem worker's crystals reading first), the drag trail to the den, the hunter's perch (the creature lead's animal), the pillar near the start.
+
+### Back wall merged (94ae2c0f)
+- `wall4` (Sonnet, about 2.5 h): the wall is now at z 960, 90 m behind the pool's last walk-out and 377 m behind the fall's foot.
+- The no_traps flood went from 214k to 152k nodes; the guard is now >130k, and it must reach z 940.
+- The whole workspace suite: 2564 passed, 0 failed. Camcheck passed.
+- Fault: the wall is plain boxes and reads as a dark backdrop.
+- Next: `up4` (Sonnet, /home/user/wt-up4) is building the way up beside the fall, ending at the den mouth.
+
+### Teeming merged (7c1778fc)
+- `teem4` (Sonnet, about 3 h): by rule, 855 bones round the carcass and scattered elsewhere; 2858 ferns and more bushes under the crystals (`growth::glow`).
+- No new solids. The table went from 23968 to 28158 entries and was re-pinned. Build time once: 517 ms before, 610-740 ms after.
+- Whole suite on teem4: 2566 passed, 0 failed.
+- Faults: bones draw as grey stone and ferns as sedge until Look adds the two variants (sent).
+- Next: `trees4` (Sonnet, /home/user/wt-trees4) is making trees climbable columns.
+
+### The way up beside the fall merged (afdb616c)
+- `up4` (Sonnet, about 3.3 h): `underfall/spray.rs`.
+  - Measured: there is no wall beside the fall. The fall comes through the lid's hole over a flat lake bed (y -3).
+  - So it built a pale three-tier crag west of the fall (tops at 31, 57 and 83 m), four ledges to a porch 9.9 m up, a den mouth 18 m deep, and stones in the spray by rule.
+  - tests/fall_way.rs: up and down for every mover. Whole suite 2571 passed, 0 failed. Camcheck passed.
+- How it reads: from the wake spot it is the one pale shape beside the fall, a stepped mass. The ledges and the den don't read at 546 m.
+- Lead's call: the stepped crag promises a climb to the top that the place doesn't keep. Next, `crag4` (Sonnet) makes every tier climbable, with the top a perch looking into the fall's hole.
+- Faults for the Look lead: the crag is plain boxes; the den has no light (a warm glow would read at range); the foot of the climb is 3 m under the lake.
+
+### The crag climbable to the top, merged (cb0e64fa)
+- `crag4` (Sonnet, about 2 h): 23 ledges in switchbacks up the three tiers, with a cairn on each top. Every mover climbs up and back down.
+- Whole suite 2577 passed, 0 failed. no_traps passes.
+- Seen from the lake, the climb reads as stair-stepped pillars (docs/world/crag4/2).
+- Open faults:
+  1. camcheck up the crag FAILS the bar (6.6% cramped against 5%, 1.3% snapped against 1%): the camera cramps against the face when a fighter faces out. That's the engine lead's camera; reported to the coordinator.
+  2. The picture from the top shows no hole. The worker is retaking it; whether the top really shows the way out is open.
+  3. Falls over about 49 m kill (fall_free 9 m, 25 a metre, 1000 health), so a jump off the upper tiers to the lake floor is death, but not a strand.
+
+### Trees as columns merged
+- `trees4` (Sonnet, about 5 h): `underfall/columns.rs` reads growth's table and picks 8 trees by rule. 41 boxes: wooden boards spiralling up each trunk to a perch.
+  - Two of the perches cross to the 9 m terrace. Six are views of the fall; the giant at (99,110) has a 14 m perch.
+  - Every mover goes up and down. Suite 2572 passed, 0 failed. Camcheck passes up the giant.
+  - The growth pin is unchanged.
+- Our own tests/underfall.rs shore test now skips within 7 m of a column trunk, because the giant's boards are over its strip.
+- Faults:
+  - Nothing says "climb": from the wake spot and from the ground they read as ordinary trees.
+  - The boards are plain dark boxes and clash with the drawn crowns.
+  - The perches sit under the canopy.
+  - For the Look lead: boards as limbs with a pale fungus or light mark, so the spiral reads from below.
+
+- 12-17: whole workspace on 9fc3e036 (columns merged, conflict fixed): 2583 passed, 0 failed, 18 ignored; fmt and clippy clean. Waiting on the crag4 reshape (camcheck up the crag, the dive) before offering round 4.
+- 12-17: crag4 reshape merged (eee7cd3e): a 46-step stair, camcheck up the crag 0.6% cramped / 0.7% snapped (was 6.6/1.3, FAIL); a rim with a gap on the top's lake edge; drops from the upper tiers land on lower shelves. Picture 4 retaken (the old one was the camera facing north): the fall rises into the lid, but the hole does not read as an opening (unlit). Whole suite running on the merge.

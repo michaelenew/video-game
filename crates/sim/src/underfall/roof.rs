@@ -37,12 +37,14 @@ pub const BACK_Z: i32 = -190;
 /// Where the near roof is cut in two, in `z`: the mountain's side of it is
 /// one box, the pit's side another.
 pub const SPLIT_Z: i32 = -70;
-/// The back wall's near face, in `z`, ragged by [`WALL_JAG`]: behind the
-/// pool (z 650-840), and as near as `tests/no_traps.rs` allows: its flood
-/// must still be over 200 000 cells and reach z 900, and each metre of wall
-/// nearer costs it about 330. **A nearer wall closes the pit more (884 m is
-/// 300 m behind the fall); it wants that test's two numbers changed.**
-pub const WALL_Z: i32 = 1150;
+/// The back wall's near face, in `z`, ragged by [`WALL_JAG`]: 90 m behind
+/// the far edge of the pool's slumped banks (z 870, the last walk-out) and
+/// 380 m behind the great fall's foot (z 583), so the pit closes not long
+/// after the fall and its pool. `tests/no_traps.rs` holds its flood to over
+/// 130 000 cells reaching z 940, just short of this face; the land beyond
+/// (out to z 1400) is left unreachable, the wall running floor to roof the
+/// whole width of the pit, so nothing walks round it. It stood at 1150.
+pub const WALL_Z: i32 = 960;
 /// The wall's thickness, and how far each of its chunks may stand off the
 /// line (metres).
 pub const WALL_DEEP: i32 = 24;
