@@ -1906,3 +1906,82 @@ fn the_real_ground_answers_what_a_creature_sees_and_how_light_it_is() {
     brain.notice(20, &a, &[Subject::standing(at(6, 0), V3::ZERO)], &around);
     assert!(brain.believes(80).is_some());
 }
+
+/// The frame a creature first did anything but stand in a watch, and how
+/// far off the first subject was then.
+fn first_move(
+    g: &Genome,
+    from: V3,
+    around: &Surroundings,
+    frames: i32,
+    script: impl Fn(i32) -> Vec<Subject>,
+) -> Option<(i32, f32, V3)> {
+    let mut a = Actor::new(g, from, Fx::ZERO);
+    let mut brain = Brain::new(&a, 7);
+    for now in 0..frames {
+        let subjects = script(now);
+        brain.notice(now, &a, &subjects, around);
+        let choice = brain.think_in(&a, now, around);
+        Brain::act(choice, &mut a);
+        a.step_in(around.place);
+        if !matches!(a.act, Act::Stand) {
+            return Some((now, gap(a.at, subjects[0].at), a.at));
+        }
+    }
+    None
+}
+
+/// **B2, the ambush**: it lies unmoving while prey stands off or walks up,
+/// then goes for it once the prey is within its reach. A gnawer with no gene
+/// runs at the same fighter from across the place.
+#[test]
+fn an_ambusher_lies_still_until_prey_is_within_reach_then_strikes() {
+    let step = V3::new(fx(-1, 20), Fx::ZERO, Fx::ZERO);
+    let approach = |now: i32| vec![walking(at(30, 0), step, now)];
+    let lurk = first_move(&LURKER, at(0, 0), &OPEN, 900, approach).expect("it never sprang");
+    let hunt = first_move(
+        &sim::breed::archetypes::GNAWER,
+        at(0, 0),
+        &OPEN,
+        900,
+        approach,
+    )
+    .expect("the control never attacked");
+    assert!(
+        gap(lurk.2, at(0, 0)) < 0.5,
+        "an ambusher moved before it sprang"
+    );
+    assert!(
+        lurk.1 < 18.0,
+        "it sprang from {} m, not from within its reach (a gnawer's longest is its rush)",
+        lurk.1
+    );
+    assert!(
+        hunt.1 > lurk.1 + 8.0,
+        "the control ({} m) attacked from no further than the ambusher ({} m)",
+        hunt.1,
+        lurk.1
+    );
+
+    // Prey that stands off, in plain sight, is no reason to move.
+    let off = watch(&LURKER, at(0, 0), Fx::ZERO, &OPEN, 600, |_| {
+        vec![Subject::standing(at(24, 0), V3::ZERO)]
+    });
+    assert_eq!(off.actor.at, at(0, 0));
+    assert!(off.thrown.is_empty(), "it struck at what was out of reach");
+
+    // Sprung and then lost -- the prey bolts out of its leash of a few
+    // reaches -- it lies down again where it stopped.
+    let gone = watch(&LURKER, at(0, 0), Fx::ZERO, &OPEN, 1400, |now| {
+        if now < 400 {
+            vec![walking(at(30, 0), step, now)]
+        } else {
+            vec![Subject::standing(at(150, 0), V3::ZERO)]
+        }
+    });
+    assert!(!gone.thrown.is_empty());
+    assert!(
+        moved_late(&gone, 30) < 0.01,
+        "it kept hunting what was gone"
+    );
+}
