@@ -2,6 +2,10 @@
 //! in hand, the armour on and the salves are kept): the wreck's loot is still
 //! offered beside them and `take` still takes a piece. `no_kit` is for a seat
 //! that is not a Novice, which is not this one.
+//!
+//! This test used to say the opposite (the loot not offered, `take` refused
+//! `no_kit`): that pinned a bug -- the wake rebuilt the seat with no kit --
+//! which the sim now fixes.
 
 use play::Session;
 
