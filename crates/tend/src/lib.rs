@@ -567,10 +567,14 @@ impl Kept {
         let me = w.players[self.seat].pos;
         // Something has to be there to eat it.
         if !self.there(w, me) {
+            let off = flat(self.home, me).to_f32_for_render();
+            let reach = t::morph_reach().to_f32_for_render();
             return Err(declined(
                 "nothing_here",
-                "there is nothing here to feed",
-                "",
+                format!(
+                    "there is nothing here to feed: the cage is {off:.0} m off, and feed reaches {reach:.0} m"
+                ),
+                "walk to the cage (or let the morph out to follow you), then `feed`",
             ));
         }
         let seat = self.seat(w);
