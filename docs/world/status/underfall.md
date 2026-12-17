@@ -275,3 +275,12 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - How it reads: from the wake spot it is the one pale shape beside the fall, a stepped mass. The ledges and the den don't read at 546 m.
 - Lead's call: the stepped crag promises a climb to the top that the place doesn't keep. Next, `crag4` (Sonnet) makes every tier climbable, with the top a perch looking into the fall's hole.
 - Faults for the Look lead: the crag is plain boxes; the den has no light (a warm glow would read at range); the foot of the climb is 3 m under the lake.
+
+### The crag climbable to the top, merged (cb0e64fa)
+- `crag4` (Sonnet, about 2 h): 23 ledges in switchbacks up the three tiers, with a cairn on each top. Every mover climbs up and back down.
+- Whole suite 2577 passed, 0 failed. no_traps passes.
+- Seen from the lake, the climb reads as stair-stepped pillars (docs/world/crag4/2).
+- Open faults:
+  1. camcheck up the crag FAILS the bar (6.6% cramped against 5%, 1.3% snapped against 1%): the camera cramps against the face when a fighter faces out. That's the engine lead's camera; reported to the coordinator.
+  2. The picture from the top shows no hole. The worker is retaking it; whether the top really shows the way out is open.
+  3. Falls over about 49 m kill (fall_free 9 m, 25 a metre, 1000 health), so a jump off the upper tiers to the lake floor is death, but not a strand.
