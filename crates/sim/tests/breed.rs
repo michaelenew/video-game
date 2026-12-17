@@ -2126,3 +2126,49 @@ fn a_den_guard_fights_harder_at_home() {
         a.thrown.len()
     );
 }
+
+/// **B5, the scavenger**: it is drawn to a fallen body -- smelt from
+/// further than it could be seen -- over live prey standing nearer, feeds,
+/// and keeps out of fights; a hunter with the same body does not notice the
+/// dead at all.
+#[test]
+fn a_scavenger_goes_to_the_dead_over_the_living_and_avoids_a_fight() {
+    let carcass = Subject::carcass(at(20, 0), m(3));
+    let live = Subject::standing(at(6, 4), V3::ZERO);
+    // The dead alone: it goes to it, and feeds.
+    let eats = watch(&CARRIONER, at(0, 0), Fx::ZERO, &OPEN, 900, |_| {
+        vec![carcass]
+    });
+    assert!(
+        gap(eats.actor.at, carcass.at) < 2.5,
+        "it never reached the body ({} m)",
+        gap(eats.actor.at, carcass.at)
+    );
+    assert!(moved_late(&eats, 20) < 0.01, "it did not stop to feed");
+    assert!(eats.thrown.is_empty());
+
+    // The dead and a live fighter nearer: it still goes to the dead.
+    let both = watch(&CARRIONER, at(0, 0), Fx::ZERO, &OPEN, 900, |_| {
+        vec![live, carcass]
+    });
+    assert!(
+        gap(both.actor.at, carcass.at) < 2.5 && both.thrown.is_empty(),
+        "it was drawn to the living: {} m from the body",
+        gap(both.actor.at, carcass.at)
+    );
+
+    // Live prey alone: it does not fight it, and keeps off.
+    let avoids = watch(&CARRIONER, at(0, 0), Fx::ZERO, &OPEN, 600, |_| vec![live]);
+    assert!(avoids.thrown.is_empty(), "a scavenger started a fight");
+    assert!(
+        gap(avoids.actor.at, live.at) > 9.0,
+        "it stayed by a live fighter ({} m)",
+        gap(avoids.actor.at, live.at)
+    );
+
+    // A hunter with the same body, and the same nose, has no use for it.
+    let mut hunter = CARRIONER;
+    hunter.mind.scavenger = false;
+    let idle = watch(&hunter, at(0, 0), Fx::ZERO, &OPEN, 600, |_| vec![carcass]);
+    assert_eq!(idle.actor.at, at(0, 0), "a hunter went to a carcass");
+}
