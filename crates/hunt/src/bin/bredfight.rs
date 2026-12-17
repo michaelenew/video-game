@@ -63,6 +63,44 @@ fn show(f: &Fight) {
     }
 }
 
+/// **M5, size against the whole kit** (`docs/design/monster-design.md`): how
+/// tall each creature stands and where its soft places are, against what the
+/// five movers reach -- standing, and at the top of their full hop.
+fn m5(kinds: &[usize]) {
+    let w = sim::World::with_classes([sim::Class::Champion; 2]);
+    let chest = sim::tuning::cast_height();
+    println!("M5: heights in metres; a mover's chest is {:.2} m up on the floor and its hop adds the apex", chest.raw() as f32 / 65536.0);
+    for class in sim::class::MOVERS {
+        let hw = sim::World::with_classes([class; 2]);
+        let poke = sim::moves::get(class, sim::state::SLOT_POKE);
+        println!(
+            "  {:14} apex {:.2} m, chest at the top of a hop {:.2} m, poke reaches {:.1} m",
+            class.name(),
+            hunt::jump_apex(class).raw() as f32 / 65536.0,
+            hunt::jump_apex(class).add(chest).raw() as f32 / 65536.0,
+            sim::state::live_reach(&hw.players[0], &poke).raw() as f32 / 65536.0
+        );
+    }
+    let _ = w;
+    for &kind in kinds {
+        let (len, top) = sim::breed::world::size_of(kind);
+        let (soft, at) = sim::breed::world::soft_places(kind);
+        let low = sim::class::MOVERS
+            .iter()
+            .filter(|c| hunt::jump_apex(**c).add(chest).raw() < top.raw())
+            .map(|c| c.name())
+            .collect::<Vec<_>>();
+        println!(
+            "  kind {kind}: {:.2} m long, {:.2} m high, {} soft place(s){}; out of reach of a hop's chest for: {}",
+            len.raw() as f32 / 65536.0,
+            top.raw() as f32 / 65536.0,
+            soft,
+            if soft > 0 { format!(" (highest {:.2} m)", at.raw() as f32 / 65536.0) } else { String::new() },
+            if low.is_empty() { "none".to_string() } else { low.join(", ") }
+        );
+    }
+}
+
 fn main() {
     let class = arg("--class")
         .and_then(|n| {
@@ -76,6 +114,10 @@ fn main() {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 8, 10],
     };
+    if std::env::args().any(|a| a == "--m5") {
+        m5(&kinds);
+        return;
+    }
     let repeats: u32 = arg("--repeats").and_then(|n| n.parse().ok()).unwrap_or(1);
     let limit: u32 = arg("--limit")
         .and_then(|n| n.parse().ok())
