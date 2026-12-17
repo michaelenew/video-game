@@ -214,7 +214,7 @@ Sheet: [`sheets/sheet_wood.png`](sheets/sheet_wood.png).
 grinder (it grazes), sharp eyes and ears, feeds in water as well as wading (`Medium::Both`), and bolts with its herd
 (`Fear::Flock`). The generator classes it medium / filter / flees, because a grinder in the water with a mild temper
 is how it labels a feeder from water, which is what `places.md` calls the filter/grazer. It scores 0.71, the lowest in the
-table, because the builder poses the legs as a body would carry them and its reads are 0.75. **It cannot be:**
+table: plausibility 0.64 (the plan's own measure of those legs on a level body, not looked into further) and reads 0.75. **It cannot be:**
 
 - **its height**: the crown is 3.6 m and the body's top is 0.8 m; neck length is not a gene and the limbs are at most as
   long as the body;
@@ -233,8 +233,8 @@ wait (`ambush`). Large / hunt / ambush: the cell `places.md` asks for. It scores
   same; the whole fight (circle to its left, the 65 percent of hits from the left half) is that asymmetry;
 - **the heron's neck** that uncoils to reach: the head is carried low, and the neck is not a gene with a length;
 - **the slow turn to its left**, the stalk-and-freeze, the feeding (slow, a minute and more), the spore puff, the musk, the
-  Shoulder Check, Shake-off, Rear-up Stomp and Guard Sweep: moves the builder derives from the body (it has bite, a lash of
-  the tail and the like) but not these; the take of a young wader (a species rule);
+  Shoulder Check, Shake-off, Rear-up Stomp and Guard Sweep: moves the builder derives from the body (not looked at here) and
+  not these; the take of a young wader (a species rule);
 - its blue-black and fern-green mottle: no colour.
 
 ## What the generator cannot do yet
