@@ -22,6 +22,7 @@
 //! Nothing here runs for a place that is not roofed.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
@@ -47,16 +48,7 @@ const SLACK: f32 = 24.0;
 /// Chunks built a frame, after the opening.
 const PER_FRAME: usize = 2;
 
-/// **The field as a texture**: `look::crystal::bake`'s grid, linear, read
-/// smoothly and clamped at its edge. Made once, with the paint plugin, so
-/// that every paint has it bound from the start and nothing is replaced
-/// under a material later.
-pub fn glow_image() -> Image {
-    let data: Vec<u8> = look::crystal::bake(crystals::table())
-        .into_iter()
-        .flatten()
-        .collect();
-    let side = look::crystal::SIDE as u32;
+fn field_image(side: u32, data: Vec<u8>) -> Image {
     let mut image = Image::new(
         Extent3d {
             width: side,
@@ -76,6 +68,46 @@ pub fn glow_image() -> Image {
         ..default()
     });
     image
+}
+
+/// **The placeholder every paint is bound to until a roofed place is
+/// entered**: one black texel. Made with the paint plugin, so nothing is
+/// baked for a player who never goes under the roof.
+pub fn glow_image() -> Image {
+    field_image(1, vec![0, 0, 0, 0])
+}
+
+/// **The field as a texture**: `look::crystal::bake`'s grid, linear, read
+/// smoothly and clamped at its edge. Baked the first time a roofed place is
+/// entered ([`tell`]), then every paint is touched so its bind group is
+/// rebuilt on the new texture.
+fn baked_image() -> Image {
+    let data: Vec<u8> = look::crystal::bake(crystals::table())
+        .into_iter()
+        .flatten()
+        .collect();
+    field_image(look::crystal::SIDE as u32, data)
+}
+
+/// A dev flag, read once.
+fn flag(cell: &'static OnceLock<bool>, name: &str) -> bool {
+    *cell.get_or_init(|| crate::platform::flag(name))
+}
+
+/// `--no-crystals`: the shards are not drawn (for measuring).
+pub fn drawn() -> bool {
+    static F: OnceLock<bool> = OnceLock::new();
+    !flag(&F, "--no-crystals")
+}
+
+fn field_on() -> bool {
+    static F: OnceLock<bool> = OnceLock::new();
+    !flag(&F, "--no-glow")
+}
+
+fn pool_on() -> bool {
+    static F: OnceLock<bool> = OnceLock::new();
+    !flag(&F, "--no-crystal-lights")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -120,6 +152,18 @@ pub struct Crystals {
 }
 
 impl Crystals {
+    /// Drop every chunk drawn: the place the world is in has no roof.
+    pub fn clear(&mut self, commands: &mut Commands) {
+        for (_, (e, _)) in self.drawn.drain() {
+            commands.entity(e).despawn();
+        }
+    }
+
+    /// Is anything drawn?
+    pub fn any(&self) -> bool {
+        !self.drawn.is_empty()
+    }
+
     /// Vertices resident, near and far.
     pub fn vertices(&self) -> [usize; 2] {
         let mut v = [0; 2];
@@ -388,22 +432,33 @@ pub fn update(
 // The glow's uniform, and the pool of lights.
 // ---------------------------------------------------------------------------
 
-/// Is the crystal field to be read this frame: the simulation is in a roofed
-/// place, and `--no-glow` (a dev flag, for measuring) is not given.
-fn glowing(sim: &crate::Sim) -> bool {
-    crate::cave::roofed(sim) && !crate::platform::flag("--no-glow")
-}
+/// Has the field been baked into the texture yet?
+#[derive(Resource, Default)]
+struct Baked(bool);
 
 /// **Tell every paint whether there is a glow and where the picture's origin
 /// is on the map** (`Paint::glow`). Looked at before taken mutably, as
-/// `still::tell` does: a changed material is rebuilt on the GPU.
+/// `still::tell` does: a changed material is rebuilt on the GPU. The field
+/// is baked here, the first time a roofed place is entered; the paints are
+/// told the frame after, so they are rebuilt on the new texture.
 fn tell(
     sim: Res<crate::Sim>,
     stream: Res<crate::stream::Stream>,
+    mut baked: ResMut<Baked>,
+    mut images: ResMut<Assets<Image>>,
     mut paints: ResMut<Assets<Paint>>,
 ) {
-    let origin = stream.origin().unwrap_or(Vec3::ZERO);
-    let want = if glowing(&sim) {
+    let want = if crate::cave::roofed(&sim) && field_on() {
+        // This frame's origin, or nothing yet: the stream has not placed
+        // the map.
+        let Some(origin) = stream.origin() else {
+            return;
+        };
+        if !baked.0 {
+            baked.0 = true;
+            images.insert(crate::paint::GLOW.id(), baked_image());
+            return;
+        }
         Vec4::new(origin.x, origin.z, origin.y, 1.0)
     } else {
         Vec4::ZERO
@@ -464,17 +519,33 @@ fn lights(
     stream: Res<crate::stream::Stream>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     mut pool: ResMut<Pool>,
-    mut lamps: Query<(&PoolLight, &mut PointLight, &mut Transform, &mut Visibility)>,
+    mut lamps: Query<(
+        Entity,
+        &PoolLight,
+        &mut PointLight,
+        &mut Transform,
+        &mut Visibility,
+    )>,
 ) {
-    let on = crate::cave::roofed(&sim) && !crate::platform::flag("--no-crystal-lights");
+    let on = crate::cave::roofed(&sim) && pool_on();
+    if !on {
+        // Out of the roofed place: the lights go with it, not left at 18
+        // million lumens on the persistent root.
+        if pool.root.is_some() {
+            for (e, _, mut light, _, mut seen) in &mut lamps {
+                light.intensity = 0.0;
+                *seen = Visibility::Hidden;
+                commands.entity(e).despawn();
+            }
+            *pool = Pool::default();
+        }
+        return;
+    }
     let root = stream.root();
     if !on || root.is_none() || root != pool.root {
         // Gone with the root, or not wanted: forget the slots; spawn afresh.
         if pool.root.is_some() && pool.root != root {
             *pool = Pool::default();
-        }
-        if !on {
-            return;
         }
         let Some(r) = root else {
             return;
@@ -548,7 +619,7 @@ fn lights(
             pool.level[s] = 0.0;
         }
     }
-    for (slot, mut light, mut at, mut seen) in &mut lamps {
+    for (_, slot, mut light, mut at, mut seen) in &mut lamps {
         let s = slot.0;
         match pool.held[s] {
             Some(id) => {
@@ -575,10 +646,12 @@ pub struct CrystalPlugin;
 
 impl Plugin for CrystalPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Pool>().add_systems(
-            Update,
-            (tell, lights, crate::scale::run).after(crate::arenas::dress),
-        );
+        app.init_resource::<Pool>()
+            .init_resource::<Baked>()
+            .add_systems(
+                Update,
+                (tell, lights, crate::scale::run).after(crate::stream::stream),
+            );
     }
 }
 

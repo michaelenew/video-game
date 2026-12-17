@@ -34,7 +34,9 @@ pub const HAZE_PER_M: f32 = 0.0012;
 /// How much of the colour of the mist at a fall's foot stays when it is seen
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
-pub const MIST_GAIN: f32 = 0.24;
+pub const MIST_GAIN: f32 = 0.42;
+/// The roofed Underfall's, lower, so the fall shows through it.
+pub const MIST_GAIN_CAVE: f32 = 0.24;
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid

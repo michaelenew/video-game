@@ -35,7 +35,7 @@ struct Paint {
     // Where the still world's shadow map is (`still::Shade`).
     shade: still::Shade,
     // The crystals' glow: the map point the picture's origin is (`xyz`), and
-    // whether there is any (`w`).
+    // whether there is any (`w`); `xyz` is x, z, y.
     glow: vec4<f32>,
 }
 

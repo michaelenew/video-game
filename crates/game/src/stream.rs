@@ -183,9 +183,8 @@ pub struct Stream {
     ground: Option<Handle<Paint>>,
     water: Option<Handle<StandardMaterial>>,
     /// The water of a roofed place, which the crystals light
-    /// (`look::crystal::WATER_LIGHT`); a roof is not a thing a lake changes.
+    /// (`look::crystal::WATER_LIGHT`).
     cave_water: Option<Handle<StandardMaterial>>,
-    roofed: bool,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
@@ -440,7 +439,6 @@ pub fn stream(
         return;
     }
     let atlas = atlas::of(w.arena);
-    st.roofed = look::cave::roofed(w.arena);
     let origin = v3(w.map_origin());
     let root = match st.root {
         Some(root) => root,
@@ -786,7 +784,11 @@ pub fn stream(
 
     // The crystals hanging from its roof, drawn a chunk at a time
     // (`--no-crystals` leaves them out, for measuring).
-    if w.arena == sim::arena::ArenaId::UNDERFALL && !crate::platform::flag("--no-crystals") {
+    if w.arena != sim::arena::ArenaId::UNDERFALL {
+        if st.crystals.any() {
+            st.crystals.clear(&mut commands);
+        }
+    } else if crate::crystal::drawn() {
         behind |= crate::crystal::update(
             &mut commands,
             &mut meshes,
@@ -1221,8 +1223,8 @@ fn land_tiles(
                         ChildOf(root),
                     ))
                     .id();
-                let w =
-                    water.map(|surface| pond(commands, meshes, materials, st, root, t, surface));
+                let w = water
+                    .map(|surface| pond(commands, meshes, materials, st, root, atlas, t, surface));
                 drop_tile(commands, st, t);
                 st.tiles.insert(t, (e, cells, w));
             }
@@ -1252,9 +1254,9 @@ fn land_tiles(
                 // carry its strokes (`crate::splats`), drawing nothing itself;
                 // elsewhere nothing at all.
                 for t in tiles_of(b) {
-                    let w = water
-                        .get(&t)
-                        .map(|&surface| pond(commands, meshes, materials, st, root, t, surface));
+                    let w = water.get(&t).map(|&surface| {
+                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                    });
                     drop_tile(commands, st, t);
                     let stub = if crate::splats::on() {
                         commands.spawn(Name::new("a tile of a far block")).id()
@@ -1279,8 +1281,9 @@ fn land_tiles(
                             ChildOf(root),
                         ))
                         .id();
-                    let w = water
-                        .map(|surface| pond(commands, meshes, materials, st, root, t, surface));
+                    let w = water.map(|surface| {
+                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                    });
                     drop_tile(commands, st, t);
                     st.tiles.insert(t, (e, cells, w));
                 }
@@ -1306,12 +1309,14 @@ fn drop_tile(commands: &mut Commands, st: &mut Stream, t: (i32, i32)) {
 }
 
 /// **The water over a tile**: one shared plane, at its surface.
+#[allow(clippy::too_many_arguments)]
 fn pond(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Materials,
     st: &mut Stream,
     root: Entity,
+    atlas: &Atlas,
     t: (i32, i32),
     surface: f32,
 ) -> Entity {
@@ -1320,7 +1325,15 @@ fn pond(
         .pond
         .get_or_insert_with(|| meshes.add(Plane3d::default().mesh().size(size, size)))
         .clone();
-    let roofed = st.roofed;
+    // **By the tile's own place**, not the one the player is in: the map
+    // shows its neighbours.
+    let mid = sim::atlas::TILE_M / 2;
+    let roofed = atlas
+        .place_at(
+            sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
+            sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
+        )
+        .is_some_and(|p| look::cave::roofed(p.arena));
     let colour = if roofed {
         st.cave_water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
@@ -1466,7 +1479,6 @@ impl BoxKit<'_, '_, '_, '_> {
             crate::scale::spawn(
                 self.commands,
                 self.meshes,
-                self.materials,
                 self.white,
                 e,
                 centre,
