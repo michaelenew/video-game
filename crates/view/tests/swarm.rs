@@ -101,6 +101,26 @@ fn drawing_every_swarm_awake_at_once_fits_the_view_budget() {
         );
         assert_eq!(n, TABLE[kind].genome.mind.swarm.count as usize);
     }
+    // The figure the report quotes: a swarm of 77, as the brief put it, made
+    // of the first swarm's record (the table has 64, 70 and 220).
+    {
+        let w = awake(&[all[0]]);
+        let mut record = sim::breed::world::swarm_of(&w.bred.live[0]).expect("a swarm");
+        record.count = 77;
+        let mut out = vec![sim::V3::ZERO; 255];
+        let ground = w.terrain();
+        let mut best = u128::MAX;
+        for _ in 0..5 {
+            let t0 = Instant::now();
+            for _ in 0..200 {
+                let ground = w.terrain();
+                record.fill(w.frame as i32, &ground, &mut out);
+            }
+            best = best.min(t0.elapsed().as_nanos() / 200);
+        }
+        let _ = ground;
+        println!("a swarm of 77: {:.1} us a picture", best as f64 / 1000.0);
+    }
     let w = awake(&all);
     let (us, n) = time(&w, 100);
     println!(

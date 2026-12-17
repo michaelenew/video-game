@@ -1,4 +1,5 @@
-//! **Bred creatures in the world** (the first slice: the Underfall's dozen).
+//! **Bred creatures in the world** (the Underfall's kinds: a dozen in the first
+//! slice, [`KINDS`] since round four).
 //!
 //! A bred creature is two halves, and only one of them is state:
 //!
@@ -11,10 +12,10 @@
 //!   ([`warm`]), and rebuilt only if a knob moves. A frame never builds it and
 //!   never allocates; **a rollback cannot tell whether it was warm**, because
 //!   every field of it a step reads is overwritten from the record first.
-//! - **The state half** is a [`Live`] record, 104 bytes: where it stands, its
+//! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`]): 420 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`): 448 bytes in all.
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in

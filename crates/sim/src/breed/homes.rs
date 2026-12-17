@@ -1,12 +1,12 @@
-//! **Where the Underfall's dozen live** (the first slice of putting bred
-//! creatures into the world; `docs/world/creatures/generator/fights.md`).
+//! **Where the Underfall's kinds live** (a dozen in the first slice of putting bred
+//! creatures into the world, [`super::world::KINDS`] since round four; `docs/world/creatures/generator/fights.md`).
 //!
 //! A simple rule, read off the genes, with no ecology in it: a creature that
 //! is not a land animal (`Form::medium` is water, or both) lives in **the
 //! near shallows**, where the bowl is knee deep; one that clings
 //! (`plan::Caps::clings`) lives **at the foot of the way down's last terrace**,
 //! under its wall; the rest are **spread over the basin floor**, away from
-//! the start. Each is one fixed point in the Underfall's map coordinates,
+//! the start, **no two nearer than [`MIN_SPACING`]**. Each is one fixed point in the Underfall's map coordinates,
 //! metres, taken in order within its haunt from the table of that haunt.
 //!
 //! **Level data**, like the Underfall's layout: where things stand, judged by
