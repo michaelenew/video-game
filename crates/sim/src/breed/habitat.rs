@@ -15,16 +15,19 @@
 //! | Part | Asks | Built from |
 //! | --- | --- | --- |
 //! | (a) [`fit`] | do its senses, medium, grip, footing, light, size and mouth suit the place | the genes and the [`Habitat`] |
-//! | (b) [`plausible`] | is it an animal: the plan's own plausibility, less a penalty for each of the [`RULES`] it breaks | [`super::plan::assess`] and the rules below |
-//! | (c) [`reads`] | does it fight in a way a player can read: tells at least a human reaction long, none unanswerable, a kit of a readable size, its moves not all one question | [`super::verdict::judge`] (M2 of `docs/design/monster-design.md`) |
+//! | (b) [`plausible`] | is it an animal: the plan's own plausibility, less a penalty for each of the [`RULES`] it breaks (round 2: a gene brings its body, and [`slab`]) | [`super::plan::assess`], [`super::shape`] and the rules below |
+//! | (c) [`reads`] | does it fight in a way a player can read: tells at least a human reaction long, none unanswerable, a kit of a readable size, its moves not all one question; round 2: a spread of tell lengths, a kit of different kinds, a silhouette not the cast's | [`super::verdict::judge`] (M2 of `docs/design/monster-design.md`) and [`super::shape`] |
 //!
 //! Everything here is integer arithmetic on [`Fx`], and nothing allocates.
 //! The numbers in the tables are creature and place data, judged by
 //! `tests/generate.rs` and by looking at the sheets, not feel numbers.
 
-use super::build::{self, length_m};
+use super::archetypes::CAST;
+use super::build::{self, MoveKind, length_m};
 use super::plan::assess;
 use super::posture::posture;
+use super::shape::{self, Shape};
+use super::strike::Delivery;
 use super::verdict;
 use super::{Eyes, Fear, Genome, Hide, Jaw, Magic, Medium, Stance, Tip, fx};
 use crate::fixed::Fx;
@@ -586,7 +589,7 @@ fn has_fin(g: &Genome) -> bool {
 /// combination that is a pile of parts and not an animal, which the plan's
 /// own plausibility (how far the sliders are from what the body wants)
 /// cannot see because it knows nothing of minds and organs.
-pub const RULES: [Rule; 9] = [
+pub const RULES: [Rule; 14] = [
     Rule {
         name: "filter-hunter",
         why: "a filter feeder does not stalk, spit or hold a den",
@@ -641,6 +644,61 @@ pub const RULES: [Rule; 9] = [
         why: "a creature drawn to light has to see it",
         penalty: fx(1, 5),
         broken: |g| g.mind.curious && g.mind.senses.eyes == Eyes::None,
+    },
+    Rule {
+        name: "clinger-body",
+        why: "a clinger is low and flat, and every walking foot holds: suckers or hooks",
+        penalty: fx(1, 4),
+        broken: |g| {
+            assess(g).caps.clings && {
+                let s = Shape::of(g);
+                let holds = g
+                    .pairs()
+                    .filter(|(_, p)| p.role.grounded())
+                    .all(|(_, p)| p.tip.clings());
+                !(holds && s.tall <= fx(9, 20) && s.wide >= s.tall)
+            }
+        },
+    },
+    Rule {
+        name: "swimmer-body",
+        why: "a swimmer is an eel, or finned with a long tail; a wader, in water and out, may stand on legs half its length instead",
+        penalty: fx(1, 5),
+        broken: |g| {
+            g.form.medium != Medium::Land && g.stance != Stance::Limbless && {
+                let s = Shape::of(g);
+                !(has_fin(g) && s.tail >= fx(3, 10)
+                    || g.form.medium == Medium::Both && s.leg >= fx(1, 2))
+            }
+        },
+    },
+    Rule {
+        name: "burrower-wide",
+        why: "a burrower is narrow: a body wider than nine twentieths of its length does not go underground",
+        penalty: fx(1, 5),
+        broken: |g| assess(g).caps.burrows && Shape::of(g).wide > fx(9, 20),
+    },
+    Rule {
+        name: "ball-body",
+        why: "a ball is a trunk, or a short, wide, armoured body",
+        penalty: fx(1, 5),
+        broken: |g| {
+            g.form.ball
+                && g.form.trunk == 0
+                && !(matches!(g.minors.hide, Hide::Shell | Hide::Plates)
+                    && Shape::of(g).wide >= fx(1, 2))
+        },
+    },
+    Rule {
+        name: "huge-legs",
+        why: "a huge body has legs to match: over six metres they are a fifth of its length at least",
+        penalty: fx(1, 5),
+        broken: |g| {
+            length_m(g.sliders.size) > Fx::from_int(6)
+                && g.stance != Stance::Limbless
+                && g.form.trunk == 0
+                && Shape::of(g).leg < fx(1, 5)
+        },
     },
     Rule {
         name: "shy-glower",
@@ -704,6 +762,17 @@ pub const TRICKS_FREE: usize = 4;
 /// What each trick past [`TRICKS_FREE`] costs the plausibility.
 pub const TRICK_COST: Fx = fx(1, 16);
 
+/// What the slab costs the plausibility.
+pub const SLAB_PENALTY: Fx = fx(1, 4);
+
+/// **The slab**: a wide box on stubby feet, the torso far wider and deeper than
+/// its legs are long ([`Shape::slab`]). A ball is allowed to be short and wide, so
+/// it is not one. Not one of the [`RULES`], which the cast breaks none of: the
+/// Mireback, drawn by hand, is a little of one.
+pub fn slab(g: &Genome) -> bool {
+    !g.form.ball && Shape::of(g).slab()
+}
+
 /// **(b) Is it an animal**, nought to one: the plan's plausibility
 /// ([`assess`]: how far its sliders are from what its parts want) less the
 /// penalty of every rule it breaks, and of every trick past the fourth.
@@ -717,6 +786,9 @@ pub fn plausible(g: &Genome) -> Fx {
     }
     let over = tricks(g).saturating_sub(TRICKS_FREE);
     p = p.sub(TRICK_COST.mul(Fx::from_int(over as i32)));
+    if slab(g) {
+        p = p.sub(SLAB_PENALTY);
+    }
     super::unit(p)
 }
 
@@ -740,13 +812,40 @@ pub struct Reads {
     pub punishable: Fx,
     /// A threat at more than one range.
     pub ranges: Fx,
+    /// **Round 2.** The damaging moves' tells are not all the same length: a
+    /// fast one and a slow one, so the fight has a rhythm. Nought for a kit
+    /// of one, a full mark at three reaction times between the shortest and
+    /// the longest.
+    pub spread: Fx,
+    /// **Round 2.** A kit of different kinds of move (a bite, a stomp, a
+    /// throw), arriving different ways (swept, an area, thrown): distinct
+    /// kinds up to five and distinct deliveries up to three.
+    pub variety: Fx,
+    /// **Round 2.** The silhouette is not the cast's: the body's shape
+    /// ([`Shape`]) at least [`SILHOUETTE_APART`] from the nearest of the
+    /// cast's, or a share of it.
+    pub silhouette: Fx,
     /// How many damaging moves it has.
     pub damaging: usize,
 }
 
 /// The weights of [`Reads`]' parts, in twentieths, in the order of its
-/// fields.
-pub const READS_WEIGHTS: [i32; 6] = [6, 4, 4, 3, 2, 1];
+/// fields. M1, a tell a human can react to, is still the heaviest.
+pub const READS_WEIGHTS: [i32; 9] = [6, 3, 2, 2, 1, 1, 2, 2, 1];
+
+/// How far from the nearest of the cast a body's shape has to be to be
+/// wholly its own: a body that differs in a limb count and a proportion.
+pub const SILHOUETTE_APART: Fx = fx(7, 2);
+
+/// How distinct a shape is from the cast's, nought to one.
+pub fn distinct_from_cast(g: &Genome) -> Fx {
+    let me = Shape::of(g);
+    let mut nearest = Fx::from_int(100);
+    for (_, _, c, _) in CAST.iter() {
+        nearest = nearest.min(shape::distance(&me, &Shape::of(c)));
+    }
+    nearest.div(SILHOUETTE_APART).min(Fx::ONE)
+}
 
 impl Reads {
     pub fn score(&self) -> Fx {
@@ -757,6 +856,9 @@ impl Reads {
             self.different,
             self.punishable,
             self.ranges,
+            self.spread,
+            self.variety,
+            self.silhouette,
         ];
         let mut sum = Fx::ZERO;
         for (p, w) in parts.iter().zip(READS_WEIGHTS) {
@@ -814,6 +916,36 @@ pub fn read_kit(g: &Genome) -> Reads {
         spread.sub(alike).max(Fx::ZERO)
     };
     let ranged = [v.close, v.mid, v.long].iter().filter(|b| **b).count() as i32;
+    // The tells' spread, and the kit's variety, over the damaging moves.
+    let (mut lo, mut hi) = (i32::MAX, 0);
+    let mut kinds = 0usize;
+    let mut seen = [None::<MoveKind>; build::MAX_MOVES];
+    let mut deliveries = 0u8;
+    for r in v.iter().filter(|r| r.damaging) {
+        lo = lo.min(r.tell);
+        hi = hi.max(r.tell);
+        if !seen.contains(&Some(r.kind)) {
+            seen[kinds] = Some(r.kind);
+            kinds += 1;
+        }
+        deliveries |= match r.delivery {
+            Delivery::Swept => 1,
+            Delivery::Area(_) => 2,
+            Delivery::Thrown => 4,
+            Delivery::None => 0,
+        };
+    }
+    let spread = if n < 2 {
+        Fx::ZERO
+    } else {
+        Fx::ratio(
+            (hi - lo).min(3 * HUMAN_REACTION_FRAMES as i32),
+            3 * HUMAN_REACTION_FRAMES as i32,
+        )
+    };
+    let variety = Fx::ratio(kinds.min(5) as i32, 5)
+        .mul(fx(3, 5))
+        .add(Fx::ratio((deliveries.count_ones() as i32 - 1).clamp(0, 2), 2).mul(fx(2, 5)));
     Reads {
         reaction: share(slow),
         answerable: share(v.unanswerable),
@@ -821,6 +953,9 @@ pub fn read_kit(g: &Genome) -> Reads {
         different,
         punishable: share(v.safe),
         ranges: Fx::ratio(ranged, 3),
+        spread,
+        variety,
+        silhouette: distinct_from_cast(g),
         damaging: n,
     }
 }

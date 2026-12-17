@@ -60,7 +60,7 @@ fn main() {
     if print {
         for e in &out.entries {
             println!(
-                "{:<10} {:<24} fit {} plaus {} reads {} total {}  {}{}",
+                "{:<10} {:<24} fit {} plaus {} reads {} total {}  [{}] {}{}",
                 PLACES[e.place].name,
                 if e.name.is_empty() {
                     e.cell.name()
@@ -71,6 +71,7 @@ fn main() {
                 decimal(e.score.plausible, 2),
                 decimal(e.score.reads, 2),
                 decimal(e.score.total, 2),
+                sim::breed::shape::Plan::of(&e.genome).name(),
                 e.description,
                 if e.want.is_empty() { "" } else { "  [wanted]" }
             );

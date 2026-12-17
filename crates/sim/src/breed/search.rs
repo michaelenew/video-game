@@ -2,25 +2,34 @@
 //! breeding (generator first proof, `docs/world/creatures/generator/first-proof.md`).
 //!
 //! It is the quality-diversity search of the cheapest kind, an archive with
-//! one slot per cell of the grid ([`super::habitat::Cell`]), and a stream of
-//! candidates bred from what the archive holds:
+//! one slot per cell of the grid ([`super::habitat::Cell`]) **and body plan**
+//! ([`super::shape::Plan`], round 2), and a stream of candidates bred from
+//! what the archive holds:
 //!
 //! 1. Start from the cast and the forms', minds' and organs' examples
 //!    ([`archetypes::EXAMPLES`]), each judged and offered to every archive.
-//! 2. Take a parent from the seeds or from an archive, and make a child by
-//!    one of four operators: **mutation** (with the form, mind and organ
-//!    rates turned on, [`RATES`]), **crossing** with a partner
-//!    ([`cross::breed`]), **a new size** (size is a slider that moves
-//!    slowly, and a size band is a jump), or **a transplant** of a whole
-//!    form, mind or organ from an example.
+//!    Every example is in play at full weight; the armoured cast, which
+//!    seeded the first proof's dozens with armour everywhere, is capped
+//!    ([`seed_weights`]).
+//! 2. Take a parent from the seeds (by weight) or from an archive (the plan
+//!    first, then a parent of it, so a trunk or a limbless body is a parent as
+//!    often as a quadruped), and make a child by one of four operators:
+//!    **mutation** (with the form, mind and organ rates turned on,
+//!    [`RATES`]), **crossing** with a partner ([`cross::breed`]), **a new
+//!    size** (size is a slider that moves slowly, and a size band is a jump),
+//!    or **a transplant** of a whole form, mind or organ from an example.
 //! 3. [`plan::repair`] the child (again: the crossings already did), reject it if
 //!    it overflows the builder's caps ([`super::build::budget`]), judge it
 //!    ([`habitat::judge`]) and offer it to each place's archive, where it
-//!    takes its cell if it scores better there than what is in it.
-//! 4. After a fixed number of rounds, take each place's dozen: first the
-//!    cells the place is asked to fill ([`habitat::wants`]), then the best of
-//!    the rest, no more than three of one way of fighting beyond those asked for,
-//!    four of one size, four of one way of feeding.
+//!    takes its cell-and-plan slot if it scores better there than what is in it.
+//! 4. After a fixed number of rounds, choose each place's dozen **greedily for
+//!    variety** ([`dozen`]): the cells the place is asked to fill first, then the
+//!    best of the rest, each a candidate whose body is at least
+//!    [`MIN_APART`] from every body already kept ([`super::shape::distance`]:
+//!    legs, segments, limbless, tail, neck, proportions, the kinds of foot,
+//!    wings, form; size is not in it), raised a little the further it is from
+//!    them; no more than three of one way of fighting beyond those asked for,
+//!    four of one size, four of one way of feeding, [`PLAN_CAP`] of one plan.
 //!
 //! **It is deterministic**: one seed, [`Rng`], integer arithmetic, no hash
 //! iteration; the same command gives the same table on every machine.
@@ -32,7 +41,8 @@ use super::archetypes::{BRACKENMAW, CAST, EXAMPLES, LAKESTILT};
 use super::cross::{self, Rates};
 use super::habitat::{self, Cell, DOZEN, Judged, PLACES, Score, Want};
 use super::organ::Magic;
-use super::{Eyes, Fear, Genome, Medium, Rng, Slider, Tip, fx};
+use super::shape::{self, MIN_APART, PLANS, Plan, Shape};
+use super::{Eyes, Fear, Genome, Hide, Medium, Rng, Slider, Tip, fx};
 use crate::fixed::Fx;
 use std::collections::HashSet;
 
@@ -71,6 +81,7 @@ struct Held {
     genome: Genome,
     score: Score,
     cell: Cell,
+    plan: Plan,
 }
 
 impl Held {
@@ -84,29 +95,33 @@ impl Held {
 
 struct Archive {
     place: usize,
+    /// One slot per cell **and body plan** ([`Plan`]): the best trunk, the best
+    /// limbless body and the best quadruped of a cell are each kept, so the
+    /// quadrupeds that score a little higher do not crowd the others out.
     cells: Vec<Option<Held>>,
+    /// The same for each cell the place is asked to fill.
     wants: Vec<Option<Held>>,
-    /// Genomes that hold a slot, for choosing parents from.
-    parents: Vec<Genome>,
+    /// Genomes that hold a slot, for choosing parents from, by plan.
+    parents: [Vec<Genome>; PLANS],
 }
 
 impl Archive {
     fn new(place: usize) -> Archive {
         Archive {
             place,
-            cells: vec![None; habitat::CELLS],
-            wants: vec![None; habitat::wants(place).len()],
-            parents: Vec::new(),
+            cells: vec![None; habitat::CELLS * PLANS],
+            wants: vec![None; habitat::wants(place).len() * PLANS],
+            parents: Default::default(),
         }
     }
 
     /// Whether a genome that fits this place as `fit` and is as plausible as
-    /// `plausible`, in this cell, could take a slot if it read perfectly:
-    /// the test that spares a search the milliseconds of measuring one that
-    /// could not.
-    fn could_take(&self, g: &Genome, cell: Cell, fit: Fx, plausible: Fx) -> bool {
+    /// `plausible`, in this cell and plan, could take a slot if it read
+    /// perfectly: the test that spares a search the milliseconds of
+    /// measuring one that could not.
+    fn could_take(&self, g: &Genome, cell: Cell, plan: Plan, fit: Fx, plausible: Fx) -> bool {
         let ceiling = habitat::ceiling(fit, plausible);
-        if self.cells[cell.index()]
+        if self.cells[cell.index() * PLANS + plan.index()]
             .as_ref()
             .is_none_or(|old| ceiling > old.score.total)
         {
@@ -114,7 +129,7 @@ impl Archive {
         }
         habitat::wants(self.place).iter().enumerate().any(|(i, w)| {
             w.matches(g, cell)
-                && self.wants[i]
+                && self.wants[i * PLANS + plan.index()]
                     .as_ref()
                     .is_none_or(|old| ceiling > old.score.total)
         })
@@ -123,20 +138,22 @@ impl Archive {
     /// Offer a genome: it takes its cell, and each wanted slot it fits, when
     /// it is better than what is there. Whether it took any.
     fn offer(&mut self, g: &Genome, j: &Judged) -> bool {
+        let plan = Plan::of(g);
         let h = Held {
             genome: *g,
             score: j.in_place(g, &PLACES[self.place]),
             cell: j.cell,
+            plan,
         };
         let mut took = false;
-        let slot = &mut self.cells[j.cell.index()];
+        let slot = &mut self.cells[j.cell.index() * PLANS + plan.index()];
         if slot.as_ref().is_none_or(|old| h.beats(old)) {
             *slot = Some(h);
             took = true;
         }
         for (i, w) in habitat::wants(self.place).iter().enumerate() {
             if w.matches(g, j.cell) {
-                let slot = &mut self.wants[i];
+                let slot = &mut self.wants[i * PLANS + plan.index()];
                 if slot.as_ref().is_none_or(|old| h.beats(old)) {
                     *slot = Some(h);
                     took = true;
@@ -144,7 +161,7 @@ impl Archive {
             }
         }
         if took {
-            self.parents.push(*g);
+            self.parents[plan.index()].push(*g);
             // The list of parents is not pruned as slots are replaced: an
             // old parent is still a body that was good once, and the archive
             // stays the thing a table is read from.
@@ -195,18 +212,59 @@ pub fn seeds() -> Vec<Genome> {
     v
 }
 
-fn pick<'a>(rng: &mut Rng, seeds: &'a [Genome], archive: &'a Archive) -> &'a Genome {
-    if archive.parents.is_empty() || rng.below(10) < 3 {
-        &seeds[rng.below(seeds.len())]
-    } else {
-        &archive.parents[rng.below(archive.parents.len())]
+/// How often each seed is drawn as a parent, in sixteenths of an example's.
+/// Every example form is in play at the full weight; the cast is too, except
+/// the armoured cast (the Ridgeback's plates, the Siegeshell), which seeded
+/// the first proof's dozens with armour everywhere: a sixteenth as often.
+pub fn seed_weights(seeds: &[Genome]) -> Vec<u32> {
+    seeds
+        .iter()
+        .enumerate()
+        .map(|(i, g)| {
+            let cast = i < CAST.len();
+            let armoured = matches!(g.minors.hide, Hide::Shell | Hide::Plates);
+            if cast && armoured { 1 } else { 16 }
+        })
+        .collect()
+}
+
+/// A seed, by weight.
+fn pick_seed<'a>(rng: &mut Rng, seeds: &'a [Genome], weights: &[u32]) -> &'a Genome {
+    let total: u32 = weights.iter().sum();
+    let mut at = rng.below(total as usize) as u32;
+    for (g, w) in seeds.iter().zip(weights) {
+        if at < *w {
+            return g;
+        }
+        at -= *w;
     }
+    &seeds[0]
+}
+
+/// A parent: a seed three times in ten, otherwise from an archive, where
+/// the plan is chosen first and then a parent of that plan, so a trunk, a
+/// limbless body and a ball are parents as often as the quadrupeds, which
+/// there are far more of.
+fn pick<'a>(
+    rng: &mut Rng,
+    seeds: &'a [Genome],
+    weights: &[u32],
+    archive: &'a Archive,
+) -> &'a Genome {
+    let live: Vec<usize> = (0..PLANS)
+        .filter(|p| !archive.parents[*p].is_empty())
+        .collect();
+    if live.is_empty() || rng.below(10) < 3 {
+        return pick_seed(rng, seeds, weights);
+    }
+    let list = &archive.parents[live[rng.below(live.len())]];
+    &list[rng.below(list.len())]
 }
 
 /// A child of a parent, by one of the four operators.
-fn child(rng: &mut Rng, seeds: &[Genome], archives: &[Archive; 2]) -> Genome {
+fn child(rng: &mut Rng, seeds: &[Genome], weights: &[u32], archives: &[Archive; 2]) -> Genome {
     let which = rng.below(2);
-    let a = *pick(rng, seeds, &archives[which]);
+    let a = *pick(rng, seeds, weights, &archives[which]);
     let mut g = match rng.below(100) {
         0..35 => {
             let mut g = a;
@@ -217,7 +275,7 @@ fn child(rng: &mut Rng, seeds: &[Genome], archives: &[Archive; 2]) -> Genome {
         }
         35..70 => {
             let which = rng.below(2);
-            let b = *pick(rng, seeds, &archives[which]);
+            let b = *pick(rng, seeds, weights, &archives[which]);
             cross::breed(&a, &b, &RATES, rng).genome
         }
         70..85 => {
@@ -250,6 +308,7 @@ fn child(rng: &mut Rng, seeds: &[Genome], archives: &[Archive; 2]) -> Genome {
 pub fn run(cfg: &Config) -> Output {
     let mut rng = Rng::new(cfg.seed);
     let seeds = seeds();
+    let weights = seed_weights(&seeds);
     let mut archives = [Archive::new(0), Archive::new(1)];
     let mut seen: HashSet<u64> = HashSet::new();
     let mut stats = Stats::default();
@@ -261,9 +320,10 @@ pub fn run(cfg: &Config) -> Output {
             return;
         }
         let (cell, plausible) = habitat::glance(g);
+        let plan = Plan::of(g);
         let wanted = archives
             .iter()
-            .any(|a| a.could_take(g, cell, habitat::fit(g, &PLACES[a.place]), plausible));
+            .any(|a| a.could_take(g, cell, plan, habitat::fit(g, &PLACES[a.place]), plausible));
         if !wanted {
             stats.spared += 1;
             return;
@@ -286,56 +346,152 @@ pub fn run(cfg: &Config) -> Output {
         consider(g, &mut archives, &mut stats);
     }
     for _ in 0..cfg.rounds {
-        let g = child(&mut rng, &seeds, &archives);
+        let g = child(&mut rng, &seeds, &weights, &archives);
         consider(&g, &mut archives, &mut stats);
     }
 
     let mut entries = Vec::new();
     for (p, a) in archives.iter().enumerate() {
-        stats.filled[p] = a.cells.iter().flatten().count();
-        stats.wanted[p] = a.wants.iter().flatten().count();
-        entries.extend(dozen(p, a));
+        let mut cells: Vec<usize> = a.cells.iter().flatten().map(|h| h.cell.index()).collect();
+        cells.sort();
+        cells.dedup();
+        stats.filled[p] = cells.len();
+        let out = dozen(p, a);
+        stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
+        entries.extend(out);
     }
     entries.extend(stand_ins());
     Output { entries, stats }
 }
 
-/// A place's dozen: the wanted cells it filled, then the best of the rest.
+/// How much a candidate's total is raised by being unlike what the dozen
+/// already holds, at most: a body [`VARIETY_CAP`] units from every kept one
+/// gets all of it.
+pub const VARIETY_WEIGHT: Fx = fx(3, 25);
+
+/// The distance past which a body is as different as it needs to be.
+pub const VARIETY_CAP: Fx = fx(3, 1);
+
+/// The least a creature must score to be kept in a dozen however unlike the
+/// others it is: variety is the tiebreak between creatures that stand up, and
+/// not a reason to keep one that does not.
+pub const KEEP_FLOOR: Fx = fx(3, 4);
+
+/// The same for a cell the place was asked to fill: a place has to have its
+/// niche filled, by the best that can be bred, but not by a heap of parts.
+pub const WANT_FLOOR: Fx = fx(3, 5);
+
+/// The most of one body plan in a dozen.
+pub const PLAN_CAP: usize = 4;
+
+/// A candidate's worth to the dozen being chosen: its total, raised by how
+/// far its body is from the nearest already kept; or nothing if it is within
+/// [`MIN_APART`] of one (a near-copy, at another size or not).
+fn marginal(h: &Held, shape: &Shape, kept: &[Shape], floor: Fx) -> Option<Fx> {
+    if h.score.total < floor {
+        return None;
+    }
+    let mut near = VARIETY_CAP;
+    for k in kept {
+        let d = shape::distance(shape, k);
+        if d < MIN_APART {
+            return None;
+        }
+        near = near.min(d);
+    }
+    Some(h.score.total.add(VARIETY_WEIGHT.mul(near).div(VARIETY_CAP)))
+}
+
+/// The better of two candidates: the higher worth, then the smaller
+/// fingerprint, so the choice never depends on iteration order.
+fn better(worth: Fx, h: &Held, best: &Option<(Fx, &Held)>) -> bool {
+    best.is_none_or(|(w, b)| (worth, b.genome.fingerprint()) > (w, h.genome.fingerprint()))
+}
+
+/// A place's dozen, chosen greedily for variety. First the cells it was asked
+/// to fill, the most constrained first (the one with the fewest bodies that
+/// are not near-copies of what is kept already), each the best of its own
+/// candidates by [`marginal`]; then the best of the rest, no more than three
+/// of one way of fighting beyond those asked for, four of one size, four of
+/// one way of feeding, and [`PLAN_CAP`] of one body plan.
 fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
+    let wants = habitat::wants(place);
+    let mut kept: Vec<Shape> = Vec::new();
+    let mut chosen: Vec<Option<&Held>> = vec![None; wants.len()];
+    let plan_full =
+        |held: &[&Held], p: Plan| held.iter().filter(|h| h.plan == p).count() >= PLAN_CAP;
+    let mut held: Vec<&Held> = Vec::new();
+    loop {
+        // The open want with the fewest valid candidates.
+        let mut pick: Option<(usize, usize, Fx, &Held)> = None;
+        for (i, _) in wants
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| chosen[*i].is_none())
+        {
+            let mut best: Option<(Fx, &Held)> = None;
+            let mut valid = 0;
+            for h in a.wants[i * PLANS..(i + 1) * PLANS].iter().flatten() {
+                if plan_full(&held, h.plan) {
+                    continue;
+                }
+                let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, WANT_FLOOR) else {
+                    continue;
+                };
+                valid += 1;
+                if better(w, h, &best) {
+                    best = Some((w, h));
+                }
+            }
+            if let Some((w, h)) = best
+                && pick.is_none_or(|(_, n, _, _)| valid < n)
+            {
+                pick = Some((i, valid, w, h));
+            }
+        }
+        let Some((i, _, _, h)) = pick else { break };
+        chosen[i] = Some(h);
+        kept.push(Shape::of(&h.genome));
+        held.push(h);
+    }
     let mut out: Vec<Entry> = Vec::new();
     let mut cells_used: Vec<Cell> = Vec::new();
-    for (i, w) in habitat::wants(place).iter().enumerate() {
-        if let Some(h) = &a.wants[i] {
+    for (i, w) in wants.iter().enumerate() {
+        if let Some(h) = chosen[i] {
             out.push(entry(place, h, w.idea));
             cells_used.push(h.cell);
         }
     }
-    let mut rest: Vec<&Held> = a
-        .cells
-        .iter()
-        .flatten()
-        .filter(|h| !cells_used.contains(&h.cell))
-        .collect();
-    rest.sort_by(|x, y| {
-        (y.score.total, x.genome.fingerprint()).cmp(&(x.score.total, y.genome.fingerprint()))
-    });
-    for h in rest {
-        if out.len() >= DOZEN {
-            break;
+    while out.len() < DOZEN {
+        let mut best: Option<(Fx, &Held)> = None;
+        for h in a.cells.iter().flatten() {
+            if cells_used.contains(&h.cell) || plan_full(&held, h.plan) {
+                continue;
+            }
+            let same_mode = out.iter().filter(|e| e.cell.mode == h.cell.mode).count();
+            let same_band = out.iter().filter(|e| e.cell.band == h.cell.band).count();
+            let same_feeding = out
+                .iter()
+                .filter(|e| e.cell.feeding == h.cell.feeding)
+                .count();
+            if same_mode >= 3 + wanted_of_mode(place, h.cell.mode)
+                || same_band >= 4
+                || same_feeding >= 4
+            {
+                continue;
+            }
+            let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, KEEP_FLOOR) else {
+                continue;
+            };
+            if better(w, h, &best) {
+                best = Some((w, h));
+            }
         }
-        let same_mode = out.iter().filter(|e| e.cell.mode == h.cell.mode).count();
-        let same_band = out.iter().filter(|e| e.cell.band == h.cell.band).count();
-        let same_feeding = out
-            .iter()
-            .filter(|e| e.cell.feeding == h.cell.feeding)
-            .count();
-        if same_mode >= 3 + wanted_of_mode(place, h.cell.mode)
-            || same_band >= 4
-            || same_feeding >= 4
-        {
-            continue;
-        }
+        let Some((_, h)) = best else { break };
         out.push(entry(place, h, ""));
+        cells_used.push(h.cell);
+        kept.push(Shape::of(&h.genome));
+        held.push(h);
     }
     out
 }
@@ -425,8 +581,51 @@ pub fn describe(g: &Genome) -> String {
     w.extend(sense.iter().map(|x| x.to_string()));
     // Its body.
     let caps = super::plan::assess(g).caps;
+    let sh = Shape::of(g);
     if g.form.trunk > 0 {
         w.push(format!("{} legged segments", g.form.trunk));
+    } else if !sh.limbless && !g.form.ball {
+        let legs = match g.grounded_pairs() {
+            0 | 1 => "two-legged",
+            2 => "four-legged",
+            3 => "six-legged",
+            _ => "eight-legged",
+        };
+        w.push(legs.to_string());
+    }
+    if !sh.limbless {
+        if sh.tall <= fx(9, 20) && sh.wide >= sh.tall {
+            w.push("low and flat".to_string());
+        } else if sh.wide >= fx(2, 5) {
+            w.push("broad".to_string());
+        } else if sh.leg >= fx(3, 5) {
+            w.push("long-legged".to_string());
+        }
+    }
+    if sh.neck >= fx(1, 5) {
+        w.push("long-necked".to_string());
+    }
+    if sh.tail >= fx(1, 5) {
+        w.push(
+            match sh.tail_tip {
+                1 => "club tail",
+                2 => "blade tail",
+                3 => "stinging tail",
+                _ => "long tail",
+            }
+            .to_string(),
+        );
+    }
+    for (tip, word) in [
+        (Tip::Fin, "finned"),
+        (Tip::Sucker, "sucker feet"),
+        (Tip::Hook, "hooked feet"),
+        (Tip::Talon, "talons"),
+        (Tip::Hoof, "hooves"),
+    ] {
+        if g.limbs.iter().flatten().any(|p| p.tip == tip) {
+            w.push(word.to_string());
+        }
     }
     if g.stance == super::Stance::Limbless {
         w.push(if g.form.burrow == super::Burrow::Always {

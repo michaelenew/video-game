@@ -10,13 +10,14 @@
 //! builder or the score that the table has not been rebaked for.
 
 use sim::breed::archetypes::{
-    BORER, CARRIONER, GECKO, GNAWER, LAKESTILT, LURKER, MOTES, MOTH, PADDLER, PILLBUG, SKITTER,
-    SPITTER,
+    ADDER, BORER, CARRIONER, CENTIPEDE, GECKO, GNAWER, LAKESTILT, LURKER, MOTES, MOTH, PADDLER,
+    PILLBUG, RIDGEBACK, SKITTER, SPITTER,
 };
 use sim::breed::habitat::{
     self, Band, Cell, DOZEN, Feeding, GREAT_WOOD, Habitat, Mode, PLACES, RULES, UNDERFALL,
 };
 use sim::breed::search::{self, Config};
+use sim::breed::shape::{self, MIN_APART, PLANS, Plan, Shape};
 use sim::breed::{Burrow, Eyes, Fear, Genome, Medium, Tip, bred, build, plan};
 use sim::fixed::Fx;
 
@@ -234,7 +235,23 @@ fn every_rule_fires_on_the_combination_it_names_and_not_on_the_cast() {
     let mut shy = GNAWER;
     shy.mind.shy = true;
     shy.organ.glow = fx(1, 2);
-    let cases: [(&str, &Genome); 9] = [
+    // Round 2's: a gene brings its body.
+    let mut flat_clinger = GECKO;
+    flat_clinger.limbs[sim::breed::Station::Hind.index()]
+        .as_mut()
+        .expect("a hind pair")
+        .tip = Tip::Pad;
+    let mut eel_less = GNAWER;
+    eel_less.form.medium = Medium::Water;
+    let wide_digger = BORER;
+    let mut soft_ball = GNAWER;
+    soft_ball.form.ball = true;
+    let mut stub_giant = GNAWER;
+    stub_giant.sliders.size = fx(7, 10);
+    for p in stub_giant.limbs.iter_mut().flatten() {
+        p.length = fx(1, 10);
+    }
+    let cases: [(&str, &Genome); 14] = [
         ("filter-hunter", &filter),
         ("huge-swarm", &swarm),
         ("scavenger-brawler", &scav),
@@ -244,6 +261,11 @@ fn every_rule_fires_on_the_combination_it_names_and_not_on_the_cast() {
         ("finless-swimmer", &finless),
         ("blind-moth", &moth),
         ("shy-glower", &shy),
+        ("clinger-body", &flat_clinger),
+        ("swimmer-body", &eel_less),
+        ("burrower-wide", &wide_digger),
+        ("ball-body", &soft_ball),
+        ("huge-legs", &stub_giant),
     ];
     assert_eq!(cases.len(), RULES.len(), "a rule with no test");
     for (name, g) in cases {
@@ -274,6 +296,61 @@ fn a_pile_of_tricks_costs_and_a_few_do_not() {
     g.mind.fear = Fear::Flee;
     assert!(habitat::tricks(&g) > habitat::TRICKS_FREE);
     assert!(habitat::plausible(&g) < base);
+}
+
+#[test]
+fn a_gene_brings_its_body_and_the_examples_that_show_it_are_not_broken_by_it() {
+    // The rules are not against the gene: the example that shows it is clean
+    // where its body is what the gene wants.
+    assert!(
+        !broken_by(&GECKO, "clinger-body"),
+        "a low flat gecko with suckers"
+    );
+    assert!(
+        !broken_by(&PADDLER, "swimmer-body"),
+        "a finned paddler with a tail"
+    );
+    assert!(!broken_by(&ADDER, "burrower-wide"));
+    assert!(!broken_by(&CENTIPEDE, "ball-body"));
+    assert!(
+        !broken_by(&PILLBUG, "ball-body"),
+        "short, wide and armoured"
+    );
+    // An eel is a swimmer's body without fins.
+    let mut eel = ADDER;
+    eel.form.medium = Medium::Water;
+    assert!(!broken_by(&eel, "swimmer-body"));
+    // A huge body's legs match it.
+    let mut giant = RIDGEBACK;
+    giant.sliders.size = fx(7, 10);
+    assert!(
+        !broken_by(&giant, "huge-legs"),
+        "a ridgeback's legs are long"
+    );
+}
+
+#[test]
+fn the_slab_is_penalised_and_the_ball_is_allowed_to_be_one() {
+    let mut slab = PILLBUG;
+    slab.form.ball = false;
+    assert!(habitat::slab(&slab), "a wide box on stubby feet");
+    assert!(!habitat::slab(&PILLBUG), "a ball is short and wide");
+    assert!(!habitat::slab(&GNAWER));
+    assert!(!habitat::slab(&GECKO), "a gecko is flat, not a box");
+    let mut level = slab;
+    level.stance = sim::breed::Stance::Level;
+    let with = habitat::plausible(&slab);
+    let mut cured = slab;
+    cured
+        .limbs
+        .iter_mut()
+        .flatten()
+        .for_each(|p| p.length = fx(2, 5));
+    assert!(
+        with <= plan::assess(&slab).plausibility.sub(habitat::SLAB_PENALTY)
+            || !habitat::slab(&slab)
+    );
+    assert!(!habitat::slab(&cured), "long legs are not stubby feet");
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +394,192 @@ fn judging_asks_the_budget_first() {
         );
     }
     assert!(habitat::judge(&sim::breed::archetypes::CENTIPEDE).is_some());
+}
+
+// ---------------------------------------------------------------------------
+// Round 2: the variety term, the plans, the seeding, the reads
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_near_copy_at_another_size_is_no_distance_from_what_it_copies() {
+    let mut big = GNAWER;
+    big.sliders.size = fx(3, 5);
+    let (a, b) = (Shape::of(&GNAWER), Shape::of(&big));
+    assert!(
+        shape::distance(&a, &b) < MIN_APART,
+        "same animal, another size"
+    );
+    assert_eq!(shape::distance(&a, &a), Fx::ZERO);
+    for (x, y) in [
+        (&GNAWER, &CENTIPEDE),
+        (&GNAWER, &ADDER),
+        (&GNAWER, &PILLBUG),
+        (&GNAWER, &GECKO),
+        (&GECKO, &PADDLER),
+    ] {
+        let d = shape::distance(&Shape::of(x), &Shape::of(y));
+        assert!(d >= MIN_APART, "{d:?} is too near for two kinds of body");
+        assert_eq!(
+            d,
+            shape::distance(&Shape::of(y), &Shape::of(x)),
+            "symmetric"
+        );
+    }
+}
+
+#[test]
+fn every_body_plan_is_one_the_archive_keeps_apart() {
+    assert_eq!(PLANS, Plan::ALL.len());
+    assert_eq!(Plan::of(&CENTIPEDE), Plan::Trunk);
+    assert_eq!(Plan::of(&ADDER), Plan::Limbless);
+    assert_eq!(Plan::of(&PILLBUG), Plan::Ball);
+    assert_eq!(Plan::of(&GNAWER), Plan::Quad);
+    let mut seen = [false; PLANS];
+    for (_, _, g, _) in sim::breed::archetypes::CAST {
+        seen[Plan::of(g).index()] = true;
+    }
+    for (_, g) in sim::breed::archetypes::EXAMPLES {
+        seen[Plan::of(g).index()] = true;
+    }
+    assert!(
+        seen.iter().filter(|s| **s).count() >= 6,
+        "the seeds alone cover most of the plans"
+    );
+}
+
+#[test]
+fn no_two_of_a_dozen_are_near_copies_and_a_dozen_has_four_plans() {
+    for (p, h) in PLACES.iter().enumerate() {
+        let bred: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| e.place as usize == p && e.name.is_empty())
+            .collect();
+        for (i, a) in bred.iter().enumerate() {
+            for b in &bred[i + 1..] {
+                let d = shape::distance(&Shape::of(&a.genome), &Shape::of(&b.genome));
+                assert!(
+                    d >= MIN_APART,
+                    "{}: `{}` and `{}` are {d:?} apart",
+                    h.name,
+                    a.description,
+                    b.description
+                );
+            }
+        }
+        let mut plans: Vec<_> = bred.iter().map(|e| Plan::of(&e.genome)).collect();
+        plans.sort();
+        plans.dedup();
+        assert!(
+            plans.len() >= 4,
+            "{}: only {} body plans",
+            h.name,
+            plans.len()
+        );
+        for plan in Plan::ALL {
+            let n = bred.iter().filter(|e| Plan::of(&e.genome) == plan).count();
+            assert!(n <= search::PLAN_CAP, "{}: {n} {}s", h.name, plan.name());
+        }
+    }
+}
+
+#[test]
+fn the_dozen_is_chosen_for_variety_not_just_for_score() {
+    // A search small enough to run here: every entry a dozen holds is at
+    // least MIN_APART from every other, whatever it scored.
+    let out = search::run(&Config {
+        seed: 11,
+        rounds: 300,
+    });
+    for p in 0..PLACES.len() {
+        let mine: Vec<_> = out
+            .entries
+            .iter()
+            .filter(|e| e.place == p && e.name.is_empty())
+            .collect();
+        for (i, a) in mine.iter().enumerate() {
+            for b in &mine[i + 1..] {
+                let d = shape::distance(&Shape::of(&a.genome), &Shape::of(&b.genome));
+                assert!(
+                    d >= MIN_APART,
+                    "{}: `{}` / `{}`",
+                    PLACES[p].name,
+                    a.description,
+                    b.description
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_example_seeds_the_search_and_the_armoured_cast_seeds_it_least() {
+    let seeds = search::seeds();
+    let weights = search::seed_weights(&seeds);
+    assert_eq!(
+        seeds.len(),
+        sim::breed::archetypes::CAST.len() + sim::breed::archetypes::EXAMPLES.len()
+    );
+    let cast = sim::breed::archetypes::CAST.len();
+    let example_weight = weights[cast];
+    for (i, (name, _)) in sim::breed::archetypes::EXAMPLES.iter().enumerate() {
+        assert_eq!(
+            weights[cast + i],
+            example_weight,
+            "{name} is in play in full"
+        );
+    }
+    let mut armoured = 0;
+    for (i, (_, name, g, _)) in sim::breed::archetypes::CAST.iter().enumerate() {
+        if matches!(
+            g.minors.hide,
+            sim::breed::Hide::Shell | sim::breed::Hide::Plates
+        ) {
+            assert!(weights[i] < example_weight, "{name} is armoured and capped");
+            armoured += weights[i];
+        } else {
+            assert_eq!(weights[i], example_weight, "{name}");
+        }
+    }
+    assert!(armoured > 0, "capped, not removed");
+    let total: u32 = weights.iter().sum();
+    assert!(
+        armoured * 50 < total,
+        "the armoured cast seeds under a fiftieth"
+    );
+}
+
+#[test]
+fn reads_discriminates_and_still_rewards_a_tell_a_human_can_react_to() {
+    // It is not 1.00 for everything: the table's reads are spread.
+    let mut lo = Fx::ONE;
+    let mut hi = Fx::ZERO;
+    for e in bred::TABLE {
+        lo = lo.min(e.score().reads);
+        hi = hi.max(e.score().reads);
+    }
+    assert!(hi.sub(lo) >= fx(1, 10), "reads spans {lo:?}..{hi:?}");
+    // M1 is the heaviest part, and a cast member with a tell under a human
+    // reaction loses it.
+    let w = habitat::READS_WEIGHTS;
+    assert!(w.iter().all(|x| *x <= w[0]));
+    assert_eq!(w.iter().sum::<i32>(), 20);
+    let quick = habitat::read_kit(&sim::breed::archetypes::MANTIS);
+    assert!(
+        quick.reaction < Fx::ONE,
+        "the Mantis has tells under a human reaction"
+    );
+    assert_eq!(habitat::read_kit(&RIDGEBACK).reaction, Fx::ONE);
+    // Silhouette: the cast is not distinct from itself; a trunk is.
+    assert_eq!(habitat::read_kit(&RIDGEBACK).silhouette, Fx::ZERO);
+    assert!(habitat::read_kit(&CENTIPEDE).silhouette > fx(9, 10));
+    // Kit variety: a ridgeback's seven kinds across three deliveries is a
+    // fuller kit than the Gnawers' swept six.
+    let big = habitat::read_kit(&RIDGEBACK);
+    let small = habitat::read_kit(&GNAWER);
+    assert!(big.variety > small.variety);
+    assert!(big.variety > fx(99, 100));
+    // Telegraph spread: a kit with one tell has none.
+    assert!(big.spread > fx(1, 2));
 }
 
 // ---------------------------------------------------------------------------

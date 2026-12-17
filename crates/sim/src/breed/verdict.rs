@@ -100,6 +100,8 @@ impl Range {
 #[derive(Clone, Copy, Debug)]
 pub struct Reading {
     pub kind: MoveKind,
+    /// How its hit arrives: swept, an area, or thrown.
+    pub delivery: Delivery,
     pub answer: Answer,
     pub damaging: bool,
     pub tell: i32,
@@ -373,6 +375,7 @@ pub fn read(g: &Genome, q: &Posture, rest: &Body, spec: &MoveSpec, m: &Motion) -
     let swing = apart(&cocked, &last).max(apart(&first, &last));
     Reading {
         kind: m.kind,
+        delivery: m.delivery,
         answer: m.answer,
         damaging,
         tell: spec.startup,
