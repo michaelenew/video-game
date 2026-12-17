@@ -114,7 +114,7 @@ pub const PERCH_SHORT: i32 = 250;
 pub const GAP_LEAST: i32 = 40;
 /// How far up its tree a view's perch is, in hundredths, and the highest, over
 /// the ground, centimetres.
-pub const TOP_SHARE: i32 = 60;
+pub const TOP_SHARE: i32 = 45;
 pub const TOP_MAX: i32 = 2200;
 
 /// One board of a column.
