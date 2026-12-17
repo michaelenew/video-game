@@ -22,3 +22,8 @@
 - Rig: `crates/play/src/observe.rs` now prints a Lakestilt's head-up/head-down/running for seen bodies -- please own/keep it.
 - Engine: yes/no on a static `cut` on CritterKind (not needed while drawing is the look table's).
 - Underfall: a lake-edge scenario for the play tool; the herd needs ~48x40 m or it pins on walls.
+
+### 12-17 Generator round 1, Pass A merged
+- Sonnet built the guard plus A1-A6 (trunk up to 26 legs in a ripple gait, surface limbless, swimmer, wall/roof clinger with drop, burrow by choice with a ground swell, ball defence). Five new knobs. Cast rebuilds exactly; breed.rs 33/33 green here after the merge; the worker ran the whole gate green.
+- Not real yet: the game does not draw the new forms; water is one depth knob; wall queries are synthetic; ball armour is a cue only; no lineage drifts into a form until the generator turns `mutation_form` on.
+- Pass B (senses, ambush, prey drives, den guard, scavenger, light-shy, swarm) launched to one Sonnet.
