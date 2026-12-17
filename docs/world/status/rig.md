@@ -2,7 +2,7 @@
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Done (2026-12-17): six faults from the blind walks -- offered
+## Done (2026-12-17): six faults from the blind walks -- merged on the line (28d518e2); parked
 1. attack tilts camera to the floor: **cause in sim, not patched** -- `aim::look_onto_closely` puts the crosshair on a
    close target, and the boom over the shoulder needs -60..-70 deg at 1-2 m (any height). The swing only needs it for
    `aim::stoop` on short bodies; clamping the look to -40 cost the Champion 280 hp on gnawers. To the engine lead.
@@ -11,7 +11,7 @@
 3. take after death: **game rule** -- the death-wake rebuilds the seat with no kit (`state.rs` ~1673; `Camp::wake`
    sends the Novice word once). play no longer offers `(take)` without a kit and says why. Engine lead's decision.
 4. labels: nothing labelled -- sim has no player-facing landmark names (only design names that would be hints);
-   `eye`/`watch` pictures now unnamed like the auto pictures. `obs` still lists `m0 brackenmaw` (ids need it).
+   `eye`/`watch` pictures now unnamed like the auto pictures. `obs` keeps species with ids (coordinator: keep). (1) is with the engine lead, parked; (3) is with Systems.
 5. retreat backs off >= 1 s before its 14 m stop. 6. a walk runs a pinned copy of the binary.
 Gate: fmt; clippy 0 warnings in play/eye; `cargo test --release -p play -p eye -p manual` all ok; rig python OK.
 
