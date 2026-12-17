@@ -10,13 +10,15 @@
 //! parents, a trophy moves an egg slowly and never past what stands up, and
 //! a Ridgeback given feathers takes generations to fly.
 
-use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, PAIR, RIDGEBACK, SANDMAW, SIEGESHELL};
+use sim::breed::archetypes::{
+    self, CAST, GALEWING, HORNBACK, MANTIS, PAIR, RIDGEBACK, SANDMAW, SIEGESHELL,
+};
 use sim::breed::build::{self, MoveKind};
 use sim::breed::cross::{self, Rates, Trophy, TrophyKind};
 use sim::breed::plan::{self, Fix};
 use sim::breed::rear::{Fed, Food, Stage, Ward};
 use sim::breed::{
-    Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
+    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
     Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
@@ -594,6 +596,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
             tempo: rng.unit(),
             guard: rng.unit(),
         },
+        form: Form::NONE,
     }
 }
 
@@ -629,6 +632,29 @@ fn repair_makes_any_genome_stand_and_is_idempotent() {
         fixed > 500,
         "only {fixed} of 2000 random genomes needed repair"
     );
+}
+
+/// **The guard** (generator round 1, step 0): a bone past 40, a part past
+/// 48, a leg past the leg cap or a move past 20 used to be dropped without a
+/// word. Now the build says so, and this is where it is caught: no archetype
+/// and no repaired random genome overflows.
+#[test]
+fn nothing_is_dropped_for_want_of_room() {
+    for (_, name, g, _) in CAST {
+        let b = build::budget(g);
+        assert!(
+            !b.overflow,
+            "{name}: over budget (bones {}, parts {}, legs {}, moves {})",
+            b.bones, b.parts, b.legs, b.moves
+        );
+    }
+    let mut rng = Rng::new(4242);
+    for i in 0..600 {
+        let mut g = random_genome(&mut rng);
+        plan::repair(&mut g);
+        let b = build::budget(&g);
+        assert!(!b.overflow, "genome {i} over budget: {b:?}\n{g:?}");
+    }
 }
 
 #[test]
@@ -824,4 +850,667 @@ fn disposition_is_read_into_appetite() {
         charge_t >= bite_t,
         "slow: bite {bite_t:?} charge {charge_t:?}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The forms (generator round 1, Pass A)
+// ---------------------------------------------------------------------------
+
+use sim::breed::MAX_TRUNK;
+use sim::breed::actor::{Act, Actor, Surface};
+use sim::breed::archetypes::{ADDER, BORER, CENTIPEDE, EXAMPLES, GECKO, PADDLER, PILLBUG};
+use sim::breed::brain::Brain;
+use sim::breed::locomotion::GaitKind;
+use sim::breed::place::Place;
+use sim::breed::{Burrow, Medium};
+use sim::math::V3;
+
+/// **Every example fits its caps and is a legal plan**: repair leaves it
+/// alone, and the build drops nothing.
+#[test]
+fn every_form_example_stands_and_fits() {
+    for (name, g) in EXAMPLES {
+        let mut r = *g;
+        let fixes = plan::repair(&mut r);
+        assert_eq!(fixes.count, 0, "{name}: repair changed it: {fixes:?}");
+        assert_eq!(r, *g, "{name}");
+        let b = build::budget(g);
+        assert!(!b.overflow, "{name}: over budget {b:?}");
+        assert!(b.bones <= 40 && b.parts <= 48 && b.moves <= 20, "{name}");
+        stands_up(g).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+}
+
+fn walk(g: &Genome, share: Fx, frames: i32) -> Actor {
+    let mut a = Actor::new(g, V3::ZERO, Fx::ZERO);
+    for _ in 0..frames {
+        a.go(share, Fx::ZERO);
+        a.step();
+    }
+    a
+}
+
+/// **A1**: a trunk of every length builds within the budget, with a leg
+/// pair per segment -- up to thirteen segments and twenty-six legs, the
+/// most the forty bones carry -- at every size and in every hide.
+#[test]
+fn a_trunk_of_any_length_fits_and_has_a_pair_a_segment() {
+    for n in 2..=MAX_TRUNK as u8 {
+        for size in [Fx::ZERO, fx(1, 2), Fx::ONE] {
+            for hide in Hide::ALL {
+                let mut g = CENTIPEDE;
+                g.form.trunk = n;
+                g.sliders.size = size;
+                g.minors.hide = hide;
+                g.minors.back = Back::Ridge;
+                g.minors.crown = Crown::Horns;
+                g.minors.jaw = Jaw::Maw;
+                plan::repair(&mut g);
+                assert_eq!(g.form.trunk, n);
+                let b = build::budget(&g);
+                assert!(!b.overflow, "{n} segments, size {size:?}, {hide:?}: {b:?}");
+                assert_eq!(b.legs, 2 * n as usize, "{n} segments");
+            }
+        }
+    }
+    let b = build::budget(&CENTIPEDE);
+    assert_eq!(b.legs, 26, "the most legs the bone budget carries");
+    assert!(b.bones <= 40, "{b:?}");
+    // Past the budget is repaired back, never dropped silently.
+    let mut g = CENTIPEDE;
+    g.form.trunk = 40;
+    let fixes = plan::repair(&mut g);
+    assert!(fixes.has(Fix::TrunkCount));
+    assert_eq!(g.form.trunk as usize, MAX_TRUNK);
+    // With a knee in every leg, seven segments and fourteen legs.
+    let mut g = CENTIPEDE;
+    g.form.trunk = 7;
+    let body = build::body(&g);
+    assert_eq!((body.leg_count, body.bone_count), (14, 36));
+    assert!(body.legs().iter().all(|l| l.hip != l.knee));
+}
+
+/// **A1**: the legs step in a wave down the body -- a leg lifts a little
+/// after the one behind it, the same step each, the right side half a
+/// cycle behind the left -- and the creature gets somewhere.
+#[test]
+fn a_trunks_legs_step_in_a_wave_down_the_body() {
+    use sim::breed::build::trunk;
+    let n = CENTIPEDE.form.trunk as usize;
+    let step = |k: usize| trunk::offsets(n, k)[0];
+    // Front to rear, the offset rises by one step a leg: each leg lifts a
+    // step of the cycle after the one behind it.
+    let waves = (n / 6).max(1) as i32;
+    for k in 1..n {
+        let d = step(k).sub(step(k - 1));
+        let want = Fx::ratio(waves, n as i32);
+        let wrapped = if d < Fx::ZERO { d.add(Fx::ONE) } else { d };
+        assert!(
+            wrapped.sub(want).abs() < fx(1, 100),
+            "leg {k}: {:?} after the last, want {want:?}",
+            wrapped
+        );
+    }
+    for k in 0..n {
+        let [l, r] = trunk::offsets(n, k);
+        let half = r.sub(l).abs();
+        assert!(half.sub(fx(1, 2)).abs() < fx(1, 100));
+    }
+    // Over a walk: every leg lifts, never all at once, and it advances.
+    let mut a = Actor::new(&CENTIPEDE, V3::ZERO, Fx::ZERO);
+    let mut lifted_ever = vec![false; n];
+    let mut most_up = 0;
+    let mut first_gait = None;
+    for _ in 0..240 {
+        a.go(fx(1, 2), Fx::ZERO);
+        a.step();
+        let d = a.drive();
+        let up = (0..n).filter(|&k| d.trunk[k][0].lift > fx(1, 100)).count();
+        most_up = most_up.max(up);
+        for k in 0..n {
+            if d.trunk[k][0].lift > fx(1, 100) {
+                lifted_ever[k] = true;
+            }
+        }
+        if let sim::breed::actor::Act::Go { gait, .. } = a.act {
+            first_gait.get_or_insert(gait.kind);
+        }
+    }
+    assert_eq!(first_gait, Some(GaitKind::Ripple));
+    assert!(lifted_ever.iter().all(|&x| x), "a leg never stepped");
+    assert!(most_up < n, "every leg off the floor at once");
+    assert!(f(a.at.x) > 2.0, "went {} m", f(a.at.x));
+}
+
+/// A place of three lines: a pool, a wall with a lip over it, a slope. What
+/// the actor asks of the ground ([`Place`]), without a map.
+struct Room {
+    /// Water where `x` is within these, over the floor, `z` within ten.
+    pool: Option<(Fx, Fx)>,
+    /// A wall at `x = 12` facing back along `-x`, six high, with a roof
+    /// over the lip of it from `x = 8`.
+    wall: bool,
+    /// The floor falls this much for every metre along `+x`.
+    fall: Fx,
+}
+
+impl Room {
+    fn flat() -> Room {
+        Room {
+            pool: None,
+            wall: false,
+            fall: Fx::ZERO,
+        }
+    }
+}
+
+impl Place for Room {
+    fn floor(&self, x: Fx, _z: Fx) -> Fx {
+        x.mul(self.fall).neg()
+    }
+    fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let (a, b) = self.pool?;
+        (x >= a && x <= b && z.abs() <= Fx::from_int(10)).then(|| Fx::from_int(3))
+    }
+    fn roof(&self, x: Fx, _z: Fx) -> Option<Fx> {
+        (self.wall && x >= Fx::from_int(8)).then(|| Fx::from_int(6))
+    }
+    fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
+        if !self.wall || normal.x > fx(-1, 2) || at.x < Fx::from_int(12).sub(fx(2, 5)) {
+            return Fx::ZERO;
+        }
+        Fx::from_int(6).sub(at.y).max(Fx::ZERO).min(height)
+    }
+}
+
+/// A body is fought by its brain against somebody standing still at
+/// `target`, for `frames`; what it threw, by move kind, and where it was.
+fn fight(
+    g: &Genome,
+    from: V3,
+    target: V3,
+    frames: i32,
+    room: &Room,
+) -> (Actor, Brain, Vec<MoveKind>, bool) {
+    let mut a = Actor::new(g, from, Fx::ZERO);
+    let mut brain = Brain::new(&a, 7);
+    let mut thrown = Vec::new();
+    let mut was_under = false;
+    for now in 0..frames {
+        brain.glance(now, target, V3::ZERO);
+        let choice = brain.think(&a, now);
+        Brain::act(choice, &mut a);
+        a.step_in(room);
+        if let Some((spec, 1, _)) = a.striking() {
+            thrown.push(spec.kind);
+        }
+        was_under |= a.under();
+    }
+    (a, brain, thrown, was_under)
+}
+
+/// **A2**: a limbless body is not forced under the ground. With the gene it
+/// keeps to the surface, throws its wave over it, and fights with what a
+/// snake has; the Sandmaw, with no gene, still burrows.
+#[test]
+fn a_limbless_body_can_keep_to_the_surface() {
+    let a = plan::assess(&ADDER).caps;
+    assert!(!a.burrows, "an adder burrowed");
+    let set = build::moves(&ADDER);
+    for k in [MoveKind::Burrow, MoveKind::Erupt, MoveKind::BreachDive] {
+        assert!(!set.has(k), "an adder has {k:?}");
+    }
+    assert!(set.has(MoveKind::RiseBite) && set.has(MoveKind::Bite));
+    // The cast's worm is unchanged: it goes under.
+    assert!(plan::assess(&SANDMAW).caps.burrows);
+    assert!(build::moves(&SANDMAW).has(MoveKind::Erupt));
+    // The same body, told not to, does not -- and still fits.
+    let mut s = SANDMAW;
+    s.form.burrow = Burrow::Never;
+    assert!(!plan::assess(&s).caps.burrows);
+    assert!(!build::budget(&s).overflow);
+    // It slithers over the ground: a wave down the body, and it gets there.
+    let run = walk(&ADDER, Fx::ONE, 240);
+    assert!(f(run.at.x) > 1.5, "went {} m", f(run.at.x));
+    assert!(run.drive().wave.is_some());
+    assert!(matches!(run.act, Act::Go { gait, .. } if gait.kind == GaitKind::Slither));
+    // Fought, it closes and bites without ever going under.
+    let (a, brain, thrown, was_under) = fight(
+        &ADDER,
+        V3::ZERO,
+        V3::new(Fx::from_int(10), Fx::ZERO, Fx::ZERO),
+        900,
+        &Room::flat(),
+    );
+    assert!(!was_under && !a.under());
+    assert!(
+        brain.thrown.iter().sum::<u32>() > 0 && !thrown.is_empty(),
+        "it never struck"
+    );
+}
+
+/// **A3**: water is a medium. A swimmer's gait is a swim, it holds a depth
+/// between floor and surface, and one that lives only in water never
+/// leaves it however it is steered; a body that lives in both swims in
+/// water and walks out; a land body in water is not made to swim.
+#[test]
+fn a_water_body_swims_holds_a_depth_and_never_leaves() {
+    let pond = Room {
+        pool: Some((Fx::from_int(2), Fx::from_int(30))),
+        wall: false,
+        fall: Fx::ZERO,
+    };
+    // Fins: four of them, and the plan swims.
+    assert!(plan::assess(&PADDLER).caps.swims);
+    assert!(PADDLER.pairs().all(|(_, p)| p.tip == sim::breed::Tip::Fin));
+    // Driven flat out at the far bank, and at the near one, and in circles.
+    for (start, turn) in [(5, 0), (5, 1), (25, -1)] {
+        let mut a = Actor::new(
+            &PADDLER,
+            V3::new(Fx::from_int(start), Fx::ZERO, Fx::ZERO),
+            Fx::ZERO,
+        );
+        let (mut swum, mut deepest, mut shallowest) = (false, Fx::from_int(9), Fx::from_int(-9));
+        for _ in 0..900 {
+            a.go(Fx::ONE, Fx::from_int(turn).mul(fx(1, 3)));
+            a.step_in(&pond);
+            assert!(
+                pond.water(a.at.x, a.at.z).is_some(),
+                "left the water at {:?}",
+                (f(a.at.x), f(a.at.z))
+            );
+            deepest = deepest.min(a.at.y);
+            shallowest = shallowest.max(a.at.y);
+            if let Act::Go { gait, .. } = a.act {
+                swum |= gait.kind == GaitKind::Swim;
+            }
+        }
+        assert!(swum, "never swam");
+        // Held off the floor and under the surface: three metres of water,
+        // half held.
+        assert!(
+            deepest > fx(1, 2) && shallowest < fx(5, 2),
+            "{deepest:?}..{shallowest:?}"
+        );
+        assert!(a.drive().wave.is_some() && a.drive().feet[0][0].forward != Fx::ZERO);
+    }
+    // Both: swims where there is water, walks out of it onto the land.
+    let mut eel = ADDER;
+    eel.form.medium = Medium::Both;
+    let mut a = Actor::new(&eel, V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO), Fx::ZERO);
+    let (mut swam, mut left) = (false, false);
+    for _ in 0..1200 {
+        a.go(Fx::ONE, Fx::ZERO);
+        a.step_in(&pond);
+        if let Act::Go { gait, .. } = a.act {
+            swam |= gait.kind == GaitKind::Swim;
+            left |= gait.kind == GaitKind::Slither && pond.water(a.at.x, a.at.z).is_none();
+        }
+    }
+    assert!(swam && left, "swam {swam}, left {left}");
+    // A land body in water is not made to swim.
+    let mut r = Actor::new(
+        &RIDGEBACK,
+        V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO),
+        Fx::ZERO,
+    );
+    r.go(fx(1, 2), Fx::ZERO);
+    r.step_in(&pond);
+    assert!(r.in_water);
+    r.go(fx(1, 2), Fx::ZERO);
+    assert!(matches!(r.act, Act::Go { gait, .. } if gait.kind != GaitKind::Swim));
+}
+
+/// **A4**: feet that hold. A clinger goes up a wall, out onto the roof, and
+/// walks it upside down; from the roof it drops onto whoever stands under
+/// it. A body without such feet does none of it.
+#[test]
+fn a_clinger_climbs_hangs_from_the_roof_and_drops() {
+    let room = Room {
+        pool: None,
+        wall: true,
+        fall: Fx::ZERO,
+    };
+    assert!(plan::assess(&GECKO).caps.clings);
+    assert!(build::moves(&GECKO).has(MoveKind::Drop));
+    let mut hooked = RIDGEBACK;
+    hooked.limbs[0].as_mut().unwrap().tip = sim::breed::Tip::Hook;
+    assert!(
+        plan::assess(&hooked).caps.clings,
+        "a hook is a foot that holds"
+    );
+    for (_, name, g, _) in CAST {
+        assert!(!plan::assess(g).caps.clings, "{name} clings");
+    }
+    // Up the wall.
+    let mut a = Actor::new(
+        &GECKO,
+        V3::new(Fx::from_int(7), Fx::ZERO, Fx::ZERO),
+        Fx::ZERO,
+    );
+    let (mut on_wall, mut on_roof, mut top) = (false, false, Fx::ZERO);
+    for _ in 0..1500 {
+        a.go(Fx::ONE, Fx::ZERO);
+        a.step_in(&room);
+        on_wall |= matches!(a.surface, Surface::Wall { .. });
+        if a.surface == Surface::Roof {
+            on_roof = true;
+            top = a.at.y;
+            // Hung upside down: its up is down, its feet at the roof.
+            let head_up = a.to_world(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)).y;
+            assert!(head_up < a.at.y, "right way up on the roof");
+            break;
+        }
+    }
+    assert!(on_wall, "never went up the wall");
+    assert!(on_roof && top == Fx::from_int(6), "never reached the roof");
+    // It moves on the roof, under the lip and away from the wall.
+    let x0 = a.at.x;
+    for _ in 0..120 {
+        a.go(Fx::ONE, Fx::ZERO);
+        a.step_in(&room);
+        if a.surface != Surface::Roof {
+            break;
+        }
+    }
+    assert!(a.at.x < x0, "did not move along the roof");
+    // A body with no such feet walks into the wall and stays on the floor.
+    let mut b = Actor::new(
+        &HORNBACK,
+        V3::new(Fx::from_int(7), Fx::ZERO, Fx::ZERO),
+        Fx::ZERO,
+    );
+    for _ in 0..600 {
+        b.go(Fx::ONE, Fx::ZERO);
+        b.step_in(&room);
+        assert_eq!(b.surface, Surface::Floor);
+    }
+    // The drop: hung over the target, it lets go onto it.
+    let mut c = Actor::new(
+        &GECKO,
+        V3::new(fx(21, 2), Fx::from_int(6), Fx::ZERO),
+        fx(1, 2),
+    );
+    c.surface = Surface::Roof;
+    let below = V3::new(fx(21, 2), Fx::ZERO, Fx::ZERO);
+    let mut brain = Brain::new(&c, 3);
+    let (mut dropped, mut landed) = (false, false);
+    let mut near = Fx::from_int(99);
+    for now in 0..200 {
+        brain.glance(now, below, V3::ZERO);
+        let choice = brain.think(&c, now);
+        Brain::act(choice, &mut c);
+        c.step_in(&room);
+        if matches!(c.striking(), Some((s, _, _)) if s.kind == MoveKind::Drop) {
+            dropped = true;
+            let hit = c.hit();
+            for s in &hit.spheres[..hit.count] {
+                let d = V3::new(s.at.x.sub(below.x), s.at.y, s.at.z.sub(below.z)).len();
+                near = near.min(d);
+            }
+        }
+        landed |= dropped && c.surface == Surface::Floor && c.at.y == Fx::ZERO;
+    }
+    assert!(dropped && landed, "dropped {dropped}, landed {landed}");
+    assert!(
+        near < Fx::from_int(3),
+        "the drop came down {near:?} from the target"
+    );
+    // And a clinger on the floor cannot drop at all.
+    let mut d = Actor::new(&GECKO, V3::ZERO, Fx::ZERO);
+    let k = d.kind_at(MoveKind::Drop).unwrap();
+    assert!(!d.strike(k, Fx::ZERO));
+}
+
+/// **A5**: burrowing is a choice, not a side effect. A body with no spades
+/// and legs goes under when the gene says; while it travels the ground
+/// swells over it and the swell grows through the windup of the eruption --
+/// the public cue -- and it cannot be hit while under.
+#[test]
+fn a_burrower_by_choice_travels_under_and_swells_the_ground() {
+    assert!(plan::assess(&BORER).caps.burrows);
+    assert!(!sim::breed::plan::digs(&BORER, false), "it needs no spades");
+    let mut plain = BORER;
+    plain.form.burrow = Burrow::Auto;
+    assert!(!plan::assess(&plain).caps.burrows);
+    let set = build::moves(&BORER);
+    assert!(set.has(MoveKind::Burrow) && set.has(MoveKind::Erupt));
+    // Down, travelling, up.
+    let mut a = Actor::new(&BORER, V3::ZERO, Fx::ZERO);
+    assert!(a.mark().is_none());
+    let k = a.kind_at(MoveKind::Burrow).unwrap();
+    assert!(a.strike(k, Fx::ZERO));
+    for _ in 0..200 {
+        a.step_in(&Room::flat());
+        if a.under() {
+            break;
+        }
+    }
+    assert!(a.under() && !a.exposed());
+    let mut travelled = Fx::ZERO;
+    for _ in 0..90 {
+        a.go(Fx::ONE, Fx::ZERO);
+        a.step_in(&Room::flat());
+    }
+    assert!(a.under(), "it came up by itself");
+    let ridge = a.mark().expect("a mark while under");
+    assert!(
+        !ridge.rising && ridge.swell > Fx::ZERO,
+        "no swell over a body under"
+    );
+    travelled = travelled.add(a.at.x);
+    assert!(travelled > Fx::ONE, "went {} m under", f(travelled));
+    let e = a.kind_at(MoveKind::Erupt).unwrap();
+    assert!(a.strike_at(e, Fx::ZERO, Fx::from_int(3)));
+    let mut last = Fx::ZERO;
+    let mut grew = false;
+    for _ in 0..6 {
+        a.step_in(&Room::flat());
+    }
+    while let Some(m) = a.mark() {
+        if !m.rising {
+            break;
+        }
+        assert!(m.swell >= last, "the swell fell back in the windup");
+        grew |= m.swell > last && last > Fx::ZERO;
+        assert!(m.swell > ridge.swell.min(m.swell), "");
+        last = m.swell;
+        assert!(!a.exposed() || a.striking().is_some_and(|(s, f, _)| f >= s.startup));
+        a.step_in(&Room::flat());
+    }
+    assert!(
+        grew && last > ridge.swell,
+        "swell {last:?} against the ridge {:?}",
+        ridge.swell
+    );
+    // Fought, it comes up under somebody who is not near.
+    let (_, brain, thrown, was_under) = fight(
+        &BORER,
+        V3::ZERO,
+        V3::new(Fx::from_int(24), Fx::ZERO, Fx::ZERO),
+        1500,
+        &Room::flat(),
+    );
+    assert!(was_under, "never went under");
+    assert!(
+        thrown.contains(&MoveKind::Erupt),
+        "never came up: {thrown:?} {:?}",
+        brain.thrown
+    );
+}
+
+/// **A6**: a ball is armoured on the outside, curls to a smaller shape, and
+/// is carried downhill by the slope under it -- and only while it is
+/// curled.
+#[test]
+fn a_ball_curls_armoured_and_rolls_downhill() {
+    use sim::breed::posture;
+    assert!(plan::assess(&PILLBUG).caps.rolls);
+    assert!(build::moves(&PILLBUG).has(MoveKind::Curl));
+    // Armour is repaired in, and wings are not.
+    let mut soft = PILLBUG;
+    soft.minors.hide = Hide::Skin;
+    let fixes = plan::repair(&mut soft);
+    assert!(fixes.has(Fix::BallArmour) && soft.minors.hide == Hide::Plates);
+    let mut winged = GALEWING;
+    winged.form.ball = true;
+    assert!(plan::repair(&mut winged).has(Fix::BallWinged) && !winged.form.ball);
+    // The shape: a curled body is shorter nose to rump than an open one,
+    // for a legged body and for a trunk.
+    let extent = |g: &Genome, curl: Fx| {
+        let q = posture::posture(g);
+        let mut d = sim::breed::locomotion::rest(g);
+        d.curl = curl;
+        let b = build::body_driven(g, &q, &d);
+        assert!(!b.overflow);
+        let (mut lo, mut hi) = (Fx::from_int(99), Fx::from_int(-99));
+        for i in 0..b.part_count {
+            let c = b.centre(i);
+            lo = lo.min(c.x);
+            hi = hi.max(c.x);
+        }
+        hi.sub(lo)
+    };
+    let mut ring = CENTIPEDE;
+    ring.form.ball = true;
+    plan::repair(&mut ring);
+    assert!(ring.form.ball);
+    let (open, shut) = (extent(&ring, Fx::ZERO), extent(&ring, Fx::ONE));
+    assert!(shut < open.mul(fx(4, 5)), "curled {shut:?} of {open:?}");
+    // Curled, on a slope, it rolls down it; uncurled, it does not.
+    let hill = Room {
+        pool: None,
+        wall: false,
+        fall: fx(1, 4),
+    };
+    let mut a = Actor::new(&PILLBUG, V3::ZERO, fx(1, 2));
+    let k = a.kind_at(MoveKind::Curl).unwrap();
+    assert!(a.strike(k, Fx::ZERO));
+    let (mut was_curled, mut moved) = (false, Fx::ZERO);
+    for _ in 0..240 {
+        a.step_in(&hill);
+        was_curled |= a.curled();
+    }
+    moved = moved.add(a.at.x);
+    assert!(was_curled, "never curled");
+    assert!(moved > Fx::from_int(3), "rolled {} m downhill", f(moved));
+    assert!(a.at.y < Fx::ZERO, "went down the slope");
+    // On the flat a curled ball goes nowhere; an open one on a slope too.
+    let mut b = Actor::new(&PILLBUG, V3::ZERO, Fx::ZERO);
+    assert!(b.strike(k, Fx::ZERO));
+    for _ in 0..240 {
+        b.step_in(&Room::flat());
+    }
+    assert!(b.at.x.abs() < fx(1, 10));
+    let mut c = Actor::new(&PILLBUG, V3::ZERO, Fx::ZERO);
+    for _ in 0..240 {
+        c.step_in(&hill);
+    }
+    assert!(c.at.x.abs() < fx(1, 10) && !c.curled());
+}
+
+/// **The guard, for every form at its extremes**: each gene's least and
+/// most on every body of the cast and every example, at the smallest size
+/// and the largest, with every foot of the new kinds -- repaired, then built,
+/// and nothing dropped for want of room.
+#[test]
+fn every_form_at_its_extremes_fits_its_caps() {
+    use sim::breed::{Form, Tip};
+    let bases: Vec<(&str, Genome)> = CAST
+        .iter()
+        .map(|(_, n, g, _)| (*n, **g))
+        .chain(EXAMPLES.iter().map(|(n, g)| (*n, **g)))
+        .collect();
+    let mut checked = 0;
+    for (name, base) in &bases {
+        for trunk in [0u8, 7, 8, MAX_TRUNK as u8] {
+            // The medium and the burrowing change no count but the moves,
+            // so the two pair off: the least of both, and the most.
+            for (burrow, medium) in [
+                (Burrow::Auto, Medium::Land),
+                (Burrow::Always, Medium::Water),
+            ] {
+                {
+                    for ball in [false, true] {
+                        for size in [Fx::ZERO, Fx::ONE] {
+                            for tip in [None, Some(Tip::Hook)] {
+                                let mut g = *base;
+                                g.form = Form {
+                                    trunk,
+                                    burrow,
+                                    medium,
+                                    ball,
+                                };
+                                g.sliders.size = size;
+                                if let Some(t) = tip {
+                                    for l in g.limbs.iter_mut().flatten() {
+                                        if l.role != Role::Wing {
+                                            l.tip = t;
+                                        }
+                                    }
+                                }
+                                plan::repair(&mut g);
+                                let b = build::budget(&g);
+                                assert!(
+                                    !b.overflow,
+                                    "{name} {:?} size {size:?} tip {tip:?}: {b:?}",
+                                    g.form
+                                );
+                                checked += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 1000, "only {checked} bodies");
+}
+
+/// The forms are genes like any other: a child has them from either
+/// parent, a lineage drifts into and out of them, and whatever comes out is
+/// a body that fits its caps -- and a lineage with none of them is rolled
+/// exactly as it was.
+#[test]
+fn forms_are_inherited_and_drift_within_budget() {
+    let bases: Vec<Genome> = CAST
+        .iter()
+        .map(|(_, _, g, _)| **g)
+        .chain(EXAMPLES.iter().map(|(_, g)| **g))
+        .collect();
+    let mut rng = Rng::new(31337);
+    let rates = Rates::DEFAULT;
+    let (mut trunks, mut balls, mut waters, mut burrows) = (0, 0, 0, 0);
+    for i in 0..400 {
+        let a = bases[rng.below(bases.len())];
+        let b = bases[rng.below(bases.len())];
+        let mut child = cross::breed(&a, &b, &rates, &mut rng).genome;
+        for _ in 0..6 {
+            child = cross::mutate(
+                &child,
+                &Rates {
+                    mutation_form: fx(1, 6),
+                    ..rates
+                },
+                &mut rng,
+            )
+            .genome;
+        }
+        trunks += (child.form.trunk > 0) as u32;
+        balls += child.form.ball as u32;
+        waters += (child.form.medium != Medium::Land) as u32;
+        burrows += (child.form.burrow != Burrow::Auto) as u32;
+        stands_up(&child).unwrap_or_else(|e| panic!("child {i}: {e}"));
+        let b = build::budget(&child);
+        assert!(!b.overflow, "child {i} over budget {b:?}\n{child:?}");
+    }
+    assert!(
+        trunks > 5 && balls > 5 && waters > 5 && burrows > 5,
+        "the forms never moved: {trunks} {balls} {waters} {burrows}"
+    );
+    // A lineage with no form genes in either parent has none in the child.
+    for _ in 0..50 {
+        let c = cross::breed(&RIDGEBACK, &MANTIS, &rates, &mut rng).genome;
+        assert_eq!(c.form, sim::breed::Form::NONE);
+    }
 }

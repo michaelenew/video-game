@@ -5036,6 +5036,31 @@ pub fn breed_burrow_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBurrowFrom))
 }
 
+/// How deep water is where a place says only that there is water.
+pub fn breed_water_depth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedWaterDepth))
+}
+
+/// The share of the depth a swimmer holds below the surface.
+pub fn breed_swim_hold() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwimHold))
+}
+
+/// A swimmer's pace, as a share of its walking top speed.
+pub fn breed_swim_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
+}
+
+/// A clinger's pace on a wall or a roof, as a share of its top speed.
+pub fn breed_cling_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedClingSpeed))
+}
+
+/// A ball's roll, metres a second for each share of the slope it is on.
+pub fn breed_roll_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedRollSpeed))
+}
+
 // ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------

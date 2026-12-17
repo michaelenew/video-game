@@ -46,6 +46,11 @@ pub struct Rates {
     pub mutation_minor: Fx,
     /// Chance a major mutates at random.
     pub mutation_major: Fx,
+    /// **Chance each form gene mutates** (generator Pass A): a trunk, the
+    /// choice of burrowing, the medium, a ball. Nought in the lineages that
+    /// were here before the forms, so none of them drifts into one; the
+    /// generator raises it.
+    pub mutation_form: Fx,
     /// How much harder a trophy pulls the sliders than the slow rate: one
     /// for a lineage, more for a morph that has to change while you watch.
     pub slider_gain: Fx,
@@ -59,6 +64,7 @@ impl Rates {
         mutation_sigma: fx(3, 100),
         mutation_minor: fx(1, 200),
         mutation_major: fx(1, 400),
+        mutation_form: Fx::ZERO,
         slider_gain: Fx::ONE,
     };
 }
@@ -295,6 +301,22 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
     if rng.chance(fx(1, 2)) && b.head != a.head {
         g.head = b.head;
         moved.head = true;
+    }
+    // The forms, each from either parent. Only drawn when the parents
+    // differ in them, so a lineage that has none is the lineage it was.
+    if a.form != b.form {
+        if rng.chance(fx(1, 2)) {
+            g.form.trunk = b.form.trunk;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.burrow = b.form.burrow;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.medium = b.form.medium;
+        }
+        if rng.chance(fx(1, 2)) {
+            g.form.ball = b.form.ball;
+        }
     }
     if rng.chance(fx(1, 2)) && b.segments != a.segments {
         g.segments = b.segments;
@@ -795,7 +817,31 @@ pub fn mutate(g: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
     finish(out, moved)
 }
 
+/// The forms drift on a stream of their own, so adding them moved nothing
+/// of what the rest of a lineage rolls: a rare change of each. A trunk appears at a short length and grows or shrinks by a segment.
+fn mutate_form(g: &mut Genome, rates: &Rates, seed: u64) {
+    let mut rng = Rng::new(seed ^ 0xf04d_0001);
+    if rng.chance(rates.mutation_form) {
+        g.form.trunk = match (g.form.trunk, rng.below(3)) {
+            (0, _) => 2 + rng.below(4) as u8,
+            (n, 0) => n.saturating_sub(1),
+            (n, 1) => n + 1,
+            (_, _) => 0,
+        };
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.burrow = super::Burrow::ALL[rng.below(super::Burrow::ALL.len())];
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.medium = super::Medium::ALL[rng.below(super::Medium::ALL.len())];
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.ball = !g.form.ball;
+    }
+}
+
 fn mutate_in_place(g: &mut Genome, rates: &Rates, rng: &mut Rng, moved: &mut Moved) {
+    mutate_form(g, rates, rng.0);
     for s in Slider::ALL {
         let v = g.sliders.get(s);
         g.sliders

@@ -14,7 +14,7 @@ use sim::breed::build::{self, MoveKind};
 use sim::breed::plan;
 use sim::breed::posture::{self, Posture};
 use sim::breed::{
-    Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
+    Back, Build, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
     Segments, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
@@ -348,6 +348,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
             tempo: rng.unit(),
             guard: rng.unit(),
         },
+        form: Form::NONE,
     }
 }
 

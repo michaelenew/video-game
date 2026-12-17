@@ -64,6 +64,13 @@ pub enum GaitKind {
     Crawl,
     Slither,
     Fly,
+    /// **A trunk's metachronal wave** (generator A1): a leg on every segment,
+    /// each a little behind the one in front of it, so the lifting travels
+    /// down the body from the rear -- a centipede's, a millipede's.
+    Ripple,
+    /// **In water** (generator A3): a wave down the body and paddling
+    /// fins, in a medium that holds it up -- no feet on any floor.
+    Swim,
 }
 
 impl GaitKind {
@@ -82,6 +89,8 @@ impl GaitKind {
             GaitKind::Crawl => "crawl",
             GaitKind::Slither => "slither",
             GaitKind::Fly => "fly",
+            GaitKind::Ripple => "ripple",
+            GaitKind::Swim => "swim",
         }
     }
 
@@ -95,11 +104,11 @@ impl GaitKind {
             GaitKind::Bound => fx(7, 20),
             GaitKind::Run => fx(7, 20),
             GaitKind::Hop => fx(3, 10),
-            GaitKind::Wave => fx(3, 4),
+            GaitKind::Wave | GaitKind::Ripple => fx(3, 4),
             GaitKind::Tripod => fx(11, 20),
             GaitKind::Tetrapod => fx(3, 5),
             GaitKind::Crawl => fx(7, 10),
-            GaitKind::Slither | GaitKind::Fly => fx(1, 1),
+            GaitKind::Slither | GaitKind::Fly | GaitKind::Swim => fx(1, 1),
         }
     }
 }
@@ -168,7 +177,7 @@ fn pow_three_tenths(x: Fx) -> Fx {
 /// back by weight, by a low splayed stance, and to a crawl by legs too
 /// weak for it.
 pub fn top_froude(g: &Genome, q: &Posture) -> Fx {
-    if q.bellied {
+    if q.bellied && g.form.trunk == 0 {
         return fx(1, 10);
     }
     let s = &g.sliders;
@@ -188,7 +197,10 @@ pub fn top_froude(g: &Genome, q: &Posture) -> Fx {
 /// The gait at a share of top speed (nought standing, one flat out).
 pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     let p = proportions(g);
-    let h = if g.stance == Stance::Limbless {
+    let trunk = super::build::trunk::measure(g, &p);
+    let h = if let Some(t) = trunk {
+        t.root
+    } else if g.stance == Stance::Limbless {
         p.half_w.mul(Fx::from_int(4))
     } else {
         q.root.max(fx(1, 10))
@@ -201,6 +213,8 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     });
     let kind = if share <= Fx::ZERO {
         GaitKind::Stand
+    } else if trunk.is_some() {
+        GaitKind::Ripple
     } else if g.stance == Stance::Limbless {
         GaitKind::Slither
     } else if q.bellied {
@@ -258,7 +272,11 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     let shortest = (0..n)
         .map(|k| p.limb[pairs[k]])
         .fold(Fx::from_int(1000), |a, b| a.min(b));
-    let stride = if n > 0 && !matches!(kind, GaitKind::Slither | GaitKind::Crawl) {
+    let stride = if let Some(t) = trunk {
+        // A trunk's feet never meet: each leg has the room of its own
+        // segment's side. Only its own leg's reach limits the stride.
+        stride.min(MAX_REACH.mul(Fx::from_int(2)).mul(t.leg).div(kind.duty()))
+    } else if n > 0 && !matches!(kind, GaitKind::Slither | GaitKind::Crawl) {
         let duty = kind.duty();
         let mut stride = stride.min(MAX_REACH.mul(Fx::from_int(2)).mul(shortest).div(duty));
         // **And no further than the room between one pair's feet and the
@@ -402,6 +420,72 @@ pub fn at(g: &Genome, q: &Posture, share: Fx) -> Gait {
     }
 }
 
+impl Gait {
+    /// The same gait at `k` of its speed (a clinger's pace on a roof): the
+    /// stride kept, so the cycle is longer.
+    pub fn slowed(self, k: Fx) -> Gait {
+        let mut g = self;
+        g.speed = self.speed.mul(k);
+        if g.speed > fx(1, 100) {
+            g.cycle = g
+                .stride
+                .div(g.speed)
+                .mul(Fx::from_int(FPS))
+                .to_int()
+                .clamp(8, 480);
+        }
+        g
+    }
+}
+
+/// **The gait in water** (generator A3), at a share of its top speed: the
+/// body's wave down its length, a paddling stroke at the fins. Its pace is
+/// its top walking speed times the Oven's swim speed, and a stroke is a
+/// body length at about a third of its length a second.
+pub fn swimming(g: &Genome, q: &Posture, share: Fx) -> Gait {
+    let top = at(g, q, Fx::ONE);
+    let p = proportions(g);
+    let share = super::unit(share);
+    let kind = if share <= Fx::ZERO {
+        GaitKind::Stand
+    } else {
+        GaitKind::Swim
+    };
+    let speed = top.speed.mul(crate::tuning::breed_swim_speed()).mul(share);
+    let stride = p.len.mul(fx(2, 5));
+    let cycle = if speed > fx(1, 100) {
+        stride
+            .div(speed)
+            .mul(Fx::from_int(FPS))
+            .to_int()
+            .clamp(8, 240)
+    } else {
+        FPS
+    };
+    // Left and right fins half a cycle apart; each pair a quarter on.
+    let mut offset = [[Fx::ZERO; 2]; STATIONS];
+    let mut walks = [false; STATIONS];
+    for i in 0..STATIONS {
+        if g.limbs[i].is_some() {
+            walks[i] = true;
+            offset[i] = [
+                fx(1, 4).mul(Fx::from_int(i as i32)),
+                fx(1, 2).add(fx(1, 4).mul(Fx::from_int(i as i32))),
+            ];
+        }
+    }
+    Gait {
+        kind,
+        froude: top.froude.mul(share),
+        speed,
+        stride,
+        cycle,
+        duty: GaitKind::Swim.duty(),
+        offset,
+        walks,
+    }
+}
+
 fn wrap(x: Fx) -> Fx {
     let w = x.sub(Fx::from_int(x.to_int()));
     if w < Fx::ZERO { w.add(Fx::ONE) } else { w }
@@ -493,6 +577,24 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
         GaitKind::Slither => {
             d.wave = Some((phase, fx(1, 12)));
         }
+        GaitKind::Swim => {
+            // Nothing to stand on: no bob. The body throws its wave -- a
+            // limbless one's the whole of it, a finned one's a sway -- and
+            // the fins stroke.
+            let sway = if g.stance == Stance::Limbless {
+                fx(1, 10)
+            } else {
+                fx(1, 40)
+            };
+            d.wave = Some((phase, sway));
+            d.tail_yaw = sin_turns(phase).mul(fx(1, 30));
+        }
+        GaitKind::Ripple => {
+            // The body hardly bobs: a hundred feet carry it. It sways, a
+            // wave down its length as the legs' wave goes.
+            d.lift = h.mul(fx(1, 100)).mul(cos_turns(two));
+            d.wave = Some((phase, fx(1, 90)));
+        }
         GaitKind::Fly | GaitKind::Stand => {}
     }
     // A belly barely off the floor cannot bob down onto it: the bob is no
@@ -516,7 +618,29 @@ pub fn drive(g: &Genome, q: &Posture, gait: &Gait, phase: Fx, turn: Fx) -> Drive
             continue;
         }
         for side in 0..2 {
-            d.feet[i][side] = foot_at(gait, &p, i, side, phase, turn);
+            d.feet[i][side] = if gait.kind == GaitKind::Swim {
+                // A stroke: the fin sweeps back and forward, lifting on
+                // the recovery.
+                let a = phase.add(gait.offset[i][side]);
+                Foot {
+                    forward: sin_turns(a).mul(fx(1, 3)),
+                    lift: fx(1, 8).mul(cos_turns(a).max(Fx::ZERO)),
+                }
+            } else {
+                foot_at(gait, &p, i, side, phase, turn)
+            };
+        }
+    }
+    // A trunk's legs, each in its place in the wave down the body.
+    if let Some(t) = super::build::trunk::measure(g, &p) {
+        let mut own = *gait;
+        let mut pp = p;
+        pp.limb[t.station] = t.leg;
+        for (k, feet) in d.trunk.iter_mut().enumerate().take(t.n) {
+            own.offset[t.station] = super::build::trunk::offsets(t.n, k);
+            for (side, foot) in feet.iter_mut().enumerate() {
+                *foot = foot_at(&own, &pp, t.station, side, phase, turn);
+            }
         }
     }
     // A striking pair carries itself: the leading arm a little out.

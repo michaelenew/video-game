@@ -177,6 +177,30 @@ impl Brain {
         let rel = me.to_own(target);
         let bearing = atan2_turns(rel.z, rel.x);
         let dist = self.outside(rel);
+        let len = proportions(&me.genome).len;
+        // **From the roof** (generator A4): it hangs still, and lets go onto
+        // whoever is under it. Nothing else it has reaches from there.
+        if me.on_roof() {
+            let Some(k) = me.kind_at(MoveKind::Drop) else {
+                return Choice::Hold;
+            };
+            let Some((spec, _)) = me.kit[k] else {
+                return Choice::Hold;
+            };
+            let flat = V3::new(target.x.sub(me.at.x), Fx::ZERO, target.z.sub(me.at.z)).len();
+            if flat <= spec.reach {
+                return self.commit(me, k, rel, bearing, now);
+            }
+            return Choice::Hold;
+        }
+        // **A ball** (A6) curls when something is on top of it, when it
+        // guards at all.
+        if let Some(k) = me.kind_at(MoveKind::Curl)
+            && dist < len.mul(fx(3, 2))
+            && self.rng.chance(me.genome.sliders.guard)
+        {
+            return self.commit(me, k, rel, Fx::ZERO, now);
+        }
         // Every move that can land from here, weighed.
         let mut weights = [Fx::ZERO; build::MAX_MOVES];
         let mut total = Fx::ZERO;

@@ -297,6 +297,10 @@ pub const fn answer(kind: MoveKind) -> Answer {
         Wallow => Answer::HitFirst,
         Shrug => Answer::LeaveBack,
         Shed => Answer::BackOff,
+        // From above: out from under it.
+        Drop => Answer::OffTheMark,
+        // A ball is not attacking: wait it out, or go round.
+        Curl => Answer::Hold,
     }
 }
 
@@ -1004,6 +1008,45 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             s.swell = fx(1, 20);
             strikers = ["shell", "barrel", "shoulders", ""];
             delivery = Delivery::Area(fx(1, 2));
+        }
+        Drop => {
+            // Hanging, the jaw opening and the legs gathered off the roof:
+            // then it lets go, mouth first, and comes down where you are.
+            c.jaw = fx(1, 2);
+            c.neck_reach = fx(-1, 5);
+            c.neck_pitch = fx(-1, 12);
+            for i in 0..STATIONS {
+                for side in 0..2 {
+                    swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 3));
+                }
+            }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 3);
+            }
+            s.jaw = Fx::ONE;
+            s.neck_reach = fx(2, 5);
+            s.surge = len.mul(fx(1, 2));
+            strikers = ["head", "jaw", "shoulders", "seg"];
+            delivery = Delivery::Area(fx(1, 3));
+        }
+        Curl => {
+            // Rolled up: head and tail drawn in, the legs tucked, the body
+            // sunk on its belly and drawn round on itself -- the plates are
+            // all there is to see.
+            c.curl = Fx::ONE;
+            c.lift = h.mul(fx(-1, 4));
+            c.neck_reach = fx(-1, 2);
+            c.tail_yaw = fx(1, 8);
+            for i in 0..STATIONS {
+                for side in 0..2 {
+                    swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 2));
+                }
+            }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 2);
+            }
+            s = c;
+            delivery = Delivery::None;
         }
         Shed => {
             // Risen tall, the plates lifting off it.
@@ -2103,6 +2146,16 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
 /// covers it: a rush for mid and long, which runs through both, and a
 /// shoulder or a stomp up close.
 pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize) {
+    let (out, n, _) = kit_checked(g, q);
+    (out, n)
+}
+
+/// [`kit`], and whether the guard fired: a move the plan gave, or one the
+/// kit adds to cover a range, was dropped for want of a slot.
+pub fn kit_checked(
+    g: &Genome,
+    q: &Posture,
+) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize, bool) {
     let mut set = build::moves(g);
     let len = proportions(g).len;
     let rest = build::body_in(g, q);
@@ -2178,5 +2231,5 @@ pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_
         used[k] = true;
         m.cry = Some(Cry::ALL[k]);
     }
-    (out, n)
+    (out, n, set.overflow)
 }

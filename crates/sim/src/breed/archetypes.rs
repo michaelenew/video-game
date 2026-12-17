@@ -12,8 +12,8 @@
 use super::build::MoveKind;
 use super::cross::TrophyKind;
 use super::{
-    Back, Build, Crown, Genome, HeadKind, Hide, Jaw, LimbPair, Minors, Rng, Role, STATIONS,
-    Segments, Sliders, Stance, Tail, TailTip, Tip, fx,
+    Back, Build, Burrow, Crown, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Medium, Minors, Rng,
+    Role, STATIONS, Segments, Sliders, Stance, Tail, TailTip, Tip, fx,
 };
 use crate::species::SpeciesId;
 
@@ -92,6 +92,7 @@ pub const RIDGEBACK: Genome = Genome {
         (7, 20),
         (1, 10),
     ),
+    form: Form::NONE,
 };
 
 /// A duellist: an upright thorax on a trailing abdomen, two folded blades
@@ -127,6 +128,7 @@ pub const MANTIS: Genome = Genome {
         (4, 5),
         (4, 5),
     ),
+    form: Form::NONE,
 };
 
 /// A raptor: level on two taloned legs, wings as long as the body at the
@@ -162,6 +164,7 @@ pub const GALEWING: Genome = Genome {
         (3, 5),
         (1, 10),
     ),
+    form: Form::NONE,
 };
 
 /// A spider: low on eight spindle legs, the fore pair stabbing, a huge
@@ -197,6 +200,7 @@ pub const BROODMOTHER: Genome = Genome {
         (2, 5),
         (1, 5),
     ),
+    form: Form::NONE,
 };
 
 /// A walking hill: six pillars splayed out from under a shell, a load on
@@ -232,6 +236,7 @@ pub const SIEGESHELL: Genome = Genome {
         (1, 10),
         (3, 10),
     ),
+    form: Form::NONE,
 };
 
 /// One of the two cats: level, sprung, clawed at the fore, fanged, furred,
@@ -267,6 +272,7 @@ pub const PAIR: Genome = Genome {
         (17, 20),
         (1, 10),
     ),
+    form: Form::NONE,
 };
 
 /// The animal you never see: a bigger cat with a raised tail that ends in
@@ -302,6 +308,7 @@ pub const VEILSTALKER: Genome = Genome {
         (3, 4),
         (1, 5),
     ),
+    form: Form::NONE,
 };
 
 /// A toad: low and wide on four stubs, no neck, a maw with a tongue in it,
@@ -337,6 +344,7 @@ pub const MIREBACK: Genome = Genome {
         (1, 5),
         (3, 10),
     ),
+    form: Form::NONE,
 };
 
 /// A worm: no limbs, a column of segments with a maw at the front and a
@@ -367,6 +375,7 @@ pub const SANDMAW: Genome = Genome {
         (1, 2),
         (0, 1),
     ),
+    form: Form::NONE,
 };
 
 /// The herd's bull: a level grazer with a low head and horns, hooves,
@@ -402,6 +411,7 @@ pub const HORNBACK: Genome = Genome {
         (1, 2),
         (2, 5),
     ),
+    form: Form::NONE,
 };
 
 /// One gnawer: knee-high, sprung, toothed, quick and aggressive.
@@ -436,6 +446,7 @@ pub const GNAWER: Genome = Genome {
         (9, 10),
         (0, 1),
     ),
+    form: Form::NONE,
 };
 
 /// The genome of a species the bestiary has, if it is one of the eleven.
@@ -592,6 +603,253 @@ pub const CAST: [(SpeciesId, &str, &Genome, &[MoveKind]); 11] = [
         &GNAWER,
         &[MoveKind::Bite, MoveKind::Pounce],
     ),
+];
+
+// ---------------------------------------------------------------------------
+// The forms, one creature each (generator round 1, Pass A)
+// ---------------------------------------------------------------------------
+//
+// Not in the cast: nothing in the world is one of these, and the cast's
+// species ids pin what `CAST` is. Each is the smallest body that shows its
+// gene, for the contact sheet and for `tests/breed.rs`, which builds every
+// one within budget and walks, swims, clings, burrows or rolls it.
+
+/// **A1**: thirteen leg-bearing segments, a leg pair on each, the legs
+/// stepping in a wave down the body: a centipede, two metres of it.
+pub const CENTIPEDE: Genome = Genome {
+    stance: Stance::Lowslung,
+    head: HeadKind::Merged,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::None,
+    },
+    limbs: [
+        None,
+        None,
+        None,
+        pair(Role::Walk, Build::Spindle, Tip::Claw, (1, 8), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Fangs,
+        crown: Crown::Feelers,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Chitin,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (7, 20),
+        (3, 10),
+        (0, 1),
+        (7, 10),
+        (1, 2),
+        (7, 10),
+        (3, 5),
+        (1, 10),
+    ),
+    form: Form {
+        trunk: 13,
+        ..Form::NONE
+    },
+};
+
+/// **A2**: a snake. No limbs, and it keeps to the surface, throwing its
+/// wave over the ground; the same body, put in water, swims as an eel.
+pub const ADDER: Genome = Genome {
+    stance: Stance::Limbless,
+    head: HeadKind::Merged,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::Level,
+    },
+    limbs: NO_LIMBS,
+    minors: Minors {
+        jaw: Jaw::Fangs,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Skin,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (2, 5),
+        (1, 4),
+        (0, 1),
+        (3, 5),
+        (3, 5),
+        (3, 5),
+        (3, 5),
+        (1, 10),
+    ),
+    form: Form {
+        burrow: Burrow::Never,
+        medium: Medium::Both,
+        ..Form::NONE
+    },
+};
+
+/// **A3**: a paddler. Four fins on a low body and a tail to drive it: it
+/// lives in water, holds a depth, and does not leave it.
+pub const PADDLER: Genome = Genome {
+    stance: Stance::Lowslung,
+    head: HeadKind::Forward,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::Level,
+    },
+    limbs: [
+        pair(Role::Walk, Build::Stub, Tip::Fin, (1, 5), (1, 2)),
+        None,
+        None,
+        pair(Role::Walk, Build::Stub, Tip::Fin, (1, 5), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Teeth,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Slick,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (2, 5),
+        (2, 5),
+        (0, 1),
+        (3, 5),
+        (1, 2),
+        (3, 5),
+        (1, 2),
+        (1, 5),
+    ),
+    form: Form {
+        medium: Medium::Water,
+        ..Form::NONE
+    },
+};
+
+/// **A4**: a gecko. Suckered feet that hold a wall or a roof; it hangs
+/// from the roof and drops onto what passes under.
+pub const GECKO: Genome = Genome {
+    stance: Stance::Lowslung,
+    head: HeadKind::Forward,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::Level,
+    },
+    limbs: [
+        pair(Role::Walk, Build::Stub, Tip::Sucker, (1, 5), (1, 2)),
+        None,
+        None,
+        pair(Role::Walk, Build::Stub, Tip::Sucker, (1, 5), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Teeth,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Skin,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (2, 5),
+        (3, 10),
+        (0, 1),
+        (3, 5),
+        (3, 5),
+        (3, 5),
+        (3, 5),
+        (1, 10),
+    ),
+    form: Form::NONE,
+};
+
+/// **A5**: a borer. It does not need spades: it goes under the ground when
+/// it chooses, travels beneath it with the floor swelling over it, and comes
+/// up under what it was after.
+pub const BORER: Genome = Genome {
+    stance: Stance::Lowslung,
+    head: HeadKind::Merged,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::None,
+    },
+    limbs: [
+        pair(Role::Walk, Build::Stub, Tip::Claw, (1, 5), (1, 2)),
+        None,
+        None,
+        pair(Role::Walk, Build::Stub, Tip::Claw, (1, 5), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Mandibles,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Chitin,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (2, 5),
+        (2, 5),
+        (0, 1),
+        (1, 2),
+        (1, 2),
+        (3, 5),
+        (1, 2),
+        (1, 5),
+    ),
+    form: Form {
+        burrow: Burrow::Always,
+        ..Form::NONE
+    },
+};
+
+/// **A6**: a pill-bug. Plates on its back and a ball when it is hurt: it
+/// rolls up, nothing showing but armour, and rolls away downhill.
+pub const PILLBUG: Genome = Genome {
+    stance: Stance::Lowslung,
+    head: HeadKind::Low,
+    segments: Segments {
+        thorax: false,
+        abdomen: false,
+        tail: Tail::None,
+    },
+    limbs: [
+        pair(Role::Walk, Build::Stub, Tip::Claw, (1, 6), (1, 2)),
+        None,
+        None,
+        pair(Role::Walk, Build::Stub, Tip::Claw, (1, 6), (1, 2)),
+    ],
+    minors: Minors {
+        jaw: Jaw::Grinder,
+        crown: Crown::None,
+        tail_tip: TailTip::Plain,
+        hide: Hide::Plates,
+        back: Back::Plain,
+    },
+    sliders: sliders(
+        (7, 20),
+        (7, 10),
+        (0, 1),
+        (2, 5),
+        (1, 2),
+        (1, 5),
+        (1, 2),
+        (3, 5),
+    ),
+    form: Form {
+        ball: true,
+        ..Form::NONE
+    },
+};
+
+/// The forms' example creatures, by the gene each shows.
+pub const EXAMPLES: [(&str, &Genome); 6] = [
+    ("A1 trunk: Centipede", &CENTIPEDE),
+    ("A2 surface limbless: Adder", &ADDER),
+    ("A3 swimmer: Paddler", &PADDLER),
+    ("A4 clinger: Gecko", &GECKO),
+    ("A5 burrow as a choice: Borer", &BORER),
+    ("A6 ball: Pillbug", &PILLBUG),
 ];
 
 /// A species' genome, by its id: what its egg is and its trophies come
