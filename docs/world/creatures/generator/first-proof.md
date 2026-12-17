@@ -402,3 +402,15 @@ change, `generate -- --dry --rounds 10000` is 46 s.
 I followed these principles for this: **D1-D7** for the plan, the checks and this report; **L1-L13** and **M1-M6** apply
 to a place or creature built to be loaded and nothing here is loaded in the game, so they are set aside as before; M1 (a
 tell at least a human reaction long) stays the heaviest part of the reads score.
+
+## Lead's verdict on round 2 (12-17)
+
+Better, and good enough to offer as a first proof. Each dozen now shows five or six body plans: spiders on hooked feet, a flat sucker-footed clinger, a limbless eel, segmented limbless spitters, winged six-legged bodies, a broad ball. The closest pair of bodies is two shape units apart, where round 1's were a size apart.
+
+Still wrong, in the order I'd fix them:
+1. **Gene stacks.** Many winners carry everything ("eight-legged, finned, talons, hooves, armoured"): hooves and fins on one spider read as noise. Plausibility needs a cost per contradiction (hooves with talons, fins on a land walker), not just per trick past four.
+2. **Slabs remain**: the wood's medium graze charge and graze ranged, the Underfall's small scavenge flees and medium hunt ranged are a big grey box with a box head. The slab cost (0.25) is too light.
+3. **No trunk** won a cell. The many-legged chain is the most unlike anything in the game and it should have a place in at least one dozen.
+4. **Fliers in a roofed pit**: three Underfall winners fly. Fine under a 85-high roof if the place says so, but nothing checks it.
+5. "Reads" still ignores the fight: the hunter has not fought one.
+6. `generate` now takes about 2 min, up from 24 s.
