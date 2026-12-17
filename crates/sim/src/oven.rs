@@ -1579,7 +1579,7 @@ scalars! {
     BreedConjureBurst,"Breeding", "A gust or a flash bursts this many of its lengths wide", Fixed, fx(1,4), fx(8,1);
     BreedBloodHeal,   "Breeding", "A blood spray heals its caster this share of what it dealt", Fixed, 0, fx(1,1);
     BreedDrink,       "Breeding", "A drinking eye takes this share of the light it looks on", Fixed, 0, fx(1,1);
-    BreedDrinkWide,    "Breeding", "A drinking eye drinks this many times as far while it casts", Fixed, fx(1,1), fx(6,1);
+    BreedDrinkWide,    "Breeding", "A drinking eye drinks this many times the reach while it casts", Fixed, fx(1,1), fx(6,1);
 }
 
 // ---------------------------------------------------------------------------
