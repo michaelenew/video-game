@@ -33,7 +33,8 @@ pub(crate) enum What {
     Goto(V3, Path),
     Attack(Tgt, Box<Hands>, Path),
     Circle(bool, Tgt),
-    Retreat(Tgt),
+    /// Back off from the target; the frame it began on (`RETREAT_MIN`).
+    Retreat(Tgt, u32),
     Wait(Tgt),
     /// A dodge toward a key, then until it is over.
     Dodge(u16, u32),
@@ -54,7 +55,7 @@ impl Intent {
             What::Approach(Tgt::Id(e), ..)
             | What::Attack(Tgt::Id(e), ..)
             | What::Circle(_, Tgt::Id(e))
-            | What::Retreat(Tgt::Id(e))
+            | What::Retreat(Tgt::Id(e), _)
             | What::Wait(Tgt::Id(e)) => Some(*e),
             _ => None,
         }
@@ -131,7 +132,7 @@ impl Intent {
             "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands(), Path::default()))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
             "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
-            "retreat" | "back" => needs(What::Retreat(tgt))?,
+            "retreat" | "back" => needs(What::Retreat(tgt, s.w.frame))?,
             "wait" => What::Wait(tgt),
             "dodge" => What::Dodge(
                 match extra {
@@ -382,11 +383,15 @@ impl Session {
                 let near = if v.gap > 7.0 { Input::W } else { 0 };
                 (facing(self, &v, side | near), None)
             }
-            What::Retreat(t) => {
+            What::Retreat(t, from) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("no target".into()));
+                    return (idle, Some("stuck: target gone: lost sight of it".into()));
                 };
-                if v.gap >= 14.0 {
+                // Clear at 14 m -- but only after it has backed for a second.
+                // Checked on the first frame it ended at once, having moved
+                // nothing, for any target already that far off.
+                let backed = self.w.frame.saturating_sub(*from);
+                if v.gap >= 14.0 && backed >= RETREAT_MIN {
                     return (facing(self, &v, 0), Some("14m clear".into()));
                 }
                 (facing(self, &v, Input::S), None)
@@ -434,6 +439,9 @@ impl Session {
 
 /// How near a `goto` counts as there, metres.
 const ARRIVE: f32 = 2.5;
+
+/// A retreat backs away at least this many frames before its 14 m stop can end it.
+const RETREAT_MIN: u32 = 60;
 
 /// Walking at something: the crosshair on it if it is in reach, otherwise
 /// along the way there with the look level (a target far below is not looked
