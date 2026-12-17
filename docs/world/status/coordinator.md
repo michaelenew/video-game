@@ -912,3 +912,16 @@ block pyramid with a straight stair: it breaks the owner's natural-shape
 rule and is the lead's next job, with pictures retaken under the cave
 light from the Novice's camera. Look lead woken for step 3 and see-through
 trees. Leads running: Underfall, Creature, Look is the third -- see below.
+
+## 2026-12-17 10:35 UTC — Underfall round 5 merged; generator offer sent back
+
+- Merged `claude/world-underfall` at 09841aeb whole after the full gate
+  (fmt, clippy 0, 51 pins, timing, workspace suite clean): the crag as
+  broken rock with three ways up, no dive reaches the lake, boards under
+  the crowns. Its pictures are too dark to judge the crag's shape.
+- Creature offer 1c5eebd8 NOT merged: `manual` completeness test fails
+  (the `generate` bin is not listed). Sent back.
+- Correction to the 04:55 entry: the Look lead was not woken then. It was
+  woken at 09:50 for step 3. Leads running: Creature, Look. Underfall and
+  Systems hold.
+- Engine: bred creatures get at most 512 B of World (4 live slots).
