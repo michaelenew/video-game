@@ -168,10 +168,12 @@ pub enum Destination {
     /// unless the sender's bag holds it.
     SetDown(crate::keep::Item),
     /// **A dev's grant** from the `--dev` item panel: an egg carried, a
-    /// trophy handed to the sender's game through `World::picked`. **Only the
-    /// dev panel sends it**: a level's own parts are never granted (they are
+    /// trophy handed to the sender's game through `World::picked`. **Heard
+    /// only in a developer's world** (`World::dev`, [`crate::keep`]'s
+    /// `granted`): a play world ignores it, whoever sent it. **Only the dev
+    /// panel sends it**: a level's own parts are never granted (they are
     /// taken, `Destination::Take`, which names nothing), so nothing in play
-    /// needs it -- and the sim cannot tell a dev's from a forged one.
+    /// needs it. The flag, not the word, is what makes it a dev's.
     Grant(crate::keep::Item),
     /// **Fast travel**: everybody stood on this cairn of the valley, by its
     /// place in [`crate::valley::cairns`], and it made their checkpoint --
