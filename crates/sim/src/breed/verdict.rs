@@ -412,9 +412,20 @@ pub fn coverage(g: &Genome, q: &Posture, rest: &Body, set: &build::MoveSet) -> (
 
 /// The whole kit, measured.
 pub fn judge(g: &Genome, q: &Posture) -> Verdict {
+    let (kit, n) = strike::kit(g, q);
+    judge_kit(g, q, &kit, n)
+}
+
+/// [`judge`] for a kit already worked out: the generator measures the kit's
+/// budget and how it reads from one, which is most of the cost of either.
+pub fn judge_kit(
+    g: &Genome,
+    q: &Posture,
+    kit: &[Option<(build::MoveSpec, strike::Motion)>; build::MAX_MOVES],
+    n: usize,
+) -> Verdict {
     let rest = build::body_in(g, q);
     let len = proportions(g).len;
-    let (kit, n) = strike::kit(g, q);
     let mut v = Verdict {
         readings: [None; build::MAX_MOVES],
         count: n,

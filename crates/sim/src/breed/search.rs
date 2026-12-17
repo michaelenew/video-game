@@ -122,11 +122,18 @@ impl Archive {
     /// measuring one that could not.
     fn could_take(&self, g: &Genome, cell: Cell, plan: Plan, fit: Fx, plausible: Fx) -> bool {
         let ceiling = habitat::ceiling(fit, plausible);
-        if self.cells[cell.index() * PLANS + plan.index()]
-            .as_ref()
-            .is_none_or(|old| ceiling > old.score.total)
+        // Round 3: a creature that cannot reach the floor of a dozen's rest
+        // ([`KEEP_FLOOR`]) holds a slot for nothing, and one that cannot reach
+        // an asked-for cell's ([`WANT_FLOOR`]) for even less.
+        if ceiling >= KEEP_FLOOR
+            && self.cells[cell.index() * PLANS + plan.index()]
+                .as_ref()
+                .is_none_or(|old| ceiling > old.score.total)
         {
             return true;
+        }
+        if ceiling < WANT_FLOOR {
+            return false;
         }
         habitat::wants(self.place).iter().enumerate().any(|(i, w)| {
             w.matches(g, cell)
@@ -305,8 +312,43 @@ fn child(rng: &mut Rng, seeds: &[Genome], weights: &[u32], archives: &[Archive; 
     g
 }
 
-/// Run the search.
+/// How many children are bred before any is measured (round 3). The
+/// measuring is nearly all of a search's time (about 5 ms a candidate) and
+/// each one is independent of the rest, so a batch is measured on as many
+/// threads as the machine has and then offered to the archives **in order**:
+/// the table is the same on one thread and on eight. A batch's children are
+/// bred from the archive as it stood when the batch began, which is a
+/// generation's staleness and no more.
+pub const BATCH: usize = 48;
+
+/// Measure each genome's reads, in order, on up to `threads` threads.
+fn measure_all(todo: &[Genome], threads: usize) -> Vec<Option<Fx>> {
+    if threads <= 1 || todo.len() < 2 * threads {
+        return todo.iter().map(habitat::measure).collect();
+    }
+    let per = todo.len().div_ceil(threads);
+    std::thread::scope(|s| {
+        let handles: Vec<_> = todo
+            .chunks(per)
+            .map(|chunk| s.spawn(move || chunk.iter().map(habitat::measure).collect::<Vec<_>>()))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("a measuring thread"))
+            .collect()
+    })
+}
+
+/// Run the search on one thread. The table does not depend on the thread
+/// count (batches are offered in order), so this is what the tests call.
 pub fn run(cfg: &Config) -> Output {
+    run_on(cfg, 1)
+}
+
+/// Run the search, measuring each batch on up to `threads` threads. The
+/// caller chooses the count -- the `generate` bin asks the machine -- so the
+/// library never asks anything of the platform.
+pub fn run_on(cfg: &Config, threads: usize) -> Output {
     let mut rng = Rng::new(cfg.seed);
     let seeds = seeds();
     let weights = seed_weights(&seeds);
@@ -314,41 +356,61 @@ pub fn run(cfg: &Config) -> Output {
     let mut seen: HashSet<u64> = HashSet::new();
     let mut stats = Stats::default();
 
-    let mut consider = |g: &Genome, archives: &mut [Archive; 2], stats: &mut Stats| {
-        stats.candidates += 1;
-        if !seen.insert(g.fingerprint()) {
-            stats.duplicates += 1;
-            return;
+    // One batch: filter what is cheap to filter, measure what is left (in
+    // parallel), offer the results in the order they were bred.
+    let mut batch_of = |batch: &[Genome], archives: &mut [Archive; 2], stats: &mut Stats| {
+        let mut todo: Vec<Genome> = Vec::new();
+        let mut cells: Vec<(Cell, Fx)> = Vec::new();
+        for g in batch {
+            stats.candidates += 1;
+            if !seen.insert(g.fingerprint()) {
+                stats.duplicates += 1;
+                continue;
+            }
+            // Round 3: no creature with a contradicting pair of genes or the
+            // shape of a slab is kept; they cost plausibility too.
+            if !habitat::presentable(g) {
+                stats.spared += 1;
+                continue;
+            }
+            let (cell, plausible) = habitat::glance(g);
+            let plan = Plan::of(g);
+            let wanted = archives
+                .iter()
+                .any(|a| a.could_take(g, cell, plan, habitat::fit(g, &PLACES[a.place]), plausible));
+            if !wanted {
+                stats.spared += 1;
+                continue;
+            }
+            todo.push(*g);
+            cells.push((cell, plausible));
         }
-        let (cell, plausible) = habitat::glance(g);
-        let plan = Plan::of(g);
-        let wanted = archives
-            .iter()
-            .any(|a| a.could_take(g, cell, plan, habitat::fit(g, &PLACES[a.place]), plausible));
-        if !wanted {
-            stats.spared += 1;
-            return;
-        }
-        match habitat::measure(g) {
-            None => stats.overflowed += 1,
-            Some(reads) => {
-                let j = Judged {
-                    cell,
-                    plausible,
-                    reads,
-                };
-                for a in archives.iter_mut() {
-                    a.offer(g, &j);
+        let reads = measure_all(&todo, threads);
+        for ((g, (cell, plausible)), reads) in todo.iter().zip(cells).zip(reads) {
+            match reads {
+                None => stats.overflowed += 1,
+                Some(reads) => {
+                    let j = Judged {
+                        cell,
+                        plausible,
+                        reads,
+                    };
+                    for a in archives.iter_mut() {
+                        a.offer(g, &j);
+                    }
                 }
             }
         }
     };
-    for g in &seeds {
-        consider(g, &mut archives, &mut stats);
-    }
-    for _ in 0..cfg.rounds {
-        let g = child(&mut rng, &seeds, &weights, &archives);
-        consider(&g, &mut archives, &mut stats);
+    batch_of(&seeds, &mut archives, &mut stats);
+    let mut left = cfg.rounds;
+    while left > 0 {
+        let n = left.min(BATCH);
+        let batch: Vec<Genome> = (0..n)
+            .map(|_| child(&mut rng, &seeds, &weights, &archives))
+            .collect();
+        batch_of(&batch, &mut archives, &mut stats);
+        left -= n;
     }
 
     let mut entries = Vec::new();
@@ -392,7 +454,19 @@ fn armoured(g: &Genome) -> bool {
 }
 
 /// The most of one body plan in a dozen.
-pub const PLAN_CAP: usize = 4;
+pub const PLAN_CAP: usize = 3;
+
+/// The most of a plan in a place's dozen (round 3): [`PLAN_CAP`], but two
+/// balls (the "armour" cells are where they win and a dozen of armadillos is
+/// the staleness asked against) and one flier in a roofed place
+/// ([`habitat::ROOFED_BELOW`]), where wings have no sky to range over.
+pub fn plan_cap(place: usize, plan: Plan) -> usize {
+    match plan {
+        Plan::Flier if PLACES[place].roof < habitat::ROOFED_BELOW => 1,
+        Plan::Ball => 2,
+        _ => PLAN_CAP,
+    }
+}
 
 /// A candidate's worth to the dozen being chosen: its total, raised by how
 /// far its body is from the nearest already kept; or nothing if it is within
@@ -429,7 +503,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
     let mut kept: Vec<Shape> = Vec::new();
     let mut chosen: Vec<Option<&Held>> = vec![None; wants.len()];
     let plan_full =
-        |held: &[&Held], p: Plan| held.iter().filter(|h| h.plan == p).count() >= PLAN_CAP;
+        |held: &[&Held], p: Plan| held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p);
     let mut held: Vec<&Held> = Vec::new();
     loop {
         // The open want with the fewest valid candidates.
@@ -442,7 +516,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             let mut best: Option<(Fx, &Held)> = None;
             let mut valid = 0;
             for h in a.wants[i * PLANS..(i + 1) * PLANS].iter().flatten() {
-                if plan_full(&held, h.plan) {
+                if plan_full(&held, h.plan) || !habitat::room_to_fly(&h.genome, &PLACES[place]) {
                     continue;
                 }
                 let Some(w) = marginal(h, &Shape::of(&h.genome), &kept, WANT_FLOOR) else {
@@ -475,7 +549,10 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
     while out.len() < DOZEN {
         let mut best: Option<(Fx, &Held)> = None;
         for h in a.cells.iter().flatten() {
-            if cells_used.contains(&h.cell) || plan_full(&held, h.plan) {
+            if cells_used.contains(&h.cell)
+                || plan_full(&held, h.plan)
+                || !habitat::room_to_fly(&h.genome, &PLACES[place])
+            {
                 continue;
             }
             if armoured(&h.genome)

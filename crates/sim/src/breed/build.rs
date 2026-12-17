@@ -2429,7 +2429,13 @@ pub struct Budget {
 
 /// The body at rest and the full kit, counted against the caps.
 pub fn budget(g: &Genome) -> Budget {
-    let q = super::posture::posture(g);
+    budget_in(g, &super::posture::posture(g))
+}
+
+/// [`budget`] for a posture already solved: the generator measures a
+/// candidate's budget and its reads from one posture, not two.
+pub fn budget_in(g: &Genome, q: &super::posture::Posture) -> Budget {
+    let q = *q;
     let body = body_in(g, &q);
     let (_, moves, kit_over) = super::strike::kit_checked(g, &q);
     Budget {

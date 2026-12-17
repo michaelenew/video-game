@@ -954,13 +954,22 @@ pub fn assess(g: &Genome) -> Assessment {
     if caps.vestigial_wings {
         p = p.sub(fx(3, 20));
     }
-    if strength < Fx::ONE {
-        p = p.sub(Fx::ONE.sub(strength).mul(fx(3, 10)));
+    // A trunk's one pair is every segment's: its legs carry the body once
+    // for each segment, so the strain is the pair's strength times the chain
+    // (generator round 3: the Centipede scored 0.21 for "weak legs" and "one
+    // pair where a level body wants two", which no chain of twenty-six legs is).
+    let carried = if g.form.trunk > 0 {
+        strength.mul(Fx::from_int(g.form.trunk as i32)).min(Fx::ONE)
+    } else {
+        strength
+    };
+    if carried < Fx::ONE {
+        p = p.sub(Fx::ONE.sub(carried).mul(fx(3, 10)));
     }
     if g.stance == Stance::Upright && s.mass > fx(7, 10) {
         p = p.sub(fx(1, 5));
     }
-    if g.grounded_pairs() < g.stance.grounded_pairs_wanted() {
+    if g.form.trunk == 0 && g.grounded_pairs() < g.stance.grounded_pairs_wanted() {
         p = p.sub(fx(1, 5));
     }
     if g.minors.back == Back::Burden && s.size < fx(3, 5) {
