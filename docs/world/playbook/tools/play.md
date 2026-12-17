@@ -104,6 +104,16 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
   the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
   dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
+* **`do goto` refuses at once a place walking cannot reach** (`error not_walkable`, no time spent): a coarse grid over
+  the terrain (`play::reach`, generous: climbs to 3.9 m, drops to 13 m, voids of 7.5 m) says what stops it with a size
+  (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.
+  The planner keeps 14 m from any live creature it is not already inside the margin of (the last 8 m to a goal beside
+  one excepted). Cost about 5 ms a `goto`.
+* **After a death a Novice holds no kit** (the world rebuilds the seat; only frame 1 sends the Novice word): `obs`
+  stops offering `(take)` and says so, and `take` answers `error no_kit`. That is the game's rule, reported not hidden.
+* **No picture carries a name**: `eye` and `watch` draw the crosshair only, like the auto pictures (`--sight`). The
+  scene words name nothing, and no landmark is named anywhere: the game shows no place name, and a design name
+  (`the first terrace`) is a route hint. `obs` still lists a creature by species, as before.
 * **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
   answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
   that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep

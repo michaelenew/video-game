@@ -1,13 +1,22 @@
-# Rig lead -- status (2026-12-16)
+# Rig lead -- status (2026-12-17)
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Parked (the owner, via the coordinator, 2026-12-16)
-The class-movement / goto-wording job below is **no longer the rig's**: it went to the engine lead and is parked there,
-because the Underfall opening will be played by the Novice. Do not retry that worker. Rig holds no slot; start nothing.
+## Done (2026-12-17): six faults from the blind walks -- offered
+1. attack tilts camera to the floor: **cause in sim, not patched** -- `aim::look_onto_closely` puts the crosshair on a
+   close target, and the boom over the shoulder needs -60..-70 deg at 1-2 m (any height). The swing only needs it for
+   `aim::stoop` on short bodies; clamping the look to -40 cost the Champion 280 hp on gnawers. To the engine lead.
+2. goto: `reach.rs` refuses an unwalkable goal before any time passes (`error not_walkable`, names the blocker and its
+   size, "the limit of walking, not of your class"); ~5 ms once per goto. Planner keeps 14 m off live monsters.
+3. take after death: **game rule** -- the death-wake rebuilds the seat with no kit (`state.rs` ~1673; `Camp::wake`
+   sends the Novice word once). play no longer offers `(take)` without a kit and says why. Engine lead's decision.
+4. labels: nothing labelled -- sim has no player-facing landmark names (only design names that would be hints);
+   `eye`/`watch` pictures now unnamed like the auto pictures. `obs` still lists `m0 brackenmaw` (ids need it).
+5. retreat backs off >= 1 s before its 14 m stop. 6. a walk runs a pinned copy of the binary.
+Gate: fmt; clippy 0 warnings in play/eye; `cargo test --release -p play -p eye -p manual` all ok; rig python OK.
 
-**Next rig job (only when the coordinator says):** once the Systems lead's Novice reaches the line, make the blind walks
-run as the Novice.
+**Still to come (only when the coordinator says):** blind walks run as the Novice. The class-movement job is the
+engine lead's (below).
 
 ## Handed to the engine lead (kept for reference)
 The owner, 2026-12-15 (plan §2g):
