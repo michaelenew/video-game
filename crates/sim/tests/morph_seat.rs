@@ -306,7 +306,7 @@ fn a_morph_survives_a_restart_a_valley_trip_and_a_change_of_frame() {
     for travel in [Travel::RESTART, Travel::VALLEY] {
         let mut t = w.clone();
         t.advance(say(travel));
-        assert_eq!(t.morphs[0].has, true, "{travel:?}");
+        assert!(t.morphs[0].has, "{travel:?}");
         assert_eq!(t.morphs[0].meals, 1);
         assert_eq!(t.morphs[0].eaten, m.eaten);
         assert_eq!(t.morphs[0].bag, m.bag);
