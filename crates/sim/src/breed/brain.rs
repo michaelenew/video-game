@@ -888,12 +888,15 @@ impl Brain {
     /// Its state, as the snapshot keeps it, at frame `now`; glances are kept
     /// as centimetres off `origin`.
     pub fn keep(&self, now: i32, origin: V3) -> Lean {
-        let mut ring: [(i32, Glance); LEAN] = [(0, Glance {
-            at: V3::ZERO,
-            velocity: V3::ZERO,
-            frame: 0,
-            look: Look::NONE,
-        }); LEAN];
+        let mut ring: [(i32, Glance); LEAN] = [(
+            0,
+            Glance {
+                at: V3::ZERO,
+                velocity: V3::ZERO,
+                frame: 0,
+                look: Look::NONE,
+            },
+        ); LEAN];
         let mut n = 0;
         // Oldest first: from where it writes next, round the ring.
         for k in 0..self.span {

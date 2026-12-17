@@ -205,3 +205,39 @@ fn ggrs_synctest_finds_no_desync_with_things_in_flight() {
         "blood",
     );
 }
+
+/// **The Underfall's dozen under rollback**: two fighters in the basin, the
+/// spider and its neighbours waking as they walk at it, with every button
+/// pressed at random -- the creatures are woken, rested, sensing, striking and
+/// struck by SyncTest's forced rollbacks again and again, and the checksum
+/// they add to the snapshot must agree each time.
+#[test]
+fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
+    let mut w = World::bred_hunt([Class::Champion, Class::DualMage], 10, 10);
+    // Every kind asleep but the neighbours of the middle: four of them wake.
+    w.bred.slain = 0;
+    let t = w.terrain();
+    for (i, p) in w.players.iter_mut().take(2).enumerate() {
+        let (x, z) = (sim::Fx::from_int(-4 + 8 * i as i32), sim::Fx::from_int(98));
+        p.pos = sim::V3::new(
+            x,
+            t.floor_below(sim::V3::new(x, sim::Fx::from_int(500), z)),
+            z,
+        );
+    }
+    let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let walk = match (frame / 40) % 4 {
+            0 => Input::W,
+            1 => Input::W | Input::D,
+            2 => Input::A,
+            _ => Input::S,
+        };
+        let random = roll() as u16 & (Input::LEFT | Input::RIGHT | Input::SPACE | Input::SHIFT);
+        Input::looking_at(walk | random, (roll() % 400) as u16, -300)
+    };
+    let w = synctest_with(w, "the Underfall's dozen", 900, fighting);
+    assert!(
+        w.bred.stirring(),
+        "nothing woke: the test proved nothing about the dozen"
+    );
+}

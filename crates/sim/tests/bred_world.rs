@@ -3,8 +3,8 @@
 //! alone, a rollback cannot tell whether the derived half was warm, a frame
 //! with them awake allocates nothing, a change of frame carries them.
 
-use sim::breed::bred::TABLE;
 use sim::breed::brain::{Brain, Choice, LEAN};
+use sim::breed::bred::TABLE;
 use sim::breed::homes::{self, Haunt};
 use sim::breed::place::Place;
 use sim::breed::world::{self, DOZEN, LIVE, Live, Pool};
@@ -60,10 +60,16 @@ fn the_dozen_are_the_first_rows_and_the_record_fits_the_grant() {
     );
     let live = std::mem::size_of::<Live>();
     let pool = std::mem::size_of::<Pool>();
-    println!("Live {live} B, Pool {pool} B, World {} B", std::mem::size_of::<World>());
+    println!(
+        "Live {live} B, Pool {pool} B, World {} B",
+        std::mem::size_of::<World>()
+    );
     assert!(pool <= 512, "{pool} B is over the 512 B grant");
     assert_eq!(LIVE, 4);
-    assert!(std::mem::size_of::<World>() <= 26 * 1024, "the snapshot cap");
+    assert!(
+        std::mem::size_of::<World>() <= 26 * 1024,
+        "the snapshot cap"
+    );
 }
 
 #[test]
@@ -125,7 +131,14 @@ fn nobody_wakes_at_the_start_and_a_fighter_coming_wakes_the_nearest_and_leaving_
     for _ in 0..30 {
         w.advance(idle);
     }
-    assert_eq!(w.bred, Pool { on: true, ..Pool::NONE }, "something woke at the start");
+    assert_eq!(
+        w.bred,
+        Pool {
+            on: true,
+            ..Pool::NONE
+        },
+        "something woke at the start"
+    );
     assert_eq!(w.checksum(), {
         let mut c = w.clone();
         c.bred.on = true;
@@ -267,7 +280,10 @@ fn a_change_of_frame_carries_the_live_ones() {
     let k = moved.bred.live[moved.bred.slot_of(10).unwrap()];
     assert_eq!(k.pos(), l.pos().add(d));
     assert_eq!(k.health, l.health);
-    assert_eq!(k.brain, l.brain, "its glances are off its home, which moves with it");
+    assert_eq!(
+        k.brain, l.brain,
+        "its glances are off its home, which moves with it"
+    );
 }
 
 #[test]

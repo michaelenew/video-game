@@ -94,10 +94,15 @@ impl Place for Terrain {
     /// **A stub, and honest about it**: the map has no light yet -- no sun,
     /// no night, no lamp, no glow (C1 waits on all of them). What it does
     /// have is a roof, and under one it is dark, [`crate::tuning::breed_gloom`];
-    /// anywhere else it is daylight. Whoever gives the map its light
-    /// replaces this one function.
+    /// anywhere else it is daylight. **The Underfall is all under one**: its
+    /// lid is ninety metres up, which the roof query (a hanging solid over
+    /// the floor in a tile's reach) does not find, so the basin read as
+    /// daylight and every creature that sees by the dark was blind in it. The
+    /// holes in the lid that daylight comes down, and the crystals' own
+    /// light, are not modelled. Whoever gives the map its light replaces this
+    /// one function.
     fn light(&self, x: Fx, z: Fx) -> Fx {
-        if self.roof(x, z).is_some() {
+        if crate::underfall::is(self.arena.id) || self.roof(x, z).is_some() {
             crate::tuning::breed_gloom()
         } else {
             Fx::ONE

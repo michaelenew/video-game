@@ -22,12 +22,15 @@ impl World {
             if p.health <= 0 {
                 continue;
             }
-            let mut s = Subject::standing(
-                p.pos,
-                V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT),
-            );
+            let mut s =
+                Subject::standing(p.pos, V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT));
             s.crouched = p.crouching;
             s.grounded = p.grounded;
+            // **A stub, honestly**: the simulation has no scent of its own, so a
+            // fighter's trail is the one point it stands on. A nose finds it
+            // within its range, wherever the fighter is facing.
+            s.trail[0] = p.pos;
+            s.trail_len = 1;
             fighters[n] = s;
             n += 1;
         }
@@ -59,14 +62,16 @@ impl World {
                 if victim.health <= 0 || victim.untouchable() {
                     continue;
                 }
-                if !blow.hit.iter().any(|s| {
-                    world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius())
-                }) {
+                if !blow
+                    .hit
+                    .iter()
+                    .any(|s| world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius()))
+                {
                     continue;
                 }
                 let at = self.bred.live[slot].pos();
-                let away = V3::new(victim.pos.x.sub(at.x), Fx::ZERO, victim.pos.z.sub(at.z))
-                    .normalized();
+                let away =
+                    V3::new(victim.pos.x.sub(at.x), Fx::ZERO, victim.pos.z.sub(at.z)).normalized();
                 let facing_it =
                     victim.facing.dot(away.scale(Fx::ONE.neg())).raw() >= t::guard_arc_cos().raw();
                 let guarding = victim.action.guarding() && facing_it;
@@ -138,8 +143,7 @@ impl World {
                 let touched = balls[..n].iter().any(|(c, r)| {
                     if box_out.flat {
                         let near = box_out.flat_nearest(*c);
-                        crate::math::wide_flat_dist(near, *c).raw()
-                            <= box_out.radius.add(*r).raw()
+                        crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
                     } else {
                         crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
                             <= box_out.radius.add(*r).raw()
@@ -182,13 +186,16 @@ impl World {
         let ground = w.terrain();
         let origin = w.map_origin();
         let home = world::home_in(kind, origin, &ground);
-        // In front of it: the way it faces as it wakes.
-        let way = world::facing_of(kind);
-        let out = V3::new(
-            crate::fixed::cos_turns(way),
+        // Out into the basin from it, toward the middle of the plain.
+        let middle = V3::new(
+            Fx::ZERO.sub(origin.x),
             Fx::ZERO,
-            crate::fixed::sin_turns(way),
+            Fx::from_int(96).sub(origin.z),
         );
+        let mut out = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
+        if out.flat_len().raw() == 0 {
+            out = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+        }
         for i in 0..N.min(MAX_PLAYERS) {
             let back = Fx::from_int(standoff + 2 * i as i32);
             let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));

@@ -38,8 +38,8 @@
 use std::cell::RefCell;
 
 use super::actor::{Act, Actor, Surface};
-use super::bred::TABLE;
 use super::brain::{Brain, Choice, Lean};
+use super::bred::TABLE;
 use super::build::{self, MoveSpec, proportions};
 use super::homes;
 use super::place::Place;
@@ -204,35 +204,25 @@ impl Pool {
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
             put((l.y as u32 as u64) << 32 | l.age as u32 as u64);
             put(l.dist as u32 as u64 | (l.share as u64) << 32 | (l.wall as u64) << 48);
-            put(
-                (l.act_a as u16 as u64)
-                    | (l.act_b as u16 as u64) << 16
-                    | (l.roll[0] as u16 as u64) << 32
-                    | (l.roll[1] as u16 as u64) << 48,
-            );
-            put(
-                l.act as u64
-                    | (l.index as u64) << 8
-                    | (l.surface as u64) << 16
-                    | (l.struck as u64) << 24
-                    | (l.swung as u64) << 32,
-            );
+            put((l.act_a as u16 as u64)
+                | (l.act_b as u16 as u64) << 16
+                | (l.roll[0] as u16 as u64) << 32
+                | (l.roll[1] as u16 as u64) << 48);
+            put(l.act as u64
+                | (l.index as u64) << 8
+                | (l.surface as u64) << 16
+                | (l.struck as u64) << 24
+                | (l.swung as u64) << 32);
             for s in &l.brain.seen {
                 put((s.x as u16 as u64) | (s.y as u16 as u64) << 16 | (s.z as u16 as u64) << 32);
-                put(
-                    (s.vx as u16 as u64)
-                        | (s.vz as u16 as u64) << 16
-                        | (s.frame as u64) << 32
-                        | (s.size as u64) << 48,
-                );
+                put((s.vx as u16 as u64)
+                    | (s.vz as u16 as u64) << 16
+                    | (s.frame as u64) << 32
+                    | (s.size as u64) << 48);
                 put(s.flags as u64);
             }
             put(l.brain.rng[0] as u64 | (l.brain.rng[1] as u64) << 32);
-            put(
-                l.brain.last as u64
-                    | (l.brain.rest as u64) << 8
-                    | (l.brain.flags as u64) << 24,
-            );
+            put(l.brain.last as u64 | (l.brain.rest as u64) << 8 | (l.brain.flags as u64) << 24);
         }
     }
 }
@@ -318,6 +308,9 @@ pub fn health_of(kind: usize) -> i32 {
 pub fn genome_of(kind: usize) -> &'static Genome {
     &TABLE[kind].genome
 }
+
+/// A move of a kit.
+pub type MoveSpecOf = MoveSpec;
 
 /// What its kit can do, as the world's reader needs it.
 pub fn moves_of(kind: usize) -> ([Option<MoveSpec>; build::MAX_MOVES], usize) {
@@ -525,7 +518,7 @@ impl Pool {
         if !self.on {
             return out;
         }
-        self.tend(now, fighters, place, map_origin);
+        self.tend(fighters, place, map_origin);
         if !self.live.iter().any(Live::alive) {
             return out;
         }
@@ -541,10 +534,7 @@ impl Pool {
             subjects[n] = Subject::carcass(l.pos(), size);
             n += 1;
         }
-        let around = Surroundings {
-            place,
-            mates: &[],
-        };
+        let around = Surroundings { place, mates: &[] };
         for slot in 0..LIVE {
             let l = &mut self.live[slot];
             if !l.alive() {
@@ -577,14 +567,17 @@ impl Pool {
                 };
                 store(k, l, share, now, origin);
                 // The blow knows which move: stored just above.
-                blow.map(|b| Blow { index: l.index, ..b })
+                blow.map(|b| Blow {
+                    index: l.index,
+                    ..b
+                })
             });
         }
         out
     }
 
     /// **Wake and rest**: from the fighters' places and this table alone.
-    fn tend(&mut self, now: i32, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
+    fn tend(&mut self, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
         // Rest those every fighter has left.
@@ -596,22 +589,30 @@ impl Pool {
         }
         // Wake those a fighter has come to, the nearest to one first.
         while let Some(slot) = self.live.iter().position(|l| !l.here()) {
-            let mut best: Option<(Fx, usize, V3)> = None;
+            let mut best: Option<(Fx, usize, V3, V3)> = None;
             for kind in 0..DOZEN {
                 if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
                     continue;
                 }
                 let home = home_in(kind, map_origin, place);
                 let flat = V3::new(home.x, Fx::ZERO, home.z);
-                let Some(d) = fighters.iter().map(|f| gap(f.at, flat)).min() else {
+                let Some((d, who)) = fighters
+                    .iter()
+                    .map(|f| (gap(f.at, flat), f.at))
+                    .min_by_key(|(d, _)| d.raw())
+                else {
                     continue;
                 };
-                if d <= near && best.is_none_or(|(b, _, _)| d < b) {
-                    best = Some((d, kind, home));
+                if d <= near && best.is_none_or(|(b, _, _, _)| d < b) {
+                    best = Some((d, kind, home, who));
                 }
             }
-            let Some((_, kind, home)) = best else { break };
-            self.live[slot] = born(kind, home, now, origin_of(kind, map_origin));
+            let Some((_, kind, home, who)) = best else {
+                break;
+            };
+            // It wakes facing whoever woke it.
+            let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
+            self.live[slot] = born(kind, home, facing);
         }
     }
 
@@ -632,8 +633,8 @@ impl Pool {
     }
 }
 
-/// A fresh creature at its home, facing the way down.
-fn born(kind: usize, home: V3, now: i32, origin: V3) -> Live {
+/// A fresh creature at its home, facing `facing`.
+fn born(kind: usize, home: V3, facing: Fx) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
@@ -641,23 +642,12 @@ fn born(kind: usize, home: V3, now: i32, origin: V3) -> Live {
         l.y = home.y.raw();
         l.z = home.z.raw();
         l.health = k.health as i16;
-        l.facing = facing_of(kind).raw() as i16;
+        l.facing = super::actor::wrap_half(facing)
+            .raw()
+            .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
         l.brain = k.fresh;
-        l.brain.rng = k.fresh.rng;
-        let _ = (now, origin);
         l
     })
-}
-
-/// **Which way a creature faces as it wakes**: toward the Lip, where the
-/// fighters come from -- and for one that lives at a wall, out of it, its back
-/// to the rock.
-pub fn facing_of(kind: usize) -> Fx {
-    if homes::haunt(genome_of(kind)) == homes::Haunt::Wall {
-        fx(1, 4)
-    } else {
-        fx(-1, 4)
-    }
 }
 
 /// Metres between two points, as the crow flies: the Lip over a creature is
@@ -729,7 +719,7 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
             let c = body.centre(i);
             let u = body.axes[i];
             let along = half.x.sub(thick).max(Fx::ZERO);
-            let count = if half.x > thick.mul(Fx::from_int(2)) { 3 } else { 1 };
+            let count = if half.x.raw() > thick.raw() * 2 { 3 } else { 1 };
             for j in 0..count {
                 let at = match (count, j) {
                     (3, 0) => c.sub(u.scale(along)),

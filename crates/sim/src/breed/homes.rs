@@ -31,7 +31,14 @@ pub enum Haunt {
 }
 
 /// The near shallows, east of the waders' middle and round it (x, z).
-const SHALLOWS: [(i32, i32); 6] = [(-8, 115), (14, 128), (-22, 140), (20, 142), (-4, 152), (8, 164)];
+const SHALLOWS: [(i32, i32); 6] = [
+    (-8, 115),
+    (14, 128),
+    (-22, 140),
+    (20, 142),
+    (-4, 152),
+    (8, 164),
+];
 /// Under the last terrace's front (z 73): a creature that climbs finds its
 /// wall a step ahead (x, z).
 const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
