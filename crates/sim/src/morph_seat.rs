@@ -62,7 +62,10 @@ pub const WRECK: [Item; 6] = [
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
-    Item::Trophy(crate::breed::cross::TrophyKind::Feather, SpeciesId::GALEWING),
+    Item::Trophy(
+        crate::breed::cross::TrophyKind::Feather,
+        SpeciesId::GALEWING,
+    ),
     Item::Trophy(crate::breed::cross::TrophyKind::Horn, SpeciesId::HORNBACK),
 ];
 
@@ -609,13 +612,13 @@ impl World {
                         cut = true;
                         let more = l.extra(frame, dealt);
                         // A blow that killed stays a kill: the edge cuts only
-                        // what the blow left standing, and never past 1 hp (a
-                        // monster set below 0 after its step has no death to
-                        // show -- `Doing::Dead` is set in the hit).
+                        // what the blow left standing -- and may finish it,
+                        // through the death a blow's own damage goes through
+                        // (`Monster::take_extra`), so the part drops.
                         if let Some(now) = self.monsters[k].as_mut()
-                            && now.health > 0
+                            && now.alive()
                         {
-                            now.health = (now.health - more).max(1);
+                            now.take_extra(more);
                         }
                     }
                 }
@@ -636,9 +639,22 @@ impl World {
                     if !cut && let Some(l) = self.morphs[i].lent {
                         cut = true;
                         let more = l.extra(frame, dealt);
-                        let now = &mut self.critters.all[k];
-                        if now.health > 0 {
-                            now.health = (now.health as i32 - more).max(1) as i16;
+                        let left = self.critters.all[k].health as i32;
+                        if more >= left && left > 0 {
+                            // The edge finishes it: the pack's own door for a
+                            // blow that kills (`pack::hurt`), the death and
+                            // its rout, with no shove.
+                            let _ = crate::pack::hurt(
+                                &mut self.pack,
+                                &mut self.critters,
+                                k,
+                                left,
+                                V3::ZERO,
+                                Fx::ZERO,
+                                Fx::ZERO,
+                            );
+                        } else if left > 0 {
+                            self.critters.all[k].health = (left - more.max(0)) as i16;
                         }
                     }
                 }
@@ -706,9 +722,10 @@ mod tests {
     use crate::class::Class;
     use crate::valley::{self, ranges};
 
-    /// A lent Edge cuts what a blow left standing and never keeps alive what
-    /// the blow killed: raised to 1 hp, a dead creature drew blood on every
-    /// frame after, each second counted, each meal lent another Edge.
+    /// A lent Edge cuts what a blow left standing, may finish it, and never
+    /// keeps alive what the blow killed: raised to 1 hp, a dead creature drew
+    /// blood on every frame after, each second counted, each meal lent
+    /// another Edge.
     #[test]
     fn a_lent_edge_never_keeps_alive_a_creature_a_blow_killed() {
         let r = ranges::RANGES
@@ -745,5 +762,88 @@ mod tests {
         w.morph_after(&seen);
         assert_eq!(w.monsters[0].as_ref().unwrap().health, -5);
         assert!(!w.monsters[0].as_ref().unwrap().alive());
+    }
+
+    /// **The Edge can finish a creature**: a blow leaves it at 1 hp and the
+    /// edge takes it through the death a blow's own damage goes through, so it
+    /// is dead for the frame after and its part is laid where it fell.
+    #[test]
+    fn a_lent_edge_finishes_a_creature_and_it_drops_its_part() {
+        let r = ranges::RANGES
+            .iter()
+            .find(|r| r.species == SpeciesId::MANTIS)
+            .unwrap();
+        let mut w = World::arrive(
+            [Class::Champion],
+            valley::Journey::default(),
+            r.arena,
+            Some(0),
+            1,
+        );
+        w.loose = [None; crate::keep::LOOSE];
+        w.wake_morph(0);
+        w.morphs[0].lent = Some(Lent::of(TrophyKind::Tooth, w.frame));
+        let at = w.players[0].pos;
+        w.monsters[0].as_mut().unwrap().pos = at;
+        w.monsters[0].as_mut().unwrap().health = 100;
+        w.mourn(); // it is alive: so it can die
+        let mut seen = w.morph_seen().unwrap();
+        seen.blow |= 1;
+        w.monsters[0].as_mut().unwrap().health = 1;
+        w.morph_after(&seen);
+        let m = w.monsters[0].as_ref().unwrap();
+        assert!(!m.alive(), "the edge finished it: {}", m.health);
+        assert!(matches!(m.doing, crate::monster::Doing::Dead));
+        // The next frame's mourning lays its part, as for a blow's kill.
+        w.mourn();
+        assert!(
+            w.loose
+                .iter()
+                .flatten()
+                .any(|l| matches!(l.item, Item::Trophy(..))),
+            "a creature the edge finished leaves its part"
+        );
+    }
+
+    /// The same for a small body: the edge finishes a critter through the
+    /// pack's own door, so it is dead, and its part is laid.
+    #[test]
+    fn a_lent_edge_finishes_a_critter_and_it_drops_its_part() {
+        let r = ranges::RANGES
+            .iter()
+            .find(|r| r.species == SpeciesId::GNAWERS)
+            .unwrap();
+        let mut w = World::arrive(
+            [Class::Champion],
+            valley::Journey::default(),
+            r.arena,
+            Some(0),
+            1,
+        );
+        w.loose = [None; crate::keep::LOOSE];
+        w.wake_morph(0);
+        w.advance([crate::input::Input::new(0)]);
+        let i = (0..MAX_CRITTERS)
+            .find(|i| w.critters.all[*i].alive())
+            .expect("a live gnawer");
+        w.morphs[0].lent = Some(Lent::of(TrophyKind::Tooth, w.frame));
+        let at = w.critters.all[i].pos;
+        w.players[0].pos = at;
+        w.mourn();
+        let mut seen = w.morph_seen().unwrap();
+        seen.blow |= 1;
+        w.critters.all[i].health = 1;
+        seen.critters[i] = 40;
+        w.morph_after(&seen);
+        assert!(!w.critters.all[i].alive(), "the edge finished the critter");
+        assert_eq!(w.critters.all[i].state, crate::critter::is::DEAD);
+        w.mourn();
+        assert!(
+            w.loose
+                .iter()
+                .flatten()
+                .any(|l| matches!(l.item, Item::Trophy(..))),
+            "its part is laid"
+        );
     }
 }
