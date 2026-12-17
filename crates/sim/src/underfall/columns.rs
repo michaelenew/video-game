@@ -14,7 +14,7 @@
 //! line, the herd's room and the lines of sight kept open (`growth::keep_clear`,
 //! `growth::in_the_lens`) and of every other solid the table makes, the best
 //! first, each [`SPACING`] from the last, at most [`MAX_COLUMNS`]. "Best" is
-//! height, and two things count for more than any height: a tree whose trunk
+//! the bare trunk under the crown ([`crown_floor`]), and two things count for more than any height: a tree whose trunk
 //! stands within [`CROSS_MAX`] of a terrace of the way down is a **crossing**
 //! ([`WEIGHT_CROSS`]), and one within [`ROUTE_NEAR`] of the line from the way
 //! down's foot to the great fall is **on the route** ([`WEIGHT_ROUTE`]).
@@ -38,7 +38,7 @@
 //! of it is over the board under it, and the reward: for a crossing, it
 //! points at the terrace and is at its height, with the gap across no more
 //! than [`GAP_MAX`], so the tree is a way up the cliffs; for the rest it
-//! points at the great fall, [`TOP_SHARE`] of the way up the tree (no higher
+//! points at the great fall, under the tree's crown ([`CROWN_FLOOR`] by habit, [`CLEAR_UNDER`] short of it, no higher
 //! than [`TOP_MAX`]), so it is a view.
 //!
 //! **The trunk** above the tree's own collision (which ends at its bole) is
@@ -62,7 +62,7 @@ pub const DRY_MAX: i32 = 400;
 /// reach, centimetres.
 pub const FLAT_MAX: i32 = 300;
 /// How far apart two columns are at least, centimetres.
-pub const SPACING: i32 = 3500;
+pub const SPACING: i32 = 2500;
 /// How many columns there are at most.
 pub const MAX_COLUMNS: usize = 8;
 /// A tree this close to a terrace (the trunk to the nearest of its boxes, in
@@ -71,12 +71,24 @@ pub const CROSS_MAX: i32 = 900;
 /// A tree this close to the line from the way down's foot to the great fall
 /// is on the route, centimetres.
 pub const ROUTE_NEAR: i32 = 6500;
-/// What each is worth in height, centimetres.
+/// What each is worth in clear trunk, centimetres.
 pub const WEIGHT_CROSS: i32 = 2500;
-pub const WEIGHT_ROUTE: i32 = 800;
+pub const WEIGHT_ROUTE: i32 = 300;
+/// **Where a tree's drawn crown begins**, in hundredths of its height over its
+/// ground, by habit (`Plant::variant`: broadleaf, conifer, old and gnarled,
+/// willow), read off `game::forms::growth::trees`: a broadleaf's lowest clump
+/// is about 45 %, a gnarled one's pads about 38 %, a conifer's lowest tier is
+/// 14 % (and hangs lower), a willow's skirt about 15 %. Under it the trunk is
+/// bare and a board shows from the ground; over it the boards are in leaves.
+pub const CROWN_FLOOR: [i32; 4] = [45, 14, 38, 15];
+/// A view's perch is this far under the crown's floor, centimetres.
+pub const CLEAR_UNDER: i32 = 130;
+/// A view needs at least this much bare trunk over the ground (the crown's
+/// floor), centimetres: a tree whose crown is lower is not chosen for one.
+pub const MIN_CLEAR: i32 = 500;
 
 /// The first branch's top over the ground, centimetres: a held jump rises 400.
-pub const FIRST: i32 = 230;
+pub const FIRST: i32 = 170;
 /// The most one branch's top is over the last, centimetres.
 pub const RISE: i32 = 320;
 /// How far round the trunk each branch is from the one under it: a 16-bit
@@ -86,7 +98,7 @@ pub const PITCH: i32 = 19115;
 /// (half of it), how thick, and how far into the trunk it is let: centimetres.
 pub const DEPTH: i32 = 250;
 pub const WIDE: i32 = 80;
-pub const THICK: i32 = 40;
+pub const THICK: i32 = 45;
 pub const EMBED: i32 = 30;
 /// How far a perch's platform laps back over the neck to it, centimetres.
 pub const PERCH_LAP: i32 = 80;
@@ -103,7 +115,7 @@ pub const HEADROOM: i32 = 190;
 pub const VIEW_TURNS: [i64; 5] = [0, 8192, -8192, 16384, -16384];
 /// The perch: how far out it stands, how wide (half), centimetres.
 pub const PERCH_DEPTH: i32 = 340;
-pub const PERCH_WIDE: i32 = 150;
+pub const PERCH_WIDE: i32 = 190;
 /// The widest gap a crossing's perch leaves to the terrace, centimetres.
 pub const GAP_MAX: i32 = 450;
 /// The longest a perch is made to bridge a gap, centimetres, and how near
@@ -112,9 +124,7 @@ pub const PERCH_LONGEST: i32 = 520;
 pub const GAP_NEAR: i32 = 250;
 pub const PERCH_SHORT: i32 = 250;
 pub const GAP_LEAST: i32 = 40;
-/// How far up its tree a view's perch is, in hundredths, and the highest, over
-/// the ground, centimetres.
-pub const TOP_SHARE: i32 = 45;
+/// The highest a view's perch is, over the ground, centimetres.
 pub const TOP_MAX: i32 = 2200;
 
 /// One board of a column.
@@ -270,6 +280,11 @@ fn reach(p: &Plant, depth: i32) -> i32 {
     (p.r * 115 / 100 + depth).max(0) + PERCH_WIDE
 }
 
+/// **How high a tree's crown begins** over its own ground, centimetres.
+pub fn crown_floor(p: &Plant) -> i32 {
+    p.h * CROWN_FLOOR[(p.variant as usize).min(3)] / 100
+}
+
 struct Pick {
     plant: Plant,
     score: i32,
@@ -324,10 +339,14 @@ fn candidates() -> Vec<Pick> {
         if hi - lo > FLAT_MAX {
             continue;
         }
+        // A view's perch is under the crown: no bare trunk, no view.
+        if cross.is_none() && crown_floor(p) < MIN_CLEAR {
+            continue;
+        }
         let on_route = seg_dist(at, ra, rb) <= ROUTE_NEAR as i64;
         out.push(Pick {
             plant: *p,
-            score: p.h
+            score: crown_floor(p)
                 + if cross.is_some() { WEIGHT_CROSS } else { 0 }
                 + if on_route { WEIGHT_ROUTE } else { 0 },
             cross,
@@ -355,7 +374,7 @@ fn build(c: &Pick, turn: i64, off: i64) -> Option<Column> {
             let f = rent::FALLS[0];
             let to = ((f.x[0] + f.x[1]) / 2 * 100, (f.tip - 1) * 100);
             (
-                g + (p.h * TOP_SHARE / 100).min(TOP_MAX),
+                g + (crown_floor(p) - CLEAR_UNDER).min(TOP_MAX),
                 yaw_to((p.x, p.z), to),
                 None,
             )
