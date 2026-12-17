@@ -22,40 +22,43 @@ fn clamp1(c: [f32; 3]) -> [f32; 3] {
 
 /// **A broken stone of a heap**, `k` 0..1 by its place in the stone, `up`
 /// 0..1 how far its face turns to the sky, `wet` 0..1 how damp its foot is,
-/// and `fresh` 0..1 how much of it is a new break: a pale face where it was
-/// split off, against the older lichen-grey of the rest.
+/// and `fresh` 0..1 how much of it is a new break. Rock grey, a little
+/// different stone to stone, darker where it is damp: not moss green, which
+/// reads as tiles on a heap.
 pub fn rubble(p: &Palette, k: f32, up: f32, wet: f32, fresh: f32) -> [f32; 3] {
-    let old = look_boulder(p, k, up, wet);
-    let broke = tint::mix(old, [0.78, 0.74, 0.64], 0.45);
-    clamp1(tint::mix(old, broke, fresh.clamp(0.0, 1.0)))
+    let grey = tint::mix(p.crag(), [0.44, 0.43, 0.41], 0.6);
+    let lit = scale(
+        grey,
+        (0.8 + 0.3 * k.clamp(0.0, 1.0)) * (0.85 + 0.25 * up.clamp(0.0, 1.0)),
+    );
+    let damp = tint::mix(lit, [0.22, 0.22, 0.22], 0.4 * wet.clamp(0.0, 1.0));
+    let broke = tint::mix(damp, [0.70, 0.68, 0.62], 0.4);
+    clamp1(tint::mix(damp, broke, fresh.clamp(0.0, 1.0)))
 }
 
-fn look_boulder(p: &Palette, k: f32, up: f32, wet: f32) -> [f32; 3] {
-    crate::cover::boulder_stone(p, k, up, 0.0, 0.0, wet)
-}
-
-/// **The shelf fungus's top**, `s` 0 at its middle, 1 at its rim: a dark
-/// brown-ochre that lightens outward, one growth band after another.
+/// **The shelf fungus's top**, `s` 0 at its middle, 1 at its rim: a pale
+/// cream that takes a little ochre and a little of the bark's brown toward the
+/// middle, one growth band after another. Clearly lighter than the trunk.
 pub fn shelf_top(p: &Palette, s: f32) -> [f32; 3] {
-    let wood = scale(p.of(Material::Wood), 0.72);
-    let ochre = [0.56, 0.42, 0.24];
-    clamp1(tint::mix(scale(wood, 0.9), ochre, s.clamp(0.0, 1.0) * 0.8))
+    let cream = [0.82, 0.75, 0.56];
+    let ochre = tint::mix([0.70, 0.56, 0.32], p.of(Material::Wood), 0.15);
+    clamp1(tint::mix(cream, ochre, s.clamp(0.0, 1.0) * 0.55))
 }
 
-/// **The pale rim of a shelf**, the mark a climb is read by from the ground in
-/// cave light: a cream that the rim's last band takes, `t` 0..1 how far in.
+/// **The pale rim of a shelf**, the mark a climb is read by in cave light: the
+/// brightest thing on the board.
 pub fn shelf_margin(t: f32) -> [f32; 3] {
-    let cream = [0.90, 0.86, 0.66];
+    let cream = [0.98, 0.95, 0.80];
     clamp1(tint::mix(
         cream,
-        [0.62, 0.52, 0.36],
+        [0.80, 0.72, 0.52],
         1.0 - t.clamp(0.0, 1.0),
     ))
 }
 
-/// **The underside of a shelf**, in the dark of the trunk's own shade.
+/// **The underside of a shelf**: a darker cream in the trunk's shade.
 pub fn shelf_under(p: &Palette) -> [f32; 3] {
-    clamp1(scale(p.of(Material::Wood), 0.42))
+    clamp1(tint::mix([0.52, 0.45, 0.32], p.of(Material::Wood), 0.25))
 }
 
 /// **A fern frond**, `k` 0 at its root to 1 at its tip: a deep moss green

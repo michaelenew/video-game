@@ -182,4 +182,13 @@ pub fn shelf(kit: &mut Kit, size: Vec3, seed: u32, perch: bool, p: &Palette) {
         kit.smooth_poly(&q, &[n0, n1, n1, n0], &[margin, margin, under, under]);
     }
     lift(kit, from, p);
+    // A faint glow on the upward faces: the ambient gain rides in the vertex
+    // alpha (`Palette::bounce`), lifted a little more where the sky is seen.
+    kit.recolour(from, |_, n, c| {
+        if n.y > 0.5 {
+            [c[0], c[1], c[2], (c[3] * 1.35).min(1.5)]
+        } else {
+            c
+        }
+    });
 }

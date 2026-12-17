@@ -44,61 +44,75 @@ fn mix(kind: u32, i: u32) -> u32 {
 
 /// **A heap of broken rock**, in the box's own coordinates about its middle.
 ///
-/// A heap's box is a column from the floor to its top (a spray tread can be
-/// thirty metres tall), so the pile is laid up the whole of it, in layers: in
-/// each two or three boulders, sized by the box's footprint and not its height,
-/// wider and bigger at the foot and smaller up the pile, jittered so no two
-/// layers line up. The last layer's stones rest with their tops at the box's
-/// top, which is what a body stands on.
+/// A solid mound: a core of big stones filling the lower box, and above it
+/// layers of rounder stones on a cone that narrows up the box -- wide and big
+/// at the foot, small at the top -- each layer's stones on a ring so they
+/// overlap and touch, with no gaps to see through. The last layer's stones
+/// rest with their tops at the box's top, which is what a body stands on.
 pub fn rubble(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let half = size * 0.5;
     let from = kit.len();
     let floor = -half.y;
     let top = half.y;
-    let (hx, hz) = (half.x.max(0.01), half.z.max(0.01));
-    // A boulder is a share of the footprint, and a layer is about a boulder
-    // tall, so the pile closes up rather than standing stones apart.
-    let base = (hx.min(hz) * 0.8).max(0.02);
-    let layer = base * 0.9;
-    let layers = ((size.y / layer).ceil() as usize).clamp(2, 40);
+    let rmax = half.x.min(half.z).max(0.02);
+    let paint_at = |wet_h: f32, floor: f32| {
+        move |pos: Vec3, up: f32, kk: f32| {
+            let wet = (1.0 - (pos.y - floor) / (wet_h + 0.05)).clamp(0.0, 1.0);
+            look::fallen::rubble(p, kk, up, wet, 0.25 * (1.0 - up))
+        }
+    };
+    // The core: one big stone on the floor, its top below the box's own.
+    let core_y = (half.y * 0.5).min(rmax * 1.3).max(0.02);
+    let core = Vec3::new(rmax * 0.9, core_y, rmax * 0.9);
+    let paint = paint_at(core_y * 2.0, floor);
+    lump(
+        kit,
+        Vec3::new(0.0, floor + core_y, 0.0),
+        core / JIT,
+        seed ^ 0x3c6e_f372,
+        (2, 6),
+        Vec3::ZERO,
+        0.0,
+        0.4,
+        &paint,
+    );
+    // Layers up the cone.
+    let base_r = rmax * 0.42;
+    let top_r = rmax * 0.2;
+    let layers = ((size.y / (base_r * 1.2)).ceil() as usize).clamp(2, 24);
     for l in 0..layers {
         let f = l as f32 / (layers - 1) as f32;
-        // Bigger at the foot: the widest stones sit on the floor.
-        let grow = (1.0 - 0.5 * f).max(0.4);
-        let m = if grow > 0.6 { 3 } else { 2 };
+        let r_layer = (base_r + (top_r - base_r) * f) * (0.9 + 0.2 * hash01(seed, l as u32, 1));
+        let r_layer = r_layer.max(0.02);
+        // The ring the stones stand on: out at the foot, in toward the top.
+        let ring = ((rmax - r_layer * 0.8) * (1.0 - 0.45 * f)).max(0.0);
+        let m = ((std::f32::consts::TAU * ring / (r_layer * 1.7)).round() as usize).clamp(3, 8);
+        let turn = hash01(seed, l as u32, 2) * std::f32::consts::TAU;
         for j in 0..m {
-            let key = (l * 4 + j) as u32;
+            let key = (l * 16 + j) as u32;
             let k = |q: u32| hash01(seed, key, 10 + q);
-            let r0 = base * grow * (0.75 + 0.35 * k(0));
-            let rx = (hx * 0.95).min(r0 * (0.9 + 0.3 * k(1))).max(0.02);
-            let rz = (hz * 0.95).min(r0 * (0.9 + 0.3 * k(2))).max(0.02);
-            let ry = (rx.min(rz) * (0.75 + 0.3 * k(3)))
-                .min(size.y * 0.5)
-                .max(0.01);
-            // Across the footprint, the layer's stones spread out, each in its
-            // own slot and a little off it.
-            let slot = (j as f32 + 0.5) / m as f32 * 2.0 - 1.0;
-            let reach_x = (hx - rx).max(0.0);
-            let reach_z = (hz - rz).max(0.0);
-            let cx = (slot * reach_x + (k(4) - 0.5) * 0.4 * reach_x).clamp(-reach_x, reach_x);
-            let cz = ((2.0 * k(5) - 1.0) * reach_z).clamp(-reach_z, reach_z);
-            // Up the pile: its foot at this layer's share of the climb.
-            let low = floor + ry;
+            let rx = (r_layer * (0.9 + 0.2 * k(0))).max(0.02);
+            let ry = (rx * (0.85 + 0.15 * k(1))).max(0.01);
+            let rz = (rx * (0.9 + 0.2 * k(2))).max(0.02);
+            let a = turn + (j as f32 / m as f32) * std::f32::consts::TAU + (k(3) - 0.5) * 0.3;
+            let reach_x = (half.x - rx).max(0.0);
+            let reach_z = (half.z - rz).max(0.0);
+            let cx = (a.cos() * ring).clamp(-reach_x, reach_x);
+            let cz = (a.sin() * ring).clamp(-reach_z, reach_z);
+            // Up the cone; the top layer sits on the box's top.
+            let low = floor + ry * 0.5;
             let high = top - ry;
             let cy = if l + 1 == layers {
                 high
             } else {
-                (low + (high - low) * f + (k(6) - 0.5) * layer * 0.4).clamp(low, high)
+                let y = floor + size.y * f;
+                y.clamp(low.min(high), low.max(high).max(low))
             };
             let c = Vec3::new(cx, cy, cz);
             let stone_seed = seed ^ ((key + 1) * 211);
             let r = Vec3::new(rx, ry, rz) / JIT;
-            let wet = move |pos: Vec3| (1.0 - (pos.y - floor) / (ry * 1.5 + 0.05)).clamp(0.0, 1.0);
-            let fresh_k = k(7);
-            let paint = move |pos: Vec3, up: f32, kk: f32| {
-                look::fallen::rubble(p, kk, up, wet(pos), fresh_k * (1.0 - up))
-            };
-            lump(kit, c, r, stone_seed, (3, 8), Vec3::ZERO, 0.0, 0.4, &paint);
+            let paint = paint_at(ry * 1.5, floor);
+            lump(kit, c, r, stone_seed, (2, 6), Vec3::ZERO, 0.0, 0.4, &paint);
         }
     }
     lift(kit, from, p);
