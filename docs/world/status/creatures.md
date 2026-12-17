@@ -38,3 +38,7 @@
 - Merged here: whole sim suite green (154 test binaries). Worker: view/hunt/game/play green, versus PASS.
 - Not real yet: stone makes no standing slab, air no knockback, fire lights nothing, blood no pool or heal, shadow no invulnerability; light/dark are real only through the senses. Nothing is wired into the World.
 - Vocabulary round done. Next: the baked generator bin.
+
+### 12-17 Generator first proof merged
+- `generate` bin (24 s, deterministic) bakes `breed/bred.rs`: a dozen for the Underfall and a dozen for the great wood, every asked-for cell filled, plus Lakestilts and Brackenmaw genomes as stand-ins. Sheets in `docs/world/creatures/generator/sheets/`. Whole sim suite green here (156 test binaries); worker ran clippy and versus-check green.
+- Lead's verdict (in first-proof.md): it works, but the variety is not there yet -- near-duplicate bodies, the new forms barely win, "reads" saturated. Round 2 (variety term, shape rules, seeds) next.

@@ -280,3 +280,14 @@ I followed these principles for this: **D1-D7** (`docs/design/delivery.md`) for 
 **M1-M6** are for a place or a creature built to be loaded, and nothing here is loaded in the game: M2's contract is the
 (c) part of the score, M1, M3, M5 and M6 are set aside, on the ground that the thing built is the builder and not a
 creature, and are the next step for any row of the table that is taken into the game.
+
+## Lead's verdict on the first two sheets (12-17)
+
+The machine works: two places in, a dozen out each, same seed same file, 24 s. The variety the owner asked for is **not** there yet. Looking at the sheets:
+
+- **The new vocabulary barely shows.** No trunk (many-legged chain) won a cell. The "clings to walls and roof" winners are bulky quadrupeds with no suckers and no low, flat body. The water dwellers are ordinary four-legged walkers. Only the wood's two limbless bodies look new.
+- **Near-duplicates.** Wood tiny/graze/charge and medium/graze/charge are the same shape at two sizes; large/graze/flees and huge/graze/armour likewise. In the Underfall, several are the same slab-torso with a big head and stubby feet.
+- **Slab bodies.** Many winners are a wide grey box with lumps; "armoured" wins everywhere because the Ridgeback and Siegeshell seed the search and nothing pushes back.
+- **"Reads" is saturated at 1.00**, so it chooses nothing.
+
+Round 2 therefore: a variety term across the dozen (a body-shape distance, penalising a near-copy of a winner already kept); shape rules in the fit, so a gene brings its body (a clinger is low and flat with gripping feet, a swimmer has fins and a long tail, a burrower is narrow); seed the search from every example so each form starts in play; cap the armour seeds; and make "reads" measure something that varies (telegraph spread, kit variety, silhouette).
