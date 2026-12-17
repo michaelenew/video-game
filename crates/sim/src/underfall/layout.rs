@@ -287,11 +287,15 @@ pub fn land() -> Land {
                 (5200, 68800, -2100, 2700),
                 (3800, 70100, -3000, 2200),
             ]),
+            // The back of the crag (`underfall::spray::talus`) stands over
+            // the bank this one climbed, from 640 to 690: it now comes up
+            // to the talus's lowest row, 1.5 m over the water, and the
+            // talus is the lip it ends on.
             slump(&[
-                (-8400, 65000, -300, 3000),
-                (-7400, 67000, -1100, 2600),
-                (-5500, 68900, -2100, 2600),
-                (-4000, 70200, -3000, 2100),
+                (-4400, 68000, 100, 2400),
+                (-3800, 70000, -900, 2300),
+                (-2800, 71800, -2000, 2300),
+                (-1200, 73200, -3000, 2400),
             ]),
             slump(&[
                 (-12900, 73300, -100, 3400),

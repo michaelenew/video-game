@@ -414,7 +414,10 @@ pub fn vantages() -> Vec<Vantage> {
 /// The lens's segments with their half-widths, plan, centimetres: behind each
 /// vantage along the boom for each of its facings, from each that watches to
 /// the herd, and the way home.
-fn lens_segments() -> Vec<((i32, i32), (i32, i32), i32)> {
+/// A lens's segment: from, to, and its width.
+type Segment = ((i32, i32), (i32, i32), i32);
+
+fn lens_segments() -> Vec<Segment> {
     let herd = (HERD_HOME.0 * 100, HERD_HOME.1 * 100);
     let mut out = Vec::new();
     for v in vantages() {
@@ -1000,7 +1003,7 @@ fn wander(a: (i32, i32), b: (i32, i32), hw: i32, var: i32, off: i32, x: i32, z: 
     let along = raw.clamp(0, len);
     let past = raw - along;
     let side = ((x as i64 - ax) * -dz + (z as i64 - az) * dx) / len;
-    let seed = ((hash(5, a.0, a.1, b.0) ^ hash(6, b.1, a.1, 3)) & 0xFFFF) as u32;
+    let seed = (hash(5, a.0, a.1, b.0) ^ hash(6, b.1, a.1, 3)) & 0xFFFF;
     let s = along as i32;
     let n1 = noise(seed + 1, s, 0, 520) - 500;
     let n2 = noise(seed + 2, s, 0, 840) - 500;

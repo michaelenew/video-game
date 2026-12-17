@@ -38,7 +38,7 @@ fn every_box_is_thick_enough_to_draw() {
 fn every_rise_is_a_jump_and_a_flight_stands_on_its_terrace() {
     let floors: [&[usize]; 4] = [&[0, 1, 2], &[3], &[4], &[5]];
     for &x in debris::FLIGHTS.iter() {
-        for level in 0..4 {
+        for (level, &floor_ids) in floors.iter().enumerate() {
             let floor = (layout::LANDING_Y - 9 * level as i32) as f32;
             let boxes = debris::flight_at(level, x);
             // Treads: the boxes standing on the stack (not the boulders).
@@ -61,7 +61,7 @@ fn every_rise_is_a_jump_and_a_flight_stands_on_its_terrace() {
             // Room: the farthest a box reaches is short of the front of the
             // terrace it stands on, by more than a body's width.
             let reach = boxes.iter().map(|s| m(s.max.z)).fold(0.0, f32::max);
-            let front = front_cm(floors[level], x * 100) as f32 / 100.0;
+            let front = front_cm(floor_ids, x * 100) as f32 / 100.0;
             eprintln!("level {level} x {x}: reaches z {reach:.1}, the front is at {front:.1}");
             assert!(
                 reach + 1.9 <= front,

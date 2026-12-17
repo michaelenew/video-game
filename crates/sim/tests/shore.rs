@@ -214,13 +214,12 @@ fn the_cover_is_boulders_slabs_reeds_and_logs() {
     );
     assert!(kinds(|p| matches!(p, Prop::Log { .. })) >= 2, "driftwood");
     let solids = layout::shore(&layout::land());
-    let (mut round, mut turned, mut boxes) = (0, 0, 0);
+    let (mut round, mut turned, boxes) = (0, 0, 0);
     for s in &solids {
         match s.shape {
             Shape::Round { .. } => round += 1,
             Shape::Turned { .. } => turned += 1,
             Shape::Box => {
-                boxes += 1;
                 // Stalks had the only boxes, and they no longer collide.
                 panic!("a ruled box of cover: {s:?}");
             }
