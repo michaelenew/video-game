@@ -775,6 +775,7 @@ pub fn stream(
             &mut st.growth,
             root,
             materials.paint,
+            &mut windows,
             at,
             &started,
             pace,

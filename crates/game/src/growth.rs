@@ -27,6 +27,7 @@ use sim::underfall::growth::{self, Kind};
 use crate::forms::Kit;
 use crate::paint::{Paint, Sway};
 use crate::stream::{Pace, drawn_only};
+use crate::window::{Ghost, Windows};
 
 /// **Two forms of everything that is seen far off** (2026-12-09, measured
 /// in docs/world/ground/cover-budget.md: the growth added 15-24 % to a frame,
@@ -161,8 +162,10 @@ pub struct Layers {
     made: bool,
     /// The chunks drawn, and the vertices in each.
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
-    /// One material a layer: the vertex stage that hands the forms over.
-    paints: Option<[Handle<Paint>; 4]>,
+    /// One material a layer, and its ghost: the vertex stage that hands the
+    /// forms over, with a window cut in it (`crate::window`) and the see-through
+    /// wood drawn over the window.
+    paints: Option<[(Handle<Paint>, Handle<Paint>); 4]>,
 }
 
 /// The chunk a map point (metres) is in.
@@ -210,6 +213,7 @@ pub fn update(
     l: &mut Layers,
     root: Entity,
     paints: &mut Assets<Paint>,
+    windows: &mut Windows,
     at: Vec3,
     started: &bevy::platform::time::Instant,
     pace: Pace,
@@ -247,14 +251,20 @@ pub fn update(
         a.0.total_cmp(&b.0)
             .then((a.1.1, a.1.2).cmp(&(b.1.1, b.1.2)))
     });
+    // Every plant is a window in the way of the camera (`crate::window`): what
+    // stands between the eye and the fighter is cut out of the picture and
+    // drawn see-through over the cut, as the boxes and the giants are.
     let handles = l
         .paints
         .get_or_insert_with(|| {
             [Sway::TreeNear, Sway::TreeFar, Sway::LowNear, Sway::LowFar].map(|sway| {
-                paints.add(Paint {
-                    sway,
-                    ..Paint::white()
-                })
+                windows.of(
+                    paints,
+                    Paint {
+                        sway,
+                        ..Paint::white()
+                    },
+                )
             })
         })
         .clone();
@@ -304,9 +314,11 @@ pub fn update(
         }
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, centre);
         mesh = drawn_only(mesh);
+        let mesh = meshes.add(mesh);
+        let (solid, ghost) = handles[layer.paint()].clone();
         let mut e = commands.spawn((
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(handles[layer.paint()].clone()),
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(solid),
             aabb,
             Transform::from_translation(origin),
             Visibility::default(),
@@ -324,7 +336,20 @@ pub fn update(
         if layer != Layer::Trees {
             e.insert(bevy::pbr::NotShadowCaster);
         }
-        l.drawn.insert(key, (e.id(), vertices));
+        let id = e.id();
+        // The same chunk again, see-through, over its window: shown only while
+        // the line from the eye to the fighter comes near the chunk
+        // (`Ghost`, `window::follow`). A child, so it goes with the chunk.
+        commands.spawn((
+            Mesh3d(mesh),
+            MeshMaterial3d(ghost),
+            Transform::default(),
+            Visibility::Hidden,
+            bevy::pbr::NotShadowCaster,
+            Ghost::over(origin, origin + Vec3::new(s, 0.0, s)),
+            ChildOf(id),
+        ));
+        l.drawn.insert(key, (id, vertices));
     }
     behind
 }
