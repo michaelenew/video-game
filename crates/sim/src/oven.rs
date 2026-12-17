@@ -1586,6 +1586,12 @@ scalars! {
     BredHealthLength, "Bred creatures", "Health for each metre of its length", Fixed, 0, fx(1000,1);
     BredStun,         "Bred creatures", "A blow of theirs holds a fighter this long", Frames, 0, 120;
     BredKnock,        "Bred creatures", "A blow of theirs pushes a fighter this far (m)", Fixed, 0, fx(20,1);
+    // **A flinch**: a hit holds a creature, and a windup it was in is lost.
+    BredFlinchBase,   "Bred creatures", "A flinch holds a creature at least this long", Frames, 0, 120;
+    BredFlinchScale,  "Bred creatures", "A blow worth all its health adds this long to a flinch", Frames, 0, 600;
+    BredFlinchLeast,  "Bred creatures", "A blow worth less than this share of its health does not flinch it", Fixed, 0, fx(1,1);
+    BredFlinchMax,    "Bred creatures", "A flinch holds a creature at most this long", Frames, 0, 180;
+    BredFlinchGrace,  "Bred creatures", "A creature that has flinched cannot flinch again for", Frames, 0, 300;
 }
 
 // ---------------------------------------------------------------------------

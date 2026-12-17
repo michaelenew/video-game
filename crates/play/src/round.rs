@@ -114,6 +114,7 @@ impl Session {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let me = w.players[0];

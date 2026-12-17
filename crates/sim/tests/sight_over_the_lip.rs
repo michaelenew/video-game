@@ -36,6 +36,7 @@ fn the_herd_is_seen_from_the_lip_and_the_foot_of_the_face_is_not() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &t,
     };
     let look = Input::aimed(0, 0x4000);
@@ -81,6 +82,7 @@ fn a_point_behind_a_rise_of_land_is_not_in_view() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &t,
     };
     let (mut hidden, mut seen) = (0, 0);

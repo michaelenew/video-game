@@ -329,3 +329,106 @@ fn a_lean_brain_that_is_kept_and_resumed_every_frame_chooses_as_one_that_is_not(
     );
     assert_eq!(LEAN, 3);
 }
+
+fn awake(kind: usize, class: Class) -> World {
+    let mut w = World::bred_hunt([class; 2], kind, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    assert!(w.bred.live.iter().any(Live::alive), "kind {kind} did not wake");
+    w
+}
+
+#[test]
+fn a_path_runs_into_a_bred_creature_and_a_shot_hurts_it() {
+    use sim::aim::{self, Contact, Path, Targets};
+    for kind in [3usize, 10] {
+        let mut w = awake(kind, Class::Elementalist);
+        let slot = w.bred.slot_of(kind).expect("live");
+        let at = w.bred.live[slot].pos();
+        // A line from five metres off, level with its middle, through it.
+        let (_, tall) = world::size_of(kind);
+        let mid = V3::new(at.x, at.y.add(tall.mul(Fx::ratio(1, 2))), at.z);
+        let from = V3::new(mid.x.add(Fx::from_int(6)), mid.y, mid.z);
+        let path = Path { from, to: mid };
+        let ground = w.terrain();
+        let stones = sim::stones::gather(&w.players);
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: w.bred_view(),
+            arena: &ground,
+        };
+        let met = aim::first_along(path, Fx::ZERO, 0, &scene, Targets::none().quarry(true));
+        assert!(
+            matches!(met, Some(Contact::Bred { slot: s, .. }) if s == slot),
+            "kind {kind}: a path through it met {met:?}"
+        );
+        // And a line well over it meets nothing.
+        let over = Path {
+            from: V3::new(from.x, from.y.add(Fx::from_int(60)), from.z),
+            to: V3::new(mid.x, mid.y.add(Fx::from_int(60)), mid.z),
+        };
+        assert!(aim::first_along(over, Fx::ZERO, 0, &scene, Targets::none().quarry(true)).is_none());
+
+        // A bolt flown down that line takes health off it.
+        let before = w.bred.live[slot].health;
+        sim::bolt::light(&mut w.bolts, 0, from, V3::new(Fx::ONE.neg(), Fx::ZERO, Fx::ZERO));
+        for _ in 0..40 {
+            w.advance([Input::default(); 2]);
+        }
+        let now = w.bred.live[w.bred.slot_of(kind).unwrap_or(slot)].health;
+        assert!(now < before, "kind {kind}: a bolt through it did nothing ({before} -> {now})");
+    }
+}
+
+/// **What a path's meeting the dozen costs**: a ray that misses every body is
+/// the coarse sphere alone; one that meets a body poses it (`balls`) once.
+/// The bounds are the budget's habit -- generous, a change of kind and not of
+/// degree -- and the printed numbers are what the report quotes.
+#[test]
+fn what_a_path_costs_against_the_dozen() {
+    use sim::aim::{self, Path, Targets};
+    use std::time::Instant;
+    let w = awake(10, Class::Elementalist);
+    let slot = w.bred.slot_of(10).expect("live");
+    let at = w.bred.live[slot].pos();
+    let mid = V3::new(at.x, at.y.add(Fx::from_int(2)), at.z);
+    let ground = w.terrain();
+    let stones = sim::stones::gather(&w.players);
+    let scene = aim::Scene {
+        stones: &stones,
+        players: &w.players,
+        effects: &w.effects,
+        quarry: &w.monsters,
+        critters: &w.critters,
+        bred: w.bred_view(),
+        arena: &ground,
+    };
+    let time = |from: V3, to: V3| {
+        let path = Path { from, to };
+        let n = 2000;
+        let t0 = Instant::now();
+        let mut hit = 0;
+        for _ in 0..n {
+            if aim::first_along(path, Fx::ZERO, 0, &scene, Targets::none().quarry(true)).is_some() {
+                hit += 1;
+            }
+        }
+        (t0.elapsed().as_nanos() as f64 / n as f64 / 1000.0, hit)
+    };
+    let off = |dx: i32| V3::new(mid.x.add(Fx::from_int(dx)), mid.y, mid.z);
+    let far_miss = time(off(60), V3::new(mid.x.add(Fx::from_int(60)), mid.y, mid.z.add(Fx::from_int(30))));
+    let near_miss = time(off(12), V3::new(mid.x.add(Fx::from_int(12)), mid.y.add(Fx::from_int(30)), mid.z));
+    let hit = time(off(8), mid);
+    println!(
+        "first_along against the spider: far miss {:.2} us, near miss {:.2} us, a hit {:.2} us ({} hit)",
+        far_miss.0, near_miss.0, hit.0, hit.1
+    );
+    assert!(hit.1 > 0 && far_miss.1 == 0);
+    assert!(hit.0 < 400.0, "a hit costs {:.1} us", hit.0);
+    assert!(far_miss.0 < 100.0, "a far miss costs {:.1} us", far_miss.0);
+}

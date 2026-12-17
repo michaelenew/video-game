@@ -346,6 +346,7 @@ pub fn step(
             effects,
             quarry: &*prey.herd,
             critters: &crowd,
+            bred: prey.bred.view(),
             arena,
         };
         if shot.gale.ignites()
@@ -446,6 +447,14 @@ pub fn step(
                         },
                     );
                 }
+                if burst_radius.is_some() {
+                    burst_at(leg.at(dist), None);
+                }
+                *slot = None;
+                continue;
+            }
+            Some(Contact::Bred { slot: which, dist }) => {
+                prey.bred.pool.hurt(which, shot.worth(m.damage));
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);
                 }

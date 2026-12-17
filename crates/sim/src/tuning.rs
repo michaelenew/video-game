@@ -5280,6 +5280,31 @@ pub fn bred_knock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKnock))
 }
 
+/// Frames a flinch holds a bred creature, at least.
+pub fn bred_flinch_base() -> i32 {
+    oven::scalar(Scalar::BredFlinchBase).max(0)
+}
+
+/// Frames a blow worth the creature's whole health adds to a flinch.
+pub fn bred_flinch_scale() -> i32 {
+    oven::scalar(Scalar::BredFlinchScale).max(0)
+}
+
+/// The share of its health a blow must be worth to flinch a bred creature.
+pub fn bred_flinch_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFlinchLeast))
+}
+
+/// Frames a flinch holds a bred creature, at most.
+pub fn bred_flinch_max() -> i32 {
+    oven::scalar(Scalar::BredFlinchMax).max(0)
+}
+
+/// Frames after a flinch in which a bred creature cannot be flinched again.
+pub fn bred_flinch_grace() -> i32 {
+    oven::scalar(Scalar::BredFlinchGrace).max(0)
+}
+
 // ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------
