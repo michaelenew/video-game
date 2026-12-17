@@ -126,7 +126,10 @@ fn one_take_by_name_walks_to_a_piece_and_takes_it() {
     // asked from there.
     let mut went = s.run("take spear");
     assert!(went.contains("going for the guard's spear"), "{went}");
-    if !went.contains("took the guard's spear") {
+    if went.contains("took the guard's spear") {
+        // Nothing came into view: one take, no second one asked for.
+        assert!(!went.contains("on the next frame"), "{went}");
+    } else {
         walk(&mut s, &[(-36.0, 97.0)]);
         went = s.run("take spear");
     }
