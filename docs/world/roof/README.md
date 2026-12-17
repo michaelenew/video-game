@@ -218,3 +218,9 @@ too, with any vertical overlap counting (`covered_in`, tested in `forms/cavern.r
 seam differ from before. The fall's ropes' back faces now stand 5 cm behind (as the sheet's):
 `--arena waterfall` with the fall in frame (`SHOT_PITCH=0.3`, render frame 400) is
 pixel-identical before and after (`ropes_{before,after}.png`): no dashes were there.
+
+## Step 3, merged (Look lead, 2026-12-17)
+
+`step3_{open,fight,newhole,middle}.png`: claude/world-picture after look/roof-rock,
+look/tree-window, look/round5-forms, look/fall-throat and look/throat-seam were
+all merged, with the same stops and settings as `light2_*_after.png` (the before).
