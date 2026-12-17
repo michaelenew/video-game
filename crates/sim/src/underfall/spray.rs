@@ -71,7 +71,7 @@ pub const TIERS: i32 = 3;
 /// How far each tier above the first is drawn in at the sides, and how much
 /// further back its face is than the tier below it.
 pub const TIER_SIDE: i32 = 1200;
-pub const TIER_BACK: i32 = 900;
+pub const TIER_BACK: i32 = 1000;
 
 /// **The den's mouth**, in `x` from, to; its height; how deep the tunnel
 /// runs; how far a corbel cuts in at the top (to a rounder hole).
@@ -132,19 +132,21 @@ pub const WATER: ((i32, i32), (i32, i32)) = ((-1800, 1800), (58600, 59800));
 /// [`CLIMB_GAP`] apart, standing [`CLIMB_DEEP`] out of a face, every top
 /// the same share of the way from what it starts on to the tier's top
 /// (about 2.6 to 2.9 m a step: a Novice's held jump rises 4.0, and 3.5 is
-/// the most the plan wants). The three runs go west, east, west -- the
+/// the most the plan wants). **No gap**: the ledges touch, a stair along the
+/// face, so that nothing is a pit under the camera and every hop is a step up.
+/// The three runs go west, east, west -- the
 /// way a switchback does -- so a body arrives at the end of one where the
 /// next begins; the last run turns the corner of the top tier's west side.
 /// Ledge, gap and depth, with jitter, in centimetres.
-pub const CLIMB_LEDGE: (i32, i32) = (350, 40);
-pub const CLIMB_GAP: (i32, i32) = (230, 40);
-pub const CLIMB_DEEP: (i32, i32) = (400, 40);
+pub const CLIMB_LEDGE: (i32, i32) = (320, 15);
+pub const CLIMB_GAP: (i32, i32) = (0, 0);
+pub const CLIMB_DEEP: [(i32, i32); 3] = [(340, 30), (850, 50), (600, 30)];
 /// The tops' own jitter about an even rise.
 pub const CLIMB_RISE_JITTER: i32 = 15;
 /// How many ledges each run of the climb has: along the lowest tier's face
 /// (west of the porch), along the middle's (east), along the top's (west)
 /// and round the top's west corner.
-pub const CLIMB_RUNS: [(usize, usize); 3] = [(7, 0), (8, 0), (6, 2)];
+pub const CLIMB_RUNS: [(usize, usize); 3] = [(14, 0), (14, 0), (11, 3)];
 /// How far in front of the top tier's face the first ledge round its corner
 /// begins, so that the hop to it is straight sideways.
 pub const CLIMB_CORNER: i32 = 100;
@@ -275,7 +277,7 @@ pub fn climb() -> Vec<Ledge> {
             seed += 1;
             let len = CLIMB_LEDGE.0 + jitter(seed, 1, CLIMB_LEDGE.1);
             let gap = CLIMB_GAP.0 + jitter(seed, 2, CLIMB_GAP.1);
-            let deep = CLIMB_DEEP.0 + jitter(seed, 3, CLIMB_DEEP.1);
+            let deep = CLIMB_DEEP[tier as usize].0 + jitter(seed, 3, CLIMB_DEEP[tier as usize].1);
             let last = i as i32 + 1 == steps;
             let top = at
                 + (end - at) * (i as i32 + 1) / steps
@@ -285,7 +287,12 @@ pub fn climb() -> Vec<Ledge> {
                     jitter(seed, 4, CLIMB_RISE_JITTER)
                 };
             if i < face_n {
-                let (a, b) = if west { (x - len, x) } else { (x, x + len) };
+                let (mut a, b) = if west { (x - len, x) } else { (x, x + len) };
+                // The last ledge before a corner runs on to it, so the hop
+                // round is a step up and not a jump.
+                if west && side_n > 0 && i + 1 == face_n {
+                    a = a.min(x0);
+                }
                 out.push(Ledge {
                     x: (a, b),
                     z: (face - deep, face),
@@ -452,11 +459,30 @@ pub fn cairns() -> Vec<Solid> {
     out
 }
 
+/// **The top's broken rim** (the lake-facing edge of the highest tier): two
+/// low walls along its south edge with the cairn's gap between, so the edge
+/// that looks over the lake is not a bare lip to leap off (a fall past about
+/// 49 m kills, `tuning::fall_free`). Under it the middle tier's top is only
+/// 26 m down, which a body survives, and the view into the fall's hole is
+/// from the gap, a few metres back from the edge.
+pub const RIM: (i32, i32, i32) = (100, 60, 900);
+pub fn rim() -> Vec<Solid> {
+    let (x0, x1) = tier_x(TIERS - 1);
+    let face = tier_face(TIERS - 1);
+    let top = tier_top(TIERS - 1);
+    let (h, t, len) = RIM;
+    [(x0 + 400, x0 + 400 + len), (x1 - 400 - len, x1 - 400)]
+        .iter()
+        .map(|&(a, b)| Solid::cm([a, FOOT, face], [b, top + h, face + t], Material::Rock))
+        .collect()
+}
+
 /// **Every box**, for the plan.
 pub fn solids() -> Vec<Solid> {
     let mut out: Vec<Solid> = ledges().iter().map(Ledge::solid).collect();
     out.extend(climb().iter().map(Ledge::solid));
     out.extend(cairns());
+    out.extend(rim());
     out.push(spill());
     out.extend(crag());
     out.extend(stones());
