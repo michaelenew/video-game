@@ -10,8 +10,7 @@
 //!
 //! Every answer is in the place's coordinates, metres.
 
-use crate::arena::Terrain;
-use crate::arena::{Material, Terrain as T};
+use crate::arena::{Material, Terrain};
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -51,7 +50,7 @@ impl Place for Terrain {
     fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
         // The map says that the floor there is water, not how deep: a place
         // is a ford, a pool, a shallow, and its depth is one number.
-        (T::floor_at(self, x, z) == Material::Water).then(crate::tuning::breed_water_depth)
+        (Terrain::floor_at(self, x, z) == Material::Water).then(crate::tuning::breed_water_depth)
     }
 
     fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {
