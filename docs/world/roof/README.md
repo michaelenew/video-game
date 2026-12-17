@@ -178,3 +178,32 @@ claude/world-picture after round 5 and step 3 were both merged (`--underfall
 --novice`, `DEMO=0`, `SHOT_IDLE_EXTRA=200`, `SHOT_AT=-70,470,40 SHOT_YAW=1.57
 SHOT_PITCH=0.3`). The rebuilt crag's blocks read in light and shade; still
 blocky, and the fall beside it shows dark horizontal dashes.
+
+## The fall's dashes, and the holes' long faces (Look developer, 2026-12-17, branch `look/fall-throat`)
+
+**The dashes.** The fall (`forms::skyfall`) is a sheet of 24 rows, and every row was
+emitted twice, front and back, in exactly the same place. Bevy's depth prepass draws
+both faces of a material (only the colour pass culls the back), so the two coplanar
+copies fought for the depth buffer row by row; the outline pass reads the depth alone
+and inked the fight as short dark dashes across the water (`light3_crag_merged.png`).
+The streaks and the haze were not in it (they are blended and write no depth). Fix at
+the cause: the back face now stands 5 cm *behind* the front one
+(`BACK_OF_THE_SHEET`), so it can never win from the front. In the Underfall the rows'
+tones also differ by a third of what they did (`row_spread`), so the steps between
+rows no longer read as slats. Pictures: `fall_{close,lake,open}_{before,after}.png`
+(`close` is a 4x crop of `open`; `lake` is `SHOT_AT=-70,470,40 SHOT_YAW=1.57
+SHOT_PITCH=0.3`; all `--underfall --novice`, `DEMO=0`, lavapipe). `--arena waterfall`
+at render frame 400 is pixel-identical (the dashes are not seen there: its fall is a
+sliver at the top of the picture, and the back-face move changes no pixel of it).
+
+**The throats' long faces** (`forms::cavern::throat`). Every face on a hole is now cut
+back into its slab in beds, not only faces of 12 m or less. The cut is exactly
+nothing at the face's two ends and along every stretch where another slab stands
+against it (`covered_by_neighbours`, from the roof's own table, `sim::underfall::roof`)
+and ramps in over 4 m, so it meets each neighbour's face with no gap to the void; it
+is inward only, so it stays in the box. The triangles of a bed take the sky's light by
+how far they face up (`THROAT_SKY`): treads light, undersides dark, so the beds show
+as light and shade and the long walls are no longer a pale wash; and a larger share of
+their own tilt goes into their lighting (`THROAT_FACET`). Pictures
+`throat_{newhole,below}_{before,after}.png` (`newhole` is `SHOT_PITCH=1.1` from the
+spawn, `below` the same at `SHOT_PITCH=1.35`, both `SHOT_IDLE_EXTRA=200`).

@@ -47,8 +47,16 @@ const WORLD: u32 = 0x5ea1;
 const THROAT_AT: f32 = 8.0;
 /// A throat's cell, metres along and up.
 const THROAT_CELL: [f32; 2] = [5.0, 7.0];
-/// The longest face that is cut back, metres (see `throat`).
-const THROAT_SHORT: f32 = 12.0;
+/// How much of a throat's lighting is its face's own tilt: a cut-back bed turns
+/// its triangles a long way from the wall's, and this is how much of that the
+/// light is given (the rest is the wall's own direction), 1 a flat wall.
+const THROAT_FACET: f32 = 0.6;
+/// The share of the sky's gain a throat triangle takes by how far it faces up
+/// (-1 to 1): `[at level, per unit up, least, most]`.
+const THROAT_SKY: [f32; 4] = [0.3, 0.9, 0.05, 1.0];
+/// How far along a face from where it ends, or from where a neighbour stands
+/// against it, the cut is brought back to the face's plane, metres.
+const THROAT_RAMP: f32 = 4.0;
 /// How far into the rock a throat's beds may be cut back, metres.
 const THROAT_CUT: f32 = 3.2;
 /// The end wall's cell and bed height, and how far a bed may be cut back.
@@ -355,6 +363,69 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     kit.build()
 }
 
+/// The roof's slabs, as (min, max) corners in metres, once: what a face asks
+/// when it wants to know who stands against it.
+fn slabs() -> &'static [([f32; 3], [f32; 3])] {
+    static SLABS: std::sync::OnceLock<Vec<([f32; 3], [f32; 3])>> = std::sync::OnceLock::new();
+    SLABS.get_or_init(|| {
+        let mut all = sim::underfall::roof::near();
+        all.extend(sim::underfall::roof::infill());
+        all.iter()
+            .map(|s| {
+                let f = |v: sim::Fx| v.to_f32_for_render();
+                (
+                    [f(s.min.x), f(s.min.y), f(s.min.z)],
+                    [f(s.max.x), f(s.max.y), f(s.max.z)],
+                )
+            })
+            .collect()
+    })
+}
+
+/// **Where another slab stands against a face**: the stretches of it (along
+/// coordinates, `lo..hi` being the face's own) that a neighbour covers, from
+/// the roof's whole table. `plane` is the face's coordinate on its own axis, `out`
+/// which way it faces. A neighbour that begins at the plane and reaches
+/// outward, over the face's whole height, hides that stretch: it is not on the
+/// hole, and it is where a cut must be nothing.
+fn covered_by_neighbours(
+    out: Vec3,
+    plane: f32,
+    lo: f32,
+    hi: f32,
+    y0: f32,
+    y1: f32,
+) -> Vec<(f32, f32)> {
+    const EPS: f32 = 0.06;
+    let mut found: Vec<(f32, f32)> = Vec::new();
+    for (mn, mx) in slabs() {
+        if mn[1] > y0 + EPS || mx[1] < y1 - EPS {
+            continue;
+        }
+        // The slab's two extents: across the face's axis and along it.
+        let (across, along) = if out.x != 0.0 {
+            ((mn[0], mx[0]), (mn[2], mx[2]))
+        } else {
+            ((mn[2], mx[2]), (mn[0], mx[0]))
+        };
+        let sign = if out.x + out.z > 0.0 { 1.0 } else { -1.0 };
+        // Begins at the plane and reaches outward.
+        let touches = if sign > 0.0 {
+            (across.0 - plane).abs() < EPS && across.1 > plane + EPS
+        } else {
+            (across.1 - plane).abs() < EPS && across.0 < plane - EPS
+        };
+        if !touches {
+            continue;
+        }
+        let (c0, c1) = (along.0.max(lo), along.1.min(hi));
+        if c1 > c0 + EPS {
+            found.push((c0, c1));
+        }
+    }
+    found
+}
+
 /// **One face of a slab, as throat where it is on a hole**: beds of rock
 /// cut back into the slab by the world's noise, the sky's gain strongest at
 /// the top and falling down.
@@ -387,21 +458,42 @@ fn throat(
     if !on_a_hole {
         return;
     }
-    // The cut is nothing at the face's two ends, so that it meets the face
-    // round the corner, and the slab next to it, with no gap between.
-    let ends = |s: f32| smooth((s * len).min((1.0 - s) * len) / 4.0);
-    // **Only a short face is cut back.** Where a face runs on a hole only part
-    // of its length (the long face of a column whose neighbour stands
-    // shorter, so the hole's wall is the stretch past the neighbour's end)
-    // its cut would open a gap to the void where it meets the neighbour's own
-    // face; a short face is exposed from end to end, and its two ends are
-    // exact (`ends`). The long ones are drawn flat, in beds of colour.
-    let cut_back = if len <= THROAT_SHORT { 1.0 } else { 0.0 };
+    // **The cut is nothing wherever the face is not open to the hole**: at its
+    // two ends, so that it meets the face round the corner, and along every
+    // stretch where another slab stands against it (a T-junction: the long
+    // face of a column whose neighbour runs into it), and for a ramp each side
+    // of those. The cut is only ever inward, so it stays in the box; and it is
+    // exactly nothing at every place a neighbour's own face begins or ends, so
+    // the long faces break up like the short ones without a gap to the void.
+    let (lo, hi, plane) = if out.x != 0.0 {
+        (a.1.min(b.1), a.1.max(b.1), a.0)
+    } else {
+        (a.0.min(b.0), a.0.max(b.0), a.1)
+    };
+    let covered = covered_by_neighbours(out, plane, lo, hi, y0, y1);
+    let ends = |s: f32| {
+        let t = if out.x != 0.0 {
+            a.1 + (b.1 - a.1) * s
+        } else {
+            a.0 + (b.0 - a.0) * s
+        };
+        let mut d = (t - lo).min(hi - t);
+        for &(c0, c1) in &covered {
+            d = d.min(if t < c0 {
+                c0 - t
+            } else if t > c1 {
+                t - c1
+            } else {
+                0.0
+            });
+        }
+        smooth(d / THROAT_RAMP)
+    };
     let depth = |s: f32, x: f32, y: f32, z: f32| {
         let bed = vnoise(WORLD, (y / 9.0).floor(), (x + z) / 37.0, 11);
         let wob = vnoise(WORLD, (x + z) / 6.5, y / 5.5, 12);
         let foot = smooth((y - y0) / 7.0);
-        THROAT_CUT * (0.15 + 0.85 * (0.6 * bed + 0.4 * wob)) * foot * ends(s) * cut_back
+        THROAT_CUT * (0.15 + 0.85 * (0.6 * bed + 0.4 * wob)) * foot * ends(s)
     };
     let vert = |s: f32, r: usize| {
         let y = y0 + (y1 - y0) * r as f32 / rows as f32;
@@ -441,9 +533,19 @@ fn throat(
                 [[0, 1, 3], [1, 2, 3]]
             };
             for t in tris {
-                let c = t.map(|k| colour(k, tone, stain));
                 let raw = (pt[t[1]] - pt[t[0]]).cross(pt[t[2]] - pt[t[0]]);
-                let lit = (raw.normalize_or(out) * raw.dot(out).signum() + out).normalize_or(out);
+                // **The sky's light falls on a bed's tread and not on its
+                // underside**: the gain a triangle is given is scaled by how
+                // far it faces up, so the beds' steps show as light and shade
+                // instead of one pale wash across the whole wall.
+                let up = (raw.normalize_or(out) * raw.dot(out).signum()).y;
+                let sky = (THROAT_SKY[0] + THROAT_SKY[1] * up).clamp(THROAT_SKY[2], THROAT_SKY[3]);
+                let c = t.map(|k| {
+                    let (rgb, gain) = colour(k, tone, stain);
+                    (rgb, 1.0 + (gain - 1.0) * sky)
+                });
+                let lit = (raw.normalize_or(out) * raw.dot(out).signum() + out * THROAT_FACET)
+                    .normalize_or(out);
                 kit.glow_tri([pt[t[0]], pt[t[1]], pt[t[2]]], out, lit, c);
             }
         }
