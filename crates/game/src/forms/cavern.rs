@@ -27,11 +27,15 @@
 //! carries the gain on the ambient term in its alpha, as `throat` does.
 
 use super::*;
-use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
+use sim::underfall::layout::SHELF_UNDER;
 use sim::underfall::rent;
 
 /// The roof's relief and the lattice it is sampled on, metres.
 const CELL: f32 = 8.0;
+/// The roof's cell far from the camera (`near` false), a quarter of the
+/// triangles: seen from over 60 m flat from its footprint, relief of 7 m on a
+/// 16 m lattice is the same rock.
+const CELL_FAR: f32 = 16.0;
 const RELIEF: f32 = 7.0;
 /// How far from a seam (the lid's underside, a hole) the underside is
 /// brought back to the box's plane, metres.
@@ -53,6 +57,30 @@ const WALL_BED: f32 = 10.0;
 const WALL_CUT: f32 = 6.0;
 /// How high up the end wall is drawn: the lid's underside is ragged to this.
 const WALL_TOP: f32 = SHELF_UNDER as f32 + 11.0;
+
+/// **Is this box a slab of the roof?** (`sim::underfall::roof::slab`: rock,
+/// its underside 30 cm under the lid's, its top the lid's.)
+pub fn is_roof(s: &sim::arena::Solid) -> bool {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    s.material == sim::arena::Material::Rock
+        && matches!(s.shape, sim::arena::Shape::Box)
+        && f(s.max.y) == SHELF_TOP_M
+        && (f(s.min.y) - (SHELF_UNDER as f32 - 0.3)).abs() < 0.01
+}
+
+/// **Is this box a chunk of the pit's end wall** (`sim::underfall::roof::wall`)?
+pub fn is_wall(s: &sim::arena::Solid) -> bool {
+    use sim::underfall::roof::{WALL_DEEP, WALL_Z};
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    s.material == sim::arena::Material::Rock
+        && matches!(s.shape, sim::arena::Shape::Box)
+        && f(s.max.y) == SHELF_TOP_M
+        && f(s.min.y) == -10.0
+        && f(s.min.z) >= WALL_Z as f32
+        && f(s.max.z) == (WALL_Z + WALL_DEEP) as f32
+}
+
+const SHELF_TOP_M: f32 = sim::underfall::layout::SHELF_TOP as f32;
 
 /// How far a map point is from the nearest of the lid's own seams: the
 /// rent's outline and the lid's near rim, where the lid's mesh takes over
@@ -195,15 +223,16 @@ fn lattice(lo: f32, hi: f32, step: f32) -> Vec<f32> {
 /// **A slab of the roof**: `min` and `max` are its corners on the map; the
 /// mesh is in its own coordinates about its middle, its underside lifted into
 /// the rock, its faces on a hole drawn as throat.
-pub fn roof(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
-    let (centre, half) = ((min + max) * 0.5, (max - min) * 0.5);
+pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
+    let centre = (min + max) * 0.5;
+    let cell = if near { CELL } else { CELL_FAR };
     let mut kit = Kit::new();
     let bone = p.lip_rock();
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
     let floor = min.y;
     // ---- The underside ----------------------------------------------------
-    let xs = lattice(min.x, max.x, CELL);
-    let zs = lattice(min.z, max.z, CELL);
+    let xs = lattice(min.x, max.x, cell);
+    let zs = lattice(min.z, max.z, cell);
     let hgt = |x: f32, z: f32| lift(x, z);
     for j in 0..zs.len() - 1 {
         for i in 0..xs.len() - 1 {
@@ -266,7 +295,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
         [(cap, 1.0), (cap, 1.0), (cap, 1.0)],
     );
     // ---- A few stalactites of their own -------------------------------------
-    for j in 0..zs.len() - 1 {
+    for j in 0..if near { zs.len() - 1 } else { 0 } {
         for i in 0..xs.len() - 1 {
             let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
             let key = (x0 * 0.5) as i32 as u32;
@@ -321,7 +350,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
         (Vec3::Z, (min.x, max.z), (max.x, max.z)),
     ];
     for (out, a, b) in sides {
-        throat(&mut kit, centre, half, out, a, b, floor, max.y, bone, p);
+        throat(&mut kit, centre, out, a, b, floor, max.y, bone);
     }
     kit.build()
 }
@@ -333,14 +362,12 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
 fn throat(
     kit: &mut Kit,
     centre: Vec3,
-    _half: Vec3,
     out: Vec3,
     a: (f32, f32),
     b: (f32, f32),
     y0: f32,
     y1: f32,
     bone: [f32; 3],
-    _p: &Palette,
 ) {
     let len = (b.0 - a.0).hypot(b.1 - a.1);
     let along = Vec3::new(b.0 - a.0, 0.0, b.1 - a.1) / len.max(1e-3);
@@ -426,8 +453,8 @@ fn throat(
 /// **The end wall of the pit**: one chunk of `roof::wall`, its face toward the
 /// pit drawn as beds stacked from the floor up to the lid, each cut back a
 /// different amount into the box, a tread between.
-pub fn wall(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
-    let (centre, _) = ((min + max) * 0.5, ());
+pub fn wall(min: Vec3, max: Vec3) -> Mesh {
+    let centre = (min + max) * 0.5;
     let mut kit = Kit::new();
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
     let top = WALL_TOP.min(max.y);
@@ -440,12 +467,11 @@ pub fn wall(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
         k += 1.0;
     }
     ys.push(top);
-    let cut = |x: f32, bed: usize, y: f32| {
+    let cut = |x: f32, y: f32| {
         // A bed's own recession, and a wander along it.
         let b = (y / WALL_BED).floor();
         let own = vnoise(WORLD, b * 1.7, 0.5, 21);
         let along = vnoise(WORLD, x / 13.0, b * 0.9, 22);
-        let _ = bed;
         WALL_CUT * (0.1 + 0.9 * (0.65 * own + 0.35 * along))
     };
     let z0 = min.z;
@@ -456,7 +482,7 @@ pub fn wall(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
         for i in 0..xs.len() - 1 {
             let (xa, xb) = (xs[i], xs[i + 1]);
             // The face of the bed: a vertical slab at its own cut.
-            let (da, db) = (cut(xa, j, ymid), cut(xb, j, ymid));
+            let (da, db) = (cut(xa, ymid), cut(xb, ymid));
             let q = [
                 local(xa, ya, z0 + da),
                 local(xb, ya, z0 + db),
@@ -487,8 +513,8 @@ pub fn wall(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
             // The tread over it, to the bed above.
             if j + 2 < ys.len() {
                 let (na, nb) = (
-                    cut(xa, j + 1, (yb + ys[j + 2]) * 0.5),
-                    cut(xb, j + 1, (yb + ys[j + 2]) * 0.5),
+                    cut(xa, (yb + ys[j + 2]) * 0.5),
+                    cut(xb, (yb + ys[j + 2]) * 0.5),
                 );
                 let t = [
                     local(xa, yb, z0 + da),
@@ -520,32 +546,44 @@ pub fn wall(min: Vec3, max: Vec3, p: &Palette) -> Mesh {
             }
         }
     }
-    // The two ends of the chunk: where the next chunk's face stands further
-    // back (they are ragged by a few metres), a slab of rock to close the gap
-    // between the box's own face and the cut one.
+    // The two ends of the chunk, closed from this chunk's own cut face right
+    // back to the box's back: wherever the next chunk stands further back (the
+    // chunks are ragged by a few metres) this is the rock that shows, and where
+    // it stands out it is hidden in it. Never a crack to the void.
     for (x, out) in [(min.x, Vec3::NEG_X), (max.x, Vec3::X)] {
         for j in 0..ys.len() - 1 {
             let (ya, yb) = (ys[j], ys[j + 1]);
-            let d = cut(x, j, (ya + yb) * 0.5);
+            let d = cut(x, (ya + yb) * 0.5);
             let q = [
-                local(x, ya, z0),
                 local(x, ya, z0 + d),
+                local(x, ya, max.z),
+                local(x, yb, max.z),
                 local(x, yb, z0 + d),
-                local(x, yb, z0),
             ];
-            let rock = look::cave::rock(0.25, 0.0, 0.0);
-            let g = (rock, 1.0);
+            let g = (look::cave::rock(0.25, 0.0, 0.0), 1.0);
             kit.glow_tri([q[0], q[1], q[2]], out, out, [g, g, g]);
             kit.glow_tri([q[0], q[2], q[3]], out, out, [g, g, g]);
         }
     }
-    let _ = (p, SHELF_TOP);
+    // A cap over the top bed, at the lid: where the lid's underside is
+    // higher than the wall is drawn, the wall is closed and not open to the
+    // void above it.
+    let g = (look::cave::rock(0.1, 0.0, 0.0), 1.0);
+    let t = [
+        local(min.x, top, z0),
+        local(max.x, top, z0),
+        local(max.x, top, max.z),
+        local(min.x, top, max.z),
+    ];
+    kit.glow_tri([t[0], t[1], t[2]], Vec3::NEG_Y, Vec3::Y, [g, g, g]);
+    kit.glow_tri([t[0], t[2], t[3]], Vec3::NEG_Y, Vec3::Y, [g, g, g]);
     kit.build()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sim::underfall::layout::SHELF_TOP;
 
     fn inside(mesh: &Mesh, half: Vec3) {
         let ps = mesh
@@ -583,13 +621,14 @@ mod tests {
                 Vec3::new(9.0, SHELF_TOP as f32, 500.0),
             ),
         ] {
-            inside(&roof(lo, hi, &p), (hi - lo) * 0.5);
+            inside(&roof(lo, hi, &p, true), (hi - lo) * 0.5);
+            inside(&roof(lo, hi, &p, false), (hi - lo) * 0.5);
         }
         let (lo, hi) = (
             Vec3::new(-150.0, -10.0, 966.0),
             Vec3::new(0.0, SHELF_TOP as f32, 984.0),
         );
-        inside(&wall(lo, hi, &p), (hi - lo) * 0.5);
+        inside(&wall(lo, hi), (hi - lo) * 0.5);
     }
 
     #[test]

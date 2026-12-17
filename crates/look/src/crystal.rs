@@ -79,10 +79,15 @@ fn tail(size: u8, dx: f32, dz: f32) -> f32 {
     weight(size) * f
 }
 
-/// **The grid, baked**: `SIDE * SIDE` texels, row by row from `MIN`, each the
-/// linear crystal light there (`LIGHT` times its level) in bytes, and the
-/// level itself in the alpha. Every cluster is splatted into the cells it
-/// reaches, so it costs the clusters and not the cells times the clusters.
+/// **The grid, baked**: `SIDE * SIDE` texels, row by row from `MIN`, four
+/// channels, all smooth to read between: **red** the crystals' level (0..1,
+/// the light is `LIGHT` times it), **green** the sky's share through the
+/// holes (the light is `SKY_LIGHT` times it), **blue and alpha** the way the
+/// crystal light grows brighter, `x` and `z` as `0.5 + 0.5 v`, `v` the unit
+/// direction times how sure the slope is (`SHAPE_SOFT`): the paint shader
+/// reads the colour and the direction in the one fetch. Every cluster is
+/// splatted into the cells it reaches, so it costs the clusters and not the
+/// cells times the clusters.
 pub fn bake(clusters: &[Cluster]) -> Vec<[u8; 4]> {
     let mut sum = vec![0.0f32; SIDE * SIDE];
     for c in clusters {
@@ -103,25 +108,42 @@ pub fn bake(clusters: &[Cluster]) -> Vec<[u8; 4]> {
             }
         }
     }
-    let lin = crate::tint::linear(LIGHT);
-    let sky_lin = crate::tint::linear(SKY_LIGHT);
+    let level_at = |i: isize, j: isize| {
+        let (i, j) = (
+            i.clamp(0, SIDE as isize - 1) as usize,
+            j.clamp(0, SIDE as isize - 1) as usize,
+        );
+        level(sum[j * SIDE + i])
+    };
     let sky = sky_field();
-    sum.iter()
-        .enumerate()
-        .map(|(n, &e)| {
-            let l = level(e);
-            let (i, j) = (n % SIDE, n / SIDE);
+    let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    (0..SIDE * SIDE)
+        .map(|n| {
+            let (i, j) = ((n % SIDE) as isize, (n / SIDE) as isize);
             let s = sky_at(
                 &sky,
                 MIN[0] + (i as f32 + 0.5) * CELL,
                 MIN[1] + (j as f32 + 0.5) * CELL,
             );
-            let b = |c: f32, k: f32| ((c * l + k * s) * 255.0).round().clamp(0.0, 255.0) as u8;
+            // Which way the crystal light grows brighter, from the crystals
+            // alone (the sky's is brightest at a hole, and would point every
+            // face there at the sky): the level's slope over 20 m, as a unit
+            // direction times how sure it is.
+            let g = [
+                level_at(i + 2, j) - level_at(i - 2, j),
+                level_at(i, j + 2) - level_at(i, j - 2),
+            ];
+            let len = g[0].hypot(g[1]);
+            let k = if len > 0.0 {
+                len / (len + SHAPE_SOFT) / len
+            } else {
+                0.0
+            };
             [
-                b(lin[0], sky_lin[0]),
-                b(lin[1], sky_lin[1]),
-                b(lin[2], sky_lin[2]),
-                (l * 255.0).round() as u8,
+                byte(level_at(i, j)),
+                byte(s),
+                byte(0.5 + 0.5 * g[0] * k),
+                byte(0.5 + 0.5 * g[1] * k),
             ]
         })
         .collect()
@@ -169,9 +191,10 @@ pub const GAIN: f32 = 360.0;
 /// **How the glow gives a surface its shape** (`paint.wgsl`): the share of it
 /// a face turned straight down takes (`SHAPE_FLOOR`, a face turned up takes
 /// all of it), how much a face turned toward the glow's bright side gains or
-/// one turned from it loses (`SHAPE_TURN`), and how far either way the
-/// field's slope is read, metres (`SHAPE_STEP`). Mirrored in the shader.
-pub const SHAPE_STEP: f32 = 12.0;
+/// one turned from it loses (`SHAPE_TURN`), and how sure the
+/// field's slope is read, 20 m, is baked: `SHAPE_SOFT` is the slope over it
+/// that counts as sure. Mirrored in the shader.
+pub const SHAPE_SOFT: f32 = 0.03;
 pub const SHAPE_FLOOR: f32 = 0.2;
 pub const SHAPE_TURN: f32 = 0.35;
 
@@ -238,14 +261,14 @@ mod tests {
         assert!(under > near && near > far, "{under} {near} {far}");
         assert!(far < 0.01 * SKY_PEAK + 1e-3);
         let grid = bake(table());
-        // And in the baked grid: the cell under the opening is lighter in red
-        // (the crystals' light has almost none) than one far from both holes.
+        // And in the baked grid: the cell under the opening has sky in it, one
+        // far from both holes none.
         let at = |x: f32, z: f32| {
             let (i, j) = (
                 ((x - MIN[0]) / CELL) as usize,
                 ((z - MIN[1]) / CELL) as usize,
             );
-            grid[j * SIDE + i][0]
+            grid[j * SIDE + i][1]
         };
         assert!(at(-30.0, 30.0) > at(-400.0, 700.0) + 30);
     }
@@ -280,7 +303,7 @@ mod tests {
             MIN[1] + (j as f32 + 0.5) * CELL,
         );
         let want = (level(energy(t, x, z)) * 255.0).round() as i32;
-        assert!((grid[j * SIDE + i][3] as i32 - want).abs() <= 1);
+        assert!((grid[j * SIDE + i][0] as i32 - want).abs() <= 1);
         // Nowhere in the pit is it below the floor, and somewhere it is full.
         let pit = |x: f32, z: f32| x.abs() < 500.0 && z > 0.0 && z < 900.0;
         let mut top = 0;
@@ -291,10 +314,21 @@ mod tests {
                 MIN[1] + (j as f32 + 0.5) * CELL,
             );
             if pit(x, z) {
-                assert!(g[3] as f32 >= FLOOR * 255.0 - 1.0);
+                assert!(g[0] as f32 >= FLOOR * 255.0 - 1.0);
             }
-            top = top.max(g[3]);
+            top = top.max(g[0]);
         }
         assert!(top > 230, "the brightest cell is {top}");
+    }
+
+    /// How long the bake takes (the hitch on first entering a roofed place):
+    /// `cargo test --release -p look the_bake_takes -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn the_bake_takes() {
+        let t = table();
+        let start = std::time::Instant::now();
+        let grid = bake(t);
+        eprintln!("bake: {:?} for {} texels", start.elapsed(), grid.len());
     }
 }

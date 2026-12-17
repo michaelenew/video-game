@@ -905,24 +905,16 @@ pub fn solid_mesh(
     // **The Underfall's roof and the wall that ends the pit**
     // (`sim::underfall::roof`): cave rock, built inside its box, its faces
     // on a hole drawn as throat lit by the sky (`forms::cavern`).
-    if look.id == ArenaId::UNDERFALL
-        && solid.material == Material::Rock
-        && matches!(solid.shape, sim::arena::Shape::Box)
-        && fx(solid.max.y) == sim::underfall::layout::SHELF_TOP as f32
-    {
+    if look.id == ArenaId::UNDERFALL {
         let (lo, hi) = (
             Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)),
             Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)),
         );
-        let roof = (lo.y - (sim::underfall::layout::SHELF_UNDER as f32 - 0.3)).abs() < 0.01;
-        let wall = lo.y == -10.0
-            && lo.z >= sim::underfall::roof::WALL_Z as f32
-            && hi.z == (sim::underfall::roof::WALL_Z + sim::underfall::roof::WALL_DEEP) as f32;
-        if roof {
-            return Some((crate::forms::cavern::roof(lo, hi, palette), None, at));
+        if crate::forms::cavern::is_roof(solid) {
+            return Some((crate::forms::cavern::roof(lo, hi, palette, near), None, at));
         }
-        if wall {
-            return Some((crate::forms::cavern::wall(lo, hi, palette), None, at));
+        if crate::forms::cavern::is_wall(solid) {
+            return Some((crate::forms::cavern::wall(lo, hi), None, at));
         }
     }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on

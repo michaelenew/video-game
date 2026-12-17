@@ -99,13 +99,16 @@ What the code does:
   what is steep or high is `look::cave::wall`, beds of slate by height.
 - **Rock shows its shape** (`paint.wgsl`, the glow term): the crystals' add is no longer flat. A face
   turned up takes all of it, one turned down a fifth, and a face turned toward the bright side of the
-  field takes more than one turned from it (the field's slope, read 12 m either way). Three texture
-  reads instead of one, only where `Paint::glow` is on.
+  field takes more than one turned from it (the field's slope, read 12 m either way). One texture read,
+  as before: the grid's four channels are the crystals' level, the sky's share and the crystal light's
+  slope (baked from the crystals alone, not the sky), so the shader fetches colour and direction at once.
 - **Crystal heads** (`look::crystal::shard`, `game::crystal::halo`): shards stay a saturated aqua or
   blue-violet to the tip (the white tips were what read as snow), and each cluster has a halo: three
   soft discs through its middle (one across its axis, two along it), 12-sided, in light added to the
   picture (`AlphaMode::Add`, unlit, no fog), a bell from the cluster's colour at the middle to nothing at
-  the rim, 4.6 to 11 m across by size. A second mesh per chunk, near and far alike. No bloom pass.
+  the rim, 4.6 to 11 m across by size. **A layer of its own** (`Layer::Halo`, 96 m chunks, 0 to 1.3 km),
+  so each cluster has exactly one, whichever form its shards are in, and none doubles or pops as the
+  shards' layers hand over. No bloom pass.
 - **The sky through a hole lights the ground** (`look::crystal::sky_at`, baked into the same grid):
   the whole of a cell inside a hole's outline, falling off as `exp(-d/42 m)` outside the new hole and
   `/60 m` outside the fall's, at 0.8 of the grid's light, in the sky's own colour.
@@ -128,3 +131,25 @@ neighbour's shorter face, so only faces of 12 m or less are cut back); the lid's
 and the fall is still its soil-and-strata colouring; the end wall and the far roof go to fog colour; the halos are
 three crossed discs and show as faint rays at a grazing angle; the side walls are coloured, not shaped (they are
 the land, whose relief is the simulation's).
+
+### Review fixes (2026-12-17)
+
+Halos in one layer; the pit's cave rock only under the roof (the land above the lid, seen through a
+hole, is as it was) and over the cover's tint, not under it; the end wall's chunks closed to the back
+of their boxes, with a cap at the lid (`light3_end_wall_along_after.png` looks along it, no crack);
+`near` honoured (`forms::cavern::roof`, a 16 m lattice and no stalactites for far blocks; the stream
+rebuilds a roof slab at 60 m flat, as it does masonry); the dead parameters gone.
+`light3_crag_from_the_lake_after.png` is the crag from the lake
+(`SHOT_AT=-70,470,40 SHOT_YAW=1.57 SHOT_PITCH=0.3`): the faces turned up and toward the roof's glow are
+lighter and the stair and the hollows darker; it is still a blue rock.
+
+The bake (`look::crystal::bake`, 65 536 texels) takes 24 ms (`cargo test --release -p look
+the_bake_takes -- --ignored --nocapture`), once, on first entering the Underfall.
+
+Cost at `SHOT_OPEN` (the Novice's start), lavapipe release `--profile --novice`, 3 runs alternating before
+(f15228da) and after, median of each run's later-half frame times: before 453 ms (382, 453, 512 ms), after 360
+ms (315, 360, 419 ms): no slower, within a noisy shared machine. Triangles in view at the same stop: 2.02 M
+before, 1.22 M after (the old throat bands and boxes were heavier than the roof drawn on a 16 m lattice far off).
+Stream cost per frame: mean 0.009 / max 0.060 ms before, 0.008 / 0.029 ms after. Crystal vertices resident:
+18 900 near, 22 338 far, 94 875 halo. Pixel diffs against f15228da at render frame 400: `--arena waterfall` 0
+pixels; `--arena pinewood` 150 pixels (a moving creature; two runs of one binary differ by 173 to 264).

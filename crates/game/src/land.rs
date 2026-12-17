@@ -131,11 +131,14 @@ fn cave_wall(
     };
     let steep = smooth((slope - steepest * 0.5) / (steepest * 0.5));
     let high = smooth((rise - 30.0) / 20.0);
-    let w = steep.max(high);
+    let y = f(atlas.relief_at(fx(x), fx(z)));
+    // Only what is under the roof: the land above the lid, seen through a
+    // hole, is the day's, and is not rock of the cave.
+    let under = 1.0 - smooth((y - (sim::underfall::layout::SHELF_UNDER as f32 - 12.0)) / 10.0);
+    let w = steep.max(high) * under;
     if w <= 0.0 {
         return rgb;
     }
-    let y = f(atlas.relief_at(fx(x), fx(z)));
     let rock = look::cave::wall(y, patches(x, z, 19.0, 41), patches(x, z, 5.0, 43));
     look::tint::mix(rgb, rock, w)
 }
@@ -226,8 +229,10 @@ pub fn area_mesh(
                 z,
             );
             if underfall {
-                let rgb = cave_wall(atlas, rgb, m, slope, steepest, rise, x, z);
-                crate::cover::far_ground(atlas, &palette, rgb, m, x, z)
+                // The cover's tint first, then the rock over it: the cover is
+                // what grows on ground, and a wall has none.
+                let ground = crate::cover::far_ground(atlas, &palette, rgb, m, x, z);
+                cave_wall(atlas, ground, m, slope, steepest, rise, x, z)
             } else {
                 rgb
             }

@@ -114,13 +114,16 @@ fn pool_on() -> bool {
 enum Layer {
     Near,
     Far,
+    /// The halos: their own layer, so that each cluster has one, whichever
+    /// of the shards' forms it is drawn in.
+    Halo,
 }
 
 impl Layer {
     fn side(self) -> i32 {
         match self {
             Layer::Near => NEAR_CHUNK,
-            Layer::Far => FAR_CHUNK,
+            Layer::Far | Layer::Halo => FAR_CHUNK,
         }
     }
 
@@ -128,6 +131,7 @@ impl Layer {
         match self {
             Layer::Near => (0.0, NEAR_REACH),
             Layer::Far => (FAR_FROM, FAR_REACH),
+            Layer::Halo => (0.0, FAR_REACH),
         }
     }
 
@@ -148,8 +152,6 @@ pub struct Crystals {
     index: HashMap<(Layer, i32, i32), Vec<u32>>,
     made: bool,
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
-    /// The halos of a chunk, drawn with it and dropped with it.
-    halos: HashMap<(Layer, i32, i32), Entity>,
     material: Option<Handle<StandardMaterial>>,
     glow: Option<Handle<StandardMaterial>>,
 }
@@ -160,9 +162,6 @@ impl Crystals {
         for (_, (e, _)) in self.drawn.drain() {
             commands.entity(e).despawn();
         }
-        for (_, e) in self.halos.drain() {
-            commands.entity(e).despawn();
-        }
     }
 
     /// Is anything drawn?
@@ -171,8 +170,8 @@ impl Crystals {
     }
 
     /// Vertices resident, near and far.
-    pub fn vertices(&self) -> [usize; 2] {
-        let mut v = [0; 2];
+    pub fn vertices(&self) -> [usize; 3] {
+        let mut v = [0; 3];
         for (&(layer, ..), &(_, n)) in &self.drawn {
             v[layer as usize] += n;
         }
@@ -215,7 +214,7 @@ fn dir_of(c: &Cluster) -> Vec3 {
 fn make_index(l: &mut Crystals) {
     l.made = true;
     for (i, c) in crystals::table().iter().enumerate() {
-        for layer in [Layer::Near, Layer::Far] {
+        for layer in [Layer::Near, Layer::Far, Layer::Halo] {
             let k = chunk_of(
                 layer,
                 c.at.x.to_f32_for_render(),
@@ -390,9 +389,6 @@ pub fn update(
         if let Some((e, _)) = l.drawn.remove(&k) {
             commands.entity(e).despawn();
         }
-        if let Some(e) = l.halos.remove(&k) {
-            commands.entity(e).despawn();
-        }
     }
     let mut wanted: Vec<(f32, (Layer, i32, i32))> = l
         .index
@@ -447,37 +443,25 @@ pub fn update(
         let s = layer.side() as f32;
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
-        let mut lamps = Kit::new();
         for &i in &l.index[&key] {
             let c = &table[i as usize];
             match layer {
                 Layer::Near => cluster_near(&mut kit, origin, c),
                 Layer::Far => cluster_far(&mut kit, origin, c),
+                Layer::Halo => halo(&mut kit, origin, c),
             }
-            halo(&mut lamps, origin, c);
         }
-        let lamps = lamps.build();
-        let lamp_aabb = bevy::render::mesh::MeshAabb::compute_aabb(&lamps).unwrap_or_default();
-        let lamp = commands
-            .spawn((
-                Mesh3d(meshes.add(drawn_only(lamps))),
-                MeshMaterial3d(glow.clone()),
-                lamp_aabb,
-                Transform::from_translation(origin),
-                Visibility::default(),
-                ChildOf(root),
-                bevy::pbr::NotShadowCaster,
-                Name::new("crystal halos"),
-            ))
-            .id();
-        l.halos.insert(key, lamp);
         let mesh = kit.build();
         let vertices = mesh.count_vertices();
         let aabb = bevy::render::mesh::MeshAabb::compute_aabb(&mesh).unwrap_or_default();
         let e = commands
             .spawn((
                 Mesh3d(meshes.add(drawn_only(mesh))),
-                MeshMaterial3d(material.clone()),
+                MeshMaterial3d(if layer == Layer::Halo {
+                    glow.clone()
+                } else {
+                    material.clone()
+                }),
                 aabb,
                 Transform::from_translation(origin),
                 Visibility::default(),
@@ -486,6 +470,7 @@ pub fn update(
                 Name::new(match layer {
                     Layer::Near => "crystals",
                     Layer::Far => "far crystals",
+                    Layer::Halo => "crystal halos",
                 }),
             ))
             .id();
@@ -726,6 +711,12 @@ mod tests {
     use super::*;
 
     /// The shader reads the grid where `look` baked it.
+    /// A colour as the shader writes it: linear, four places.
+    fn vec3(c: [f32; 3]) -> String {
+        let l = look::tint::linear(c);
+        format!("vec3<f32>({:.4}, {:.4}, {:.4})", l[0], l[1], l[2])
+    }
+
     #[test]
     fn the_shader_reads_the_grid_where_it_was_baked() {
         let wgsl = include_str!("paint.wgsl");
@@ -738,8 +729,12 @@ mod tests {
             ),
             format!("const GLOW_GAIN: f32 = {:.1};", look::crystal::GAIN),
             format!(
-                "const GLOW_SHAPE_STEP: f32 = {:.1};",
-                look::crystal::SHAPE_STEP
+                "const GLOW_LIGHT: vec3<f32> = {};",
+                vec3(look::crystal::LIGHT)
+            ),
+            format!(
+                "const GLOW_SKY: vec3<f32> = {};",
+                vec3(look::crystal::SKY_LIGHT)
             ),
             format!(
                 "const GLOW_SHAPE_FLOOR: f32 = {:.1};",
