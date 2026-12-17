@@ -172,3 +172,9 @@ before, 1.22 M after (the old throat bands and boxes were heavier than the roof 
 Stream cost per frame: mean 0.009 / max 0.060 ms before, 0.008 / 0.029 ms after. Crystal vertices resident:
 18 900 near, 22 338 far, 94 875 halo. Pixel diffs against f15228da at render frame 400: `--arena waterfall` 0
 pixels; `--arena pinewood` 150 pixels (a moving creature; two runs of one binary differ by 173 to 264).
+
+`light3_crag_merged.png` (Look lead, 2026-12-17): the crag from the lake on
+claude/world-picture after round 5 and step 3 were both merged (`--underfall
+--novice`, `DEMO=0`, `SHOT_IDLE_EXTRA=200`, `SHOT_AT=-70,470,40 SHOT_YAW=1.57
+SHOT_PITCH=0.3`). The rebuilt crag's blocks read in light and shade; still
+blocky, and the fall beside it shows dark horizontal dashes.
