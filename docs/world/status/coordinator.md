@@ -975,3 +975,16 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - Leads working now: Systems, Engine. Creature lead waits for a free slot (two-lead limit);
   its order opens with the Brackenmaw never giving up and the lakestilt's unplaceable jabs.
 - Look lead holds.
+
+## 2026-12-17 22:45 UTC — Systems offer 05 merged
+
+- `claude/world-systems` 2753f297 merged whole. Full check on the merge: fmt clean,
+  clippy 0 errors, 51 versus pins unmoved, timing OK, whole workspace's tests pass.
+- In it: a dead Novice wakes a Novice with its kit; morph and kit survive Restart and
+  the Valley word; take and feed say why and walk into reach; Grant only in a dev world;
+  the Edge kills through the normal death. Rig's take_after_death was rewritten (it
+  pinned the old bug) — tell the Rig lead at its next turn.
+- Not working, by the lead's own list: kit dropped on Restart in a hunt/arena; morph
+  dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
+  call, asked); dev-world replay fails its start check.
+- Leads working: Creature. Systems holds. Underfall is next for the free slot.

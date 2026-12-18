@@ -290,3 +290,85 @@ fn a_word_wakes_the_morph_on_the_frame_it_arrives_and_only_once() {
     w.advance(say(Travel::MORPH));
     assert_eq!(w.morphs[0].carried(), 1);
 }
+
+/// **A morph is the seat's progress, kept through a restart and a trip**: the
+/// journey's way (`restarted`, the valley word), with its stage, hunger, what
+/// it ate, its bag and a lent Edge's clock; and through a change of frame.
+#[test]
+fn a_morph_survives_a_restart_a_valley_trip_and_a_change_of_frame() {
+    let mut w = range_of(SpeciesId::MANTIS);
+    w.put_in_bag(0, TOOTH);
+    w.put_in_bag(0, HORN);
+    w.advance(say(Travel::feed(HORN)));
+    w.morphs[0].appetite.fought = 3;
+    let m = w.morphs[0];
+    assert!(m.lent.is_some() && m.meals == 1 && m.carried() == 1);
+    for travel in [Travel::RESTART, Travel::VALLEY] {
+        let mut t = w.clone();
+        t.advance(say(travel));
+        assert!(t.morphs[0].has, "{travel:?}");
+        assert_eq!(t.morphs[0].meals, 1);
+        assert_eq!(t.morphs[0].eaten, m.eaten);
+        assert_eq!(t.morphs[0].bag, m.bag);
+        assert_eq!(t.morphs[0].lent, m.lent);
+        assert_eq!(t.morphs[0].morph.generation, m.morph.generation);
+        assert_eq!(t.morphs[0].appetite, m.appetite);
+    }
+    // A change of frame moves positions; a morph holds none.
+    let mut moved = w.clone();
+    moved.shift(sim::math::V3::new(
+        Fx::from_int(40),
+        Fx::ZERO,
+        Fx::from_int(-25),
+    ));
+    assert_eq!(moved.morphs, w.morphs);
+}
+
+/// **The wreck's parts are taken, never granted**: the word names nothing,
+/// and the world finds the nearest part within reach, once each, only for a
+/// seat with a morph and room, in the Underfall.
+#[test]
+fn a_take_word_finds_the_wreck_part_itself_and_a_forged_one_gets_nothing() {
+    use sim::arena::ArenaId;
+    use sim::morph_seat::WRECK;
+    use sim::replay::Start;
+    use sim::state::MAX_PLAYERS;
+    let mut w = Start {
+        classes: [Class::Champion; MAX_PLAYERS],
+        hunt: None,
+        arena: Some(ArenaId::UNDERFALL),
+        temper: 0,
+        seats: 1,
+        draft: false,
+    }
+    .tidied()
+    .world();
+    let two = |travel: Travel| [Input::new(0).travelling(travel), Input::new(0)];
+    // No morph: a take takes nothing, even beside a part.
+    let origin = w.map_origin();
+    let spots = sim::underfall::wreck::parts();
+    w.players[0].pos = spots[4].sub(origin);
+    let mut none = w.clone();
+    none.advance(two(Travel::TAKE));
+    assert_eq!(none.morphs[0].carried(), 0);
+    w.wake_morph(0);
+    // Far from every part: nothing.
+    let mut far = w.clone();
+    far.players[0].pos =
+        spots[4]
+            .sub(origin)
+            .add(sim::math::V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
+    far.advance(two(Travel::TAKE));
+    assert_eq!(far.morphs[0].carried(), 0);
+    assert_eq!(far.morphs[0].taken, 0);
+    // Beside the feather: the world puts the feather in the bag, once.
+    w.advance(two(Travel::TAKE));
+    assert_eq!(w.morphs[0].items().collect::<Vec<_>>(), vec![WRECK[4]]);
+    assert_eq!(w.morphs[0].taken, 1 << 4);
+    w.advance(two(Travel::TAKE));
+    assert_eq!(w.morphs[0].carried(), 1, "a part is taken only once");
+    // And it is in the checksum.
+    let mut other = w.clone();
+    other.morphs[0].taken = 0;
+    assert_ne!(other.checksum(), w.checksum());
+}

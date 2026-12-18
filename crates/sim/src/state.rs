@@ -1901,6 +1901,14 @@ pub struct World {
     /// fights it on the first frame. Only a versus fight drafts: a hunt, a
     /// course and the valley change class whenever anybody asks.
     pub draft: bool,
+    /// **A developer's world** (`--dev`, and the test harnesses that grant
+    /// items): the one kind of world a `Destination::Grant` is heard in
+    /// ([`World::granted`]). Set only as a world is made
+    /// ([`World::developer`]), carried through every rebuild, and never
+    /// changed by a travel word or a frame -- so a play world cannot be handed
+    /// an item by a peer's word. Hashed only while set, so every pinned
+    /// checksum stays pinned.
+    pub dev: bool,
 }
 
 impl World {
@@ -1963,6 +1971,7 @@ impl World {
             hill: crate::versus::Koth::NONE,
             front: crate::versus::Front::NONE,
             draft: false,
+            dev: false,
         };
         for (p, class) in w.players.iter_mut().zip(classes.iter()) {
             *p = Player::new(*class);
@@ -2163,17 +2172,36 @@ impl World {
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
             // came in by, with the journey kept.
-            return World::arrive_all(
-                classes,
-                self.valley,
-                self.arena,
-                self.valley.came.checked_sub(1),
-                self.seats,
-            );
+            // The morph is the seat's own progress, like the journey: kept,
+            // and so is a Novice's kit (`crate::salvage`).
+            return World {
+                morphs: self.morphs,
+                ..World::arrive_all(
+                    classes,
+                    self.valley,
+                    self.arena,
+                    self.valley.came.checked_sub(1),
+                    self.seats,
+                )
+            }
+            .developer(self.dev)
+            .with_kit_of(self);
         }
         World::hunt_all(classes, self.hunted(), self.arena)
             .tempered(self.temper())
             .seated(self.seats)
+            .developer(self.dev)
+    }
+
+    /// **A Novice's kit across a rebuilt world** (`crate::salvage`): every
+    /// seat's kit from `from`, kept as a death keeps it -- the weapon, the
+    /// armour and the salves, the fight's moments started again. What a
+    /// restart and a trip carry, as the morph is carried.
+    fn with_kit_of(mut self, from: &World) -> World {
+        for (p, q) in self.players.iter_mut().zip(from.players.iter()) {
+            p.kit = q.kit.kept_through_death();
+        }
+        self
     }
 
     /// The same fight with every creature in it at temper `n` -- its bodies
@@ -2299,6 +2327,7 @@ impl World {
             paused: self.paused,
             ..World::versus_in(classes, place).seated(self.seats)
         }
+        .developer(self.dev)
     }
 
     /// **Which seat a newcomer takes**: a free one on the smaller side
@@ -2487,9 +2516,11 @@ impl World {
             | Destination::SetDown(_)
             | Destination::Grant(_)
             | Destination::Cairn(_) => return None,
-            Destination::Valley => {
-                World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
+            Destination::Valley => World {
+                morphs: self.morphs,
+                ..World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
             }
+            .with_kit_of(self),
             Destination::Restart => self.restarted(classes),
             Destination::Versus => World::with_classes(classes),
             Destination::Hunt(species, temper) => {
@@ -2509,7 +2540,8 @@ impl World {
                 paused: self.paused,
                 ..world.seated(self.seats)
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         )
     }
 
@@ -2718,12 +2750,22 @@ impl World {
             ..World::arrive_all(classes, self.valley, seam.to, Some(seam.at), self.seats)
         }
         .drafting(self.draft)
+        .developer(self.dev)
     }
 
     /// **A hunt in the valley, lost**: you wake outside, at the seam you went
     /// in by -- or in Hearth, for a room the world started in.
     fn woke_outside(&self) -> World {
         let mut w = self.woke_outside_as_was();
+        // **A Novice wakes a Novice** (`crate::salvage`): the kit goes across
+        // the rebuilt world, worn pieces and salves kept.
+        for (p, kit) in w
+            .players
+            .iter_mut()
+            .zip(self.players.iter().map(|p| p.kit.kept_through_death()))
+        {
+            p.kit = kit;
+        }
         // The creature took its egg back.
         for s in self.hunted().into_iter().flatten() {
             for i in 0..MAX_PLAYERS {
@@ -2750,7 +2792,8 @@ impl World {
                     self.seats,
                 )
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         }
     }
 
@@ -2803,10 +2846,14 @@ impl World {
         let floor = self.terrain().floor_below(up);
         let p = &mut self.players[i];
         let (wins, class) = (p.rounds_won, p.class);
+        // A walk to another hall is not a death, but a Novice keeps its kit
+        // through it the same way (`crate::salvage`).
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos: V3::new(at.x, floor, at.z),
             facing: mark.facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -2848,10 +2895,12 @@ impl World {
             },
         };
         let (wins, class) = (p.rounds_won, p.class);
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos,
             facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -2932,6 +2981,15 @@ impl World {
             self.open_pick();
             self.park_absent();
         }
+        self
+    }
+
+    /// **The world as a developer's or not** ([`World::dev`]): set as the
+    /// world is built, by the game's `--dev` start and by test harnesses,
+    /// and carried through every rebuild. Part of a fight's initial state,
+    /// like [`World::drafting`].
+    pub fn developer(mut self, on: bool) -> World {
+        self.dev = on;
         self
     }
 
@@ -3187,10 +3245,12 @@ impl World {
         let here = self.terrain();
         let p = &mut self.players[i];
         let (wins, class) = (p.rounds_won, p.class);
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos: V3::new(mark.at.x, here.ground_under(mark.at), mark.at.z),
             facing: mark.facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -3223,6 +3283,7 @@ impl World {
         for (i, p) in self.players.iter_mut().enumerate() {
             let wins = p.rounds_won;
             let class = p.class;
+            let kit = p.kit.kept_through_death();
             let mark = Mark::seat(&here.spawns.versus, i);
             *p = Player {
                 // **On the ground under the mark**: the floor everywhere a
@@ -3230,6 +3291,7 @@ impl World {
                 pos: V3::new(mark.at.x, here.ground_under(mark.at), mark.at.z),
                 facing: mark.facing,
                 rounds_won: wins,
+                kit,
                 ..Player::new(class)
             };
             // The second body starts where it lives: at her shoulder. Built
@@ -5247,6 +5309,11 @@ impl World {
         // Drafting, only while set: every world built bare hashes as it did.
         if self.draft {
             h.write_u32(0xD4AF);
+        }
+        // A developer's world, only while set: every play world hashes as it
+        // did before there was a dev flag.
+        if self.dev {
+            h.write_u32(0xDE5);
         }
         // The hill, only where there is one: every other fight hashes as it
         // did before there were hills.

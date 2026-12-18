@@ -869,7 +869,11 @@ impl Default for Sim {
         } else {
             starting_dummy()
         };
-        let mut w = start_world(opts, dummy);
+        // **The `--dev` item panel's world** (`World::dev`): set here, at the
+        // run's own start, and not from a room's link -- a room's peers must
+        // agree on the flag, and a developer's build does not share its
+        // world with a player's.
+        let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
         shot_momentum(&mut w);
@@ -8051,7 +8055,7 @@ fn tick_sim(
     // Dev only, because it takes the controls away from you.
     if training && dev_mode() && keys.just_pressed(KeyCode::KeyG) {
         let classes = [sim::Class::Elementalist, sim.cur.players[1].class];
-        let w = World::with_classes(classes);
+        let w = World::with_classes(classes).developer(dev_mode());
         sim.prev = w.clone();
         sim.tape = sim::replay::Tape::begin(&w, build());
         scape.restart(w.frame);

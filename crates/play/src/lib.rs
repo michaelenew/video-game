@@ -115,7 +115,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
-§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (near the cage, or with it at heel); `morph`.
+§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
 §zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
 §bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
@@ -128,7 +128,10 @@ FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 /// tester sees only the commands that work; `None` shows all.
 pub fn help_for(cut: Option<char>) -> String {
     let mut out = String::new();
+    // How near the cage `feed` must be is the sim's own reach.
+    let reach = format!("{:.0}", sim::tuning::morph_reach().to_f32_for_render());
     for line in HELP.lines() {
+        let line = line.replace("{reach}", &reach);
         match line.strip_prefix('§') {
             Some(rest) => {
                 let (tag, text) = rest.split_at(1);
@@ -142,7 +145,7 @@ pub fn help_for(cut: Option<char>) -> String {
                 }
             }
             None => {
-                out.push_str(line);
+                out.push_str(&line);
                 out.push('\n');
             }
         }
