@@ -213,6 +213,11 @@ crate::species_knobs! {
     MarkEvery,    "thread", "Going home it leaves a mark every", Fixed, fx(1,1), fx(16,1);
     MarkSize,     "thread", "...a blood mark this wide (a drag mark twice)", Fixed, fx(1,10), fx(3,1);
     FallenLies,   "after",  "A fallen hunter lies for, then is gone (0: for ever)", Frames, 0, 30000;
+    Leash,        "pursuit", "A chase goes no further than this from its den", Fixed, 0, fx(400,1);
+    Stamina,      "pursuit", "A chase lasts this long unless it lands a blow", Frames, 0, 36000;
+    Memory,       "pursuit", "Out of its senses this long, it has lost the fighter", Frames, 0, 3600;
+    Cooldown,     "pursuit", "After giving up, it starts no new chase for", Frames, 0, 36000;
+    SightRange,   "pursuit", "It sees a fighter in the open to", Fixed, 0, fx(300,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -377,8 +382,14 @@ pub fn frame(w: &mut World) {
                 set_calm_health(m, m.health);
             }
             let struck = m.health < calm_health(m);
+            // The cool-down runs on its loop; and while it does, a fighter
+            // being near is no reason to wake (only a blow is).
+            let t = terms(m);
+            m.pursuit.stand_down();
+            m.pursuit.step(&t, false);
             let reach = match take::phase(m) {
                 take::HOME => None,
+                _ if m.pursuit.cooling() => None,
                 take::REST => Some(knob_fx(m, Knob::RestWake)),
                 _ => Some(wake),
             };
@@ -455,6 +466,24 @@ pub fn frame(w: &mut World) {
                     continue;
                 }
             }
+            // **A chase ends** (`crate::pursuit`): too far from its den, too
+            // long without landing a blow, or out of its senses too long.
+            // Not in the middle of a blow.
+            if on_shore
+                && matches!(
+                    m.doing,
+                    Doing::Prowl | Doing::Startup { .. } | Doing::Recovery { .. }
+                )
+            {
+                let t = terms(m);
+                m.pursuit.begin();
+                let far =
+                    crate::pursuit::Pursuit::beyond_leash(&t, waypoint(0), m.pos, m.brain.seen);
+                if m.pursuit.step(&t, far).is_some() {
+                    give_up(m, trail);
+                    continue;
+                }
+            }
             // Awake: nobody within twice the waking distance for a while, and
             // it goes back to its loop -- to the nearest of its waypoints; or,
             // having broken off before, to its den.
@@ -488,10 +517,56 @@ fn nearest_waypoint(at: crate::math::V3) -> i32 {
         .unwrap_or(0)
 }
 
-/// **It sees nobody while it works its loop**: the fighters are not its
-/// business until it is woken (by [`frame`]).
+/// **What it perceives**: nobody while it works its loop (the fighters are not
+/// its business until it is woken, by [`frame`]); awake, a fighter it **sees**
+/// -- within [`Knob::SightRange`], in its sight cone, with a clear line from
+/// its head ([`crate::aim::sight_clear`], through the shared perception
+/// pieces) -- or one it **feels** underfoot at the row's `FeelRadius`. It saw
+/// through every wall before, and a chase could not be broken; now a fighter
+/// who gets behind something solid and stays there is out of its senses, and
+/// [`crate::pursuit`] says how long before it is lost.
 fn perceives(p: &crate::perception::Perceiver) -> bool {
-    !at_its_loop(p.monster)
+    if at_its_loop(p.monster) {
+        return false;
+    }
+    crate::perception::felt(p)
+        || (crate::perception::in_sight_cone(p)
+            && crate::perception::within_reach(
+                p.head,
+                p.quarry.pos,
+                knob_fx(p.monster, Knob::SightRange),
+            )
+            && crate::perception::in_line_of_sight(p))
+}
+
+/// **How its chase ends** ([`crate::pursuit`]): its own knobs.
+fn terms(m: &Monster) -> crate::pursuit::Terms {
+    crate::pursuit::Terms {
+        leash: knob_fx(m, Knob::Leash),
+        stamina: knob(m, Knob::Stamina).max(1),
+        memory: knob(m, Knob::Memory).max(1),
+        cooldown: knob(m, Knob::Cooldown).max(1),
+    }
+}
+
+/// **It gives up the chase**: unhurt it goes back to its loop, at the nearest
+/// of its waypoints, as calm as it is; hurt it limps home by its thread
+/// ([`take::go_home`]). Either way the cool-down is already running
+/// ([`crate::pursuit::Pursuit::step`]), so the fighter it left is nothing to
+/// it for a while.
+fn give_up(m: &mut Monster, trail: &mut crate::underfall::trail::Trail) {
+    if m.health < m.sp().health() {
+        trail.clear();
+        take::go_home(m);
+        return;
+    }
+    m.own[AWAKE] = 0;
+    set_clock(m, 0);
+    set_lost(m, 0);
+    m.brain.grace = 0;
+    m.doing = Doing::Prowl;
+    set_waypoint(m, nearest_waypoint(m.pos));
+    set_calm_health(m, m.health);
 }
 
 /// **Where it walks when it is free**: along its loop, until it is woken.

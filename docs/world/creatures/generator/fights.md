@@ -413,3 +413,44 @@ I followed these principles for this: **D1-D7** (plan from the engine lead's lis
 row and `tests/bred_world.rs`, this report with its failures), **M1/M2** (nothing here shortens a tell; the counts of
 reactable moves are in the table), **M3** (the table is the check). Not applied: **L1-L13** (no place was built; the homes
 are level data in `breed::homes`, held by `tests/bred_world.rs`).
+
+
+## Round five: the abilities that walked `self.monsters` (12-17)
+
+Every ability round two named as not the door now is. Each is one call to `Pool::hurt` by the volumes a blow is tested
+against (`breed::world::balls`, through `World::bred_swung_at` for a swing's volume and `bred_reached` for a column, a
+line or a slab), and each has a test in `crates/sim/tests/bred_abilities.rs` that fails without it (checked by running
+the file against the tree before the change: six of seven failed):
+
+| ability | what it does to the dozen | test |
+| --- | --- | --- |
+| The Champion's shoulder (`World::shoulder`) | the first creature its column reaches, `shoulder_damage` | `the_champions_shoulder_hurts_a_bred_creature` |
+| A thrall's bite (`prey_of`, `bite_for`) | a creature is prey (`who` past the critters', `BRED_FIRST`); the bite is `Pool::hurt` and spills | `a_thralls_bite_hurts_a_bred_creature` |
+| The Dual mage's chain and storm (`aim::chain_next`) | its bodies come after the critters' in the chain (bit past them; `spent` is a `u64` now, it was a `u32` that the critters' own bits already overran); the storm's burst then lands through `gore_critters_by` | `chain_lightning_finds_a_bred_creature_and_the_storm_strikes_it` |
+| The Reaver's shadow blades (whirl, burst, fan) | already reached it through `gore_critters_by`; **now held by a test** | `the_shadows_blades_hurt_a_bred_creature` |
+| The shadow's copy (`echo_gores_the_creature`) | the copy's volume against each body | `the_shadows_copy_of_her_swing_hurts_a_bred_creature` |
+| The shadow's way home (`recall_cuts`) | each creature cut once, a bit apiece in the shadow's record (`BRED_VICTIM`) | `the_shadows_way_home_cuts_a_bred_creature_once` |
+| The Bulwark's thrown shield (`shields_strike_the_quarry`) | **never ran in a place with no monster** (`creatures_here()` gated it), so no shield had ever reached one; now it runs for the dozen too, once a flight (`Met::BRED_AT`, in the spare bits of the word the two creatures use, no new byte) | `a_thrown_shield_hurts_a_bred_creature_once` |
+
+Not reached, on purpose: the Grasp's anchor (`Contact::is_an_anchor` does not list a bred creature, so her arms do not
+pull her onto one), and `trade_with_the_creature` / `trade_with_the_pack`, which are the species' own.
+
+### The hunter, the Dual mage and the Shadow Reaver, 2026-12-17
+
+`bredfight --class dual|reaver --kind 1,12,4` (120 s, one seed, 24 m): the trunk (row 1, an armoured segmented
+trunk), the limbless (row 12, a blade-tailed snake) and the spider (row 4, large, eight-legged, lies in wait). (The
+round-two rows 3, 7 and 10 are other creatures since the table was re-bred.)
+
+| class | trunk (row 1) | limbless (row 12) | spider (row 4) |
+| --- | --- | --- | --- |
+| Shadow Reaver | **won** 8.7 s; it began 0 | **won** 28.4 s; 18 begun, 1 landed | **won** 15.9 s; 7 begun, 0 landed |
+| Dual mage | **unresolved**, 0 of 334 dealt in 120 s | **unresolved**, 0 of 329 dealt | **won** 39.7 s; 20 begun, 2 landed, 30 taken |
+
+The Reaver finished 750 of 1,000 against rows 1 and 4 and 732 against the limbless (her health starts at 750). **The
+Dual mage's two unresolved fights are the hunter's plan and her kit, not the creature**: the plan throws her
+autos (283 and 281 swings), and an orb thrown level over a body **0.16 m high** (the limbless) or **0.52 m** at three
+metres (the trunk) goes over it -- a swing's dead zone is 45 degrees below the horizon and the camera cannot look
+steeper at a creature this close. At six metres the same autos land on the trunk (112 dealt in a test, `tests/bred_abilities`
+scaffold) and on the spider at either. It is the same limit a small body puts on any swing; her majors would answer it
+and the plan does not throw them.
+

@@ -1,5 +1,6 @@
 //! **Bred creatures in the world** (the Underfall's kinds: a dozen in the first
-//! slice, [`KINDS`] since round four).
+//! slice, [`KINDS`] since round four; the Great Wood's [`WOOD_KINDS`] since round five,
+//! in the same pool: [`kinds_of`] says which place's rows may wake).
 //!
 //! A bred creature is two halves, and only one of them is state:
 //!
@@ -15,7 +16,8 @@
 //! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`], a `u64`): 448 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), and two bits a kind
+//!   for the wounds they went to rest with ([`Pool::wounds`], two words): 464 bytes in all.
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in
@@ -65,8 +67,37 @@ pub const KINDS: usize = {
     }
     n
 };
+/// How many kinds the Great Wood keeps: the rows of place 1 that follow the
+/// Underfall's, counted.
+pub const WOOD_KINDS: usize = {
+    let mut n = 0;
+    while KINDS + n < TABLE.len() && TABLE[KINDS + n].place == 1 {
+        n += 1;
+    }
+    n
+};
+/// Every kind the pool can hold: the Underfall's rows, then the Wood's. **One
+/// pool serves whichever place the fighters are in** ([`kinds_of`]): only that
+/// place's rows are candidates to wake, so only one place's creatures are
+/// live at a time and the four records are the same four.
+pub const ALL: usize = KINDS + WOOD_KINDS;
 // A bit a kind in `Pool::slain`, and a kind is a byte with `NONE` over it.
-const _: () = assert!(KINDS <= 64 && KINDS < NONE as usize);
+const _: () = assert!(ALL <= 64 && ALL < NONE as usize);
+// Two bits a kind in `Pool::wounds`, thirty-two to a word.
+const _: () = assert!(ALL <= 64);
+
+/// **Which rows of [`TABLE`] live in a place**: the Underfall's for its own
+/// arenas, the Great Wood's in the Wood, none anywhere else. Decided by the
+/// arena alone, so it is the same on every machine and in every rollback.
+pub fn kinds_of(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
+    if crate::underfall::is(arena) {
+        0..KINDS
+    } else if arena == crate::arena::ArenaId::WOOD {
+        KINDS..ALL
+    } else {
+        0..0
+    }
+}
 /// A slot with nobody in it.
 pub const NONE: u8 = u8::MAX;
 
@@ -139,6 +170,7 @@ impl Live {
             last: Lean::NO_MOVE,
             rest: 0,
             flags: 0,
+            pursuit: crate::pursuit::Pursuit::NONE,
         },
         facing: 0,
         health: 0,
@@ -185,8 +217,17 @@ impl Live {
 pub struct Pool {
     pub live: [Live; LIVE],
     /// A bit a row of [`TABLE`]: killed, and not to wake again. Sixty-four kinds
-    /// at most ([`KINDS`] is asserted under it).
+    /// at most ([`ALL`] is asserted under it).
     pub slain: u64,
+    /// **Wounds outlast a rest**: two bits a row of [`TABLE`], how much of its
+    /// health a creature sent back to rest had lost, in quarters, rounded to
+    /// the nearest and never past three (a wounded creature is never one
+    /// blow from dead on waking). Thirty-two rows to a word. It wakes with
+    /// that much gone ([`Pool::wound_of`]); a kind that is slain needs none.
+    /// It does not mend while it sleeps: a sleeper has no clock, and a clock
+    /// a kind is bytes the pool has not got. A fresh world (a restart, the
+    /// next match) is the only thing that heals them.
+    pub wounds: [u64; 2],
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -195,13 +236,39 @@ impl Pool {
     pub const NONE: Pool = Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
+        wounds: [0; 2],
         on: false,
     };
 
     /// Whether anything of it need be hashed: a place that has woken nobody
     /// and lost nobody hashes as it did before there were any.
     pub fn stirring(&self) -> bool {
-        self.slain != 0 || self.live.iter().any(Live::here)
+        self.slain != 0 || self.wounds != [0; 2] || self.live.iter().any(Live::here)
+    }
+
+    /// How many quarters of its health a resting kind is down (0 to 3).
+    pub fn wound_of(&self, kind: usize) -> u8 {
+        (self.wounds[kind / 32] >> (2 * (kind % 32)) & 3) as u8
+    }
+
+    fn set_wound(&mut self, kind: usize, quarters: u8) {
+        let at = 2 * (kind % 32);
+        let w = &mut self.wounds[kind / 32];
+        *w = *w & !(3u64 << at) | (quarters.min(3) as u64) << at;
+    }
+
+    /// **Send a creature back to rest** with what it has lost kept: the
+    /// wound rule. A carcass is not kept (it is slain, and stays so).
+    fn rest(&mut self, slot: usize) {
+        let l = self.live[slot];
+        if l.alive() {
+            let kind = l.kind as usize;
+            let full = health_of(kind).max(1);
+            let lost = (full - l.health as i32).clamp(0, full);
+            let quarters = ((lost * 4 + full / 2) / full).clamp(0, 3) as u8;
+            self.set_wound(kind, quarters);
+        }
+        self.live[slot] = Live::EMPTY;
     }
 
     /// The slot a kind is live in.
@@ -223,6 +290,11 @@ impl Pool {
     pub fn fold(&self, mut put: impl FnMut(u64)) {
         put(self.slain);
         put(self.on as u64);
+        // A pool nobody has hurt and sent to rest hashes as it did.
+        if self.wounds != [0; 2] {
+            put(self.wounds[0]);
+            put(self.wounds[1]);
+        }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
@@ -250,6 +322,15 @@ impl Pool {
             }
             put(l.brain.rng[0] as u64 | (l.brain.rng[1] as u64) << 32);
             put(l.brain.last as u64 | (l.brain.rest as u64) << 8 | (l.brain.flags as u64) << 24);
+            // Only when a chase is running or cooling, so a creature that
+            // never chased hashes as it did.
+            let p = l.brain.pursuit;
+            if p != crate::pursuit::Pursuit::NONE {
+                put(0x9A5E
+                    | (p.chase as u64) << 16
+                    | (p.unseen as u64) << 32
+                    | (p.cool as u64) << 48);
+            }
         }
     }
 }
@@ -329,8 +410,13 @@ impl Kind {
 thread_local! {
     /// The derived halves, by row of [`TABLE`], each with the Oven's edit
     /// count it was built under.
-    static BUILT: RefCell<[Option<Kind>; KINDS]> =
-        const { RefCell::new([const { None }; KINDS]) };
+    ///
+    /// **Boxed, so the table is sixty pointers**: sixty kinds of 33 KB each
+    /// laid inline are two megabytes of a thread's own storage, built on its
+    /// stack before they are put there, which a test thread's 2 MB does not
+    /// have. A kind is boxed when it is built (`warm`, never in a frame).
+    static BUILT: RefCell<[Option<Box<Kind>>; ALL]> =
+        const { RefCell::new([const { None }; ALL]) };
 }
 
 /// Run `f` on a kind's derived half, built first if it is not there or the
@@ -340,7 +426,7 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
         let slot = &mut all[kind];
         let edits = crate::oven::edits();
         if slot.as_ref().map(|k| k.edits) != Some(edits) {
-            *slot = Some(Kind::build(kind, edits));
+            *slot = Some(Box::new(Kind::build(kind, edits)));
         }
         match slot {
             Some(k) => f(k),
@@ -349,35 +435,63 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
     })
 }
 
-/// **Build every kind now**, so no frame does: what stocking the Underfall
-/// calls. About 4 ms each, once a thread, again only if a knob moves.
+/// **Build the Underfall's kinds now**, so no frame does: what stocking the
+/// Underfall calls. About 4 ms each, once a thread, again only if a knob moves.
 pub fn warm() {
-    for kind in 0..KINDS {
+    warm_rows(0..KINDS);
+}
+
+/// **Build the Great Wood's kinds now**: what a world of the valley does as it
+/// is built, because a fighter may walk into the Wood on any frame.
+pub fn warm_wood() {
+    warm_rows(KINDS..ALL);
+}
+
+fn warm_rows(rows: std::ops::Range<usize>) {
+    for kind in rows {
         with_kind(kind, |_| ());
     }
 }
 
-/// **Warm for a world taken in**: if its place keeps the dozen, build them
+/// **Warm for a world taken in**: if its place keeps creatures, build them
 /// now. Every way a `World` arrives that is not `World::arrive` -- bytes off the
 /// wire, a restart's copy, a merge, a replay's start -- calls this, so no
-/// frame builds a kind (4 ms, and an allocation). Free when warm.
+/// frame builds a kind (4 ms, and an allocation). Free when warm. The
+/// Underfall's world builds the Underfall's kinds; a world of the valley the
+/// Wood's, which any of its places may walk into.
 pub fn warm_for(w: &crate::state::World) {
     if w.bred.on {
-        warm();
+        if crate::underfall::is(w.arena) {
+            warm();
+        } else {
+            warm_wood();
+        }
     }
 }
 
-/// What the derived halves of every kind take on a thread once built, bytes:
-/// [`KINDS`] of them, in the thread's own table. Not in the snapshot.
+/// What the derived halves of every kind the Underfall keeps take on a thread
+/// once built, bytes: [`KINDS`] of them, in the thread's own table. Not in
+/// the snapshot.
 pub const fn derived_bytes() -> usize {
-    std::mem::size_of::<Option<Kind>>() * KINDS
+    std::mem::size_of::<Kind>() * KINDS
 }
 
-/// Whether every kind is built on this thread, under the Oven as it is.
+/// Whether every kind of the Underfall is built on this thread, under the
+/// Oven as it is.
 pub fn is_warm() -> bool {
+    is_warm_rows(0..KINDS)
+}
+
+/// [`is_warm`] for the Great Wood's kinds.
+pub fn is_wood_warm() -> bool {
+    is_warm_rows(KINDS..ALL)
+}
+
+fn is_warm_rows(rows: std::ops::Range<usize>) -> bool {
     let edits = crate::oven::edits();
     BUILT.with_borrow(|all| {
-        all.iter()
+        all[rows]
+            .iter()
             .all(|k| k.as_ref().map(|k| k.edits) == Some(edits))
     })
 }
@@ -611,6 +725,7 @@ impl Pool {
         fighters: &[Subject],
         place: &dyn Place,
         map_origin: V3,
+        kinds: std::ops::Range<usize>,
     ) -> Stepped {
         let mut out = Stepped {
             blows: [None; LIVE],
@@ -618,7 +733,7 @@ impl Pool {
         if !self.on {
             return out;
         }
-        self.tend(fighters, place, map_origin);
+        self.tend(fighters, place, map_origin, kinds);
         if !self.live.iter().any(Live::alive) {
             return out;
         }
@@ -684,6 +799,9 @@ impl Pool {
                     }
                     _ => None,
                 };
+                if blow.is_some() {
+                    k.brain.landed();
+                }
                 store(k, l, share, now, origin);
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {
@@ -706,23 +824,35 @@ impl Pool {
     /// farthest goes back to rest whole, as one the fighters left does. Each
     /// swap lowers the sum of the awake ones' distances, so it ends, and a
     /// frame has at most `LIVE` of them. Ties go to the lower row.
-    fn tend(&mut self, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
+    fn tend(
+        &mut self,
+        fighters: &[Subject],
+        place: &dyn Place,
+        map_origin: V3,
+        kinds: std::ops::Range<usize>,
+    ) {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
-        // Rest those every fighter has left.
-        for l in self.live.iter_mut().filter(|l| l.here()) {
+        // Rest those every fighter has left, wounds kept.
+        let mut gone = [0usize; LIVE];
+        let mut n_gone = 0;
+        for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
-                *l = Live::EMPTY;
+                gone[n_gone] = i;
+                n_gone += 1;
             }
+        }
+        for &slot in &gone[..n_gone] {
+            self.rest(slot);
         }
         // Which sleepers a fighter is within reach of, and the nearest fighter
         // to each: once a frame (a swap changes who is awake, not where a
         // home is). A home that is further than `near` along either axis is
         // out before it costs a square root.
-        let mut reach: [Option<(Fx, V3)>; KINDS] = [None; KINDS];
+        let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
-            if self.slain >> kind & 1 != 0 {
+            if !kinds.contains(&kind) || self.slain >> kind & 1 != 0 {
                 continue;
             }
             let flat = home_flat(kind, map_origin);
@@ -776,10 +906,13 @@ impl Pool {
                     slot
                 }
             };
-            // It wakes facing whoever woke it.
+            // It wakes facing whoever woke it, with the wounds it went to rest
+            // with; the one it takes the place of goes back to rest with its.
             let home = home_in(kind, map_origin, place);
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.live[slot] = born(kind, home, facing, place, map_origin);
+            self.rest(slot);
+            let wound = self.wound_of(kind);
+            self.live[slot] = born(kind, home, facing, place, map_origin, wound);
         }
     }
 
@@ -847,7 +980,7 @@ impl Pool {
 /// A fresh creature at its home, facing `facing`: **a clinger on the face
 /// of the cliff it hangs from** (`homes::perch`), high above where a fighter
 /// walks at its foot, and everything else on its floor.
-fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) -> Live {
+fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wound: u8) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
@@ -865,7 +998,7 @@ fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3) ->
             l.surface = 1;
             l.wall = normal as u16;
         }
-        l.health = k.health as i16;
+        l.health = (k.health - k.health * wound as i32 / 4).max(1) as i16;
         l.facing = super::actor::wrap_half(facing)
             .raw()
             .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
@@ -925,15 +1058,22 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
 // Swarms: one record, drawn as many
 // ---------------------------------------------------------------------------
 
-/// How many members every swarm of the Underfall's kinds has, together: the
-/// most that can be drawn at once, with all of them awake.
-pub const SWARM_TOTAL: usize = {
-    let (mut n, mut total) = (0, 0);
-    while n < KINDS {
+/// How many members every swarm of a place's kinds has, together.
+const fn swarms_in(first: usize, end: usize) -> usize {
+    let (mut n, mut total) = (first, 0);
+    while n < end {
         total += TABLE[n].genome.mind.swarm.count as usize;
         n += 1;
     }
     total
+}
+
+/// How many swarm members can be drawn at once: the most of either place's
+/// swarms together (only one place's creatures are live at a time), with all
+/// of them awake.
+pub const SWARM_TOTAL: usize = {
+    let (a, b) = (swarms_in(0, KINDS), swarms_in(KINDS, ALL));
+    if a > b { a } else { b }
 };
 
 /// **The swarm a live creature is**, if its genes say it is one

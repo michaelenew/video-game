@@ -2066,6 +2066,9 @@ impl World {
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
             crate::atlas::of(w.arena);
+            // **And the Wood's creatures** are kept (their pool wakes only
+            // the place's own rows).
+            w.keep_the_wood();
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2124,6 +2127,8 @@ impl World {
             came: at.map_or(crate::valley::NONE, |k| k + 1),
             ..crate::valley::Journey::default()
         };
+        // A room's hunt, then the next place on, is still the valley.
+        w.keep_the_wood();
         if let Some(seam) = at.and_then(|k| place.and_then(|p| p.seam(k))) {
             // On the map, the ground under a mark is the land's.
             let here = w.terrain();
@@ -4810,8 +4815,10 @@ impl World {
             }
         }
 
-        if self.creatures_here() {
+        if self.creatures_here() || self.bred_here() {
             self.shields_strike_the_quarry();
+        }
+        if self.creatures_here() {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
@@ -6012,6 +6019,15 @@ fn strike_bonus(p: &Player, kind: u8) -> i32 {
         .max(0)
 }
 
+/// Where the dozen's creatures are in a shadow's record of whom its return
+/// has cut ([`Fighters`] is a word of thirty-two): above the fighters' bits
+/// and the creatures'.
+const BRED_VICTIM: usize = 16;
+
+/// A thrall's `who` for the dozen's first slot: after the fighters, the
+/// creatures and every critter of a pack.
+const BRED_FIRST: usize = MAX_PLAYERS + crate::monster::MAX_MONSTERS + critter::MAX_CRITTERS;
+
 fn preying(class: Class, victim_disabled: bool) -> Fx {
     if victim_disabled && class.preys_on_the_disabled() {
         t::disabled_damage_mul()
@@ -6962,6 +6978,22 @@ impl World {
                 struck = true;
                 blocked = guarded.turned();
                 break;
+            }
+        }
+        // **And the dozen's** (`Pool::hurt`, the door every ability uses): the
+        // first creature the shoulder's column reaches, in slot order.
+        if !struck && self.bred_here() {
+            let at = p.pos.add(ahead.scale(t::body_radius()));
+            let column = EffectReach::Column(at, reach.sub(t::body_radius()));
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_reached(s, column))
+            {
+                let worth = Fx::from_int(t::shoulder_damage())
+                    .mul(preying(p.class, false))
+                    .to_int();
+                self.bred.hurt(slot, worth);
+                freeze(&mut self.players[i], t::shoulder_freeze());
+                struck = true;
             }
         }
         if !struck {
@@ -13408,6 +13440,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
             h.write_i32(w);
         }
     }
+    if m.pursuit != crate::pursuit::Pursuit::NONE {
+        h.write_u32(0x9A5E | (m.pursuit.cool as u32) << 16);
+        h.write_u32(m.pursuit.chase as u32 | (m.pursuit.unseen as u32) << 16);
+    }
 }
 
 fn hash_phase(h: &mut Fnv, phase: Phase) {
@@ -14061,7 +14097,7 @@ impl World {
         } else {
             t::shadow_echo_attending()
         };
-        let landed = if self.creatures_here() {
+        let landed = if self.creatures_here() || self.bred_here() {
             self.echo_gores_the_creature(owner, &ghost, share, out)
         } else if self.pvp() {
             self.echo_cuts_the_other_fighter(owner, &ghost, share, out)
@@ -14149,6 +14185,21 @@ impl World {
             }
             return true;
         }
+        // **And the dozen's**: the copy's volume against each body as balls,
+        // the first one it reaches, hurt through `Pool::hurt`.
+        if self.bred_here() {
+            let m = moves::get(ghost.class, kind);
+            let raw = Fx::from_int(m.damage)
+                .mul(preying(ghost.class, false))
+                .mul(share)
+                .to_int();
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
+            {
+                self.bred.hurt(slot, raw);
+                return true;
+            }
+        }
         false
     }
 
@@ -14205,6 +14256,24 @@ impl World {
                     }
                 }
             }
+        }
+        // **The dozen's**, each cut once the way the creature is: a bit apiece
+        // after the creatures' in the shadow's own record of whom it has cut.
+        if self.bred_here() {
+            let column = EffectReach::Column(ghost.pos, reach);
+            for slot in 0..crate::breed::world::LIVE {
+                let victim = BRED_VICTIM + slot;
+                if shadow::already_cut(ghost, victim) || !self.bred_reached(slot, column) {
+                    continue;
+                }
+                let raw = Fx::from_int(m.damage)
+                    .mul(preying(Class::ShadowReaver, false))
+                    .to_int();
+                self.bred.hurt(slot, raw);
+                shadow::mark_cut(&mut self.players[owner], victim);
+            }
+        }
+        if self.creatures_here() {
             return;
         }
 
@@ -19514,6 +19583,27 @@ impl World {
             }
             return dealt.max(x);
         }
+        if who >= BRED_FIRST {
+            // A creature of the dozen: reached where the thrall stands, by the
+            // same column its bite is offered in, and hurt through the one door.
+            let slot = who - BRED_FIRST;
+            let column = EffectReach::Column(th.pos, t::thrall_reach().add(th.thrall_radius()));
+            if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
+                return 0;
+            }
+            let dealt = self.bred.hurt(slot, x);
+            if dealt > 0 {
+                let at = self.bred.live[slot].pos();
+                self.spill(
+                    th.owner,
+                    th.class,
+                    th.slot,
+                    floor_under(self.arena(), at),
+                    dealt.max(x),
+                );
+            }
+            return dealt;
+        }
         let c = who - MAX_PLAYERS - crate::monster::MAX_MONSTERS;
         if !self.critters[c].alive() {
             return 0;
@@ -19577,6 +19667,14 @@ impl World {
                 let body = self.critters[c];
                 if body.alive() {
                     offer(MAX_PLAYERS + crate::monster::MAX_MONSTERS + c, body.pos);
+                }
+            }
+        }
+        // **The dozen's** come after the critters: `BRED_FIRST` and a slot.
+        if self.bred_here() {
+            for (slot, l) in self.bred.live.iter().enumerate() {
+                if l.alive() {
+                    offer(BRED_FIRST + slot, l.pos());
                 }
             }
         }
@@ -19977,7 +20075,7 @@ impl World {
             let first = near;
             let (mut from, mut near, mut reach) = (cloud, near, t::chain_first());
             // Never somebody it may not hurt.
-            let mut spent = self.allies(i) as u32;
+            let mut spent = self.allies(i) as u64;
             for link in links.iter_mut().take(t::chain_links()) {
                 let Some((bit, at)) = aim::chain_next(from, near, reach, i, spent, versus, &scene)
                 else {
@@ -20950,6 +21048,23 @@ impl World {
                 self.monsters[slot] = Some(beast);
             }
 
+            // And the dozen's: the same volume against each body as balls,
+            // each once a flight (`Met`), through `Pool::hurt`.
+            if self.bred_here() {
+                for slot in 0..crate::breed::world::LIVE {
+                    if hit && outbound {
+                        break;
+                    }
+                    if met.creatures.has(Met::BRED_AT + slot) || !self.bred_swung_at(slot, &volume)
+                    {
+                        continue;
+                    }
+                    met.creatures.set(Met::BRED_AT + slot);
+                    hit = true;
+                    self.bred.hurt(slot, damage);
+                }
+            }
+
             if !hit {
                 continue;
             }
@@ -21338,6 +21453,9 @@ impl World {
             }
             if landed {
                 beast.hit_used = true;
+                // A blow that lands is the one thing that gives a chase more
+                // time (`crate::pursuit`).
+                beast.pursuit.landed();
             }
         }
         // And the defended things in its reach (P7), once a move.
