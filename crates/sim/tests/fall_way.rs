@@ -174,37 +174,100 @@ fn every_hop_is_within_the_novice_on_paper() {
     }
 }
 
-/// **The heaps are heaps, not stairs**: every heap has two treads or more, its
-/// blocks differ (no two the same size), and they do not lie on a line.
+/// **A heap is a slope of fallen rock, not a stack of columns** (the owner,
+/// 2026-12-17: natural terrain needs a natural shape): its boxes are nested,
+/// each standing on the one below inside its footprint and stepping in at the
+/// meeting end and at the front, so it is widest at the foot; no box is
+/// thicker than a box and a half is broad; the treads differ.
 #[test]
-fn a_heap_is_not_a_straight_stair() {
-    for h in spray::heaps() {
-        let treads = h.spec.legs.iter().filter(|&&n| n > 0).count();
-        assert!(treads >= 2, "{:?}", h.spec.face);
+fn a_heap_is_a_wide_footed_slope() {
+    for (i, h) in spray::heaps().iter().enumerate() {
+        assert!(h.boxes.len() >= 7, "heap {i}");
+        let dims = |b: &Solid| {
+            (
+                (cm(b.min.x), cm(b.max.x)),
+                (cm(b.min.y), cm(b.max.y)),
+                (cm(b.min.z), cm(b.max.z)),
+            )
+        };
+        for (k, b) in h.boxes.iter().enumerate() {
+            let (x, y, z) = dims(b);
+            // Short for its width: never a pillar, never a chimney.
+            let thick = y.1 - y.0.max(FLOOR);
+            let least = (x.1 - x.0).min(z.1 - z.0);
+            assert!(
+                thick * 10 <= least * 15,
+                "heap {i} box {k}: {} m thick, {} m broad",
+                thick / 100,
+                least / 100
+            );
+            assert!(thick <= 440, "heap {i} box {k}: {thick} thick");
+            if k == 0 {
+                continue;
+            }
+            // Nested: inside the box below, standing on it.
+            let (px, py, pz) = dims(&h.boxes[k - 1]);
+            assert!(
+                x.0 >= px.0 && x.1 <= px.1,
+                "heap {i} box {k} off its base in x"
+            );
+            assert!(
+                z.0 >= pz.0 && z.1 <= pz.1,
+                "heap {i} box {k} off its base in z"
+            );
+            assert!(
+                y.0 < py.1 && y.0 >= py.1 - 200,
+                "heap {i} box {k} does not stand on it"
+            );
+            assert!(
+                (x.1 - x.0) < (px.1 - px.0) || (z.1 - z.0) < (pz.1 - pz.0),
+                "heap {i} box {k} does not narrow"
+            );
+        }
+        // Wide at the foot: the lowest box is longer than the highest by the
+        // treads between.
+        let long = |b: &Solid| {
+            let (x, _, z) = dims(b);
+            (x.1 - x.0).max(z.1 - z.0)
+        };
+        assert!(
+            long(&h.boxes[0]) >= long(h.boxes.last().unwrap()) + 1500,
+            "heap {i}: not wider at the foot"
+        );
+        // The treads are not alike, and each is a stand of 3 m by 3 m.
         let sizes: Vec<_> = h
             .stands
             .iter()
             .map(|l| (l.x.1 - l.x.0, l.z.1 - l.z.0))
             .collect();
-        for (i, a) in sizes.iter().enumerate() {
-            for b in &sizes[i + 1..] {
-                assert!(a != b, "{:?}: two blocks the same", h.spec.face);
+        for (k, a) in sizes.iter().enumerate() {
+            assert!(a.0 >= 300 && a.1 >= 300, "heap {i} tread {k}: {a:?}");
+            for b in &sizes[k + 1..] {
+                assert!(a != b, "heap {i}: two treads the same");
             }
         }
-        // Along the face the blocks go one way, then back: the extent of the
-        // heap along it is well under the sum of its blocks' widths.
-        let widths: i32 = h
-            .stands
-            .iter()
-            .map(|l| match h.spec.face.side {
-                spray::Side::Front => l.x.1 - l.x.0,
-                _ => l.z.1 - l.z.0,
-            })
-            .sum();
+    }
+}
+
+/// **No box of the crag is a tall narrow column** standing from the floor: the
+/// dressing (what reads as the face's rock) is a stack of blocks, each as thick
+/// as the step it makes, never more than one and a half times as high as it
+/// is broad (the back's are, being the one wall seen across the pool, twice).
+#[test]
+fn nothing_of_the_dressing_is_a_column() {
+    for s in spray::cladding() {
+        let (w, d) = (cm(s.max.x) - cm(s.min.x), cm(s.max.z) - cm(s.min.z));
+        let broad = w.max(d);
+        let back = cm(s.min.z) >= spray::BACK_Z - 400;
+        let thick = cm(s.max.y) - cm(s.min.y).max(FLOOR);
+        let allowed = if back { 20 } else { 15 };
         assert!(
-            (h.u.1 - h.u.0) * 10 < widths * 7,
-            "{:?}: a straight run",
-            h.spec.face
+            thick * 10 <= broad * allowed,
+            "a box {} m thick and {} m broad at ({}, {})",
+            thick / 100,
+            broad / 100,
+            cm(s.min.x) / 100,
+            cm(s.min.z) / 100
         );
     }
 }
@@ -215,12 +278,9 @@ fn a_heap_is_not_a_straight_stair() {
 fn every_block_of_a_heap_is_known_to_be() {
     let solids = spray::solids();
     for (i, h) in spray::heaps().iter().enumerate() {
-        for l in &h.stands {
-            assert_eq!(spray::which_heap(&l.solid()), Some(i));
-            assert!(
-                solids.contains(&l.solid()),
-                "a heap's block is not on the plan"
-            );
+        for b in &h.boxes {
+            assert_eq!(spray::which_heap(b), Some(i));
+            assert!(solids.contains(b), "a heap's box is not on the plan");
         }
     }
     for s in spray::mass().iter().chain(spray::cladding().iter()) {
@@ -262,32 +322,34 @@ fn every_box_is_thick_enough_and_clear_of_the_water() {
     }
 }
 
+/// The view gap's standing place on the top: the middle of the front way's
+/// last pad, where it comes up onto the top (`x`, `z`, cm).
+fn view_gap() -> ((i32, i32), (i32, i32)) {
+    let l = *spray::routes()[0].stands.last().unwrap();
+    let (x, z) = ((l.x.0 + l.x.1) / 2, (l.z.0 + l.z.1) / 2);
+    ((x, x), (z, z))
+}
+
 /// **A cairn is off the way**: two metres or more from every stand on its own
 /// level, and from the view gap's standing place on the top.
 #[test]
 fn a_cairn_is_off_the_way() {
     let routes = spray::routes();
-    for (k, c) in spray::cairns().iter().enumerate() {
+    for c in spray::cairns().iter() {
         let rc = ((cm(c.min.x), cm(c.max.x)), (cm(c.min.z), cm(c.max.z)));
+        let level = cm(c.min.y) + 100;
         for r in &routes {
-            for l in r
-                .stands
-                .iter()
-                .filter(|l| l.top == spray::tier_top(k as i32))
-            {
+            for l in r.stands.iter().filter(|l| l.top == level) {
                 assert!(
                     apart(rc, rect(l)) >= 200,
-                    "the cairn of tier {k} is by a stand of {}",
+                    "the cairn on the level {level} is by a stand of {}",
                     r.name
                 );
             }
         }
     }
-    let top = spray::cairns()[2];
-    let gap = (
-        (-6800, -6800),
-        (spray::tier_face(2) + 300, spray::tier_face(2) + 300),
-    );
+    let top = *spray::cairns().last().unwrap();
+    let gap = view_gap();
     let rc = (
         (cm(top.min.x), cm(top.max.x)),
         (cm(top.min.z), cm(top.max.z)),
@@ -412,6 +474,28 @@ fn every_mover_climbs_every_route() {
                 if let Err(e) = hop(&mut w, &pair[0], &pair[1], r.hops[i]) {
                     failed.push(format!("{}: {}: hop {i}: {e}", class.name(), r.name));
                 }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// **The den's way**: the bed, the foot's block, the spill and the porch,
+/// jumped up and back by every mover.
+#[test]
+fn every_mover_reaches_the_porch_and_gets_back() {
+    let r = spray::den_way();
+    let mut failed = Vec::new();
+    for class in MOVERS {
+        let mut w = world(class);
+        for (i, pair) in r.stands.windows(2).enumerate() {
+            if let Err(e) = hop(&mut w, &pair[0], &pair[1], r.hops[i]) {
+                failed.push(format!("{}: up {i}: {e}", class.name()));
+            }
+        }
+        for (i, pair) in r.stands.windows(2).enumerate().rev() {
+            if let Err(e) = hop(&mut w, &pair[1], &pair[0], r.hops[i]) {
+                failed.push(format!("{}: down {i}: {e}", class.name()));
             }
         }
     }
@@ -608,7 +692,8 @@ fn the_top_of_the_crag_looks_into_the_hole_in_the_lid() {
     let o = w.map_origin();
     let m = |v: i32| sim::arena::cm(v);
     let top = spray::tier_top(2);
-    let from = V3::new(m(-6800), m(top + 170), m(spray::tier_face(2) + 300)).sub(o);
+    let gap = view_gap();
+    let from = V3::new(m(gap.0.0), m(top + 170), m(gap.1.0)).sub(o);
     for (x, z, y) in [(-20, 540, 13000), (0, 520, 13000), (-10, 575, 12900)] {
         let to = V3::new(m(x * 100), m(y), m(z * 100)).sub(o);
         let mut blocked = None;
@@ -772,35 +857,101 @@ fn dive(
     None
 }
 
-/// **The stops for `camcheck`**, one line a route, every stand a stop (metres;
-/// the height is the stand's top and two metres, to look down from, so a stop
-/// is the stand and not the roof over it): run
+/// **The stops for `camcheck`**, one line a route (metres; the height is the
+/// stand's top and two metres, to look down from, so a stop is the stand and
+/// not the roof over it): run
 /// `cargo test --release -p sim --test fall_way -- --ignored --nocapture
 /// camcheck_stops`, then
 /// `cargo run --release -p view --example camcheck -- underfall "<a line>"`.
-/// The `alt` lines are every other stand and every pad: fewer turns on the
-/// spot, the way a person stops at a ledge now and then.
+///
+/// **Where on a tread a stop is**: the camera's arm is about four metres and
+/// a tread is 3 to 4 long, so a body turning round on the middle of one has a
+/// riser within the arm's reach at one end and the drop to the tread below at
+/// the other, and every turn pulls the camera in and lets it out again (1.5 to
+/// 1.8 % of the frames on the west and front ways, over the bar of 1 %). A
+/// person who has just jumped up onto a tread is at its low end, near the
+/// edge, with the whole of the tread behind: **the stops are 15 % of the way
+/// along each tread from its low end**, and in the middle of its depth. The
+/// `mid` lines are the middles, kept to show the difference.
 #[test]
 #[ignore = "prints the camcheck stop lists"]
 fn camcheck_stops() {
-    for (i, r) in spray::routes().iter().enumerate() {
-        for (name, every) in [("all", 1usize), ("alt", 2usize)] {
-            let stops: Vec<String> = r
-                .stands
-                .iter()
-                .enumerate()
-                .filter(|(k, l)| {
-                    every == 1 || k % 2 == 0 || spray::is_pad(l) || k + 1 == r.stands.len()
-                })
-                .map(|(_, l)| {
-                    let (x, z) = (
+    for (name, along) in [("landing", 15), ("mid", 50)] {
+        for r in 0..3 {
+            let mut stops: Vec<String> = Vec::new();
+            let metres =
+                |x: f32, z: f32, top: i32| format!("{x:.1},{z:.1},{:.1}", top as f32 / 100.0 + 2.0);
+            for h in &spray::heaps()[r * 3..r * 3 + 3] {
+                let mid = |l: &Ledge| {
+                    metres(
                         (l.x.0 + l.x.1) as f32 / 200.0,
                         (l.z.0 + l.z.1) as f32 / 200.0,
-                    );
-                    format!("{x:.1},{z:.1},{:.1}", l.top as f32 / 100.0 + 2.0)
-                })
-                .collect();
-            println!("ROUTE {i} {name} ({}): {}", r.name, stops.join("; "));
+                        l.top,
+                    )
+                };
+                stops.push(mid(&h.entry));
+                for l in &h.stands {
+                    // Along the tread from its low end; across it, the middle.
+                    let at = |a: i32, b: i32| {
+                        let f = along as f32 / 100.0;
+                        (if h.spec.dir > 0 {
+                            a as f32 + (b - a) as f32 * f
+                        } else {
+                            b as f32 - (b - a) as f32 * f
+                        }) / 100.0
+                    };
+                    let mid_of = |a: i32, b: i32| (a + b) as f32 / 200.0;
+                    let (x, z) = match h.spec.face.side {
+                        spray::Side::Front => (at(l.x.0, l.x.1), mid_of(l.z.0, l.z.1)),
+                        _ => (mid_of(l.x.0, l.x.1), at(l.z.0, l.z.1)),
+                    };
+                    stops.push(metres(x, z, l.top));
+                }
+                stops.push(mid(&h.exit));
+            }
+            println!("ROUTE {r} {name}: {}", stops.join("; "));
         }
     }
+}
+
+/// **The boxes of the way up**, for looking at (and how many there are):
+/// `cargo test --release -p sim --test fall_way -- --ignored --nocapture the_boxes`.
+#[test]
+#[ignore = "prints the heaps' boxes and the box counts"]
+fn the_boxes() {
+    for (i, h) in spray::heaps().iter().enumerate() {
+        for (k, b) in h.boxes.iter().enumerate() {
+            println!(
+                "heap {i} box {k}: x {}..{} y {}..{} z {}..{}",
+                cm(b.min.x),
+                cm(b.max.x),
+                cm(b.min.y),
+                cm(b.max.y),
+                cm(b.min.z),
+                cm(b.max.z)
+            );
+        }
+    }
+    for b in spray::aprons() {
+        println!(
+            "apron: x {}..{} z {}..{} top {}",
+            cm(b.min.x),
+            cm(b.max.x),
+            cm(b.min.z),
+            cm(b.max.z),
+            cm(b.max.y)
+        );
+    }
+    println!(
+        "BOXES mass {} cladding {} aprons {} blocks {} talus {} cairns {} rim {} stones {} total {}",
+        spray::mass().len(),
+        spray::cladding().len(),
+        spray::aprons().len(),
+        spray::blocks().len(),
+        spray::talus().len(),
+        spray::cairns().len(),
+        spray::rim().len(),
+        spray::stones().len(),
+        spray::solids().len()
+    );
 }

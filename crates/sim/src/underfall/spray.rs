@@ -17,8 +17,17 @@
 //! lowest 31 m, the highest 83 m over the floor), and in the face of the
 //! lowest tier the den.
 //!
-//! **The rule: a tier is a set of strips, dressed in rows, with heaps
-//! slid down its faces.** Nothing here is a face of one flat plane.
+//! **Rebuilt again as slopes of fallen rock** (2026-12-17, `docs/world/crag6`):
+//! the crag of the second pass read as stacked boxes, and its heaps were
+//! pillars from the floor (a heap block's box went down to -10 m, so the
+//! Look lead's rubble drawing made each a dark column up to 90 m tall). Now
+//! **no box of the way up is a column**: a heap is a ramp of boxes nested one
+//! in the next, wide at the foot and narrowing as it rises, each short; the
+//! dressing of a face is a stack of broad blocks stepping in as they rise.
+//!
+//! **The rule: a tier is a set of strips, dressed in three steps, with a
+//! slope of fallen rock slid down its faces.** Nothing here is a face of one
+//! flat plane.
 //!
 //! - **The mass** ([`mass`]): each tier is its top plane cut into *strips*
 //!   -- a ring of them round the front and the two sides, [`RING`] deep, each
@@ -26,29 +35,30 @@
 //!   ([`RECESS`]), so the lip of every tier is a notched line and not a
 //!   straight one -- round a core. Every strip's top is the tier's top, so the
 //!   top is one level place to walk.
-//! - **The dressing** ([`cladding`]): in front of the strips, two rows of
-//!   blocks of every size, fronts out by a different amount each: a *skirt*
-//!   low on the face with leaning outcrops (narrow, standing far out, high)
-//!   and slumps (wide, low, spilled) among its plain blocks, and a *middle*
-//!   row above it set back and sometimes toothed. Their tops are the rock
-//!   shelves, none the same depth or width as its neighbour.
-//! - **The heaps** ([`heap`]): the ways up. Where a slide of rubble has
-//!   come down a face, it has filled a *gully* ([`HeapSpec`]: the strips are
-//!   set back [`GULLY`] there, the dressing leaves it) and lies in it in
-//!   two or three treads one above another, each tread a short run of
-//!   blocks of its own sizes, going the other way from the tread below it:
-//!   a switchback of tumbled blocks, no two the same, never a straight
-//!   stair. A heap's blocks rise 2.4 to 3.4 m each (a Novice's held jump rises
-//!   4.0) and the last stands under the top by 2 m, a hop onto the level.
-//!   Those on a tier's top stand a metre or less apart; **those on the lake's
-//!   bed touch**: a slot between two pillars there is a pit
-//!   (`tests/no_traps.rs`).
-//! - **Three routes** ([`routes`]), from the lake's bed to the top, each made
-//!   of one heap a tier: the **porch way** (up the spill and onto the den's
-//!   porch, west along the lowest face, up the front of the middle tier and
-//!   the top's), the **west flank** and the **east flank** (up each side of
-//!   the lowest tier from the lake's floor, up the sides of the others).
-//!   They share nothing but the plateaus they cross.
+//! - **The dressing** ([`cladding`]): on every face, spans of [`DRESS_W`], and
+//!   on each up to three blocks one on another over the same span: a *skirt*
+//!   low on the face (one in four slumped, low and spilled far out), a *shelf*
+//!   and a *shoulder* (not on every span), each less far out and higher than
+//!   the one under it, so the foot of a face is a slope of broken steps. The
+//!   back has the skirt only.
+//! - **The heaps** ([`heap`]): the ways up. A slide of rubble in a gully
+//!   ([`HeapSpec`]: the strips are set back [`GULLY`] there, the dressing
+//!   leaves it) is **a ramp of boxes nested one in the next**: the lowest is
+//!   the longest and stands furthest out; each above it stands on it, a
+//!   [`BOX_UNDER`] into it, a tread further along, a little shorter at the far
+//!   end and a little less far out. The ground is a diagonal line of ledges
+//!   going up and along the face, a rise of up to 3.4 m each (a Novice's held
+//!   jump rises 4.0) and the last stands under the top by 3 m, a hop onto the
+//!   level. A tread is the part of a box's top the next does not cover.
+//! - **Three routes** ([`routes`]), from the lake's bed to the top, each of
+//!   one heap a tier: the **front way** (west up the lowest tier's front from
+//!   west of the den, east up the middle's, west up the top's: a switchback
+//!   up the face a body at the wake spot sees), the **west flank** and the
+//!   **east flank** (north up each side of the lowest tier from the bed, and
+//!   up the sides of the others from the level below). They share nothing
+//!   but the plateaus they cross. The porch is no longer on a route: the
+//!   **den's way** ([`den_way`]: the foot's block, the spill, the porch) is a
+//!   branch off the bed to the den.
 //!
 //! The den is cut in the face of the lowest tier as ever: a mouth [`MOUTH_X`]
 //! wide and [`MOUTH_H`] high, [`TUNNEL_DEEP`] deep, with the porch in front
@@ -62,14 +72,14 @@
 //! mover, eight ways, with and without a dodge: `tests/fall_way.rs`,
 //! `a_dive_off_the_upper_tiers_lands_on_rock`), so a shelf twelve metres wide
 //! does not keep it from the lake. What does is what stands out round the
-//! lowest tier: the heaps, the dressing and two **spurs** ([`SPURS`]), the
-//! back stretch of its top built out at each side. From over 44 m (a fall
-//! into the lake from over it is death: `tuning::fall_free` 9 m, 25 a metre
-//! past it, health 1000) every dive lands on rock, off every edge and
-//! the back too: a leap north comes down on the **talus** ([`talus`]), four
-//! rows of slumped blocks behind the crag, 19 m, 15 m, 8 m and 4.5 m over the
-//! floor, which a body on the bank reaches only by the chute at its south
-//! (`layout`, the pool's slumped banks).
+//! lowest tier: the heaps, the dressing and two **aprons** ([`aprons`]), the
+//! low broad shelf of rock that has run out from under each flank's heap. From
+//! over 44 m (a fall into the lake from over it is death: `tuning::fall_free`
+//! 9 m, 25 a metre past it, health 1000) every dive lands on rock, off every
+//! edge and the back too: a leap north comes down on the **talus**
+//! ([`talus`]), four rows of slumped blocks behind the crag, 19 m, 15 m, 8 m
+//! and 4.5 m over the floor, which a body on the bank reaches only by the
+//! chute at its south (`layout`, the pool's slumped banks).
 //!
 //! **The stones in the spray** ([`stones`]): slabs standing out of the
 //! lake's floor in front of the fall, by a rule. A jittered grid of cells
@@ -170,13 +180,6 @@ pub const STRIP_W: (i32, i32) = (700, 1500);
 pub const RECESS: i32 = 320;
 pub const GULLY: (i32, i32) = (260, 320);
 
-/// **The spurs**: the lowest tier's back stretch is built out at each side
-/// (west, east), a shelf for a body that jumps off the tier above to come
-/// down on, in pieces of [`SPUR_W`] along the side: from `z`, least out,
-/// the spread of it, and how far under the top.
-pub const SPURS: [(i32, i32, i32, i32); 2] = [(62200, 750, 250, 40), (61800, 1050, 350, 40)];
-pub const SPUR_W: (i32, i32) = (700, 1300);
-
 /// **The back's talus**: what has slumped off the back of the crag, in rows
 /// going down and away from it -- from the back's foot, each row's top (over
 /// the floor), its least depth and how much deeper a block may run. A body
@@ -193,46 +196,40 @@ pub const TALUS_ROWS: [(i32, i32, i32); 4] = [
     (450, 1800, 800),
 ];
 pub const TALUS_W: (i32, i32) = (800, 1600);
-pub const TALUS_X: (i32, i32) = (-12800, -1900);
+pub const TALUS_X: (i32, i32) = (-12800, -1000);
 /// The talus stands on the bank behind the crag, which falls away to the
 /// plunge pool's floor, so its blocks go down to it.
 pub const TALUS_FOOT: i32 = -3200;
 
-/// **The dressing**: each row's block widths (least, most), how far out of
-/// the face a block's front is (least, and the spread), and how high up the
-/// tier its top is (percent of the tier's height, least and the spread). The
-/// back of every block stands [`BACKV`] inside the face, in the strips.
+/// **The dressing**: a face's spans are this wide (least, most), and each
+/// has up to three blocks one on another, the skirt, the shelf and the
+/// shoulder: how far out of the face a block's front is (least, spread) and
+/// how much higher than the one under it its top is (percent of the tier's
+/// height, least and spread). Each is less far out and higher than the one under it. The back
+/// of every block stands [`BACKV`] inside the face, in the strips.
 pub const BACKV: i32 = RECESS + 30;
-pub const SKIRT_W: (i32, i32) = (500, 950);
-pub const SKIRT_OUT: (i32, i32) = (100, 350);
-pub const SKIRT_UP: (i32, i32) = (18, 30);
-/// A leaning outcrop in a skirt (one in five): narrow, standing far out,
-/// high. A slump (one in five): wide, low, spilled.
-pub const OUTCROP_W: (i32, i32) = (300, 120);
-pub const OUTCROP_OUT: (i32, i32) = (450, 350);
-pub const OUTCROP_UP: (i32, i32) = (42, 25);
-pub const SLUMP_OUT: (i32, i32) = (300, 400);
-pub const SLUMP_HIGH: (i32, i32) = (250, 200);
-pub const MIDDLE_W: (i32, i32) = (800, 1500);
-pub const MIDDLE_OUT: (i32, i32) = (-100, 350);
-pub const MIDDLE_UP: (i32, i32) = (52, 30);
-/// A tooth in the middle row (one in six): narrow and high.
-pub const TOOTH_W: (i32, i32) = (300, 100);
-pub const TOOTH_UP: (i32, i32) = (80, 8);
-
-/// **The heaps**: a tread's blocks are this wide (least, spread) along the
-/// face unless a heap says otherwise, each tread's blocks this deep (least,
-/// spread), the gap between treads (least, spread), the gap between a
-/// tread's blocks along the face (spread), how far under the top the last
-/// block stands (least, spread), and the jitter of a block's rise.
-pub const BLOCK_DEEP: (i32, i32) = (340, 100);
-pub const TREAD_GAP: (i32, i32) = (60, 80);
-pub const BLOCK_GAP: i32 = 120;
-pub const LAST_UNDER: (i32, i32) = (180, 80);
-pub const RISE_JITTER: i32 = 25;
-/// The pad a heap is entered from and left to (the level in front of its
-/// first block, the level over the lip beside its last): this many cm square.
-pub const PAD: i32 = 300;
+pub const DRESS_W: (i32, i32) = (800, 1200);
+pub struct Row {
+    pub out: (i32, i32),
+    pub rise: (i32, i32),
+}
+pub const DRESS_ROWS: [Row; 3] = [
+    Row {
+        out: (300, 250),
+        rise: (22, 8),
+    },
+    Row {
+        out: (150, 200),
+        rise: (20, 8),
+    },
+    Row {
+        out: (0, 150),
+        rise: (18, 6),
+    },
+];
+/// A skirt block in four has slumped: spilled far out of the face, and low.
+pub const SLUMP_OUT: (i32, i32) = (450, 300);
+pub const SLUMP_UP: (i32, i32) = (7, 5);
 
 /// A cairn on each tier's top, in the clear of the way: its side and height
 /// ([`cairns`]).
@@ -265,7 +262,8 @@ pub struct Ledge {
 }
 
 impl Ledge {
-    /// The block a stand is: a pillar from the floor, of rock.
+    /// The stand as a box a test can put a body on: a pillar from the floor, of
+    /// rock. (A heap's own rock is [`Heap::boxes`], none of them a pillar.)
     pub fn solid(&self) -> Solid {
         Solid::cm(
             [self.x.0, FOOT, self.z.0],
@@ -366,30 +364,42 @@ impl Face {
 // A heap: the way up a face
 // ---------------------------------------------------------------------------
 
-/// **A heap's rule**: the face, where along it the first block stands and
-/// which way that tread goes (`dir` +1 or -1 along `u`), how many blocks each
-/// of up to three treads has (outermost, the lowest, first), how wide a
-/// block is, a seed, what it is climbed from and (for a climb from the
-/// lake's floor, which must clear the water) the first rise, else 0.
+/// **A heap's rule** (2026-12-17, `docs/world/crag6`): a slide of fallen rock
+/// lying against a face, as a **ramp of boxes nested one in the next**. The
+/// lowest is the widest and the longest, and every box above it stands on the
+/// one below, inside its footprint, a little shorter at each end and a little
+/// less far out, so the heap is wide at the foot and narrows as it rises, and
+/// the ground it climbs is a line of ledges going up and along the face, the
+/// way a talus does. No box is a pillar: each is [`BOX_UNDER`] thicker than
+/// the rise it makes.
+///
+/// The face; where along it the lowest box begins and which way the heap
+/// climbs (`dir` +1 or -1 along `u`); how many boxes; how long a tread is
+/// (least, spread); how far the lowest box stands out of the face; a seed;
+/// what it is climbed from; and (for a climb from the lake's floor, which
+/// must clear the water) the first rise, else 0.
 #[derive(Clone, Copy, Debug)]
 pub struct HeapSpec {
     pub face: Face,
     pub u_at: i32,
     pub dir: i32,
-    pub legs: [usize; 3],
-    pub wide: (i32, i32),
+    pub n: usize,
+    pub tread: (i32, i32),
+    pub out: i32,
     pub seed: u32,
     pub y_in: i32,
     pub first_rise: i32,
 }
 
-/// A heap as laid: its blocks, from the first up; the along-the-face extent
-/// of the gully it lies in and how far back the face is set there; the pad it
-/// is entered from (the level below, in front of the first block) and the pad
-/// it is left onto (the level above, behind the lip).
+/// A heap as laid: its boxes (the rock itself), its treads (each box's top
+/// where it is not covered by the next: the stands of the way up); the
+/// along-the-face extent of the gully it lies in and how far back the face is
+/// set there; the pad it is entered from (the level below, in front of the
+/// first box) and the pad it is left onto (the level above, behind the lip).
 #[derive(Clone, Debug)]
 pub struct Heap {
     pub spec: HeapSpec,
+    pub boxes: Vec<Solid>,
     pub stands: Vec<Ledge>,
     pub u: (i32, i32),
     pub gully: i32,
@@ -397,108 +407,124 @@ pub struct Heap {
     pub exit: Ledge,
 }
 
+/// How far a box of a heap goes down into the one below it.
+pub const BOX_UNDER: i32 = 100;
+/// How far the end where a heap's boxes meet steps in at each box (least,
+/// spread), and how far the front steps in (least, spread).
+pub const END_IN: (i32, i32) = (0, 0);
+pub const FRONT_IN: (i32, i32) = (30, 40);
+/// How far under the top the last box stands (least, spread): the hop onto
+/// the level is a little under the rise of a box.
+pub const LAST_UNDER: (i32, i32) = (300, 30);
+pub const RISE_JITTER: i32 = 5;
+/// The pad a heap is entered from and left to (the level in front of its
+/// first box, the level over the lip beside its last): this many cm square.
+pub const PAD: i32 = 300;
+
 /// Lay a heap by its rule.
 pub fn heap(s: &HeapSpec) -> Heap {
     let f = s.face;
     let top = f.top();
-    let treads = s.legs.iter().filter(|&&n| n > 0).count();
-    let n: usize = s.legs.iter().sum();
-    let bed = f.tier == 0;
+    let n = s.n;
     let gully = pick(s.seed, 90, GULLY.0, GULLY.1 - GULLY.0);
     let y_target = top - pick(s.seed, 91, LAST_UNDER.0, LAST_UNDER.1);
-    // Where each tread stands out of the face: the last (nearest) is let into
-    // the strips by 30 cm, and each tread outside it is a little further.
-    let mut vr = [(0, 0); 3];
-    let mut v = -(gully + 30);
-    for j in (0..treads).rev() {
-        let d = pick(s.seed, 80 + j as u32, BLOCK_DEEP.0, BLOCK_DEEP.1);
-        vr[j] = (v, v + d);
-        v += d + if bed {
-            0
-        } else {
-            pick(s.seed, 85 + j as u32, TREAD_GAP.0, TREAD_GAP.1)
-        };
-    }
-    // The tops: an even share of the climb, each a little off it.
-    let mut tops = vec![0; n];
+    let back = -(gully + 30);
+    // The tops: the first rise, then an even share of the climb, each a
+    // little off it.
     let first = if s.first_rise > 0 {
         s.y_in + s.first_rise
     } else {
-        0
+        s.y_in + (y_target - s.y_in) / n as i32
     };
+    let mut tops = vec![0; n];
     for (i, t) in tops.iter_mut().enumerate() {
-        let i32i = i as i32;
-        *t = if i + 1 == n {
-            y_target
-        } else if s.first_rise > 0 {
+        let k = i as i32;
+        *t = if i == 0 {
             first
-                + (y_target - first) * i32i / (n as i32 - 1)
-                + if i == 0 {
-                    0
-                } else {
-                    jitter(s.seed, 60 + i as u32, RISE_JITTER)
-                }
+        } else if i + 1 == n {
+            y_target
         } else {
-            s.y_in
-                + (y_target - s.y_in) * (i32i + 1) / n as i32
+            first
+                + (y_target - first) * k / (n as i32 - 1)
                 + jitter(s.seed, 60 + i as u32, RISE_JITTER)
         };
     }
+    // Along the face: where each tread begins, and where the boxes meet.
+    let d = s.dir;
+    let mut w = vec![0; n];
+    for (i, v) in w.iter_mut().enumerate() {
+        *v = pick(s.seed, 10 + i as u32, s.tread.0, s.tread.1);
+    }
+    let mut at = vec![s.u_at; n + 1];
+    for i in 0..n {
+        at[i + 1] = at[i] + d * w[i];
+    }
+    // The meeting end of the last box, and each box's end beyond it.
+    let far = at[n - 1] + d * w[n - 1];
+    let mut ends = vec![far; n];
+    for i in (0..n - 1).rev() {
+        ends[i] = ends[i + 1] + d * pick(s.seed, 20 + i as u32, END_IN.0, END_IN.1);
+    }
+    // Out of the face: the lowest stands out most.
+    let mut fronts = vec![s.out; n];
+    for i in 1..n {
+        fronts[i] = fronts[i - 1] - pick(s.seed, 30 + i as u32, FRONT_IN.0, FRONT_IN.1);
+    }
+    let ord = |a: i32, b: i32| if a < b { (a, b) } else { (b, a) };
+    let mut boxes = Vec::new();
     let mut stands = Vec::new();
-    let mut u = s.u_at;
-    let mut dir = s.dir;
     let (mut umin, mut umax) = (i32::MAX, i32::MIN);
-    let mut at = 0;
-    let mut first_u = (0, 0);
-    let mut last_u = (0, 0);
-    for j in 0..treads {
-        for b in 0..s.legs[j] {
-            let key = (j * 8 + b) as u32;
-            let w = pick(s.seed, 10 + key, s.wide.0, s.wide.1 - s.wide.0);
-            let (a, e) = if dir > 0 { (u, u + w) } else { (u - w, u) };
-            let front = vr[j].1 + jitter(s.seed, 30 + key, 40);
-            let (x, z) = f.rect((a, e), (vr[j].0, front));
-            stands.push(Ledge {
-                x,
-                z,
-                top: tops[at],
-            });
-            if at == 0 {
-                first_u = (a, e);
-            }
-            at += 1;
-            umin = umin.min(a);
-            umax = umax.max(e);
-            last_u = (a, e);
-            let gap = if bed {
-                0
-            } else {
-                (mix(s.seed, 50 + key) % BLOCK_GAP as u32) as i32
-            };
-            u = if dir > 0 { e + gap } else { a - gap };
-        }
-        // The next tread begins over where this one ended, going back.
-        let slip = (mix(s.seed, 70 + j as u32) % 160) as i32;
-        u = if dir > 0 {
-            last_u.1 - slip
+    for i in 0..n {
+        let u = ord(at[i], ends[i]);
+        umin = umin.min(u.0);
+        umax = umax.max(u.1);
+        let (x, z) = f.rect(u, (back, fronts[i]));
+        let bottom = if i > 0 {
+            tops[i - 1] - BOX_UNDER
+        } else if f.tier == 0 {
+            FOOT
         } else {
-            last_u.0 + slip
+            s.y_in - BOX_UNDER
         };
-        dir = -dir;
+        boxes.push(Solid::cm(
+            [x.0, bottom, z.0],
+            [x.1, tops[i], z.1],
+            Material::Rock,
+        ));
+        let tu = if i + 1 == n { u } else { ord(at[i], at[i + 1]) };
+        let (x, z) = f.rect(tu, (back, fronts[i]));
+        stands.push(Ledge { x, z, top: tops[i] });
     }
     let mid = |p: (i32, i32)| (p.0 + p.1) / 2;
-    let (e0, e1) = (mid(first_u) - PAD / 2, mid(first_u) + PAD / 2);
-    let (x0, z0) = f.rect((e0, e1), (vr[0].1 + 150, vr[0].1 + 150 + PAD));
+    let first_u = ord(at[0], at[1]);
+    // A heap climbed from the bed up the side of the lowest tier is entered
+    // from its low end, in line with it; any other from the front of its
+    // lowest box.
+    let (u_pad, v_pad) = if f.tier == 0 && f.side != Side::Front {
+        let m = (back + fronts[0]) / 2;
+        (
+            ord(at[0] - d * 150, at[0] - d * (150 + PAD)),
+            (m - PAD / 2, m + PAD / 2),
+        )
+    } else {
+        (
+            (mid(first_u) - PAD / 2, mid(first_u) + PAD / 2),
+            (fronts[0] + 150, fronts[0] + 150 + PAD),
+        )
+    };
+    let (x0, z0) = f.rect(u_pad, v_pad);
     let entry = Ledge {
         x: x0,
         z: z0,
         top: s.y_in,
     };
+    let last_u = ord(at[n - 1], ends[n - 1]);
     let (l0, l1) = (mid(last_u) - PAD / 2, mid(last_u) + PAD / 2);
     let (x1, z1) = f.rect((l0, l1), (-gully - PAD, -gully));
     let exit = Ledge { x: x1, z: z1, top };
     Heap {
         spec: *s,
+        boxes,
         stands,
         u: (umin, umax),
         gully,
@@ -507,9 +533,15 @@ pub fn heap(s: &HeapSpec) -> Heap {
     }
 }
 
-/// **The nine heaps**, in the order of the routes: the porch way's three,
-/// the west flank's, the east flank's. Each tier's heap stands on the level
-/// below it.
+/// **The nine heaps**, in the order of the routes: the front way's three, the
+/// west flank's, the east flank's. Each tier's heap stands on the level below
+/// it.
+///
+/// The front way climbs the lowest tier's front from the bed to the west of the
+/// den, west; the middle's front, east; the top's front, west again, a
+/// switchback up the face. The flanks climb the sides, north each time, on the
+/// level below: the sides of the middle and top tiers are only 22 m deep, so
+/// those heaps have 7 boxes of a little over 3 m of tread and no room to spare.
 pub fn specs() -> [HeapSpec; 9] {
     let fr = |tier| Face {
         tier,
@@ -523,54 +555,39 @@ pub fn specs() -> [HeapSpec; 9] {
         tier,
         side: Side::East,
     };
-    let h = |face: Face, u_at, dir, legs, wide, seed, y_in, first_rise| HeapSpec {
+    #[allow(clippy::too_many_arguments)]
+    let h = |face: Face, u_at, dir, n, tread, out, seed, y_in, first_rise| HeapSpec {
         face,
         u_at,
         dir,
-        legs,
-        wide,
+        n,
+        tread,
+        out,
         seed,
         y_in,
         first_rise,
     };
+    let (flank, side) = ((330, 40), (300, 12));
     [
-        // The porch way: west from the porch up the lowest face, east up the
-        // middle's, up the top's.
-        h(fr(0), -4900, -1, [3, 2, 2], (360, 480), 301, PORCH_TOP, 0),
-        h(fr(1), -8600, 1, [3, 3, 2], (360, 480), 302, tier_top(0), 0),
-        h(fr(2), -7000, 1, [4, 4, 0], (320, 390), 303, tier_top(1), 0),
-        // The west flank.
-        h(
-            we(0),
-            60200,
-            1,
-            [4, 3, 3],
-            (360, 480),
-            331,
-            FLOOR,
-            FOOT_RISE,
-        ),
-        h(we(1), 62350, 1, [4, 4, 0], (340, 400), 312, tier_top(0), 0),
-        h(we(2), 63900, -1, [4, 4, 0], (330, 400), 313, tier_top(1), 0),
+        // The front way: west from the foot of the den, east up the middle's
+        // face, west up the top's.
+        h(fr(0), -5200, -1, 9, flank, 800, 301, FLOOR, FOOT_RISE),
+        h(fr(1), -9100, 1, 7, flank, 750, 302, tier_top(0), 0),
+        h(fr(2), -5620, -1, 7, side, 350, 303, tier_top(1), 0),
+        // The west flank, north each time.
+        h(we(0), 60250, 1, 9, flank, 600, 331, FLOOR, FOOT_RISE),
+        h(we(1), 60450, 1, 7, flank, 550, 312, tier_top(0), 0),
+        h(we(2), 61850, 1, 7, side, 550, 313, tier_top(1), 0),
         // The east flank.
-        h(
-            ea(0),
-            59850,
-            1,
-            [4, 3, 3],
-            (360, 480),
-            321,
-            FLOOR,
-            FOOT_RISE,
-        ),
-        h(ea(1), 63700, -1, [4, 4, 0], (340, 400), 322, tier_top(0), 0),
-        h(ea(2), 63700, -1, [4, 4, 0], (330, 400), 323, tier_top(1), 0),
+        h(ea(0), 60250, 1, 9, flank, 600, 321, FLOOR, FOOT_RISE),
+        h(ea(1), 60450, 1, 7, flank, 550, 322, tier_top(0), 0),
+        h(ea(2), 61850, 1, 7, side, 550, 323, tier_top(1), 0),
     ]
 }
 
-/// **Which heap is this solid a block of**, if any: the index into
+/// **Which heap is this solid a box of**, if any: the index into
 /// [`specs`], for the renderer to draw it as fallen rock (as
-/// `debris::heap` does for the Lip's rubble) rather than as the pillar its
+/// `debris::heap` does for the Lip's rubble) rather than as the block its
 /// box is.
 pub fn which_heap(s: &Solid) -> Option<usize> {
     static BLOCKS: std::sync::OnceLock<Vec<(Solid, usize)>> = std::sync::OnceLock::new();
@@ -578,6 +595,12 @@ pub fn which_heap(s: &Solid) -> Option<usize> {
         .get_or_init(|| {
             let mut out = Vec::new();
             for (i, h) in heaps().iter().enumerate() {
+                for b in &h.boxes {
+                    out.push((*b, i));
+                }
+                // And a tread's own pillar ([`Ledge::solid`]), which is on no
+                // plan but is what the renderer's tests build a heap block
+                // from (`game::forms::rubble`).
                 for l in &h.stands {
                     out.push((l.solid(), i));
                 }
@@ -662,11 +685,24 @@ pub fn foot_pad() -> Ledge {
     }
 }
 
-/// **The three routes.**
+/// **The den's way**: the bed, the foot's block, the spill and the porch. A
+/// branch off the front way's foot and no route to the top.
+pub fn den_way() -> Route {
+    let mut stands = vec![foot_pad()];
+    stands.extend(foot());
+    let hops = vec![Hop::Jump; stands.len() - 1];
+    Route {
+        name: "the den's way",
+        stands,
+        hops,
+    }
+}
+
+/// **The three routes**, each a heap a tier.
 pub fn routes() -> Vec<Route> {
     let hs = heaps();
     let mut out = Vec::new();
-    for (r, name) in ["the porch way", "the west flank", "the east flank"]
+    for (r, name) in ["the front way", "the west flank", "the east flank"]
         .iter()
         .enumerate()
     {
@@ -680,12 +716,7 @@ pub fn routes() -> Vec<Route> {
         };
         for t in 0..3 {
             let h = &hs[r * 3 + t];
-            if r == 0 && t == 0 {
-                put(foot_pad(), Hop::Jump, &mut stands, &mut hops);
-                for l in foot() {
-                    put(l, Hop::Jump, &mut stands, &mut hops);
-                }
-            } else if t == 0 {
+            if t == 0 {
                 put(bed_pad(h), Hop::Jump, &mut stands, &mut hops);
             } else {
                 put(h.entry, Hop::Walk, &mut stands, &mut hops);
@@ -735,16 +766,45 @@ fn spans(seed: u32, a: i32, b: i32, w: (i32, i32)) -> Vec<(i32, i32)> {
 /// heap's gully and one the yard a heap above stands in (level, so the
 /// ground it is entered from is there).
 fn held(face: Face) -> Vec<(i32, i32, i32)> {
-    let mut out = Vec::new();
+    let mut gullies = Vec::new();
+    let mut yards = Vec::new();
     for h in heaps() {
         let s = h.spec;
         if s.face == face {
-            out.push((h.u.0 - 100, h.u.1 + 100, h.gully));
+            gullies.push((h.u.0 - 100, h.u.1 + 100, h.gully));
         }
         // The yard: the face of the tier below, along the same run.
         if s.face.tier == face.tier + 1 && s.face.side == face.side {
-            out.push((h.u.0 - 300, h.u.1 + 300, 0));
+            yards.push((h.u.0 - 300, h.u.1 + 300, 0));
         }
+        // And the front of the tier below, under a heap that climbs a side
+        // of the next (its boxes stand over the lip's corner).
+        if face.side == Side::Front && s.face.tier == face.tier + 1 && s.face.side != Side::Front {
+            let xs = h.boxes.iter().fold((i32::MAX, i32::MIN), |a, b| {
+                (a.0.min(cm_of(b.min.x)), a.1.max(cm_of(b.max.x)))
+            });
+            yards.push((xs.0 - 200, xs.1 + 200, 0));
+        }
+    }
+    // A heap's own gully is held before any yard: what is left of a yard
+    // when the gullies are taken out of it.
+    let mut out = gullies.clone();
+    for (a, b, r) in yards {
+        let mut pieces = vec![(a, b)];
+        for &(g0, g1, _) in &gullies {
+            pieces = pieces
+                .into_iter()
+                .flat_map(|(p, q)| {
+                    if q <= g0 || p >= g1 {
+                        vec![(p, q)]
+                    } else {
+                        vec![(p, g0), (g1, q)]
+                    }
+                })
+                .filter(|&(p, q)| q > p)
+                .collect();
+        }
+        out.extend(pieces.into_iter().map(|(p, q)| (p, q, r)));
     }
     out.sort();
     // The earlier holds its ground where two meet.
@@ -756,6 +816,11 @@ fn held(face: Face) -> Vec<(i32, i32, i32)> {
         }
     }
     kept
+}
+
+/// A map length in centimetres.
+fn cm_of(v: crate::fixed::Fx) -> i32 {
+    (v.raw() as i64 * 100 / 65536) as i32
 }
 
 /// The strips of a run `a`..`b` of `face`, each with the recess of its front:
@@ -868,23 +933,6 @@ pub fn mass() -> Vec<Solid> {
             out.push(sand((cx0, cx1), (cz0, BACK_Z), top));
         }
     }
-    // The spurs: the lowest tier's back stretch, out to each side.
-    let (x0, x1) = tier_x(0);
-    for (side, &(z0, least, spread, under)) in SPURS.iter().enumerate() {
-        for (i, (a, b)) in spans(900 + side as u32, z0, BACK_Z, SPUR_W)
-            .into_iter()
-            .enumerate()
-        {
-            let out_by = pick(900 + side as u32, 100 + i as u32, least, spread);
-            let top = tier_top(0) - under - (i as i32 % 3) * 7;
-            let x = if side == 0 {
-                (x0 - out_by, x0 + RING + 100)
-            } else {
-                (x1 - RING - 100, x1 + out_by)
-            };
-            out.push(sand(x, (a, b), top));
-        }
-    }
     // The den: the tunnel's floor (the porch's height) and its roof, the
     // wall at its end, and the corbels that make the top of the hole round.
     out.push(sand((mx0, mx1), (FACE_Z, end), p));
@@ -908,85 +956,59 @@ pub fn mass() -> Vec<Solid> {
 // The dressing
 // ---------------------------------------------------------------------------
 
-/// **One face's dressing**: the skirt and the middle row, skipping `skip`.
-fn dress(face: Face, skip: &[(i32, i32)], out: &mut Vec<Solid>) {
+/// **One face's dressing**: its spans, each a stack of up to three blocks
+/// (skirt, shelf, shoulder) over the same span, every one standing on the
+/// one under it and less far out, so the foot of the face is a slope of
+/// broken steps and not a wall with things stuck to it. `rows` is how many
+/// rows the face gets; the spans are the same for every row, so no block
+/// hangs over the gap beside the one under it. Skipping `skip`.
+fn dress(face: Face, skip: &[(i32, i32)], rows: usize, out: &mut Vec<Solid>) {
     let (a, b) = face.span();
     // The back is one wall to the bed, each tier's dressing on it a share of
     // the whole way up.
-    let base = if face.side == Side::Back {
-        FLOOR
-    } else {
-        face.base()
-    };
+    let back = face.side == Side::Back;
+    let base = if back { FLOOR } else { face.base() };
     let high = face.top() - base;
     let seed = 2000 + face.tier as u32 * 100 + face.side as u32 * 10;
     let skipped = |u0: i32, u1: i32| skip.iter().any(|&(s0, s1)| u1 > s0 && u0 < s1);
-    let block = |u: (i32, i32), out_v: i32, y: i32, out: &mut Vec<Solid>| {
-        let (x, z) = face.rect(u, (-BACKV, out_v));
-        out.push(Solid::cm([x.0, FOOT, z.0], [x.1, y, z.1], Material::Sand));
+    let low = if face.tier == 0 || back {
+        FOOT
+    } else {
+        base - BOX_UNDER
     };
-    // The skirt, low on the face.
-    for (i, (u0, u1)) in spans(seed, a, b, SKIRT_W).into_iter().enumerate() {
-        let s = seed + 7 * i as u32;
+    for (i, (u0, u1)) in spans(seed, a, b, DRESS_W).into_iter().enumerate() {
         if skipped(u0, u1) {
             continue;
         }
-        match mix(s, 1) % 10 {
-            // A leaning outcrop: narrow, standing far out, high.
-            6 | 7 => {
-                let w = pick(s, 2, OUTCROP_W.0, OUTCROP_W.1);
-                let c = (u0 + u1) / 2;
-                let up = pick(s, 4, OUTCROP_UP.0, OUTCROP_UP.1);
-                block(
-                    (c - w / 2, c + w / 2),
-                    pick(s, 3, OUTCROP_OUT.0, OUTCROP_OUT.1),
-                    base + high * up / 100,
-                    out,
-                );
+        let mut under = low;
+        let mut up = 0;
+        for (r, row) in DRESS_ROWS.iter().enumerate().take(rows) {
+            let s = seed + 7 * i as u32 + 1000 * r as u32;
+            // The top row is broken: not every span has one.
+            if r == 2 && mix(s, 9) % 6 == 0 {
+                break;
             }
-            // A slump: wide, low, spilled out of the face.
-            8 | 9 => block(
-                (u0, u1),
-                pick(s, 3, SLUMP_OUT.0, SLUMP_OUT.1),
-                base + pick(s, 4, SLUMP_HIGH.0, SLUMP_HIGH.1),
-                out,
-            ),
-            _ => block(
-                (u0, u1),
-                pick(s, 3, SKIRT_OUT.0, SKIRT_OUT.1),
-                base + high * pick(s, 4, SKIRT_UP.0, SKIRT_UP.1) / 100,
-                out,
-            ),
-        }
-    }
-    // The middle row, set further back, with a tooth now and then.
-    for (i, (u0, u1)) in spans(seed + 3, a, b, MIDDLE_W).into_iter().enumerate() {
-        let s = seed + 3 + 11 * i as u32;
-        if skipped(u0, u1) {
-            continue;
-        }
-        if mix(s, 1) % 6 == 0 {
-            let w = pick(s, 2, TOOTH_W.0, TOOTH_W.1);
-            let c = (u0 + u1) / 2;
-            block(
-                (c - w / 2, c + w / 2),
-                pick(s, 3, 0, 300),
-                base + high * pick(s, 4, TOOTH_UP.0, TOOTH_UP.1) / 100,
-                out,
-            );
-        } else {
-            block(
-                (u0, u1),
-                pick(s, 3, MIDDLE_OUT.0, MIDDLE_OUT.1),
-                base + high * pick(s, 4, MIDDLE_UP.0, MIDDLE_UP.1) / 100,
-                out,
-            );
+            let mut out_v = pick(s, 3, row.out.0, row.out.1);
+            up += pick(s, 4, row.rise.0, row.rise.1);
+            // One skirt in four has slumped: low, and spilled far out.
+            if r == 0 && mix(s, 5) % 4 == 0 {
+                out_v = pick(s, 6, SLUMP_OUT.0, SLUMP_OUT.1);
+                up = pick(s, 7, SLUMP_UP.0, SLUMP_UP.1);
+            }
+            let top = base + high * if back { up / 2 } else { up } / 100;
+            let (x, z) = face.rect((u0, u1), (-BACKV, out_v));
+            out.push(Solid::cm(
+                [x.0, under, z.0],
+                [x.1, top, z.1],
+                Material::Sand,
+            ));
+            under = top - BOX_UNDER;
         }
     }
 }
 
-/// **The dressing of every face**: the skirt and the middle row, leaving
-/// every heap's gully, the den's mouth and the porch clear.
+/// **The dressing of every face**: the skirt, the shelf and the shoulder,
+/// leaving every heap's gully, the den's mouth and the porch clear.
 pub fn cladding() -> Vec<Solid> {
     let mut out = Vec::new();
     let hs = heaps();
@@ -1005,7 +1027,12 @@ pub fn cladding() -> Vec<Solid> {
             if k == 1 && side == Side::Front {
                 skip.push((MOUTH_X.0 - 100, MOUTH_X.1 + 100));
             }
-            dress(face, &skip, &mut out);
+            dress(
+                face,
+                &skip,
+                if side == Side::Back { 1 } else { 3 },
+                &mut out,
+            );
         }
     }
     out
@@ -1040,7 +1067,7 @@ pub fn talus() -> Vec<Solid> {
 pub fn blocks() -> Vec<Solid> {
     let mut out: Vec<Solid> = Vec::new();
     for h in heaps() {
-        out.extend(h.stands.iter().map(Ledge::solid));
+        out.extend(h.boxes.iter().copied());
     }
     for l in foot() {
         if l.top != PORCH_TOP && l.top != SPILLS[0].2 {
@@ -1080,10 +1107,57 @@ pub fn mouth() -> ([i32; 3], [i32; 3]) {
     )
 }
 
-/// **The crag**: the mass, the den and the dressing.
+/// **The aprons**: what has run out from under each flank's heap along the
+/// bed, a low broad shelf of fallen rock [`APRON`] wide beyond the heap's
+/// lowest box and [`APRON_UP`] over the bed, from [`APRON_FROM`] along the
+/// side to the back. A body that dives off the middle or the top tier comes
+/// down 20 to 35 m out from it, and a fall into the lake from there is death
+/// (`tests/fall_way.rs`): this is what it comes down on. The heap's own foot
+/// (the pad it is entered from) is left clear of it.
+pub fn aprons() -> Vec<Solid> {
+    let hs = heaps();
+    let mut out = Vec::new();
+    for i in [3usize, 6] {
+        let h = &hs[i];
+        let b = &h.boxes[0];
+        let (x0, x1) = (cm_of(b.min.x), cm_of(b.max.x));
+        let west = h.spec.face.side == Side::West;
+        let plane = h.spec.face.plane();
+        let (x, fill) = if west {
+            ((x0 - APRON, x0 + APRON_OVER), (x0, plane))
+        } else {
+            ((x1 - APRON_OVER, x1 + APRON), (plane, x1))
+        };
+        out.push(Solid::cm(
+            [x.0, FOOT, APRON_FROM],
+            [x.1, FLOOR + APRON_UP, BACK_Z],
+            Material::Rock,
+        ));
+        // The corner behind the heap's lowest box, between it, the face and
+        // the back.
+        out.push(Solid::cm(
+            [fill.0, FOOT, cm_of(b.max.z) - 100],
+            [fill.1, FLOOR + APRON_UP, BACK_Z],
+            Material::Rock,
+        ));
+    }
+    out
+}
+
+/// How far out an apron goes, how far over the bed it stands, and where along
+/// the side it begins (`z`).
+pub const APRON: i32 = 1100;
+pub const APRON_UP: i32 = 420;
+pub const APRON_FROM: i32 = 59900;
+/// How far an apron lies over the foot of the heap's lowest box (whose top is
+/// only 30 cm over the water).
+pub const APRON_OVER: i32 = 100;
+
+/// **The crag**: the mass, the den, the dressing and the aprons.
 pub fn crag() -> Vec<Solid> {
     let mut out = mass();
     out.extend(cladding());
+    out.extend(aprons());
     out
 }
 
@@ -1160,11 +1234,12 @@ fn clear_of(b: &Solid, route: &[Ledge]) -> bool {
 /// clear of all three ways' last stands.
 pub fn cairns() -> Vec<Solid> {
     let mut out = Vec::new();
-    for k in 0..TIERS {
+    // None on the middle tier: its top is a yard round the top's foot that
+    // the three ways cross, and no stone is left to stand in it.
+    for k in [0, TIERS - 1] {
         let (x0, x1) = tier_x(k);
         let (cx, cz) = match k {
-            0 => (x1 - 800, FACE_Z + 800),
-            1 => (x1 - 800, tier_face(2) - 500),
+            0 => (-5800, FACE_Z + 800),
             _ => ((x0 + x1) / 2 + 400, tier_face(2) + 850),
         };
         let top = tier_top(k);
