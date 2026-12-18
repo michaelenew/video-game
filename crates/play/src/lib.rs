@@ -36,7 +36,7 @@ use sim::state::{MAX_PLAYERS, Phase, QUARRY};
 use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
-pub use observe::{Ent, View};
+pub use observe::{Ent, Landmark, View, set_test_landmarks};
 
 /// The text of `help`: the whole protocol.
 pub const HELP: &str = "\
