@@ -358,9 +358,10 @@ fn others() -> &'static [Rect] {
 
 /// Is a rectangle clear of every solid on the map by `by`?
 fn rect_clear(r: ((i32, i32), (i32, i32)), by: i32) -> bool {
+    let ((x0, x1), (z0, z1)) = r;
     others()
         .iter()
-        .all(|o| r.0.1 + by < o.0 || r.0.0 - by > o.1 || r.1.1 + by < o.2 || r.1.0 - by > o.3)
+        .all(|o| x1 + by < o.0 || x0 - by > o.1 || z1 + by < o.2 || z0 - by > o.3)
 }
 
 /// Every hard entry of the table, once.
@@ -720,10 +721,11 @@ pub fn build(
         return Err("in the lens");
     }
     let (fx0, fx1, fz0, fz1) = spray::footprint();
-    if r.0.1 + 800 > fx0 * 100
-        && r.0.0 - 800 < fx1 * 100
-        && r.1.1 + 800 > fz0 * 100
-        && r.1.0 - 800 < fz1 * 100
+    let ((bx0, bx1), (bz0, bz1)) = r;
+    if bx1 + 800 > fx0 * 100
+        && bx0 - 800 < fx1 * 100
+        && bz1 + 800 > fz0 * 100
+        && bz0 - 800 < fz1 * 100
     {
         return Err("at the crag");
     }
