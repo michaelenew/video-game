@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 946] = [
+pub const SCALARS: [i32; 947] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -146,6 +146,7 @@ pub const SCALARS: [i32; 946] = [
                8, // champion.takeoff_window_around_a_jump = 8
           720896, // champion.pole_drive,_forward_boost = 11
               45, // aim.swing_stays_level_to_(deg_down) = 45
+           39322, // aim.swing_finds_a_short_body_within_(m_of_its_line) = 0.6
            11796, // body.hand_out_from_the_centre_line = 0.18
            16384, // dual_mage.orb,_starts_out_from_the_shoulder_(m) = 0.25
            16384, // dual_mage.orb,_bows_out_on_its_way_(m) = 0.25
