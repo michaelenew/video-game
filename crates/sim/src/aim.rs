@@ -1797,7 +1797,7 @@ fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
         return true;
     }
     let dir = crate::math::wide_normalized(span);
-    if !solids_clear(a, dir, reach, scene.arena) {
+    if !solids_clear(a, b, dir, reach, scene.arena) {
         return false;
     }
     // Short of the far end, so a line that arrives exactly on the surface the
@@ -1828,14 +1828,20 @@ fn terrain_between(a: V3, b: V3, terrain: &Terrain) -> bool {
         return true;
     }
     let dir = crate::math::wide_normalized(span);
-    solids_clear(a, dir, reach, terrain) && land_clear(a, dir, reach, terrain)
+    solids_clear(a, b, dir, reach, terrain) && land_clear(a, dir, reach, terrain)
 }
 
 /// Does a line of `reach` along `dir` from `a` stop short of every solid
 /// near it? Wide: a line across the valley is longer than 16.16 can square,
 /// and below a hundred metres these are `len` and `normalized` exactly.
-fn solids_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+fn solids_clear(a: V3, b: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    // Coarse first: the tiles along a line hold every tree beside it, and a
+    // conic or a turn is asked only of those whose box the line's box meets.
+    let (lo, hi) = crate::math::segment_box(a, b, SIGHT_SKIN);
     for solid in terrain.along(a, dir, reach, Fx::ONE) {
+        if !crate::math::solid_in_box(&solid, lo, hi) {
+            continue;
+        }
         if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
             .is_some_and(|d| d.raw() < reach.raw())
         {
@@ -1878,6 +1884,10 @@ fn land_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
     }
     true
 }
+
+/// How far past a line's ends its box is grown for the coarse test: the
+/// normalised direction is a hair short or long of the segment it came from.
+const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4);
 
 /// Metres between looks along a line over the land.
 const LAND_STEP: i32 = 4;
