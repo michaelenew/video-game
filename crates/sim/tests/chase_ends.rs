@@ -322,7 +322,7 @@ use sim::breed::world::{self as bred_world, Live};
 /// eyes, nothing else), so what a fighter does about being seen is what
 /// decides whether it keeps the fighter. Row 17 of round 6's table (a huge
 /// ambusher that sees in the dark and does nothing else to sense).
-const HUNTER: usize = 19;
+const HUNTER: usize = 18;
 
 fn bred(w: &World) -> Live {
     w.bred.live[w.bred.slot_of(HUNTER).expect("the hunter is awake")]
