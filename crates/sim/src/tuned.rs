@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 946] = [
+pub const SCALARS: [i32; 947] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -954,6 +954,7 @@ pub const SCALARS: [i32; 946] = [
             1800, // bred_creatures.a_chase_lasts_this_long_unless_it_lands_a_blow = 1800
              150, // bred_creatures.out_of_its_senses_this_long,_it_has_lost_the_quarry = 150
             1800, // bred_creatures.after_giving_up,_it_starts_no_new_chase_for = 1800
+            5400, // bred_creatures.no_chase_lasts_longer_than_this,_blows_landed_or_not = 5400
 ];
 
 #[rustfmt::skip]
