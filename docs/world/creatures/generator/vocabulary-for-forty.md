@@ -163,3 +163,38 @@ Limbless body, niche).
   fewer than two is not worth its rules.
 - `tests/generate.rs` (`no_two_of_a_dozen_are_near_copies...`) and `tests/breed.rs` (no overflow for any archetype) must pass.
 - Look at each new body on the contact sheet (`contact-sheet-how.md`) before it is counted.
+
+## 6. What was built (2026-12-18)
+
+The top three of section 3, built, and the table re-baked. Code: `crates/sim/src/breed/` (`mod.rs`, `build.rs`, `posture.rs`,
+`plan.rs`, `habitat.rs`, `shape.rs`, `cross.rs`, `search.rs`); tests: `crates/sim/tests/vocab.rs` and the new cases in `tests/generate.rs`.
+
+| Gene | Where | What it does | Rules and repairs |
+| --- | --- | --- | --- |
+| **Long neck**, `Form::neck` 0-3 | `build::proportions`, `posture::head`, `posture::masses` | 0.30, 0.45 or 0.60 of the body's length (from 0.15-0.2), held up at 56, 68 or 79 degrees whatever the back's pitch, a column as thick as the head is deep; two neck bones and a head as before, so no bone or part is added | rule `long-neck-low` (a neck over two fifths on a low or limbless body, 1/5); contradiction `neck-ball`; repair `NeckSettled` (none on a merged head or a limbless body); a long neck is a browser (`habitat::feeding`) |
+| **Lean**, `Form::lean` Off / Up / Down | `posture::level_pitch_range`, `start_pitch` | the pitch slider, whose cast cap (1/20 turn on four legs, 1/9 on two) stays for every body that does not ask, is released for the one that does: front high to 1/10 (four) or 1/6 (two), rear high to 1/14 or 1/8. The balance pass still has the last word (a biped's nose will not hang where it would fall) | repair `LeanSettled` (level bodies only; the slider at least 0.3 so a lean shows); the pitch want of the stance and the head is moved to 0.5 for a body that leans |
+| **Sail**, `Back::Sail` | `build::body` | one thin plate, a third of the torso long, standing two and a half half-depths over the spine; no move | contradictions `sail-burrower`, `sail-ball`; repair `PlatesOffTrunk` |
+| **Frill**, `Crown::Frill` | `build::body` | one flat plate across the head's line behind the skull, as wide as the torso: wide at the top from the front, a thin bar from the side | contradiction `frill-ball`; repair `PlatesOffTrunk` |
+| (all four) | `habitat::CONTRADICTIONS` | | `display-medley`: at most two of the four on one body (three read as a pile of parts) |
+
+**A gene that is off adds nothing**: `Form::NONE` has neck 0 and lean Off, they hash only when on (`mod.rs`), the sail and frill are variants
+past the end of `Back::ALL` and `Crown::ALL` (so the cast's lineages still roll from the four they did) and are bred only where the forms' rate is
+on (`cross::mutate_form`, on its own random stream, drawn last). `tests/vocab.rs` holds it: the cast's and the examples' fingerprints, repair
+and pitch cap are unmoved; every gene at every extreme on every cast and example body fits the caps (bones, parts, moves); a lineage at the
+default rates never grows one; `shape::Silhouette` and `shape::distance` see each (the shape has `plates` and `lean`; the neck was in it).
+
+**The selection** (`search::dozen`) learned two things the bigger table showed: a place's kinds may not exceed what its haunts hold
+(`homes::capacity_of`: the Wood's grove has 4 homes, burrows 6, clearing 11, wild 10, so **the Wood cannot hold more than 31 kinds
+without more homes**), and the two places together may not exceed 64 (`habitat::MAX_KINDS`, the pool's slain and wound bits), shared by what each
+found, the rest of one going to the other.
+
+**Result** (committed run, 40 000 rounds, seed unchanged): the search chose 38 kinds for the Underfall and 31 for the Great Wood (40 and 40 before
+the haunt capacity, before `display-medley` 40 and 40; the ask was 40) and keeps **33 and 31** (64 together; 29 and 31 before). 20 of the Underfall's 33 and
+19 of the Wood's 31 carry at least one of the four (long necks 11 and 7, leans 1 and 3, sails 4 and 7, frills 11 and 8). Sheets: `sheets/silhouettes_underfall.png`, `sheets/silhouettes_wood.png`, and the same for the
+table the round began from, `sheets/before_silhouettes_*.png` (`scripts/bred-silhouettes.py`); the contact sheets were redrawn.
+
+**Does it look more varied?** Yes, from the side, and less than the numbers suggest. The long necks are real new outlines (a tall stalk over a short
+body, nothing in the old sheets stands above its back), and a lean tilts a whole body (but only four of the 64 kept one: the search finds a tilted body no more plausible or no more apart than a level one). The sail and the frill are
+small accents on the same body (a sail reads as a block on the back; the frill is a thin bar from the side, its width is in the front view, which
+the sheets do not draw). What did not move: most of the 64 are still a box on stick legs with a head box, and the new genes are what tell
+them apart. The neck is a stalk on a body that stays small; a giraffe wants a bigger body and a deeper chest, which is a body gene, not a neck's.
