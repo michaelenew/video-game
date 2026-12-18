@@ -205,6 +205,11 @@ pub struct Stats {
     pub filled: [usize; 2],
     /// Wanted cells filled in each place.
     pub wanted: [usize; 2],
+    /// How many each place's selection chose, before [`habitat::MAX_KINDS`]
+    /// cut it to a share.
+    pub found: [usize; 2],
+    /// How many each place keeps in the end.
+    pub kept: [usize; 2],
 }
 
 /// What a run makes.
@@ -413,13 +418,33 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         left -= n;
     }
 
-    let mut entries = Vec::new();
+    let mut dozens: Vec<Vec<Entry>> = Vec::new();
     for (p, a) in archives.iter().enumerate() {
         let mut cells: Vec<usize> = a.cells.iter().flatten().map(|h| h.cell.index()).collect();
         cells.sort();
         cells.dedup();
         stats.filled[p] = cells.len();
         let out = dozen(p, a);
+        stats.found[p] = out.len();
+        dozens.push(out);
+    }
+    // [`habitat::MAX_KINDS`] between the two: half each, and a place that
+    // found fewer than half leaves the rest to the other.
+    let half = habitat::MAX_KINDS / PLACES.len();
+    let (a, b) = (dozens[0].len(), dozens[1].len());
+    let keep = if a + b <= habitat::MAX_KINDS {
+        [a, b]
+    } else if a <= half {
+        [a, habitat::MAX_KINDS - a]
+    } else if b <= half {
+        [habitat::MAX_KINDS - b, b]
+    } else {
+        [half, half]
+    };
+    let mut entries = Vec::new();
+    for (p, mut out) in dozens.into_iter().enumerate() {
+        out.truncate(keep[p]);
+        stats.kept[p] = out.len();
         stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
         entries.extend(out);
     }
@@ -479,6 +504,39 @@ pub fn plan_cap(place: usize, plan: Plan) -> usize {
         Plan::Ball => of_forty(2),
         _ => PLAN_CAP,
     }
+}
+
+/// Whether a place's haunt this candidate would live in is full: each haunt
+/// has the homes it has ([`super::homes::capacity_of`]) and a table that sent
+/// more kinds than that would sleep two on one point (round 6: with forty
+/// chosen, five kinds flew to a grove of four homes).
+fn haunt_full(place: usize, held: &[&Held], h: &Held) -> bool {
+    let mine = super::homes::haunt_in(place, &h.genome);
+    held.iter()
+        .filter(|k| super::homes::haunt_in(place, &k.genome) == mine)
+        .count()
+        >= super::homes::capacity_of(mine)
+}
+
+/// Whether a place already keeps as many swarms as the pool has records
+/// ([`super::world::LIVE`]): **a place's swarms are all awake at once in the
+/// worst case, and the view draws each one** (`view/tests/swarm.rs` draws
+/// them all within its budget), so a table never keeps more.
+/// The fewest members a swarm has in a table.
+pub const MIN_SWARM: usize = 50;
+
+fn swarms_full(held: &[&Held], h: &Held) -> bool {
+    // And fewer than [`MIN_SWARM`] members is a pack, which is not drawn or
+    // hit as one body (`tests/bred_world.rs`: a swarm has more members than
+    // the volumes a blow is tested against).
+    let count = h.genome.mind.swarm.count as usize;
+    (count > 0 && count < MIN_SWARM)
+        || count > 0
+            && held
+                .iter()
+                .filter(|k| k.genome.mind.swarm.count > 0)
+                .count()
+                >= super::world::LIVE
 }
 
 /// A candidate's worth to the dozen being chosen: its total, raised by how
@@ -546,7 +604,11 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
                 let (Some(h), Some(sil)) = (h, &want_sil[i * PLANS + j]) else {
                     continue;
                 };
-                if plan_full(&held, h.plan) || !habitat::room_to_fly(&h.genome, &PLACES[place]) {
+                if plan_full(&held, h.plan)
+                    || haunt_full(place, &held, h)
+                    || swarms_full(&held, h)
+                    || !habitat::room_to_fly(&h.genome, &PLACES[place])
+                {
                     continue;
                 }
                 let Some(w) = marginal(h, &Shape::of(&h.genome), sil, &kept, WANT_FLOOR) else {
@@ -584,6 +646,8 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             };
             if cells_used.contains(&h.cell)
                 || plan_full(&held, h.plan)
+                || haunt_full(place, &held, h)
+                || swarms_full(&held, h)
                 || !habitat::room_to_fly(&h.genome, &PLACES[place])
             {
                 continue;
@@ -729,8 +793,21 @@ pub fn describe(g: &Genome) -> String {
             w.push("long-legged".to_string());
         }
     }
-    if sh.neck >= fx(1, 5) {
+    if g.form.neck > 0 {
+        w.push("head high on a long neck".to_string());
+    } else if sh.neck >= fx(1, 5) {
         w.push("long-necked".to_string());
+    }
+    match g.form.lean {
+        super::Lean::Up => w.push("leans back, front high".to_string()),
+        super::Lean::Down => w.push("hunched, rear high".to_string()),
+        super::Lean::Off => {}
+    }
+    if g.minors.back == super::Back::Sail {
+        w.push("a sail on its back".to_string());
+    }
+    if g.minors.crown == super::Crown::Frill {
+        w.push("a frill behind the head".to_string());
     }
     if sh.tail >= fx(1, 5) {
         w.push(
@@ -949,8 +1026,8 @@ pub fn source(g: &Genome, pad: &str) -> String {
         raw(s.guard)
     ));
     line(format!(
-        "    form: Form {{ trunk: {}, burrow: Burrow::{:?}, medium: Medium::{:?}, ball: {} }},",
-        g.form.trunk, g.form.burrow, g.form.medium, g.form.ball
+        "    form: Form {{ trunk: {}, burrow: Burrow::{:?}, medium: Medium::{:?}, ball: {}, neck: {}, lean: Lean::{:?} }},",
+        g.form.trunk, g.form.burrow, g.form.medium, g.form.ball, g.form.neck, g.form.lean
     ));
     line(format!(
         "    mind: Mind {{ senses: Senses {{ eyes: Eyes::{:?}, dark: {}, motion: {}, hearing: {}, vibration: {}, smell: {} }}, ambush: {}, fear: Fear::{:?}, den: {}, scavenger: {}, shy: {}, swarm: Swarm {{ count: {}, spread: {} }}, curious: {}, lure: {} }},",
@@ -997,9 +1074,9 @@ pub fn emit(out: &Output) -> String {
 use super::habitat::{Band, Cell, Feeding, Mode};\n\
 use super::search::Bred;\n\
 use super::{\n\
-\x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Magic,\n\
-\x20\x20\x20\x20Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail, TailTip,\n\
-\x20\x20\x20\x20Tip,\n\
+\x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,\n\
+\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,\n\
+\x20\x20\x20\x20TailTip, Tip,\n\
 };\n\
 use crate::fixed::Fx;\n\n\
 #[rustfmt::skip]\n\

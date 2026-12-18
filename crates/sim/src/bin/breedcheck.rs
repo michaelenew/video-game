@@ -334,6 +334,7 @@ fn print_boxes(body: &build::Body) {
             || name == "jaw"
             || name == "horns"
             || name == "crest"
+            || name == "frill"
             || name == "neck"
         {
             "head"

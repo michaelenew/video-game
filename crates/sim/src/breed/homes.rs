@@ -71,7 +71,13 @@ pub const SHALLOWS: [(i32, i32); 12] = [
 ];
 /// Under the last terrace's front (z 73): a creature that climbs finds its
 /// wall a step ahead (x, z).
-pub const WALL: [(i32, i32); 6] = [(-52, 76), (-26, 76), (-2, 76), (24, 76), (50, 76), (70, 76)];
+///
+/// **In the order they are given out**: the way down's own point (x -26,
+/// where `tests/underfall.rs` walks every mover down the terraces) last, so
+/// the clingers are not hung over it (round 6: the second hung over the stair
+/// and dropped on the first fighter to come down). [`PERCH`] is in the same
+/// order.
+pub const WALL: [(i32, i32); 6] = [(-52, 76), (-2, 76), (50, 76), (70, 76), (24, 76), (-26, 76)];
 /// **The Great Wood's homes**, in the valley map's metres (`x`, `z`; the Wood's
 /// own origin is the map's, `sim::atlas`). Level data like the Underfall's:
 /// found by laying a six-metre lattice over the clearing -- from 236 m to 440 m
@@ -251,6 +257,27 @@ pub fn wood_crowd() -> [usize; 4] {
 /// How many points each of the Wood's haunts' tables holds, in the same order.
 pub const WOOD_CAPACITY: [usize; 4] = [GROVE.len(), BURROW.len(), CLEARING.len(), WILD.len()];
 
+/// **How many homes a haunt has**, in whichever place it is: what the search
+/// may keep of a haunt's kind, so no table sends more kinds to a haunt than
+/// it has points for (`tests/bred_world.rs`, `tests/bred_wood.rs` count).
+pub const fn capacity_of(h: Haunt) -> usize {
+    match h {
+        Haunt::Shallows => SHALLOWS.len(),
+        Haunt::Wall => WALL.len(),
+        Haunt::Floor => FLOOR.len(),
+        Haunt::Grove => GROVE.len(),
+        Haunt::Burrow => BURROW.len(),
+        Haunt::Clearing => CLEARING.len(),
+        Haunt::Wild => WILD.len(),
+    }
+}
+
+/// The haunt a genome has in a place (the Underfall's rule for place 0, the
+/// Wood's for place 1).
+pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
+    if place == 0 { haunt(g) } else { wood_haunt(g) }
+}
+
 /// The map point (metres, `x` and `z`) the creature of table row `kind`
 /// sleeps at: the next free one of its haunt's table, in the order of the
 /// rows. A table that ran out would wrap round and stack two homes, which
@@ -317,16 +344,16 @@ pub fn haunt_of(kind: usize) -> Haunt {
 const PERCH: [Option<(i32, i32, i32)>; 6] = [
     // x -52: held out to z 68.0.
     Some((-52_00, 67_90, 5_00)),
-    // x -26: held out to z 70.8.
-    Some((-26_00, 70_70, 5_00)),
     // x -2: held out to z 69.3.
     Some((-2_00, 69_20, 5_00)),
-    // x 24: no terrace there, a ramp.
-    None,
     // x 50: held out to z 65.0.
     Some((50_00, 64_90, 5_00)),
     // x 70: held out to z 64.3.
     Some((70_00, 64_20, 5_00)),
+    // x 24: no terrace there, a ramp.
+    None,
+    // x -26: held out to z 70.8.
+    Some((-26_00, 70_70, 5_00)),
 ];
 
 /// Where the creature of table row `kind` waits if it hangs: centimetres

@@ -329,6 +329,17 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
         if rng.chance(fx(1, 2)) {
             g.form.ball = b.form.ball;
         }
+        // The vocabulary round's two, on a stream of their own: a lineage
+        // with neither in either parent draws nothing more.
+        if (a.form.neck, a.form.lean) != (b.form.neck, b.form.lean) {
+            let mut own = Rng::new(rng.0 ^ 0xf04d_0003);
+            if own.chance(fx(1, 2)) {
+                g.form.neck = b.form.neck;
+            }
+            if own.chance(fx(1, 2)) {
+                g.form.lean = b.form.lean;
+            }
+        }
     }
     // The minds likewise: each gene from either parent, drawn only when
     // the parents differ.
@@ -916,6 +927,34 @@ fn mutate_form(g: &mut Genome, rates: &Rates, seed: u64) {
     }
     if rng.chance(rates.mutation_form) {
         g.form.ball = !g.form.ball;
+    }
+    // The vocabulary round: a neck steps up or down a step, a lean turns, a
+    // sail or a frill comes and goes. Drawn last, so each gene above rolls
+    // exactly what it did.
+    if rng.chance(rates.mutation_form) {
+        g.form.neck = match (g.form.neck, rng.below(3)) {
+            (0, _) => 1 + rng.below(super::MAX_NECK as usize) as u8,
+            (n, 0) => n - 1,
+            (n, 1) => (n + 1).min(super::MAX_NECK),
+            (_, _) => 0,
+        };
+    }
+    if rng.chance(rates.mutation_form) {
+        g.form.lean = super::Lean::ALL[rng.below(super::Lean::ALL.len())];
+    }
+    if rng.chance(rates.mutation_form) {
+        g.minors.back = match g.minors.back {
+            Back::Plain => Back::Sail,
+            Back::Sail => Back::Plain,
+            other => other,
+        };
+    }
+    if rng.chance(rates.mutation_form) {
+        g.minors.crown = match g.minors.crown {
+            Crown::None => Crown::Frill,
+            Crown::Frill => Crown::None,
+            other => other,
+        };
     }
 }
 

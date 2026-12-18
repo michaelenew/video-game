@@ -328,7 +328,7 @@ pub fn feeding(g: &Genome) -> Feeding {
         return Feeding::Filter;
     }
     if g.minors.jaw == Jaw::Grinder {
-        if g.head == super::HeadKind::Raised || g.stance == Stance::Upright {
+        if g.head == super::HeadKind::Raised || g.stance == Stance::Upright || g.form.neck > 0 {
             return Feeding::Browse;
         }
         return Feeding::Graze;
@@ -636,7 +636,7 @@ fn has_fin(g: &Genome) -> bool {
 /// combination that is a pile of parts and not an animal, which the plan's
 /// own plausibility (how far the sliders are from what the body wants)
 /// cannot see because it knows nothing of minds and organs.
-pub const RULES: [Rule; 14] = [
+pub const RULES: [Rule; 15] = [
     Rule {
         name: "filter-hunter",
         why: "a filter feeder does not stalk, spit or hold a den",
@@ -748,6 +748,14 @@ pub const RULES: [Rule; 14] = [
         },
     },
     Rule {
+        name: "long-neck-low",
+        why: "a neck over two fifths of the body's length is carried by a body that stands: a low-slung or limbless one cannot hold it up",
+        penalty: fx(1, 5),
+        broken: |g| {
+            matches!(g.stance, Stance::Lowslung | Stance::Limbless) && Shape::of(g).neck > fx(2, 5)
+        },
+    },
+    Rule {
         name: "shy-glower",
         why: "a creature that shuns light does not carry one, unless it is a lure",
         penalty: fx(3, 20),
@@ -855,6 +863,9 @@ pub fn slab_cost(g: &Genome) -> Fx {
 /// What each [`CONTRADICTIONS`] pair costs the plausibility.
 pub const CONTRADICTION_COST: Fx = fx(3, 10);
 
+/// The most of a long neck, a lean, a sail and a frill one body shows.
+pub const MAX_DISPLAYS: u32 = 2;
+
 /// The most kinds of foot a body has: one walking kind and one other.
 pub const MAX_TIP_KINDS: u32 = 2;
 
@@ -875,7 +886,7 @@ fn armoured_hide(g: &Genome) -> bool {
 /// more pairs are in [`RULES`] already: a filter feeder with a spitter
 /// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
 /// blind creature drawn to light (`blind-moth`).
-pub const CONTRADICTIONS: [Rule; 13] = [
+pub const CONTRADICTIONS: [Rule; 18] = [
     Rule {
         name: "hoof-grip",
         why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
@@ -952,6 +963,42 @@ pub const CONTRADICTIONS: [Rule; 13] = [
         why: "a burrower digs with claws, not a hoof or a fin",
         penalty: CONTRADICTION_COST,
         broken: |g| assess(g).caps.burrows && (has_tip(g, Tip::Hoof) || has_fin(g)),
+    },
+    Rule {
+        name: "display-medley",
+        why: "a body shows at most two of a long neck, a lean, a sail and a frill: all of them are a pile of parts, not an animal",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            (g.form.neck > 0) as u32
+                + (g.form.lean != super::Lean::Off) as u32
+                + (g.minors.back == super::Back::Sail) as u32
+                + (g.minors.crown == super::Crown::Frill) as u32
+                > MAX_DISPLAYS
+        },
+    },
+    Rule {
+        name: "neck-ball",
+        why: "a ball tucks everything in: a long neck is the opposite of curling up",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.form.ball && g.form.neck > 0,
+    },
+    Rule {
+        name: "sail-burrower",
+        why: "a sail stands over the back: a body that goes under the ground carries nothing that catches on the roof of its tunnel",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.back == super::Back::Sail && assess(g).caps.burrows,
+    },
+    Rule {
+        name: "sail-ball",
+        why: "a ball rolls: a plate standing on its back has nowhere to go when it curls",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.back == super::Back::Sail && g.form.ball,
+    },
+    Rule {
+        name: "frill-ball",
+        why: "a ball rolls: a plate standing out behind the head does not curl up",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.crown == super::Crown::Frill && g.form.ball,
     },
     Rule {
         name: "foot-medley",
@@ -1294,7 +1341,11 @@ pub fn score(g: &Genome, h: &Habitat) -> Option<Score> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Niche {
     Any,
-    /// Its feet hold: a wall or a roof.
+    /// Its feet hold: a wall or a roof, **it hunts** (it fights what it hangs
+    /// over) **and it finds a body in the dark**
+    /// ([`perceives`] in the dark at all): a clinger drops on what passes under
+    /// it, and the Underfall is dark (round 6: a sight-only clinger hung over
+    /// a fighter it could not see, and `tests/bred_world.rs` stood one under it).
     Clings,
     /// It lives in water or can.
     Swims,
@@ -1304,7 +1355,9 @@ impl Niche {
     pub fn holds(self, g: &Genome) -> bool {
         match self {
             Niche::Any => true,
-            Niche::Clings => assess(g).caps.clings,
+            Niche::Clings => {
+                assess(g).caps.clings && g.mind.hunts() && perceives(g, false) > Fx::ZERO
+            }
             Niche::Swims => g.form.medium != Medium::Land,
         }
     }
@@ -1428,6 +1481,13 @@ pub fn wants(place: usize) -> &'static [Want] {
 /// forty; a place whose search cannot find that many coherent, distinct
 /// ones keeps fewer, and `tests/generate.rs` says how few it may).
 pub const PER_PLACE: usize = 40;
+/// **The most kinds the two places' tables hold together**: the pool's slain
+/// bits are a `u64` and its wound bits two a row in two words of thirty-two
+/// ([`super::world::ALL`] is asserted under it). A search that finds more
+/// than a share of it a place keeps the first of them in the order it chose
+/// them ([`super::search::run_on`]): the wants, then the best of the rest,
+/// each worth most when it was picked.
+pub const MAX_KINDS: usize = 64;
 /// The fewest a place's table may hold: what the committed search found
 /// (29 and 31) less a few for a re-run that finds a little less.
 pub const LEAST_PER_PLACE: usize = 24;
