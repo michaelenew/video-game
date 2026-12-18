@@ -1023,6 +1023,17 @@ pub fn chain_next(
             if !l.alive() {
                 continue;
             }
+            // The coarse sphere first: no ball is nearer the line than the
+            // sphere that holds them all, so a body beyond `reach` of it
+            // by that sphere is never posed.
+            let bound = crate::breed::world::bound_of(l.kind as usize);
+            if crate::math::segment_gap(from, near, l.pos(), l.pos())
+                .raw()
+                .saturating_sub(bound.raw())
+                > reach.raw()
+            {
+                continue;
+            }
             let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
             let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
             let mut near_ball: Option<(V3, Fx)> = None;

@@ -215,6 +215,19 @@ impl World {
         if !l.alive() {
             return false;
         }
+        // The coarse sphere first: a creature's balls all lie inside it, so
+        // a volume that misses it misses every ball and the body is not posed.
+        let bound = world::bound_of(l.kind as usize);
+        let at = l.pos();
+        let reach = box_out.radius.add(bound);
+        let near = if box_out.flat {
+            crate::math::wide_flat_dist(box_out.flat_nearest(at), at)
+        } else {
+            crate::math::segment_gap(box_out.from, box_out.to, at, at)
+        };
+        if near.raw() > reach.raw() {
+            return false;
+        }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
         let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
         balls[..n].iter().any(|(c, r)| {
@@ -233,6 +246,29 @@ impl World {
     pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
         let l = self.bred.live[slot];
         if !l.alive() {
+            return false;
+        }
+        // The coarse sphere first (see `bred_swung_at`).
+        let bound = world::bound_of(l.kind as usize);
+        let at = l.pos();
+        let near = match reach {
+            EffectReach::Column(a, radius) => {
+                let flat = crate::math::wide_flat_dist(a, at).raw() <= radius.add(bound).raw();
+                let high = a.y.add(t::body_height()).raw() >= at.y.sub(bound).raw()
+                    && a.y.raw() <= at.y.add(bound).raw();
+                flat && high
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, at, at).raw() <= radius.add(bound).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, at.y, v.z);
+                crate::math::segment_gap(level(a), level(b), at, at).raw()
+                    <= radius.add(bound).raw()
+                    && at.y.sub(b.y).abs().raw() <= half.add(bound).raw()
+            }
+        };
+        if !near {
             return false;
         }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
