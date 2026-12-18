@@ -945,7 +945,7 @@ pub fn behind_path(who: usize, look: Input, reach: Fx, side: Fx, scene: &Scene) 
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The
 /// answer is that body's bit -- fighters first, then creatures, then
-/// critters, in slot order -- and the point the bolt meets it at: a fighter's
+/// critters, then the dozen's, in slot order -- and the point the bolt meets it at: a fighter's
 /// or a critter's middle, a creature's surface nearest the line.
 ///
 /// **The line, not its end** (2026-10-14, from play: it never struck the
@@ -966,7 +966,7 @@ pub fn chain_next(
     near: V3,
     reach: Fx,
     owner: usize,
-    spent: u32,
+    spent: u64,
     fighters: bool,
     scene: &Scene,
 ) -> Option<(u32, V3)> {
@@ -1012,6 +1012,40 @@ pub fn chain_next(
             }
             let bit = (MAX_PLAYERS + crate::monster::MAX_MONSTERS + index) as u32;
             consider(bit, c.body(sp).middle());
+        }
+    }
+    // **The dozen's creatures** (bits after the critters'): the body's ball
+    // nearest the line, the same volumes a blow and a shot are tested against.
+    if let Some(pool) = scene.bred.pool {
+        let bit0 =
+            (MAX_PLAYERS + crate::monster::MAX_MONSTERS + crate::critter::MAX_CRITTERS) as u32;
+        for (slot, l) in pool.live.iter().enumerate() {
+            if !l.alive() {
+                continue;
+            }
+            // The coarse sphere first: no ball is nearer the line than the
+            // sphere that holds them all, so a body beyond `reach` of it
+            // by that sphere is never posed.
+            let bound = crate::breed::world::bound_of(l.kind as usize);
+            if crate::math::segment_gap(from, near, l.pos(), l.pos())
+                .raw()
+                .saturating_sub(bound.raw())
+                > reach.raw()
+            {
+                continue;
+            }
+            let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
+            let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+            let mut near_ball: Option<(V3, Fx)> = None;
+            for (c, _) in &balls[..n] {
+                let d = crate::math::segment_gap(from, near, *c, *c);
+                if near_ball.is_none_or(|(_, b)| d.raw() < b.raw()) {
+                    near_ball = Some((*c, d));
+                }
+            }
+            if let Some((c, _)) = near_ball {
+                consider(bit0 + slot as u32, c);
+            }
         }
     }
     best.map(|(bit, at, _)| (bit, at))

@@ -49,6 +49,7 @@ pub mod objective;
 pub mod oven;
 pub mod pack;
 pub mod perception;
+pub mod pursuit;
 pub mod reachcheck;
 pub mod region;
 pub mod replay;
