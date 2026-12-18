@@ -80,7 +80,8 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
-        events: hit windup new seen kill dead task (done/cap/won always wake)
+        events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
+        with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
         seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
         bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
         and every `do` reply lists the ones seen on the way (the last six), woken by them or not
@@ -165,6 +166,8 @@ pub enum Kind {
     /// What a creature in view does to another body: a rush at it, a blow, a
     /// kill, a herd bolting. Said as the screen shows it, with the frame.
     Seen,
+    /// A blow of the fighter's that landed: who took it, and what is left.
+    Dealt,
     Kill,
     Dead,
     /// A fall the game undid: stood back up where the fighter came in.
@@ -179,12 +182,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 14] = [
+    const ALL: [(Kind, &'static str); 15] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
         (Kind::New, "new"),
         (Kind::Seen, "seen"),
+        (Kind::Dealt, "dealt"),
         (Kind::Kill, "kill"),
         (Kind::Dead, "dead"),
         (Kind::Fell, "fell"),
@@ -302,6 +306,8 @@ pub struct Session {
     progress: Progress,
     /// Which events wake an intent, as [`Kind::bit`]s.
     pub(crate) wake: u16,
+    /// The fighter's hp at the first frame of the command now running.
+    pub(crate) hp0: i32,
     /// How near a creature's wind-up has to be to wake the agent, metres.
     pub(crate) windup_within: f32,
     heard: Vec<Heard>,
@@ -382,6 +388,7 @@ impl Session {
             scene_ms: 0.0,
             chain: Chain::default(),
             progress: Progress::default(),
+            hp0: 0,
             wake: Kind::Hit.bit()
                 | Kind::Windup.bit()
                 | Kind::Heard.bit()
@@ -837,6 +844,9 @@ impl Session {
         self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
+        if self.ran == 0 {
+            self.hp0 = hp_before;
+        }
         self.ran += 1;
         let mut cues = sound::cue::Cues::default();
         sound::cue::cues(&before, &self.w, &mut cues);
@@ -988,6 +998,15 @@ impl Session {
         let skip_seen = seen.saturating_sub(6);
         let (mut shown, mut passed, mut more) = (0, 0, false);
         let start = self.w.frame.saturating_sub(ran);
+        // What a fight said is never crowded out by the rest: blows taken and
+        // dealt, a kill, a death, a fall are all listed (at most 14).
+        let fight = |k: Kind| {
+            matches!(
+                k,
+                Kind::Hit | Kind::Dealt | Kind::Kill | Kind::Dead | Kind::Fell
+            )
+        };
+        let mut told = 0;
         for e in evs {
             if e.kind == Kind::Seen {
                 if passed < skip_seen {
@@ -995,6 +1014,15 @@ impl Session {
                     continue;
                 }
                 out.push_str(&format!("\n  ev f{} {}", start + e.at, e.text));
+                continue;
+            }
+            if fight(e.kind) {
+                if told >= 14 {
+                    more = true;
+                    continue;
+                }
+                told += 1;
+                out.push_str(&format!("\n  ev +{} {} {}", e.at, e.kind.name(), e.text));
                 continue;
             }
             if shown >= 6 {
@@ -1007,6 +1035,7 @@ impl Session {
         if more {
             out.push_str(" ...");
         }
+        out.push_str(&self.fight_summary(evs));
         out
     }
 
@@ -1342,7 +1371,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new seen kill fell dead task (done/cap/won always wake)",
+                        "hit windup new seen dealt kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }

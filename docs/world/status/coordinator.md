@@ -1034,3 +1034,17 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - Still wrong: the way up reads as a laid stair of slabs; the hill's wall is smooth; the den
   is a grey gatehouse; a north-way dive survives on 1 hp of 1000; Lip cost +3% unexplained;
   picture 5_lake_shelf still shows the old stepped crag behind (stale shot).
+
+## 2026-12-18 08:20 UTC — Rig offer merged
+
+- `claude/world-rig` 963e7026 merged whole. Light check on the merge: nothing outside the
+  rig, play, eye, manual and docs; fmt clean; clippy 0; play, eye and manual tests pass;
+  rig python tests OK.
+- In it: walkers now get the `landmarks:` line; kills, hp and blows are announced; a far or
+  shut `goto` is refused at once with a reason.
+- Finding for the engine lead: the camera-to-the-floor on attacking small creatures is the
+  aim model's, not the rig's. `aim::stands_at` only passes through a gnawer at -57 to -75
+  degrees at 1-2 m, so `stoop` needs a floor-pointing camera. Proposed: stoop takes the body
+  being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
+  22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
+  same trouble.
