@@ -2,3 +2,4 @@
 **/*.rs.bk
 .claude/worktrees/
 __pycache__/
+crates/play/shots/
