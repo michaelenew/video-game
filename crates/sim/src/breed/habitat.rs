@@ -1341,7 +1341,11 @@ pub fn score(g: &Genome, h: &Habitat) -> Option<Score> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Niche {
     Any,
-    /// Its feet hold: a wall or a roof.
+    /// Its feet hold: a wall or a roof, **it hunts** (it fights what it hangs
+    /// over) **and it finds a body in the dark**
+    /// ([`perceives`] in the dark at all): a clinger drops on what passes under
+    /// it, and the Underfall is dark (round 6: a sight-only clinger hung over
+    /// a fighter it could not see, and `tests/bred_world.rs` stood one under it).
     Clings,
     /// It lives in water or can.
     Swims,
@@ -1351,7 +1355,9 @@ impl Niche {
     pub fn holds(self, g: &Genome) -> bool {
         match self {
             Niche::Any => true,
-            Niche::Clings => assess(g).caps.clings,
+            Niche::Clings => {
+                assess(g).caps.clings && g.mind.hunts() && perceives(g, false) > Fx::ZERO
+            }
             Niche::Swims => g.form.medium != Medium::Land,
         }
     }

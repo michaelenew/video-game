@@ -45,10 +45,10 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 }
 
 /// **The kind these tests fight when any hunter will do**: a huge hunter of
-/// the Underfall's floor that lies in wait and goes by sight (row 14 of round
+/// the Underfall's floor that lies in wait and goes by sight (row 17 of round
 /// 6's table, a large body to hit and to be hit by: it winds up, strikes and
 /// flinches the way row 20 of round 4's did). A rebake that moves it moves this.
-const HUNTER: usize = 14;
+const HUNTER: usize = 13;
 
 fn m(x: f64) -> f64 {
     x
@@ -959,7 +959,7 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
         .filter(|&k| TABLE[k].genome.mind.hunts())
         .collect();
     assert!(hunters.len() >= 4, "{hunters:?}");
-    for kind in [2usize, 3, 4, HUNTER] {
+    for kind in [2usize, 4, 11, HUNTER] {
         assert!(hunters.contains(&kind), "row {kind} is a hunt-diet row");
     }
     let limit = 20 * 60;
@@ -996,8 +996,8 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 1 flees from what is larger; rows 9, 13 and 20 are prey too).
-    for kind in [1usize, 9, 13, 20] {
+    // Prey (row 1 flees from what is larger; rows 8, 19 and 27 are prey too).
+    for kind in [1usize, 15, 17, 24] {
         assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
     }
     let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
@@ -1070,7 +1070,13 @@ fn prey_still_flees_and_a_den_guard_still_guards() {
 #[test]
 fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
     use sim::breed::build::MoveKind;
-    for kind in [2usize, 3] {
+    // Every clinger of the table, by its genes (round 6: there is one, the
+    // wall has the one home a clinger may keep, `homes::capacity_of`).
+    let clingers: Vec<usize> = (0..KINDS)
+        .filter(|&k| sim::breed::plan::assess(&TABLE[k].genome).caps.clings)
+        .collect();
+    assert!(!clingers.is_empty(), "no clinger in the table");
+    for kind in clingers {
         let ((cx, cz, rise), _) = sim::breed::homes::perch(kind).expect("a perch");
         let (px, pz) = (cx as f32 / 100.0, cz as f32 / 100.0);
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 6);

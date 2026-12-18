@@ -518,6 +518,27 @@ fn haunt_full(place: usize, held: &[&Held], h: &Held) -> bool {
         >= super::homes::capacity_of(mine)
 }
 
+/// Whether a place already keeps as many swarms as the pool has records
+/// ([`super::world::LIVE`]): **a place's swarms are all awake at once in the
+/// worst case, and the view draws each one** (`view/tests/swarm.rs` draws
+/// them all within its budget), so a table never keeps more.
+/// The fewest members a swarm has in a table.
+pub const MIN_SWARM: usize = 50;
+
+fn swarms_full(held: &[&Held], h: &Held) -> bool {
+    // And fewer than [`MIN_SWARM`] members is a pack, which is not drawn or
+    // hit as one body (`tests/bred_world.rs`: a swarm has more members than
+    // the volumes a blow is tested against).
+    let count = h.genome.mind.swarm.count as usize;
+    (count > 0 && count < MIN_SWARM)
+        || count > 0
+            && held
+                .iter()
+                .filter(|k| k.genome.mind.swarm.count > 0)
+                .count()
+                >= super::world::LIVE
+}
+
 /// A candidate's worth to the dozen being chosen: its total, raised by how
 /// far its body is from the nearest already kept; or nothing if it is within
 /// [`MIN_APART`] of one (a near-copy, at another size or not).
@@ -585,6 +606,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
                 };
                 if plan_full(&held, h.plan)
                     || haunt_full(place, &held, h)
+                    || swarms_full(&held, h)
                     || !habitat::room_to_fly(&h.genome, &PLACES[place])
                 {
                     continue;
@@ -625,6 +647,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             if cells_used.contains(&h.cell)
                 || plan_full(&held, h.plan)
                 || haunt_full(place, &held, h)
+                || swarms_full(&held, h)
                 || !habitat::room_to_fly(&h.genome, &PLACES[place])
             {
                 continue;
