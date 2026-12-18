@@ -988,3 +988,17 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
   call, asked); dev-world replay fails its start check.
 - Leads working: Creature. Systems holds. Underfall is next for the free slot.
+
+## 2026-12-18 03:25 UTC — Underfall round 6 merged (crag still wrong); Creature offer sent back
+
+- Creature offer 2e04c9bc NOT merged: with it, `budget.rs` a_frame_of_simulation fails 5 of 5
+  here (about 382,000 ns against 347,222; ShadowReaver at the great tree's foot) and the line
+  alone passes. The lead's own machine: 109,000 ns on the line, 280,000 with the offer. Sent
+  back: find the cost, cut it, no budget change. All else in that offer passed.
+- Underfall `claude/world-underfall` bac7350b merged whole. Full check on the merge: fmt
+  clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame 148,112 ns.
+- Merged with these faults stated: the crag is a stepped pyramid with stairs (reads as a
+  temple, not rock); lake stops stand on square plinths; stops read as built stacks. The
+  fall's striping is gone in the new close-up.
+- Round 6 blind walks: neither tester named the waterfall or noticed a stop. Nothing yet
+  makes the fall a goal a newcomer heads for. This is now the Underfall's first problem.
