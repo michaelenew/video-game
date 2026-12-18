@@ -30,7 +30,7 @@
 use crate::arena::{Material, Shape, Solid};
 use crate::fixed::Fx;
 use crate::math::V3;
-use crate::valley::land::{Land, Point, Way, at};
+use crate::valley::land::{Land, Mound, Point, Way, at, mound};
 
 /// The Lip's floor, in metres over the lake. **45**: the first frame looks
 /// down about 24 degrees onto the herd 100 m off (it was 120 m, a herd 330 m
@@ -190,12 +190,17 @@ fn walls() -> Vec<Solid> {
 /// of the land: land is the lowest of what is near it, so it cannot hold a
 /// ledge 45 m over its neighbour.)
 pub fn land() -> Land {
+    land_with(&mounds())
+}
+
+/// [`land`] with these mounds: for the tool that shapes them.
+pub fn land_with(mounds: &[Mound]) -> Land {
     let way = |points: Vec<Point>, water: Option<i32>| Way {
         points,
         path: false,
         water,
     };
-    Land::new(
+    Land::raised(
         &[
             // The foot of the headwall and the shore plain: 110 m across at
             // the face (room for the way down's foot and the carcass),
@@ -343,7 +348,25 @@ pub fn land() -> Land {
             ),
         ],
         Vec::new(),
+        mounds,
     )
+}
+
+/// **The crag's mounds**, in map centimetres.
+pub fn mounds() -> Vec<Mound> {
+    vec![
+        // The dome: a broad low hill off the bed beside the fall, walkable
+        // all round (steepest 0.82), which the crag stands on.
+        mound(-10500, 60400, 6200, 3400),
+        // The crag itself, off the dome's middle toward the bank: 58 m of
+        // rock on its 34 m, a wall (steepest 1.9 of its own, about 2.4 with
+        // the dome under it) except on its cap.
+        mound(-9600, 62600, 4600, 5800),
+        // A west shoulder, lower, and a back-east knuckle: so the outline
+        // is not one cone.
+        mound(-13200, 61800, 3000, 1650),
+        mound(-6600, 64000, 3200, 1750),
+    ]
 }
 
 /// One slumped bank of the pool ([`land`]): a trodden-kind way, from the
