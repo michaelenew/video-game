@@ -377,3 +377,141 @@ fn a_body_shows_at_most_two_of_the_four_displays() {
     assert_eq!(two, 0);
     assert_ne!(three, 0);
 }
+
+/// Is `p` inside part `i`'s box, grown by `tol` every way?
+fn within(body: &build::Body, i: usize, p: sim::math::V3, tol: Fx) -> bool {
+    let part = &body.parts[i];
+    let u = body.axes[i];
+    let (v, w) = build::frame(u);
+    let half = part.shape.max.sub(part.shape.min).scale(fx(1, 2));
+    let d = p.sub(body.centre(i));
+    let dot = |a: sim::math::V3, b: sim::math::V3| a.x.mul(b.x).add(a.y.mul(b.y)).add(a.z.mul(b.z));
+    dot(d, u).abs() <= half.x.add(tol)
+        && dot(d, v).abs() <= half.y.add(tol)
+        && dot(d, w).abs() <= half.z.add(tol)
+}
+
+const TORSO: [&str; 10] = [
+    "segment",
+    "neck1",
+    "neck2",
+    "neck3",
+    "neck4",
+    "neck5",
+    "haunch",
+    "barrel",
+    "shoulders",
+    "thorax",
+];
+
+#[test]
+fn a_long_neck_joins_the_body_and_the_head_with_no_gap() {
+    let tol = fx(1, 20);
+    for (name, base) in bases() {
+        for steps in 1..=MAX_NECK {
+            let mut g = base;
+            if g.head == HeadKind::Merged {
+                continue;
+            }
+            g.form.neck = steps;
+            let body = build::body(&g);
+            let necks: Vec<usize> = (0..body.part_count)
+                .filter(|&i| body.parts[i].name == "neck")
+                .collect();
+            assert!(!necks.is_empty(), "{name} {steps}: no neck");
+            // The first neck box's rear end sits in the torso's skin.
+            let first = necks[0];
+            let u = body.axes[first];
+            let half = body.parts[first]
+                .shape
+                .max
+                .sub(body.parts[first].shape.min)
+                .scale(fx(1, 2));
+            let rear = body.centre(first).sub(u.scale(half.x));
+            assert!(
+                (0..body.part_count)
+                    .filter(|&i| TORSO.contains(&body.parts[i].name))
+                    .any(|i| within(&body, i, rear, tol)),
+                "{name} neck {steps}: the neck starts at {rear:?}, off the body"
+            );
+            // The head's centre is inside the last neck box, which runs to it.
+            let last = *necks.last().unwrap();
+            let head = part_named(&g, "head").expect("a head");
+            assert!(
+                within(&body, last, body.centre(head), tol),
+                "{name} neck {steps}: the head is off the neck's end"
+            );
+            // And the pieces overlap one another: nothing between.
+            for pair in necks.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let ua = body.axes[a];
+                let ha = body.parts[a]
+                    .shape
+                    .max
+                    .sub(body.parts[a].shape.min)
+                    .scale(fx(1, 2));
+                let tip = body.centre(a).add(ua.scale(ha.x));
+                assert!(
+                    within(&body, b, tip, tol),
+                    "{name} neck {steps}: a gap mid-neck"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lamp_or_a_gland_sits_on_the_back_whatever_the_body() {
+    use sim::breed::{Magic, bred};
+    let tol = fx(1, 20);
+    let mut genomes: Vec<(String, Genome)> = bases()
+        .into_iter()
+        .map(|(n, g)| (n.to_string(), g))
+        .collect();
+    for (i, b) in bred::TABLE.iter().enumerate() {
+        let mut g = b.genome;
+        // The table's own bodies, with and without the organs it has.
+        genomes.push((format!("bred {i}"), g));
+        g.form.neck = 0;
+        genomes.push((format!("bred {i} unnecked"), g));
+    }
+    for (name, base) in genomes {
+        for magic in Magic::ALL {
+            let mut g = base;
+            g.organ.glow = fx(1, 2);
+            g.organ.magic = magic;
+            let body = build::body(&g);
+            let organs: Vec<usize> = (0..body.part_count)
+                .filter(|&i| {
+                    body.parts[i].name == "lamp" || body.parts[i].name.starts_with("gland")
+                })
+                .collect();
+            for i in organs {
+                let u = body.axes[i];
+                let (v, _) = build::frame(u);
+                let half = body.parts[i]
+                    .shape
+                    .max
+                    .sub(body.parts[i].shape.min)
+                    .scale(fx(1, 2));
+                // The organ's lowest point, straight under its centre.
+                let foot = v3_down(&body, i, v, half.y);
+                assert!(
+                    (0..body.part_count).any(|j| {
+                        let n = body.parts[j].name;
+                        n != "lamp" && !n.starts_with("gland") && within(&body, j, foot, tol)
+                    }),
+                    "{name} {magic:?}: {} floats at {foot:?}",
+                    body.parts[i].name
+                );
+            }
+        }
+    }
+}
+
+/// The point under a part's centre where its lowest face is.
+fn v3_down(body: &build::Body, i: usize, _v: sim::math::V3, _h: Fx) -> sim::math::V3 {
+    let c = body.centre(i);
+    let low = body.lowest(i);
+    sim::math::V3::new(c.x, low, c.z)
+}

@@ -953,28 +953,48 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         } else {
             fx(3, 5)
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        // The bones are the joints: `n` is half a neck out from the thorax,
+        // `n2` a whole one, so a box a quarter of the neck ahead of its bone
+        // floats off the body (the long neck's bug). A long neck is drawn
+        // from the thorax to the head's centre instead -- one piece the first
+        // half and a second to the head -- and the necks of every body
+        // without the gene are as they were.
+        if g.form.neck > 0 {
+            let lap = head_half.mul(fx(1, 2));
+            let half = neck_len.mul(fx(1, 4));
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(half.neg()),
+                neck_dir,
+                v3(half.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+            // From half a neck out to the head's centre, hung on the second
+            // bone; `n2` is `far` less the half neck from its own start.
+            let far = neck_len.mul(fx(1, 2)).add(head_half);
+            let mid = far.mul(fx(1, 2));
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(mid.sub(neck_len.mul(fx(1, 2)))),
+                neck_dir,
+                v3(mid.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+        } else {
+            for bone in [n, n2] {
+                r.along(
+                    "neck",
+                    bone,
+                    neck_dir.scale(neck_len.mul(fx(1, 4))),
+                    neck_dir,
+                    v3(
+                        neck_len.mul(fx(3, 10)),
+                        head_half.mul(stalk),
+                        head_half.mul(stalk),
+                    ),
+                );
+            }
+        }
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level
