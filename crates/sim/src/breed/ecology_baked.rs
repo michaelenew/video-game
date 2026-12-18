@@ -9,9 +9,9 @@
 //! Positions are metres of the place's own map (the Underfall's, the valley's for the Wood).
 
 use super::{
-    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Magic,
-    Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail, TailTip,
-    Tip,
+    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,
+    Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,
+    TailTip, Tip,
 };
 use crate::fixed::Fx;
 
@@ -198,7 +198,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Maw, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Sacs },
                 sliders: Sliders { size: Fx::from_raw(39588), mass: Fx::from_raw(38364), pitch: Fx::from_raw(7091), speed: Fx::from_raw(18581), reaction: Fx::from_raw(37715), aggression: Fx::from_raw(28167), tempo: Fx::from_raw(41341), guard: Fx::from_raw(37492) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }
@@ -220,7 +220,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Beak, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(10817), mass: Fx::from_raw(41316), pitch: Fx::from_raw(0), speed: Fx::from_raw(22537), reaction: Fx::from_raw(31964), aggression: Fx::from_raw(17058), tempo: Fx::from_raw(31334), guard: Fx::from_raw(3109) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -242,7 +242,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Beak, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(15409), mass: Fx::from_raw(42835), pitch: Fx::from_raw(37), speed: Fx::from_raw(21115), reaction: Fx::from_raw(29681), aggression: Fx::from_raw(21203), tempo: Fx::from_raw(24615), guard: Fx::from_raw(7749) },
-                form: Form { trunk: 6, burrow: Burrow::Auto, medium: Medium::Land, ball: false },
+                form: Form { trunk: 6, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -264,7 +264,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(20060), mass: Fx::from_raw(39334), pitch: Fx::from_raw(10455), speed: Fx::from_raw(48371), reaction: Fx::from_raw(35861), aggression: Fx::from_raw(21153), tempo: Fx::from_raw(41232), guard: Fx::from_raw(7499) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }
@@ -286,7 +286,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Sting, hide: Hide::Plates, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(25095), mass: Fx::from_raw(38938), pitch: Fx::from_raw(403), speed: Fx::from_raw(35433), reaction: Fx::from_raw(27367), aggression: Fx::from_raw(37424), tempo: Fx::from_raw(38188), guard: Fx::from_raw(48) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -308,7 +308,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Feathers, back: Back::Sacs },
                 sliders: Sliders { size: Fx::from_raw(30608), mass: Fx::from_raw(31678), pitch: Fx::from_raw(3939), speed: Fx::from_raw(28235), reaction: Fx::from_raw(28125), aggression: Fx::from_raw(27218), tempo: Fx::from_raw(37240), guard: Fx::from_raw(13188) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -330,7 +330,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Mandibles, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
                 sliders: Sliders { size: Fx::from_raw(2783), mass: Fx::from_raw(32908), pitch: Fx::from_raw(1787), speed: Fx::from_raw(32240), reaction: Fx::from_raw(30512), aggression: Fx::from_raw(26518), tempo: Fx::from_raw(27770), guard: Fx::from_raw(3764) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 64, spread: Fx::from_raw(131072) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -352,7 +352,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Beak, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(20466), mass: Fx::from_raw(37067), pitch: Fx::from_raw(979), speed: Fx::from_raw(22407), reaction: Fx::from_raw(29227), aggression: Fx::from_raw(19471), tempo: Fx::from_raw(38898), guard: Fx::from_raw(5297) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }
@@ -374,7 +374,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
                 sliders: Sliders { size: Fx::from_raw(22423), mass: Fx::from_raw(33355), pitch: Fx::from_raw(347), speed: Fx::from_raw(31902), reaction: Fx::from_raw(33881), aggression: Fx::from_raw(34668), tempo: Fx::from_raw(44180), guard: Fx::from_raw(4869) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: true, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }
@@ -396,7 +396,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::Crest, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(17730), mass: Fx::from_raw(41331), pitch: Fx::from_raw(187), speed: Fx::from_raw(27450), reaction: Fx::from_raw(24084), aggression: Fx::from_raw(25179), tempo: Fx::from_raw(41751), guard: Fx::from_raw(1554) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -418,7 +418,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Grinder, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(22458), mass: Fx::from_raw(38784), pitch: Fx::from_raw(359), speed: Fx::from_raw(35059), reaction: Fx::from_raw(22293), aggression: Fx::from_raw(17080), tempo: Fx::from_raw(45216), guard: Fx::from_raw(3029) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -440,7 +440,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
                 sliders: Sliders { size: Fx::from_raw(33786), mass: Fx::from_raw(34761), pitch: Fx::from_raw(0), speed: Fx::from_raw(34980), reaction: Fx::from_raw(30356), aggression: Fx::from_raw(48766), tempo: Fx::from_raw(45994), guard: Fx::from_raw(0) },
-                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -462,7 +462,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Ridge },
                 sliders: Sliders { size: Fx::from_raw(598), mass: Fx::from_raw(47138), pitch: Fx::from_raw(306), speed: Fx::from_raw(21378), reaction: Fx::from_raw(26716), aggression: Fx::from_raw(37444), tempo: Fx::from_raw(19480), guard: Fx::from_raw(5659) },
-                form: Form { trunk: 2, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 2, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: true, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 8, spread: Fx::from_raw(393216) }, curious: true, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -484,7 +484,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Ridge },
                 sliders: Sliders { size: Fx::from_raw(811), mass: Fx::from_raw(43275), pitch: Fx::from_raw(947), speed: Fx::from_raw(19743), reaction: Fx::from_raw(23528), aggression: Fx::from_raw(23180), tempo: Fx::from_raw(42194), guard: Fx::from_raw(30846) },
-                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
             }
@@ -506,7 +506,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Sacs },
                 sliders: Sliders { size: Fx::from_raw(16547), mass: Fx::from_raw(39404), pitch: Fx::from_raw(1258), speed: Fx::from_raw(26117), reaction: Fx::from_raw(31022), aggression: Fx::from_raw(34894), tempo: Fx::from_raw(23258), guard: Fx::from_raw(11378) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }
@@ -528,7 +528,7 @@ pub const MUTANTS: &[Mutant] = &[
                 ],
                 minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Blade, hide: Hide::Chitin, back: Back::Ridge },
                 sliders: Sliders { size: Fx::from_raw(2409), mass: Fx::from_raw(41700), pitch: Fx::from_raw(225), speed: Fx::from_raw(22852), reaction: Fx::from_raw(31222), aggression: Fx::from_raw(40520), tempo: Fx::from_raw(24118), guard: Fx::from_raw(13612) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
             }

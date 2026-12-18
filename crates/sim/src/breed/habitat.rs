@@ -328,7 +328,7 @@ pub fn feeding(g: &Genome) -> Feeding {
         return Feeding::Filter;
     }
     if g.minors.jaw == Jaw::Grinder {
-        if g.head == super::HeadKind::Raised || g.stance == Stance::Upright {
+        if g.head == super::HeadKind::Raised || g.stance == Stance::Upright || g.form.neck > 0 {
             return Feeding::Browse;
         }
         return Feeding::Graze;
@@ -636,7 +636,7 @@ fn has_fin(g: &Genome) -> bool {
 /// combination that is a pile of parts and not an animal, which the plan's
 /// own plausibility (how far the sliders are from what the body wants)
 /// cannot see because it knows nothing of minds and organs.
-pub const RULES: [Rule; 14] = [
+pub const RULES: [Rule; 15] = [
     Rule {
         name: "filter-hunter",
         why: "a filter feeder does not stalk, spit or hold a den",
@@ -745,6 +745,14 @@ pub const RULES: [Rule; 14] = [
                 && g.stance != Stance::Limbless
                 && g.form.trunk == 0
                 && Shape::of(g).leg < fx(1, 5)
+        },
+    },
+    Rule {
+        name: "long-neck-low",
+        why: "a neck over two fifths of the body's length is carried by a body that stands: a low-slung or limbless one cannot hold it up",
+        penalty: fx(1, 5),
+        broken: |g| {
+            matches!(g.stance, Stance::Lowslung | Stance::Limbless) && Shape::of(g).neck > fx(2, 5)
         },
     },
     Rule {
@@ -875,7 +883,7 @@ fn armoured_hide(g: &Genome) -> bool {
 /// more pairs are in [`RULES`] already: a filter feeder with a spitter
 /// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
 /// blind creature drawn to light (`blind-moth`).
-pub const CONTRADICTIONS: [Rule; 13] = [
+pub const CONTRADICTIONS: [Rule; 17] = [
     Rule {
         name: "hoof-grip",
         why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
@@ -952,6 +960,30 @@ pub const CONTRADICTIONS: [Rule; 13] = [
         why: "a burrower digs with claws, not a hoof or a fin",
         penalty: CONTRADICTION_COST,
         broken: |g| assess(g).caps.burrows && (has_tip(g, Tip::Hoof) || has_fin(g)),
+    },
+    Rule {
+        name: "neck-ball",
+        why: "a ball tucks everything in: a long neck is the opposite of curling up",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.form.ball && g.form.neck > 0,
+    },
+    Rule {
+        name: "sail-burrower",
+        why: "a sail stands over the back: a body that goes under the ground carries nothing that catches on the roof of its tunnel",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.back == super::Back::Sail && assess(g).caps.burrows,
+    },
+    Rule {
+        name: "sail-ball",
+        why: "a ball rolls: a plate standing on its back has nowhere to go when it curls",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.back == super::Back::Sail && g.form.ball,
+    },
+    Rule {
+        name: "frill-ball",
+        why: "a ball rolls: a plate standing out behind the head does not curl up",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.minors.crown == super::Crown::Frill && g.form.ball,
     },
     Rule {
         name: "foot-medley",

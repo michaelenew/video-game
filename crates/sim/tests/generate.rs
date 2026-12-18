@@ -251,7 +251,10 @@ fn every_rule_fires_on_the_combination_it_names_and_not_on_the_cast() {
     for p in stub_giant.limbs.iter_mut().flatten() {
         p.length = fx(1, 10);
     }
-    let cases: [(&str, &Genome); 14] = [
+    let mut stooped = MIREBACK;
+    stooped.head = sim::breed::HeadKind::Forward;
+    stooped.form.neck = 2;
+    let cases: [(&str, &Genome); 15] = [
         ("filter-hunter", &filter),
         ("huge-swarm", &swarm),
         ("scavenger-brawler", &scav),
@@ -266,6 +269,7 @@ fn every_rule_fires_on_the_combination_it_names_and_not_on_the_cast() {
         ("burrower-wide", &wide_digger),
         ("ball-body", &soft_ball),
         ("huge-legs", &stub_giant),
+        ("long-neck-low", &stooped),
     ];
     assert_eq!(cases.len(), RULES.len(), "a rule with no test");
     for (name, g) in cases {
@@ -450,7 +454,20 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
     set_tip(&mut medley, 0, Tip::Pad);
     set_tip(&mut medley, 1, Tip::Claw);
     set_tip(&mut medley, 2, Tip::Talon);
-    let cases: [(&str, &Genome); 13] = [
+    let mut neck_ball = PILLBUG;
+    neck_ball.head = sim::breed::HeadKind::Forward;
+    neck_ball.form.neck = 1;
+    let mut sail_burrower = BORER;
+    sail_burrower.minors.back = sim::breed::Back::Sail;
+    let mut sail_ball = PILLBUG;
+    sail_ball.minors.back = sim::breed::Back::Sail;
+    let mut frill_ball = PILLBUG;
+    frill_ball.minors.crown = sim::breed::Crown::Frill;
+    let cases: [(&str, &Genome); 17] = [
+        ("neck-ball", &neck_ball),
+        ("sail-burrower", &sail_burrower),
+        ("sail-ball", &sail_ball),
+        ("frill-ball", &frill_ball),
         ("hoof-grip", &hoof_talon),
         ("fins-on-land", &fin_land),
         ("fin-hoof", &fin_hoof),

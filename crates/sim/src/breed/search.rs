@@ -949,8 +949,8 @@ pub fn source(g: &Genome, pad: &str) -> String {
         raw(s.guard)
     ));
     line(format!(
-        "    form: Form {{ trunk: {}, burrow: Burrow::{:?}, medium: Medium::{:?}, ball: {} }},",
-        g.form.trunk, g.form.burrow, g.form.medium, g.form.ball
+        "    form: Form {{ trunk: {}, burrow: Burrow::{:?}, medium: Medium::{:?}, ball: {}, neck: {}, lean: Lean::{:?} }},",
+        g.form.trunk, g.form.burrow, g.form.medium, g.form.ball, g.form.neck, g.form.lean
     ));
     line(format!(
         "    mind: Mind {{ senses: Senses {{ eyes: Eyes::{:?}, dark: {}, motion: {}, hearing: {}, vibration: {}, smell: {} }}, ambush: {}, fear: Fear::{:?}, den: {}, scavenger: {}, shy: {}, swarm: Swarm {{ count: {}, spread: {} }}, curious: {}, lure: {} }},",
@@ -997,9 +997,9 @@ pub fn emit(out: &Output) -> String {
 use super::habitat::{Band, Cell, Feeding, Mode};\n\
 use super::search::Bred;\n\
 use super::{\n\
-\x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Magic,\n\
-\x20\x20\x20\x20Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail, TailTip,\n\
-\x20\x20\x20\x20Tip,\n\
+\x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,\n\
+\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,\n\
+\x20\x20\x20\x20TailTip, Tip,\n\
 };\n\
 use crate::fixed::Fx;\n\n\
 #[rustfmt::skip]\n\

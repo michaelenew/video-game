@@ -469,6 +469,11 @@ pub fn proportions(g: &Genome) -> Proportions {
     };
     let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
     let neck_len = match g.head {
+        // A long neck (vocabulary round): 0.30, 0.45 or 0.60 of the length,
+        // whatever the head kind, which only says how it is carried.
+        _ if g.form.neck > 0 && g.head != HeadKind::Merged => {
+            len.mul(fx(3, 20).mul(Fx::from_int(1 + g.form.neck.min(super::MAX_NECK) as i32)))
+        }
         HeadKind::Forward => len.mul(fx(3, 20)),
         HeadKind::Raised => len.mul(fx(1, 5)),
         HeadKind::Low => len.mul(fx(3, 20)),
@@ -886,6 +891,21 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if g.minors.back == Back::Sail {
+        // One thin plate standing two half-depths over the spine, most of
+        // the torso long: tall and narrow from the side.
+        r.along(
+            "sail",
+            root,
+            v3(torso.mul(fx(1, 4)), half_h.mul(Fx::from_int(2)), Fx::ZERO),
+            along,
+            v3(
+                torso.mul(fx(2, 5)),
+                half_h,
+                half_w.mul(fx(1, 8)).max(fx(1, 100)),
+            ),
+        );
+    }
     if p.shell {
         r.along(
             "shell",
@@ -992,6 +1012,25 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     head_half.mul(fx(3, 5)),
                     head_half.mul(fx(1, 2)),
                     head_half.mul(fx(1, 5)),
+                ),
+            );
+        }
+        Crown::Frill => {
+            // One flat plate behind the skull, standing across the neck's
+            // line and as wide as the torso: wide at the top from the front.
+            r.along(
+                "frill",
+                head,
+                neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
+                    Fx::ZERO,
+                    head_half.mul(fx(3, 4)),
+                    Fx::ZERO,
+                )),
+                neck_dir,
+                v3(
+                    head_half.mul(fx(1, 6)),
+                    head_half.mul(fx(3, 2)),
+                    half_w.max(head_half.mul(fx(3, 2))),
                 ),
             );
         }
@@ -2631,7 +2670,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain => {}
+        Back::Plain | Back::Sail => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));
