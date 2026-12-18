@@ -13,7 +13,7 @@
 use sim::aim;
 use sim::arena::ArenaId;
 use sim::class::MOVERS;
-use sim::underfall::{cart_trail, ledge, lures, stops};
+use sim::underfall::{cart_trail, lures, stops};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 fn world(class: Class) -> World {
