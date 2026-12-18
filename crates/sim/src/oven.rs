@@ -1597,6 +1597,7 @@ scalars! {
     BredStamina,      "Bred creatures", "A chase lasts this long unless it lands a blow", Frames, 1, 36000;
     BredChaseMemory,  "Bred creatures", "Out of its senses this long, it has lost the quarry", Frames, 1, 3600;
     BredCooldown,     "Bred creatures", "After giving up, it starts no new chase for", Frames, 1, 36000;
+    BredCeiling,      "Bred creatures", "No chase lasts longer than this, blows landed or not", Frames, 1, 36000;
 }
 
 // ---------------------------------------------------------------------------

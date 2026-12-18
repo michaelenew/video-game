@@ -5257,6 +5257,7 @@ pub fn bred_pursuit() -> crate::pursuit::Terms {
         stamina: oven::scalar(Scalar::BredStamina).max(1),
         memory: oven::scalar(Scalar::BredChaseMemory).max(1),
         cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+        ceiling: oven::scalar(Scalar::BredCeiling).max(1),
     }
 }
 

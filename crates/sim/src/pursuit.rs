@@ -14,10 +14,11 @@
 //! | --- | --- |
 //! | [`Why::TooFar`] | the quarry, or it, is beyond the leash from its home |
 //! | [`Why::TooLong`] | the chase has gone on longer than its stamina |
+//! | [`Why::Ceiling`] | the whole chase has gone on longer than its ceiling, blows or no |
 //! | [`Why::SensesLost`] | it has not sensed the quarry for longer than its memory |
 //!
-//! **Landing a blow refreshes the clock** ([`Pursuit::landed`]) and nothing
-//! else does: seeing the quarry resets only the memory, because a chase that
+//! **Landing a blow refreshes the stamina** ([`Pursuit::landed`]) and nothing
+//! else does, but not the ceiling: seeing the quarry resets only the memory, because a chase that
 //! the quarry can keep alive by staying in sight would never end. After giving
 //! up there is a **cool-down** ([`Terms::cooldown`]) in which it cannot begin
 //! another chase ([`Pursuit::begin`] does nothing), so it does not re-find the
@@ -29,7 +30,8 @@
 //! senses for its memory, is lost; and the other two are there for one who
 //! cannot -- run far enough, or long enough, and it stops.
 //!
-//! The state is three counters (six bytes), kept in the snapshot by whoever
+//! The state is three counters (six bytes; the cool-down's doubles as the
+//! ceiling's clock while a chase is on), kept in the snapshot by whoever
 //! holds it ([`crate::monster::Monster::pursuit`], the bred pool's `Lean`). It
 //! holds **no position**: the leash is from the creature's home, a fixed point
 //! of the map. Every magnitude is a [`Terms`] its species reads off the Oven.
@@ -48,6 +50,9 @@ pub struct Terms {
     pub memory: i32,
     /// How long after giving up before it may begin another, frames.
     pub cooldown: i32,
+    /// **The hard ceiling**: how long a whole chase may last, frames, however
+    /// many blows it lands. Nothing lifts it.
+    pub ceiling: i32,
 }
 
 /// Why it gave up.
@@ -55,6 +60,8 @@ pub struct Terms {
 pub enum Why {
     TooFar,
     TooLong,
+    /// The whole chase reached its ceiling ([`Terms::ceiling`]).
+    Ceiling,
     SensesLost,
 }
 
@@ -67,7 +74,10 @@ pub struct Pursuit {
     pub chase: u16,
     /// Frames since it last sensed the quarry, while chasing.
     pub unseen: u16,
-    /// Frames left before it may chase again.
+    /// While no chase is on: frames left before it may chase again. **While one
+    /// is on it is the whole chase's clock** (the cool-down cannot be running
+    /// then, so the field is free), which a landed blow does not reset: the
+    /// ceiling, in no extra byte.
     pub cool: u16,
 }
 
@@ -85,7 +95,7 @@ impl Pursuit {
 
     /// Is it in its cool-down, bound to ignore the fighter it gave up on?
     pub fn cooling(&self) -> bool {
-        self.cool > 0
+        self.chase == 0 && self.cool > 0
     }
 
     /// **It sets off after somebody**: begins a chase if none is on, unless it
@@ -100,6 +110,9 @@ impl Pursuit {
     /// **It is no longer after anybody** for some other reason (it went home
     /// hurt, say): the chase is over, with no cool-down.
     pub fn stand_down(&mut self) {
+        if self.chase > 0 {
+            self.cool = 0;
+        }
         self.chase = 0;
         self.unseen = 0;
     }
@@ -126,17 +139,17 @@ impl Pursuit {
     /// only it knows where home is and where it believes the quarry is. On
     /// giving up the chase is over and the cool-down begins.
     pub fn step(&mut self, t: &Terms, far: bool) -> Option<Why> {
-        if self.cool > 0 {
-            self.cool -= 1;
-            return None;
-        }
         if self.chase == 0 {
+            self.cool = self.cool.saturating_sub(1);
             return None;
         }
+        self.cool = self.cool.saturating_add(1);
         self.chase = self.chase.saturating_add(1);
         self.unseen = self.unseen.saturating_add(1);
         let why = if far {
             Some(Why::TooFar)
+        } else if self.cool as i32 > t.ceiling {
+            Some(Why::Ceiling)
         } else if self.chase as i32 > t.stamina {
             Some(Why::TooLong)
         } else if self.unseen as i32 > t.memory {

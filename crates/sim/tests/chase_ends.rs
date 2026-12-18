@@ -125,6 +125,66 @@ fn an_unhurt_brackenmaw_after_a_fighter_who_keeps_running_gives_up_within_its_st
     assert!(hunter(&w).pursuit.cooling(), "no cool-down");
 }
 
+/// **The ceiling no blow lifts**: the same run, but a blow lands every frame
+/// (the stamina clock is refreshed each time), and it still gives up at the
+/// ceiling.
+#[test]
+fn a_brackenmaw_that_keeps_landing_blows_still_gives_up_at_its_ceiling() {
+    let ceiling = knob(Knob::Ceiling) as u32;
+    let mut w = awake(10.0);
+    let mut gave_up = None;
+    for f in 0..ceiling + 600 {
+        let h = hunter(&w);
+        let out = h.pos.sub(den());
+        let (ox, oz) = (met(out.x), met(out.z));
+        let len = (ox * ox + oz * oz).sqrt().max(1.0);
+        let (tx, tz) = (-oz / len, ox / len);
+        w.players[0].pos = ground(&w, met(h.pos.x) + tx * 26.0, met(h.pos.z) + tz * 26.0);
+        w.players[0].health = 10_000_000;
+        w.monsters[0].as_mut().unwrap().pursuit.landed();
+        w.advance(idle());
+        let m = hunter(&w);
+        if brackenmaw::at_its_loop(&m) {
+            gave_up = Some(f);
+            break;
+        }
+    }
+    let f = gave_up.expect("it chased for ever");
+    println!("gave up after {f} frames (ceiling {ceiling})");
+    assert!(f <= ceiling + 120, "gave up after {f}, ceiling {ceiling}");
+    assert!(hunter(&w).pursuit.cooling(), "no cool-down");
+}
+
+/// The rule itself, for a bred creature's terms: landing a blow every frame
+/// buys the stamina but never the ceiling, and an unhurt chase ends at its
+/// stamina.
+#[test]
+fn a_bred_chase_ends_at_its_ceiling_landing_or_not() {
+    use sim::pursuit::{Pursuit, Why};
+    let t = sim::tuning::bred_pursuit();
+    let run = |landing: bool| {
+        let mut p = Pursuit::NONE;
+        p.begin();
+        for f in 1..100_000 {
+            if landing {
+                p.landed();
+            }
+            p.sensed();
+            if let Some(why) = p.step(&t, false) {
+                assert!(p.cooling() && !p.chasing());
+                return (f, why);
+            }
+        }
+        panic!("never gave up");
+    };
+    let (f, why) = run(true);
+    assert_eq!(why, Why::Ceiling);
+    assert!(f as i32 <= t.ceiling + 1, "{f} vs {}", t.ceiling);
+    let (f, why) = run(false);
+    assert_eq!(why, Why::TooLong);
+    assert!(f as i32 <= t.stamina + 1);
+}
+
 /// Somewhere on foot the hunter cannot see: the nearest ground, from 20 m out
 /// to 50, level with it, that a trial run says the hunter does not sense from
 /// where it stands, nor where it goes to look (the fighter's last place).
@@ -469,6 +529,7 @@ const TERMS: Terms = Terms {
     stamina: 100,
     memory: 30,
     cooldown: 200,
+    ceiling: 1000,
 };
 
 /// Run frames until it gives up, `sensing` every frame or not.
