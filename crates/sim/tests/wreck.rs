@@ -306,9 +306,11 @@ fn the_wreck_is_on_the_map() {
 }
 
 #[test]
-fn the_cue_is_named_and_the_only_one() {
+fn the_cues_are_named_and_reach() {
+    // The wreck's own cue, and the two the cart's trail round it adds
+    // (`underfall_trail.rs`): the notch and the trail's first piece.
     let names: Vec<&str> = lures::cues().iter().map(|c| c.name).collect();
-    assert_eq!(names, ["the hulk's roof"]);
+    assert_eq!(names, ["the hulk's roof", "the notch", "the cart's trail"]);
     for c in lures::cues() {
         assert!(c.reach.raw() > 0);
     }
