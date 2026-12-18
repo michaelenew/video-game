@@ -33,7 +33,8 @@ pub(crate) enum What {
     Goto(V3, Path),
     Attack(Tgt, Box<Hands>, Path),
     Circle(bool, Tgt),
-    Retreat(Tgt),
+    /// Back off from the target; the frame it began on (`RETREAT_MIN`).
+    Retreat(Tgt, u32),
     Wait(Tgt),
     /// A dodge toward a key, then until it is over.
     Dodge(u16, u32),
@@ -54,7 +55,7 @@ impl Intent {
             What::Approach(Tgt::Id(e), ..)
             | What::Attack(Tgt::Id(e), ..)
             | What::Circle(_, Tgt::Id(e))
-            | What::Retreat(Tgt::Id(e))
+            | What::Retreat(Tgt::Id(e), _)
             | What::Wait(Tgt::Id(e)) => Some(*e),
             _ => None,
         }
@@ -120,6 +121,15 @@ impl Intent {
                 let o = s.w.map_origin();
                 let at = |v: f32| Fx::from_raw((v * 65536.0) as i32);
                 let goal = V3::new(at(x), Fx::ZERO, at(z)).add(o);
+                // Said before a step is taken: a place walking cannot reach.
+                if let crate::reach::Verdict::Shut(why) = crate::reach::can_walk(&s.w, goal.sub(o))
+                {
+                    return Err(err(
+                        "not_walkable",
+                        format!("{x:.0},{z:.0} cannot be reached on foot: {why}"),
+                        "`obs` and `look round` say what is round you; other places can still be gone to",
+                    ));
+                }
                 // Cut short by a wake and asked again on the same frame: the
                 // same walk, with its rehearsed way and the leg in hand.
                 let path = match &s.parked {
@@ -131,7 +141,7 @@ impl Intent {
             "attack" | "hit" | "fight" => needs(What::Attack(tgt, hands(), Path::default()))?,
             "circle-left" | "circle-l" => needs(What::Circle(true, tgt))?,
             "circle-right" | "circle-r" | "circle" => needs(What::Circle(false, tgt))?,
-            "retreat" | "back" => needs(What::Retreat(tgt))?,
+            "retreat" | "back" => needs(What::Retreat(tgt, s.w.frame))?,
             "wait" => What::Wait(tgt),
             "dodge" => What::Dodge(
                 match extra {
@@ -186,6 +196,15 @@ impl Session {
         }
     }
 
+    /// Why a target is not there to be fought: it died (the intent is done,
+    /// not stuck), or it is out of sight.
+    fn gone_why(&self, t: Tgt) -> String {
+        match t {
+            Tgt::Id(e) if self.has_fallen(e) => format!("{} is dead", e.label()),
+            _ => "stuck: target gone: lost sight of it".into(),
+        }
+    }
+
     fn target(&self, t: Tgt) -> Option<View> {
         match t {
             Tgt::Near => self.locate(None),
@@ -199,9 +218,26 @@ impl Session {
         let Some(mut intent) = self.intent.take() else {
             return (Input::default(), Some("no intent".into()));
         };
-        let out = self.step_intent(&mut intent);
+        let (input, why) = self.step_intent(&mut intent);
         self.intent = Some(intent);
-        out
+        (self.novice_buttons(input), why)
+    }
+
+    /// A Novice has the stick, jump, crouch, dodge and the left
+    /// click. The class plans behind `attack`
+    /// and `auto` press the whole Champion kit; a press of a button the Novice
+    /// has not got is a press of the left click instead, never a dead button.
+    fn novice_buttons(&self, mut input: Input) -> Input {
+        if !self.is_novice() {
+            return input;
+        }
+        let gone = Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        let side = Input::SIDE_A | Input::SIDE_B | Input::KEY_F | Input::KEY_R;
+        if input.bits & gone != 0 {
+            input.bits |= Input::LEFT;
+        }
+        input.bits &= !(gone | side);
+        input
     }
 
     fn step_intent(&mut self, intent: &mut Intent) -> (Input, Option<String>) {
@@ -332,11 +368,20 @@ impl Session {
                         )),
                     )
                 }
-                Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                Err(Stop::Stuck(why)) => {
+                    // Asked again from where the walk ended: a goal that looked
+                    // open from far away can be plainly shut from here.
+                    let o = self.w.map_origin();
+                    let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
+                        crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
+                        crate::reach::Verdict::Open => String::new(),
+                    };
+                    (idle, Some(format!("stuck: {why}{from_here}")))
+                }
             },
             What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("stuck: target gone: lost sight of it".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
                 let reach = m(hands.reach(&me));
                 let bits = if v.gap > reach * 0.85 {
@@ -365,11 +410,15 @@ impl Session {
                 let near = if v.gap > 7.0 { Input::W } else { 0 };
                 (facing(self, &v, side | near), None)
             }
-            What::Retreat(t) => {
+            What::Retreat(t, from) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("no target".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
-                if v.gap >= 14.0 {
+                // Clear at 14 m -- but only after it has backed for a second.
+                // Checked on the first frame it ended at once, having moved
+                // nothing, for any target already that far off.
+                let backed = self.w.frame.saturating_sub(*from);
+                if v.gap >= 14.0 && backed >= RETREAT_MIN {
                     return (facing(self, &v, 0), Some("14m clear".into()));
                 }
                 (facing(self, &v, Input::S), None)
@@ -417,6 +466,9 @@ impl Session {
 
 /// How near a `goto` counts as there, metres.
 const ARRIVE: f32 = 2.5;
+
+/// A retreat backs away at least this many frames before its 14 m stop can end it.
+const RETREAT_MIN: u32 = 60;
 
 /// Walking at something: the crosshair on it if it is in reach, otherwise
 /// along the way there with the look level (a target far below is not looked

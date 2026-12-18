@@ -697,3 +697,52 @@ fn seen_at_its_stop_the_hunter_gathers_before_it_rushes() {
         hips.raw() - hips_flat.raw()
     );
 }
+
+/// **A stalking hunter never stands on cover**: through the first take and
+/// the stalks that come round again, every frame it is in the stalk its feet
+/// are on the land (a hand's breadth of the floor under them at most -- not
+/// a boulder's apron, which is half a metre), and it is nowhere near the
+/// middle of a boulder, a log or a leaning slab. The steering reads a
+/// boulder's stacked layers as the wall they are (`valley::roam::step_onto`),
+/// so it goes round them rather than getting up them.
+#[test]
+fn a_stalking_hunter_never_stands_on_cover() {
+    use sim::underfall::cover::{PROPS, Prop};
+    let mut w = underfall();
+    let mut stalking = 0u32;
+    let mut worst = 0.0f32;
+    for _ in 0..30000 {
+        if matches!(looks(&w), "stalking low" | "frozen flat") {
+            stalking += 1;
+            let m = hunter(&w);
+            let land = w.terrain().relief_at(m.pos.x, m.pos.z);
+            let up = m.pos.y.sub(land).to_f32_for_render();
+            worst = worst.max(up);
+            assert!(
+                up <= 0.15,
+                "stalk frame {stalking}: feet {up:.2} m over the land at {:?}",
+                (m.pos.x.to_f32_for_render(), m.pos.z.to_f32_for_render())
+            );
+            let (x, z) = (
+                m.pos.x.to_f32_for_render() * 100.0,
+                m.pos.z.to_f32_for_render() * 100.0,
+            );
+            for p in PROPS {
+                let (px, pz, r) = match *p {
+                    Prop::Boulder { x, z, r, .. } => (x, z, r as f32 * 0.6),
+                    Prop::Log { x, z, girth, .. } => (x, z, girth as f32),
+                    Prop::Lean { x, z, .. } => (x, z, 60.0),
+                    Prop::Reeds { .. } => continue,
+                };
+                let d = ((x - px as f32).powi(2) + (z - pz as f32).powi(2)).sqrt();
+                assert!(
+                    d > r,
+                    "stalk frame {stalking}: {d:.0} cm from a prop's middle ({p:?})"
+                );
+            }
+        }
+        w.advance(idle());
+    }
+    println!("{stalking} stalk frames, highest over the land {worst:.2} m");
+    assert!(stalking > 3000, "only {stalking} stalk frames watched");
+}

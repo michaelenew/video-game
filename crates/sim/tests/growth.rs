@@ -193,6 +193,7 @@ fn nothing_is_alike_or_in_a_row() {
             let cos = (ax * cx + az * cz) / (la * lc);
             if cos < -0.99 && (la - lc).abs() * 10.0 <= la.max(lc) {
                 rows += 1;
+                eprintln!("in a row: {a:?} / {:?} / {c:?}", t[i]);
             }
         }
     }
@@ -688,4 +689,84 @@ fn a_trodden_band_wanders() {
         hi = hi.max(edge);
     }
     assert!(hi - lo >= 50, "the band's edge varies {} cm only", hi - lo);
+}
+
+/// **Bones lie thick round the carcass and thin outwards** (the teeming
+/// note, section b): the ring holds many times the bones a patch of the same
+/// size has anywhere else, and a bone is drawn-only and low.
+#[test]
+fn bones_ring_the_carcass_and_thin_outwards() {
+    let t = growth::table();
+    let bones: Vec<&Plant> = t
+        .iter()
+        .filter(|p| p.kind == Kind::Scree && p.variant == growth::BONES)
+        .collect();
+    let within = |lo: i64, hi: i64| {
+        bones
+            .iter()
+            .filter(|p| {
+                let (dx, dz) = ((p.x - 1100) as i64, (p.z - 7850) as i64);
+                let d2 = dx * dx + dz * dz;
+                d2 >= lo * lo && d2 < hi * hi
+            })
+            .count() as i64
+    };
+    let (near, mid, far) = (within(0, 700), within(700, 1700), within(1700, 3000));
+    // Per square metre (area in cm^2 over 10^4): the density thins outwards.
+    let per = |n: i64, lo: i64, hi: i64| n * 1_000_000 / (314 * (hi * hi - lo * lo) / 100);
+    assert!(per(near, 0, 700) > per(mid, 700, 1700), "{near} {mid}");
+    assert!(
+        per(mid, 700, 1700) > 4 * per(far, 1700, 3000).max(1),
+        "{mid} {far}"
+    );
+    assert!(near >= 60, "only {near} bones within 7 m");
+    assert!(
+        bones.iter().all(|p| !p.hard && p.h <= 60),
+        "bones are low and soft"
+    );
+}
+
+/// **Leafy growth gathers under the roof's rich crystals**: ferns stand only
+/// where the glow is, never on the water or in the lens as more than a knee,
+/// and a rich patch holds more bushes than the same ground bare of crystals.
+#[test]
+fn ferns_gather_under_the_crystals() {
+    let t = growth::table();
+    let ferns: Vec<&Plant> = t
+        .iter()
+        .filter(|p| p.kind == Kind::Sedge && p.variant == growth::FERN)
+        .collect();
+    assert!(ferns.len() >= 500, "{} ferns", ferns.len());
+    for p in &ferns {
+        assert!(
+            growth::glow(p.x, p.z) >= 1,
+            "a fern at ({}, {}) under no crystals",
+            p.x,
+            p.z
+        );
+        assert!(!p.hard && p.h <= 160, "a fern is low and soft");
+    }
+    // The richer the glow, the thicker the leaves: per hundred square metres
+    // of a grid of the dry ground, glow over 400 against none.
+    let leafy = |lo: i32, hi: i32| {
+        let n = t
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Bush | Kind::Sedge) && p.z > 11000)
+            .filter(|p| (lo..hi).contains(&growth::glow(p.x, p.z)))
+            .count() as f64;
+        let mut area: f64 = 0.0;
+        for x in (-30000..30000).step_by(300) {
+            for z in (11000..40000).step_by(300) {
+                if (lo..hi).contains(&growth::glow(x, z)) && growth::height(x, z) >= 0 {
+                    area += 9.0;
+                }
+            }
+        }
+        n / area.max(1.0)
+    };
+    let (rich, bare) = (leafy(400, 1001), leafy(0, 1));
+    assert!(
+        rich > 2.0 * bare,
+        "leaves per square metre: rich {rich}, bare {bare}"
+    );
 }

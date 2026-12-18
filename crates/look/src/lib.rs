@@ -18,9 +18,12 @@
 //! true about is moved into the derivation, so the next arena starts closer.
 
 pub mod brackenmaw;
+pub mod cave;
 pub mod cover;
+pub mod crystal;
 pub mod edge;
 pub mod eyeview;
+pub mod fallen;
 pub mod growth;
 pub mod hide;
 pub mod lightwell;

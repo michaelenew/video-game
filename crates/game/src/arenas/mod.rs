@@ -338,7 +338,10 @@ pub fn dress(
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
     // the horizon so that sliver is never a different colour from the sky.
-    let h = sky.horizon;
+    // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
+    // the clear colour fade to it, and the dome keeps the sky for the holes.
+    let air = look::cave::air(arena.id, sky);
+    let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     sky::raise(
         &mut commands,
@@ -355,13 +358,13 @@ pub fn dress(
     // Fog on the camera rather than on the scene, because it is a property of
     // looking rather than of the things looked at.
     if let Ok(eye) = camera.single_mut() {
-        commands.entity(eye).insert(sky::fog(sky));
+        commands.entity(eye).insert(sky::fog(&air));
         // The line fades over the same distance the air does -- where there is
         // a line at all.
         if crate::platform::draws_outlines() {
             commands
                 .entity(eye)
-                .insert(crate::outline::Outline::over(look::edge::LINE, sky));
+                .insert(crate::outline::Outline::over(look::edge::LINE, &air));
         }
     }
     // The pooled hazard and raised-solid materials take this arena's colours.
@@ -370,7 +373,7 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = look.palette.shade;
+    let shade = crate::cave::shade(arena.id, look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);
@@ -899,6 +902,21 @@ pub fn solid_mesh(
         );
         return Some((crate::forms::ledge::rock(k, centre, palette), None, at));
     }
+    // **The Underfall's roof and the wall that ends the pit**
+    // (`sim::underfall::roof`): cave rock, built inside its box, its faces
+    // on a hole drawn as throat lit by the sky (`forms::cavern`).
+    if look.id == ArenaId::UNDERFALL {
+        let (lo, hi) = (
+            Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)),
+            Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)),
+        );
+        if crate::forms::cavern::is_roof(solid) {
+            return Some((crate::forms::cavern::roof(lo, hi, palette, near), None, at));
+        }
+        if crate::forms::cavern::is_wall(solid) {
+            return Some((crate::forms::cavern::wall(lo, hi), None, at));
+        }
+    }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
     if look.id == ArenaId::UNDERFALL
@@ -933,7 +951,7 @@ pub fn solid_mesh(
                 let mesh = crate::forms::shore::boulder(
                     (fx(bottom), fx(top)),
                     size.y,
-                    at.y,
+                    at,
                     crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
                     palette,
                 );
@@ -974,6 +992,24 @@ pub fn solid_mesh(
                 material: solid.material,
                 ..local
             };
+            // **A board or a perch of a giant** (`sim::underfall::columns`):
+            // a shelf of fungus out of the bark, not a log.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
+                let form = crate::forms::form_of(look.id, solid, hangs);
+                if matches!(form, crate::forms::Form::Limb | crate::forms::Form::Perch)
+                    && let Some((mut mesh, _)) = crate::forms::build_parts(
+                        form,
+                        own,
+                        crate::forms::seed_of(at, own),
+                        solid.material,
+                        palette,
+                        near,
+                    )
+                {
+                    crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                    return Some((mesh, None, at));
+                }
+            }
             // **A fallen trunk of the Underfall** (`sim::underfall::growth`,
             // `cover`'s driftwood): a log, grey and barkless, with stubs where
             // limbs were.
@@ -981,6 +1017,19 @@ pub fn solid_mesh(
                 let mut mesh = crate::forms::growth::log(
                     Vec3::new(own.x, size.y, own.z),
                     crate::forms::seed_of(at, own),
+                    palette,
+                );
+                crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                return Some((mesh, None, at));
+            }
+            // **A step of the Underfall's leaning slabs**
+            // (`sim::underfall::cover`): worn rock like the boulders', not
+            // `shapes::rock`'s slate-blue pillow.
+            if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock {
+                let mut mesh = crate::forms::shore::slab(
+                    own,
+                    at,
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO),
                     palette,
                 );
                 crate::forms::turn(&mut mesh, fx(cos), fx(sin));
@@ -1025,14 +1074,24 @@ pub fn solid_mesh(
     // **A form**, where the box is one (`crate::forms`): a wall in courses,
     // a log, a column, an island. Built in the box's own coordinates.
     let form = crate::forms::form_of(look.id, solid, hangs);
-    if let Some((mesh, relief)) = crate::forms::build_parts(
-        form,
-        size,
-        crate::forms::seed_of(at, size),
-        solid.material,
-        palette,
-        near,
-    ) {
+    // A heap's stones are told apart by which heap they are (`rubble`), and a
+    // spray stand is built from its visible part only: the part under the floor
+    // is never seen.
+    let seed = match (form, crate::forms::rubble::heap_seed(solid)) {
+        (crate::forms::Form::Rubble, Some(h)) => h,
+        _ => crate::forms::seed_of(at, size),
+    };
+    let buried = match form {
+        crate::forms::Form::Rubble => crate::forms::rubble::buried(solid).min(size.y * 0.8),
+        _ => 0.0,
+    };
+    let visible = Vec3::new(size.x, size.y - buried, size.z);
+    if let Some((mut mesh, relief)) =
+        crate::forms::build_parts(form, visible, seed, solid.material, palette, near)
+    {
+        if buried > 0.0 {
+            crate::forms::rubble::lift_mesh(&mut mesh, buried * 0.5);
+        }
         return Some((mesh, relief, at));
     }
     // The form follows the material (`docs/design/forms.md`): bare rock

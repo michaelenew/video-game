@@ -28,6 +28,7 @@
 mod distant;
 mod raster;
 mod scene;
+pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
 
@@ -91,6 +92,9 @@ pub struct Options {
     /// A crosshair and a label at each creature's head and over each other
     /// fighter.
     pub overlay: bool,
+    /// With the overlay, whether names and distances are written over
+    /// bodies. Off, only the crosshair is drawn: what a player sees.
+    pub names: bool,
     /// How far out the land and boxes are drawn, in metres.
     pub range: f32,
     /// The Meadow's records, drawn as the herd they are (`eye::distant`).
@@ -105,6 +109,7 @@ impl Options {
             look: None,
             fov_degrees: 58.0,
             overlay: true,
+            names: true,
             range: 300.0,
             distant: Vec::new(),
         }
@@ -120,6 +125,8 @@ pub struct Image {
     /// What was labelled, where, if the overlay was on: so a caller can say
     /// in words what the picture shows (`name`, pixel, metres away).
     pub labels: Vec<Label>,
+    /// What each pixel is and how far: what [`words::describe`] reads.
+    pub depth: words::Depth,
 }
 
 impl Image {
@@ -142,6 +149,7 @@ impl Image {
             h,
             px,
             labels: Vec::new(),
+            depth: self.depth.clone(),
         }
     }
 

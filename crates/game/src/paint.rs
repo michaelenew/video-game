@@ -43,6 +43,11 @@ const COVER: Handle<Shader> = weak_handle!("d4a7f1c3-8e25-4b60-9c1d-5a3e7b2f6d98
 /// per rigidity and angle, as a texture array every paint reads.
 const STROKES: Handle<Image> = weak_handle!("a1f3c9e2-5b7d-4c80-9e41-3d6f8a2b7c15");
 
+/// **The crystals' light on the world** (`look::crystal`, `crate::crystal`):
+/// the field baked from the Underfall's roof, a texture every paint reads
+/// where [`Paint::glow`] says there is one.
+pub const GLOW: Handle<Image> = weak_handle!("5b9e2d74-1c6a-4e83-a0f7-8d3c6e1b4a29");
+
 /// **Ground cover's vertex stage** (`crate::cover`): which band of it a paint
 /// draws. Blades are drawn from both sides and lit as the ground they stand
 /// on (`PAINT_BLADES`), and each band fades by its own stretch of distance.
@@ -98,6 +103,12 @@ pub struct Paint {
     /// `still::tell`.
     #[uniform(0)]
     pub shade: crate::still::Shade,
+    /// **The crystals' glow**: the map point the picture's origin is
+    /// (`xy`) and whether the place has any (`w`, 0 or 1), kept up by
+    /// `crystal::tell`; a place with none reads nothing, and is drawn as it
+    /// was.
+    #[uniform(0)]
+    pub glow: Vec4,
     /// The baked brush strokes ([`STROKES`]); the same for every paint.
     #[texture(1, dimension = "2d_array")]
     #[sampler(2)]
@@ -114,6 +125,10 @@ pub struct Paint {
     pub map_a: Handle<Image>,
     #[texture(6)]
     pub map_b: Handle<Image>,
+    /// The crystal field ([`GLOW`]); the same for every paint.
+    #[texture(7)]
+    #[sampler(8)]
+    pub glow_map: Handle<Image>,
     /// Which [`Paint::shade`] this was last told (`still::Maps`).
     pub stamp: u32,
     /// Drawn from both sides: the land's tiles, whose skirts face out
@@ -144,6 +159,8 @@ impl Paint {
             color: Vec4::ONE,
             cut: Vec4::ZERO,
             shade: crate::still::Shade::NONE,
+            glow: Vec4::ZERO,
+            glow_map: GLOW,
             strokes: STROKES,
             splats: crate::splats::TARGET,
             splats_odd: crate::splats::TARGET_ODD,
@@ -196,6 +213,8 @@ impl Paint {
             color: Vec4::new(c.red, c.green, c.blue, 1.0),
             cut: Vec4::ZERO,
             shade: crate::still::Shade::NONE,
+            glow: Vec4::ZERO,
+            glow_map: GLOW,
             strokes: STROKES,
             splats: crate::splats::TARGET,
             splats_odd: crate::splats::TARGET_ODD,
@@ -282,6 +301,11 @@ impl Material for Paint {
             }
             if !sway.is_growth() {
                 descriptor.primitive.cull_mode = None;
+            } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
+                // A windowed plant culls its back faces as any window does
+                // (below): the far side of a crown stands in the depth
+                // otherwise, and the hole is the sky.
+                descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
             }
         } else if key.bind_group_data.two_sided {
             descriptor.primitive.cull_mode = None;
@@ -346,6 +370,9 @@ impl Plugin for PaintPlugin {
         app.world_mut()
             .resource_mut::<Assets<Image>>()
             .insert(STROKES.id(), strokes_image());
+        app.world_mut()
+            .resource_mut::<Assets<Image>>()
+            .insert(GLOW.id(), crate::crystal::glow_image());
         app.add_plugins(MaterialPlugin::<Paint>::default());
     }
 }

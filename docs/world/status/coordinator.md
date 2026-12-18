@@ -749,3 +749,302 @@ both read. Seats: Look, Underfall.
   moving hills; scavenging/armour/weapons and survival (a design question
   before a build); the cutscene; crystals and canopy light (Look); trees
   seen from the Shelf (Shelf lead, parked since 12-06).
+
+## 2026-12-16 00:50
+
+- Merged: main (class advancement notes, exploration 0039 — the number
+  clashes with 0039 many lives; both kept), and engine b846717d — the
+  camera rises on a slope instead of closing in (`EyeRiseShare` 15 %),
+  the softer stop (`SlopeBand`), `SlopeRound` built and OFF,
+  `Terrain::footing_at`; the scramble and the mantle removed on the
+  owner's ruling. Full suite green but for the manual's env-var test;
+  the coordinator added the SHOT_BASE and SHOT_SHARE entries.
+- Owner: the Novice plays the opening (plan §2g, lead-brief).
+- Rig: its session's permission check refused its worker; my own message
+  proposing ways round was refused too. Parked; with the owner.
+- In the gate next: creatures 3f39a474 (Underfall 9b28f7a1's cut, reed
+  fix and pool banks + the no-mount fix in `valley::roam`).
+- Slots: none in use.
+
+## 2026-12-16 01:00
+
+- New seat on the owner's word: **Systems lead**
+  (session_018Vt8YwghqpPZA9ZecrcbTz, branch `claude/world-systems`, status
+  `docs/world/status/systems.md`). Owns the Novice, looting, whether a
+  survival subsystem is needed, and the morph's evolution (it eats only
+  every so often; the Underfall must show the player it is fed). First
+  slice: a first cut of the Novice and of looting, by competing workers,
+  played before it is offered. Holds both worker slots.
+- The coordinator's container restarted; the gate on creatures 3f39a474
+  (with the Underfall's cut, reed fix and pool banks) was lost and is
+  running again.
+- Rig: still parked on its refused worker; with the owner.
+
+## 2026-12-16 01:40
+
+- Owner: the class-movement job for blind testers (and goto that knows walking
+  cannot reach everywhere) moves from the Rig lead to the engine lead and is
+  **parked**: the Underfall opening will be played by the Novice, so it is not
+  needed there. Both leads told. The rig's next job, when the Novice lands, is
+  walks played as the Novice.
+- Underfall lead's lists against the pit premise are in; coordinator's working
+  reading (not the owner's ruling): a roofed pit with two holes; the 10-15
+  minutes comes from things to overcome, not distance (today's walk is ~2 min).
+- Merged creatures 3f39a474 (with Underfall 9b28f7a1: ten lures cut, reed fix,
+  broad pool banks; hunters no longer stand on cover). Gate clean: fmt, clippy,
+  51 pins, timing, whole workspace tests. Next: `SlopeRound` on, then the rig's
+  head merged whole.
+
+## 2026-12-16 02:45
+
+- `SlopeRound` (the same climb limit in every direction) turned ON in
+  tuned.rs. Gate with it on: fmt, clippy, 51 pins, timing, whole workspace
+  tests, all clean.
+- Owner's rulings recorded in the plan and brief: roofed pit with two holes;
+  the fall is the objective; stops, not paths; density over size; teeming.
+- Coordinator's sizing call until the Novice lands: walk, a 3.9 m plain jump,
+  at most one plain dash.
+- Merged the rig's whole head b443529f (rig, play, eye and playtest records
+  only). Gate: fmt, clippy, play/eye/manual tests, rig script tests, clean.
+- Owner raised the limit: 2 leads, 4 Sonnet, 4 Haiku at once, fleet-wide.
+  Shares now: Systems 2 Sonnet + 2 Haiku; Underfall 2 Sonnet + 2 Haiku.
+
+## 2026-12-16 11:00
+
+- Queue for the Rig lead (next free lead turn and Sonnet slot): (a) label big
+  landmarks (the fall, columns, wreck) as creatures are labelled, or label
+  nothing -- today the words steer testers to creatures; (b) `goto` steers
+  testers into the hunter; (c) `do retreat` reports done in 0 frames; (d) a
+  Haiku tester learned the runner's scratchpad path; (e) walks as the Novice.
+- Queue for the creature lead: the hunter shadows a Novice who will not fight
+  and never ends its hunt; parts table for kill drops; blind cave dwellers;
+  teeming.
+- Underfall round 3: six stops trialled, five cut, the hulk kept as the wreck;
+  rubble stairs fix the way back. Round 4: "up, beside the fall" must read
+  from the start; cliffs, den.
+- Look offer 299be476 (growth forms, thin-box crash fix) in the gate.
+- Merged Look 299be476 (trees, bushes, boulders as forms; thin-box crash
+  fix). Gate (drawing only): fmt, clippy, game/view/look/manual tests, clean.
+
+## 2026-12-16 12:50
+
+- Merged Systems offer 01 (26643d8b): the Novice with its kit in World,
+  `--novice`, the morph's appetite in `play`, effects table 128 -> 96 (World
+  23,264 B). Full gate clean on 52cf047f; 26643d8b differs by one named
+  constant and docs (checked by diff). Engine lead's three conditions met.
+- Owner: build by rule then tune; the roof is overdue -- now the Underfall
+  lead's first job.
+
+## 2026-12-16 17:20 UTC — Underfall offer merged (roof, stairs, round-3 cut, freeze fix)
+
+Merged `claude/world-underfall` at 775a9d3e whole. Full gate on the merge:
+fmt clean, clippy 0 errors, 51 versus pins, timing OK, whole workspace suite
+with no failures. In it: rubble stairs, the round-3 cut (hulk kept as the
+wreck), the lures test fix, the freeze-after-waking fix, and the roof with
+two holes. Known faults in the picture: roof is plain dark blocks, the pit is
+still lit as if open, side walls read as snowy slopes. Look lead told the
+roof is on the line: light step 1 and the no-shrink fix start now.
+Open for the owner: back wall at z 1150 is far; nearer needs the flood guard
+in the no-traps test changed with it (queued for Underfall round 4).
+
+## 2026-12-16 20:20 UTC — Systems offer 02 merged
+
+Merged `claude/world-systems` at 509cf4c5 whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). First gate run was void: a parallel fetch in the main repo
+skipped the merge step; rerun was clean. In it: kill drops, blow-paced
+appetite, grown-morph stages, loot at the hulk, HUD says Novice. World
+23,296 B. Follow-up on the Systems branch (5f74a9d3, not yet gated): action
+line names what is held; hunger by seconds of fighting, 30 a meal; morph in
+the game in progress. For the owner, nothing built: mending for every class
+(three walks), and whether the morph fights beside the player (two walks).
+
+## 2026-12-16 21:45 UTC — Look offer merged (light step 1, no-shrink)
+
+Merged `claude/world-picture` at 66a4809f whole. Drawing gate on the merge:
+fmt clean, clippy 0, tests for game/view/look/manual with no failures;
+nothing in sim, play or net. Sun off in the Underfall, a pool, shaft and spot
+per hole; plants drawn whole or not at all everywhere. Known faults: far too
+dark until the crystals glow (step 2); hole throats black; fall's mist hides
+the water; flat blue sky through the holes; fog snaps at the door. Systems
+offer 03 sent back on the engine lead's verdict: feeding moves out of `sim`
+before it merges; 32 B for `Lent` granted with conditions.
+
+## 2026-12-16 23:40 UTC — Systems offer 03 merged (re-offer)
+
+Merged `claude/world-systems` at 49fe10eb whole after the full gate on the
+merge (fmt clean, clippy 0, 51 versus pins, timing OK, workspace suite with
+no failures). Feeding lives in `crates/tend`; `sim` keeps only the heap-free
+appetite rule. `--morph` is single-player. Not yet offered: `--novice
+--morph`, and the 1,344 B morph state in World (engine lead chose option A).
+One walk's replay did not reproduce; likely the lent virtue outside
+`advance`; Systems to confirm after the bytes land.
+
+## 2026-12-17 04:15 UTC — build profile; Systems offer 04 merged; creature generator
+
+- Build: `release` no longer has thin LTO and one codegen unit; those are
+  the new `ship` profile (launchers, browser build). Measured on 4 cores,
+  all test binaries after a one-line change: 2,674 s before, 221 s after.
+  Full gate clean on the new profile.
+- Merged `claude/world-systems` at d88a5d6c whole after the full gate (fmt,
+  clippy 0, 51 pins, timing, workspace suite clean): `--novice --morph`,
+  the morph in World (24,704 B), a kill stays a kill.
+- The owner: creatures come from a baked generator, variety of body, limb
+  and behaviour first (plan §2g). Creature lead started on it; Systems
+  holds to keep two leads at once... Look and Underfall are still running,
+  so the count is three until one of them offers.
+
+## 2026-12-17 04:25 UTC — Look offer merged (light step 2)
+
+Merged `claude/world-picture` at f18bead9 whole. Drawing gate on the merge:
+fmt clean, clippy 0, game/view/look/manual tests clean; nothing in sim,
+play, net or tend. Crystals light the pit, the fall reads from the wake
+spot, throats glow. Known faults: far crystals read as snow flecks, flat
+teal lake, fighter dim on the lake, stepped mint throats, dashes in the
+fall up close, roof and walls not rock; Underfall not loaded in a browser.
+
+## 2026-12-17 04:55 UTC — Underfall round 4 merged, with the crag sent back for shape
+
+Merged `claude/world-underfall` at 93f25b15 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Back wall at z 960,
+bones and ferns by rule, the crag, tree columns. The crag is a stepped
+block pyramid with a straight stair: it breaks the owner's natural-shape
+rule and is the lead's next job, with pictures retaken under the cave
+light from the Novice's camera. Look lead woken for step 3 and see-through
+trees. Leads running: Underfall, Creature, Look is the third -- see below.
+
+## 2026-12-17 10:35 UTC — Underfall round 5 merged; generator offer sent back
+
+- Merged `claude/world-underfall` at 09841aeb whole after the full gate
+  (fmt, clippy 0, 51 pins, timing, workspace suite clean): the crag as
+  broken rock with three ways up, no dive reaches the lake, boards under
+  the crowns. Its pictures are too dark to judge the crag's shape.
+- Creature offer 1c5eebd8 NOT merged: `manual` completeness test fails
+  (the `generate` bin is not listed). Sent back.
+- Correction to the 04:55 entry: the Look lead was not woken then. It was
+  woken at 09:50 for step 3. Leads running: Creature, Look. Underfall and
+  Systems hold.
+- Engine: bred creatures get at most 512 B of World (4 live slots).
+
+## 2026-12-17 11:45 UTC — Creature generator merged (rounds 1-3)
+
+Merged `claude/world-creatures` at 15a54dc5 whole after the full gate (fmt,
+clippy 0, 51 pins, timing, workspace suite clean). Wider genome (bodies,
+senses, behaviours, organs), the `generate` bin, a baked dozen each for the
+Underfall and the great wood. Nothing in the World runs a bred creature
+yet; that is the lead's next slice (4 live slots, 512 B). The ~40 sunlit
+draft animals in web-underfall.md are with the owner: retire or keep some.
+
+## 2026-12-17 13:20 UTC — bred creatures in the World, merged
+
+Merged `claude/world-creatures` at 06341e60 whole after the full gate (fmt,
+clippy 0, wasm check, 51 pins, timing, workspace suite clean) and the
+engine lead's yes on the derived half kept outside the snapshot. World
+25,408 B (1,216 spare). Measured +10.7 µs per advance with 4 awake (the
+estimate was 1.8). Follow-ups to the Creature lead: warm wherever a World
+is taken in; the CLAUDE.md clause; ranged and effect hits; a flinch;
+hunters that pick a fight; a pool of ~40 per place, nearest four awake.
+
+## 2026-12-17 18:25 UTC — Creature round and Rig offer merged
+
+- Merged `claude/world-creatures` at c08e9964 whole after the full gate
+  (fmt, clippy 0, wasm check, 51 pins, timing, workspace suite clean):
+  every class's shots reach bred creatures, flinch, hunters pick a fight,
+  clingers perch, swarms drawn as many, pool of 29 (nearest four awake),
+  warm on every way a World is taken in. World 25,440 B.
+- Merged `claude/world-rig` at abe1647c after the light gate (fmt, clippy 0,
+  play/eye/manual tests, rig python tests; nothing outside the rig): goto
+  refuses the unwalkable early, retreat, pinned binary, unlabelled pictures.
+- Traced into the game by the Rig lead: a Novice who dies wakes with no kit
+  (Systems has it); the camera's steep look at short bodies (engine lead,
+  parked, not blocking).
+- Leads running: Look, Systems; Creature restarted below makes three until
+  one offers -- held instead: Creature waits.
+
+## 2026-12-17 19:10 UTC — Look step 3 merged
+
+- Look lead's offer `claude/world-picture` e4c3ce67 merged whole (203c28d0). Drawing-only
+  check on the merge: no change in sim, play, net or tend; fmt clean; clippy 0 errors;
+  browser type-check passes; game, view, look and manual tests pass.
+- What it is: roof and walls drawn as rock, see-through trees near the camera, glowing
+  crystal heads, rubble, shelf fungus, ferns, bones. Lead's measured cost at the wake
+  spot on the software renderer: 453 -> 360 ms a frame, triangles 2.02M -> 1.22M.
+- Seen by the coordinator in the pictures, still wrong: the crag by the fall still reads
+  as stacked boxes; the fall up close shows fine horizontal striping; the right-hand tree
+  column is a near-black mass.
+- Leads working now: Systems, Engine. Creature lead waits for a free slot (two-lead limit);
+  its order opens with the Brackenmaw never giving up and the lakestilt's unplaceable jabs.
+- Look lead holds.
+
+## 2026-12-17 22:45 UTC — Systems offer 05 merged
+
+- `claude/world-systems` 2753f297 merged whole. Full check on the merge: fmt clean,
+  clippy 0 errors, 51 versus pins unmoved, timing OK, whole workspace's tests pass.
+- In it: a dead Novice wakes a Novice with its kit; morph and kit survive Restart and
+  the Valley word; take and feed say why and walk into reach; Grant only in a dev world;
+  the Edge kills through the normal death. Rig's take_after_death was rewritten (it
+  pinned the old bug) — tell the Rig lead at its next turn.
+- Not working, by the lead's own list: kit dropped on Restart in a hunt/arena; morph
+  dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
+  call, asked); dev-world replay fails its start check.
+- Leads working: Creature. Systems holds. Underfall is next for the free slot.
+
+## 2026-12-18 03:25 UTC — Underfall round 6 merged (crag still wrong); Creature offer sent back
+
+- Creature offer 2e04c9bc NOT merged: with it, `budget.rs` a_frame_of_simulation fails 5 of 5
+  here (about 382,000 ns against 347,222; ShadowReaver at the great tree's foot) and the line
+  alone passes. The lead's own machine: 109,000 ns on the line, 280,000 with the offer. Sent
+  back: find the cost, cut it, no budget change. All else in that offer passed.
+- Underfall `claude/world-underfall` bac7350b merged whole. Full check on the merge: fmt
+  clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame 148,112 ns.
+- Merged with these faults stated: the crag is a stepped pyramid with stairs (reads as a
+  temple, not rock); lake stops stand on square plinths; stops read as built stacks. The
+  fall's striping is gone in the new close-up.
+- Round 6 blind walks: neither tester named the waterfall or noticed a stop. Nothing yet
+  makes the fall a goal a newcomer heads for. This is now the Underfall's first problem.
+
+## 2026-12-18 04:10 UTC — Creature re-offer merged
+
+- `claude/world-creatures` a9c69cda merged whole. Full check on the merge (with Underfall
+  round 6): fmt clean, clippy 0, browser type-check, 51 pins, timing OK, workspace tests
+  pass. Worst sim frame three runs: 151,442 / 150,451 / 155,043 ns (the valley's cliffs),
+  level with the line's 148,112; the wood is no longer the worst place.
+- Cause of the earlier failure: every attack posed every awake bred body with no coarse
+  test first; now a bounding sphere is tested first.
+- In it: chases end (leash, stamina, memory); the play tool names who struck; rest no
+  longer heals; remaining abilities reach bred creatures; the wood's 31 have homes; the
+  ecology run (16 of 29 and 16 of 31 survive, 7 mutants each). Pool 496 B of 512.
+- Owed by the lead: a chase ceiling landed blows cannot lift; score tape's "landed";
+  ecology balance (top-heavy); mutants not in the game; body variety (three additions).
+- Underfall ruling 03:20: the text walker may read what a human there would see or hear
+  (a general landmarks-in-view line; the roar only if the game plays it at that range).
+
+## 2026-12-18 07:10 UTC — Underfall round 7 merged
+
+- `claude/world-underfall` 4016a0de merged whole. Full check on the merge (with the Creature
+  re-offer): fmt clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame
+  150,074 / 150,438 ns, unchanged.
+- In it: the crag as four mounds of raised land with three ways up (107 boxes, was 194);
+  stops as boulders and slabs on shoals, no plinths; a cart's trail of wreckage; a general
+  `landmarks:` line in play/observe.rs (for the Rig lead's review; gated off when a reply
+  carries a picture, so no walker saw it).
+- The line_clear alarm (05:20) was false and retracted; the engine lead confirmed no hole.
+- Fall as a goal: 0 of 4 walks headed for it, trail or no trail, though the first look's
+  text already describes it. Seeing it is not wanting it. The game plays no waterfall sound.
+- Still wrong: the way up reads as a laid stair of slabs; the hill's wall is smooth; the den
+  is a grey gatehouse; a north-way dive survives on 1 hp of 1000; Lip cost +3% unexplained;
+  picture 5_lake_shelf still shows the old stepped crag behind (stale shot).
+
+## 2026-12-18 08:20 UTC — Rig offer merged
+
+- `claude/world-rig` 963e7026 merged whole. Light check on the merge: nothing outside the
+  rig, play, eye, manual and docs; fmt clean; clippy 0; play, eye and manual tests pass;
+  rig python tests OK.
+- In it: walkers now get the `landmarks:` line; kills, hp and blows are announced; a far or
+  shut `goto` is refused at once with a reason.
+- Finding for the engine lead: the camera-to-the-floor on attacking small creatures is the
+  aim model's, not the rig's. `aim::stands_at` only passes through a gnawer at -57 to -75
+  degrees at 1-2 m, so `stoop` needs a floor-pointing camera. Proposed: stoop takes the body
+  being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
+  22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
+  same trouble.

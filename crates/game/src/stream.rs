@@ -182,6 +182,9 @@ pub struct Stream {
     spreads: HashMap<usize, (f32, Vec3, Vec3)>,
     ground: Option<Handle<Paint>>,
     water: Option<Handle<StandardMaterial>>,
+    /// The water of a roofed place, which the crystals light
+    /// (`look::crystal::WATER_LIGHT`).
+    cave_water: Option<Handle<StandardMaterial>>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
@@ -189,6 +192,8 @@ pub struct Stream {
     cover: crate::cover::Cover,
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
+    /// The crystals of the Underfall's roof (`crate::crystal`).
+    crystals: crate::crystal::Crystals,
 }
 
 /// One level of a giant: its wood and its leaves, and the bounds of each,
@@ -425,6 +430,7 @@ pub fn stream(
         st.groves.clear();
         st.grown.clear();
         st.growth = Default::default();
+        st.crystals = Default::default();
         st.origin = None;
         st.at = None;
         st.opened = false;
@@ -769,6 +775,27 @@ pub fn stream(
             &mut st.growth,
             root,
             materials.paint,
+            &mut windows,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
+        );
+    }
+
+    // The crystals hanging from its roof, drawn a chunk at a time
+    // (`--no-crystals` leaves them out, for measuring).
+    if w.arena != sim::arena::ArenaId::UNDERFALL {
+        if st.crystals.any() {
+            st.crystals.clear(&mut commands);
+        }
+    } else if crate::crystal::drawn() {
+        behind |= crate::crystal::update(
+            &mut commands,
+            &mut meshes,
+            materials.standard,
+            &mut st.crystals,
+            root,
             at,
             &started,
             pace,
@@ -791,6 +818,13 @@ pub fn stream(
             hold.built_ms = ms;
             if st.cover.built.0 > 0 {
                 crate::platform::log(&st.cover.report());
+            }
+            let c = st.crystals.vertices();
+            if c != [0; 3] {
+                crate::platform::log(&format!(
+                    "crystals: vertices resident {} near, {} far, {} halo",
+                    c[0], c[1], c[2]
+                ));
             }
             let v = st.growth.vertices();
             if v != [0; 5] {
@@ -1190,8 +1224,8 @@ fn land_tiles(
                         ChildOf(root),
                     ))
                     .id();
-                let w =
-                    water.map(|surface| pond(commands, meshes, materials, st, root, t, surface));
+                let w = water
+                    .map(|surface| pond(commands, meshes, materials, st, root, atlas, t, surface));
                 drop_tile(commands, st, t);
                 st.tiles.insert(t, (e, cells, w));
             }
@@ -1221,9 +1255,9 @@ fn land_tiles(
                 // carry its strokes (`crate::splats`), drawing nothing itself;
                 // elsewhere nothing at all.
                 for t in tiles_of(b) {
-                    let w = water
-                        .get(&t)
-                        .map(|&surface| pond(commands, meshes, materials, st, root, t, surface));
+                    let w = water.get(&t).map(|&surface| {
+                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                    });
                     drop_tile(commands, st, t);
                     let stub = if crate::splats::on() {
                         commands.spawn(Name::new("a tile of a far block")).id()
@@ -1248,8 +1282,9 @@ fn land_tiles(
                             ChildOf(root),
                         ))
                         .id();
-                    let w = water
-                        .map(|surface| pond(commands, meshes, materials, st, root, t, surface));
+                    let w = water.map(|surface| {
+                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                    });
                     drop_tile(commands, st, t);
                     st.tiles.insert(t, (e, cells, w));
                 }
@@ -1275,12 +1310,14 @@ fn drop_tile(commands: &mut Commands, st: &mut Stream, t: (i32, i32)) {
 }
 
 /// **The water over a tile**: one shared plane, at its surface.
+#[allow(clippy::too_many_arguments)]
 fn pond(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Materials,
     st: &mut Stream,
     root: Entity,
+    atlas: &Atlas,
     t: (i32, i32),
     surface: f32,
 ) -> Entity {
@@ -1289,9 +1326,31 @@ fn pond(
         .pond
         .get_or_insert_with(|| meshes.add(Plane3d::default().mesh().size(size, size)))
         .clone();
-    let colour = st
-        .water
-        .get_or_insert_with(|| {
+    // **By the tile's own place**, not the one the player is in: the map
+    // shows its neighbours.
+    let mid = sim::atlas::TILE_M / 2;
+    let roofed = atlas
+        .place_at(
+            sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
+            sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
+        )
+        .is_some_and(|p| look::cave::roofed(p.arena));
+    let colour = if roofed {
+        st.cave_water.get_or_insert_with(|| {
+            let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
+            let l = look::tint::linear(look::crystal::LIGHT);
+            let k = look::crystal::WATER_LIGHT;
+            materials.standard.add(StandardMaterial {
+                base_color: Color::srgba(c[0], c[1], c[2], 0.78),
+                emissive: LinearRgba::rgb(l[0] * k, l[1] * k, l[2] * k),
+                alpha_mode: AlphaMode::Blend,
+                perceptual_roughness: 0.15,
+                reflectance: 0.6,
+                ..default()
+            })
+        })
+    } else {
+        st.water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
             materials.standard.add(StandardMaterial {
                 base_color: Color::srgba(c[0], c[1], c[2], 0.78),
@@ -1301,7 +1360,8 @@ fn pond(
                 ..default()
             })
         })
-        .clone();
+    }
+    .clone();
     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
     commands
         .spawn((
@@ -1366,7 +1426,8 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     let hangs = s.min.y.raw() > atlas.relief_at(x, z).raw();
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
-    let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry;
+    let lod = crate::forms::form_of(look.id, s, hangs) == crate::forms::Form::Masonry
+        || (look.id == ArenaId::UNDERFALL && crate::forms::cavern::is_roof(s));
     Some((look, v3(place.at), hangs, lod))
 }
 
@@ -1420,7 +1481,6 @@ impl BoxKit<'_, '_, '_, '_> {
             crate::scale::spawn(
                 self.commands,
                 self.meshes,
-                self.materials,
                 self.white,
                 e,
                 centre,
@@ -1440,6 +1500,21 @@ impl BoxKit<'_, '_, '_, '_> {
                 crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
                 &look.palette,
             );
+            // **Water running down it**, in the Underfall: from the roof's
+            // underside, which is as high as the pit shows of it, to the
+            // foot (`scale::streaks`, on the simulation's clock).
+            if look.id == ArenaId::UNDERFALL {
+                let roof = sim::underfall::layout::SHELF_UNDER as f32 - (lo.y + hi.y) * 0.5;
+                crate::scale::streaks(
+                    self.commands,
+                    self.meshes,
+                    self.materials,
+                    e,
+                    hi - lo,
+                    roof,
+                    crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
+                );
+            }
         }
         Some((e, lod.then_some(near)))
     }

@@ -784,6 +784,30 @@ pub struct Prey<'a> {
     pub herd: &'a mut Herd,
     pub critters: &'a mut Critters,
     pub pack: &'a mut Option<Pack>,
+    /// The Underfall's bred creatures: a shot runs into one as into a part
+    /// of a creature (`aim::Contact::Bred`).
+    pub bred: BredPrey<'a>,
+}
+
+/// The dozen, lent to a shot: the pool, and what a body is posed from.
+pub struct BredPrey<'a> {
+    pub pool: &'a mut crate::breed::world::Pool,
+    pub now: i32,
+    pub origin: V3,
+}
+
+impl BredPrey<'_> {
+    /// What a path sees of them.
+    pub fn view(&self) -> crate::aim::BredView<'_> {
+        if !self.pool.on || !self.pool.stirring() {
+            return crate::aim::BredView::NONE;
+        }
+        crate::aim::BredView {
+            pool: Some(&*self.pool),
+            now: self.now,
+            origin: self.origin,
+        }
+    }
 }
 
 /// **A blow lands on critter `i`** from anything that is not a fighter's own

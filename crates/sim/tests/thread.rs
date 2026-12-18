@@ -234,7 +234,9 @@ fn den() -> (i32, i32) {
 
 fn put_on_the_ground(w: &mut World, x: i32, z: i32) -> V3 {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    let y = w.terrain().ground_under(V3::new(x, Fx::from_int(200), z));
+    // From under the roof (2026-12-16: the pit is roofed, its top is 190 m):
+    // asked from 200 m the answer is the roof's top.
+    let y = w.terrain().ground_under(V3::new(x, Fx::from_int(100), z));
     V3::new(x, y, z)
 }
 
@@ -284,6 +286,7 @@ fn the_way_home_is_open_to_a_fighter_on_foot_and_to_the_hunter_from_anywhere_on_
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for i in 0..underfall::WAY_HOME.len() - 1 {

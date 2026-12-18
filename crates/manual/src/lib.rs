@@ -110,7 +110,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run -p game --release -- --profile",
-                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
+                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
             ),
             e(
                 "cargo run -p game --release -- --pretty",
@@ -749,6 +749,52 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        title: "The Novice",
+        in_browser: true,
+        blurb: "The Underfall as a Novice, with a caravan's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        entries: &[
+            e(
+                "--novice, ?novice",
+                "Start the Underfall as the Novice. Pieces of the wreck stand under coloured columns of light: blue for a weapon, amber for armour, green for a pot of salve. The line at the bottom left says what you hold, and which way the wagon creaks.",
+            ),
+            e(
+                "X",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+            ),
+            e(
+                "Z",
+                "Use a salve: it mends once, and only when you are missing about half of what it mends. A weapon and armour wear out with use.",
+            ),
+        ],
+    },
+    Section {
+        title: "The morph",
+        in_browser: true,
+        blurb: "The Underfall with a caged morph in the wreck (docs/world/systems/morph-n.md). Parts lie under coloured columns of light; it eats only after you have fought.",
+        entries: &[
+            e(
+                "--morph, ?morph",
+                "Start the Underfall with a cage at the hulk. Parts stand under columns of light: blue for a hide, amber for a weapon of the body, pale for an egg. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+            ),
+            e(
+                "X",
+                "With --morph, take the nearest part within reach into your bag.",
+            ),
+            e(
+                "Z",
+                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over. (With --novice too, Z is the salve; feeding is F.)",
+            ),
+            e(
+                "--novice --morph, ?novice&morph",
+                "Both at once: the Novice's kit and the wreck, and the morph's cage and parts at the same hulk, in one text at the bottom left (the kit, then the morph, its bag and the cage, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph (Shift+F: yes, even an egg). A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+            ),
+            e(
+                "F",
+                "With --novice --morph, feed the morph the first part in your bag (Shift+F: yes, let an egg start a grown morph over).",
+            ),
+        ],
+    },
+    Section {
         title: "Looking at it",
         in_browser: true,
         blurb: "The tools for working out why something happened.",
@@ -883,6 +929,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every fight measured in the game's own units -- a reach (the movers' second-longest pointed reach) and a jump (their shortest full held jump): its size, its starts' distance from the point, how much of it is out of reach of the middle, its levels, where its structure is, and what in it moves you. With `-- --plan <arena>` it prints that place's plan from above as SVG. docs/design/fight-spaces.md.",
             ),
             e(
+                "cargo run --release -p hunt --bin bredfight",
+                "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
                 "cargo run -p sim --bin goad",
                 "The Dual mage's two bars, driven by named input scripts -- alternate, one-sided, finisher, idle, ascend -- in an empty arena and against a dummy. Prints when each tier is reached, when the band is left, how long the lower bar lasts outside it, what the burn cost, and whether she ascended. Name one script for it frame by frame.",
             ),
@@ -933,6 +983,22 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "python3 scripts/breed-sheet.py <dir>",
                 "Draw the sheets in docs/design/gallery/breed/ from `breedcheck -- boxes` dumps in <dir>/lines/: one row per lineage, the generations across, each body isometric on a gridded ground, a red frame where a major moved. Needs Pillow.",
+            ),
+            e(
+                "cargo run --release -p sim --bin generate",
+                "The creature generator: searches genomes for each place (a place is a few numbers -- light, water, cover, height, food, footing, magic) over a grid of size, diet and how it fights, scores each on fitting the place, plausibility and how it reads, keeps a varied dozen, and bakes them to crates/sim/src/breed/bred.rs. The same seed gives the same file; `--dry` prints without writing, `--rounds N` searches less. docs/world/creatures/generator/first-proof.md.",
+            ),
+            e(
+                "cargo run --release -p sim --bin ecology",
+                "The creature generator's ecology run: for each place, who eats whom (a web derived from the genes by rules with reasons: size, medium, reach, senses against hiding, armour, and the place's own food), how many of each kind there are once many seasons of births, hunting and starving have settled, which kinds die out and why, the mutants (crossed and mutated survivors that still pass the generator's gates) that take their place, and where each surviving kind dens and feeds on the real ground. Writes crates/sim/src/breed/ecology_baked.rs, which `homes` reads in place of the lattice, and the data and tables in docs/world/creatures/generator/ecology/. --dry runs and prints without writing. tests/ecology.rs fails if the committed table is not what it writes (the full check is #[ignore]d: it runs both places, about ten seconds in release). The report is docs/world/creatures/generator/ecology.md.",
+            ),
+            e(
+                "python3 scripts/ecology-sheet.py [datadir]",
+                "Draw the ecology run's pictures from its data (docs/world/creatures/generator/ecology/): for each place a food web (a node a kind, an arrow from eater to eaten, grey where it died out) and a top-down map with each kind's den and feeding ground. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/bred-sheet.py <dumps> <outdir>",
+                "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
             ),
             e(
                 "python3 scripts/sleeper/pose.py [out.png]",
@@ -1076,6 +1142,14 @@ pub const SECTIONS: &[Section] = &[
                 "With SHOT_RENDER, where the pictures go: <prefix>_0001.png and so on (target/shot if not given).",
             ),
             e(
+                "SHOT_BASE=1",
+                "Take the picture as the game was before the slope work of 2026-12-12: the softer stop near the climb limit, the one limit in every direction and the camera's rise on a slope are all switched off, for a before picture from the same build. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_SHARE=<s>",
+                "How much of the eye's distance the camera may rise by on a slope (0.15 is the game's own), for pictures of one value against another. A capture hook only.",
+            ),
+            e(
                 "SHOT_ALPHA=<a>",
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
             ),
@@ -1138,6 +1212,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_BRACKEN=x,z[,degrees]",
                 "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
+                "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
+                "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), or set player one's health (HURT@9:30). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MOVE=<move>",

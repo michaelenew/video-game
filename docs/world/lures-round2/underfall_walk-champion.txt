@@ -1,0 +1,20 @@
+### slot 1: underfall_walk champion
+- **Played**: 36224 frames = 604 s of game time (10:03), 99 commands; began 22:18:09, ended 22:22:34 (log time).
+- **Started**: `start underfall_walk champion`
+- **First looked**: f8894 `look 90; obs`; f9480 `look at m0; raw rmb 14`; f10715 `look 0; obs`; f11051 `look 90; step 5; obs`
+- **First went**: f9036 `do goto -21 60 20s`; f9102 `do approach m0 20s`; f9120 `do approach m0 20s`; f9444 `wake -new; do approach m0 30s`; f11046 `do goto 0 100 30s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9726 @-32,83 y1; f11534 @38,138 y-1; f30157 @-106,124 y4; f36558 @-49,68 y1; f37877 @14,157 y-1; f39138 @47,205 y-1; f45118 @99,202 y1
+- **Farthest from the start**: 349 m at f18006; ended 214 m from the start at f45118.
+- **Lures reached** (marker `^lure (reached|seen): `): f9036 `lure seen: B1`; f9036 `lure seen: B1.top`; f9036 `lure seen: B3.1`; f9036 `lure seen: B3.2`; f9036 `lure seen: B3.3`; f11046 `lure seen: B3.4`; f11046 `lure seen: B3.5`; f11046 `lure seen: B2.foot`; f11046 `lure seen: B2.top`; f11534 `lure seen: a blue shard`; f13276 `lure reached: B3.1`; f18006 `lure seen: a bone whistle`; f18006 `lure seen: a ring of old rope-stone`; f18006 `lure seen: a green shard`; f20561 `lure reached: a blue shard`; f20561 `lure reached: B3.5`
+- **Stuck / refused**: f22779 `look 0 -20; eye; do goto -200 150 60s` -> woke: stuck t=22779 ran=2218f hp=905/1000 why="stuck: no nearer the goal for 25s (best 78 m off, now 83 m)"; f26431 `do goto 0 0 60s` -> woke: stuck t=26431 ran=52f hp=905/1000 why="stuck: no nearer the goal for 25s (best 73 m off, now 84 m)"; f29419 `do goto -21 24 60s` -> woke: stuck t=29419 ran=2988f hp=905/1000 foes=24 nearest=c5@61.4m why="stuck: no nearer the goal for 25s (bes; f32295 `do goto -150 60 60s` -> woke: stuck t=32295 ran=2138f hp=905/1000 foes=17 nearest=c5@107.1m why="stuck: no nearer the goal for 25s (be; f34113 `do goto -60 40 60s` -> woke: stuck t=34113 ran=1818f hp=905/1000 foes=22 nearest=c5@62.8m why="stuck: no way on from here: 0 landings; f34113 `do approach c5 40s` -> woke: stuck t=34113 ran=0f hp=905/1000 foes=22 nearest=c5@62.8m why="stuck: no way on from here: 0 landings tr; f37054 `do approach c9 30s` -> error no_target: nothing in view or remembered to aim at -- turn to find it (`look`, `step`); `obs` lists what; f37054 `look at c9; eye` -> error no_target: no `c9` to look at -- `obs` lists ids ... +2 more
+- **Stalls** (within 4 m for 15 s or more): f9716-f10745 (17 s) at -33,83; f34113-f35313 (20 s) at -44,76; f42118-f45118 (50 s) at 98,202
+- **Deaths / put back**: none
+- **Last reply** f45118 after `help`: (no woke line)
+- **What it said it wanted** (its words):
+  - - Skip the "new" spam when walking (frame 9036).
+  - - See a map or ledge layout, because goto said "stuck" without telling me the way (frame 22779).
+  - - Know what e, f, q and r do (frame 36808).
+  - - Know which way a "from nowhere you can place" hit came from (frames 37935, 38265).
+- **Why it said it stopped** (section 3b):
+  - frame 45118: standing idle at (98.6, 201.8), hp 525/1000, game time about 12.5 minutes. This was "nothing left I wanted to do" for now, because I had no reachable goal left.
+  - What I still wanted: to find the brackenmaw's den and to reach the far herd of about 20 lakestilts. goto got stuck or the way was not reachable.

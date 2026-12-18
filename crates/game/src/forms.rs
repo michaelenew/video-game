@@ -29,10 +29,14 @@ use sim::arena::{ArenaId, Material, Solid};
 use crate::shapes::hash01;
 
 mod bluff;
+pub mod cavern;
 pub mod growth;
 pub mod ledge;
 mod lid;
+pub mod limb;
+pub mod rubble;
 pub mod shore;
+pub mod throat;
 pub mod trail;
 
 /// **A mesh being built of parts**: flat-shaded pieces, each a colour, put
@@ -307,6 +311,56 @@ impl Kit {
         }
     }
 
+    /// **One smooth vertex**: its place, its normal, its colour (an albedo,
+    /// at or under one) and the vertex alpha, which `paint.wgsl` reads as a
+    /// lift of the ambient term alone (one is none; `Palette::bounce`). The
+    /// index comes back, for [`Kit::tri`]. What a lump, a limb or a tier is
+    /// made of: vertices shared between faces, so a crown of twenty clumps
+    /// is a few hundred of them rather than a few thousand.
+    pub fn vert(&mut self, p: Vec3, n: Vec3, rgb: [f32; 3], alpha: f32) -> u32 {
+        let c = lin(rgb);
+        self.p.push(p.to_array());
+        self.n.push(n.normalize_or(Vec3::Y).to_array());
+        self.c.push([c[0], c[1], c[2], alpha]);
+        self.p.len() as u32 - 1
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face the way the
+    /// vertices' normals do, so a caller never has to know its own winding.
+    pub fn tri(&mut self, a: u32, b: u32, c: u32) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let n = Vec3::from(self.n[a as usize])
+            + Vec3::from(self.n[b as usize])
+            + Vec3::from(self.n[c as usize]);
+        if (pb - pa).cross(pc - pa).dot(n) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
+    /// One triangle of three [`Kit::vert`]s, wound to face **away from
+    /// `centre`**: the outside of the thing, which is what the renderer
+    /// culls by -- the vertices' *shading* normals are leaned on purpose (a
+    /// crown's toward its whole) and may disagree with a face's own side.
+    pub fn tri_about(&mut self, a: u32, b: u32, c: u32, centre: Vec3) {
+        let (pa, pb, pc) = (
+            Vec3::from(self.p[a as usize]),
+            Vec3::from(self.p[b as usize]),
+            Vec3::from(self.p[c as usize]),
+        );
+        let out = (pa + pb + pc) / 3.0 - centre;
+        if (pb - pa).cross(pc - pa).dot(out) < 0.0 {
+            self.i.extend_from_slice(&[a, c, b]);
+        } else {
+            self.i.extend_from_slice(&[a, b, c]);
+        }
+    }
+
     /// A mesh made elsewhere, moved by `t`, keeping the colours it has.
     pub fn keep(&mut self, m: &Mesh, t: Transform) {
         let from = self.p.len();
@@ -427,6 +481,15 @@ pub enum Form {
     /// strata. Natural, so no ruled line; its top is exactly where the box's
     /// is under the spawn and only ever dips below it (see [`bluff`]).
     Bluff,
+    /// **A heap of fallen rock** (`sim::underfall::spray::which_heap`,
+    /// `debris::heap`): the Underfall's slides of broken rock, drawn as a heap of
+    /// boulders and stones. See [`rubble`].
+    Rubble,
+    /// **A board of a giant's trunk** (`sim::underfall::columns`): a shelf of
+    /// bracket fungus growing out of the bark, the spiral's climb. See [`limb`].
+    Limb,
+    /// **A perch at a giant's top**: a broad shelf of the same fungus. See [`limb`].
+    Perch,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -481,6 +544,16 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
     // The Underfall's Lip is rim rock, not a block of turf.
     if is_lip(arena, s) {
         return Form::Bluff;
+    }
+    // The Underfall's fallen rock and the trees' boards are their own forms.
+    if arena == ArenaId::UNDERFALL {
+        if s.material == Material::Wood {
+            if let Some(f) = limb::board_form(s) {
+                return f;
+            }
+        } else if s.material == Material::Rock && rubble::heap_seed(s).is_some() {
+            return Form::Rubble;
+        }
     }
     // The Waterfall is basalt, wherever it is put down.
     if sim::arena::waterfall::part_of(s) {
@@ -889,6 +962,9 @@ pub fn build_parts(
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
+        Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
+        Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
         Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
@@ -1167,7 +1243,9 @@ fn cordwood(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     let posts = ((length / 3.5).round() as u32).max(1);
     for k in 0..=posts {
         let a = -length * 0.5 + length * k as f32 / posts as f32;
-        let a = a.clamp(-length * 0.5 + 0.16, length * 0.5 - 0.16);
+        // A wall shorter than two posts' 0.32 m would cross the bounds and panic.
+        let room = (length * 0.5 - 0.16).max(0.0);
+        let a = a.clamp(-room, room);
         for side in [-1.0f32, 1.0] {
             let at = dir * a + across * side * (thick * 0.5 - 0.15);
             kit.tube(
@@ -1642,13 +1720,16 @@ fn deck(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     for k in 0..=beams {
         let t = -0.5 + k as f32 / beams as f32;
         let (lo, hi) = if along_x {
-            let x = (t * size.x).clamp(-half.x + 0.12, half.x - 0.12);
+            // A box thinner than the beam's 0.24 m would cross the bounds and panic.
+            let room = (half.x - 0.12).max(0.0);
+            let x = (t * size.x).clamp(-room, room);
             (
                 Vec3::new(x - 0.12, half.y - plank - beam, -half.z),
                 Vec3::new(x + 0.12, half.y - plank, half.z),
             )
         } else {
-            let z = (t * size.z).clamp(-half.z + 0.12, half.z - 0.12);
+            let room = (half.z - 0.12).max(0.0);
+            let z = (t * size.z).clamp(-room, room);
             (
                 Vec3::new(-half.x, half.y - plank - beam, z - 0.12),
                 Vec3::new(half.x, half.y - plank, z + 0.12),
@@ -2127,6 +2208,8 @@ fn turf_lump(
 /// the water that runs is `crate::falls`, which is drawn from a table and
 /// close enough to see.
 fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    /// How far behind its front face a fall's back face stands, metres.
+    const BACK_OF_THE_SHEET: f32 = 0.05;
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
@@ -2150,6 +2233,10 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         let w = wide * (0.85 + 0.15 * (1.0 - f));
         w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
     };
+    // Each row is its own tone; in the Underfall, where the fall is the thing the
+    // eye goes to and is lit by its own hole, the steps between rows are kept
+    // small so the water reads as one sheet and not a stack of slats.
+    let row_spread = if p.height_tone > 0.0 { 0.08 } else { 0.25 };
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2161,17 +2248,31 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
         let shade = p.down_the_height(
-            p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35)),
+            p.fall_shade(0.5 + row_spread * hash01(s, j as u32, 35)),
             (f0 + f1) * 0.5,
         );
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
-        kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+        // **The back face stands a little behind the front.** The depth prepass
+        // draws both faces of a material (the colour pass only the front), so two
+        // coplanar sheets fight for the depth buffer, row by row, and the
+        // outline pass (which reads depth alone) inks the fight as dark dashes
+        // across the water. Behind the front it can never win from the front.
+        let behind = Vec3::Z * BACK_OF_THE_SHEET;
+        kit.poly(
+            &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+            Vec3::Z,
+            c,
+        );
     }
     // The ropes: narrow, white, standing a little in front of the sheet,
     // each starting and stopping where it likes.
     let ahead = size.x * 0.01;
-    for r in 0..22u32 {
+    // None in the Underfall: a rope standing off the sheet is a depth step the
+    // outline pass inks, which shows as black dashes across a lit fall. The
+    // fall's white is carried by `scale::streaks` there, blended and moving.
+    let ropes = if p.height_tone > 0.0 { 0 } else { 22u32 };
+    for r in 0..ropes {
         let u0 = (hash01(s, r, 36) - 0.5) * 2.0 * wide * 0.78;
         let wr = wide * (0.07 + 0.12 * hash01(s, r, 37));
         let j0 = (hash01(s, r, 38) * rows as f32 * 0.55) as usize;
@@ -2198,7 +2299,26 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
                 foot(j),
             );
             kit.poly(&q, -Vec3::Z, c);
-            kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+            // The back stands behind the front, as the sheet's does.
+            let behind = Vec3::Z * BACK_OF_THE_SHEET;
+            kit.poly(
+                &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+                Vec3::Z,
+                c,
+            );
+        }
+    }
+    // **The Underfall's fall is lit by its own hole**: the ambient term's
+    // gain, in the vertex alpha, as the rock's bounce is carried.
+    if p.height_tone > 0.0 {
+        for c in &mut kit.c {
+            let tint = look::cave::FALL_TINT;
+            *c = [
+                c[0] * tint[0],
+                c[1] * tint[1],
+                c[2] * tint[2],
+                look::cave::FALL_GAIN,
+            ];
         }
     }
     // **No mist here**: it was solid puffs, and an opaque puff reads as a
@@ -2320,6 +2440,47 @@ fn clip(ring: &[Vec2], axis: usize, at: f32, keep_above: bool) -> Vec<Vec2> {
 mod tests {
     use super::*;
 
+    /// **A thin box never panics a form** (the Underfall lead's report,
+    /// 2026-12-16: `stream` panicked, clamp min > max, on any box thinner than
+    /// about 0.24 m -- the deck's beams and the cordwood's posts were spaced
+    /// inside bounds that crossed).
+    #[test]
+    fn a_thin_box_never_panics_a_form() {
+        let p = look::palette::of(ArenaId::GNAWERS);
+        let forms = [
+            Form::Masonry,
+            Form::DryStone,
+            Form::Cordwood,
+            Form::Log,
+            Form::Trunk,
+            Form::Column,
+            Form::Menhir,
+            Form::Spire,
+            Form::Island,
+            Form::Drum,
+            Form::Deck,
+            Form::Basalt,
+            Form::Skyfall,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
+        ];
+        let thin = [
+            Vec3::new(4.0, 1.0, 0.1),
+            Vec3::new(0.1, 1.0, 4.0),
+            Vec3::new(0.2, 0.2, 0.2),
+            Vec3::new(0.05, 3.0, 0.05),
+            Vec3::new(0.3, 0.02, 0.3),
+        ];
+        for form in forms {
+            for size in thin {
+                for near in [true, false] {
+                    let _ = build_parts(form, size, 7, Material::Grass, &p, near);
+                }
+            }
+        }
+    }
+
     /// Every form's vertices lie in its box -- but an island's roots, which
     /// hang out of its bottom.
     #[test]
@@ -2341,6 +2502,9 @@ mod tests {
             Form::Skyfall,
             Form::Shelf,
             Form::Bluff,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),
@@ -2348,6 +2512,8 @@ mod tests {
             Vec3::new(8.0, 1.5, 1.0),
             Vec3::new(5.0, 3.0, 5.0),
             Vec3::new(36.0, 3.0, 1.5),
+            Vec3::new(3.6, 88.0, 3.6),
+            Vec3::new(6.3, 2.1, 6.2),
         ];
         for form in forms {
             // A shelf is a lid a long way across and thin: a box a metre wide

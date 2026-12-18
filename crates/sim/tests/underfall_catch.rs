@@ -35,13 +35,18 @@ const MOST_DROP: f32 = 11.0;
 const WINDOW: f32 = 100.0;
 
 fn world(class: Class) -> World {
-    World::arrive(
+    let mut w = World::arrive(
         [class, class],
         valley::Journey::default(),
         ArenaId::UNDERFALL,
         None,
         1,
-    )
+    );
+    // A test of the ground, not of what lives on it: the bred creatures (round
+    // four, twenty-nine homes a dozen metres apart on the floor the way down
+    // lands on) would wake and hurt a walker that is being asked about a fall.
+    w.bred.on = false;
+    w
 }
 
 /// What one walk off an edge came to: the worst of its falls, where it

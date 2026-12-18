@@ -1487,6 +1487,116 @@ scalars! {
     // slope faces (`Terrain::steep_by`), the band with it.
     // Off: the per-axis reading, as it was.
     SlopeRound,              "Valley",   "Slope limit is the same in every direction",   Flag, 0, 1;
+    // **Salvage** (`crate::salvage`, systems cut C, decision 0108): the wreck's
+    // gear as equipment that lasts a fight, a carried salve, and bare hands
+    // that are slow rather than weak. Appended for the reason every knob above is.
+    SalvageHandRest,      "Salvage",  "Bare hands, frames from one swing sent to the next",     Frames, 0, 255;
+    SalvageSpearBlows,    "Salvage",  "Spear, blows that land before the shaft splinters",      Int, 1, 255;
+    SalvageMaulBlows,     "Salvage",  "Maul, blows that land before the head works loose",      Int, 1, 255;
+    SalvageJerkinSoak,    "Salvage",  "Jerkin, share of every hit it turns (%)",                Percent, 0, 100;
+    SalvageJerkinWorth,   "Salvage",  "Jerkin, damage it turns before it splits",               Int, 1, 5000;
+    SalvageMailSoak,      "Salvage",  "Mail, share of every hit it turns (%)",                  Percent, 0, 100;
+    SalvageMailWorth,     "Salvage",  "Mail, damage it turns before it gives",                  Int, 1, 5000;
+    SalvageMailLock,      "Salvage",  "Mail, the dodge is not ready again for",                 Frames, 0, 255;
+    SalvageSalveHeals,    "Salvage",  "A salve heals (health)",                                 Int, 0, 1000;
+    SalvageSalveCarry,    "Salvage",  "Salves carried at most",                                 Int, 1, 6;
+    SalvageReach,         "Salvage",  "A piece of the wreck is taken from within (m)",          Fixed, fx(1,2), fx(6,1);
+    SalvageHeard,         "Salvage",  "The wagon's creak carries (m)",                  Fixed, fx(10,1), fx(300,1);
+    // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
+    // when it eats, how its hunger is read, and what a meal lends. Appended
+    // for the reason above.
+    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it)", Int, 1, 5000;
+    MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
+    MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
+    MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
+    MorphEdge,            "Morph",  "Another part adds this share to every blow (%)",      Percent, 0, 100;
+    MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",     Fixed, fx(1,1), fx(8,1);
+    MorphSense,           "Morph",  "Near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
+    // **A salve is not wasted** (the Novice's kit in the world): the world
+    // refuses one unless the seat is missing this share of what it mends.
+    // Appended, as every knob above is.
+    SalvageSalveFloor,    "Salvage",  "A salve is taken only when missing this share of what it mends (%)", Percent, 0, 100;
+    // **A kill leaves a part** (`crate::keep::World::mourn`): where the body
+    // fell, one part of its species, if a fighter was there to see it.
+    // Appended, as every knob above is.
+    KeepKillParts,        "Keep",     "Parts a kill leaves where the body fell",                Int, 0, 1;
+    KeepKillWitness,      "Keep",     "A kill leaves its part when a fighter is within (m)",    Fixed, fx(1,1), fx(300,1);
+    // **A part is easy to take** and **a grown morph goes on** (systems
+    // morph cut H): a dropped part is taken from further than an egg is, wide
+    // enough that `goto` to its listed spot takes it; and a morph already at
+    // full growth that eats again passes a stage (`breed::morph`), each adding
+    // this share of size, for at most this many stages. Appended, as every
+    // knob above is.
+    KeepPartReach,        "Keep",     "A dropped part is taken up from within (m)",             Fixed, fx(1,4), fx(6,1);
+    MorphElder,           "Morph",    "A grown morph's next stage adds to its size (share)",    Fixed, 0, fx(1,2);
+    MorphStages,          "Morph",    "Stages a grown morph passes beyond its growth",          Int, 0, 6;
+    // **The forms the generator learned in round 1** (`breed::place`,
+    // `breed::actor`): water as a medium, a foot that holds a roof, a body
+    // rolled into a ball. Appended, as every knob above is.
+    BreedWaterDepth,      "Breeding", "Water is this deep where a place says only that it is water (m)", Fixed, fx(1,2), fx(20,1);
+    BreedSwimHold,        "Breeding", "A swimmer holds this share of the depth below the surface", Fixed, 0, fx(1,1);
+    BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
+    BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
+    BreedRollSpeed,       "Breeding", "A ball rolls downhill at (m/s per share of slope)",  Fixed, fx(1,1), fx(40,1);
+    // **What a creature senses and how it decides** (generator Pass B,
+    // `breed::senses`, `breed::brain`). Appended, as every knob above is.
+    BreedEye,             "Breeding", "Eyes are this share of its length off the floor",     Fixed, fx(1,20), fx(1,1);
+    BreedSightPoor,       "Breeding", "Poor eyes see to (m)",                                Fixed, fx(1,1), fx(60,1);
+    BreedSightSharp,      "Breeding", "Sharp eyes see to (m)",                               Fixed, fx(5,1), fx(200,1);
+    BreedSightCone,       "Breeding", "Eyes see this far off its facing (turns, half-angle)", Fixed, fx(1,20), fx(1,2);
+    BreedHear,            "Breeding", "Hears a moving body to (m)",                          Fixed, fx(1,1), fx(100,1);
+    BreedFeel,            "Breeding", "Feels a body moving on the floor to (m)",             Fixed, fx(1,1), fx(60,1);
+    BreedSmell,           "Breeding", "Smells a trail within (m)",                           Fixed, fx(1,1), fx(60,1);
+    BreedCarrion,         "Breeding", "Smells a fallen body to (m)",                         Fixed, fx(1,1), fx(120,1);
+    BreedStill,           "Breeding", "A body moving slower than this is still (m/s)",       Fixed, fx(1,20), fx(4,1);
+    BreedDim,             "Breeding", "Ordinary eyes need this much light (share)",          Fixed, 0, fx(1,1);
+    BreedDazzle,          "Breeding", "Eyes made for the dark are blinded above this light (share)", Fixed, 0, fx(1,1);
+    BreedLamp,            "Breeding", "A carried light lights this far round it (m)",        Fixed, fx(1,1), fx(40,1);
+    BreedGloom,           "Breeding", "The light under a roof, where a place has no light of its own (share)", Fixed, 0, fx(1,1);
+    BreedMemory,          "Breeding", "A creature that senses forgets what it stopped sensing after", Frames, 1, 1200;
+    // **How it decides** (B2 to B6).
+    BreedAmbushReach,     "Breeding", "An ambusher springs when prey is within (x its reach)", Fixed, fx(1,2), fx(4,1);
+    BreedAmbushGiveUp,    "Breeding", "A sprung ambusher lies down again beyond (x its spring)", Fixed, fx(1,1), fx(10,1);
+    BreedOutmatch,        "Breeding", "Prey flees what is longer than this many of its own lengths", Fixed, fx(1,10), fx(20,1);
+    BreedCrouch,          "Breeding", "A crouching body counts as this share of its height",  Fixed, fx(1,10), fx(1,1);
+    BreedFlockPull,       "Breeding", "A flock runs this share toward its mates, not away",   Fixed, 0, fx(1,1);
+    BreedHomeReach,       "Breeding", "A den guard is home within (m)",                      Fixed, fx(1,2), fx(20,1);
+    BreedDenFury,         "Breeding", "A guard near its den, or a creature in the dark, gains this aggression", Fixed, 0, fx(1,1);
+    BreedEat,             "Breeding", "A scavenger feeds within (m)",                        Fixed, fx(1,4), fx(10,1);
+    BreedWary,            "Breeding", "A scavenger, or a creature that bolts, keeps this far off what it avoids (m)",   Fixed, fx(1,1), fx(60,1);
+    BreedShyAbove,        "Breeding", "A light-shy creature retreats above this light (share)", Fixed, 0, fx(1,1);
+    BreedShyStep,         "Breeding", "It looks for the dark this far round it (m)",         Fixed, fx(1,1), fx(30,1);
+    // **A swarm drawn as many** (B7, `breed::swarm`).
+    BreedSwarmRate,       "Breeding", "A swarm's members wander at (turns a second)",        Fixed, fx(1,20), fx(4,1);
+    BreedSwarmBuzz,       "Breeding", "A swarm's members wander this share of its spread",   Fixed, 0, fx(1,2);
+    // **What a creature shows** (generator Pass C, `breed::organ`). Appended.
+    BreedLureEvery,   "Breeding", "A lure's glow dangles on this cycle", Frames, 1, 600;
+    BreedLureLit,     "Breeding", "A lure is bright this share of its cycle", Fixed, 0, fx(1,1);
+    BreedGlowBright,  "Breeding", "A glow this bright lights what is round it as a lamp does (share)", Fixed, 0, fx(1,1);
+    BreedSpitLengths, "Breeding", "A spit flies this many of its body lengths", Fixed, fx(1,1), fx(30,1);
+    BreedSpitLeast,   "Breeding", "A spit flies at least (m)", Fixed, fx(1,1), fx(60,1);
+    BreedConjureReach,"Breeding", "Magic reaches (a slab, a blink, a spray) this many of its lengths", Fixed, fx(1,2), fx(10,1);
+    BreedConjureBurst,"Breeding", "A gust or a flash bursts this many of its lengths wide", Fixed, fx(1,4), fx(8,1);
+    BreedBloodHeal,   "Breeding", "A blood spray heals its caster this share of what it dealt", Fixed, 0, fx(1,1);
+    BreedDrink,       "Breeding", "A drinking eye takes this share of the light it looks on", Fixed, 0, fx(1,1);
+    BreedDrinkWide,    "Breeding", "A drinking eye drinks this many times the reach while it casts", Fixed, fx(1,1), fx(6,1);
+    BredNear,         "Bred creatures", "A resting creature wakes when a fighter is within (m)", Fixed, fx(5,1), fx(200,1);
+    BredFar,          "Bred creatures", "A waking creature goes back to rest when every fighter is further than (m)", Fixed, fx(10,1), fx(300,1);
+    BredHealth,       "Bred creatures", "Health of a creature before its size is counted", Fixed, fx(10,1), fx(2000,1);
+    BredHealthLength, "Bred creatures", "Health for each metre of its length", Fixed, 0, fx(1000,1);
+    BredStun,         "Bred creatures", "A blow of theirs holds a fighter this long", Frames, 0, 120;
+    BredKnock,        "Bred creatures", "A blow of theirs pushes a fighter this far (m)", Fixed, 0, fx(20,1);
+    // **A flinch**: a hit holds a creature, and a windup it was in is lost.
+    BredFlinchBase,   "Bred creatures", "A flinch holds a creature at least this long", Frames, 0, 120;
+    BredFlinchScale,  "Bred creatures", "A blow worth all its health adds this long to a flinch", Frames, 0, 600;
+    BredFlinchLeast,  "Bred creatures", "A blow worth less than this share of its health does not flinch it", Fixed, 0, fx(1,1);
+    BredFlinchMax,    "Bred creatures", "A flinch holds a creature at most this long", Frames, 0, 180;
+    BredFlinchGrace,  "Bred creatures", "A flinched creature cannot be flinched again for", Frames, 0, 300;
+    // **How a chase ends** (`crate::pursuit`): the same four for every bred creature.
+    BredLeash,        "Bred creatures", "A chase goes no further than this from its home (m)", Fixed, fx(5,1), fx(300,1);
+    BredStamina,      "Bred creatures", "A chase lasts this long unless it lands a blow", Frames, 1, 36000;
+    BredChaseMemory,  "Bred creatures", "Out of its senses this long, it has lost the quarry", Frames, 1, 3600;
+    BredCooldown,     "Bred creatures", "After giving up, it starts no new chase for", Frames, 1, 36000;
 }
 
 // ---------------------------------------------------------------------------

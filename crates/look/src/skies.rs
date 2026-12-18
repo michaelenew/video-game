@@ -259,7 +259,7 @@ pub fn of(id: ArenaId) -> Sky {
             // Paler and bluer overhead than the derivation's: the sky seen
             // through a rent in the lid is 20 to 60 degrees up, and must be
             // obviously sky, bright toward the horizon, not a grey-blue lid.
-            zenith: [0.42, 0.66, 0.95],
+            zenith: [0.50, 0.72, 0.97],
             ..Sky::over([0.78, 0.87, 0.95])
         },
 

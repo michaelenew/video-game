@@ -154,9 +154,19 @@ pub const FRONT: &[(i32, i32)] = &[
     (-220, 70),
     (-160, 82),
     (-110, 71),
-    (-70, 64),
-    (-30, 74),
+    // **The new hole's front edge** ([`NEW_HOLE_BACK`] is the rest of it):
+    // the lid's rim bulges out to z 89 over the wreck, so the roof is open
+    // between this line and the back edge. Its two ends (-84, 67) and
+    // (16, 78) are where the two edges meet.
+    (-84, 67),
+    (-76, 80),
+    (-62, 86),
+    (-46, 89),
+    (-30, 86),
+    (-14, 88),
+    (0, 86),
     (10, 84),
+    (16, 78),
     (50, 72),
     (90, 66),
     (130, 76),
@@ -184,22 +194,22 @@ pub const FRONT: &[(i32, i32)] = &[
 
 /// **Is this point in the rent?** Whole metres; pure integers.
 pub fn contains(x: i32, z: i32) -> bool {
-    inside(x as i64, z as i64, 1)
+    inside(x as i64, z as i64, 1, OUTLINE)
 }
 
 /// The same for a point in centimetres (a fighter's, a render's).
 pub fn contains_cm(x: i32, z: i32) -> bool {
-    inside(x as i64, z as i64, 100)
+    inside(x as i64, z as i64, 100, OUTLINE)
 }
 
 /// Crossing-number test against the outline scaled by `scale`.
-fn inside(x: i64, z: i64, scale: i64) -> bool {
-    let n = OUTLINE.len();
+pub(crate) fn inside(x: i64, z: i64, scale: i64, outline: &[(i32, i32)]) -> bool {
+    let n = outline.len();
     let mut inside = false;
     let mut j = n - 1;
-    for &(oxi, ozi) in OUTLINE {
+    for &(oxi, ozi) in outline {
         let (xi, zi) = (oxi as i64 * scale, ozi as i64 * scale);
-        let (xj, zj) = (OUTLINE[j].0 as i64 * scale, OUTLINE[j].1 as i64 * scale);
+        let (xj, zj) = (outline[j].0 as i64 * scale, outline[j].1 as i64 * scale);
         if (zi > z) != (zj > z) {
             // Is the point left of the edge, at this z? Compared without
             // dividing.
@@ -212,6 +222,77 @@ fn inside(x: i64, z: i64, scale: i64) -> bool {
         j = (j + 1) % n;
     }
     inside
+}
+
+/// **The roof of the pit** (the owner, 2026-12-16: "the old tunnels of
+/// something enormous", roofed, with two holes). The rent above is only
+/// where the *lid's* boxes leave a gap; [`super::roof`] fills it, so the sky
+/// is open at exactly two places: [`FALL_HOLE`] and the new hole, between
+/// [`NEW_HOLE_BACK`] and the lid's own near rim [`FRONT`].
+///
+/// **The great fall's hole**: the old widened leak, the notch of [`OUTLINE`]
+/// at the great fall and the ragged bay behind it, all inside the rent.
+pub const FALL_HOLE: &[(i32, i32)] = &[
+    (7, 584),
+    (-7, 584),
+    (-17, 581),
+    (-24, 568),
+    (-28, 548),
+    (-26, 538),
+    (-38, 522),
+    (-30, 508),
+    (-12, 500),
+    (8, 498),
+    (26, 504),
+    (30, 520),
+    (22, 536),
+    (26, 549),
+    (24, 568),
+    (17, 581),
+];
+
+/// **The new hole's back edge**, west to east, in `(x, z)`: the roof is
+/// solid from the mountain to this line, open from it to the lid's front rim
+/// ([`FRONT`]), which it meets at `(-84, 67)` and `(16, 78)`. Over the Lip's
+/// spawn (-21, 24) and the first terraces, and out to the wreck at
+/// (-37, 88) on its front edge.
+pub const NEW_HOLE_BACK: &[(i32, i32)] = &[
+    (-84, 67),
+    (-83, 45),
+    (-79, 18),
+    (-70, -4),
+    (-56, -16),
+    (-38, -22),
+    (-20, -18),
+    (-6, -6),
+    (4, 14),
+    (11, 40),
+    (15, 64),
+    (16, 78),
+];
+
+/// The new hole's west and east ends, in `x`.
+pub const NEW_HOLE_X: (i32, i32) = (-84, 16);
+
+/// The new hole's back edge at `x`, if `x` is inside it.
+pub fn new_hole_back(x: i32) -> Option<i32> {
+    if x < NEW_HOLE_X.0 || x > NEW_HOLE_X.1 {
+        return None;
+    }
+    for w in NEW_HOLE_BACK.windows(2) {
+        let ((x0, z0), (x1, z1)) = (w[0], w[1]);
+        if x >= x0 && x <= x1 {
+            return Some(z0 + (z1 - z0) * (x - x0) / (x1 - x0));
+        }
+    }
+    None
+}
+
+/// **Is this point (whole metres) open to the sky**: in the fall's hole or in
+/// the new one. Pure integers.
+pub fn open_to_sky(x: i32, z: i32) -> bool {
+    inside(x as i64, z as i64, 1, FALL_HOLE)
+        || new_hole_back(x).is_some_and(|b| z > b && z < front_z(x))
 }
 
 /// The most intervals a scanline of the rent can have.
@@ -227,14 +308,19 @@ pub struct Spans {
 }
 
 pub fn spans(z: i32) -> Spans {
-    let n = OUTLINE.len();
+    spans_in(OUTLINE, z)
+}
+
+/// [`spans`] for any closed outline (the roof's holes use it).
+pub fn spans_in(outline: &[(i32, i32)], z: i32) -> Spans {
+    let n = outline.len();
     let mut cross = [0i32; 16];
     let mut k = 0;
     let mut j = n - 1;
     let z = z as i64;
-    for &(oxi, ozi) in OUTLINE {
+    for &(oxi, ozi) in outline {
         let (xi, zi) = (oxi as i64, ozi as i64);
-        let (xj, zj) = (OUTLINE[j].0 as i64, OUTLINE[j].1 as i64);
+        let (xj, zj) = (outline[j].0 as i64, outline[j].1 as i64);
         if (zi > z) != (zj > z) && k < cross.len() {
             // Floored: a span's west end is right (it is the rent's), its
             // east end is one short and is made up below.
@@ -268,6 +354,24 @@ pub fn front_z(x: i32) -> i32 {
         }
     }
     FRONT[FRONT.len() - 1].1
+}
+
+/// **The lid's near rim as the growth table was made against it**
+/// (`tests/underfall_table.rs` pins that table): before the new hole, with the
+/// rim straight where the hole's front edge now bulges. What a plant counts as
+/// "deep under the lid" is read off this line, so the plants stay where they
+/// were until the Look lead re-rules them under a roof with two holes.
+pub fn shade_front_z(x: i32) -> i32 {
+    const OLD: [(i32, i32); 5] = [(-110, 71), (-70, 64), (-30, 74), (10, 84), (50, 72)];
+    if x > OLD[0].0 && x < OLD[4].0 {
+        for w in OLD.windows(2) {
+            let ((x0, z0), (x1, z1)) = (w[0], w[1]);
+            if x <= x1 {
+                return z0 + (z1 - z0) * (x - x0) / (x1 - x0);
+            }
+        }
+    }
+    front_z(x)
 }
 
 #[cfg(test)]
@@ -382,5 +486,48 @@ mod tests {
             assert!(z < Z_NEAR - 20);
         }
         assert_eq!(front_z(10), 84);
+    }
+
+    #[test]
+    fn the_falls_hole_is_a_simple_curve_inside_the_rent() {
+        let n = FALL_HOLE.len();
+        for i in 0..n {
+            for j in i + 2..n {
+                if i == 0 && j == n - 1 {
+                    continue;
+                }
+                let (a, b) = (FALL_HOLE[i], FALL_HOLE[(i + 1) % n]);
+                let (c, d) = (FALL_HOLE[j], FALL_HOLE[(j + 1) % n]);
+                assert!(!cuts(a, b, c, d), "edges {i} and {j} cross");
+            }
+        }
+        for z in 498..584 {
+            let (rent, hole) = (spans(z), spans_in(FALL_HOLE, z));
+            for &(a, c) in &hole.x[..hole.n] {
+                assert!(
+                    rent.x[..rent.n].iter().any(|&(ra, rc)| ra <= a && c <= rc),
+                    "z {z}: the hole {a}..{c} is not inside the rent"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_new_hole_is_between_its_back_edge_and_the_lids_rim() {
+        let (w, e) = NEW_HOLE_X;
+        assert_eq!(NEW_HOLE_BACK[0].0, w);
+        assert_eq!(NEW_HOLE_BACK[NEW_HOLE_BACK.len() - 1].0, e);
+        // It meets the rim at both ends, and is behind it between.
+        assert_eq!(NEW_HOLE_BACK[0].1, front_z(w));
+        assert_eq!(NEW_HOLE_BACK[NEW_HOLE_BACK.len() - 1].1, front_z(e));
+        for x in w + 1..e {
+            let back = new_hole_back(x).expect("inside");
+            assert!(back < front_z(x), "x {x}: back {back}, rim {}", front_z(x));
+        }
+        // The Lip's spawn is under it, and the wreck is on its edge.
+        assert!(open_to_sky(-21, 24) && open_to_sky(-37, 85));
+        // The growth table's old rim is not the hole's.
+        assert_eq!(shade_front_z(-110), front_z(-110));
+        assert_eq!(shade_front_z(-30), 74);
     }
 }

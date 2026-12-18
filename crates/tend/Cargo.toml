@@ -1,0 +1,14 @@
+[package]
+name = "tend"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The morph in the wreck: what a `--morph` session keeps (the cage, the parts
+# on the ground, the bag, what has been eaten) and the words it says. It was
+# `sim::feeding`, which held Vecs and Strings and play state outside the
+# `World` where the allocation test could not see it. `game` and `play` use
+# it; `sim` keeps only the fixed-point rules (`sim::appetite`).
+[dependencies]
+sim = { path = "../sim" }

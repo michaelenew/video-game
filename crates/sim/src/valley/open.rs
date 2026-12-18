@@ -531,6 +531,7 @@ impl World {
         for c in self.critters.iter_mut() {
             c.pos = c.pos.add(d);
         }
+        self.bred.shift(d);
         if let Some(pack) = self.pack.as_mut() {
             pack.home = pack.home.add(d);
             for s in pack.seen.iter_mut() {

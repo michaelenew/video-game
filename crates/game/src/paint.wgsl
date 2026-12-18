@@ -34,6 +34,9 @@ struct Paint {
     cut: vec4<f32>,
     // Where the still world's shadow map is (`still::Shade`).
     shade: still::Shade,
+    // The crystals' glow: the map point the picture's origin is (`xyz`), and
+    // whether there is any (`w`); `xyz` is x, z, y.
+    glow: vec4<f32>,
 }
 
 @group(2) @binding(0) var<uniform> paint: Paint;
@@ -49,6 +52,25 @@ struct Paint {
 // The still world's two shadow maps (`still::MAP_A`, `still::MAP_B`).
 @group(2) @binding(5) var map_a: texture_2d<f32>;
 @group(2) @binding(6) var map_b: texture_2d<f32>;
+// The crystal field (`look::crystal`): the light the roof's crystals give
+// the ground, one texel 5 m, read through the strokes' sampler.
+@group(2) @binding(7) var glow_tex: texture_2d<f32>;
+@group(2) @binding(8) var glow_sampler: sampler;
+// Where it starts and how far it spans, map metres, and how strongly it is
+// added (`look::crystal::MIN`, `CELL * SIDE`, `GAIN`; a test holds them).
+const GLOW_MIN: vec2<f32> = vec2<f32>(-640.0, -80.0);
+const GLOW_SPAN: f32 = 1280.0;
+const GLOW_GAIN: f32 = 360.0;
+const GLOW_LIGHT: vec3<f32> = vec3<f32>(0.1473, 0.6383, 0.9114);
+const GLOW_SKY: vec3<f32> = vec3<f32>(0.6038, 0.7874, 1.0000);
+const GLOW_SHAPE_FLOOR: f32 = 0.2;
+const GLOW_SHAPE_TURN: f32 = 0.35;
+// **Above the roof it is day**: what stands higher than the roof's
+// underside (the lid's top, a tree on it, seen through a hole) is lit by the
+// sky, which the sun being off for the pit would leave black
+// (`look::crystal::DAY_Y`, `DAY_LUX`).
+const DAY_Y: f32 = 188.5;
+const DAY_LUX: f32 = 5000.0;
 // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
 // how many angles a rigidity is drawn at (`look::strokes::ANGLES`).
 const STROKE_PERIOD: f32 = 8.0;
@@ -580,6 +602,28 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     lit = lit * (1.0 + TOP * smoothstep(0.35, 0.95, n.y));
     let pale = dot(lit, vec3<f32>(0.2126, 0.7152, 0.0722));
     lit = mix(lit, mix(lit, vec3<f32>(pale), 0.45) * 1.35, DILUTE * key);
+
+    // **The crystals' light**, where the place has crystals: what they give
+    // the ground here, added to the surface's own colour. Not by the sun's
+    // washes: it is light from the roof, and the roof is everywhere above.
+    if (paint.glow.w > 0.0) {
+        let uv = clamp((in.world_position.xz + paint.glow.xy - GLOW_MIN) / GLOW_SPAN, vec2<f32>(0.002), vec2<f32>(0.998));
+        let g = textureSampleLevel(glow_tex, glow_sampler, uv, 0.0);
+        // The grid's four channels (`look::crystal::bake`): the crystals' level,
+        // the sky's share, and which way the crystal light grows brighter.
+        let light = GLOW_LIGHT * g.r + GLOW_SKY * g.g;
+        let toward = vec2<f32>(g.b, g.a) * 2.0 - 1.0;
+        // **Rock shows its shape under the crystals' light**: the light is the
+        // roof's, so a face turned up takes the most, one turned down the least,
+        // and a face turned toward the bright side of the field more than one
+        // turned from it. Without it every face of a crag took the same flat
+        // add and the rock was one blue.
+        let shape = clamp(GLOW_SHAPE_FLOOR + (1.0 - GLOW_SHAPE_FLOOR) * clamp(n.y * 0.6 + 0.4, 0.0, 1.0) + GLOW_SHAPE_TURN * dot(n.xz, toward), 0.1, 1.25);
+        lit += base.rgb * light * (GLOW_GAIN * shape);
+        if (in.world_position.y + paint.glow.z > DAY_Y) {
+            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)));
+        }
+    }
 
     var pbr_input = pbr_input_new();
     pbr_input.material.flags = STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;

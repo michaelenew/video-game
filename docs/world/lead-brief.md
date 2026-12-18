@@ -175,3 +175,121 @@ courses that may sway, swing or move by magic -- never a slow climb. The
 waterfall is its own jump course of what elemental magic would make of a
 waterfall. The columns are the trunks of giant trees whose seed pods you
 sail down on. Keep what is built; adapt it to this.
+
+## Standing direction, 2026-12-15: the Novice plays the opening
+
+The owner: "The novice is what will eventually play this section. Advancing
+from this section will quickly let them advance from novice." See
+exploration 0039 (class advancement) and plan §2g. The Novice does not exist
+yet. Until it does: build and walk with today's movers, size nothing so that
+only a full class's mobility gets through, and say in any offer what in it
+would have to change for a fighter with a plain jump and one dash.
+
+## Standing direction, 2026-12-16: the Underfall is a pit, and the way is up
+
+Plan §2g, the owner's revision at its end (the later word wins over the
+pass). You were attacked on the surface by something enormous moving
+through the ground; a hole opened and everyone fell through; you cannot go
+back up it. The Underfall is a hollow of that thing's old tunnels; the
+waterfall's hole is an old leak widened over time, with stalagmites round
+it; a cave-in has closed a narrow part of the tunnel and you are on the
+waterfall's side (rubble that could later be cleared). The objective is to
+get UP, by the waterfall: 10 to 15 minutes for a naive, reasonably straight
+play. One tree-pillar stands near the start, off the straight line to the
+fall, so going to it teaches that going up pays. The dwellers here are
+blind and half-blind cave animals.
+
+## 2026-12-16: the waterfall is the objective; dense, teeming, many paths
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
+## 2026-12-16: the limit is raised (the owner)
+
+> Keep the 2 max concurrent leads, but for anything sonnet you can have up to
+> 4 and haiku you can have 4 more on top of that
+
+This replaces "two at a time". Fleet-wide, at once: at most **two leads**
+working, at most **four Sonnet** agents and at most **four Haiku** agents
+(workers, runners, ideators and blind testers all count). The coordinator
+hands out the shares; a lead never takes more than its share. Leads still
+only steer. Blind walks are still reported per model: Sonnet judges whether
+a thing works, Haiku whether a newcomer understands it.
+
+## 2026-12-16: build by rule, then tune; the roof is overdue
+
+**The owner, 2026-12-16, on building by algorithm and on the roof, verbatim:**
+
+> Something that was really useful when we built other sections was
+> algorithmic environment building. We did it for the great wood and it made
+> it much easier to tweak things like tree spacing and kinds and it offers a
+> reasonable way to achieve "teeming" without hand authoring every detail.
+> Some details are worth hand authoring, some we should write an algorithm
+> that does it for us then tweak until it has the right feel
+>
+> By the way, I still see the sky from the underfall. I am surprised by this
+> after so much time has passed
+
+So: "teeming" is reached by rules with knobs (spacing, kinds, where things
+cluster), tuned by looking, with hand-placing kept for the few details worth
+it -- for animals and small life as much as for plants. And the roof is
+overdue: it is the first job of the Underfall's next round, ahead of new
+stops.
+
+## 2026-12-17: creatures come from a generator (the owner)
+
+> "On the subject of "teeming", we're going to need an algorithmic creature generator that can help us populating this area and others. We have the evolution system that can offer most of this system, but we need to flesh it out more so that it can capture environments like "cave" and others so that it can produce a range of creatures (large, small, predators, prey) that belong in a specific area. Probably it is reasonable to build something that sims out the evolution, predation, prey, survival mechanics of an area and uses that to construct the creatures that live, then we place those according to what makes sense.
+>
+> I want to stop attacking this with thought about how each thing should be built. We should build the thing that builds the thing."
+
+For every lead: do not design a creature for your place by hand unless it
+is a set piece. Say what your place is (light, water, cover, height, food,
+magic) and ask the Creature lead's generator for its animals. Placement
+follows where the generator says each one feeds and dens.
+
+Also 2026-12-17: `--release` is now the fast everyday build; what a player
+runs is `--profile ship`. Your first build after merging the line rebuilds
+everything once.
+
+The owner, the same day, on the shape above: "Baked, and we need much more
+variety in the types of body, limb, behavior, etc to prevent staleness".
+Reading: the result is a baked table (settled), and widening the genome's
+vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
+behaving -- is the first job, ahead of the ecology run: a generator can only
+vary what the genome can say.

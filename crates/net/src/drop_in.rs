@@ -98,6 +98,7 @@ impl DropIn {
     }
 
     fn start(&mut self, world: &World, ledger: &mut regions::Ledger) -> bool {
+        sim::breed::world::warm_for(world);
         let epoch = self.lobby.lineup().map_or(0, |l| l.epoch);
         let (seat, seats) = self.lobby.session();
         let handle = seat.handle;

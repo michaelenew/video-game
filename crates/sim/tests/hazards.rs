@@ -365,6 +365,7 @@ fn a_burnt_pool_leaves_slag_that_bodies_stand_on_and_the_ray_meets() {
         effects: &effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     assert!(!aim::line_clear(
@@ -420,6 +421,7 @@ fn smoke_blocks_sight_and_fire_burns_it_off() {
         effects: &effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let eye = |x: i32| V3::new(Fx::from_int(x), Fx::from_int(2), Fx::ZERO);

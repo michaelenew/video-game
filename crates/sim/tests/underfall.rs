@@ -534,6 +534,7 @@ fn clear_between(w: &World, a: V3, b: V3) -> bool {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &ground,
     };
     sim::aim::line_clear(a, b, &scene)
@@ -604,6 +605,7 @@ fn the_descent_faces_the_shore() {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &ground,
     };
     let (hx, hz) = sim::underfall::HERD_HOME;
@@ -862,8 +864,20 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
     };
     // The strip that was wrong: the lid's first slice past the tongue's tip,
     // across the basin's flat floor.
+    // Not under a tree column's boards (`underfall::columns`): a perch is a
+    // floor of its own, 12 m up, and from under the lid it is the answer.
+    let columns = sim::underfall::columns::columns();
+    let under_a_column = |x: i32, z: i32| {
+        columns.iter().any(|c| {
+            let (dx, dz) = (c.tree.x / 100 - x, c.tree.z / 100 - z);
+            dx * dx + dz * dz <= 7 * 7
+        })
+    };
     for x in (-100..=-12).chain(22..=100) {
         for z in [111, 112, 114] {
+            if under_a_column(x, z) {
+                continue;
+            }
             let shore = from(x, z, 100);
             assert!(shore < 12.0, "from under the lid at ({x}, {z}): {shore}");
             assert_eq!(
@@ -888,9 +902,20 @@ fn what_is_under_the_lid_is_the_shore_from_under_it() {
             "from the sky at ({x}, {z}): {sky}"
         );
     }
-    // The herd's own room is the rent's tongue: open sky.
-    assert!(
-        from(hx, hz, 1000) < 3.0,
-        "the herd's room is open to the sky"
+    // The herd's own room was the rent's tongue, open sky; since the owner's
+    // 2026-12-16 order the pit is roofed (`sim::underfall::roof`), and from
+    // the sky it is the roof's top like the rest.
+    // (Off the seam between two boxes, which is at x 0.)
+    let sky = ground
+        .ground_under(V3::new(
+            Fx::ratio(2 * hx + 1, 2),
+            Fx::from_int(1000),
+            Fx::ratio(2 * hz + 1, 2),
+        ))
+        .to_f32_for_render();
+    assert_eq!(
+        sky,
+        layout::SHELF_TOP as f32,
+        "the herd's room is under the roof"
     );
 }

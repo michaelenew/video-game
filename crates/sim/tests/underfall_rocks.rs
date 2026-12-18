@@ -11,6 +11,7 @@
 //! open to the sky where it shows.
 
 use sim::arena::ArenaId;
+use sim::underfall::debris;
 use sim::underfall::layout::{self, FACE};
 use sim::underfall::ledge::{self, ROCKS, Rock};
 use sim::{Fx, V3, World, valley};
@@ -291,6 +292,29 @@ fn a_terrace_is_open_to_the_sky_where_it_shows() {
             let Some(hi) = front(k, x) else { continue };
             let mut z = top + 200;
             while z < hi - 150 {
+                // The Novice's heaps stand on the terraces on purpose
+                // (`sim::underfall::debris`): not open to the sky there.
+                if debris::solids().iter().any(|s| {
+                    let (px, pz) = (x * 100 + 37, z);
+                    s.min.x.to_f32_for_render() * 100.0 <= px as f32
+                        && px as f32 <= s.max.x.to_f32_for_render() * 100.0
+                        && s.min.z.to_f32_for_render() * 100.0 <= pz as f32
+                        && pz as f32 <= s.max.z.to_f32_for_render() * 100.0
+                }) {
+                    z += 200;
+                    continue;
+                }
+                // And so do the stops (`sim::underfall::stops`, round 6): a
+                // knoll, a cairn or a shelf on a terrace is built there on
+                // purpose, and the terrace round it stays open.
+                if sim::underfall::stops::stops().iter().any(|s| {
+                    let b = s.bounds();
+                    let (px, pz) = (x * 100 + 37, z);
+                    b.0.0 - 100 <= px && px <= b.0.1 + 100 && b.1.0 - 100 <= pz && pz <= b.1.1 + 100
+                }) {
+                    z += 200;
+                    continue;
+                }
                 let at = V3::new(
                     Fx::ratio(x * 100 + 37, 100),
                     Fx::from_int(r.top + 1),
