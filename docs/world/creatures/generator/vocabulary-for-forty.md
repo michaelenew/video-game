@@ -183,18 +183,30 @@ on (`cross::mutate_form`, on its own random stream, drawn last). `tests/vocab.rs
 and pitch cap are unmoved; every gene at every extreme on every cast and example body fits the caps (bones, parts, moves); a lineage at the
 default rates never grows one; `shape::Silhouette` and `shape::distance` see each (the shape has `plates` and `lean`; the neck was in it).
 
-**The selection** (`search::dozen`) learned two things the bigger table showed: a place's kinds may not exceed what its haunts hold
-(`homes::capacity_of`: the Wood's grove has 4 homes, burrows 6, clearing 11, wild 10, so **the Wood cannot hold more than 31 kinds
-without more homes**), and the two places together may not exceed 64 (`habitat::MAX_KINDS`, the pool's slain and wound bits), shared by what each
-found, the rest of one going to the other.
+**The selection** (`search::dozen`) learned what the bigger table showed it was missing, each with the test that said so:
+- **A place's kinds may not exceed what its haunts hold** (`homes::capacity_of`: the Wood's grove has 4 homes, burrows 6, clearing 11, wild 10, so
+  **the Wood cannot hold more than 31 kinds without more homes**; `bred_wood.rs`), and the two places together may not exceed 64 (`habitat::MAX_KINDS`, the pool's
+  slain and wound bits), shared by what each found, the rest of one going to the other.
+- **No more swarms than the pool has records (`world::LIVE`, 4), and none under `search::MIN_SWARM` (50) members** (`view/tests/swarm.rs` draws every swarm
+  awake at once; `bred_world.rs` hits a swarm as one body, which a swarm of eleven is not).
+- **A clinger of the Underfall hunts and finds a body in the dark** (`Niche::Clings`): a sight-only clinger in the dark never dropped on the fighter beneath it.
 
-**Result** (committed run, 40 000 rounds, seed unchanged): the search chose 38 kinds for the Underfall and 31 for the Great Wood (40 and 40 before
-the haunt capacity, before `display-medley` 40 and 40; the ask was 40) and keeps **33 and 31** (64 together; 29 and 31 before). 20 of the Underfall's 33 and
-19 of the Wood's 31 carry at least one of the four (long necks 11 and 7, leans 1 and 3, sails 4 and 7, frills 11 and 8). Sheets: `sheets/silhouettes_underfall.png`, `sheets/silhouettes_wood.png`, and the same for the
-table the round began from, `sheets/before_silhouettes_*.png` (`scripts/bred-silhouettes.py`); the contact sheets were redrawn.
+**The placement** (`ecology_place`) learned four things from the tests of the other halves of the game: only what *runs* from a fighter keeps the hulk (a
+hunter, a den guard or a scavenger that fights was met by every mover walking down the terraces: `underfall.rs`); the way down's own wall point is the last
+of `homes::WALL` and no clinger takes it (it dropped on the first fighter down), the first two are the ones a clinger keeps (`bred_world.rs`: east of the middle
+a clinger did not drop on a fighter stood beneath it); a hunter's home has a clear lane out toward the middle of the plain, preferred (`Spot::lane`: a fighter
+walking at it was stopped by a prop 7 m short, and the hunter never began a move); and a hunter past the east's dens takes any spot the other rules allow
+(eleven hunters in the table, nine before, where the placement panicked).
 
-**Does it look more varied?** Yes, from the side, and less than the numbers suggest. The long necks are real new outlines (a tall stalk over a short
-body, nothing in the old sheets stands above its back), and a lean tilts a whole body (but only four of the 64 kept one: the search finds a tilted body no more plausible or no more apart than a level one). The sail and the frill are
-small accents on the same body (a sail reads as a block on the back; the frill is a thin bar from the side, its width is in the front view, which
-the sheets do not draw). What did not move: most of the 64 are still a box on stick legs with a head box, and the new genes are what tell
-them apart. The neck is a stalk on a body that stays small; a giraffe wants a bigger body and a deeper chest, which is a body gene, not a neck's.
+**Result** (committed run, 40 000 rounds, seed unchanged): the search chose 37 kinds for the Underfall and 31 for the Great Wood (40 and 40 before
+the haunt capacity and `display-medley`; the ask was 40) and keeps **33 and 31** (64 together; 29 and 31 before). 23 of the Underfall's 33 and 22 of the Wood's 31
+carry at least one of the four (long necks 10 and 10, leans 3 and 2, sails 9 and 4, frills 12 and 13). Sheets: `sheets/silhouettes_underfall.png`,
+`sheets/silhouettes_wood.png`, and the same for the table the round began from, `sheets/before_silhouettes_*.png` (`scripts/bred-silhouettes.py`); the contact sheets
+were redrawn.
+
+**Does it look more varied?** Yes, from the side, and less than the numbers suggest. The long necks are real new outlines (a tall stalk over a short body;
+nothing in the old sheets stands above its back), and a lean tilts a whole body (but only five of the 64 kept one: the search finds a tilted body no more
+plausible or no more apart than a level one). The sail and the frill are small accents on the same body (a sail reads as a block on the back; the frill is a thin
+bar from the side, its width is in the front view, which the sheets do not draw). What did not move: most of the 64 are still a box on stick legs with a head box,
+and the new genes are what tell them apart. The neck is a stalk on a body that stays small; a giraffe wants a bigger body and a deeper chest, which is a body gene,
+not a neck's.
