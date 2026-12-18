@@ -323,3 +323,12 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 12-18: crystals kept 25 m off the fall hole's outline (7ec77bb4; 1265 -> 1251 clusters), the Look lead's ask. Coordinator: the line_clear report is a possible determinism fault, the engine lead's next; push the smallest repro ASAP; name every 'ask each sight cold' workaround in the offer; offer at a natural stop (the engine lead needs the slot).
 - 12-18: stops7 merged (40f54810): no boxes; boulders and turned slabs; lake stops on shoals of overlapping round rocks; a stop on every tread (4 terrace cairns); EDGE_ROOM 3.5 m from drops over 3 m (underfall_catch); 16 stops, 53 solids, farthest 29.9 m. Faults: one lookout left; the shelf slab still a turned box; the notch unpictured. Edited tests/pilot/mod.rs (round/turned tops read through the solid's own queries). Underfall tests pass on the merge with the hill.
 - 12-18: round 7 offered at 4016a0de (checked on 2eed09f5: 2801 passed, 0 failed, 27 ignored; versus PASS). Lure walks: 0 of 4 headed for the fall (control and trail, Sonnet and Haiku). The landmarks line is gated off with pictures; the fall has no sound. Slot freed for the engine lead.
+- 12-18: round 7 merged (line fad7d62b). HOLD: the Rig lead takes the slot (landmark gate, camera pitch on attack, kills announced), then Look (light down the hole, a fall sound). Do not start.
+
+## Next order (round 8, when the coordinator gives the turn)
+1. The fall as a goal, second round: being seen is not being wanted (0 of 4). The owner's hook is "what's up there / out there": lures give a REASON, not a pointer: something visibly at the fall's foot or up at its lip a newcomer would want (loot glint, a creature that keeps going there, the caravan's goods washed to the foot, a second survivor's sign, the only daylight). Test together with a control once the Rig lead's fixes are in. (Loot and creatures are other leads' ground: ask.)
+2. The way up reads as a laid stair of even slabs: break it (uneven sizes, gaps, natural ledges).
+3. The den as rock, not a gatehouse.
+4. The 1-hp north-way dive: give it margin.
+5. Explain the Lip's +3% advance cost or remove it.
+6. The cold-sight pattern out of crates/sim/tests/underfall_trail.rs.
