@@ -31,7 +31,13 @@ const fn cue(name: &'static str, x: i32, y: i32, z: i32, reach: i32) -> Cue {
 /// the point of it a player would say they had got to, standing height.
 const WRECK: [Cue; 1] = [cue("the hulk's roof", -37, 3, 90, 3)];
 
-/// Every cue now in the Underfall: the wreck's.
+/// **The cart's trail** (F6): the first of the wagon's pieces on the way from
+/// the wreck (`cart_trail::PIECES[0]`, (-17, 82) m), on the ground.
+const TRAIL: Cue = cue("the cart's trail", -17, 1, 82, 8);
+
+/// Every cue now in the Underfall: the wreck's and the cart's trail's.
 pub fn cues() -> &'static [Cue] {
-    &WRECK
+    &CUES
 }
+
+const CUES: [Cue; 2] = [WRECK[0], TRAIL];

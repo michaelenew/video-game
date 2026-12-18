@@ -13,6 +13,8 @@ use sim::monster::Doing;
 use sim::state::{Action, MAX_PLAYERS};
 use sim::{Input, V3, World};
 
+use std::cell::RefCell;
+
 use crate::{Ev, Kind, MEMORY, Session, bearing_text, flat_gap, m};
 
 /// Something that can be pointed at, by the label an observation prints.
@@ -107,6 +109,106 @@ fn w_critters_species(w: &sim::World) -> Option<sim::species::SpeciesId> {
 
 fn lower(s: &str) -> String {
     s.to_lowercase()
+}
+
+/// **A large thing on the map a walker can see from far off** (the
+/// `landmarks:` line): a name, its foot, and how high it stands over the
+/// foot. The table is built from what `sim` exposes of the Underfall
+/// ([`underfall_landmarks`]); nothing about any one of them is written here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Landmark {
+    pub name: &'static str,
+    /// Its foot on the map, metres: the middle of it along `x`, the floor's
+    /// `y`, `z`.
+    pub foot: [f32; 3],
+    /// How far it reaches to either side of the foot along `x`, metres: a
+    /// fall is seen by its edges as well as its middle.
+    pub half: f32,
+    /// How high it stands over its foot, metres.
+    pub top: f32,
+}
+
+thread_local! {
+    /// A table standing in for the Underfall's, for tests (`None`: the real one).
+    static TEST_LANDMARKS: RefCell<Option<Vec<Landmark>>> = const { RefCell::new(None) };
+}
+
+/// Test hook: use `list` instead of [`underfall_landmarks`] on this thread
+/// (`None` puts the real one back).
+#[doc(hidden)]
+pub fn set_test_landmarks(list: Option<Vec<Landmark>>) {
+    TEST_LANDMARKS.with(|c| *c.borrow_mut() = list);
+}
+
+/// Most landmarks a reply names; the rest are counted.
+const LANDMARK_LIMIT: usize = 4;
+/// Further than this (metres, flat) a landmark is not asked about.
+const LANDMARK_FAR: f32 = 1000.0;
+
+/// Centimetres to metres, for the `sim` constants kept in map centimetres.
+fn cm(v: i32) -> f32 {
+    v as f32 / 100.0
+}
+
+/// Metres to a fixed-point coordinate.
+fn fx_m(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0).round() as i32)
+}
+
+/// **The Underfall's large things**, from what `sim` says of them: the great
+/// fall (its foot to the lid's hole it pours from), the crag beside it, the
+/// hole in the lid, and the trees that stand on the way down.
+fn underfall_landmarks() -> Vec<Landmark> {
+    use sim::underfall::{columns, layout, rent, spray};
+    let floor = cm(spray::FLOOR);
+    // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
+    // the lid's hole it pours out of.
+    let fall = rent::FALLS[0].x;
+    let mut out = vec![Landmark {
+        name: "waterfall",
+        foot: [cm(spray::FOOT_AT.0), floor, cm(spray::FOOT_AT.1)],
+        half: (fall[1] - fall[0]) as f32 / 2.0,
+        top: layout::SHELF_UNDER as f32 - floor,
+    }];
+    // The crag: the hill raised beside the fall (`layout::mounds`), named at
+    // the crag mound's middle, as wide as its radius, as high as the land
+    // stands there.
+    let crag = layout::mounds()[1];
+    let summit = layout::land()
+        .height(
+            sim::Fx::from_int(crag.x / 100),
+            sim::Fx::from_int(crag.z / 100),
+        )
+        .to_f32_for_render();
+    out.push(Landmark {
+        name: "crag",
+        foot: [cm(crag.x), floor, cm(crag.z)],
+        half: cm(crag.radius) / 2.0,
+        top: summit - floor,
+    });
+    // The new hole in the lid, at the middle of its back edge.
+    let n = rent::NEW_HOLE_BACK.len() as f32;
+    let (sx, sz) = rent::NEW_HOLE_BACK
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 as f32, a.1 + p.1 as f32));
+    out.push(Landmark {
+        name: "lid hole",
+        foot: [sx / n, layout::SHELF_UNDER as f32, sz / n],
+        half: (rent::NEW_HOLE_X.1 - rent::NEW_HOLE_X.0) as f32 / 2.0,
+        top: (layout::SHELF_TOP - layout::SHELF_UNDER) as f32,
+    });
+    for c in columns::columns()
+        .iter()
+        .filter(|c| c.tree.kind == sim::underfall::growth::Kind::Tree)
+    {
+        out.push(Landmark {
+            name: "tree",
+            foot: [cm(c.tree.x), cm(c.tree.y), cm(c.tree.z)],
+            half: cm(c.tree.r),
+            top: cm(c.tree.h),
+        });
+    }
+    out
 }
 
 impl Session {
@@ -650,6 +752,7 @@ impl Session {
             out.push_str("\nview: nothing");
         }
         out.push_str(&fallen);
+        out.push_str(&self.landmarks_text());
         if hidden > 0 && shown > 0 {
             // No count: the agent only knows what it has seen or heard.
         }
@@ -722,6 +825,86 @@ impl Session {
             out.push_str(&format!(" (+{} more)", seen.len() - 4));
         }
         out
+    }
+
+    /// **The large things on the screen** (`landmarks:`): a waterfall, a crag,
+    /// a hole in the lid, the trees, each named if any of its points (its foot
+    /// up to its top) is on the screen and not behind anything, as `aim::in_view`
+    /// asks. Nearest and biggest first (gap over height), at most
+    /// [`LANDMARK_LIMIT`], with the distance to the nearest ten metres and the
+    /// bearing from the look in the words the other lines use. Not in a picture
+    /// reply, which names nothing (as the ground does not).
+    fn landmarks_text(&self) -> String {
+        if self.picture {
+            return String::new();
+        }
+        let w = &self.w;
+        let table = match TEST_LANDMARKS.with(|c| c.borrow().clone()) {
+            Some(t) => t,
+            None if sim::underfall::is(w.arena) => {
+                static TABLE: std::sync::OnceLock<Vec<Landmark>> = std::sync::OnceLock::new();
+                TABLE.get_or_init(underfall_landmarks).clone()
+            }
+            None => return String::new(),
+        };
+        let me = w.players[0].pos;
+        let o = w.map_origin();
+        let stones = sim::stones::gather(&w.players);
+        let ground = w.terrain();
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: Default::default(),
+            arena: &ground,
+        };
+        let look = Input::looking_at(0, self.aim, self.pitch);
+        // (gap, bearing, name, height) of each one on the screen.
+        let mut seen: Vec<(f32, f32, &'static str, f32)> = Vec::new();
+        for lm in &table {
+            let foot = V3::new(fx_m(lm.foot[0]), fx_m(lm.foot[1]), fx_m(lm.foot[2])).sub(o);
+            let gap = flat_gap(foot, me);
+            if gap > LANDMARK_FAR {
+                continue;
+            }
+            // Its two ends and its middle, at its foot, its middle and its top.
+            let lifts = [1.0, lm.top * 0.5, lm.top];
+            let across = [-lm.half, 0.0, lm.half];
+            let on = across.iter().any(|&dx| {
+                lifts.iter().any(|&lift| {
+                    let at = foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO));
+                    aim::in_view(0, look, at, sim::tuning::SCREEN_HALF_VIEW, &scene)
+                })
+            });
+            if on {
+                seen.push((gap, self.off_look(foot.sub(me)), lm.name, lm.top));
+            }
+        }
+        // Biggest and nearest first: the gap over the height.
+        seen.sort_by(|a, b| (a.0 / a.3.max(1.0)).total_cmp(&(b.0 / b.3.max(1.0))));
+        if seen.is_empty() {
+            return String::new();
+        }
+        let parts: Vec<String> = seen
+            .iter()
+            .take(LANDMARK_LIMIT)
+            .map(|(gap, off, name, _)| {
+                format!(
+                    "{name} d{:.0} {}",
+                    (gap / 10.0).round() * 10.0,
+                    bearing_text(*off)
+                )
+            })
+            .collect();
+        let more = seen.len().saturating_sub(LANDMARK_LIMIT);
+        let tail = if more > 0 {
+            format!(" (+{more} more)")
+        } else {
+            String::new()
+        };
+        format!("\nlandmarks: {}{tail}", parts.join(" | "))
     }
 
     /// What was heard since the last look, nearest and loudest first.

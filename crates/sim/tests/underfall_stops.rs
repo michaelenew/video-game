@@ -3,8 +3,11 @@
 //! from the wake spot to the great fall, placed by one rule.
 //!
 //! What this holds: every point of the main way is within [`stops::COVER`] of
-//! a stop; there are twelve to twenty stops, under eighty boxes, of at least
-//! three kinds; every slab is a slab (wider than tall, none a column); no stop
+//! a stop and each tread of the stair has one; there are twelve to twenty
+//! stops, under eighty boxes, of at least three kinds; **no stop is a square
+//! slab or a stack of them** (natural terrain has a natural shape: rounded
+//! boulders and turned slabs, and a shoal of overlapping rocks in deep water);
+//! every rock is wider than tall, none a column); no stop
 //! is on a way, on the walking line, or on any solid already on the map; every
 //! mover climbs to every stop's top and gets down again; a body walks the whole
 //! main way with the stops standing; and the top of every lookout sees the
@@ -58,7 +61,7 @@ fn the_rule_is_deterministic_and_the_count_is_in_range() {
             s.ground as f32 / 100.0,
             (s.top().top - s.ground) as f32 / 100.0,
             s.slabs.len(),
-            if s.plinth { ", on a plinth" } else { "" },
+            if s.shoal > 0 { ", on a shoal" } else { "" },
         );
     }
     assert!(
@@ -135,7 +138,81 @@ fn every_point_of_the_main_way_is_near_a_stop() {
     );
 }
 
-/// **A slab is a slab**: wider than tall, and no side under two metres (no
+/// **Natural terrain has a natural shape** (the owner, 2026-11-05): no stop
+/// is made of boxes aligned to the axes, every one has rounded boulders in
+/// it, and a stop in deep water stands on a shoal -- three or four rocks,
+/// round, overlapping, each lower than the next toward the outside, with
+/// different radii -- never one block.
+#[test]
+fn nothing_is_a_square_slab_and_a_lake_stop_stands_on_a_shoal() {
+    use sim::underfall::stops::Form;
+    let mut shoals = 0;
+    for s in stops::stops() {
+        assert!(
+            s.slabs.iter().all(|b| b.form != Form::Box),
+            "{} at {:?} has a box in it",
+            s.kind.name(),
+            s.at
+        );
+        assert!(
+            s.slabs.iter().any(|b| matches!(b.form, Form::Round { .. })),
+            "{} at {:?} has no boulder in it",
+            s.kind.name(),
+            s.at
+        );
+        let ground = growth::height(s.at.0, s.at.1);
+        let deep = ground < stops::DEEP;
+        assert_eq!(s.shoal > 0, deep, "{} at {:?}", s.kind.name(), s.at);
+        if deep {
+            shoals += 1;
+            let rocks = &s.slabs[..s.shoal];
+            assert!(rocks.len() >= 3, "a shoal of {} rocks", rocks.len());
+            let mut radii: Vec<i32> = rocks
+                .iter()
+                .map(|b| match b.form {
+                    Form::Round { bottom, .. } => bottom,
+                    _ => panic!("a shoal rock is a boulder"),
+                })
+                .collect();
+            radii.sort_unstable();
+            radii.dedup();
+            assert!(radii.len() >= 3, "the shoal's rocks are one size");
+            // Lower at the edges: the first three are the outlying rock, the
+            // middle one and the mound, each higher than the last.
+            assert!(rocks[0].top < rocks[1].top && rocks[1].top < rocks[2].top);
+            // Overlapping, not concentric: the three have different middles
+            // and each overlaps the next.
+            for w in rocks[..3].windows(2) {
+                let (a, b) = (w[0].middle(), w[1].middle());
+                let d = (((a.0 - b.0) as i64).pow(2) + ((a.1 - b.1) as i64).pow(2)).isqrt();
+                let (ra, rb) = (
+                    (w[0].x.1 - w[0].x.0) as i64 / 2,
+                    (w[1].x.1 - w[1].x.0) as i64 / 2,
+                );
+                assert!(d > 50 && d < ra + rb, "{d} cm between {ra} and {rb}");
+            }
+        }
+    }
+    println!("{shoals} stops on shoals");
+    assert!(shoals >= 2, "{shoals} stops on shoals");
+}
+
+/// **The stair has a stop on each of its treads**: the landing and each
+/// terrace the way goes down by (36, 27, 18 and 9 m), standing on that
+/// terrace's own ground.
+#[test]
+fn every_tread_of_the_stair_has_a_stop() {
+    for tread in [3600, 2700, 1800, 900] {
+        let on = stops::stops()
+            .iter()
+            .filter(|s| (s.ground - tread).abs() <= 100 && s.at.1 < 7400)
+            .count();
+        println!("{} m terrace: {on} stops", tread / 100);
+        assert!(on >= 1, "no stop on the {} m terrace", tread / 100);
+    }
+}
+
+/// **A rock is a rock**: wider than tall, and no side under two metres (no
 /// pillar, no fence), so the top of every one is somewhere to stand.
 #[test]
 fn every_slab_is_wider_than_tall_and_no_column() {
@@ -232,16 +309,17 @@ fn no_stop_is_on_a_way_or_a_solid() {
     }
 }
 
-/// A flat pad of the ground to take off from, in front of a stop's first
-/// slab, on the side of its approach, as a box in map centimetres.
+/// A flat pad of the ground to take off from, beside a stop's slab, on the
+/// side of its approach, as a box in map centimetres: the side the slab lies
+/// toward from the stop's middle (the stop's own face if it is the middle),
+/// or, where the ground there is not the stop's own (a terrace's edge, a
+/// riser), the next side that is.
 fn pad(s: &Stop, to: usize) -> Solid {
     let b = &s.slabs[to];
     let (cx, cz) = b.middle();
     let (sx, sz) = s.at;
-    // The direction from the stop's middle to the slab, an axis; the stop's
-    // own face if it is the middle.
     let (dx, dz) = (cx - sx, cz - sz);
-    let (ax, az) = if dx.abs() >= 120 || dz.abs() >= 120 {
+    let first = if dx.abs() >= 120 || dz.abs() >= 120 {
         if dx.abs() >= dz.abs() {
             (dx.signum(), 0)
         } else {
@@ -250,13 +328,29 @@ fn pad(s: &Stop, to: usize) -> Solid {
     } else {
         s.face
     };
-    let reach = if ax != 0 {
-        (b.x.1 - b.x.0) / 2
-    } else {
-        (b.z.1 - b.z.0) / 2
-    };
-    let (px, pz) = (cx + ax * (reach + 260), cz + az * (reach + 260));
-    let g = growth::height(px, pz);
+    let sides = [
+        first,
+        s.face,
+        (-first.0, -first.1),
+        (first.1, first.0),
+        (-first.1, -first.0),
+    ];
+    let mut pad = None;
+    for (ax, az) in sides {
+        let reach = if ax != 0 {
+            (b.x.1 - b.x.0) / 2
+        } else {
+            (b.z.1 - b.z.0) / 2
+        };
+        let (px, pz) = (cx + ax * (reach + 260), cz + az * (reach + 260));
+        let g = growth::height(px, pz);
+        pad = Some((px, pz, g));
+        // The stop's own ground, or the bed it stands in.
+        if (g - s.ground).abs() <= 60 {
+            break;
+        }
+    }
+    let (px, pz, g) = pad.unwrap();
     Solid::cm(
         [px - 100, g - 50, pz - 100],
         [px + 100, g, pz + 100],
@@ -331,7 +425,7 @@ fn a_body_walks_into_a_notch_and_stands_under_its_roof() {
     for class in MOVERS {
         let mut w = world(class);
         for s in stops::stops().iter().filter(|s| s.kind == Kind::Notch) {
-            let (wall, roof) = (&s.slabs[0], &s.slabs[1]);
+            let (wall, roof) = (&s.slabs[s.shoal], &s.slabs[s.shoal + 1]);
             let (cx, cz) = roof.middle();
             // A body's height: 1.9 m (`columns::HEADROOM`).
             let clear = roof.low - wall.low.max(s.slabs[0].low + 60);

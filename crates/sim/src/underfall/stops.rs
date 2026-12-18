@@ -1,37 +1,50 @@
-//! **Stops, round 6** (`docs/world/stops6-ideas-h.md`, R1, R5, R6, R8, R9;
+//! **Stops, round 7** (`docs/world/stops7/README.md`, from round 6's
 //! `docs/world/stops6/README.md`): small places a player stops at on the way
 //! from the wake spot down the terraces and across to the great fall --
 //! something to climb, to look from, to shelter in, or to be drawn to.
 //!
 //! **One rule, no hand placing.** Walk the main way ([`ways`]: the way down's
 //! walking line, then the east shore, the lake and its approach to the stone
-//! field at the fall's foot) and every [`SPACING`] take a *station*. Round
-//! each station look at every spot within [`SEARCH`] of it and [`LATERAL`] of
-//! the way, on a grid, and ask what the spot **offers** -- and the
-//! offer is the stop's kind, first offer first:
+//! field at the fall's foot) and take a *station*: one in the middle of each
+//! **tread** of the stair (the landing and each terrace, ten metres deep, the
+//! part a player walks slowest, [`stations`]), then every [`SPACING`] along the
+//! rest. Round each station look at every spot within [`SEARCH`] of it (a
+//! tread's, [`TREAD_SEARCH`], and on that tread) and [`LATERAL`] of the way,
+//! on a grid, and ask what the spot **offers** -- and the offer is the
+//! stop's kind, first offer first:
 //!
 //! 1. **A lookout knoll** where the ground is a local high point (the spot
 //!    stands [`HIGH`] over the lowest ground within [`HIGH_RING`] of it: a
 //!    terrace's front, a bank over the water) and nothing in the way hides
-//!    the fall from its top: three to five short, stepped slabs of rock.
+//!    the fall from its top: a heap of boulders, or a long fallen slab with
+//!    boulders against it.
 //! 2. **A crystal shelf** where a crystal cluster of [`LIT_SIZE`] or more
 //!    hangs over the spot within [`LIT_REACH`] (the roof is always more than
-//!    eight metres over a floor, `crystals::MIN_HEAD`): a rock shelf a jump
-//!    up, one step beside it, lit from above.
+//!    eight metres over a floor, `crystals::MIN_HEAD`): a flat slab laid on
+//!    a low rock, lit from above.
 //! 3. **A sheltered notch** in the lee of a big boulder ([`BIG_BOULDER`]) or of
-//!    the wreck: a low overhang a body stands under, a step beside it to
-//!    climb onto its roof.
-//! 4. **A cairn-shelf** anywhere else: two or three stepped stones.
+//!    the wreck: a slab laid across two boulders, a body stands under it, a
+//!    round step beside it to climb onto its roof.
+//! 4. **A cairn-shelf** anywhere else: a fallen pair of boulders, or a rock
+//!    with a step beside it.
 //!
 //! Of a station's spots the best kind wins, then the nearest to the station.
 //! A spot whose kind the last two stops were is passed over for another
 //! offer where there is one.
 //!
+//! **Natural terrain has a natural shape** (the owner, 2026-11-05): nothing is
+//! a square slab or a neat stack of them. A stop is made of **rounded
+//! boulders** (`Shape::Round`, narrower at the top, of different sizes and
+//! heights, overlapping) and, where it should be a slab, a **turned** slab
+//! (`Shape::Turned`, off the axes by its own few degrees). Every size, offset
+//! and turn is from the spot's hash. **In deep water** a stop stands on a
+//! *shoal*: a low outlying rock, a middle one and the high mound, overlapping
+//! and rising from the bed toward the stop, never one block.
+//!
 //! **Sized to the Novice** (held jump 4.0 m high, 6.3 m long): no step over
-//! 1.5 m except onto a shelf's top (3.1 m) and out of deep water (a plinth
-//! 3.3 m over the bed), every slab wider than it is tall, none thinner than
-//! 2 m on top. **Where nothing is put**: on the walking line, in the herd's
-//! kept-clear room and the lens ([`growth::keep_clear`],
+//! 1.5 m except onto a shelf's slab and the notch's roof, every rock wider than
+//! it is tall, none thinner than 2 m. **Where nothing is put**: on the walking
+//! line, in the herd's kept-clear room and the lens ([`growth::keep_clear`],
 //! [`growth::in_the_lens`]), within [`WAY_CLEAR`] of any way, over the crag's
 //! footprint, or within [`CLEAR_OF`] of any solid already on the map (the
 //! debris flights, the wreck, the columns, the cover, the stone field, the
@@ -43,20 +56,24 @@
 
 use super::growth::{self, Kind as Sort};
 use super::{crystals, debris, layout, spray, wreck};
-use crate::arena::{Material, Solid};
+use crate::arena::{Material, Solid, cm};
 use crate::atlas::Plan;
+use crate::fixed::Fx;
+use crate::math::V3;
 use std::sync::OnceLock;
 
 /// What a stop is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
-    /// Three to five stepped slabs on a local high point; the top shows the fall.
+    /// A heap of boulders, or a slab with boulders against it, on a local high
+    /// point; the top shows the fall.
     Lookout,
-    /// A rock shelf a jump up with a step beside it, under a crystal cluster.
+    /// A flat slab laid on a low rock, a jump up, under a crystal cluster.
     Shelf,
-    /// A low overhang in the lee of a boulder or the wreck, with a step beside it.
+    /// A slab laid across two boulders in the lee of a boulder or the wreck,
+    /// with a round step beside it.
     Notch,
-    /// Two or three stepped stones.
+    /// A fallen pair of boulders, or a rock with a step.
     Cairn,
 }
 
@@ -78,6 +95,13 @@ impl Kind {
 
 /// Between one station and the next along the way, centimetres.
 pub const SPACING: i32 = 4000;
+/// A tread of the stair is a run of the way whose ground stays within this
+/// of where it began, centimetres.
+pub const TREAD_STEP: i32 = 200;
+/// The shortest run that is a tread, centimetres.
+pub const TREAD_LEAST: i32 = 600;
+/// How far round the middle of a tread a spot is tried, centimetres.
+pub const TREAD_SEARCH: i32 = 1500;
 /// Where along the way the first station is, centimetres.
 pub const FIRST: i32 = 1800;
 /// The most a stop's centre is from a way, centimetres: a stop is on the way,
@@ -93,7 +117,7 @@ pub const WAY_CLEAR: i32 = 450;
 /// A stop is this far from any solid already on the map, centimetres.
 pub const CLEAR_OF: i32 = 250;
 /// How far apart two stops are at the least, centimetres.
-pub const APART: i32 = 1200;
+pub const APART: i32 = 450;
 /// A spot's ring (the stop's reach) varies by at most this much, centimetres.
 pub const LEVEL: i32 = 60;
 /// A spot is a local high point when it stands this far over the lowest
@@ -114,12 +138,20 @@ pub const LEE_REACH: i32 = 1200;
 /// herd's kept-clear room.
 pub const EAST_BANK: i32 = 5600;
 /// Ground under this (centimetres) is water too deep to wade: the stop
-/// stands on a plinth.
+/// stands on a shoal.
 pub const DEEP: i32 = -150;
-/// A plinth's top over the lake's surface, centimetres.
+/// A shoal's high mound over the lake's surface, centimetres.
 pub const PLINTH_OVER: i32 = 20;
-/// How far a slab's foot sinks into the ground, centimetres.
+/// A stop's rocks stand this far from ground that falls away more than
+/// [`EDGE_DROP`], centimetres.
+pub const EDGE_ROOM: i32 = 350;
+/// The drop that is an edge, centimetres.
+pub const EDGE_DROP: i32 = 300;
+/// How far a rock's foot sinks into the ground, centimetres.
 pub const SINK: i32 = 60;
+/// How much narrower a boulder is at its top than at its foot, percent of
+/// the foot's radius left.
+pub const CROWN: i32 = 78;
 /// Where the fall is looked at from a lookout: the great fall's foot, map
 /// centimetres (`x`, `y`, `z`), a body's chest over the water at its notch.
 pub const FALL: (i32, i32, i32) = (0, 200, 58500);
@@ -135,29 +167,141 @@ const LEAST_TOP: i32 = 330;
 
 // ------------------------------------------------------------------ shapes
 
-/// One slab of rock, in map centimetres.
+/// What shape a rock is inside its bounding rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// The whole box. Nothing of a stop is one now; a form for the tests to
+    /// ask about.
+    Box,
+    /// A boulder: round in plan about `at`, `bottom` across at its foot and
+    /// `crown` across at its top (radii, centimetres).
+    Round {
+        at: (i32, i32),
+        bottom: i32,
+        crown: i32,
+    },
+    /// A slab turned about the upright through `at`: `half` long and `wide`
+    /// across, its length pointing `yaw` thousandths of a turn from +x.
+    Turned {
+        at: (i32, i32),
+        half: i32,
+        wide: i32,
+        yaw: i32,
+    },
+}
+
+/// One rock, in map centimetres: its bounding rectangle, its foot and top,
+/// and what shape it is inside them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Slab {
     pub x: (i32, i32),
     pub z: (i32, i32),
     pub low: i32,
     pub top: i32,
+    pub form: Form,
 }
 
 impl Slab {
-    pub fn solid(&self) -> Solid {
-        Solid::cm(
-            [self.x.0, self.low, self.z.0],
-            [self.x.1, self.top, self.z.1],
-            Material::Rock,
-        )
+    /// A boulder `r` across at its foot, narrowing to [`CROWN`] percent at its top.
+    pub fn boulder(at: (i32, i32), r: i32, low: i32, top: i32) -> Slab {
+        Slab {
+            x: (at.0 - r, at.0 + r),
+            z: (at.1 - r, at.1 + r),
+            low,
+            top,
+            form: Form::Round {
+                at,
+                bottom: r,
+                crown: r * CROWN / 100,
+            },
+        }
     }
+
+    /// A slab `half` long either way along `yaw` and `wide` either way across.
+    pub fn laid(at: (i32, i32), half: i32, wide: i32, yaw: i32, low: i32, top: i32) -> Slab {
+        let yaw = yaw.rem_euclid(1000);
+        let d = V3::from_turns(Fx::ratio(yaw, 1000));
+        let (c, s) = (d.x.abs().raw() as i64, d.z.abs().raw() as i64);
+        let reach = |a: i64, b: i64, along: i32, across: i32| {
+            (((along as i64 * a + across as i64 * b) >> 16) + 1) as i32
+        };
+        let (ex, ez) = (reach(c, s, half, wide), reach(s, c, half, wide));
+        Slab {
+            x: (at.0 - ex, at.0 + ex),
+            z: (at.1 - ez, at.1 + ez),
+            low,
+            top,
+            form: Form::Turned {
+                at,
+                half,
+                wide,
+                yaw,
+            },
+        }
+    }
+
+    pub fn solid(&self) -> Solid {
+        match self.form {
+            Form::Box => Solid::cm(
+                [self.x.0, self.low, self.z.0],
+                [self.x.1, self.top, self.z.1],
+                Material::Rock,
+            ),
+            Form::Round { at, bottom, crown } => Solid::round(
+                cm(at.0),
+                cm(at.1),
+                cm(self.low),
+                cm(self.top),
+                cm(bottom),
+                cm(crown),
+                Material::Rock,
+            ),
+            Form::Turned {
+                at,
+                half,
+                wide,
+                yaw,
+            } => Solid::turned(
+                cm(at.0),
+                cm(at.1),
+                cm(self.low),
+                cm(self.top),
+                cm(half),
+                cm(wide),
+                Fx::ratio(yaw, 1000),
+                Material::Rock,
+            ),
+        }
+    }
+
+    /// How far the farthest of its edge is from `p`, centimetres (a circle
+    /// round it: its own radius and how far its middle is).
+    pub fn radius_from(&self, p: (i32, i32)) -> i32 {
+        let own = match self.form {
+            Form::Round { bottom, .. } => bottom as i64,
+            Form::Turned { half, wide, .. } => {
+                ((half as i64).pow(2) + (wide as i64).pow(2)).isqrt()
+            }
+            Form::Box => {
+                let (hx, hz) = (
+                    (self.x.1 - self.x.0) as i64 / 2,
+                    (self.z.1 - self.z.0) as i64 / 2,
+                );
+                (hx * hx + hz * hz).isqrt()
+            }
+        };
+        d2(self.middle(), p).isqrt() as i32 + own as i32
+    }
+
     pub fn middle(&self) -> (i32, i32) {
-        ((self.x.0 + self.x.1) / 2, (self.z.0 + self.z.1) / 2)
+        match self.form {
+            Form::Round { at, .. } | Form::Turned { at, .. } => at,
+            Form::Box => ((self.x.0 + self.x.1) / 2, (self.z.0 + self.z.1) / 2),
+        }
     }
 }
 
-/// **One stop**: what it is, where, and the slabs it is built of.
+/// **One stop**: what it is, where, and the rocks it is built of.
 #[derive(Clone, Debug)]
 pub struct Stop {
     pub kind: Kind,
@@ -165,15 +309,17 @@ pub struct Stop {
     pub at: (i32, i32),
     /// The ground at the middle, centimetres.
     pub ground: i32,
-    /// The axis step toward the way: a notch opens that way and a shelf's
-    /// step is on that side; a body reaches a stop from there.
+    /// The axis step toward the way: a notch opens that way and a body
+    /// reaches a stop from there.
     pub face: (i32, i32),
-    /// Whether it stands on a plinth (slab 0) out of deep water.
-    pub plinth: bool,
-    /// The slabs. With a plinth, it is slab 0 and the kind's own follow. A
-    /// stack (lookout, cairn): slab `i` stands on slab `i - 1`, the last is
-    /// the top. A shelf: `[shelf, step]`. A notch: `[wall, roof, step]`.
+    /// How many of the first slabs are a shoal's rocks (in deep water: the
+    /// outlying rock, the middle one, the mound, and perhaps a reef); the
+    /// kind's own follow.
+    pub shoal: usize,
+    /// The rocks. A notch's: `[wall, roof, step, wall]`, after any shoal.
     pub slabs: Vec<Slab>,
+    /// The hops up from the ground to the top, in order.
+    pub ladder: Vec<(Spot, Spot)>,
     /// The crystal cluster's or the boulder's (or wreck piece's) place, map
     /// metres, that made it a shelf or a notch.
     pub because: Option<(i32, i32)>,
@@ -197,31 +343,7 @@ impl Stop {
     }
     /// The hops up from the ground to the top, in order.
     pub fn climb(&self) -> Vec<(Spot, Spot)> {
-        let o = self.plinth as usize;
-        let on = |s: Option<usize>| {
-            s.map_or(
-                if self.plinth {
-                    Spot::Slab(0)
-                } else {
-                    Spot::Ground
-                },
-                |i| Spot::Slab(i + o),
-            )
-        };
-        let n = self.slabs.len() - o;
-        let own: Vec<(Option<usize>, usize)> = match self.kind {
-            // [wall, roof, step]: the step first, then the roof.
-            Kind::Notch => vec![(None, 2), (Some(2), 1)],
-            // [shelf, step]: the step first, then the shelf.
-            Kind::Shelf => vec![(None, 1), (Some(1), 0)],
-            _ => (0..n).map(|i| (i.checked_sub(1), i)).collect(),
-        };
-        let mut out = Vec::new();
-        if self.plinth {
-            out.push((Spot::Ground, Spot::Slab(0)));
-        }
-        out.extend(own.into_iter().map(|(f, t)| (on(f), Spot::Slab(t + o))));
-        out
+        self.ladder.clone()
     }
 }
 
@@ -463,147 +585,253 @@ fn sees_the_fall(eye: (i32, i32, i32)) -> bool {
 
 // ---------------------------------------------------------------- builders
 
-/// A stack of stepped slabs, the first on `base` (its foot at `foot`), each a
-/// rise taller than the last and `d` smaller on every side, the top's half
-/// sides `top_half`; nudged by `h`'s bits so no two are alike. Slab `i`
-/// stands on slab `i - 1`.
-fn stack(
-    at: (i32, i32),
-    base: i32,
-    foot: i32,
-    n: i32,
-    top_half: (i32, i32),
-    d: i32,
+/// A run of choices from one hash: each call is the next, so a builder reads
+/// like a list of what varies and nothing is shifted out of a number.
+struct Roll {
     h: u32,
-) -> Vec<Slab> {
-    let mut out = Vec::new();
-    let mut under = base;
-    let (mut cx, mut cz) = at;
-    for i in 0..n {
-        let k = n - 1 - i;
-        let half = (top_half.0 + k * d, top_half.1 + k * d * 9 / 10);
-        // Each slab sits inside the one below by `d`, nudged toward one side
-        // or another by up to `d - 25`.
-        if i > 0 {
-            let room = d - 25;
-            cx += between(h >> (4 * i), -room, room);
-            cz += between(h >> (4 * i + 2), -room, room);
-        }
-        let rise = between(h >> (3 * i + 7), 110, 140);
-        let top = under + rise;
-        out.push(Slab {
-            x: (cx - half.0, cx + half.0),
-            z: (cz - half.1, cz + half.1),
-            low: if i == 0 { foot } else { under },
-            top,
-        });
-        under = top;
+    n: i32,
+}
+
+impl Roll {
+    fn new(h: u32) -> Roll {
+        Roll { h, n: 0 }
     }
-    out
+    fn between(&mut self, lo: i32, hi: i32) -> i32 {
+        self.n += 1;
+        between(hash(self.h as i32, self.n, 0x51), lo, hi)
+    }
+    fn bit(&mut self) -> bool {
+        self.between(0, 1) == 1
+    }
+    fn side(&mut self) -> i32 {
+        if self.bit() { 1 } else { -1 }
+    }
 }
 
-/// **A lookout knoll**: three to five stepped slabs.
-fn lookout(at: (i32, i32), base: i32, foot: i32, h: u32) -> Vec<Slab> {
-    stack(
-        at,
-        base,
-        foot,
-        between(h >> 3, 3, 5),
-        (between(h >> 11, 150, 190), between(h >> 15, 130, 170)),
-        between(h >> 19, 70, 90),
-        h,
-    )
+/// The rocks of one kind, and the hops up: `(from, to)`, `None` the ground
+/// (or, on a shoal, the mound), `to` the rock's index.
+struct Parts {
+    slabs: Vec<Slab>,
+    ladder: Vec<(Option<usize>, usize)>,
 }
 
-/// **A cairn-shelf**: two or three stepped stones.
-fn cairn(at: (i32, i32), base: i32, foot: i32, h: u32) -> Vec<Slab> {
-    stack(
-        at,
-        base,
-        foot,
-        between(h >> 3, 2, 3),
-        (between(h >> 11, 110, 140), between(h >> 15, 100, 130)),
-        between(h >> 19, 55, 75),
-        h,
-    )
-}
-
-/// A rectangle given in a stop's own frame -- `d` along `face`, `l` across --
-/// as map centimetres about `at`.
-fn frame(
-    at: (i32, i32),
-    face: (i32, i32),
-    d: (i32, i32),
-    l: (i32, i32),
-) -> ((i32, i32), (i32, i32)) {
-    let (lo, hi) = (d.0.min(d.1), d.0.max(d.1));
-    let (cl, ch) = (l.0.min(l.1), l.0.max(l.1));
+/// A point in a stop's own frame: `d` along `face`, `l` across it.
+fn pt(at: (i32, i32), face: (i32, i32), d: i32, l: i32) -> (i32, i32) {
     if face.0 != 0 {
-        // Along x (signed), across z.
-        let (a, b) = (at.0 + face.0 * lo, at.0 + face.0 * hi);
-        ((a.min(b), a.max(b)), (at.1 + cl, at.1 + ch))
+        (at.0 + face.0 * d, at.1 + l)
     } else {
-        let (a, b) = (at.1 + face.1 * lo, at.1 + face.1 * hi);
-        ((at.0 + cl, at.0 + ch), (a.min(b), a.max(b)))
+        (at.0 + l, at.1 + face.1 * d)
     }
 }
 
-/// **A crystal shelf**: the shelf, a block 3.1 m over the ground, and one
-/// step 1.5 m high at its side nearest the way. `[shelf, step]`.
-fn shelf(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Vec<Slab> {
-    let (hd, hl) = (between(h >> 3, 210, 260), between(h >> 7, 260, 320));
-    let top = base + between(h >> 11, 300, 320);
-    let (x, z) = frame(at, face, (-hd, hd), (-hl, hl));
-    let step = base + between(h >> 15, 140, 150);
-    let side = if (h >> 19) & 1 == 0 { -1 } else { 1 };
-    let (sx, sz) = frame(at, face, (hd, hd + 240), (side * 60 - 150, side * 60 + 150));
-    vec![
-        Slab {
-            x,
-            z,
-            low: foot,
-            top,
-        },
-        Slab {
-            x: sx,
-            z: sz,
-            low: foot,
-            top: step,
-        },
-    ]
+/// The yaw (thousandths of a turn) of a slab laid along the way's axis.
+fn along(face: (i32, i32)) -> i32 {
+    if face.0 != 0 { 0 } else { 250 }
 }
 
-/// **A sheltered notch**: `[wall, roof, step]`. The wall is the back, 2.5 m
-/// high; the roof lies on it and reaches out over the floor to a body's
-/// standing room, 0.8 m thick; the step stands against the roof's side, 1.5 m
-/// high, for a jump onto it. It opens toward `face`.
-fn notch(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Vec<Slab> {
-    let clear = between(h >> 3, 240, 260);
-    let hl = between(h >> 7, 230, 270);
-    let (wx, wz) = frame(at, face, (-340, -140), (-hl, hl));
-    let (rx, rz) = frame(at, face, (-340, 240), (-hl, hl));
-    let side = if (h >> 11) & 1 == 0 { -1 } else { 1 };
-    let (sx, sz) = frame(at, face, (-60, 200), (side * hl, side * (hl + 260)));
-    vec![
-        Slab {
-            x: wx,
-            z: wz,
-            low: foot,
-            top: base + clear,
-        },
-        Slab {
-            x: rx,
-            z: rz,
-            low: base + clear,
-            top: base + clear + 80,
-        },
-        Slab {
-            x: sx,
-            z: sz,
-            low: foot,
-            top: base + between(h >> 15, 140, 150),
-        },
-    ]
+/// How far a rock's bounding rectangle reaches along `face` from its middle.
+fn reach_along(s: &Slab, face: (i32, i32)) -> i32 {
+    if face.0 != 0 {
+        (s.x.1 - s.x.0) / 2
+    } else {
+        (s.z.1 - s.z.0) / 2
+    }
+}
+
+/// **A lookout knoll**, at least [`LEAST_TOP`] high: a heap of three or four
+/// boulders, each higher and smaller than the one it leans on, or a long
+/// fallen slab with two boulders against its back and one low rock before it.
+fn knoll(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Parts {
+    let mut r = Roll::new(h);
+    let side = r.side();
+    let t0 = base + r.between(120, 135);
+    let first = if r.bit() {
+        Slab::boulder(at, r.between(330, 380), foot, t0)
+    } else {
+        let yaw = along(face) + r.between(-70, 70);
+        let (half, wide) = (r.between(340, 390), r.between(230, 270));
+        Slab::laid(at, half, wide, yaw, foot, t0)
+    };
+    let c1 = pt(at, face, -r.between(120, 200), side * r.between(40, 130));
+    let t1 = t0 + r.between(105, 130);
+    let second = Slab::boulder(c1, r.between(270, 310), foot, t1);
+    let c2 = pt(at, face, -r.between(300, 380), -side * r.between(0, 120));
+    let t2 = t1 + r.between(105, 125);
+    let third = Slab::boulder(c2, r.between(230, 270), foot, t2);
+    let mut slabs = vec![first, second, third];
+    // A low lump before it, out of the climb.
+    if r.bit() {
+        let c3 = pt(at, face, r.between(40, 120), side * r.between(280, 340));
+        let t3 = base + r.between(60, 95);
+        slabs.push(Slab::boulder(c3, r.between(180, 220), foot, t3));
+    }
+    Parts {
+        slabs,
+        ladder: vec![(None, 0), (Some(0), 1), (Some(1), 2)],
+    }
+}
+
+/// **A cairn-shelf**: a rock with a step beside it, a fallen pair of
+/// boulders, or the pair and a chip.
+fn cairn(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Parts {
+    let mut r = Roll::new(h);
+    let side = r.side();
+    if r.between(0, 2) == 0 {
+        // A rock with a step: a turned lump, 2.7-3 m, and a boulder to climb
+        // onto it from, on the side of the way.
+        let yaw = along(face) + r.between(-120, 120);
+        let (half, wide) = (r.between(250, 320), r.between(190, 240));
+        let main = Slab::laid(at, half, wide, yaw, foot, base + r.between(270, 300));
+        let rs = r.between(120, 145);
+        let c = pt(
+            at,
+            face,
+            reach_along(&main, face) + rs - 60,
+            side * r.between(0, 110),
+        );
+        let step = Slab::boulder(c, rs, foot, base + r.between(135, 150));
+        let mut slabs = vec![main, step];
+        if r.bit() {
+            let c3 = pt(at, face, -r.between(60, 160), -side * r.between(300, 380));
+            slabs.push(Slab::boulder(c3, r.between(100, 115), foot, base + 70));
+        }
+        Parts {
+            slabs,
+            ladder: vec![(None, 1), (Some(1), 0)],
+        }
+    } else {
+        // A fallen pair: a broad low boulder and a smaller one that leans
+        // on it and stands a step higher.
+        let ta = base + r.between(135, 150);
+        let a = Slab::boulder(at, r.between(250, 300), foot, ta);
+        let cb = pt(at, face, -r.between(160, 230), side * r.between(40, 130));
+        let b = Slab::boulder(cb, r.between(180, 230), foot, ta + r.between(115, 145));
+        let mut slabs = vec![a, b];
+        if r.bit() {
+            let cc = pt(at, face, r.between(250, 330), -side * r.between(80, 200));
+            slabs.push(Slab::boulder(cc, r.between(110, 130), foot, base + 80));
+        }
+        Parts {
+            slabs,
+            ladder: vec![(None, 0), (Some(0), 1)],
+        }
+    }
+}
+
+/// **A crystal shelf**: a broad low boulder, a jump up, and a flat slab laid
+/// on it, turned off the axes, 3 m over the ground. `[rock, slab]`.
+fn shelf(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Parts {
+    let mut r = Roll::new(h);
+    let rock = Slab::boulder(at, r.between(320, 360), foot, base + r.between(140, 155));
+    let c = pt(at, face, r.between(-60, 60), r.between(-60, 60));
+    let (half, wide) = (r.between(190, 230), r.between(150, 190));
+    let yaw = along(face) + r.between(-150, 150);
+    let slab = Slab::laid(
+        c,
+        half,
+        wide,
+        yaw,
+        rock.top - 20,
+        rock.top + r.between(145, 160),
+    );
+    Parts {
+        slabs: vec![rock, slab],
+        ladder: vec![(None, 0), (Some(0), 1)],
+    }
+}
+
+/// **A sheltered notch**: `[wall, roof, step, wall]`. Two boulders 2.5 m high
+/// stand side by side at the back; the roof, a slab 0.8 m thick turned a
+/// little off the axis, lies across both and reaches out over a body's
+/// standing room; the step is a round boulder 1.5 m high against the roof's
+/// side, for a jump onto it. It opens toward `face`.
+fn notch(at: (i32, i32), face: (i32, i32), base: i32, foot: i32, h: u32) -> Parts {
+    let mut r = Roll::new(h);
+    let clear = r.between(240, 260);
+    let hl = r.between(230, 270);
+    let side = r.side();
+    let (l1, l2) = (r.between(110, 140), r.between(110, 140));
+    let (d1, d2) = (-r.between(230, 260), -r.between(230, 260));
+    let top1 = base + clear - r.between(0, 15);
+    let top2 = base + clear - r.between(0, 15);
+    let wall = Slab::boulder(pt(at, face, d1, -l1), r.between(165, 185), foot, top1);
+    let other = Slab::boulder(pt(at, face, d2, l2), r.between(165, 185), foot, top2);
+    let yaw = along(face) + r.between(-40, 40);
+    let roof_low = top1.max(top2);
+    let roof = Slab::laid(
+        pt(at, face, -60, 0),
+        r.between(300, 320),
+        hl,
+        yaw,
+        roof_low,
+        roof_low + 80,
+    );
+    let rs = r.between(125, 140);
+    let step = Slab::boulder(
+        pt(at, face, r.between(40, 100), side * (hl + rs - 10)),
+        rs,
+        foot,
+        base + r.between(140, 150),
+    );
+    Parts {
+        slabs: vec![wall, roof, step, other],
+        ladder: vec![(None, 2), (Some(2), 1)],
+    }
+}
+
+/// **A shoal under a stop in deep water**: the mound, its crown wide enough
+/// to hold every rock of the stop and its top a hand over the surface, and,
+/// toward the way, a middle rock and an outlying one, each a third of the
+/// depth lower than the next; and, on the far side, a reef under the water.
+/// Overlapping and round, so the outline is a rock's and the climb from the
+/// bed is three steps of a metre. `[outlying, middle, mound, reef?]`.
+fn shoal(
+    face: (i32, i32),
+    lo: i32,
+    kind: &[Slab],
+    h: u32,
+) -> (Vec<Slab>, Vec<(Option<usize>, usize)>) {
+    let mut r = Roll::new(h ^ 0x5A5A);
+    let side = r.side();
+    // The mound is centred on the stop's rocks, and its crown holds them.
+    let ((x0, x1), (z0, z1)) = bounds_of(kind);
+    let at = ((x0 + x1) / 2, (z0 + z1) / 2);
+    let reach = kind.iter().map(|s| s.radius_from(at)).max().unwrap_or(300);
+    let bottom = (reach + 30).max(300) * 100 / CROWN;
+    let foot = lo - SINK;
+    let unit = (PLINTH_OVER - lo) / 3;
+    let mound = Slab::boulder(at, bottom, foot, PLINTH_OVER);
+    let rb = r.between(330, 400);
+    let db = bottom * 70 / 100 + r.between(0, 80);
+    let middle = Slab::boulder(
+        pt(at, face, db, -side * r.between(0, 120)),
+        rb,
+        foot,
+        lo + 2 * unit + r.between(-10, 10),
+    );
+    let ra = r.between(300, 350);
+    let outlying = Slab::boulder(
+        pt(
+            at,
+            face,
+            db + rb * 60 / 100 + r.between(100, 200),
+            side * r.between(150, 320),
+        ),
+        ra,
+        foot,
+        lo + unit + r.between(-10, 10),
+    );
+    let mut slabs = vec![outlying, middle, mound];
+    if r.bit() {
+        let c = pt(at, face, -(bottom * 65 / 100), -side * (bottom * 60 / 100));
+        slabs.push(Slab::boulder(
+            c,
+            r.between(190, 240),
+            foot,
+            lo + r.between(60, 100),
+        ));
+    }
+    (slabs, vec![(None, 0), (Some(0), 1), (Some(1), 2)])
 }
 
 /// The axis step that points from `from` to `to`.
@@ -664,10 +892,10 @@ pub fn build(
     let (way_d, way_p) = from_way(line, p);
     let face = axis_toward(p, way_p);
     let reach = match kind {
-        Kind::Lookout => 600,
-        Kind::Shelf => 440,
-        Kind::Notch => 560,
-        Kind::Cairn => 320,
+        Kind::Lookout => 320,
+        Kind::Shelf => 280,
+        Kind::Notch => 300,
+        Kind::Cairn => 200,
     };
     let (hi, lo) = ring(p, reach);
     if hi - lo > LEVEL {
@@ -677,48 +905,97 @@ pub fn build(
         return Err("on a way");
     }
     let deep = hi < DEEP;
-    // A deep bed is stood on a plinth, a hand over the surface.
+    // A deep bed is stood on a shoal: the stop's rocks stand on its mound.
     let (base, foot) = if deep {
-        (PLINTH_OVER, PLINTH_OVER - 60)
+        (PLINTH_OVER, PLINTH_OVER - SINK)
     } else {
         (hi, lo - SINK)
     };
-    let mut slabs = match kind {
-        Kind::Lookout => lookout(p, base, foot, h),
-        Kind::Cairn => cairn(p, base, foot, h),
+    let parts = match kind {
+        Kind::Lookout => knoll(p, face, base, foot, h),
+        Kind::Cairn => cairn(p, face, base, foot, h),
         Kind::Shelf => shelf(p, face, base, foot, h),
         Kind::Notch => notch(p, face, base, foot, h),
     };
-    if deep {
-        let (x, z) = bounds_of(&slabs);
-        slabs.insert(
-            0,
-            Slab {
-                x: (x.0 - 60, x.1 + 60),
-                z: (z.0 - 60, z.1 + 60),
-                low: lo - SINK,
-                top: PLINTH_OVER,
-            },
-        );
-    }
+    let (mut slabs, mut ladder, shoaled) = if deep {
+        let (rocks, hops) = shoal(face, lo, &parts.slabs, h);
+        let n = rocks.len();
+        let mound = hops.last().unwrap().1;
+        let mut ladder: Vec<(Spot, Spot)> = hops
+            .iter()
+            .map(|&(f, t)| (f.map_or(Spot::Ground, Spot::Slab), Spot::Slab(t)))
+            .collect();
+        ladder.extend(parts.ladder.iter().map(|&(f, t)| {
+            (
+                f.map_or(Spot::Slab(mound), |i| Spot::Slab(i + n)),
+                Spot::Slab(t + n),
+            )
+        }));
+        (rocks, ladder, n)
+    } else {
+        let ladder = parts
+            .ladder
+            .iter()
+            .map(|&(f, t)| (f.map_or(Spot::Ground, Spot::Slab), Spot::Slab(t)))
+            .collect();
+        (Vec::new(), ladder, 0)
+    };
+    slabs.extend(parts.slabs);
     let stop = Stop {
         kind,
         at: p,
         ground: growth::height(p.0, p.1),
         face,
-        plinth: deep,
+        shoal: shoaled,
         slabs,
+        ladder: std::mem::take(&mut ladder),
         because,
     };
     let r = stop.bounds();
+    // How far the rocks really reach: the way, the ground and what is kept
+    // clear are asked of that, not of the kind's nominal reach.
+    let wide = stop.slabs.iter().map(|s| s.radius_from(p)).max().unwrap();
+    if way_d < (wide + WAY_CLEAR) as i64 {
+        return Err("on a way");
+    }
+    // The ground may rise round a stop (a riser at its back: a ledge stop)
+    // but nowhere under or beside a rock does it fall away (an edge).
+    let (_, lo2) = ring(p, wide);
+    if lo2 < lo - LEVEL {
+        return Err("over an edge");
+    }
+    // A body on a stop's top walks off it carrying its run: the stair's falls
+    // are free (`tests/underfall_catch.rs`: a drop of eleven metres at the
+    // most) only while a stop leaves its terrace's edge [`EDGE_ROOM`] clear.
+    let ((x0, x1), (z0, z1)) = r;
+    for k in 0..=4 {
+        let (ax, az) = (x0 + (x1 - x0) * k / 4, z0 + (z1 - z0) * k / 4);
+        for (qx, qz) in [
+            (ax, z0 - EDGE_ROOM),
+            (ax, z1 + EDGE_ROOM),
+            (x0 - EDGE_ROOM, az),
+            (x1 + EDGE_ROOM, az),
+        ] {
+            if growth::height(qx, qz) < lo - EDGE_DROP {
+                return Err("by an edge");
+            }
+        }
+    }
     if !rect_clear(r, CLEAR_OF) {
         return Err("on a solid");
     }
-    if !growth::keep_clear(p.0, p.1, reach) {
+    if !growth::keep_clear(p.0, p.1, wide) {
         return Err("in the kept-clear ground");
     }
-    if growth::in_the_lens(p.0, p.1, reach) {
+    if growth::in_the_lens(p.0, p.1, wide) {
         return Err("in the lens");
+    }
+    if kind == Kind::Lookout {
+        let top = stop.top();
+        let (cx, cz) = top.middle();
+        if top.top - hi < LEAST_TOP || !sees_the_fall((cx, top.top + EYE, cz)) {
+            return Err("the fall is hidden");
+        }
     }
     let (fx0, fx1, fz0, fz1) = spray::footprint();
     let ((bx0, bx1), (bz0, bz1)) = r;
@@ -746,23 +1023,79 @@ pub fn stops() -> &'static [Stop] {
     STOPS.get_or_init(place)
 }
 
-pub fn place() -> Vec<Stop> {
-    let line = ways();
-    let total = length(&line);
-    let mut out: Vec<Stop> = Vec::new();
+/// One station: where along the way, how far round it a spot is tried, and,
+/// on the stair, the height of the tread it is the middle of (a stop for the
+/// tread stands on that tread).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Station {
+    pub arc: i32,
+    pub search: i32,
+    pub tread: Option<i32>,
+}
+
+/// **The stations**: on the stair, one in the middle of each tread (a run of
+/// the way's ground within [`TREAD_STEP`] of where it began, [`TREAD_LEAST`]
+/// long or more: the landing and each terrace); beyond it, every
+/// [`SPACING`] from [`FIRST`].
+pub fn stations(line: &[(i32, i32)]) -> Vec<Station> {
+    let total = length(line);
+    // The stair ends where the walking line does (the plain's exit leg is
+    // the one added to it).
+    let stair = length(&line[..growth::walking_line().len() - 1]);
+    let height_at = |s: i32| {
+        let (p, _) = at_arc(line, s);
+        growth::height(p.0, p.1)
+    };
+    let mut out = Vec::new();
+    let (mut start, mut ground) = (0, height_at(0));
+    let mut s = 0;
+    while s <= stair + 100 {
+        let end = s >= stair;
+        let h = height_at(s.min(stair));
+        if end || (h - ground).abs() > TREAD_STEP {
+            let last = (s - 100).min(stair);
+            if last - start >= TREAD_LEAST {
+                out.push(Station {
+                    arc: (start + last) / 2,
+                    search: TREAD_SEARCH,
+                    tread: Some(ground),
+                });
+            }
+            (start, ground) = (s, h);
+        }
+        s += 100;
+    }
     let mut s = FIRST;
     while s <= total {
-        let (c, _) = at_arc(&line, s);
+        if s > stair {
+            out.push(Station {
+                arc: s,
+                search: SEARCH,
+                tread: None,
+            });
+        }
+        s += SPACING;
+    }
+    out
+}
+
+pub fn place() -> Vec<Stop> {
+    let line = ways();
+    let mut out: Vec<Stop> = Vec::new();
+    for st in stations(&line) {
+        let (c, _) = at_arc(&line, st.arc);
         let mut best: Option<(i64, Stop)> = None;
-        let mut dx = -SEARCH;
-        while dx <= SEARCH {
-            let mut dz = -SEARCH;
-            while dz <= SEARCH {
+        let mut dx = -st.search;
+        while dx <= st.search {
+            let mut dz = -st.search;
+            while dz <= st.search {
                 let p = (c.0 + dx, c.1 + dz);
                 let near = d2(p, c);
                 let (way_d, wp) = from_way(&line, p);
-                if near <= (SEARCH as i64).pow(2) && way_d <= LATERAL as i64 {
-                    let ground = growth::height(p.0, p.1);
+                let ground = growth::height(p.0, p.1);
+                // On the stair a stop for a tread stands on that tread.
+                let on_tread = st.tread.is_none_or(|g| (ground - g).abs() <= TREAD_STEP);
+                if near <= (st.search as i64).pow(2) && way_d <= LATERAL as i64 && on_tread {
                     for (kind, because) in offers(p, ground, wp) {
                         // The same kind three times running is passed over.
                         let tired = out.len() >= 2
@@ -787,7 +1120,6 @@ pub fn place() -> Vec<Stop> {
         if let Some((_, stop)) = best {
             out.push(stop);
         }
-        s += SPACING;
     }
     out
 }

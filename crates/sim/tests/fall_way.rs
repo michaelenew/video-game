@@ -1,35 +1,25 @@
-//! **The way up beside the great fall** (`sim::underfall::spray`), rebuilt as
-//! broken rock (2026-12-17, `docs/world/crag5`): three routes from the lake's
-//! bed to the top of a crag of three tiers, each a heap of tumbled blocks a
-//! tier -- the porch way (up the spill and onto the den's porch, then up the
-//! faces), the west flank and the east flank -- every hop jumped by every
-//! mover and every hop down jumped back, every walk across a level walked,
-//! the den a place a body walks into and out of, and **what a jump off the
-//! upper tiers lands on**.
+//! **The way up beside the great fall** (`sim::underfall::spray`), rebuilt on
+//! raised land (2026-12-18, `docs/world/mound6`): a hill of the land's own
+//! (`layout::mounds`), three ways up it of treads laid on its real ground,
+//! every hop jumped by every mover and every hop down jumped back, the den
+//! at its east foot a place a body walks into and out of, and **what a fall
+//! off the hill lands on**.
 //!
-//! Round 4's blind testers asked for "a way up the cliffs" and "the den";
-//! this is what answers them, and what holds it: a Novice's numbers (walk
-//! 7 m/s, a held jump 4.0 m high and about 6.3 m long) with the margins the
-//! plan wanted -- no rise over 3.4 m, no gap over 4.5 m -- and the walk into
-//! the den and out of it again, with the real collision.
+//! A Novice's numbers (walk 7 m/s, a held jump 4.0 m high and about 6.3 m
+//! long) with the margins the plan wanted: no rise over 3.4 m, no gap over
+//! 4.5 m, a stand 3 by 3 m at the least.
 
 mod pilot;
 
 use sim::arena::{ArenaId, Solid};
 use sim::class::MOVERS;
+use sim::underfall::layout;
 use sim::underfall::spray::{self, FLOOR, Hop, Ledge};
 use sim::{Class, Fx, Input, V3, World, valley};
 
-/// The most boxes the way up may be: the lowest tier's strips and dressing,
-/// the middle's and the top's, nine heaps of seven to ten blocks, the foot,
-/// the stones. Raised from 130 for the broken crag (2026-12-17): each box is
-/// a query only for a body near it (`Terrain` indexes the map in 16 m tiles).
-const BOXES: usize = 240;
-
-/// The height of a take-off above which a fall into the lake is death: 44 m
-/// over the water's surface (the bed is 3 m under it, `fall_free` is 9 m,
-/// a metre past it costs 25 of 1000: 47 m of fall costs 950).
-const FATAL: i32 = 4400;
+/// The most boxes the way up may be: three ways of 21 to 28 treads, the foot,
+/// the den, the stones.
+const BOXES: usize = 125;
 
 fn world(class: Class) -> World {
     World::arrive(
@@ -57,12 +47,13 @@ fn apart(a: ((i32, i32), (i32, i32)), b: ((i32, i32), (i32, i32))) -> i32 {
     (dx * dx + dz * dz).isqrt() as i32
 }
 
+/// The land's height at a map point (cm), as the world has it.
+fn ground(land: &sim::valley::land::Land, x: i32, z: i32) -> i32 {
+    cm(land.height(sim::arena::cm(x), sim::arena::cm(z)))
+}
+
 #[test]
-fn the_way_is_sized_for_the_novice_on_paper() {
-    // The tops of the tiers are the 31, 57 and 83 m the silhouette says.
-    for (k, over) in [(0, 3100), (1, 5700), (2, 8300)] {
-        assert_eq!(spray::tier_top(k) - FLOOR, over, "tier {k}");
-    }
+fn the_foot_is_sized_for_the_novice_on_paper() {
     // The foot: three rises of 3.3 m, the first clear of the water (the lake's
     // surface is at y 0), under the porch the den's mouth stands over.
     let foot = spray::foot();
@@ -78,35 +69,113 @@ fn the_way_is_sized_for_the_novice_on_paper() {
     assert_eq!(p.top - FLOOR, 990);
 }
 
+/// **The hill is the land, and each mound's slope is stated**: the steepest a
+/// mound gets is `1.5 h / r`. The dome is a walk (under the land's 1.05, by a
+/// margin), the crag a wall (over it, by a margin), and none sits at about
+/// 1.0 to 1.5 where a body walks part way up and stops. No mound reaches the
+/// band of a rim or a room's door (the Underfall has no room pads, and this
+/// asks).
 #[test]
-fn there_are_three_routes_and_they_are_three() {
-    let routes = spray::routes();
-    assert!(routes.len() >= 3);
-    for r in &routes {
-        assert_eq!(r.hops.len(), r.stands.len() - 1, "{}", r.name);
-        // From the bed to the top.
-        assert_eq!(
-            r.stands[0].top, FLOOR,
-            "{} does not start on the bed",
-            r.name
-        );
-        assert_eq!(
-            r.stands.last().unwrap().top,
-            spray::tier_top(2),
-            "{} does not end at the top",
-            r.name
+fn the_hill_is_a_walk_below_and_a_wall_above() {
+    let ms = layout::mounds();
+    assert_eq!(ms.len(), 4);
+    let steepest: Vec<f32> = ms
+        .iter()
+        .map(|m| m.steepest().raw() as f32 / 65536.0)
+        .collect();
+    println!("steepest of each mound: {steepest:?}");
+    for (m, s) in ms.iter().zip(&steepest) {
+        assert!(
+            *s <= 0.95 || *s >= 1.5,
+            "a mound at ({}, {}) has a steepest of {s}: neither a walk nor a wall",
+            m.x,
+            m.z
         );
     }
-    // **Distinct**: no block is on two routes, nor within a metre of another
-    // route's; the foots begin twenty metres apart or more.
+    // The dome: walkable.
+    assert!(steepest[0] <= 0.9, "the dome is {}", steepest[0]);
+    // The crag: a wall.
+    assert!(steepest[1] >= 1.5, "the crag is {}", steepest[1]);
+    // The land is under 6.9 m (the tunnel's floor) over the den.
+    let land = layout::land();
+    let (lo, hi) = spray::mouth();
+    let mut worst = i32::MIN;
+    let mut z = lo[2] - 200;
+    while z <= hi[2] + 200 {
+        let mut x = lo[0] - 100;
+        while x <= hi[0] + 100 {
+            worst = worst.max(ground(&land, x, z));
+            x += 100;
+        }
+        z += 100;
+    }
+    assert!(worst < lo[1] - 100, "the land is {worst} cm over the den");
+}
+
+/// **The mound test, on the real Underfall** (the engine lead's condition):
+/// what the atlas says the floor is -- which is what the renderer's mesh draws,
+/// vertex by vertex -- is the land's own height at points of every placed
+/// mound, its middle, half way up, and its edge, and the world's terrain
+/// (`Terrain::relief_at`, what a body stands on) is the same.
+#[test]
+fn the_atlas_floor_is_the_land_on_the_real_underfall() {
+    let plan = sim::underfall::plan();
+    let atlas = sim::atlas::Atlas::compose(&plan);
+    let land = layout::land();
+    let w = world(MOVERS[0]);
+    let t = w.terrain();
+    let o = w.map_origin();
+    let mut n = 0;
+    for m in layout::mounds() {
+        for (num, den) in [(0, 1), (1, 4), (1, 2), (3, 4), (19, 20)] {
+            for (ax, az) in [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)] {
+                let r = m.radius as i64 * num / den;
+                let (x, z) = (
+                    m.x + (r as i32) * ax / if ax != 0 && az != 0 { 2 } else { 1 },
+                    m.z + (r as i32) * az / if ax != 0 && az != 0 { 2 } else { 1 },
+                );
+                let (fx, fz) = (sim::arena::cm(x), sim::arena::cm(z));
+                assert_eq!(atlas.relief_at(fx, fz).raw(), land.height(fx, fz).raw());
+                let drawn = atlas.relief_at(fx, fz).to_f32_for_render();
+                assert!((drawn - land.height(fx, fz).raw() as f32 / 65536.0).abs() < 1e-4);
+                let there = t.relief_at(fx.sub(o.x), fz.sub(o.z)).add(o.y);
+                assert!(
+                    (there.raw() - land.height(fx, fz).raw()).abs() <= 2,
+                    "({x}, {z}): the terrain says {}, the land {}",
+                    cm(there),
+                    cm(land.height(fx, fz))
+                );
+                n += 1;
+            }
+        }
+    }
+    println!("{n} points of the placed mounds: relief_at == Land::height");
+}
+
+#[test]
+fn there_are_three_ways_and_they_are_three() {
+    let routes = spray::routes();
+    assert_eq!(routes.len(), 3);
+    let land = layout::land();
+    for (r, w) in routes.iter().zip(spray::WAYS.iter()) {
+        assert_eq!(r.hops.len(), r.stands.len() - 1, "{}", r.name);
+        // The ground the way is entered from is the ground.
+        let (x, z, y) = w.entry;
+        assert!((ground(&land, x, z) - y).abs() <= 3, "{} entry", r.name);
+        // The summit's.
+        let (x, z, y) = w.cap;
+        assert!((ground(&land, x, z) - y).abs() <= 3, "{} cap", r.name);
+        assert!(y >= 7500, "{} does not end on the summit: {y}", r.name);
+        assert!(r.stands.len() >= 20, "{}", r.name);
+    }
+    // **Distinct**: no tread is on two ways, nor within a metre of another
+    // way's; the entries begin twenty metres apart or more.
     for (i, a) in routes.iter().enumerate() {
         for b in &routes[i + 1..] {
             for p in a.stands.iter().filter(|l| !spray::is_pad(l)) {
                 for q in b.stands.iter().filter(|l| !spray::is_pad(l)) {
-                    // (Another tier's block over the same ground is a floor
-                    // above, not the same place.)
                     assert!(
-                        (p.top - q.top).abs() >= 1000 || apart(rect(p), rect(q)) >= 100,
+                        (p.top - q.top).abs() >= 100 || apart(rect(p), rect(q)) >= 100,
                         "{} and {} share ground at {:?} / {:?}",
                         a.name,
                         b.name,
@@ -127,8 +196,7 @@ fn there_are_three_routes_and_they_are_three() {
 }
 
 /// The paper rules of every hop: a rise of 3.4 m at the most, a gap of 4.5 m
-/// at the most, a block of 3 m by 3 m at least, none in the den's way or off
-/// the crag.
+/// at the most, a stand of 3 m by 3 m at least, none in the den's way.
 #[test]
 fn every_hop_is_within_the_novice_on_paper() {
     let (lo, hi) = spray::mouth();
@@ -140,157 +208,75 @@ fn every_hop_is_within_the_novice_on_paper() {
             match r.hops[i] {
                 Hop::Jump => {
                     assert!(
-                        (-1500..=340).contains(&rise),
+                        (-9000..=340).contains(&rise),
                         "{}: hop {i}: a rise of {rise}",
                         r.name
                     );
                     assert!(gap <= 450, "{}: hop {i}: a gap of {gap}", r.name);
                 }
-                Hop::Walk => assert_eq!(rise, 0, "{}: walk {i} is not level", r.name),
+                // A walk over the ground from the last tread to the summit's.
+                Hop::Walk => assert!(gap <= 600, "{}: the walk's {gap}", r.name),
             }
         }
         for (i, l) in r.stands.iter().enumerate() {
+            if spray::is_pad(l) {
+                continue;
+            }
             assert!(
                 l.x.1 - l.x.0 >= 300 && l.z.1 - l.z.0 >= 300,
                 "{}: stand {i} is {:?}",
                 r.name,
                 rect(l)
             );
-            if spray::is_pad(l) {
-                continue;
-            }
             let in_the_way = l.x.1 > lo[0] && l.x.0 < hi[0] && l.z.1 > lo[2] + 50 && l.z.0 < hi[2];
-            assert!(
-                !in_the_way || l.top > hi[1] + 100,
-                "{}: a block in the den's mouth",
-                r.name
-            );
-            assert!(
-                l.z.1 <= spray::BACK_Z + 100,
-                "{}: stand {i} off the back",
-                r.name
-            );
+            assert!(!in_the_way, "{}: a tread in the den's mouth", r.name);
         }
     }
 }
 
-/// **A heap is a slope of fallen rock, not a stack of columns** (the owner,
-/// 2026-12-17: natural terrain needs a natural shape): its boxes are nested,
-/// each standing on the one below inside its footprint and stepping in at the
-/// meeting end and at the front, so it is widest at the foot; no box is
-/// thicker than a box and a half is broad; the treads differ.
+/// **A stand is over the land it stands on**: the ground under it is at or
+/// under its top all over, and a way is a line of stones of the hill, each
+/// a ledge: no tread is thicker than 6 m, none a sliver, none a column.
 #[test]
-fn a_heap_is_a_wide_footed_slope() {
-    for (i, h) in spray::heaps().iter().enumerate() {
-        assert!(h.boxes.len() >= 7, "heap {i}");
-        let dims = |b: &Solid| {
-            (
-                (cm(b.min.x), cm(b.max.x)),
-                (cm(b.min.y), cm(b.max.y)),
-                (cm(b.min.z), cm(b.max.z)),
-            )
-        };
-        for (k, b) in h.boxes.iter().enumerate() {
-            let (x, y, z) = dims(b);
-            // Short for its width: never a pillar, never a chimney.
-            let thick = y.1 - y.0.max(FLOOR);
-            let least = (x.1 - x.0).min(z.1 - z.0);
-            assert!(
-                thick * 10 <= least * 15,
-                "heap {i} box {k}: {} m thick, {} m broad",
-                thick / 100,
-                least / 100
+fn every_stand_is_over_the_land_and_every_tread_is_a_ledge() {
+    let land = layout::land();
+    for h in spray::heaps() {
+        for (b, l) in h.boxes.iter().zip(&h.stands) {
+            let (w, t, d) = (
+                cm(b.max.x) - cm(b.min.x),
+                cm(b.max.y) - cm(b.min.y),
+                cm(b.max.z) - cm(b.min.z),
             );
-            assert!(thick <= 440, "heap {i} box {k}: {thick} thick");
-            if k == 0 {
-                continue;
+            assert!(
+                w >= 300 && d >= 300 && (90..=600).contains(&t),
+                "{w} x {t} x {d}"
+            );
+            // Nothing higher than the top over the stand.
+            let mut x = l.x.0;
+            while x <= l.x.1 {
+                let mut z = l.z.0;
+                while z <= l.z.1 {
+                    assert!(
+                        ground(&land, x, z) <= l.top + 35,
+                        "{}: the ground at ({x}, {z}) is over its stand ({})",
+                        h.name,
+                        l.top
+                    );
+                    z += 50;
+                }
+                x += 50;
             }
-            // Nested: inside the box below, standing on it.
-            let (px, py, pz) = dims(&h.boxes[k - 1]);
-            assert!(
-                x.0 >= px.0 && x.1 <= px.1,
-                "heap {i} box {k} off its base in x"
-            );
-            assert!(
-                z.0 >= pz.0 && z.1 <= pz.1,
-                "heap {i} box {k} off its base in z"
-            );
-            assert!(
-                y.0 < py.1 && y.0 >= py.1 - 200,
-                "heap {i} box {k} does not stand on it"
-            );
-            assert!(
-                (x.1 - x.0) < (px.1 - px.0) || (z.1 - z.0) < (pz.1 - pz.0),
-                "heap {i} box {k} does not narrow"
-            );
+            // The stand is inside its box.
+            assert!(l.x.0 >= cm(b.min.x) - 2 && l.x.1 <= cm(b.max.x) + 2);
+            assert!(l.z.0 >= cm(b.min.z) - 2 && l.z.1 <= cm(b.max.z) + 2);
         }
-        // Wide at the foot: the lowest box is longer than the highest by the
-        // treads between.
-        let long = |b: &Solid| {
-            let (x, _, z) = dims(b);
-            (x.1 - x.0).max(z.1 - z.0)
-        };
-        assert!(
-            long(&h.boxes[0]) >= long(h.boxes.last().unwrap()) + 1500,
-            "heap {i}: not wider at the foot"
-        );
-        // The treads are not alike, and each is a stand of 3 m by 3 m.
-        let sizes: Vec<_> = h
-            .stands
-            .iter()
-            .map(|l| (l.x.1 - l.x.0, l.z.1 - l.z.0))
-            .collect();
-        for (k, a) in sizes.iter().enumerate() {
-            assert!(a.0 >= 300 && a.1 >= 300, "heap {i} tread {k}: {a:?}");
-            for b in &sizes[k + 1..] {
-                assert!(a != b, "heap {i}: two treads the same");
-            }
-        }
-    }
-}
-
-/// **No box of the crag is a tall narrow column** standing from the floor: the
-/// dressing (what reads as the face's rock) is a stack of blocks, each as thick
-/// as the step it makes, never more than one and a half times as high as it
-/// is broad (the back's are, being the one wall seen across the pool, twice).
-#[test]
-fn nothing_of_the_dressing_is_a_column() {
-    for s in spray::cladding() {
-        let (w, d) = (cm(s.max.x) - cm(s.min.x), cm(s.max.z) - cm(s.min.z));
-        let broad = w.max(d);
-        let back = cm(s.min.z) >= spray::BACK_Z - 400;
-        let thick = cm(s.max.y) - cm(s.min.y).max(FLOOR);
-        let allowed = if back { 20 } else { 15 };
-        assert!(
-            thick * 10 <= broad * allowed,
-            "a box {} m thick and {} m broad at ({}, {})",
-            thick / 100,
-            broad / 100,
-            cm(s.min.x) / 100,
-            cm(s.min.z) / 100
-        );
-    }
-}
-
-/// The renderer is told which solids are a heap's blocks: all of them, and
-/// none other.
-#[test]
-fn every_block_of_a_heap_is_known_to_be() {
-    let solids = spray::solids();
-    for (i, h) in spray::heaps().iter().enumerate() {
-        for b in &h.boxes {
-            assert_eq!(spray::which_heap(b), Some(i));
-            assert!(solids.contains(b), "a heap's box is not on the plan");
-        }
-    }
-    for s in spray::mass().iter().chain(spray::cladding().iter()) {
-        assert_eq!(spray::which_heap(s), None);
     }
 }
 
 #[test]
 fn every_box_is_thick_enough_and_clear_of_the_water() {
     let solids = spray::solids();
+    println!("{} boxes", solids.len());
     assert!(solids.len() < BOXES, "{} boxes", solids.len());
     for s in &solids {
         let (w, h, d) = (
@@ -322,41 +308,6 @@ fn every_box_is_thick_enough_and_clear_of_the_water() {
     }
 }
 
-/// The view gap's standing place on the top: the middle of the front way's
-/// last pad, where it comes up onto the top (`x`, `z`, cm).
-fn view_gap() -> ((i32, i32), (i32, i32)) {
-    let l = *spray::routes()[0].stands.last().unwrap();
-    let (x, z) = ((l.x.0 + l.x.1) / 2, (l.z.0 + l.z.1) / 2);
-    ((x, x), (z, z))
-}
-
-/// **A cairn is off the way**: two metres or more from every stand on its own
-/// level, and from the view gap's standing place on the top.
-#[test]
-fn a_cairn_is_off_the_way() {
-    let routes = spray::routes();
-    for c in spray::cairns().iter() {
-        let rc = ((cm(c.min.x), cm(c.max.x)), (cm(c.min.z), cm(c.max.z)));
-        let level = cm(c.min.y) + 100;
-        for r in &routes {
-            for l in r.stands.iter().filter(|l| l.top == level) {
-                assert!(
-                    apart(rc, rect(l)) >= 200,
-                    "the cairn on the level {level} is by a stand of {}",
-                    r.name
-                );
-            }
-        }
-    }
-    let top = *spray::cairns().last().unwrap();
-    let gap = view_gap();
-    let rc = (
-        (cm(top.min.x), cm(top.max.x)),
-        (cm(top.min.z), cm(top.max.z)),
-    );
-    assert!(apart(rc, gap) >= 400, "the top's cairn is in the view gap");
-}
-
 #[test]
 fn the_stones_are_densest_and_highest_at_the_fall() {
     let stones = spray::stones();
@@ -382,88 +333,7 @@ fn the_stones_are_densest_and_highest_at_the_fall() {
     );
 }
 
-/// The map of the crag's tops, one cell a metre: the highest top over each,
-/// the floor where nothing stands.
-struct Heights {
-    x0: i32,
-    z0: i32,
-    w: i32,
-    h: i32,
-    top: Vec<i32>,
-}
-
-impl Heights {
-    fn of(solids: &[Solid]) -> Heights {
-        let (x0, x1, z0, z1) = (-135, -5, 575, 655);
-        let (w, h) = (x1 - x0, z1 - z0);
-        let mut top = vec![FLOOR; (w * h) as usize];
-        for s in solids {
-            let (a, b) = (cm(s.min.x), cm(s.max.x));
-            let (c, d) = (cm(s.min.z), cm(s.max.z));
-            let y = cm(s.max.y);
-            for z in c.div_euclid(100).max(z0)..=(d - 1).div_euclid(100).min(z1 - 1) {
-                for x in a.div_euclid(100).max(x0)..=(b - 1).div_euclid(100).min(x1 - 1) {
-                    let cell = &mut top[((z - z0) * w + (x - x0)) as usize];
-                    *cell = (*cell).max(y);
-                }
-            }
-        }
-        Heights { x0, z0, w, h, top }
-    }
-
-    fn at(&self, x: i32, z: i32) -> i32 {
-        if x < self.x0 || z < self.z0 || x >= self.x0 + self.w || z >= self.z0 + self.h {
-            FLOOR
-        } else {
-            self.top[((z - self.z0) * self.w + (x - self.x0)) as usize]
-        }
-    }
-}
-
-/// **No face is a flat plane**: along each tier's front, the lip (where the
-/// tier's top begins) is not a straight line, and the wall half way up it
-/// is not either -- the faces are broken into blocks standing out by
-/// different amounts.
-#[test]
-fn no_face_is_one_flat_plane() {
-    let hm = Heights::of(&spray::solids());
-    for k in 0..spray::TIERS {
-        let (x0, x1) = spray::tier_x(k);
-        let top = spray::tier_top(k);
-        let base = if k == 0 {
-            FLOOR
-        } else {
-            spray::tier_top(k - 1)
-        };
-        let face = spray::tier_face(k);
-        let mut lip = Vec::new();
-        let mut wall = Vec::new();
-        for x in (x0 / 100 + 1)..(x1 / 100 - 1) {
-            // The den's mouth is a hole, not a face.
-            if k == 0 && (spray::MOUTH_X.0 / 100 - 6..spray::MOUTH_X.1 / 100 + 6).contains(&x) {
-                continue;
-            }
-            let first =
-                |level: i32| (face / 100 - 12..face / 100 + 12).find(|&z| hm.at(x, z) >= level);
-            if let (Some(a), Some(b)) = (first(top - 60), first(base + (top - base) / 2)) {
-                lip.push(a);
-                wall.push(b);
-            }
-        }
-        let spread = |v: &[i32]| v.iter().max().unwrap() - v.iter().min().unwrap();
-        assert!(spread(&lip) >= 2, "tier {k}: a straight lip ({lip:?})");
-        assert!(spread(&wall) >= 3, "tier {k}: a flat wall ({wall:?})");
-        let mut runs = 1;
-        for w in wall.windows(2) {
-            if w[0] != w[1] {
-                runs += 1;
-            }
-        }
-        assert!(runs >= 6, "tier {k}: the wall changes only {runs} times");
-    }
-}
-
-/// **Up**: every mover jumps every hop of every route, and walks each level.
+/// **Up**: every mover jumps every hop of every way.
 #[test]
 fn every_mover_climbs_every_route() {
     let mut failed = Vec::new();
@@ -524,13 +394,22 @@ fn every_mover_gets_back_down_every_route() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// A stand as the box a body stands on: the bed's pads are 40 cm under the
-/// bed's nominal level (the land there is a few centimetres either side of it).
-fn stand_box(l: &Ledge) -> Solid {
+/// A stand as the box a body stands on or is aimed at. A pad is ground, not
+/// a block: as a place to start from it is its own height; as a place to
+/// land on it is 1.2 m lower, so any landing on the ground round it, which
+/// slopes, is on it or higher (a tread under it is not).
+fn stand_box(l: &Ledge, landing: bool) -> Solid {
     if l.top == FLOOR {
         Ledge {
             top: FLOOR - 40,
             ..*l
+        }
+        .solid()
+    } else if landing && spray::is_pad(l) {
+        Ledge {
+            top: l.top - 120,
+            x: (l.x.0 - 40, l.x.1 + 40),
+            z: (l.z.0 - 40, l.z.1 + 40),
         }
         .solid()
     } else {
@@ -538,29 +417,50 @@ fn stand_box(l: &Ledge) -> Solid {
     }
 }
 
+/// The whole of a tread's box as the place to land: a stand is the best 3 by 3
+/// of its top, and a body that comes down on the rest of it is on the tread.
+fn landing_on(l: &Ledge) -> Solid {
+    for w in spray::WAYS {
+        for t in w.treads {
+            if t.stand.0 == l.x && t.stand.1 == l.z && t.top == l.top {
+                return Ledge {
+                    x: t.x,
+                    z: t.z,
+                    top: t.top,
+                }
+                .solid();
+            }
+        }
+    }
+    stand_box(l, true)
+}
+
 fn hop(w: &mut World, from: &Ledge, to: &Ledge, how: Hop) -> Result<(), String> {
     let (a, b) = (
-        pilot::local(w, stand_box(from)),
-        pilot::local(w, stand_box(to)),
+        pilot::local(w, stand_box(from, false)),
+        pilot::local(w, stand_box(to, true)),
     );
     match how {
-        Hop::Jump => pilot::jump(w, a, b),
-        Hop::Walk => walk(w, &a, &b),
+        Hop::Jump => {
+            let c = pilot::local(w, landing_on(to));
+            pilot::jump_accepting(w, a, b, c)
+        }
+        Hop::Walk => walk(w, from, to),
     }
 }
 
 /// Walk from the middle of `from`'s top to the middle of `to`'s, straight,
-/// at a run, and come to stand on it.
-fn walk(w: &mut World, from: &Solid, to: &Solid) -> Result<(), String> {
+/// at a run, and come to stand on it (a pad is ground: its own height).
+fn walk(w: &mut World, from: &Ledge, to: &Ledge) -> Result<(), String> {
     let o = w.map_origin();
-    let mid = |a: Fx, b: Fx| Fx::from_raw(a.raw() / 2 + b.raw() / 2);
+    let m = |a: i32, b: i32| sim::arena::cm((a + b) / 2);
     let start = V3::new(
-        mid(from.min.x, from.max.x),
-        from.max.y,
-        mid(from.min.z, from.max.z),
-    );
-    let goal = V3::new(mid(to.min.x, to.max.x), to.max.y, mid(to.min.z, to.max.z));
-    let aim = sim::math::atan2_turns(goal.z.sub(start.z), goal.x.sub(start.x)).raw() as u16;
+        m(from.x.0, from.x.1),
+        sim::arena::cm(from.top),
+        m(from.z.0, from.z.1),
+    )
+    .sub(o);
+    let goal = V3::new(m(to.x.0, to.x.1), sim::arena::cm(to.top), m(to.z.0, to.z.1)).sub(o);
     let p = &mut w.players[0];
     p.pos = start;
     p.vel = V3::ZERO;
@@ -573,7 +473,7 @@ fn walk(w: &mut World, from: &Solid, to: &Solid) -> Result<(), String> {
         let at = w.players[0].pos;
         let (dx, dz) = (goal.x.sub(at.x), goal.z.sub(at.z));
         if sim::math::wide_len(V3::new(dx, Fx::ZERO, dz)).raw() < Fx::ratio(8, 10).raw() {
-            return if w.players[0].grounded && (cm(w.players[0].pos.y) - cm(goal.y)).abs() <= 30 {
+            return if w.players[0].grounded && (cm(w.players[0].pos.y) - cm(goal.y)).abs() <= 120 {
                 Ok(())
             } else {
                 Err(format!(
@@ -585,7 +485,6 @@ fn walk(w: &mut World, from: &Solid, to: &Solid) -> Result<(), String> {
             };
         }
         let here = sim::math::atan2_turns(dz, dx).raw() as u16;
-        let _ = aim;
         w.advance([Input::looking_at(Input::W, here, 0), Input::new(0)]);
     }
     let at = w.players[0].pos.add(o);
@@ -680,80 +579,98 @@ fn nothing_stands_in_the_tunnel() {
             && s.max.z.raw() > a.z.raw();
         assert!(!inside, "a box stands in the den: {s:?}");
     }
+    // Nor the land: it stays under the tunnel's floor.
+    let land = layout::land();
+    let mut z = lo[2];
+    while z <= hi[2] {
+        let mut x = lo[0];
+        while x <= hi[0] {
+            assert!(
+                ground(&land, x, z) < lo[1],
+                "land in the tunnel at ({x}, {z})"
+            );
+            x += 100;
+        }
+        z += 100;
+    }
 }
 
-/// **The top says "next is there"**: from the highest tier's top, at the view
-/// gap, a clear line to the middle of the fall's hole in the lid, and to its
-/// near edge.
+/// **The top says "next is there"**: from the summit, a clear line to the
+/// middle of the fall's hole in the lid, and to its near edge.
 #[test]
-fn the_top_of_the_crag_looks_into_the_hole_in_the_lid() {
+fn the_top_of_the_hill_looks_into_the_hole_in_the_lid() {
     let w = world(MOVERS[0]);
     let t = w.terrain();
     let o = w.map_origin();
     let m = |v: i32| sim::arena::cm(v);
-    let top = spray::tier_top(2);
-    let gap = view_gap();
-    let from = V3::new(m(gap.0.0), m(top + 170), m(gap.1.0)).sub(o);
-    for (x, z, y) in [(-20, 540, 13000), (0, 520, 13000), (-10, 575, 12900)] {
-        let to = V3::new(m(x * 100), m(y), m(z * 100)).sub(o);
-        let mut blocked = None;
-        for i in 0..=100 {
-            let p = V3::new(
-                from.x.add(to.x.sub(from.x).mul(Fx::ratio(i, 100))),
-                from.y.add(to.y.sub(from.y).mul(Fx::ratio(i, 100))),
-                from.z.add(to.z.sub(from.z).mul(Fx::ratio(i, 100))),
-            );
-            let q = V3::new(m(10), m(10), m(10));
-            for s in t.near(p.sub(q), p.add(q)) {
-                let inside = p.x.raw() > s.min.x.raw()
-                    && p.x.raw() < s.max.x.raw()
-                    && p.y.raw() > s.min.y.raw()
-                    && p.y.raw() < s.max.y.raw()
-                    && p.z.raw() > s.min.z.raw()
-                    && p.z.raw() < s.max.z.raw();
-                if inside {
-                    blocked = Some((i, s.min, s.max));
+    let land = layout::land();
+    for way in spray::WAYS {
+        let (cx, cz, cy) = way.cap;
+        let from = V3::new(m(cx), m(cy + 170), m(cz)).sub(o);
+        for (x, z, y) in [(-20, 540, 13000), (0, 520, 13000), (-10, 575, 12900)] {
+            let to = V3::new(m(x * 100), m(y), m(z * 100)).sub(o);
+            let mut blocked = None;
+            for i in 0..=100 {
+                let p = V3::new(
+                    from.x.add(to.x.sub(from.x).mul(Fx::ratio(i, 100))),
+                    from.y.add(to.y.sub(from.y).mul(Fx::ratio(i, 100))),
+                    from.z.add(to.z.sub(from.z).mul(Fx::ratio(i, 100))),
+                );
+                let q = V3::new(m(10), m(10), m(10));
+                for s in t.near(p.sub(q), p.add(q)) {
+                    let inside = p.x.raw() > s.min.x.raw()
+                        && p.x.raw() < s.max.x.raw()
+                        && p.y.raw() > s.min.y.raw()
+                        && p.y.raw() < s.max.y.raw()
+                        && p.z.raw() > s.min.z.raw()
+                        && p.z.raw() < s.max.z.raw();
+                    if inside {
+                        blocked = Some((i, s.min, s.max));
+                    }
+                }
+                // And the land itself.
+                let g = ground(&land, cm(p.x.add(o.x)), cm(p.z.add(o.z)));
+                if cm(p.y.add(o.y)) < g {
+                    blocked = Some((i, p, p));
                 }
             }
+            assert!(
+                blocked.is_none(),
+                "{}: the line to ({x}, {z}) is blocked: {blocked:?}",
+                way.name
+            );
         }
-        assert!(
-            blocked.is_none(),
-            "the line to ({x}, {z}) is blocked: {blocked:?}"
-        );
     }
 }
 
-/// **The dive**: a body that runs off an edge of the middle or top tier, or a
-/// block of a heap above the lowest tier, jumps (held, with and without a
-/// dodge in the air at either of two moments) in any of eight directions,
-/// and comes down. From over [`FATAL`] it must come down on rock -- on a
-/// lower tier, the dressing, a heap -- and not in the lake; from under it
-/// (the lowest tier's lip, 31 m: about 550 of 1000) a body lives, and may.
-/// The edges are every third metre-cell of the crag over [`FATAL`] with a
-/// drop of 6 m or more beside it.
+/// **The dive and the fall**: a body that runs off a tread -- any stand of any
+/// way, from its middle and its two lowest corners -- and jumps (held, with
+/// and without a dodge in the air at either of two moments) in any of eight
+/// directions comes down on the hill, never in the lake and never dead: it
+/// lands on the slope (the steepest of the crag is 2.4, so a leap off a ledge
+/// falls about 7 m a square of the slope, 40 m at the worst, 800 of a 1000
+/// health), slides or walks down, and is kept alive by the 9 m a fall is free
+/// and the dome's gentler foot. Judged on where it ends after it has settled.
 #[test]
-fn a_dive_off_the_upper_tiers_lands_on_rock() {
-    let hm = Heights::of(&spray::solids());
-    // From over 44 m the fall into the lake is death (`fall_free` 9 m, 25 a
-    // metre past it, health 1000: 49 m kills, and 3 m of water to the bed);
-    // under it, as from the lowest tier's lip, a body lives.
-    let upper = FATAL;
-    let mut edges = Vec::new();
-    for z in hm.z0..hm.z0 + hm.h {
-        for x in hm.x0..hm.x0 + hm.w {
-            let t = hm.at(x, z);
-            if t < upper {
-                continue;
-            }
-            let drop = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                .iter()
-                .any(|&(dx, dz)| hm.at(x + dx, z + dz) < t - 600);
-            if drop && (x * 7 + z * 3).rem_euclid(3) == 0 {
-                edges.push((x, z, t));
+fn a_dive_off_the_hill_is_survived() {
+    let land = layout::land();
+    let mut dives: Vec<(i32, i32, i32)> = Vec::new();
+    for h in spray::heaps() {
+        for l in &h.stands {
+            let mut pts = vec![((l.x.0 + l.x.1) / 2, (l.z.0 + l.z.1) / 2)];
+            let mut corners = vec![
+                (l.x.0 + 60, l.z.0 + 60),
+                (l.x.0 + 60, l.z.1 - 60),
+                (l.x.1 - 60, l.z.0 + 60),
+                (l.x.1 - 60, l.z.1 - 60),
+            ];
+            corners.sort_by_key(|&(x, z)| ground(&land, x, z));
+            pts.extend(corners.into_iter().take(2));
+            for (x, z) in pts {
+                dives.push((x, z, l.top));
             }
         }
     }
-    assert!(edges.len() > 40, "{} edges", edges.len());
     let dirs: [(i32, i32); 8] = [
         (1, 0),
         (1, 1),
@@ -764,72 +681,70 @@ fn a_dive_off_the_upper_tiers_lands_on_rock() {
         (0, -1),
         (1, -1),
     ];
-    let mut lake = Vec::new();
-    let mut by_place: std::collections::BTreeMap<(i32, i32, i32), u32> = Default::default();
-    let mut runs = 0;
+    let mut bad = Vec::new();
+    let (mut runs, mut worst, mut worst_at, mut lakes) = (0u32, 1000, String::new(), 0u32);
     for class in MOVERS {
         let mut w = world(class);
-        for &(x, z, t) in &edges {
+        for &(x, z, t) in &dives {
             for &(dx, dz) in &dirs {
-                // Outward only: two metres on is lower.
-                if hm.at(x + 2 * dx, z + 2 * dz) >= t - 300 {
+                // Outward only: three metres on is lower than the take-off.
+                let on = |k: i32| ground(&land, x + 100 * k * dx, z + 100 * k * dz);
+                if on(3) >= t - 100 {
                     continue;
                 }
                 for dodge_at in [None, Some(5), Some(25)] {
                     runs += 1;
-                    if let Some(end) = dive(&mut w, (x, z, t), (dx, dz), dodge_at) {
-                        *by_place
-                            .entry((x.div_euclid(10), z.div_euclid(10), t / 1000))
-                            .or_default() += 1;
-                        lake.push(format!(
+                    let (health, end, lake) = dive(&mut w, (x, z, t), (dx, dz), dodge_at);
+                    if lake {
+                        lakes += 1;
+                    }
+                    if health < worst {
+                        worst = health;
+                        worst_at = format!(
+                            "{}: ({x}, {z}) at {} m, ({dx}, {dz}), dodge {dodge_at:?}",
+                            class.name(),
+                            t / 100
+                        );
+                    }
+                    if health <= 0 {
+                        bad.push(format!(
                             "{}: ({x}, {z}) at {} m, direction ({dx}, {dz}), dodge {dodge_at:?}: \
-                             in the lake at ({}, {})",
+                             health {health}, ended at ({}, {}, {}){}",
                             class.name(),
                             t / 100,
                             cm(end.x) / 100,
-                            cm(end.z) / 100
+                            cm(end.y) / 100,
+                            cm(end.z) / 100,
+                            if lake { " in the lake" } else { "" }
                         ));
                     }
                 }
             }
         }
     }
-    println!("{runs} dives, {} in the lake", lake.len());
-    let by_class = |c: &str| lake.iter().filter(|l| l.starts_with(c)).count();
-    println!("  by class: Champion {}", by_class("Champion"));
-    for ((x, z, t), n) in &by_place {
-        println!(
-            "  lake from x {}..{} z {}..{} at {}0 m: {n}",
-            x * 10,
-            x * 10 + 10,
-            z * 10,
-            z * 10 + 10,
-            t
-        );
-    }
+    println!(
+        "{runs} dives, {} dead; {lakes} ended on the bed or in the pool; the least health left was {worst} ({worst_at})",
+        bad.len()
+    );
     assert!(
-        lake.is_empty(),
-        "{} of {runs} dives reached the lake:\n{}",
-        lake.len(),
-        lake.iter().take(25).cloned().collect::<Vec<_>>().join("\n")
+        bad.is_empty(),
+        "{} of {runs} dives:\n{}",
+        bad.len(),
+        bad.iter().take(25).cloned().collect::<Vec<_>>().join("\n")
     );
 }
 
-/// One dive: from the cell `(x, z)` at height `t` (cm), running and jumping
-/// along `d`; `Some(where)` if it came down in the lake.
+/// One dive: from `(x, z)` at height `t` (cm), running and jumping along `d`,
+/// then left to settle. Returns the health it ends with, where it ends, and
+/// whether that is in the water.
 fn dive(
     w: &mut World,
     (x, z, t): (i32, i32, i32),
     d: (i32, i32),
     dodge_at: Option<u32>,
-) -> Option<V3> {
+) -> (i32, V3, bool) {
     let o = w.map_origin();
-    let at = V3::new(
-        sim::arena::cm(x * 100 + 50),
-        sim::arena::cm(t),
-        sim::arena::cm(z * 100 + 50),
-    )
-    .sub(o);
+    let at = V3::new(sim::arena::cm(x), sim::arena::cm(t), sim::arena::cm(z)).sub(o);
     let p = &mut w.players[0];
     p.pos = at;
     p.vel = V3::ZERO;
@@ -839,22 +754,35 @@ fn dive(
     p.health = 1000;
     let aim = sim::math::atan2_turns(Fx::from_int(d.1), Fx::from_int(d.0)).raw() as u16;
     let mut air = 0;
-    for f in 0..300 {
-        let mut bits = Input::W | Input::SPACE;
+    let mut landed = 0;
+    for f in 0..600 {
+        let mut bits = if landed == 0 {
+            Input::W | Input::SPACE
+        } else {
+            0
+        };
         if dodge_at == Some(air) {
             bits |= Input::SHIFT;
         }
         w.advance([Input::looking_at(bits, aim, 0), Input::new(0)]);
-        let end = w.players[0].pos.add(o);
         if !w.players[0].grounded {
             air += 1;
         }
-        let low = cm(end.y) < -250;
-        if low || (f > 3 && air > 3 && w.players[0].grounded) {
-            return if cm(end.y) < 100 { Some(end) } else { None };
+        if w.players[0].health <= 0 {
+            break;
+        }
+        // Settled: on the ground, not moving, for a while.
+        if f > 3 && air > 3 && w.players[0].grounded {
+            landed += 1;
+            if landed > 40 && w.players[0].vel.flat_len().raw() < Fx::ratio(1, 10).raw() {
+                break;
+            }
+        } else {
+            landed = 0;
         }
     }
-    None
+    let end = w.players[0].pos.add(o);
+    (w.players[0].health, end, cm(end.y) < -250)
 }
 
 /// **The stops for `camcheck`**, one line a route (metres; the height is the
@@ -864,51 +792,46 @@ fn dive(
 /// camcheck_stops`, then
 /// `cargo run --release -p view --example camcheck -- underfall "<a line>"`.
 ///
-/// **Where on a tread a stop is**: the camera's arm is about four metres and
-/// a tread is 3 to 4 long, so a body turning round on the middle of one has a
-/// riser within the arm's reach at one end and the drop to the tread below at
-/// the other, and every turn pulls the camera in and lets it out again (1.5 to
-/// 1.8 % of the frames on the west and front ways, over the bar of 1 %). A
-/// person who has just jumped up onto a tread is at its low end, near the
-/// edge, with the whole of the tread behind: **the stops are 15 % of the way
-/// along each tread from its low end**, and in the middle of its depth. The
-/// `mid` lines are the middles, kept to show the difference.
+/// `landing` is the low end of each stand, where a person is who has just
+/// jumped up onto it; `mid` its middle.
 #[test]
 #[ignore = "prints the camcheck stop lists"]
 fn camcheck_stops() {
     for (name, along) in [("landing", 15), ("mid", 50)] {
-        for r in 0..3 {
-            let mut stops: Vec<String> = Vec::new();
+        for (r, h) in spray::heaps().iter().enumerate() {
             let metres =
                 |x: f32, z: f32, top: i32| format!("{x:.1},{z:.1},{:.1}", top as f32 / 100.0 + 2.0);
-            for h in &spray::heaps()[r * 3..r * 3 + 3] {
-                let mid = |l: &Ledge| {
-                    metres(
-                        (l.x.0 + l.x.1) as f32 / 200.0,
-                        (l.z.0 + l.z.1) as f32 / 200.0,
-                        l.top,
-                    )
-                };
-                stops.push(mid(&h.entry));
-                for l in &h.stands {
-                    // Along the tread from its low end; across it, the middle.
-                    let at = |a: i32, b: i32| {
-                        let f = along as f32 / 100.0;
-                        (if h.spec.dir > 0 {
-                            a as f32 + (b - a) as f32 * f
-                        } else {
-                            b as f32 - (b - a) as f32 * f
-                        }) / 100.0
-                    };
-                    let mid_of = |a: i32, b: i32| (a + b) as f32 / 200.0;
-                    let (x, z) = match h.spec.face.side {
-                        spray::Side::Front => (at(l.x.0, l.x.1), mid_of(l.z.0, l.z.1)),
-                        _ => (mid_of(l.x.0, l.x.1), at(l.z.0, l.z.1)),
-                    };
-                    stops.push(metres(x, z, l.top));
-                }
-                stops.push(mid(&h.exit));
+            let mut stops: Vec<String> = Vec::new();
+            let mid = |l: &Ledge| {
+                metres(
+                    (l.x.0 + l.x.1) as f32 / 200.0,
+                    (l.z.0 + l.z.1) as f32 / 200.0,
+                    l.top,
+                )
+            };
+            stops.push(mid(&h.entry));
+            for (k, l) in h.stands.iter().enumerate() {
+                // Along the stand from the end toward the one under it.
+                let prev = if k == 0 { &h.entry } else { &h.stands[k - 1] };
+                let (cx, cz) = (
+                    (l.x.0 + l.x.1) as f32 / 200.0,
+                    (l.z.0 + l.z.1) as f32 / 200.0,
+                );
+                let (px, pz) = (
+                    (prev.x.0 + prev.x.1) as f32 / 200.0,
+                    (prev.z.0 + prev.z.1) as f32 / 200.0,
+                );
+                let f = (50 - along) as f32 / 100.0;
+                let (len_x, len_z) = (
+                    (l.x.1 - l.x.0) as f32 / 100.0,
+                    (l.z.1 - l.z.0) as f32 / 100.0,
+                );
+                let (dx, dz) = (px - cx, pz - cz);
+                let n = (dx * dx + dz * dz).sqrt().max(0.01);
+                let (x, z) = (cx + dx / n * len_x * f, cz + dz / n * len_z * f);
+                stops.push(metres(x, z, l.top));
             }
+            stops.push(mid(&h.exit));
             println!("ROUTE {r} {name}: {}", stops.join("; "));
         }
     }
@@ -917,40 +840,13 @@ fn camcheck_stops() {
 /// **The boxes of the way up**, for looking at (and how many there are):
 /// `cargo test --release -p sim --test fall_way -- --ignored --nocapture the_boxes`.
 #[test]
-#[ignore = "prints the heaps' boxes and the box counts"]
+#[ignore = "prints the box counts"]
 fn the_boxes() {
-    for (i, h) in spray::heaps().iter().enumerate() {
-        for (k, b) in h.boxes.iter().enumerate() {
-            println!(
-                "heap {i} box {k}: x {}..{} y {}..{} z {}..{}",
-                cm(b.min.x),
-                cm(b.max.x),
-                cm(b.min.y),
-                cm(b.max.y),
-                cm(b.min.z),
-                cm(b.max.z)
-            );
-        }
-    }
-    for b in spray::aprons() {
-        println!(
-            "apron: x {}..{} z {}..{} top {}",
-            cm(b.min.x),
-            cm(b.max.x),
-            cm(b.min.z),
-            cm(b.max.z),
-            cm(b.max.y)
-        );
-    }
     println!(
-        "BOXES mass {} cladding {} aprons {} blocks {} talus {} cairns {} rim {} stones {} total {}",
-        spray::mass().len(),
-        spray::cladding().len(),
-        spray::aprons().len(),
+        "BOXES treads {} foot and blocks {} den {} stones {} total {}",
+        spray::heaps().iter().map(|h| h.boxes.len()).sum::<usize>(),
         spray::blocks().len(),
-        spray::talus().len(),
-        spray::cairns().len(),
-        spray::rim().len(),
+        spray::den().len(),
         spray::stones().len(),
         spray::solids().len()
     );
