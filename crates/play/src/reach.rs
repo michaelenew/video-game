@@ -10,6 +10,10 @@
 //! and jumping over this ground for anybody; a place it can reach may still be
 //! refused later by the planner's rehearsals, which is the old, slower answer.
 //!
+//! **A far goal gets a coarser grid, never none** (round 8): the grid is at most `SIDE` cells a side, so a
+//! goal 600 m off is judged on cells of 3 m or more (up to `COARSEST`), not waved through to be walked at for
+//! two minutes. Past that the grid cannot judge and walking carries on.
+//!
 //! What is said is what stops the walk and how big it is -- a face, a drop, a
 //! gap, a fall of water -- never where to go instead.
 
@@ -27,8 +31,10 @@ const CLIMB: f32 = 3.9;
 const HOP: i32 = 3;
 /// How far past the two ends the grid reaches, metres.
 const MARGIN: f32 = 40.0;
-/// Cells a side the grid may have; past it nothing is judged.
+/// Cells a side the grid may have.
 const SIDE: i32 = 220;
+/// The coarsest cell, metres: a goal so far that even this does not fit is not judged.
+const COARSEST: f32 = 10.0;
 
 /// What the grid made of a goal.
 pub(crate) enum Verdict {
@@ -40,6 +46,8 @@ pub(crate) enum Verdict {
 
 /// A point `(i, j)` cells from `me`, at a probed height, on the floor.
 struct Grid<'a> {
+    /// Metres a cell.
+    cell: f32,
     w: &'a World,
     me: V3,
     lo: (i32, i32),
@@ -51,10 +59,10 @@ impl Grid<'_> {
         (
             self.me
                 .x
-                .add(Fx::from_raw((i as f32 * CELL * 65536.0) as i32)),
+                .add(Fx::from_raw((i as f32 * self.cell * 65536.0) as i32)),
             self.me
                 .z
-                .add(Fx::from_raw((j as f32 * CELL * 65536.0) as i32)),
+                .add(Fx::from_raw((j as f32 * self.cell * 65536.0) as i32)),
         )
     }
 
@@ -79,20 +87,26 @@ impl Grid<'_> {
 pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
     let me = w.players[0].pos;
     let (gx, gz) = (m(goal.x.sub(me.x)), m(goal.z.sub(me.z)));
+    // The cell that makes the whole span, margins and all, fit in SIDE cells.
+    let span = gx.abs().max(gz.abs()) + 2.0 * MARGIN;
+    let cell = CELL.max(span / (SIDE - 4) as f32);
+    if cell > COARSEST {
+        return Verdict::Open;
+    }
     let lo = (
-        ((gx.min(0.0) - MARGIN) / CELL).floor() as i32,
-        ((gz.min(0.0) - MARGIN) / CELL).floor() as i32,
+        ((gx.min(0.0) - MARGIN) / cell).floor() as i32,
+        ((gz.min(0.0) - MARGIN) / cell).floor() as i32,
     );
     let hi = (
-        ((gx.max(0.0) + MARGIN) / CELL).ceil() as i32,
-        ((gz.max(0.0) + MARGIN) / CELL).ceil() as i32,
+        ((gx.max(0.0) + MARGIN) / cell).ceil() as i32,
+        ((gz.max(0.0) + MARGIN) / cell).ceil() as i32,
     );
     let n = (hi.0 - lo.0 + 1, hi.1 - lo.1 + 1);
     if n.0 > SIDE || n.1 > SIDE {
         return Verdict::Open;
     }
-    let g = Grid { w, me, lo, n };
-    let gcell = ((gx / CELL).round() as i32, (gz / CELL).round() as i32);
+    let g = Grid { cell, w, me, lo, n };
+    let gcell = ((gx / cell).round() as i32, (gz / cell).round() as i32);
     let gh = g.height(gcell.0, gcell.1, m(me.y) + 60.0);
     let mut height = vec![f32::NAN; (n.0 * n.1) as usize];
     let mut queue = std::collections::VecDeque::new();
@@ -103,11 +117,11 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
     let mut found = false;
     while let Some((i, j)) = queue.pop_front() {
         let h = height[g.index(i, j)];
-        let flat = ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * CELL;
+        let flat = ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * cell;
         if flat < nearest.0 {
             nearest = (flat, i, j);
         }
-        if flat <= 3.0 && (h - gh).abs() <= CLIMB {
+        if flat <= 3.0_f32.max(cell) && (h - gh).abs() <= CLIMB {
             found = true;
             break;
         }
@@ -145,7 +159,7 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
         return Verdict::Open;
     }
     let (_, ri, rj) = nearest;
-    let (rx, rz) = (ri as f32 * CELL, rj as f32 * CELL);
+    let (rx, rz) = (ri as f32 * cell, rj as f32 * cell);
     let h = height[g.index(ri, rj)];
     // What the way from the nearest reached cell toward the goal runs into.
     let (dx, dz) = (gx - rx, gz - rz);
@@ -201,8 +215,8 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
     // The middle of the step as well, so a thin wall is not stepped across.
     let (mi, mj) = (i as f32 + di as f32 * 0.5, j as f32 + dj as f32 * 0.5);
     let (mx, mz) = (
-        g.me.x.add(Fx::from_raw((mi * CELL * 65536.0) as i32)),
-        g.me.z.add(Fx::from_raw((mj * CELL * 65536.0) as i32)),
+        g.me.x.add(Fx::from_raw((mi * g.cell * 65536.0) as i32)),
+        g.me.z.add(Fx::from_raw((mj * g.cell * 65536.0) as i32)),
     );
     let mid =
         m(g.w
@@ -219,7 +233,8 @@ fn hop(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<(i32, i32, 
     if g.height(i + di, j + dj, h + 2.0) - h > -3.0 {
         return None;
     }
-    for k in 2..=HOP {
+    // A void of about 7.5 m, in cells of this size (never fewer than two).
+    for k in 2..=((HOP as f32 * CELL / g.cell).round() as i32).max(2) {
         let (ti, tj) = (i + di * k, j + dj * k);
         if !g.inside(ti, tj) {
             return None;

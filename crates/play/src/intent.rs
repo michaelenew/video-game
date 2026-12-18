@@ -368,7 +368,16 @@ impl Session {
                         )),
                     )
                 }
-                Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                Err(Stop::Stuck(why)) => {
+                    // Asked again from where the walk ended: a goal that looked
+                    // open from far away can be plainly shut from here.
+                    let o = self.w.map_origin();
+                    let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
+                        crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
+                        crate::reach::Verdict::Open => String::new(),
+                    };
+                    (idle, Some(format!("stuck: {why}{from_here}")))
+                }
             },
             What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {

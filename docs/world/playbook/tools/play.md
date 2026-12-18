@@ -109,6 +109,11 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.
   The planner keeps 14 m from any live creature it is not already inside the margin of (the last 8 m to a goal beside
   one excepted). Cost about 5 ms a `goto`.
+  **A far goal is judged on coarser cells, not waved through** (round 8): the grid is at most 220 cells a side, so a
+  goal more than ~500 m off on an axis used to be "could not judge", and a goal behind a face was walked at for two
+  or more minutes before `stuck`; the cell now grows (up to 10 m) to fit, about +40 ms for a far open goal. A `goto`
+  that ends `stuck: no nearer the goal ...` asks the grid again from where it stands and adds `-- from here walking
+  stops N m short of that place: a face 8 m high ...` when it is shut from there.
 * **After a death a Novice holds no kit** (the world rebuilds the seat; only frame 1 sends the Novice word): `obs`
   stops offering `(take)` and says so, and `take` answers `error no_kit`. That is the game's rule, reported not hidden.
 * **No picture carries a name**: `eye` and `watch` draw the crosshair only, like the auto pictures (`--sight`). The
