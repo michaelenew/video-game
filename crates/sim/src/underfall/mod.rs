@@ -37,6 +37,7 @@ pub mod rent;
 pub mod roof;
 pub mod signs;
 pub mod spray;
+pub mod stops;
 pub mod trail;
 pub mod wreck;
 
@@ -147,6 +148,7 @@ pub fn plan() -> Plan {
     debris::put(&mut plan);
     spray::put(&mut plan);
     columns::put(&mut plan);
+    stops::put(&mut plan);
     roof::put(&mut plan);
     plan.land = Some(land);
     plan
