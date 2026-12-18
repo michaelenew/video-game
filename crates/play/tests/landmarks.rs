@@ -67,3 +67,39 @@ fn a_thing_behind_terrain_is_not_named() {
     assert!(line.contains("front d"), "{line}");
     assert!(!line.contains("behind"), "{line}");
 }
+
+/// A session started the way `rig/play-mcp.py` starts it (`--sight both`:
+/// picture and scene words) still gets the line: a person recognises a
+/// waterfall in the picture, and the line says it in words.
+fn start_both() -> Session {
+    let mut s = Session::new();
+    s.set_picture(true);
+    s.set_scene_words(true);
+    s.run("start underfall champion");
+    s
+}
+
+#[test]
+fn a_picture_session_gets_the_line_when_one_is_on_screen() {
+    let mut s = start_both();
+    let r = look_and_observe(&mut s, 90);
+    let line = landmarks_line(&r).unwrap_or_else(|| panic!("no landmarks line: {r}"));
+    assert!(line.contains("waterfall d570 ahead"), "{line}");
+}
+
+#[test]
+fn a_picture_session_hears_nothing_of_one_off_screen_or_behind_terrain() {
+    let mut s = start_both();
+    let r = look_and_observe(&mut s, 270);
+    assert!(!r.contains("landmarks:"), "{r}");
+    let mut s = start_both();
+    set_test_landmarks(Some(vec![Landmark {
+        name: "behind",
+        foot: [-68.0, -3.0, 660.0],
+        half: 0.0,
+        top: 2.0,
+    }]));
+    let r = look_and_observe(&mut s, 90);
+    set_test_landmarks(None);
+    assert!(!r.contains("behind"), "{r}");
+}

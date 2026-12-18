@@ -114,11 +114,27 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 * **No picture carries a name**: `eye` and `watch` draw the crosshair only, like the auto pictures (`--sight`). The
   scene words name nothing, and no landmark is named anywhere: the game shows no place name, and a design name
   (`the first terrace`) is a route hint. `obs` still lists a creature by species, as before.
+* **`landmarks:`** (the Underfall, every sight mode including `both`): the large things the walker's own eye has
+  on the screen and not behind terrain (`aim::in_view`), as `landmarks: waterfall d570 ahead`, distance to ten
+  metres. It was gated off in picture replies until round 8, so no tester had seen it; it is what a person
+  recognises in the picture, said in words. Names are the line's own and never a route.
+* **The fight, in words** (every reply that ran time): `ev +N hit -25 from <source> hpN` for each blow taken;
+  `ev +N dealt you hit c1 gnawer for 64, hp 96` for each of your blows that landed, with what the body has left
+  (`hp 96/160` where the maximum is known); `ev +N kill you killed c0 gnawer (it is dead; the last blow 96)` in one
+  line (`c3 gnawer is dead` when something else did it; a bred creature too); your death as before. After the
+  events, `  you: hp 842/1000 (was 1000); took 3 blow(s), -158; landed 5 blow(s); you killed c0 gnawer` totals the
+  stretch (only the parts that happened). Blows, kills and deaths are never crowded out by the six-event cap
+  (up to 14). `dealt` does not wake an intent (`wake +dealt` makes it). `do attack c0` on a body that has
+  fallen ends `woke: done why="c0 is dead"`, not `stuck: ... lost sight of it`.
 * **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
   answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
   that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
   (`aim::look_onto_closely`, checked against `camera::eye`). A close target is aimed at by looking
-  almost straight down; step back to a few metres for a shallower look.
+  almost straight down; step back to a few metres for a shallower look. **Measured round 8
+  (`tests/close_aim.rs`)**: at 1-2.5 m a gnawer's body is on the crosshair's ray only for a window of pitches
+  about 10 degrees wide, all steeper than the swing's 45 degree dead zone (at 2.1 m: 57..68 deg; at 15 m:
+  10..12 deg), and `aim::stoop` needs exactly that ray through the body. Aiming beyond the body, or
+  clamping the look, loses the stoop; no aim the rig can choose is both shallow and keeps it. Engine's.
 * **Underfall lures are told to the log, never to the player** (`start underfall` and `underfall_walk`
   only): `lure reached: <cue name>` the first frame the feet satisfy a cue's own `reached`
   (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>` the first
