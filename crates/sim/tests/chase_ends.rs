@@ -179,10 +179,10 @@ fn a_bred_chase_ends_at_its_ceiling_landing_or_not() {
     };
     let (f, why) = run(true);
     assert_eq!(why, Why::Ceiling);
-    assert!(f as i32 <= t.ceiling + 1, "{f} vs {}", t.ceiling);
+    assert!(f <= t.ceiling + 1, "{f} vs {}", t.ceiling);
     let (f, why) = run(false);
     assert_eq!(why, Why::TooLong);
-    assert!(f as i32 <= t.stamina + 1);
+    assert!(f <= t.stamina + 1);
 }
 
 /// Somewhere on foot the hunter cannot see: the nearest ground, from 20 m out
