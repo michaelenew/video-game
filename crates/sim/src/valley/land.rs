@@ -438,6 +438,39 @@ impl Land {
     /// height the land is asked for, after everything else that decides it,
     /// so everything that asks the land has them.
     pub fn raised(ways: &[Way], pads: Vec<Pad>, mounds: &[Mound]) -> Land {
+        // **A mound keeps out of every rim's band and every door** (the
+        // engine lead's condition, 2026-12-18): it is summed after the rims,
+        // and over one it would bend the bank's slope and a trodden way's cut
+        // through it. Its whole radius is clear of a rimmed pad's footprint
+        // and the band the rim holds up round it, and of the door's ledge.
+        for m in mounds {
+            let (mx, mz, r) = (
+                cm(m.x).raw() as i64,
+                cm(m.z).raw() as i64,
+                cm(m.radius).raw() as i64,
+            );
+            for p in &pads {
+                let Some((rim, _)) = &p.rim else { continue };
+                let band = rim.run().add(crate::arena::rim::HELD).raw() as i64;
+                let (x0, x1) = (p.lo.0.raw() as i64 - band, p.hi.0.raw() as i64 + band);
+                let (z0, z1) = (p.lo.1.raw() as i64 - band, p.hi.1.raw() as i64 + band);
+                let (dx, dz) = ((x0 - mx).max(mx - x1).max(0), (z0 - mz).max(mz - z1).max(0));
+                assert!(
+                    (dx * dx + dz * dz) as u128 >= (r * r) as u128,
+                    "a mound at ({}, {}) reaches a rim's band",
+                    m.x,
+                    m.z
+                );
+                let (ddx, ddz) = (p.door.0.raw() as i64 - mx, p.door.1.raw() as i64 - mz);
+                let reach = r + ledge_reach(rim).raw() as i64;
+                assert!(
+                    (ddx * ddx + ddz * ddz) as u128 >= (reach * reach) as u128,
+                    "a mound at ({}, {}) reaches a room's door",
+                    m.x,
+                    m.z
+                );
+            }
+        }
         let mut segs = Vec::new();
         for way in ways {
             for pair in way.points.windows(2) {

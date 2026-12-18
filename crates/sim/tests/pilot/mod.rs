@@ -104,14 +104,21 @@ fn on_top(w: &World, o: V3, to: &Solid) -> bool {
 /// not at all, until one stands on the top -- landed, or caught at the hands
 /// and climbed. `Ok` if any does; the last miss if none.
 pub fn jump(w: &mut World, from: Solid, to: Solid) -> Result<(), String> {
+    jump_accepting(w, from, to, to)
+}
+
+/// [`jump`], aimed at `to`'s middle but counted as arrived on `accept`'s top:
+/// for a tread whose best stand is part of its box, and the rest of the
+/// box a place to land on as well.
+pub fn jump_accepting(w: &mut World, from: Solid, to: Solid, accept: Solid) -> Result<(), String> {
     let o = w.map_origin();
     let mut last = String::new();
     for run in [0, 50, 100, 150, 250] {
         for coast in [None, Some(0), Some(100), Some(200)] {
             // A try can move the world into another place's frame: the
             // next is set up in the frame the boxes were given in.
-            let (from, to) = (moved(w, o, from), moved(w, o, to));
-            match try_jump(w, from, to, Fx::ratio(run, 100), coast) {
+            let (from, to, accept) = (moved(w, o, from), moved(w, o, to), moved(w, o, accept));
+            match try_jump(w, from, to, accept, Fx::ratio(run, 100), coast) {
                 Ok(()) => return Ok(()),
                 Err(e) => last = e,
             }
@@ -129,6 +136,7 @@ fn try_jump(
     w: &mut World,
     from: Solid,
     to: Solid,
+    accept: Solid,
     run: Fx,
     coast: Option<i32>,
 ) -> Result<(), String> {
@@ -177,7 +185,7 @@ fn try_jump(
         if jumped && f > 20 && w.players[0].grounded {
             // On it -- or on something higher still, which is further up.
             let higher = feet(w, o).y.raw() > to.max.y.add(Fx::ratio(1, 2)).raw();
-            return if on_top(w, o, &to) || higher {
+            return if on_top(w, o, &accept) || higher {
                 Ok(())
             } else {
                 Err(format!(
