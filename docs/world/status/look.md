@@ -94,6 +94,12 @@ Widened by the owner: aesthetics AND animation. One small step at a time (lead-b
 - **Now (one worker; two offers, after 1 and after 2):**
   1. Dense near cover. Within about 15 m the ground reads as covered: mats and drifts, low plants, moss and litter under the trees, pebbles at the water. Also mottle in the ground's own colour at every distance. Cost reported as built, not pre-thinned.
   2. Trees, bushes and boulders as real forms.
+- **Now (the coordinator's turn, 2026-12-18; the line ccbc5f56 merged 82007528: Underfall rounds 6-7, Rig round 8, bred kinds). Head: THE FALL AS A GOAL** (eight blind walks, none headed for it). 1 Sonnet + 1 Haiku, leads steer only.
+  1. (a) Haiku, look/fall-daylight: a warm daylight shaft down the fall's hole beside the sheet, the pool, the lip and throat brightest, the spray lit; judged from the wake spot. (b) Sonnet, look/fall-roar: a waterfall roar in crates/sound (a continuous bed, gain and mix from the distance to the fall's column in cue.rs; the game only plays it); its reach goes to the coordinator for the Rig lead.
+  2. Then: step 3's still-wrong list; the giant tree column as a near-black mass; the fall re-taken up close on the line.
+  3. The new hill (rounds 6-7): smooth face, a stair of laid slabs, the den a grey box; what drawing can do.
+  4. Bred creatures: sail and frill as boxes; skin and colour by the classes' rules of magic; a sheet.
+  Cost before and after at the wake spot for each; one offer for the whole head.
 - **Holding (the coordinator, 2026-12-17): step 3 merged on the line at 203c28d0; no work until told.** Top of the next turn, from the coordinator's look at the pictures, with my own still-wrong list:
   1. Up close the fall shows fine horizontal striping (light3_crag_merged.png). Note: that picture was taken before the fall fix (f34b3d3f, before 02f813bd); fall_lake_after.png is the same view after it. Re-take up close on the line and judge.
   2. The giant tree column on the right of the pit is a near-black mass: no bark or form reads.
