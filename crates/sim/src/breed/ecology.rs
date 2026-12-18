@@ -150,8 +150,7 @@ impl Traits {
         let caps = assess(g).caps;
         let s = &g.mind.senses;
         let armoured = g.form.ball
-            || (matches!(g.minors.hide, Hide::Shell | Hide::Plates)
-                && g.sliders.guard >= fx(1, 2));
+            || (matches!(g.minors.hide, Hide::Shell | Hide::Plates) && g.sliders.guard >= fx(1, 2));
         let swarm = g.mind.swarm.count as i64;
         let lit = h.light >= fx(1, 2);
         let detect = permille(habitat::perceives(g, lit));
@@ -257,7 +256,11 @@ pub fn bite(p: &Traits, q: &Traits, h: &Habitat) -> Result<Bite, &'static str> {
     let ratio = q.len * 1000 / eff.max(1);
     // An ambusher takes what it can pin, a quarter over its own length;
     // the rest, nothing as long as itself.
-    let most = if p.cell.mode == Mode::Ambush { 1250 } else { 1000 };
+    let most = if p.cell.mode == Mode::Ambush {
+        1250
+    } else {
+        1000
+    };
     if ratio > most {
         return Err("too big to take");
     }
@@ -267,7 +270,10 @@ pub fn bite(p: &Traits, q: &Traits, h: &Habitat) -> Result<Bite, &'static str> {
     let (mut ease, mut why): (i64, &'static str) = if ratio >= 350 {
         (1000, "a fair size for it")
     } else {
-        ((ratio - 120) * 1000 / 230, "small for it, so not worth much")
+        (
+            (ratio - 120) * 1000 / 230,
+            "small for it, so not worth much",
+        )
     };
     match (p.medium, q.medium) {
         (Medium::Water, Medium::Land) => return Err("a swimmer cannot reach a land animal"),
@@ -413,9 +419,21 @@ pub const SUPPLY: i64 = 5_000_000;
 pub fn supply_of(h: &Habitat) -> Supply {
     let total = permille(h.food) * SUPPLY / 1000;
     let weights = [
-        if h.food_where.has(FoodWhere::FLOOR) { 3 } else { 0 },
-        if h.food_where.has(FoodWhere::WATER) { 3 } else { 0 },
-        if h.food_where.has(FoodWhere::ALOFT) { 2 } else { 0 },
+        if h.food_where.has(FoodWhere::FLOOR) {
+            3
+        } else {
+            0
+        },
+        if h.food_where.has(FoodWhere::WATER) {
+            3
+        } else {
+            0
+        },
+        if h.food_where.has(FoodWhere::ALOFT) {
+            2
+        } else {
+            0
+        },
     ];
     let sum: i64 = weights.iter().sum::<i64>().max(1);
     let mut food = [0; FOODS];
@@ -614,7 +632,13 @@ impl Model {
     }
 
     /// Add a kind and work out its edges both ways.
-    pub fn add(&mut self, g: Genome, row: Option<usize>, parent: Option<usize>, born: usize) -> usize {
+    pub fn add(
+        &mut self,
+        g: Genome,
+        row: Option<usize>,
+        parent: Option<usize>,
+        born: usize,
+    ) -> usize {
         let t = Traits::of(&g, &self.hab);
         let i = self.members.len();
         self.members.push(Member {
@@ -797,7 +821,8 @@ impl Model {
             }
         }
         // Carrion rots by half a season, less what was eaten.
-        st.carrion = (st.carrion + self.supply.trickle * weather / 1000 - eaten_c).max(0) / 2 + dead_e;
+        st.carrion =
+            (st.carrion + self.supply.trickle * weather / 1000 - eaten_c).max(0) / 2 + dead_e;
         tal
     }
 
@@ -825,7 +850,8 @@ impl Model {
             for _pass in 0..2 {
                 let w: Vec<i64> = (0..k)
                     .map(|i| {
-                        if alive[i] && self.members[i].traits.cell.band as usize == b && ease(i) > 0 {
+                        if alive[i] && self.members[i].traits.cell.band as usize == b && ease(i) > 0
+                        {
                             (tal[i].demand - tal[i].got).max(0) * ease(i) / 1000
                         } else {
                             0
@@ -854,7 +880,7 @@ impl Model {
     /// The richness of a season: a fifth either way about the mean, from the
     /// run's own seed.
     fn weather(rng: &mut Rng) -> i64 {
-        800 + (rng.unit().raw() as i64 * 400 >> 16)
+        800 + ((rng.unit().raw() as i64 * 400) >> 16)
     }
 
     /// Run `seasons` from `st`, adding each season's account to `w` from
@@ -882,7 +908,11 @@ impl Model {
                     let heads = st.n[i] * 1000 / SCALE;
                     c.sum += heads;
                     c.seasons += 1;
-                    c.min = if c.seasons == 1 { heads } else { c.min.min(heads) };
+                    c.min = if c.seasons == 1 {
+                        heads
+                    } else {
+                        c.min.min(heads)
+                    };
                     c.max = c.max.max(heads);
                     c.eaten += tal[i].eaten;
                     c.starved += tal[i].starved;
@@ -1079,7 +1109,11 @@ impl Model {
                 )
             })
             .collect();
-        let mut seen: Vec<u64> = self.members.iter().map(|m| m.genome.fingerprint()).collect();
+        let mut seen: Vec<u64> = self
+            .members
+            .iter()
+            .map(|m| m.genome.fingerprint())
+            .collect();
         let control = self.control(st, plan.trial);
         for _ in 0..plan.tries {
             gates.tried += 1;
@@ -1099,7 +1133,8 @@ impl Model {
                     // The search's own jump of size, then a mutation: size
                     // moves slowly by itself, and a size band is a jump.
                     let mut g = a;
-                    g.sliders.set(super::Slider::Size, rng.unit().mul(fx(7, 10)));
+                    g.sliders
+                        .set(super::Slider::Size, rng.unit().mul(fx(7, 10)));
                     (
                         cross::mutate(&g, &RATES, rng).genome,
                         "mutation, at a new size".to_string(),
@@ -1208,7 +1243,11 @@ impl Model {
             "{}{:02}{} {}",
             if self.place == 0 { "U" } else { "W" },
             i,
-            if self.members[i].row.is_none() { "m" } else { "" },
+            if self.members[i].row.is_none() {
+                "m"
+            } else {
+                ""
+            },
             self.members[i].traits.cell.name()
         )
     }

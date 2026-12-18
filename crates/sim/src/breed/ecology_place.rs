@@ -29,17 +29,17 @@
 //!
 //! Offline, allocating, deterministic, integer: like [`super::ecology`].
 
-use super::ecology::{ALOFT, FLOOR, Model, Report, SCALE, WATER, isqrt};
-use super::habitat::{FoodWhere, Feeding, Mode};
+use super::Medium;
+use super::ecology::{FLOOR, Model, Report, SCALE, WATER, isqrt};
+use super::habitat::{Feeding, FoodWhere, Mode};
 use super::homes::{self, Haunt};
 use super::place::Place;
-use super::Medium;
+use crate::Class;
 use crate::arena::wood::{GIANTS, WAY};
 use crate::arena::{ArenaId, Terrain};
 use crate::fixed::Fx;
 use crate::math::V3;
 use crate::state::World;
-use crate::Class;
 
 /// The least two dens are apart, metres: the tests' [`homes::MIN_SPACING`]
 /// and four more, so a kind has a clear few steps round it.
@@ -48,8 +48,8 @@ pub const SPACING: i32 = homes::MIN_SPACING + 4;
 /// How hard a feeding ground is pushed off another kind's of the same food:
 /// thousandths of a field at the same spot, falling to nothing at
 /// [`CROWD_REACH`] metres.
-pub const CROWD: i64 = 450;
-pub const CROWD_REACH: i64 = 36;
+pub const CROWD: i64 = 700;
+pub const CROWD_REACH: i64 = 60;
 
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +65,10 @@ pub struct Spot {
     pub cover: i64,
     /// Which of [`homes::WALL`] it is, for a wall's foot.
     pub wall: Option<usize>,
+    /// Water within twelve metres, though the spot is dry: a shore.
+    pub shore: bool,
+    /// A solid within three and a half metres: no room to be met in the open.
+    pub tight: bool,
 }
 
 /// The ground of a place: its spots.
@@ -111,6 +115,12 @@ pub enum Source {
 pub const MAT: (i32, i32) = (0, 125);
 /// Where what the falls throw down comes to rest: the shallows' far end.
 pub const SPILL: (i32, i32) = (0, 160);
+/// **The bred hunters keep to the east of the basin**: the Brackenmaw holds
+/// the west bank (its den is at about (-44, 85), `underfall::DEN`), and a hunter
+/// woken by a fighter walking out from the middle faces the middle, so a
+/// hunter east of it meets the fighter it woke for (`tests/chase_ends.rs`
+/// stands one beside its home and asks it to take the fight up again).
+pub const EAST: i32 = 4;
 /// The Underfall's carcass (`layout::carcass`, x 8 to 14, z 78).
 pub const CARCASS: (i32, i32) = (11, 78);
 
@@ -122,7 +132,10 @@ pub fn field(s: Source, at: &Spot) -> i64 {
         Source::Mat => near(MAT, 90),
         Source::Spill => near(SPILL, 70),
         // Grass wants light: the further from a crown, the more.
-        Source::Grass => ((at.gap as i64).min(60) * 1000 / 60).max(0),
+        // And richest toward the clearing's middle, where the sun is longest.
+        Source::Grass => {
+            ((at.gap as i64).min(60) * 1000 / 60 - dist_m((at.x, at.z), (0, -340)) * 3).max(0)
+        }
         // Litter falls under the crown and lies at the trunk's foot.
         Source::Litter => (1000 - ((at.gap as i64) - 10).max(0) * 25).clamp(0, 1000),
     }
@@ -167,12 +180,7 @@ impl Ground {
             .iter()
             .chain(homes::FLOOR.iter())
             .map(|p| (*p, None))
-            .chain(
-                homes::WALL
-                    .iter()
-                    .enumerate()
-                    .map(|(i, p)| (*p, Some(i))),
-            );
+            .chain(homes::WALL.iter().enumerate().map(|(i, p)| (*p, Some(i))));
         for ((x, z), wall) in table {
             if wall.is_none() && spots.iter().any(|s| s.x == x && s.z == z) {
                 continue;
@@ -183,10 +191,12 @@ impl Ground {
                 x,
                 z,
                 wet: depth.is_some(),
-                depth: depth.map_or(0, |d| (d.raw() as i64 * 100 >> 16) as i32),
+                depth: depth.map_or(0, |d| ((d.raw() as i64 * 100) >> 16) as i32),
                 gap: 999,
                 cover: crowd_of_solids(&t, x, z),
                 wall,
+                shore: near_water(&t, Fx::ZERO, Fx::ZERO, x, z),
+                tight: tight(&t, x, z),
             });
         }
         // A wall's foot is the table's six, and nothing else.
@@ -209,8 +219,17 @@ impl Ground {
         let t = w.terrain();
         let origin = w.map_origin();
         let near = crate::tuning::bred_near().mul(Fx::ratio(3, 2));
-        let mut ways: Vec<V3> = w.players.iter().take(2).map(|p| p.pos.add(origin)).collect();
-        ways.push(V3::new(crate::arena::cm(1400), Fx::ZERO, crate::arena::cm(-14250)));
+        let mut ways: Vec<V3> = w
+            .players
+            .iter()
+            .take(2)
+            .map(|p| p.pos.add(origin))
+            .collect();
+        ways.push(V3::new(
+            crate::arena::cm(1400),
+            Fx::ZERO,
+            crate::arena::cm(-14250),
+        ));
         ways.extend(
             WAY.iter()
                 .map(|p| V3::new(crate::arena::cm(p.x), Fx::ZERO, crate::arena::cm(p.z))),
@@ -247,6 +266,13 @@ impl Ground {
             if gap_cm < 850 {
                 continue;
             }
+            // The Great Tree's foot is where fighters gather and the busiest
+            // column of the map (`tests/budget.rs` stands there): nobody
+            // sleeps within reach of it (`bred_near` is 45 m), so a fight
+            // there is not made dearer by what it wakes.
+            if (x as i64).pow(2) + ((z + 335) as i64).pow(2) < 50 * 50 {
+                continue;
+            }
             if let Some(mut s) = probe(&t, origin.x, origin.z, x, z, &ways, near, 1) {
                 s.gap = (gap_cm / 100) as i32;
                 s.cover = (1000 - (s.gap as i64 * 20)).clamp(0, 1000);
@@ -258,14 +284,48 @@ impl Ground {
     }
 }
 
+/// Whether there is water within twelve metres of a spot, in eight
+/// directions: a shore.
+fn near_water(t: &Terrain, ox: Fx, oz: Fx, x: i32, z: i32) -> bool {
+    let (fx, fz) = (Fx::from_int(x).sub(ox), Fx::from_int(z).sub(oz));
+    [
+        (12, 0),
+        (-12, 0),
+        (0, 12),
+        (0, -12),
+        (8, 8),
+        (-8, -8),
+        (8, -8),
+        (-8, 8),
+        (5, 0),
+        (-5, 0),
+        (0, 5),
+        (0, -5),
+    ]
+    .iter()
+    .any(|(dx, dz)| Place::water(t, fx.add(Fx::from_int(*dx)), fz.add(Fx::from_int(*dz))).is_some())
+}
+
+/// Whether a box is a thing standing on the ground (a boulder, a log, a
+/// rib), not the ground itself or a wall: higher than eighty centimetres and
+/// under twenty metres either way.
+fn is_prop(s: &crate::arena::Solid) -> bool {
+    s.max.y.sub(s.min.y) > Fx::ratio(4, 5)
+        && s.max.x.sub(s.min.x) < Fx::from_int(20)
+        && s.max.z.sub(s.min.z) < Fx::from_int(20)
+}
+
+/// Whether a solid stands within three and a half metres of a spot.
+fn tight(t: &Terrain, x: i32, z: i32) -> bool {
+    let at = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
+    t.around(at, Fx::ratio(7, 2)).any(|s| is_prop(&s))
+}
+
 /// How much stands on the ground near a spot: boxes within eight metres, a
 /// seventh of the cover each.
 fn crowd_of_solids(t: &Terrain, x: i32, z: i32) -> i64 {
     let at = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
-    let n = t
-        .around(at, Fx::from_int(8))
-        .filter(|s| s.max.y.sub(s.min.y) > Fx::ratio(4, 5))
-        .count() as i64;
+    let n = t.around(at, Fx::from_int(8)).filter(|s| is_prop(s)).count() as i64;
     (n * 150).min(1000)
 }
 
@@ -305,13 +365,26 @@ fn probe(
             crate::tuning::body_height(),
         )
         .pos;
-    let moved = crate::math::wide_len(V3::new(
-        stood.x.sub(feet.x),
-        Fx::ZERO,
-        stood.z.sub(feet.z),
-    ));
+    let moved = crate::math::wide_len(V3::new(stood.x.sub(feet.x), Fx::ZERO, stood.z.sub(feet.z)));
     if moved >= Fx::ratio(1, 4) {
         return None;
+    }
+    // Room to stand and be met: a body can stand three metres off every way.
+    for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
+        let (ax, az) = (fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz)));
+        let f = V3::new(ax, Place::floor(t, ax, az).add(Fx::ratio(1, 4)), az);
+        let s = t
+            .resolve_sized(
+                f,
+                V3::ZERO,
+                true,
+                crate::tuning::body_radius(),
+                crate::tuning::body_height(),
+            )
+            .pos;
+        if crate::math::wide_len(V3::new(s.x.sub(f.x), Fx::ZERO, s.z.sub(f.z))) >= Fx::ratio(1, 4) {
+            return None;
+        }
     }
     for up in [3, 6, 12] {
         if Place::buried(t, V3::new(fx, floor.add(Fx::ratio(up, 2)), fz)) {
@@ -328,10 +401,12 @@ fn probe(
         x,
         z,
         wet: depth.is_some(),
-        depth: depth.map_or(0, |d| (d.raw() as i64 * 100 >> 16) as i32),
+        depth: depth.map_or(0, |d| ((d.raw() as i64 * 100) >> 16) as i32),
         gap: 999,
         cover: 0,
         wall: None,
+        shore: near_water(t, ox, oz, x, z),
+        tight: tight(t, x, z),
     })
 }
 
@@ -344,10 +419,18 @@ fn probe(
 /// The Wood's: the grove (9 to 16 m off a trunk), soft open ground and the
 /// clearing (40 m and more), the rest (15 to 70 m).
 pub fn suits(place: usize, h: Haunt, s: &Spot) -> bool {
+    suits_for(place, h, s, false)
+}
+
+/// [`suits`], for a hunter or not: **a hunter does not den on the shore, hard by a solid, or west of the basin's middle**
+/// (a fight with a land hunter is not at the water's edge, where the bank, the
+/// reeds and the wet ground take the room it needs to close; `tests/chase_ends.rs`
+/// stands a fighter beside row 12's den and asks it to take the fight up again).
+pub fn suits_for(place: usize, h: Haunt, s: &Spot, hunter: bool) -> bool {
     match (place, h) {
-        (0, Haunt::Shallows) => s.wet && (15..=110).contains(&s.depth),
+        (0, Haunt::Shallows) => s.wet,
         (0, Haunt::Wall) => s.wall.is_some(),
-        (0, _) => !s.wet && s.wall.is_none(),
+        (0, _) => !s.wet && !(hunter && (s.shore || s.tight || s.x < EAST)) && s.wall.is_none(),
         (_, Haunt::Grove) => (9..=16).contains(&s.gap),
         (_, Haunt::Burrow) | (_, Haunt::Clearing) => s.gap >= 40,
         (_, _) => (15..=70).contains(&s.gap),
@@ -395,8 +478,8 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         let mut best: Option<(i64, (i32, i32))> = None;
         for s in ground.spots.iter().filter(|s| feeds_at(t.medium, s)) {
             let mut v = 0;
-            for f in 0..3 {
-                if m.base[i][f] > 0 {
+            for (f, e) in m.base[i].iter().enumerate() {
+                if *e > 0 {
                     v = v.max(m.base[i][f] * field(source_of(ground.place, f), s) / 1000);
                 }
             }
@@ -410,7 +493,9 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                     v -= CROWD * (CROWD_REACH - d).max(0) / CROWD_REACH;
                 }
             }
-            if best.is_none_or(|(b, p)| (v, std::cmp::Reverse((s.x, s.z))) > (b, std::cmp::Reverse(p))) {
+            if best
+                .is_none_or(|(b, p)| (v, std::cmp::Reverse((s.x, s.z))) > (b, std::cmp::Reverse(p)))
+            {
                 best = Some((v, (s.x, s.z)));
             }
         }
@@ -535,7 +620,13 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         })
         .collect();
     let choices: Vec<usize> = (0..k)
-        .map(|i| ground.spots.iter().filter(|s| suits(ground.place, haunts[i], s)).count())
+        .map(|i| {
+            ground
+                .spots
+                .iter()
+                .filter(|s| suits(ground.place, haunts[i], s))
+                .count()
+        })
         .collect();
     let mut dens_order: Vec<usize> = (0..k).collect();
     // Alive first within a group: a kind that is gone is placed last, so it
@@ -550,26 +641,74 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         } else {
             2
         };
-        (group, choices[i], i)
+        // The game's rows first: a mutant is not in the table, so it never
+        // costs a row its place.
+        (m.members[i].row.is_none(), group, choices[i], i)
     });
     let mut dens: Vec<Option<(i32, i32)>> = vec![None; k];
     let mut why_den: Vec<String> = vec![String::new(); k];
+    // **Somebody lives by the way in.** A place's creatures are to be met
+    // on the way through it, not only after crossing it (the Wood's road
+    // runs down the clearing's middle: `tests/bred_wood.rs` walks it). The
+    // living kind of open or wooded ground whose feeding ground is nearest
+    // the way dens at the suitable spot nearest it.
+    if ground.place == 1 {
+        let route = (0, -262);
+        let greeter = (0..k)
+            .filter(|&i| {
+                rep.lives(i)
+                    && m.members[i].row.is_some()
+                    && matches!(haunts[i], Haunt::Wild | Haunt::Clearing)
+            })
+            .min_by_key(|&i| (dist_m(feed[i].unwrap_or((0, 0)), route), i));
+        if let Some(i) = greeter
+            && let Some(s) = ground
+                .spots
+                .iter()
+                .filter(|s| suits(1, haunts[i], s))
+                .min_by_key(|s| (dist_m((s.x, s.z), route), s.x, s.z))
+        {
+            dens[i] = Some((s.x, s.z));
+            why_den[i] = format!("{}, by the way in", den_words(1, haunts[i], s, false));
+        }
+    }
     for &i in &dens_order {
+        if dens[i].is_some() {
+            continue;
+        }
         let t = &m.members[i].traits;
         let fd = feed[i].unwrap_or((0, 0));
-        let hides = t.cell.mode == Mode::Ambush || t.clings || t.burrows || t.cell.feeding == Feeding::Hunt;
-        let mut pick = |spacing: i32| -> Option<(i64, usize)> {
+        let hides =
+            t.cell.mode == Mode::Ambush || t.clings || t.burrows || t.cell.feeding == Feeding::Hunt;
+        let pick = |spacing: i32| -> Option<(i64, usize)> {
             let mut best: Option<(i64, usize)> = None;
             for (si, s) in ground.spots.iter().enumerate() {
-                if !suits(ground.place, haunts[i], s) {
+                if !suits_for(
+                    ground.place,
+                    haunts[i],
+                    s,
+                    t.cell.feeding == Feeding::Hunt && m.members[i].row.is_some(),
+                ) {
                     continue;
                 }
-                if dens.iter().flatten().any(|d| dist_m(*d, (s.x, s.z)) < spacing as i64) {
+                if dens
+                    .iter()
+                    .flatten()
+                    .any(|d| dist_m(*d, (s.x, s.z)) < spacing as i64)
+                {
                     continue;
                 }
                 let mut v = 1000 - 10 * dist_m((s.x, s.z), fd);
                 if hides {
                     v += s.cover / 4;
+                }
+                // A clinger hangs five metres up the face, so a fighter in
+                // the basin's middle is further from it than from its home:
+                // the flanks of the terrace are where it is out of the way
+                // of the wake order (`tests/bred_world.rs` asserts the four
+                // nearest homes are the four awake).
+                if haunts[i] == Haunt::Wall {
+                    v += dist_m((s.x, s.z), (0, 99)) * 40;
                 }
                 if haunts[i] == Haunt::Burrow {
                     v += (s.gap as i64).min(120);
@@ -581,7 +720,11 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                     }
                 }
                 if best.is_none_or(|(b, bs)| {
-                    (v, std::cmp::Reverse((s.x, s.z))) > (b, std::cmp::Reverse((ground.spots[bs].x, ground.spots[bs].z)))
+                    (v, std::cmp::Reverse((s.x, s.z)))
+                        > (
+                            b,
+                            std::cmp::Reverse((ground.spots[bs].x, ground.spots[bs].z)),
+                        )
                 }) {
                     best = Some((v, si));
                 }
@@ -589,7 +732,14 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
             best
         };
         let chosen = pick(SPACING).or_else(|| pick(homes::MIN_SPACING));
-        let si = chosen.map(|c| c.1).expect("a den: the ground has more spots than kinds");
+        let si = chosen.map(|c| c.1).unwrap_or_else(|| {
+            panic!(
+                "no den for {} ({:?}): {} spots suit",
+                m.name(i),
+                haunts[i],
+                choices[i]
+            )
+        });
         let s = ground.spots[si];
         dens[i] = Some((s.x, s.z));
         why_den[i] = den_words(ground.place, haunts[i], &s, hides);
@@ -600,7 +750,7 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
             haunt: haunts[i],
             den: dens[i].expect("every kind has a den"),
             feed: feed[i].expect("every kind has a feeding ground"),
-            radius: (8 + 2 * isqrt(heads[i])).min(50) as i32,
+            radius: (6 + isqrt(heads[i])).min(30) as i32,
             feeds_on: std::mem::take(&mut why_feed[i]),
             dens_at: std::mem::take(&mut why_den[i]),
         })
@@ -631,7 +781,7 @@ pub fn kind_name(m: &Model, i: usize) -> String {
 
 fn den_words(place: usize, h: Haunt, s: &Spot, hides: bool) -> String {
     let base = match (place, h) {
-        (0, Haunt::Shallows) => format!("knee-deep shallows ({} cm)", s.depth),
+        (0, Haunt::Shallows) => "the near shallows, in the water".to_string(),
         (0, Haunt::Wall) => "the foot of the last terrace, under its wall".to_string(),
         (0, _) => "the dry basin floor".to_string(),
         (_, Haunt::Grove) => format!("{} m off a giant's trunk, in the trees", s.gap),

@@ -257,6 +257,15 @@ pub const WOOD_CAPACITY: [usize; 4] = [GROVE.len(), BURROW.len(), CLEARING.len()
 /// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
 /// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
+    super::ecology_baked::PLACED[kind].home
+}
+
+/// **The lattice's own choice**, before the ecology run: the next free point
+/// of the kind's haunt's table, in the order of the rows. Kept as what the
+/// tables are *for* (the ecology's candidate points are these and a lattice
+/// of the ground beside them) and as the reference the ecology's placement
+/// is compared with.
+pub fn lattice_home(kind: usize) -> (i32, i32) {
     let (mine, ordinal) = placed()[kind];
     match mine {
         Haunt::Shallows => SHALLOWS[ordinal % SHALLOWS.len()],
@@ -267,6 +276,21 @@ pub fn home(kind: usize) -> (i32, i32) {
         Haunt::Clearing => CLEARING[ordinal % CLEARING.len()],
         Haunt::Wild => WILD[ordinal % WILD.len()],
     }
+}
+
+/// How many of a kind there are once the web has settled
+/// ([`super::ecology`]): heads, a swarm kind counting its members. Baked, and
+/// never in the snapshot: the pool wakes a kind, not an animal, so the count
+/// is read by the report and by whatever is later given the bytes to show it.
+pub fn count(kind: usize) -> u32 {
+    super::ecology_baked::PLACED[kind].count
+}
+
+/// Where the kind feeds (metres of its place's map) and how far its ground
+/// reaches: offline data, the other half of its home.
+pub fn feeding_ground(kind: usize) -> ((i32, i32), i32) {
+    let p = &super::ecology_baked::PLACED[kind];
+    (p.feed, p.radius)
 }
 
 /// Which haunt the creature of row `kind` has.
@@ -309,10 +333,12 @@ const PERCH: [Option<(i32, i32, i32)>; 6] = [
 /// `(x, z, rise)` and the turn its wall's normal points -- out of the cliff,
 /// toward the basin, `+z`. `None` for one that sleeps on the ground.
 pub fn perch(kind: usize) -> Option<((i32, i32, i32), i32)> {
-    let (mine, ordinal) = placed()[kind];
+    let (mine, _) = placed()[kind];
     if mine != Haunt::Wall {
         return None;
     }
+    // Which of the wall's six homes the ecology put it at.
+    let at = WALL.iter().position(|w| *w == home(kind))?;
     // A quarter turn: +z.
-    PERCH[ordinal % PERCH.len()].map(|p| (p, 16384))
+    PERCH[at].map(|p| (p, 16384))
 }

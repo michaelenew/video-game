@@ -5,12 +5,12 @@
 //! Offline: it allocates, builds a world to read the ground, and takes a few
 //! seconds.
 
+use super::Genome;
 use super::bred::TABLE;
 use super::ecology::{Model, PLAN, Plan, Report};
 use super::ecology_place::{Ground, Placement, place};
 use super::search::source;
 use super::world::{ALL, KINDS};
-use super::Genome;
 
 /// Everything one run makes.
 pub struct Baked {
