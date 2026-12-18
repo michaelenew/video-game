@@ -91,7 +91,16 @@ fn drawing_every_swarm_awake_at_once_fits_the_view_budget() {
         .iter()
         .map(|&k| TABLE[k].genome.mind.swarm.count as usize)
         .sum();
-    assert_eq!(total, MAX_MITES, "the pool is every swarm at once");
+    // The pool is the larger of the two places' swarms at once: only one
+    // place's creatures are live at a time (`world::kinds_of`).
+    let wood: usize = (sim::breed::world::KINDS..sim::breed::world::ALL)
+        .map(|k| TABLE[k].genome.mind.swarm.count as usize)
+        .sum();
+    assert_eq!(
+        total.max(wood),
+        MAX_MITES,
+        "the pool is every swarm of a place at once"
+    );
     for &kind in &all {
         let w = awake(&[kind]);
         let (us, n) = time(&w, 200);
@@ -127,7 +136,8 @@ fn drawing_every_swarm_awake_at_once_fits_the_view_budget() {
         "all {} swarms: {n} members in {us:.1} us a picture",
         all.len()
     );
-    assert_eq!(n, MAX_MITES);
+    assert_eq!(n, total, "every member of the Underfall's swarms is drawn");
+    assert!(n <= MAX_MITES);
     assert!(
         (us * 1000.0) as u128 <= VIEW_BUDGET_NS,
         "{us:.1} us a picture for {n} members, over an eighth of a frame ({} us)",

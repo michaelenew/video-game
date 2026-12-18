@@ -13,6 +13,8 @@ use sim::monster::Doing;
 use sim::state::{Action, MAX_PLAYERS};
 use sim::{Input, V3, World};
 
+use std::cell::RefCell;
+
 use crate::{Ev, Kind, MEMORY, Session, bearing_text, flat_gap, m};
 
 /// Something that can be pointed at, by the label an observation prints.
@@ -107,6 +109,106 @@ fn w_critters_species(w: &sim::World) -> Option<sim::species::SpeciesId> {
 
 fn lower(s: &str) -> String {
     s.to_lowercase()
+}
+
+/// **A large thing on the map a walker can see from far off** (the
+/// `landmarks:` line): a name, its foot, and how high it stands over the
+/// foot. The table is built from what `sim` exposes of the Underfall
+/// ([`underfall_landmarks`]); nothing about any one of them is written here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Landmark {
+    pub name: &'static str,
+    /// Its foot on the map, metres: the middle of it along `x`, the floor's
+    /// `y`, `z`.
+    pub foot: [f32; 3],
+    /// How far it reaches to either side of the foot along `x`, metres: a
+    /// fall is seen by its edges as well as its middle.
+    pub half: f32,
+    /// How high it stands over its foot, metres.
+    pub top: f32,
+}
+
+thread_local! {
+    /// A table standing in for the Underfall's, for tests (`None`: the real one).
+    static TEST_LANDMARKS: RefCell<Option<Vec<Landmark>>> = const { RefCell::new(None) };
+}
+
+/// Test hook: use `list` instead of [`underfall_landmarks`] on this thread
+/// (`None` puts the real one back).
+#[doc(hidden)]
+pub fn set_test_landmarks(list: Option<Vec<Landmark>>) {
+    TEST_LANDMARKS.with(|c| *c.borrow_mut() = list);
+}
+
+/// Most landmarks a reply names; the rest are counted.
+const LANDMARK_LIMIT: usize = 4;
+/// Further than this (metres, flat) a landmark is not asked about.
+const LANDMARK_FAR: f32 = 1000.0;
+
+/// Centimetres to metres, for the `sim` constants kept in map centimetres.
+fn cm(v: i32) -> f32 {
+    v as f32 / 100.0
+}
+
+/// Metres to a fixed-point coordinate.
+fn fx_m(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0).round() as i32)
+}
+
+/// **The Underfall's large things**, from what `sim` says of them: the great
+/// fall (its foot to the lid's hole it pours from), the crag beside it, the
+/// hole in the lid, and the trees that stand on the way down.
+fn underfall_landmarks() -> Vec<Landmark> {
+    use sim::underfall::{columns, layout, rent, spray};
+    let floor = cm(spray::FLOOR);
+    // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
+    // the lid's hole it pours out of.
+    let fall = rent::FALLS[0].x;
+    let mut out = vec![Landmark {
+        name: "waterfall",
+        foot: [cm(spray::FOOT_AT.0), floor, cm(spray::FOOT_AT.1)],
+        half: (fall[1] - fall[0]) as f32 / 2.0,
+        top: layout::SHELF_UNDER as f32 - floor,
+    }];
+    // The crag: the hill raised beside the fall (`layout::mounds`), named at
+    // the crag mound's middle, as wide as its radius, as high as the land
+    // stands there.
+    let crag = layout::mounds()[1];
+    let summit = layout::land()
+        .height(
+            sim::Fx::from_int(crag.x / 100),
+            sim::Fx::from_int(crag.z / 100),
+        )
+        .to_f32_for_render();
+    out.push(Landmark {
+        name: "crag",
+        foot: [cm(crag.x), floor, cm(crag.z)],
+        half: cm(crag.radius) / 2.0,
+        top: summit - floor,
+    });
+    // The new hole in the lid, at the middle of its back edge.
+    let n = rent::NEW_HOLE_BACK.len() as f32;
+    let (sx, sz) = rent::NEW_HOLE_BACK
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 as f32, a.1 + p.1 as f32));
+    out.push(Landmark {
+        name: "lid hole",
+        foot: [sx / n, layout::SHELF_UNDER as f32, sz / n],
+        half: (rent::NEW_HOLE_X.1 - rent::NEW_HOLE_X.0) as f32 / 2.0,
+        top: (layout::SHELF_TOP - layout::SHELF_UNDER) as f32,
+    });
+    for c in columns::columns()
+        .iter()
+        .filter(|c| c.tree.kind == sim::underfall::growth::Kind::Tree)
+    {
+        out.push(Landmark {
+            name: "tree",
+            foot: [cm(c.tree.x), cm(c.tree.y), cm(c.tree.z)],
+            half: cm(c.tree.r),
+            top: cm(c.tree.h),
+        });
+    }
+    out
 }
 
 impl Session {
@@ -650,6 +752,7 @@ impl Session {
             out.push_str("\nview: nothing");
         }
         out.push_str(&fallen);
+        out.push_str(&self.landmarks_text());
         if hidden > 0 && shown > 0 {
             // No count: the agent only knows what it has seen or heard.
         }
@@ -722,6 +825,84 @@ impl Session {
             out.push_str(&format!(" (+{} more)", seen.len() - 4));
         }
         out
+    }
+
+    /// **The large things on the screen** (`landmarks:`): a waterfall, a crag,
+    /// a hole in the lid, the trees, each named if any of its points (its foot
+    /// up to its top) is on the screen and not behind anything, as `aim::in_view`
+    /// asks. Nearest and biggest first (gap over height), at most
+    /// [`LANDMARK_LIMIT`], with the distance to the nearest ten metres and the
+    /// bearing from the look in the words the other lines use. In picture replies
+    /// too (`--sight both`): a person recognises a waterfall in the picture, and
+    /// the line says in words what the picture shows.
+    fn landmarks_text(&self) -> String {
+        let w = &self.w;
+        let table = match TEST_LANDMARKS.with(|c| c.borrow().clone()) {
+            Some(t) => t,
+            None if sim::underfall::is(w.arena) => {
+                static TABLE: std::sync::OnceLock<Vec<Landmark>> = std::sync::OnceLock::new();
+                TABLE.get_or_init(underfall_landmarks).clone()
+            }
+            None => return String::new(),
+        };
+        let me = w.players[0].pos;
+        let o = w.map_origin();
+        let stones = sim::stones::gather(&w.players);
+        let ground = w.terrain();
+        let scene = aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: Default::default(),
+            arena: &ground,
+        };
+        let look = Input::looking_at(0, self.aim, self.pitch);
+        // (gap, bearing, name, height) of each one on the screen.
+        let mut seen: Vec<(f32, f32, &'static str, f32)> = Vec::new();
+        for lm in &table {
+            let foot = V3::new(fx_m(lm.foot[0]), fx_m(lm.foot[1]), fx_m(lm.foot[2])).sub(o);
+            let gap = flat_gap(foot, me);
+            if gap > LANDMARK_FAR {
+                continue;
+            }
+            // Its two ends and its middle, at its foot, its middle and its top.
+            let lifts = [1.0, lm.top * 0.5, lm.top];
+            let across = [-lm.half, 0.0, lm.half];
+            let on = across.iter().any(|&dx| {
+                lifts.iter().any(|&lift| {
+                    let at = foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO));
+                    aim::in_view(0, look, at, sim::tuning::SCREEN_HALF_VIEW, &scene)
+                })
+            });
+            if on {
+                seen.push((gap, self.off_look(foot.sub(me)), lm.name, lm.top));
+            }
+        }
+        // Biggest and nearest first: the gap over the height.
+        seen.sort_by(|a, b| (a.0 / a.3.max(1.0)).total_cmp(&(b.0 / b.3.max(1.0))));
+        if seen.is_empty() {
+            return String::new();
+        }
+        let parts: Vec<String> = seen
+            .iter()
+            .take(LANDMARK_LIMIT)
+            .map(|(gap, off, name, _)| {
+                format!(
+                    "{name} d{:.0} {}",
+                    (gap / 10.0).round() * 10.0,
+                    bearing_text(*off)
+                )
+            })
+            .collect();
+        let more = seen.len().saturating_sub(LANDMARK_LIMIT);
+        let tail = if more > 0 {
+            format!(" (+{more} more)")
+        } else {
+            String::new()
+        };
+        format!("\nlandmarks: {}{tail}", parts.join(" | "))
     }
 
     /// What was heard since the last look, nearest and loudest first.
@@ -949,6 +1130,7 @@ impl Session {
         now: &sim::state::Player,
         cues: &sound::cue::Cues,
         bred: Option<usize>,
+        striker: Option<String>,
     ) -> String {
         let lost = was.health - now.health;
         let (mx, mz) = (m(now.pos.x), m(now.pos.z));
@@ -996,6 +1178,16 @@ impl Session {
                 bearing_text(self.off_look(to))
             );
         }
+        // **A creature's or a critter's blow**: named by the body whose move
+        // connected this frame, and where it stands. These make no `strike`
+        // or `step` sound at the one they hit (a swing and a thud of flesh,
+        // or nothing), so the sounds alone left every such blow "from
+        // nowhere you can place" -- the Brackenmaw's haunch swing, the
+        // Lakestilt's jab -- when the move was announced a windup earlier
+        // and the body was beside you.
+        if let Some(who) = striker {
+            return format!("-{lost} from {who} hp{hp}");
+        }
         // **Her own magic**: the Dual mage burns while her two bars are further
         // apart than the band (`sim::dual::step`) -- a few health a second, up
         // to the cap, never past 1 hp -- and the screen shows it as the two
@@ -1026,6 +1218,243 @@ impl Session {
         }
     }
 
+    /// **Who struck, when the blow was a creature's or a critter's**: the body
+    /// whose move connected this frame (its `hit_used` is new), the nearest
+    /// if two did, said as the screen would -- what it is, which move, where
+    /// it stands off the look and how far, and whether it is on the screen.
+    /// Never an id.
+    pub(crate) fn striker(&self, before: &World) -> Option<String> {
+        let w = &self.w;
+        let me = w.players[0].pos;
+        let mut best: Option<(f32, V3, String)> = None;
+        let mut consider = |pos: V3, what: String| {
+            let d = flat_gap(pos, me);
+            if best.as_ref().is_none_or(|(b, _, _)| d < *b) {
+                best = Some((d, pos, what));
+            }
+        };
+        for (b, a) in before.monsters.iter().zip(w.monsters.iter()) {
+            let (Some(b), Some(a)) = (b, a) else {
+                continue;
+            };
+            if b.hit_used || !a.hit_used {
+                continue;
+            }
+            let (Doing::Active { kind, .. } | Doing::Startup { kind, .. }) =
+                (if matches!(a.doing, Doing::Active { .. }) {
+                    a.doing
+                } else {
+                    b.doing
+                })
+            else {
+                continue;
+            };
+            consider(
+                a.pos,
+                format!(
+                    "the {}'s {}",
+                    lower(a.sp().name),
+                    lower(a.sp().attack(kind).name)
+                ),
+            );
+        }
+        let sp = w.critters.sp();
+        for (i, (b, a)) in before.critters.iter().zip(w.critters.iter()).enumerate() {
+            let used = |c: &sim::critter::Critter| c.has(sim::critter::flag::HIT_USED);
+            if !a.alive() || used(b) || !used(a) {
+                continue;
+            }
+            consider(
+                a.body(sp).middle(),
+                format!(
+                    "the {}'s {}",
+                    self.critter_name(i),
+                    lower(sp.attack(a.act).name)
+                ),
+            );
+        }
+        let (d, pos, what) = best?;
+        let side = bearing_text(self.off_look(pos.sub(me)));
+        let screen = if self.visible(pos) {
+            ""
+        } else {
+            ", off the screen"
+        };
+        Some(format!("{what}, {side}, {d:.1} m{screen}"))
+    }
+
+    /// Has this body died (not merely gone out of sight)?
+    pub(crate) fn has_fallen(&self, e: Ent) -> bool {
+        let w = &self.w;
+        match e {
+            Ent::Monster(i) => w
+                .monsters
+                .get(i)
+                .is_some_and(|m| m.is_none_or(|m| !m.alive())),
+            Ent::Critter(id) => {
+                w.critters.iter().enumerate().any(|(i, c)| {
+                    eye::id_of_critter(w, self.meadow(), i) == id && c.state == cs::DEAD
+                })
+            }
+            Ent::Bred(kind) => w.bred.slain >> kind & 1 != 0,
+            _ => false,
+        }
+    }
+
+    /// **The fight in one line**, for any reply that ran time and had one:
+    /// your hp now and then, the blows taken and landed, who fell. The event
+    /// lines above carry each blow with its source and the body's state after;
+    /// this is the total, so a long stretch is not read blow by blow.
+    pub(crate) fn fight_summary(&self, evs: &[Ev]) -> String {
+        let me = &self.w.players[0];
+        let mut parts: Vec<String> = Vec::new();
+        if me.health != self.hp0 {
+            parts.push(format!(
+                "hp {}/{} (was {})",
+                me.health,
+                me.full_health(),
+                self.hp0
+            ));
+        }
+        let taken: Vec<&Ev> = evs.iter().filter(|e| e.kind == Kind::Hit).collect();
+        if !taken.is_empty() {
+            let total: i32 = taken
+                .iter()
+                .filter_map(|e| {
+                    e.text
+                        .strip_prefix('-')?
+                        .split(' ')
+                        .next()?
+                        .parse::<i32>()
+                        .ok()
+                })
+                .sum();
+            parts.push(format!("took {} blow(s), -{total}", taken.len()));
+        }
+        let landed = evs.iter().filter(|e| e.kind == Kind::Dealt).count();
+        let slain: Vec<&str> = evs
+            .iter()
+            .filter(|e| e.kind == Kind::Kill)
+            .filter_map(|e| e.text.strip_prefix("you killed ")?.split(" (").next())
+            .collect();
+        if landed + slain.len() > 0 {
+            parts.push(format!("landed {} blow(s)", landed + slain.len()));
+        }
+        if !slain.is_empty() {
+            parts.push(format!("you killed {}", slain.join(", ")));
+        }
+        if evs.iter().any(|e| e.kind == Kind::Dead) {
+            parts.push("you died".to_string());
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("\n  you: {}", parts.join("; "))
+        }
+    }
+
+    /// **Your blow landing on a body**, said with what is left of it: the
+    /// fighter's own swing has just connected (`hit_used` came up this frame)
+    /// and a creature in reach lost hp. A body that fell is a kill, in one
+    /// plain line, and its name goes back so the kill the world would say again
+    /// ("c3 dead") is not said twice.
+    fn dealt(&self, before: &World, at: u32, evs: &mut Vec<Ev>) -> Vec<Ent> {
+        let w = &self.w;
+        let me = w.players[0].pos;
+        let near = |p: V3| flat_gap(p, me) <= 12.0;
+        let mut killed = Vec::new();
+        let mut say =
+            |ent: Ent, name: String, lost: i32, left: i32, max: Option<i32>, evs: &mut Vec<Ev>| {
+                let state = match max {
+                    Some(max) => format!("{left}/{max}"),
+                    None => format!("{left}"),
+                };
+                if left <= 0 {
+                    killed.push(ent);
+                    evs.push(Ev {
+                        kind: Kind::Kill,
+                        at,
+                        text: format!(
+                            "you killed {} {name} (it is dead; the last blow {lost})",
+                            ent.label()
+                        ),
+                    });
+                } else {
+                    evs.push(Ev {
+                        kind: Kind::Dealt,
+                        at,
+                        text: format!("you hit {} {name} for {lost}, hp {state}", ent.label()),
+                    });
+                }
+            };
+        for (i, (b, a)) in before.monsters.iter().zip(w.monsters.iter()).enumerate() {
+            let (Some(b), Some(a)) = (b, a) else { continue };
+            if a.health >= b.health || !near(a.pos) {
+                continue;
+            }
+            if !a.alive() && sim::species::brackenmaw::said(b, a).is_some() {
+                continue;
+            }
+            let max = self
+                .max_hp
+                .iter()
+                .find(|(e, _)| *e == Ent::Monster(i))
+                .map(|(_, h)| *h);
+            say(
+                Ent::Monster(i),
+                lower(a.sp().name),
+                b.health - a.health,
+                a.health.max(0),
+                max,
+                evs,
+            );
+        }
+        for (i, (b, a)) in before.critters.iter().zip(w.critters.iter()).enumerate() {
+            if !b.alive() || a.health >= b.health || !near(a.pos) {
+                continue;
+            }
+            let id = eye::id_of_critter(w, self.meadow(), i);
+            say(
+                Ent::Critter(id),
+                self.critter_name(i),
+                i32::from(b.health - a.health),
+                i32::from(a.health).max(0),
+                None,
+                evs,
+            );
+        }
+        for kind in 0..sim::breed::world::KINDS {
+            let Some(bs) = before.bred.slot_of(kind) else {
+                continue;
+            };
+            let lb = before.bred.live[bs];
+            if !lb.alive() {
+                continue;
+            }
+            let fell = w.bred.slain >> kind & 1 != 0 && before.bred.slain >> kind & 1 == 0;
+            let (left, pos) = match w.bred.slot_of(kind) {
+                Some(s) if w.bred.live[s].alive() => {
+                    (i32::from(w.bred.live[s].health), w.bred.live[s].pos())
+                }
+                _ if fell => (0, lb.pos()),
+                // Gone from the pool without dying: nothing was struck.
+                _ => continue,
+            };
+            if left >= i32::from(lb.health) || !near(pos) {
+                continue;
+            }
+            say(
+                Ent::Bred(kind),
+                bred_name(kind),
+                i32::from(lb.health) - left,
+                left.max(0),
+                Some(sim::breed::world::health_of(kind)),
+                evs,
+            );
+        }
+        killed
+    }
+
     /// What happened between `before` and the world as it stands.
     pub(crate) fn detect(&mut self, before: &World, cues: &sound::cue::Cues) -> Vec<Ev> {
         let mut evs = Vec::new();
@@ -1050,12 +1479,23 @@ impl Session {
                             .any(|b| b.kind == l.kind && b.struck & 1 != 0)
                 })
                 .map(|l| l.kind as usize);
+            let striker = if bred.is_some() {
+                None
+            } else {
+                self.striker(before)
+            };
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: self.hit_text(&was, &now, cues, bred),
+                text: self.hit_text(&was, &now, cues, bred, striker),
             });
         }
+        // **Your own blow landing**: what it struck and what is left of it.
+        let slain = if !was.hit_used && now.hit_used {
+            self.dealt(before, at, &mut evs)
+        } else {
+            Vec::new()
+        };
         // **A fall the game undid**: dead on the ground, stood back up where
         // the fighter came in, in the same frame -- health back and a long
         // way off. Said as it is, since the screen only jumps.
@@ -1150,11 +1590,15 @@ impl Session {
                     at,
                     text: text.to_string(),
                 });
-            } else if b.alive() && !a.alive() && on_screen(self, Ent::Monster(i)) {
+            } else if b.alive()
+                && !a.alive()
+                && !slain.contains(&Ent::Monster(i))
+                && on_screen(self, Ent::Monster(i))
+            {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
-                    text: format!("m{i} {} dead", lower(a.sp().name)),
+                    text: format!("m{i} {} is dead", lower(a.sp().name)),
                 });
             }
             let name = lower(a.sp().name);
@@ -1267,10 +1711,10 @@ impl Session {
                             });
                         }
                     }
-                    _ if victim => evs.push(Ev {
+                    _ if victim && !slain.contains(&Ent::Critter(id)) => evs.push(Ev {
                         kind: Kind::Kill,
                         at,
-                        text: format!("c{id} dead"),
+                        text: format!("c{id} {} is dead", self.critter_name(i)),
                     }),
                     _ => {}
                 }
@@ -1287,6 +1731,25 @@ impl Session {
                         text: format!("c{id} {} {}f d{:.0}", lower(atk.name), a.timer, d),
                     });
                 }
+            }
+        }
+        // **A bred creature falling** (not by the fighter's hand, which `dealt`
+        // said): told when its body was on the screen.
+        for kind in 0..sim::breed::world::KINDS {
+            let Some(bs) = before.bred.slot_of(kind) else {
+                continue;
+            };
+            let lb = before.bred.live[bs];
+            if !lb.alive() || slain.contains(&Ent::Bred(kind)) {
+                continue;
+            }
+            let fell = after.bred.slain >> kind & 1 != 0 && before.bred.slain >> kind & 1 == 0;
+            if fell && self.visible(lb.pos()) && flat(lb.pos()) < 60.0 {
+                evs.push(Ev {
+                    kind: Kind::Kill,
+                    at,
+                    text: format!("b{kind} {} is dead", bred_name(kind)),
+                });
             }
         }
         // **A herd on the screen bolting**: the pack's mood goes to running,
@@ -1490,5 +1953,84 @@ mod after_the_hunt {
         assert!(told[0].contains("limps away to its den"), "{r}");
         let r = s.run("step 120");
         assert!(ends(&r).is_empty(), "and not again: {r}");
+    }
+}
+
+#[cfg(test)]
+mod blows_have_a_source {
+    //! A blow taken is named by the body that struck it, and where it stands
+    //! -- the Brackenmaw's haunch swing and the Lakestilt's jab were told as
+    //! "from nowhere you can place" because the tool named a striker only by
+    //! the sound it made at the one struck.
+    use crate::Session;
+    use sim::monster::Doing;
+
+    fn started() -> Session {
+        let mut s = Session::new();
+        s.run("start underfall bloodmage");
+        s
+    }
+
+    #[test]
+    fn a_haunch_swing_that_lands_names_the_brackenmaw_and_where_it_stands() {
+        let mut s = started();
+        let before = s.w.clone();
+        let me = s.w.players[0].pos;
+        let m = s.w.monsters[0].as_mut().unwrap();
+        m.pos = me.add(sim::V3::new(
+            sim::Fx::from_int(3),
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+        ));
+        m.doing = Doing::Active {
+            kind: sim::species::brackenmaw::HAUNCH_SWING,
+            left: 3,
+        };
+        m.hit_used = true;
+        s.w.players[0].health -= 105;
+        let evs = s.detect(&before, &sound::cue::Cues::default());
+        let hit = evs
+            .iter()
+            .find(|e| e.kind == crate::Kind::Hit)
+            .expect("a hit");
+        println!("{}", hit.text);
+        assert!(
+            hit.text.contains("the brackenmaw's haunch swing"),
+            "{}",
+            hit.text
+        );
+        assert!(!hit.text.contains("from nowhere"), "{}", hit.text);
+        assert!(hit.text.contains(" m"), "a distance: {}", hit.text);
+    }
+
+    #[test]
+    fn a_jab_that_lands_names_the_lakestilt() {
+        let mut s = started();
+        // The herd as a pack in the world, wherever the fighter is.
+        s.w.meadow = sim::meadow::Link::OFF;
+        sim::underfall::stock_whole(&mut s.w);
+        let c = (0..sim::critter::MAX_CRITTERS)
+            .find(|&c| s.w.critters[c].alive())
+            .expect("the herd is in the world");
+        let before = s.w.clone();
+        let me = s.w.players[0].pos;
+        let body = &mut s.w.critters[c];
+        body.pos = me.add(sim::V3::new(
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+            sim::Fx::from_int(2),
+        ));
+        body.act = sim::species::lakestilts::JAB;
+        body.state = sim::critter::is::ACTIVE;
+        body.set(sim::critter::flag::HIT_USED, true);
+        s.w.players[0].health -= 50;
+        let evs = s.detect(&before, &sound::cue::Cues::default());
+        let hit = evs
+            .iter()
+            .find(|e| e.kind == crate::Kind::Hit)
+            .expect("a hit");
+        println!("{}", hit.text);
+        assert!(hit.text.contains("lakestilt's jab"), "{}", hit.text);
+        assert!(!hit.text.contains("from nowhere"), "{}", hit.text);
     }
 }

@@ -82,6 +82,84 @@ pub struct Pad {
     pub ledge: bool,
 }
 
+/// **A mound**: ground raised over whatever the land would be, in
+/// centimetres on the map -- a hill the ways and pads do not make, such as
+/// a crag standing on a lake's bed. Its centre, its radius and the height
+/// at its middle. It adds `height` times a smoothstep of how far in from
+/// its edge a point is, so it meets the land at its radius with no crease
+/// and has a level top with no point: both ends of a smoothstep are flat.
+///
+/// **Its slope is a design choice, and it is this**: the steepest it gets
+/// is `3/2 * height / radius`, at half the radius, and it is under
+/// `tuning::terrain_steepest` (1.05) -- all of it walkable -- only where
+/// `height / radius < 0.7`. Above that its middle flank is a *wall*, a band
+/// round the hill between a gentle foot and a gentle top, and what climbs
+/// it climbs by what is built on it (boxes: treads and blocks). A mound
+/// whose steepest slope lands at about 1.0 to 1.5 is the thing to avoid
+/// (a body walks "part way up and stops"): choose it plainly under 1.05 or
+/// plainly over, and say which.
+#[derive(Clone, Copy, Debug)]
+pub struct Mound {
+    pub x: i32,
+    pub z: i32,
+    pub radius: i32,
+    pub height: i32,
+}
+
+/// A mound, from centimetres.
+pub const fn mound(x: i32, z: i32, radius: i32, height: i32) -> Mound {
+    Mound {
+        x,
+        z,
+        radius,
+        height,
+    }
+}
+
+impl Mound {
+    /// The steepest this mound's own flank gets, as a slope: `1.5 *
+    /// height / radius`, half way up it.
+    pub fn steepest(&self) -> Fx {
+        Fx::ratio(3 * self.height, 2 * self.radius.max(1))
+    }
+}
+
+/// A mound as the land keeps it: raw units, ready to measure against.
+#[derive(Clone, Copy, Debug)]
+struct Heap {
+    at: (i64, i64),
+    radius: i64,
+    height: Fx,
+}
+
+impl Heap {
+    /// **How much it raises the ground at a map point**: nothing past its
+    /// radius, its height times a smoothstep of the share of the radius
+    /// left to the middle inside it. Integers and fixed point only.
+    #[inline]
+    fn raise(&self, px: i64, pz: i64) -> Fx {
+        let (dx, dz) = (px - self.at.0, pz - self.at.1);
+        if dx.abs() >= self.radius || dz.abs() >= self.radius {
+            return Fx::ZERO;
+        }
+        let d2 = (dx * dx + dz * dz) as u128;
+        if d2 >= (self.radius * self.radius) as u128 {
+            return Fx::ZERO;
+        }
+        let d = isqrt(d2) as i64;
+        let t = Fx::from_raw((((self.radius - d) << 16) / self.radius) as i32);
+        let s = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
+        self.height.mul(s)
+    }
+
+    /// Can it raise anything in this box of the map?
+    fn reaches(&self, lo: (i64, i64), hi: (i64, i64)) -> bool {
+        let dx = (lo.0 - self.at.0).max(self.at.0 - hi.0).max(0);
+        let dz = (lo.1 - self.at.1).max(self.at.1 - hi.1).max(0);
+        ((dx * dx + dz * dz) as u128) < (self.radius * self.radius) as u128
+    }
+}
+
 /// How far round a raised room's door its ledge is cut through its rim, at
 /// the least: past its bank's crest and the fall behind it, so the ledge's
 /// outer edge is a drop and not a lip. A rim with a tall foot -- a cave's
@@ -221,6 +299,8 @@ pub const PATH_HALF: Fx = Fx::ratio(8, 5);
 pub struct Land {
     segs: Vec<Seg>,
     pads: Vec<Pad>,
+    /// Ground raised over the rest, after it ([`Mound`]).
+    heaps: Vec<Heap>,
     x0: i64,
     z0: i64,
     w: i64,
@@ -351,6 +431,46 @@ impl Land {
     /// **Lay out the land** from its ways and the pads of the places that
     /// keep their own floors.
     pub fn new(ways: &[Way], pads: Vec<Pad>) -> Land {
+        Land::raised(ways, pads, &[])
+    }
+
+    /// [`Land::new`], with mounds raised on it ([`Mound`]): summed into the
+    /// height the land is asked for, after everything else that decides it,
+    /// so everything that asks the land has them.
+    pub fn raised(ways: &[Way], pads: Vec<Pad>, mounds: &[Mound]) -> Land {
+        // **A mound keeps out of every rim's band and every door** (the
+        // engine lead's condition, 2026-12-18): it is summed after the rims,
+        // and over one it would bend the bank's slope and a trodden way's cut
+        // through it. Its whole radius is clear of a rimmed pad's footprint
+        // and the band the rim holds up round it, and of the door's ledge.
+        for m in mounds {
+            let (mx, mz, r) = (
+                cm(m.x).raw() as i64,
+                cm(m.z).raw() as i64,
+                cm(m.radius).raw() as i64,
+            );
+            for p in &pads {
+                let Some((rim, _)) = &p.rim else { continue };
+                let band = rim.run().add(crate::arena::rim::HELD).raw() as i64;
+                let (x0, x1) = (p.lo.0.raw() as i64 - band, p.hi.0.raw() as i64 + band);
+                let (z0, z1) = (p.lo.1.raw() as i64 - band, p.hi.1.raw() as i64 + band);
+                let (dx, dz) = ((x0 - mx).max(mx - x1).max(0), (z0 - mz).max(mz - z1).max(0));
+                assert!(
+                    (dx * dx + dz * dz) as u128 >= (r * r) as u128,
+                    "a mound at ({}, {}) reaches a rim's band",
+                    m.x,
+                    m.z
+                );
+                let (ddx, ddz) = (p.door.0.raw() as i64 - mx, p.door.1.raw() as i64 - mz);
+                let reach = r + ledge_reach(rim).raw() as i64;
+                assert!(
+                    (ddx * ddx + ddz * ddz) as u128 >= (reach * reach) as u128,
+                    "a mound at ({}, {}) reaches a room's door",
+                    m.x,
+                    m.z
+                );
+            }
+        }
         let mut segs = Vec::new();
         for way in ways {
             for pair in way.points.windows(2) {
@@ -377,6 +497,14 @@ impl Land {
         let mut land = Land {
             segs,
             pads,
+            heaps: mounds
+                .iter()
+                .map(|m| Heap {
+                    at: (cm(m.x).raw() as i64, cm(m.z).raw() as i64),
+                    radius: (cm(m.radius).raw() as i64).clamp(1, 1 << 30),
+                    height: cm(m.height),
+                })
+                .collect(),
             id: LAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             ..Land::default()
         };
@@ -454,6 +582,16 @@ impl Land {
                 p.lo.1.raw() as i64 - reach,
                 p.hi.0.raw() as i64 + reach,
                 p.hi.1.raw() as i64 + reach,
+            ));
+        }
+        // A mound reaches its radius and no further: the rest of its cell's
+        // list is not asked about it ([`Heap::reaches`]).
+        for h in &self.heaps {
+            out.push((
+                h.at.0 - h.radius,
+                h.at.1 - h.radius,
+                h.at.0 + h.radius,
+                h.at.1 + h.radius,
             ));
         }
         out
@@ -578,8 +716,11 @@ impl Land {
         let mut seen = 0;
         for &k in list {
             let Some(s) = self.segs.get(k as usize) else {
-                // Pads, and every one of them.
-                out.push(k);
+                // Pads, and every one of them; a mound where it reaches.
+                match (k as usize).checked_sub(self.segs.len() + self.pads.len()) {
+                    Some(h) if !self.heaps[h].reaches(lo, hi) => {}
+                    _ => out.push(k),
+                }
                 continue;
             };
             let b = &bounds[seen];
@@ -701,9 +842,14 @@ impl Land {
         // comes through it.
         let mut held = Fx::from_int(-10_000);
         let mut trail = SKY_HIGH;
+        // What the mounds add, summed.
+        let mut raised = Fx::ZERO;
+        let beyond = self.segs.len() + self.pads.len();
         for &k in self.near(x, z) {
             let k = k as usize;
-            if k < self.segs.len() {
+            if k >= beyond {
+                raised = raised.add(self.heaps[k - beyond].raise(px, pz));
+            } else if k < self.segs.len() {
                 let s = &self.segs[k];
                 if self.cannot_matter(s, (px, pz), best, trail, path, fill) {
                     continue;
@@ -810,6 +956,8 @@ impl Land {
             best = held;
             best_rise = Fx::ZERO;
         }
+        // The mounds stand on whatever the ground came to, rim and all.
+        best = best.add(raised);
         // The Sleeper (`super::dragon`): the range carved down round it into
         // a hollow, and its body lying in the hollow -- under the land's
         // noise and crags like the rest of the mountain, though gentler.

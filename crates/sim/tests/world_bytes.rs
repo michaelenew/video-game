@@ -47,7 +47,8 @@ fn the_snapshot_by_field() {
         morphs,
         hill,
         front,
-        draft
+        draft,
+        dev
     );
     rows.sort_by_key(|r| std::cmp::Reverse(r.1));
     let sum: usize = rows.iter().map(|r| r.1).sum();

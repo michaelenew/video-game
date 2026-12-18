@@ -975,3 +975,76 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - Leads working now: Systems, Engine. Creature lead waits for a free slot (two-lead limit);
   its order opens with the Brackenmaw never giving up and the lakestilt's unplaceable jabs.
 - Look lead holds.
+
+## 2026-12-17 22:45 UTC — Systems offer 05 merged
+
+- `claude/world-systems` 2753f297 merged whole. Full check on the merge: fmt clean,
+  clippy 0 errors, 51 versus pins unmoved, timing OK, whole workspace's tests pass.
+- In it: a dead Novice wakes a Novice with its kit; morph and kit survive Restart and
+  the Valley word; take and feed say why and walk into reach; Grant only in a dev world;
+  the Edge kills through the normal death. Rig's take_after_death was rewritten (it
+  pinned the old bug) — tell the Rig lead at its next turn.
+- Not working, by the lead's own list: kit dropped on Restart in a hunt/arena; morph
+  dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
+  call, asked); dev-world replay fails its start check.
+- Leads working: Creature. Systems holds. Underfall is next for the free slot.
+
+## 2026-12-18 03:25 UTC — Underfall round 6 merged (crag still wrong); Creature offer sent back
+
+- Creature offer 2e04c9bc NOT merged: with it, `budget.rs` a_frame_of_simulation fails 5 of 5
+  here (about 382,000 ns against 347,222; ShadowReaver at the great tree's foot) and the line
+  alone passes. The lead's own machine: 109,000 ns on the line, 280,000 with the offer. Sent
+  back: find the cost, cut it, no budget change. All else in that offer passed.
+- Underfall `claude/world-underfall` bac7350b merged whole. Full check on the merge: fmt
+  clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame 148,112 ns.
+- Merged with these faults stated: the crag is a stepped pyramid with stairs (reads as a
+  temple, not rock); lake stops stand on square plinths; stops read as built stacks. The
+  fall's striping is gone in the new close-up.
+- Round 6 blind walks: neither tester named the waterfall or noticed a stop. Nothing yet
+  makes the fall a goal a newcomer heads for. This is now the Underfall's first problem.
+
+## 2026-12-18 04:10 UTC — Creature re-offer merged
+
+- `claude/world-creatures` a9c69cda merged whole. Full check on the merge (with Underfall
+  round 6): fmt clean, clippy 0, browser type-check, 51 pins, timing OK, workspace tests
+  pass. Worst sim frame three runs: 151,442 / 150,451 / 155,043 ns (the valley's cliffs),
+  level with the line's 148,112; the wood is no longer the worst place.
+- Cause of the earlier failure: every attack posed every awake bred body with no coarse
+  test first; now a bounding sphere is tested first.
+- In it: chases end (leash, stamina, memory); the play tool names who struck; rest no
+  longer heals; remaining abilities reach bred creatures; the wood's 31 have homes; the
+  ecology run (16 of 29 and 16 of 31 survive, 7 mutants each). Pool 496 B of 512.
+- Owed by the lead: a chase ceiling landed blows cannot lift; score tape's "landed";
+  ecology balance (top-heavy); mutants not in the game; body variety (three additions).
+- Underfall ruling 03:20: the text walker may read what a human there would see or hear
+  (a general landmarks-in-view line; the roar only if the game plays it at that range).
+
+## 2026-12-18 07:10 UTC — Underfall round 7 merged
+
+- `claude/world-underfall` 4016a0de merged whole. Full check on the merge (with the Creature
+  re-offer): fmt clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame
+  150,074 / 150,438 ns, unchanged.
+- In it: the crag as four mounds of raised land with three ways up (107 boxes, was 194);
+  stops as boulders and slabs on shoals, no plinths; a cart's trail of wreckage; a general
+  `landmarks:` line in play/observe.rs (for the Rig lead's review; gated off when a reply
+  carries a picture, so no walker saw it).
+- The line_clear alarm (05:20) was false and retracted; the engine lead confirmed no hole.
+- Fall as a goal: 0 of 4 walks headed for it, trail or no trail, though the first look's
+  text already describes it. Seeing it is not wanting it. The game plays no waterfall sound.
+- Still wrong: the way up reads as a laid stair of slabs; the hill's wall is smooth; the den
+  is a grey gatehouse; a north-way dive survives on 1 hp of 1000; Lip cost +3% unexplained;
+  picture 5_lake_shelf still shows the old stepped crag behind (stale shot).
+
+## 2026-12-18 08:20 UTC — Rig offer merged
+
+- `claude/world-rig` 963e7026 merged whole. Light check on the merge: nothing outside the
+  rig, play, eye, manual and docs; fmt clean; clippy 0; play, eye and manual tests pass;
+  rig python tests OK.
+- In it: walkers now get the `landmarks:` line; kills, hp and blows are announced; a far or
+  shut `goto` is refused at once with a reason.
+- Finding for the engine lead: the camera-to-the-floor on attacking small creatures is the
+  aim model's, not the rig's. `aim::stands_at` only passes through a gnawer at -57 to -75
+  degrees at 1-2 m, so `stoop` needs a floor-pointing camera. Proposed: stoop takes the body
+  being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
+  22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
+  same trouble.

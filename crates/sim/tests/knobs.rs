@@ -116,6 +116,15 @@ const LEVEL_DATA: &[&str] = &[
     // proportions of the slab, judged by `tests/generate.rs` and the sheets.
     "shape.rs",
     "bred.rs",
+    // **The ecology run** (`ecology*.rs`, the `ecology` bin,
+    // `docs/world/creatures/generator/ecology.md`): the food web's rules, the
+    // population model's rates and the baked placement are creature and place
+    // data of an offline tool, judged by `tests/ecology.rs` and by the report.
+    // Nothing in a frame reads them but `homes`, which reads the baked homes.
+    "ecology.rs",
+    "ecology_place.rs",
+    "ecology_bake.rs",
+    "ecology_baked.rs",
     "generate.rs",
     "trunk.rs",
     "locomotion.rs",
@@ -159,10 +168,18 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's tree columns (`columns.rs`: which trees, how far apart
     // the branches, sized to a Novice's jump; judged by `tests/underfall_columns.rs`).
     "columns.rs",
+    // The Underfall's stops (`stops.rs`: where the sign stands go, the
+    // cluster rule and its reach, in centimetres; level data of a place and
+    // not a feel number; judged by `tests/underfall_stops.rs`).
+    "stops.rs",
     // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
     // how high its steps are and where its pieces lie, level data sized to a
     // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
     "wreck.rs",
+    // The cart's trail (`underfall/cart_trail.rs`: where its pieces stand, in
+    // centimetres, and what each is sized to; level data sized to a Novice's
+    // sight and not a feel number; judged by `tests/underfall_trail.rs`).
+    "cart_trail.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

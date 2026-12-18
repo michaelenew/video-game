@@ -105,6 +105,16 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Offer 05 sent** (2026-12-17; [offer-05](../systems/offer-05.md)): a dead Novice wakes a
+  Novice; morph and kit kept through Restart and the Valley word; wreck parts taken by the
+  sim, Grant only in a dev world; the Edge can kill; take/feed say why. Walks 26-27.
+  No new World bytes (25,440, the Creature lead's +32).
+- **Offer 04 merged** (2026-12-17): passed the full gate; line at 0500adc1. Still holding,
+  no workers. Queued for when the coordinator says: the morph surviving a restart and a
+  valley trip; wreck parts without forgeable Grant words; blind walks at this head; the
+  Edge finishing a creature at 1 hp.
+- **On hold** (2026-12-17, coordinator): offer 04 queued for the full gate (two leads at once; the Creature lead has the slot). `--release` is now
+  the everyday build; players' builds use `--profile ship`.
 - **Offer 04 sent** (2026-12-17, b58a4447; [offer-04](../systems/offer-04.md)): U confirmed
   the Edge revive (411 raises in one fight) and fixed it; meals back to 0 past the first
   by default; suite, versus (51) and the replay check green on the head, run by the lead.

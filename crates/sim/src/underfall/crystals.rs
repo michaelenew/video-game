@@ -17,7 +17,8 @@
 //!    ([`RICH_PCT`]), where the clusters come in knots and grow larger.
 //! 3. A candidate is dropped where it is not under the roof's own rock: in
 //!    either hole or within [`HOLE_CLEAR`] metres of one (daylight is the
-//!    holes'), where the ceiling is not [`MIN_HEAD`] metres over the floor
+//!    holes'), within [`FALL_CLEAR`] metres of the fall's hole's outline
+//!    (the shaft of light down it stays bright), where the ceiling is not [`MIN_HEAD`] metres over the floor
 //!    (the mountain, where it comes down), or off the pit.
 //!
 //! **A cluster** ([`Cluster`]): `at` the ceiling (metres, on the roof's
@@ -49,6 +50,10 @@ pub const RICH_PCT: u32 = 78;
 pub const HOLE_CLEAR: i32 = 9;
 /// The least headroom, ceiling over floor, a cluster is hung over: metres.
 pub const MIN_HEAD: i32 = 40;
+/// The least distance, metres, from the fall's hole's outline to a cluster:
+/// the Look lead's daylight shaft down the waterfall's hole is the one warm
+/// bright thing up there, and crystals round its edge would dull it.
+pub const FALL_CLEAR: i32 = 25;
 /// The most a cluster leans off straight down, as a fraction of a metre.
 pub const LEAN: i32 = 30;
 /// The pit, in metres: where the table looks. `x` either side of the
@@ -133,6 +138,33 @@ fn near_a_hole(x: i32, z: i32, r: i32) -> bool {
     .any(|&(dx, dz)| rent::open_to_sky(x + dx, z + dz))
 }
 
+/// Is a point within `r` metres of the outline of `poly` (its edges, or
+/// inside it)? Integers only: a point's distance to a segment is compared
+/// squared, without dividing.
+fn within_outline(x: i32, z: i32, r: i32, poly: &[(i32, i32)]) -> bool {
+    if rent::inside(x as i64, z as i64, 1, poly) {
+        return true;
+    }
+    let (px, pz, r) = (x as i64, z as i64, r as i64);
+    (0..poly.len()).any(|i| {
+        let ((ax, az), (bx, bz)) = (poly[i], poly[(i + 1) % poly.len()]);
+        let (ax, az, bx, bz) = (ax as i64, az as i64, bx as i64, bz as i64);
+        let (dx, dz) = (bx - ax, bz - az);
+        let (qx, qz) = (px - ax, pz - az);
+        let len2 = dx * dx + dz * dz;
+        let dot = qx * dx + qz * dz;
+        if dot <= 0 {
+            qx * qx + qz * qz <= r * r
+        } else if dot >= len2 {
+            let (ex, ez) = (px - bx, pz - bz);
+            ex * ex + ez * ez <= r * r
+        } else {
+            let cross = qx * dz - qz * dx;
+            cross * cross <= r * r * len2
+        }
+    })
+}
+
 fn build() -> Vec<Cluster> {
     let land = layout::land();
     let mut out = Vec::new();
@@ -157,6 +189,9 @@ fn build() -> Vec<Cluster> {
                 continue;
             }
             if near_a_hole(x, z, HOLE_CLEAR) {
+                continue;
+            }
+            if within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE) {
                 continue;
             }
             // Where two sorts of roof meet (the lid's rock and the roof's)
@@ -214,6 +249,10 @@ mod tests {
         for c in t {
             let (x, z) = (c.at.x.raw() >> 16, c.at.z.raw() >> 16);
             assert!(!near_a_hole(x, z, HOLE_CLEAR), "({x}, {z}) is at a hole");
+            assert!(
+                !within_outline(x, z, FALL_CLEAR, rent::FALL_HOLE),
+                "({x}, {z}) is within {FALL_CLEAR} m of the fall's hole"
+            );
             assert!(c.dir.y.raw() < 0, "grows up");
         }
     }

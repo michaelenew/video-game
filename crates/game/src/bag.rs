@@ -252,6 +252,7 @@ mod tests {
             None,
             1,
         )
+        .developer(true)
     }
 
     fn inputs(travel: Travel) -> [Input; MAX_PLAYERS] {
