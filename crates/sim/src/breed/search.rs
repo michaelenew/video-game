@@ -481,6 +481,10 @@ pub const PLAN_CAP: usize = of_forty(3);
 pub fn plan_cap(place: usize, plan: Plan) -> usize {
     match plan {
         Plan::Flier if PLACES[place].roof < habitat::ROOFED_BELOW => 1,
+        // The Wood's grove has the homes it has ([`super::homes::GROVE`]): a
+        // kind that flies keeps to the trees, and none sleeps stacked on
+        // another (round 6: with forty chosen, five kinds flew).
+        Plan::Flier if place == 1 => super::homes::GROVE.len(),
         Plan::Ball => of_forty(2),
         _ => PLAN_CAP,
     }
@@ -734,8 +738,21 @@ pub fn describe(g: &Genome) -> String {
             w.push("long-legged".to_string());
         }
     }
-    if sh.neck >= fx(1, 5) {
+    if g.form.neck > 0 {
+        w.push("head high on a long neck".to_string());
+    } else if sh.neck >= fx(1, 5) {
         w.push("long-necked".to_string());
+    }
+    match g.form.lean {
+        super::Lean::Up => w.push("leans back, front high".to_string()),
+        super::Lean::Down => w.push("hunched, rear high".to_string()),
+        super::Lean::Off => {}
+    }
+    if g.minors.back == super::Back::Sail {
+        w.push("a sail on its back".to_string());
+    }
+    if g.minors.crown == super::Crown::Frill {
+        w.push("a frill behind the head".to_string());
     }
     if sh.tail >= fx(1, 5) {
         w.push(

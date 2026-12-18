@@ -821,12 +821,9 @@ fn forms(g: &mut Genome, fixes: &mut Fixes) {
     }
     // The vocabulary round's genes settle (a long neck, a lean, a sail and
     // a frill); each changes the least it can.
-    if g.form.neck > 0 && (g.form.neck > super::MAX_NECK || g.head == HeadKind::Merged) {
-        g.form.neck = if g.head == HeadKind::Merged {
-            0
-        } else {
-            super::MAX_NECK
-        };
+    let neckless = g.head == HeadKind::Merged || g.stance == Stance::Limbless;
+    if g.form.neck > 0 && (g.form.neck > super::MAX_NECK || neckless) {
+        g.form.neck = if neckless { 0 } else { super::MAX_NECK };
         fixes.push(Fix::NeckSettled);
     }
     if g.form.lean != super::Lean::Off {

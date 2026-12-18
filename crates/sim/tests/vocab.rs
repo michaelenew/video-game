@@ -252,7 +252,10 @@ fn a_sail_and_a_frill_are_one_part_each_and_show_in_the_outline() {
         let (s1, _) = Silhouette::of(&sail).filled();
         let (s2, f2) = Silhouette::of(&frill).filled();
         assert!(s1 > s0, "a sail fills cells of the side view");
-        assert!(s2 > s0 || f2 > f0, "a frill fills cells of a view: {s2} {f2} of {s0} {f0}");
+        assert!(
+            s2 > s0 || f2 > f0,
+            "a frill fills cells of a view: {s2} {f2} of {s0} {f0}"
+        );
     }
 }
 
@@ -359,4 +362,18 @@ fn a_sail_burrower_or_a_ball_with_a_plate_or_a_neck_is_a_contradiction() {
     }
     // A role is what a limb does; the gene is none of it.
     assert_eq!(Role::Walk as u8, Role::Walk as u8);
+}
+
+/// A body with three of the four displays is a contradiction; two is not.
+#[test]
+fn a_body_shows_at_most_two_of_the_four_displays() {
+    use sim::breed::habitat;
+    let mut g = RIDGEBACK;
+    g.minors.back = Back::Sail;
+    g.form.neck = 1;
+    let two = habitat::contradictions(&g);
+    g.minors.crown = Crown::Frill;
+    let three = habitat::contradictions(&g);
+    assert_eq!(two, 0);
+    assert_ne!(three, 0);
 }

@@ -463,7 +463,12 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
     sail_ball.minors.back = sim::breed::Back::Sail;
     let mut frill_ball = PILLBUG;
     frill_ball.minors.crown = sim::breed::Crown::Frill;
-    let cases: [(&str, &Genome); 17] = [
+    let mut medley_of_display = RIDGEBACK;
+    medley_of_display.minors.back = sim::breed::Back::Sail;
+    medley_of_display.minors.crown = sim::breed::Crown::Frill;
+    medley_of_display.form.neck = 1;
+    let cases: [(&str, &Genome); 18] = [
+        ("display-medley", &medley_of_display),
         ("neck-ball", &neck_ball),
         ("sail-burrower", &sail_burrower),
         ("sail-ball", &sail_ball),

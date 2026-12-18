@@ -863,6 +863,9 @@ pub fn slab_cost(g: &Genome) -> Fx {
 /// What each [`CONTRADICTIONS`] pair costs the plausibility.
 pub const CONTRADICTION_COST: Fx = fx(3, 10);
 
+/// The most of a long neck, a lean, a sail and a frill one body shows.
+pub const MAX_DISPLAYS: u32 = 2;
+
 /// The most kinds of foot a body has: one walking kind and one other.
 pub const MAX_TIP_KINDS: u32 = 2;
 
@@ -883,7 +886,7 @@ fn armoured_hide(g: &Genome) -> bool {
 /// more pairs are in [`RULES`] already: a filter feeder with a spitter
 /// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
 /// blind creature drawn to light (`blind-moth`).
-pub const CONTRADICTIONS: [Rule; 17] = [
+pub const CONTRADICTIONS: [Rule; 18] = [
     Rule {
         name: "hoof-grip",
         why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
@@ -960,6 +963,18 @@ pub const CONTRADICTIONS: [Rule; 17] = [
         why: "a burrower digs with claws, not a hoof or a fin",
         penalty: CONTRADICTION_COST,
         broken: |g| assess(g).caps.burrows && (has_tip(g, Tip::Hoof) || has_fin(g)),
+    },
+    Rule {
+        name: "display-medley",
+        why: "a body shows at most two of a long neck, a lean, a sail and a frill: all of them are a pile of parts, not an animal",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            (g.form.neck > 0) as u32
+                + (g.form.lean != super::Lean::Off) as u32
+                + (g.minors.back == super::Back::Sail) as u32
+                + (g.minors.crown == super::Crown::Frill) as u32
+                > MAX_DISPLAYS
+        },
     },
     Rule {
         name: "neck-ball",
