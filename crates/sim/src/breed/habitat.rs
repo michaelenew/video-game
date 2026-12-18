@@ -1460,6 +1460,13 @@ pub fn wants(place: usize) -> &'static [Want] {
 /// forty; a place whose search cannot find that many coherent, distinct
 /// ones keeps fewer, and `tests/generate.rs` says how few it may).
 pub const PER_PLACE: usize = 40;
+/// **The most kinds the two places' tables hold together**: the pool's slain
+/// bits are a `u64` and its wound bits two a row in two words of thirty-two
+/// ([`super::world::ALL`] is asserted under it). A search that finds more
+/// than a share of it a place keeps the first of them in the order it chose
+/// them ([`super::search::run_on`]): the wants, then the best of the rest,
+/// each worth most when it was picked.
+pub const MAX_KINDS: usize = 64;
 /// The fewest a place's table may hold: what the committed search found
 /// (29 and 31) less a few for a re-run that finds a little less.
 pub const LEAST_PER_PLACE: usize = 24;

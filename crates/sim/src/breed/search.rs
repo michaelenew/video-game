@@ -205,6 +205,9 @@ pub struct Stats {
     pub filled: [usize; 2],
     /// Wanted cells filled in each place.
     pub wanted: [usize; 2],
+    /// How many each place's selection chose, before [`habitat::MAX_KINDS`]
+    /// cut it to a share.
+    pub found: [usize; 2],
 }
 
 /// What a run makes.
@@ -419,7 +422,9 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         cells.sort();
         cells.dedup();
         stats.filled[p] = cells.len();
-        let out = dozen(p, a);
+        let mut out = dozen(p, a);
+        stats.found[p] = out.len();
+        out.truncate(habitat::MAX_KINDS / PLACES.len());
         stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
         entries.extend(out);
     }
