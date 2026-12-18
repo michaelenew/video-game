@@ -112,6 +112,46 @@ fn the_hill_is_a_walk_below_and_a_wall_above() {
     assert!(worst < lo[1] - 100, "the land is {worst} cm over the den");
 }
 
+/// **The mound test, on the real Underfall** (the engine lead's condition):
+/// what the atlas says the floor is -- which is what the renderer's mesh draws,
+/// vertex by vertex -- is the land's own height at points of every placed
+/// mound, its middle, half way up, and its edge, and the world's terrain
+/// (`Terrain::relief_at`, what a body stands on) is the same.
+#[test]
+fn the_atlas_floor_is_the_land_on_the_real_underfall() {
+    let plan = sim::underfall::plan();
+    let atlas = sim::atlas::Atlas::compose(&plan);
+    let land = layout::land();
+    let w = world(MOVERS[0]);
+    let t = w.terrain();
+    let o = w.map_origin();
+    let mut n = 0;
+    for m in layout::mounds() {
+        for (num, den) in [(0, 1), (1, 4), (1, 2), (3, 4), (19, 20)] {
+            for (ax, az) in [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)] {
+                let r = m.radius as i64 * num / den;
+                let (x, z) = (
+                    m.x + (r as i32) * ax / if ax != 0 && az != 0 { 2 } else { 1 },
+                    m.z + (r as i32) * az / if ax != 0 && az != 0 { 2 } else { 1 },
+                );
+                let (fx, fz) = (sim::arena::cm(x), sim::arena::cm(z));
+                assert_eq!(atlas.relief_at(fx, fz).raw(), land.height(fx, fz).raw());
+                let drawn = atlas.relief_at(fx, fz).to_f32_for_render();
+                assert!((drawn - land.height(fx, fz).raw() as f32 / 65536.0).abs() < 1e-4);
+                let there = t.relief_at(fx.sub(o.x), fz.sub(o.z)).add(o.y);
+                assert!(
+                    (there.raw() - land.height(fx, fz).raw()).abs() <= 2,
+                    "({x}, {z}): the terrain says {}, the land {}",
+                    cm(there),
+                    cm(land.height(fx, fz))
+                );
+                n += 1;
+            }
+        }
+    }
+    println!("{n} points of the placed mounds: relief_at == Land::height");
+}
+
 #[test]
 fn there_are_three_ways_and_they_are_three() {
     let routes = spray::routes();
@@ -207,7 +247,10 @@ fn every_stand_is_over_the_land_and_every_tread_is_a_ledge() {
                 cm(b.max.y) - cm(b.min.y),
                 cm(b.max.z) - cm(b.min.z),
             );
-            assert!(w >= 300 && d >= 300 && (90..=600).contains(&t), "{w} x {t} x {d}");
+            assert!(
+                w >= 300 && d >= 300 && (90..=600).contains(&t),
+                "{w} x {t} x {d}"
+            );
             // Nothing higher than the top over the stand.
             let mut x = l.x.0;
             while x <= l.x.1 {
@@ -411,7 +454,12 @@ fn hop(w: &mut World, from: &Ledge, to: &Ledge, how: Hop) -> Result<(), String> 
 fn walk(w: &mut World, from: &Ledge, to: &Ledge) -> Result<(), String> {
     let o = w.map_origin();
     let m = |a: i32, b: i32| sim::arena::cm((a + b) / 2);
-    let start = V3::new(m(from.x.0, from.x.1), sim::arena::cm(from.top), m(from.z.0, from.z.1)).sub(o);
+    let start = V3::new(
+        m(from.x.0, from.x.1),
+        sim::arena::cm(from.top),
+        m(from.z.0, from.z.1),
+    )
+    .sub(o);
     let goal = V3::new(m(to.x.0, to.x.1), sim::arena::cm(to.top), m(to.z.0, to.z.1)).sub(o);
     let p = &mut w.players[0];
     p.pos = start;
@@ -537,7 +585,10 @@ fn nothing_stands_in_the_tunnel() {
     while z <= hi[2] {
         let mut x = lo[0];
         while x <= hi[0] {
-            assert!(ground(&land, x, z) < lo[1], "land in the tunnel at ({x}, {z})");
+            assert!(
+                ground(&land, x, z) < lo[1],
+                "land in the tunnel at ({x}, {z})"
+            );
             x += 100;
         }
         z += 100;
@@ -705,7 +756,11 @@ fn dive(
     let mut air = 0;
     let mut landed = 0;
     for f in 0..600 {
-        let mut bits = if landed == 0 { Input::W | Input::SPACE } else { 0 };
+        let mut bits = if landed == 0 {
+            Input::W | Input::SPACE
+        } else {
+            0
+        };
         if dodge_at == Some(air) {
             bits |= Input::SHIFT;
         }
@@ -758,19 +813,22 @@ fn camcheck_stops() {
             for (k, l) in h.stands.iter().enumerate() {
                 // Along the stand from the end toward the one under it.
                 let prev = if k == 0 { &h.entry } else { &h.stands[k - 1] };
-                let (cx, cz) = ((l.x.0 + l.x.1) as f32 / 200.0, (l.z.0 + l.z.1) as f32 / 200.0);
+                let (cx, cz) = (
+                    (l.x.0 + l.x.1) as f32 / 200.0,
+                    (l.z.0 + l.z.1) as f32 / 200.0,
+                );
                 let (px, pz) = (
                     (prev.x.0 + prev.x.1) as f32 / 200.0,
                     (prev.z.0 + prev.z.1) as f32 / 200.0,
                 );
                 let f = (50 - along) as f32 / 100.0;
-                let (len_x, len_z) = ((l.x.1 - l.x.0) as f32 / 100.0, (l.z.1 - l.z.0) as f32 / 100.0);
+                let (len_x, len_z) = (
+                    (l.x.1 - l.x.0) as f32 / 100.0,
+                    (l.z.1 - l.z.0) as f32 / 100.0,
+                );
                 let (dx, dz) = (px - cx, pz - cz);
                 let n = (dx * dx + dz * dz).sqrt().max(0.01);
-                let (x, z) = (
-                    cx + dx / n * len_x * f,
-                    cz + dz / n * len_z * f,
-                );
+                let (x, z) = (cx + dx / n * len_x * f, cz + dz / n * len_z * f);
                 stops.push(metres(x, z, l.top));
             }
             stops.push(mid(&h.exit));

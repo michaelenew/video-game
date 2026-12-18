@@ -110,12 +110,7 @@ pub fn jump(w: &mut World, from: Solid, to: Solid) -> Result<(), String> {
 /// [`jump`], aimed at `to`'s middle but counted as arrived on `accept`'s top:
 /// for a tread whose best stand is part of its box, and the rest of the
 /// box a place to land on as well.
-pub fn jump_accepting(
-    w: &mut World,
-    from: Solid,
-    to: Solid,
-    accept: Solid,
-) -> Result<(), String> {
+pub fn jump_accepting(w: &mut World, from: Solid, to: Solid, accept: Solid) -> Result<(), String> {
     let o = w.map_origin();
     let mut last = String::new();
     for run in [0, 50, 100, 150, 250] {
