@@ -2,7 +2,14 @@
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Offered (2026-12-18): round 8 fixes + two blind walks (docs/world/playtests/round8/)
+## Next rig turn (noted by the coordinator; start only when given a turn)
+- `goto` to a landmark by name (the landmarks line gives bearing and distance only);
+- the coarse far-goal grid is over-generous: `goto -100 620` from the herd was judged walkable, stuck after 90 s;
+- fewer `new` wakes breaking a goto;
+- `take` choosing which of two near items.
+The camera finding has gone to the engine lead.
+
+## Merged on the line (ccbc5f56), 2026-12-18: round 8 fixes + two blind walks (docs/world/playtests/round8/) -- holding
 Line fad7d62b in. Light check on the merge: fmt; clippy 0 warnings in play/eye; `cargo test --release -p play -p eye
 -p manual` 35 ok; rig python OK.
 1. landmarks: the picture gate is gone; `landmarks: waterfall d570 ahead` in `--sight both` replies, still `aim::in_view`.
