@@ -1048,3 +1048,20 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
   22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
   same trouble.
+
+## 2026-12-18 10:35 UTC — Engine's swing fix merged; Creature variety round held
+
+- `claude/world-engine` 7427d206 merged whole. Full check on the merge: fmt clean, clippy 0,
+  browser type-check, 51 pins unmoved, timing OK, workspace tests pass; worst sim frame
+  155,758 / 156,265 / 149,973 ns (level with the line).
+- In it: `aim::swing_stands` — a standing swing stoops to the nearest body in reach along
+  its own facing (band knob SwingBand 0.6 m) unless the crosshair names a body in reach.
+  Movers' standing swings at a knee-high body, level looks: 268 -> 300 of 392 land.
+- Engine's caveat: the Novice's bare hands already landed 10 of 10 level, so this does not
+  explain the walkers' floor-staring. Suspects for the Rig lead: the spear's Skewer running
+  through a gnawer at 1 m; how `play` points the look on attack.
+- Creature 6771ab8a (three new body genes, 33+31 kinds, chase ceiling) NOT merged yet: all
+  tests pass but worst frame is about +33% here (six of six runs above every line run;
+  median ~200,000 vs ~150,000 ns), spiky, also in the valley's cliffs. Sent back to find it.
+- Stray: a play test from the line writes crates/play/shots/eye-*.png into the tree.
+- Leads working: Look (fall daylight, a fall sound), Creature (the frame cost).
