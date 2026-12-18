@@ -139,6 +139,93 @@ pub fn play(
     }
 }
 
+/// **The roar of a waterfall, a bed**: two looping players -- the whole roar
+/// and the far one, the same noise with the top taken off -- whose volumes
+/// are set each frame from [`sound::roar_bed`], which decides everything:
+/// this only keeps them playing and turns two numbers into two volumes. The
+/// loop is rendered once, the first time the world is anywhere with a fall
+/// in it, and the handles are kept; leaving despawns the players and
+/// coming back spawns them again without rendering. The volume is a function
+/// of the world shown and the ears, nothing remembered, so a rollback does
+/// not pop it.
+#[derive(Resource, Default)]
+pub struct Roaring {
+    /// The near and far renderings, once made.
+    loops: Option<[Handle<AudioSource>; 2]>,
+}
+
+/// One of the bed's two players; `far` is the dull one.
+#[derive(Component)]
+pub struct RoarPlayer {
+    far: bool,
+}
+
+/// The widest fall the loop is rendered for, metres: the great fall's.
+const GREAT_FALL: f32 = 36.0;
+
+/// Keep the roar going and set its two volumes.
+pub fn roar(
+    mut commands: Commands,
+    mut bed: ResMut<Roaring>,
+    mut sources: ResMut<Assets<AudioSource>>,
+    sim: Res<crate::Sim>,
+    settings: Res<crate::settings::Settings>,
+    ears: Query<&GlobalTransform, With<Ears>>,
+    mut players: Query<(Entity, &RoarPlayer, Option<&mut AudioSink>)>,
+) {
+    // The ears in the world's own frame: the renderer draws the map off the
+    // place's origin.
+    let origin = sim.cur.map_origin();
+    let at = ears.single().map(|t| t.translation()).unwrap_or(Vec3::ZERO);
+    let at = [
+        at.x + origin.x.to_f32_for_render(),
+        at.y + origin.y.to_f32_for_render(),
+        at.z + origin.z.to_f32_for_render(),
+    ];
+    let now = sound::roar_bed(&sim.cur, at);
+    let volume = |far: bool| {
+        let mix = if far { 1.0 - now.bright } else { now.bright };
+        now.gain * mix * settings.volume
+    };
+    if now.gain <= 0.0 {
+        for (e, _, _) in &players {
+            commands.entity(e).despawn();
+        }
+        return;
+    }
+    if players.is_empty() {
+        let loops = bed.loops.get_or_insert_with(|| {
+            [false, true].map(|far| {
+                let roar = sound::patch::Roar {
+                    width: GREAT_FALL,
+                    far,
+                };
+                let samples = sound::Patch::Roar(roar).render();
+                sources.add(AudioSource {
+                    bytes: sound::wav::encode(&samples).into(),
+                })
+            })
+        });
+        for far in [false, true] {
+            commands.spawn((
+                AudioPlayer::new(loops[far as usize].clone()),
+                PlaybackSettings {
+                    mode: bevy::audio::PlaybackMode::Loop,
+                    volume: bevy::audio::Volume::Linear(volume(far)),
+                    ..PlaybackSettings::LOOP
+                },
+                RoarPlayer { far },
+            ));
+        }
+        return;
+    }
+    for (_, player, sink) in &mut players {
+        if let Some(mut sink) = sink {
+            sink.set_volume(bevy::audio::Volume::Linear(volume(player.far)));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

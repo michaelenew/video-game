@@ -17,7 +17,8 @@
 
 use look::sheet::{text, write};
 use sound::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Step, Strike, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Roar, Rumble, Scrape, Step, Strike, Wet,
+    Whoosh,
 };
 use sound::{spectrum, wav};
 
@@ -248,6 +249,18 @@ fn rows() -> Vec<(&'static str, Vec<Patch>)> {
                 }),
             ],
         ),
+        (
+            "a waterfall's roar (a 12 s loop), near and far; the great fall, then the small",
+            [(36.0, false), (36.0, true), (8.0, false), (8.0, true)]
+                .iter()
+                .map(|(width, far)| {
+                    Patch::Roar(Roar {
+                        width: *width,
+                        far: *far,
+                    })
+                })
+                .collect(),
+        ),
     ]
 }
 
@@ -276,7 +289,11 @@ fn main() {
             std::fs::write(&file, wav::encode(&samples)).expect("wav written");
             // The spectrogram: one column of pixels per hop, so every cell
             // is on the same time scale -- a long sound is a wide one.
-            let hop = sound::synth::RATE as usize / 400; // 2.5 ms a pixel
+            // A bed is a long loop: the whole of it across the cell, not the
+            // first half second.
+            let long = matches!(patch, Patch::Roar(_));
+            let px_per_s = if long { CELL_W as f32 / seconds } else { 400.0 };
+            let hop = (sound::synth::RATE as f32 / px_per_s) as usize;
             let frames = spectrum::spectrogram(&samples, win, hop);
             let x0 = c * CELL_W;
             for (fx, frame) in frames.iter().enumerate().take(CELL_W) {
@@ -300,18 +317,19 @@ fn main() {
             // The seconds, as a tick every 100 ms along the bottom edge.
             let mut t = 0.0;
             while t < seconds {
-                let x = x0 + (t * 400.0) as usize;
+                let x = x0 + (t * px_per_s) as usize;
                 if x < x0 + CELL_W {
                     for py in CELL_H - 4..CELL_H {
                         px[(y0 + py) * w + x] = [120, 120, 130];
                     }
                 }
-                t += 0.1;
+                t += if long { 1.0 } else { 0.1 };
             }
             text(&mut px, w, x0 + 2, y0 + CELL_H + 2, &name);
         }
         text(&mut px, w, 2, y0 + 2, title);
     }
+    roar_report();
     let picture = out_dir.join("sheet.ppm");
     write(picture.to_str().unwrap(), w, h, &px);
     println!(
@@ -321,4 +339,35 @@ fn main() {
         longest,
         picture.display()
     );
+}
+
+/// The roar's cost to make and what it does with distance, for the report.
+fn roar_report() {
+    use sound::cue::{ROAR_REACH, roar_bed};
+    let started = std::time::Instant::now();
+    for far in [false, true] {
+        Patch::Roar(Roar { width: 36.0, far }).render();
+    }
+    println!(
+        "roar: both loops rendered in {:.0} ms; reach {ROAR_REACH} m",
+        started.elapsed().as_secs_f32() * 1000.0
+    );
+    let w = sim::World::arrive(
+        [sim::Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    for (what, at) in [
+        ("the wake spot", [-21.0, 45.0, 24.0]),
+        ("halfway", [0.0, 2.0, 305.0]),
+        ("the foot of the fall", [0.0, 2.0, 575.0]),
+    ] {
+        let b = roar_bed(&w, at);
+        println!(
+            "roar at {what}: gain {:.3}, whole share {:.2}",
+            b.gain, b.bright
+        );
+    }
 }

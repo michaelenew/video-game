@@ -27,5 +27,5 @@ pub mod spectrum;
 pub mod synth;
 pub mod wav;
 
-pub use cue::{Cue, Cues, cues};
+pub use cue::{Bed, Cue, Cues, cues, roar_bed};
 pub use patch::{Material, Patch};

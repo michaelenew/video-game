@@ -100,6 +100,26 @@ wall jump is a hard `Step` of both feet and a short swing. What the face is
 made of is the solid there (`Terrain::material_of_face`), rock where the wall
 is the land's. Two rows of the sheet are it.
 
+**A bed is a loop whose loudness is a function** (2026-12-18). The Underfall's
+waterfall is the area's objective, and in eight blind playtests nobody headed
+for it: the game played no sound for it. `patch::Roar` is the first sound here
+that is not a one-shot -- a deep rumble (the plunge pool), a broad hiss and a
+soft spray, each swelling on its own cycle, twelve seconds that join their own
+start (the tail is folded over the head, equal-power, and every swell's cycle
+divides the loop). `far` is the same noise with the top taken off, so the
+game cross-fades between two renderings of one sound rather than filtering
+live. `cue::roar_bed(world, ears)` is the whole decision, every frame: silent
+anywhere but the Underfall, otherwise a `Bed { gain, bright }` from the
+distance to the nearest point of each fall's sheet (`rent::FALLS`, floor to
+lid): `ROAR_REACH` 700 m, full within `ROAR_NEAR` 15 m, `(15/d)^0.5` between
+(gentler than the open air: the pit is stone), the whole spectrum inside 40 m
+and rumble alone past 450 m. It remembers nothing, so a rollback cannot pop
+it. `game::sound::roar` keeps two looping players and sets their volumes
+(`gain * bright`, `gain * (1 - bright)`); the loop is rendered once, when a
+world first has a fall in it. The Lip's spawn is 562 m from the great fall,
+where it is about 8% -- faint, not silent. Rows of the sheet: the roar, near
+and far, for the great fall and the small one.
+
 ## 4 · Under rollback
 
 The simulation is re-run — up to eight frames inside one picture — whenever a

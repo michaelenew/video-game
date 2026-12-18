@@ -799,6 +799,107 @@ fn mechanic(was: &sim::state::Player, now: &sim::state::Player, out: &mut Cues) 
     }
 }
 
+// ---------------------------------------------------------------- the bed
+
+/// **How far a fall's roar reaches, metres from the nearest point of its
+/// column.** Past this it is silent. The Novice wakes on the Lip at (-21, 24),
+/// 562 m from the great fall's sheet (`rent::FALLS`, x -18..18, z 586); the
+/// reach is set so that is faint and not silent -- about 8% -- and the roar is
+/// a thing heard from the first moment.
+pub const ROAR_REACH: f32 = 700.0;
+
+/// Within this of the sheet the roar is at full: the foot of the fall.
+pub const ROAR_NEAR: f32 = 15.0;
+
+/// How the loudness falls between the foot and the reach: `(near / d)` to
+/// this power, which is gentler than a sound in the open (a half is nearer
+/// to what an enclosed pit does: the stone sends it on), then taken down to
+/// nothing over the last of the reach so it ends and does not clip.
+const ROAR_CARRY: f32 = 0.5;
+
+/// The roar is at its whole spectrum within this of the sheet, and only its
+/// rumble past [`ROAR_DULL`]: between, the mix moves with the log of the
+/// distance.
+pub const ROAR_BRIGHT: f32 = 40.0;
+pub const ROAR_DULL: f32 = 450.0;
+
+/// The widest fall there is, metres: what a fall's width is a share of when
+/// its loudness is worked out.
+const WIDEST: f32 = 36.0;
+
+/// **What the loop of a fall's roar should be doing this frame**: how loud
+/// (`gain`, 0..1) and how much of it is the whole roar rather than the far
+/// one (`bright`, 0..1). The game plays the near and far renderings of the
+/// loop at `gain * bright` and `gain * (1 - bright)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bed {
+    pub gain: f32,
+    pub bright: f32,
+}
+
+/// How loud a fall's roar is at `d` metres from its column, before its
+/// width: 1 at the foot, 0 at [`ROAR_REACH`], falling all the way between.
+pub fn roar_level(d: f32) -> f32 {
+    if d <= ROAR_NEAR {
+        return 1.0;
+    }
+    if d >= ROAR_REACH {
+        return 0.0;
+    }
+    let u = (d - ROAR_NEAR) / (ROAR_REACH - ROAR_NEAR);
+    (ROAR_NEAR / d).powf(ROAR_CARRY) * (1.0 - u * u * u)
+}
+
+/// How much of the whole roar is left at `d` metres: all of it near, the
+/// rumble alone far.
+pub fn roar_bright(d: f32) -> f32 {
+    if d <= ROAR_BRIGHT {
+        1.0
+    } else if d >= ROAR_DULL {
+        0.0
+    } else {
+        1.0 - (d / ROAR_BRIGHT).ln() / (ROAR_DULL / ROAR_BRIGHT).ln()
+    }
+}
+
+/// The nearest distance from `at` to a sheet of falling water: `x0..x1`,
+/// from the floor to the lid, at `z`.
+fn to_sheet(at: [f32; 3], x0: f32, x1: f32, z: f32) -> f32 {
+    let dx = (x0 - at[0]).max(at[0] - x1).max(0.0);
+    let dy = (0.0 - at[1])
+        .max(at[1] - sim::underfall::layout::SHELF_TOP as f32)
+        .max(0.0);
+    let dz = at[2] - z;
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// **The roar's bed for this frame**: silent anywhere but the Underfall, and
+/// there the falls of its rent (`sim::underfall::rent::FALLS`) heard from
+/// `ears`, in the world's own frame. A pure function of the world shown and
+/// where the ears are: nothing is remembered, so a rollback cannot pop it.
+pub fn roar_bed(world: &World, ears: [f32; 3]) -> Bed {
+    if !sim::underfall::is(world.arena) {
+        return Bed::default();
+    }
+    // The falls add as powers, each by how wide it is; what the mix is, is
+    // the louder one's.
+    let (mut power, mut bright) = (0.0f32, 0.0f32);
+    for f in sim::underfall::rent::FALLS {
+        let width = (f.x[1] - f.x[0]) as f32;
+        let d = to_sheet(ears, f.x[0] as f32, f.x[1] as f32, (f.tip + 2) as f32);
+        let g = roar_level(d) * (width / WIDEST).sqrt().min(1.0);
+        power += g * g;
+        bright += g * g * roar_bright(d);
+    }
+    if power <= 0.0 {
+        return Bed::default();
+    }
+    Bed {
+        gain: power.sqrt().min(1.0),
+        bright: bright / power,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1010,5 +1111,101 @@ mod tests {
             out.push(Patch::Ring(Ring { pitch: 440.0 }), V3::ZERO);
         }
         assert_eq!(out.len(), MAX_CUES);
+    }
+    fn underfall() -> World {
+        World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        )
+    }
+
+    /// Where the Novice wakes (`lip::SPAWN_X`, the Lip's spur), metres.
+    const WAKE: [f32; 3] = [-21.0, 45.0, 24.0];
+
+    #[test]
+    fn the_roar_rises_all_the_way_to_the_fall() {
+        let w = underfall();
+        let mut last = Bed::default();
+        // Walking the line from the wake spot at the great fall, 30 m west
+        // of its middle and clear of the small one.
+        for z in (24..=586).step_by(2) {
+            let b = roar_bed(&w, [-30.0, 2.0, z as f32]);
+            assert!(b.gain >= last.gain, "z {z}: {} after {}", b.gain, last.gain);
+            // (Past the small fall the blend of the two shifts a hair.)
+            assert!(b.bright >= last.bright - 0.02, "z {z}");
+            last = b;
+        }
+        assert!(
+            (last.gain - 1.0).abs() < 1e-6,
+            "full at the foot: {}",
+            last.gain
+        );
+        assert!(last.bright > 0.97, "{}", last.bright);
+    }
+
+    #[test]
+    fn the_roar_is_faint_at_the_wake_spot_and_not_silent() {
+        let b = roar_bed(&underfall(), WAKE);
+        assert!(b.gain > 0.04 && b.gain < 0.15, "{}", b.gain);
+        assert_eq!(b.bright, 0.0, "from the wake spot it is all rumble");
+        // Half way along it is louder, and has some of its hiss.
+        let half = roar_bed(&underfall(), [0.0, 2.0, 305.0]);
+        assert!(half.gain > b.gain * 1.5 && half.bright > 0.0 && half.bright < 0.5);
+    }
+
+    #[test]
+    fn the_roar_is_silent_past_its_reach_and_outside_the_underfall() {
+        let w = underfall();
+        // Reach is measured from the sheets (z 586 and 574, the small one 56 m
+        // east).
+        let past = roar_bed(&w, [0.0, 2.0, 574.0 - ROAR_REACH - 60.0]);
+        assert_eq!(past.gain, 0.0);
+        let behind = roar_bed(&w, [0.0, 2.0, 586.0 + ROAR_REACH + 1.0]);
+        assert_eq!(behind.gain, 0.0);
+        assert_eq!(behind.gain, 0.0);
+        // Any other place: a valley room, the training floor.
+        let valley = World::with_classes([Class::Champion; 2]);
+        assert_eq!(roar_bed(&valley, [0.0, 2.0, 580.0]), Bed::default());
+        let town = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::CLIMB_FALLS,
+            None,
+            1,
+        );
+        assert_eq!(roar_bed(&town, [0.0, 2.0, 580.0]), Bed::default());
+    }
+
+    #[test]
+    fn the_far_mix_has_less_high_than_the_near() {
+        let w = underfall();
+        let near = roar_bed(&w, [0.0, 2.0, 560.0]);
+        let far = roar_bed(&w, [0.0, 2.0, 200.0]);
+        assert!(far.bright < near.bright);
+        // And the renderings it mixes are the same: the far one is duller.
+        let n = Patch::Roar(crate::patch::Roar {
+            width: 36.0,
+            far: false,
+        })
+        .render();
+        let f = Patch::Roar(crate::patch::Roar {
+            width: 36.0,
+            far: true,
+        })
+        .render();
+        assert!(crate::spectrum::centroid(&f) < crate::spectrum::centroid(&n));
+    }
+
+    #[test]
+    fn the_bed_reads_only_the_world_and_the_ears() {
+        // The same world and ears are the same bed, however many times it
+        // is asked, and a frame later is the same too: nothing is kept.
+        let mut w = underfall();
+        let a = roar_bed(&w, [3.0, 2.0, 400.0]);
+        w.frame += 100;
+        assert_eq!(a, roar_bed(&w, [3.0, 2.0, 400.0]));
     }
 }

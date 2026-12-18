@@ -337,6 +337,7 @@ fn main() {
         .init_resource::<bag::Keeping>()
         .init_resource::<heel::Heels>()
         .init_resource::<sound::Soundscape>()
+        .init_resource::<sound::Roaring>()
         .init_resource::<Joints>()
         .init_resource::<tutorial::Coach>()
         .add_plugins(bevy_egui::EguiPlugin {
@@ -430,6 +431,7 @@ fn main() {
                     falls::update,
                     sky::follow,
                     sound::play,
+                    sound::roar,
                     sound::setup,
                 )
                     .chain(),
