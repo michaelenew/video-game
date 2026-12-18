@@ -176,6 +176,10 @@ const LEVEL_DATA: &[&str] = &[
     // how high its steps are and where its pieces lie, level data sized to a
     // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
     "wreck.rs",
+    // The cart's trail (`underfall/cart_trail.rs`: where its pieces stand, in
+    // centimetres, and what each is sized to; level data sized to a Novice's
+    // sight and not a feel number; judged by `tests/underfall_trail.rs`).
+    "cart_trail.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

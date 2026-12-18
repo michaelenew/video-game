@@ -203,7 +203,7 @@ pub fn contains_cm(x: i32, z: i32) -> bool {
 }
 
 /// Crossing-number test against the outline scaled by `scale`.
-fn inside(x: i64, z: i64, scale: i64, outline: &[(i32, i32)]) -> bool {
+pub(crate) fn inside(x: i64, z: i64, scale: i64, outline: &[(i32, i32)]) -> bool {
     let n = outline.len();
     let mut inside = false;
     let mut j = n - 1;

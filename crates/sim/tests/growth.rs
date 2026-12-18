@@ -193,6 +193,7 @@ fn nothing_is_alike_or_in_a_row() {
             let cos = (ax * cx + az * cz) / (la * lc);
             if cos < -0.99 && (la - lc).abs() * 10.0 <= la.max(lc) {
                 rows += 1;
+                eprintln!("in a row: {a:?} / {:?} / {c:?}", t[i]);
             }
         }
     }

@@ -159,3 +159,44 @@ fn the_atlas_floor_is_the_land_and_what_the_mesh_draws() {
     let top = atlas.relief_at(fx(12.34), fx(-7.77)).to_f32_for_render();
     assert!((top - (63.0 - 3.0)).abs() < 1.0, "{top}");
 }
+
+/// **A mound keeps out of a rim's band and a room's door** (the engine lead's
+/// condition): `Land::raised` refuses one whose radius reaches either, and
+/// takes one that is clear of both.
+fn rimmed() -> sim::valley::land::Pad {
+    sim::valley::land::Pad {
+        lo: (fx(-20.0), fx(-20.0)),
+        hi: (fx(20.0), fx(20.0)),
+        y: fx(0.0),
+        rim: Some((
+            sim::arena::rim::Rim::new((-2000, 2000), (-2000, 2000), [300; 4], 400),
+            (fx(0.0), fx(0.0)),
+        )),
+        door: (fx(0.0), fx(-20.0)),
+        ledge: false,
+    }
+}
+
+#[test]
+fn a_mound_clear_of_a_rim_and_its_door_is_taken() {
+    let far = mound(-30000, 30000, 3000, 1500);
+    let _ = Land::raised(&way(), vec![rimmed()], &[far]);
+}
+
+#[test]
+#[should_panic(expected = "reaches a rim's band")]
+fn a_mound_reaching_a_rims_band_is_refused() {
+    let near = mound(3000, 0, 2000, 1000);
+    let _ = Land::raised(&way(), vec![rimmed()], &[near]);
+}
+
+#[test]
+#[should_panic(expected = "reaches a room's door")]
+fn a_mound_reaching_a_rooms_door_is_refused() {
+    // Clear of the band's box on the far side of the pad but over the door:
+    // the door is the pad's south edge and the mound sits under it.
+    let mut p = rimmed();
+    p.door = (fx(-300.0), fx(0.0));
+    let near = mound(-30000, 0, 5000, 1000);
+    let _ = Land::raised(&way(), vec![p], &[near]);
+}
