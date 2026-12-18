@@ -1002,3 +1002,19 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   fall's striping is gone in the new close-up.
 - Round 6 blind walks: neither tester named the waterfall or noticed a stop. Nothing yet
   makes the fall a goal a newcomer heads for. This is now the Underfall's first problem.
+
+## 2026-12-18 04:10 UTC — Creature re-offer merged
+
+- `claude/world-creatures` a9c69cda merged whole. Full check on the merge (with Underfall
+  round 6): fmt clean, clippy 0, browser type-check, 51 pins, timing OK, workspace tests
+  pass. Worst sim frame three runs: 151,442 / 150,451 / 155,043 ns (the valley's cliffs),
+  level with the line's 148,112; the wood is no longer the worst place.
+- Cause of the earlier failure: every attack posed every awake bred body with no coarse
+  test first; now a bounding sphere is tested first.
+- In it: chases end (leash, stamina, memory); the play tool names who struck; rest no
+  longer heals; remaining abilities reach bred creatures; the wood's 31 have homes; the
+  ecology run (16 of 29 and 16 of 31 survive, 7 mutants each). Pool 496 B of 512.
+- Owed by the lead: a chase ceiling landed blows cannot lift; score tape's "landed";
+  ecology balance (top-heavy); mutants not in the game; body variety (three additions).
+- Underfall ruling 03:20: the text walker may read what a human there would see or hear
+  (a general landmarks-in-view line; the roar only if the game plays it at that range).
