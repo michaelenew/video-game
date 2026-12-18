@@ -2,17 +2,21 @@
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Now (2026-12-18, coordinator: steer, one worker -- the Creature lead holds the other)
-Line fad7d62b merged (0ea4afa6). Changed in the rig while parked: Systems' `after_a_death_the_novice_still_takes_the_loot`
-(death bug fixed); hits name who struck (Creature lead); a `landmarks:` line (Underfall lead, coordinator's ruling: a
-text walker reads what a human there would see or hear, no more). Sonnet worker on (branch rig/round8):
-1. the landmarks line is gated off in picture replies, so no tester ever saw it -- ungate, keep it honest;
-2. camera to the floor on `do attack` at small creatures -- the rig aims at the body's middle (steepest); try the
-   shallowest aim whose ray still passes through the body (keeps `aim::stoop`); if none works, finding to the engine lead;
-3. kills, hp and attacker announced plainly;
-4. goto stalls / dull walks to walls, from round6, round7 and the creature walks.
-Then blind walks per model (one tester at a time, Haiku and Sonnet alternating), then one head offered on a merge with
-the line, light check run.
+## Now (2026-12-18): round 8 fixes merged (2e762877), light check green; blind walks running
+Line fad7d62b in. Light check on the merge: fmt; clippy 0 warnings in play/eye; `cargo test --release -p play -p eye
+-p manual` 35 ok; rig python OK.
+1. landmarks: the picture gate is gone; `landmarks: waterfall d570 ahead` in `--sight both` replies, still `aim::in_view`.
+2. attack pitch: **the camera/aim model's, not the rig's.** `aim::stands_at` passes through a gnawer only in a 3-12 deg
+   window: -63..-75 at 1.3 m, -57..-68 at 2.1 m (-10..-12 at 15 m); nothing from 0 to -45 deg at 1-2.5 m. So the stoop
+   needs a floor-pointing camera. For the engine lead: let `stoop` take the body being swung at (or the nearest body on
+   the swing line) rather than the last body on the camera ray (`stands_along`). Pinned by `tests/close_aim.rs`.
+3. fight words: `ev +N dealt`, `ev kill you killed c0 gnawer`, a `you: hp now/max (was); took N blows; landed N;
+   killed ...` line; attack on a dead target ends `done`, not `stuck`; fight events no longer crowded out by the cap.
+   Gaps: hp max missing for some species; bred kill line untested.
+4. goto: far goals were waved through above 550 m and walked 2 min into a face; the grid now coarsens (cells to 10 m)
+   and refuses at once; a stuck goto says what shuts it from where it stands. +40 ms on a far open goal. Open: one far
+   case (274,622)->(-21,24) still judged open on the coarse grid. "Dull walks" are mostly places with nothing there.
+Blind walks: `start underfall novice`, one tester at a time, Haiku and Sonnet alternating -> docs/world/playtests/round8/.
 
 ## Done (2026-12-17): six faults from the blind walks -- merged on the line (28d518e2); parked
 1. attack tilts camera to the floor: **cause in sim, not patched** -- `aim::look_onto_closely` puts the crosshair on a
