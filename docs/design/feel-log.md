@@ -10684,3 +10684,15 @@ Tried and not done: the clock refreshed by seeing the quarry (a fighter who
 stays in view would never be let go). The leash is from home, not from where the
 chase began, so the rule keeps no position (nothing to shift, six bytes a
 creature).
+
+## 2026-12-18: a level look hits what is in front of the swing
+
+22 of 40 blind replies looked below -50 degrees to fight a gnawer. The cause is
+the boom camera: at 1-2.5 m its ray passes through a knee-high body only at about
+-57 to -75 degrees, and from level to -45 it goes over the back, so `stands_at`
+said "a fighter" and the swing flew over the gnawer (`play/tests/close_aim.rs`).
+A standing swing now stoops to `aim::swing_stands`: the body the crosshair names
+if it is in the swing's reach, else the nearest body in reach along the facing
+within `SwingBand` (0.6 m past its half-width), fighters included. Only fighters
+standing: unchanged. Considered, not built: a camera-ray-by-angle pick (ray code
+beside the ability, and it picks the wrong body when two are close).
