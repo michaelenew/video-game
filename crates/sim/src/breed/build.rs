@@ -1023,14 +1023,14 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 head,
                 neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
                     Fx::ZERO,
-                    head_half.mul(fx(3, 4)),
+                    head_half.mul(fx(5, 4)),
                     Fx::ZERO,
                 )),
                 neck_dir,
                 v3(
                     head_half.mul(fx(1, 6)),
-                    head_half.mul(fx(3, 2)),
-                    half_w.max(head_half.mul(fx(3, 2))),
+                    head_half.mul(fx(9, 4)),
+                    half_w.mul(fx(7, 5)).max(head_half.mul(fx(5, 2))),
                 ),
             );
         }
