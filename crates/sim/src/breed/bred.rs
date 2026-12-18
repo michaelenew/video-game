@@ -818,6 +818,31 @@ pub const TABLE: &[Bred] = &[
         fit: 49293, plausible: 43331, reads: 59157, total: 51254,
         description: "medium, a swarm of 29, sees in the dark, two-legged, long-legged, talons, drawn to light",
     },
+    // Underfall | tiny/hunt/swarm | tiny, a swarm of 29, sees in the dark, hears you move, follows scent, two-legged, long-legged, a frill behind the head, hooves | fit 0.818 plausible 0.645 reads 0.869 total 0.793
+    Bred {
+        place: 0,
+        name: "",
+        cell: Cell { band: Band::Tiny, feeding: Feeding::Hunt, mode: Mode::Swarm },
+        want: "",
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    None,
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Hoof, length: Fx::from_raw(51597), girth: Fx::from_raw(9007) }),
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Slick, back: Back::Sacs },
+                sliders: Sliders { size: Fx::from_raw(3384), mass: Fx::from_raw(36807), pitch: Fx::from_raw(300), speed: Fx::from_raw(18607), reaction: Fx::from_raw(31312), aggression: Fx::from_raw(40549), tempo: Fx::from_raw(34460), guard: Fx::from_raw(40645) },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 29, spread: Fx::from_raw(393216) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+            },
+        fit: 53639, plausible: 42271, reads: 56943, total: 51953,
+        description: "tiny, a swarm of 29, sees in the dark, hears you move, follows scent, two-legged, long-legged, a frill behind the head, hooves",
+    },
     // Great Wood | large/graze/flees | large, sharp-eyed, feels the floor, follows scent, eight-legged, long-legged, a frill behind the head, runs from the large | fit 0.949 plausible 0.951 reads 0.903 total 0.933
     Bred {
         place: 1,
@@ -1368,31 +1393,6 @@ pub const TABLE: &[Bred] = &[
         fit: 55856, plausible: 53956, reads: 57172, total: 55841,
         description: "medium, a swarm of 105, sharp-eyed, feels the floor, four-legged, long tail, flies, spits, drawn to light, runs from the large",
     },
-    // Great Wood | medium/browse/flees | medium, sharp-eyed, feels the floor, follows scent, four-legged, head high on a long neck, hooves, bolts with its herd | fit 0.857 plausible 0.897 reads 0.869 total 0.871
-    Bred {
-        place: 1,
-        name: "",
-        cell: Cell { band: Band::Medium, feeding: Feeding::Browse, mode: Mode::Flees },
-        want: "",
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Low,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(28398), girth: Fx::from_raw(31455) }),
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Both, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(30386), girth: Fx::from_raw(33175) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(24346), mass: Fx::from_raw(41950), pitch: Fx::from_raw(0), speed: Fx::from_raw(42609), reaction: Fx::from_raw(35782), aggression: Fx::from_raw(21015), tempo: Fx::from_raw(24405), guard: Fx::from_raw(10800) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
-            },
-        fit: 56151, plausible: 58815, reads: 56982, total: 57107,
-        description: "medium, sharp-eyed, feels the floor, follows scent, four-legged, head high on a long neck, hooves, bolts with its herd",
-    },
     // Great Wood | medium/browse/ranged | medium, sharp-eyed, follows scent, two-legged, long-legged, stinging tail, burrows, spits | fit 0.841 plausible 0.737 reads 0.957 total 0.856
     Bred {
         place: 1,
@@ -1468,31 +1468,6 @@ pub const TABLE: &[Bred] = &[
         fit: 50477, plausible: 56130, reads: 59625, total: 55092,
         description: "large, sharp-eyed, feels the floor, four-legged, burrows, armoured",
     },
-    // Great Wood | large/browse/ambush | large, sharp-eyed, four-legged, head high on a long neck, burrows, lies in wait, drawn to light | fit 0.765 plausible 0.950 reads 0.893 total 0.856
-    Bred {
-        place: 1,
-        name: "",
-        cell: Cell { band: Band::Large, feeding: Feeding::Browse, mode: Mode::Ambush },
-        want: "",
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: true, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Claw, length: Fx::from_raw(30561), girth: Fx::from_raw(25196) }),
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(36500), girth: Fx::from_raw(22032) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(33179), mass: Fx::from_raw(31502), pitch: Fx::from_raw(0), speed: Fx::from_raw(48924), reaction: Fx::from_raw(36512), aggression: Fx::from_raw(17218), tempo: Fx::from_raw(46526), guard: Fx::from_raw(9727) },
-                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 2, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
-            },
-        fit: 50123, plausible: 62258, reads: 58523, total: 56096,
-        description: "large, sharp-eyed, four-legged, head high on a long neck, burrows, lies in wait, drawn to light",
-    },
     // Great Wood | huge/hunt/ambush | huge, sharp-eyed, hears you move, follows scent, six-legged, hunched, rear high, long tail, lies in wait | fit 0.770 plausible 0.913 reads 0.851 total 0.834
     Bred {
         place: 1,
@@ -1517,31 +1492,6 @@ pub const TABLE: &[Bred] = &[
             },
         fit: 50464, plausible: 59830, reads: 55792, total: 54670,
         description: "huge, sharp-eyed, hears you move, follows scent, six-legged, hunched, rear high, long tail, lies in wait",
-    },
-    // Great Wood | tiny/browse/flees | tiny, sharp-eyed, feels the floor, six-legged, head high on a long neck, a frill behind the head, long tail, talons, bolts with its herd | fit 0.856 plausible 0.966 reads 0.782 total 0.858
-    Bred {
-        place: 1,
-        name: "",
-        cell: Cell { band: Band::Tiny, feeding: Feeding::Browse, mode: Mode::Flees },
-        want: "",
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
-                limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Talon, length: Fx::from_raw(32852), girth: Fx::from_raw(24221) }),
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(34747), girth: Fx::from_raw(27437) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(31720), girth: Fx::from_raw(27901) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(1306), mass: Fx::from_raw(32998), pitch: Fx::from_raw(536), speed: Fx::from_raw(48073), reaction: Fx::from_raw(34191), aggression: Fx::from_raw(16365), tempo: Fx::from_raw(47134), guard: Fx::from_raw(14896) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 2, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
-            },
-        fit: 56128, plausible: 63280, reads: 51263, total: 56213,
-        description: "tiny, sharp-eyed, feels the floor, six-legged, head high on a long neck, a frill behind the head, long tail, talons, bolts with its herd",
     },
     // Great Wood | large/scavenge/charge | large, sharp-eyed, hears you move, follows scent, two-legged, long-legged, a sail on its back, eats the fallen | fit 0.737 plausible 0.765 reads 0.940 total 0.815
     Bred {
@@ -1568,31 +1518,6 @@ pub const TABLE: &[Bred] = &[
         fit: 48307, plausible: 50166, reads: 61632, total: 53435,
         description: "large, sharp-eyed, hears you move, follows scent, two-legged, long-legged, a sail on its back, eats the fallen",
     },
-    // Great Wood | medium/browse/charge | medium, sharp-eyed, follows scent, two-legged, head high on a long neck, long tail | fit 0.847 plausible 0.884 reads 0.760 total 0.826
-    Bred {
-        place: 1,
-        name: "",
-        cell: Cell { band: Band::Medium, feeding: Feeding::Browse, mode: Mode::Charge },
-        want: "",
-        genome:
-            Genome {
-                stance: Stance::Upright, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
-                limbs: [
-                    None,
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(31836), girth: Fx::from_raw(13641) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Crest, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(20810), mass: Fx::from_raw(26805), pitch: Fx::from_raw(10235), speed: Fx::from_raw(41073), reaction: Fx::from_raw(41518), aggression: Fx::from_raw(15863), tempo: Fx::from_raw(46438), guard: Fx::from_raw(10647) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
-            },
-        fit: 55535, plausible: 57965, reads: 49811, total: 54139,
-        description: "medium, sharp-eyed, follows scent, two-legged, head high on a long neck, long tail",
-    },
     // Great Wood | medium/scavenge/swarm | medium, a swarm of 58, sharp-eyed, follows scent, four-legged, head high on a long neck, long tail, talons, eats the fallen | fit 0.743 plausible 0.947 reads 0.853 total 0.832
     Bred {
         place: 1,
@@ -1617,6 +1542,81 @@ pub const TABLE: &[Bred] = &[
             },
         fit: 48676, plausible: 62075, reads: 55875, total: 54545,
         description: "medium, a swarm of 58, sharp-eyed, follows scent, four-legged, head high on a long neck, long tail, talons, eats the fallen",
+    },
+    // Great Wood | tiny/hunt/ranged | tiny, sharp-eyed, hears you move, follows scent, 6 legged segments, long-legged, talons, armoured, glows, spits, lies in wait, drawn to light | fit 0.809 plausible 0.744 reads 0.879 total 0.817
+    Bred {
+        place: 1,
+        name: "",
+        cell: Cell { band: Band::Tiny, feeding: Feeding::Hunt, mode: Mode::Ranged },
+        want: "",
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Merged,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Talon, length: Fx::from_raw(48185), girth: Fx::from_raw(2525) }),
+                    None,
+                    None,
+                    None,
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::Horns, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Ridge },
+                sliders: Sliders { size: Fx::from_raw(4460), mass: Fx::from_raw(43339), pitch: Fx::from_raw(0), speed: Fx::from_raw(18919), reaction: Fx::from_raw(26347), aggression: Fx::from_raw(38995), tempo: Fx::from_raw(30046), guard: Fx::from_raw(20120) },
+                form: Form { trunk: 6, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
+                organ: Organ { glow: Fx::from_raw(13809), spit: true, magic: Magic::None },
+            },
+        fit: 53009, plausible: 48772, reads: 57613, total: 53561,
+        description: "tiny, sharp-eyed, hears you move, follows scent, 6 legged segments, long-legged, talons, armoured, glows, spits, lies in wait, drawn to light",
+    },
+    // Great Wood | tiny/hunt/swarm | tiny, a swarm of 69, sharp-eyed, follows scent, four-legged, head high on a long neck, hunched, rear high, long tail, spits, drawn to light | fit 0.802 plausible 0.885 reads 0.781 total 0.815
+    Bred {
+        place: 1,
+        name: "",
+        cell: Cell { band: Band::Tiny, feeding: Feeding::Hunt, mode: Mode::Swarm },
+        want: "",
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Claw, length: Fx::from_raw(25847), girth: Fx::from_raw(27276) }),
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Sprung, tip: Tip::Pad, length: Fx::from_raw(25080), girth: Fx::from_raw(30451) }),
+                ],
+                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Crest, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(4131), mass: Fx::from_raw(28281), pitch: Fx::from_raw(21844), speed: Fx::from_raw(50342), reaction: Fx::from_raw(37994), aggression: Fx::from_raw(53458), tempo: Fx::from_raw(46948), guard: Fx::from_raw(1035) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 3, lean: Lean::Down },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 69, spread: Fx::from_raw(262144) }, curious: true, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
+            },
+        fit: 52543, plausible: 58011, reads: 51161, total: 53426,
+        description: "tiny, a swarm of 69, sharp-eyed, follows scent, four-legged, head high on a long neck, hunched, rear high, long tail, spits, drawn to light",
+    },
+    // Great Wood | large/scavenge/flees | large, sharp-eyed, feels the floor, two-legged, a frill behind the head, long tail, armoured, eats the fallen, runs from the large | fit 0.732 plausible 0.662 reads 0.935 total 0.786
+    Bred {
+        place: 1,
+        name: "",
+        cell: Cell { band: Band::Large, feeding: Feeding::Scavenge, mode: Mode::Flees },
+        want: "",
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    None,
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Sprung, tip: Tip::Pad, length: Fx::from_raw(27812), girth: Fx::from_raw(28678) }),
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Shell, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(32251), mass: Fx::from_raw(32888), pitch: Fx::from_raw(1056), speed: Fx::from_raw(29886), reaction: Fx::from_raw(28929), aggression: Fx::from_raw(41186), tempo: Fx::from_raw(44101), guard: Fx::from_raw(2611) },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+            },
+        fit: 47958, plausible: 43415, reads: 61307, total: 51494,
+        description: "large, sharp-eyed, feels the floor, two-legged, a frill behind the head, long tail, armoured, eats the fallen, runs from the large",
     },
     // Underfall | Lakestilts (stand-in) (medium/filter/flees) | medium, sharp-eyed, hears you move, two-legged, long-legged, swims and wades, bolts with its herd | fit 0.736 plausible 0.642 reads 0.623 total 0.673
     Bred {

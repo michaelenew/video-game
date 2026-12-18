@@ -44,11 +44,11 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
     ALLOCATIONS.with(Cell::get) - before
 }
 
-/// **The kind these tests fight when any hunter will do**: a large two-legged
-/// armoured hunter of the Underfall's floor (row 20 of round 4's table: it
-/// winds up, strikes and flinches the way the dozen's eight-legged ambusher,
-/// row 10 of round 3, did). A rebake that moves it moves this.
-const HUNTER: usize = 20;
+/// **The kind these tests fight when any hunter will do**: a huge hunter of
+/// the Underfall's floor that lies in wait and goes by sight (row 14 of round
+/// 6's table, a large body to hit and to be hit by: it winds up, strikes and
+/// flinches the way row 20 of round 4's did). A rebake that moves it moves this.
+const HUNTER: usize = 14;
 
 fn m(x: f64) -> f64 {
     x
@@ -996,8 +996,8 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 1 flees from what is larger; rows 18, 22 and 26 are prey too).
-    for kind in [1usize, 18, 22, 26] {
+    // Prey (row 1 flees from what is larger; rows 9, 13 and 20 are prey too).
+    for kind in [1usize, 9, 13, 20] {
         assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
     }
     let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);

@@ -251,6 +251,27 @@ pub fn wood_crowd() -> [usize; 4] {
 /// How many points each of the Wood's haunts' tables holds, in the same order.
 pub const WOOD_CAPACITY: [usize; 4] = [GROVE.len(), BURROW.len(), CLEARING.len(), WILD.len()];
 
+/// **How many homes a haunt has**, in whichever place it is: what the search
+/// may keep of a haunt's kind, so no table sends more kinds to a haunt than
+/// it has points for (`tests/bred_world.rs`, `tests/bred_wood.rs` count).
+pub const fn capacity_of(h: Haunt) -> usize {
+    match h {
+        Haunt::Shallows => SHALLOWS.len(),
+        Haunt::Wall => WALL.len(),
+        Haunt::Floor => FLOOR.len(),
+        Haunt::Grove => GROVE.len(),
+        Haunt::Burrow => BURROW.len(),
+        Haunt::Clearing => CLEARING.len(),
+        Haunt::Wild => WILD.len(),
+    }
+}
+
+/// The haunt a genome has in a place (the Underfall's rule for place 0, the
+/// Wood's for place 1).
+pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
+    if place == 0 { haunt(g) } else { wood_haunt(g) }
+}
+
 /// The map point (metres, `x` and `z`) the creature of table row `kind`
 /// sleeps at: the next free one of its haunt's table, in the order of the
 /// rows. A table that ran out would wrap round and stack two homes, which

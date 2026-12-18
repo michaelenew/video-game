@@ -15,8 +15,8 @@ use sim::effects::{Effect, EffectKind};
 use sim::fixed::Fx;
 use sim::{Input, V3, World};
 
-/// A large two-legged armoured hunter of the Underfall's floor.
-const HUNTER: usize = 20;
+/// A huge hunter of the Underfall's floor (row 14 of round 6's table).
+const HUNTER: usize = 14;
 
 fn rig(class: Class, kind: usize) -> World {
     let mut w = World::bred_hunt([class; 2], kind, 12);

@@ -208,6 +208,8 @@ pub struct Stats {
     /// How many each place's selection chose, before [`habitat::MAX_KINDS`]
     /// cut it to a share.
     pub found: [usize; 2],
+    /// How many each place keeps in the end.
+    pub kept: [usize; 2],
 }
 
 /// What a run makes.
@@ -416,15 +418,33 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         left -= n;
     }
 
-    let mut entries = Vec::new();
+    let mut dozens: Vec<Vec<Entry>> = Vec::new();
     for (p, a) in archives.iter().enumerate() {
         let mut cells: Vec<usize> = a.cells.iter().flatten().map(|h| h.cell.index()).collect();
         cells.sort();
         cells.dedup();
         stats.filled[p] = cells.len();
-        let mut out = dozen(p, a);
+        let out = dozen(p, a);
         stats.found[p] = out.len();
-        out.truncate(habitat::MAX_KINDS / PLACES.len());
+        dozens.push(out);
+    }
+    // [`habitat::MAX_KINDS`] between the two: half each, and a place that
+    // found fewer than half leaves the rest to the other.
+    let half = habitat::MAX_KINDS / PLACES.len();
+    let (a, b) = (dozens[0].len(), dozens[1].len());
+    let keep = if a + b <= habitat::MAX_KINDS {
+        [a, b]
+    } else if a <= half {
+        [a, habitat::MAX_KINDS - a]
+    } else if b <= half {
+        [habitat::MAX_KINDS - b, b]
+    } else {
+        [half, half]
+    };
+    let mut entries = Vec::new();
+    for (p, mut out) in dozens.into_iter().enumerate() {
+        out.truncate(keep[p]);
+        stats.kept[p] = out.len();
         stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
         entries.extend(out);
     }
@@ -481,13 +501,21 @@ pub const PLAN_CAP: usize = of_forty(3);
 pub fn plan_cap(place: usize, plan: Plan) -> usize {
     match plan {
         Plan::Flier if PLACES[place].roof < habitat::ROOFED_BELOW => 1,
-        // The Wood's grove has the homes it has ([`super::homes::GROVE`]): a
-        // kind that flies keeps to the trees, and none sleeps stacked on
-        // another (round 6: with forty chosen, five kinds flew).
-        Plan::Flier if place == 1 => super::homes::GROVE.len(),
         Plan::Ball => of_forty(2),
         _ => PLAN_CAP,
     }
+}
+
+/// Whether a place's haunt this candidate would live in is full: each haunt
+/// has the homes it has ([`super::homes::capacity_of`]) and a table that sent
+/// more kinds than that would sleep two on one point (round 6: with forty
+/// chosen, five kinds flew to a grove of four homes).
+fn haunt_full(place: usize, held: &[&Held], h: &Held) -> bool {
+    let mine = super::homes::haunt_in(place, &h.genome);
+    held.iter()
+        .filter(|k| super::homes::haunt_in(place, &k.genome) == mine)
+        .count()
+        >= super::homes::capacity_of(mine)
 }
 
 /// A candidate's worth to the dozen being chosen: its total, raised by how
@@ -555,7 +583,10 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
                 let (Some(h), Some(sil)) = (h, &want_sil[i * PLANS + j]) else {
                     continue;
                 };
-                if plan_full(&held, h.plan) || !habitat::room_to_fly(&h.genome, &PLACES[place]) {
+                if plan_full(&held, h.plan)
+                    || haunt_full(place, &held, h)
+                    || !habitat::room_to_fly(&h.genome, &PLACES[place])
+                {
                     continue;
                 }
                 let Some(w) = marginal(h, &Shape::of(&h.genome), sil, &kept, WANT_FLOOR) else {
@@ -593,6 +624,7 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             };
             if cells_used.contains(&h.cell)
                 || plan_full(&held, h.plan)
+                || haunt_full(place, &held, h)
                 || !habitat::room_to_fly(&h.genome, &PLACES[place])
             {
                 continue;

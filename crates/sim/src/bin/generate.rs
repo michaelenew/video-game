@@ -62,8 +62,8 @@ fn main() {
         "kinds chosen: {} in the Underfall, {} in the Great Wood; kept {} and {} of at most {}",
         s.found[0],
         s.found[1],
-        s.found[0].min(sim::breed::habitat::MAX_KINDS / 2),
-        s.found[1].min(sim::breed::habitat::MAX_KINDS / 2),
+        s.kept[0],
+        s.kept[1],
         sim::breed::habitat::MAX_KINDS
     );
     if print {
