@@ -1,4 +1,9 @@
-# Trail 7: the notch (F4) and the cart's trail (F6)
+# Trail 7: the cart's trail (F6). The notch (F4) was dropped.
+
+The lead dropped F4 (`ledge.rs` is back to the base outline): it is not legible
+from the wake spot, and it broke two tests (`growth` three-in-a-row, `play` morph
+goto). What follows keeps the notch's record for the lead; the F6 build and its
+cue (`the cart's trail`) stand.
 
 Built from `docs/world/fall-lures-a.md` (F4, F6), with B4 (`fall-lures-b.md`)
 and the cut A4 "cairn road" (`docs/world/lures.md`) read first. One arm, for a

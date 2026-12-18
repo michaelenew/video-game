@@ -31,18 +31,13 @@ const fn cue(name: &'static str, x: i32, y: i32, z: i32, reach: i32) -> Cue {
 /// the point of it a player would say they had got to, standing height.
 const WRECK: [Cue; 1] = [cue("the hulk's roof", -37, 3, 90, 3)];
 
-/// **The notch** (F4, `docs/world/fall-lures-a.md`): the floor of the V cut
-/// into the first terrace's front (`ledge::TERRACE_ONE`), on the sight line
-/// from the wake spot to the fall's foot, at the terrace top (27 m).
-const NOTCH: Cue = cue("the notch", -20, 27, 47, 6);
-
 /// **The cart's trail** (F6): the first of the wagon's pieces on the way from
 /// the wreck (`cart_trail::PIECES[0]`, (-17, 82) m), on the ground.
 const TRAIL: Cue = cue("the cart's trail", -17, 1, 82, 8);
 
-/// Every cue now in the Underfall: the wreck's, the notch and the trail's.
+/// Every cue now in the Underfall: the wreck's and the cart's trail's.
 pub fn cues() -> &'static [Cue] {
     &CUES
 }
 
-const CUES: [Cue; 3] = [WRECK[0], NOTCH, TRAIL];
+const CUES: [Cue; 2] = [WRECK[0], TRAIL];

@@ -210,21 +210,10 @@ const TERRACE_ONE: &[(i32, i32)] = &[
     (-35, 50),
     (-31, 52),
     (-28, 48),
-    // **The notch** (F4, `docs/world/fall-lures-a.md`): a ragged V cut back
-    // into the front along the sight line from the wake spot to the fall's
-    // foot, 12 m wide at the mouth. It is shallow: the catch rule
-    // (`tests/underfall_rocks.rs`) keeps every tier 6.5 m past the one above,
-    // and the landing's front is at 40 to 41 m here, so the notch's floor
-    // stays near 47 m (about 4 m back from the front, not 13).
     (-25, 49),
-    (-23, 48),
-    (-21, 47),
-    (-20, 47),
-    (-19, 48),
-    (-17, 48),
-    (-16, 50),
-    (-14, 49),
-    (-13, 50),
+    (-21, 52),
+    (-17, 50),
+    (-13, 51),
     (-9, 50),
     (-6, 48),
     (-2, 48),

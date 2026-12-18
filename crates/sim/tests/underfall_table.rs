@@ -49,12 +49,8 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 28604;
-const TABLE_HASH: u64 = 0x95946fa941074ed2;
+const TABLE_LEN: usize = 28596;
+const TABLE_HASH: u64 = 0x5c328ce26bbd2dc9;
 const SOLIDS_HASH: u64 = 0xc62346db10d82c03;
-// Re-pinned 2026-12-18 (trail7) for the notch in the first terrace's front
-// (`ledge::TERRACE_ONE`, F4): the walking line's front at x -28 moved by a
-// few centimetres, so the table's keep-clear entries near it moved (eight
-// more entries, the solids unchanged).
 // Re-pinned 2026-12-17 for the crag's talus (`spray::talus`): the footprint
 // the growth keeps clear is wider (z to 700) and the pool's chute moved.

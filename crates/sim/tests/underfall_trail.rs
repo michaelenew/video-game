@@ -1,14 +1,14 @@
-//! **The cart's trail and the notch** (F6 and F4 of `docs/world/fall-lures-a.md`;
-//! `sim::underfall::cart_trail`, `ledge::ROCKS[3]`, `lures::cues`;
+//! **The cart's trail** (F6 of `docs/world/fall-lures-a.md`;
+//! `sim::underfall::cart_trail`, `lures::cues`;
 //! `docs/world/trail7/README.md`).
 //!
 //! What this holds: the sight line from the wake spot to the fall's foot is
-//! clear of everything, and the notch lies on it; the trail's first piece is
-//! in sight of the wake spot, and each piece is in sight of the one before
-//! from standing height, no more than 40 m apart; no piece stands on another
+//! clear of everything; the trail's first piece is in sight from the way off
+//! the terraces, and each piece is in sight of the one before from standing
+//! height, no more than 40 m apart; no piece stands on another
 //! solid or within three metres of the main way; the chain stays on walkable
 //! ground (a knee of water or less); and every mover walks it end to end
-//! from the way down. The two cue rows name the notch and the trail.
+//! from the way down. The cue row names the trail.
 
 use sim::aim;
 use sim::arena::ArenaId;
@@ -92,39 +92,11 @@ fn the_sight_line_from_the_wake_spot_to_the_foot_is_clear() {
     );
 }
 
-/// The notch is on that line: its floor (the first terrace's top, 27 m, at
-/// the V's bottom) stands within two metres of the sight line, and the front
-/// of the terrace is cut back to 47.5 m there (the catch rule's floor).
+/// The cue: the trail is named, and its cue stands on its first piece.
 #[test]
-fn the_notch_is_cut_on_the_sight_line() {
-    let (ex, _ey, ez) = WAKE_EYE;
-    let (fx, fz) = FOOT;
-    let (nx, nz) = (-2000i64, 4000i64);
-    // Distance from the notch's floor to the line, centimetres, in the flat.
-    let (dx, dz) = ((fx - ex) as i64, (fz - ez) as i64);
-    let len2 = dx * dx + dz * dz;
-    let t = ((nx - ex as i64) * dx + (nz - ez as i64) * dz) * 1000 / len2;
-    let (px, pz) = (ex as i64 + dx * t / 1000, ez as i64 + dz * t / 1000);
-    let off = (((nx - px).pow(2) + (nz - pz).pow(2)) as f64).sqrt() as i64;
-    assert!(
-        off <= 200,
-        "the notch's floor is {off} cm off the sight line"
-    );
-    let front = ledge::bounds_cm(&ledge::ROCKS[3], -2000)
-        .expect("the first terrace at x -20")
-        .1;
-    assert!(
-        front <= 4900,
-        "the first terrace's front at x -20 is {front} cm, not cut back"
-    );
-}
-
-/// The cues: the notch and the trail are named, and the trail's cue stands on
-/// its first piece.
-#[test]
-fn the_cues_name_the_notch_and_the_trail() {
+fn the_cue_names_the_trail() {
     let names: Vec<&str> = lures::cues().iter().map(|c| c.name).collect();
-    assert!(names.contains(&"the notch"), "{names:?}");
+    assert!(!names.contains(&"the notch"), "{names:?}");
     assert!(names.contains(&"the cart's trail"), "{names:?}");
     let first = cart_trail::PIECES[0];
     let c = lures::cues()
