@@ -34,6 +34,16 @@ fn mid(a: Fx, b: Fx) -> Fx {
 /// How far a body at `p` can go along the flat direction `d` before leaving
 /// the top of `s`.
 fn to_the_edge(s: &Solid, p: V3, d: (Fx, Fx)) -> Fx {
+    // A round or turned top: walked out along `d` until it ends.
+    if s.shape != sim::arena::Shape::Box {
+        let (mut t, step) = (Fx::ZERO, Fx::ratio(5, 100));
+        while t.raw() < Fx::from_int(30).raw()
+            && s.over(p.x.add(d.0.mul(t)), p.z.add(d.1.mul(t)), Fx::ZERO)
+        {
+            t = t.add(step);
+        }
+        return t;
+    }
     let mut t = Fx::from_int(1000);
     for (pos, dir, lo, hi) in [(p.x, d.0, s.min.x, s.max.x), (p.z, d.1, s.min.z, s.max.z)] {
         if dir.raw() > 0 {
@@ -47,6 +57,18 @@ fn to_the_edge(s: &Solid, p: V3, d: (Fx, Fx)) -> Fx {
 
 /// The point of `s`'s top nearest `to`, kept `inset` inside its edges.
 fn nearest_on(s: &Solid, to: V3, inset: Fx) -> (Fx, Fx) {
+    // A round or turned top: the nearest point of it, drawn in by `inset`.
+    if s.shape != sim::arena::Shape::Box {
+        let (x, z) = s.nearest_on_top(to.x, to.z);
+        let (mx, mz) = s.middle();
+        let (vx, vz) = (mx.sub(x), mz.sub(z));
+        let len = sim::math::wide_len(V3::new(vx, Fx::ZERO, vz));
+        return if len.raw() <= inset.raw() {
+            (mx, mz)
+        } else {
+            (x.add(vx.mul(inset).div(len)), z.add(vz.mul(inset).div(len)))
+        };
+    }
     let clamp = |v: Fx, lo: Fx, hi: Fx| {
         let (lo, hi) = (lo.add(inset), hi.sub(inset));
         if lo.raw() > hi.raw() {
