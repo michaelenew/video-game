@@ -1388,3 +1388,37 @@ fn every_standing_swing_that_reaches_a_gnawer_level_hurts_it_at_any_look() {
     }
     println!("swing moves landed {landed}/{tried}");
 }
+
+/// A Novice (bare hands, the left click held) with the look `deg` below level
+/// at a gnawer `metres` off: did it lose health?
+fn novice_lands(metres: i32, deg: i32) -> bool {
+    let (mut w, _) = one_gnawer(Class::Champion, metres, g::GNAWER);
+    w.players[0].kit = sim::salvage::Carry::novice();
+    let mut look = Input::looking_at(0, 0, (-deg * 65536 / 360) as i16);
+    look.bits |= Input::LEFT;
+    let before = w.critters[0].health;
+    for _ in 0..90 {
+        w.advance([look, Input::default()]);
+        if w.critters[0].health < before {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn a_novice_who_looks_level_at_a_gnawer_hurts_it() {
+    // The Underfall's opening is played bare-handed. What misses is the same
+    // at every look (`every_standing_swing...`: the moves that never hit a
+    // gnawer, as they never hit a fighter), so only the look is varied here.
+    let mut landed = 0;
+    for metres in [1, 2] {
+        for deg in [0, 10, 20, 30, 40] {
+            let hit = novice_lands(metres, deg);
+            landed += hit as i32;
+            println!("novice {metres} m, {deg} down: {hit}");
+            assert!(hit, "novice {metres} m, look {deg} down: missed");
+        }
+    }
+    println!("novice landed {landed}/10");
+}
