@@ -2,7 +2,7 @@
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Now (2026-12-18): round 8 fixes merged (2e762877), light check green; blind walks running
+## Offered (2026-12-18): round 8 fixes + two blind walks (docs/world/playtests/round8/)
 Line fad7d62b in. Light check on the merge: fmt; clippy 0 warnings in play/eye; `cargo test --release -p play -p eye
 -p manual` 35 ok; rig python OK.
 1. landmarks: the picture gate is gone; `landmarks: waterfall d570 ahead` in `--sight both` replies, still `aim::in_view`.
@@ -16,7 +16,7 @@ Line fad7d62b in. Light check on the merge: fmt; clippy 0 warnings in play/eye; 
 4. goto: far goals were waved through above 550 m and walked 2 min into a face; the grid now coarsens (cells to 10 m)
    and refuses at once; a stuck goto says what shuts it from where it stands. +40 ms on a far open goal. Open: one far
    case (274,622)->(-21,24) still judged open on the coarse grid. "Dull walks" are mostly places with nothing there.
-Blind walks: `start underfall novice`, one tester at a time, Haiku and Sonnet alternating -> docs/world/playtests/round8/.
+Walks (Haiku, Sonnet; both 10:00, alive, audits passed): landmarks and fight words used by both; camera-to-floor still the top complaint (engine lead's). Open, the rig's: a far goto (-100,620) judged walkable, stuck after 90 s; wants: goto to a landmark by name, fewer `new` wakes in a goto, choosing which near item `take` picks.
 
 ## Done (2026-12-17): six faults from the blind walks -- merged on the line (28d518e2); parked
 1. attack tilts camera to the floor: **cause in sim, not patched** -- `aim::look_onto_closely` puts the crosshair on a
