@@ -170,16 +170,21 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
-    // The crag's middle, and over the top of its highest tier.
+    // The crag: the hill raised beside the fall (`layout::mounds`), named at
+    // the crag mound's middle, as wide as its radius, as high as the land
+    // stands there.
+    let crag = layout::mounds()[1];
+    let summit = layout::land()
+        .height(
+            sim::Fx::from_int(crag.x / 100),
+            sim::Fx::from_int(crag.z / 100),
+        )
+        .to_f32_for_render();
     out.push(Landmark {
         name: "crag",
-        foot: [
-            cm((spray::CRAG_X.0 + spray::CRAG_X.1) / 2),
-            floor,
-            cm((spray::FACE_Z + spray::BACK_Z) / 2),
-        ],
-        half: cm(spray::CRAG_X.1 - spray::CRAG_X.0) / 2.0,
-        top: cm(spray::tier_top(spray::TIERS - 1)) - floor,
+        foot: [cm(crag.x), floor, cm(crag.z)],
+        half: cm(crag.radius) / 2.0,
+        top: summit - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;
@@ -836,7 +841,10 @@ impl Session {
         let w = &self.w;
         let table = match TEST_LANDMARKS.with(|c| c.borrow().clone()) {
             Some(t) => t,
-            None if sim::underfall::is(w.arena) => underfall_landmarks(),
+            None if sim::underfall::is(w.arena) => {
+                static TABLE: std::sync::OnceLock<Vec<Landmark>> = std::sync::OnceLock::new();
+                TABLE.get_or_init(underfall_landmarks).clone()
+            }
             None => return String::new(),
         };
         let me = w.players[0].pos;
