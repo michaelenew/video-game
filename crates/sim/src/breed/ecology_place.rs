@@ -121,6 +121,8 @@ pub const SPILL: (i32, i32) = (0, 160);
 /// hunter east of it meets the fighter it woke for (`tests/chase_ends.rs`
 /// stands one beside its home and asks it to take the fight up again).
 pub const EAST: i32 = 4;
+/// How far from the wreck (metres) nobody sleeps: `bred_near` is 45.
+pub const WRECK_CLEAR: i32 = 50;
 /// The Underfall's carcass (`layout::carcass`, x 8 to 14, z 78).
 pub const CARCASS: (i32, i32) = (11, 78);
 
@@ -199,6 +201,15 @@ impl Ground {
                 tight: tight(&t, x, z),
             });
         }
+        // **Nobody sleeps within reach of the wreck**: the hulk and its cage at
+        // about (-38, 82) are where a fighter goes first to feed a morph
+        // (`crates/play/tests/morph.rs` walks round it), and what wakes there
+        // is a fight in the way of that. A wall's foot is the table's own.
+        spots.retain(|s| {
+            s.wall.is_some()
+                || (s.x as i64 + 38).pow(2) + (s.z as i64 - 82).pow(2)
+                    >= (WRECK_CLEAR as i64).pow(2)
+        });
         // A wall's foot is the table's six, and nothing else.
         spots.retain(|s| s.wall.is_some() || !homes::WALL.contains(&(s.x, s.z)));
         spots.sort_by_key(|s| (s.x, s.z, s.wall.is_some()));
@@ -325,7 +336,7 @@ fn tight(t: &Terrain, x: i32, z: i32) -> bool {
 /// seventh of the cover each.
 fn crowd_of_solids(t: &Terrain, x: i32, z: i32) -> i64 {
     let at = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
-    let n = t.around(at, Fx::from_int(8)).filter(|s| is_prop(s)).count() as i64;
+    let n = t.around(at, Fx::from_int(8)).filter(is_prop).count() as i64;
     (n * 150).min(1000)
 }
 
@@ -647,6 +658,23 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
     });
     let mut dens: Vec<Option<(i32, i32)>> = vec![None; k];
     let mut why_den: Vec<String> = vec![String::new(); k];
+    // **The wreck keeps who slept there**: the table rows whose lattice home is
+    // within reach of the hulk at about (-38, 82) stay where they were put.
+    // `crates/play/tests/morph.rs` walks the fighter round the cage and its
+    // parts there, and the walk is only as it was with those creatures awake;
+    // moving them is the one change here that broke it.
+    if ground.place == 0 {
+        for i in 0..k {
+            if let Some(row) = m.members[i].row {
+                let h = homes::lattice_home(row);
+                if (h.0 as i64 + 38).pow(2) + (h.1 as i64 - 82).pow(2) < (WRECK_CLEAR as i64).pow(2)
+                {
+                    dens[i] = Some(h);
+                    why_den[i] = "where the first slice put it, by the wreck".to_string();
+                }
+            }
+        }
+    }
     // **Somebody lives by the way in.** A place's creatures are to be met
     // on the way through it, not only after crossing it (the Wood's road
     // runs down the clearing's middle: `tests/bred_wood.rs` walks it). The

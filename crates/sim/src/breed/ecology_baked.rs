@@ -58,64 +58,64 @@ pub struct Mutant {
 
 #[rustfmt::skip]
 pub const PLACED: &[Placed] = &[
-    // U00 tiny/scavenge/swarm | died out | settled 0 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-66, 144), feed: (-36, 126), radius: 6, died: 460, cause: "eaten out by U15 tiny/hunt/ambush, U31m medium/hunt/ambush, U02 small/hunt/ambush" },
-    // U01 small/scavenge/flees | kept | settled 3902 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: true, count: 3902, home: (-36, 126), feed: (-36, 126), radius: 30, died: 0, cause: "" },
-    // U02 small/hunt/ambush | kept | settled 156 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U35 tiny/scavenge/swarm, U5 small/filter/swarm) | dens: the foot of the last terrace, under its wall, in cover
-    Placed { lives: true, count: 156, home: (-52, 76), feed: (-42, 132), radius: 18, died: 0, cause: "" },
-    // U03 medium/hunt/ambush | kept | settled 95 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U36 medium/hunt/ranged, U31 medium/hunt/ambush) | dens: the foot of the last terrace, under its wall, in cover
-    Placed { lives: true, count: 95, home: (70, 76), feed: (-42, 132), radius: 15, died: 0, cause: "" },
-    // U04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (U14 large/filter/charge, U21 large/browse/ambush, U36 medium/hunt/ranged) | dens: the near shallows, in the water, in cover
-    Placed { lives: false, count: 0, home: (-42, 144), feed: (-30, 132), radius: 6, died: 282, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U16 huge/hunt/ambush" },
+    // U00 tiny/scavenge/swarm | died out | settled 0 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-72, 88), feed: (-42, 132), radius: 6, died: 460, cause: "eaten out by U15 tiny/hunt/ambush, U31m medium/hunt/ambush, U02 small/hunt/ambush" },
+    // U01 small/scavenge/flees | kept | settled 3902 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 3902, home: (-60, 88), feed: (-42, 132), radius: 30, died: 0, cause: "" },
+    // U02 small/hunt/ambush | kept | settled 156 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U35 tiny/scavenge/swarm, U5 small/filter/swarm) | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 156, home: (-52, 76), feed: (-48, 144), radius: 18, died: 0, cause: "" },
+    // U03 medium/hunt/ambush | kept | settled 95 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U36 medium/hunt/ranged, U31 medium/hunt/ambush) | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 95, home: (-26, 76), feed: (-48, 144), radius: 15, died: 0, cause: "" },
+    // U04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (U14 large/filter/charge, U21 large/browse/ambush, U36 medium/hunt/ranged) | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-8, 115), feed: (-12, 132), radius: 6, died: 282, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U16 huge/hunt/ambush" },
     // U05 small/filter/swarm | kept | settled 629 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 629, home: (0, 126), feed: (0, 126), radius: 30, died: 0, cause: "" },
-    // U06 large/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-66, 121), feed: (-36, 126), radius: 6, died: 11, cause: "crowded off its food by U01 small/scavenge/flees" },
-    // U07 huge/scavenge/charge | kept | settled 15 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: true, count: 15, home: (-48, 114), feed: (-36, 126), radius: 9, died: 0, cause: "" },
-    // U08 medium/scavenge/charge | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U7 huge/scavenge/charge dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-54, 99), feed: (-36, 126), radius: 6, died: 110, cause: "eaten out by U31m medium/hunt/ambush, U03 medium/hunt/ambush, U36m medium/hunt/ranged" },
-    // U09 large/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U7 huge/scavenge/charge dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-18, 99), feed: (-36, 126), radius: 6, died: 11, cause: "crowded off its food by U01 small/scavenge/flees" },
+    Placed { lives: true, count: 629, home: (0, 128), feed: (0, 126), radius: 30, died: 0, cause: "" },
+    // U06 large/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-48, 88), feed: (-42, 132), radius: 6, died: 11, cause: "crowded off its food by U01 small/scavenge/flees" },
+    // U07 huge/scavenge/charge | kept | settled 15 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 15, home: (-24, 88), feed: (-42, 132), radius: 9, died: 0, cause: "" },
+    // U08 medium/scavenge/charge | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U7 huge/scavenge/charge dies | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-12, 88), feed: (-42, 132), radius: 6, died: 110, cause: "eaten out by U31m medium/hunt/ambush, U03 medium/hunt/ambush, U36m medium/hunt/ranged" },
+    // U09 large/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U7 huge/scavenge/charge dies | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (0, 88), feed: (-42, 132), radius: 6, died: 11, cause: "crowded off its food by U01 small/scavenge/flees" },
     // U10 large/scavenge/charge | kept | settled 187 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U7 huge/scavenge/charge dies | dens: the dry basin floor
-    Placed { lives: true, count: 187, home: (-54, 132), feed: (-36, 126), radius: 19, died: 0, cause: "" },
+    Placed { lives: true, count: 187, home: (-42, 132), feed: (-42, 132), radius: 19, died: 0, cause: "" },
     // U11 medium/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U10 large/scavenge/charge dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-72, 108), feed: (-36, 126), radius: 6, died: 73, cause: "eaten out by U03 medium/hunt/ambush, U04 large/hunt/ambush, U33m medium/hunt/armour" },
+    Placed { lives: false, count: 0, home: (-54, 143), feed: (-42, 132), radius: 6, died: 73, cause: "eaten out by U03 medium/hunt/ambush, U04 large/hunt/ambush, U33m medium/hunt/armour" },
     // U12 small/hunt/charge | kept | settled 38 | feeds: hunts where its prey feeds (U35 tiny/scavenge/swarm, U15 tiny/hunt/ambush, U30 small/hunt/armour) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 38, home: (18, 84), feed: (-36, 126), radius: 12, died: 0, cause: "" },
+    Placed { lives: true, count: 38, home: (42, 108), feed: (-48, 144), radius: 12, died: 0, cause: "" },
     // U13 huge/hunt/armour | kept | settled 8 | feeds: hunts where its prey feeds (U29 huge/hunt/ranged, U21 large/browse/ambush, U16 huge/hunt/ambush) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 8, home: (36, 84), feed: (-18, 99), radius: 8, died: 0, cause: "" },
+    Placed { lives: true, count: 8, home: (18, 84), feed: (12, 102), radius: 8, died: 0, cause: "" },
     // U14 large/filter/charge | kept | settled 34 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 34, home: (-24, 114), feed: (-54, 99), radius: 11, died: 0, cause: "" },
+    Placed { lives: true, count: 34, home: (36, 126), feed: (42, 84), radius: 11, died: 0, cause: "" },
     // U15 tiny/hunt/ambush | kept | settled 486 | feeds: hunts where its prey feeds (U35 tiny/scavenge/swarm, U27 tiny/graze/ranged, U0 tiny/scavenge/swarm) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 486, home: (42, 108), feed: (-36, 126), radius: 28, died: 0, cause: "" },
-    // U16 huge/hunt/ambush | kept | settled 5 | feeds: hunts where its prey feeds (U29 huge/hunt/ranged, U21 large/browse/ambush, U14 large/filter/charge) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 5, home: (54, 84), feed: (-36, 126), radius: 8, died: 0, cause: "" },
+    Placed { lives: true, count: 486, home: (36, 84), feed: (-48, 144), radius: 28, died: 0, cause: "" },
+    // U16 huge/hunt/ambush | kept | settled 5 | feeds: hunts where its prey feeds (U29 huge/hunt/ranged, U21 large/browse/ambush, U14 large/filter/charge) | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 5, home: (-66, 99), feed: (-42, 132), radius: 8, died: 0, cause: "" },
     // U17 huge/filter/armour | kept | settled 3 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 3, home: (24, 114), feed: (42, 84), radius: 7, died: 0, cause: "" },
-    // U18 large/graze/flees | died out | settled 0 | feeds: grazes the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-66, 84), feed: (-54, 84), radius: 6, died: 7, cause: "its size class is given too little to feed even a pair" },
+    Placed { lives: true, count: 3, home: (6, 114), feed: (-26, 76), radius: 7, died: 0, cause: "" },
+    // U18 large/graze/flees | died out | settled 0 | feeds: grazes the spill drifted to the far shallows | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-54, 99), feed: (-52, 76), radius: 6, died: 7, cause: "its size class is given too little to feed even a pair" },
     // U19 medium/filter/charge | kept | settled 363 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
     Placed { lives: true, count: 363, home: (-48, 162), feed: (-48, 162), radius: 25, died: 0, cause: "" },
-    // U20 large/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U21 large/browse/ambush, U36 medium/hunt/ranged, U14 large/filter/charge) | dens: the dry basin floor, in cover
-    Placed { lives: false, count: 0, home: (72, 108), feed: (-36, 126), radius: 6, died: 51, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U04 large/hunt/ambush" },
-    // U21 large/browse/ambush | kept | settled 17 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 17, home: (54, 144), feed: (54, 144), radius: 10, died: 0, cause: "" },
-    // U22 medium/browse/flees | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-108, 174), feed: (-108, 174), radius: 6, died: 106, cause: "eaten out by U03 medium/hunt/ambush, U29m huge/hunt/ranged, U04 large/hunt/ambush" },
-    // U23 medium/scavenge/armour | kept | settled 1270 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U10 large/scavenge/charge dies | dens: the dry basin floor
-    Placed { lives: true, count: 1270, home: (-36, 102), feed: (-36, 126), radius: 30, died: 0, cause: "" },
+    // U20 large/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U21 large/browse/ambush, U36 medium/hunt/ranged, U14 large/filter/charge) | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-42, 99), feed: (-42, 132), radius: 6, died: 51, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U04 large/hunt/ambush" },
+    // U21 large/browse/ambush | kept | settled 17 | feeds: browses the spill drifted to the far shallows | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 17, home: (-30, 99), feed: (54, 144), radius: 10, died: 0, cause: "" },
+    // U22 medium/browse/flees | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-18, 99), feed: (-108, 174), radius: 6, died: 106, cause: "eaten out by U03 medium/hunt/ambush, U29m huge/hunt/ranged, U04 large/hunt/ambush" },
+    // U23 medium/scavenge/armour | kept | settled 1270 | feeds: scavenges the carcass and where U13 huge/hunt/armour dies and where U10 large/scavenge/charge dies | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 1270, home: (6, 99), feed: (-42, 132), radius: 30, died: 0, cause: "" },
     // U24 medium/filter/ambush | died out | settled 0 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water, in cover
-    Placed { lives: false, count: 0, home: (60, 180), feed: (36, 174), radius: 6, died: 48, cause: "crowded off its food by U25 tiny/graze/swarm" },
+    Placed { lives: false, count: 0, home: (60, 168), feed: (36, 174), radius: 6, died: 48, cause: "crowded off its food by U25 tiny/graze/swarm" },
     // U25 tiny/graze/swarm | kept | settled 4408 | feeds: grazes the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: true, count: 4408, home: (12, 102), feed: (12, 102), radius: 30, died: 0, cause: "" },
+    Placed { lives: true, count: 4408, home: (24, 108), feed: (12, 102), radius: 30, died: 0, cause: "" },
     // U26 medium/browse/ranged | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (84, 84), feed: (70, 76), radius: 6, died: 242, cause: "eaten out by U03 medium/hunt/ambush, U29m huge/hunt/ranged, U16 huge/hunt/ambush" },
+    Placed { lives: false, count: 0, home: (72, 84), feed: (70, 76), radius: 6, died: 242, cause: "eaten out by U03 medium/hunt/ambush, U29m huge/hunt/ranged, U16 huge/hunt/ambush" },
     // U27 tiny/graze/ranged | died out | settled 0 | feeds: grazes the spill drifted to the far shallows | dens: the dry basin floor
     Placed { lives: false, count: 0, home: (84, 198), feed: (84, 198), radius: 6, died: 60, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
     // U28 large/browse/charge | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (96, 132), feed: (96, 132), radius: 6, died: 142, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U04 large/hunt/ambush" },
+    Placed { lives: false, count: 0, home: (-90, 102), feed: (-90, 102), radius: 6, died: 142, cause: "eaten out by U29m huge/hunt/ranged, U13 huge/hunt/armour, U04 large/hunt/ambush" },
     // W00 large/graze/flees | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: 15 m off a giant's trunk, in the trees
     Placed { lives: false, count: 0, home: (-128, -320), feed: (-170, -302), radius: 6, died: 14, cause: "crowded off its food by W22 huge/browse/charge" },
     // W01 huge/graze/armour | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 63 m from the trees
@@ -185,7 +185,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U29m huge/hunt/ranged replaces U18 large/graze/flees (season 50), cross with kind 13
     Mutant {
         place: 0, replaces: 18, season: 50, parent_row: Some(20), parent_mutant: None, how: "cross with kind 13", score: 52956,
-        lives: true, count: 18, home: (-78, 132), feed: (-36, 126), radius: 10,
+        lives: true, count: 18, home: (-66, 132), feed: (-42, 132), radius: 10,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Merged,
@@ -207,7 +207,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U30m small/hunt/armour replaces U06 large/scavenge/armour (season 51), cross with kind 15
     Mutant {
         place: 0, replaces: 6, season: 51, parent_row: Some(1), parent_mutant: None, how: "cross with kind 15", score: 54982,
-        lives: true, count: 75, home: (-78, 156), feed: (-36, 126), radius: 14,
+        lives: true, count: 75, home: (-72, 150), feed: (-48, 144), radius: 14,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Low,
@@ -229,7 +229,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U31m medium/hunt/ambush replaces U09 large/scavenge/ranged (season 52), cross with kind 30
     Mutant {
         place: 0, replaces: 9, season: 52, parent_row: Some(16), parent_mutant: None, how: "cross with kind 30", score: 56658,
-        lives: true, count: 385, home: (-90, 120), feed: (-42, 132), radius: 25,
+        lives: true, count: 385, home: (-84, 162), feed: (-48, 144), radius: 25,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Merged,
@@ -251,7 +251,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U32m medium/browse/ranged replaces U24 medium/filter/ambush (season 53), cross with kind 14
     Mutant {
         place: 0, replaces: 24, season: 53, parent_row: Some(27), parent_mutant: None, how: "cross with kind 14", score: 51289,
-        lives: true, count: 136, home: (-84, 174), feed: (-48, 144), radius: 17,
+        lives: true, count: 136, home: (-84, 138), feed: (-48, 144), radius: 17,
         genome:
             Genome {
                 stance: Stance::Upright, head: HeadKind::Forward,
@@ -273,7 +273,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U33m medium/hunt/armour replaces U20 large/hunt/armour (season 54), cross with kind 26
     Mutant {
         place: 0, replaces: 20, season: 54, parent_row: Some(1), parent_mutant: None, how: "cross with kind 26", score: 56617,
-        lives: false, count: 0, home: (-96, 162), feed: (-42, 132), radius: 6,
+        lives: false, count: 0, home: (-102, 162), feed: (-48, 144), radius: 6,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Merged,
@@ -295,7 +295,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U34m large/scavenge/charge replaces U27 tiny/graze/ranged (season 61), cross with kind 22
     Mutant {
         place: 0, replaces: 27, season: 61, parent_row: Some(10), parent_mutant: None, how: "cross with kind 22", score: 53166,
-        lives: true, count: 3, home: (0, 88), feed: (-36, 126), radius: 7,
+        lives: true, count: 3, home: (-78, 120), feed: (-42, 132), radius: 7,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Low,
@@ -317,7 +317,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U35m tiny/scavenge/swarm replaces U11 medium/scavenge/ranged (season 74), cross with kind 8
     Mutant {
         place: 0, replaces: 11, season: 74, parent_row: Some(0), parent_mutant: None, how: "cross with kind 8", score: 54176,
-        lives: true, count: 17133, home: (-90, 144), feed: (-36, 126), radius: 30,
+        lives: true, count: 17133, home: (-96, 126), feed: (-42, 132), radius: 30,
         genome:
             Genome {
                 stance: Stance::Level, head: HeadKind::Raised,
@@ -339,7 +339,7 @@ pub const MUTANTS: &[Mutant] = &[
     // U36m medium/hunt/ranged replaces U22 medium/browse/flees (season 107), cross with kind 34
     Mutant {
         place: 0, replaces: 22, season: 107, parent_row: None, parent_mutant: Some(1), how: "cross with kind 34", score: 50026,
-        lives: true, count: 172, home: (-84, 96), feed: (-42, 132), radius: 19,
+        lives: true, count: 172, home: (-90, 180), feed: (-48, 144), radius: 19,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Low,
