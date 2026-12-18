@@ -318,11 +318,15 @@ fn after_giving_up_it_does_not_find_the_fighter_again_inside_the_cool_down() {
 
 use sim::breed::world::{self as bred_world, Live};
 
-/// The kind these fight: a hunter of the dozen that goes by sight alone (sharp
-/// eyes, nothing else), so what a fighter does about being seen is what
-/// decides whether it keeps the fighter. Row 17 of round 6's table (a huge
-/// ambusher that sees in the dark and does nothing else to sense).
-const HUNTER: usize = 18;
+/// The kind these fight: a hunter of the table that sees in the dark and
+/// feels the floor (no hearing, no scent), so what a fighter does about being
+/// seen is what decides whether it keeps the fighter. Row 14 of the neck-fix
+/// rebake's table, large/filter/charge; the table was rebaked and every row
+/// moved, and of the hunters it was the one that sees and does little else
+/// and keeps up a chase (rows 18 and 20 fail the cool-down and the stamina
+/// tests: a charge that does not turn back, an ambusher that never gives
+/// chase).
+const HUNTER: usize = 14;
 
 fn bred(w: &World) -> Live {
     w.bred.live[w.bred.slot_of(HUNTER).expect("the hunter is awake")]
