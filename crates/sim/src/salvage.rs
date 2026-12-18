@@ -169,6 +169,37 @@ impl Carry {
         }
     }
 
+    /// **What a Novice keeps when it dies and wakes again.** The weapon in
+    /// hand and the armour on (both are worn: the pieces the seat has on, and
+    /// their wear so far, since it is the same piece) and the salves in the
+    /// bag. The dodge's edge and the weapon's rest and the mail's wait are
+    /// moments of a fight, not things carried, so they start again; so does
+    /// the wear of a weapon or armour that is not on. A seat that is not a
+    /// Novice keeps [`Carry::NONE`]. Nothing is added: a wake is the same
+    /// kit, with its moments put back.
+    pub fn kept_through_death(&self) -> Carry {
+        if !self.is_novice() {
+            return Carry::NONE;
+        }
+        let landed = if self.weapon().is_some() {
+            self.landed
+        } else {
+            0
+        };
+        let turned = if self.armour().is_some() {
+            self.turned
+        } else {
+            0
+        };
+        Carry {
+            packed: self.packed & !HELD,
+            landed,
+            turned,
+            rest: 0,
+            wait: 0,
+        }
+    }
+
     /// Whether this seat is a Novice at all.
     pub const fn is_novice(&self) -> bool {
         self.packed & WEAPON != 0
@@ -507,10 +538,17 @@ impl World {
         let Some(p) = self.players.get(i) else {
             return;
         };
-        if p.health <= 0 || !p.kit.is_novice() {
+        if p.health <= 0 {
             return;
         }
-        let Some((k, piece)) = self.piece_within_reach(i) else {
+        // A piece of the Novice's wreck first; else a part of the morph's.
+        let piece = if p.kit.is_novice() {
+            self.piece_within_reach(i)
+        } else {
+            None
+        };
+        let Some((k, piece)) = piece else {
+            self.take_part(i);
             return;
         };
         let feet = self.players[i].pos;

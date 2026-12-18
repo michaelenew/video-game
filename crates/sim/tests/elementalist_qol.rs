@@ -228,6 +228,7 @@ fn a_wall_still_ends_a_push() {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     let (met, n) = sim::aim::every_along(

@@ -29,9 +29,12 @@ use sim::arena::{ArenaId, Material, Solid};
 use crate::shapes::hash01;
 
 mod bluff;
+pub mod cavern;
 pub mod growth;
 pub mod ledge;
 mod lid;
+pub mod limb;
+pub mod rubble;
 pub mod shore;
 pub mod throat;
 pub mod trail;
@@ -478,6 +481,15 @@ pub enum Form {
     /// strata. Natural, so no ruled line; its top is exactly where the box's
     /// is under the spawn and only ever dips below it (see [`bluff`]).
     Bluff,
+    /// **A heap of fallen rock** (`sim::underfall::spray::which_heap`,
+    /// `debris::heap`): the Underfall's slides of broken rock, drawn as a heap of
+    /// boulders and stones. See [`rubble`].
+    Rubble,
+    /// **A board of a giant's trunk** (`sim::underfall::columns`): a shelf of
+    /// bracket fungus growing out of the bark, the spiral's climb. See [`limb`].
+    Limb,
+    /// **A perch at a giant's top**: a broad shelf of the same fungus. See [`limb`].
+    Perch,
     /// Whatever `arenas::draw_solid` drew before there were forms: a rock,
     /// a cliff, a soft mound.
     Plain,
@@ -532,6 +544,16 @@ pub fn form_of(arena: ArenaId, s: &Solid, hangs: bool) -> Form {
     // The Underfall's Lip is rim rock, not a block of turf.
     if is_lip(arena, s) {
         return Form::Bluff;
+    }
+    // The Underfall's fallen rock and the trees' boards are their own forms.
+    if arena == ArenaId::UNDERFALL {
+        if s.material == Material::Wood {
+            if let Some(f) = limb::board_form(s) {
+                return f;
+            }
+        } else if s.material == Material::Rock && rubble::heap_seed(s).is_some() {
+            return Form::Rubble;
+        }
     }
     // The Waterfall is basalt, wherever it is put down.
     if sim::arena::waterfall::part_of(s) {
@@ -940,6 +962,9 @@ pub fn build_parts(
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
         Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
+        Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
+        Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
         Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
@@ -2183,6 +2208,8 @@ fn turf_lump(
 /// the water that runs is `crate::falls`, which is drawn from a table and
 /// close enough to see.
 fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
+    /// How far behind its front face a fall's back face stands, metres.
+    const BACK_OF_THE_SHEET: f32 = 0.05;
     let half = size.y * 0.5;
     let wide = size.x * 0.5;
     let s = seed % 977;
@@ -2206,6 +2233,10 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         let w = wide * (0.85 + 0.15 * (1.0 - f));
         w * (1.0 + 0.7 * (hash01(s, j as u32, 30 + side) - 0.5))
     };
+    // Each row is its own tone; in the Underfall, where the fall is the thing the
+    // eye goes to and is lit by its own hole, the steps between rows are kept
+    // small so the water reads as one sheet and not a stack of slats.
+    let row_spread = if p.height_tone > 0.0 { 0.08 } else { 0.25 };
     for j in 0..rows {
         let (f0, f1) = (f_of(j), f_of(j + 1));
         let q = [
@@ -2217,12 +2248,22 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
         // Lighter at the top than at the foot (`Palette::down_the_height`:
         // nothing for any arena but the Underfall's).
         let shade = p.down_the_height(
-            p.fall_shade(0.5 + 0.25 * hash01(s, j as u32, 35)),
+            p.fall_shade(0.5 + row_spread * hash01(s, j as u32, 35)),
             (f0 + f1) * 0.5,
         );
         let c = p.fall_foot(shade, foot(j));
         kit.poly(&q, -Vec3::Z, c);
-        kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+        // **The back face stands a little behind the front.** The depth prepass
+        // draws both faces of a material (the colour pass only the front), so two
+        // coplanar sheets fight for the depth buffer, row by row, and the
+        // outline pass (which reads depth alone) inks the fight as dark dashes
+        // across the water. Behind the front it can never win from the front.
+        let behind = Vec3::Z * BACK_OF_THE_SHEET;
+        kit.poly(
+            &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+            Vec3::Z,
+            c,
+        );
     }
     // The ropes: narrow, white, standing a little in front of the sheet,
     // each starting and stopping where it likes.
@@ -2258,7 +2299,13 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
                 foot(j),
             );
             kit.poly(&q, -Vec3::Z, c);
-            kit.poly(&[q[3], q[2], q[1], q[0]], Vec3::Z, c);
+            // The back stands behind the front, as the sheet's does.
+            let behind = Vec3::Z * BACK_OF_THE_SHEET;
+            kit.poly(
+                &[q[3] + behind, q[2] + behind, q[1] + behind, q[0] + behind],
+                Vec3::Z,
+                c,
+            );
         }
     }
     // **The Underfall's fall is lit by its own hole**: the ambient term's
@@ -2414,6 +2461,9 @@ mod tests {
             Form::Deck,
             Form::Basalt,
             Form::Skyfall,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
         ];
         let thin = [
             Vec3::new(4.0, 1.0, 0.1),
@@ -2452,6 +2502,9 @@ mod tests {
             Form::Skyfall,
             Form::Shelf,
             Form::Bluff,
+            Form::Rubble,
+            Form::Limb,
+            Form::Perch,
         ];
         let sizes = [
             Vec3::new(30.0, 1.5, 1.0),
@@ -2459,6 +2512,8 @@ mod tests {
             Vec3::new(8.0, 1.5, 1.0),
             Vec3::new(5.0, 3.0, 5.0),
             Vec3::new(36.0, 3.0, 1.5),
+            Vec3::new(3.6, 88.0, 3.6),
+            Vec3::new(6.3, 2.1, 6.2),
         ];
         for form in forms {
             // A shelf is a lid a long way across and thin: a box a metre wide

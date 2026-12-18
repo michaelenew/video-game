@@ -5250,6 +5250,16 @@ pub fn breed_drink_wide() -> Fx {
 // Bred creatures in the world (`sim::breed::world`)
 // ---------------------------------------------------------------------------
 
+/// **How a bred creature's chase ends** (`crate::pursuit`).
+pub fn bred_pursuit() -> crate::pursuit::Terms {
+    crate::pursuit::Terms {
+        leash: Fx::from_raw(oven::scalar(Scalar::BredLeash)),
+        stamina: oven::scalar(Scalar::BredStamina).max(1),
+        memory: oven::scalar(Scalar::BredChaseMemory).max(1),
+        cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+    }
+}
+
 /// How near a fighter has to come for a resting bred creature to wake.
 pub fn bred_near() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredNear))
@@ -5278,6 +5288,31 @@ pub fn bred_stun() -> i32 {
 /// How far a bred creature's blow pushes a fighter.
 pub fn bred_knock() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredKnock))
+}
+
+/// Frames a flinch holds a bred creature, at least.
+pub fn bred_flinch_base() -> i32 {
+    oven::scalar(Scalar::BredFlinchBase).max(0)
+}
+
+/// Frames a blow worth the creature's whole health adds to a flinch.
+pub fn bred_flinch_scale() -> i32 {
+    oven::scalar(Scalar::BredFlinchScale).max(0)
+}
+
+/// The share of its health a blow must be worth to flinch a bred creature.
+pub fn bred_flinch_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFlinchLeast))
+}
+
+/// Frames a flinch holds a bred creature, at most.
+pub fn bred_flinch_max() -> i32 {
+    oven::scalar(Scalar::BredFlinchMax).max(0)
+}
+
+/// Frames after a flinch in which a bred creature cannot be flinched again.
+pub fn bred_flinch_grace() -> i32 {
+    oven::scalar(Scalar::BredFlinchGrace).max(0)
 }
 
 // ---------------------------------------------------------------------------

@@ -23,6 +23,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod cart_trail;
 pub mod columns;
 pub mod cover;
 pub mod crag;
@@ -37,6 +38,7 @@ pub mod rent;
 pub mod roof;
 pub mod signs;
 pub mod spray;
+pub mod stops;
 pub mod trail;
 pub mod wreck;
 
@@ -147,6 +149,8 @@ pub fn plan() -> Plan {
     debris::put(&mut plan);
     spray::put(&mut plan);
     columns::put(&mut plan);
+    stops::put(&mut plan);
+    cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
     plan.land = Some(land);
     plan

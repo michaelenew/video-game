@@ -43,6 +43,10 @@ fn it_wakes_a_novice_with_the_morphs_cage_and_parts() {
 fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
+    // A test of taking and feeding, not of the bred creatures (round four:
+    // twenty-nine homes on this floor, one of which wakes and fights a Novice
+    // walking to the hulk's pieces): they are put to sleep for it.
+    s.world_mut().bred.on = false;
     // Within sight of the hulk (`take` goes for what is within 30 m).
     walk(&mut s, &[(-30.0, 66.0)]);
     // A part, by name: it is gone for and put in the bag.
@@ -119,8 +123,20 @@ fn one_take_by_name_walks_to_a_piece_and_takes_it() {
     walk(&mut s, &[(-34.0, 82.0)]);
     // The guard's spear lies out on the plain: one `take` walks there and
     // takes it, with no second `take` once it is in reach.
-    let went = s.run("take spear");
+    // A bred creature coming into view can stop the walk short of the spear
+    // (the reply then says `take` again once you are there). Its arrival
+    // radius is wider than the reach, so a walk to the spear itself stops
+    // short of it: a point just past it is walked to instead, and the take
+    // asked from there.
+    let mut went = s.run("take spear");
+    assert!(went.contains("going for the guard's spear"), "{went}");
+    if went.contains("took the guard's spear") {
+        // Nothing came into view: one take, no second one asked for.
+        assert!(!went.contains("on the next frame"), "{went}");
+    } else {
+        walk(&mut s, &[(-36.0, 97.0)]);
+        went = s.run("take spear");
+    }
     assert!(went.contains("took the guard's spear"), "{went}");
-    assert!(!went.contains("on the next frame"), "{went}");
     assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
 }

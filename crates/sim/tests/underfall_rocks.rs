@@ -304,6 +304,17 @@ fn a_terrace_is_open_to_the_sky_where_it_shows() {
                     z += 200;
                     continue;
                 }
+                // And so do the stops (`sim::underfall::stops`, round 6): a
+                // knoll, a cairn or a shelf on a terrace is built there on
+                // purpose, and the terrace round it stays open.
+                if sim::underfall::stops::stops().iter().any(|s| {
+                    let b = s.bounds();
+                    let (px, pz) = (x * 100 + 37, z);
+                    b.0.0 - 100 <= px && px <= b.0.1 + 100 && b.1.0 - 100 <= pz && pz <= b.1.1 + 100
+                }) {
+                    z += 200;
+                    continue;
+                }
                 let at = V3::new(
                     Fx::ratio(x * 100 + 37, 100),
                     Fx::from_int(r.top + 1),

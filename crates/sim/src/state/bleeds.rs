@@ -500,6 +500,7 @@ impl World {
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: Default::default(),
             arena: &terrain,
         };
         let path = aim::Path { from: was, to: at };

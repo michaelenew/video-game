@@ -720,6 +720,7 @@ impl<L: Line> Session<L> {
 
     /// The merged world arrived: it is mine, and so is its group.
     fn take_merged(&mut self, w: World) {
+        sim::breed::world::warm_for(&w);
         self.world = w;
         self.confirmed = self.world.frame;
         *self.tape = Tape::new();
@@ -949,6 +950,7 @@ impl<L: Line> Session<L> {
                 // Play on from the merged world: what was played past `f`
                 // is played again with it.
                 let now = self.world.frame;
+                sim::breed::world::warm_for(&m.world);
                 self.world = m.world.clone();
                 while self.world.frame < now {
                     let next = self.world.frame + 1;

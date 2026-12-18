@@ -541,6 +541,7 @@ impl Report {
             effects: &after.effects,
             quarry: &after.monsters,
             critters: &after.critters,
+            bred: after.bred_view(),
             arena: &ground,
         };
         for (i, (b, a)) in before

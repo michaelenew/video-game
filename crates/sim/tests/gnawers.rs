@@ -197,6 +197,7 @@ fn where_only_fighters_stand_every_aim_is_unchanged() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for pitch in [-12000i16, -6000, -2000, 0, 3000] {
@@ -219,6 +220,7 @@ fn a_skillshot_aimed_through_a_gnawer_lands_on_the_gnawer() {
                 effects: &w.effects,
                 quarry: &w.monsters,
                 critters: &w.critters,
+                bred: Default::default(),
                 arena: &ground,
             };
             let path = aim::skillshot_path(0, look, Fx::from_int(20), &scene);
@@ -253,6 +255,7 @@ fn a_standing_swing_pointed_at_a_gnawer_dips_to_meet_it() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let p = w.players[0];
@@ -287,6 +290,7 @@ fn a_swing_pointed_over_a_gnawer_stays_level() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let p = w.players[0];
@@ -537,6 +541,7 @@ fn the_hamstring_marker_is_inside_the_floor_the_camera_shows() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let look = Input::looking_at(0, 0, 0);

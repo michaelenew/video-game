@@ -461,8 +461,14 @@ impl World {
     /// Seat `i` was given an item from the `--dev` panel: an egg carried,
     /// a trophy put in `picked` for its game to keep.
     pub(crate) fn granted(&mut self, i: usize, item: Item) {
-        // A seat with a morph is handed the part for its bag (a level's own
-        // parts, `tend`): not carried, not `picked`.
+        // **Only a developer's world hears a grant** (`World::dev`): in play
+        // a peer's word cannot hand anybody an item, whoever sent it.
+        if !self.dev {
+            return;
+        }
+        // A seat with a morph is handed the part for its bag: not carried,
+        // not `picked`. (The wreck's parts are not this: the world finds
+        // those itself, `World::take_part`.)
         if self.morphs.get(i).is_some_and(|m| m.has) {
             self.morphs[i].put(item);
             return;

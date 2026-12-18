@@ -1,11 +1,16 @@
-//! A Novice who dies wakes with no kit (the world rebuilds the seat and only
-//! the first frame sends the Novice's word): a piece listed beside it is not
-//! one `take` will take, and the tool must not say it is.
+//! A Novice who dies wakes a Novice (`Carry::kept_through_death`: the weapon
+//! in hand, the armour on and the salves are kept): the wreck's loot is still
+//! offered beside them and `take` still takes a piece. `no_kit` is for a seat
+//! that is not a Novice, which is not this one.
+//!
+//! This test used to say the opposite (the loot not offered, `take` refused
+//! `no_kit`): that pinned a bug -- the wake rebuilt the seat with no kit --
+//! which the sim now fixes.
 
 use play::Session;
 
 #[test]
-fn after_a_death_the_loot_is_not_offered_and_take_says_why() {
+fn after_a_death_the_novice_still_takes_the_loot() {
     let mut s = Session::new();
     s.run("start underfall novice");
     s.run("wake -windup -hit -new -seen");
@@ -26,6 +31,10 @@ fn after_a_death_the_loot_is_not_offered_and_take_says_why() {
     for _ in 0..3 {
         s.run("raw - 120");
     }
+    assert!(
+        s.world().players[0].kit.is_novice(),
+        "a Novice who dies wakes a Novice"
+    );
     for _ in 0..20 {
         r = s.run("do goto -29 92 30s");
         if r.contains("woke: arrived") || r.contains("error") {
@@ -34,11 +43,12 @@ fn after_a_death_the_loot_is_not_offered_and_take_says_why() {
     }
     let obs = s.run("obs");
     assert!(obs.contains("loot "), "the wreck is listed: {obs}");
+    assert!(!obs.contains("no kit"), "{obs}");
     assert!(
-        !obs.contains("(take"),
-        "nothing is offered that cannot be taken: {obs}"
+        obs.contains("(take"),
+        "a piece beside them is offered: {obs}"
     );
-    assert!(obs.contains("no kit"), "{obs}");
     let t = s.run("take");
-    assert!(t.starts_with("error no_kit"), "{t}");
+    assert!(t.contains("taking the"), "{t}");
+    assert!(!t.starts_with("error"), "{t}");
 }

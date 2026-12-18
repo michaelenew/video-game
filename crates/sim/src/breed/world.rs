@@ -1,4 +1,6 @@
-//! **Bred creatures in the world** (the first slice: the Underfall's dozen).
+//! **Bred creatures in the world** (the Underfall's kinds: a dozen in the first
+//! slice, [`KINDS`] since round four; the Great Wood's [`WOOD_KINDS`] since round five,
+//! in the same pool: [`kinds_of`] says which place's rows may wake).
 //!
 //! A bred creature is two halves, and only one of them is state:
 //!
@@ -11,10 +13,11 @@
 //!   ([`warm`]), and rebuilt only if a knob moves. A frame never builds it and
 //!   never allocates; **a rollback cannot tell whether it was warm**, because
 //!   every field of it a step reads is overwritten from the record first.
-//! - **The state half** is a [`Live`] record, 104 bytes: where it stands, its
+//! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`]): 420 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), and two bits a kind
+//!   for the wounds they went to rest with ([`Pool::wounds`], two words): 464 bytes in all.
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in
@@ -53,8 +56,48 @@ use crate::tuning;
 
 /// How many creatures are in the world at once.
 pub const LIVE: usize = 4;
-/// How many the Underfall keeps: the first rows of [`TABLE`].
-pub const DOZEN: usize = 12;
+/// How many kinds the Underfall keeps: the first rows of [`TABLE`], the ones
+/// the generator bred for place 0 (the stand-ins and the Great Wood's follow).
+/// Round 4 grew it from twelve to the whole of the Underfall's table, so it is
+/// counted, not written.
+pub const KINDS: usize = {
+    let mut n = 0;
+    while n < TABLE.len() && TABLE[n].place == 0 && TABLE[n].name.is_empty() {
+        n += 1;
+    }
+    n
+};
+/// How many kinds the Great Wood keeps: the rows of place 1 that follow the
+/// Underfall's, counted.
+pub const WOOD_KINDS: usize = {
+    let mut n = 0;
+    while KINDS + n < TABLE.len() && TABLE[KINDS + n].place == 1 {
+        n += 1;
+    }
+    n
+};
+/// Every kind the pool can hold: the Underfall's rows, then the Wood's. **One
+/// pool serves whichever place the fighters are in** ([`kinds_of`]): only that
+/// place's rows are candidates to wake, so only one place's creatures are
+/// live at a time and the four records are the same four.
+pub const ALL: usize = KINDS + WOOD_KINDS;
+// A bit a kind in `Pool::slain`, and a kind is a byte with `NONE` over it.
+const _: () = assert!(ALL <= 64 && ALL < NONE as usize);
+// Two bits a kind in `Pool::wounds`, thirty-two to a word.
+const _: () = assert!(ALL <= 64);
+
+/// **Which rows of [`TABLE`] live in a place**: the Underfall's for its own
+/// arenas, the Great Wood's in the Wood, none anywhere else. Decided by the
+/// arena alone, so it is the same on every machine and in every rollback.
+pub fn kinds_of(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
+    if crate::underfall::is(arena) {
+        0..KINDS
+    } else if arena == crate::arena::ArenaId::WOOD {
+        KINDS..ALL
+    } else {
+        0..0
+    }
+}
 /// A slot with nobody in it.
 pub const NONE: u8 = u8::MAX;
 
@@ -96,6 +139,13 @@ pub struct Live {
     /// Which fighters' swings have landed on it, one bit each, for the swing
     /// in hand.
     pub swung: u8,
+    /// Which fighters' once-a-pass effects have landed on it, one bit each,
+    /// while that fighter has one out.
+    pub seared: u8,
+    /// Frames of flinch left: held where it is, no windup in hand.
+    pub stun: u8,
+    /// Frames left before another blow can flinch it.
+    pub grace: u8,
 }
 
 impl Live {
@@ -120,6 +170,7 @@ impl Live {
             last: Lean::NO_MOVE,
             rest: 0,
             flags: 0,
+            pursuit: crate::pursuit::Pursuit::NONE,
         },
         facing: 0,
         health: 0,
@@ -134,6 +185,9 @@ impl Live {
         surface: 0,
         struck: 0,
         swung: 0,
+        seared: 0,
+        stun: 0,
+        grace: 0,
     };
 
     pub const fn here(&self) -> bool {
@@ -162,8 +216,18 @@ impl Live {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pool {
     pub live: [Live; LIVE],
-    /// A bit a row of [`TABLE`]: killed, and not to wake again.
-    pub slain: u16,
+    /// A bit a row of [`TABLE`]: killed, and not to wake again. Sixty-four kinds
+    /// at most ([`ALL`] is asserted under it).
+    pub slain: u64,
+    /// **Wounds outlast a rest**: two bits a row of [`TABLE`], how much of its
+    /// health a creature sent back to rest had lost, in quarters, rounded to
+    /// the nearest and never past three (a wounded creature is never one
+    /// blow from dead on waking). Thirty-two rows to a word. It wakes with
+    /// that much gone ([`Pool::wound_of`]); a kind that is slain needs none.
+    /// It does not mend while it sleeps: a sleeper has no clock, and a clock
+    /// a kind is bytes the pool has not got. A fresh world (a restart, the
+    /// next match) is the only thing that heals them.
+    pub wounds: [u64; 2],
     /// The place keeps them (set as the Underfall is stocked).
     pub on: bool,
 }
@@ -172,13 +236,39 @@ impl Pool {
     pub const NONE: Pool = Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
+        wounds: [0; 2],
         on: false,
     };
 
     /// Whether anything of it need be hashed: a place that has woken nobody
     /// and lost nobody hashes as it did before there were any.
     pub fn stirring(&self) -> bool {
-        self.slain != 0 || self.live.iter().any(Live::here)
+        self.slain != 0 || self.wounds != [0; 2] || self.live.iter().any(Live::here)
+    }
+
+    /// How many quarters of its health a resting kind is down (0 to 3).
+    pub fn wound_of(&self, kind: usize) -> u8 {
+        (self.wounds[kind / 32] >> (2 * (kind % 32)) & 3) as u8
+    }
+
+    fn set_wound(&mut self, kind: usize, quarters: u8) {
+        let at = 2 * (kind % 32);
+        let w = &mut self.wounds[kind / 32];
+        *w = *w & !(3u64 << at) | (quarters.min(3) as u64) << at;
+    }
+
+    /// **Send a creature back to rest** with what it has lost kept: the
+    /// wound rule. A carcass is not kept (it is slain, and stays so).
+    fn rest(&mut self, slot: usize) {
+        let l = self.live[slot];
+        if l.alive() {
+            let kind = l.kind as usize;
+            let full = health_of(kind).max(1);
+            let lost = (full - l.health as i32).clamp(0, full);
+            let quarters = ((lost * 4 + full / 2) / full).clamp(0, 3) as u8;
+            self.set_wound(kind, quarters);
+        }
+        self.live[slot] = Live::EMPTY;
     }
 
     /// The slot a kind is live in.
@@ -198,7 +288,13 @@ impl Pool {
 
     /// Fold what it holds into a hash.
     pub fn fold(&self, mut put: impl FnMut(u64)) {
-        put(self.slain as u64 | (self.on as u64) << 16);
+        put(self.slain);
+        put(self.on as u64);
+        // A pool nobody has hurt and sent to rest hashes as it did.
+        if self.wounds != [0; 2] {
+            put(self.wounds[0]);
+            put(self.wounds[1]);
+        }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
@@ -212,7 +308,10 @@ impl Pool {
                 | (l.index as u64) << 8
                 | (l.surface as u64) << 16
                 | (l.struck as u64) << 24
-                | (l.swung as u64) << 32);
+                | (l.swung as u64) << 32
+                | (l.seared as u64) << 40
+                | (l.stun as u64) << 48
+                | (l.grace as u64) << 56);
             for s in &l.brain.seen {
                 put((s.x as u16 as u64) | (s.y as u16 as u64) << 16 | (s.z as u16 as u64) << 32);
                 put((s.vx as u16 as u64)
@@ -223,6 +322,15 @@ impl Pool {
             }
             put(l.brain.rng[0] as u64 | (l.brain.rng[1] as u64) << 32);
             put(l.brain.last as u64 | (l.brain.rest as u64) << 8 | (l.brain.flags as u64) << 24);
+            // Only when a chase is running or cooling, so a creature that
+            // never chased hashes as it did.
+            let p = l.brain.pursuit;
+            if p != crate::pursuit::Pursuit::NONE {
+                put(0x9A5E
+                    | (p.chase as u64) << 16
+                    | (p.unseen as u64) << 32
+                    | (p.cool as u64) << 48);
+            }
         }
     }
 }
@@ -244,6 +352,12 @@ struct Kind {
     brain: Brain,
     fresh: Lean,
     health: i32,
+    /// A sphere round its position that holds the body at any pose, metres:
+    /// the coarse test a path makes before posing it.
+    bound: Fx,
+    /// Half the extents of the biggest of its parts at rest, along, across
+    /// and up: what one member of a swarm is drawn as ([`member_half`]).
+    member: V3,
     edits: u32,
 }
 
@@ -258,11 +372,36 @@ impl Kind {
             .add(tuning::bred_health_length().mul(length))
             .to_int()
             .clamp(1, i16::MAX as i32);
+        let bound = {
+            let body = build::body_in(&actor.genome, &actor.posture);
+            let mut far = Fx::ZERO;
+            for i in 0..body.part_count {
+                let p = &body.parts[i];
+                let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+                far = far.max(body.centre(i).len().add(half.x.max(half.y).max(half.z)));
+            }
+            // A limb in a stride or a strike goes further than at rest.
+            far.add(length).add(Fx::ONE)
+        };
+        let member = {
+            let body = build::body_in(&actor.genome, &actor.posture);
+            let (mut best, mut volume) = (V3::ZERO, Fx::ZERO);
+            for p in &body.parts[..body.part_count] {
+                let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
+                let v = half.x.mul(half.y).mul(half.z);
+                if v >= volume {
+                    (best, volume) = (half, v);
+                }
+            }
+            best
+        };
         Kind {
             actor,
             brain,
             fresh,
             health,
+            bound,
+            member,
             edits,
         }
     }
@@ -271,18 +410,23 @@ impl Kind {
 thread_local! {
     /// The derived halves, by row of [`TABLE`], each with the Oven's edit
     /// count it was built under.
-    static KINDS: RefCell<[Option<Kind>; DOZEN]> =
-        const { RefCell::new([const { None }; DOZEN]) };
+    ///
+    /// **Boxed, so the table is sixty pointers**: sixty kinds of 33 KB each
+    /// laid inline are two megabytes of a thread's own storage, built on its
+    /// stack before they are put there, which a test thread's 2 MB does not
+    /// have. A kind is boxed when it is built (`warm`, never in a frame).
+    static BUILT: RefCell<[Option<Box<Kind>>; ALL]> =
+        const { RefCell::new([const { None }; ALL]) };
 }
 
 /// Run `f` on a kind's derived half, built first if it is not there or the
 /// Oven has moved since.
 fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
-    KINDS.with_borrow_mut(|all| {
+    BUILT.with_borrow_mut(|all| {
         let slot = &mut all[kind];
         let edits = crate::oven::edits();
         if slot.as_ref().map(|k| k.edits) != Some(edits) {
-            *slot = Some(Kind::build(kind, edits));
+            *slot = Some(Box::new(Kind::build(kind, edits)));
         }
         match slot {
             Some(k) => f(k),
@@ -291,12 +435,71 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
     })
 }
 
-/// **Build every kind now**, so no frame does: what stocking the Underfall
-/// calls. About 4 ms each, once a thread, again only if a knob moves.
+/// **Build the Underfall's kinds now**, so no frame does: what stocking the
+/// Underfall calls. About 4 ms each, once a thread, again only if a knob moves.
 pub fn warm() {
-    for kind in 0..DOZEN {
+    warm_rows(0..KINDS);
+}
+
+/// **Build the Great Wood's kinds now**: what a world of the valley does as it
+/// is built, because a fighter may walk into the Wood on any frame.
+pub fn warm_wood() {
+    warm_rows(KINDS..ALL);
+}
+
+fn warm_rows(rows: std::ops::Range<usize>) {
+    for kind in rows {
         with_kind(kind, |_| ());
     }
+}
+
+/// **Warm for a world taken in**: if its place keeps creatures, build them
+/// now. Every way a `World` arrives that is not `World::arrive` -- bytes off the
+/// wire, a restart's copy, a merge, a replay's start -- calls this, so no
+/// frame builds a kind (4 ms, and an allocation). Free when warm. The
+/// Underfall's world builds the Underfall's kinds; a world of the valley the
+/// Wood's, which any of its places may walk into.
+pub fn warm_for(w: &crate::state::World) {
+    if w.bred.on {
+        if crate::underfall::is(w.arena) {
+            warm();
+        } else {
+            warm_wood();
+        }
+    }
+}
+
+/// What the derived halves of every kind the Underfall keeps take on a thread
+/// once built, bytes: [`KINDS`] of them, in the thread's own table. Not in
+/// the snapshot.
+pub const fn derived_bytes() -> usize {
+    std::mem::size_of::<Kind>() * KINDS
+}
+
+/// Whether every kind of the Underfall is built on this thread, under the
+/// Oven as it is.
+pub fn is_warm() -> bool {
+    is_warm_rows(0..KINDS)
+}
+
+/// [`is_warm`] for the Great Wood's kinds.
+pub fn is_wood_warm() -> bool {
+    is_warm_rows(KINDS..ALL)
+}
+
+fn is_warm_rows(rows: std::ops::Range<usize>) -> bool {
+    let edits = crate::oven::edits();
+    BUILT.with_borrow(|all| {
+        all[rows]
+            .iter()
+            .all(|k| k.as_ref().map(|k| k.edits) == Some(edits))
+    })
+}
+
+/// The radius of a sphere round a creature's position that holds it at any
+/// pose.
+pub fn bound_of(kind: usize) -> Fx {
+    with_kind(kind, |k| k.bound)
 }
 
 /// A creature's health at full.
@@ -352,6 +555,17 @@ pub fn soft_places(kind: usize) -> (usize, Fx) {
         }
         (n, top)
     })
+}
+
+/// Where a kind's home is in the world on the flat, no floor under it: what a
+/// distance to it is taken to.
+fn home_flat(kind: usize, origin: V3) -> V3 {
+    let (x, z) = homes::home(kind);
+    V3::new(
+        Fx::from_int(x).sub(origin.x),
+        Fx::ZERO,
+        Fx::from_int(z).sub(origin.z),
+    )
 }
 
 /// Where a kind's home is in the world: the map's point, less the origin the
@@ -511,6 +725,7 @@ impl Pool {
         fighters: &[Subject],
         place: &dyn Place,
         map_origin: V3,
+        kinds: std::ops::Range<usize>,
     ) -> Stepped {
         let mut out = Stepped {
             blows: [None; LIVE],
@@ -518,7 +733,7 @@ impl Pool {
         if !self.on {
             return out;
         }
-        self.tend(fighters, place, map_origin);
+        self.tend(fighters, place, map_origin, kinds);
         if !self.live.iter().any(Live::alive) {
             return out;
         }
@@ -542,10 +757,29 @@ impl Pool {
             }
             let kind = l.kind as usize;
             let origin = origin_of(kind, map_origin);
+            let stunned = l.stun > 0;
+            if stunned {
+                // A flinch: the windup in hand is lost, and it stands.
+                l.stun -= 1;
+                l.grace = l.grace.max(if l.stun == 0 {
+                    tuning::bred_flinch_grace().clamp(0, u8::MAX as i32) as u8
+                } else {
+                    0
+                });
+                l.act = 0;
+                l.index = 0;
+                l.struck = 0;
+            } else {
+                l.grace = l.grace.saturating_sub(1);
+            }
             out.blows[slot] = with_kind(kind, |k| {
                 load(k, l, now, origin);
                 k.brain.notice(now, &k.actor, &subjects[..n], &around);
-                let choice = k.brain.think_in(&k.actor, now, &around);
+                let choice = if stunned {
+                    Choice::Stand
+                } else {
+                    k.brain.think_in(&k.actor, now, &around)
+                };
                 let share = match choice {
                     Choice::Go { share, .. } => (share.raw() >> 1).clamp(0, u16::MAX as i32) as u16,
                     _ => l.share,
@@ -565,6 +799,9 @@ impl Pool {
                     }
                     _ => None,
                 };
+                if blow.is_some() {
+                    k.brain.landed();
+                }
                 store(k, l, share, now, origin);
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {
@@ -577,42 +814,105 @@ impl Pool {
     }
 
     /// **Wake and rest**: from the fighters' places and this table alone.
-    fn tend(&mut self, fighters: &[Subject], place: &dyn Place, map_origin: V3) {
+    ///
+    /// **The four nearest are the ones awake** (round 4: forty kinds, four
+    /// slots). A sleeper whose home a fighter has come within `bred_near`
+    /// of is a candidate; the nearest candidate to any fighter takes a free
+    /// slot, and with none free it takes the place of whichever awake one is
+    /// **farthest from a fighter** (a carcass first, then by where the
+    /// creature stands now) if the candidate's home is nearer than that: the
+    /// farthest goes back to rest whole, as one the fighters left does. Each
+    /// swap lowers the sum of the awake ones' distances, so it ends, and a
+    /// frame has at most `LIVE` of them. Ties go to the lower row.
+    fn tend(
+        &mut self,
+        fighters: &[Subject],
+        place: &dyn Place,
+        map_origin: V3,
+        kinds: std::ops::Range<usize>,
+    ) {
         let near = tuning::bred_near();
         let far = tuning::bred_far();
-        // Rest those every fighter has left.
-        for l in self.live.iter_mut().filter(|l| l.here()) {
+        // Rest those every fighter has left, wounds kept.
+        let mut gone = [0usize; LIVE];
+        let mut n_gone = 0;
+        for (i, l) in self.live.iter().enumerate().filter(|(_, l)| l.here()) {
             let at = l.pos();
             if !fighters.iter().any(|f| gap(f.at, at) <= far) {
-                *l = Live::EMPTY;
+                gone[n_gone] = i;
+                n_gone += 1;
+            }
+        }
+        for &slot in &gone[..n_gone] {
+            self.rest(slot);
+        }
+        // Which sleepers a fighter is within reach of, and the nearest fighter
+        // to each: once a frame (a swap changes who is awake, not where a
+        // home is). A home that is further than `near` along either axis is
+        // out before it costs a square root.
+        let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
+        for (kind, r) in reach.iter_mut().enumerate() {
+            if !kinds.contains(&kind) || self.slain >> kind & 1 != 0 {
+                continue;
+            }
+            let flat = home_flat(kind, map_origin);
+            for f in fighters {
+                if f.at.x.sub(flat.x).abs() > near || f.at.z.sub(flat.z).abs() > near {
+                    continue;
+                }
+                let d = gap(f.at, flat);
+                if d <= near && r.is_none_or(|(b, _)| d < b) {
+                    *r = Some((d, f.at));
+                }
             }
         }
         // Wake those a fighter has come to, the nearest to one first.
-        while let Some(slot) = self.live.iter().position(|l| !l.here()) {
-            let mut best: Option<(Fx, usize, V3, V3)> = None;
-            for kind in 0..DOZEN {
-                if self.slain >> kind & 1 != 0 || self.slot_of(kind).is_some() {
+        for _ in 0..2 * LIVE {
+            let mut best: Option<(Fx, usize, V3)> = None;
+            for (kind, r) in reach.iter().enumerate() {
+                let Some((d, who)) = *r else { continue };
+                if self.slot_of(kind).is_some() {
                     continue;
                 }
-                let home = home_in(kind, map_origin, place);
-                let flat = V3::new(home.x, Fx::ZERO, home.z);
-                let Some((d, who)) = fighters
-                    .iter()
-                    .map(|f| (gap(f.at, flat), f.at))
-                    .min_by_key(|(d, _)| d.raw())
-                else {
-                    continue;
-                };
-                if d <= near && best.is_none_or(|(b, _, _, _)| d < b) {
-                    best = Some((d, kind, home, who));
+                if best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, kind, who));
                 }
             }
-            let Some((_, kind, home, who)) = best else {
+            let Some((d, kind, who)) = best else {
                 break;
             };
-            // It wakes facing whoever woke it.
+            let slot = match self.live.iter().position(|l| !l.here()) {
+                Some(slot) => slot,
+                None => {
+                    // Full: the farthest awake one, if the newcomer is nearer.
+                    let mut farthest: Option<((bool, i32, u8), usize)> = None;
+                    for (slot, l) in self.live.iter().enumerate() {
+                        let away = fighters
+                            .iter()
+                            .map(|f| gap(f.at, l.pos()))
+                            .min_by_key(|d| d.raw())
+                            .unwrap_or(Fx::ZERO);
+                        let key = (!l.alive(), away.raw(), l.kind);
+                        if farthest.is_none_or(|(k, _)| key > k) {
+                            farthest = Some((key, slot));
+                        }
+                    }
+                    let Some(((dead, away, _), slot)) = farthest else {
+                        break;
+                    };
+                    if !dead && d.raw() >= away {
+                        break;
+                    }
+                    slot
+                }
+            };
+            // It wakes facing whoever woke it, with the wounds it went to rest
+            // with; the one it takes the place of goes back to rest with its.
+            let home = home_in(kind, map_origin, place);
             let facing = crate::math::atan2_turns(who.z.sub(home.z), who.x.sub(home.x));
-            self.live[slot] = born(kind, home, facing);
+            self.rest(slot);
+            let wound = self.wound_of(kind);
+            self.live[slot] = born(kind, home, facing, place, map_origin, wound);
         }
     }
 
@@ -625,23 +925,80 @@ impl Pool {
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
-            self.slain |= 1 << l.kind;
+            self.slain |= 1u64 << l.kind;
             l.act = 0;
             l.index = 0;
+            l.stun = 0;
+        } else {
+            self.flinch(slot, dealt);
         }
         dealt
     }
+
+    /// **A flinch**: a hit that is worth enough of its health holds a creature
+    /// for `base` frames and a share of `scale` for how much of it the blow
+    /// was, at most `max`, and loses it any windup it was in -- but not a
+    /// blow it has begun to throw (the active frames and what follows stand,
+    /// as a species' flinch does not interrupt a live hitbox), and not twice
+    /// within `grace` of the last. A tell is as long as it was drawn: this
+    /// takes a move away, it never shortens one (M1).
+    fn flinch(&mut self, slot: usize, dealt: i32) {
+        let l = &mut self.live[slot];
+        if l.stun > 0 || l.grace > 0 || dealt <= 0 {
+            return;
+        }
+        let full = health_of(l.kind as usize).max(1);
+        let share = Fx::ratio(dealt, full);
+        if share.raw() < tuning::bred_flinch_least().raw() {
+            return;
+        }
+        if l.act == 3 {
+            let spec = with_kind(l.kind as usize, |k| {
+                k.actor
+                    .kit
+                    .get(l.index as usize)
+                    .copied()
+                    .flatten()
+                    .map(|(s, _)| s)
+            });
+            if let Some(spec) = spec
+                && strike::beat(&spec, l.act_a as i32) != Beat::Windup
+            {
+                return;
+            }
+        }
+        let frames = tuning::bred_flinch_base()
+            + share
+                .mul(Fx::from_int(tuning::bred_flinch_scale()))
+                .to_int();
+        l.stun = frames
+            .clamp(0, tuning::bred_flinch_max())
+            .clamp(0, u8::MAX as i32) as u8;
+    }
 }
 
-/// A fresh creature at its home, facing `facing`.
-fn born(kind: usize, home: V3, facing: Fx) -> Live {
+/// A fresh creature at its home, facing `facing`: **a clinger on the face
+/// of the cliff it hangs from** (`homes::perch`), high above where a fighter
+/// walks at its foot, and everything else on its floor.
+fn born(kind: usize, home: V3, facing: Fx, place: &dyn Place, map_origin: V3, wound: u8) -> Live {
     with_kind(kind, |k| {
         let mut l = Live::EMPTY;
         l.kind = kind as u8;
         l.x = home.x.raw();
         l.y = home.y.raw();
         l.z = home.z.raw();
-        l.health = k.health as i16;
+        if k.actor.caps.clings
+            && let Some(((x, z, rise), normal)) = homes::perch(kind)
+        {
+            let cm = |v: i32| Fx::from_raw(((v as i64 * 65536) / 100) as i32);
+            let (px, pz) = (cm(x).sub(map_origin.x), cm(z).sub(map_origin.z));
+            l.x = px.raw();
+            l.z = pz.raw();
+            l.y = place.floor(px, pz).add(cm(rise)).raw();
+            l.surface = 1;
+            l.wall = normal as u16;
+        }
+        l.health = (k.health - k.health * wound as i32 / 4).max(1) as i16;
         l.facing = super::actor::wrap_half(facing)
             .raw()
             .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
@@ -695,6 +1052,67 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
         }
         body.part_count
     })
+}
+
+// ---------------------------------------------------------------------------
+// Swarms: one record, drawn as many
+// ---------------------------------------------------------------------------
+
+/// How many members every swarm of a place's kinds has, together.
+const fn swarms_in(first: usize, end: usize) -> usize {
+    let (mut n, mut total) = (first, 0);
+    while n < end {
+        total += TABLE[n].genome.mind.swarm.count as usize;
+        n += 1;
+    }
+    total
+}
+
+/// How many swarm members can be drawn at once: the most of either place's
+/// swarms together (only one place's creatures are live at a time), with all
+/// of them awake.
+pub const SWARM_TOTAL: usize = {
+    let (a, b) = (swarms_in(0, KINDS), swarms_in(KINDS, ALL));
+    if a > b { a } else { b }
+};
+
+/// **The swarm a live creature is**, if its genes say it is one
+/// ([`super::swarm`], generator B7): its count and spread are its genome's,
+/// its middle is where it stands and its heading is the way it faces. So the
+/// record needs **no byte of the snapshot beyond the [`Live`] it already
+/// is**: every member's place is a pure function of that, the frame and the
+/// floor, and a rollback re-derives them.
+///
+/// **A swarm is hit as one body**: the balls a blow is tested against
+/// ([`balls`]) are the creature's single body at the swarm's middle, with one
+/// health. Members are not separately killable, and the ones drawn when it
+/// dies are none: the body lies where it fell.
+pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
+    if !l.alive() {
+        return None;
+    }
+    let s = TABLE[l.kind as usize].genome.mind.swarm;
+    (s.count > 0).then_some(super::swarm::SwarmRecord {
+        at: l.pos(),
+        heading: l.facing(),
+        spread: s.spread,
+        count: s.count,
+    })
+}
+
+/// **Where every member of a live swarm is** at `now`, in the world: as many
+/// as its count (at most `out.len()`). Returns how many; none for a creature
+/// that is not a swarm, or is dead.
+pub fn swarm_members(l: &Live, now: i32, place: &dyn Place, out: &mut [V3]) -> usize {
+    swarm_of(l).map_or(0, |r| r.fill(now, place, out))
+}
+
+/// Half the extents (along, across, up), metres, of the one box a member of
+/// the swarm of `kind` is drawn as: the biggest part of the creature's own
+/// body at rest, so a member is the creature's torso and not a scaled copy
+/// of all its boxes.
+pub fn member_half(kind: usize) -> V3 {
+    with_kind(kind, |k| k.member)
 }
 
 /// How many balls a creature is struck by, at most: a few down each part.

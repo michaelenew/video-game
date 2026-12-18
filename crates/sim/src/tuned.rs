@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 937] = [
+pub const SCALARS: [i32; 946] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -945,6 +945,15 @@ pub const SCALARS: [i32; 937] = [
          9830400, // bred_creatures.health_for_each_metre_of_its_length = 150
               18, // bred_creatures.a_blow_of_theirs_holds_a_fighter_this_long = 18
            98304, // bred_creatures.a_blow_of_theirs_pushes_a_fighter_this_far_(m) = 1.5
+              10, // bred_creatures.a_flinch_holds_a_creature_at_least_this_long = 10
+             120, // bred_creatures.a_blow_worth_all_its_health_adds_this_long_to_a_flinch = 120
+            1311, // bred_creatures.a_blow_worth_less_than_this_share_of_its_health_does_not_flinch_it = 0.02
+              40, // bred_creatures.a_flinch_holds_a_creature_at_most_this_long = 40
+              45, // bred_creatures.a_flinched_creature_cannot_be_flinched_again_for = 45
+         3932160, // bred_creatures.a_chase_goes_no_further_than_this_from_its_home_(m) = 60
+            1800, // bred_creatures.a_chase_lasts_this_long_unless_it_lands_a_blow = 1800
+             150, // bred_creatures.out_of_its_senses_this_long,_it_has_lost_the_quarry = 150
+            1800, // bred_creatures.after_giving_up,_it_starts_no_new_chase_for = 1800
 ];
 
 #[rustfmt::skip]

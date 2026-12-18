@@ -34,6 +34,7 @@ fn clear_between(w: &World, a: V3, b: V3) -> bool {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &ground,
     };
     sim::aim::line_clear(a, b, &scene)

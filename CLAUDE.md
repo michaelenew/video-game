@@ -248,14 +248,15 @@ promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
 The Underfall's dozen (`crates/sim/src/breed/world.rs`,
 [`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
-are in the `World` as **four `Live` records and a bit per kind that has died --
-420 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and a
-dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
-has no position to shift. The derived half (the `Actor`, 31 KB, and the lean
+are in the `World` as **four `Live` records and a bit per kind that has died (a
+`u64`) -- 448 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and
+a dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
+has no position to shift. **The four awake are the four nearest a fighter**
+(`Pool::tend`); a swarm is one record drawn as many (`world::swarm_of`). The derived half (the `Actor`, 31 KB, and the lean
 `Brain`) is a pure function of the genome and the Oven, kept per thread by kind
 and the Oven's edit count (`warm()` builds them when the Underfall is stocked),
 and **every field of it that a step reads is overwritten from the record
-first**: a rollback cannot tell whether it was warm. Waking and resting happen
+first**, so the derived half is scratch: a field a step newly reads must be loaded in `load`, or a rollback diverges -- the warm test catches it only if the fight exercises that field. A rollback cannot tell whether it was warm. Waking and resting happen
 in `advance` from fighter positions and the slain bits alone. Enforced by
 `tests/bred_world.rs` and net's `ggrs_synctest`. **Hash the pool only when it
 is stirring** (`Pool::stirring`), so no pin moves; a new field in a `Live` is
