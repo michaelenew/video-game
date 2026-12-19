@@ -306,3 +306,7 @@ vary what the genome can say.
   at the top of each. Say in every place's plan which section is which.
 - **The backlog** is `docs/world/backlog.md`, in the owner's words. Take an item when
   your work reaches it; do not pivot to it.
+- **Magic is clustered, not scattered** (the owner, 2026-12-19, accepting the magic
+  design): "An earth place tends to have more earth and less other magic. This helps a
+  place to have a theme and the world feel larger and less monotonous". Every place names
+  its dominant school; its animals and its magicked nature mostly share it.
