@@ -1149,3 +1149,14 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - The walk question's answer: the warning reaches the walker 45 frames ahead, and neither
   walker showed it read it. Logged in the backlog with the slow single frames at the great
   tree's foot (the engine lead's).
+
+## 2026-12-19 21:40 UTC — Underfall round 8 merged (the course up the fall), unfinished
+
+Offer 1df79e66 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS with timing OK, full release workspace no failures, worst sim frame
+139k / 148k / 108k ns of 347k, no strays. Merged whole. Known and not done: 0 of 2 blind
+walkers found the first step (they wade in between the spires); drawing +18% at the wake
+spot (round stones at full detail from 550 m) so the course is not complete by the
+performant rule; spiral still by the fall (moves in round 9). Owner the same day: signs
+of intent are a tool not a quota; animals leaving marks is backlog 9. Underfall goes on to
+round 9 (land, first step on dry land, spiral moved, fall mound to rubble).
