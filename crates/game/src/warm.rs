@@ -132,6 +132,7 @@ impl Warm for Paint {
         self.two_sided.hash(h);
         self.windowed.hash(h);
         self.ghost.hash(h);
+        self.sway.hash(h);
     }
 
     fn still() -> bool {

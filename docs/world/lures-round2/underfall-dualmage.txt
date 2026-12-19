@@ -1,0 +1,21 @@
+### slot 2: underfall dualmage
+- **Played**: 3475 frames = 58 s of game time (0:57), 53 commands; began 22:25:48, ended 22:26:48 (log time).
+- **Started**: `start underfall dualmage`
+- **First looked**: f500 `look at m0; raw rmb 40`; f1145 `look +90; step 20`; f1165 `look +90; step 20`; f1185 `look +90; step 20`
+- **First went**: f460 `do approach m0 10s`; f1296 `raw w+dodge 6; raw w 60; eye`; f2010 `do goto -21 24 10s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f1165 @-12,98 y-1; f1530 @-10,93 y2; f1912 @-23,92 y1; f2200 @-18,95 y0; f2497 @-12,78 y1; f3228 @-28,92 y1; f3475 @-20,94 y3
+- **Farthest from the start**: 74 m at f1125; ended 71 m from the start at f3475.
+- **Lures reached** (marker `^lure (reached|seen): `): f460 `lure seen: B1`; f460 `lure seen: B1.top`; f460 `lure seen: B3.1`; f460 `lure seen: B3.2`; f460 `lure seen: B3.3`; f460 `lure seen: B3.4`; f534 `lure seen: B3.5`; f653 `lure seen: B2.foot`
+- **Stuck / refused**: f2010 `do goto -21 24 10s` -> woke: stuck t=2010 ran=0f hp=464/1000 foes=1 nearest=m0@14.9m why="stuck: no way on from here: 0 landings trie; f3475 `step 60` -> error over: you are dead; the creature won -- `save <path>`, `score`, or `start` again
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: f3475 died (`raw d+dodge 8; do attack m0 20s`); f3475 ended at 0 hp
+- **Last reply** f3475 after `step 60`: (no woke line)
+- **What it said it wanted** (its words):
+  - - see what was draining my hp (f1792). I wanted a status icon or a named source.
+  - - see the Brackenmaw when it hit me from behind (f1165). It was at 4 m and invisible in the view.
+  - - tell whether Lance and Storm hit (f1792-2497). I wanted a hit marker or "missed" text.
+  - - keep my look level during `do attack`. Pitch -75 pointed the camera at the ground.
+  - - climb back up to the start ledge (f2010).
+- **Why it said it stopped** (section 3b):
+  - frame 3475: dead. The game said "you are dead; the creature won". Further `step` returned an error. I only played about 58 seconds of game time, not the 10 minutes asked, and I sent far fewer than 100 commands.
+  - What I still wanted to do: find out where the drain came from, land a Lance, and look around the basin and the herd. What stopped me was death.

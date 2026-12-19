@@ -65,16 +65,34 @@ pub fn sees_nobody(_: &Perceiver) -> bool {
 /// The bearing of the fighter off the creature's facing, in turns: zero dead
 /// ahead, a half straight behind, positive to its right.
 pub fn bearing(p: &Perceiver) -> Fx {
-    let to = p.quarry.pos.sub(p.monster.pos);
-    let want = math::atan2_turns(to.z, to.x);
-    math::wrap_turns(want.sub(p.monster.yaw))
+    bearing_off(p.monster.pos, p.monster.yaw, p.quarry.pos)
+}
+
+/// [`bearing`] from a point and a facing, for a body that is not a
+/// [`Monster`] (a bred creature, `breed::senses`): the bearing of `to` off
+/// `facing` seen from `from`.
+pub fn bearing_off(from: V3, facing: Fx, to: V3) -> Fx {
+    let d = to.sub(from);
+    let want = math::atan2_turns(d.z, d.x);
+    math::wrap_turns(want.sub(facing))
+}
+
+/// Inside a sight cone of `half` turns either side of straight ahead. A
+/// half or more sees all round.
+pub fn within_cone(bearing: Fx, half: Fx) -> bool {
+    bearing.abs().raw() <= half.raw()
 }
 
 /// Inside its sight cone: no further off its facing than the row's
 /// `SightCone` (a half-angle, in turns). A half or more sees all round.
 pub fn in_sight_cone(p: &Perceiver) -> bool {
-    let cone = p.monster.sp().fight_fx(FightField::SightCone);
-    bearing(p).abs().raw() <= cone.raw()
+    within_cone(bearing(p), p.monster.sp().fight_fx(FightField::SightCone))
+}
+
+/// Within `radius` of a point, in the floor plane: what a feel radius, a
+/// hearing radius and a sight range are all asked as.
+pub fn within_reach(a: V3, b: V3, radius: Fx) -> bool {
+    math::wide_flat_dist(a, b).raw() <= radius.raw()
 }
 
 /// Inside a blind arc on one side -- `side` positive for the right, negative
@@ -117,8 +135,7 @@ pub fn in_sight_over_cover(p: &Perceiver) -> bool {
 /// undertow is thrown at what it feels.
 pub fn felt(p: &Perceiver) -> bool {
     let sp = p.monster.sp();
-    let near = math::wide_flat_dist(p.quarry.pos, p.head).raw()
-        <= sp.fight_fx(FightField::FeelRadius).raw();
+    let near = within_reach(p.quarry.pos, p.head, sp.fight_fx(FightField::FeelRadius));
     let floor = p.scene.arena.ground_under(p.quarry.pos);
     let low = p.quarry.pos.y.sub(floor).raw() <= sp.fight_fx(FightField::FeelHeight).raw();
     near && low

@@ -1009,6 +1009,7 @@ fn act(w: &mut World, _slot: usize, m: &mut Monster) {
                 effects: &effects,
                 quarry: &[None; crate::monster::MAX_MONSTERS],
                 critters: &critters,
+                bred: Default::default(),
                 arena: &ground,
             };
             let hit = aim::first_along(

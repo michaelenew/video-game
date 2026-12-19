@@ -14,6 +14,9 @@
 //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
 //! the startup -- and its appetite off the disposition.
 
+pub mod organs;
+pub mod trunk;
+
 use super::drive::{Drive, Wings};
 use super::plan::{Caps, assess};
 use super::{
@@ -63,8 +66,9 @@ pub fn length_m(size: Fx) -> Fx {
 // The body
 // ---------------------------------------------------------------------------
 
-/// The most legs a body has: two per station.
-pub const MAX_LEGS: usize = super::STATIONS * 2;
+/// The most legs a body has: two per station, or two per segment of a
+/// trunk -- the most the bone budget carries.
+pub const MAX_LEGS: usize = super::MAX_TRUNK * 2;
 
 /// A built body.
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +95,12 @@ pub struct Body {
     /// up), centred where the part sits. The game draws a part in its
     /// bone's rotated frame; this is that frame, written down.
     pub axes: [V3; MAX_PARTS],
+    /// **The guard**: something was dropped because a count was past its
+    /// cap -- a bone past [`MAX_BONES`], a part past [`MAX_PARTS`], a leg
+    /// past [`MAX_LEGS`]. A body that overflowed is missing pieces that the
+    /// genome asked for, and is never a creature to bake: `tests/breed.rs`
+    /// asserts it false for every archetype and every gene's extremes.
+    pub overflow: bool,
 }
 
 /// Vector arithmetic the builder needs and `V3` does not carry.
@@ -244,6 +254,7 @@ impl Rig {
                 span: Fx::ZERO,
                 pitch: Fx::ZERO,
                 axes: [V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO); MAX_PARTS],
+                overflow: false,
             },
         }
     }
@@ -253,6 +264,8 @@ impl Rig {
         if i < MAX_BONES {
             self.body.bones[i] = bone(name, parent, rest, side);
             self.body.bone_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_BONES - 1)
     }
@@ -262,6 +275,8 @@ impl Rig {
         if i < MAX_PARTS {
             self.body.parts[i] = part(name, bone, min, max, 0);
             self.body.part_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_PARTS - 1)
     }
@@ -328,6 +343,8 @@ impl Rig {
                 side,
             };
             self.body.leg_count += 1;
+        } else {
+            self.body.overflow = true;
         }
     }
 }
@@ -452,6 +469,11 @@ pub fn proportions(g: &Genome) -> Proportions {
     };
     let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
     let neck_len = match g.head {
+        // A long neck (vocabulary round): 0.30, 0.45 or 0.60 of the length,
+        // whatever the head kind, which only says how it is carried.
+        _ if g.form.neck > 0 && g.head != HeadKind::Merged => {
+            len.mul(fx(3, 20).mul(Fx::from_int(1 + g.form.neck.min(super::MAX_NECK) as i32)))
+        }
         HeadKind::Forward => len.mul(fx(3, 20)),
         HeadKind::Raised => len.mul(fx(1, 5)),
         HeadKind::Low => len.mul(fx(3, 20)),
@@ -633,6 +655,14 @@ impl WingLook {
 }
 
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    let body = build_body(g, q, d);
+    organs::attach(g, body)
+}
+
+fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    if g.form.trunk > 0 && trunk::template(g).is_some() {
+        return trunk::build(g, d, &proportions(g));
+    }
     let mut r = Rig::new();
     let flies = super::plan::assess(g).caps.flies;
     // In the air: off the floor by half its length, legs trailing.
@@ -641,7 +671,7 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let spread = d.wings != Wings::Folded && g.has_wings();
     let look = WingLook::of(g.minors.hide);
     let p = proportions(g);
-    let swell = Fx::ONE.add(d.swell).max(fx(1, 2));
+    let swell = Fx::ONE.add(d.swell).add(d.curl.mul(fx(1, 6))).max(fx(1, 2));
     let (len, torso, half_w, half_h) = (p.len, p.torso, p.half_w.mul(swell), p.half_h.mul(swell));
     let pitch = q.pitch.add(d.pitch);
     let along = v3(cos_turns(pitch), sin_turns(pitch), Fx::ZERO);
@@ -861,6 +891,22 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if g.minors.back == Back::Sail {
+        // A fin: a thin plate standing over the spine two and a half
+        // half-depths over it, a third of the torso long: tall and
+        // narrow from the side.
+        r.along(
+            "sail",
+            root,
+            v3(torso.mul(fx(1, 4)), half_h.mul(fx(11, 5)), Fx::ZERO),
+            along,
+            v3(
+                torso.mul(fx(3, 20)),
+                half_h.mul(fx(13, 10)),
+                half_w.mul(fx(1, 8)).max(fx(1, 100)),
+            ),
+        );
+    }
     if p.shell {
         r.along(
             "shell",
@@ -898,33 +944,57 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         let h = r.bone("head", n2, neck_dir.scale(head_half), 0);
         // The neck runs the whole way from the body to the head, in two
         // overlapping pieces: a stalk on a body stood up.
-        let stalk = if g.stance == Stance::Upright {
+        let stalk = if g.form.neck > 0 {
+            // A long neck is a column, nearly as thick as the head is deep
+            // (vocabulary round): a stalk read as a flagpole.
+            fx(9, 10)
+        } else if g.stance == Stance::Upright {
             fx(1, 3)
         } else {
             fx(3, 5)
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        // The bones are the joints: `n` is half a neck out from the thorax,
+        // `n2` a whole one, so a box a quarter of the neck ahead of its bone
+        // floats off the body (the long neck's bug). A long neck is drawn
+        // from the thorax to the head's centre instead -- one piece the first
+        // half and a second to the head -- and the necks of every body
+        // without the gene are as they were.
+        if g.form.neck > 0 {
+            let lap = head_half.mul(fx(1, 2));
+            let half = neck_len.mul(fx(1, 4));
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(half.neg()),
+                neck_dir,
+                v3(half.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+            // From half a neck out to the head's centre, hung on the second
+            // bone; `n2` is `far` less the half neck from its own start.
+            let far = neck_len.mul(fx(1, 2)).add(head_half);
+            let mid = far.mul(fx(1, 2));
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(mid.sub(neck_len.mul(fx(1, 2)))),
+                neck_dir,
+                v3(mid.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+        } else {
+            for bone in [n, n2] {
+                r.along(
+                    "neck",
+                    bone,
+                    neck_dir.scale(neck_len.mul(fx(1, 4))),
+                    neck_dir,
+                    v3(
+                        neck_len.mul(fx(3, 10)),
+                        head_half.mul(stalk),
+                        head_half.mul(stalk),
+                    ),
+                );
+            }
+        }
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level
@@ -967,6 +1037,25 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     head_half.mul(fx(3, 5)),
                     head_half.mul(fx(1, 2)),
                     head_half.mul(fx(1, 5)),
+                ),
+            );
+        }
+        Crown::Frill => {
+            // One flat plate behind the skull, standing across the neck's
+            // line and as wide as the torso: wide at the top from the front.
+            r.along(
+                "frill",
+                head,
+                neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
+                    Fx::ZERO,
+                    head_half.mul(fx(5, 4)),
+                    Fx::ZERO,
+                )),
+                neck_dir,
+                v3(
+                    head_half.mul(fx(1, 3)),
+                    head_half.mul(fx(5, 2)),
+                    half_w.mul(fx(7, 5)).max(head_half.mul(fx(5, 2))),
                 ),
             );
         }
@@ -1599,7 +1688,26 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             let up = r.segment(n0, hip, upper, girth);
             let lo = r.segment(n1, knee, lower, girth);
             // The foot sits on the floor: its box rises from the sole.
-            let foot_half = v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth);
+            let foot_half = match pair.tip {
+                // A fin is a blade: broad across, thin through.
+                Tip::Fin => v3(
+                    girth.mul(fx(3, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(5, 2)),
+                ),
+                // A sucker is a disc, a hook a thin curved claw.
+                Tip::Sucker => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 3)),
+                    girth.mul(fx(2, 1)),
+                ),
+                Tip::Hook => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(1, 3)),
+                ),
+                _ => v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth),
+            };
             r.boxed(
                 names[2],
                 foot_bone,
@@ -2082,6 +2190,15 @@ pub enum MoveKind {
     /// Up out of it, under where it was aimed: the floor churns there
     /// through the whole windup, and that is the tell.
     Erupt,
+    /// **Down from the roof onto you** (generator A4): a clinger hanging
+    /// from the ceiling lets go. Only played from a roof.
+    Drop,
+    /// **Curled into a ball** (generator A6): armoured outside, nothing
+    /// reaching out of it. A guard that is a shape.
+    Curl,
+    /// **A kind of magic, as an animal does it** (generator C3): which one
+    /// is [`super::organ::Magic`], in the genome.
+    Conjure,
     // the back and hide
     SpikeSpray,
     QuillFling,
@@ -2147,6 +2264,9 @@ impl MoveKind {
             Shoulder => (18, 60, Pace::Even),
             Rush => (32, 110, Pace::Heavy),
             Burrow => (36, 0, Pace::Heavy),
+            Drop => (30, 140, Pace::Heavy),
+            Curl => (12, 0, Pace::Quick),
+            Conjure => (30, 100, Pace::Even),
             Erupt => (44, 170, Pace::Heavy),
             SpikeSpray => (34, 60, Pace::Even),
             QuillFling => (20, 50, Pace::Quick),
@@ -2211,6 +2331,9 @@ impl MoveKind {
             Wallow => "wallow",
             Shrug => "shrug",
             Shed => "shed",
+            Drop => "drop",
+            Curl => "curl",
+            Conjure => "conjure",
         }
     }
 }
@@ -2236,6 +2359,9 @@ pub const MAX_MOVES: usize = 20;
 pub struct MoveSet {
     pub items: [Option<MoveSpec>; MAX_MOVES],
     pub count: usize,
+    /// **The guard**: a move the plan gave rose past [`MAX_MOVES`] and was
+    /// dropped. Asserted false by `tests/breed.rs`.
+    pub overflow: bool,
 }
 
 impl MoveSet {
@@ -2253,9 +2379,14 @@ impl MoveSet {
 
     /// Add a move, if it is not there and there is room.
     pub fn push(&mut self, spec: MoveSpec) {
-        if !self.has(spec.kind) && self.count < MAX_MOVES {
+        if self.has(spec.kind) {
+            return;
+        }
+        if self.count < MAX_MOVES {
             self.items[self.count] = Some(spec);
             self.count += 1;
+        } else {
+            self.overflow = true;
         }
     }
 }
@@ -2268,7 +2399,11 @@ struct Deriver<'a> {
 
 impl Deriver<'_> {
     fn add(&mut self, kind: MoveKind, reach: Fx) {
-        if self.set.has(kind) || self.set.count >= MAX_MOVES {
+        if self.set.has(kind) {
+            return;
+        }
+        if self.set.count >= MAX_MOVES {
+            self.set.overflow = true;
             return;
         }
         self.set.items[self.set.count] = Some(spec_for(self.g, kind, reach));
@@ -2293,11 +2428,27 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     // may be, and a small quick body's bite is slowed to it.
     // An answer that takes time to do -- a jump has to rise clear --
     // needs that much more tell.
-    let answer = super::strike::answer(kind);
+    let answer = super::strike::answer_for(g, kind);
+    // What a kind of magic does to a body: the shadow's blink and the dark's
+    // eye hit nothing, the air is a rap.
+    let damage = if kind == MoveKind::Conjure {
+        match g.organ.magic {
+            super::Magic::Shadow | super::Magic::Dark | super::Magic::None => 0,
+            super::Magic::Air => damage / 3,
+            _ => damage,
+        }
+    } else {
+        damage
+    };
     if damage > 0 && !answer.positional() {
         startup = startup.max(HUMAN_REACTION_FRAMES as i32 + super::strike::lead(answer));
     }
-    let active = (startup / 3).max(2);
+    // A ball stays a ball: the curl holds for six windups before it opens.
+    let active = if kind == MoveKind::Curl {
+        startup * 6
+    } else {
+        (startup / 3).max(2)
+    };
     // Every move holds still long enough after it to be punished
     // (§1.9): a third of its recovery, never under eight frames.
     let recovery = Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24);
@@ -2326,6 +2477,40 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     }
 }
 
+/// **What a genome costs against the caps** (the guard): the bones, parts,
+/// legs and moves it builds to, and whether any was dropped. Nothing is
+/// allocated. `tests/breed.rs` asserts [`Budget::overflow`] false for every
+/// archetype and every gene's extremes, so a generator can never bake a
+/// creature that silently lost a leg.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Budget {
+    pub bones: usize,
+    pub parts: usize,
+    pub legs: usize,
+    pub moves: usize,
+    pub overflow: bool,
+}
+
+/// The body at rest and the full kit, counted against the caps.
+pub fn budget(g: &Genome) -> Budget {
+    budget_in(g, &super::posture::posture(g))
+}
+
+/// [`budget`] for a posture already solved: the generator measures a
+/// candidate's budget and its reads from one posture, not two.
+pub fn budget_in(g: &Genome, q: &super::posture::Posture) -> Budget {
+    let q = *q;
+    let body = body_in(g, &q);
+    let (_, moves, kit_over) = super::strike::kit_checked(g, &q);
+    Budget {
+        bones: body.bone_count,
+        parts: body.part_count,
+        legs: body.leg_count,
+        moves,
+        overflow: body.overflow || kit_over,
+    }
+}
+
 /// The move set a plan produces.
 pub fn moves(g: &Genome) -> MoveSet {
     let a = assess(g);
@@ -2336,10 +2521,19 @@ pub fn moves(g: &Genome) -> MoveSet {
         set: MoveSet {
             items: [None; MAX_MOVES],
             count: 0,
+            overflow: false,
         },
     };
     let s = &g.sliders;
     let head_reach = len.mul(fx(1, 4));
+
+    // The organs (generator Pass C): a spit, and a kind of magic.
+    if g.organ.spit {
+        d.add(MoveKind::Spit, organs::spit_reach(len));
+    }
+    if g.organ.magic != super::Magic::None {
+        d.add(MoveKind::Conjure, organs::conjure_reach(g.organ.magic, len));
+    }
 
     // The jaw.
     match g.minors.jaw {
@@ -2454,7 +2648,10 @@ pub fn moves(g: &Genome) -> MoveSet {
     }
     if g.stance == Stance::Limbless {
         d.add(MoveKind::RiseBite, len.mul(fx(1, 2)));
-        d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        // A dive into the ground is for a body that goes under it.
+        if d.caps.burrows {
+            d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        }
         d.add(MoveKind::Spit, len);
         if g.segments.tail != Tail::None {
             d.add(MoveKind::Lash, len.mul(fx(1, 2)));
@@ -2463,6 +2660,12 @@ pub fn moves(g: &Genome) -> MoveSet {
     if d.caps.burrows {
         d.add(MoveKind::Burrow, Fx::ZERO);
         d.add(MoveKind::Erupt, len.mul(fx(3, 2)).max(Fx::from_int(4)));
+    }
+    if d.caps.clings {
+        d.add(MoveKind::Drop, len.mul(fx(3, 2)));
+    }
+    if d.caps.rolls {
+        d.add(MoveKind::Curl, Fx::ZERO);
     }
     if d.caps.mountable {
         d.add(MoveKind::Shake, Fx::ZERO);
@@ -2492,7 +2695,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain => {}
+        Back::Plain | Back::Sail => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));

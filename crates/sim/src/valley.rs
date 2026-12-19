@@ -297,6 +297,9 @@ pub const START: ArenaId = ArenaId::HEARTH;
 /// The place an arena is, if it is one.
 pub fn place(id: ArenaId) -> Option<&'static Place> {
     use crate::arena;
+    if let Some(p) = crate::underfall::place(id) {
+        return Some(p);
+    }
     Some(match id {
         ArenaId::HEARTH => &arena::hearth::PLACE,
         ArenaId::RING => &arena::ring::PLACE,
@@ -324,9 +327,12 @@ pub fn place(id: ArenaId) -> Option<&'static Place> {
     })
 }
 
-/// Every place, in id order.
+/// Every place of the valley, in id order. The Underfall's are on a map of
+/// their own ([`crate::underfall`]) and not here.
 pub fn all() -> impl Iterator<Item = &'static Place> {
-    (0..crate::arena::COUNT as u8).filter_map(|i| place(ArenaId(i)))
+    (0..crate::arena::COUNT as u8)
+        .filter(|&i| !crate::underfall::is(ArenaId(i)))
+        .filter_map(|i| place(ArenaId(i)))
 }
 
 /// The vents an arena has, for the movement that reads them -- whether or

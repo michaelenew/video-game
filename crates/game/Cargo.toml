@@ -22,6 +22,7 @@ manual = { path = "../manual" }
 net = { path = "../net" }
 regions = { path = "../regions" }
 sim = { path = "../sim" }
+tend = { path = "../tend" }
 view = { path = "../view" }
 # Squeezes the characters' textures into the GPU's own compressed formats as
 # they load (`src/squeeze.rs`): pure Rust, so the browser build has it too.
@@ -70,4 +71,6 @@ png = "0.18"
 # the version wgpu already pulls in, so a module that imports nothing can be
 # validated in a test instead of vanishing silently from the picture.
 [dev-dependencies]
+# The mixer's own panning, asked which side a source on the left comes out of.
+rodio = { version = "0.20", default-features = false }
 naga = { version = "24", features = ["wgsl-in"] }

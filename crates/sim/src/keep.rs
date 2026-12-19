@@ -34,8 +34,13 @@ use crate::species::SpeciesId;
 use crate::state::{MAX_PLAYERS, World};
 use crate::tuning as t;
 
-/// Things that can lie on the floor of a place at once.
-pub const LOOSE: usize = 5;
+/// Things that can lie on the floor of a place at once. **Eight** since the
+/// Novice's wreck (2026-12-16): its eight pieces fill the floor, and one of
+/// them is always carried or lying, so a swap never overflows it; the
+/// Underfall's own egg and a won hunt's trophies wait for room (`lay` says
+/// no when there is none). Five before; the checksum still reads the first
+/// five the way it did.
+pub const LOOSE: usize = 8;
 
 /// Something carried, or lying on the floor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -44,6 +49,9 @@ pub enum Item {
     Egg(SpeciesId),
     /// A trophy: what it is, and whose.
     Trophy(TrophyKind, SpeciesId),
+    /// **A piece of the Novice's wreck** (`crate::salvage`): taken by a
+    /// `Take` word, never walked into, and never fed to a morph.
+    Gear(crate::salvage::Piece),
 }
 
 /// An item on the floor.
@@ -52,9 +60,44 @@ pub struct Lying {
     pub item: Item,
     /// On the floor, in the place's coordinates.
     pub at: V3,
+    /// The frame it was laid: which of two parts is the older when a full
+    /// floor must give one up (`World::lay_dropped`). Not hashed.
+    pub since: u32,
 }
 
 pub type Loose = [Option<Lying>; LOOSE];
+
+/// **The part a kill of each species leaves** (`World::mourn`), by species
+/// id. **A placeholder, one a species**: the creature lead names each
+/// species' own part and what it means (what the morph makes of it); until
+/// then it is whatever kind of part `appetite` understands that suits the
+/// body, so that a kill is worth something to feed. The array is as long as
+/// the ids are, so a species added without an entry does not build; the id
+/// 15 nobody holds has one too (`tests/kills.rs`).
+pub const PART: [TrophyKind; crate::species::COUNT] = [
+    TrophyKind::Plate,   // 0 Ridgeback
+    TrophyKind::Tooth,   // 1 Gnawers
+    TrophyKind::Horn,    // 2 Hornback
+    TrophyKind::Shell,   // 3 Mireback
+    TrophyKind::Fang,    // 4 Sandmaw
+    TrophyKind::Pelt,    // 5 Pair
+    TrophyKind::Sac,     // 6 Broodmother
+    TrophyKind::Talon,   // 7 Veilstalker
+    TrophyKind::Chitin,  // 8 Mantis
+    TrophyKind::Feather, // 9 Galewing
+    TrophyKind::Shell,   // 10 Siegeshell
+    TrophyKind::Quill,   // 11 Gnats (dev)
+    TrophyKind::Plate,   // 12 Sentinel (dev)
+    TrophyKind::Hoof,    // 13 Warden
+    TrophyKind::Talon,   // 14 Lakestilts: a leg bone, in the kinds there are
+    TrophyKind::Tooth,   // 15 (unregistered)
+    TrophyKind::Claw,    // 16 Brackenmaw
+];
+
+/// The part a kill of `s` leaves.
+pub fn part_of(s: SpeciesId) -> TrophyKind {
+    PART.get(s.0 as usize).copied().unwrap_or(TrophyKind::Tooth)
+}
 
 /// Which creatures' eggs each seat carries: the journey's, so they go with
 /// you through a seam and survive a won hunt, which rebuilds the fighters.
@@ -105,11 +148,100 @@ impl World {
     pub fn lay(&mut self, item: Item, at: V3) -> bool {
         match self.loose.iter_mut().find(|l| l.is_none()) {
             Some(slot) => {
-                *slot = Some(Lying { item, at });
+                *slot = Some(Lying {
+                    item,
+                    at,
+                    since: self.frame,
+                });
                 true
             }
             None => false,
         }
+    }
+
+    /// **A kill's part set down** (`World::mourn`): in a free slot, else in
+    /// place of the oldest *dropped* part (an `Item::Trophy`); the wreck's
+    /// gear and any egg are never given up. With nothing to give, it is not
+    /// laid: `false`.
+    pub fn lay_dropped(&mut self, item: Item, at: V3) -> bool {
+        if self.lay(item, at) {
+            return true;
+        }
+        let oldest = self
+            .loose
+            .iter()
+            .enumerate()
+            .filter_map(|(k, l)| match l {
+                Some(Lying {
+                    item: Item::Trophy(..),
+                    since,
+                    ..
+                }) => Some((k, *since)),
+                _ => None,
+            })
+            // The first of equals: `min_by_key` keeps the first.
+            .min_by_key(|(_, since)| *since)
+            .map(|(k, _)| k);
+        match oldest {
+            Some(k) => {
+                self.loose[k] = Some(Lying {
+                    item,
+                    at,
+                    since: self.frame,
+                });
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// **A creature died** (the valley, once a frame, before anything is
+    /// picked up): each body that was alive at the end of the last frame and
+    /// is dead now leaves **one part of its species**, [`part_of`], where it
+    /// fell -- if a standing fighter is within [`t::kill_witness`] to have
+    /// seen it. Which were alive is `World::living`, a bit a slot (the
+    /// monsters, then the critters), read back off the bodies every frame.
+    /// A walk-in picks the part up like any trophy (`picked`), so a game's
+    /// bag and `feed` need nothing new.
+    pub(crate) fn mourn(&mut self) {
+        let mut now = 0u64;
+        let was = self.living;
+        let seats = self.seats_played();
+        let witnessed = |w: &World, at: V3| {
+            (0..seats).any(|i| {
+                w.players[i].health > 0
+                    && crate::math::wide_flat_dist(w.players[i].pos, at).raw()
+                        <= t::kill_witness().raw()
+            })
+        };
+        let parts = t::kill_parts() > 0;
+        for k in 0..crate::monster::MAX_MONSTERS {
+            let Some(m) = self.monsters[k] else { continue };
+            if m.alive() {
+                now |= 1 << k;
+            } else if was >> k & 1 != 0 && parts && witnessed(self, m.pos) {
+                self.lay_part(m.species, m.pos);
+            }
+        }
+        let base = crate::monster::MAX_MONSTERS;
+        for k in 0..crate::critter::MAX_CRITTERS {
+            let c = self.critters.all[k];
+            if c.alive() {
+                now |= 1 << (base + k);
+            } else if c.state == crate::critter::is::DEAD
+                && was >> (base + k) & 1 != 0
+                && parts
+                && witnessed(self, c.pos)
+            {
+                self.lay_part(self.critters.species, c.pos);
+            }
+        }
+        self.living = now;
+    }
+
+    fn lay_part(&mut self, species: SpeciesId, at: V3) {
+        let at = V3::new(at.x, self.terrain().ground_under(at), at.z);
+        self.lay_dropped(Item::Trophy(part_of(species), species), at);
     }
 
     /// **A hunt begins**: the creature's egg on the floor near it, unless
@@ -216,6 +348,7 @@ impl World {
         if !self.valley.on {
             return;
         }
+        self.mourn();
         let seats = self.seats_played();
         // A fighter down in a hunt drops the eggs they carry where they fell.
         if self.hunting() {
@@ -233,7 +366,7 @@ impl World {
         }
         // Underfoot: one thing a seat a frame. An egg is carried; a
         // trophy is the game's to keep (`picked`).
-        let reach = t::pickup_reach();
+        let (egg_reach, part_reach) = (t::pickup_reach(), t::part_reach());
         for i in 0..seats {
             if self.players[i].health <= 0 || self.picked[i].is_some() {
                 continue;
@@ -241,9 +374,24 @@ impl World {
             let p = self.players[i].pos;
             for k in 0..LOOSE {
                 let Some(l) = self.loose[k] else { continue };
+                // The wreck is taken with a word, not walked over.
+                if matches!(l.item, Item::Gear(_)) {
+                    continue;
+                }
+                let reach = if matches!(l.item, Item::Egg(_)) {
+                    egg_reach
+                } else {
+                    part_reach
+                };
                 let flat = V3::new(l.at.x.sub(p.x), Fx::ZERO, l.at.z.sub(p.z)).len();
                 let up = l.at.y.sub(p.y).abs();
                 if flat <= reach && up <= t::body_height() {
+                    // A seat with a morph puts a part in its bag (and leaves
+                    // it where it lies if the bag is full).
+                    let to_bag = self.morphs[i].has && matches!(l.item, Item::Trophy(..));
+                    if to_bag && !self.morphs[i].put(l.item) {
+                        continue;
+                    }
                     self.loose[k] = None;
                     self.picked[i] = Some(l.item);
                     if let Item::Egg(s) = l.item {
@@ -281,6 +429,12 @@ impl World {
     /// too, unless its creature is still hunting them for it, when it is
     /// not eaten at all (and the games, seeing it still carried, agree).
     pub(crate) fn fed(&mut self, i: usize, item: Item) {
+        // A seat with a morph feeds it from its own bag, which the world
+        // holds: what it does not carry changes nothing.
+        if self.morphs.get(i).is_some_and(|m| m.has) {
+            self.morph_feed(i, item);
+            return;
+        }
         if let Item::Egg(s) = item
             && self.refusal(i, item).is_none()
         {
@@ -288,9 +442,37 @@ impl World {
         }
     }
 
+    /// Seat `i` asked to take a salve (`Destination::Mend`,
+    /// `crate::salvage`): **refused** unless it is standing, holds a salve and
+    /// is missing at least [`t::salvage_salve_floor`] per cent of what one
+    /// mends; otherwise the sim spends the pot and mends it by the Oven's
+    /// amount, up to full. A forged word changes nothing.
+    pub(crate) fn mended(&mut self, i: usize) {
+        let heals = t::salvage_salve_heals();
+        if let Some(p) = self.players.get_mut(i)
+            && p.health > 0
+            && p.kit.may_drink(p.full_health() - p.health)
+        {
+            p.kit.drink();
+            p.health = (p.health + heals).min(p.full_health());
+        }
+    }
+
     /// Seat `i` was given an item from the `--dev` panel: an egg carried,
     /// a trophy put in `picked` for its game to keep.
     pub(crate) fn granted(&mut self, i: usize, item: Item) {
+        // **Only a developer's world hears a grant** (`World::dev`): in play
+        // a peer's word cannot hand anybody an item, whoever sent it.
+        if !self.dev {
+            return;
+        }
+        // A seat with a morph is handed the part for its bag: not carried,
+        // not `picked`. (The wreck's parts are not this: the world finds
+        // those itself, `World::take_part`.)
+        if self.morphs.get(i).is_some_and(|m| m.has) {
+            self.morphs[i].put(item);
+            return;
+        }
         if let Item::Egg(s) = item {
             self.valley.keep.carry_egg(i, s);
         }
@@ -344,12 +526,16 @@ impl World {
         for e in &self.valley.keep.eggs {
             h.write_u32(*e);
         }
-        for l in &self.loose {
+        for (k, l) in self.loose.iter().enumerate() {
             match l {
+                // The slots past the first five were not there when a
+                // checksum was first pinned: an empty one says nothing.
+                None if k >= 5 => {}
                 Some(l) => {
                     h.write_u32(match l.item {
                         Item::Egg(s) => 1 | (s.0 as u32) << 8,
                         Item::Trophy(k, s) => 2 | (k as u32) << 8 | (s.0 as u32) << 16,
+                        Item::Gear(p) => 3 | p.code() << 8,
                     });
                     for c in [l.at.x, l.at.y, l.at.z] {
                         h.write_u32(c.raw() as u32);

@@ -71,6 +71,10 @@ fn every_class_plays_its_own_kit_against_a_creature() {
         caster.pillars > 0 && caster.shots > 0,
         "the Elementalist never lit a pillar or shot from range: {caster:?}"
     );
+    // Her damage on a creature held at its own (`creature_worth`, 2026-12-08):
+    // this asks what her hands do, and at the band's share the Sandmaw is
+    // dead before she has a pool to blink to.
+    sim::oven::set_scalar(sim::oven::Scalar::CreatureWorthBloodMage, 100);
     let blood = uses(Class::BloodMage, SpeciesId::SANDMAW, 6_000);
     assert!(
         blood.blinks > 0,

@@ -632,6 +632,7 @@ fn where_only_fighters_stand_every_aim_is_unchanged() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     for pitch in [-12000i16, -6000, -2000, 0, 3000] {
@@ -658,6 +659,7 @@ fn a_skillshot_aimed_through_a_gnat_lands_on_the_gnat() {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &w.terrain(),
         };
         let reach = Fx::from_int(20);
@@ -695,6 +697,7 @@ fn a_standing_swing_pointed_at_a_gnat_dips_and_one_pointed_over_it_stays_level()
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     let p = w.players[0];

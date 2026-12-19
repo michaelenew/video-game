@@ -212,6 +212,7 @@ fn scene_of(w: &World, ground: &Terrain, f: impl FnOnce(&Scene)) {
         effects: &effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: ground,
     };
     f(&scene);

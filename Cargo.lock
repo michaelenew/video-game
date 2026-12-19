@@ -2690,6 +2690,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "eye"
+version = "0.1.0"
+dependencies = [
+ "look",
+ "png",
+ "sim",
+ "view",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2893,8 +2903,10 @@ dependencies = [
  "net",
  "png",
  "regions",
+ "rodio",
  "sim",
  "sound",
+ "tend",
  "texpresso",
  "view",
  "wasm-bindgen",
@@ -4533,6 +4545,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "play"
+version = "0.1.0"
+dependencies = [
+ "eye",
+ "hunt",
+ "regions",
+ "sim",
+ "sound",
+ "tend",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5706,6 +5730,13 @@ dependencies = [
  "grid",
  "serde",
  "slotmap",
+]
+
+[[package]]
+name = "tend"
+version = "0.1.0"
+dependencies = [
+ "sim",
 ]
 
 [[package]]

@@ -1,0 +1,271 @@
+# play: the game from a shell
+
+One process holds a `World` and speaks short text lines. Time stands still until you
+spend it (`step`, `raw`, `do`, `watch`). Protocol A, as chosen in
+`docs/world/decisions/0002_play_protocol.md`.
+
+## Build and start
+
+```
+scripts/play.sh                 # builds target/release/play if missing, then runs it
+scripts/play.sh --shots ./shots # where `eye` and `watch` write PNGs (default ./shots)
+```
+
+Two ways to talk to it:
+
+* **Conversation**: run it with no command; send a line, get a reply that ends with a
+  line holding a single `.`. `quit` ends it.
+* **One command per process**: `scripts/play.sh --log s.txt 'start gnawers champion'`,
+  then `scripts/play.sh --log s.txt 'do auto 10s'`. The commands that changed the game
+  are appended to `s.txt` and replayed silently first (the game is deterministic; no
+  pictures are rewritten). `--start <scn> [class]` is `start` as a flag.
+
+## A blind walk (a tester who has never seen the game)
+
+The `play` tool is also three MCP servers (`rig/play-mcp.py`, declared in `.mcp.json` as `play1`..`play3`; see
+`rig/README.md`), so `mcp__play1__command` .. `mcp__play3__command` exist in every session started with that file.
+To have fresh first-time players walk scenarios, spawn up to three Agent tools at once, one per slot:
+`subagent_type: blind-playtester-1` (`-2`, `-3`), each with a one-line prompt only, e.g. `start underfall champion`
+(`start <scenario> <class>`; nothing else: no hints). **Never two testers on the same slot at once** (they would share
+one game and one log). Afterwards audit each transcript:
+`python3 rig/audit-transcript.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`,
+and read each slot's log with `ls -t /tmp/blind-logs/slotN-*` (pictures in `/tmp/blind-shots/slotN/`). Sessions started
+before this landed must be restarted: the servers and agents exist only in new sessions. If the binary is not built yet
+(a fresh cloud session builds it in the background), the first call may reply `[rig: the game is still being built -- send the same command again in a minute]`: send the same command again.
+After a pull and rebuild the server notices the new binary on the next call, starts a fresh game and prefixes the reply
+`[rig: the game was rebuilt -- a fresh game was started; send start again]`; the line `restart` relaunches the game by hand.
+
+Each slot shows its tester what `--sight` says (set by `PLAY_SIGHT` in `.mcp.json`; the game's own
+default is `text`): `text`; `scene` (`obs` and `start` add what fills the view, in neutral words); `picture` (the
+frame comes with every reply that ends time); `both` (the picture **and** the scene words in the same reply, with
+the short obs; decision 0003: pictures alone moved testers toward the columns, the words alone named the
+waterfall); `round` (the whole surroundings are described). **All three slots are `both` by default
+(2026-12-12)**; the other modes stay selectable by editing `PLAY_SIGHT`. **A lead compares modes by giving each slot a tester** on the
+same scenario and class; each run log opens with a `SIGHT` record and `walk-report.py` prints it.
+
+Walks are meant to be long (the brief says so; section 3b of the report says why it stopped and
+what it still wanted). Evidence per walk, without reading a transcript:
+`python3 rig/walk-report.py $(ls -t /tmp/blind-logs/slotN-*.log | head -1) --report report.txt --marker 'REGEX'`
+prints game time, first looks and goings, positions over time, lures reached (lines matching the
+marker, default `cue[: ]`), stuck lines, stalls, deaths and the tester's own wants. The audit
+(`rig/audit-transcript.py`) takes the slot's tool from the agent type, not a literal; tests:
+`python3 -m unittest discover -s rig -p 'test_*.py'`. Every reply the rig returns ends with
+`[session time m:ss -- the session runs at least 10:00]`; `python3 rig/walk-status.py <run log>` says
+whether the minimum was met and gives the neutral message to resume the same tester with. Full recipe in
+`rig/README.md`.
+
+## What a reply looks like
+
+```
++154f                              how many frames ran
+  ev +154 windup c2 dart-bite 27f d2   events, frame offset first (at most 6)
+t=157 champion hp1000/1000 free ground @-1.5,-12.0 y0.0 look 86/0
+c2 gnawer d2.0 L36 hp160 WINDUP dart-bite 27f     ONE observation, at the end of the line
+wall: fr9 br5 b3 bl4
+woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite 27f d2"
+```
+
+* Chained steps (`a; b; c`) print their events only; the observation is printed once
+  after the last one (or where you wrote `obs`). `obs` alone prints only the observation.
+* After anything that ran time, the last line is `woke: <reason> <key=value ...>`.
+  Reasons: `time` (the time you asked for ran out), `cap` (an intent's cap), `done`
+  (an intent finished: `why=`), `arrived` and `stuck` (a `goto`/far `approach` got there, or
+  could not: `why=` says how far and why), `hit` `windup` `new` `seen` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+* **What a creature on the screen does to another body is an event too** (`seen`, a wake on
+  by default, `wake -seen` to silence): `ev f544 the brackenmaw lunges at a young lakestilt 99 m
+  ahead`, `ev f614 a young lakestilt goes down under the brackenmaw, 99 m ahead`, `ev f733 the
+  herd bolts away to the left, 104 m ahead`. Written with the world frame (`f614`), not an offset.
+  **Every `do`/`step`/`raw` reply lists the last six seen on the way**, woken by them or not, so
+  a long `goto` with `wake -seen` still says what happened in front of it. Off the screen they
+  are not named (only `heard`). A stalk is described from the body: `head down on the ground,
+  standing still, facing the herd` / `creeping at the herd, head carried at the ground`.
+* **You are told only what the screen shows or the speakers play.** A windup or a kill that
+  happens off the screen is not named: at most `ev +N heard <sound> d<m> <bearing>`, from the
+  sound table (`wake -windup` silences both). `wall:` lists only what is ahead (`f`, `fr`, `fl`,
+  the screen's width), never the sides or behind: what is solid (`f9`, nine metres to a wall) and
+  where the ground ahead changes, `|`-separated: `f ledge 9m in 3m` (a drop with nothing at this
+  level beyond it), `fl gap 4m in 5m` (a drop with the same level again across it: a gap, where a
+  bridge would show no change at all), `fr climb 2m in 6m` (it steps up).
+* **A blow taken says what a player would know**: `ev hit -25 from L40 swing 10f hp975` (a bearing
+  off the look and the sound; no id or name, the thing may be off the screen) and a fall is
+  `ev hit -25 from underfoot, a hard landing (step stone) hp975`. **A fall the game undoes**
+  (dead on the ground, stood back up where you came in, health full) is `ev fell -- put back
+  at -3.0,22.0` and wakes (`woke: fell`).
+* **On the Underfall maps the session never ends** (`start underfall`, `underfall_walk`), because
+  the game's own rules do not (`sim::state`, the valley arm of the round-over pause): a won hunt
+  is `ev won the hunt is won -- the world goes on`, the place goes quiet after the 2.5 s pause and
+  time keeps running; a death stands the fighter back up, whole, on the last cairn (or the seam
+  it came in by), the herd and creature as they were, and is told the frame hp reaches 0:
+  `ev dead you died -- you wake at <x>,<z> in <n> s` (`woke: dead`, map coordinates; it always
+  stops a run, `wake -dead` cannot silence it). hp stays 0 through the pause, then `ev fell -- you
+  wake at <x>,<z>, whole`: **that is not the end, step on.** There is no `over`
+  there. Hunts (`start hunt`, `gnawers`) and halls end as before: `error over`.
+* **A drain you cannot place** on a Dual mage is her own magic: she burns whenever her dark and
+  light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
+  the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
+  dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
+* **`do goto` refuses at once a place walking cannot reach** (`error not_walkable`, no time spent): a coarse grid over
+  the terrain (`play::reach`, generous: climbs to 3.9 m, drops to 13 m, voids of 7.5 m) says what stops it with a size
+  (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.
+  The planner keeps 14 m from any live creature it is not already inside the margin of (the last 8 m to a goal beside
+  one excepted). Cost about 5 ms a `goto`.
+  **A far goal is judged on coarser cells, not waved through** (round 8): the grid is at most 220 cells a side, so a
+  goal more than ~500 m off on an axis used to be "could not judge", and a goal behind a face was walked at for two
+  or more minutes before `stuck`; the cell now grows (up to 10 m) to fit, about +40 ms for a far open goal. A `goto`
+  that ends `stuck: no nearer the goal ...` asks the grid again from where it stands and adds `-- from here walking
+  stops N m short of that place: a face 8 m high ...` when it is shut from there.
+* **After a death a Novice holds no kit** (the world rebuilds the seat; only frame 1 sends the Novice word): `obs`
+  stops offering `(take)` and says so, and `take` answers `error no_kit`. That is the game's rule, reported not hidden.
+* **No picture carries a name**: `eye` and `watch` draw the crosshair only, like the auto pictures (`--sight`). The
+  scene words name nothing, and no landmark is named anywhere: the game shows no place name, and a design name
+  (`the first terrace`) is a route hint. `obs` still lists a creature by species, as before.
+* **`landmarks:`** (the Underfall, every sight mode including `both`): the large things the walker's own eye has
+  on the screen and not behind terrain (`aim::in_view`), as `landmarks: waterfall d570 ahead`, distance to ten
+  metres. It was gated off in picture replies until round 8, so no tester had seen it; it is what a person
+  recognises in the picture, said in words. Names are the line's own and never a route.
+* **The fight, in words** (every reply that ran time): `ev +N hit -25 from <source> hpN` for each blow taken;
+  `ev +N dealt you hit c1 gnawer for 64, hp 96` for each of your blows that landed, with what the body has left
+  (`hp 96/160` where the maximum is known); `ev +N kill you killed c0 gnawer (it is dead; the last blow 96)` in one
+  line (`c3 gnawer is dead` when something else did it; a bred creature too); your death as before. After the
+  events, `  you: hp 842/1000 (was 1000); took 3 blow(s), -158; landed 5 blow(s); you killed c0 gnawer` totals the
+  stretch (only the parts that happened). Blows, kills and deaths are never crowded out by the six-event cap
+  (up to 14). `dealt` does not wake an intent (`wake +dealt` makes it). `do attack c0` on a body that has
+  fallen ends `woke: done why="c0 is dead"`, not `stuck: ... lost sight of it`.
+* **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
+  answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
+  that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
+  (`aim::look_onto_closely`, checked against `camera::eye`). A close target is aimed at by looking
+  almost straight down; step back to a few metres for a shallower look. **Measured round 8
+  (`tests/close_aim.rs`)**: at 1-2.5 m a gnawer's body is on the crosshair's ray only for a window of pitches
+  about 10 degrees wide, all steeper than the swing's 45 degree dead zone (at 2.1 m: 57..68 deg; at 15 m:
+  10..12 deg), and `aim::stoop` needs exactly that ray through the body. Aiming beyond the body, or
+  clamping the look, loses the stoop; no aim the rig can choose is both shallow and keeps it. Engine's.
+* **Underfall lures are told to the log, never to the player** (`start underfall` and `underfall_walk`
+  only): `lure reached: <cue name>` the first frame the feet satisfy a cue's own `reached`
+  (`lures_a::reached`, `lures_b::reached`, `lures_c::reached`), and `lure seen: <cue name>` the first
+  frame its point is on the screen and in sight (`aim::in_view`, every 4th frame, within 250 m), once a
+  cue per session. They are **not in any reply, not an event and not a wake** (a tester who read "lure"
+  followed the cue ids): `Session::take_side` hands them to the binary, which appends `f<frame> lure ...`
+  to the file named by `--lure-log <path>` (not in `help`). `rig/play-mcp.py` passes one, copies the lines
+  into the run log as `lure seen: X` / `lure reached: X` (and `SIDE` records with the frame), and strips
+  any such line from a reply as a second guard. Cost about 30 us a frame.
+* **A target must be seen.** `look at <id|near>`, `do approach|attack|circle-*|retreat` and
+  their `near` resolve only against bodies on screen now or remembered (last seen place, up
+  to 10 s); otherwise `error no_target`. A remembered target is aimed at where it was last
+  seen, not where it is.
+* **`start` looks along the fighter's facing**, level, as the game's own opening camera does
+  (`Look::default` in `crates/game/src/main.rs`: yaw 0, the start pitch; it never turns to the
+  creature). The creature may be off the screen; `look` and `obs` find it.
+* One command runs at most 600 s (36,000 frames): `error usage: too long`. Words after an
+  intent that mean nothing (`do auto zz`) are an error.
+* Errors are one line: `error <code>: <message> -- <hint>`. Codes: usage, no_scenario,
+  no_species, no_arena, no_target, no_class, no_hall, no_plan, no_intent, no_target, no_event, bad_key,
+  unknown_command, over, io, cannot_judge.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `list` | species (id, name, `*` = a hunter plan), arenas, classes |
+| `start <scn> [class]` | `start gnawers champion`: a named fight in its own arena; `start hall champion`: a tutorial hall |
+| `start underfall_walk [class]` | the Underfall as a second visit: same place and spawn as `start underfall`, but the Brackenmaw's first take is already over (it fed, 'the hunt' at frame 0 is gone) and it is calm at its den; the herd grazes. Built by playing the real take out first with an idle fighter at the spawn (about 9,000 frames, frame counter starts there, the tape records them, so `save` replays). It is on its loop, not hurt, so not the `after-the-hunt` rest state; its next take is minutes off |
+| `start hunt <species id 0-127 or name> <arena> [class]` | any species the sim knows, in any named arena (`list`) |
+| `kit` | the class's buttons: frames, damage, reach |
+| `obs` (`o`) | what is on screen, heard, and what the ground does round you |
+| `eye [WxH]` | a quick-eye PNG (CPU picture, default 320x180) from the look the governor has SENT, into `--shots`; prints `eye: <absolute path>` |
+| `task` | a hall's checklist |
+| `step <n\|2s> [wake]` | idle that long |
+| `raw <keys> <n\|2s> [wake]` | hold keys (`w+lmb`, `w+dodge`; `-` is none) |
+| `do <intent> [target] [8s]` | reflex layer: `auto` (the creature's scripted hunter plan; species marked `*`), `approach` `attack` `circle-left` `circle-right` `retreat` `wait` `dodge [l\|r\|b\|f]` `next` `prev` (hall rooms). Target `c3`, `m0`, `d1` or `near` |
+| `watch <N>s [every <k>s]` | stand idle N seconds; with `every`, a picture each k seconds (`f123 eye: path` in the log); one log line per change of a visible creature's move or state, with the frame; wake events stop it |
+| `look round` | in every sight mode: turn all the way round through eight bearings (the frames a hand's turn takes are run) and say what dominates each |
+| `look <yaw> [pitch]` / `look +20` / `look at <id>` | set the WANTED look (degrees; yaw 0 = +x, 90 = +z; pitch < 0 is down) |
+| `wake [+hit -windup new=on seen windup=10]` | which events stop `do`/`watch`/`step ... wake` (done, cap, won, dead always do) |
+| `save <path>` / `score` | write the tape; the hunter's judge's report |
+| `help` | the full text |
+
+## `goto`: taking the way a player would
+
+`do goto <x> <z>` (and `do approach <id>` while the target is over 25 m off) plays the level the
+way a skilled player does, in `crates/play/src/path.rs`: straight on while the ground stays level;
+at an edge, the next top that is nearer the goal (looked for on rings round the body with
+`Terrain::ground_under`, nothing walks the box tables), reached by **a walk off the edge** (nine
+metres or less costs nothing) **or a run and a jump** (with a run-up backed off first, or braking
+once over the top). Every leg is **rehearsed first on a clone of the world with a clone of the
+hand**, and taken only if the clone stands on the top with no health lost (if nothing is free,
+the cheapest step that leaves half the health: the 12 m drop on the Underfall's spur costs 50 to
+75 for most). That is the recipe of `sim/tests/pilot` (what the level checks walk their routes
+with: `hunt` has no movement search of its own), played live from where the body stands.
+Every frame goes through the hand. The look is level along the direction of travel; a target is
+looked at only when in reach (and after any intent the pitch is left level unless a body is on
+the screen within 15 m). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
+top nearer the goal that a walk or jump reaches: `why=` says which), `hit`, `fell`, `new`.
+
+Proof: `crates/play/tests/goto.rs` sends every mover (`sim::class::MOVERS`) from the Underfall's
+start to `0 330` within two minutes of game time, and each ends within 21 m of the herd's home
+(about 3000 frames, 50 s), with a tape the hand audit passes. Not done: a wall to kick up, a
+catch to climb above a jump's height, a ledge only a wall slide makes free (the 12 m drop's slide
+is not used, so that step hurts), a way that must go *away* from the goal first (the search is
+greedy by distance to the goal, with ten seconds' patience).
+
+## What hit the blind testers on the Underfall (2026-12-08)
+
+Nothing alive. Reproduced with one session (`raw w`, and the dual mage's own buttons): the -25 is
+**fall damage**, a ten-metre drop off a spur ledge onto the catch apron under the next one (free
+to nine metres, 25 a metre after); a fall off the spur's end is death and the game stands you
+back on the Lip with full health (the "reset"). The "swings and windups heard at 16-19 m behind"
+are **the tester's own** `lmb`/`rmb`: the Dual mage's lance and chain leave from behind her
+(`aim::behind`), and the cue is placed where the effect starts, so her own casts sound behind
+her. (The first walk was also two testers in one game, void as evidence.) Own casts are not yet
+told apart from other sounds in the `snd:` line.
+
+## Every input is a hand's
+
+Everything that reaches the world, raw buttons and intents alike, passes through one
+`hunt::hand::Governor` per seat, kept in the session. A one-frame `raw lmb 1` becomes
+a two-frame press; presses are spaced and rate-capped (a press that would break a cap
+waits, and is dropped after 10 frames); the look turns at most 30 degrees a frame. So a
+`look +170` takes six frames to arrive: `obs` and `eye` show the look that has been
+SENT, and `look` says when the screen has not caught up. The tape a session saves
+passes `hunt::hand::audit_tape` clean (`tests/session.rs`).
+
+## Costs
+
+Measured in release on this machine (`cargo run --release -p play --example cost`):
+
+| What | Cost |
+| --- | --- |
+| Frames stepped a second, whole session, ridgeback fight with the hunter (`do auto`: governor, tape, books, event detection, sound cues) | about 8,700 to 9,300 frames/s (about 0.11 ms a frame; real time is 60/s) |
+| `obs` | 0.007 ms (ridgeback), 0.016 ms (gnawer pack) |
+| `eye` 320x180 in an arena (draw 2.7 ms; the command with the PNG written 2.7 to 3.8 ms) | about 3 ms |
+| `eye` 320x180 in the valley (draw alone) | 4.8 ms at the hearth, 2.8 ms at the commons |
+| `do goto` down the Underfall, start to the shore, planning and rehearsals included (`cost` example) | about 6,700 frames/s (0.148 ms a frame) against 9,800 for the same session layer walking raw: planning is about a third of the time. 3,000 frames, 450 ms |
+| A start | one `World` build; not measured per call |
+
+The per-frame stepping path allocates nothing: the example runs a counting global
+allocator and counts allocations around `World::advance_with`, `Governor::step` and the
+hunter's `watch`/`act` over 2,000 frames of a ridgeback fight: all three count zero. (The
+session layer around them builds event strings and a `World` clone for event detection
+every frame; that is the play tool's cost, not the simulation's, and is within the
+figure above.)
+
+`do goto`'s rehearsals clone a `World` and advance it (a plan tries at most 9,000 rehearsal
+frames and keeps a `Vec` of at most 40 candidate tops): that is the play tool's allocation, about
+12 a frame over a whole goto (the session's event strings are most of it), and happens at the
+start of a leg, not per frame of a leg. `World::advance_with` still counts zero allocations.
+
+Reading the numbers: an agent thinks in seconds; a ten-second `do auto` is about 600
+frames, about 70 ms. Pictures are the dearest thing, and still milliseconds.
+
+## What a tester can see on the Underfall (measured 2026-12-08)
+
+| Sight | What it shows from the Lip | Cost |
+| --- | --- | --- |
+| Words (`obs`) | Only bodies on screen and not behind anything (`aim::in_view`); sounds by kind, distance and bearing; the ground ahead | < 0.02 ms |
+| Quick eye (`eye`) | Lake, cliffs, stems, falls, plain; animals too small to see are a 3x3 marker (as small as the real game draws them, magnified, and only if not hidden); one label per herd ("Lakestilts x10 361M"). Not the way down (it starts below the rail), flat shading | 2.6-4 ms at 320x180 |
+| Real picture | The game itself under a software driver: from the Lip looking 17 deg down, the lake, cliffs, falls and stems, the herd as 3-4 dark pixels | ~40 s per look (one launch each; land streams in for 20-40 s), ~40 ms per simulated frame after; a rebuild after source changes is ~7.5 min. Rationed to key moments |
+
+A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg down): a tester has to look down.
+
+A runner may **pin a slot to one scenario** (`rig/slot-start/<N>`, or `PLAY_START`): `start` of any other is
+refused (`error pinned`) and `list` shows only that one and the classes (rig/README.md).

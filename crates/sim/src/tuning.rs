@@ -282,6 +282,25 @@ pub fn region_neighbour_lag() -> u32 {
     oven::scalar(Scalar::RegionNeighbourLag).max(0) as u32
 }
 
+/// **The Meadow's near line** (`crate::meadow`): a middle animal is brought
+/// into the world when a fighter is nearer than this, in centimetres.
+pub fn meadow_near_cm() -> i64 {
+    (oven::scalar(Scalar::MeadowNear).max(0) as i64 * 100) >> 16
+}
+
+/// **The Meadow's far line**: a body goes back to the Meadow only when every
+/// fighter is further than this, in centimetres. Never less than the near
+/// line, so the two cannot cross.
+pub fn meadow_far_cm() -> i64 {
+    ((oven::scalar(Scalar::MeadowFar).max(0) as i64 * 100) >> 16).max(meadow_near_cm())
+}
+
+/// How long a body stands at rest, unhurt, before the Meadow may take it
+/// back.
+pub fn meadow_rest() -> u32 {
+    oven::scalar(Scalar::MeadowRest).max(0) as u32
+}
+
 /// Frames between one region aggregate and the next (`crate::crowd`).
 pub fn crowd_epoch() -> u32 {
     oven::scalar(Scalar::CrowdEpoch).max(1) as u32
@@ -317,6 +336,10 @@ pub fn terrain_steepest() -> Fx {
 /// How fast a body slides off ground too steep to stand on, in metres a
 /// second.
 pub fn terrain_slide() -> Fx {
+    let back = slope_slide_back();
+    if slope_band().raw() > 0 && back.raw() > 0 {
+        return back;
+    }
     Fx::from_raw(oven::scalar(Scalar::TerrainSlide)).max(Fx::ZERO)
 }
 
@@ -1613,6 +1636,29 @@ pub fn weight_of(class: crate::class::Class) -> Fx {
     Fx::from_raw(oven::scalar(knob)).max(Fx::ratio(1, 10))
 }
 
+/// **What a fighter's damage is worth on a creature** (the creature band,
+/// feel log 2026-12-08): the move's damage, times its class's share, which is
+/// one hundred percent unless the Oven says otherwise. Asked wherever a
+/// fighter's blow, bleed, curse or purge takes health from a creature, and
+/// never between fighters -- versus damage does not pass through here. A blow
+/// that dealt anything still deals at least one while the share is not nought.
+pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
+    use crate::class::Class;
+    let knob = match class {
+        Class::Bulwark => Scalar::CreatureWorthBulwark,
+        Class::Champion => Scalar::CreatureWorthChampion,
+        Class::ShadowReaver => Scalar::CreatureWorthReaver,
+        Class::Elementalist => Scalar::CreatureWorthElementalist,
+        Class::BloodMage => Scalar::CreatureWorthBloodMage,
+        Class::DualMage => Scalar::CreatureWorthDualMage,
+    };
+    let share = oven::scalar(knob).max(0);
+    if damage <= 0 || share == 100 {
+        return damage;
+    }
+    (damage * share / 100).max(i32::from(share > 0))
+}
+
 /// **The swell**: how much a fighter's knockback grows by the time their bar
 /// is empty. One plus this, at death; one at full health. Smash's percent, for
 /// a bar that counts down.
@@ -2831,6 +2877,13 @@ pub fn disabled_damage_mul() -> Fx {
 /// how the rest of the camera's angles are written. See `crate::aim::swing_path`.
 pub fn swing_level_to() -> i32 {
     oven::scalar(Scalar::SwingLevelTo)
+}
+
+/// How far to either side of a swing's own line a short body still counts as
+/// the thing it is swung at (metres, past the body's own half-width). See
+/// `crate::aim::swing_stands`.
+pub fn swing_band() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SwingBand))
 }
 
 // ---------------------------------------------------------------------------
@@ -4990,6 +5043,381 @@ pub fn breed_burrow_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBurrowFrom))
 }
 
+/// How deep water is where a place says only that there is water.
+pub fn breed_water_depth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedWaterDepth))
+}
+
+/// The share of the depth a swimmer holds below the surface.
+pub fn breed_swim_hold() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwimHold))
+}
+
+/// A swimmer's pace, as a share of its walking top speed.
+pub fn breed_swim_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
+}
+
+/// A clinger's pace on a wall or a roof, as a share of its top speed.
+pub fn breed_cling_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedClingSpeed))
+}
+
+/// A ball's roll, metres a second for each share of the slope it is on.
+pub fn breed_roll_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedRollSpeed))
+}
+
+/// Eyes are this share of its length off the floor.
+pub fn breed_eye() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedEye))
+}
+
+/// How far poor eyes see, metres.
+pub fn breed_sight_poor() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSightPoor))
+}
+
+/// How far sharp eyes see, metres.
+pub fn breed_sight_sharp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSightSharp))
+}
+
+/// The half-angle of the eyes' field, turns off its facing.
+pub fn breed_sight_cone() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSightCone))
+}
+
+/// How far a moving body is heard, metres.
+pub fn breed_hear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedHear))
+}
+
+/// How far a body moving on the floor is felt through it, metres.
+pub fn breed_feel() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedFeel))
+}
+
+/// How far a trail is smelt, metres.
+pub fn breed_smell() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSmell))
+}
+
+/// How far a fallen body is smelt, metres.
+pub fn breed_carrion() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedCarrion))
+}
+
+/// Below this speed (m/s) a body is still: no sound, no tremor, no motion.
+pub fn breed_still() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedStill))
+}
+
+/// The least light ordinary eyes see by, a share of daylight.
+pub fn breed_dim() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDim))
+}
+
+/// The light above which eyes made for the dark are blind.
+pub fn breed_dazzle() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDazzle))
+}
+
+/// How far round a carried light the light reaches, metres.
+pub fn breed_lamp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLamp))
+}
+
+/// The light under a roof where a place says nothing of its own.
+pub fn breed_gloom() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedGloom))
+}
+
+/// Frames a creature that senses keeps believing what it no longer senses.
+pub fn breed_memory() -> i32 {
+    oven::scalar(Scalar::BreedMemory).max(1)
+}
+
+/// An ambusher springs within this many of its reaches.
+pub fn breed_ambush_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedAmbushReach))
+}
+
+/// A sprung ambusher lies down again beyond this many springs.
+pub fn breed_ambush_give_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedAmbushGiveUp))
+}
+
+/// Prey flees what is longer than this many of its own lengths.
+pub fn breed_outmatch() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedOutmatch))
+}
+
+/// A crouching body counts as this share of its height.
+pub fn breed_crouch() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedCrouch))
+}
+
+/// The share of a bolting flock's run that is toward its mates.
+pub fn breed_flock_pull() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedFlockPull))
+}
+
+/// How near its den a guard counts as home, metres.
+pub fn breed_home_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedHomeReach))
+}
+
+/// Aggression a guard near its den, or a creature in the dark, is given.
+pub fn breed_den_fury() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDenFury))
+}
+
+/// How near a fallen body a scavenger feeds, metres.
+pub fn breed_eat() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedEat))
+}
+
+/// How far a scavenger keeps from a live fighter, metres.
+pub fn breed_wary() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedWary))
+}
+
+/// The light above which a light-shy creature retreats.
+pub fn breed_shy_above() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedShyAbove))
+}
+
+/// How far round it a light-shy creature looks for the dark, metres.
+pub fn breed_shy_step() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedShyStep))
+}
+
+/// How fast a swarm's members wander about their places, turns a second.
+pub fn breed_swarm_rate() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmRate))
+}
+
+/// How far a swarm's members wander, as a share of its spread.
+pub fn breed_swarm_buzz() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSwarmBuzz))
+}
+
+/// Frames a lure's glow takes to brighten and dim once.
+pub fn breed_lure_every() -> i32 {
+    oven::scalar(Scalar::BreedLureEvery).max(2)
+}
+
+/// The share of its cycle a lure is bright.
+pub fn breed_lure_lit() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLureLit))
+}
+
+/// How bright a glow must burn to light its surroundings as a lamp does.
+pub fn breed_glow_bright() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedGlowBright))
+}
+
+/// How many of its body lengths a spit flies.
+pub fn breed_spit_lengths() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSpitLengths))
+}
+
+/// The least a spit flies, metres.
+pub fn breed_spit_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedSpitLeast))
+}
+
+/// How many of its lengths a conjured slab, blink or spray reaches.
+pub fn breed_conjure_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedConjureReach))
+}
+
+/// How many of its lengths wide a gust or a flash bursts.
+pub fn breed_conjure_burst() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedConjureBurst))
+}
+
+/// The share of what a blood spray dealt that heals its caster.
+pub fn breed_blood_heal() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedBloodHeal))
+}
+
+/// **A place's magic** (generator, `breed::habitat`): the share of a place's
+/// kinds that are magical at all. Two in five: most of what a player meets
+/// in a place is an animal, and magic is what some of them do -- but with
+/// two thirds of those showing the place's school, two in five is a place
+/// that reads as its school at a glance, which a quarter was not (design
+/// section 3a, "a place reads as its school because most of what the player
+/// meets there shows it"). Read by the search, never in a frame.
+pub fn breed_magic_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicShare))
+}
+
+/// Of a place's magical kinds, the share that are its dominant school: about
+/// two thirds (design section 3a).
+pub fn breed_magic_dominant() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicDominant))
+}
+
+/// Of a place's magical kinds, the share that are its neighbour school (or
+/// pair): about a quarter; the rest are rare (design section 3a).
+pub fn breed_magic_neighbour() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicNeighbour))
+}
+
+/// **The look spread** (design section 12): the most of one school's kinds in
+/// a place that may share the look their genes chose, a third; the count is
+/// rounded up, so three kinds may not repeat a look and nine may three times.
+/// Read by the search and the test of the baked table, never in a frame.
+pub fn breed_look_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookShare))
+}
+
+/// The most of one school's kinds in a place that may wear any one of its
+/// looks, the part every body of the school also has beside its chosen look
+/// counted: a body wears two of its school's looks, so this is larger than
+/// [`breed_look_share`] and no more than every body can give.
+pub fn breed_look_wear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookWear))
+}
+
+/// How often the search grows a body toward the part its school's rarest
+/// look needs, rather than only choosing among the looks it has room for.
+pub fn breed_look_pull() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookPull))
+}
+
+/// **A stone creature's stamp** shivers a disc this many times the width of
+/// its eruption (`breed::stone`).
+pub fn stone_disc() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneDisc))
+}
+
+/// A creature with two stone attacks uses the nearer when its target is
+/// within this share of its reach.
+pub fn stone_near() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneNear))
+}
+
+/// A crack's half-width, as a share of the eruption's radius.
+pub fn stone_crack_width() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackWidth))
+}
+
+/// The share of its conjured damage a crack deals.
+pub fn stone_crack_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackDamage))
+}
+
+/// The share of its conjured damage a hurled slab deals.
+pub fn stone_hurl_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlDamage))
+}
+
+/// How long a hurled slab is in the air, frames.
+pub fn stone_hurl_flight() -> i32 {
+    oven::scalar(Scalar::StoneHurlFlight).max(2)
+}
+
+/// A hurled slab's radius, as a share of the eruption's radius.
+pub fn stone_hurl_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlSize))
+}
+
+/// **A stone creature fights from range** (design 2.1, behaviours): with its
+/// target past this share of its stone's reach -- out of its bite, coming in
+/// or backing off -- it reaches for the stone first.
+pub fn stone_open_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenFrom))
+}
+
+/// At range, the chance a stone creature's choice is its stone attack rather
+/// than every move weighed alike.
+pub fn stone_open_chance() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenChance))
+}
+
+/// The share of the light a drinking eye takes.
+pub fn breed_drink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDrink))
+}
+
+/// How many times as far a drinking eye drinks while it casts.
+pub fn breed_drink_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDrinkWide))
+}
+
+// ---------------------------------------------------------------------------
+// Bred creatures in the world (`sim::breed::world`)
+// ---------------------------------------------------------------------------
+
+/// **How a bred creature's chase ends** (`crate::pursuit`).
+pub fn bred_pursuit() -> crate::pursuit::Terms {
+    crate::pursuit::Terms {
+        leash: Fx::from_raw(oven::scalar(Scalar::BredLeash)),
+        stamina: oven::scalar(Scalar::BredStamina).max(1),
+        memory: oven::scalar(Scalar::BredChaseMemory).max(1),
+        cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+        ceiling: oven::scalar(Scalar::BredCeiling).max(1),
+    }
+}
+
+/// How near a fighter has to come for a resting bred creature to wake.
+pub fn bred_near() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredNear))
+}
+
+/// How far every fighter has to be for a waking creature to go back to rest.
+pub fn bred_far() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFar))
+}
+
+/// A bred creature's health before its length is counted.
+pub fn bred_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHealth))
+}
+
+/// The health a metre of its length adds.
+pub fn bred_health_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHealthLength))
+}
+
+/// Frames a bred creature's blow holds a fighter.
+pub fn bred_stun() -> i32 {
+    oven::scalar(Scalar::BredStun).max(0)
+}
+
+/// How far a bred creature's blow pushes a fighter.
+pub fn bred_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredKnock))
+}
+
+/// Frames a flinch holds a bred creature, at least.
+pub fn bred_flinch_base() -> i32 {
+    oven::scalar(Scalar::BredFlinchBase).max(0)
+}
+
+/// Frames a blow worth the creature's whole health adds to a flinch.
+pub fn bred_flinch_scale() -> i32 {
+    oven::scalar(Scalar::BredFlinchScale).max(0)
+}
+
+/// The share of its health a blow must be worth to flinch a bred creature.
+pub fn bred_flinch_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFlinchLeast))
+}
+
+/// Frames a flinch holds a bred creature, at most.
+pub fn bred_flinch_max() -> i32 {
+    oven::scalar(Scalar::BredFlinchMax).max(0)
+}
+
+/// Frames after a flinch in which a bred creature cannot be flinched again.
+pub fn bred_flinch_grace() -> i32 {
+    oven::scalar(Scalar::BredFlinchGrace).max(0)
+}
+
 // ---------------------------------------------------------------------------
 // The morph (`sim::breed::morph`, `sim::breed::cross::feed`)
 // ---------------------------------------------------------------------------
@@ -5023,6 +5451,32 @@ pub fn pickup_reach() -> Fx {
 /// lies when the hunt begins.
 pub fn egg_behind() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::KeepEggBehind))
+}
+
+/// Parts a creature's death leaves where its body fell (0 or 1).
+pub fn kill_parts() -> i32 {
+    oven::scalar(Scalar::KeepKillParts)
+}
+
+/// A death leaves its part only with a fighter this near to see it.
+pub fn kill_witness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepKillWitness))
+}
+
+/// A dropped part is taken from within this (an egg is taken from
+/// [`pickup_reach`]).
+pub fn part_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::KeepPartReach))
+}
+
+/// What a grown morph's next stage adds to its size, as a share.
+pub fn morph_elder() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphElder))
+}
+
+/// Stages a grown morph can pass.
+pub fn morph_stages() -> i32 {
+    oven::scalar(Scalar::MorphStages)
 }
 
 /// How many trophies a beaten creature drops.
@@ -5678,4 +6132,124 @@ pub fn major_dash() -> Fx {
 /// How fast she rises as she dashes out of a major.
 pub fn major_dash_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MajorDashUp)).max(Fx::ZERO)
+}
+
+/// **The slope band's width**, in slope under `terrain_steepest`; nought
+/// switches the band off.
+pub fn slope_band() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SlopeBand)).max(Fx::ZERO)
+}
+
+/// Where the scramble starts, as a share of the band (0..1).
+pub fn slope_scramble_at() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::SlopeScrambleAt).clamp(0, 100), 100)
+}
+
+/// The uphill pace in the scramble, as a share of a walk (0..1).
+pub fn slope_scramble_pace() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::SlopeScramblePace).clamp(0, 100), 100)
+}
+
+/// How fast a body is slid back past the edge, while the band is on.
+pub fn slope_slide_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SlopeSlideBack)).max(Fx::ZERO)
+}
+
+/// Is the steepness of the land judged by the whole length of its gradient
+/// (the same in every direction) rather than per axis? See
+/// `Scalar::SlopeRound`.
+pub fn slope_round() -> bool {
+    oven::scalar(Scalar::SlopeRound) != 0
+}
+
+// ---------------------------------------------------------------------------
+// Salvage: the wreck's gear as the Novice carries it (`crate::salvage`)
+// ---------------------------------------------------------------------------
+
+/// Frames from one bare-handed swing sent to the next.
+pub fn salvage_hand_rest() -> i32 {
+    oven::scalar(Scalar::SalvageHandRest)
+}
+/// Blows that land before a looted spear's shaft splinters.
+pub fn salvage_spear_blows() -> i32 {
+    oven::scalar(Scalar::SalvageSpearBlows)
+}
+/// Blows that land before a looted maul's head works loose.
+pub fn salvage_maul_blows() -> i32 {
+    oven::scalar(Scalar::SalvageMaulBlows)
+}
+/// Percent of every hit a jerkin turns.
+pub fn salvage_jerkin_soak() -> i32 {
+    oven::scalar(Scalar::SalvageJerkinSoak)
+}
+/// Damage a jerkin turns before it splits.
+pub fn salvage_jerkin_worth() -> i32 {
+    oven::scalar(Scalar::SalvageJerkinWorth)
+}
+/// Percent of every hit a mail coat turns.
+pub fn salvage_mail_soak() -> i32 {
+    oven::scalar(Scalar::SalvageMailSoak)
+}
+/// Damage a mail coat turns before it gives.
+pub fn salvage_mail_worth() -> i32 {
+    oven::scalar(Scalar::SalvageMailWorth)
+}
+/// Frames after a dodge that mail keeps the next one away.
+pub fn salvage_mail_lock() -> i32 {
+    oven::scalar(Scalar::SalvageMailLock)
+}
+/// Health a salve heals.
+pub fn salvage_salve_heals() -> i32 {
+    oven::scalar(Scalar::SalvageSalveHeals)
+}
+/// Salves a Novice carries at most.
+pub fn salvage_salve_carry() -> i32 {
+    oven::scalar(Scalar::SalvageSalveCarry)
+}
+/// The share per cent of what a salve mends a seat must be missing before the
+/// world will let it take one.
+pub fn salvage_salve_floor() -> i32 {
+    oven::scalar(Scalar::SalvageSalveFloor)
+}
+
+/// How near a piece of the wreck must be to be taken.
+pub fn salvage_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SalvageReach))
+}
+/// How far off the wagon's creak is heard.
+pub fn salvage_heard() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SalvageHeard))
+}
+
+// ---------------------------------------------------------------------------
+// The morph's appetite (`crate::appetite`)
+// ---------------------------------------------------------------------------
+
+/// Seconds of fighting creatures between one meal and the next.
+pub fn morph_fight() -> i32 {
+    oven::scalar(Scalar::MorphFight)
+}
+/// The steps its hunger is read in, from sated up to eating.
+pub fn morph_steps() -> i32 {
+    oven::scalar(Scalar::MorphSteps)
+}
+/// Frames a meal's virtue is lent.
+pub fn morph_virtue() -> i32 {
+    oven::scalar(Scalar::MorphVirtue)
+}
+/// Percent of every hit a hide part's ward turns.
+pub fn morph_ward() -> i32 {
+    oven::scalar(Scalar::MorphWard)
+}
+/// Percent added to every blow by another part's edge.
+pub fn morph_edge() -> i32 {
+    oven::scalar(Scalar::MorphEdge)
+}
+/// How near a part, or the morph, must be to be taken up.
+pub fn morph_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphReach))
+}
+/// How near a part must come for a caged morph to strain at it.
+pub fn morph_sense() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphSense))
 }

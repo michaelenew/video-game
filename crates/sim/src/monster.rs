@@ -762,6 +762,10 @@ pub struct Monster {
     /// zero for a species with no such hooks, and only hashed when not zero.
     /// The Mireback's coat and its throat sac's poise.
     pub own: [i32; 4],
+    /// **How its chase ends** ([`crate::pursuit`]): three clocks, run by a
+    /// species that asks it (the Brackenmaw's frame hook) and nought for one
+    /// that does not. Only hashed when something is running.
+    pub pursuit: crate::pursuit::Pursuit,
 }
 
 impl Monster {
@@ -795,6 +799,7 @@ impl Monster {
             curse: 0,
             curse_clock: 0,
             own: [0; 4],
+            pursuit: crate::pursuit::Pursuit::NONE,
         }
     }
 
@@ -2020,6 +2025,12 @@ impl Monster {
             self.brain.grace = 0;
             return (0, guarded);
         }
+        // What the class's damage is worth on a creature (the creature band).
+        let raw = if blow.who == crate::state::NOBODY {
+            raw
+        } else {
+            t::creature_worth(blow.class, raw)
+        };
         (self.take_hit(part, raw), guarded)
     }
 
@@ -2329,6 +2340,7 @@ impl Monster {
         };
         let Some(mut pick) = nearest(false).or_else(|| nearest(true)) else {
             if let Some(h) = senses.heard {
+                self.pursuit.sensed();
                 self.brain.seen = h.at;
                 self.brain.seen_vel = V3::ZERO;
                 self.brain.seen_stunned = false;
@@ -2355,6 +2367,7 @@ impl Monster {
             }
         }
         self.brain.target = pick as u8;
+        self.pursuit.sensed();
         self.brain.seen = quarry[pick].pos;
         self.brain.seen_vel = quarry[pick].vel;
         self.brain.seen_stunned = quarry[pick].stunned;

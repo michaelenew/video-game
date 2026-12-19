@@ -111,14 +111,22 @@ impl Fx {
     /// distances the simulation measures, and the long way was a sixth of
     /// a crowded frame.
     pub const fn sqrt(self) -> Fx {
-        if self.0 <= 0 {
+        Fx::sqrt_raw(self.0 as i64)
+    }
+
+    /// [`Fx::sqrt`] of a 16.16 value held in 64 bits, so a sum of squares
+    /// that is past `Fx::MAX` (a distance over 181 m squared) is not clipped
+    /// before the root is taken. For anything an `Fx` could hold it is
+    /// exactly [`Fx::sqrt`]; above that it is the plain floor root.
+    pub const fn sqrt_raw(raw: i64) -> Fx {
+        if raw <= 0 {
             return Fx::ZERO;
         }
         // sqrt(x * 2^16) * 2^8 == sqrt(x) in 16.16 terms.
-        let n = (self.0 as i64) << FRAC_BITS;
+        let n = raw << FRAC_BITS;
         let s = floor_sqrt(n as u64) as i64;
-        if (s + 1) * (s + 1) == n + 1 {
-            return self.sqrt_by_steps();
+        if raw <= i32::MAX as i64 && (s + 1) * (s + 1) == n + 1 {
+            return Fx(raw as i32).sqrt_by_steps();
         }
         Fx(saturate(s))
     }

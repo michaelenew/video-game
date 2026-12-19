@@ -1,0 +1,80 @@
+# The owner's backlog
+
+Things the owner has asked for that are not the current job. "Just put these on the
+backlog and address them when it makes sense, don't pivot just to address all this
+immediately" (2026-12-19). Each is in the owner's words, with whose it is. A lead takes
+an item when its own work reaches it; the coordinator strikes it through when it is on
+the line.
+
+## From the 2026-12-19 play-through
+
+1. **Bred creatures pop, do nothing, and crowd** (Creature). "generated creatures just
+   kind of pop into and out of existence, don't do or take damage, and there are too
+   many of them. I assume it's just because it's still under development". Note: the
+   tests say they take and deal damage; the owner did not see it. Find out why in the
+   real game before assuming it works.
+2. **The morph should feel alive** (Systems). "The morph stands quite far away from me
+   almost always. I want it to feel more like an alive thing, coming close when no
+   danger is around, going and hiding when there is. I also fed it the brackenmaw
+   trophy and nothing happened; I'd like it if something did happen."
+3. **The caravan's wreck nearer the start; the opening cutscene** (Underfall; cutscene
+   unassigned). "The wreckage of the caravan is far from where you start. In the end,
+   the way this opens is a cutscene where you're a prisoner, something something, big
+   earth thing attacks from underground (it's far too big to see all of it), the ground
+   collapses, creating the cascade on which you start. So the caravan should be closer
+   to where you are."
+4. **A cave made by a simulation** (Underfall builds, Look draws). "The crystals on the
+   ceiling highlight that the ceiling is quite flat and boring, and as a result the
+   crystals don't actually look that good. I'd write some kind of sim for this cave to
+   make it feel more cave like. Water dropping, pools forming, stalactites and -gmites.
+   That saves you from hand crafting everything by hand and gives some kind of a
+   "natural" basis, and we can then bake it and tweak it to be just right. It also
+   means we have a template we can use in the future to make more caves or similar
+   areas"
+5. **The way up the waterfall** (Underfall). "The mound next to the waterfall wasn't
+   quite what I'd envisioned. I pictured various sizes of stalagmites and boulders all
+   clustered around the base of the waterfall, forming a path all the way to the top
+   (then maybe the roots or parts of a tree take over, there are some floating stones
+   to convey that reality of this world, etc). It's a magical-natural jump course that
+   takes you up the waterfall. And it's okay if the waterfall itself isn't a pure drop
+   from top to bottom, it can flow over roots and stones and such. I don't hate the
+   mound to be clear, but if we're putting something clearly "creature made" like that
+   we should have a planned reason for it."
+6. **The rules of magic in the world itself** (design; Creature lead's magic document
+   is the natural home, with Underfall and Look as readers). "I also think it'd be
+   beneficial to think through the rules of the magical elements as we progress through
+   this build. Obviously not every rock floats, but it's not an uncommon thing. I'm
+   thinking of it kind of like magnetism. You can magickize natural elements, then
+   they'll stay that way for a while and slowly lose their magickization over time. So
+   you can find some rocks that are completely solid midair, and some that are kind of
+   like a mostly deflated balloon that will bop around as you push them. Same with all
+   the elements: fire can get magicked into sticking around or into odd shapes, you can
+   make sustained jets of air (maybe that's what the updrafts are), the crystals on the
+   ceiling glow by light magic (and it'd be a really cool touch if there were some
+   corresponding dark magic to balance that out - so light and dark always come paired
+   in this world), and there are probably some things (trees, maybe some stones, etc)
+   that can change shape to match the champion's shape shifting. Blood and shadow magic
+   seem inherently animal to me, so maybe they don't appear in nature, or maybe you can
+   think of a compelling reason they belong as part of the world"
+
+## Carried from earlier
+
+- Body variety past boxes on sticks: curved backs, tapering, segments (Creature).
+- The fall as a goal: 0 of 8 blind walks headed for it; no waterfall sound exists (Look,
+  Underfall). Items 4 and 5 above and the "up, and just out of reach" principle are the
+  owner's own answer to much of this.
+- Why walkers stare at the floor in a fight: the spear's thrust, or how the rig points
+  the look (Rig).
+- Kit through Restart in a hunt or arena; morph through Hunt/Arena/Versus trips
+  (Systems).
+
+## Found by the fleet, 2026-12-19
+
+- **Single slow frames at the great tree's foot** (Engine). Per-frame timing there shows
+  single frames of 300-630 µs on the line itself, past the 347 µs budget; `budget.rs`
+  takes the best of three 600-frame averages and cannot see them. Not caused by the bred
+  creatures' rounds (line and head level). The Creature lead has a scratch per-frame timer
+  it can commit as an ignored test.
+- **A stone warning is delivered but not read** (Underfall, Creature, Look). Walkers answer
+  every windup by dodging; stone's answer is where you stand, and nothing teaches it. Wants
+  a first, low-stakes lesson near the start and a floor mark that reads as stone's own.

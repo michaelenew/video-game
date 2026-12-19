@@ -29,7 +29,67 @@ use sim::{Input, TICK_HZ, World};
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::time::Instant;
+
+/// The frame clock: the calling thread's CPU time where the OS has one, the
+/// wall clock where it has not (decision 0004, docs/world/decisions).
+///
+/// Another process or thread taking the core for a slice is the machine, not
+/// the code, and it showed in the wall number: the same chase measured 201 k
+/// ns idle and up to 405 k ns with the cores oversubscribed, but 192 k ns
+/// either way on thread CPU time. The budget number is unchanged; only what is
+/// counted against it is. A uniformly slow core is not removed by this.
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    target_pointer_width = "64"
+))]
+mod frame_clock {
+    #[repr(C)]
+    struct Timespec {
+        tv_sec: i64,
+        tv_nsec: i64,
+    }
+    unsafe extern "C" {
+        fn clock_gettime(clock_id: i32, tp: *mut Timespec) -> i32;
+    }
+    /// `CLOCK_THREAD_CPUTIME_ID`: 3 in Linux's `<linux/time.h>`, 16 in macOS's `<time.h>`.
+    #[cfg(target_os = "linux")]
+    const CLOCK_THREAD_CPUTIME_ID: i32 = 3;
+    #[cfg(target_os = "macos")]
+    const CLOCK_THREAD_CPUTIME_ID: i32 = 16;
+
+    pub struct Stamp(u128);
+    pub fn now() -> Stamp {
+        let mut t = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `t` is a valid, writable timespec for the call's duration.
+        let r = unsafe { clock_gettime(CLOCK_THREAD_CPUTIME_ID, &mut t) };
+        assert_eq!(r, 0, "clock_gettime(CLOCK_THREAD_CPUTIME_ID) failed");
+        Stamp(t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128)
+    }
+    impl Stamp {
+        pub fn elapsed_ns(&self) -> u128 {
+            now().0 - self.0
+        }
+    }
+}
+
+#[cfg(not(all(
+    any(target_os = "linux", target_os = "macos"),
+    target_pointer_width = "64"
+)))]
+mod frame_clock {
+    pub struct Stamp(std::time::Instant);
+    pub fn now() -> Stamp {
+        Stamp(std::time::Instant::now())
+    }
+    impl Stamp {
+        pub fn elapsed_ns(&self) -> u128 {
+            self.0.elapsed().as_nanos()
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // The budgets
@@ -158,14 +218,14 @@ fn a_frame_of_simulation_fits_its_budget() {
             let mut best = u128::MAX;
             for _ in 0..REPEATS {
                 let mut world = build(class);
-                let started = Instant::now();
+                let started = frame_clock::now();
                 for inputs in &script {
                     world.advance(*inputs);
                 }
                 // Kept so the optimiser cannot decide the whole match was
                 // pointless and delete the thing being measured.
                 std::hint::black_box(world.checksum());
-                best = best.min(started.elapsed().as_nanos() / script.len() as u128);
+                best = best.min(started.elapsed_ns() / script.len() as u128);
             }
             if worst.as_ref().is_none_or(|(_, ns)| best > *ns) {
                 worst = Some((format!("{class:?} in a {scenario}"), best));
@@ -174,6 +234,7 @@ fn a_frame_of_simulation_fits_its_budget() {
     }
 
     let (where_, ns) = worst.expect("there is at least one class to measure");
+    println!("worst frame, thread CPU time: {ns} ns ({where_}); budget {ADVANCE_BUDGET_NS} ns");
     assert!(
         ns <= ADVANCE_BUDGET_NS,
         "a simulation frame costs {ns} ns ({where_}), over the {ADVANCE_BUDGET_NS} ns budget.\n\

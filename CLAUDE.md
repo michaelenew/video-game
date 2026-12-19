@@ -52,7 +52,7 @@ every one of them is a function in `aim.rs`:**
 | --- | --- | --- |
 | Grounded | `aim::grounded_path` | Ground: cast exactly there. Max range: max range on the ground in the mouse's direction. If it travels, it travels from the character to that point. **No structure is ground**: the ray goes through the Elementalist's stones to the floor, for every placement including Raise. A stone under the crosshair must never move where something lands. **The Elementalist's own placements use `aim::grounded_kept`**: where she did not point down (max range, a wall), a floor a drop below her is not where the stone goes -- it comes back to her level (`aim::kept_up`). |
 | Skillshot | `aim::skillshot_path` | Ground: that spot raised to the **middle of whatever stands on it** (`aim::standing_middle`, with the height from `aim::stands_at` — a fighter's, unless the crosshair passed through something shorter), because the floor is never the target — bodies are not on the ray, so a ground hit means "there". Anything else — wall, a planted shield (its top too: `aim::sight_for_attack`), monster, range sphere — the point of intersection exactly. **No structure is on the ray here either** (2026-11-03): a crosshair through a stone goes to the place behind it. Straight line from the caster, and that line is its whole reach. |
-| Swing | `aim::swing_path` | A body moving: no raycast, reach off the body. Yaw is `facing`; pitch follows the camera, **with a dead zone while standing** — level through the first 45° below the horizon, exact above it, and the leftover past it. The camera sits above the shoulder, so looking at somebody at your own height is looking slightly down at them. In the air there is no shared floor to read that way, so the pitch is followed exactly. Standing, pointed at something **shorter than a fighter** (`aim::stands_at`), it dips to meet it at the same share of its height a level swing meets a fighter at (`aim::stoop`); zero where only fighters stand. A **one-armed** move leaves from that shoulder rather than the chest: `Move::hand`, declared in the table beside the shape, and `aim::across` is the only thing that turns it into a direction. |
+| Swing | `aim::swing_path` | A body moving: no raycast, reach off the body. Yaw is `facing`; pitch follows the camera, **with a dead zone while standing** — level through the first 45° below the horizon, exact above it, and the leftover past it. The camera sits above the shoulder, so looking at somebody at your own height is looking slightly down at them. In the air there is no shared floor to read that way, so the pitch is followed exactly. Standing, swung at something **shorter than a fighter**, it dips to meet it at the same share of its height a level swing meets a fighter at (`aim::stoop`); the body is `aim::swing_stands` -- the one the crosshair's ray passes through if it is in reach (`aim::stands_at`), else the **nearest body in reach along the facing**, so a level look at a gnawer one or two metres off hits it; zero where only fighters stand. A **one-armed** move leaves from that shoulder rather than the chest: `Move::hand`, declared in the table beside the shape, and `aim::across` is the only thing that turns it into a direction. |
 | Behind | `aim::behind_path` | The skillshot's target exactly, but leaving from `aim::behind` -- a point `behind_back` behind her middle on the line from the target through her, `behind_rise` over it, and `behind_side` over the shoulder of the being whose force it is (light her right, dark her left, both dead behind) -- rather than her hand: the Dual mage's lance and chain (2026-11-04). Her magic is aimed at her and she dodges it, so it comes from behind her, narrowly over her shoulder, through where she stood. Only the end it leaves from differs; the crosshair picks the point the way it does for a skillshot. It was Overhead, a blast out of a disk over her head, from 2026-10-12. |
 | At the mechanic | `aim::mechanic_path` | Where the class mechanic is standing. The player aimed when they placed it. Guillotine lotus only. |
 | Racing | `aim::racing_path` | From the stone the Elementalist is holding churning (her own feet if there is none), **flat toward the crosshair's spot on the ground** (the point `grounded_path` would land on), as far as the hold bought. The ray chooses the direction only: the place was aimed when the stone was raised, and the hold is the distance. Fissure, and the Air ball, which rolls the same way from where she raised it (its hold buys size, so only the direction is read). The Champion's Rush reads the same direction from his own feet (2026-10-13): a body is not an ability, so it is not a sixth. |
@@ -244,6 +244,24 @@ the 64 boxes on big shapes and let relief, updrafts and drifts
 versus stage by `crates/sim/tests/fight_space.rs`; every way a stage
 promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
+## Bred creatures are two halves: a record in the snapshot, a body outside it
+
+The Underfall's dozen (`crates/sim/src/breed/world.rs`,
+[`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
+are in the `World` as **four `Live` records and a bit per kind that has died (a
+`u64`) -- 448 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and
+a dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
+has no position to shift. **The four awake are the four nearest a fighter**
+(`Pool::tend`); a swarm is one record drawn as many (`world::swarm_of`). The derived half (the `Actor`, 31 KB, and the lean
+`Brain`) is a pure function of the genome and the Oven, kept per thread by kind
+and the Oven's edit count (`warm()` builds them when the Underfall is stocked),
+and **every field of it that a step reads is overwritten from the record
+first**, so the derived half is scratch: a field a step newly reads must be loaded in `load`, or a rollback diverges -- the warm test catches it only if the fight exercises that field. A rollback cannot tell whether it was warm. Waking and resting happen
+in `advance` from fighter positions and the slain bits alone. Enforced by
+`tests/bred_world.rs` and net's `ggrs_synctest`. **Hash the pool only when it
+is stirring** (`Pool::stirring`), so no pin moves; a new field in a `Live` is
+bytes against the 512, and a new position in one goes into `Pool::shift`.
+
 ## Tuning: every magnitude is a knob in the Oven
 
 Feel numbers live in the Oven (`crates/sim/src/oven.rs`), are edited in the
@@ -275,6 +293,7 @@ has to draw. So per-frame cost arrives multiplied, exactly when the connection
 is already struggling. One rollback burst gets a quarter of the frame, one
 `advance` a forty-eighth of it, one frame of `view` an eighth. Enforced by
 `crates/sim/tests/budget.rs`, `view/tests/budget.rs` and `net/tests/budget.rs`.
+The sim frame is timed on the thread's CPU time (wall clock where there is none), so another thread taking the core is not counted, and `scripts/versus-check.sh` reports timing on its own line apart from the pins.
 
 **Add to the `no floats, no deps, no I/O` list: no allocation.** A simulation
 frame, and the whole path from snapshot to screen in `view`, must not touch the

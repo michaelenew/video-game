@@ -1,0 +1,56 @@
+(tester's final report, after one resume; frames as the tester wrote them)
+
+1. What I did, in order
+   frame 0: started underfall_walk as champion (hp 1000, at -21,23.8). Ran `kit`: sword (lmb), spear (rmb), hammer (mmb), dodge.
+   frame 9104: looked 90 and saw the brackenmaw m0 (hp 7000) at 65 m, about 8 lakestilts mourning around a dead young (c9).
+   frames 9261-9723: walked with `do goto` toward the herd. `new` wakes kept interrupting, so I sent `wake -new`.
+   frames 9948-9993: ran `do auto m0`, woken by a pounce windup at 6.6 m. Dodged it. My next spear throw was answered by a pounce for -150 (hp 850).
+   frames 10033-11018: fought in a loop: `do attack m0`, woken on each windup, dodged back or sideways. Its hp went 7000, 6795, 6229, 5078, 3751, 2105. At 11018 it limped away to its den.
+   frame 11331: killed it ("the brackenmaw falls"). `score` showed 3:08 in all, 150 damage taken.
+   frame 11421: jumped, then used the hammer (mmb). I saw only "shockwave windup" and no clear effect.
+   frame 11511: looked 90 and saw the herd (leader c0 plus lakestilts) about 50 m away.
+   frame 11933: approached the herd. It bolted; I attacked individual lakestilts. They jab for -40 each; hp 850, 810, 770, 730, 690, 650.
+   frames 12156-12894: the leader charged. I dodged, attacked it, and c0 lay dead at 12894.
+   frames 13345-13751: kept fighting stragglers. Several dropped to low hp (c2 hp20), the rest bolted.
+   frame 15688: `goto 150 150` ended "stuck", no nearer for 25s.
+   frame 19358: `goto -150 100` hit its 60s cap.
+   frame 20925: `goto -150 100` ended "stuck".
+   frame 23238: `goto 0 -100` ended "stuck".
+   frame 26838: `goto 200 0` hit its 60s cap.
+   frame 26990: `goto 200 0` ended "stuck".
+   frame 30590: `approach c27` toward a far herd hit its 60s cap.
+   frame 33734: `approach c18` arrived at a second, undisturbed herd at -238,522 (all hp 100%, "walking, alert").
+   frames 34634-35545: `do attack c18`. No damage numbers, no hits landed. The herd stayed at 100% and I lost sight of them.
+   frame 36245: stood still. The herd was 15-21 m away, still "alert".
+
+2. The moments
+   Arrival: I expected danger. At frame 0 I was on a ledge with nothing in view. The brackenmaw only showed up at frame 9104 after I turned.
+   First sight: frame 9104. The brackenmaw m0 was 65 m away with mourning lakestilts.
+   First fight: I expected a hard fight. At frame 9993 a pounce hit me for -150. After that I dodged on each windup, countered, and won by frame 11331.
+   First death: did not die. My lowest hp was 650.
+
+3. Where I was lost, bored or stuck
+   - frame 9261: `new` wakes interrupted goto over and over. I fixed it with `wake -new`.
+   - frames 10086-12900: the look pitch sat at about -60 to -75 (looking at the ground) during `do attack`, and I never found out why.
+   - frames 15688, 20925, 23238 and 26990: `goto` reported "stuck, no nearer the goal for 25s". I changed destination each time. Several long 60s walks passed with nothing to see.
+   - frames 34634-35545: `do attack c18` against the unhurt herd ran 15s and 20s with no visible effect. It then lost the target.
+   - frame 11421: the hammer's effect was unclear.
+
+3b. Where I was when I stopped
+   frame 36245: standing at -249,546 near an alert herd of lakestilts. I had passed 10 minutes of game time. Why I stopped: nothing left I wanted to do.
+   I still wanted to find out whether the lakestilts can be killed in the second herd and what the far terrain holds. The game did not block me. I chose to stop.
+
+4. I wish I could ...
+   - Keep the look level during `do attack`. The screen was aimed at the ground and I could not see the creature.
+   - See my own hit results per swing.
+   - Be told why goto was stuck, for example which ledge blocked it.
+
+5. It would be cool if ...
+   - The help explained the windup, dodge and counter rhythm that won the fight.
+   - There were something to find at the far edges of the valley.
+
+6. Would I go on?
+   Yes, for the brackenmaw fight, because dodging on each windup and then countering worked and felt satisfying. The long walks across the valley were mostly empty, so I would go on for fights, not for exploring.
+
+7. Answers at pauses
+   The game asked no questions at pauses.

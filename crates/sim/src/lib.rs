@@ -7,6 +7,7 @@
 //! See `docs/design/architecture.md` for why the boundary sits where it does.
 
 pub mod aim;
+pub mod appetite;
 pub mod arena;
 pub mod atlas;
 pub mod beast;
@@ -28,6 +29,7 @@ pub mod drift;
 pub mod dual;
 pub mod effects;
 pub mod envelope;
+pub mod family;
 pub mod fightspace;
 pub mod fixed;
 pub mod ground;
@@ -38,16 +40,20 @@ pub mod input;
 pub mod keep;
 pub mod lore;
 pub mod math;
+pub mod meadow;
 pub mod monster;
+pub mod morph_seat;
 pub mod moves;
 pub mod noise;
 pub mod objective;
 pub mod oven;
 pub mod pack;
 pub mod perception;
+pub mod pursuit;
 pub mod reachcheck;
 pub mod region;
 pub mod replay;
+pub mod salvage;
 pub mod search;
 pub mod shadow;
 pub mod sign;
@@ -58,8 +64,10 @@ pub mod temper;
 pub mod tuned;
 pub mod tuning;
 pub mod tutorial;
+pub mod underfall;
 pub mod valley;
 pub mod versus;
+pub mod wreck;
 
 pub use class::{Class, Mechanic};
 pub use fixed::Fx;

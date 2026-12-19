@@ -158,6 +158,7 @@ pub fn step(
                 effects,
                 quarry: &*prey.herd,
                 critters: &crowd,
+                bred: prey.bred.view(),
                 arena,
             };
             aim::first_along(
@@ -215,6 +216,11 @@ pub fn step(
                         },
                     );
                 }
+                *slot = None;
+                continue;
+            }
+            Some(Contact::Bred { slot: which, .. }) => {
+                prey.bred.pool.hurt(which, t::debris_damage());
                 *slot = None;
                 continue;
             }

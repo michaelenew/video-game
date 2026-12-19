@@ -17,8 +17,17 @@
 //! they change by hand is a tweak. What the tweak turns out to be *generally*
 //! true about is moved into the derivation, so the next arena starts closer.
 
+pub mod brackenmaw;
+pub mod cave;
+pub mod cover;
+pub mod crystal;
 pub mod edge;
+pub mod eyeview;
+pub mod fallen;
+pub mod growth;
 pub mod hide;
+pub mod lightwell;
+pub mod magic;
 pub mod palette;
 pub mod sheet;
 pub mod skies;
@@ -26,9 +35,10 @@ pub mod sky;
 pub mod strokes;
 pub mod swatch;
 pub mod tint;
+pub mod waders;
 pub mod wash;
 
 pub use edge::Edge;
-pub use palette::Palette;
+pub use palette::{Bounce, Palette};
 pub use sky::Sky;
 pub use wash::Wash;

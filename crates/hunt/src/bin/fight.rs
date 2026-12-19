@@ -14,10 +14,14 @@
 //! second plan, the one that takes a risk the first will not (the Mireback's
 //! `swallow_greed`), where it has one.
 //!
+//! `--hand` holds the hunters' reflexes to what a hand could send
+//! (`hunt::hand::Governor`): no key flicker, no one-frame press, a look that
+//! turns rather than snaps.
+//!
 //! The point is not the outcome. It is the eight or nine numbers underneath
 //! it, which are what turn "the fight feels off" into a thing you can point at.
 
-use hunt::{Outcome, play_card_in};
+use hunt::{Outcome, play_card_in_with};
 
 fn arg(flag: &str) -> Option<String> {
     let mut args = std::env::args().skip(1);
@@ -101,7 +105,7 @@ fn main() {
     // What the hunters did with their class, over every run (`hunt::class`).
     let mut uses = hunt::Uses::default();
     for run in 0..repeats.max(1) {
-        let report = play_card_in(
+        let report = play_card_in_with(
             card,
             arena,
             temper,
@@ -109,6 +113,7 @@ fn main() {
             partners,
             limit,
             seed.wrapping_add(run.wrapping_mul(0x9E37_79B9)),
+            has("--hand"),
             |_| {},
         );
         if repeats == 1 {

@@ -427,6 +427,7 @@ pub fn place(
     sim: Res<crate::Sim>,
     sighted: Res<crate::sighted::Sighted>,
     coats: Res<Coats>,
+    waders: Option<Res<crate::waders::Waders>>,
     mut bits: Query<(
         &Bit,
         &mut Transform,
@@ -456,6 +457,16 @@ pub fn place(
         };
         let sp = cur.sp();
         let c = &cur[slot];
+        // The herd of waders is drawn as animals (`crate::waders`), and the
+        // Meadow's far herds as one shape each (`crate::far_waders`).
+        if (pool == 0 && waders.is_some() && crate::waders::draws(cur.species))
+            || (pool > 0
+                && cur.species == sim::species::SpeciesId::LAKESTILTS
+                && crate::far_waders::draws(sim.cur.arena))
+        {
+            *visible = Visibility::Hidden;
+            continue;
+        }
         if !c.present() || (c.state == is::DEAD && c.timer == 0) {
             *visible = Visibility::Hidden;
             continue;

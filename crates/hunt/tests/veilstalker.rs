@@ -56,6 +56,7 @@ fn what_is_drawn_is_what_the_hunter_and_the_report_call_visible() {
                     effects: &w.effects,
                     quarry: &w.monsters,
                     critters: &w.critters,
+                    bred: Default::default(),
                     arena: &ground,
                 };
                 let drawn = (0..vs::PART_COUNT).any(|p| w.shown(slot, p).raw() >= SEE.raw());
