@@ -28,6 +28,7 @@ pub mod columns;
 pub mod course;
 pub mod cover;
 pub mod crag;
+pub mod crossing;
 pub mod crystals;
 pub mod debris;
 pub mod growth;
@@ -152,6 +153,7 @@ pub fn plan() -> Plan {
     course::put(&mut plan);
     columns::put(&mut plan);
     stops::put(&mut plan);
+    crossing::put(&mut plan, &land);
     cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
     plan.land = Some(land);

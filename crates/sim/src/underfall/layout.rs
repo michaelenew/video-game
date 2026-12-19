@@ -338,6 +338,7 @@ pub fn land_with(mounds: &[Mound]) -> Land {
                 (2300, 79600, -2000, 2200),
                 (1500, 77800, -3000, 2000),
             ]),
+            plateau(),
             // The far plain under the Shelf.
             way(
                 vec![
@@ -389,35 +390,35 @@ pub const APRON: Apron = Apron {
 /// (the main way); a second, east of it, from the east bank round the pool;
 /// two links between them, a spur west, and islets. Generated once by
 /// `docs/world/land9/crossing.py` and baked here as level data.
-pub const CROSSING: [(i32, i32, i32, i32); 117] = [
+pub const CROSSING: [(i32, i32, i32, i32); 110] = [
     (300, 54000, 3400, 400),
-    (6550, 15980, 1400, 104),
-    (6200, 16990, 1310, 130),
-    (6350, 18010, 1260, 144),
-    (5900, 18890, 1080, 153),
+    (6550, 15980, 1400, 134),
+    (6200, 16990, 1310, 157),
+    (6350, 18010, 1260, 162),
+    (5900, 18890, 1080, 162),
     (5570, 19630, 820, 148),
-    (5520, 20310, 810, 171),
-    (5560, 20970, 820, 181),
-    (5580, 21630, 850, 185),
-    (5470, 22310, 870, 188),
-    (5560, 23040, 950, 179),
-    (5810, 23700, 1020, 164),
-    (5880, 24490, 1060, 140),
-    (5650, 25300, 1270, 113),
-    (5370, 26220, 1550, 117),
-    (5250, 27430, 1530, 119),
-    (4960, 28570, 900, 119),
-    (4920, 29290, 840, 119),
-    (5160, 29900, 870, 144),
-    (5390, 30620, 870, 151),
-    (5370, 31340, 1010, 117),
-    (5100, 32070, 1680, 142),
-    (4240, 33100, 2130, 187),
-    (4330, 34730, 2110, 166),
-    (3680, 36230, 2070, 169),
-    (3880, 37760, 1160, 137),
-    (4140, 38660, 970, 149),
-    (4370, 39430, 1000, 273),
+    (5520, 20310, 810, 161),
+    (5560, 20970, 820, 161),
+    (5580, 21630, 850, 159),
+    (5470, 22310, 870, 160),
+    (5560, 23040, 950, 153),
+    (5810, 23700, 1020, 149),
+    (5880, 24490, 1060, 137),
+    (5650, 25300, 1270, 117),
+    (5370, 26220, 1550, 136),
+    (5250, 27430, 1530, 150),
+    (4960, 28570, 900, 145),
+    (4920, 29290, 840, 139),
+    (5160, 29900, 870, 151),
+    (5390, 30620, 870, 145),
+    (5370, 31340, 1010, 107),
+    (5100, 32070, 1680, 124),
+    (4240, 33100, 2130, 160),
+    (4330, 34730, 2110, 145),
+    (3680, 36230, 2070, 164),
+    (3880, 37760, 1160, 162),
+    (4140, 38660, 970, 147),
+    (4370, 39430, 1000, 274),
     (4700, 40180, 1340, 193),
     (4910, 41220, 2200, 339),
     (4600, 42940, 2300, 426),
@@ -430,15 +431,15 @@ pub const CROSSING: [(i32, i32, i32, i32); 117] = [
     (540, 49710, 1150, 213),
     (510, 50580, 1800, 271),
     (550, 51990, 2580, 193),
-    (11180, 33060, 1260, 61),
-    (10680, 33880, 870, 142),
-    (10260, 34500, 870, 117),
-    (9780, 35070, 1080, 110),
-    (9190, 35660, 1370, 107),
-    (8430, 36360, 1500, 126),
-    (7480, 37110, 1380, 127),
-    (7050, 38120, 1280, 113),
-    (6950, 39090, 1220, 224),
+    (11180, 33060, 1260, 86),
+    (10680, 33880, 870, 168),
+    (10260, 34500, 870, 143),
+    (9780, 35070, 1080, 134),
+    (9190, 35660, 1370, 131),
+    (8430, 36360, 1500, 155),
+    (7480, 37110, 1380, 156),
+    (7050, 38120, 1280, 136),
+    (6950, 39090, 1220, 221),
     (7270, 40020, 1130, 359),
     (7690, 40800, 1130, 338),
     (8060, 41640, 1280, 340),
@@ -454,11 +455,11 @@ pub const CROSSING: [(i32, i32, i32, i32); 117] = [
     (1450, 52730, 1340, 54),
     (5640, 40350, 1290, 157),
     (6510, 39750, 1270, 229),
-    (6200, 21300, 1110, 126),
-    (7100, 21220, 960, 112),
-    (7860, 21370, 1030, 146),
-    (3010, 35210, 1770, 52),
-    (2230, 36350, 1440, 113),
+    (6200, 21300, 1110, 161),
+    (7100, 21220, 960, 139),
+    (7860, 21370, 1030, 175),
+    (3010, 35210, 1770, 80),
+    (2230, 36350, 1440, 140),
     (7000, 46600, 1290, 76),
     (6470, 45660, 1600, 101),
     (5890, 44560, 1350, 310),
@@ -469,13 +470,14 @@ pub const CROSSING: [(i32, i32, i32, i32); 117] = [
     (-3400, 46300, 1370, 309),
     (4790, 24150, 2600, 168),
     (6450, 30280, 2600, 153),
-    (3110, 34750, 2600, 31),
-    (5720, 39770, 2600, 157),
-    (2070, 43830, 2600, 392),
-    (1650, 49900, 2600, 300),
-    (5600, 42800, 900, 113),
-    (4000, 45400, 1100, 400),
-    (3000, 48200, 1200, 325),
+    (3110, 34750, 2600, 17),
+    (5530, 39350, 2600, 307),
+    (3760, 42100, 2600, 109),
+    (2660, 46030, 2600, 262),
+    (-540, 50030, 2600, 313),
+    (5600, 42800, 900, 96),
+    (4000, 45400, 1100, 298),
+    (3000, 48200, 1200, 330),
     (-4000, 44000, 900, 393),
     (9200, 38000, 800, 151),
     (2000, 40200, 800, 394),
@@ -485,81 +487,86 @@ pub const CROSSING: [(i32, i32, i32, i32); 117] = [
     (2600, 19600, 800, 161),
     (8500, 30000, 700, 148),
     (-2600, 41600, 700, 394),
-    (-2000, 50000, 900, 389),
+    (-2000, 50000, 900, 261),
     (4600, 52000, 800, 386),
-    (6400, 16300, 1100, 34),
-    (5200, 27620, 1160, 37),
-    (11110, 33150, 950, 40),
-    (11000, 33330, 900, 35),
-    (4150, 49580, 1930, 34),
-    (6340, 21280, 900, 33),
-    (8000, 21400, 900, 36),
-    (-390, 47540, 1160, 36),
+    (11050, 33250, 900, 35),
+    (4150, 49580, 1930, 35),
+    (2830, 50770, 1450, 35),
+    (2680, 50910, 1290, 37),
+    (-390, 47540, 1160, 35),
     (-1470, 47050, 1490, 38),
     (-2060, 46770, 1330, 37),
-    (5830, 17680, 900, 51),
-    (4920, 26010, 900, 20),
-    (5320, 28980, 900, 34),
-    (3150, 36800, 900, 28),
-    (4150, 36890, 900, 39),
-    (4260, 43450, 900, 31),
-    (9270, 35590, 900, 20),
-    (8340, 36430, 900, 21),
-    (7430, 37180, 900, 20),
+    (5770, 17530, 900, 42),
+    (5090, 22370, 900, 27),
+    (3170, 37080, 900, 65),
+    (4110, 43640, 900, 27),
     (5960, 47930, 900, 22),
 ];
 
 /// **The main way**, down the middle of the bar along the cart's trail and over the lake to the apron, map centimetres.
-pub const MAIN_WAY: [(i32, i32); 49] = [
+pub const MAIN_WAY: [(i32, i32); 62] = [
     (7000, 15000),
-    (6597, 15872),
+    (6733, 15578),
+    (6453, 16190),
     (6243, 16755),
-    (5830, 17684),
-    (6099, 18612),
-    (5619, 19447),
-    (5523, 20412),
-    (5590, 21416),
-    (5330, 22213),
-    (5563, 23035),
-    (5860, 23897),
-    (5826, 24794),
-    (5920, 25595),
-    (4920, 25902),
-    (5368, 26445),
+    (5774, 17526),
+    (5866, 18187),
+    (6030, 18706),
+    (5687, 19261),
+    (5537, 19917),
+    (5527, 20519),
+    (5760, 21265),
+    (5375, 21758),
+    (5095, 22369),
+    (5600, 23133),
+    (5811, 23704),
+    (5894, 24296),
+    (5964, 24686),
+    (5148, 25046),
+    (4804, 25876),
+    (5354, 26787),
     (5249, 27429),
-    (5012, 28307),
-    (5320, 28977),
-    (5165, 29896),
-    (5414, 30874),
-    (5231, 31836),
-    (4650, 32551),
-    (4730, 33200),
-    (4363, 33838),
-    (4328, 34727),
-    (3923, 35600),
-    (3150, 36431),
-    (4150, 36895),
-    (3812, 37569),
-    (4091, 38455),
-    (4330, 39336),
-    (4700, 40180),
-    (4901, 41106),
+    (5074, 28065),
+    (5142, 28409),
+    (5291, 29025),
+    (5334, 29888),
+    (5371, 30498),
+    (5405, 31114),
+    (5265, 31746),
+    (4910, 32304),
+    (4884, 32905),
+    (4633, 33481),
+    (4391, 33950),
+    (4364, 34621),
+    (4103, 35229),
+    (3844, 35773),
+    (3144, 36431),
+    (3165, 37083),
+    (3847, 37661),
+    (4038, 38250),
+    (4193, 38861),
+    (4404, 39521),
+    (4659, 40084),
+    (4851, 40679),
+    (4915, 41328),
     (4893, 42017),
-    (4605, 42939),
-    (4026, 43733),
-    (3343, 44383),
+    (4758, 42605),
+    (4478, 43152),
+    (4106, 43642),
+    (3626, 44146),
+    (3137, 44521),
     (2556, 44819),
-    (1756, 45363),
-    (1135, 46091),
-    (718, 46946),
+    (2014, 45136),
+    (1567, 45553),
+    (1181, 46024),
+    (850, 46617),
+    (636, 47251),
     (531, 47847),
-    (538, 48838),
+    (530, 48478),
+    (529, 49185),
     (546, 49840),
-    (424, 50728),
-    (507, 51671),
-    (577, 52612),
-    (300, 53600),
-    (300, 53600),
+    (551, 50462),
+    (398, 50783),
 ];
 /// **The other way**: down the east bank, then the second bridge to the apron, map centimetres.
 pub const OTHER_WAY: [(i32, i32); 37] = [
@@ -602,23 +609,122 @@ pub const OTHER_WAY: [(i32, i32); 37] = [
     (300, 54000),
 ];
 
-/// **The mounds of the mound by the fall**, in map centimetres.
-pub fn mounds() -> Vec<Mound> {
-    let mut out = vec![
-        // The dome: a broad low hill off the bed beside the fall, walkable
-        // all round (steepest 0.82), which the crag stands on.
-        mound(-10500, 60400, 6200, 3400),
+/// **The builder's hill** (round 9): the one sign of intent in the Underfall
+/// (`docs/world/underfall-sections.md`, "Something with intent lives here"),
+/// moved off the fall to a stop on the crossing, 350 m from it, on the
+/// neck's west bank, where the plain meets the shallows. Its ground is a
+/// plateau, flat at [`super::spray::HILL_FLOOR`] over the lake (a way that
+/// holds the ground up to its floor, `Way::path`, so the treads laid on it
+/// keep what they were laid on), 108 m across, with the dome, the crag and its
+/// two shoulders raised on it exactly as they were raised on the fall's bed.
+pub const HILL: (i32, i32) = (-7500, 24000);
+
+/// **The mounds of the hill**, in map centimetres: the dome, the crag, its two
+/// shoulders and the hollow.
+pub fn hill() -> Vec<Mound> {
+    let (x, z) = HILL;
+    vec![
+        // The dome: a broad low hill, walkable all round (steepest 0.82),
+        // which the crag stands on.
+        mound(x, z, 6200, 3400),
         // The crag itself, off the dome's middle toward the bank: 58 m of
         // rock on its 34 m, a wall (steepest 1.9 of its own, about 2.4 with
         // the dome under it) except on its cap.
-        mound(-9600, 62600, 4600, 5800),
+        mound(x + 900, z + 2200, 4600, 5800),
         // A west shoulder, lower, and a back-east knuckle: so the outline
         // is not one cone.
-        mound(-13200, 61800, 3000, 1650),
-        mound(-6600, 64000, 3200, 1750),
-    ];
+        mound(x - 2700, z + 1400, 3000, 1650),
+        mound(x + 3900, z + 3600, 3200, 1750),
+        // The hollow in the plateau at the hill's north-east foot, where the
+        // east way's fifth to eighth treads stand over what was the pool's
+        // trench when the hill stood by the fall (a negative mound: a tarn
+        // 6 m deep at its middle, 16 m of radius).
+        mound(x + 4380, z + 2850, 1600, -600),
+    ]
+}
+
+/// **The rubble by the fall** (round 9): what the mound by the fall is now,
+/// a plain heap of fallen rock off the lake's floor, 40 m across, no middle
+/// and no order -- nine lumps of unlike size and height, which overlap and
+/// stand as islets, and sixteen loose boulders ([`RUBBLE_STONES`]) where they
+/// fell. Map centimetres: `(x, z, radius, height)`.
+pub const RUBBLE: [(i32, i32, i32, i32); 9] = [
+    (-10027, 60120, 904, 461),
+    (-10722, 60016, 531, 416),
+    (-9325, 60265, 854, 538),
+    (-10764, 59628, 755, 406),
+    (-10758, 61384, 512, 516),
+    (-9108, 59504, 881, 479),
+    (-12081, 58247, 847, 411),
+    (-11272, 58653, 1013, 492),
+    (-10725, 60785, 769, 484),
+];
+
+/// **The loose boulders of the rubble**: `(x, z, foot radius, height, crown
+/// percent of the foot)`, standing on the heap's ground wherever they fell.
+pub const RUBBLE_STONES: [(i32, i32, i32, i32, i32); 16] = [
+    (-9632, 59969, 242, 336, 75),
+    (-10486, 59897, 257, 320, 65),
+    (-9656, 59739, 316, 280, 68),
+    (-11497, 58729, 213, 266, 78),
+    (-11249, 58388, 171, 223, 56),
+    (-10712, 59701, 275, 300, 71),
+    (-9631, 59867, 219, 268, 67),
+    (-10916, 61467, 313, 465, 82),
+    (-9055, 59566, 280, 276, 75),
+    (-10858, 60115, 239, 322, 63),
+    (-9069, 60408, 296, 264, 56),
+    (-8962, 59661, 154, 147, 62),
+    (-9588, 60411, 268, 205, 65),
+    (-9233, 60103, 307, 402, 57),
+    (-11563, 58706, 208, 243, 60),
+    (-10488, 60420, 129, 93, 78),
+];
+
+/// The rubble's boulders as solids on the land: each sunk 0.6 m into the
+/// ground under its middle.
+pub fn rubble_stones(land: &Land) -> Vec<Solid> {
+    RUBBLE_STONES
+        .iter()
+        .map(|&(x, z, r, h, crown)| {
+            let g = land.height(Fx::ratio(x, 100), Fx::ratio(z, 100));
+            let y0 = g.sub(Fx::ratio(60, 100));
+            Solid::round(
+                Fx::ratio(x, 100),
+                Fx::ratio(z, 100),
+                y0,
+                g.add(Fx::ratio(h, 100)),
+                Fx::ratio(r, 100),
+                Fx::ratio(r * crown, 10000),
+                Material::Rock,
+            )
+        })
+        .collect()
+}
+
+/// **The mounds of the land**: the hill's, the rubble's, then the crossing's.
+pub fn mounds() -> Vec<Mound> {
+    let mut out = hill();
+    out.extend(RUBBLE.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
     out.extend(CROSSING.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
     out
+}
+
+/// **The hill's plateau**: a way with a short middle and a half-width of 54 m
+/// at the hill's height over the lake; the ground is held up flat to it and
+/// falls away at 45 degrees into the shallows. (`Way::path` is the one kind
+/// of way that holds the ground up; its dirt is a patch under the den's
+/// porch.)
+fn plateau() -> Way {
+    let (x, z) = HILL;
+    Way {
+        points: vec![
+            at(x + 2600, z + 500, super::spray::HILL_FLOOR, 5400),
+            at(x + 2600, z + 3000, super::spray::HILL_FLOOR, 5400),
+        ],
+        path: true,
+        water: None,
+    }
 }
 
 /// One slumped bank of the pool ([`land`]): a trodden-kind way, from the
@@ -701,6 +807,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     // draws every water box as a fall off the lid's edge
     // (`game::forms::MOUTHS`); the Picture lead draws this one's water.
     out.extend(super::crag::slices(&super::crag::CRAGS[1]));
+    out.extend(rubble_stones(land));
     out.extend(shore(land));
     out.extend(carcass(land));
     // What grows and lies on the ground: the trunks, boulders and big logs

@@ -156,6 +156,9 @@ fn the_novice_walks_the_main_way_dry_to_the_apron() {
     let line = stops::ways();
     let mut from: Vec<(i32, i32)> = vec![(-2400, 7700)];
     from.extend(&line[5..]);
+    // `stops::ways` ends short of the apron, where the stops end: the walk
+    // goes on to its middle.
+    from.push((layout::APRON.x, layout::APRON.z));
     paper(&from, "main way");
     let lowest = walk(&from).unwrap();
     println!("the Novice's lowest footing on the main way: {lowest} cm over the lake");

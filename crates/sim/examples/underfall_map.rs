@@ -27,11 +27,50 @@ fn main() {
             }
         }
     }
-    if std::env::var("BASE").is_ok() {
+    if std::env::var("BASE").is_ok() || std::env::var("NOISE").is_ok() {
         ms.clear();
     }
     let land = underfall::layout::land_with(&ms);
     let land = &land;
+    if let Ok(f) = std::env::var("NOISE") {
+        // heights of the bare land (old site, x -140..0, z 560..700) and of a
+        // huge flat plateau at +1 m (new site, x -200..0, z 130..380), 1 m grid
+        let big = sim::valley::land::Land::raised(
+            &[sim::valley::land::Way {
+                points: vec![
+                    sim::valley::land::at(-10000, 15000, 100, 20000),
+                    sim::valley::land::at(-5000, 30000, 100, 20000),
+                ],
+                path: true,
+                water: None,
+            }],
+            Vec::new(),
+            &[],
+        );
+        let mut out = Vec::new();
+        for z in 560..700 {
+            for x in -140..0 {
+                out.extend_from_slice(
+                    &(land
+                        .height(sim::Fx::from_int(x), sim::Fx::from_int(z))
+                        .raw() as f32
+                        / 65536.0)
+                        .to_le_bytes(),
+                );
+            }
+        }
+        for z in 130..380 {
+            for x in -200..0 {
+                out.extend_from_slice(
+                    &(big.height(sim::Fx::from_int(x), sim::Fx::from_int(z)).raw() as f32
+                        / 65536.0)
+                        .to_le_bytes(),
+                );
+            }
+        }
+        std::fs::write(f, out).unwrap();
+        return;
+    }
     if let Ok(f) = std::env::var("DUMP") {
         // f32 little endian grid, 1 m, x -220..220, z 100..620
         let mut out = Vec::new();

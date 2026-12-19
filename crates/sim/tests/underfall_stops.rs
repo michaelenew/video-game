@@ -345,7 +345,12 @@ fn pad(s: &Stop, to: usize) -> Solid {
         (first.1, first.0),
         (-first.1, -first.0),
     ];
+    // The side a body takes off from: of the sides that are the stop's own
+    // ground, the one with the highest footing (round 9: the ground lumps, and
+    // a person climbing a rock starts where it is least to climb); where none
+    // is, the last one tried.
     let mut pad = None;
+    let mut best: Option<(i32, (i32, i32, i32))> = None;
     for (ax, az) in sides {
         let reach = if ax != 0 {
             (b.x.1 - b.x.0) / 2
@@ -357,15 +362,66 @@ fn pad(s: &Stop, to: usize) -> Solid {
         pad = Some((px, pz, g));
         // The stop's own ground, or the bed it stands in.
         if (g - s.ground).abs() <= 60 {
-            break;
+            let low = (-2..=2)
+                .flat_map(|i| (-2..=2).map(move |j| (i, j)))
+                .map(|(i, j)| growth::height(px + i * 50, pz + j * 50))
+                .min()
+                .unwrap_or(g)
+                .min(g);
+            if best.is_none_or(|(l, _)| low > l) {
+                best = Some((low, (px, pz, g)));
+            }
         }
     }
+    if let Some((_, chosen)) = best {
+        pad = Some(chosen);
+    }
     let (px, pz, g) = pad.unwrap();
+    // The ground is not flat any more (round 9: the crossing is land that
+    // lumps): the pad's top is the lowest of the ground it covers, so that a
+    // body landing on it comes down on or above it.
+    let g = (-2..=2)
+        .flat_map(|i| (-2..=2).map(move |j| (i, j)))
+        .map(|(i, j)| growth::height(px + i * 50, pz + j * 50))
+        .min()
+        .unwrap_or(g)
+        .min(g);
     Solid::cm(
         [px - 100, g - 50, pz - 100],
         [px + 100, g, pz + 100],
         sim::arena::Material::Rock,
     )
+}
+
+/// **Every dry side a body may take off from, or come down onto**, beside a
+/// stop's slab: the chosen pad first (round 9: on lumpy ground a person climbs
+/// a rock from whichever side is easiest, and the hop is made if it is from
+/// one).
+fn pads(s: &Stop, to: usize) -> Vec<Solid> {
+    let b = &s.slabs[to];
+    let (cx, cz) = b.middle();
+    let mut out = vec![pad(s, to)];
+    for (ax, az) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        let reach = if ax != 0 {
+            (b.x.1 - b.x.0) / 2
+        } else {
+            (b.z.1 - b.z.0) / 2
+        };
+        let (px, pz) = (cx + ax * (reach + 260), cz + az * (reach + 260));
+        let low = (-2..=2)
+            .flat_map(|i| (-2..=2).map(move |j| (i, j)))
+            .map(|(i, j)| growth::height(px + i * 50, pz + j * 50))
+            .min()
+            .unwrap();
+        if low >= stops::DRY {
+            out.push(Solid::cm(
+                [px - 100, low - 50, pz - 100],
+                [px + 100, low, pz + 100],
+                sim::arena::Material::Rock,
+            ));
+        }
+    }
+    out
 }
 
 fn spot_solid(s: &Stop, spot: Spot, to: usize) -> Solid {
@@ -384,9 +440,20 @@ fn every_mover_reaches_every_top() {
         for s in stops::stops() {
             for (from, to) in s.climb() {
                 let Spot::Slab(t) = to else { continue };
-                let (a, b) = (spot_solid(s, from, t), s.slabs[t].solid());
-                let (a, b) = (pilot::local(&w, a), pilot::local(&w, b));
-                if let Err(e) = pilot::jump(&mut w, a, b) {
+                let froms = match from {
+                    Spot::Ground => pads(s, t),
+                    Spot::Slab(i) => vec![s.slabs[i].solid()],
+                };
+                let b = pilot::local(&w, s.slabs[t].solid());
+                let mut result = Err(String::new());
+                for a in froms {
+                    let a = pilot::local(&w, a);
+                    result = pilot::jump(&mut w, a, b);
+                    if result.is_ok() {
+                        break;
+                    }
+                }
+                if let Err(e) = result {
                     failed.push(format!(
                         "{}: {} at ({:.0}, {:.0}): up onto slab {t}: {e}",
                         class.name(),
@@ -411,9 +478,20 @@ fn every_mover_gets_down_from_every_top() {
             for (from, to) in s.climb().into_iter().rev() {
                 let Spot::Slab(t) = to else { continue };
                 // Down onto the lower slab, or off it onto the ground.
-                let (a, b) = (s.slabs[t].solid(), spot_solid(s, from, t));
-                let (a, b) = (pilot::local(&w, a), pilot::local(&w, b));
-                if let Err(e) = pilot::jump(&mut w, a, b) {
+                let tos = match from {
+                    Spot::Ground => pads(s, t),
+                    Spot::Slab(i) => vec![s.slabs[i].solid()],
+                };
+                let a = pilot::local(&w, s.slabs[t].solid());
+                let mut result = Err(String::new());
+                for b in tos {
+                    let b = pilot::local(&w, b);
+                    result = pilot::jump(&mut w, a, b);
+                    if result.is_ok() {
+                        break;
+                    }
+                }
+                if let Err(e) = result {
                     failed.push(format!(
                         "{}: {} at ({:.0}, {:.0}): down from slab {t}: {e}",
                         class.name(),

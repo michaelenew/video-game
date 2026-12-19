@@ -156,8 +156,8 @@ fn fx_m(v: f32) -> Fx {
 }
 
 /// **The Underfall's large things**, from what `sim` says of them: the great
-/// fall (its foot to the lid's hole it pours from), the crag beside it, the
-/// hole in the lid, and the trees that stand on the way down.
+/// fall (its foot to the lid's hole it pours from), the builder's crag on the
+/// crossing, the hole in the lid, and the trees that stand on the way down.
 fn underfall_landmarks() -> Vec<Landmark> {
     use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
@@ -170,10 +170,11 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
-    // The crag: the hill raised beside the fall (`layout::mounds`), named at
-    // the crag mound's middle, as wide as its radius, as high as the land
-    // stands there.
-    let crag = layout::mounds()[1];
+    // The crag: the builder's hill, on the neck's west bank since round 9
+    // (`layout::hill`), named at the crag mound's middle, as wide as its
+    // radius, as high as the land stands there over the hill's floor.
+    let hill_floor = cm(spray::HILL_FLOOR);
+    let crag = layout::hill()[1];
     let summit = layout::land()
         .height(
             sim::Fx::from_int(crag.x / 100),
@@ -182,9 +183,9 @@ fn underfall_landmarks() -> Vec<Landmark> {
         .to_f32_for_render();
     out.push(Landmark {
         name: "crag",
-        foot: [cm(crag.x), floor, cm(crag.z)],
+        foot: [cm(crag.x), hill_floor, cm(crag.z)],
         half: cm(crag.radius) / 2.0,
-        top: summit - floor,
+        top: summit - hill_floor,
     });
     // The fall's course (`sim::underfall::course`): the stones that climb the
     // fall, named at the lookout, as wide as the foot's cluster, as high as the
