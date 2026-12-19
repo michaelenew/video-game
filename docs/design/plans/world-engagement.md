@@ -512,6 +512,26 @@ reach" is bonus branches with something visible on top, never a gate on the way 
 the fall, and nothing by the fall is the collapse; (4) the section teaches the basic
 mechanics on the way across.
 
+### 2026-12-19 (later): the spiral stays, more land, and swimming is owed
+
+The owner, on the hill beside the fall: "I like the ordered spiral up the mound near the
+waterfall. It makes me wonder what kind of creature built it because it contrasts with the
+randomness of the rest of the underfall." Read as: keep the ordered spiral; give it a
+maker (a planned reason, as the owner asked of anything creature-made), and let its order
+against the pit's randomness be the hook.
+
+On the crossing: "I also want the way to the waterfall to have more land. This isn't a
+game about swimming. I would make it a little more intricate than a true natural marsh- or
+lake-scape, with some natural land bridges, a floating island or two, stone ledge
+overhangs, etc, since the underfall seems to be an earth-primary light/dark-secondary
+place in its magic". Read as: the way from the wake end to the fall is mostly land; the
+lake becomes pools and channels; the Novice's line stays dry.
+
+On water: "Eventually we do need to flesh out swimming and water creatures too, especially
+if this first place is meant to have a substantial presence of water. It is very clearly
+unfinished to simply walk into the water with no resistance, and keep walking along the
+bed with normal land traversal movement". Owed, not now; in the backlog.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

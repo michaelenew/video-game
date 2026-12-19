@@ -78,3 +78,15 @@ the line.
 - **A stone warning is delivered but not read** (Underfall, Creature, Look). Walkers answer
   every windup by dodging; stone's answer is where you stand, and nothing teaches it. Wants
   a first, low-stakes lesson near the start and a floor mark that reads as stone's own.
+
+## From the owner, 2026-12-19 (later)
+
+7. **Swimming and water creatures** (Engine for water movement; Creature for what lives
+   in it). "Eventually we do need to flesh out swimming and water creatures too,
+   especially if this first place is meant to have a substantial presence of water. It is
+   very clearly unfinished to simply walk into the water with no resistance, and keep
+   walking along the bed with normal land traversal movement". Until it exists, no route
+   depends on walking a lake bed.
+8. **Who built the spiral** (Underfall, with the Creature lead's stone school). The owner
+   likes the ordered spiral up the mound by the fall and wonders "what kind of creature
+   built it". It needs a maker and a few more signs of that maker.
