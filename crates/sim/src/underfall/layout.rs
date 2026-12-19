@@ -352,9 +352,159 @@ pub fn land_with(mounds: &[Mound]) -> Land {
     )
 }
 
+/// **The apron at the fall's foot** (round 9, the owner's "this isn't a game
+/// about swimming"): a rounded, dry stand of the land's own, where the
+/// crossing ends and the way up the fall ([`super::course`]) begins. It is
+/// the first of [`CROSSING`]: a broad low mound raised off the lake's floor
+/// (3 m under), joined to both of the dry ways across. Everything is in map
+/// centimetres.
+///
+/// **The contract with the course**: inside `radius` of the centre the ground
+/// is between 50 and 160 cm over the lake's surface (`y` 0), `top` at the
+/// middle, so a stand there is dry; its far side (toward the fall, `+z`, its
+/// north edge in the plans) is where the course's first step rises. Held by
+/// `tests/underfall_land.rs`.
+#[derive(Clone, Copy, Debug)]
+pub struct Apron {
+    pub x: i32,
+    pub z: i32,
+    pub radius: i32,
+    pub top: i32,
+}
+
+pub const APRON: Apron = Apron {
+    x: 300,
+    z: 54000,
+    radius: 700,
+    top: 125,
+};
+
+/// **The crossing's land**: the lake becomes pools and channels between
+/// natural land bridges (round 9, `docs/world/land9/README.md`). Each is a
+/// mound -- `(x, z, radius, height)` in map centimetres, raised on whatever
+/// the land is there (the shallows 0.7 m under, the deep water 3 m) -- of a
+/// size solved so that the ground over a way is 0.8 to 2 m over the lake's
+/// surface and every way's width, bends and lobes differ: a bar along the cart's trail
+/// through the shallows of the neck and on over the lake to [`APRON`]
+/// (the main way); a second, east of it, from the east bank round the pool;
+/// two links between them, a spur west, and islets. Generated once by
+/// `docs/world/land9/crossing.py` and baked here as level data.
+pub const CROSSING: [(i32, i32, i32, i32); 110] = [
+    (300, 54000, 3400, 385),
+    (6550, 15980, 1400, 104),
+    (6200, 16990, 1310, 130),
+    (6350, 18010, 1260, 144),
+    (5900, 18890, 1080, 153),
+    (5570, 19630, 820, 160),
+    (5520, 20310, 630, 188),
+    (5550, 20850, 570, 181),
+    (5590, 21310, 600, 178),
+    (5550, 21830, 680, 182),
+    (5460, 22400, 820, 177),
+    (5560, 23040, 950, 170),
+    (5810, 23700, 1020, 166),
+    (5880, 24490, 1060, 140),
+    (5650, 25300, 1270, 113),
+    (5370, 26220, 1550, 117),
+    (5250, 27430, 1530, 119),
+    (4960, 28570, 900, 125),
+    (4920, 29290, 590, 140),
+    (5110, 29790, 470, 146),
+    (5260, 30130, 470, 127),
+    (5370, 30500, 550, 131),
+    (5410, 31000, 780, 125),
+    (5300, 31650, 1270, 122),
+    (4740, 32470, 2000, 159),
+    (4360, 33840, 2130, 165),
+    (4010, 35420, 2090, 179),
+    (3630, 36990, 1750, 161),
+    (4040, 38250, 800, 130),
+    (4190, 38860, 580, 186),
+    (4330, 39340, 680, 227),
+    (4570, 39890, 1080, 256),
+    (4850, 40680, 1780, 181),
+    (4890, 42020, 2530, 422),
+    (4030, 43730, 1690, 398),
+    (3030, 44580, 1050, 339),
+    (2310, 44940, 1170, 263),
+    (1630, 45490, 1810, 274),
+    (850, 46620, 2260, 414),
+    (530, 48360, 990, 371),
+    (530, 49190, 970, 288),
+    (560, 49960, 1280, 181),
+    (370, 50910, 2210, 317),
+    (580, 52610, 2840, 79),
+    (10000, 31800, 2030, 208),
+    (9680, 33390, 1260, 159),
+    (9480, 34360, 800, 127),
+    (9240, 34950, 820, 111),
+    (8940, 35520, 1000, 101),
+    (8470, 36120, 1280, 100),
+    (7720, 36850, 1570, 123),
+    (7130, 37860, 1480, 121),
+    (6950, 39000, 1320, 175),
+    (7280, 40020, 1330, 398),
+    (7770, 40990, 1210, 385),
+    (8170, 41820, 1140, 338),
+    (8480, 42640, 1240, 315),
+    (8350, 43590, 1450, 303),
+    (7770, 44520, 1610, 309),
+    (6980, 45430, 1650, 320),
+    (6350, 46530, 1640, 283),
+    (5830, 47660, 1810, 266),
+    (5070, 48790, 2070, 272),
+    (3860, 49860, 2330, 283),
+    (2560, 51090, 2450, 334),
+    (1470, 52630, 960, 88),
+    (1200, 53000, 810, 15),
+    (5640, 40350, 1290, 187),
+    (6510, 39750, 1270, 178),
+    (6200, 21300, 1110, 149),
+    (7100, 21220, 960, 110),
+    (7860, 21370, 1030, 146),
+    (3010, 35210, 1770, 60),
+    (2230, 36350, 1440, 142),
+    (7000, 46600, 1290, 172),
+    (6470, 45660, 1600, 69),
+    (5890, 44560, 1350, 316),
+    (5600, 44000, 1110, 198),
+    (-200, 47600, 1430, 172),
+    (-1270, 47160, 1830, 354),
+    (-2630, 46600, 1400, 235),
+    (-3400, 46300, 1370, 309),
+    (5600, 42800, 900, 134),
+    (4000, 45400, 1100, 392),
+    (3000, 48200, 1200, 358),
+    (-4000, 44000, 900, 383),
+    (9200, 38000, 800, 141),
+    (2000, 40200, 800, 384),
+    (7000, 35000, 700, 164),
+    (1400, 30000, 900, 156),
+    (3000, 25000, 800, 157),
+    (2600, 19600, 800, 151),
+    (8500, 30000, 700, 155),
+    (-2600, 41600, 700, 384),
+    (-2000, 50000, 900, 379),
+    (4600, 52000, 800, 368),
+    (6400, 16300, 1100, 34),
+    (5200, 27620, 1160, 37),
+    (4930, 28770, 900, 43),
+    (3750, 37390, 1160, 36),
+    (620, 47380, 1400, 40),
+    (9620, 33730, 900, 34),
+    (2440, 51250, 1870, 39),
+    (2180, 51590, 1620, 35),
+    (5740, 40300, 1030, 41),
+    (5930, 40180, 1050, 54),
+    (6140, 40040, 1050, 50),
+    (8000, 21400, 900, 35),
+    (-1370, 47110, 1480, 33),
+    (-1850, 46850, 1410, 33),
+];
+
 /// **The mounds of the mound by the fall**, in map centimetres.
 pub fn mounds() -> Vec<Mound> {
-    vec![
+    let mut out = vec![
         // The dome: a broad low hill off the bed beside the fall, walkable
         // all round (steepest 0.82), which the crag stands on.
         mound(-10500, 60400, 6200, 3400),
@@ -366,7 +516,9 @@ pub fn mounds() -> Vec<Mound> {
         // is not one cone.
         mound(-13200, 61800, 3000, 1650),
         mound(-6600, 64000, 3200, 1750),
-    ]
+    ];
+    out.extend(CROSSING.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
+    out
 }
 
 /// One slumped bank of the pool ([`land`]): a trodden-kind way, from the
