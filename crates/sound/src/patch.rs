@@ -757,12 +757,20 @@ fn fold_loop(raw: &[f32], n: usize, seam: usize) -> Vec<f32> {
 }
 
 fn roar(r: &Roar) -> Vec<f32> {
+    let [near, far] = roar_loops(r.width);
+    if r.far { far } else { near }
+}
+
+/// **Both renderings of a fall's roar from one render**: the near loop and
+/// the far one, which is the near with the top taken off. What the game
+/// calls, once: rendering them one at a time would make the noise twice.
+pub fn roar_loops(width: f32) -> [Vec<f32>; 2] {
     let n = samples(ROAR_SECONDS);
     let seam = samples(1.5);
     let warm = samples(0.5);
     let total = warm + n + seam;
     // A wider fall pours lower.
-    let pour = (36.0 / r.width.max(2.0)).powf(0.25);
+    let pour = (36.0 / width.max(2.0)).powf(0.25);
     // Three bands of noise, each with its own swells.
     let mut bands = [
         vec![0.0f32; total],
@@ -833,11 +841,12 @@ fn roar(r: &Roar) -> Vec<f32> {
     // would cut the loop.
     let peak = near.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
     let g = 0.7 / peak;
-    let mut out = if r.far { far } else { near };
-    for s in out.iter_mut() {
-        *s *= g;
-    }
-    out
+    [near, far].map(|mut v| {
+        for s in v.iter_mut() {
+            *s *= g;
+        }
+        v
+    })
 }
 
 fn crackle(c: &Crackle) -> Vec<f32> {

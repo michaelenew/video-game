@@ -141,13 +141,19 @@ pub fn play(
 
 /// **The roar of a waterfall, a bed**: two looping players -- the whole roar
 /// and the far one, the same noise with the top taken off -- whose volumes
-/// are set each frame from [`sound::roar_bed`], which decides everything:
-/// this only keeps them playing and turns two numbers into two volumes. The
-/// loop is rendered once, the first time the world is anywhere with a fall
-/// in it, and the handles are kept; leaving despawns the players and
-/// coming back spawns them again without rendering. The volume is a function
-/// of the world shown and the ears, nothing remembered, so a rollback does
-/// not pop it.
+/// are set each frame from [`sound::roar_bed`], and whose place is set from
+/// [`sound::roar_heading`]: this only keeps them playing and turns numbers
+/// into volumes and a position. The loop is rendered once (both renderings
+/// from one render), the first frame the world is in a place with a fall, and
+/// the handles are kept; leaving despawns the players and coming back spawns
+/// them again without rendering. Volume and place are functions of the world
+/// shown and the ears, nothing remembered, so a rollback does not pop it.
+///
+/// **It is heard from where the fall is.** The players are spatial sources
+/// at a fixed [`ROAR_OFFSET`] from the ears, in the direction of the fall, so
+/// the mixer pans them and, the distance never changing, adds nothing of its
+/// own to the loudness: with [`ROAR_SCALE`] the emitter is under one unit
+/// from the ears, where rodio's inverse-square fall-off is clamped away.
 #[derive(Resource, Default)]
 pub struct Roaring {
     /// The near and far renderings, once made.
@@ -163,7 +169,27 @@ pub struct RoarPlayer {
 /// The widest fall the loop is rendered for, metres: the great fall's.
 const GREAT_FALL: f32 = 36.0;
 
-/// Keep the roar going and set its two volumes.
+/// How far from the ears the roar is placed, metres, toward the fall.
+const ROAR_OFFSET: f32 = 2.0;
+
+/// The mixer's metres-to-units scale for the roar: 2 m is 0.8 of a unit.
+const ROAR_SCALE: f32 = 0.4;
+
+/// **Where to put a source so the mixer pans it the way it really is.**
+/// Rodio 0.20's pan is the wrong way round -- a source on the listener's left
+/// comes out louder on the right (`a_roar_on_the_left_is_heard_on_the_left`
+/// asks the mixer itself) -- so the roar is placed at the mirror image of its
+/// direction across the listener's own left-right axis, which the mixer
+/// then pans correctly. `turn` is the listener's rotation. (The one-shot
+/// cues, placed at their true places, are panned backwards by the same
+/// fault; they are left as they are.)
+fn as_panned(turn: Quat, toward: Vec3) -> Vec3 {
+    let mut local = turn.inverse() * toward;
+    local.x = -local.x;
+    turn * local
+}
+
+/// Keep the roar going, set its two volumes and put it toward the fall.
 pub fn roar(
     mut commands: Commands,
     mut bed: ResMut<Roaring>,
@@ -171,36 +197,48 @@ pub fn roar(
     sim: Res<crate::Sim>,
     settings: Res<crate::settings::Settings>,
     ears: Query<&GlobalTransform, With<Ears>>,
-    mut players: Query<(Entity, &RoarPlayer, Option<&mut AudioSink>)>,
+    mut players: Query<(
+        Entity,
+        &RoarPlayer,
+        Option<&mut SpatialAudioSink>,
+        &mut Transform,
+        &mut GlobalTransform,
+    )>,
 ) {
     // The ears in the world's own frame: the renderer draws the map off the
     // place's origin.
     let origin = sim.cur.map_origin();
-    let at = ears.single().map(|t| t.translation()).unwrap_or(Vec3::ZERO);
+    let (turn, ears) = ears
+        .single()
+        .map(|t| {
+            let (_, turn, at) = t.to_scale_rotation_translation();
+            (turn, at)
+        })
+        .unwrap_or((Quat::IDENTITY, Vec3::ZERO));
     let at = [
-        at.x + origin.x.to_f32_for_render(),
-        at.y + origin.y.to_f32_for_render(),
-        at.z + origin.z.to_f32_for_render(),
+        ears.x + origin.x.to_f32_for_render(),
+        ears.y + origin.y.to_f32_for_render(),
+        ears.z + origin.z.to_f32_for_render(),
     ];
     let now = sound::roar_bed(&sim.cur, at);
-    let volume = |far: bool| {
-        let mix = if far { 1.0 - now.bright } else { now.bright };
-        now.gain * mix * settings.volume
-    };
     if now.gain <= 0.0 {
-        for (e, _, _) in &players {
+        for (e, ..) in &players {
             commands.entity(e).despawn();
         }
         return;
     }
+    // The same master volume every cue has. Held or paused, the roar goes
+    // on: it is the world's sound.
+    let volume = |far: bool| {
+        let mix = if far { 1.0 - now.bright } else { now.bright };
+        now.gain * mix * settings.volume
+    };
+    // Toward the fall, a fixed way off; on the sheet itself, in the ears.
+    let toward = sound::roar_heading(&sim.cur, at).map_or(Vec3::ZERO, Vec3::from_array);
+    let place = ears + as_panned(turn, toward) * ROAR_OFFSET;
     if players.is_empty() {
         let loops = bed.loops.get_or_insert_with(|| {
-            [false, true].map(|far| {
-                let roar = sound::patch::Roar {
-                    width: GREAT_FALL,
-                    far,
-                };
-                let samples = sound::Patch::Roar(roar).render();
+            sound::patch::roar_loops(GREAT_FALL).map(|samples| {
                 sources.add(AudioSource {
                     bytes: sound::wav::encode(&samples).into(),
                 })
@@ -212,14 +250,20 @@ pub fn roar(
                 PlaybackSettings {
                     mode: bevy::audio::PlaybackMode::Loop,
                     volume: bevy::audio::Volume::Linear(volume(far)),
+                    spatial: true,
+                    spatial_scale: Some(bevy::audio::SpatialScale::new(ROAR_SCALE)),
                     ..PlaybackSettings::LOOP
                 },
                 RoarPlayer { far },
+                Transform::from_translation(place),
+                GlobalTransform::from_translation(place),
             ));
         }
         return;
     }
-    for (_, player, sink) in &mut players {
+    for (_, player, sink, mut local, mut global) in &mut players {
+        *local = Transform::from_translation(place);
+        *global = GlobalTransform::from_translation(place);
         if let Some(mut sink) = sink {
             sink.set_volume(bevy::audio::Volume::Linear(volume(player.far)));
         }
@@ -260,5 +304,35 @@ mod tests {
         assert_eq!(falloff(2.0), 1.0);
         assert!(falloff(20.0) < 1.0 && falloff(20.0) > 0.25);
         assert_eq!(falloff(100.0), 0.25);
+    }
+    /// What the roar's direction depends on: a source on the listener's left
+    /// must come out of the left channel. Asked of the mixer itself, with the
+    /// ears and the distance the roar uses, since a pan the wrong way round
+    /// would send a walker away from the goal.
+    #[test]
+    fn a_roar_on_the_left_is_heard_on_the_left() {
+        use rodio::Source;
+        use rodio::buffer::SamplesBuffer;
+        let ears = (Vec3::new(-0.15, 0.0, 0.0), Vec3::new(0.15, 0.0, 0.0));
+        let side = |x: f32| {
+            let one = SamplesBuffer::new(1, 44_100, vec![1.0f32; 64]);
+            let at = (as_panned(Quat::IDENTITY, Vec3::new(x, 0.0, -1.0).normalize())
+                * ROAR_OFFSET
+                * ROAR_SCALE)
+                .to_array();
+            let mut s = rodio::source::Spatial::new(
+                one,
+                at,
+                (ears.0 * ROAR_SCALE).to_array(),
+                (ears.1 * ROAR_SCALE).to_array(),
+            );
+            let (l, r) = (s.next().unwrap(), s.next().unwrap());
+            let _ = s.channels();
+            (l, r)
+        };
+        let (l, r) = side(-1.0);
+        assert!(l > r, "a source on the left: left {l}, right {r}");
+        let (l, r) = side(1.0);
+        assert!(r > l, "a source on the right: left {l}, right {r}");
     }
 }

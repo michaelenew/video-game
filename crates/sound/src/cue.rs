@@ -862,15 +862,40 @@ pub fn roar_bright(d: f32) -> f32 {
     }
 }
 
-/// The nearest distance from `at` to a sheet of falling water: `x0..x1`,
-/// from the floor to the lid, at `z`.
-fn to_sheet(at: [f32; 3], x0: f32, x1: f32, z: f32) -> f32 {
-    let dx = (x0 - at[0]).max(at[0] - x1).max(0.0);
-    let dy = (0.0 - at[1])
-        .max(at[1] - sim::underfall::layout::SHELF_TOP as f32)
-        .max(0.0);
-    let dz = at[2] - z;
-    (dx * dx + dy * dy + dz * dz).sqrt()
+/// The nearest point of a sheet of falling water -- `x0..x1`, from the floor
+/// to the lid, at `z` -- to `at`.
+fn on_sheet(at: [f32; 3], x0: f32, x1: f32, z: f32) -> [f32; 3] {
+    [
+        at[0].clamp(x0, x1),
+        at[1].clamp(0.0, sim::underfall::layout::SHELF_TOP as f32),
+        z,
+    ]
+}
+
+/// How far `at` is from a point, metres.
+fn between(at: [f32; 3], to: [f32; 3]) -> f32 {
+    let d = [to[0] - at[0], to[1] - at[1], to[2] - at[2]];
+    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+}
+
+/// Each fall's nearest point to `at` and how loud it is from there, before
+/// the two are put together. `None` anywhere but the Underfall.
+fn falls(world: &World, at: [f32; 3]) -> Option<[([f32; 3], f32, f32); 2]> {
+    if !sim::underfall::is(world.arena) {
+        return None;
+    }
+    let mut out = [([0.0; 3], 0.0, 0.0); 2];
+    for (slot, f) in out.iter_mut().zip(sim::underfall::rent::FALLS) {
+        let width = (f.x[1] - f.x[0]) as f32;
+        let near = on_sheet(at, f.x[0] as f32, f.x[1] as f32, (f.tip + 2) as f32);
+        let d = between(at, near);
+        *slot = (
+            near,
+            roar_level(d) * (width / WIDEST).sqrt().min(1.0),
+            roar_bright(d),
+        );
+    }
+    Some(out)
 }
 
 /// **The roar's bed for this frame**: silent anywhere but the Underfall, and
@@ -878,18 +903,15 @@ fn to_sheet(at: [f32; 3], x0: f32, x1: f32, z: f32) -> f32 {
 /// `ears`, in the world's own frame. A pure function of the world shown and
 /// where the ears are: nothing is remembered, so a rollback cannot pop it.
 pub fn roar_bed(world: &World, ears: [f32; 3]) -> Bed {
-    if !sim::underfall::is(world.arena) {
+    let Some(falls) = falls(world, ears) else {
         return Bed::default();
-    }
+    };
     // The falls add as powers, each by how wide it is; what the mix is, is
     // the louder one's.
     let (mut power, mut bright) = (0.0f32, 0.0f32);
-    for f in sim::underfall::rent::FALLS {
-        let width = (f.x[1] - f.x[0]) as f32;
-        let d = to_sheet(ears, f.x[0] as f32, f.x[1] as f32, (f.tip + 2) as f32);
-        let g = roar_level(d) * (width / WIDEST).sqrt().min(1.0);
+    for (_, g, b) in falls {
         power += g * g;
-        bright += g * g * roar_bright(d);
+        bright += g * g * b;
     }
     if power <= 0.0 {
         return Bed::default();
@@ -898,6 +920,29 @@ pub fn roar_bed(world: &World, ears: [f32; 3]) -> Bed {
         gain: power.sqrt().min(1.0),
         bright: bright / power,
     }
+}
+
+/// **Which way the roar is heard from**: the unit vector from `ears` toward
+/// the fall, in the world's frame. Each fall points at the nearest point of
+/// its sheet and counts by its power, so with two in earshot it is the mean
+/// of their directions, leaning to the louder. `None` where there is no roar
+/// (outside the Underfall, past the reach) or the ears are on every sheet. The
+/// game puts the sound a fixed short way off in this direction, so the mixer
+/// pans it and the loudness stays [`roar_bed`]'s.
+pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
+    let falls = falls(world, ears)?;
+    let mut sum = [0.0f32; 3];
+    for (near, g, _) in falls {
+        let d = between(ears, near);
+        if g <= 0.0 || d < 1e-3 {
+            continue;
+        }
+        for k in 0..3 {
+            sum[k] += g * g * (near[k] - ears[k]) / d;
+        }
+    }
+    let len = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+    (len > 1e-6).then(|| [sum[0] / len, sum[1] / len, sum[2] / len])
 }
 
 #[cfg(test)]
@@ -1207,5 +1252,35 @@ mod tests {
         let a = roar_bed(&w, [3.0, 2.0, 400.0]);
         w.frame += 100;
         assert_eq!(a, roar_bed(&w, [3.0, 2.0, 400.0]));
+    }
+    #[test]
+    fn the_roar_points_at_the_nearest_of_the_fall() {
+        let w = underfall();
+        let unit = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        // From the wake spot: on along the map, a little east (the sheet's
+        // near end is at x -18, three metres from where she stands), level.
+        let h = roar_heading(&w, WAKE).expect("audible");
+        assert!((unit(h) - 1.0).abs() < 1e-5);
+        assert!(h[2] > 0.999 && h[0] > 0.0 && h[1].abs() < 1e-6, "{h:?}");
+        // Under the lid of a fall, to its side: straight across, and up is
+        // the lid's height only when below it (the sheet is 190 m tall).
+        let h = roar_heading(&w, [-50.0, 2.0, 586.0]).unwrap();
+        assert!(h[0] > 0.99 && h[2].abs() < 0.05, "{h:?}");
+        let h = roar_heading(&w, [0.0, 300.0, 400.0]).unwrap();
+        assert!(
+            h[1] < 0.0 && h[2] > 0.0,
+            "above the lid, the sheet is below"
+        );
+        // Two falls: both lie west of a point east of them, and it leans to
+        // the louder, the great one.
+        let h = roar_heading(&w, [100.0, 2.0, 580.0]).unwrap();
+        assert!(h[0] < -0.99, "{h:?}");
+        // Nothing past the reach, or in other places.
+        assert_eq!(roar_heading(&w, [0.0, 2.0, -400.0]), None);
+        // On the great sheet itself it points at what is left: the small fall.
+        let h = roar_heading(&w, [0.0, 2.0, 586.0]).unwrap();
+        assert!((unit(h) - 1.0).abs() < 1e-5 && h[0] > 0.9, "{h:?}");
+        let valley = World::with_classes([Class::Champion; 2]);
+        assert_eq!(roar_heading(&valley, [0.0, 2.0, 500.0]), None);
     }
 }

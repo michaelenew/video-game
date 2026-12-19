@@ -115,8 +115,13 @@ lid): `ROAR_REACH` 700 m, full within `ROAR_NEAR` 15 m, `(15/d)^0.5` between
 (gentler than the open air: the pit is stone), the whole spectrum inside 40 m
 and rumble alone past 450 m. It remembers nothing, so a rollback cannot pop
 it. `game::sound::roar` keeps two looping players and sets their volumes
-(`gain * bright`, `gain * (1 - bright)`); the loop is rendered once, when a
-world first has a fall in it. The Lip's spawn is 562 m from the great fall,
+(`gain * bright`, `gain * (1 - bright)`); the loop is rendered once (both renderings from one render, about 47 ms),
+when a world first has a fall in it. **It is heard from where the fall is**:
+the players are spatial sources 2 m from the ears toward `cue::roar_heading`,
+so the mixer pans and the distance adds nothing. Rodio 0.20 pans backwards
+(a source on the left is louder on the right: a test in `game::sound` asks
+the mixer), so the roar is placed at the mirror image across the listener's
+left-right axis; the one-shot cues are not, and are panned backwards. The Lip's spawn is 562 m from the great fall,
 where it is about 8% -- faint, not silent. Rows of the sheet: the roar, near
 and far, for the great fall and the small one.
 

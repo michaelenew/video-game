@@ -345,9 +345,7 @@ fn main() {
 fn roar_report() {
     use sound::cue::{ROAR_REACH, roar_bed};
     let started = std::time::Instant::now();
-    for far in [false, true] {
-        Patch::Roar(Roar { width: 36.0, far }).render();
-    }
+    sound::patch::roar_loops(36.0);
     println!(
         "roar: both loops rendered in {:.0} ms; reach {ROAR_REACH} m",
         started.elapsed().as_secs_f32() * 1000.0
