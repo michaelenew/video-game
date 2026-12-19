@@ -479,6 +479,20 @@ which of its sections is which.
 course. Just put these on the backlog and address them when it makes sense"). Kept in
 full, in the owner's words, in [`docs/world/backlog.md`](../../world/backlog.md).
 
+### 2026-12-19: the magic design is accepted; magic is clustered by place
+
+The owner, on reading `docs/world/creatures/magic/design.md` and its sheet: "Design looks
+good. Importantly, magic should be clustered, not scattered. An earth place tends to have
+more earth and less other magic. This helps a place to have a theme and the world feel
+larger and less monotonous". Read as: each place has a dominant school (or a kit-defined
+pair, light with dark) that most of its magical animals and its magicked nature share, a
+minority of neighbours' schools at its edges, and the rest rare or absent. A place's
+school is one of the numbers that describe it to the generator, and the place's own look
+(what floats, glows, burns) follows the same school. The four questions the design asked
+were not answered one by one; until the owner says otherwise the design's own proposals
+stand (water is not a school; shape is a changing part, not the whole body; the three
+violet schools are told apart by form) and animals do not get lightning.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind
