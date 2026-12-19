@@ -53,7 +53,7 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 
 - **By the fall: random natural rubble and the wild course only.** The mound by the fall becomes a plain rubble pile (round 9); no ordered work there.
 - **The builder's work moves far from the fall** (round 9, with the land): the spiral becomes a stop on the crossing, its own point of interest, with the den beside it. Nothing else of the kind; animals' marks (dens, nests, webs, scratches) are the Creature lead's to look into. **The maker**: a stone-school animal that sets stones with its crusted forelimbs (`docs/world/creatures/magic/stone.md` section 2, Hurl); the creature is the Creature lead's to make, a want in the offer.
-- **This round** the crag and its treads stay as they are in the tree (an interim, said in the offer), and nothing new and ordered goes near the fall.
+- **Round 9 (done, `docs/world/land9/README.md`)**: the crag, its treads and the den moved to the neck's west bank, 350 m from the fall, as one stop on the crossing; the mound by the fall is rubble. Nothing ordered is near the fall.
 
 ## Built (round 8, `docs/world/course8/README.md`)
 
@@ -62,3 +62,7 @@ The course is `underfall/course.rs`: the Novice's **one main line** (a braided f
 ## Next: more land on the way to the fall (the owner, 2026-12-19)
 
 "This isn't a game about swimming." The crossing from the wake end to the fall is to be walked on land: the lake becomes pools and channels between natural land bridges, with a floating island or two (magicked stone, a drift or a solid) and stone ledge overhangs. The Novice's whole line, wake spot to lip, goes without wading, and nothing depends on walking the lake bed (swimming is the engine and Creature leads' to come). Round 9's first item.
+
+## Built (round 9, `docs/world/land9/README.md`)
+
+The crossing is land: 110 mounds of land bridges, pools and channels (`layout::CROSSING`), a main way along the cart's trail and over the lake and a second by the east bank, both dry and walked by the Novice (`tests/underfall_land.rs`), ending on **the apron** at the fall's foot (`layout::APRON`, centre (3, 540) m, 14 m across, 0.5-1.6 m over the lake) that the course's first step rises from. Two floating islands (one fixed, one a bobbing drift) and three ledge overhangs (`underfall/crossing.rs`). The builder's spiral and den stand on a plateau on the neck's west bank; the mound by the fall is rubble. Stops are on dry ground.
