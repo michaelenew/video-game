@@ -100,7 +100,7 @@ pub fn play(
     mut scape: ResMut<Soundscape>,
     mut sources: ResMut<Assets<AudioSource>>,
     settings: Res<crate::settings::Settings>,
-    ears: Query<&GlobalTransform, With<Ears>>,
+    ears: Query<&GlobalTransform, (With<Ears>, Without<RoarPlayer>)>,
 ) {
     if scape.pending.is_empty() {
         return;
@@ -178,7 +178,7 @@ const ROAR_SCALE: f32 = 0.4;
 
 /// The listener's rotation and place; no turn, at the origin, if there is
 /// none yet.
-fn listener(ears: &Query<&GlobalTransform, With<Ears>>) -> (Quat, Vec3) {
+fn listener(ears: &Query<&GlobalTransform, (With<Ears>, Without<RoarPlayer>)>) -> (Quat, Vec3) {
     ears.single()
         .map(|t| {
             let (_, turn, at) = t.to_scale_rotation_translation();
@@ -237,7 +237,7 @@ pub fn roar(
     mut sources: ResMut<Assets<AudioSource>>,
     sim: Res<crate::Sim>,
     settings: Res<crate::settings::Settings>,
-    ears: Query<&GlobalTransform, With<Ears>>,
+    ears: Query<&GlobalTransform, (With<Ears>, Without<RoarPlayer>)>,
     mut players: Query<(
         Entity,
         &RoarPlayer,

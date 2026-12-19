@@ -15,7 +15,11 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
-use look::lightwell::{FALL_DAYLIGHT, FEATHER, PATCH_GAIN, PATCH_GAIN_FALL, Patch, SHAFT_GAIN};
+use look::lightwell::{
+    FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_FADE, GLINT_GAIN, GLINT_HALF, GLINT_LENGTH,
+    GLINT_SPREAD, GLINT_SWAY, PATCH_GAIN_FALL, PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL,
+    SPOT_INNER_NEW, SPOT_NEW,
+};
 
 use crate::paint::Materials;
 use crate::shapes::hash01;
@@ -65,13 +69,12 @@ fn pool(
     patch: Patch,
     under: f32,
     top: f32,
-    rgb: [f32; 3],
-    gain: f32,
+    (rgb, gain, feather): ([f32; 3], f32, f32),
 ) -> Mesh {
     use sim::underfall::layout::land;
     let land = land();
     let cell = 12i32;
-    let pad = FEATHER;
+    let pad = feather;
     let (x0, z0) = (
         ((patch.x[0] - pad) / cell as f32).floor() as i32 * cell,
         ((patch.z[0] - pad) / cell as f32).floor() as i32 * cell,
@@ -89,7 +92,7 @@ fn pool(
                 .map_or(ground, |w| w.to_f32_for_render().max(ground));
             let m =
                 look::lightwell::margin(sun.to_array(), rent, under, top, [x as f32, y, z as f32]);
-            let t = (m / FEATHER).clamp(0.0, 1.0);
+            let t = (m / feather).clamp(0.0, 1.0);
             let soft = t * t * (3.0 - 2.0 * t);
             // Light through a ragged hole: a little uneven.
             let k = hash01(3, (c * 97 + r) as u32, 71);
@@ -181,6 +184,73 @@ fn shaft(
     sheet.build()
 }
 
+/// **The glint on the lake**, from the great fall's foot toward the Lip: bright flecks of the
+/// fall's own daylight on the water in the way a low sun's path lies on a lake, a handful of
+/// broken ribbons that widen and fade as they come toward the eye, so the eye runs along them
+/// to the fall (`docs/world/fallgoal`). Added light on the water's surface; built once, in the
+/// box's own coordinates (`centre` is its middle), and swayed by the simulation's clock
+/// (`scale::Drift`).
+fn glint(centre: Vec3, gain: f32, length: f32) -> Mesh {
+    use sim::underfall::layout::land;
+    let land = land();
+    let fall = sim::underfall::rent::FALLS[0];
+    let x_mid = (fall.x[0] + fall.x[1]) as f32 * 0.5;
+    let z0 = fall.tip as f32 - 6.0;
+    let (ribbons, rows) = (7usize, 48usize);
+    let mut sheet = Sheet::default();
+    let at = |x: f32, z: f32| {
+        let s = land.sample(sim::Fx::from_int(x as i32), sim::Fx::from_int(z as i32));
+        let ground = s.height.to_f32_for_render();
+        s.water
+            .map_or(ground, |w| w.to_f32_for_render().max(ground))
+            + 0.35
+    };
+    let fall_off = GLINT_FADE;
+    let spread = GLINT_SPREAD;
+    let half = GLINT_HALF;
+    for k in 0..ribbons {
+        let side = k as f32 / (ribbons - 1) as f32 * 2.0 - 1.0;
+        let wob = (hash01(11, k as u32, 92) - 0.5) * 18.0;
+        // A ribbon is a strip with a bright middle and nothing at its edges, its
+        // brightness flickering from row to row: glitter, not a painted stripe.
+        for r in 0..rows {
+            let t = r as f32 / (rows - 1) as f32;
+            let wave = hash01(11, (k * 131 + r / 3) as u32, 91);
+            let wave2 = hash01(11, (k * 131 + r / 3 + 1) as u32, 91);
+            let f = (r % 3) as f32 / 3.0;
+            let flick = wave + (wave2 - wave) * f;
+            let strength = gain * (1.0 - t).powf(fall_off) * (0.1 + 0.9 * flick * flick);
+            let cx = x_mid + side * (6.0 + spread * t) + wob * t;
+            let w = 1.0 + half * t;
+            let z = z0 - length * t;
+            for (dx, st) in [(-w, 0.0), (0.0, strength), (w, 0.0)] {
+                let x = cx + dx;
+                sheet.vertex(
+                    Vec3::new(x, at(x, z), z) - centre,
+                    Vec3::Y,
+                    FALL_DAYLIGHT,
+                    st,
+                );
+            }
+        }
+        let base = (k * rows * 3) as u32;
+        for r in 0..rows as u32 - 1 {
+            let a = base + r * 3;
+            for c in 0..2 {
+                sheet.i.extend_from_slice(&[
+                    a + c,
+                    a + c + 1,
+                    a + c + 4,
+                    a + c,
+                    a + c + 4,
+                    a + c + 3,
+                ]);
+            }
+        }
+    }
+    sheet.build()
+}
+
 /// What lights the water and the air: for each of the roof's two holes, the
 /// light that comes down it, from the simulation's layout. `centre` is where
 /// the box these hang from has its middle, so the meshes can be in its own
@@ -230,10 +300,15 @@ pub fn spawn(
         };
         let k = (under - hole.floor) / sun.y;
         let slide = [sun.x * k, sun.z * k];
-        let (pool_rgb, pool_gain, shaft_rgb) = if fall {
-            (FALL_DAYLIGHT, PATCH_GAIN_FALL, FALL_DAYLIGHT)
+        let (pool_rgb, pool_gain, shaft_rgb, feather) = if fall {
+            (FALL_DAYLIGHT, PATCH_GAIN_FALL, FALL_DAYLIGHT, FEATHER)
         } else {
-            (palette.lit_water(), PATCH_GAIN, palette.shaft())
+            (
+                look::lightwell::new_pool(palette.lit_water()),
+                PATCH_GAIN_NEW,
+                palette.shaft(),
+                FEATHER_NEW,
+            )
         };
         let ground = meshes.add(pool(
             sun,
@@ -241,8 +316,7 @@ pub fn spawn(
             patch,
             under,
             top,
-            pool_rgb,
-            pool_gain,
+            (pool_rgb, pool_gain, feather),
         ));
         let air = meshes.add(shaft(
             &hole.outline,
@@ -276,7 +350,8 @@ pub fn spawn(
         // The light on the axis: an illuminance at the floor's distance, as
         // lumens (candela is lumens over four pi, and falls off with the
         // square of the distance).
-        let lumens = look::cave::DAYLIGHT_LUX * reach * reach * 4.0 * std::f32::consts::PI;
+        let share = if fall { SPOT_FALL } else { SPOT_NEW };
+        let lumens = look::cave::DAYLIGHT_LUX * share * reach * reach * 4.0 * std::f32::consts::PI;
         let c = look::cave::DAYLIGHT;
         commands.spawn((
             SpotLight {
@@ -285,11 +360,26 @@ pub fn spawn(
                 range: reach * 2.2,
                 radius: 0.0,
                 shadows_enabled: false,
-                inner_angle: outer * 0.55,
+                inner_angle: outer * if fall { 0.55 } else { SPOT_INNER_NEW },
                 outer_angle: outer,
                 ..default()
             },
             Transform::from_translation(middle - centre).looking_to(-sun, Vec3::X),
+            ChildOf(parent),
+        ));
+    }
+    // **The glint on the lake** leading from the fall's foot toward the Lip.
+    {
+        commands.spawn((
+            Mesh3d(meshes.add(glint(centre, GLINT_GAIN, GLINT_LENGTH))),
+            MeshMaterial3d(pool_light.clone()),
+            Transform::default(),
+            bevy::pbr::NotShadowCaster,
+            crate::scale::Drift {
+                phase: 1.7,
+                amp: GLINT_SWAY,
+                rise: 0.0,
+            },
             ChildOf(parent),
         ));
     }

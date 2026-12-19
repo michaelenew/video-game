@@ -189,6 +189,7 @@ pub fn mist(
         Drift {
             phase: std::f32::consts::TAU * hash01(s, 0, 49),
             amp: if cave { MIST_DRIFT } else { 0.0 },
+            rise: 0.33,
         },
         ChildOf(parent),
     ));
@@ -205,8 +206,10 @@ const MIST_DRIFT: f32 = 0.6;
 /// returns before it reads anything).
 #[derive(Component)]
 pub struct Drift {
-    phase: f32,
-    amp: f32,
+    pub phase: f32,
+    pub amp: f32,
+    /// How much of `amp` the veil rises and falls (a third, for spray; none for a glint).
+    pub rise: f32,
 }
 
 /// **Each frame**: the spray at a roofed fall's foot sways (`Drift`).
@@ -218,7 +221,7 @@ pub fn drift(sim: Res<crate::Sim>, mut mists: Query<(&Drift, &mut Transform)>) {
     for (d, mut t) in &mut mists {
         let w = seconds * 0.45 + d.phase;
         t.translation.x = d.amp * w.sin();
-        t.translation.y = d.amp * 0.33 * (w * 1.3).sin();
+        t.translation.y = d.amp * d.rise * (w * 1.3).sin();
     }
 }
 
