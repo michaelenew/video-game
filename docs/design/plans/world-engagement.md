@@ -493,6 +493,25 @@ were not answered one by one; until the owner says otherwise the design's own pr
 stand (water is not a school; shape is a changing part, not the whole body; the three
 violet schools are told apart by form) and animals do not get lightning.
 
+### 2026-12-19: the Underfall is the intro — one objective, one way out
+
+The owner, correcting the Underfall lead's round-8 plan (and the coordinator's brief,
+which wrongly said the Novice's reach ends partway up the fall): "This first section is an
+intro. It's a pit with one clear objective - get to the waterfall, ascend, escape the pit.
+This gives us a straightforward way to keep the player from wandering off while we walk
+them through the basic mechanics and showcase what the game is about. To make this happen
+in a way that feels natural, the player falls into it at one end with their caravan and
+must traverse the pit to the one escape route. It's restricted free roaming. ...
+unachievable doesn't necessarily mean there's no path to the top, just that there are
+bonuses ... the mound near the waterfall cannot be the caravan collapse mound".
+
+Read as: (1) the Novice can climb the fall's course from foot to lip and leave the pit —
+that is the section's one objective and only exit, walked by a test; (2) "just out of
+reach" is bonus branches with something visible on top, never a gate on the way out;
+(3) the caravan's collapse, the wreck and the wake spot are at the end of the pit far from
+the fall, and nothing by the fall is the collapse; (4) the section teaches the basic
+mechanics on the way across.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

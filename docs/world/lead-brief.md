@@ -310,3 +310,7 @@ vary what the genome can say.
   design): "An earth place tends to have more earth and less other magic. This helps a
   place to have a theme and the world feel larger and less monotonous". Every place names
   its dominant school; its animals and its magicked nature mostly share it.
+- **The Underfall is the intro: one objective, one way out** (the owner, 2026-12-19). Fall
+  in at one end with the caravan, cross the pit, climb the waterfall, escape. The Novice
+  can make that whole line. "Out of reach" is bonus branches only. The collapse and the
+  wreck are at the far end from the fall. The plan's §2g has the words.
