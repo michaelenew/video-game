@@ -47,11 +47,13 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 
 **Knobs** (`underfall/course.rs`, level data): `TIER_RISE` 300 cm, `TIER_RUN` 450 cm, `STAND` 300 cm, `LOOKOUT` 600 cm square, `REACH_RISE` 760 cm, `REACH_RUN` 300 cm, `ABSURD_RISE` 1400 cm, `BOB_TRAVEL` 150 cm, `BOB_GO` 90 frames, `PAIR_PHASE` half a period.
 
-## The mound by the fall: the builder's (the owner, 2026-12-19: "keep the spiral")
+## Something with intent lives here (the owner, 2026-12-19; a standing principle)
 
-**Not the collapse, and kept as built.** The ordered spiral up the mound -- the crag and its three tread-ways -- stays: "It makes me wonder what kind of creature built it because it contrasts with the randomness of the rest of the underfall." **Its maker**: a stone-school animal of this place that sets stones with its crusted forelimbs (the stone school's Hurl look, `docs/world/creatures/magic/stone.md` section 2); the spiral is its way up its mound, and the den in the mound is its. The creature itself is the Creature lead's to make (a want in the offer); this level builds only its work. **Other signs of the same maker**: one or two quiet places where stones are set in the same order -- a small ring on a stop, a short laid line across a gap near the fall's foot -- so it reads as a builder, not an accident.
+"Something with intent has recently interacted with this specific place, I wonder what that thing is. And I should probably be wary." Order against the pit's randomness is the tool, used sparingly: a few signs, each clearly somebody's, none explained. **One interest per place**: nearness suggests things relate, so unrelated interests are not put close together.
 
-**How the two ways up relate**: the spiral is a **bonus lookout** beside the fall, about 100 m west of the fall's foot, ordered and easy, its top a view up the fall. The wild course at the fall itself (stalagmites, boulders, roots, floating stones) is the Novice's **main line to the lip and out**. One is made by something; the other grew.
+- **By the fall: random natural rubble and the wild course only.** The mound by the fall becomes a plain rubble pile (round 9); no ordered work there.
+- **The builder's work moves far from the fall** (round 9, with the land): the spiral becomes a stop on the crossing, its own point of interest, with the den beside it; a smaller laid ring or stacked row elsewhere on the crossing. **The maker**: a stone-school animal that sets stones with its crusted forelimbs (`docs/world/creatures/magic/stone.md` section 2, Hurl); the creature is the Creature lead's to make, a want in the offer.
+- **This round** the crag and its treads stay as they are in the tree (an interim, said in the offer), and nothing new and ordered goes near the fall.
 
 ## Next: more land on the way to the fall (the owner, 2026-12-19)
 
