@@ -1165,7 +1165,7 @@ fn the_baked_table_clusters_its_magic_by_place() {
             .iter()
             .filter(|e| e.place as usize == p && e.name.is_empty())
             .collect();
-        let kin: Vec<Option<Kin>> = rows.iter().map(|e| h.magic.kin_of(&e.genome)).collect();
+        let kin: Vec<Option<Kin>> = rows.iter().map(|e| h.magic.class_of(&e.genome)).collect();
         let magical = kin.iter().flatten().count();
         let count = |k: Kin| kin.iter().filter(|x| **x == Some(k)).count();
         assert!(

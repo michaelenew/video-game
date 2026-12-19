@@ -183,6 +183,15 @@ impl PlaceMagic {
         })
     }
 
+    /// **Which class of the place's kinds a creature is in**: its primary
+    /// school's. An accent changes how well it fits ([`PlaceMagic::kin_of`])
+    /// and may not be forbidden, and does not move it from one class to
+    /// another.
+    pub fn class_of(&self, g: &Genome) -> Option<Kin> {
+        let p = g.organ.primary();
+        (p != School::None).then(|| self.kin(p))
+    }
+
     /// Whether a school of this creature is one the place forbids.
     pub fn forbids(&self, g: &Genome) -> bool {
         self.kin_of(g) == Some(Kin::Forbidden)

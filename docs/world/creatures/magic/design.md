@@ -472,8 +472,8 @@ class kind's (`organ::expression`); shape conjures nothing yet.
   leaves most of what the player meets in a place as animals; of the magical, **two thirds
   dominant** and **a quarter neighbour**, the rest rare (one or two).
 - **How the search keeps them.** The first phase is the old search, on its old stream of dice,
-  and finds the kinds that have no school. A second phase, half as long, finds the magical ones
-  in an archive of their own (a slot a cell, a body plan and a school). Then the magical take
+  and finds the kinds that have no school. A second phase, as long again, finds the magical ones
+  (and offers only those) in an archive of their own (a slot a cell, a body plan and a school). Then the magical take
   the places of the lowest-scoring plain kinds (never a wanted cell, never a swarm while there are
   three or fewer), each class from its own schools' bodies under the same caps and the same
   near-copy distance.
@@ -483,7 +483,8 @@ class kind's (`organ::expression`); shape conjures nothing yet.
 
 **Not built, and the next round's:** every attack and behaviour the schools promise (sections 2
 and 5); the residues and the effects; the drawing in `crates/game` (the indicator parts are on
-the body and the game draws them as boxes in the creature's own colours); light's pairing rule
+the body, and the game draws a body's parts as it draws all of them, with no school's colour,
+glow or swell yet); light's pairing rule
 for a place (section 7.3) as anything but the Underfall's neighbour pair.
 
 ## Principles followed for this

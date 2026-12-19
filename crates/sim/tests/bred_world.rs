@@ -1025,23 +1025,40 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 1 flocks and bolts from what is larger; rows 6, 9 and 25 are
-    // not hunters either).
-    for kind in [1usize, 6, 9, 25] {
-        assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
+    // Prey: what flocks or flees from what is larger is not a hunter, and the
+    // first of them that is no swarm and no magic is the one fought here.
+    for k in 0..KINDS {
+        let g = &TABLE[k].genome;
+        if g.mind.fear != sim::breed::Fear::Fight {
+            assert!(!g.mind.hunts(), "row {k} is prey");
+        }
     }
-    let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
+    let prey = (0..KINDS)
+        .find(|&k| {
+            let g = &TABLE[k].genome;
+            g.mind.fear == sim::breed::Fear::Flock
+                && g.mind.swarm.count == 0
+                && g.organ.primary() == sim::breed::School::None
+        })
+        .expect("a kind that flocks");
+    let mut w = World::bred_hunt([Class::Champion; 2], prey, 12);
     w.players[1].health = 0;
     let mut began = false;
     for f in 0..600 {
-        let to = w.bred.slot_of(1).map_or(V3::ZERO, |s| w.bred.live[s].pos());
+        let to = w
+            .bred
+            .slot_of(prey)
+            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
         let go = if f > 60 {
             walk_toward(&w, 0, to)
         } else {
             Input::default()
         };
         w.advance([go, Input::default()]);
-        if w.bred.slot_of(1).is_some_and(|s| w.bred.live[s].act == 3) {
+        if w.bred
+            .slot_of(prey)
+            .is_some_and(|s| w.bred.live[s].act == 3)
+        {
             began = true;
         }
     }

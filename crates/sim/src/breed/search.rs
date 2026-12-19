@@ -371,9 +371,15 @@ fn child(
 /// how many are given another.
 pub const RESCHOOL_PERCENT: usize = 30;
 
-/// **The second phase's length**, as a share of the first's rounds: half. The
-/// first finds the kinds that have no school, the second the magical ones.
-pub const MAGIC_ROUNDS_DIVISOR: usize = 2;
+/// **The second phase's length**, as a divisor of the first's rounds: as long
+/// as the first. The first finds the kinds that have no school, the second
+/// the magical ones (at half the length a place's neighbour school came up a
+/// kind short).
+pub const MAGIC_ROUNDS_DIVISOR: usize = 1;
+
+/// In every hundred light or dark bodies, how many are given the other as an
+/// accent (design section 4: the pair is allowed and encouraged).
+pub const PAIRED_PERCENT: usize = 50;
 
 /// A school drawn for a place: its dominant school more often than not, then
 /// its neighbours, its rare ones, and now and then any (which it will take as
@@ -423,7 +429,17 @@ fn bestow(g: &mut Genome, place: usize, rng: &mut Rng) {
     }
     let taken = Regions::NONE.with(primary.looks()[look as usize].region);
     let (mut accent, mut accent_look) = (School::None, 0);
-    if rng.below(100) < 25 {
+    if let Some(pair) = match primary {
+        School::Light => Some(School::Dark),
+        School::Dark => Some(School::Light),
+        _ => None,
+    } && rng.below(100) < PAIRED_PERCENT
+        && let Some(l) = pick_look(pair, &parts, taken, rng)
+    {
+        // Light and dark come paired, in the world and in the Dual mage's
+        // bars: the animal that has one is often given the other.
+        (accent, accent_look) = (pair, l);
+    } else if rng.below(100) < 25 {
         let a = draw_school(place, rng, primary);
         if let Some(l) = pick_look(a, &parts, taken, rng) {
             accent = a;
@@ -552,8 +568,11 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
     let mut left = cfg.rounds / MAGIC_ROUNDS_DIVISOR;
     while left > 0 {
         let n = left.min(BATCH);
+        // Only what has a school is offered: a second phase that offered
+        // the rest would be more rounds for the first, and move its table.
         let batch: Vec<Genome> = (0..n)
             .map(|_| child(&mut mrng, &seeds, &weights, &archives, true))
+            .filter(|g| g.organ.schools != Schools::NONE)
             .collect();
         batch_of(&batch, &mut archives, &mut stats);
         left -= n;
@@ -952,7 +971,7 @@ impl<'a> Magical<'a> {
         let mut taken = 0;
         while taken < n && out.len() < PER_PLACE {
             let ok = |h: &Held| {
-                self.pm.kin_of(&h.genome) == Some(kin)
+                self.pm.class_of(&h.genome) == Some(kin)
                     && out
                         .iter()
                         .filter(|e| e.genome.organ.primary() == h.genome.organ.primary())
