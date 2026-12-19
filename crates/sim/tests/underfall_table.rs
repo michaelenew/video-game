@@ -49,11 +49,16 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 29662;
-const TABLE_HASH: u64 = 0x17763eeb4ca6e700;
-const SOLIDS_HASH: u64 = 0x69b1b8f5b24f9117;
+const TABLE_LEN: usize = 29700;
+const TABLE_HASH: u64 = 0xaa14ee7b7afebd16;
+const SOLIDS_HASH: u64 = 0xb9bf09a4a5db28cf;
 // Re-pinned 2026-12-17 for the crag's talus (`spray::talus`): the footprint
 // the growth keeps clear is wider (z to 700) and the pool's chute moved.
+// Re-pinned 2026-12-19 for the crag's retirement and the fall's course
+// (`docs/world/course8`): the land is 58 m lower where the crag stood and the
+// growth stands on it (38 more plants, 29700 in all), nothing is kept clear of
+// the three ways of treads (gone), the foot of the course is kept clear
+// (`growth::keepouts`), and the sedge's seed is 228 (`growth::sedge`).
 // Re-pinned 2026-12-18 for the crag as a hill (`layout::mounds`,
 // `docs/world/mound6`): the land is 80 m higher where the crag was and the
 // growth stands on it (1066 more plants: grass, scrub and a few trees on the

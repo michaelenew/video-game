@@ -481,7 +481,7 @@ pub enum Form {
     /// strata. Natural, so no ruled line; its top is exactly where the box's
     /// is under the spawn and only ever dips below it (see [`bluff`]).
     Bluff,
-    /// **A heap of fallen rock** (`sim::underfall::spray::which_heap`,
+    /// **A heap of fallen rock** (`sim::underfall::debris::heap`,
     /// `debris::heap`): the Underfall's slides of broken rock, drawn as a heap of
     /// boulders and stones. See [`rubble`].
     Rubble,

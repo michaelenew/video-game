@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::VertexAttributeValues;
 use look::Palette;
 use sim::arena::Solid;
-use sim::underfall::{debris, spray};
+use sim::underfall::debris;
 
 use super::Kit;
 use super::growth::lift;
@@ -17,26 +17,19 @@ const JIT: f32 = 1.2;
 /// box and a body standing near a corner stands on it.
 const P: f32 = 8.0;
 
-/// Which heap a box is part of, as a seed: the index into the spray's specs
-/// or the debris flight's `column * 4 + level`, mixed so that neighbouring
-/// heaps are unlike. `None` for every other box.
+/// Which heap a box is part of, as a seed: the debris flight's
+/// `column * 4 + level`, mixed so that neighbouring heaps are unlike. `None`
+/// for every other box. (The spray's three ways of treads, the other heaps,
+/// were retired with the crag, 2026-12-19.)
 pub fn heap_seed(s: &Solid) -> Option<u32> {
-    if let Some(i) = spray::which_heap(s) {
-        return Some(mix(1, i as u32));
-    }
     debris::heap(s).map(|i| mix(2, i as u32))
 }
 
-/// How far a spray stand's box goes below the ground under it, metres: its
-/// foot is the sim's `-10 m`, its floor `-3 m`, and the part under the floor
-/// is never seen, so the form leaves it out (see [`lift_mesh`]). Zero for any
-/// other box.
-pub fn buried(s: &Solid) -> f32 {
-    if spray::which_heap(s).is_none() {
-        return 0.0;
-    }
-    let floor = spray::FLOOR as f32 / 100.0;
-    (floor - s.min.y.to_f32_for_render()).max(0.0)
+/// How far a heap's box goes below the ground under it, metres, which the
+/// form leaves out (see [`lift_mesh`]). The debris heaps stand on their
+/// floor, so none; the spray's treads, which went under it, are gone.
+pub fn buried(_: &Solid) -> f32 {
+    0.0
 }
 
 fn mix(kind: u32, i: u32) -> u32 {
@@ -272,13 +265,9 @@ mod tests {
         !(neg && pos)
     }
 
-    /// The buried part of a spray stand is left out: a stand's foot is the
-    /// sim's ten metres down and its floor three, so seven metres are under the
-    /// ground and never seen. A box that is no heap has none.
+    /// A heap stands on its floor: nothing of it is buried.
     #[test]
-    fn a_buried_stand_is_not_built_under_the_floor() {
-        let stand = spray::heaps()[0].stands[0].solid();
-        assert!((buried(&stand) - 7.0).abs() < 0.01, "{}", buried(&stand));
+    fn nothing_of_a_heap_is_buried() {
         let other =
             sim::arena::Solid::cm([0, -1000, 0], [100, 3110, 100], sim::arena::Material::Rock);
         assert_eq!(buried(&other), 0.0);

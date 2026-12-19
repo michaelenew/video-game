@@ -466,6 +466,7 @@ fn others() -> &'static [Rect] {
         all.extend(wreck::solids(&land));
         all.extend(debris::solids());
         all.extend(spray::solids());
+        all.extend(super::course::solids());
         all.extend(super::columns::solids());
         all.extend(layout::shore(&land));
         all.extend(layout::carcass(&land));
@@ -1004,7 +1005,12 @@ pub fn build(
         && bz1 + 800 > fz0 * 100
         && bz0 - 800 < fz1 * 100
     {
-        return Err("at the crag");
+        return Err("at the hill");
+    }
+    // The fall's course: its foot and the stones under it (`super::course`).
+    let (cx0, cx1, cz0, cz1) = super::course::footprint();
+    if bx1 + 800 > cx0 && bx0 - 800 < cx1 && bz1 + 800 > cz0 && bz0 - 800 < cz1 {
+        return Err("at the course");
     }
     let gap = |a: (i32, i32), b: (i32, i32)| (b.0 - a.1).max(a.0 - b.1).max(0) as i64;
     if placed.iter().any(|q| {

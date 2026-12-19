@@ -1143,3 +1143,101 @@ fn try_spring(w: &mut World, d: &Drift, to: Solid, delay: u32) -> Result<(), Str
     }
     Err(format!("never jumped (delay {delay})"))
 }
+
+// ---------------------------------------------------------------------------
+// The Dual mage's spring: a hop only she makes
+// ---------------------------------------------------------------------------
+
+/// **A hop jumped with the Dual mage's spring** (the second jump out of the
+/// air, both clicks): [`jump_accepting`]'s tries, each with the spring
+/// pressed `k` frames after the takeoff for every `k` the lab's paths use.
+/// `Ok` if any stands on `accept`; the last miss if none.
+pub fn jump_sprung(w: &mut World, from: Solid, to: Solid, accept: Solid) -> Result<(), String> {
+    let o = w.map_origin();
+    let mut last = String::new();
+    for run in [0, 100, 250] {
+        for coast in [None, Some(0), Some(150)] {
+            for k in (19..64u32).step_by(3) {
+                let (from, to, accept) = (moved(w, o, from), moved(w, o, to), moved(w, o, accept));
+                match try_sprung(w, from, to, accept, Fx::ratio(run, 100), coast, k) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => last = e,
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+fn try_sprung(
+    w: &mut World,
+    from: Solid,
+    to: Solid,
+    accept: Solid,
+    run: Fx,
+    coast: Option<i32>,
+    spring_at: u32,
+) -> Result<(), String> {
+    let target = V3::new(mid(to.min.x, to.max.x), to.max.y, mid(to.min.z, to.max.z));
+    let inset = Fx::ratio(35, 100);
+    let near = nearest_on(&from, target, inset);
+    let flat = V3::new(target.x.sub(near.0), Fx::ZERO, target.z.sub(near.1));
+    let d = if flat.flat_len().raw() == 0 {
+        V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)
+    } else {
+        flat.normalized()
+    };
+    let back = V3::new(near.0, from.max.y, near.1).sub(d.scale(run));
+    let start = nearest_on(&from, back, inset);
+    stand(w, V3::new(start.0, from.max.y, start.1), d);
+    let o = w.map_origin();
+    let sustain = sim::tuning::jump_hold_frames() as u32;
+    let mut jumped: Option<u32> = None;
+    for f in 0..420u32 {
+        sim::envelope::set_bars(w, Fx::from_int(80));
+        let p = &w.players[0];
+        let at = feet(w, o);
+        let (dx, dz) = (target.x.sub(at.x), target.z.sub(at.z));
+        let aim = sim::math::atan2_turns(dz, dx).raw() as u16;
+        let edge = to_the_edge(&from, at, (d.x, d.z));
+        if jumped.is_none() && p.grounded && (edge.raw() <= Fx::ratio(3, 10).raw() || f > 90) {
+            jumped = Some(f);
+        }
+        let off = sim::math::wide_len(V3::new(dx, Fx::ZERO, dz));
+        let hanging = p.ledge.is_some();
+        let brake = !hanging
+            && coast
+                .is_some_and(|near| to.over(at.x, at.z, Fx::ZERO) || off.raw() < cm(near).raw());
+        let walk = if jumped.is_some() && brake { Input::S } else { Input::W };
+        let air = match jumped {
+            Some(j) if !hanging => {
+                let after = f - j;
+                if after <= sustain {
+                    Input::SPACE
+                } else if after == spring_at {
+                    Input::LEFT | Input::RIGHT
+                } else {
+                    0
+                }
+            }
+            _ => 0,
+        };
+        w.advance([Input::looking_at(walk | air, aim, 0), Input::new(0)]);
+        if w.players[0].health <= 0 {
+            return Err("died".into());
+        }
+        if jumped.is_some() && f > 20 && w.players[0].grounded {
+            let higher = feet(w, o).y.raw() > to.max.y.add(Fx::ratio(1, 2)).raw();
+            return if on_top(w, o, &accept) || higher {
+                Ok(())
+            } else {
+                Err(format!(
+                    "came down at {:?}, not on the top at {} m",
+                    feet(w, o),
+                    to.max.y.to_f32_for_render()
+                ))
+            };
+        }
+    }
+    Err(format!("never came down: at {:?}", feet(w, o)))
+}

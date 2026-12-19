@@ -1,0 +1,678 @@
+//! **The fall's course** (`sim::underfall::course`; the owner, 2026-12-19, "Up,
+//! and just out of reach"; `docs/world/course8/README.md`): a foot the Novice
+//! climbs to a lookout, roots and floating stones it cannot yet, and bare
+//! stones nobody can.
+//!
+//! What is asked, and of what:
+//!
+//! - **On paper**: the rule's two gaps (`tests/underfall_reach.rs` measures
+//!   them against the real body; the margins are re-asserted here), every
+//!   stand's size, nothing in the fall's water, the counts.
+//! - **With the real body**: every Novice-tier hop jumped up and back down by
+//!   every mover and by the Novice (the Champion's body: the kit changes the
+//!   clicks, not the feet), both ways; every out-of-reach hop failed by the
+//!   Novice and made by the Dual mage's spring; the absurd ones made by nobody
+//!   on foot.
+//! - **Falls**: a dive off any stand of the foot lives; a fall from the high
+//!   tiers is measured and said plainly.
+
+mod pilot;
+
+use sim::arena::{ArenaId, Solid};
+use sim::class::MOVERS;
+use sim::underfall::course::{self, Form, Sort, Stand, Tier};
+use sim::{Class, Fx, Input, V3, World, valley};
+
+fn world(class: Class) -> World {
+    World::arrive(
+        [class, class],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+
+fn cm(v: Fx) -> i32 {
+    (v.raw() as i64 * 100 / 65536) as i32
+}
+
+fn novice() -> World {
+    let mut w = world(Class::Champion);
+    w.players[0].kit = sim::salvage::Carry::novice();
+    w
+}
+
+/// A stand's box where a body lands, at its lowest place: a bobbing stone is
+/// a drift, but the pilot jumps at a box.
+fn lowest(s: &Stand) -> Solid {
+    s.solid()
+}
+
+/// A bobbing stone at the top of its travel.
+fn highest(s: &Stand) -> Solid {
+    let mut b = s.solid();
+    let up = sim::arena::cm(if s.bob.is_some() { course::BOB_TRAVEL } else { 0 });
+    b.min = V3::new(b.min.x, b.min.y.add(up), b.min.z);
+    b.max = V3::new(b.max.x, b.max.y.add(up), b.max.z);
+    b
+}
+
+/// A pad on the lake's bed a hop from a stand, to jump up from: the box's top
+/// is a hand under the bed, as `fall_way` does, so a body standing on it is on
+/// the bed.
+fn bed_pad(s: &Stand) -> Solid {
+    let r = s.radius_at(course::BED) + 300 + 150;
+    // To the south of it, where the bed is open.
+    let (x, z) = (s.at.0, s.at.1 - r);
+    Solid::cm(
+        [x - 150, -1000, z - 150],
+        [x + 150, course::BED - 40, z + 150],
+        sim::arena::Material::Rock,
+    )
+}
+
+fn gap_between(a: &Stand, b: &Stand) -> i32 {
+    course::gap(&a.poly(), &b.poly())
+}
+
+/// Every pair of the foot's stands one jump apart on paper, `(low, high)` by
+/// index: the higher no more than the tier's rise over the lower (a stand a
+/// fall away is jumped down, which is the same pair).
+fn foot_hops() -> Vec<(usize, usize)> {
+    let c = course::course();
+    let mut out = Vec::new();
+    for (i, a) in c.stands.iter().enumerate() {
+        for (j, b) in c.stands.iter().enumerate() {
+            if i == j || a.tier != Tier::Foot || b.tier != Tier::Foot {
+                continue;
+            }
+            if matches!(a.sort, Sort::Pillar) || matches!(b.sort, Sort::Pillar) {
+                continue;
+            }
+            let rise = b.top - a.top;
+            if rise > 0 && rise <= course::TIER_RISE && gap_between(a, b) <= course::TIER_RUN {
+                out.push((i, j));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+#[ignore = "prints the course"]
+fn print_course() {
+    let c = course::course();
+    println!("{} stands, {} drifts", c.stands.len(), course::drifts().len());
+    for (i, s) in c.stands.iter().enumerate() {
+        println!("{i:3} {:?} {:?} at {:?} top {} {:?}", s.tier, s.sort, s.at, s.top, s.form);
+    }
+    for a in &c.arms {
+        println!("{} {:?}", a.name, a.stands);
+    }
+    println!("levels {:?}", c.levels);
+    println!("hops of the foot {:?}", foot_hops());
+    println!("faults {:#?}", c.paper_faults());
+    println!("ways up {}", c.ways_up());
+}
+
+// ---------------------------------------------------------------------------
+// On paper
+// ---------------------------------------------------------------------------
+
+/// The two gaps and their margins: the Novice tier is at most 80 % of what the
+/// Novice lands (4.0 m up, 6.1 m across at 3.0 m up), out of reach at least
+/// 120 % of what it gets up to by catching (6.25 m) and at most 85 % of the
+/// Dual mage's with her spring (9.25 m). `tests/underfall_reach.rs` measures
+/// those; these are the knobs held against them.
+#[test]
+fn the_knobs_keep_the_margins_the_plan_set() {
+    assert!(course::TIER_RISE * 100 <= 80 * 400);
+    assert!(course::TIER_RUN * 100 <= 80 * 610);
+    assert!(course::REACH_RISE * 100 >= 120 * 625);
+    assert!(course::REACH_RISE * 100 <= 85 * 925);
+    assert!(course::REACH_RUN >= 300);
+    assert!(course::ABSURD_RISE >= 925 + 400);
+    assert_eq!(course::PAIR_PHASE as u32 * 2, 360, "half a cycle");
+}
+
+#[test]
+fn the_paper_rule_holds_everywhere() {
+    let c = course::course();
+    assert_eq!(c.paper_faults(), Vec::<String>::new());
+    // The foot: arms, the lookout at the end of each, 24 m over the lake.
+    assert_eq!(c.arms.len(), course::ARMS);
+    for arm in &c.arms {
+        assert_eq!(*arm.stands.last().unwrap(), c.lookout);
+        assert!(arm.stands.len() >= 10, "{}: {} stands", arm.name, arm.stands.len());
+    }
+    assert_eq!(c.stands[c.lookout].top, course::LOOKOUT_TOP);
+    // Rises and gaps level by level above the lookout.
+    let mut last = vec![c.lookout];
+    for (k, level) in c.levels.iter().enumerate() {
+        let (tier, rise) = {
+            let s = &c.stands[level[0]];
+            (
+                s.tier,
+                if s.tier == Tier::Lip {
+                    course::ABSURD_RISE
+                } else {
+                    course::REACH_RISE
+                },
+            )
+        };
+        let from = last.iter().map(|&i| c.stands[i].high()).max().unwrap();
+        for &i in level {
+            let s = &c.stands[i];
+            assert_eq!(s.top, from + rise, "level {k} ({tier:?}) rise");
+            for &p in &last {
+                let g = gap_between(&c.stands[p], s);
+                assert!(g >= course::REACH_RUN, "level {k}: a run of {g}");
+            }
+        }
+        last = level.clone();
+    }
+    assert_eq!(c.of(Tier::Roots).count(), course::ROOTS);
+    assert_eq!(c.of(Tier::Lip).count(), course::BARE);
+}
+
+#[test]
+fn every_stand_is_big_enough_and_out_of_the_water() {
+    let c = course::course();
+    for (i, s) in c.stands.iter().enumerate() {
+        let across = match s.form {
+            Form::Disc { r } => 2 * r,
+            Form::Slab { half, wide, .. } => 2 * half.min(wide),
+        };
+        if s.sort != Sort::Pillar {
+            assert!(across >= course::STAND, "stand {i} is {across} across");
+        }
+        let b = s.solid();
+        let z1 = cm(b.max.z);
+        assert!(
+            z1 < sim::underfall::spray::WATER.1.0,
+            "stand {i} reaches the fall's water at z {z1}"
+        );
+        let (dx, dz) = (cm(b.max.x) - cm(b.min.x), cm(b.max.z) - cm(b.min.z));
+        assert!(dx >= 30 && dz >= 30 && cm(b.max.y) - cm(b.min.y) >= 30);
+    }
+    // The lip stays under the lid.
+    let top = c.stands.iter().map(|s| s.high()).max().unwrap();
+    assert!(top < course::LID_TOP, "the course reaches the lid: {top}");
+}
+
+#[test]
+fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
+    let c = course::course();
+    let drifts = course::drifts();
+    let pairs = course::FLOATS.iter().filter(|&&p| p).count();
+    assert_eq!(drifts.len(), pairs * 2);
+    for level in c.levels.iter().filter(|l| l.len() == 2) {
+        let (a, b) = (
+            c.stands[level[0]].drift().unwrap(),
+            c.stands[level[1]].drift().unwrap(),
+        );
+        assert_eq!(a.period(), b.period());
+        assert_eq!(
+            (b.phase as u32 + a.period() - a.phase as u32) % a.period(),
+            a.period() / 2
+        );
+        // One is up while the other is down: at no frame of a cycle are both
+        // at the bottom.
+        let both_down = (0..a.period())
+            .filter(|&f| a.share(f).raw() == 0 && b.share(f).raw() == 0)
+            .count();
+        assert_eq!(both_down, 0);
+    }
+    // They are on the map with everything else.
+    let atlas = sim::atlas::Atlas::compose(&sim::underfall::plan());
+    assert_eq!(atlas.drifts.len(), drifts.len());
+}
+
+// ---------------------------------------------------------------------------
+// With the real body
+// ---------------------------------------------------------------------------
+
+fn bodies() -> Vec<(String, World)> {
+    let mut v: Vec<(String, World)> = vec![("Novice".into(), novice())];
+    v.extend(MOVERS.iter().map(|&k| (k.name().to_string(), world(k))));
+    v
+}
+
+/// **Every Novice-tier hop**, up and back down, by the Novice and every
+/// mover; and every first stone from the bed, up and down.
+#[test]
+fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
+    let c = course::course();
+    let hops = foot_hops();
+    println!("{} hops of the foot", hops.len());
+    let mut failed = Vec::new();
+    for (name, mut w) in bodies() {
+        for &(i, j) in &hops {
+            let (a, b) = (
+                pilot::local(&w, lowest(&c.stands[i])),
+                pilot::local(&w, lowest(&c.stands[j])),
+            );
+            if let Err(e) = pilot::jump(&mut w, a, b) {
+                failed.push(format!("{name}: {i} -> {j}: {e}"));
+            }
+            if let Err(e) = pilot::jump(&mut w, b, a) {
+                failed.push(format!("{name}: {j} -> {i}: {e}"));
+            }
+        }
+        for (j, s) in c.stands.iter().enumerate() {
+            if s.tier == Tier::Foot
+                && s.top - course::BED <= course::TIER_RISE
+                && s.sort != Sort::Pillar
+            {
+                let (pad, b) = (pilot::local(&w, bed_pad(s)), pilot::local(&w, lowest(s)));
+                if let Err(e) = pilot::jump(&mut w, pad, b) {
+                    failed.push(format!("{name}: bed -> {j}: {e}"));
+                } else if let Err(e) = pilot::jump(&mut w, b, pad) {
+                    failed.push(format!("{name}: {j} -> bed: {e}"));
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// **Every arm is a way to the lookout**: from the bed onto its first stone,
+/// up every hop, onto the lookout, and all of it back.
+#[test]
+fn every_arm_is_walked_to_the_lookout_and_back() {
+    let c = course::course();
+    let mut failed = Vec::new();
+    for (name, mut w) in bodies() {
+        for arm in &c.arms {
+            let first = &c.stands[arm.stands[0]];
+            let mut chain: Vec<Solid> = vec![bed_pad(first)];
+            chain.extend(arm.stands.iter().map(|&i| lowest(&c.stands[i])));
+            let local: Vec<Solid> = chain.iter().map(|&s| pilot::local(&w, s)).collect();
+            for (k, pair) in local.windows(2).enumerate() {
+                if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
+                    failed.push(format!("{name}: {}: up {k}: {e}", arm.name));
+                }
+            }
+            for (k, pair) in local.windows(2).enumerate().rev() {
+                if let Err(e) = pilot::jump(&mut w, pair[1], pair[0]) {
+                    failed.push(format!("{name}: {}: down {k}: {e}", arm.name));
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+}
+
+/// Every hop above the lookout: each stone of a level from each of the last.
+fn above_hops() -> Vec<(usize, usize)> {
+    let c = course::course();
+    let mut out = Vec::new();
+    let mut last = vec![c.lookout];
+    for level in &c.levels {
+        for &p in &last {
+            for &q in level {
+                out.push((p, q));
+            }
+        }
+        last = level.clone();
+    }
+    out
+}
+
+/// **Out of reach**: the Novice fails every hop of the roots and the floating
+/// stones, caught or landed; the Dual mage, with her spring, makes each (a
+/// bobbing stone is jumped to at its bottom and from at its top).
+#[test]
+fn the_novice_fails_every_out_of_reach_hop_and_the_dual_mage_makes_it() {
+    let c = course::course();
+    let mut failed = Vec::new();
+    let mut nov = novice();
+    let mut dual = world(Class::DualMage);
+    for (p, q) in above_hops() {
+        let (a, b) = (&c.stands[p], &c.stands[q]);
+        if b.tier == Tier::Lip {
+            continue;
+        }
+        let (from, to) = (highest(a), lowest(b));
+        let (nf, nt) = (pilot::local(&nov, from), pilot::local(&nov, to));
+        if pilot::jump(&mut nov, nf, nt).is_ok() {
+            failed.push(format!("the Novice makes {p} -> {q}"));
+        }
+        let (df, dt) = (pilot::local(&dual, from), pilot::local(&dual, to));
+        if let Err(e) = pilot::jump_sprung(&mut dual, df, dt, dt) {
+            failed.push(format!("the Dual mage misses {p} -> {q}: {e}"));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// **The absurd**: nobody on foot, the Dual mage's spring included, makes a
+/// hop of the lip.
+#[test]
+fn nobody_on_foot_makes_the_absurd_hops() {
+    let c = course::course();
+    let mut made = Vec::new();
+    for class in std::iter::once(Class::Champion).chain(MOVERS.iter().copied()) {
+        let mut w = world(class);
+        for (p, q) in above_hops() {
+            let (a, b) = (&c.stands[p], &c.stands[q]);
+            if b.tier != Tier::Lip {
+                continue;
+            }
+            let (from, to) = (pilot::local(&w, highest(a)), pilot::local(&w, lowest(b)));
+            if pilot::jump(&mut w, from, to).is_ok() {
+                made.push(format!("{} makes {p} -> {q}", class.name()));
+            }
+            if class == Class::DualMage && pilot::jump_sprung(&mut w, from, to, to).is_ok() {
+                made.push(format!("the Dual mage springs {p} -> {q}"));
+            }
+        }
+    }
+    assert!(made.is_empty(), "{}", made.join("\n"));
+}
+
+// ---------------------------------------------------------------------------
+// What the course is for
+// ---------------------------------------------------------------------------
+
+/// **Many ways, not one**: the foot's chains of Novice-tier hops from the bed
+/// to the lookout are many (a braid on the spiral), so a body that misses one
+/// stone is not at the end of the road.
+#[test]
+fn the_foot_has_many_ways_to_the_lookout() {
+    let c = course::course();
+    let n = c.ways_up();
+    println!("{n} ways up the foot");
+    assert!(n >= 8, "only {n} ways up");
+}
+
+/// **A line from where the Novice stops, up the fall**: the lookout is a place
+/// with a view, so from a standing eye on it the fall's water and the lid's
+/// notch are in sight (the line goes through no solid): most of the lines asked.
+#[test]
+fn the_lookout_sees_up_the_fall() {
+    let w = world(Class::Champion);
+    let t = w.terrain();
+    let o = w.map_origin();
+    let c = course::course();
+    let look = &c.stands[c.lookout];
+    let m = |v: i32| sim::arena::cm(v);
+    let eye = V3::new(m(look.at.0), m(look.top + 170), m(look.at.1)).sub(o);
+    let targets = [
+        (0, 3000),
+        (0, 6000),
+        (0, 9000),
+        (500, 12000),
+        (-500, 13500),
+        (0, 17000),
+        (0, 18800),
+    ];
+    let mut clear = 0;
+    for (x, y) in targets {
+        let to = V3::new(m(x), m(y), m(sim::underfall::spray::WATER.1.0 - 150)).sub(o);
+        let mut hit = false;
+        for i in 0..=120 {
+            let p = V3::new(
+                eye.x.add(to.x.sub(eye.x).mul(Fx::ratio(i, 120))),
+                eye.y.add(to.y.sub(eye.y).mul(Fx::ratio(i, 120))),
+                eye.z.add(to.z.sub(eye.z).mul(Fx::ratio(i, 120))),
+            );
+            let q = V3::new(m(8), m(8), m(8));
+            for s in t.near(p.sub(q), p.add(q)) {
+                if s.material != sim::arena::Material::Water
+                    && p.y.raw() > s.min.y.raw()
+                    && p.y.raw() < s.max.y.raw()
+                    && s.covers_at(p.x, p.z, p.y, Fx::ZERO)
+                {
+                    hit = true;
+                }
+            }
+        }
+        if !hit {
+            clear += 1;
+        }
+    }
+    println!("{clear} of {} lines up the fall are clear from the lookout", targets.len());
+    assert!(clear >= 5, "only {clear} of {} lines are clear", targets.len());
+}
+
+/// **The thing at the lip**: a lit crystal and its dark twin stand on the lid's
+/// two shoulders at the notch the fall pours off, on the lid itself, tall.
+#[test]
+fn a_lit_crystal_and_its_dark_twin_stand_on_the_lid_at_the_notch() {
+    let w = world(Class::Champion);
+    let t = w.terrain();
+    let o = w.map_origin();
+    let [lit, dark] = course::lip_crystals();
+    assert_eq!(lit.material, sim::arena::Material::Crystal);
+    assert_eq!(dark.material, sim::arena::Material::Rock);
+    for s in [lit, dark] {
+        assert_eq!(cm(s.min.y), course::LID_TOP);
+        assert!(cm(s.max.y) - cm(s.min.y) >= 3000, "tall enough to be seen from the Lip");
+        // The lid is under it: its own top beside it, five metres off.
+        let (mx, mz) = s.middle();
+        let beside = V3::new(mx.add(sim::arena::cm(500)), sim::arena::cm(40000), mz).sub(V3::new(o.x, Fx::ZERO, o.z));
+        let ground = t.ground_under(beside).add(o.y);
+        assert_eq!(cm(ground), course::LID_TOP, "no lid under the crystal at {:?}", s.middle());
+    }
+    // Lit to the west and dark to the east: a pair.
+    assert!(lit.min.x.raw() < dark.min.x.raw());
+}
+
+/// **The marks for the Systems lead**: a cache, a lit crystal and a dark twin
+/// are marked on the lookout, inside it; nothing in the course is an item.
+#[test]
+fn the_lookout_marks_its_cache_and_its_crystal_pair() {
+    let c = course::course();
+    let look = &c.stands[c.lookout];
+    let kinds: Vec<_> = c.marks.iter().map(|m| m.spot).collect();
+    for want in [course::Spot::Cache, course::Spot::Lit, course::Spot::Dark] {
+        assert!(kinds.contains(&want), "{want:?} is not marked");
+    }
+    for m in &c.marks {
+        assert_eq!(m.at.1, look.top);
+        let b = look.solid();
+        let (x, z) = (sim::arena::cm(m.at.0), sim::arena::cm(m.at.2));
+        assert!(b.over(x, z, Fx::ZERO), "{m:?} is off the lookout");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The pictures' stops
+// ---------------------------------------------------------------------------
+
+/// **The stops for `camcheck`** up each arm, at the landing and the middle of
+/// each stand, printed: `cargo test --release -p sim --test underfall_course
+/// -- --ignored --nocapture camcheck_stops`, then `cargo run --release -p
+/// view --example camcheck -- underfall "<a line>"`.
+#[test]
+#[ignore = "prints the camcheck stop lists"]
+fn camcheck_stops() {
+    let c = course::course();
+    let r_of = |s: &Stand| match s.form {
+        Form::Disc { r } => r,
+        Form::Slab { half, .. } => half,
+    };
+    // The point of a stand `along` of its radius toward the stand it was
+    // jumped up from (the bed, to the south, for the first), as metres.
+    let metres = |s: &Stand, from: (i32, i32), along: f32| {
+        let (dx, dz) = ((from.0 - s.at.0) as f32, (from.1 - s.at.1) as f32);
+        let n = (dx * dx + dz * dz).sqrt().max(1.0);
+        let k = r_of(s) as f32 * along / n;
+        format!(
+            "{:.1},{:.1},{:.1}",
+            (s.at.0 as f32 + dx * k) / 100.0,
+            (s.at.1 as f32 + dz * k) / 100.0,
+            s.top as f32 / 100.0 + 2.0
+        )
+    };
+    for arm in &c.arms {
+        for (name, along) in [("landing", 0.7f32), ("mid", 0.0)] {
+            let mut stops = Vec::new();
+            let mut prev: Option<usize> = None;
+            for &i in &arm.stands {
+                let s = &c.stands[i];
+                let from = prev.map_or((s.at.0, s.at.1 - 1000), |p| c.stands[p].at);
+                stops.push(metres(s, from, along));
+                prev = Some(i);
+            }
+            println!("ARM {} {name}: {}", arm.name, stops.join("; "));
+        }
+    }
+    // And the same up the lookout's roots, the next of the way: a stand each.
+    let _ = Input::W;
+}
+
+// ---------------------------------------------------------------------------
+// Falls
+// ---------------------------------------------------------------------------
+
+const DIRS: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+/// One dive: from `(x, z)` at height `t` (cm), running and jumping along `d`,
+/// then left to settle. Returns the health it ends with, where it ends, and
+/// whether that is on the lake's bed or in its pool.
+fn dive(
+    w: &mut World,
+    (x, z, t): (i32, i32, i32),
+    d: (i32, i32),
+    dodge_at: Option<u32>,
+    jump: bool,
+) -> (i32, V3, bool) {
+    let o = w.map_origin();
+    let at = V3::new(sim::arena::cm(x), sim::arena::cm(t), sim::arena::cm(z)).sub(o);
+    let p = &mut w.players[0];
+    p.pos = at;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = at.y;
+    p.ledge = sim::state::Ledge::NONE;
+    p.health = 1000;
+    let aim = sim::math::atan2_turns(Fx::from_int(d.1), Fx::from_int(d.0)).raw() as u16;
+    let mut air = 0;
+    let mut landed = 0;
+    for f in 0..900 {
+        let mut bits = if landed == 0 {
+            Input::W | if jump { Input::SPACE } else { 0 }
+        } else {
+            0
+        };
+        if dodge_at == Some(air) {
+            bits |= Input::SHIFT;
+        }
+        w.advance([Input::looking_at(bits, aim, 0), Input::new(0)]);
+        if !w.players[0].grounded {
+            air += 1;
+        }
+        if w.players[0].health <= 0 {
+            break;
+        }
+        if f > 3 && air > 3 && w.players[0].grounded {
+            landed += 1;
+            if landed > 40 && w.players[0].vel.flat_len().raw() < Fx::ratio(1, 10).raw() {
+                break;
+            }
+        } else {
+            landed = 0;
+        }
+    }
+    let end = w.players[0].pos.add(o);
+    (w.players[0].health, end, cm(end.y) < -250)
+}
+
+/// Where a body leaves a stand's top in direction `d`: just inside its edge.
+fn rim(s: &Stand, d: (i32, i32)) -> (i32, i32) {
+    let r = match s.form {
+        Form::Disc { r } => r,
+        Form::Slab { half, wide, .. } => half.min(wide),
+    } - 60;
+    let n = ((d.0 * d.0 + d.1 * d.1) as f32).sqrt();
+    let k = |v: i32| (v as f32 / n * r as f32) as i32;
+    (s.at.0 + k(d.0), s.at.1 + k(d.1))
+}
+
+/// **Every stand a Novice can stand on is survived**: off any stand of the
+/// foot, in any of eight directions, walked off or jumped off with a dodge in
+/// the air or none, by every mover, the body ends alive. The highest is the
+/// lookout's, 24 m over a lake 3 m deep: the lake takes the fall.
+#[test]
+fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
+    let c = course::course();
+    let mut bad = Vec::new();
+    let (mut runs, mut worst, mut worst_at) = (0u32, 1000, String::new());
+    for class in MOVERS {
+        let mut w = world(class);
+        for (i, s) in c.stands.iter().enumerate() {
+            if s.tier != Tier::Foot || s.sort == Sort::Pillar {
+                continue;
+            }
+            for d in DIRS {
+                let (x, z) = rim(s, d);
+                for (jump, dodge) in [(false, None), (true, None), (true, Some(5)), (true, Some(25))] {
+                    runs += 1;
+                    let (health, end, _) = dive(&mut w, (x, z, s.top), d, dodge, jump);
+                    if health < worst {
+                        worst = health;
+                        worst_at = format!("{} off stand {i} ({} m) {d:?}", class.name(), s.top / 100);
+                    }
+                    if health <= 0 {
+                        bad.push(format!(
+                            "{} off stand {i} at {} m, {d:?}, jump {jump} dodge {dodge:?}: ended at ({}, {}, {})",
+                            class.name(),
+                            s.top / 100,
+                            cm(end.x) / 100,
+                            cm(end.y) / 100,
+                            cm(end.z) / 100
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    println!("{runs} falls off the foot; the least health left was {worst} ({worst_at})");
+    assert!(bad.is_empty(), "{} of {runs}:\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// **What a fall from the high tiers does**, measured and printed: off the
+/// roots, the floating stones and the bare ones, into the lake. No Novice is
+/// up there (the Novice fails every hop to them), and the only bodies that are
+/// are movers with a tool; so a fall there may kill, and this says how it goes.
+#[test]
+#[ignore = "prints what a fall from each tier does"]
+fn what_a_fall_from_the_high_tiers_does() {
+    let c = course::course();
+    let mut w = world(Class::Champion);
+    for tier in [Tier::Roots, Tier::Floats, Tier::Lip] {
+        let mut least = (i32::MAX, 0);
+        let mut most = (i32::MIN, 0);
+        let mut dead = 0;
+        let mut n = 0;
+        for (_, s) in c.of(tier) {
+            for d in DIRS {
+                let (x, z) = rim(s, d);
+                let (health, _, _) = dive(&mut w, (x, z, s.top), d, None, false);
+                n += 1;
+                if health <= 0 {
+                    dead += 1;
+                }
+                if health < least.0 {
+                    least = (health, s.top);
+                }
+                if health > most.0 {
+                    most = (health, s.top);
+                }
+            }
+        }
+        println!("{tier:?}: {n} walk-offs, {dead} dead; least health {least:?}, most {most:?}");
+    }
+}
