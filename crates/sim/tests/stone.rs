@@ -335,6 +335,12 @@ fn every_attack_is_told_on_the_body_and_on_the_ground_for_a_reaction_before_it_l
             "{name}: the floor was marked for {told} frames"
         );
         assert!(last >= Fx::ratio(9, 10), "{name}: the tell never filled");
+        println!(
+            "{name}: windup {} frames, floor marked {told}, body tell {} frames of change, {} live",
+            spec.startup,
+            reading.tell,
+            played.frames.iter().filter(|(_, h)| *h > 0).count()
+        );
         // And then it lands: the strike has something to hit.
         let struck = played
             .frames

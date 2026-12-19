@@ -296,7 +296,7 @@ pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
             });
         }
         Attack::Hurl => {
-            let chest = at_front(a, &m, p.front, a.posture.root);
+            let chest = at_front(a, &m, p.front.add(slab_radius(r)), a.posture.root);
             let (dir, length, land) = lane(a, &spec, &m, chest, place);
             let size = slab_radius(r);
             let floor = place.floor(land.x, land.z);
@@ -372,7 +372,7 @@ pub fn hit(a: &Actor, place: &dyn Place) -> Option<Hit> {
         Attack::Hurl => {
             // The slab through the frame's share of its flight, strung
             // close enough that nothing passes between two frames.
-            let chest = at_front(a, &m, p.front, a.posture.root);
+            let chest = at_front(a, &m, p.front.add(slab_radius(r)), a.posture.root);
             let (_, _, land) = lane(a, &spec, &m, chest, place);
             let size = slab_radius(r);
             let down = V3::new(land.x, place.floor(land.x, land.z).add(size), land.z);

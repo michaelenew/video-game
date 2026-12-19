@@ -16,9 +16,10 @@ pub const STONE: [f32; 3] = [0.62, 0.60, 0.56];
 /// ember seams when lit").
 pub const SEAM: [f32; 3] = [1.0, 0.52, 0.14];
 
-/// A slab as it is cupped and thrown: the same stone, a little darker and
-/// browner than the indicator, so a thrown thing reads as a thing, not a part.
-pub const SLAB: [f32; 3] = [0.50, 0.46, 0.40];
+/// A slab as it is cupped and thrown: the same stone, paler and warmer than the
+/// indicator, so a thrown thing reads as a thing, not a part, in the Underfall's
+/// dark (the first picture, in dark brown, was lost against it).
+pub const SLAB: [f32; 3] = [0.78, 0.70, 0.58];
 
 /// What a stone indicator looks like `progress` (nought to one) of the way
 /// through a windup, and while the blow is out (`live`).

@@ -16,9 +16,11 @@ a slab at `strike::slab_at`) was in the kit and the brain weighed it, but:
 - the brain only offered it when the target stood in the band the *unaimed* move was measured
   over (`verdict::Reading::near .. beyond`, e.g. 8.5 to 11.8 m for the row-20 huge one), when the
   slab in fact comes up wherever it is aimed up to its reach. Nine baked stone kinds, a fighter
-  standing 8 m off for 1800 frames: **one kind cast it six times, one cast it once, seven never
-  did** (the rest chose their bite, spit, rush or curl, or are prey that runs). Fixed in
-  `brain.rs`: a stone Conjure is offered from nought to its reach plus its mark.
+  standing 8 m off for 1800 frames: **before, one kind cast it once and eight never did**; after
+  the band was fixed, one cast it six times, one once, and seven never did (they chose their bite,
+  spit, rush or curl, or are prey that runs from a fighter, or are small flockers that do not
+  hunt). Fixed in `brain.rs`: a stone Conjure is offered from nought to its reach plus its mark.
+  How often a stone creature then stamps, cracks or hurls is its row's temper, not this work's.
 - it was the same slab whatever the body wore (ridge, plates, forelimb alike).
 - **the game drew none of it**: nothing outside tests called `Actor::cast()`; the floor markers
   were the species' (`Monster::telegraph`) and the bred creatures were boxes tinted by row.

@@ -487,6 +487,16 @@ the body, and the game draws a body's parts as it draws all of them, with no sch
 glow or swell yet); light's pairing rule
 for a place (section 7.3) as anything but the Underfall's neighbour pair.
 
+## 12. Built, round 2: stone end to end (2026-12-19)
+
+The first school with attacks, tells, hits and a drawing: `stone.md` is what was built and what
+it found (stone creatures did not use their move in the world, and the game drew none of it).
+Stamp, crack and hurl by look, the looks' written mapping, the one change to this design (the
+stamp's disc is centred where the slab comes up, not under the creature), what is stubbed (the
+crack's rough ground, the slab that stays, any Underfall kind with spades or a club) and the
+seven knobs. `look-wants.md` is what the plain drawing leaves to the Look lead. Fire, air, light,
+dark, blood, shadow and shape are still the genes of round 1.
+
 ## Principles followed for this
 
 D1 (planned, no gene before the owner's read), D6 (what is invented is marked as invented; the

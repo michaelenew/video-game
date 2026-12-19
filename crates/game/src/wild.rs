@@ -104,6 +104,8 @@ pub fn setup(
     let stone = std::array::from_fn(|_| materials.add(stone_material(&rest)));
     let slab = materials.add(StandardMaterial {
         base_color: srgb(magic::SLAB),
+        // Lit a little from within, so it is found in the Underfall's dark.
+        emissive: LinearRgba::from(srgb(magic::SLAB)) * 0.6,
         perceptual_roughness: 1.0,
         ..default()
     });
