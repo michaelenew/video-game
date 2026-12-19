@@ -41,7 +41,9 @@
 use super::archetypes::{BRACKENMAW, CAST, EXAMPLES, LAKESTILT};
 use super::cross::{self, Rates};
 use super::habitat::{self, Cell, Judged, Kin, PER_PLACE, PLACES, Score, Want};
-use super::organ::{Magic, Parts, Regions, School, Schools, pick_look};
+use super::organ::{
+    self, MAX_LOOKS, Magic, Parts, Regions, SECOND_NONE, School, Schools, candidates, pick_spread,
+};
 use super::shape::{self, MIN_APART, MIN_SILHOUETTE, PLANS, Plan, Shape, Silhouette};
 use super::{Eyes, Fear, Genome, Hide, Medium, Rng, Slider, Tip, fx};
 use crate::fixed::Fx;
@@ -94,6 +96,21 @@ impl Held {
     }
 }
 
+/// A count for each look of each school.
+type Wear = [[u32; MAX_LOOKS]; School::COUNT];
+
+/// Count a body's looks into (`up`) or out of a tally.
+fn tally(worn: &mut Wear, g: &Genome, up: bool) {
+    let parts = Parts::of(g);
+    for (s, l, _) in organ::worn_by(&g.organ.schools, &parts)
+        .into_iter()
+        .flatten()
+    {
+        let n = &mut worn[s.index()][l as usize];
+        *n = if up { *n + 1 } else { n.saturating_sub(1) };
+    }
+}
+
 struct Archive {
     place: usize,
     /// One slot per cell **and body plan** ([`Plan`]): the best trunk, the best
@@ -108,6 +125,10 @@ struct Archive {
     /// score a point more in one cell. (The cells above hold only what has no
     /// school.)
     magic: Vec<Option<Held>>,
+    /// **How many of the magical slots wear each look**, a body counted for
+    /// every look it wears: what the search reads to pull a body toward the
+    /// look that is worn least (design section 12).
+    worn: Wear,
     /// Genomes that hold a slot, for choosing parents from, by plan.
     parents: [Vec<Genome>; PLANS],
 }
@@ -118,7 +139,8 @@ impl Archive {
             place,
             cells: vec![None; habitat::CELLS * PLANS],
             wants: vec![None; habitat::wants(place).len() * PLANS],
-            magic: vec![None; habitat::CELLS * PLANS * School::COUNT],
+            magic: vec![None; habitat::CELLS * PLANS * School::COUNT * MAX_LOOKS],
+            worn: [[0; MAX_LOOKS]; School::COUNT],
             parents: Default::default(),
         }
     }
@@ -181,6 +203,12 @@ impl Archive {
             &mut self.cells[j.cell.index() * PLANS + plan.index()]
         };
         if slot.as_ref().is_none_or(|old| h.beats(old)) {
+            if magical {
+                if let Some(old) = slot.as_ref() {
+                    tally(&mut self.worn, &old.genome, false);
+                }
+                tally(&mut self.worn, g, true);
+            }
             *slot = Some(h);
             took = true;
         }
@@ -203,10 +231,15 @@ impl Archive {
     }
 }
 
-/// The slot of the magical archive a genome takes: its cell, its plan and its
-/// primary school.
+/// The slot of the magical archive a genome takes: its cell, its plan, its
+/// primary school and the look it chose, so that the best body of each look
+/// is kept and a place's looks are not decided by which scores a point more
+/// (design section 12).
 fn magic_slot(cell: Cell, plan: Plan, g: &Genome) -> usize {
-    (cell.index() * PLANS + plan.index()) * School::COUNT + g.organ.primary().index()
+    let s = &g.organ.schools;
+    let look = (s.look_of(s.primary) as usize).min(MAX_LOOKS - 1);
+    ((cell.index() * PLANS + plan.index()) * School::COUNT + g.organ.primary().index()) * MAX_LOOKS
+        + look
 }
 
 /// One creature in the output: where it lives, what it is, how it scored.
@@ -358,11 +391,13 @@ fn child(
     if schooled {
         // A body from the first phase has a school drawn for it; one that
         // already has a kind of magic (a seed's) keeps it, with a look.
-        dress(&mut g, rng);
+        let wear = &archives[which].worn;
+        dress(&mut g, wear, rng);
         if g.organ.schools == Schools::NONE || rng.below(100) < RESCHOOL_PERCENT {
-            bestow(&mut g, which, rng);
+            bestow(&mut g, which, wear, rng);
         }
         super::plan::repair(&mut g);
+        settle_second(&mut g, wear, rng);
     }
     g
 }
@@ -408,17 +443,32 @@ fn draw_school(place: usize, rng: &mut Rng, not: School) -> School {
     pm.dominant
 }
 
-/// **Give a body a school**: one drawn for the place ([`draw_school`]), its
-/// look chosen by the one rule from what the body has ([`pick_look`]); a body
-/// with no room for the school is left as it was. A quarter of them also get
-/// an accent, in a region the primary's look is not in.
-fn bestow(g: &mut Genome, place: usize, rng: &mut Rng) {
-    let parts = Parts::of(g);
+/// **Give a body a school**: one drawn for the place ([`draw_school`]); the
+/// body is then grown toward the look of that school which is worn least
+/// ([`pull`], at the Oven's `breed_look_pull`), or, failing that, its look is
+/// the least-worn the body has room for ([`pick_spread`]); a body with no room
+/// for the school is left as it was. A quarter of them also get an accent, in
+/// a region the primary's look is not in.
+fn bestow(g: &mut Genome, place: usize, wear: &Wear, rng: &mut Rng) {
     let mut primary = School::None;
     let mut look = 0;
     for _ in 0..3 {
         let s = draw_school(place, rng, School::None);
-        if let Some(l) = pick_look(s, &parts, Regions::NONE, rng) {
+        let l = if rng.chance(crate::tuning::breed_look_pull()) {
+            pull(g, s, wear, rng)
+        } else {
+            None
+        };
+        let parts = Parts::of(g);
+        if let Some(l) = l.or_else(|| {
+            pick_spread(
+                s,
+                &parts,
+                Regions::NONE,
+                &|l| wear[s.index()][l as usize],
+                rng,
+            )
+        }) {
             primary = s;
             look = l;
             break;
@@ -427,21 +477,25 @@ fn bestow(g: &mut Genome, place: usize, rng: &mut Rng) {
     if primary == School::None {
         return;
     }
+    let parts = Parts::of(g);
     let taken = Regions::NONE.with(primary.looks()[look as usize].region);
+    let spread = |s: School, avoid: Regions, rng: &mut Rng| {
+        pick_spread(s, &parts, avoid, &|l| wear[s.index()][l as usize], rng)
+    };
     let (mut accent, mut accent_look) = (School::None, 0);
     if let Some(pair) = match primary {
         School::Light => Some(School::Dark),
         School::Dark => Some(School::Light),
         _ => None,
     } && rng.below(100) < PAIRED_PERCENT
-        && let Some(l) = pick_look(pair, &parts, taken, rng)
+        && let Some(l) = spread(pair, taken, rng)
     {
         // Light and dark come paired, in the world and in the Dual mage's
         // bars: the animal that has one is often given the other.
         (accent, accent_look) = (pair, l);
     } else if rng.below(100) < 25 {
         let a = draw_school(place, rng, primary);
-        if let Some(l) = pick_look(a, &parts, taken, rng) {
+        if let Some(l) = spread(a, taken, rng) {
             accent = a;
             accent_look = l;
         }
@@ -450,14 +504,81 @@ fn bestow(g: &mut Genome, place: usize, rng: &mut Rng) {
     g.organ.magic = primary.magic();
 }
 
+/// **A school pulls the body toward the parts its rarer looks need**
+/// (design section 1.4, "body first"): the looks of a school are tried
+/// least-worn first (`wear`, the archive's count); the first the body has
+/// room for is the one, and if it has none the first that the body can be
+/// grown into -- a tail with a club on it, a digging pair, plates, a frill,
+/// wings ([`organ::grow`]) and settled by the generator's own repair, which
+/// refuses anything the body's rules do -- is grown, and its index returned.
+/// `None` if the school has no look this body can be pulled to; the body is
+/// then as it was.
+fn pull(g: &mut Genome, school: School, wear: &Wear, rng: &mut Rng) -> Option<u8> {
+    let n = school.looks().len();
+    let mut ranked: Vec<(u32, usize, u8)> = (0..n as u8)
+        .map(|l| (wear[school.index()][l as usize], rng.below(1000), l))
+        .collect();
+    ranked.sort();
+    for (_, _, l) in ranked {
+        let has = |g: &Genome| candidates(school, &Parts::of(g), Regions::NONE) & (1 << l) != 0;
+        if has(g) {
+            return Some(l);
+        }
+        let mut h = *g;
+        if organ::growth(school, l)
+            .iter()
+            .all(|w| organ::grow(&mut h, *w))
+        {
+            super::plan::repair(&mut h);
+            if has(&h) {
+                *g = h;
+                return Some(l);
+            }
+        }
+    }
+    None
+}
+
+/// **The primary's second look** is the least-worn look the body has room
+/// for outside the regions its first and its accent take (the rule that
+/// used to find it, `choose_look`, found the ridge nearly every time), or
+/// none if there is no room. A body with no school is left alone.
+fn settle_second(g: &mut Genome, wear: &Wear, rng: &mut Rng) {
+    let s = g.organ.schools;
+    if s == Schools::NONE || s.primary == School::None {
+        return;
+    }
+    let parts = Parts::of(g);
+    let mut used = Regions::NONE;
+    if organ::look_fits(s.primary, s.look_of(s.primary), &parts) {
+        used = used.with(s.primary.looks()[s.look_of(s.primary) as usize].region);
+    }
+    if s.accent != School::None {
+        let a = s.accent.looks()[s.look_of(s.accent) as usize].region;
+        if organ::look_fits(s.accent, s.look_of(s.accent), &parts) && !used.has(a) {
+            used = used.with(a);
+        }
+    }
+    let second = pick_spread(
+        s.primary,
+        &parts,
+        used,
+        &|l| wear[s.primary.index()][l as usize],
+        rng,
+    );
+    g.organ.schools = s.with_second(second.unwrap_or(SECOND_NONE));
+}
+
 /// A kind of magic with no school (a seed's, or a mutation's) is given the
 /// school of it, and a look; one the body has no room to show loses it.
-fn dress(g: &mut Genome, rng: &mut Rng) {
+fn dress(g: &mut Genome, wear: &Wear, rng: &mut Rng) {
     if g.organ.schools != Schools::NONE || g.organ.magic == Magic::None {
         return;
     }
     let primary = School::of(g.organ.magic);
-    match pick_look(primary, &Parts::of(g), Regions::NONE, rng) {
+    let parts = Parts::of(g);
+    let least = |l: u8| wear[primary.index()][l as usize];
+    match pick_spread(primary, &parts, Regions::NONE, &least, rng) {
         Some(l) => g.organ.schools = Schools::new(primary, School::None, l, 0),
         None => g.organ.magic = Magic::None,
     }
@@ -970,6 +1091,10 @@ impl<'a> Magical<'a> {
         let (out, cells_used, kept, held) = chosen;
         let mut taken = 0;
         while taken < n && out.len() < PER_PLACE {
+            let worn: Vec<[Option<organ::Worn>; organ::MAX_INDICATORS]> = out
+                .iter()
+                .map(|e| organ::worn_by(&e.genome.organ.schools, &Parts::of(&e.genome)))
+                .collect();
             let ok = |h: &Held| {
                 self.pm.class_of(&h.genome) == Some(kin)
                     && out
@@ -977,6 +1102,7 @@ impl<'a> Magical<'a> {
                         .filter(|e| e.genome.organ.primary() == h.genome.organ.primary())
                         .count()
                         < per
+                    && !crowds(&worn, &h.genome)
             };
             let st = Picks {
                 out,
@@ -995,6 +1121,29 @@ impl<'a> Magical<'a> {
         }
         taken
     }
+}
+
+/// **The spread rule** (design section 12): whether a body would crowd a look
+/// of a place, given what `worn` says the kinds already chosen wear. Of the
+/// kinds that wear a school (counting this one) no look may be the chosen
+/// look of more than the `breed_look_share`, nor be worn at all by more than
+/// the `breed_look_wear`, of them, each rounded up ([`organ::look_cap`]).
+/// The same rule is what `tests/generate.rs` holds the baked table to.
+fn crowds(worn: &[[Option<organ::Worn>; organ::MAX_INDICATORS]], cand: &Genome) -> bool {
+    let (share, wear) = (
+        crate::tuning::breed_look_share(),
+        crate::tuning::breed_look_wear(),
+    );
+    let mine = organ::worn_by(&cand.organ.schools, &Parts::of(cand));
+    mine.iter().flatten().any(|(s, l, chosen)| {
+        let of = |f: &dyn Fn(&organ::Worn) -> bool| {
+            worn.iter().filter(|w| w.iter().flatten().any(f)).count()
+        };
+        let n = of(&|x| x.0 == *s) + 1;
+        let chose = of(&|x| x.0 == *s && x.1 == *l && x.2) + *chosen as usize;
+        let wearing = of(&|x| x.0 == *s && x.1 == *l) + 1;
+        chose > organ::look_cap(n, share) || wearing > organ::look_cap(n, wear)
+    })
 }
 
 /// What a dozen has chosen so far: for the filters the next pick is held to.
@@ -1413,12 +1562,18 @@ pub fn source(g: &Genome, pad: &str) -> String {
     let schools = if *sc == super::Schools::NONE {
         "Schools::NONE".to_string()
     } else {
+        let second = if sc.second == organ::SECOND_DERIVED {
+            String::new()
+        } else {
+            format!(".with_second({})", sc.second)
+        };
         format!(
-            "Schools::new(super::School::{:?}, super::School::{:?}, {}, {})",
+            "Schools::new(super::School::{:?}, super::School::{:?}, {}, {}){}",
             sc.primary,
             sc.accent,
             sc.look_of(sc.primary),
-            sc.look_of(sc.accent)
+            sc.look_of(sc.accent),
+            second
         )
     };
     line(format!(

@@ -5266,6 +5266,28 @@ pub fn breed_magic_neighbour() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedMagicNeighbour))
 }
 
+/// **The look spread** (design section 12): the most of one school's kinds in
+/// a place that may share the look their genes chose, a third; the count is
+/// rounded up, so three kinds may not repeat a look and nine may three times.
+/// Read by the search and the test of the baked table, never in a frame.
+pub fn breed_look_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookShare))
+}
+
+/// The most of one school's kinds in a place that may wear any one of its
+/// looks, the part every body of the school also has beside its chosen look
+/// counted: a body wears two of its school's looks, so this is larger than
+/// [`breed_look_share`] and no more than every body can give.
+pub fn breed_look_wear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookWear))
+}
+
+/// How often the search grows a body toward the part its school's rarest
+/// look needs, rather than only choosing among the looks it has room for.
+pub fn breed_look_pull() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookPull))
+}
+
 /// The share of the light a drinking eye takes.
 pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))

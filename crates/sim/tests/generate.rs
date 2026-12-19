@@ -1212,3 +1212,85 @@ fn the_baked_table_clusters_its_magic_by_place() {
         }
     }
 }
+
+/// **The looks are spread** (`docs/world/creatures/magic/design.md` section
+/// 12; the owner: "it shouldn't be exactly the same indicator for earth magic
+/// everywhere"): in one place, of the kinds that wear a school, no look is the
+/// look the genes chose for more than `breed_look_share` of them nor worn at
+/// all (the primary's second part too) by more than `breed_look_wear`, each
+/// rounded up -- the rule the search keeps (`search::crowds`).
+#[test]
+fn the_baked_table_spreads_its_looks_within_a_place() {
+    use sim::breed::School;
+    use sim::breed::organ::{Parts, look_cap, worn_by};
+    let (share, wear) = (
+        sim::tuning::breed_look_share(),
+        sim::tuning::breed_look_wear(),
+    );
+    let mut checked = 0;
+    for (p, h) in PLACES.iter().enumerate() {
+        let rows: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| e.place as usize == p && e.name.is_empty())
+            .map(|e| worn_by(&e.genome.organ.schools, &Parts::of(&e.genome)))
+            .collect();
+        for s in School::ALL.iter().skip(1) {
+            let kinds = rows
+                .iter()
+                .filter(|w| w.iter().flatten().any(|x| x.0 == *s))
+                .count();
+            if kinds < 3 {
+                continue;
+            }
+            for l in 0..s.looks().len() as u8 {
+                let chose = rows
+                    .iter()
+                    .filter(|w| w.iter().flatten().any(|x| x.0 == *s && x.1 == l && x.2))
+                    .count();
+                let wore = rows
+                    .iter()
+                    .filter(|w| w.iter().flatten().any(|x| x.0 == *s && x.1 == l))
+                    .count();
+                let name = s.looks()[l as usize].name;
+                assert!(
+                    chose <= look_cap(kinds, share),
+                    "{}: {chose} of {kinds} {} kinds chose `{name}`",
+                    h.name,
+                    s.name()
+                );
+                assert!(
+                    wore <= look_cap(kinds, wear),
+                    "{}: {wore} of {kinds} {} kinds wear `{name}`",
+                    h.name,
+                    s.name()
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked >= 10, "{checked} looks checked");
+}
+
+/// The Underfall is stone, and its stone is not one indicator over and over:
+/// at least four of the five looks of the school are worn there.
+#[test]
+fn the_underfalls_stone_wears_at_least_four_of_its_five_looks() {
+    use sim::breed::School;
+    use sim::breed::organ::{Parts, worn_by};
+    let mut seen = [false; 5];
+    for e in bred::TABLE
+        .iter()
+        .filter(|e| e.place == 0 && e.name.is_empty() && e.genome.organ.primary() == School::Stone)
+    {
+        for (s, l, _) in worn_by(&e.genome.organ.schools, &Parts::of(&e.genome))
+            .into_iter()
+            .flatten()
+        {
+            if s == School::Stone {
+                seen[l as usize] = true;
+            }
+        }
+    }
+    let n = seen.iter().filter(|x| **x).count();
+    assert!(n >= 4, "the Underfall's stone wears {n} looks: {seen:?}");
+}

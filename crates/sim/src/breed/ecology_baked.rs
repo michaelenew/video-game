@@ -58,487 +58,487 @@ pub struct Mutant {
 
 #[rustfmt::skip]
 pub const PLACED: &[Placed] = &[
-    // U00 tiny/scavenge/swarm | kept | settled 19788 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
-    Placed { lives: true, count: 19788, home: (-72, 88), feed: (-42, 132), radius: 30, died: 0, cause: "" },
-    // U01 small/scavenge/flees | kept | settled 7313 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
-    Placed { lives: true, count: 7313, home: (-60, 88), feed: (-42, 132), radius: 30, died: 0, cause: "" },
-    // U02 small/hunt/ambush | kept | settled 270 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U5 small/filter/swarm) | dens: the foot of the last terrace, under its wall, in cover
-    Placed { lives: true, count: 270, home: (-52, 76), feed: (-42, 132), radius: 22, died: 0, cause: "" },
-    // U03 medium/hunt/ambush | kept | settled 16 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U31 medium/browse/ranged, U15 medium/filter/charge) | dens: the foot of the last terrace, under its wall, in cover
-    Placed { lives: true, count: 16, home: (-2, 76), feed: (-42, 132), radius: 10, died: 0, cause: "" },
-    // U04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (U15 medium/filter/charge, U31 medium/browse/ranged, U36 medium/filter/armour) | dens: the near shallows, in the water, in cover
-    Placed { lives: false, count: 0, home: (42, 156), feed: (6, 108), radius: 6, died: 85, cause: "eaten out by U26 huge/hunt/ambush, U14 huge/hunt/charge, U34m large/hunt/ranged" },
-    // U05 small/filter/swarm | kept | settled 2684 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 2684, home: (6, 132), feed: (0, 126), radius: 30, died: 0, cause: "" },
-    // U06 medium/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-66, 132), feed: (-42, 132), radius: 6, died: 30, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U07 huge/scavenge/charge | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-72, 150), feed: (-42, 132), radius: 6, died: 3, cause: "crowded off its food by U11 huge/scavenge/ranged" },
-    // U08 large/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-84, 138), feed: (-42, 132), radius: 6, died: 5, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U09 large/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-84, 162), feed: (-42, 132), radius: 6, died: 5, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U10 medium/scavenge/flees | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-90, 180), feed: (-42, 132), radius: 6, died: 20, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U11 huge/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-84, 120), feed: (-42, 132), radius: 6, died: 187, cause: "eaten out by U26 huge/hunt/ambush" },
-    // U12 medium/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-102, 168), feed: (-42, 132), radius: 6, died: 18, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U13 small/scavenge/charge | died out | settled 0 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-96, 150), feed: (-42, 132), radius: 6, died: 649, cause: "eaten out by U30 medium/hunt/ranged, U40m small/hunt/swarm, U02 small/hunt/ambush" },
-    // U14 huge/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (U26 huge/hunt/ambush, U34 large/hunt/ranged, U15 medium/filter/charge) | dens: the dry basin floor, in cover
-    Placed { lives: false, count: 0, home: (42, 121), feed: (12, 102), radius: 6, died: 97, cause: "eaten out by U26 huge/hunt/ambush" },
-    // U15 medium/filter/charge | kept | settled 180 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 180, home: (36, 132), feed: (42, 84), radius: 19, died: 0, cause: "" },
-    // U16 large/hunt/flees | died out | settled 0 | feeds: hunts where its prey feeds (U15 medium/filter/charge, U31 medium/browse/ranged, U3 medium/hunt/ambush) | dens: where the first slice put it, by the wreck
-    Placed { lives: false, count: 0, home: (-66, 99), feed: (12, 102), radius: 6, died: 34, cause: "eaten out by U14 huge/hunt/charge, U26 huge/hunt/ambush, U27 huge/hunt/armour" },
-    // U17 small/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U5 small/filter/swarm) | dens: the dry basin floor, in cover
-    Placed { lives: false, count: 0, home: (-54, 132), feed: (-42, 132), radius: 6, died: 203, cause: "eaten out by U30 medium/hunt/ranged, U40m small/hunt/swarm, U19 small/hunt/swarm" },
-    // U18 large/scavenge/charge | kept | settled 34 | feeds: scavenges the carcass and where U26 huge/hunt/ambush dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
-    Placed { lives: true, count: 34, home: (-42, 132), feed: (-42, 132), radius: 11, died: 0, cause: "" },
-    // U19 small/hunt/swarm | kept | settled 189 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U31 medium/browse/ranged, U15 medium/filter/charge) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 189, home: (42, 84), feed: (-42, 132), radius: 19, died: 0, cause: "" },
-    // U20 huge/filter/flees | kept | settled 11 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
-    Placed { lives: true, count: 11, home: (-48, 162), feed: (-48, 162), radius: 9, died: 0, cause: "" },
-    // U21 large/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U15 medium/filter/charge, U31 medium/browse/ranged, U3 medium/hunt/ambush) | dens: the dry basin floor, in cover
-    Placed { lives: false, count: 0, home: (12, 90), feed: (12, 102), radius: 6, died: 39, cause: "eaten out by U14 huge/hunt/charge, U26 huge/hunt/ambush, U27 huge/hunt/armour" },
-    // U22 tiny/hunt/flees | kept | settled 85 | feeds: hunts where its prey feeds (U0 tiny/scavenge/swarm, U29 tiny/hunt/armour, U37 tiny/scavenge/flees) | dens: where the first slice put it, by the wreck
-    Placed { lives: true, count: 85, home: (6, 99), feed: (-48, 144), radius: 15, died: 0, cause: "" },
-    // U23 small/browse/charge | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (54, 144), feed: (36, 120), radius: 6, died: 42, cause: "eaten out by U19 small/hunt/swarm, U30 medium/hunt/ranged, U02 small/hunt/ambush" },
-    // U24 medium/scavenge/charge | kept | settled 1494 | feeds: scavenges the carcass and where U18 large/scavenge/charge dies and where U26 huge/hunt/ambush dies | dens: the dry basin floor
-    Placed { lives: true, count: 1494, home: (-54, 143), feed: (-42, 132), radius: 30, died: 0, cause: "" },
-    // U25 tiny/browse/charge | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-108, 186), feed: (-108, 174), radius: 6, died: 42, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // U26 huge/hunt/ambush | kept | settled 15 | feeds: hunts where its prey feeds (U34 large/hunt/ranged, U15 medium/filter/charge, U36 medium/filter/armour) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 15, home: (24, 84), feed: (12, 102), radius: 9, died: 0, cause: "" },
-    // U27 huge/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U15 medium/filter/charge, U34 large/hunt/ranged, U36 medium/filter/armour) | dens: where the first slice put it, by the wreck
-    Placed { lives: false, count: 0, home: (-72, 110), feed: (12, 102), radius: 6, died: 47, cause: "its size class is given too little to feed even a pair" },
-    // U28 small/scavenge/swarm | died out | settled 0 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U18 large/scavenge/charge dies and where U26 huge/hunt/ambush dies | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (-84, 102), feed: (-42, 132), radius: 6, died: 202, cause: "eaten out by U30 medium/hunt/ranged, U40m small/hunt/swarm, U19 small/hunt/swarm" },
-    // U29 tiny/hunt/armour | kept | settled 311 | feeds: hunts where its prey feeds (U0 tiny/scavenge/swarm, U37 tiny/scavenge/flees) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 311, home: (42, 108), feed: (-42, 132), radius: 23, died: 0, cause: "" },
-    // U30 medium/hunt/ranged | kept | settled 673 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U2 small/hunt/ambush) | dens: the dry basin floor, in cover
-    Placed { lives: true, count: 673, home: (42, 96), feed: (-42, 132), radius: 30, died: 0, cause: "" },
-    // U31 medium/browse/ranged | kept | settled 362 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: true, count: 362, home: (-108, 204), feed: (-48, 144), radius: 25, died: 0, cause: "" },
-    // U32 medium/graze/flees | died out | settled 0 | feeds: grazes the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: false, count: 0, home: (24, 108), feed: (-26, 76), radius: 6, died: 24, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
-    // W00 large/graze/flees | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: soft open ground, 40 m from any root
-    Placed { lives: false, count: 0, home: (-2, -242), feed: (-2, -260), radius: 6, died: 45, cause: "crowded off its food by W29 tiny/browse/charge" },
-    // W01 huge/graze/armour | kept | settled 5 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 61 m from the trees
-    Placed { lives: true, count: 5, home: (-170, -302), feed: (-170, -302), radius: 8, died: 0, cause: "" },
-    // W02 small/hunt/ranged | kept | settled 88 | feeds: hunts where its prey feeds (W33 tiny/browse/charge, W26 tiny/graze/charge, W25 tiny/hunt/ambush) | dens: 40 m from the trunks, among them, by the way in
-    Placed { lives: true, count: 88, home: (-2, -260), feed: (-20, -284), radius: 15, died: 0, cause: "" },
-    // W03 small/scavenge/swarm | kept | settled 6836 | feeds: picks over the litter under the crowns, and scavenges where W21 huge/hunt/charge dies and where W3 small/scavenge/swarm dies | dens: soft open ground, 40 m from any root
-    Placed { lives: true, count: 6836, home: (-104, -380), feed: (-86, -332), radius: 30, died: 0, cause: "" },
-    // W04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (W8 large/browse/charge, W10 medium/graze/ambush, W20 medium/hunt/armour) | dens: 15 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-116, -350), feed: (-104, -344), radius: 6, died: 34, cause: "eaten out by W21 huge/hunt/charge, W16 large/hunt/armour, W14 large/hunt/flees" },
-    // W05 large/graze/charge | kept | settled 19 | feeds: grazes the open grass, away from the crowns | dens: 16 m off a giant's trunk, in the trees
-    Placed { lives: true, count: 19, home: (112, -410), feed: (148, -380), radius: 10, died: 0, cause: "" },
-    // W06 large/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 81 m from the trees
-    Placed { lives: false, count: 0, home: (-170, -440), feed: (-170, -440), radius: 6, died: 26, cause: "eaten out by W21 huge/hunt/charge, W14 large/hunt/flees, W04 large/hunt/ambush" },
-    // W07 large/graze/armour | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 41 m from the trees
-    Placed { lives: false, count: 0, home: (-92, -284), feed: (-74, -296), radius: 6, died: 30, cause: "crowded off its food by W29 tiny/browse/charge" },
-    // W08 large/browse/charge | kept | settled 15 | feeds: browses the litter under the crowns | dens: the open clearing, 42 m from the trees
-    Placed { lives: true, count: 15, home: (-122, -392), feed: (-68, -362), radius: 9, died: 0, cause: "" },
+    // U00 tiny/scavenge/swarm | kept | settled 27076 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 27076, home: (-72, 88), feed: (-42, 132), radius: 30, died: 0, cause: "" },
+    // U01 small/scavenge/flees | kept | settled 9577 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U1 small/scavenge/flees dies | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 9577, home: (-60, 88), feed: (-42, 132), radius: 30, died: 0, cause: "" },
+    // U02 small/hunt/ambush | kept | settled 471 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U40 tiny/graze/ambush) | dens: the foot of the last terrace, under its wall, in cover
+    Placed { lives: true, count: 471, home: (-52, 76), feed: (-42, 132), radius: 27, died: 0, cause: "" },
+    // U03 medium/hunt/ambush | kept | settled 222 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U33 medium/browse/ambush, U2 small/hunt/ambush) | dens: the foot of the last terrace, under its wall, in cover
+    Placed { lives: true, count: 222, home: (-2, 76), feed: (-42, 132), radius: 20, died: 0, cause: "" },
+    // U04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (U15 medium/filter/charge, U38 large/graze/ranged, U24 large/browse/charge) | dens: the near shallows, in the water
+    Placed { lives: false, count: 0, home: (-6, 144), feed: (-6, 126), radius: 6, died: 272, cause: "eaten out by U14 huge/hunt/charge" },
+    // U05 small/filter/swarm | kept | settled 1921 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
+    Placed { lives: true, count: 1921, home: (6, 132), feed: (0, 126), radius: 30, died: 0, cause: "" },
+    // U06 medium/scavenge/ranged | kept | settled 1119 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U1 small/scavenge/flees dies | dens: the dry basin floor
+    Placed { lives: true, count: 1119, home: (-42, 132), feed: (-42, 132), radius: 30, died: 0, cause: "" },
+    // U07 huge/scavenge/charge | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-72, 144), feed: (-42, 132), radius: 6, died: 4, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
+    // U08 large/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-78, 114), feed: (-42, 132), radius: 6, died: 3, cause: "crowded off its food by U11 huge/scavenge/ranged" },
+    // U09 large/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-78, 162), feed: (-42, 132), radius: 6, died: 3, cause: "crowded off its food by U11 huge/scavenge/ranged" },
+    // U10 medium/scavenge/flees | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-84, 132), feed: (-42, 132), radius: 6, died: 167, cause: "eaten out by U19 small/hunt/swarm, U03 medium/hunt/ambush, U39m medium/hunt/ambush" },
+    // U11 huge/scavenge/ranged | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-90, 150), feed: (-42, 132), radius: 6, died: 280, cause: "eaten out by U14 huge/hunt/charge" },
+    // U12 medium/scavenge/armour | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (-90, 180), feed: (-42, 132), radius: 6, died: 175, cause: "eaten out by U19 small/hunt/swarm, U03 medium/hunt/ambush, U14 huge/hunt/charge" },
+    // U13 small/scavenge/charge | kept | settled 2 | feeds: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: true, count: 2, home: (-54, 143), feed: (-42, 132), radius: 7, died: 0, cause: "" },
+    // U14 huge/hunt/charge | kept | settled 23 | feeds: hunts where its prey feeds (U38 large/graze/ranged, U32 huge/browse/ranged, U24 large/browse/charge) | dens: the dry basin floor, in cover
+    Placed { lives: true, count: 23, home: (42, 84), feed: (-42, 132), radius: 10, died: 0, cause: "" },
+    // U15 medium/filter/charge | kept | settled 138 | feeds: filters the lake mat of the bowl | dens: the near shallows, in the water
+    Placed { lives: true, count: 138, home: (36, 132), feed: (42, 84), radius: 17, died: 0, cause: "" },
+    // U16 large/hunt/flees | died out | settled 0 | feeds: hunts where its prey feeds (U38 large/graze/ranged, U24 large/browse/charge, U3 medium/hunt/ambush) | dens: where the first slice put it, by the wreck
+    Placed { lives: false, count: 0, home: (-66, 99), feed: (-42, 132), radius: 6, died: 40, cause: "eaten out by U14 huge/hunt/charge, U04 large/hunt/ambush, U29 large/hunt/charge" },
+    // U17 small/hunt/charge | kept | settled 19 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U40 tiny/graze/ambush) | dens: the dry basin floor, in cover
+    Placed { lives: true, count: 19, home: (42, 108), feed: (-42, 132), radius: 10, died: 0, cause: "" },
+    // U18 large/scavenge/charge | died out | settled 0 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (12, 102), feed: (-42, 132), radius: 6, died: 206, cause: "eaten out by U14 huge/hunt/charge" },
+    // U19 small/hunt/swarm | kept | settled 587 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U33 medium/browse/ambush, U15 medium/filter/charge) | dens: the dry basin floor, in cover
+    Placed { lives: true, count: 587, home: (24, 84), feed: (-42, 132), radius: 30, died: 0, cause: "" },
+    // U20 medium/scavenge/charge | kept | settled 39 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the near shallows, in the water
+    Placed { lives: true, count: 39, home: (-24, 132), feed: (-30, 132), radius: 12, died: 0, cause: "" },
+    // U21 medium/hunt/ranged | died out | settled 0 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U33 medium/browse/ambush, U0 tiny/scavenge/swarm) | dens: the dry basin floor, in cover
+    Placed { lives: false, count: 0, home: (-54, 132), feed: (-42, 132), radius: 6, died: 199, cause: "eaten out by U19 small/hunt/swarm, U03 medium/hunt/ambush, U39m medium/hunt/ambush" },
+    // U22 medium/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U33 medium/browse/ambush, U0 tiny/scavenge/swarm) | dens: the dry basin floor, in cover
+    Placed { lives: false, count: 0, home: (-90, 162), feed: (-42, 132), radius: 6, died: 79, cause: "eaten out by U19 small/hunt/swarm, U03 medium/hunt/ambush, U36m medium/hunt/ambush" },
+    // U23 medium/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U15 medium/filter/charge, U33 medium/browse/ambush) | dens: the dry basin floor, in cover
+    Placed { lives: false, count: 0, home: (-90, 120), feed: (-42, 132), radius: 6, died: 60, cause: "eaten out by U14 huge/hunt/charge, U04 large/hunt/ambush" },
+    // U24 large/browse/charge | kept | settled 16 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
+    Placed { lives: true, count: 16, home: (-108, 174), feed: (-108, 174), radius: 10, died: 0, cause: "" },
+    // U25 large/scavenge/flees | kept | settled 69 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
+    Placed { lives: true, count: 69, home: (-66, 126), feed: (-42, 132), radius: 14, died: 0, cause: "" },
+    // U26 small/hunt/armour | kept | settled 499 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U40 tiny/graze/ambush) | dens: the dry basin floor, in cover
+    Placed { lives: true, count: 499, home: (42, 96), feed: (-42, 132), radius: 28, died: 0, cause: "" },
+    // U27 tiny/browse/swarm | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (78, 84), feed: (70, 76), radius: 6, died: 34, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
+    // U28 medium/hunt/flees | kept | settled 36 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U33 medium/browse/ambush, U0 tiny/scavenge/swarm) | dens: where the first slice put it, by the wreck
+    Placed { lives: true, count: 36, home: (-60, 110), feed: (-42, 132), radius: 12, died: 0, cause: "" },
+    // U29 large/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (U38 large/graze/ranged, U24 large/browse/charge, U3 medium/hunt/ambush) | dens: the dry basin floor, in cover
+    Placed { lives: false, count: 0, home: (-90, 108), feed: (-42, 132), radius: 6, died: 48, cause: "eaten out by U14 huge/hunt/charge" },
+    // U30 medium/browse/ambush | died out | settled 0 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor, in cover
+    Placed { lives: false, count: 0, home: (84, 198), feed: (84, 198), radius: 6, died: 217, cause: "crowded off its food by U00 tiny/scavenge/swarm" },
+    // U31 large/graze/ranged | died out | settled 0 | feeds: grazes the spill drifted to the far shallows | dens: the dry basin floor
+    Placed { lives: false, count: 0, home: (54, 121), feed: (-26, 76), radius: 6, died: 553, cause: "eaten out by U14 huge/hunt/charge" },
+    // U32 huge/browse/ranged | kept | settled 4 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
+    Placed { lives: true, count: 4, home: (-90, 96), feed: (-90, 96), radius: 8, died: 0, cause: "" },
+    // W00 large/graze/flees | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: soft open ground, 61 m from any root
+    Placed { lives: false, count: 0, home: (-170, -302), feed: (-170, -302), radius: 6, died: 415, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged" },
+    // W01 huge/graze/armour | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 63 m from the trees
+    Placed { lives: false, count: 0, home: (154, -440), feed: (154, -440), radius: 6, died: 39, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W02 small/hunt/ranged | kept | settled 73 | feeds: hunts where its prey feeds (W33 tiny/graze/ambush, W37 tiny/graze/ranged, W13 tiny/hunt/charge) | dens: 40 m from the trunks, among them, by the way in
+    Placed { lives: true, count: 73, home: (-2, -260), feed: (10, -266), radius: 14, died: 0, cause: "" },
+    // W03 small/scavenge/swarm | kept | settled 6062 | feeds: picks over the litter under the crowns, and scavenges where W3 small/scavenge/swarm dies and where W24 huge/hunt/ranged dies | dens: soft open ground, 40 m from any root
+    Placed { lives: true, count: 6062, home: (-104, -380), feed: (-50, -326), radius: 30, died: 0, cause: "" },
+    // W04 large/hunt/ambush | died out | settled 0 | feeds: hunts where its prey feeds (W22 medium/hunt/charge, W29 medium/hunt/ranged, W10 medium/graze/ambush) | dens: 15 m from the trunks, among them, in cover
+    Placed { lives: false, count: 0, home: (-50, -296), feed: (-56, -308), radius: 6, died: 32, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush, W16 large/hunt/armour" },
+    // W05 large/graze/charge | kept | settled 20 | feeds: grazes the open grass, away from the crowns | dens: 16 m off a giant's trunk, in the trees
+    Placed { lives: true, count: 20, home: (130, -320), feed: (166, -290), radius: 10, died: 0, cause: "" },
+    // W06 large/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 40 m from the trees
+    Placed { lives: false, count: 0, home: (-2, -242), feed: (-2, -260), radius: 6, died: 26, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush, W14 large/hunt/flees" },
+    // W07 large/graze/armour | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 81 m from the trees
+    Placed { lives: false, count: 0, home: (-170, -440), feed: (-170, -440), radius: 6, died: 30, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush, W16 large/hunt/armour" },
+    // W08 large/browse/charge | died out | settled 0 | feeds: browses the litter under the crowns | dens: the open clearing, 40 m from the trees
+    Placed { lives: false, count: 0, home: (-98, -266), feed: (-68, -260), radius: 6, died: 34, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush, W16 large/hunt/armour" },
     // W09 medium/graze/charge | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 41 m from the trees
-    Placed { lives: false, count: 0, home: (88, -272), feed: (70, -296), radius: 6, died: 485, cause: "eaten out by W20 medium/hunt/armour, W38m medium/hunt/armour, W17 large/hunt/charge" },
-    // W10 medium/graze/ambush | kept | settled 89 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 62 m from the trees
-    Placed { lives: true, count: 89, home: (-146, -386), feed: (-146, -386), radius: 15, died: 0, cause: "" },
-    // W11 small/graze/ranged | kept | settled 1056 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 62 m from the trees
-    Placed { lives: true, count: 1056, home: (-122, -260), feed: (-122, -260), radius: 30, died: 0, cause: "" },
-    // W12 medium/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 88 m from the trees
-    Placed { lives: false, count: 0, home: (-158, -248), feed: (-170, -236), radius: 6, died: 97, cause: "eaten out by W20 medium/hunt/armour, W21 huge/hunt/charge, W17 large/hunt/charge" },
-    // W13 tiny/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (W33 tiny/browse/charge, W28 tiny/hunt/ranged) | dens: 15 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-128, -338), feed: (-123, -326), radius: 6, died: 26, cause: "its prey died out (W28 tiny/hunt/ranged)" },
-    // W14 large/hunt/flees | died out | settled 0 | feeds: hunts where its prey feeds (W8 large/browse/charge, W20 medium/hunt/armour, W38 medium/hunt/armour) | dens: 15 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-86, -332), feed: (-104, -344), radius: 6, died: 35, cause: "eaten out by W21 huge/hunt/charge" },
-    // W15 large/hunt/ranged | died out | settled 0 | feeds: hunts where its prey feeds (W20 medium/hunt/armour, W38 medium/hunt/armour, W17 large/hunt/charge) | dens: 16 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-50, -326), feed: (-74, -338), radius: 6, died: 36, cause: "eaten out by W21 huge/hunt/charge, W16 large/hunt/armour" },
-    // W16 large/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (W8 large/browse/charge, W17 large/hunt/charge, W10 medium/graze/ambush) | dens: 15 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-128, -320), feed: (-104, -344), radius: 6, died: 310, cause: "eaten out by W21 huge/hunt/charge" },
-    // W17 large/hunt/charge | kept | settled 50 | feeds: hunts where its prey feeds (W10 medium/graze/ambush, W20 medium/hunt/armour, W30 medium/browse/ambush) | dens: soft open ground, 40 m from any root
-    Placed { lives: true, count: 50, home: (-122, -374), feed: (-110, -344), radius: 13, died: 0, cause: "" },
+    Placed { lives: false, count: 0, home: (-98, -236), feed: (-74, -296), radius: 6, died: 205, cause: "eaten out by W22 medium/hunt/charge, W17 large/hunt/charge, W29 medium/hunt/ranged" },
+    // W10 medium/graze/ambush | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 41 m from the trees
+    Placed { lives: false, count: 0, home: (88, -272), feed: (70, -296), radius: 6, died: 281, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W11 small/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 105 m from the trees
+    Placed { lives: false, count: 0, home: (-170, -236), feed: (-170, -236), radius: 6, died: 60, cause: "eaten out by W22 medium/hunt/charge, W17 large/hunt/charge, W29 medium/hunt/ranged" },
+    // W12 medium/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 41 m from the trees
+    Placed { lives: false, count: 0, home: (130, -440), feed: (46, -440), radius: 6, died: 61, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W13 tiny/hunt/charge | died out | settled 0 | feeds: hunts where its prey feeds (W33 tiny/graze/ambush, W37 tiny/graze/ranged) | dens: 22 m from the trunks, among them, in cover
+    Placed { lives: false, count: 0, home: (16, -254), feed: (10, -254), radius: 6, died: 26, cause: "nothing here is food to it" },
+    // W14 large/hunt/flees | died out | settled 0 | feeds: hunts where its prey feeds (W17 large/hunt/charge, W19 medium/browse/charge, W22 medium/hunt/charge) | dens: 19 m from the trunks, among them, in cover
+    Placed { lives: false, count: 0, home: (-68, -326), feed: (-50, -326), radius: 6, died: 32, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W15 large/hunt/ranged | died out | settled 0 | feeds: hunts where its prey feeds (W17 large/hunt/charge, W22 medium/hunt/charge, W19 medium/browse/charge) | dens: 17 m from the trunks, among them, in cover
+    Placed { lives: false, count: 0, home: (-32, -374), feed: (-50, -326), radius: 6, died: 41, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W16 large/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (W17 large/hunt/charge, W22 medium/hunt/charge, W19 medium/browse/charge) | dens: 16 m from the trunks, among them, in cover
+    Placed { lives: false, count: 0, home: (-56, -374), feed: (-50, -326), radius: 6, died: 35, cause: "eaten out by W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W17 large/hunt/charge | kept | settled 39 | feeds: hunts where its prey feeds (W22 medium/hunt/charge, W19 medium/browse/charge, W32 medium/graze/ambush) | dens: soft open ground, 41 m from any root
+    Placed { lives: true, count: 39, home: (-92, -284), feed: (-50, -326), radius: 12, died: 0, cause: "" },
     // W18 medium/browse/flees | died out | settled 0 | feeds: browses the litter under the crowns | dens: the open clearing, 40 m from the trees
-    Placed { lives: false, count: 0, home: (112, -374), feed: (16, -410), radius: 6, died: 53, cause: "eaten out by W17 large/hunt/charge, W21 huge/hunt/charge, W16 large/hunt/armour" },
-    // W19 small/graze/charge | kept | settled 4 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 63 m from the trees
-    Placed { lives: true, count: 4, home: (154, -440), feed: (154, -440), radius: 8, died: 0, cause: "" },
-    // W20 medium/hunt/armour | kept | settled 95 | feeds: hunts where its prey feeds (W10 medium/graze/ambush, W11 small/graze/ranged, W3 small/scavenge/swarm) | dens: 15 m from the trunks, among them, in cover
-    Placed { lives: true, count: 95, home: (-116, -308), feed: (-110, -314), radius: 15, died: 0, cause: "" },
-    // W21 huge/hunt/charge | kept | settled 45 | feeds: hunts where its prey feeds (W8 large/browse/charge, W20 medium/hunt/armour, W17 large/hunt/charge) | dens: 16 m from the trunks, among them, in cover
-    Placed { lives: true, count: 45, home: (-98, -350), feed: (-104, -344), radius: 12, died: 0, cause: "" },
-    // W22 medium/hunt/ambush | kept | settled 45 | feeds: hunts where its prey feeds (W11 small/graze/ranged, W3 small/scavenge/swarm, W37 medium/hunt/charge) | dens: 22 m from the trunks, among them, in cover
-    Placed { lives: true, count: 45, home: (-98, -302), feed: (-104, -302), radius: 12, died: 0, cause: "" },
-    // W23 huge/graze/ranged | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 41 m from the trees
-    Placed { lives: false, count: 0, home: (130, -440), feed: (46, -440), radius: 6, died: 22, cause: "crowded off its food by W29 tiny/browse/charge" },
-    // W24 tiny/hunt/flees | died out | settled 0 | feeds: hunts where its prey feeds (W33 tiny/browse/charge, W13 tiny/hunt/charge, W28 tiny/hunt/ranged) | dens: 31 m from the trunks, among them, in cover
-    Placed { lives: false, count: 0, home: (-146, -332), feed: (-123, -326), radius: 6, died: 27, cause: "its prey died out (W13 tiny/hunt/charge, W28 tiny/hunt/ranged)" },
-    // W25 tiny/hunt/ambush | kept | settled 194 | feeds: hunts where its prey feeds (W26 tiny/graze/charge, W13 tiny/hunt/charge, W24 tiny/hunt/flees) | dens: 12 m off a giant's trunk, in the trees, in cover
-    Placed { lives: true, count: 194, home: (64, -254), feed: (82, -260), radius: 19, died: 0, cause: "" },
-    // W26 tiny/graze/charge | kept | settled 1253 | feeds: grazes the open grass, away from the crowns | dens: 12 m off a giant's trunk, in the trees
-    Placed { lives: true, count: 1253, home: (112, -302), feed: (112, -254), radius: 30, died: 0, cause: "" },
-    // W27 large/graze/ambush | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: 14 m off a giant's trunk, in the trees, in cover
-    Placed { lives: false, count: 0, home: (-104, -428), feed: (-86, -380), radius: 6, died: 334, cause: "crowded off its food by W30 medium/browse/ambush" },
-    // W28 tiny/hunt/ranged | died out | settled 0 | feeds: hunts where its prey feeds (W33 tiny/browse/charge) | dens: soft open ground, 86 m from any root
-    Placed { lives: false, count: 0, home: (-170, -260), feed: (-123, -326), radius: 6, died: 26, cause: "nothing here is food to it" },
-    // W29 tiny/browse/charge | kept | settled 12 | feeds: browses the litter under the crowns | dens: soft open ground, 105 m from any root
-    Placed { lives: true, count: 12, home: (-170, -236), feed: (-68, -260), radius: 9, died: 0, cause: "" },
-    // W30 medium/browse/ambush | kept | settled 70 | feeds: browses the litter under the crowns | dens: soft open ground, 41 m from any root
-    Placed { lives: true, count: 70, home: (-128, -440), feed: (-98, -416), radius: 14, died: 0, cause: "" },
+    Placed { lives: false, count: 0, home: (112, -374), feed: (16, -410), radius: 6, died: 82, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W19 medium/browse/charge | kept | settled 45 | feeds: browses the litter under the crowns | dens: soft open ground, 40 m from any root
+    Placed { lives: true, count: 45, home: (-152, -314), feed: (-123, -326), radius: 12, died: 0, cause: "" },
+    // W20 small/graze/charge | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: the open clearing, 42 m from the trees
+    Placed { lives: false, count: 0, home: (-122, -392), feed: (-86, -380), radius: 6, died: 56, cause: "crowded off its food by W30 huge/browse/charge" },
+    // W21 small/graze/swarm | kept | settled 789 | feeds: grazes the open grass, away from the crowns | dens: 15 m off a giant's trunk, in the trees
+    Placed { lives: true, count: 789, home: (-116, -350), feed: (-146, -386), radius: 30, died: 0, cause: "" },
+    // W22 medium/hunt/charge | kept | settled 58 | feeds: hunts where its prey feeds (W3 small/scavenge/swarm, W29 medium/hunt/ranged, W2 small/hunt/ranged) | dens: 33 m from the trunks, among them, in cover
+    Placed { lives: true, count: 58, home: (-68, -302), feed: (-68, -302), radius: 13, died: 0, cause: "" },
+    // W23 medium/graze/flees | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: soft open ground, 96 m from any root
+    Placed { lives: false, count: 0, home: (166, -236), feed: (166, -236), radius: 6, died: 178, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged" },
+    // W24 huge/hunt/ranged | kept | settled 9 | feeds: hunts where its prey feeds (W28 huge/hunt/ambush, W17 large/hunt/charge, W19 medium/browse/charge) | dens: 16 m from the trunks, among them, in cover
+    Placed { lives: true, count: 9, home: (-50, -326), feed: (-50, -326), radius: 9, died: 0, cause: "" },
+    // W25 large/browse/flees | died out | settled 0 | feeds: browses the litter under the crowns | dens: the open clearing, 42 m from the trees
+    Placed { lives: false, count: 0, home: (94, -254), feed: (28, -248), radius: 6, died: 39, cause: "eaten out by W17 large/hunt/charge, W24 huge/hunt/ranged, W28 huge/hunt/ambush" },
+    // W26 tiny/graze/ambush | died out | settled 0 | feeds: grazes the open grass, away from the crowns | dens: 12 m off a giant's trunk, in the trees, in cover
+    Placed { lives: false, count: 0, home: (-32, -416), feed: (-38, -440), radius: 6, died: 307, cause: "crowded off its food by W30 huge/browse/charge" },
+    // W27 large/browse/ambush | kept | settled 32 | feeds: browses the litter under the crowns | dens: 14 m off a giant's trunk, in the trees, in cover
+    Placed { lives: true, count: 32, home: (-104, -428), feed: (-98, -416), radius: 11, died: 0, cause: "" },
+    // W28 huge/hunt/ambush | kept | settled 4 | feeds: hunts where its prey feeds (W22 medium/hunt/charge, W29 medium/hunt/ranged, W4 large/hunt/ambush) | dens: 70 m from the trunks, among them
+    Placed { lives: true, count: 4, home: (-170, -284), feed: (-50, -314), radius: 8, died: 0, cause: "" },
+    // W29 medium/hunt/ranged | kept | settled 16 | feeds: hunts where its prey feeds (W21 small/graze/swarm, W2 small/hunt/ranged, W38 small/hunt/ranged) | dens: 70 m from the trunks, among them
+    Placed { lives: true, count: 16, home: (-170, -374), feed: (-74, -320), radius: 10, died: 0, cause: "" },
+    // W30 huge/browse/charge | kept | settled 6 | feeds: browses the litter under the crowns | dens: soft open ground, 40 m from any root
+    Placed { lives: true, count: 6, home: (-122, -374), feed: (-68, -362), radius: 8, died: 0, cause: "" },
 ];
 
 #[rustfmt::skip]
 pub const MUTANTS: &[Mutant] = &[
-    // U33m tiny/hunt/armour replaces U07 huge/scavenge/charge (season 50), mutation
+    // U33m medium/browse/ambush replaces U08 large/scavenge/ranged (season 50), cross with kind 19
     Mutant {
-        place: 0, replaces: 7, season: 50, parent_row: Some(22), parent_mutant: None, how: "mutation", score: 52158,
-        lives: true, count: 201, home: (72, 156), feed: (-48, 144), radius: 20,
-        genome:
-            Genome {
-                stance: Stance::Lowslung, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(21838), girth: Fx::from_raw(36341) }),
-                    None,
-                    None,
-                    None,
-                ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Horns, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(5713), mass: Fx::from_raw(42485), pitch: Fx::from_raw(1610), speed: Fx::from_raw(18502), reaction: Fx::from_raw(27728), aggression: Fx::from_raw(41571), tempo: Fx::from_raw(19807), guard: Fx::from_raw(0) },
-                form: Form { trunk: 3, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(458752), scavenger: false, shy: true, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Stone, schools: Schools::new(super::School::Stone, super::School::None, 2, 0) },
-            }
-        ,
-    },
-    // U34m large/hunt/ranged replaces U08 large/scavenge/ranged (season 51), cross with kind 14
-    Mutant {
-        place: 0, replaces: 8, season: 51, parent_row: Some(17), parent_mutant: None, how: "cross with kind 14", score: 52608,
-        lives: true, count: 6, home: (60, 126), feed: (-42, 132), radius: 8,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Drooping },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(15696), girth: Fx::from_raw(37170) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(30757), girth: Fx::from_raw(23440) }),
-                    None,
-                    None,
-                ],
-                minors: Minors { jaw: Jaw::Maw, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Ridge },
-                sliders: Sliders { size: Fx::from_raw(34780), mass: Fx::from_raw(39505), pitch: Fx::from_raw(159), speed: Fx::from_raw(19400), reaction: Fx::from_raw(26469), aggression: Fx::from_raw(21792), tempo: Fx::from_raw(26667), guard: Fx::from_raw(5378) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // U35m small/hunt/swarm replaces U09 large/scavenge/armour (season 52), cross with kind 19
-    Mutant {
-        place: 0, replaces: 9, season: 52, parent_row: Some(28), parent_mutant: None, how: "cross with kind 19", score: 53099,
-        lives: true, count: 143, home: (78, 174), feed: (-42, 132), radius: 17,
+        place: 0, replaces: 8, season: 50, parent_row: Some(24), parent_mutant: None, how: "cross with kind 19", score: 52060,
+        lives: true, count: 236, home: (60, 156), feed: (-48, 144), radius: 21,
         genome:
             Genome {
                 stance: Stance::Level, head: HeadKind::Raised,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
+                segments: Segments { thorax: true, abdomen: true, tail: Tail::None },
                 limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Talon, length: Fx::from_raw(30148), girth: Fx::from_raw(29701) }),
+                    Some(LimbPair { role: Role::Both, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(30681), girth: Fx::from_raw(30289) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(26401), girth: Fx::from_raw(28884) }),
                     None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(26136), girth: Fx::from_raw(24224) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Talon, length: Fx::from_raw(30535), girth: Fx::from_raw(26843) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(33157), girth: Fx::from_raw(27985) }),
                 ],
-                minors: Minors { jaw: Jaw::Fangs, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sail },
-                sliders: Sliders { size: Fx::from_raw(9436), mass: Fx::from_raw(32884), pitch: Fx::from_raw(19991), speed: Fx::from_raw(29126), reaction: Fx::from_raw(36359), aggression: Fx::from_raw(38482), tempo: Fx::from_raw(37545), guard: Fx::from_raw(10320) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 125, spread: Fx::from_raw(393216) }, curious: false, lure: false },
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
+                sliders: Sliders { size: Fx::from_raw(15564), mass: Fx::from_raw(35383), pitch: Fx::from_raw(26687), speed: Fx::from_raw(27330), reaction: Fx::from_raw(38997), aggression: Fx::from_raw(21545), tempo: Fx::from_raw(21428), guard: Fx::from_raw(30023) },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 2, lean: Lean::Down },
+                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: true },
                 organ: Organ { glow: Fx::from_raw(22872), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
-    // U36m medium/filter/armour replaces U12 medium/scavenge/armour (season 53), cross with kind 5
+    // U34m medium/hunt/ranged replaces U09 large/scavenge/armour (season 51), cross with kind 22
     Mutant {
-        place: 0, replaces: 12, season: 53, parent_row: None, parent_mutant: Some(1), how: "cross with kind 5", score: 54180,
-        lives: true, count: 6, home: (-24, 132), feed: (-26, 76), radius: 8,
+        place: 0, replaces: 9, season: 51, parent_row: Some(6), parent_mutant: None, how: "cross with kind 22", score: 56853,
+        lives: true, count: 55, home: (-108, 192), feed: (-42, 132), radius: 13,
         genome:
             Genome {
-                stance: Stance::Lowslung, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Drooping },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(16202), girth: Fx::from_raw(36463) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(42633), girth: Fx::from_raw(11422) }),
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(47327), girth: Fx::from_raw(4907) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(26426), mass: Fx::from_raw(37569), pitch: Fx::from_raw(588), speed: Fx::from_raw(20200), reaction: Fx::from_raw(28787), aggression: Fx::from_raw(18318), tempo: Fx::from_raw(23193), guard: Fx::from_raw(6414) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Both, ball: true, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // U37m tiny/scavenge/flees replaces U10 medium/scavenge/flees (season 54), mutation, at a new size
-    Mutant {
-        place: 0, replaces: 10, season: 54, parent_row: Some(1), parent_mutant: None, how: "mutation, at a new size", score: 57679,
-        lives: true, count: 118, home: (84, 192), feed: (-42, 132), radius: 16,
-        genome:
-            Genome {
-                stance: Stance::Lowslung, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Pad, length: Fx::from_raw(47214), girth: Fx::from_raw(8392) }),
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(46041), girth: Fx::from_raw(6721) }),
-                ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(115), mass: Fx::from_raw(37644), pitch: Fx::from_raw(4648), speed: Fx::from_raw(19453), reaction: Fx::from_raw(29642), aggression: Fx::from_raw(33651), tempo: Fx::from_raw(44904), guard: Fx::from_raw(7334) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: true, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // U38m small/scavenge/flees replaces U32 medium/graze/flees (season 55), cross with kind 1
-    Mutant {
-        place: 0, replaces: 32, season: 55, parent_row: Some(30), parent_mutant: None, how: "cross with kind 1", score: 52994,
-        lives: true, count: 9, home: (72, 138), feed: (-42, 132), radius: 9,
-        genome:
-            Genome {
-                stance: Stance::Lowslung, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Hoof, length: Fx::from_raw(50471), girth: Fx::from_raw(6346) }),
-                    None,
-                ],
-                minors: Minors { jaw: Jaw::Fangs, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(6846), mass: Fx::from_raw(35464), pitch: Fx::from_raw(405), speed: Fx::from_raw(22643), reaction: Fx::from_raw(28559), aggression: Fx::from_raw(37134), tempo: Fx::from_raw(34002), guard: Fx::from_raw(19718) },
-                form: Form { trunk: 2, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: true, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(786432), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // U39m tiny/hunt/ranged replaces U06 medium/scavenge/ranged (season 56), cross with kind 15
-    Mutant {
-        place: 0, replaces: 6, season: 56, parent_row: None, parent_mutant: Some(4), how: "cross with kind 15", score: 53196,
-        lives: true, count: 61, home: (-36, 150), feed: (-42, 138), radius: 13,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(34628), girth: Fx::from_raw(24882) }),
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(35296), girth: Fx::from_raw(18758) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(37187), girth: Fx::from_raw(24021) }),
-                ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(4544), mass: Fx::from_raw(34548), pitch: Fx::from_raw(0), speed: Fx::from_raw(34738), reaction: Fx::from_raw(26032), aggression: Fx::from_raw(28920), tempo: Fx::from_raw(35364), guard: Fx::from_raw(6358) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Both, ball: false, neck: 3, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: true, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // U40m small/hunt/swarm replaces U16 large/hunt/flees (season 57), cross with kind 14
-    Mutant {
-        place: 0, replaces: 16, season: 57, parent_row: Some(19), parent_mutant: None, how: "cross with kind 14", score: 55714,
-        lives: true, count: 547, home: (60, 108), feed: (-42, 132), radius: 29,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(19776), girth: Fx::from_raw(33002) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(31864), girth: Fx::from_raw(25038) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(32313), girth: Fx::from_raw(27760) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(19271), girth: Fx::from_raw(35115) }),
-                ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Slick, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(7967), mass: Fx::from_raw(34770), pitch: Fx::from_raw(5033), speed: Fx::from_raw(20994), reaction: Fx::from_raw(26771), aggression: Fx::from_raw(21402), tempo: Fx::from_raw(30509), guard: Fx::from_raw(22402) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: true, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 94, spread: Fx::from_raw(524288) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // W31m large/scavenge/flees replaces W23 huge/graze/ranged (season 50), cross with kind 21
-    Mutant {
-        place: 1, replaces: 56, season: 50, parent_row: Some(36), parent_mutant: None, how: "cross with kind 21", score: 52191,
-        lives: true, count: 210, home: (-62, -278), feed: (-80, -332), radius: 20,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Forward,
+                stance: Stance::Upright, head: HeadKind::Forward,
                 segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
                 limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(35434), girth: Fx::from_raw(19005) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(44177), girth: Fx::from_raw(14612) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(23260), girth: Fx::from_raw(33715) }),
                     None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(16431), girth: Fx::from_raw(34587) }),
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Sprung, tip: Tip::Pad, length: Fx::from_raw(22415), girth: Fx::from_raw(27531) }),
                 ],
-                minors: Minors { jaw: Jaw::Beak, crown: Crown::Feelers, tail_tip: TailTip::Sting, hide: Hide::Plates, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(30375), mass: Fx::from_raw(39292), pitch: Fx::from_raw(21844), speed: Fx::from_raw(18411), reaction: Fx::from_raw(29143), aggression: Fx::from_raw(36256), tempo: Fx::from_raw(28291), guard: Fx::from_raw(20636) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Down },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Frill, tail_tip: TailTip::Club, hide: Hide::Shell, back: Back::Sail },
+                sliders: Sliders { size: Fx::from_raw(16188), mass: Fx::from_raw(34451), pitch: Fx::from_raw(16663), speed: Fx::from_raw(45349), reaction: Fx::from_raw(34873), aggression: Fx::from_raw(43731), tempo: Fx::from_raw(38538), guard: Fx::from_raw(19729) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::Stone, schools: Schools::new(super::School::Stone, super::School::None, 1, 0).with_second(0) },
             }
         ,
     },
-    // W32m medium/scavenge/swarm replaces W06 large/graze/ranged (season 51), cross with kind 3
+    // U35m large/browse/charge replaces U07 huge/scavenge/charge (season 52), cross with kind 24
     Mutant {
-        place: 1, replaces: 39, season: 51, parent_row: Some(54), parent_mutant: None, how: "cross with kind 3", score: 49941,
-        lives: true, count: 828, home: (-68, -326), feed: (-80, -332), radius: 30,
+        place: 0, replaces: 7, season: 52, parent_row: Some(31), parent_mutant: None, how: "cross with kind 24", score: 55038,
+        lives: false, count: 0, home: (96, 132), feed: (96, 132), radius: 6,
         genome:
             Genome {
-                stance: Stance::Level, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
-                limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(28417), girth: Fx::from_raw(26835) }),
-                    None,
-                    None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(27213), girth: Fx::from_raw(29235) }),
-                ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Sail },
-                sliders: Sliders { size: Fx::from_raw(22047), mass: Fx::from_raw(39003), pitch: Fx::from_raw(0), speed: Fx::from_raw(19587), reaction: Fx::from_raw(29357), aggression: Fx::from_raw(36766), tempo: Fx::from_raw(19631), guard: Fx::from_raw(20789) },
-                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 54, spread: Fx::from_raw(196608) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Air, schools: Schools::new(super::School::Air, super::School::None, 2, 0) },
-            }
-        ,
-    },
-    // W33m tiny/browse/charge replaces W13 tiny/hunt/charge (season 52), mutation, at a new size
-    Mutant {
-        place: 1, replaces: 46, season: 52, parent_row: Some(42), parent_mutant: None, how: "mutation, at a new size", score: 51654,
-        lives: true, count: 4554, home: (-146, -356), feed: (-123, -326), radius: 30,
-        genome:
-            Genome {
-                stance: Stance::Lowslung, head: HeadKind::Forward,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(40245), girth: Fx::from_raw(16374) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(51486), girth: Fx::from_raw(9278) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(49457), girth: Fx::from_raw(6472) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(50653), girth: Fx::from_raw(5169) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Sacs },
-                sliders: Sliders { size: Fx::from_raw(0), mass: Fx::from_raw(40777), pitch: Fx::from_raw(3975), speed: Fx::from_raw(19400), reaction: Fx::from_raw(25017), aggression: Fx::from_raw(15589), tempo: Fx::from_raw(37266), guard: Fx::from_raw(21282) },
-                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 3, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(26666), spit: false, magic: Magic::None, schools: Schools::NONE },
-            }
-        ,
-    },
-    // W34m tiny/hunt/charge replaces W28 tiny/hunt/ranged (season 53), mutation
-    Mutant {
-        place: 1, replaces: 61, season: 53, parent_row: Some(59), parent_mutant: None, how: "mutation", score: 51187,
-        lives: true, count: 85, home: (-50, -296), feed: (-62, -302), radius: 15,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Low,
+                stance: Stance::Upright, head: HeadKind::Forward,
                 segments: Segments { thorax: true, abdomen: false, tail: Tail::Level },
                 limbs: [
-                    Some(LimbPair { role: Role::Wing, build: Build::Wing, tip: Tip::Feather, length: Fx::from_raw(63792), girth: Fx::from_raw(11108) }),
+                    Some(LimbPair { role: Role::Both, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(30474), girth: Fx::from_raw(26572) }),
                     None,
-                    None,
-                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Talon, length: Fx::from_raw(25575), girth: Fx::from_raw(31966) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Claw, length: Fx::from_raw(21312), girth: Fx::from_raw(32997) }),
+                    Some(LimbPair { role: Role::Both, build: Build::Column, tip: Tip::Hoof, length: Fx::from_raw(19821), girth: Fx::from_raw(30007) }),
                 ],
-                minors: Minors { jaw: Jaw::Mandibles, crown: Crown::Horns, tail_tip: TailTip::Plain, hide: Hide::Feathers, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(4347), mass: Fx::from_raw(26127), pitch: Fx::from_raw(7074), speed: Fx::from_raw(45662), reaction: Fx::from_raw(44256), aggression: Fx::from_raw(35393), tempo: Fx::from_raw(46268), guard: Fx::from_raw(15846) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 3, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(20076), spit: false, magic: Magic::Air, schools: Schools::new(super::School::Air, super::School::None, 0, 0) },
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Sail },
+                sliders: Sliders { size: Fx::from_raw(30690), mass: Fx::from_raw(36703), pitch: Fx::from_raw(25034), speed: Fx::from_raw(21347), reaction: Fx::from_raw(29955), aggression: Fx::from_raw(15781), tempo: Fx::from_raw(33908), guard: Fx::from_raw(11747) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 2, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Stone, schools: Schools::new(super::School::Stone, super::School::None, 0, 0).with_second(4) },
             }
         ,
     },
-    // W35m large/graze/ambush replaces W24 tiny/hunt/flees (season 54), mutation
+    // U36m medium/hunt/ambush replaces U27 tiny/browse/swarm (season 53), cross with kind 3
     Mutant {
-        place: 1, replaces: 57, season: 54, parent_row: Some(60), parent_mutant: None, how: "mutation", score: 53139,
-        lives: true, count: 8, home: (130, -320), feed: (166, -290), radius: 8,
+        place: 0, replaces: 27, season: 53, parent_row: Some(3), parent_mutant: None, how: "cross with kind 3", score: 51886,
+        lives: true, count: 21, home: (70, 76), feed: (-42, 132), radius: 10,
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: true, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Sucker, length: Fx::from_raw(13317), girth: Fx::from_raw(32136) }),
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(9495), girth: Fx::from_raw(32136) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Sucker, length: Fx::from_raw(17743), girth: Fx::from_raw(34313) }),
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Skin, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(22746), mass: Fx::from_raw(33875), pitch: Fx::from_raw(1242), speed: Fx::from_raw(21992), reaction: Fx::from_raw(38147), aggression: Fx::from_raw(38320), tempo: Fx::from_raw(36224), guard: Fx::from_raw(2398) },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // U37m medium/hunt/charge replaces U16 large/hunt/flees (season 54), cross with kind 17
+    Mutant {
+        place: 0, replaces: 16, season: 54, parent_row: Some(32), parent_mutant: None, how: "cross with kind 17", score: 51078,
+        lives: true, count: 17, home: (24, 114), feed: (18, 108), radius: 10,
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::Drooping },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(35422), girth: Fx::from_raw(24435) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(36167), girth: Fx::from_raw(24160) }),
+                    None,
+                    None,
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Skin, back: Back::Ridge },
+                sliders: Sliders { size: Fx::from_raw(25977), mass: Fx::from_raw(34564), pitch: Fx::from_raw(3591), speed: Fx::from_raw(20009), reaction: Fx::from_raw(24769), aggression: Fx::from_raw(38751), tempo: Fx::from_raw(24818), guard: Fx::from_raw(7257) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Water, ball: false, neck: 2, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // U38m large/graze/ranged replaces U29 large/hunt/charge (season 55), cross with kind 31
+    Mutant {
+        place: 0, replaces: 29, season: 55, parent_row: Some(26), parent_mutant: None, how: "cross with kind 31", score: 51092,
+        lives: true, count: 35, home: (108, 204), feed: (54, 144), radius: 11,
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(43974), girth: Fx::from_raw(15272) }),
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(28585), girth: Fx::from_raw(31018) }),
+                ],
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(31101), mass: Fx::from_raw(35193), pitch: Fx::from_raw(5720), speed: Fx::from_raw(28928), reaction: Fx::from_raw(28946), aggression: Fx::from_raw(26819), tempo: Fx::from_raw(43459), guard: Fx::from_raw(4642) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::Dark, schools: Schools::new(super::School::Dark, super::School::None, 2, 0).with_second(0) },
+            }
+        ,
+    },
+    // U39m medium/hunt/ambush replaces U23 medium/hunt/armour (season 61), mutation, at a new size
+    Mutant {
+        place: 0, replaces: 23, season: 61, parent_row: None, parent_mutant: Some(3), how: "mutation, at a new size", score: 51154,
+        lives: true, count: 34, home: (50, 76), feed: (-42, 132), radius: 11,
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Forward,
+                segments: Segments { thorax: true, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Sucker, length: Fx::from_raw(15652), girth: Fx::from_raw(31862) }),
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(13244), girth: Fx::from_raw(35880) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Sucker, length: Fx::from_raw(17337), girth: Fx::from_raw(35971) }),
+                ],
+                minors: Minors { jaw: Jaw::Fangs, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Skin, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(24661), mass: Fx::from_raw(35935), pitch: Fx::from_raw(1222), speed: Fx::from_raw(20908), reaction: Fx::from_raw(37496), aggression: Fx::from_raw(39737), tempo: Fx::from_raw(33627), guard: Fx::from_raw(1883) },
+                form: Form { trunk: 0, burrow: Burrow::Never, medium: Medium::Land, ball: false, neck: 3, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: true, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // U40m tiny/graze/ambush replaces U22 medium/hunt/charge (season 80), mutation, at a new size
+    Mutant {
+        place: 0, replaces: 22, season: 80, parent_row: Some(30), parent_mutant: None, how: "mutation, at a new size", score: 50718,
+        lives: true, count: 5857, home: (90, 96), feed: (12, 102), radius: 30,
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Merged,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Sprung, tip: Tip::Claw, length: Fx::from_raw(15799), girth: Fx::from_raw(26199) }),
+                    None,
+                    None,
+                    None,
+                ],
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(209), mass: Fx::from_raw(45262), pitch: Fx::from_raw(816), speed: Fx::from_raw(27578), reaction: Fx::from_raw(25273), aggression: Fx::from_raw(17286), tempo: Fx::from_raw(45571), guard: Fx::from_raw(19935) },
+                form: Form { trunk: 4, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::Light, schools: Schools::new(super::School::Light, super::School::None, 2, 0).with_second(4) },
+            }
+        ,
+    },
+    // W31m medium/scavenge/swarm replaces W06 large/graze/ranged (season 50), cross with kind 10
+    Mutant {
+        place: 1, replaces: 39, season: 50, parent_row: Some(36), parent_mutant: None, how: "cross with kind 10", score: 54226,
+        lives: false, count: 0, home: (-128, -284), feed: (-50, -326), radius: 6,
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(46010), girth: Fx::from_raw(11207) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(44667), girth: Fx::from_raw(11473) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(42058), girth: Fx::from_raw(15690) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(41831), girth: Fx::from_raw(9274) }),
+                ],
+                minors: Minors { jaw: Jaw::Beak, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(19895), mass: Fx::from_raw(34839), pitch: Fx::from_raw(12259), speed: Fx::from_raw(30685), reaction: Fx::from_raw(30912), aggression: Fx::from_raw(33292), tempo: Fx::from_raw(32983), guard: Fx::from_raw(0) },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 54, spread: Fx::from_raw(196608) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // W32m medium/graze/ambush replaces W13 tiny/hunt/charge (season 51), mutation
+    Mutant {
+        place: 1, replaces: 46, season: 51, parent_row: Some(52), parent_mutant: None, how: "mutation", score: 53406,
+        lives: true, count: 31, home: (148, -380), feed: (148, -380), radius: 11,
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Merged,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(38843), girth: Fx::from_raw(13202) }),
+                    None,
+                    None,
+                    None,
+                ],
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Crest, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(28043), mass: Fx::from_raw(29526), pitch: Fx::from_raw(20140), speed: Fx::from_raw(42365), reaction: Fx::from_raw(33624), aggression: Fx::from_raw(17488), tempo: Fx::from_raw(44610), guard: Fx::from_raw(14582) },
+                form: Form { trunk: 3, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // W33m tiny/graze/ambush replaces W07 large/graze/armour (season 52), cross with kind 26
+    Mutant {
+        place: 1, replaces: 40, season: 52, parent_row: Some(33), parent_mutant: None, how: "cross with kind 26", score: 51851,
+        lives: true, count: 2172, home: (112, -254), feed: (112, -254), radius: 30,
         genome:
             Genome {
                 stance: Stance::Level, head: HeadKind::Merged,
                 segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
                 limbs: [
-                    Some(LimbPair { role: Role::Wing, build: Build::Wing, tip: Tip::Feather, length: Fx::from_raw(64400), girth: Fx::from_raw(17624) }),
                     None,
                     None,
-                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Talon, length: Fx::from_raw(25676), girth: Fx::from_raw(33086) }),
+                    None,
+                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Talon, length: Fx::from_raw(20254), girth: Fx::from_raw(31496) }),
                 ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(30268), mass: Fx::from_raw(26434), pitch: Fx::from_raw(25993), speed: Fx::from_raw(45856), reaction: Fx::from_raw(26847), aggression: Fx::from_raw(17167), tempo: Fx::from_raw(43953), guard: Fx::from_raw(15360) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Down },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(720896), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::new(super::School::Shape, super::School::None, 0, 0) },
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Feathers, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(1078), mass: Fx::from_raw(30875), pitch: Fx::from_raw(21844), speed: Fx::from_raw(48610), reaction: Fx::from_raw(27115), aggression: Fx::from_raw(16666), tempo: Fx::from_raw(43931), guard: Fx::from_raw(15325) },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Up },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: true, hearing: false, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
-    // W36m large/graze/ambush replaces W07 large/graze/armour (season 55), mutation
+    // W34m medium/scavenge/charge replaces W04 large/hunt/ambush (season 53), cross with kind 5
     Mutant {
-        place: 1, replaces: 40, season: 55, parent_row: None, parent_mutant: Some(4), how: "mutation", score: 55275,
-        lives: false, count: 0, home: (124, -338), feed: (166, -236), radius: 6,
-        genome:
-            Genome {
-                stance: Stance::Level, head: HeadKind::Merged,
-                segments: Segments { thorax: false, abdomen: true, tail: Tail::None },
-                limbs: [
-                    Some(LimbPair { role: Role::Wing, build: Build::Wing, tip: Tip::Talon, length: Fx::from_raw(63854), girth: Fx::from_raw(14957) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(26614), girth: Fx::from_raw(26700) }),
-                    None,
-                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Talon, length: Fx::from_raw(25863), girth: Fx::from_raw(34876) }),
-                ],
-                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Chitin, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(30860), mass: Fx::from_raw(28787), pitch: Fx::from_raw(29109), speed: Fx::from_raw(39305), reaction: Fx::from_raw(26705), aggression: Fx::from_raw(16829), tempo: Fx::from_raw(46150), guard: Fx::from_raw(11304) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Down },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: true, fear: Fear::Flee, den: Fx::from_raw(720896), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::new(super::School::Shape, super::School::None, 0, 0) },
-            }
-        ,
-    },
-    // W37m medium/hunt/charge replaces W04 large/hunt/ambush (season 56), mutation
-    Mutant {
-        place: 1, replaces: 37, season: 56, parent_row: Some(55), parent_mutant: None, how: "mutation", score: 53065,
-        lives: true, count: 83, home: (-80, -254), feed: (-104, -302), radius: 15,
+        place: 1, replaces: 37, season: 53, parent_row: Some(53), parent_mutant: None, how: "cross with kind 5", score: 50095,
+        lives: true, count: 8, home: (-74, -344), feed: (-50, -326), radius: 8,
         genome:
             Genome {
                 stance: Stance::Lowslung, head: HeadKind::Low,
-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                segments: Segments { thorax: false, abdomen: true, tail: Tail::None },
                 limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(39471), girth: Fx::from_raw(12917) }),
-                    None,
+                    Some(LimbPair { role: Role::Wing, build: Build::Wing, tip: Tip::Feather, length: Fx::from_raw(63146), girth: Fx::from_raw(13533) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(36254), girth: Fx::from_raw(16445) }),
                     None,
                     None,
                 ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Slick, back: Back::Plain },
-                sliders: Sliders { size: Fx::from_raw(15750), mass: Fx::from_raw(39491), pitch: Fx::from_raw(10610), speed: Fx::from_raw(17921), reaction: Fx::from_raw(26498), aggression: Fx::from_raw(22370), tempo: Fx::from_raw(24120), guard: Fx::from_raw(3767) },
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Horns, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Sacs },
+                sliders: Sliders { size: Fx::from_raw(23300), mass: Fx::from_raw(31233), pitch: Fx::from_raw(0), speed: Fx::from_raw(29897), reaction: Fx::from_raw(35098), aggression: Fx::from_raw(27006), tempo: Fx::from_raw(40851), guard: Fx::from_raw(10572) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                mind: Mind { senses: Senses { eyes: Eyes::Poor, dark: false, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(655360), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
-    // W38m medium/hunt/armour replaces W14 large/hunt/flees (season 57), cross with kind 12
+    // W35m medium/scavenge/swarm replaces W14 large/hunt/flees (season 54), cross with kind 34
     Mutant {
-        place: 1, replaces: 47, season: 57, parent_row: Some(53), parent_mutant: None, how: "cross with kind 12", score: 55476,
-        lives: true, count: 55, home: (-122, -290), feed: (-110, -314), radius: 13,
+        place: 1, replaces: 47, season: 54, parent_row: None, parent_mutant: Some(0), how: "cross with kind 34", score: 51111,
+        lives: true, count: 798, home: (-110, -278), feed: (-50, -326), radius: 30,
         genome:
             Genome {
-                stance: Stance::Level, head: HeadKind::Low,
-                segments: Segments { thorax: true, abdomen: false, tail: Tail::None },
+                stance: Stance::Lowslung, head: HeadKind::Low,
+                segments: Segments { thorax: false, abdomen: true, tail: Tail::None },
                 limbs: [
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Claw, length: Fx::from_raw(12669), girth: Fx::from_raw(34680) }),
+                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(48633), girth: Fx::from_raw(12964) }),
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(43979), girth: Fx::from_raw(12479) }),
                     None,
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(13962), girth: Fx::from_raw(35576) }),
-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Claw, length: Fx::from_raw(13962), girth: Fx::from_raw(35446) }),
+                    None,
                 ],
-                minors: Minors { jaw: Jaw::Teeth, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Plates, back: Back::Ridge },
-                sliders: Sliders { size: Fx::from_raw(24301), mass: Fx::from_raw(44476), pitch: Fx::from_raw(21844), speed: Fx::from_raw(16286), reaction: Fx::from_raw(31498), aggression: Fx::from_raw(18582), tempo: Fx::from_raw(28608), guard: Fx::from_raw(33833) },
-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Up },
-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Fur, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(22025), mass: Fx::from_raw(34828), pitch: Fx::from_raw(6269), speed: Fx::from_raw(26536), reaction: Fx::from_raw(32116), aggression: Fx::from_raw(18848), tempo: Fx::from_raw(33471), guard: Fx::from_raw(653) },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 54, spread: Fx::from_raw(196608) }, curious: true, lure: false },
                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+            }
+        ,
+    },
+    // W36m small/hunt/ranged replaces W08 large/browse/charge (season 55), cross with kind 2
+    Mutant {
+        place: 1, replaces: 41, season: 55, parent_row: Some(36), parent_mutant: None, how: "cross with kind 2", score: 50072,
+        lives: false, count: 0, home: (10, -272), feed: (10, -266), radius: 6,
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Forward,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
+                limbs: [
+                    Some(LimbPair { role: Role::Both, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(50051), girth: Fx::from_raw(8417) }),
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(50524), girth: Fx::from_raw(7297) }),
+                ],
+                minors: Minors { jaw: Jaw::Beak, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Shell, back: Back::Sail },
+                sliders: Sliders { size: Fx::from_raw(6937), mass: Fx::from_raw(36968), pitch: Fx::from_raw(143), speed: Fx::from_raw(18479), reaction: Fx::from_raw(33099), aggression: Fx::from_raw(37878), tempo: Fx::from_raw(31393), guard: Fx::from_raw(5958) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Both, ball: false, neck: 2, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::Dark, schools: Schools::NONE },
+            }
+        ,
+    },
+    // W37m tiny/graze/ranged replaces W16 large/hunt/armour (season 56), mutation
+    Mutant {
+        place: 1, replaces: 49, season: 56, parent_row: None, parent_mutant: Some(2), how: "mutation", score: 50401,
+        lives: true, count: 1152, home: (-122, -260), feed: (-122, -260), radius: 30,
+        genome:
+            Genome {
+                stance: Stance::Level, head: HeadKind::Merged,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    None,
+                    None,
+                    None,
+                    Some(LimbPair { role: Role::Both, build: Build::Sprung, tip: Tip::Talon, length: Fx::from_raw(24573), girth: Fx::from_raw(34847) }),
+                ],
+                minors: Minors { jaw: Jaw::Grinder, crown: Crown::None, tail_tip: TailTip::Plain, hide: Hide::Feathers, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(1053), mass: Fx::from_raw(28365), pitch: Fx::from_raw(16278), speed: Fx::from_raw(52163), reaction: Fx::from_raw(26728), aggression: Fx::from_raw(17074), tempo: Fx::from_raw(45013), guard: Fx::from_raw(13015) },
+                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: true, hearing: false, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::Dark, schools: Schools::NONE },
+            }
+        ,
+    },
+    // W38m small/hunt/ranged replaces W01 huge/graze/armour (season 57), mutation
+    Mutant {
+        place: 1, replaces: 34, season: 57, parent_row: Some(35), parent_mutant: None, how: "mutation", score: 51673,
+        lives: false, count: 0, home: (28, -266), feed: (10, -266), radius: 6,
+        genome:
+            Genome {
+                stance: Stance::Lowslung, head: HeadKind::Merged,
+                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+                limbs: [
+                    Some(LimbPair { role: Role::Walk, build: Build::Spindle, tip: Tip::Claw, length: Fx::from_raw(42380), girth: Fx::from_raw(6211) }),
+                    None,
+                    None,
+                    None,
+                ],
+                minors: Minors { jaw: Jaw::Teeth, crown: Crown::Feelers, tail_tip: TailTip::Plain, hide: Hide::Shell, back: Back::Plain },
+                sliders: Sliders { size: Fx::from_raw(7470), mass: Fx::from_raw(40752), pitch: Fx::from_raw(118), speed: Fx::from_raw(18996), reaction: Fx::from_raw(26662), aggression: Fx::from_raw(33331), tempo: Fx::from_raw(28150), guard: Fx::from_raw(6410) },
+                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                organ: Organ { glow: Fx::from_raw(52166), spit: true, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },

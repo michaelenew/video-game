@@ -405,13 +405,27 @@ pub struct Schools {
     /// A look for each school; only the primary's and the accent's mean
     /// anything and every other is nought, so two equal creatures are equal.
     pub look: [u8; School::COUNT],
+    /// **The primary's second look**: [`SECOND_DERIVED`] is the old rule (the
+    /// first look the body has room for outside the regions already taken,
+    /// [`choose_look`]); [`SECOND_NONE`] is no second look; any other is the
+    /// look the search chose, so that a school's second part is spread
+    /// across its looks too (design section 12) and not always the ridge.
+    pub second: u8,
 }
+
+/// A body's second look is the one the rule finds ([`Schools::second`]).
+pub const SECOND_DERIVED: u8 = 0xFF;
+/// A body wears no second look.
+pub const SECOND_NONE: u8 = 0xFE;
+/// The most looks any school has: a look's index fits in this many.
+pub const MAX_LOOKS: usize = 5;
 
 impl Schools {
     pub const NONE: Schools = Schools {
         primary: School::None,
         accent: School::None,
         look: [0; School::COUNT],
+        second: SECOND_DERIVED,
     };
 
     /// A primary and an accent, each with its look.
@@ -433,7 +447,16 @@ impl Schools {
             primary,
             accent,
             look,
+            second: SECOND_DERIVED,
         }
+    }
+
+    /// The same, with the primary's second look given ([`Schools::second`]).
+    pub const fn with_second(mut self, second: u8) -> Schools {
+        if !matches!(self.primary, School::None) {
+            self.second = second;
+        }
+        self
     }
 
     /// The look a school wears here.
@@ -1035,7 +1058,17 @@ pub fn indicators(s: &Schools, parts: &Parts) -> [Option<Indicator>; MAX_INDICAT
             out[1] = Some(a);
         }
     }
-    if let Some(l) = choose_look(s.primary, parts, used, false) {
+    let second = match s.second {
+        SECOND_NONE => None,
+        l if (l as usize) < s.primary.looks().len()
+            && !used.has(s.primary.looks()[l as usize].region)
+            && look_fits(s.primary, l, parts) =>
+        {
+            Some(l)
+        }
+        _ => choose_look(s.primary, parts, used, false),
+    };
+    if let Some(l) = second {
         out[2] = Some(Indicator {
             school: s.primary,
             look: l,
@@ -1047,4 +1080,264 @@ pub fn indicators(s: &Schools, parts: &Parts) -> [Option<Indicator>; MAX_INDICAT
 /// How many indicators a body wears.
 pub fn indicator_count(s: &Schools, parts: &Parts) -> usize {
     indicators(s, parts).iter().flatten().count()
+}
+
+// ---------------------------------------------------------------------------
+// The spread (design section 12)
+// ---------------------------------------------------------------------------
+
+/// **Every look a body of this school has room for**, outside the regions in
+/// `avoid`, as a bit for each look's index: exactly the looks [`choose_look`]
+/// chooses among (a look in the school's order whose preference and whose
+/// holding the body meets).
+pub fn candidates(school: School, parts: &Parts, avoid: Regions) -> u8 {
+    let looks = school.looks();
+    let mut bits = 0;
+    for (i, prefer) in school.order() {
+        let l = &looks[*i as usize];
+        if !avoid.has(l.region) && prefer(parts) && (l.holds)(parts) {
+            bits |= 1 << *i;
+        }
+    }
+    bits
+}
+
+/// **The least-worn look the body has room for**, with the second choice
+/// at [`SECOND_CHOICE`] as in [`pick_look`]: of the looks in `candidates`
+/// the one `worn` counts fewest (the school's own order breaks a tie), or,
+/// on the die, the next. `None` if the body has room for no look outside
+/// `avoid`.
+pub fn pick_spread(
+    school: School,
+    parts: &Parts,
+    avoid: Regions,
+    worn: &dyn Fn(u8) -> u32,
+    rng: &mut super::Rng,
+) -> Option<u8> {
+    let bits = candidates(school, parts, avoid);
+    let mut ranked: [(u32, usize, u8); MAX_LOOKS] = [(0, 0, 0); MAX_LOOKS];
+    let mut n = 0;
+    for (at, (i, _)) in school.order().iter().enumerate() {
+        if bits & (1 << *i) != 0 {
+            ranked[n] = (worn(*i), at, *i);
+            n += 1;
+        }
+    }
+    let second = rng.chance(SECOND_CHOICE);
+    if n == 0 {
+        return None;
+    }
+    ranked[..n].sort();
+    Some(ranked[if second && n > 1 { 1 } else { 0 }].2)
+}
+
+/// The most kinds of one school a look may be worn by, of `n` kinds that wear
+/// the school: `share` of them, rounded up, and at least one.
+pub fn look_cap(n: usize, share: Fx) -> usize {
+    let raw = Fx::from_int(n as i32).mul(share).raw() as i64;
+    (((raw + 0xffff) >> 16) as usize).max(1)
+}
+
+/// One look a body wears: the school, the look's index, and whether it is the
+/// look the genes chose (the primary's or the accent's) and not the primary's
+/// second part.
+pub type Worn = (School, u8, bool);
+
+/// **What a body wears**, as the spread counts it.
+pub fn worn_by(s: &Schools, parts: &Parts) -> [Option<Worn>; MAX_INDICATORS] {
+    let mut out = [None; MAX_INDICATORS];
+    for (i, ind) in indicators(s, parts).iter().enumerate() {
+        if let Some(ind) = ind {
+            out[i] = Some((
+                ind.school,
+                ind.look,
+                ind.look == s.look_of(ind.school) && i < 2,
+            ));
+        }
+    }
+    out
+}
+
+/// What a school's look needs of a body that has not got it: the part it
+/// grows (design section 12).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Grow {
+    Strike,
+    Walk,
+    Club,
+    Blade,
+    Tail,
+    Dig,
+    Plates,
+    Wings,
+    Forward,
+    Neck,
+    Horns,
+    FrillOrCrest,
+    Feelers,
+    Long,
+    Eyes,
+    Fins,
+}
+
+/// What each look of a school needs grown, for a body that has not got it.
+/// Looks that need nothing (the ridge, the seams, the veins) are empty.
+pub const fn growth(school: School, look: u8) -> &'static [Grow] {
+    match (school, look) {
+        (School::Stone, 0) | (School::Shape, 0) => &[Grow::Strike],
+        (School::Stone, 1) => &[Grow::Club],
+        (School::Stone, 3) => &[Grow::Dig],
+        (School::Stone, 4) | (School::Light, 4) | (School::Dark, 0) => &[Grow::Plates],
+        (School::Fire, 0) | (School::Air, 1) | (School::Light, 1) | (School::Blood, 1) => {
+            &[Grow::Forward]
+        }
+        (School::Fire, 1) => &[Grow::Long],
+        (School::Fire, 2) | (School::Light, 3) | (School::Shape, 2) => &[Grow::Horns],
+        (School::Fire, 3) | (School::Air, 2) | (School::Shadow, 2) | (School::Shape, 1) => {
+            &[Grow::Tail]
+        }
+        (School::Air, 0) => &[Grow::Wings],
+        (School::Air, 3) | (School::Shadow, 3) | (School::Blood, 2) => &[Grow::FrillOrCrest],
+        (School::Light, 0) => &[Grow::Neck],
+        (School::Dark, 1) => &[Grow::Tail, Grow::Fins],
+        (School::Dark, 3) => &[Grow::Feelers],
+        (School::Blood, 3) => &[Grow::Blade],
+        (School::Blood, 4) => &[Grow::Eyes],
+        (School::Shadow, 0) => &[Grow::Walk],
+        _ => &[],
+    }
+}
+
+/// **Grow what a look needs** on a body that has not got it, the least that
+/// will do: a tail where there is none (a club on its tip for stone), a
+/// walking pair's build turned to spades, the hide turned to plates, a
+/// crown or a head raised. `false` if the body cannot take it (a trunk or a
+/// limbless body has no limbs, tail, neck or plates). The body is then
+/// settled by the generator's repair and judged like any other: this only
+/// moves where the search starts, never what it keeps.
+pub fn grow(g: &mut super::Genome, what: Grow) -> bool {
+    use super::{Build, Crown, Eyes, HeadKind, Hide, LimbPair, Role, Station, Tail, TailTip, Tip};
+    if g.form.trunk > 0 {
+        return false;
+    }
+    let ground = |g: &super::Genome| {
+        Station::ALL
+            .iter()
+            .find(|s| g.pair(**s).is_some_and(|p| p.role.grounded()))
+            .copied()
+    };
+    match what {
+        Grow::Strike => {
+            if g.limbs
+                .iter()
+                .flatten()
+                .any(|p| matches!(p.role, Role::Both | Role::Strike))
+            {
+                return true;
+            }
+            match ground(g) {
+                Some(s) => {
+                    g.limbs[s.index()].as_mut().unwrap().role = Role::Both;
+                    true
+                }
+                None => false,
+            }
+        }
+        Grow::Walk => {
+            if g.limbs.iter().flatten().any(|p| p.role.grounded()) {
+                return true;
+            }
+            match Station::ALL
+                .iter()
+                .find(|s| g.pair(**s).is_some_and(|p| p.role == Role::Strike))
+            {
+                Some(s) => {
+                    g.limbs[s.index()].as_mut().unwrap().role = Role::Both;
+                    true
+                }
+                None => false,
+            }
+        }
+        Grow::Club | Grow::Blade | Grow::Tail => {
+            if g.segments.tail == Tail::None {
+                g.segments.tail = Tail::Level;
+            }
+            match what {
+                Grow::Club => g.minors.tail_tip = TailTip::Club,
+                Grow::Blade => g.minors.tail_tip = TailTip::Blade,
+                _ => {}
+            }
+            true
+        }
+        Grow::Dig => match ground(g) {
+            Some(s) => {
+                g.limbs[s.index()].as_mut().unwrap().build = Build::Spade;
+                true
+            }
+            None => false,
+        },
+        Grow::Plates => {
+            g.minors.hide = Hide::Plates;
+            true
+        }
+        Grow::Wings => {
+            if g.limbs.iter().flatten().any(|p| p.role == Role::Wing) {
+                return true;
+            }
+            let Some(donor) = g.limbs.iter().flatten().next().copied() else {
+                return false;
+            };
+            let Some(free) = Station::ALL.iter().find(|s| g.pair(**s).is_none()) else {
+                return false;
+            };
+            g.limbs[free.index()] = Some(LimbPair {
+                role: Role::Wing,
+                build: Build::Wing,
+                tip: Tip::Feather,
+                length: donor.length,
+                girth: donor.girth,
+            });
+            true
+        }
+        Grow::Forward => {
+            g.head = HeadKind::Forward;
+            true
+        }
+        Grow::Neck => {
+            g.head = HeadKind::Raised;
+            true
+        }
+        Grow::Horns => {
+            g.minors.crown = Crown::Horns;
+            true
+        }
+        Grow::FrillOrCrest => {
+            // Whichever the body has, or a frill.
+            if !matches!(g.minors.crown, Crown::Frill | Crown::Crest) {
+                g.minors.crown = Crown::Frill;
+            }
+            true
+        }
+        Grow::Feelers => {
+            g.minors.crown = Crown::Feelers;
+            true
+        }
+        Grow::Long => {
+            g.segments.abdomen = true;
+            true
+        }
+        Grow::Eyes => {
+            if !matches!(g.mind.senses.eyes, Eyes::Poor | Eyes::Sharp) {
+                g.mind.senses.eyes = Eyes::Sharp;
+            }
+            true
+        }
+        Grow::Fins => match ground(g) {
+            Some(s) => {
+                g.limbs[s.index()].as_mut().unwrap().tip = Tip::Fin;
+                true
+            }
+            None => false,
+        },
+    }
 }
