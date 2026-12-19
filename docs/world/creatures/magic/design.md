@@ -452,9 +452,9 @@ class kind's (`organ::expression`); shape conjures nothing yet.
   A primary wears two looks (the chosen one, and the next that is in a region neither school
   has), an accent one: at most three indicator parts a body, each cut from a part the body
   already has (`look.<school>.<look>`, `organ::indicators`).
-- **Decoration.** An indicator weighs nothing, stands on nothing and is never what strikes, so
-  posture, the body's extent, the kit's measures of mass and clearance and the search's silhouette
-  ignore it (`strike::decoration`); a school adds parts, and no move, bone or leg
+- **Decoration.** An indicator weighs nothing, stands on nothing and is neither what strikes nor
+  what is struck, so posture, the body's extent, the kit's measures of mass and clearance, a
+  creature's hit balls and bound, and the search's silhouette ignore it (`strike::decoration`); a school adds parts, and no move, bone or leg
   (`tests/schools.rs`, at every extreme).
 - **Refused** (`habitat::CONTRADICTIONS`, with their reasons): an accent that repeats the
   primary or has none; two schools in one region; shadow with dark; shape with shadow; fire in a

@@ -716,7 +716,7 @@ fn better(worth: Fx, h: &Held, best: &Option<(Fx, &Held)>) -> bool {
 /// candidates by [`marginal`]; then the best of the rest, no more than three
 /// of one way of fighting beyond those asked for, four of one size, four of
 /// one way of feeding, and [`PLAN_CAP`] of one body plan.
-fn dozen<'a>(place: usize, a: &'a Archive) -> Vec<(Entry, &'a Held)> {
+fn dozen(place: usize, a: &Archive) -> Vec<(Entry, &Held)> {
     let wants = habitat::wants(place);
     // What each candidate looks like, built once: a body each.
     let silhouettes = |held: &[Option<Held>]| -> Vec<Option<Silhouette>> {

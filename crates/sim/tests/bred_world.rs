@@ -68,7 +68,7 @@ fn the_hunter_is_the_body_these_tests_say() {
         sim::breed::habitat::Band::Huge
     );
     assert_eq!(g.organ.primary(), sim::breed::School::None);
-    assert!(HUNTER < KINDS);
+    const { assert!(HUNTER < KINDS) };
 }
 
 #[test]

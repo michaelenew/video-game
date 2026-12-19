@@ -237,7 +237,7 @@ fn a_body_wears_at_most_three_indicators_in_three_regions() {
                     let parts = Parts::of(&h);
                     let ind = indicators(&h.organ.schools, &parts);
                     let n = indicator_count(&h.organ.schools, &parts);
-                    assert!(n >= 1 && n <= MAX_INDICATORS);
+                    assert!((1..=MAX_INDICATORS).contains(&n));
                     worn[n] += 1;
                     let mut regions = Regions::NONE;
                     for i in ind.iter().flatten() {

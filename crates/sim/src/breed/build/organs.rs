@@ -131,6 +131,9 @@ pub(super) fn attach(g: &Genome, body: Body) -> Body {
     }
     // The schools' looks: up to three parts, each cut from a part the body
     // has (`organ::indicators`).
+    if g.organ.schools == crate::breed::Schools::NONE {
+        return r.body;
+    }
     let parts = Parts::of(g);
     for ind in indicators(&g.organ.schools, &parts).into_iter().flatten() {
         let look = ind.look();

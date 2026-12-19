@@ -377,6 +377,9 @@ impl Kind {
             let mut far = Fx::ZERO;
             for i in 0..body.part_count {
                 let p = &body.parts[i];
+                if strike::decoration(p.name) {
+                    continue;
+                }
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 far = far.max(body.centre(i).len().add(half.x.max(half.y).max(half.z)));
             }
@@ -387,6 +390,9 @@ impl Kind {
             let body = build::body_in(&actor.genome, &actor.posture);
             let (mut best, mut volume) = (V3::ZERO, Fx::ZERO);
             for p in &body.parts[..body.part_count] {
+                if strike::decoration(p.name) {
+                    continue;
+                }
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 let v = half.x.mul(half.y).mul(half.z);
                 if v >= volume {
@@ -534,6 +540,9 @@ pub fn size_of(kind: usize) -> (Fx, Fx) {
         for i in 0..body.part_count {
             let c = body.centre(i);
             let p = &body.parts[i];
+            if strike::decoration(p.name) {
+                continue;
+            }
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
             top = top.max(c.y.add(half.x.max(half.y).max(half.z)));
         }
@@ -1132,6 +1141,11 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
         let mut n = 0;
         for i in 0..body.part_count {
             let p = &body.parts[i];
+            // A school's indicator is not what a blow strikes
+            // (`strike::decoration`).
+            if strike::decoration(p.name) {
+                continue;
+            }
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
             let thick = half.y.max(half.z).max(fx(1, 20));
             let c = body.centre(i);
