@@ -112,3 +112,4 @@ When the slot comes, in this order:
 2. Build: the school and look genes in the generator, with the clustering rule; a re-bake; the drawing of indicators in `crates/game`, with the Look lead (the real cost). One school end to end first (tell, ground mark, attack, answer, drawn) before the other seven.
 3. Worst frame and bytes in every offer.
 Holding, no workers.
+- 12-19: GO received. Line 7bee0878 merged. (1) done: design.md §3/§3a/§7.6 amended for clustering -- the Underfall is stone (light and dark at its edges; fire, air rare), the wood is air (shape at its edges; stone, light/dark rare; fire none). (2) running: one Sonnet on the school and look genes, the clustering rule, a re-bake and the per-place sheets. (3) after: stone end to end (tell, ground mark, attack, answer, drawn), pictures from the Novice's camera and a blind walk per model.
