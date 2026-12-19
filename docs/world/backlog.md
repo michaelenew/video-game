@@ -90,3 +90,9 @@ the line.
 8. **Who built the spiral** (Underfall, with the Creature lead's stone school). The owner
    likes the ordered spiral up the mound by the fall and wonders "what kind of creature
    built it". It needs a maker and a few more signs of that maker.
+
+9. **Animals leave marks** (the owner, 2026-12-19; Creature lead, when its turn comes):
+   "worth looking into how we fold this into the procedural animals as a behavior and
+   artifact. Digging dens or making mounds, webs, nests, scratch marks, etc are all marks
+   that can make a place feel inhabited and alive." A look-into first, not a build: which
+   body plans make which marks, where the marks go on the map, what they cost.

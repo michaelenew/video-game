@@ -546,12 +546,22 @@ or stays or goes, but the spiral struck me as the first thing I've seen that mad
 'something with intent has recently interacted with this specific place, I wonder what
 that thing is. And I should probably be wary.'"
 
-Read as two standing rules for every place: (1) **signs of intent** — a few things whose
-order contrasts with the natural randomness round them, each clearly some creature's work,
-unexplained, so the player wonders what made it and is wary; (2) **one interest per
-place** — unrelated interests are not put close together, because nearness says they
-relate. Here: the mound by the fall becomes random rubble; the builder's ordered work
-moves away from the fall as its own stop.
+**Corrected by the owner the same day** (the coordinator had turned this into a rule for
+every place): "This is more mechanical than I meant. 2-3 of these in every place will feel
+flat quickly. This is a tool in the tool box. Worth keeping in mind for when we want to
+announce the presence of a thing without its being there and create more interest in the
+landscape, or make a place feel more threatening and mysterious. Mechanically, yes let's
+keep it somewhere in the underfall specifically. Also worth looking into how we fold this
+into the procedural animals as a behavior and artifact. Digging dens or making mounds,
+webs, nests, scratch marks, etc are all marks that can make a place feel inhabited and
+alive."
+
+So: **signs of intent are a tool, not a quota.** Used where a place wants to announce
+something that is not there, or to feel threatening and mysterious; not counted out per
+place. The Underfall keeps one, somewhere away from the fall; the mound by the fall
+becomes random rubble (unrelated interests close together suggest they relate). And a
+line of work for the creature generator (backlog item 9): animals leave marks -- dens,
+mounds, webs, nests, scratch marks -- as a behaviour and an artifact.
 
 ## 3 · The animals
 
