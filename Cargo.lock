@@ -2903,6 +2903,7 @@ dependencies = [
  "net",
  "png",
  "regions",
+ "rodio",
  "sim",
  "sound",
  "tend",
