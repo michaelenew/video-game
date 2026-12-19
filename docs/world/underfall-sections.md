@@ -49,10 +49,10 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 
 ## Something with intent lives here (the owner, 2026-12-19; a standing principle)
 
-"Something with intent has recently interacted with this specific place, I wonder what that thing is. And I should probably be wary." Order against the pit's randomness is the tool, used sparingly: a few signs, each clearly somebody's, none explained. **One interest per place**: nearness suggests things relate, so unrelated interests are not put close together.
+"Something with intent has recently interacted with this specific place, I wonder what that thing is. And I should probably be wary." Order against the pit's randomness is a tool in the toolbox, not a quota ("2-3 of these in every place will feel flat quickly"): the Underfall gets **one** sign of intent, the builder's spiral with its den, unexplained. **One interest per place**: nearness suggests things relate, so unrelated interests are not put close together.
 
 - **By the fall: random natural rubble and the wild course only.** The mound by the fall becomes a plain rubble pile (round 9); no ordered work there.
-- **The builder's work moves far from the fall** (round 9, with the land): the spiral becomes a stop on the crossing, its own point of interest, with the den beside it; a smaller laid ring or stacked row elsewhere on the crossing. **The maker**: a stone-school animal that sets stones with its crusted forelimbs (`docs/world/creatures/magic/stone.md` section 2, Hurl); the creature is the Creature lead's to make, a want in the offer.
+- **The builder's work moves far from the fall** (round 9, with the land): the spiral becomes a stop on the crossing, its own point of interest, with the den beside it. Nothing else of the kind; animals' marks (dens, nests, webs, scratches) are the Creature lead's to look into. **The maker**: a stone-school animal that sets stones with its crusted forelimbs (`docs/world/creatures/magic/stone.md` section 2, Hurl); the creature is the Creature lead's to make, a want in the offer.
 - **This round** the crag and its treads stay as they are in the tree (an interim, said in the offer), and nothing new and ordered goes near the fall.
 
 ## Next: more land on the way to the fall (the owner, 2026-12-19)
