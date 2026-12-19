@@ -5325,6 +5325,19 @@ pub fn stone_hurl_size() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::StoneHurlSize))
 }
 
+/// **A stone creature fights from range** (design 2.1, behaviours): with its
+/// target past this share of its stone's reach -- out of its bite, coming in
+/// or backing off -- it reaches for the stone first.
+pub fn stone_open_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenFrom))
+}
+
+/// At range, the chance a stone creature's choice is its stone attack rather
+/// than every move weighed alike.
+pub fn stone_open_chance() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenChance))
+}
+
 /// The share of the light a drinking eye takes.
 pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))

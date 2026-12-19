@@ -313,6 +313,8 @@ pub struct Fight {
     pub answered: u32,
     /// Moves by kit index: begun, landed.
     pub by_move: Vec<(u32, u32)>,
+    /// The kit index of the first move it began: what it opened with.
+    pub first: Option<usize>,
     pub dodges: u32,
     pub swings: u32,
     /// Blows of the fighter's that landed on the creature.
@@ -429,6 +431,7 @@ pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -
                 let in_way = spec.damage > 0 && edge.raw() <= spec.reach.add(MARGIN).raw();
                 open = Some((i, in_way, a.health, false));
                 fight.starts += 1;
+                fight.first.get_or_insert(i);
                 fight.by_move[i].0 += 1;
                 if spec.startup > REACTION as i32 {
                     fight.reactable += 1;

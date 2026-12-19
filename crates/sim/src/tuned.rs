@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 961] = [
+pub const SCALARS: [i32; 963] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -969,6 +969,8 @@ pub const SCALARS: [i32; 961] = [
            49152, // stone_creatures.a_hurled_slab_deals_this_share_of_the_creature's_conjured_damage = 0.75
               20, // stone_creatures.a_hurled_slab_is_in_the_air_this_long = 20
            32768, // stone_creatures.a_hurled_slab's_radius,_as_a_share_of_the_eruption's_radius = 0.5
+           26214, // stone_creatures.a_stone_creature_reaches_for_its_stone_first_when_its_target_is_past_this_share_of_the_stone's_reach = 0.4
+           32768, // stone_creatures.at_range,_the_chance_a_stone_creature's_choice_is_its_stone_attack = 0.5
 ];
 
 #[rustfmt::skip]
