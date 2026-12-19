@@ -332,3 +332,4 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 4. The 1-hp north-way dive: give it margin.
 5. Explain the Lip's +3% advance cost or remove it.
 6. The cold-sight pattern out of crates/sim/tests/underfall_trail.rs.
+- 12-19: our turn, round 8 (replaces the order above). Half rate: the only lead working; 2 Sonnet + 2 Haiku max; small rounds. Line 0dae7ea2 merged. Order: (1) a one-page plan of sections under the owner's "up, and just out of reach" principle, with a measured test (Novice makes the first kind, fails the second, a mover makes the second); (2) the fall's jump course by rule (stalagmites and boulders at the foot, the Novice's reach ending partway with a reward, then roots and floating stones it cannot make, something visible at the lip); decide the mound's fate; (3) the wreck nearer the wake spot. Workers: plan8 (Sonnet), wreck8 (Sonnet).
