@@ -54,19 +54,19 @@ pub struct Island {
 
 /// **The fixed island**, over the central pool between the two bridges.
 pub const FIXED: Island = Island {
-    at: (2600, 46800),
+    at: (3500, 46400),
     top_radius: 520,
     under_radius: 250,
-    top: 400,
-    under: 90,
+    top: 360,
+    under: 60,
 };
 
 /// **The bobbing island**, in the lagoon east of the second bridge: at its
 /// lowest its top is [`BOBBING`]`.top`, and it rises [`BOB_TRAVEL`] in
 /// [`BOB_GO`] frames, stays [`BOB_WAIT`], and comes back.
 pub const BOBBING: Island = Island {
-    at: (9400, 43000),
-    top_radius: 500,
+    at: (9300, 41700),
+    top_radius: 560,
     under_radius: 230,
     top: 340,
     under: 20,

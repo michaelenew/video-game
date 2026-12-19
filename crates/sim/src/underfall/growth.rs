@@ -1987,10 +1987,11 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         let mut cx = 0;
         while x0 < -X0 {
             for t in 0..habit.tries {
-                // 227: the seed that the hill's growth (2026-12-18) left
-                // with no three sedges in a row (`tests/growth.rs`); the
-                // plants it added shifted the order the table relaxes in.
-                let seed = 227;
+                // 228: the seed that round 9's land (2026-12-19) left with
+                // no three sedges in a row (`tests/growth.rs`; it was 227
+                // after the hill's growth, 2026-12-18): the plants it added
+                // shifted the order the table relaxes in.
+                let seed = 228;
                 let (x, z) = (
                     x0 + pick(seed, cx, cz, t * 2, habit.cell),
                     z0 + pick(seed, cx, cz, t * 2 + 1, habit.cell),
@@ -2001,6 +2002,12 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
                 let s = site(gr, x, z);
                 let d = density_at(Kind::Sedge, &s);
                 if d == 0 || in_cover_reeds(x, z) {
+                    continue;
+                }
+                // Round 9: the crossing's land bridges are edge all round,
+                // and a tussock to every metre of it would be a third more
+                // plants to draw from the wake spot: one try in three stands.
+                if on_the_crossing(x, z) && (cx * 7 + t) % 3 != 0 {
                     continue;
                 }
                 let n = noise(seed + 3, x, z, habit.clump);
@@ -2023,6 +2030,12 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         z0 += habit.cell;
         cz += 1;
     }
+}
+
+/// **Is a point on the crossing's land** (a box round the neck's bar and the
+/// lake's bridges, map centimetres): where the sedge is thinned.
+fn on_the_crossing(x: i32, z: i32) -> bool {
+    (-4000..=13500).contains(&x) && (14000..=55500).contains(&z)
 }
 
 /// `(cos, sin)` of a 16-bit turn, in thousandths (0 along `+x`, a quarter

@@ -3,6 +3,10 @@
 //! terraces to the fall is walked on dry ground, more than one way, and ends
 //! on the apron the course's first step rises from.
 
+mod pilot;
+
+use sim::arena::Solid;
+use sim::underfall::crossing::{self, Island};
 use sim::underfall::layout::{self, APRON};
 
 fn cm(v: sim::Fx) -> i32 {
@@ -188,4 +192,115 @@ fn there_is_another_dry_way_to_the_apron() {
         apart >= 8,
         "the second way is {apart} points from the first"
     );
+}
+
+/// The nearest dry ground to an island's top, as the pad a body jumps from:
+/// `(gap from the island's edge, pad)`, centimetres, the pad a box whose top is
+/// the lowest of the ground it covers.
+fn shore_of(i: &Island) -> (i32, Solid) {
+    let land = layout::land();
+    let mut best: Option<(i32, (i32, i32))> = None;
+    for step in 0..48 {
+        let a = step as f32 * std::f32::consts::TAU / 48.0;
+        for r in (i.top_radius..i.top_radius + 1500).step_by(50) {
+            let (x, z) = (
+                i.at.0 + (r as f32 * a.cos()) as i32,
+                i.at.1 + (r as f32 * a.sin()) as i32,
+            );
+            // A pad needs a metre of dry ground all round its middle.
+            let dry = |dx: i32, dz: i32| ground(&land, x + dx, z + dz) >= 70;
+            if dry(0, 0) && dry(100, 0) && dry(-100, 0) && dry(0, 100) && dry(0, -100) {
+                if best.is_none_or(|(g, _)| r - i.top_radius < g) {
+                    best = Some((r - i.top_radius, (x, z)));
+                }
+                break;
+            }
+        }
+    }
+    let (gap, (x, z)) = best.expect("an island with no shore");
+    let low = (-1..=1)
+        .flat_map(|a| (-1..=1).map(move |b| (a, b)))
+        .map(|(a, b)| ground(&land, x + a * 100, z + b * 100))
+        .min()
+        .unwrap();
+    (
+        gap,
+        Solid::cm(
+            [x - 100, low - 50, z - 100],
+            [x + 100, low, z + 100],
+            sim::arena::Material::Rock,
+        ),
+    )
+}
+
+/// **A floating island is a Novice's jump from the shore**, at its lowest:
+/// inside the tier (a gap of 4.5 m, a rise of 3.0 m), and jumped, up and back.
+#[test]
+fn the_floating_islands_are_a_novices_jump_from_the_shore() {
+    for (name, i) in [("fixed", crossing::FIXED), ("bobbing", crossing::BOBBING)] {
+        let (gap, pad) = shore_of(&i);
+        let rise = i.top - (pad.max.y.raw() as i64 * 100 / 65536) as i32;
+        println!("{name}: {gap} cm from the shore, {rise} cm over it");
+        assert!(gap <= crossing::GAP, "{name}: a gap of {gap}");
+        assert!(rise <= crossing::REACH, "{name}: a rise of {rise}");
+        assert!(rise >= 150, "{name}: an island you step onto");
+        let mut w = novice();
+        let (a, b) = (pilot::local(&w, pad), pilot::local(&w, i.solid()));
+        pilot::jump(&mut w, a, b).unwrap_or_else(|e| panic!("{name} up: {e}"));
+        pilot::jump(&mut w, b, a).unwrap_or_else(|e| panic!("{name} down: {e}"));
+    }
+    // The bobbing one is a drift of its own travel, in the plan.
+    let d = crossing::drifts();
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].travel.y.raw() as i64 * 100 / 65536, crossing::BOB_TRAVEL as i64);
+}
+
+/// **A ledge overhang has headroom and a way onto it**: its slab's underside is
+/// 2.2 m over the ground at its bluff, none stands within 3 m of the main
+/// way's line, and the step beside it is a 1.5 m hop with the slab 1.7 m
+/// over it.
+#[test]
+fn the_overhangs_have_headroom_and_are_off_the_way() {
+    let land = layout::land();
+    for o in crossing::OVERHANGS {
+        let [pillar, slab, step] = crossing::overhang(&land, o);
+        let g = ground(&land, o.0, o.1);
+        let under = (slab.min.y.raw() as i64 * 100 / 65536) as i32;
+        assert!(under - g >= 220, "{o:?}: {} cm under the slab", under - g);
+        let top = |s: &Solid| (s.max.y.raw() as i64 * 100 / 65536) as i32;
+        let step_over = top(&step) - ground(&land, o.0, o.1);
+        assert!(step_over <= 160, "the step is {step_over} cm over");
+        assert!(top(&slab) - top(&step) <= 200, "the slab is out of the step's reach");
+        // Off the way: every box of it is 3 m or more from every segment.
+        for s in [pillar, slab, step] {
+            let (x0, x1) = (s.min.x.raw() as i64 * 100 / 65536, s.max.x.raw() as i64 * 100 / 65536);
+            let (z0, z1) = (s.min.z.raw() as i64 * 100 / 65536, s.max.z.raw() as i64 * 100 / 65536);
+            for w in layout::MAIN_WAY.windows(2) {
+                for k in 0..=20 {
+                    let (px, pz) = (
+                        w[0].0 as i64 + (w[1].0 - w[0].0) as i64 * k / 20,
+                        w[0].1 as i64 + (w[1].1 - w[0].1) as i64 * k / 20,
+                    );
+                    let (dx, dz) = ((x0 - px).max(px - x1).max(0), (z0 - pz).max(pz - z1).max(0));
+                    assert!(dx * dx + dz * dz >= 300 * 300, "{o:?} is on the way");
+                }
+            }
+        }
+    }
+}
+
+/// **What the crossing adds is counted** (`docs/world/land9/README.md`): the
+/// land is mounds (no triangles), the stone is a handful of rounded shapes.
+#[test]
+fn the_crossings_stone_is_counted() {
+    let land = layout::land();
+    let n = crossing::solids(&land).len();
+    let rubble = layout::rubble_stones(&land).len();
+    println!(
+        "{} mounds of land, {n} solids of crossing stone, {rubble} of rubble, {} drift",
+        layout::CROSSING.len(),
+        crossing::drifts().len()
+    );
+    assert!(n <= 10, "{n} solids");
+    assert!(rubble <= 10, "{rubble} boulders of rubble");
 }

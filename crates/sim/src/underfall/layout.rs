@@ -646,7 +646,7 @@ pub fn hill() -> Vec<Mound> {
 /// **The rubble by the fall** (round 9): what the mound by the fall is now,
 /// a plain heap of fallen rock off the lake's floor, 40 m across, no middle
 /// and no order -- nine lumps of unlike size and height, which overlap and
-/// stand as islets, and sixteen loose boulders ([`RUBBLE_STONES`]) where they
+/// stand as islets, and ten loose boulders ([`RUBBLE_STONES`]) where they
 /// fell. Map centimetres: `(x, z, radius, height)`.
 pub const RUBBLE: [(i32, i32, i32, i32); 9] = [
     (-10027, 60120, 904, 461),
@@ -662,23 +662,17 @@ pub const RUBBLE: [(i32, i32, i32, i32); 9] = [
 
 /// **The loose boulders of the rubble**: `(x, z, foot radius, height, crown
 /// percent of the foot)`, standing on the heap's ground wherever they fell.
-pub const RUBBLE_STONES: [(i32, i32, i32, i32, i32); 16] = [
+pub const RUBBLE_STONES: [(i32, i32, i32, i32, i32); 10] = [
     (-9632, 59969, 242, 336, 75),
     (-10486, 59897, 257, 320, 65),
     (-9656, 59739, 316, 280, 68),
-    (-11497, 58729, 213, 266, 78),
-    (-11249, 58388, 171, 223, 56),
     (-10712, 59701, 275, 300, 71),
-    (-9631, 59867, 219, 268, 67),
     (-10916, 61467, 313, 465, 82),
     (-9055, 59566, 280, 276, 75),
     (-10858, 60115, 239, 322, 63),
     (-9069, 60408, 296, 264, 56),
-    (-8962, 59661, 154, 147, 62),
     (-9588, 60411, 268, 205, 65),
     (-9233, 60103, 307, 402, 57),
-    (-11563, 58706, 208, 243, 60),
-    (-10488, 60420, 129, 93, 78),
 ];
 
 /// The rubble's boulders as solids on the land: each sunk 0.6 m into the
