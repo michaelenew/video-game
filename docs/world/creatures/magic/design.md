@@ -433,6 +433,59 @@ a four-legged walker, a long-necked browser, and a many-legged trunk -- so the o
 the same school take different forms on different bodies, and the choosing rule decide which.
 Boxes, as the silhouette sheets are, with the indicator parts in the school's colour.
 
+## 11. Built, round 1: the genes, the clustering and a re-bake (2026-12-19)
+
+What this round made, and the calls it had to make where the design was silent. No attack,
+effect or drawing was built: a creature shows its school as parts on its body (the sheets,
+`sheet_underfall.png` and `sheet_wood.png`, draw them), and its one conjured move is still the
+class kind's (`organ::expression`); shape conjures nothing yet.
+
+- **The genome.** `Organ::schools` is a primary and an accent (`School`: none, stone, fire,
+  air, light, dark, blood, shadow, shape) and a look index a school. It is off for the cast and
+  the examples, adds nothing to any fingerprint, and with a primary on, `Organ::magic` is
+  that school's kind (`School::magic`, none for shape) so every behaviour that reads the kind
+  still does.
+- **The look.** One pure function, `organ::choose_look`: the school's "chosen by" order, the
+  first look the body has room for, the next with `SECOND_CHOICE` (a quarter), never in a region
+  already taken. The orders are section 2's, with two looks the prose did not place: light's
+  crystal crest comes after the lure and before the facets, blood's eye sinuses before the seams.
+  A primary wears two looks (the chosen one, and the next that is in a region neither school
+  has), an accent one: at most three indicator parts a body, each cut from a part the body
+  already has (`look.<school>.<look>`, `organ::indicators`).
+- **Decoration.** An indicator weighs nothing, stands on nothing and is never what strikes, so
+  posture, the body's extent, the kit's measures of mass and clearance and the search's silhouette
+  ignore it (`strike::decoration`); a school adds parts, and no move, bone or leg
+  (`tests/schools.rs`, at every extreme).
+- **Refused** (`habitat::CONTRADICTIONS`, with their reasons): an accent that repeats the
+  primary or has none; two schools in one region; shadow with dark; shape with shadow; fire in a
+  water medium; blood with fire on one part; stone with wings. Light with dark is allowed and
+  tested. One more that section 4 did not name: **a clinger that guards a den**, which climbs
+  back to the den instead of dropping (the first bake kept one and `tests/bred_world.rs` found it).
+- **Places.** `Habitat::magic` is a `PlaceMagic`: a dominant school, a neighbour set, a rare set,
+  a forbidden set. The Underfall: stone; light and dark; fire and air; none forbidden. The
+  Great Wood: air; shape; stone, light and dark; fire forbidden. Fit scores the dominant and the
+  neighbour 1, the rare nine tenths, a school the place names nowhere three fifths, a forbidden
+  one nothing, and the search never keeps it.
+- **The shares are three Oven knobs**, baked (`breeding.*(generator)`): of a place's kinds,
+  **two fifths are magical** -- a place has animals first, but at two thirds of those showing
+  the place's school, two fifths is what makes a place read as its school at a glance and still
+  leaves most of what the player meets in a place as animals; of the magical, **two thirds
+  dominant** and **a quarter neighbour**, the rest rare (one or two).
+- **How the search keeps them.** The first phase is the old search, on its old stream of dice,
+  and finds the kinds that have no school. A second phase, half as long, finds the magical ones
+  in an archive of their own (a slot a cell, a body plan and a school). Then the magical take
+  the places of the lowest-scoring plain kinds (never a wanted cell, never a swarm while there are
+  three or fewer), each class from its own schools' bodies under the same caps and the same
+  near-copy distance.
+- **Dens.** Neighbour-school kinds are pulled to a place's edge when they den
+  (`ecology_place::EDGE_PULL`): a soft preference that only chooses among the spots the body
+  suits.
+
+**Not built, and the next round's:** every attack and behaviour the schools promise (sections 2
+and 5); the residues and the effects; the drawing in `crates/game` (the indicator parts are on
+the body and the game draws them as boxes in the creature's own colours); light's pairing rule
+for a place (section 7.3) as anything but the Underfall's neighbour pair.
+
 ## Principles followed for this
 
 D1 (planned, no gene before the owner's read), D6 (what is invented is marked as invented; the
