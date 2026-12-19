@@ -890,6 +890,9 @@ fn the_counts() {
         course::drifts().len(),
         c.line.len(),
         c.of(Tier::Foot).count(),
-        c.branches.iter().map(|b| b.levels.len()).collect::<Vec<_>>()
+        c.branches
+            .iter()
+            .map(|b| b.levels.len())
+            .collect::<Vec<_>>()
     );
 }
