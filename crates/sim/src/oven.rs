@@ -1605,6 +1605,17 @@ scalars! {
     BreedMagicShare,     "Breeding", "Share of a place's kinds that are magical (generator)", Fixed, 0, fx(1,1);
     BreedMagicDominant,  "Breeding", "Of a place's magical kinds, the share that are its dominant school (generator)", Fixed, 0, fx(1,1);
     BreedMagicNeighbour, "Breeding", "Of a place's magical kinds, the share that are its neighbour school (generator; the rest are rare)", Fixed, 0, fx(1,1);
+    // **What a stone creature does** (`breed::stone`, `docs/world/creatures/magic/stone.md`).
+    // The stamp copies the Elementalist's Quake (`quake_stagger`, `quake_still_speed` are
+    // its own knobs, read here, not copied); the rest are the crack's and the hurl's.
+    // Appended, as everything above is.
+    StoneDisc,        "Stone creatures", "A stamp shivers a disc this many times the width of its eruption", Fixed, fx(1,1), fx(8,1);
+    StoneNear,        "Stone creatures", "With two stone attacks, the nearer is used when its target is within this share of its reach", Fixed, 0, fx(1,1);
+    StoneCrackWidth,  "Stone creatures", "A crack is this share of the eruption's radius to either side of its line", Fixed, fx(1,20), fx(1,1);
+    StoneCrackDamage, "Stone creatures", "A crack deals this share of the creature's conjured damage", Fixed, 0, fx(2,1);
+    StoneHurlDamage,  "Stone creatures", "A hurled slab deals this share of the creature's conjured damage", Fixed, 0, fx(2,1);
+    StoneHurlFlight,  "Stone creatures", "A hurled slab is in the air this long", Frames, 2, 90;
+    StoneHurlSize,    "Stone creatures", "A hurled slab's radius, as a share of the eruption's radius", Fixed, fx(1,10), fx(2,1);
 }
 
 // ---------------------------------------------------------------------------

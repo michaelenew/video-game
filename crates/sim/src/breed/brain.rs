@@ -469,7 +469,20 @@ impl Brain {
             } else {
                 r.beyond
             };
-            if dist.add(slack) < r.near || dist > far || !self.in_lane(r.lane, rel, bearing) {
+            // **A stone creature's slab comes up where it was aimed**, not
+            // where the unaimed move was measured (`breed::stone`): anywhere
+            // from under its own nose to the end of its reach.
+            let (near, far) =
+                if spec.kind == MoveKind::Conjure && me.genome.organ.magic == super::Magic::Stone {
+                    (
+                        Fx::ZERO,
+                        spec.reach
+                            .add(super::strike::mark_radius(proportions(&me.genome).len)),
+                    )
+                } else {
+                    (r.near, far)
+                };
+            if dist.add(slack) < near || dist > far || !self.in_lane(r.lane, rel, bearing) {
                 continue;
             }
             *w = spec.weight.max(fx(1, 20));

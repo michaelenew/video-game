@@ -86,6 +86,7 @@ pub mod rear;
 pub mod search;
 pub mod senses;
 pub mod shape;
+pub mod stone;
 pub mod strike;
 pub mod swarm;
 pub mod verdict;
