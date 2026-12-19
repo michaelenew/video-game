@@ -23,7 +23,7 @@ fn ground(land: &sim::valley::land::Land, x: i32, z: i32) -> i32 {
 #[test]
 fn the_apron_is_dry_and_as_it_says() {
     let land = layout::land();
-    assert!(APRON.radius >= 700, "an apron is 14 m across at the least");
+    const { assert!(APRON.radius >= 700, "an apron is 14 m across at the least") };
     assert!((50..=150).contains(&APRON.top), "top {}", APRON.top);
     let (mut lo, mut hi) = (i32::MAX, i32::MIN);
     for ring in 0..=APRON.radius / 100 {
@@ -252,7 +252,10 @@ fn the_floating_islands_are_a_novices_jump_from_the_shore() {
     // The bobbing one is a drift of its own travel, in the plan.
     let d = crossing::drifts();
     assert_eq!(d.len(), 1);
-    assert_eq!(d[0].travel.y.raw() as i64 * 100 / 65536, crossing::BOB_TRAVEL as i64);
+    assert_eq!(
+        d[0].travel.y.raw() as i64 * 100 / 65536,
+        crossing::BOB_TRAVEL as i64
+    );
 }
 
 /// **A ledge overhang has headroom and a way onto it**: its slab's underside is
@@ -270,11 +273,20 @@ fn the_overhangs_have_headroom_and_are_off_the_way() {
         let top = |s: &Solid| (s.max.y.raw() as i64 * 100 / 65536) as i32;
         let step_over = top(&step) - ground(&land, o.0, o.1);
         assert!(step_over <= 160, "the step is {step_over} cm over");
-        assert!(top(&slab) - top(&step) <= 200, "the slab is out of the step's reach");
+        assert!(
+            top(&slab) - top(&step) <= 200,
+            "the slab is out of the step's reach"
+        );
         // Off the way: every box of it is 3 m or more from every segment.
         for s in [pillar, slab, step] {
-            let (x0, x1) = (s.min.x.raw() as i64 * 100 / 65536, s.max.x.raw() as i64 * 100 / 65536);
-            let (z0, z1) = (s.min.z.raw() as i64 * 100 / 65536, s.max.z.raw() as i64 * 100 / 65536);
+            let (x0, x1) = (
+                s.min.x.raw() as i64 * 100 / 65536,
+                s.max.x.raw() as i64 * 100 / 65536,
+            );
+            let (z0, z1) = (
+                s.min.z.raw() as i64 * 100 / 65536,
+                s.max.z.raw() as i64 * 100 / 65536,
+            );
             for w in layout::MAIN_WAY.windows(2) {
                 for k in 0..=20 {
                     let (px, pz) = (

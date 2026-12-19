@@ -424,13 +424,6 @@ fn pads(s: &Stop, to: usize) -> Vec<Solid> {
     out
 }
 
-fn spot_solid(s: &Stop, spot: Spot, to: usize) -> Solid {
-    match spot {
-        Spot::Ground => pad(s, to),
-        Spot::Slab(i) => s.slabs[i].solid(),
-    }
-}
-
 /// **Up**: every mover jumps every hop of every stop to its top.
 #[test]
 fn every_mover_reaches_every_top() {
