@@ -732,7 +732,13 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                 // walks every mover down them unhurt).
                 let g = &super::bred::TABLE[row].genome;
                 let runs = matches!(g.mind.fear, super::Fear::Flee | super::Fear::Flock);
+                // **Nor what throws something** (the magic round: a light flier
+                // that spits, kept by the hulk, kept `crates/play/tests/novice_morph.rs`'s
+                // novice from the guard's spear): the hulk is where the
+                // novice's first walk goes, and it is walked unharassed.
+                let throws = super::habitat::mode(g) == Mode::Ranged;
                 if runs
+                    && !throws
                     && !g.mind.hunts()
                     && (h.0 as i64 + 38).pow(2) + (h.1 as i64 - 82).pow(2)
                         < (WRECK_CLEAR as i64).pow(2)
