@@ -532,6 +532,27 @@ if this first place is meant to have a substantial presence of water. It is very
 unfinished to simply walk into the water with no resistance, and keep walking along the
 bed with normal land traversal movement". Owed, not now; in the backlog.
 
+### 2026-12-19 (later still): signs of intent — a principle, not an object
+
+The owner, clarifying the spiral: "It's okay if the spiral moves. I think it would make an
+excellent point of interest far from the waterfall. I was sharing feedback that to me the
+spiral indicated something animal and intentional having a presence there, and that gave
+the place a sense of being alive. Kind of like environmental storytelling. It is a broad
+note, meant to help here and in future designs. This kind of thing gives a suggestion that
+something with intent lives and works here. That waterfall mound is probably better off as
+a random pile of rubble, otherwise it's concentrating different interests too close and
+suggesting they relate when they don't. And I'm okay if the spiral moves or morphs, splits
+or stays or goes, but the spiral struck me as the first thing I've seen that made me think
+'something with intent has recently interacted with this specific place, I wonder what
+that thing is. And I should probably be wary.'"
+
+Read as two standing rules for every place: (1) **signs of intent** — a few things whose
+order contrasts with the natural randomness round them, each clearly some creature's work,
+unexplained, so the player wonders what made it and is wary; (2) **one interest per
+place** — unrelated interests are not put close together, because nearness says they
+relate. Here: the mound by the fall becomes random rubble; the builder's ordered work
+moves away from the fall as its own stop.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

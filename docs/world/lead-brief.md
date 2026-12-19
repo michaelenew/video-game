@@ -314,3 +314,8 @@ vary what the genome can say.
   in at one end with the caravan, cross the pit, climb the waterfall, escape. The Novice
   can make that whole line. "Out of reach" is bonus branches only. The collapse and the
   wreck are at the far end from the fall. The plan's §2g has the words.
+- **Signs of intent** (the owner, 2026-12-19): a few things in a place whose order
+  contrasts with the randomness round them, each clearly some creature's recent work and
+  unexplained — "something with intent has recently interacted with this specific place,
+  I wonder what that thing is. And I should probably be wary." And **one interest per
+  place**: unrelated interests are kept apart, because nearness suggests they relate.
