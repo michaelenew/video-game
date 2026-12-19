@@ -438,6 +438,47 @@ vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
 behaving -- is the first job, ahead of the ecology run: a generator can only
 vary what the genome can say.
 
+### 2026-12-19: four rulings from the owner
+
+**Half the rate.** "Pick this up at half the rate of consumption. Last week hit my
+usage limit in about 3 days." Read as: one lead working at a time (was two), at most
+two Sonnet and two Haiku workers under it (was four and four), check-ins no more often
+than before. Supersedes the 2026-12-16 limit.
+
+**Magic is part of the body plan.** "I need the creatures magic system incorporated
+into the body planning. Blood, light, dark, elemental, shadow, and shape changing. In
+monsters these would manifest in attacks and behaviors. Attacks need some visible
+structure (limbs, effects, etc) to indicate what kinds of magical strikes they have,
+and the indicator components themselves need some variety (it shouldn't be exactly the
+same indicator for earth magic everywhere). This probably requires a design and
+consistency pass. I think it's best to split class magic along their natural boundaries
+then give monsters a system for using each individually or in combination, not unlike
+how they can mix and match attack patterns based on the other parts of their body
+composition." Read as: a design document first (the schools split along the classes'
+own lines, what each does as an attack and as a behaviour, what organ or effect shows
+it, several looks per school, how schools combine), checked against the class kits for
+consistency, then genes in the generator. The Creature lead's.
+
+**Up, and just out of reach.** "since mobility increases are part of what a class
+advancement offers, we should structure the levels to suggest to them something more or
+bigger later. The goal needs to be incentivize them to go _up_, certainly in this first
+section, so we should make some sections that reward them for going up. Then we should
+show them sections that go up but that they cannot (yet) traverse. Giving them the hint
+of "just out of reach", but also giving them something almost absurd (a lot of the more
+challenging full-advancement courses look at first glance totally unachievable even
+with full characters). Putting something visible at the top of those out of reach
+sections makes it clear "you'll get here eventually" and gives them something to be
+excited for in the future even in their first moments. This is a decent template to
+incentivize or require "looping back" through the world, which is a pattern we want to
+follow anyway." Read as a standing principle for the first levels: (1) climbs the Novice
+can make, with a reward at the top; (2) climbs it visibly cannot make yet; (3) at least
+one that looks absurd; (4) something visible at the top of each. Every place's plan says
+which of its sections is which.
+
+**Backlog from a play-through** ("none of my last message is me trying to deviate the
+course. Just put these on the backlog and address them when it makes sense"). Kept in
+full, in the owner's words, in [`docs/world/backlog.md`](../../world/backlog.md).
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

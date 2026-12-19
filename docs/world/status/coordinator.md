@@ -1065,3 +1065,13 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   median ~200,000 vs ~150,000 ns), spiky, also in the valley's cliffs. Sent back to find it.
 - Stray: a play test from the line writes crates/play/shots/eye-*.png into the tree.
 - Leads working: Look (fall daylight, a fall sound), Creature (the frame cost).
+
+## 2026-12-19 01:10 UTC — Restart at half rate; four rulings recorded
+
+- Creature and Look leads both stopped on the usage limit at about 10:20 UTC on the 18th
+  with nothing offered; the fleet has been still since.
+- The owner's rulings of today are in the plan's §2g, the lead brief and the new
+  `docs/world/backlog.md`: half rate (one lead, two Sonnet, two Haiku); magic in the body
+  plan; up and just out of reach; a play-through backlog not to pivot to.
+- Order of leads, one at a time: Creature (the frame cost on its held round, then the
+  magic design pass), then Look (fall daylight, fall sound), then Underfall.
