@@ -323,6 +323,85 @@ impl Session {
 
     /// Every body in the fight that can be hurt, nearest first, with whether
     /// it is on the screen.
+    /// **A bred creature in a move, as the screen shows it**: its windup
+    /// counted down as every creature's is (`WINDUP ... left/startup`), the
+    /// strike, the recovery; and for a stone attack, what is on the floor --
+    /// the stamp's shivering ring, the crack's churning line, the hurl's slab
+    /// at the chest and its mark -- and whether you stand on it. What the
+    /// picture draws (`view::wild::stone_marks`), in words; never the intent.
+    fn bred_move(&self, kind: usize, l: &sim::breed::world::Live) -> (String, Option<(u16, u16)>) {
+        use sim::breed::stone::Attack;
+        let w = &self.w;
+        let (moves, n) = sim::breed::world::moves_of(kind);
+        let Some(spec) = moves[..n].get(l.index as usize).copied().flatten() else {
+            return ("in a move".to_string(), None);
+        };
+        let terrain = w.terrain();
+        let cue = sim::breed::world::stone_cue(l, w.frame as i32, w.map_origin(), &terrain);
+        let name = match cue {
+            Some(c) => c.attack.name().to_string(),
+            None => format!("{:?}", spec.kind).to_lowercase(),
+        };
+        let frame = i32::from(l.act_a).max(0);
+        let (mut text, windup) = if frame < spec.startup {
+            let left = (spec.startup - frame) as u16;
+            let startup = spec.startup.max(1) as u16;
+            (
+                format!("WINDUP {name} {left}/{startup}f"),
+                (spec.damage > 0).then_some((left, startup)),
+            )
+        } else if frame < spec.startup + spec.active {
+            (format!("STRIKING {name}"), None)
+        } else {
+            (format!("recovering {name} (open)"), None)
+        };
+        let Some(c) = cue else {
+            return (text, windup);
+        };
+        let me = w.players[0].pos;
+        let m = |x: Fx| x.to_f32_for_render();
+        let on_line = |line: &sim::breed::stone::Line| {
+            let to = me.sub(line.from);
+            let along = m(to.x) * m(line.dir.x) + m(to.z) * m(line.dir.z);
+            let side = (m(to.x) * m(line.dir.z) - m(to.z) * m(line.dir.x)).abs();
+            along >= 0.0 && along <= m(line.length) && side <= m(line.half)
+        };
+        let floor = match c.attack {
+            Attack::Stamp => c.field.or(c.core).map(|(at, r)| {
+                let on = flat_gap(at, me) <= m(r);
+                format!(
+                    "the floor shivers in a ring {:.0} m across, its middle {:.0} m from you{}",
+                    m(r) * 2.0,
+                    flat_gap(at, me),
+                    if on { ", you are on it" } else { "" }
+                )
+            }),
+            Attack::Crack => c.line.map(|line| {
+                format!(
+                    "a line churns along the floor from it, {:.0} m long{}",
+                    m(line.length),
+                    if on_line(&line) {
+                        ", you are on the line"
+                    } else {
+                        ""
+                    }
+                )
+            }),
+            Attack::Hurl => c.field.map(|(at, r)| {
+                let on = flat_gap(at, me) <= m(r);
+                format!(
+                    "it holds a slab at its chest; a mark on the floor {:.0} m from you{}",
+                    flat_gap(at, me),
+                    if on { ", you are on the mark" } else { "" }
+                )
+            }),
+        };
+        if let Some(floor) = floor {
+            text = format!("{text} -- {floor}");
+        }
+        (text, windup)
+    }
+
     pub(crate) fn bodies(&self) -> Vec<View> {
         let w = &self.w;
         let me = &w.players[0];
@@ -487,11 +566,15 @@ impl Session {
                 let (_, top) = sim::breed::world::size_of(kind);
                 let at = l.pos();
                 let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
-                let doing = match l.act {
-                    1 => "walking",
-                    2 => "under the ground",
-                    3 => "in a move",
-                    _ => "standing",
+                let (doing, windup) = if l.act == 3 {
+                    self.bred_move(kind, &l)
+                } else {
+                    let words = match l.act {
+                        1 => "walking",
+                        2 => "under the ground",
+                        _ => "standing",
+                    };
+                    (words.to_string(), None)
                 };
                 push(
                     Ent::Bred(kind),
@@ -499,8 +582,8 @@ impl Session {
                     at,
                     point,
                     i32::from(l.health),
-                    doing.to_string(),
-                    None,
+                    doing,
+                    windup,
                     false,
                     false,
                 );
