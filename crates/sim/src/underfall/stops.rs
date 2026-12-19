@@ -152,9 +152,11 @@ pub const SINK: i32 = 60;
 /// How much narrower a boulder is at its top than at its foot, percent of
 /// the foot's radius left.
 pub const CROWN: i32 = 78;
-/// Where the fall is looked at from a lookout: the great fall's foot, map
-/// centimetres (`x`, `y`, `z`), a body's chest over the water at its notch.
-pub const FALL: (i32, i32, i32) = (0, 200, 58500);
+/// Where the fall is looked at from a lookout: the foot of the fall's course
+/// (`super::course`), which stands in front of the fall's own foot since
+/// 2026-12-19: its lookout, map centimetres (`x`, `y`, `z`), a body's chest
+/// over its top.
+pub const FALL: (i32, i32, i32) = (350, 2500, 55200);
 /// The eye over a standing body's feet, centimetres.
 pub const EYE: i32 = 160;
 /// How near a stop is to every point of the main way, at the most, centimetres
@@ -413,7 +415,7 @@ pub fn ways() -> Vec<(i32, i32)> {
         (3600, 34000),
         (2200, 43000),
         (1000, 50000),
-        (400, spray::FIELD_Z.0),
+        (400, super::course::footprint().2 - 800),
     ]);
     line
 }

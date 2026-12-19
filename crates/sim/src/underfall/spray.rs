@@ -6,13 +6,9 @@
 //! stepped pyramid of boxes, then slopes of boxes standing on the lake's flat
 //! bed -- was called, by a blind tester, "a golden shrine with pillars".
 //!
-//! **The builder's mound** (2026-12-19, the owner): the hill is the work of a
-//! stone-school animal of this place that sets stones with its crusted
-//! forelimbs. Its order against the pit's randomness is the point: the three
-//! spiral ways up are its way up, and the den in the mound is its. It is a
-//! **bonus lookout** beside the fall, about 100 m west of the foot of the
-//! fall's course (`super::course`), which is the Novice's main line to the lip
-//! and out. It is not the caravan's collapse and not a talus.
+//! **The mound by the fall** (kept as it is, 2026-12-19: a bonus lookout
+//! beside the fall's course, `super::course`, about 100 m west of its foot; the
+//! course is the Novice's way up and out, this is not).
 //!
 //! **What stands here now is a hill, and it is the land** (`layout::mounds`,
 //! `valley::land::Mound`): a broad low dome off the lake's bed, walkable all

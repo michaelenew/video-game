@@ -49,3 +49,9 @@ Built from the stones' own rule, all `Round` and `Turned` shapes (no boxes), fro
 ## The hill: recommendation
 
 **Reshape: keep the dome, the two shoulders and the den, and retire the crag and its three tread-ways.** Planned reason (backlog 5): the hill is the **spoil of the collapse**, the heap the big earth thing threw up when the ground gave way (the opening, backlog 3), and the den is where something burrowed into it. It is natural, walkable, and it stays as a place to be. The crag's 58 m wall and 76 treads are the "golden shrine": what it did (a way to 80 m, in sight of the fall) the course now does at the fall, as the owner pictured it. Costs: the crag mound in `layout::mounds`, the treads in `spray.rs` (`tests/fall_way.rs` loses its three ways and keeps the dome, the den and the atlas-floor test), 125 boxes freed for the course.
+
+## Built (round 8, `docs/world/course8/README.md`)
+
+The course is `underfall/course.rs`: the Novice's **one main line** (foot, lookout at 24 m, a winding line of hung stones with resting slabs, one hop onto the lid)
+is the pit's exit, and the out-of-reach roots, floating stones (bobbing pairs as drifts) and absurd bare stones are **bonus branches** off it. The mound by the
+fall and its three ways are as they were. The spray's field of stones is replaced by the foot.

@@ -352,8 +352,7 @@ pub fn land_with(mounds: &[Mound]) -> Land {
     )
 }
 
-/// **The builder's mounds**, in map centimetres: the hill a stone-school
-/// animal built and set stones on in order (`super::spray`), with its den.
+/// **The mounds of the mound by the fall**, in map centimetres.
 pub fn mounds() -> Vec<Mound> {
     vec![
         // The dome: a broad low hill off the bed beside the fall, walkable

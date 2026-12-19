@@ -141,12 +141,21 @@ fn print_course() {
 /// those; these are the knobs held against them.
 #[test]
 fn the_knobs_keep_the_margins_the_plan_set() {
-    assert!(course::TIER_RISE * 100 <= 80 * 400);
-    assert!(course::TIER_RUN * 100 <= 80 * 610);
-    assert!(course::REACH_RISE * 100 >= 120 * 625);
-    assert!(course::REACH_RISE * 100 <= 85 * 925);
-    assert!(course::REACH_RUN >= 300);
-    assert!(course::ABSURD_RISE >= 925 + 400);
+    // Knobs held against the measured numbers (read through a function so
+    // the compiler does not fold the comparison away).
+    let (tr, tn, rr, rn, ar) = std::hint::black_box((
+        course::TIER_RISE,
+        course::TIER_RUN,
+        course::REACH_RISE,
+        course::REACH_RUN,
+        course::ABSURD_RISE,
+    ));
+    assert!(tr * 100 <= 80 * 400);
+    assert!(tn * 100 <= 80 * 610);
+    assert!(rr * 100 >= 120 * 625);
+    assert!(rr * 100 <= 85 * 925);
+    assert!(rn >= 300);
+    assert!(ar >= 925 + 400);
     assert_eq!(course::PAIR_PHASE as u32 * 2, 360, "half a cycle");
 }
 
@@ -866,4 +875,21 @@ fn what_a_fall_from_the_high_tiers_does() {
         }
         println!("{tier:?}: {n} walk-offs, {dead} dead; least health {least:?}, most {most:?}");
     }
+}
+
+/// The counts, printed: `cargo test --release -p sim --test underfall_course
+/// -- --ignored --nocapture the_counts`.
+#[test]
+#[ignore = "prints the counts"]
+fn the_counts() {
+    let c = course::course();
+    println!(
+        "COUNTS stands {} solids {} drifts {} line {} foot {} branches {:?}",
+        c.stands.len(),
+        course::solids().len(),
+        course::drifts().len(),
+        c.line.len(),
+        c.of(Tier::Foot).count(),
+        c.branches.iter().map(|b| b.levels.len()).collect::<Vec<_>>()
+    );
 }

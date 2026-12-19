@@ -89,7 +89,7 @@ pub const ABSURD_RISE: i32 = 1400;
 pub const BOB_TRAVEL: i32 = 150;
 pub const BOB_GO: u16 = 90;
 pub const BOB_WAIT: u16 = 90;
-pub const PAIR_PHASE: u16 = (BOB_WAIT + BOB_GO) as u16;
+pub const PAIR_PHASE: u16 = BOB_WAIT + BOB_GO;
 /// **The main line**: the helix it climbs round (its axis and radius), the
 /// rise of a hop (least, and the spread), a resting place every so many
 /// stones (a slab this much to a side, half), the share of roots, where it
@@ -111,10 +111,8 @@ pub const BRANCH_ROOTS: usize = 4;
 pub const BRANCH_FLOATS: [bool; 4] = [false, true, false, true];
 pub const BRANCH_BARE: usize = 3;
 pub const BRANCH_FROM: [i32; 3] = [3600, 7400, 12200];
-/// The helix the floating and bare stones climb: how far the heading turns
-/// each level (thousandths of a turn).
+/// How far a branch's heading turns each level (thousandths of a turn).
 pub const HELIX_TURN: i32 = 130;
-/// A floating level: `true` where it is a bobbing pair.
 
 /// **Where it stands**: the lookout's middle. The foot's arms wind round it:
 /// each from where it starts (a bearing round the lookout, thousandths of a
@@ -754,7 +752,7 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                     if lane
                         && (GAP_LEAST..=TIER_RUN - 30).contains(&ga)
                         && (GAP_LEAST..=TIER_RUN - 30).contains(&gb)
-                        && clear_of(&cand, stands, &pair.to_vec())
+                        && clear_of(&cand, stands, pair)
                     {
                         made = Some(cand);
                         break 'sides;
@@ -1172,7 +1170,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         stands,
         "the root climb",
         from,
-        &vec![Some(false); BRANCH_ROOTS],
+        &[Some(false); BRANCH_ROOTS],
         true,
         0xE100,
     ));
@@ -1191,7 +1189,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         stands,
         "the bare stones",
         from,
-        &vec![None; BRANCH_BARE],
+        &[None; BRANCH_BARE],
         false,
         0xE500,
     ));
