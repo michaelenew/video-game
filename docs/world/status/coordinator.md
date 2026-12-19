@@ -1075,3 +1075,21 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   plan; up and just out of reach; a play-through backlog not to pivot to.
 - Order of leads, one at a time: Creature (the frame cost on its held round, then the
   magic design pass), then Look (fall daylight, fall sound), then Underfall.
+
+## 2026-12-19 03:05 UTC — Creature variety round merged; magic design with the owner
+
+- `claude/world-creatures` 90cc66ac merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing left
+  untracked. Worst sim frame, interleaved, line / head: 126,975 / 124,126; 130,025 /
+  124,441; 127,406 / 129,414 ns. Level.
+- The cost found: two wood creatures at the great tree's foot tested sight against ~233
+  tree solids with the exact test each frame; now a box test first (`aim::solids_clear`).
+  The cliffs rise I measured on the 18th was not reproduced by the lead or by me today;
+  put down to this machine's noise that day.
+- In it: long neck, sail, frill, lean; 33 + 31 kinds (the 64 cap); a chase ceiling; the
+  score counts blows on bred creatures; the magic design document and sheet
+  (docs/world/creatures/magic/), which carry no gene.
+- Magic design sent to the owner with four questions (water a school; shape part-only or
+  whole body; lightning for animals; violet shared by three schools). Creature lead holds
+  for the owner's read.
+- Half rate: next and only lead working is Look (fall daylight, a fall sound).
