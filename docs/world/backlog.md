@@ -67,3 +67,14 @@ the line.
   the look (Rig).
 - Kit through Restart in a hunt or arena; morph through Hunt/Arena/Versus trips
   (Systems).
+
+## Found by the fleet, 2026-12-19
+
+- **Single slow frames at the great tree's foot** (Engine). Per-frame timing there shows
+  single frames of 300-630 µs on the line itself, past the 347 µs budget; `budget.rs`
+  takes the best of three 600-frame averages and cannot see them. Not caused by the bred
+  creatures' rounds (line and head level). The Creature lead has a scratch per-frame timer
+  it can commit as an ignored test.
+- **A stone warning is delivered but not read** (Underfall, Creature, Look). Walkers answer
+  every windup by dodging; stone's answer is where you stand, and nothing teaches it. Wants
+  a first, low-stakes lesson near the start and a floor mark that reads as stone's own.

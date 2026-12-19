@@ -1137,3 +1137,15 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   shown a stone attack. Next: the stone move's appetite at range, then the same two walks.
 - Seen in the pictures, still wrong: the creature is a dark featureless mass; the lit parts
   are flat orange slabs; the ground marks are the same amber as every creature's.
+
+## 2026-12-19 16:00 UTC — Creature follow-up merged; the slot goes to Underfall
+
+- `claude/world-creatures` ae47b463 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame 108,386 / 108,161 / 107,371 ns.
+- In it: stone creatures open with their stone (9 of 27 scripted fights, was 3) and do not
+  rush from past it; a bred creature's windup wakes a walker's command; stamp and hurl are
+  named in the play tool's words.
+- The walk question's answer: the warning reaches the walker 45 frames ahead, and neither
+  walker showed it read it. Logged in the backlog with the slow single frames at the great
+  tree's foot (the engine lead's).
