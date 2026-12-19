@@ -1208,7 +1208,11 @@ fn try_sprung(
         let brake = !hanging
             && coast
                 .is_some_and(|near| to.over(at.x, at.z, Fx::ZERO) || off.raw() < cm(near).raw());
-        let walk = if jumped.is_some() && brake { Input::S } else { Input::W };
+        let walk = if jumped.is_some() && brake {
+            Input::S
+        } else {
+            Input::W
+        };
         let air = match jumped {
             Some(j) if !hanging => {
                 let after = f - j;

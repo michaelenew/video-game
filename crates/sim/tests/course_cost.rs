@@ -26,7 +26,12 @@ fn at_the_foot(x: i32, z: i32) -> World {
     let o = w.map_origin();
     let ground = w.terrain();
     for (i, p) in w.players.iter_mut().take(2).enumerate() {
-        let spot = V3::new(Fx::from_int(x + i as i32), Fx::from_int(30), Fx::from_int(z)).sub(o);
+        let spot = V3::new(
+            Fx::from_int(x + i as i32),
+            Fx::from_int(30),
+            Fx::from_int(z),
+        )
+        .sub(o);
         p.pos = V3::new(spot.x, ground.ground_under(spot), spot.z);
         p.vel = V3::ZERO;
         p.grounded = true;

@@ -52,7 +52,11 @@ fn lowest(s: &Stand) -> Solid {
 /// A bobbing stone at the top of its travel.
 fn highest(s: &Stand) -> Solid {
     let mut b = s.solid();
-    let up = sim::arena::cm(if s.bob.is_some() { course::BOB_TRAVEL } else { 0 });
+    let up = sim::arena::cm(if s.bob.is_some() {
+        course::BOB_TRAVEL
+    } else {
+        0
+    });
     b.min = V3::new(b.min.x, b.min.y.add(up), b.min.z);
     b.max = V3::new(b.max.x, b.max.y.add(up), b.max.z);
     b
@@ -103,14 +107,24 @@ fn foot_hops() -> Vec<(usize, usize)> {
 #[ignore = "prints the course"]
 fn print_course() {
     let c = course::course();
-    println!("{} stands, {} drifts", c.stands.len(), course::drifts().len());
+    println!(
+        "{} stands, {} drifts",
+        c.stands.len(),
+        course::drifts().len()
+    );
     for (i, s) in c.stands.iter().enumerate() {
-        println!("{i:3} {:?} {:?} at {:?} top {} {:?}", s.tier, s.sort, s.at, s.top, s.form);
+        println!(
+            "{i:3} {:?} {:?} at {:?} top {} {:?}",
+            s.tier, s.sort, s.at, s.top, s.form
+        );
     }
     for a in &c.arms {
         println!("{} {:?}", a.name, a.stands);
     }
-    println!("levels {:?}", c.levels);
+    println!("line {:?}\nexit {:?}", c.line, c.exit);
+    for b in &c.branches {
+        println!("{} from {} {:?}", b.name, b.from, b.levels);
+    }
     println!("hops of the foot {:?}", foot_hops());
     println!("faults {:#?}", c.paper_faults());
     println!("ways up {}", c.ways_up());
@@ -144,36 +158,64 @@ fn the_paper_rule_holds_everywhere() {
     assert_eq!(c.arms.len(), course::ARMS);
     for arm in &c.arms {
         assert_eq!(*arm.stands.last().unwrap(), c.lookout);
-        assert!(arm.stands.len() >= 10, "{}: {} stands", arm.name, arm.stands.len());
+        assert!(
+            arm.stands.len() >= 10,
+            "{}: {} stands",
+            arm.name,
+            arm.stands.len()
+        );
     }
     assert_eq!(c.stands[c.lookout].top, course::LOOKOUT_TOP);
-    // Rises and gaps level by level above the lookout.
-    let mut last = vec![c.lookout];
-    for (k, level) in c.levels.iter().enumerate() {
-        let (tier, rise) = {
-            let s = &c.stands[level[0]];
-            (
-                s.tier,
-                if s.tier == Tier::Lip {
+    // The main line: from the lookout to the lid, every hop Novice tier,
+    // a resting place every so often, and a hop onto the lid at the end.
+    assert!(c.line.len() >= 50, "{} stones", c.line.len());
+    let rests = c
+        .line
+        .iter()
+        .filter(|&&i| c.stands[i].sort == Sort::Rest)
+        .count();
+    assert!(
+        rests >= c.line.len() / (course::REST_EVERY + 2),
+        "{rests} resting places"
+    );
+    assert!(c.exit.top - c.stands[*c.line.last().unwrap()].top <= course::TIER_RISE);
+    // The exit is on the lid, in rock, not in the hole the sky shows through.
+    assert!(!sim::underfall::rent::open_to_sky(
+        c.exit.at.0 / 100,
+        c.exit.at.1 / 100
+    ));
+    // Branches: each level a rise of the out-of-reach rule (or the absurd)
+    // over the last, across at least the rule's run, to a ledge.
+    assert_eq!(c.branches.len(), 3);
+    for b in &c.branches {
+        let mut last = vec![b.from];
+        for (k, level) in b.levels.iter().enumerate() {
+            let from = last.iter().map(|&i| c.stands[i].high()).max().unwrap();
+            for &i in level {
+                let s = &c.stands[i];
+                let want = if s.tier == Tier::Lip
+                    || b.levels.len() > 1
+                        && k + 1 == b.levels.len()
+                        && c.stands[b.levels[k - 1][0]].tier == Tier::Lip
+                {
                     course::ABSURD_RISE
                 } else {
                     course::REACH_RISE
-                },
-            )
-        };
-        let from = last.iter().map(|&i| c.stands[i].high()).max().unwrap();
-        for &i in level {
-            let s = &c.stands[i];
-            assert_eq!(s.top, from + rise, "level {k} ({tier:?}) rise");
-            for &p in &last {
-                let g = gap_between(&c.stands[p], s);
-                assert!(g >= course::REACH_RUN, "level {k}: a run of {g}");
+                };
+                assert_eq!(s.top, from + want, "{} level {k} rise", b.name);
+                for &p in &last {
+                    let g = gap_between(&c.stands[p], s);
+                    assert!(g >= course::REACH_RUN, "{} level {k}: a run of {g}", b.name);
+                }
             }
+            last = level.clone();
         }
-        last = level.clone();
     }
-    assert_eq!(c.of(Tier::Roots).count(), course::ROOTS);
-    assert_eq!(c.of(Tier::Lip).count(), course::BARE);
+    assert!(
+        c.branches
+            .iter()
+            .any(|b| b.levels.iter().any(|l| c.stands[l[0]].tier == Tier::Lip))
+    );
 }
 
 #[test]
@@ -205,9 +247,14 @@ fn every_stand_is_big_enough_and_out_of_the_water() {
 fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
     let c = course::course();
     let drifts = course::drifts();
-    let pairs = course::FLOATS.iter().filter(|&&p| p).count();
+    let pairs = course::BRANCH_FLOATS.iter().filter(|&&p| p).count();
     assert_eq!(drifts.len(), pairs * 2);
-    for level in c.levels.iter().filter(|l| l.len() == 2) {
+    for level in c
+        .branches
+        .iter()
+        .flat_map(|b| b.levels.iter())
+        .filter(|l| l.len() == 2)
+    {
         let (a, b) = (
             c.stands[level[0]].drift().unwrap(),
             c.stands[level[1]].drift().unwrap(),
@@ -274,7 +321,12 @@ fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
             }
         }
     }
-    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "{} failed:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
 }
 
 /// **Every arm is a way to the lookout**: from the bed onto its first stone,
@@ -301,23 +353,121 @@ fn every_arm_is_walked_to_the_lookout_and_back() {
             }
         }
     }
-    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "{} failed:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
 }
 
-/// Every hop above the lookout: each stone of a level from each of the last.
+/// Every hop of every branch: each stone of a level from each of the last.
 fn above_hops() -> Vec<(usize, usize)> {
     let c = course::course();
     let mut out = Vec::new();
-    let mut last = vec![c.lookout];
-    for level in &c.levels {
-        for &p in &last {
-            for &q in level {
-                out.push((p, q));
+    for b in &c.branches {
+        let mut last = vec![b.from];
+        for level in &b.levels {
+            for &p in &last {
+                for &q in level {
+                    out.push((p, q));
+                }
             }
+            last = level.clone();
         }
-        last = level.clone();
     }
     out
+}
+
+/// **The main line is the way out** (the owner, 2026-12-19): from the bed, up
+/// the foot to the lookout, up the line to the last stone and onto the lid, the
+/// pit's one exit, every hop jumped by the Novice and by every mover.
+#[test]
+fn the_novice_and_every_mover_walk_the_line_from_the_foot_out_of_the_pit() {
+    let c = course::course();
+    let arm = &c.arms[0];
+    let mut chain: Vec<Solid> = vec![bed_pad(&c.stands[arm.stands[0]])];
+    chain.extend(arm.stands.iter().map(|&i| lowest(&c.stands[i])));
+    chain.extend(c.line.iter().map(|&i| lowest(&c.stands[i])));
+    chain.push(c.exit.solid());
+    let mut failed = Vec::new();
+    for (name, mut w) in bodies() {
+        let local: Vec<Solid> = chain.iter().map(|&s| pilot::local(&w, s)).collect();
+        for (k, pair) in local.windows(2).enumerate() {
+            if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
+                failed.push(format!("{name}: hop {k}: {e}"));
+            }
+        }
+    }
+    println!("{} hops from the bed to the lid", chain.len() - 1);
+    assert!(
+        failed.is_empty(),
+        "{} failed:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
+}
+
+/// **The line winds**: it turns round its axis more than a whole turn at a
+/// time, and no run of its stones is on a straight line (no stair).
+#[test]
+fn the_line_winds_and_is_not_a_stair() {
+    let c = course::course();
+    let mut turned = 0i32;
+    let mut last: Option<i32> = None;
+    let bearing = |i: usize| {
+        let s = &c.stands[i];
+        let (dx, dz) = (s.at.0 - course::AXIS.0, s.at.1 - course::AXIS.1);
+        sim::math::atan2_turns(Fx::from_raw(dz << 4), Fx::from_raw(dx << 4))
+            .raw()
+            .rem_euclid(65536) as i32
+    };
+    for &i in &c.line {
+        let b = bearing(i);
+        if let Some(l) = last {
+            let mut d = b - l;
+            if d > 32768 {
+                d -= 65536
+            }
+            if d < -32768 {
+                d += 65536
+            }
+            turned += d;
+        }
+        last = Some(b);
+    }
+    let turns = turned as f32 / 65536.0;
+    println!("the line turns {turns:.1} times round its axis");
+    assert!(turns >= 3.0, "only {turns} turns");
+    // No three in a row are in one line, and no two rises alike twice.
+    let at = |k: usize| c.stands[c.line[k]].at;
+    let mut straight = 0;
+    for k in 2..c.line.len() {
+        let (a, b, d) = (at(k - 2), at(k - 1), at(k));
+        let cross =
+            (b.0 - a.0) as i64 * (d.1 - b.1) as i64 - (b.1 - a.1) as i64 * (d.0 - b.0) as i64;
+        let len = ((b.0 - a.0) as i64).pow(2) + ((b.1 - a.1) as i64).pow(2);
+        straight = if cross.abs() * 100 <= len * 3 {
+            straight + 1
+        } else {
+            0
+        };
+        assert!(straight < 3, "stands up to {k} are four in a line");
+    }
+    let rises: Vec<i32> = c
+        .line
+        .windows(2)
+        .map(|p| c.stands[p[1]].top - c.stands[p[0]].top)
+        .collect();
+    let distinct = rises
+        .iter()
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    assert!(
+        distinct * 2 >= rises.len(),
+        "the rises are too alike: {distinct} of {}",
+        rises.len()
+    );
 }
 
 /// **Out of reach**: the Novice fails every hop of the roots and the floating
@@ -433,8 +583,16 @@ fn the_lookout_sees_up_the_fall() {
             clear += 1;
         }
     }
-    println!("{clear} of {} lines up the fall are clear from the lookout", targets.len());
-    assert!(clear >= 5, "only {clear} of {} lines are clear", targets.len());
+    println!(
+        "{clear} of {} lines up the fall are clear from the lookout",
+        targets.len()
+    );
+    // The line's own stones hang over it: some of the sky is theirs.
+    assert!(
+        clear >= 3,
+        "only {clear} of {} lines are clear",
+        targets.len()
+    );
 }
 
 /// **The thing at the lip**: a lit crystal and its dark twin stand on the lid's
@@ -449,32 +607,47 @@ fn a_lit_crystal_and_its_dark_twin_stand_on_the_lid_at_the_notch() {
     assert_eq!(dark.material, sim::arena::Material::Rock);
     for s in [lit, dark] {
         assert_eq!(cm(s.min.y), course::LID_TOP);
-        assert!(cm(s.max.y) - cm(s.min.y) >= 3000, "tall enough to be seen from the Lip");
+        assert!(
+            cm(s.max.y) - cm(s.min.y) >= 3000,
+            "tall enough to be seen from the Lip"
+        );
         // The lid is under it: its own top beside it, five metres off.
         let (mx, mz) = s.middle();
-        let beside = V3::new(mx.add(sim::arena::cm(500)), sim::arena::cm(40000), mz).sub(V3::new(o.x, Fx::ZERO, o.z));
+        let beside = V3::new(mx.add(sim::arena::cm(500)), sim::arena::cm(40000), mz).sub(V3::new(
+            o.x,
+            Fx::ZERO,
+            o.z,
+        ));
         let ground = t.ground_under(beside).add(o.y);
-        assert_eq!(cm(ground), course::LID_TOP, "no lid under the crystal at {:?}", s.middle());
+        assert_eq!(
+            cm(ground),
+            course::LID_TOP,
+            "no lid under the crystal at {:?}",
+            s.middle()
+        );
     }
     // Lit to the west and dark to the east: a pair.
     assert!(lit.min.x.raw() < dark.min.x.raw());
 }
 
-/// **The marks for the Systems lead**: a cache, a lit crystal and a dark twin
-/// are marked on the lookout, inside it; nothing in the course is an item.
+/// **The marks for the Systems lead**: the lookout and each branch's ledge
+/// mark a lit crystal and a dark twin, and the lookout and two ledges a cache;
+/// each mark is over a stand at the stand's top; nothing in the course is an item.
 #[test]
-fn the_lookout_marks_its_cache_and_its_crystal_pair() {
+fn the_lookout_and_the_ledges_mark_their_cache_and_crystal_pairs() {
     let c = course::course();
-    let look = &c.stands[c.lookout];
-    let kinds: Vec<_> = c.marks.iter().map(|m| m.spot).collect();
-    for want in [course::Spot::Cache, course::Spot::Lit, course::Spot::Dark] {
-        assert!(kinds.contains(&want), "{want:?} is not marked");
-    }
+    let n = |k: course::Spot| c.marks.iter().filter(|m| m.spot == k).count();
+    assert_eq!(n(course::Spot::Lit), 1 + c.branches.len());
+    assert_eq!(n(course::Spot::Dark), 1 + c.branches.len());
+    assert!(n(course::Spot::Cache) >= 2);
     for m in &c.marks {
-        assert_eq!(m.at.1, look.top);
-        let b = look.solid();
         let (x, z) = (sim::arena::cm(m.at.0), sim::arena::cm(m.at.2));
-        assert!(b.over(x, z, Fx::ZERO), "{m:?} is off the lookout");
+        assert!(
+            c.stands
+                .iter()
+                .any(|s| s.top == m.at.1 && s.solid().over(x, z, Fx::ZERO)),
+            "{m:?} is over no stand's top"
+        );
     }
 }
 
@@ -602,7 +775,7 @@ fn rim(s: &Stand, d: (i32, i32)) -> (i32, i32) {
 }
 
 /// **Every stand a Novice can stand on is survived**: off any stand of the
-/// foot, in any of eight directions, walked off or jumped off with a dodge in
+/// foot and of the main line, up to the lid 190 m over the lake, in any of eight directions, walked off or jumped off with a dodge in
 /// the air or none, by every mover, the body ends alive. The highest is the
 /// lookout's, 24 m over a lake 3 m deep: the lake takes the fall.
 #[test]
@@ -613,17 +786,30 @@ fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
     for class in MOVERS {
         let mut w = world(class);
         for (i, s) in c.stands.iter().enumerate() {
-            if s.tier != Tier::Foot || s.sort == Sort::Pillar {
+            if !matches!(s.tier, Tier::Foot | Tier::Line) || s.sort == Sort::Pillar {
                 continue;
             }
+            // The foot is dived off every way; the line, the Novice's way
+            // out, walked off and jumped off.
+            let ways: &[(bool, Option<u32>)] = if s.tier == Tier::Foot {
+                &[
+                    (false, None),
+                    (true, None),
+                    (true, Some(5)),
+                    (true, Some(25)),
+                ]
+            } else {
+                &[(false, None), (true, None)]
+            };
             for d in DIRS {
                 let (x, z) = rim(s, d);
-                for (jump, dodge) in [(false, None), (true, None), (true, Some(5)), (true, Some(25))] {
+                for &(jump, dodge) in ways {
                     runs += 1;
                     let (health, end, _) = dive(&mut w, (x, z, s.top), d, dodge, jump);
                     if health < worst {
                         worst = health;
-                        worst_at = format!("{} off stand {i} ({} m) {d:?}", class.name(), s.top / 100);
+                        worst_at =
+                            format!("{} off stand {i} ({} m) {d:?}", class.name(), s.top / 100);
                     }
                     if health <= 0 {
                         bad.push(format!(
@@ -640,7 +826,12 @@ fn a_fall_from_anywhere_the_novice_can_stand_is_survived() {
         }
     }
     println!("{runs} falls off the foot; the least health left was {worst} ({worst_at})");
-    assert!(bad.is_empty(), "{} of {runs}:\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of {runs}:\n{}",
+        bad.len(),
+        bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 /// **What a fall from the high tiers does**, measured and printed: off the

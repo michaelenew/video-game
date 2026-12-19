@@ -3,37 +3,40 @@
 //! `docs/world/backlog.md` items 5 and 6; the build and its faults are in
 //! `docs/world/course8/README.md`).
 //!
-//! **Planned reason**: the fall is the old collapse's own spill, and the earth
-//! under the roof is *magicked* stone, strongest where the water cuts it: the
+//! **Planned reason**: the earth under the roof is *magicked* stone, strongest
+//! where the water cuts it (backlog 6, magic like magnetism): the
 //! stones *grew* up the fall and nobody built them. So nothing here is a stair,
 //! a ladder or a box: every piece is a round or a turned shape (`Shape::Round`,
 //! `Shape::Turned`), of its own size, its own height and its own lean, and the
 //! way up is what they happen to allow.
 //!
-//! **Four tiers, one rule each** (the numbers are the knobs below, measured by
-//! `tests/underfall_reach.rs`: a stand is a place a body lands on, a *gap* is
-//! the rise from one stand's top to the next and the run, edge to edge, in the
-//! plan):
+//! **One main line and bonus branches** (the owner's correction, 2026-12-19:
+//! the Novice escapes). The pit has one exit and this is it:
 //!
 //! 1. **The foot** ([`Tier::Foot`]): stalagmites and boulders of every size
-//!    clustered round the base of the fall, from the lake's bed to a lookout
-//!    [`LOOKOUT_TOP`] over the lake. Three spiral arms of stands, each its own
-//!    count of steps and its own rises, none over [`TIER_RISE`] and no gap over
-//!    [`TIER_RUN`] (75 % of what the Novice lands), all of them reaching the
-//!    lookout, with loose boulders and spires between so it is a cluster and
-//!    not three paths. The Novice makes all of it, and every mover.
-//! 2. **The roots** ([`Tier::Roots`]): boards of the surface trees' roots hung
-//!    down the fall's east side, each [`REACH_RISE`] over the last across
-//!    [`REACH_RUN`]: out of reach of the Novice, made by the Dual mage's
-//!    spring.
-//! 3. **The floating stones** ([`Tier::Floats`]): the magnetism. Still ones
-//!    hung in the air, and **bobbing** ones (a `sim::drift`, [`BOB_TRAVEL`]
-//!    over [`BOB_GO`] frames) in light and dark pairs half a cycle apart
-//!    ([`PAIR_PHASE`]); a pair's two stones are the one level, one up while
-//!    the other is down. Spacing is the roots'.
-//! 4. **The lip** ([`Tier::Lip`]): bare stones [`ABSURD_RISE`] apart, to the
-//!    notch the fall pours off, under a lit crystal and its dark twin on the
-//!    lid's edge ([`lip_crystals`]). No jump of any class reaches them.
+//!    clustered round the base of the fall in a braided spiral (many ways), from
+//!    the lake's bed to a lookout [`LOOKOUT_TOP`] over the lake, the first
+//!    resting place.
+//! 2. **The line** ([`Tier::Line`], [`Course::line`]): from the lookout a
+//!    winding climb round an axis in the pit, hung boulders, boards of root and
+//!    a wide resting slab every [`REST_EVERY`] stones, to the lid 190 m over the
+//!    lake and one hop out onto it ([`Course::exit`]), past the notch's west
+//!    shoulder. **Every hop of the foot and the line is Novice tier**: a rise of
+//!    at most [`TIER_RISE`], a run of at most [`TIER_RUN`] (75 % of what the
+//!    Novice lands), a stand [`STAND`] across or more. The Novice makes all of
+//!    it, and every mover.
+//! 3. **Bonus branches** ([`Course::branches`]) leave the line and never gate
+//!    it, each to a ledge with a lit crystal and its dark twin (and a marked
+//!    cache) at its top: **the root climb** ([`Tier::Roots`]) and **the floating
+//!    stones** ([`Tier::Floats`], still ones and **bobbing** ones, a `sim::drift`
+//!    of [`BOB_TRAVEL`] over [`BOB_GO`] frames, in light and dark pairs half a
+//!    cycle apart, [`PAIR_PHASE`]) at the out-of-reach rule, [`REACH_RISE`] over
+//!    the last across [`REACH_RUN`]: the Novice fails them, the Dual mage's
+//!    spring makes them; and **the bare stones** ([`Tier::Lip`]),
+//!    [`ABSURD_RISE`] apart, that no jump of any class makes.
+//!
+//! The lid's own lit crystal and dark twin ([`lip_crystals`]) stand on the
+//! notch's shoulders, seen from the Lip.
 //!
 //! **Level data, no I/O, nothing in the snapshot**: every number is a knob in
 //! centimetres, the table is made by the integer rule below, and
@@ -52,8 +55,10 @@ use crate::math::V3;
 
 /// The lake's bed under the fall, `y` (the spray's floor).
 pub const BED: i32 = -300;
-/// How far down a stone goes, so it never hangs over a sloping bank.
-const FOOT: i32 = -1000;
+/// How far down a stone goes: a metre and a half under the bed, which is flat
+/// under the whole foot (the deep water, 3 m), so it never hangs and the part
+/// the renderer draws is the part that stands out of the lake.
+const FOOT: i32 = BED - 150;
 
 /// **The Novice tier**: the most one stand may rise over the one before, and
 /// the widest run between them, edge to edge (75 % and 74 % of what the
@@ -85,14 +90,31 @@ pub const BOB_TRAVEL: i32 = 150;
 pub const BOB_GO: u16 = 90;
 pub const BOB_WAIT: u16 = 90;
 pub const PAIR_PHASE: u16 = (BOB_WAIT + BOB_GO) as u16;
-/// How many roots and bare stones; the floating levels are in [`FLOATS`].
-pub const ROOTS: usize = 5;
-pub const BARE: usize = 5;
+/// **The main line**: the helix it climbs round (its axis and radius), the
+/// rise of a hop (least, and the spread), a resting place every so many
+/// stones (a slab this much to a side, half), the share of roots, where it
+/// begins to head for the exit, and the exit itself: the lid's top, a pad
+/// this far to a side, in the lid's rock past the notch's west shoulder.
+pub const AXIS: (i32, i32) = (350, 56200);
+pub const LINE_R: i32 = 1000;
+pub const LINE_RISE: (i32, i32) = (170, 110);
+pub const REST_EVERY: usize = 9;
+pub const REST_HALF: i32 = 300;
+pub const ROOT_PCT: i32 = 20;
+pub const FINISH_FROM: i32 = 17900;
+pub const EXIT_AT: (i32, i32) = (-2400, 57400);
+pub const EXIT_HALF: i32 = 220;
+/// The branches' stones: how many of each kind in a branch (roots, then the
+/// floating levels' pattern, then the bare ones) and where each leaves the
+/// line: the first stand of the line at least this high.
+pub const BRANCH_ROOTS: usize = 4;
+pub const BRANCH_FLOATS: [bool; 4] = [false, true, false, true];
+pub const BRANCH_BARE: usize = 3;
+pub const BRANCH_FROM: [i32; 3] = [3600, 7400, 12200];
 /// The helix the floating and bare stones climb: how far the heading turns
 /// each level (thousandths of a turn).
 pub const HELIX_TURN: i32 = 130;
 /// A floating level: `true` where it is a bobbing pair.
-pub const FLOATS: [bool; 6] = [false, true, false, false, true, false];
 
 /// **Where it stands**: the lookout's middle. The foot's arms wind round it:
 /// each from where it starts (a bearing round the lookout, thousandths of a
@@ -151,6 +173,8 @@ pub const CRYSTAL_TALL: i32 = 3600;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
     Foot,
+    /// **The main line**: from the lookout to the lid, every hop Novice tier.
+    Line,
     Roots,
     Floats,
     Lip,
@@ -173,6 +197,11 @@ pub enum Sort {
     Float,
     /// A bare stone of the lip.
     Bare,
+    /// A resting place: a wide slab hung in the air.
+    Rest,
+    /// The place the line ends: the lid's top by the notch (it is the lid's
+    /// own, no solid of the course).
+    Exit,
 }
 
 /// The outline of a stand's top: a disc, or a turned slab (thousandths of a
@@ -286,6 +315,7 @@ impl Stand {
     pub fn bottom(&self) -> i32 {
         match self.sort {
             Sort::Float | Sort::Bare => self.top - self.spread,
+            Sort::Exit | Sort::Rest => self.top - 300,
             Sort::Root => self.top - ROOT_THICK,
             Sort::Lookout => self.top - 300,
             _ => FOOT,
@@ -323,16 +353,30 @@ pub struct Mark {
     pub at: (i32, i32, i32),
 }
 
+/// **A bonus branch**: a side climb off the main line at the out-of-reach
+/// rule (or the absurd), level by level (one stand, or a bobbing pair), to a
+/// ledge with something to see at its top.
+#[derive(Clone, Debug)]
+pub struct Branch {
+    pub name: &'static str,
+    /// The stand of the main line it leaves from.
+    pub from: usize,
+    pub levels: Vec<Vec<usize>>,
+}
+
 /// **The whole course**.
 #[derive(Clone, Debug)]
 pub struct Course {
     pub stands: Vec<Stand>,
     /// The foot's arms, each from a first stand off the bed to the lookout.
     pub arms: Vec<Route>,
-    /// Above the lookout: level by level, each the stands that are that
-    /// level (one, or a bobbing pair).
-    pub levels: Vec<Vec<usize>>,
     pub lookout: usize,
+    /// **The main line**: from the lookout (not in it) up to the last stone
+    /// before the lid, every hop Novice tier.
+    pub line: Vec<usize>,
+    /// The place the line comes out: the lid's top beside the notch.
+    pub exit: Stand,
+    pub branches: Vec<Branch>,
     pub marks: Vec<Mark>,
 }
 
@@ -637,7 +681,11 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                     top,
                     form: *form,
                     tier: Tier::Foot,
-                    sort: if top - BED > 1800 { Sort::Spire } else { Sort::Boulder },
+                    sort: if top - BED > 1800 {
+                        Sort::Spire
+                    } else {
+                        Sort::Boulder
+                    },
                     spread: *spread,
                     bob: None,
                 };
@@ -675,7 +723,11 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
             // The way off the line, which side first by hash.
             let (cx, cz) = (b.at.0 - a.at.0, b.at.1 - a.at.1);
             let n = dist(a.at, b.at).max(1);
-            let side = if pick(seed, 710 + j as u32, 2) == 0 { 1 } else { -1 };
+            let side = if pick(seed, 710 + j as u32, 2) == 0 {
+                1
+            } else {
+                -1
+            };
             let form = disc(seed, 800 + j as u32);
             let share = 30 + pick(seed, 720 + j as u32, 40);
             let top = a.top + (b.top - a.top) * share / 100;
@@ -689,7 +741,11 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                         top,
                         form,
                         tier: Tier::Foot,
-                        sort: if top - BED > 1800 { Sort::Spire } else { Sort::Boulder },
+                        sort: if top - BED > 1800 {
+                            Sort::Spire
+                        } else {
+                            Sort::Boulder
+                        },
                         spread,
                         bob: None,
                     };
@@ -718,8 +774,6 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
     (arms, look)
 }
 
-
-
 /// The loose boulders and spires of the foot, of every size.
 fn loose(stands: &mut Vec<Stand>) {
     let mut made = 0;
@@ -746,10 +800,17 @@ fn loose(stands: &mut Vec<Stand>) {
             form: Form::Disc { r },
             tier: Tier::Foot,
             sort: if tall { Sort::Spire } else { Sort::Boulder },
-            spread: if tall { 60 + pick(seed, 6, 60) } else { 20 + pick(seed, 6, 80) },
+            spread: if tall {
+                60 + pick(seed, 6, 60)
+            } else {
+                20 + pick(seed, 6, 80)
+            },
             bob: None,
         };
-        if at.1 + s.radius_at(BED) < WATER_Z - 400 && clear_of(&s, stands, &[]) {
+        if at.1 + s.radius_at(BED) < WATER_Z - 400
+            && (!tall || dist(at, AXIS) > 2600)
+            && clear_of(&s, stands, &[])
+        {
             stands.push(s);
             made += 1;
         }
@@ -761,14 +822,14 @@ fn loose(stands: &mut Vec<Stand>) {
 fn in_notch(x: i32, z: i32, margin: i32) -> bool {
     // The notch: the great fall's mouth (`rent::OUTLINE`), metres.
     const MOUTH: [(i64, i64); 8] = [
-        (2600, 54900),
+        (2600, 30000),
         (2400, 56800),
         (1700, 58100),
         (700, 58400),
         (-700, 58400),
         (-1700, 58100),
         (-2400, 56800),
-        (-2800, 54800),
+        (-2800, 30000),
     ];
     let poly: Vec<P> = MOUTH.to_vec();
     let p = (x as i64, z as i64);
@@ -780,111 +841,291 @@ fn in_notch(x: i32, z: i32, margin: i32) -> bool {
     inside(&poly, p) && (best as u128).isqrt() as i32 >= margin
 }
 
-/// **Above the lookout**: the roots, the floating stones, the bare stones.
-fn above(stands: &mut Vec<Stand>, look: usize) -> Vec<Vec<usize>> {
-    let mut levels: Vec<Vec<usize>> = Vec::new();
-    let mut last = look;
+/// The bearing of a plan vector, thousandths of a turn from `+x`.
+fn bearing_of(dx: i32, dz: i32) -> i32 {
+    let f = |v: i32| Fx::from_raw(v.clamp(-30000, 30000) << 4);
+    crate::math::atan2_turns(f(dz), f(dx))
+        .raw()
+        .rem_euclid(65536)
+        * 1000
+        / 65536
+}
+
+/// A stand of the line or a branch of this form, hung at `top`.
+fn hung(at: (i32, i32), top: i32, form: Form, tier: Tier, sort: Sort, depth: i32) -> Stand {
+    Stand {
+        at,
+        top,
+        form,
+        tier,
+        sort,
+        spread: depth,
+        bob: None,
+    }
+}
+
+/// **The main line**: from the lookout a winding climb round an upright axis in
+/// the pit, every hop Novice tier, to the lid. Boulders hung in the air,
+/// boards of root laid along the turn, and every [`REST_EVERY`] stones a wide
+/// slab to rest on; each its own size, its own rise and its own way off the
+/// ring, so the turn is a path and not a stair. Near the top it heads for the
+/// exit and ends with one hop onto the lid.
+fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
+    let exit = Stand {
+        at: EXIT_AT,
+        top: LID_TOP,
+        form: Form::Slab {
+            half: EXIT_HALF,
+            wide: EXIT_HALF,
+            yaw: 0,
+        },
+        tier: Tier::Line,
+        sort: Sort::Exit,
+        spread: 0,
+        bob: None,
+    };
+    let mut line: Vec<usize> = Vec::new();
+    let mut prev = look;
     let mut top = LOOKOUT_TOP;
-    let mut seed = 0xC700u32;
-    // Roots, up the east side.
-    for k in 0..ROOTS {
-        seed += 17;
-        top += REACH_RISE;
-        let half = ROOT_HALF.0 + pick(seed, 1, ROOT_HALF.1);
-        let wide = ROOT_WIDE.0 + pick(seed, 2, ROOT_WIDE.1);
-        let mut found = None;
-        for t in 0..60i32 {
-            // A root lies across the way up, tilted by its own few degrees.
-            let yaw = pick(seed, 3 + t as u32, 220) - 110 + if k % 2 == 0 { 40 } else { -40 };
-            let form = Form::Slab { half, wide, yaw };
-            let want = REACH_RUN + pick(seed, 4 + t as u32, 40);
-            // Bearings that go up the east side: east, then north, with the
-            // search turning either way from each.
-            let pref = [10, 50, 100, 150, 175][k % 5];
-            let turn = (t + 1) / 2 * 12 * if t % 2 == 0 { 1 } else { -1 };
-            let at = place(&stands[last], (pref + turn) * 1000 / 360, form, want);
-            let cand = Stand {
-                at,
-                top,
-                form,
-                tier: Tier::Roots,
-                sort: Sort::Root,
-                spread: 0,
-                bob: None,
-            };
-            let lane = ROOT_LANE;
-            let ((lx0, lx1), (lz0, lz1)) = lane;
-            let fits = at.0 >= lx0 && at.0 <= lx1 && at.1 >= lz0 && at.1 <= lz1;
-            let tight = gap(&stands[last].poly(), &cand.poly());
-            if fits
-                && (REACH_RUN..=REACH_RUN + REACH_RUN_MORE).contains(&tight)
-                && clear_of(&cand, stands, &[last])
-            {
-                found = Some(cand);
+    let mut theta = bearing_of(CENTRE.0 - AXIS.0, CENTRE.1 - AXIS.1);
+    let mut rho = LINE_R;
+    let mut k = 0u32;
+    loop {
+        k += 1;
+        assert!(k < 200, "the main line does not end");
+        let seed = 0xD100 + k * 7;
+        let finishing = top >= FINISH_FROM;
+        let rest = k as usize % REST_EVERY == 0 && !finishing;
+        let rise = if rest {
+            110 + pick(seed, 1, 100)
+        } else {
+            LINE_RISE.0 + pick(seed, 1, LINE_RISE.1)
+        };
+        let ntop = if finishing {
+            (top + rise).min(LID_TOP - 150)
+        } else {
+            top + rise
+        };
+        let root = !rest && pick(seed, 3, 100) < ROOT_PCT;
+        let (form, sort, depth) = if rest {
+            (
+                Form::Slab {
+                    half: REST_HALF + pick(seed, 2, 60),
+                    wide: REST_HALF + pick(seed, 4, 60),
+                    yaw: pick(seed, 5, 1000),
+                },
+                Sort::Rest,
+                300,
+            )
+        } else if root {
+            (
+                Form::Slab {
+                    half: 380 + pick(seed, 2, 160),
+                    wide: 170 + pick(seed, 4, 60),
+                    yaw: 0,
+                },
+                Sort::Root,
+                ROOT_THICK,
+            )
+        } else {
+            (
+                disc(seed, 2),
+                Sort::Float,
+                FLOAT_DEEP.0 + pick(seed, 6, FLOAT_DEEP.1),
+            )
+        };
+        let g = GAP_LEAST + pick(seed, 7, 110);
+        let mut found: Option<(Stand, i32)> = None;
+        if finishing {
+            // Toward the exit: the way the line has left to go.
+            let from = stands[prev].at;
+            let heading = bearing_of(EXIT_AT.0 - from.0, EXIT_AT.1 - from.1);
+            'near: for off in (0..=8).flat_map(|n| [n * 20, -n * 20]) {
+                let form = match form {
+                    Form::Slab { half, wide, .. } if sort == Sort::Root => Form::Slab {
+                        half,
+                        wide,
+                        yaw: heading + off,
+                    },
+                    f => f,
+                };
+                let at = place(&stands[prev], heading + off, form, g);
+                let cand = hung(at, ntop, form, Tier::Line, sort, depth);
+                let r = cand.radius_at(ntop);
+                if in_notch(at.0, at.1, r + 60)
+                    && at.1 + r < WATER_Z - 300
+                    && clear_of(&cand, stands, &[prev])
+                {
+                    found = Some((cand, theta));
+                    break 'near;
+                }
+            }
+        } else {
+            let jitter = pick(seed, 8, 300) - 150;
+            'ring: for adv in 0..180 {
+                for off in [jitter, 0, 150, -150, 300, -300] {
+                    let th = theta + 3 * adv;
+                    let rho_c = (rho + off).clamp(LINE_R - 350, LINE_R + 450);
+                    let (x, z) = along(th, rho_c);
+                    let at = (AXIS.0 + x, AXIS.1 + z);
+                    let form = match form {
+                        Form::Slab { half, wide, .. } if sort == Sort::Root => Form::Slab {
+                            half,
+                            wide,
+                            yaw: th + 250 + pick(seed, 9, 80) - 40,
+                        },
+                        f => f,
+                    };
+                    let cand = hung(at, ntop, form, Tier::Line, sort, depth);
+                    let gp = gap(&stands[prev].poly(), &cand.poly());
+                    if gp < g {
+                        continue;
+                    }
+                    if gp > TIER_RUN - 30 {
+                        continue;
+                    }
+                    let r = cand.radius_at(ntop);
+                    if (ntop < 13500 || in_notch(at.0, at.1, r + 60))
+                        && at.1 + r < WATER_Z - 300
+                        && clear_of(&cand, stands, &[prev])
+                    {
+                        found = Some((cand, th));
+                        rho = rho_c;
+                        break 'ring;
+                    }
+                }
+            }
+        }
+        let (cand, th) = found.unwrap_or_else(|| panic!("no room for the main line at stone {k}"));
+        stands.push(cand);
+        prev = stands.len() - 1;
+        line.push(prev);
+        top = ntop;
+        theta = th;
+        if finishing {
+            let g = gap(&cand.poly(), &exit.poly());
+            if (100..=TIER_RUN - 30).contains(&g) && LID_TOP - top <= TIER_RISE - 20 {
                 break;
             }
         }
-        let s = found.unwrap_or_else(|| panic!("no room for root {k}"));
-        stands.push(s);
-        last = stands.len() - 1;
-        levels.push(vec![last]);
     }
-    // **The helix**: the floating stones and the bare ones climb in a turning
-    // path, each a step on from the last and a level over it, the heading
-    // turning [`HELIX_TURN`] each level, so the way up winds round the fall's
-    // own light in the notch's mouth. A bobbing pair stands to either side of
-    // the line, the next level beyond both.
-    let rr = *levels.last().unwrap().last().unwrap();
-    let mut centre = stands[rr].at;
-    let mut heading = 350i32; // north-west, then round to the south
-    let total = FLOATS.len() + BARE;
-    for lv in 0..total {
-        seed += 23;
-        let before = levels.last().unwrap().clone();
+    (line, exit)
+}
+
+/// **A bonus branch**, off the main line at `from`: a side climb at the
+/// out-of-reach rule (or the absurd), outward from the line's axis, to a
+/// ledge. `steps` is the pattern: `Some(false)` a stone or a root, `Some(true)`
+/// a bobbing pair, `None` an absurd stone; the ledge is the last, a slab.
+fn branch(
+    stands: &mut Vec<Stand>,
+    name: &'static str,
+    from: usize,
+    steps: &[Option<bool>],
+    roots: bool,
+    seed0: u32,
+) -> Branch {
+    let tier = if steps.iter().any(Option::is_none) {
+        Tier::Lip
+    } else if roots {
+        Tier::Roots
+    } else {
+        Tier::Floats
+    };
+    let mut levels: Vec<Vec<usize>> = Vec::new();
+    let mut before = vec![from];
+    let out = bearing_of(stands[from].at.0 - AXIS.0, stands[from].at.1 - AXIS.1);
+    let mut centre = stands[from].at;
+    let mut heading = out;
+    let n = steps.len();
+    for lv in 0..=n {
+        let seed = seed0 + lv as u32 * 29;
+        let ledge = lv == n;
+        let bare = !ledge && steps[lv].is_none();
+        let bare_ledge = ledge && steps.last().is_some_and(Option::is_none);
+        let pair = !ledge && steps[lv] == Some(true);
         let from_top = before.iter().map(|&i| stands[i].high()).max().unwrap();
-        let bare = lv >= FLOATS.len();
-        let pair = !bare && FLOATS[lv];
-        let top = from_top + if bare { ABSURD_RISE } else { REACH_RISE };
-        let tier = if bare { Tier::Lip } else { Tier::Floats };
-        let sort = if bare { Sort::Bare } else { Sort::Float };
-        let mk = |kk: u32, at: (i32, i32), bob: Option<Bob>| Stand {
-            at,
-            top,
-            form: Form::Disc {
-                r: FLOAT_R.0 + if bare { 40 } else { 0 } + pick(seed, kk, FLOAT_R.1),
-            },
-            tier,
-            sort,
-            spread: if bare {
-                300 + pick(seed, kk + 50, 300)
+        let top = from_top
+            + if bare || bare_ledge {
+                ABSURD_RISE
             } else {
-                FLOAT_DEEP.0 + pick(seed, kk + 50, FLOAT_DEEP.1)
-            },
-            bob,
+                REACH_RISE
+            };
+        let top_run = if bare || bare_ledge {
+            REACH_RUN + 450
+        } else {
+            REACH_RUN + REACH_RUN_MORE + 200
         };
-        let ((nx0, nx1), (nz0, nz1)) = NOTCH_LANE;
-        let top_run = if bare { REACH_RUN + 450 } else { REACH_RUN + REACH_RUN_MORE + 200 };
+        let sort = if ledge {
+            Sort::Rest
+        } else if bare {
+            Sort::Bare
+        } else if roots {
+            Sort::Root
+        } else {
+            Sort::Float
+        };
+        let mk = |kk: u32, at: (i32, i32), bob: Option<Bob>, yaw: i32| {
+            let form = if ledge {
+                Form::Slab {
+                    half: 280,
+                    wide: 280,
+                    yaw,
+                }
+            } else if roots {
+                Form::Slab {
+                    half: ROOT_HALF.0 + pick(seed, kk, ROOT_HALF.1),
+                    wide: ROOT_WIDE.0 + pick(seed, kk + 3, ROOT_WIDE.1),
+                    yaw,
+                }
+            } else {
+                Form::Disc {
+                    r: FLOAT_R.0 + if bare { 40 } else { 0 } + pick(seed, kk, FLOAT_R.1),
+                }
+            };
+            Stand {
+                at,
+                top,
+                form,
+                tier,
+                sort,
+                spread: if sort == Sort::Bare {
+                    300 + pick(seed, kk + 50, 300)
+                } else if sort == Sort::Root {
+                    ROOT_THICK
+                } else {
+                    FLOAT_DEEP.0 + pick(seed, kk + 50, FLOAT_DEEP.1)
+                },
+                bob,
+            }
+        };
         let mut found: Option<(Vec<Stand>, i32, (i32, i32))> = None;
         'search: for off in (0..=10).flat_map(|k| [k * 25, -k * 25]) {
             let hdg = heading + off;
             for d in (500..=2600).step_by(50) {
-                for lat in if pair { vec![330, 380, 430, 480, 530, 600, 680] } else { vec![0] } {
+                for lat in if pair {
+                    vec![330, 380, 430, 480, 530, 600, 680]
+                } else {
+                    vec![0]
+                } {
                     let (cx, cz) = along(hdg, d);
                     let c = (centre.0 + cx, centre.1 + cz);
                     let mut group = Vec::new();
                     for i in 0..(if pair { 2 } else { 1 }) {
                         let side = if i == 0 { 1 } else { -1 };
                         let (lx, lz) = along(hdg + 250, lat * side);
-                        let bob = pair.then_some(Bob { phase: if i == 0 { 0 } else { PAIR_PHASE } });
-                        group.push(mk(10 + i as u32, (c.0 + lx, c.1 + lz), bob));
+                        let bob = pair.then_some(Bob {
+                            phase: if i == 0 { 0 } else { PAIR_PHASE },
+                        });
+                        let yaw = hdg + 250 + (pick(seed, 70 + i as u32, 120) - 60);
+                        group.push(mk(10 + i as u32, (c.0 + lx, c.1 + lz), bob, yaw));
                     }
                     let fits = group.iter().all(|s| {
                         let r = s.radius_at(s.top);
-                        if bare {
-                            in_notch(s.at.0, s.at.1, r + 120) && s.at.1 + r < WATER_Z - 250
-                        } else {
-                            s.at.0 >= nx0 && s.at.0 <= nx1 && s.at.1 >= nz0 && s.at.1 <= nz1
-                        }
+                        s.at.1 + r < WATER_Z - 250
+                            && s.at.0 > -3300
+                            && s.at.0 < 4400
+                            && s.at.1 > 53500
+                            && (s.top < 13500 || in_notch(s.at.0, s.at.1, r + 120))
                     });
                     if !fits {
                         continue;
@@ -895,24 +1136,66 @@ fn above(stands: &mut Vec<Stand>, look: usize) -> Vec<Vec<usize>> {
                         })
                     });
                     let apart = group.len() < 2 || gap(&group[0].poly(), &group[1].poly()) >= STAND;
-                    if reach_ok && apart && group.iter().all(|s| clear_of(s, stands, &before)) {
+                    let skip: Vec<usize> = before.clone();
+                    if reach_ok && apart && group.iter().all(|s| clear_of(s, stands, &skip)) {
                         found = Some((group, hdg, c));
                         break 'search;
                     }
                 }
             }
         }
-        let (group, hdg, c) = found.unwrap_or_else(|| panic!("no room for helix level {lv}"));
+        let (group, hdg, c) = found.unwrap_or_else(|| panic!("no room for {name}, level {lv}"));
         centre = c;
-        heading = hdg + HELIX_TURN + pick(seed, 99, 40) - 20;
+        heading = hdg + HELIX_TURN / 2 + pick(seed, 99, 40) - 20;
         let mut level = Vec::new();
         for st in group {
             stands.push(st);
             level.push(stands.len() - 1);
         }
+        before = level.clone();
         levels.push(level);
     }
-    levels
+    Branch { name, from, levels }
+}
+
+/// The branches off the line, and what is at each one's top.
+fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
+    let leave = |stands: &[Stand], above: i32| {
+        *line
+            .iter()
+            .find(|&&i| stands[i].top >= above && stands[i].sort != Sort::Rest)
+            .expect("the line is tall enough for the branch")
+    };
+    let mut out = Vec::new();
+    let from = leave(stands, BRANCH_FROM[0]);
+    out.push(branch(
+        stands,
+        "the root climb",
+        from,
+        &vec![Some(false); BRANCH_ROOTS],
+        true,
+        0xE100,
+    ));
+    let from = leave(stands, BRANCH_FROM[1]);
+    let steps: Vec<Option<bool>> = BRANCH_FLOATS.iter().map(|&p| Some(p)).collect();
+    out.push(branch(
+        stands,
+        "the floating stones",
+        from,
+        &steps,
+        false,
+        0xE300,
+    ));
+    let from = leave(stands, BRANCH_FROM[2]);
+    out.push(branch(
+        stands,
+        "the bare stones",
+        from,
+        &vec![None; BRANCH_BARE],
+        false,
+        0xE500,
+    ));
+    out
 }
 
 /// **The course**, made once.
@@ -922,27 +1205,37 @@ pub fn course() -> &'static Course {
         let mut stands = Vec::new();
         let (arms, lookout) = foot(&mut stands);
         loose(&mut stands);
-        let levels = above(&mut stands, lookout);
-        let top = stands[lookout].top;
-        let marks = vec![
-            Mark {
-                spot: Spot::Cache,
-                at: (CENTRE.0 - 180, top, CENTRE.1 - 180),
-            },
-            Mark {
+        let (line, exit) = main_line(&mut stands, lookout);
+        let branches = branches(&mut stands, &line);
+        let mut marks = Vec::new();
+        let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
+            marks.push(Mark {
                 spot: Spot::Lit,
-                at: (CENTRE.0 + 200, top, CENTRE.1 + 200),
-            },
-            Mark {
+                at: (at.0 + 200, top, at.1 + 200),
+            });
+            marks.push(Mark {
                 spot: Spot::Dark,
-                at: (CENTRE.0 - 200, top, CENTRE.1 + 200),
-            },
-        ];
+                at: (at.0 - 200, top, at.1 + 200),
+            });
+            if cache {
+                marks.push(Mark {
+                    spot: Spot::Cache,
+                    at: (at.0 - 180, top, at.1 - 180),
+                });
+            }
+        };
+        ledge(CENTRE, stands[lookout].top, true);
+        for (k, b) in branches.iter().enumerate() {
+            let top = stands[b.levels.last().unwrap()[0]];
+            ledge(top.at, top.top, k != 2);
+        }
         Course {
             stands,
             arms,
-            levels,
             lookout,
+            line,
+            exit,
+            branches,
             marks,
         }
     })
@@ -962,7 +1255,11 @@ impl Course {
             for &i in &r.stands {
                 let s = &self.stands[i];
                 if s.top - under > TIER_RISE {
-                    out.push(format!("{}: a rise of {} to stand {i}", r.name, s.top - under));
+                    out.push(format!(
+                        "{}: a rise of {} to stand {i}",
+                        r.name,
+                        s.top - under
+                    ));
                 }
                 if let Some(l) = last {
                     let g = gap(&self.stands[l].poly(), &s.poly());
@@ -972,6 +1269,30 @@ impl Course {
                 }
                 under = s.top;
                 last = Some(i);
+            }
+        }
+        // The main line: every hop Novice tier, up to the exit on the lid.
+        let mut under = self.stands[self.lookout].top;
+        let mut last = self.lookout;
+        for &i in self.line.iter().chain(std::iter::once(&usize::MAX)) {
+            let s = if i == usize::MAX {
+                &self.exit
+            } else {
+                &self.stands[i]
+            };
+            if s.top - under > TIER_RISE {
+                out.push(format!(
+                    "the line: a rise of {} to stand {i}",
+                    s.top - under
+                ));
+            }
+            let g = gap(&self.stands[last].poly(), &s.poly());
+            if !(0..=TIER_RUN).contains(&g) {
+                out.push(format!("the line: a gap of {g} to stand {i}"));
+            }
+            under = s.top;
+            if i != usize::MAX {
+                last = i;
             }
         }
         for s in &self.stands {
@@ -1020,7 +1341,10 @@ impl Course {
 
     /// Every stand of a tier.
     pub fn of(&self, tier: Tier) -> impl Iterator<Item = (usize, &Stand)> {
-        self.stands.iter().enumerate().filter(move |(_, s)| s.tier == tier)
+        self.stands
+            .iter()
+            .enumerate()
+            .filter(move |(_, s)| s.tier == tier)
     }
 }
 
@@ -1078,7 +1402,6 @@ pub fn solids() -> Vec<Solid> {
         .map(Stand::solid)
         .collect();
     let c = |v: i32| crate::arena::cm(v);
-    let top = course.stands[course.lookout].top;
     for m in &course.marks {
         let material = match m.spot {
             Spot::Lit => Material::Crystal,
@@ -1088,8 +1411,8 @@ pub fn solids() -> Vec<Solid> {
         out.push(Solid::round(
             c(m.at.0),
             c(m.at.2),
-            c(top),
-            c(top + 220),
+            c(m.at.1),
+            c(m.at.1 + 220),
             c(55),
             c(25),
             material,

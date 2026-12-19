@@ -352,19 +352,19 @@ pub fn land_with(mounds: &[Mound]) -> Land {
     )
 }
 
-/// **The hill's mounds**, in map centimetres: **the spoil heap of the
-/// collapse** (`docs/world/underfall-sections.md`, the hill). When the ground
-/// gave way under the roof the big earth thing threw this heap up beside the
-/// fall, and the den is where something burrowed into it. A broad low dome,
-/// walkable all round (steepest 0.82), with a lower shoulder on the west and a
-/// knuckle back to the east, so the outline is not one cone. The crag that
-/// stood on it (58 m, with three treads up it) is retired: the fall's course
-/// (`super::course`) does what it did.
+/// **The builder's mounds**, in map centimetres: the hill a stone-school
+/// animal built and set stones on in order (`super::spray`), with its den.
 pub fn mounds() -> Vec<Mound> {
     vec![
-        // The dome.
+        // The dome: a broad low hill off the bed beside the fall, walkable
+        // all round (steepest 0.82), which the crag stands on.
         mound(-10500, 60400, 6200, 3400),
-        // A west shoulder, lower, and a back-east knuckle.
+        // The crag itself, off the dome's middle toward the bank: 58 m of
+        // rock on its 34 m, a wall (steepest 1.9 of its own, about 2.4 with
+        // the dome under it) except on its cap.
+        mound(-9600, 62600, 4600, 5800),
+        // A west shoulder, lower, and a back-east knuckle: so the outline
+        // is not one cone.
         mound(-13200, 61800, 3000, 1650),
         mound(-6600, 64000, 3200, 1750),
     ]

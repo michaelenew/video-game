@@ -156,8 +156,8 @@ fn fx_m(v: f32) -> Fx {
 }
 
 /// **The Underfall's large things**, from what `sim` says of them: the great
-/// fall (its foot to the lid's hole it pours from), the hill beside it, the
-/// course that climbs it, the hole in the lid, and the trees that stand on the way down.
+/// fall (its foot to the lid's hole it pours from), the crag beside it, the
+/// hole in the lid, and the trees that stand on the way down.
 fn underfall_landmarks() -> Vec<Landmark> {
     use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
@@ -170,33 +170,32 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
-    // The hill: the spoil heap raised beside the fall (`layout::mounds`'s
-    // dome), named at its middle, as wide as its radius, as high as the land
+    // The crag: the hill raised beside the fall (`layout::mounds`), named at
+    // the crag mound's middle, as wide as its radius, as high as the land
     // stands there.
-    let hill = layout::mounds()[0];
+    let crag = layout::mounds()[1];
     let summit = layout::land()
         .height(
-            sim::Fx::from_int(hill.x / 100),
-            sim::Fx::from_int(hill.z / 100),
+            sim::Fx::from_int(crag.x / 100),
+            sim::Fx::from_int(crag.z / 100),
         )
         .to_f32_for_render();
     out.push(Landmark {
-        name: "hill",
-        foot: [cm(hill.x), floor, cm(hill.z)],
-        half: cm(hill.radius) / 2.0,
+        name: "crag",
+        foot: [cm(crag.x), floor, cm(crag.z)],
+        half: cm(crag.radius) / 2.0,
         top: summit - floor,
     });
     // The fall's course (`sim::underfall::course`): the stones that climb the
-    // fall, named at the lookout, as wide as the foot's cluster, as high as
-    // the lip's last stone.
+    // fall, named at the lookout, as wide as the foot's cluster, as high as the
+    // lid.
     let course = course::course();
     let look = course.stands[course.lookout].at;
-    let highest = course.stands.iter().map(|s| s.high()).max().unwrap_or(0);
     out.push(Landmark {
         name: "course",
         foot: [cm(look.0), floor, cm(look.1)],
         half: cm(course::FOOT_REACH) / 2.0,
-        top: cm(highest) - floor,
+        top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;
@@ -927,8 +926,8 @@ impl Session {
         out
     }
 
-    /// **The large things on the screen** (`landmarks:`): a waterfall, a hill,
-    /// the course up it, a hole in the lid, the trees, each named if any of its points (its foot
+    /// **The large things on the screen** (`landmarks:`): a waterfall, a crag,
+    /// a hole in the lid, the trees, each named if any of its points (its foot
     /// up to its top) is on the screen and not behind anything, as `aim::in_view`
     /// asks. Nearest and biggest first (gap over height), at most
     /// [`LANDMARK_LIMIT`], with the distance to the nearest ten metres and the

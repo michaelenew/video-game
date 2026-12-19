@@ -319,11 +319,25 @@ fn keepouts() -> Vec<Keep> {
         out.push(Keep::Seg(c(w[0]), c(w[1]), 300));
     }
     out.push(Keep::Seg(c(DEN), c(DEN), 600));
-    // The fall's course (`super::course`): its foot is a cluster of stands,
-    // and nothing solid grows in it or a body's length round it.
+    // The hill's ways up (`super::spray`): a tread is a place to stand, and
+    // nothing solid grows on it or a metre round it; nor on the entries and
+    // the summit's pads, nor round the den and the foot of its way.
+    for w in super::spray::WAYS {
+        for t in w.treads {
+            out.push(Keep::Rect(
+                t.x.0 - 100,
+                t.x.1 + 100,
+                t.z.0 - 100,
+                t.z.1 + 100,
+            ));
+        }
+        for p in [w.entry, w.cap] {
+            out.push(Keep::Seg((p.0, p.1), (p.0, p.1), 300));
+        }
+    }
+    // The fall's course (`super::course`): nothing solid grows in its foot.
     let (cx0, cx1, cz0, cz1) = super::course::footprint();
     out.push(Keep::Rect(cx0 - 100, cx1 + 100, cz0 - 100, cz1 + 100));
-    // Round the den and the foot of its way.
     let (fx0, fx1, fz0, fz1) = super::spray::den_clear();
     out.push(Keep::Rect(fx0, fx1, fz0, fz1));
     out
@@ -1973,13 +1987,10 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         let mut cx = 0;
         while x0 < -X0 {
             for t in 0..habit.tries {
-                // 228: the seed that the hill's growth (2026-12-18) left
+                // 227: the seed that the hill's growth (2026-12-18) left
                 // with no three sedges in a row (`tests/growth.rs`); the
                 // plants it added shifted the order the table relaxes in.
-                // 227 until 2026-12-19, when the crag was retired
-                // (`docs/world/course8`): the land and the keep-outs changed,
-                // and one triple stood at (-130, 819).
-                let seed = 228;
+                let seed = 227;
                 let (x, z) = (
                     x0 + pick(seed, cx, cz, t * 2, habit.cell),
                     z0 + pick(seed, cx, cz, t * 2 + 1, habit.cell),
