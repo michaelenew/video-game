@@ -69,9 +69,7 @@ fn pool(
     patch: Patch,
     under: f32,
     top: f32,
-    rgb: [f32; 3],
-    gain: f32,
-    feather: f32,
+    (rgb, gain, feather): ([f32; 3], f32, f32),
 ) -> Mesh {
     use sim::underfall::layout::land;
     let land = land();
@@ -318,9 +316,7 @@ pub fn spawn(
             patch,
             under,
             top,
-            pool_rgb,
-            pool_gain,
-            feather,
+            (pool_rgb, pool_gain, feather),
         ));
         let air = meshes.add(shaft(
             &hole.outline,
