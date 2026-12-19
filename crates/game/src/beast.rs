@@ -31,6 +31,7 @@ use bevy::render::mesh::MeshVertexBufferLayoutRef;
 use bevy::render::render_resource::{
     AsBindGroup, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError,
 };
+use sim::breed::world;
 use sim::monster::{Doing, MAX_MONSTERS, Monster};
 use sim::species::{self as kinds, SpeciesId};
 
@@ -921,11 +922,34 @@ pub fn signs(
     // your heels is the point: the character's own body would hide it.
     let crowd = &sim.cur.critters;
     let ghost = sim.cur.apparition();
+    let terrain = sim.cur.terrain();
+    // What each stone creature is doing, once, for its two sets of markers.
+    let stones: [Option<sim::breed::stone::Cue>; world::LIVE] = std::array::from_fn(|i| {
+        sim.cur
+            .bred
+            .on
+            .then(|| {
+                world::stone_cue(
+                    &sim.cur.bred.live[i],
+                    sim.cur.frame as i32,
+                    sim.cur.map_origin(),
+                    &terrain,
+                )
+            })
+            .flatten()
+    });
     let coming: [Option<sim::monster::Telegraph>; SIGN_SLOTS] = std::array::from_fn(|slot| {
         // The last set: a body drawn that is not in the world marks the
         // floor its rear would, exactly as a real one does.
         if slot == SIGN_SLOTS - 1 {
             return ghost.and_then(|(m, _)| m.telegraph());
+        }
+        // **A stone creature's attack**, in two sets of markers a slot
+        // (`view::wild::stone_marks`): the same machinery, from the cue the
+        // hit is drawn from.
+        if (BRED_FIRST..BRED_FIRST + 2 * world::LIVE).contains(&slot) {
+            let (live, which) = ((slot - BRED_FIRST) / 2, (slot - BRED_FIRST) % 2);
+            return view::wild::stone_marks(&stones[live]?)[which];
         }
         if slot >= MAX_MONSTERS {
             let c = crowd.get(slot - MAX_MONSTERS)?;
@@ -943,7 +967,6 @@ pub fn signs(
             .filter(|t| !(t.live && beast.is_some_and(|b| b.hit_used)))
     });
 
-    let terrain = sim.cur.terrain();
     for (mark, of, mut transform, mut visible, mut material) in marks.iter_mut() {
         let Some(t) = coming[of.0] else {
             *visible = Visibility::Hidden;
@@ -1132,7 +1155,11 @@ pub fn signs(
 
 /// How many sets of floor markers there are: one per creature slot, then one
 /// per critter slot, then one for an apparition (`World::apparition`).
-const SIGN_SLOTS: usize = MAX_MONSTERS + sim::critter::MAX_CRITTERS + 1;
+const SIGN_SLOTS: usize = BRED_FIRST + 2 * world::LIVE + 1;
+
+/// Where the bred creatures' sets of markers begin: two a live slot, after
+/// the critters'.
+const BRED_FIRST: usize = MAX_MONSTERS + sim::critter::MAX_CRITTERS;
 
 /// Just off the floor, so the marker is not fighting it for the same depth.
 const FLOOR: f32 = 0.03;

@@ -439,6 +439,36 @@ impl Brain {
                 _ => {}
             }
         }
+        // **A stone creature opens with its stone, and comes back to it**
+        // (design 2.1: it "fights from behind" its stone): with the target
+        // out past its bite -- coming in, or backing off -- the stone is its
+        // first reach, not one move of eight weighed alike. Never twice
+        // running, so it is a creature with a school, not a turret.
+        if me.genome.organ.magic == super::Magic::Stone
+            && let Some(k) = me.kind_at(MoveKind::Conjure)
+            && let Some((spec, _)) = me.kit[k]
+            && spec.damage > 0
+            && self.last != Some(k)
+            && let Some(r) = self.readings[k]
+            && self.in_lane(r.lane, rel, bearing)
+        {
+            let len = proportions(&me.genome).len;
+            let far = spec.reach.add(super::strike::mark_radius(len));
+            if dist > spec.reach.mul(tuning::stone_open_from())
+                && dist <= far
+                && self.rng.chance(tuning::stone_open_chance())
+            {
+                return self.commit(me, k, rel, bearing, now);
+            }
+        }
+        // How far its stone reaches, if it is a stone creature with a stone
+        // that hurts: past it, it walks in rather than rushing.
+        let stone_far = (me.genome.organ.magic == super::Magic::Stone)
+            .then(|| me.kind_at(MoveKind::Conjure))
+            .flatten()
+            .and_then(|k| me.kit[k])
+            .filter(|(spec, _)| spec.damage > 0)
+            .map(|(spec, _)| spec.reach.add(super::strike::mark_radius(len)));
         // Every move that can land from here, weighed.
         let mut weights = [Fx::ZERO; build::MAX_MOVES];
         let mut total = Fx::ZERO;
@@ -464,12 +494,32 @@ impl Brain {
             if !r.damaging || r.lane == Lane::Aboard || spec.kind == MoveKind::Erupt {
                 continue;
             }
+            // **A stone creature walks in heavy; it does not charge** (design
+            // 2.1: "walks heavy"): a rush from out past its stone would carry
+            // it over the ground its stone is thrown across, straight to its
+            // bite, and the stone would never be seen.
+            if spec.kind == MoveKind::Rush && stone_far.is_some_and(|f| dist > f) {
+                continue;
+            }
             let far = if m.delivery == Delivery::Thrown {
                 spec.reach
             } else {
                 r.beyond
             };
-            if dist.add(slack) < r.near || dist > far || !self.in_lane(r.lane, rel, bearing) {
+            // **A stone creature's slab comes up where it was aimed**, not
+            // where the unaimed move was measured (`breed::stone`): anywhere
+            // from under its own nose to the end of its reach.
+            let (near, far) =
+                if spec.kind == MoveKind::Conjure && me.genome.organ.magic == super::Magic::Stone {
+                    (
+                        Fx::ZERO,
+                        spec.reach
+                            .add(super::strike::mark_radius(proportions(&me.genome).len)),
+                    )
+                } else {
+                    (r.near, far)
+                };
+            if dist.add(slack) < near || dist > far || !self.in_lane(r.lane, rel, bearing) {
                 continue;
             }
             *w = spec.weight.max(fx(1, 20));

@@ -1356,6 +1356,13 @@ impl Cry {
 /// length, for the whole body to be the tell: a sixteenth.
 pub const BODY_TELL: Fx = fx(1, 16);
 
+/// **A school's indicator** (`organ::indicators`): a part that shows what a
+/// body is and weighs nothing, stands on nothing and is never what strikes, so
+/// no measure of the body's mass, clearance or kit counts it.
+pub(super) fn decoration(name: &str) -> bool {
+    name.starts_with("look.")
+}
+
 /// The middle of the striking parts.
 fn centre_of(body: &Body, strikers: &Strikers) -> Option<V3> {
     let mut sum = V3::ZERO;
@@ -1489,6 +1496,7 @@ fn settle(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
             for (i, part) in body.parts().iter().enumerate() {
                 let bone = body.bones[part.shape.bone].name;
                 if part.shape.hollow
+                    || decoration(part.name)
                     || struck_by(part.name, &m.strikers)
                     || bone.ends_with(".foot")
                     || bone.ends_with(".lower")
@@ -1615,7 +1623,7 @@ fn makeable(g: &Genome, q: &Posture, spec: &MoveSpec, m: &Motion) -> bool {
         let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
         let (mut zlo, mut zhi) = (Fx::from_int(1000), Fx::from_int(-1000));
         for (i, part) in body.parts().iter().enumerate() {
-            if part.shape.hollow {
+            if part.shape.hollow || decoration(part.name) {
                 continue;
             }
             let bone = body.bones[part.shape.bone].name;
@@ -1753,7 +1761,7 @@ fn weight_and_feet(body: &Body, drags: bool) -> Option<(Fx, Fx, Fx, Fx)> {
     let (mut mass, mut cx) = (Fx::ZERO, Fx::ZERO);
     let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
     for (i, part) in body.parts().iter().enumerate() {
-        if part.shape.hollow {
+        if part.shape.hollow || decoration(part.name) {
             continue;
         }
         let h = part.shape.max.sub(part.shape.min);

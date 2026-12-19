@@ -51,6 +51,10 @@ pub const BODY_FILL: f32 = 0.40;
 /// (the vertex alpha, as `Palette::bounce` does for rock), which with the
 /// cave's low ambient puts it at the brightest thing in the picture.
 pub const FALL_GAIN: f32 = 340.0;
+/// How much brighter the top of the sheet is than its foot, where the day
+/// comes down the hole and strikes it first: the gain is `FALL_GAIN` at the
+/// foot, and `FALL_GAIN * (1 + FALL_TOP_GAIN)` at the lip.
+pub const FALL_TOP_GAIN: f32 = 0.6;
 /// The warmth of the day on the water, multiplied into the fall's albedo
 /// (each channel at or under one), which the cave's cool ambient would
 /// otherwise turn blue.
@@ -62,7 +66,16 @@ pub const FALL_TINT: [f32; 3] = [1.0, 0.90, 0.76];
 /// the same for the underside round the opening (gain at the edge, metres it
 /// fades over).
 pub const THROAT_GAIN: f32 = 140.0;
+/// The fall hole's throat only (the new hole keeps `THROAT_GAIN`): the rock
+/// round the great fall's lip is the brightest rock in the cave. 260 is 140
+/// plus 86 %, the share of the day the fall's hole gets (`docs/world/fallgoal`).
+pub const THROAT_GAIN_FALL: f32 = 260.0;
 pub const THROAT_FALL: f32 = 1.4;
+/// The fall hole's throat falls off faster than the new hole's: its share is
+/// raised to this power, so the gain is for the lip, where the water leaves
+/// the hole, and the wall behind the water is not lifted to a wash (the foot
+/// of the fall had no water left to read against it).
+pub const THROAT_LIP: f32 = 3.0;
 pub const THROAT_REACH: f32 = 7.0;
 pub const THROAT_UNDER_GAIN: f32 = 40.0;
 pub const THROAT_UNDER_FADE: f32 = 9.0;

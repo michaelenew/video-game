@@ -632,6 +632,12 @@ impl Actor {
         })
     }
 
+    /// **What a stone creature's move shows** while it plays: the floor mark
+    /// and the slab (`breed::stone`). None for anything else.
+    pub fn stone(&self, place: &dyn Place) -> Option<super::stone::Cue> {
+        super::stone::cue(self, place)
+    }
+
     /// One frame on, in a place: [`Actor::step`], and then what the place
     /// has to say about where the body now is -- a swimmer's depth, and the
     /// edge of its water; a clinger's wall, roof and drop; a ball rolling
@@ -787,6 +793,11 @@ impl Actor {
     /// lane stops it ([`Place::room`], which on the map is
     /// [`crate::aim::room_along`]) -- and what is past that is not hit.
     pub fn hit_in(&mut self, place: &dyn Place) -> Hit {
+        // A stone creature's crack and hurl are the look's own
+        // (`breed::stone`); its stamp is the kit's slab, below.
+        if let Some(hit) = super::stone::hit(self, place) {
+            return hit;
+        }
         let mut hit = self.hit();
         let Some((spec, frame, motion)) = self.striking() else {
             return hit;

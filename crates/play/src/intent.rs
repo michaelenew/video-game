@@ -196,6 +196,15 @@ impl Session {
         }
     }
 
+    /// Why a target is not there to be fought: it died (the intent is done,
+    /// not stuck), or it is out of sight.
+    fn gone_why(&self, t: Tgt) -> String {
+        match t {
+            Tgt::Id(e) if self.has_fallen(e) => format!("{} is dead", e.label()),
+            _ => "stuck: target gone: lost sight of it".into(),
+        }
+    }
+
     fn target(&self, t: Tgt) -> Option<View> {
         match t {
             Tgt::Near => self.locate(None),
@@ -359,11 +368,20 @@ impl Session {
                         )),
                     )
                 }
-                Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                Err(Stop::Stuck(why)) => {
+                    // Asked again from where the walk ended: a goal that looked
+                    // open from far away can be plainly shut from here.
+                    let o = self.w.map_origin();
+                    let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
+                        crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
+                        crate::reach::Verdict::Open => String::new(),
+                    };
+                    (idle, Some(format!("stuck: {why}{from_here}")))
+                }
             },
             What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("stuck: target gone: lost sight of it".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
                 let reach = m(hands.reach(&me));
                 let bits = if v.gap > reach * 0.85 {
@@ -394,7 +412,7 @@ impl Session {
             }
             What::Retreat(t, from) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("stuck: target gone: lost sight of it".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
                 // Clear at 14 m -- but only after it has backed for a second.
                 // Checked on the first frame it ended at once, having moved

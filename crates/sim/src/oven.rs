@@ -263,6 +263,7 @@ scalars! {
     TakeoffWindow,    "Champion", "Takeoff window around a jump", Frames, 0,        30;
     PoleDriveBoost,   "Champion", "Pole drive, forward boost",  Fixed,   0,         fx(30,1);
     SwingLevelTo,      "Aim",       "Swing stays level to (deg down)",       Int,    0,        89;
+    SwingBand,         "Aim",       "Swing finds a short body within (m of its line)", Fixed, 0, fx(3,1);
     HandOffset,        "Body",      "Hand out from the centre line",         Fixed,  0,        fx(1,1);
     OrbOut,            "Dual mage", "Orb, starts out from the shoulder (m)", Fixed,  0,        fx(1,1);
     OrbBowsOut,        "Dual mage", "Orb, bows out on its way (m)",          Fixed,  0,        fx(1,1);
@@ -1597,6 +1598,32 @@ scalars! {
     BredStamina,      "Bred creatures", "A chase lasts this long unless it lands a blow", Frames, 1, 36000;
     BredChaseMemory,  "Bred creatures", "Out of its senses this long, it has lost the quarry", Frames, 1, 3600;
     BredCooldown,     "Bred creatures", "After giving up, it starts no new chase for", Frames, 1, 36000;
+    BredCeiling,      "Bred creatures", "No chase lasts longer than this, blows landed or not", Frames, 1, 36000;
+    // **A place's magic** (`breed::habitat`, `docs/world/creatures/magic/design.md`
+    // section 3a): the generator's shares, read by the search that writes the baked
+    // table. Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    BreedMagicShare,     "Breeding", "Share of a place's kinds that are magical (generator)", Fixed, 0, fx(1,1);
+    BreedMagicDominant,  "Breeding", "Of a place's magical kinds, the share that are its dominant school (generator)", Fixed, 0, fx(1,1);
+    BreedMagicNeighbour, "Breeding", "Of a place's magical kinds, the share that are its neighbour school (generator; the rest are rare)", Fixed, 0, fx(1,1);
+    // **The look spread** (`breed::search`, design section 12): no look is worn by more
+    // than a share of one school's kinds in a place, and a school pulls the body toward
+    // the parts its rarer looks need. Appended, as the three above.
+    BreedLookShare,      "Breeding", "Look share: most of a school's kinds that share a chosen look (generator)", Fixed, 0, fx(1,1);
+    BreedLookWear,       "Breeding", "Look wear: most of a school's kinds that wear any one look (generator)", Fixed, 0, fx(1,1);
+    BreedLookPull,       "Breeding", "Look pull: share of magical children grown toward the rarest look (generator)", Fixed, 0, fx(1,1);
+    // **What a stone creature does** (`breed::stone`, `docs/world/creatures/magic/stone.md`).
+    // The stamp copies the Elementalist's Quake (`quake_stagger`, `quake_still_speed` are
+    // its own knobs, read here, not copied); the rest are the crack's and the hurl's.
+    // Appended, as everything above is.
+    StoneDisc,        "Stone creatures", "A stamp shivers a disc this many times the width of its eruption", Fixed, fx(1,1), fx(8,1);
+    StoneNear,        "Stone creatures", "With two stone attacks, the nearer is used when its target is within this share of its reach", Fixed, 0, fx(1,1);
+    StoneCrackWidth,  "Stone creatures", "A crack is this share of the eruption's radius to either side of its line", Fixed, fx(1,20), fx(1,1);
+    StoneCrackDamage, "Stone creatures", "A crack deals this share of the creature's conjured damage", Fixed, 0, fx(2,1);
+    StoneHurlDamage,  "Stone creatures", "A hurled slab deals this share of the creature's conjured damage", Fixed, 0, fx(2,1);
+    StoneHurlFlight,  "Stone creatures", "A hurled slab is in the air this long", Frames, 2, 90;
+    StoneHurlSize,    "Stone creatures", "A hurled slab's radius, as a share of the eruption's radius", Fixed, fx(1,10), fx(2,1);
+    StoneOpenFrom,    "Stone creatures", "A stone creature reaches for its stone first when its target is past this share of the stone's reach", Fixed, 0, fx(1,1);
+    StoneOpenChance,  "Stone creatures", "At range, the chance a stone creature's choice is its stone attack", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

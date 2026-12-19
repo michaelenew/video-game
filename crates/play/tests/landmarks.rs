@@ -67,3 +67,60 @@ fn a_thing_behind_terrain_is_not_named() {
     assert!(line.contains("front d"), "{line}");
     assert!(!line.contains("behind"), "{line}");
 }
+
+/// A session started the way `rig/play-mcp.py` starts it (`--sight both`:
+/// picture and scene words) still gets the line: a person recognises a
+/// waterfall in the picture, and the line says it in words.
+fn start_both() -> (Session, Scratch) {
+    let mut s = Session::new();
+    // A picture session writes a picture at every look: into a directory of
+    // its own, gone when the test is, never into the crate's `shots/`.
+    let scratch = Scratch::new();
+    s.set_shots(&scratch.0);
+    s.set_picture(true);
+    s.set_scene_words(true);
+    s.run("start underfall champion");
+    (s, scratch)
+}
+
+/// A directory under the system's temp one, removed on drop.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new() -> Scratch {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Scratch(std::env::temp_dir().join(format!("play-landmarks-{}-{n}", std::process::id())))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn a_picture_session_gets_the_line_when_one_is_on_screen() {
+    let (mut s, _shots) = start_both();
+    let r = look_and_observe(&mut s, 90);
+    let line = landmarks_line(&r).unwrap_or_else(|| panic!("no landmarks line: {r}"));
+    assert!(line.contains("waterfall d570 ahead"), "{line}");
+}
+
+#[test]
+fn a_picture_session_hears_nothing_of_one_off_screen_or_behind_terrain() {
+    let (mut s, _shots) = start_both();
+    let r = look_and_observe(&mut s, 270);
+    assert!(!r.contains("landmarks:"), "{r}");
+    let (mut s, _shots) = start_both();
+    set_test_landmarks(Some(vec![Landmark {
+        name: "behind",
+        foot: [-68.0, -3.0, 660.0],
+        half: 0.0,
+        top: 2.0,
+    }]));
+    let r = look_and_observe(&mut s, 90);
+    set_test_landmarks(None);
+    assert!(!r.contains("behind"), "{r}");
+}
