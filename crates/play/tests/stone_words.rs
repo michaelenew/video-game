@@ -16,6 +16,12 @@ use sim::fixed::Fx;
 /// `SHOT_STONE` picture hook does); the line `obs` prints for it a few frames
 /// into the windup. `None` when no kind in the table has the attack.
 fn told(attack: Attack) -> Option<String> {
+    told_after(attack, "step 5").map(|(line, _)| line)
+}
+
+/// [`told`], with the command run once the attack has begun given: the
+/// creature's `obs` line, and what the command replied.
+fn told_after(attack: Attack, command: &str) -> Option<(String, String)> {
     let mut s = Session::new();
     s.run("start underfall novice");
     let kind = (0..world::KINDS).find(|&k| {
@@ -77,14 +83,15 @@ fn told(attack: Attack) -> Option<String> {
     };
     l.struck = 0;
     l.brain.rest = u16::MAX;
-    s.run("step 5");
+    let reply = s.run(command);
     let obs = s.run("obs");
-    Some(
+    Some((
         obs.lines()
             .find(|l| l.starts_with(&format!("b{kind} ")))
             .unwrap_or_else(|| panic!("no line for creature {kind}: {obs}"))
             .to_string(),
-    )
+        reply,
+    ))
 }
 
 #[test]
@@ -108,4 +115,28 @@ fn a_stone_windup_is_told_with_what_is_on_the_floor() {
         assert!(line.contains(floor), "the floor is told: {line}");
     }
     assert!(any >= 2, "the Underfall has stone attacks to tell");
+}
+
+/// **A stone windup wakes a running command**, as every creature's windup
+/// does: in the round-2 walks a stamp and two hurls began inside long `do`
+/// commands, and the walker met them only as a blow.
+#[test]
+fn a_stone_windup_wakes_a_watch() {
+    let mut any = 0;
+    for attack in Attack::ALL {
+        let Some((line, reply)) = told_after(attack, "watch 5s") else {
+            continue;
+        };
+        any += 1;
+        assert!(
+            reply.contains("woke: windup"),
+            "the {} woke the watch: {reply}\n{line}",
+            attack.name()
+        );
+        assert!(
+            reply.contains(&format!("WINDUP {}", attack.name())),
+            "the windup event names the attack: {reply}"
+        );
+    }
+    assert!(any >= 2);
 }

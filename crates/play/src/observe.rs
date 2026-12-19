@@ -390,7 +390,12 @@ impl Session {
             Attack::Hurl => c.field.map(|(at, r)| {
                 let on = flat_gap(at, me) <= m(r);
                 format!(
-                    "it holds a slab at its chest; a mark on the floor {:.0} m from you{}",
+                    "{}; a mark on the floor {:.0} m from you{}",
+                    if c.live {
+                        "a slab flies from it"
+                    } else {
+                        "it holds a slab at its chest"
+                    },
                     flat_gap(at, me),
                     if on { ", you are on the mark" } else { "" }
                 )
@@ -1561,7 +1566,27 @@ impl Session {
                             .iter()
                             .any(|b| b.kind == l.kind && b.struck & 1 != 0)
                 })
-                .map(|l| l.kind as usize);
+                .map(|l| l.kind as usize)
+                // A stone creature's stamp keeps the `struck` bit for its
+                // stagger through the windup, so its slab's blow is not a new
+                // bit: the stone creature whose attack is striking now is it.
+                .or_else(|| {
+                    let ground = self.w.terrain();
+                    self.w
+                        .bred
+                        .live
+                        .iter()
+                        .find(|l| {
+                            sim::breed::world::stone_cue(
+                                l,
+                                self.w.frame as i32,
+                                self.w.map_origin(),
+                                &ground,
+                            )
+                            .is_some_and(|c| c.live)
+                        })
+                        .map(|l| l.kind as usize)
+                });
             let striker = if bred.is_some() {
                 None
             } else {
@@ -1815,6 +1840,46 @@ impl Session {
                     });
                 }
             }
+        }
+        // **A bred creature beginning a blow**, as every creature's windup is
+        // told: the moment a damaging move starts near you, on the screen by
+        // its id and move (a stone attack by its name, with the floor it
+        // marks), off it by the sound alone. It wakes a command, as the others
+        // do: a stone windup run past inside a long `do` is a warning nobody
+        // was shown (magic/stone/walks.md, round 3).
+        for kind in 0..sim::breed::world::KINDS {
+            let Some(s) = after.bred.slot_of(kind) else {
+                continue;
+            };
+            let a = after.bred.live[s];
+            if !a.alive() || a.act != 3 {
+                continue;
+            }
+            // Once, on the move's first frame: the frame it shows as 1, from
+            // nothing, from another move, or from its own frame 0.
+            let fresh = a.act_a == 1
+                && before.bred.slot_of(kind).is_none_or(|bs| {
+                    let b = before.bred.live[bs];
+                    b.act != 3 || b.index != a.index || b.act_a == 0
+                });
+            let (moves, n) = sim::breed::world::moves_of(kind);
+            let Some(spec) = moves[..n].get(a.index as usize).copied().flatten() else {
+                continue;
+            };
+            let d = flat(a.pos());
+            if !fresh || spec.damage <= 0 || d > within + 6.0 {
+                continue;
+            }
+            if !on_screen(self, Ent::Bred(kind)) {
+                evs.extend(heard(self, a.pos()));
+                continue;
+            }
+            let (doing, _) = self.bred_move(kind, &a);
+            evs.push(Ev {
+                kind: Kind::Windup,
+                at,
+                text: format!("b{kind} {doing} d{d:.0}"),
+            });
         }
         // **A bred creature falling** (not by the fighter's hand, which `dealt`
         // said): told when its body was on the screen.
