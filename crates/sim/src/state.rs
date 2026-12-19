@@ -12069,7 +12069,7 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             // only in a fight with small bodies in it -- everywhere else the
             // answer is a fighter's height and the swing is what it was.
             let stands = if p.grounded && scene.critters.any() {
-                aim::stands_at(who, input, scene)
+                aim::swing_stands(who, input, p.pos, p.facing, reach, scene)
             } else {
                 aim::Stand::fighter()
             };
