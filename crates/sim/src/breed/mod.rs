@@ -824,6 +824,12 @@ impl Genome {
                 h.word(s.accent as u32);
                 h.word(s.look_of(s.primary) as u32);
                 h.word(s.look_of(s.accent) as u32);
+                // A second look the search chose; the derived one adds
+                // nothing, so a table from before it is what it was.
+                if s.second != organ::SECOND_DERIVED {
+                    h.word(0x0c00_0021);
+                    h.word(s.second as u32);
+                }
             }
         }
     }

@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 951] = [
+pub const SCALARS: [i32; 954] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -959,6 +959,9 @@ pub const SCALARS: [i32; 951] = [
            26214, // breeding.share_of_a_place's_kinds_that_are_magical_(generator) = 0.4
            43690, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_dominant_school_(generator) = 0.667
            16384, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_neighbour_school_(generator;_the_rest_are_rare) = 0.25
+           21823, // breeding.look_share:_most_of_a_school's_kinds_that_share_a_chosen_look_(generator) = 0.333
+           36045, // breeding.look_wear:_most_of_a_school's_kinds_that_wear_any_one_look_(generator) = 0.55
+           39322, // breeding.look_pull:_share_of_magical_children_grown_toward_the_rarest_look_(generator) = 0.6
 ];
 
 #[rustfmt::skip]

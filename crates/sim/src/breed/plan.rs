@@ -736,7 +736,7 @@ fn schools(g: &mut Genome, fixes: &mut Fixes) {
             }
         }
     }
-    g.organ.schools = Schools::new(primary, accent, look, accent_look);
+    g.organ.schools = Schools::new(primary, accent, look, accent_look).with_second(s.second);
     if primary == School::None {
         g.organ.magic = super::Magic::None;
     } else {

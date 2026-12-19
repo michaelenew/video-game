@@ -1605,6 +1605,12 @@ scalars! {
     BreedMagicShare,     "Breeding", "Share of a place's kinds that are magical (generator)", Fixed, 0, fx(1,1);
     BreedMagicDominant,  "Breeding", "Of a place's magical kinds, the share that are its dominant school (generator)", Fixed, 0, fx(1,1);
     BreedMagicNeighbour, "Breeding", "Of a place's magical kinds, the share that are its neighbour school (generator; the rest are rare)", Fixed, 0, fx(1,1);
+    // **The look spread** (`breed::search`, design section 12): no look is worn by more
+    // than a share of one school's kinds in a place, and a school pulls the body toward
+    // the parts its rarer looks need. Appended, as the three above.
+    BreedLookShare,      "Breeding", "Look share: most of a school's kinds that share a chosen look (generator)", Fixed, 0, fx(1,1);
+    BreedLookWear,       "Breeding", "Look wear: most of a school's kinds that wear any one look (generator)", Fixed, 0, fx(1,1);
+    BreedLookPull,       "Breeding", "Look pull: share of magical children grown toward the rarest look (generator)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

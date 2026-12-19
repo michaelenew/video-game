@@ -487,6 +487,49 @@ the body, and the game draws a body's parts as it draws all of them, with no sch
 glow or swell yet); light's pairing rule
 for a place (section 7.3) as anything but the Underfall's neighbour pair.
 
+## 12. The looks are spread, and the body is pulled toward them (2026-12-19)
+
+The owner, on the sheets: "the indicator components themselves need some variety (it
+shouldn't be exactly the same indicator for earth magic everywhere)". Round 1 gave the
+Underfall nine stone kinds and seven of them wore the same pair, a crusted forelimb and a
+dorsal ridge: the club, the spades and the plates were rare because few bodies had the parts,
+and the ridge (which any body has) was every body's second look. **Both of the two remedies
+were built**, in the rule and never in the table.
+
+- **A spread rule in the search.** In one place, of the kinds that wear a school, no look is
+  the look the genes *chose* for more than a third of them (`breed_look_share`, rounded up:
+  nine kinds, three), nor worn at all by more than three fifths (`breed_look_wear`, rounded up:
+  nine kinds, six; eight, five). Two knobs, not one, because a primary wears two looks of its
+  school (the chosen one and a second part) and nine kinds wearing two looks each is eighteen
+  wearings, more than five looks can give at three each. The rule is `search::crowds`: the
+  magical picks of a place's table (`Magical::fill`) refuse a body that would crowd a look, as
+  `MIN_APART` refuses a near-copy. The magical archive keeps the best body of **each look** a
+  cell, plan and school (it kept one a school), so there is something to choose from.
+  `tests/generate.rs` holds the baked table to the same rule
+  (`the_baked_table_spreads_its_looks_within_a_place`) and to the Underfall's stone wearing
+  four of its five looks.
+- **The primary's second look is chosen, not derived.** `Schools::second` is the look the
+  search picked, the least worn the body has room for outside the regions already taken
+  (`pick_spread`); `SECOND_DERIVED` (the default, so every earlier table is what it was) is the
+  old rule. `choose_look` stays what section 3 says; `pick_spread` is the same candidates
+  (`organ::candidates`), the least-worn first and the order breaking a tie, with the same
+  `SECOND_CHOICE` on the die.
+- **A school pulls the body toward its rarer looks** (principle 4, "body first"). When the
+  search makes a magical child, at `breed_look_pull` (0.6, three in five) it takes the school's
+  look that the place's archive wears least and, if the body has no room for it, *grows* what it
+  needs (`organ::grow`: a tail with a club tip, a pair turned to spades, plates for a hide, a
+  forward or raised head, a crown, wings, a blade tail, eyes, a longer torso, a walking or
+  striking pair) and lets the generator's own repair, the contradiction rules and the habitat
+  judge the result like any other body. The table of needs is `organ::growth`, one entry a
+  look.
+- **Knob values were chosen against the whole gate.** A pull of 0.75 spread the looks well and
+  moved the Underfall's ecology so that a huge hunter was denned where
+  `chase_ends`' running fighter is always in reach of it; 0.85 broke
+  `the_dozen_is_chosen_for_variety_not_just_for_score`. 0.6 with a wear share of 0.55 keeps
+  every test as it was and puts all five of the Underfall's stone looks on its nine stone kinds.
+- **Not done:** the choice of school itself (section 3a) is untouched, and no look is
+  forced onto a body that cannot wear it.
+
 ## Principles followed for this
 
 D1 (planned, no gene before the owner's read), D6 (what is invented is marked as invented; the
