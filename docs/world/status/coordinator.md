@@ -1122,3 +1122,18 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - Fault sent back: 7 of the Underfall's 9 stone kinds carry the same pair (crusted
   forelimb + dorsal ridge); the owner asked that indicators vary within a school.
 - Go given for order 3: stone end to end in the Underfall, after the look spread is fixed.
+
+## 2026-12-19 14:35 UTC — Stone magic end to end merged
+
+- `claude/world-creatures` 6e721ae8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame: line 139,470 / 143,464 / 146,173; head nine runs 107,473 to
+  207,103 ns, median about 133,000 — level, but two of the nine head runs peaked at the
+  great tree's foot (173,133 and 207,103). Watch that scene; ask for its histogram.
+- In it: a spread rule and a body pull so a school's looks vary (Underfall stone now wears
+  all five looks); stamp, crack and hurl, each told on body and floor for the whole
+  windup; drawn plainly in the game; the play tool counts a bred creature's windup down.
+- Not answered: do walkers read the warning and find the answer — neither blind walker was
+  shown a stone attack. Next: the stone move's appetite at range, then the same two walks.
+- Seen in the pictures, still wrong: the creature is a dark featureless mass; the lit parts
+  are flat orange slabs; the ground marks are the same amber as every creature's.
