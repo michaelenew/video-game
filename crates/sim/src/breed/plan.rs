@@ -504,6 +504,9 @@ pub enum Fix {
     LeanSettled,
     /// A sail or a frill on a chain of rings: it has neither.
     PlatesOffTrunk,
+    /// A school the body has no room to show, an accent that repeats the
+    /// primary or sits where it does, or a magic that is not the primary's.
+    SchoolsSettled,
 }
 
 /// The most fixes one repair records.
@@ -690,6 +693,57 @@ fn organs(g: &mut Genome, fixes: &mut Fixes) {
     if g.mind.curious && g.mind.shy {
         g.mind.shy = false;
         fixes.push(Fix::CuriousNotShy);
+    }
+    schools(g, fixes);
+}
+
+/// The schools settle (`docs/world/creatures/magic/design.md`): a primary the
+/// body has no room to show is dropped, and so is an accent that is the
+/// primary or would sit where its look does; a look the body cannot wear is
+/// chosen again by the one rule ([`super::organ::choose_look`]); and the
+/// kind of magic it conjures with is the primary's. Schools that are off
+/// are left alone, so the cast and its examples are what they were.
+fn schools(g: &mut Genome, fixes: &mut Fixes) {
+    use super::School;
+    use super::organ::{Parts, Regions, Schools, choose_look, look_fits};
+    let before = g.organ;
+    let s = g.organ.schools;
+    if s == Schools::NONE {
+        return;
+    }
+    let parts = Parts::of(g);
+    let mut primary = s.primary;
+    let mut look = s.look_of(primary);
+    if primary != School::None && !look_fits(primary, look, &parts) {
+        match choose_look(primary, &parts, Regions::NONE, false) {
+            Some(l) => look = l,
+            None => primary = School::None,
+        }
+    }
+    let mut accent = s.accent;
+    let mut accent_look = s.look_of(accent);
+    if primary == School::None || accent == primary {
+        accent = School::None;
+    }
+    if accent != School::None {
+        let taken = Regions::NONE.with(primary.looks()[look as usize].region);
+        if !look_fits(accent, accent_look, &parts)
+            || taken.has(accent.looks()[accent_look as usize].region)
+        {
+            match choose_look(accent, &parts, taken, false) {
+                Some(l) => accent_look = l,
+                None => accent = School::None,
+            }
+        }
+    }
+    g.organ.schools = Schools::new(primary, accent, look, accent_look);
+    if primary == School::None {
+        g.organ.magic = super::Magic::None;
+    } else {
+        g.organ.magic = primary.magic();
+    }
+    if g.organ != before {
+        fixes.push(Fix::SchoolsSettled);
     }
 }
 

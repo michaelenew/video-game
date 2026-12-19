@@ -60,8 +60,8 @@ pub fn emit(b: &Baked) -> String {
 //! Positions are metres of the place's own map (the Underfall's, the valley's for the Wood).\n\n\
 use super::{\n\
 \x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,\n\
-\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,\n\
-\x20\x20\x20\x20TailTip, Tip,\n\
+\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance, Swarm,\n\
+\x20\x20\x20\x20Tail, TailTip, Tip,\n\
 };\n\
 use crate::fixed::Fx;\n\n\
 /// One baked kind: a row of `bred::TABLE`.\n\

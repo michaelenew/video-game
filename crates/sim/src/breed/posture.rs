@@ -878,6 +878,9 @@ impl Solver<'_> {
             for (i, part) in body.parts().iter().enumerate() {
                 let bone = body.bones[part.shape.bone].name;
                 if part.shape.hollow
+                    // A school's indicator weighs nothing and stands on
+                    // nothing (`strike::decoration`).
+                    || super::strike::decoration(part.name)
                     || bone.ends_with(".foot")
                     || bone.ends_with(".lower")
                     || part.name.starts_with("tail")

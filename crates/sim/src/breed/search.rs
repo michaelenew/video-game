@@ -41,7 +41,7 @@
 use super::archetypes::{BRACKENMAW, CAST, EXAMPLES, LAKESTILT};
 use super::cross::{self, Rates};
 use super::habitat::{self, Cell, Judged, PER_PLACE, PLACES, Score, Want};
-use super::organ::Magic;
+use super::organ::School;
 use super::shape::{self, MIN_APART, MIN_SILHOUETTE, PLANS, Plan, Shape, Silhouette};
 use super::{Eyes, Fear, Genome, Hide, Medium, Rng, Slider, Tip, fx};
 use crate::fixed::Fx;
@@ -872,8 +872,11 @@ pub fn describe(g: &Genome) -> String {
     if g.organ.spit {
         w.push("spits".to_string());
     }
-    if g.organ.magic != Magic::None {
-        w.push(format!("{} magic", magic_word(g.organ.magic)));
+    if g.organ.primary() != School::None {
+        w.push(format!("{} magic", g.organ.primary().name()));
+        if g.organ.accent() != School::None {
+            w.push(format!("with a touch of {}", g.organ.accent().name()));
+        }
     }
     // What it does.
     if g.mind.ambush && !g.mind.lure {
@@ -901,19 +904,6 @@ pub fn describe(g: &Genome) -> String {
         Fear::Flock => w.push("bolts with its herd".to_string()),
     }
     w.join(", ")
-}
-
-fn magic_word(m: Magic) -> &'static str {
-    match m {
-        Magic::None => "no",
-        Magic::Stone => "stone",
-        Magic::Air => "air",
-        Magic::Fire => "fire",
-        Magic::Blood => "blood",
-        Magic::Shadow => "shadow",
-        Magic::Light => "light",
-        Magic::Dark => "dark",
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1047,11 +1037,24 @@ pub fn source(g: &Genome, pad: &str) -> String {
         m.curious,
         m.lure
     ));
+    let sc = &g.organ.schools;
+    let schools = if *sc == super::Schools::NONE {
+        "Schools::NONE".to_string()
+    } else {
+        format!(
+            "Schools::new(super::School::{:?}, super::School::{:?}, {}, {})",
+            sc.primary,
+            sc.accent,
+            sc.look_of(sc.primary),
+            sc.look_of(sc.accent)
+        )
+    };
     line(format!(
-        "    organ: Organ {{ glow: {}, spit: {}, magic: Magic::{:?} }},",
+        "    organ: Organ {{ glow: {}, spit: {}, magic: Magic::{:?}, schools: {} }},",
         raw(g.organ.glow),
         g.organ.spit,
-        g.organ.magic
+        g.organ.magic,
+        schools
     ));
     line("}".to_string());
     o
@@ -1075,8 +1078,8 @@ use super::habitat::{Band, Cell, Feeding, Mode};\n\
 use super::search::Bred;\n\
 use super::{\n\
 \x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,\n\
-\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,\n\
-\x20\x20\x20\x20TailTip, Tip,\n\
+\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance, Swarm,\n\
+\x20\x20\x20\x20Tail, TailTip, Tip,\n\
 };\n\
 use crate::fixed::Fx;\n\n\
 #[rustfmt::skip]\n\

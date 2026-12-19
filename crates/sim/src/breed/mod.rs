@@ -92,7 +92,7 @@ pub mod verdict;
 pub mod world;
 
 pub use mind::{Eyes, Fear, Mind, Senses, Swarm};
-pub use organ::{Magic, Organ};
+pub use organ::{Magic, Organ, School, Schools};
 
 use crate::fixed::Fx;
 
@@ -815,6 +815,16 @@ impl Genome {
             h.word(self.organ.glow.raw() as u32);
             h.word(self.organ.spit as u32);
             h.word(self.organ.magic as u32);
+            // The schools hash only when on, so an organ from before them
+            // is the organ it was.
+            let s = &self.organ.schools;
+            if *s != Schools::NONE {
+                h.word(0x0c00_0020);
+                h.word(s.primary as u32);
+                h.word(s.accent as u32);
+                h.word(s.look_of(s.primary) as u32);
+                h.word(s.look_of(s.accent) as u32);
+            }
         }
     }
 

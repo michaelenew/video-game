@@ -29,7 +29,7 @@ use super::posture::posture;
 use super::shape::{self, Shape};
 use super::strike::Delivery;
 use super::verdict;
-use super::{Eyes, Fear, Genome, Hide, Jaw, Magic, Medium, Stance, Tip, fx};
+use super::{Eyes, Fear, Genome, Hide, Jaw, Magic, Medium, School, Stance, Tip, fx};
 use crate::fixed::Fx;
 use crate::tuning::HUMAN_REACTION_FRAMES;
 
@@ -804,7 +804,8 @@ pub fn tricks(g: &Genome) -> usize {
         m.lure,
         g.organ.glows(),
         g.organ.spit,
-        g.organ.magic != Magic::None,
+        g.organ.primary() != School::None,
+        g.organ.accent() != School::None,
     ]
     .iter()
     .filter(|b| **b)
@@ -886,7 +887,7 @@ fn armoured_hide(g: &Genome) -> bool {
 /// more pairs are in [`RULES`] already: a filter feeder with a spitter
 /// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
 /// blind creature drawn to light (`blind-moth`).
-pub const CONTRADICTIONS: [Rule; 18] = [
+pub const CONTRADICTIONS: [Rule; 25] = [
     Rule {
         name: "hoof-grip",
         why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
@@ -1006,7 +1007,75 @@ pub const CONTRADICTIONS: [Rule; 18] = [
         penalty: CONTRADICTION_COST,
         broken: |g| Shape::of(g).tips.count_ones() > MAX_TIP_KINDS,
     },
+    // The magic round (`docs/world/creatures/magic/design.md` section 4):
+    // one primary and one accent, one school to a body region, and the
+    // pairs that are refused. Light and dark together are not among them: the
+    // world pairs them and so does the Dual mage.
+    Rule {
+        name: "accent-repeats",
+        why: "an animal has one primary school and at most one accent: the accent is another school, and there is no accent without a primary",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            let s = &g.organ.schools;
+            s.accent != School::None
+                && (s.accent == g.organ.primary() || g.organ.primary() == School::None)
+        },
+    },
+    Rule {
+        name: "school-region",
+        why: "one school to a region of the body: the primary and the accent never show in the same part",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            let s = &g.organ.schools;
+            s.primary != School::None
+                && s.accent != School::None
+                && s.accent != s.primary
+                && school_region(g, s.primary)
+                    .is_some_and(|r| school_region(g, s.accent) == Some(r))
+        },
+    },
+    Rule {
+        name: "shadow-dark",
+        why: "shadow and dark both read as a dark outline: the player cannot tell which attack is coming, so a body has one or the other",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Shadow) && g.organ.has_school(School::Dark),
+    },
+    Rule {
+        name: "shape-shadow",
+        why: "shape and shadow both break the outline: a part that reforms and a copy that lags cannot be told apart",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Shape) && g.organ.has_school(School::Shadow),
+    },
+    Rule {
+        name: "fire-in-water",
+        why: "a fire animal does not live in the water: its glow goes out",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Fire) && g.form.medium == Medium::Water,
+    },
+    Rule {
+        name: "blood-fire-part",
+        why: "blood and fire on one part: both want the throat sac, and a part shows one school",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            g.organ.has_school(School::Blood)
+                && g.organ.has_school(School::Fire)
+                && school_region(g, School::Blood)
+                    .is_some_and(|r| school_region(g, School::Fire) == Some(r))
+        },
+    },
+    Rule {
+        name: "stone-flier",
+        why: "stone is too heavy to fly: a body with wings does not carry it (the heavy-wings rule)",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Stone) && g.has_wings(),
+    },
 ];
+
+/// The body region a creature's look of a school is in, if it has one.
+fn school_region(g: &Genome, s: School) -> Option<super::organ::Region> {
+    let l = g.organ.schools.look_of(s);
+    s.looks().get(l as usize).map(|l| l.region)
+}
 
 /// Which contradictions a genome has, as a bit for each in [`CONTRADICTIONS`].
 pub fn contradictions(g: &Genome) -> u32 {

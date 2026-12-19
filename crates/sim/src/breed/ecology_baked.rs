@@ -10,8 +10,8 @@
 
 use super::{
     Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,
-    Magic, Medium, Mind, Minors, Organ, Role, Segments, Senses, Sliders, Stance, Swarm, Tail,
-    TailTip, Tip,
+    Magic, Medium, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance, Swarm,
+    Tail, TailTip, Tip,
 };
 use crate::fixed::Fx;
 
@@ -208,7 +208,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(17872), mass: Fx::from_raw(37850), pitch: Fx::from_raw(150), speed: Fx::from_raw(22705), reaction: Fx::from_raw(27147), aggression: Fx::from_raw(19119), tempo: Fx::from_raw(38986), guard: Fx::from_raw(10986) },
                 form: Form { trunk: 3, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: true, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -230,7 +230,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(23104), mass: Fx::from_raw(41309), pitch: Fx::from_raw(12650), speed: Fx::from_raw(23127), reaction: Fx::from_raw(27488), aggression: Fx::from_raw(18347), tempo: Fx::from_raw(20710), guard: Fx::from_raw(15138) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: true }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(327680), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -252,7 +252,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(28953), mass: Fx::from_raw(42953), pitch: Fx::from_raw(180), speed: Fx::from_raw(18462), reaction: Fx::from_raw(26862), aggression: Fx::from_raw(31354), tempo: Fx::from_raw(41246), guard: Fx::from_raw(29137) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Both, ball: false, neck: 1, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(28449), spit: true, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(28449), spit: true, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -274,7 +274,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(33960), mass: Fx::from_raw(40931), pitch: Fx::from_raw(142), speed: Fx::from_raw(18609), reaction: Fx::from_raw(30779), aggression: Fx::from_raw(18962), tempo: Fx::from_raw(25699), guard: Fx::from_raw(25612) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: true, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: true, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: true, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -296,7 +296,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(23394), mass: Fx::from_raw(37326), pitch: Fx::from_raw(0), speed: Fx::from_raw(20239), reaction: Fx::from_raw(29481), aggression: Fx::from_raw(46538), tempo: Fx::from_raw(46381), guard: Fx::from_raw(11228) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: true }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: true },
-                organ: Organ { glow: Fx::from_raw(28449), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(28449), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -318,7 +318,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(7799), mass: Fx::from_raw(37064), pitch: Fx::from_raw(1544), speed: Fx::from_raw(28160), reaction: Fx::from_raw(25489), aggression: Fx::from_raw(19446), tempo: Fx::from_raw(34643), guard: Fx::from_raw(14628) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Both, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: true, smell: true }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 154, spread: Fx::from_raw(524288) }, curious: true, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -340,7 +340,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(18177), mass: Fx::from_raw(37821), pitch: Fx::from_raw(2709), speed: Fx::from_raw(28829), reaction: Fx::from_raw(25821), aggression: Fx::from_raw(32981), tempo: Fx::from_raw(38829), guard: Fx::from_raw(8273) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: true, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -362,7 +362,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(20721), mass: Fx::from_raw(37724), pitch: Fx::from_raw(607), speed: Fx::from_raw(34361), reaction: Fx::from_raw(38816), aggression: Fx::from_raw(30231), tempo: Fx::from_raw(44387), guard: Fx::from_raw(20857) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: true, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: true, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(23090), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(23090), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -384,7 +384,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(13342), mass: Fx::from_raw(32484), pitch: Fx::from_raw(448), speed: Fx::from_raw(43040), reaction: Fx::from_raw(28502), aggression: Fx::from_raw(16779), tempo: Fx::from_raw(40187), guard: Fx::from_raw(9854) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Flee, den: Fx::from_raw(753664), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -406,7 +406,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(30135), mass: Fx::from_raw(38879), pitch: Fx::from_raw(6091), speed: Fx::from_raw(25022), reaction: Fx::from_raw(42795), aggression: Fx::from_raw(35280), tempo: Fx::from_raw(35496), guard: Fx::from_raw(19018) },
                 form: Form { trunk: 5, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(589824), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -428,7 +428,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(9594), mass: Fx::from_raw(35539), pitch: Fx::from_raw(958), speed: Fx::from_raw(36676), reaction: Fx::from_raw(31587), aggression: Fx::from_raw(45558), tempo: Fx::from_raw(40872), guard: Fx::from_raw(1768) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 148, spread: Fx::from_raw(196608) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -450,7 +450,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(10375), mass: Fx::from_raw(36708), pitch: Fx::from_raw(0), speed: Fx::from_raw(30004), reaction: Fx::from_raw(27427), aggression: Fx::from_raw(35619), tempo: Fx::from_raw(39106), guard: Fx::from_raw(4206) },
                 form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -472,7 +472,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(14726), mass: Fx::from_raw(36443), pitch: Fx::from_raw(0), speed: Fx::from_raw(28547), reaction: Fx::from_raw(26663), aggression: Fx::from_raw(43879), tempo: Fx::from_raw(44718), guard: Fx::from_raw(37751) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: false, fear: Fear::Flock, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -494,7 +494,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(20896), mass: Fx::from_raw(43576), pitch: Fx::from_raw(4566), speed: Fx::from_raw(19184), reaction: Fx::from_raw(28247), aggression: Fx::from_raw(34364), tempo: Fx::from_raw(16860), guard: Fx::from_raw(16645) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: true, smell: false }, ambush: true, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: true },
-                organ: Organ { glow: Fx::from_raw(22236), spit: true, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(22236), spit: true, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -516,7 +516,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(3406), mass: Fx::from_raw(40428), pitch: Fx::from_raw(60), speed: Fx::from_raw(18682), reaction: Fx::from_raw(24582), aggression: Fx::from_raw(16989), tempo: Fx::from_raw(30916), guard: Fx::from_raw(17166) },
                 form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: false, vibration: false, smell: true }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 51, spread: Fx::from_raw(393216) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },
@@ -538,7 +538,7 @@ pub const MUTANTS: &[Mutant] = &[
                 sliders: Sliders { size: Fx::from_raw(20989), mass: Fx::from_raw(38948), pitch: Fx::from_raw(1125), speed: Fx::from_raw(36396), reaction: Fx::from_raw(26742), aggression: Fx::from_raw(16784), tempo: Fx::from_raw(42179), guard: Fx::from_raw(28815) },
                 form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 1, lean: Lean::Off },
                 mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: false, motion: false, hearing: true, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: true, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
-                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None },
+                organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
             }
         ,
     },

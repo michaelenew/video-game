@@ -467,7 +467,33 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
     medley_of_display.minors.back = sim::breed::Back::Sail;
     medley_of_display.minors.crown = sim::breed::Crown::Frill;
     medley_of_display.form.neck = 1;
-    let cases: [(&str, &Genome); 18] = [
+    // The magic round's: one primary and one accent, one school to a region,
+    // and the pairs that are refused.
+    let schooled = |primary, accent, a, b| {
+        let mut g = GNAWER;
+        g.organ.schools = sim::breed::Schools::new(primary, accent, a, b);
+        g.organ.magic = primary.magic();
+        g
+    };
+    use sim::breed::School as S;
+    let accent_repeats = schooled(S::Stone, S::Stone, 2, 2);
+    let same_region = schooled(S::Stone, S::Blood, 2, 0);
+    let shadow_dark = schooled(S::Shadow, S::Dark, 1, 2);
+    let shape_shadow = schooled(S::Shape, S::Shadow, 3, 1);
+    let mut fire_water = schooled(S::Fire, S::None, 4, 0);
+    fire_water.form.medium = Medium::Water;
+    let blood_fire = schooled(S::Fire, S::Blood, 0, 1);
+    let mut stone_flier = GALEWING;
+    stone_flier.organ.schools = sim::breed::Schools::new(S::Stone, S::None, 2, 0);
+    stone_flier.organ.magic = sim::breed::Magic::Stone;
+    let cases: [(&str, &Genome); 25] = [
+        ("accent-repeats", &accent_repeats),
+        ("school-region", &same_region),
+        ("shadow-dark", &shadow_dark),
+        ("shape-shadow", &shape_shadow),
+        ("fire-in-water", &fire_water),
+        ("blood-fire-part", &blood_fire),
+        ("stone-flier", &stone_flier),
         ("display-medley", &medley_of_display),
         ("neck-ball", &neck_ball),
         ("sail-burrower", &sail_burrower),
@@ -502,6 +528,23 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
             assert!(i == j || r.name != o.name);
         }
     }
+}
+
+/// Light and dark are paired in the world and in the Dual mage's bars: an
+/// animal with both is encouraged, never refused.
+#[test]
+fn light_and_dark_together_contradict_nothing() {
+    use sim::breed::School as S;
+    let mut g = GNAWER;
+    g.organ.schools = sim::breed::Schools::new(S::Light, S::Dark, 2, 2);
+    g.organ.magic = S::Light.magic();
+    // Lanterns on the flank, a hollow head: two regions.
+    assert_eq!(habitat::contradictions(&g), 0);
+    let mut h = g;
+    h.organ.schools = sim::breed::Schools::new(S::Dark, S::Light, 2, 2);
+    h.organ.magic = S::Dark.magic();
+    assert_eq!(habitat::contradictions(&h), 0);
+    assert!(habitat::presentable(&h));
 }
 
 #[test]
