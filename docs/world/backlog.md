@@ -96,3 +96,15 @@ the line.
    artifact. Digging dens or making mounds, webs, nests, scratch marks, etc are all marks
    that can make a place feel inhabited and alive." A look-into first, not a build: which
    body plans make which marks, where the marks go on the map, what they cost.
+
+10. **Day and night in the animals' genomes** (the owner, 2026-12-19; Creature lead for the
+    gene, Systems and Engine for the cycle itself, when it makes sense -- a direction, not
+    an order to build now): "I am realizing we probably also want to fold nocturnal /
+    diurnal behavior into the animals genomes. Eventually I think hunting animals becomes
+    either the main system or a major subsystem, and a day night cycle helps with
+    strategizing about how to approach one. A day or night expedition may have different
+    risks, different monsters on the trek, different fight proper, or perhaps a stealth
+    mode to get the eggs." Open questions for the look-into: what the clock is (it must
+    live in the snapshot); what a sleeping animal is (the generator already has resting
+    and waking by distance); how the roofed Underfall tells day from night (its two
+    holes); whether stealth is a mode or just what a sleeping animal allows.
