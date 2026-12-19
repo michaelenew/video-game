@@ -1,7 +1,9 @@
 //! **The cart's trail** (F6, `docs/world/fall-lures-a.md`; the build is in
 //! `docs/world/trail7/README.md`): the caravan's wagon was dragged off from
 //! the wreck toward the fall, and what it shed lies along the way as a line a
-//! newcomer follows. Broken crates, a wheel, a dragged plank: boxes only, no
+//! newcomer follows. (The wreck itself now lies up on the landing
+//! (`wreck.rs`); the trail starts where the way down comes out onto the plain,
+//! the foot of the salves it threw down the terraces.) Broken crates, a wheel, a dragged plank: boxes only, no
 //! loot, no items.
 //!
 //! **A line, not a field.** The cut cairn road (A4, `docs/world/lures.md`) was
