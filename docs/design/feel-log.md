@@ -10475,3 +10475,136 @@ Her movement-search lines re-recorded. Whole kit, by lane, against 11-07's: 34.7
 39.0/51.4, 34.9/61.2, 65.6/39.1, 30.7/42.1, 29.2/23.5, 42.4/34.6, 35.5/31.9, 36.5/31.8,
 14.8/19.8, 44.8/25.0, 18.2/51.0, 29.3/13.2, 27.2/24.1, 31.2/33.2 -- as much search noise as
 anything (the search is random and a lower bound), so read nothing into one lane.
+
+## 2026-12-15 -- Reaver: a full tally holds, the Plunge staggers, `E` is the Sentence
+
+From the owner's thread (0039): the Reaver is a setup assassin and the marks alone do not carry
+a class. Built, unplayed, in [0040](exploration/0040_reaver_setups_and_cash_ins.md):
+
+- **A full tally holds four seconds and goes all at once** (`Marks, a full tally holds for`,
+  240): "the stacks feel like they are always slipping away right before I cash in". The
+  partial tally still fades a mark every 120. Seen as a crown, bright pips and a flicker.
+  `reaver_setups.rs`.
+- **The Plunge staggers** (30; +14 on a body caught mid-swing). First attempt, kept for the
+  record: the stagger was set on the hit and *was not there* a frame later -- the Plunge's own
+  ring lands a few frames after the blade and put hitstun over it. A stagger is now not
+  shortened by a hitstun landing in it (`apply_hit`): **global**, and the one change here a
+  playtest of other classes should look at (REAVER-23).
+- **`E` is the Sentence**: the Executioner's frames and animation, 185 -> 120 damage, laying
+  a four-second death mark whose pool is what the body loses meanwhile and whose echo is 40% of
+  it plus two marks. First thought was a quick 9-frame cut; the clip is baked to the move's length
+  (`anim` rejects a mismatch), so the slow cut stays and the Sentence is a read rather than a
+  poke. Reverted before it was run.
+- **Gallows** pays 70% of the cash-in's bonus and leaves half the marks.
+- **Tried and rejected:** a parked shadow, a hanging cut, a fuse, an execution and the arrival
+  cashing -- not built (0040 says why and in what order).
+
+## 2026-12-16 -- Reaver: the promise card, played, and what it found
+
+The owner, after 12b9c2a: "The reaver changes need a battery of tests. Every time I play one of these
+they are very broken until I dictate fixes." The build had been handed over on tests its own builder
+wrote from staged states (`delivery.md` D7). The card is
+[0040](exploration/0040_reaver_setups_and_cash_ins.md)'s "The promise card"; it is played by
+`cargo run --release -p sim --example reavercheck` (R2-R5, R7, R8, R10, R13), by
+`cargo test --release -p hunt --test reaver_battery` (R1, R9, R11, R12, R15) and
+`crates/net/tests/ggrs_synctest.rs` (R14), and filmed (R6, R16) in
+[gallery/reaver/battery/](gallery/README.md). Every line is played through `Input`; no field is set.
+
+What it found, and what was done:
+
+- **R3, the one the owner named: a finisher's contact was after the hold ran out.** A Reave takes
+  six frames to land and a Plunge as long as the fall, so a tally pressed on frame 233 of 240 was
+  spent on four marks, or none, by the time the blade arrived: 7 of 240 presses on a full hold
+  slipped, 12 of 200 for the Plunge, and a short tally pressed the frame before a fade slipped
+  every time. **Nothing fades on a body a Reaver is in the middle of a finisher on**
+  (`shadow::is_cashing`; the clock stands still from the press to the end of the active frames). A
+  whiffed finisher costs the clock nothing but its own length.
+- **R2, off by one.** "Holds 240" showed five for 239 frames, the mark landing and the clock
+  ticking on the same frame. The full tally's clock is set one over (`shadow::clock_for`).
+- **R7, a Channel is a wind-up.** The Plunge's +14 on a body "caught mid-attack" asked for a
+  Startup or an Active and not a Channel, so the Dual mage's and the Champion's held clicks -- a
+  press is a Channel first -- were staggered 31, not 44 (6 of 123 caught dives). Included.
+- **R12, `Q` did not land (12-68% on the five movers).** With the shadow at her heel the lotus
+  was a ring round her own feet. **It is thrown now**: `Q` flings the shadow to the crosshair's
+  spot (the send's own reach and refusal) and the blades ride it there; with the shadow out it is
+  what it was (`aim::lotus_path`). 55-78% against the same bot, aimed. Tried first and not
+  needed: a bigger radius.
+- **R15, Gallows never landed on anybody in fifteen bouts.** Bodies are not on the sight ray, so a
+  Gallows aimed at a jumper went to the sky behind him and a whole drive's length past. **With
+  the crosshair on a fighter within the drive, above the climb's angle, it ends on him**
+  (`aim::rise_to`, 7 m or the distance to his middle, 2.3 m at least); the drive **leads him** -- the
+  middle of where he will be as the cut lands, at his speed and falling (`rise_to` takes the
+  move's frames) -- and the sparring bot throws it at somebody in the air with the crosshair on
+  where he is now (`mechanics.rs`): 7 of 12 throws land on a jumper where 2 of 8 did with the lead
+  put into where it aimed instead. Tried: lead of 0, 6, 12, 24 and 32
+  frames with the old geometry -- no cash in fifteen bouts at any of them; the geometry was the
+  fault, not the lead.
+- **R11, the echo is capped** (`Sentence, the echo is at most this share of his full bar`, 15%):
+  an uncapped echo off a 560-damage window was 223, 22% of a Champion's bar. R10's 40% holds below
+  the cap (128 of 321). **`E` is 80, not 120**: with the cap and the bot's better kit the mean
+  window was 46-47%, over the line. **The whole of "Sentence + her best 4 s <= 45%" does not hold** and is left
+  MISSED, with the numbers, in `reaver_battery.rs`: the mean window is 41%, the worst 95%, and the
+  excess is her own cash-ins at five marks (a Reave at x4 is 280, a sweet spot 420), not the
+  Sentence's 80 + <= 150. Bringing the worst window under 45% is a change to what a full tally is
+  worth, which is the owner's to call.
+- **R13, Gallows carries** holds (70% paid, half left, a Reave within 112 frames cashes the rest) --
+  but it throws him eleven metres, so the Reave is a walk of nearly the whole fade. Not changed;
+  for play (REAVER-24 in 0040).
+- **Not changed and noted:** with a jumper under the crosshair Gallows still cannot hit a standing
+  body (it climbs at 45 degrees and cuts over him); that is its design, and is why it is anti-air.
+
+Pictures, from the Reaver's own camera: the victim *is* in them -- he is a small dark figure
+against the Anvil's box, which is the same blue as he is, with the pips drawn over the wall behind
+his head (the staged 12b9c2a pictures put him six metres off in front of that box). Faults, by
+picture, in the gallery README.
+
+The sparring bot's Reaver changed with it, deliberately (`crates/hunt/src/duel/mechanics.rs`): `Gallows` on
+somebody who has left the floor with marks on him, and `Q` thrown from the heel (65% of the time
+it would have sent the shadow) -- both pinned hunts of hers (`pin.rs`, `ridgeback_pin.rs`) moved,
+and only hers.
+
+## 2026-12-16 -- Reaver: the art pass (A1-A12)
+
+Every pip, the crown and the Sentence's rings moved out of `main.rs` into `game/src/marks.rs`, with the
+colours and curves in `look::marks`. Tried and changed on the way, from the pictures: the first pips were
+too big and blown to white by the tonemapper (halved, and the HDR colours brought down); the break's
+streaks were petals the size of the victim (stretch halved); the Plunge's dome hid the victim (shrunk
+to a fifth of the area); the reel's trunk, first thrown back 77 degrees, laid him flat on his back and
+through the wall (halved); the first reel's signs were the wrong way round and bent him forward; the
+cash-in's ball covered the victim (shrunk by a third, but still the biggest thing on screen);
+the hold's ring closed by 42%, which could not be seen (now 50% linear, and the pulse gated by how
+near the end it is). Not done: the lotus's art (A10), the hit-stop scaling (gameplay), a tidier 4 m
+framing. Snapshot: `echo_share`, `cashed`, `cashed_for`, `plunged`, `plunged_for`, hashed only while
+one is live. A capture bug found: a frame asked for on a loaded machine was sometimes not the frame
+taken; `SHOT_LOG=1` prints `SHOT_LOG at f<N>` when the stop is reached.
+
+## 2026-12-16 -- Reaver: the art pass, second round (A10, A13, A14)
+
+No number moved. The white wash was three things at once: every burst colour past one (`FLASH`
+2.4/1.5/3.0, dimmed *up* with `1 + fade`), drawn *additively* onto a pale floor, then tonemapped; and a
+sphere three metres across over the victim. Tried and changed, from the pictures: rings and streaks round
+him in `CRIMSON`/`VIOLET` kept under one (additive: a crimson on the sand came out salmon, so the bursts
+are now solid colour); the first streaks were the steel-dark `blades::shard` and read black, now a plain
+cone; the first rings were as wide as the screen at an echo's size (6 m) and as thick as a road (a finer
+torus, a third the reach); the first pip red `[0.85, 0.015, 0.07]` was still hot pink on the screen
+because a linear 0.07 is 74 of 255 once shown, so the greens and blues went down to a few thousandths.
+The lotus: a path alone did not join the blades; the spokes and the floor ring did (and are a busy wheel:
+the spokes 0.06 m thick were thinned to 0.035, the ring to a twentieth of its width). The blades are
+drawn at 0.8 m, not the 1.0 m first tried, to claim less than what cuts. **Reverted:** nothing was moved
+in the simulation but `Effect::home` for a thrown lotus. **Found:** screenshots taken three at a time on
+this machine sometimes draw her and the shadow as a flat pale silhouette; the same frame alone, three
+times, never does. Film one at a time. The generic hit flash (`impact.rs`) lost its white heart too
+(`[1.6, 1.0, 2.6]` to the burst violet) and still reads pink where it is added over sand.
+
+## 2026-12-17 -- Reaver: the art pass, third round (A15-A17)
+
+No number moved, and nothing in the simulation. The owner on the second round: "Make it not ugly." The
+wheel, spokes, stripe and floor ring were a targeting diagram and the stars were nearly twice what cuts;
+all four are deleted (`marks.rs` lost `What::Throw`, `Mat::Path`/`Spoke`, `throws_of`, `lay_throw` and two
+materials), and the blades are drawn at 0.44 m. A thrown lotus is one cluster while the shadow flies
+(drawn at 0.12 of its reach first, 0.16 after the first look, so the twelve read as blades and not a
+single smear; the difference is slight) and opens as it lands; each blade's trail alternates violet and crimson. Tried and changed: the
+trail first three frames back in flight, which on a bundle crossing the field away from her was a curtain
+of vertical streaks; now two in flight, three open. Left: the stars read pale (steel), and at 15 m a
+hanging lotus is specks -- the price of not enlarging it. The mark pip at range is a large magenta disc in
+the 15 m pictures; not this round.

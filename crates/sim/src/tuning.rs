@@ -1357,6 +1357,67 @@ pub fn mark_fade() -> u16 {
     oven::scalar(Scalar::MarkFade).max(1) as u16
 }
 
+/// **A full tally holds** (2026-12-15, from play: "the stacks feel like they
+/// are always slipping away right before I cash in"). The fifth mark buys this
+/// long before the tally goes, and it goes all at once rather than one a
+/// fade. Each further mark landing on a full tally starts it again.
+pub fn mark_full_hold() -> u16 {
+    oven::scalar(Scalar::MarkFullHold).max(1) as u16
+}
+
+/// The Plunge's stagger on any hit that gets through (2026-12-15): the prize
+/// for diving onto somebody, whatever the tally. Frames.
+pub fn plunge_stagger() -> u16 {
+    oven::scalar(Scalar::PlungeStagger).max(0) as u16
+}
+
+/// What the Plunge adds to that stagger when the victim was in the middle of
+/// an attack of his own -- its wind-up or its blow -- the dive that stops it
+/// before it comes out.
+pub fn plunge_catch() -> u16 {
+    oven::scalar(Scalar::PlungeCatch).max(0) as u16
+}
+
+/// What share of the cash-in bonus Gallows pays: it trades some of the burst
+/// for keeping part of the tally.
+pub fn gallows_pays() -> Fx {
+    Fx::ratio(oven::scalar(Scalar::GallowsPays), 100)
+}
+
+/// What share of the marks Gallows leaves on the body it cashes, rounded down.
+pub fn gallows_keeps() -> i32 {
+    oven::scalar(Scalar::GallowsKeeps).clamp(0, 100)
+}
+
+/// How long the Sentence's death mark lasts.
+pub fn sentence_for() -> u16 {
+    oven::scalar(Scalar::SentenceFor).max(1) as u16
+}
+
+/// What share, in per cent, of what the Reaver took off the sentenced body
+/// meanwhile is dealt again when the mark goes off.
+pub fn sentence_echo() -> i32 {
+    oven::scalar(Scalar::SentenceEcho).max(0)
+}
+
+/// The most the echo may deal, as a share (in per cent) of the sentenced
+/// body's full bar: a Sentence laid on a long, bloody exchange is still not a
+/// kill button (`R11`).
+pub fn sentence_echo_cap() -> i32 {
+    oven::scalar(Scalar::SentenceEchoCap).clamp(0, 100)
+}
+
+/// How long the echo's picture is kept in the snapshot.
+pub fn sentence_pop() -> u8 {
+    oven::scalar(Scalar::SentencePop).clamp(1, 255) as u8
+}
+
+/// How many marks the echo lays on the body it went off in: the Sentence is a
+/// setup for the tally as much as a payoff.
+pub fn sentence_marks() -> u8 {
+    oven::scalar(Scalar::SentenceMarks).clamp(0, 255) as u8
+}
+
 /// What each mark adds to the swing that spends it, as a multiple of the
 /// swing. Four tenths, so a full tally of five triples it.
 pub fn mark_worth() -> Fx {

@@ -609,7 +609,7 @@ const NAMES: [&[&str]; 6] = [
     // floor, in the air and with space; `E` is Executioner. See [`reaver`].
     &[
         "Reave",
-        "Executioner",
+        "Sentence",
         "Guillotine",
         "Send shadow",
         "Plunge",
@@ -933,7 +933,7 @@ pub mod champion {
 ///   in the air        Plunge            Fan                    Whirl
 ///   leaving the floor Gallows           Tumble                 Rising whirl
 ///
-///   Q  Guillotine lotus               E  Executioner
+///   Q  Guillotine lotus               E  Sentence
 /// ```
 ///
 /// Gallows and the Tumble are also space and their click **in the air**, once
@@ -945,8 +945,12 @@ pub mod reaver {
     /// Left click on the floor: a short dash forward, and the blade's tip is
     /// a sweet spot. A finisher: it cashes the tally.
     pub const REAVE: u8 = 0;
-    /// `E`: the big overhead.
-    pub const EXECUTIONER: u8 = 1;
+    /// `E`: the Sentence (2026-12-15, 0040): a quick cut that, landing, puts a
+    /// death mark on the body for a few seconds. Everything she deals it
+    /// meanwhile is dealt again in part when the mark goes off. It was the
+    /// Executioner, the big overhead that did not cash the marks; the slot
+    /// is the same one and the overhead is retired.
+    pub const SENTENCE: u8 = 1;
     pub const LOTUS: u8 = 2;
     /// Right click on the floor: the shadow to the crosshair -- from wherever
     /// it is, so pressed again it moves rather than coming home.
@@ -988,8 +992,8 @@ pub mod reaver {
         pub const SHADOW: u16 = Input::RIGHT;
         /// `Q`: the lotus.
         pub const LOTUS: u16 = Input::SPECIAL;
-        /// `E`: Executioner.
-        pub const EXECUTIONER: u16 = Input::MECHANIC;
+        /// `E`: the Sentence.
+        pub const SENTENCE: u16 = Input::MECHANIC;
     }
 
     /// Is this move thrown as the feet leave the floor?
@@ -1663,7 +1667,7 @@ pub const fn on_e(class: Class) -> Option<u8> {
         // for the key is the swing, which does not care where it is thrown
         // from -- Executioner, back on `E` since 2026-10-10. See the note in
         // [`NAMES`].
-        Class::ShadowReaver => Some(reaver::EXECUTIONER),
+        Class::ShadowReaver => Some(reaver::SENTENCE),
         _ => None,
     }
 }

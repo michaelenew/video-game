@@ -7,6 +7,32 @@ sources: docs/archive/combat-design/shadow-reaver-skills.md, docs/archive/combat
 
 # Shadow Reaver — kit
 
+> **The promise card, played, 2026-12-16** -- see the feel log and
+> [0040](../exploration/0040_reaver_setups_and_cash_ins.md). **A finisher's press holds the tally**:
+> nothing fades on a body she is in the middle of a Reave, Plunge or Gallows on, so the marks that were
+> there at the press are the marks it cashes. **A full tally shows five for the whole of its hold**
+> (240 frames; the clock is set one over). **The Plunge's +14 counts a Channel as a wind-up.** **`Q` with
+> the shadow at her heel throws it**: the shadow is flung to the crosshair's spot as the blades come out
+> (`aim::lotus_path`); with the shadow out the lotus is where it is. **Gallows ends on a fighter the
+> crosshair is on** (`aim::rise_to`): the drive is as long as the distance to his middle (7 m at most),
+> so it lands on a jumper instead of passing to the sky behind him. **The Sentence's echo is capped at
+> 15% of his full bar** (`Sentence, the echo is at most this share of his full bar`), **and `E` is 80
+> damage, not 120** (R11: with the bot's best four seconds after it, the mean was 47% of a Champion's bar).
+
+> **Setups and cash-ins, 2026-12-15, built and unplayed** — from the owner's class-advancement
+> thread; the design, the menu it chose from and what it set aside is
+> [../exploration/0040_reaver_setups_and_cash_ins.md](../exploration/0040_reaver_setups_and_cash_ins.md).
+> **`E` is the Sentence** (`Sentence, …` in the Oven): the Executioner's slot, frames and cut
+> (16 + 4 + 26), retuned to 120 damage and then, 2026-12-16, to 80; landing it, unblocked, puts a death mark on the body for
+> four seconds. Whatever he loses meanwhile is banked, and when the mark runs out 40% of it is
+> dealt again as damage that stuns nobody and goes through a guard, and lays two marks. **A full
+> tally holds** (`Marks, a full tally holds for`, four seconds against two a mark; another
+> mark landing restarts it) **and then goes all five at once**, with the bright turning ring, crown
+> and flicker the renderer gives it. **The Plunge staggers** any body it lands on (30 frames, 44 on
+> one caught mid-swing), and a stagger is no longer shortened by a hitstun landing in it.
+> **Gallows pays 70% of the cash-in's bonus and leaves half the marks** where the Reave and the
+> Plunge spend them all. Executioner, below, is the Sentence's old name.
+
 > **Four tweaks, 2026-10-18, built and unplayed** — from the owner's Reaver thread.
 > **Gallows is a drive up** (`Gallows, drives`, 7 m, through its wind-up and its cut): with the
 > crosshair level or low it climbs at 45° (`Gallows, climbs at least`, an eighth of a turn) on
@@ -130,9 +156,12 @@ Input map in [../controls.md](../controls.md).
 
 **Every hit the shadow lands from the field marks the target**, up to five. The copy out on the
 field, each pass of the lotus (once per pass, not per blade — a flower out and home is two), the
-recall's cut. Blocked hits do not mark. One mark fades every second and a half, and a new mark
-restarts that clock, so a target who gets away from the shadow slowly cleans himself: a full
-tally left alone is gone in seven and a half seconds.
+recall's cut. Blocked hits do not mark. One mark fades every two seconds (`Marks, one fades
+every`, 120 frames), and a new mark restarts that clock, so a target who gets away from the
+shadow slowly cleans himself. **Since 2026-12-15 five holds for four seconds and then goes all
+at once** -- from play, "the stacks feel like they are always slipping away right before I cash
+in and it is hard to tell when I have 5" -- and a drawn crown, bright pips and a last-second
+flicker make five a different picture from four.
 
 **Marks are drawn on the victim** — a ring of dark pips over the head, and rings in the F1
 overlay, both read off the same count the cash-in spends. That is the counterplay made visible.
@@ -440,7 +469,16 @@ punishable tail, and a jump out of *that* would be a universal escape rather tha
 class's tech. The dash to the shadow no longer has one: that is a real loss of punish on the
 Reaver in a fight, taken on the user's word, and worth watching in versus.
 
-### Executioner — `E` (middle click 2026-10-09 to 2026-10-10)
+### Sentence — `E` (the Executioner until 2026-12-15; middle click 2026-10-09 to 2026-10-10)
+
+**The Sentence is the Executioner with a verdict in it.** The same committed overhead, a
+little less damage (120), and a hit that gets through lays the death mark on him -- `sentence`
+on the fighter, ticking down in the snapshot, drawn as a ring on the floor under him that closes
+as the time goes (flickering at the last 40 frames) and, when it runs out, an echo ring going out
+from him. A blocked or parried Sentence lays nothing. A second one on a sentenced body restarts
+the clock and keeps the pool. It cannot be put on the creature (0040).
+
+**Executioner** (history): 
 **Startup** slow · **Recovery** committed · **Range** short · **Mechanic** stronger with
 the shadow, which now always applies
 
@@ -464,6 +502,19 @@ the three clicks freed. Against fighters only (REAVER-3 in
 0011); the passive is not built. Struck in its active frames by a blow that was not blocked,
 she takes nothing, stands `Deadly mistake, behind them` metres behind the attacker facing his
 back, and the shadow waits where she stood.
+
+## What the marks look like (the art pass, 2026-12-16)
+
+[0040](../exploration/0040_reaver_setups_and_cash_ins.md) has the card. In short, every piece is
+drawn on *him*: **one to four marks are a row of embers over his head turned to face the camera**
+(counted by eye, drawn larger with distance); **five is a crimson ring** thrown into place with a
+flare, which **closes and pulses faster for its last 72 frames** and **bursts outward** when it goes;
+**the Sentence is a column and a cage with a ring that falls down it** as its four seconds run out,
+and its echo a flash sized by what it dealt with the two marks it lays thrown in from his chest;
+**a cash-in** is two rings (one on the floor) and a spray of streaks round him, sized by the marks spent, and never a ball over him or white (the second round, [0040](../exploration/0040_reaver_setups_and_cash_ins.md): the echo and the break are the same pieces, in crimson and violet kept under one so the tonemapper cannot wash them); **the lotus thrown from her heel** is one figure -- a crimson path from where she threw it to the shadow, a spoke from the flower's hub to each blade, a ring on the floor at the blades' reach; **the Plunge** puts a shock on
+the floor under him and throws his body back off its heels (`view::play::reel_over`). Colours and
+curves are `look::marks`; the drawing is `crates/game/src/marks.rs`. `SHOT_LOG=1` prints the frame
+each of them starts on, for filming.
 
 ## Why the two buttons are swapped
 

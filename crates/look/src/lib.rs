@@ -19,6 +19,7 @@
 
 pub mod edge;
 pub mod hide;
+pub mod marks;
 pub mod palette;
 pub mod sheet;
 pub mod skies;

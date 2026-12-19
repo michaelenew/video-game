@@ -54,6 +54,7 @@ mod ink;
 mod inspect;
 mod keep;
 mod land;
+mod marks;
 mod menu;
 mod models;
 mod online;
@@ -337,6 +338,7 @@ fn main() {
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
+        .add_plugins(marks::MarksPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -445,7 +447,6 @@ fn main() {
                         .chain(),
                     place_champion_glow,
                     place_third_flare,
-                    place_pips,
                     place_curses,
                     claimed::drape,
                     place_auras,
@@ -821,6 +822,7 @@ impl Default for Sim {
         shot_climb(&mut w);
         shot_blood(&mut w);
         shot_reap(&mut w);
+        shot_tally(&mut w);
         shot_chase(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
@@ -1238,6 +1240,72 @@ fn shot_reap(w: &mut World) {
     reaping.home = at;
     if let Some(slot) = w.effects.iter_mut().find(|s| s.is_none()) {
         *slot = Some(reaping);
+    }
+}
+
+/// `SHOT_TALLY=n` starts with player two six metres in front of player one
+/// carrying `n` of the Reaver's marks (held a long time, so the picture can
+/// be looked at); `SHOT_TALLY=full` is five, `flicker` five in the last of
+/// their hold, `broke` a full tally that has just gone, `sentence` the death
+/// mark with half its time left and `echo` the Sentence just gone off.
+/// `DEMO=0`; read once at start (2026-12-15).
+fn shot_tally(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_TALLY") else {
+        return;
+    };
+    // `SHOT_TALLY=4@15@25`: four marks, fifteen metres off, twenty-five
+    // degrees round from her facing toward +z (2026-12-16: the distance was
+    // fixed at six metres, and the Anvil's box stood behind the body).
+    let mut parts = spec.split('@');
+    let how = parts.next().unwrap_or("").to_string();
+    let apart: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(6.0);
+    let round: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+    let p = w.players[0];
+    let metres = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let (s, c) = round.to_radians().sin_cos();
+    let along = sim::V3::new(
+        p.facing.x.mul(metres(c)).sub(p.facing.z.mul(metres(s))),
+        sim::Fx::ZERO,
+        p.facing.z.mul(metres(c)).add(p.facing.x.mul(metres(s))),
+    );
+    w.players[1].pos = sim::V3::new(
+        p.pos.x.add(along.x.mul(metres(apart))),
+        p.pos.y,
+        p.pos.z.add(along.z.mul(metres(apart))),
+    );
+    w.players[1].facing = sim::V3::ZERO.sub(along);
+    let cap = sim::tuning::mark_cap();
+    let held = 40_000;
+    let q = &mut w.players[1];
+    match how.as_str() {
+        "full" => {
+            q.marks = cap;
+            q.mark_clock = held;
+        }
+        "flicker" => {
+            q.marks = cap;
+            q.mark_clock = 30;
+        }
+        "broke" => {
+            q.marks = 0;
+            q.mark_broke = sim::shadow::BROKEN_FOR / 2;
+        }
+        "sentence" => {
+            q.sentence = sim::tuning::sentence_for() / 2;
+            q.sentence_by = 0;
+            q.sentence_hp = q.health;
+            q.marks = 2;
+            q.mark_clock = held;
+        }
+        "echo" => {
+            q.sentence_pop = sim::tuning::sentence_pop() / 2;
+            q.marks = sim::tuning::sentence_marks();
+            q.mark_clock = held;
+        }
+        n => {
+            q.marks = n.parse().unwrap_or(3).min(cap);
+            q.mark_clock = held;
+        }
     }
 }
 
@@ -2500,20 +2568,8 @@ const ESSENCE_STEPS: usize = 6;
 /// How much bigger a thrall is drawn on her ground: presentation.
 const THRALL_ON_GROUND: f32 = 1.2;
 
-/// One of the Reaver's marks on a body, drawn as a pip over its head.
-///
-/// `body` is a fighter's index, or [`PIP_QUARRY`] for the creature. **Pips are
-/// drawn on the victim** because the victim is who has to read them: a fighter
-/// watching his own marks climb knows what is coming and where from. Read
-/// straight off `marks`, which is what the cash-in spends -- the drawing and
-/// the rule cannot disagree about how many there are.
-#[derive(Component)]
-struct PipMesh {
-    body: usize,
-    index: u8,
-}
-
-/// [`PipMesh::body`] for the creature.
+/// The creature's index among the bodies that carry the Reaver's marks and the
+/// Dual mage's curse.
 const PIP_QUARRY: usize = MAX_PLAYERS;
 
 /// One stack of the Dual mage's curse on a body (2026-10-12), drawn as a dark
@@ -2543,9 +2599,6 @@ struct SpellMesh {
 
 /// How many pieces one of her spells is drawn as, at most.
 const SPELL_PARTS: usize = 40;
-
-/// Enough pips for the largest cap the Oven allows.
-const MAX_PIPS: u8 = 12;
 
 /// Materials for the persistent effects, made once. Which one an entity wears
 /// changes as slots are reused, so they are kept rather than rebuilt.
@@ -3343,18 +3396,6 @@ fn setup(
                     },
                 ));
             }
-        }
-    }
-    // The Reaver's marks, over every body that can carry them.
-    for body in 0..=PIP_QUARRY {
-        for index in 0..MAX_PIPS {
-            commands.spawn((
-                Mesh3d(pellet.clone()),
-                MeshMaterial3d(look.shade.clone()),
-                Transform::default(),
-                Visibility::Hidden,
-                PipMesh { body, index },
-            ));
         }
     }
     // The Dual mage's curse, a mote per stack round every body.
@@ -4681,19 +4722,6 @@ fn third_flare_size(p: &sim::state::Player) -> f32 {
     }
 }
 
-/// Put the Reaver's pips over whoever is carrying marks.
-fn place_pips(sim: Res<Sim>, mut meshes: Query<(&PipMesh, &mut Transform, &mut Visibility)>) {
-    for (pip, mut tf, mut vis) in meshes.iter_mut() {
-        let Some(at) = pip_spot(&sim.cur, pip.body, pip.index) else {
-            *vis = Visibility::Hidden;
-            continue;
-        };
-        *vis = Visibility::Inherited;
-        tf.translation = at;
-        tf.scale = Vec3::splat(0.16);
-    }
-}
-
 /// Put the curse's motes round whoever carries one.
 fn place_curses(sim: Res<Sim>, mut meshes: Query<(&CurseMesh, &mut Transform, &mut Visibility)>) {
     for (mote, mut tf, mut vis) in meshes.iter_mut() {
@@ -5422,29 +5450,6 @@ fn hold_gathering(
         }),
         _ => None,
     }
-}
-
-/// Where pip `index` over `body` goes, or `None` if that body carries fewer
-/// marks than that.
-///
-/// A ring over the head rather than a row, so it reads the same from every
-/// side -- the one watching his own marks climb is usually looking at the back
-/// of his own head.
-fn pip_spot(w: &World, body: usize, index: u8) -> Option<Vec3> {
-    let (marks, top) = if body == PIP_QUARRY {
-        let beast = w.monster()?;
-        let head = beast.world_of(species::look(beast.species).head, sim::V3::ZERO);
-        (beast.marks, fx3(head) + Vec3::Y * 1.5)
-    } else {
-        let p = &w.players[body];
-        let height = sim::tuning::body_height().to_f32_for_render();
-        (p.marks, fx3(p.pos) + Vec3::Y * (height + 0.35))
-    };
-    if index >= marks {
-        return None;
-    }
-    let turn = index as f32 / marks.max(1) as f32 * std::f32::consts::TAU;
-    Some(top + Vec3::new(turn.cos(), 0.0, turn.sin()) * 0.3)
 }
 
 /// Where a fighter's aim marker is, if they are channelling at all.
@@ -6684,23 +6689,66 @@ fn effect_piece(effect: &sim::effects::Effect, part: usize) -> Option<Piece> {
         }
         EffectKind::Reaping => reaping_cut(effect, part),
         EffectKind::Claw => claw_marks(effect, part),
-        EffectKind::GuillotineLotus if part < LOTUS_BLADES => Some(
-            shuriken(
-                fx3(effect.lotus_at(part, effect.pos)),
-                effect.field_radius().to_f32_for_render() * 2.0,
-                effect.age,
-                part,
+        // **The lotus is its blades, at the size that cuts** (the art pass's
+        // third round, A15-A17): twelve stars 0.44 m across, no wheel and no
+        // line on the floor. Thrown from her heel they fly with the shadow
+        // as one tight swirling cluster and open into the flower where it
+        // lands; each leaves a short trail in the air, alternately crimson
+        // and violet, which is what reads at fifteen metres.
+        EffectKind::GuillotineLotus if part < LOTUS_BLADES => {
+            let radius = effect.field_radius().to_f32_for_render();
+            let hub = fx3(effect.lotus_hub(effect.pos));
+            let head = fx3(effect.lotus_at(part, effect.pos));
+            let (gather, tint, trail) = lotus_look(effect, part);
+            Some(
+                shuriken(hub + (head - hub) * gather, radius * 2.0, effect.age, part)
+                    .leaving(Leaves::streak(part as u8, radius * 0.5, tint, trail)),
             )
-            .leaving(Leaves::streak(
-                part as u8,
-                effect.field_radius().to_f32_for_render() * 0.8,
-                SHADOW_TINT,
-                4.0,
-            )),
-        ),
+        }
         _ => None,
     }
 }
+
+/// How many frames back a lotus blade's trail reaches, in flight and after:
+/// short, so it is a tail on the blade and not a curtain across the air.
+const LOTUS_TRAIL_FLYING: f32 = 2.0;
+const LOTUS_TRAIL_OPEN: f32 = 3.0;
+
+/// The share of the flower's reach the lotus is *drawn* at, and the colour of
+/// a blade's trail. **A thrown lotus is one tight cluster while its shadow is
+/// in the air**, and opens as the shadow lands: a picture only -- the hit test
+/// is `lotus_span`, untouched, and no blade is ever drawn past where it cuts.
+/// A lotus cast where the shadow stood opens as the simulation says.
+fn lotus_look(effect: &sim::effects::Effect, part: usize) -> (f32, Color, f32) {
+    use look::marks as hue;
+    let flight = sim::tuning::shadow_send_frames();
+    let age = effect.age;
+    let apart = (fx3(effect.pos) - fx3(effect.home)).with_y(0.0).length();
+    let thrown = age < flight + 8 && apart > 1.0;
+    let gather = if thrown {
+        // Held tight to the end of the flight, then out over eight frames.
+        let open = (age as f32 - (flight as f32 - 2.0)) / 8.0;
+        let open = open.clamp(0.0, 1.0);
+        let eased = 1.0 - (1.0 - open) * (1.0 - open);
+        LOTUS_GATHERED + (1.0 - LOTUS_GATHERED) * eased
+    } else {
+        1.0
+    };
+    let c = if part % 2 == 0 {
+        hue::VIOLET
+    } else {
+        hue::CRIMSON
+    };
+    let trail = if thrown && age < flight {
+        LOTUS_TRAIL_FLYING
+    } else {
+        LOTUS_TRAIL_OPEN
+    };
+    (gather, Color::linear_rgb(c[0], c[1], c[2]), trail)
+}
+
+/// How much of its reach a thrown lotus is drawn at while it flies.
+const LOTUS_GATHERED: f32 = 0.16;
 
 /// One of the Reaver's throwing stars (`blades::shuriken`), `size` across
 /// its tips, lying flat and spinning on the simulation's clock: a turn every
@@ -7382,7 +7430,7 @@ fn copy_spot(effect: &sim::effects::Effect, copy: usize) -> (Vec3, Vec3) {
 /// until it folds back into her.
 fn copy_action(t: f32) -> sim::state::Action {
     use sim::state::Action;
-    let kind = sim::moves::reaver::EXECUTIONER;
+    let kind = sim::moves::reaver::SENTENCE;
     let m = sim::moves::get(sim::Class::ShadowReaver, kind);
     // Frames left of a phase `frames` long, `t` of the way from `from` to
     // `to` on the copies' clock.
@@ -8121,6 +8169,9 @@ fn tick_sim(
                 ),
                 mode => dummy_input(mode, sim.cur.frame, held_two),
             };
+            // `SHOT_PRESS2`: player two's own script, for a capture that
+            // wants somebody doing something.
+            let two = shot_press2(&sim.cur).filter(|_| demo_mode()).unwrap_or(two);
             // A trip rides on the first tick after it was asked for, and
             // only that one.
             let travel = std::mem::take(&mut sim.travel);
@@ -8435,51 +8486,94 @@ fn script(hunter: &mut hunt::Hunter, w: &sim::World) -> SimInput {
 /// way she started. `SHOT_PRESS=R:20,_:2,R:3` holds right click twenty frames,
 /// lets go for two, and taps it.
 fn shot_press(w: &sim::World) -> Option<SimInput> {
-    /// The steps (keys held, for how many frames) and the pitch.
-    type Plan = Option<(Vec<(u16, u32)>, i16)>;
+    /// The steps (keys held, for how many frames, the pitch if it changes)
+    /// and the pitch to start at.
+    type Plan = Option<(Vec<Step>, i16)>;
     static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
     let (steps, pitch) = PLAN
         .get_or_init(|| {
             let spec = platform::env("SHOT_PRESS")?;
-            let steps = spec
-                .split(',')
-                .filter_map(|step| {
-                    let (keys, frames) = step.trim().split_once(':')?;
-                    let bits = keys.split('+').fold(0u16, |bits, key| {
-                        bits | match key.trim().to_uppercase().as_str() {
-                            "L" => SimInput::LEFT,
-                            "M" => SimInput::MIDDLE,
-                            "R" => SimInput::RIGHT,
-                            "E" => SimInput::MECHANIC,
-                            "Q" => SimInput::SPECIAL,
-                            "SPACE" => SimInput::SPACE,
-                            "SHIFT" => SimInput::SHIFT,
-                            "W" => SimInput::W,
-                            "A" => SimInput::A,
-                            "S" => SimInput::S,
-                            "D" => SimInput::D,
-                            _ => 0,
-                        }
-                    });
-                    Some((bits, frames.trim().parse().ok()?))
-                })
-                .collect();
             let pitch = platform::env("SHOT_LOOK")
                 .and_then(|p| p.trim().parse().ok())
                 .unwrap_or(0);
-            Some((steps, pitch))
+            Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let mut left = w.frame;
-    let mut bits = 0;
-    for &(keys, frames) in steps {
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), pitch))
+}
+
+/// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
+/// two**, in the same format and from the same first frame, so a capture can
+/// have somebody *doing* something to the fighter it is filming -- an
+/// attacker for a Plunge to stop, a jumper for Gallows to meet -- and be a
+/// real sequence rather than one fighter and a dummy. `SHOT_LOOK2` is its
+/// first pitch; it faces player one. Nothing when it is not set.
+fn shot_press2(w: &sim::World) -> Option<SimInput> {
+    type Plan = Option<(Vec<Step>, i16)>;
+    static PLAN: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    let (steps, pitch) = PLAN
+        .get_or_init(|| {
+            let spec = platform::env("SHOT_PRESS2")?;
+            let pitch = platform::env("SHOT_LOOK2")
+                .and_then(|p| p.trim().parse().ok())
+                .unwrap_or(0);
+            Some((parse_press(&spec), pitch))
+        })
+        .as_ref()?;
+    let toward = w.players[0].pos.sub(w.players[1].pos);
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    Some(SimInput::new(bits).looking(aim_toward(toward), pitch))
+}
+
+/// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
+/// and the pitch from there on if the step names one (`P-4000`, with the
+/// keys: the wire's own units, negative down).
+type Step = (u16, u32, Option<i16>);
+
+/// The steps of a `SHOT_PRESS` spec.
+fn parse_press(spec: &str) -> Vec<Step> {
+    spec.split(',')
+        .filter_map(|step| {
+            let (keys, frames) = step.trim().split_once(':')?;
+            let mut pitch = None;
+            let bits = keys.split('+').fold(0u16, |bits, key| {
+                let key = key.trim().to_uppercase();
+                if let Some(p) = key.strip_prefix('P') {
+                    pitch = p.parse().ok();
+                    return bits;
+                }
+                bits | match key.as_str() {
+                    "L" => SimInput::LEFT,
+                    "M" => SimInput::MIDDLE,
+                    "R" => SimInput::RIGHT,
+                    "E" => SimInput::MECHANIC,
+                    "Q" => SimInput::SPECIAL,
+                    "SPACE" => SimInput::SPACE,
+                    "SHIFT" => SimInput::SHIFT,
+                    "W" => SimInput::W,
+                    "A" => SimInput::A,
+                    "S" => SimInput::S,
+                    "D" => SimInput::D,
+                    _ => 0,
+                }
+            });
+            Some((bits, frames.trim().parse().ok()?, pitch))
+        })
+        .collect()
+}
+
+/// The keys a script holds on `frame`, and the pitch it has then.
+fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16) {
+    let (mut left, mut pitch) = (frame, first);
+    for &(keys, frames, set) in steps {
+        pitch = set.unwrap_or(pitch);
         if left < frames {
-            bits = keys;
-            break;
+            return (keys, pitch);
         }
         left -= frames;
     }
-    Some(SimInput::new(bits).looking(aim_toward(w.players[0].facing), *pitch))
+    (0, pitch)
 }
 
 fn demo_input(w: &sim::World, frame: u32) -> SimInput {
