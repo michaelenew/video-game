@@ -1093,3 +1093,18 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   whole body; lightning for animals; violet shared by three schools). Creature lead holds
   for the owner's read.
 - Half rate: next and only lead working is Look (fall daylight, a fall sound).
+
+## 2026-12-19 07:00 UTC — Look's fall daylight and roar merged
+
+- `claude/world-picture` 605a5111 merged whole. Check on the merge: nothing in sim, play,
+  net, tend or hunt; fmt clean; clippy 0; browser type-check; game, view, look, manual and
+  sound tests pass.
+- In it: the fall's hole lit warm and doubled, the other hole's spot cut to a fifth and
+  softened, a glint on the lake, and a waterfall roar (crates/sound, reach 700 m, gain
+  0.089 at the wake spot, 1.0 at the foot) — measured, not yet heard by ear.
+- Seen by the coordinator, still wrong: the light shaft draws as a flat beige rectangle
+  round the fall from the wake spot and as grey slabs up close; the glint is straight
+  spokes; the fall is still small in the first look (about 70 px at 450 m).
+- Owner accepted the magic design at 04:30 and added: magic is clustered by place. In the
+  plan's §2g and the brief.
+- Half rate: Look holds; the Creature lead goes next (clustering, then the magic genes).
