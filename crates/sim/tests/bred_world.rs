@@ -1027,10 +1027,9 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 fn prey_still_flees_and_a_den_guard_still_guards() {
     // Prey: what flocks or flees from what is larger is not a hunter, and the
     // first of them that is no swarm and no magic is the one fought here.
-    for k in 0..KINDS {
-        let g = &TABLE[k].genome;
-        if g.mind.fear != sim::breed::Fear::Fight {
-            assert!(!g.mind.hunts(), "row {k} is prey");
+    for (k, row) in TABLE.iter().take(KINDS).enumerate() {
+        if row.genome.mind.fear != sim::breed::Fear::Fight {
+            assert!(!row.genome.mind.hunts(), "row {k} is prey");
         }
     }
     let prey = (0..KINDS)
