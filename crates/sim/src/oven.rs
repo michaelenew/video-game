@@ -1599,6 +1599,12 @@ scalars! {
     BredChaseMemory,  "Bred creatures", "Out of its senses this long, it has lost the quarry", Frames, 1, 3600;
     BredCooldown,     "Bred creatures", "After giving up, it starts no new chase for", Frames, 1, 36000;
     BredCeiling,      "Bred creatures", "No chase lasts longer than this, blows landed or not", Frames, 1, 36000;
+    // **A place's magic** (`breed::habitat`, `docs/world/creatures/magic/design.md`
+    // section 3a): the generator's shares, read by the search that writes the baked
+    // table. Appended: `tuned::SCALARS` is read by this enum's own discriminant.
+    BreedMagicShare,     "Breeding", "Share of a place's kinds that are magical (generator)", Fixed, 0, fx(1,1);
+    BreedMagicDominant,  "Breeding", "Of a place's magical kinds, the share that are its dominant school (generator)", Fixed, 0, fx(1,1);
+    BreedMagicNeighbour, "Breeding", "Of a place's magical kinds, the share that are its neighbour school (generator; the rest are rare)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

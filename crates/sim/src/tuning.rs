@@ -5243,6 +5243,29 @@ pub fn breed_blood_heal() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBloodHeal))
 }
 
+/// **A place's magic** (generator, `breed::habitat`): the share of a place's
+/// kinds that are magical at all. Two in five: most of what a player meets
+/// in a place is an animal, and magic is what some of them do -- but with
+/// two thirds of those showing the place's school, two in five is a place
+/// that reads as its school at a glance, which a quarter was not (design
+/// section 3a, "a place reads as its school because most of what the player
+/// meets there shows it"). Read by the search, never in a frame.
+pub fn breed_magic_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicShare))
+}
+
+/// Of a place's magical kinds, the share that are its dominant school: about
+/// two thirds (design section 3a).
+pub fn breed_magic_dominant() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicDominant))
+}
+
+/// Of a place's magical kinds, the share that are its neighbour school (or
+/// pair): about a quarter; the rest are rare (design section 3a).
+pub fn breed_magic_neighbour() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicNeighbour))
+}
+
 /// The share of the light a drinking eye takes.
 pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))

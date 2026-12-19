@@ -51,6 +51,15 @@ pub const SPACING: i32 = homes::MIN_SPACING + 4;
 pub const CROWD: i64 = 700;
 pub const CROWD_REACH: i64 = 60;
 
+/// **How hard a neighbour school's kind is pulled to the place's edge**, per
+/// metre from the middle of its ground, in the units a den's worth is counted
+/// in (a metre from its feeding ground costs ten): a soft preference, under
+/// what the kind eats and where it can live, so light and dark in the
+/// Underfall den by the walls and the crystals and shape in the wood among
+/// its oldest trees, and none of them is put where it cannot live
+/// (`docs/world/creatures/magic/design.md` section 3).
+pub const EDGE_PULL: i64 = 4;
+
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
@@ -689,6 +698,19 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
     });
     let mut dens: Vec<Option<(i32, i32)>> = vec![None; k];
     let mut why_den: Vec<String> = vec![String::new(); k];
+    // The middle of the ground, and which kinds are the place's neighbours.
+    let mid = {
+        let n = ground.spots.len().max(1) as i64;
+        (
+            ground.spots.iter().map(|s| s.x as i64).sum::<i64>() / n,
+            ground.spots.iter().map(|s| s.z as i64).sum::<i64>() / n,
+        )
+    };
+    let mid = (mid.0 as i32, mid.1 as i32);
+    let pm = super::habitat::PLACES[ground.place].magic;
+    let at_the_edge: Vec<bool> = (0..k)
+        .map(|i| pm.kin_of(&m.members[i].genome) == Some(super::habitat::Kin::Neighbour))
+        .collect();
     // **The wreck keeps who slept there**: the table rows whose lattice home is
     // within reach of the hulk at about (-38, 82) stay where they were put.
     // `crates/play/tests/morph.rs` walks the fighter round the cage and its
@@ -772,6 +794,9 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                     continue;
                 }
                 let mut v = 1000 - 10 * dist_m((s.x, s.z), fd);
+                if at_the_edge[i] {
+                    v += EDGE_PULL * dist_m((s.x, s.z), mid);
+                }
                 if hides {
                     v += s.cover / 4;
                 }

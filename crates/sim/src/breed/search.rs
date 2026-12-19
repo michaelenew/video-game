@@ -40,8 +40,8 @@
 
 use super::archetypes::{BRACKENMAW, CAST, EXAMPLES, LAKESTILT};
 use super::cross::{self, Rates};
-use super::habitat::{self, Cell, Judged, PER_PLACE, PLACES, Score, Want};
-use super::organ::School;
+use super::habitat::{self, Cell, Judged, Kin, PER_PLACE, PLACES, Score, Want};
+use super::organ::{Magic, Parts, Regions, School, Schools, pick_look};
 use super::shape::{self, MIN_APART, MIN_SILHOUETTE, PLANS, Plan, Shape, Silhouette};
 use super::{Eyes, Fear, Genome, Hide, Medium, Rng, Slider, Tip, fx};
 use crate::fixed::Fx;
@@ -102,6 +102,12 @@ struct Archive {
     cells: Vec<Option<Held>>,
     /// The same for each cell the place is asked to fill.
     wants: Vec<Option<Held>>,
+    /// **The magical kinds**, one slot per cell, body plan and primary
+    /// school: the best stone body and the best air body of a cell are each
+    /// kept, so a place's theme is not decided by which school happens to
+    /// score a point more in one cell. (The cells above hold only what has no
+    /// school.)
+    magic: Vec<Option<Held>>,
     /// Genomes that hold a slot, for choosing parents from, by plan.
     parents: [Vec<Genome>; PLANS],
 }
@@ -112,6 +118,7 @@ impl Archive {
             place,
             cells: vec![None; habitat::CELLS * PLANS],
             wants: vec![None; habitat::wants(place).len() * PLANS],
+            magic: vec![None; habitat::CELLS * PLANS * School::COUNT],
             parents: Default::default(),
         }
     }
@@ -122,17 +129,27 @@ impl Archive {
     /// measuring one that could not.
     fn could_take(&self, g: &Genome, cell: Cell, plan: Plan, fit: Fx, plausible: Fx) -> bool {
         let ceiling = habitat::ceiling(fit, plausible);
+        let magical = g.organ.primary() != School::None;
+        if magical && (g.organ.schools == Schools::NONE || PLACES[self.place].magic.forbids(g)) {
+            return false;
+        }
         // Round 3: a creature that cannot reach the floor of a dozen's rest
         // ([`KEEP_FLOOR`]) holds a slot for nothing, and one that cannot reach
         // an asked-for cell's ([`WANT_FLOOR`]) for even less.
-        if ceiling >= KEEP_FLOOR
-            && self.cells[cell.index() * PLANS + plan.index()]
-                .as_ref()
-                .is_none_or(|old| ceiling > old.score.total)
-        {
+        let own = if magical {
+            &self.magic[magic_slot(cell, plan, g)]
+        } else {
+            &self.cells[cell.index() * PLANS + plan.index()]
+        };
+        if ceiling >= KEEP_FLOOR && own.as_ref().is_none_or(|old| ceiling > old.score.total) {
             return true;
         }
         if ceiling < WANT_FLOOR {
+            return false;
+        }
+        // A wanted cell is filled by a kind that has no school: the magical
+        // are chosen after, from their own archive, in place of the least.
+        if magical {
             return false;
         }
         habitat::wants(self.place).iter().enumerate().any(|(i, w)| {
@@ -154,13 +171,21 @@ impl Archive {
             plan,
         };
         let mut took = false;
-        let slot = &mut self.cells[j.cell.index() * PLANS + plan.index()];
+        let magical = g.organ.primary() != School::None;
+        if magical && (g.organ.schools == Schools::NONE || PLACES[self.place].magic.forbids(g)) {
+            return false;
+        }
+        let slot = if magical {
+            &mut self.magic[magic_slot(j.cell, plan, g)]
+        } else {
+            &mut self.cells[j.cell.index() * PLANS + plan.index()]
+        };
         if slot.as_ref().is_none_or(|old| h.beats(old)) {
             *slot = Some(h);
             took = true;
         }
         for (i, w) in habitat::wants(self.place).iter().enumerate() {
-            if w.matches(g, j.cell) {
+            if !magical && w.matches(g, j.cell) {
                 let slot = &mut self.wants[i * PLANS + plan.index()];
                 if slot.as_ref().is_none_or(|old| h.beats(old)) {
                     *slot = Some(h);
@@ -176,6 +201,12 @@ impl Archive {
         }
         took
     }
+}
+
+/// The slot of the magical archive a genome takes: its cell, its plan and its
+/// primary school.
+fn magic_slot(cell: Cell, plan: Plan, g: &Genome) -> usize {
+    (cell.index() * PLANS + plan.index()) * School::COUNT + g.organ.primary().index()
 }
 
 /// One creature in the output: where it lives, what it is, how it scored.
@@ -274,8 +305,18 @@ fn pick<'a>(
     &list[rng.below(list.len())]
 }
 
-/// A child of a parent, by one of the four operators.
-fn child(rng: &mut Rng, seeds: &[Genome], weights: &[u32], archives: &[Archive; 2]) -> Genome {
+/// A child of a parent, by one of the four operators; **with a school**
+/// (the second phase of the search) it is then given one by the place its
+/// parent was kept for, and without one it is not, and the stream of dice is
+/// what it was before schools were: the first phase finds the kinds that have
+/// none exactly as it did, and the second finds the magical ones beside them.
+fn child(
+    rng: &mut Rng,
+    seeds: &[Genome],
+    weights: &[u32],
+    archives: &[Archive; 2],
+    schooled: bool,
+) -> Genome {
     let which = rng.below(2);
     let a = *pick(rng, seeds, weights, &archives[which]);
     let mut g = match rng.below(100) {
@@ -314,7 +355,96 @@ fn child(rng: &mut Rng, seeds: &[Genome], weights: &[u32], archives: &[Archive; 
         }
     };
     super::plan::repair(&mut g);
+    if schooled {
+        // A body from the first phase has a school drawn for it; one that
+        // already has a kind of magic (a seed's) keeps it, with a look.
+        dress(&mut g, rng);
+        if g.organ.schools == Schools::NONE || rng.below(100) < RESCHOOL_PERCENT {
+            bestow(&mut g, which, rng);
+        }
+        super::plan::repair(&mut g);
+    }
     g
+}
+
+/// In every hundred children of the second phase that already have a school,
+/// how many are given another.
+pub const RESCHOOL_PERCENT: usize = 30;
+
+/// **The second phase's length**, as a share of the first's rounds: half. The
+/// first finds the kinds that have no school, the second the magical ones.
+pub const MAGIC_ROUNDS_DIVISOR: usize = 2;
+
+/// A school drawn for a place: its dominant school more often than not, then
+/// its neighbours, its rare ones, and now and then any (which it will take as
+/// a stray, or refuse).
+fn draw_school(place: usize, rng: &mut Rng, not: School) -> School {
+    let pm = &PLACES[place].magic;
+    let pick_of = |set: super::habitat::SchoolSet, rng: &mut Rng| -> Option<School> {
+        let n = set.schools().count();
+        (n > 0).then(|| set.schools().nth(rng.below(n)).unwrap_or(School::None))
+    };
+    for _ in 0..4 {
+        let roll = rng.below(100);
+        let s = match roll {
+            0..55 => Some(pm.dominant),
+            55..80 => pick_of(pm.neighbour, rng),
+            80..94 => pick_of(pm.rare, rng),
+            _ => Some(School::ALL[1 + rng.below(School::COUNT - 1)]),
+        };
+        if let Some(s) = s
+            && s != School::None
+            && s != not
+        {
+            return s;
+        }
+    }
+    pm.dominant
+}
+
+/// **Give a body a school**: one drawn for the place ([`draw_school`]), its
+/// look chosen by the one rule from what the body has ([`pick_look`]); a body
+/// with no room for the school is left as it was. A quarter of them also get
+/// an accent, in a region the primary's look is not in.
+fn bestow(g: &mut Genome, place: usize, rng: &mut Rng) {
+    let parts = Parts::of(g);
+    let mut primary = School::None;
+    let mut look = 0;
+    for _ in 0..3 {
+        let s = draw_school(place, rng, School::None);
+        if let Some(l) = pick_look(s, &parts, Regions::NONE, rng) {
+            primary = s;
+            look = l;
+            break;
+        }
+    }
+    if primary == School::None {
+        return;
+    }
+    let taken = Regions::NONE.with(primary.looks()[look as usize].region);
+    let (mut accent, mut accent_look) = (School::None, 0);
+    if rng.below(100) < 25 {
+        let a = draw_school(place, rng, primary);
+        if let Some(l) = pick_look(a, &parts, taken, rng) {
+            accent = a;
+            accent_look = l;
+        }
+    }
+    g.organ.schools = Schools::new(primary, accent, look, accent_look);
+    g.organ.magic = primary.magic();
+}
+
+/// A kind of magic with no school (a seed's, or a mutation's) is given the
+/// school of it, and a look; one the body has no room to show loses it.
+fn dress(g: &mut Genome, rng: &mut Rng) {
+    if g.organ.schools != Schools::NONE || g.organ.magic == Magic::None {
+        return;
+    }
+    let primary = School::of(g.organ.magic);
+    match pick_look(primary, &Parts::of(g), Regions::NONE, rng) {
+        Some(l) => g.organ.schools = Schools::new(primary, School::None, l, 0),
+        None => g.organ.magic = Magic::None,
+    }
 }
 
 /// How many children are bred before any is measured (round 3). The
@@ -412,13 +542,24 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
     while left > 0 {
         let n = left.min(BATCH);
         let batch: Vec<Genome> = (0..n)
-            .map(|_| child(&mut rng, &seeds, &weights, &archives))
+            .map(|_| child(&mut rng, &seeds, &weights, &archives, false))
+            .collect();
+        batch_of(&batch, &mut archives, &mut stats);
+        left -= n;
+    }
+    // The second phase: the magical kinds, on a stream of dice of their own.
+    let mut mrng = Rng::new(cfg.seed ^ 0x0c00_5c01);
+    let mut left = cfg.rounds / MAGIC_ROUNDS_DIVISOR;
+    while left > 0 {
+        let n = left.min(BATCH);
+        let batch: Vec<Genome> = (0..n)
+            .map(|_| child(&mut mrng, &seeds, &weights, &archives, true))
             .collect();
         batch_of(&batch, &mut archives, &mut stats);
         left -= n;
     }
 
-    let mut dozens: Vec<Vec<Entry>> = Vec::new();
+    let mut dozens: Vec<Vec<(Entry, &Held)>> = Vec::new();
     for (p, a) in archives.iter().enumerate() {
         let mut cells: Vec<usize> = a.cells.iter().flatten().map(|h| h.cell.index()).collect();
         cells.sort();
@@ -442,8 +583,8 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         [half, half]
     };
     let mut entries = Vec::new();
-    for (p, mut out) in dozens.into_iter().enumerate() {
-        out.truncate(keep[p]);
+    for (p, plain) in dozens.into_iter().enumerate() {
+        let out = with_magic(p, &archives[p], plain, keep[p]);
         stats.kept[p] = out.len();
         stats.wanted[p] = out.iter().filter(|e| !e.want.is_empty()).count();
         entries.extend(out);
@@ -575,7 +716,7 @@ fn better(worth: Fx, h: &Held, best: &Option<(Fx, &Held)>) -> bool {
 /// candidates by [`marginal`]; then the best of the rest, no more than three
 /// of one way of fighting beyond those asked for, four of one size, four of
 /// one way of feeding, and [`PLAN_CAP`] of one body plan.
-fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
+fn dozen<'a>(place: usize, a: &'a Archive) -> Vec<(Entry, &'a Held)> {
     let wants = habitat::wants(place);
     // What each candidate looks like, built once: a body each.
     let silhouettes = |held: &[Option<Held>]| -> Vec<Option<Silhouette>> {
@@ -638,45 +779,15 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
             cells_used.push(h.cell);
         }
     }
+    // The rest: what has no school, the best of each cell that is left.
     while out.len() < PER_PLACE {
-        let mut best: Option<(Fx, &Held)> = None;
-        for (j, h) in a.cells.iter().enumerate() {
-            let (Some(h), Some(sil)) = (h, &cell_sil[j]) else {
-                continue;
-            };
-            if cells_used.contains(&h.cell)
-                || plan_full(&held, h.plan)
-                || haunt_full(place, &held, h)
-                || swarms_full(&held, h)
-                || !habitat::room_to_fly(&h.genome, &PLACES[place])
-            {
-                continue;
-            }
-            if armoured(&h.genome)
-                && held.iter().filter(|k| armoured(&k.genome)).count() >= ARMOUR_CAP
-            {
-                continue;
-            }
-            let same_mode = out.iter().filter(|e| e.cell.mode == h.cell.mode).count();
-            let same_band = out.iter().filter(|e| e.cell.band == h.cell.band).count();
-            let same_feeding = out
-                .iter()
-                .filter(|e| e.cell.feeding == h.cell.feeding)
-                .count();
-            if same_mode >= of_forty(3) + wanted_of_mode(place, h.cell.mode)
-                || same_band >= of_forty(4)
-                || same_feeding >= of_forty(4)
-            {
-                continue;
-            }
-            let Some(w) = marginal(h, &Shape::of(&h.genome), sil, &kept, KEEP_FLOOR) else {
-                continue;
-            };
-            if better(w, h, &best) {
-                best = Some((w, h));
-            }
-        }
-        let Some((_, h)) = best else {
+        let st = Picks {
+            out: &out,
+            cells_used: &cells_used,
+            held: &held,
+            kept: &kept,
+        };
+        let Some(h) = best_of(place, &a.cells, &cell_sil, &st, &|_| true) else {
             break;
         };
         out.push(entry(place, h, ""));
@@ -684,7 +795,249 @@ fn dozen(place: usize, a: &Archive) -> Vec<Entry> {
         kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
         held.push(h);
     }
+    out.into_iter().zip(held).collect()
+}
+
+/// The fewest swarms a place keeps of what it had before its magic is put in
+/// (a swarm is the cheapest way to fill a place, and `tests/bred_world.rs`
+/// walks an awake swarm of each): none of them is given up for a magical kind
+/// while a place has no more than this many.
+pub const MIN_SWARMS: usize = 3;
+
+/// **Put a place's magic in** (design section 3a): of the `keep` kinds the
+/// place will have, about two fifths are magical, and of them about two
+/// thirds are its own school, a quarter its neighbour's and the rest rare
+/// ([`magic_quota`]). They take the places of the kinds that scored least --
+/// never one a wanted cell asked for, and never a swarm below
+/// [`MIN_SWARMS`] -- and are chosen from the magical archive, each class from
+/// its own schools' bodies, under the same caps and the same near-copy
+/// distance as any other kind, so the place's theme is what the search keeps
+/// and the kinds that stand are the best of what is left.
+fn with_magic<'a>(
+    place: usize,
+    a: &'a Archive,
+    mut plain: Vec<(Entry, &'a Held)>,
+    keep: usize,
+) -> Vec<Entry> {
+    plain.truncate(keep);
+    let quota = magic_quota(keep);
+    let all = quota.0 + quota.1 + quota.2;
+    let pm = PLACES[place].magic;
+    // The kinds that give up their place, the least first.
+    let mut order: Vec<usize> = (0..plain.len())
+        .filter(|&i| plain[i].0.want.is_empty())
+        .collect();
+    order.sort_by_key(|&i| (plain[i].1.score.total, plain[i].1.genome.fingerprint()));
+    let swarm = |i: usize| plain[i].1.genome.mind.swarm.count > 0;
+    let mut swarms = (0..plain.len()).filter(|&i| swarm(i)).count();
+    let mut gone: Vec<usize> = Vec::new();
+    for &i in &order {
+        if gone.len() == all {
+            break;
+        }
+        if swarm(i) {
+            if swarms <= MIN_SWARMS {
+                continue;
+            }
+            swarms -= 1;
+        }
+        gone.push(i);
+    }
+    let mut out: Vec<Entry> = Vec::new();
+    let mut cells_used: Vec<Cell> = Vec::new();
+    let mut kept: Vec<(Shape, Silhouette)> = Vec::new();
+    let mut held: Vec<&Held> = Vec::new();
+    for (i, (e, h)) in plain.iter().enumerate() {
+        if !gone.contains(&i) {
+            out.push(e.clone());
+            cells_used.push(h.cell);
+            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+            held.push(h);
+        }
+    }
+    let magic_sil: Vec<Option<Silhouette>> = a
+        .magic
+        .iter()
+        .map(|h| h.as_ref().map(|h| Silhouette::of(&h.genome)))
+        .collect();
+    let each = |n: usize, set: super::habitat::SchoolSet| n.div_ceil(set.schools().count().max(1));
+    let mut chosen_magic = Magical {
+        place,
+        slots: &a.magic,
+        sils: &magic_sil,
+        pm,
+    };
+    let mut taken = 0;
+    for (kin, n, per) in [
+        (Kin::Dominant, quota.0, usize::MAX),
+        (Kin::Neighbour, quota.1, each(quota.1, pm.neighbour)),
+        (Kin::Rare, quota.2, each(quota.2, pm.rare)),
+    ] {
+        taken += chosen_magic.fill(
+            kin,
+            n,
+            per,
+            (&mut out, &mut cells_used, &mut kept, &mut held),
+        );
+    }
+    // A school the place names nowhere stands in for a rare one it could not
+    // find, and its own makes up what is still wanted.
+    if taken < all {
+        taken += chosen_magic.fill(
+            Kin::Stray,
+            all - taken,
+            1,
+            (&mut out, &mut cells_used, &mut kept, &mut held),
+        );
+    }
+    if taken < all {
+        taken += chosen_magic.fill(
+            Kin::Dominant,
+            all - taken,
+            usize::MAX,
+            (&mut out, &mut cells_used, &mut kept, &mut held),
+        );
+    }
+    // What magic could not fill, the kinds that gave up their place take back,
+    // the best first.
+    let mut back: Vec<usize> = gone.clone();
+    back.reverse();
+    for i in back.into_iter().take(gone.len().saturating_sub(taken)) {
+        out.insert(i.min(out.len()), plain[i].0.clone());
+    }
     out
+}
+
+/// How many kinds a place is planned to keep, for the shares of its magic:
+/// half of [`habitat::MAX_KINDS`], which is what each of the two places keeps
+/// when both find more than that.
+pub const KINDS_PER_PLACE: usize = habitat::MAX_KINDS / 2;
+
+/// **How many of a place's kinds are magical, and of those how many are the
+/// dominant school, the neighbour school and rare**, from the three Oven
+/// knobs (`breed_magic_share`, `breed_magic_dominant`,
+/// `breed_magic_neighbour`) and the planned number of kinds. The rare are
+/// what is left, and there is always one if there is any magic to share.
+pub fn magic_quota(kinds: usize) -> (usize, usize, usize) {
+    let round = |x: Fx| (x.add(fx(1, 2))).to_int().max(0) as usize;
+    let m = round(Fx::from_int(kinds as i32).mul(crate::tuning::breed_magic_share()));
+    let d = round(Fx::from_int(m as i32).mul(crate::tuning::breed_magic_dominant()));
+    let k = round(Fx::from_int(m as i32).mul(crate::tuning::breed_magic_neighbour()));
+    let d = d.min(m);
+    let k = k.min(m - d);
+    (d, k, m - d - k)
+}
+
+/// What the magical picks of a dozen are chosen from.
+struct Magical<'a> {
+    place: usize,
+    slots: &'a [Option<Held>],
+    sils: &'a [Option<Silhouette>],
+    pm: habitat::PlaceMagic,
+}
+
+/// What a dozen has chosen so far.
+type Chosen<'x, 'a> = (
+    &'x mut Vec<Entry>,
+    &'x mut Vec<Cell>,
+    &'x mut Vec<(Shape, Silhouette)>,
+    &'x mut Vec<&'a Held>,
+);
+
+impl<'a> Magical<'a> {
+    /// Choose up to `n` magical kinds of one standing in the place, no school
+    /// more than `per` of them, from the best bodies left. How many it chose.
+    fn fill(&mut self, kin: Kin, n: usize, per: usize, chosen: Chosen<'_, 'a>) -> usize {
+        let (out, cells_used, kept, held) = chosen;
+        let mut taken = 0;
+        while taken < n && out.len() < PER_PLACE {
+            let ok = |h: &Held| {
+                self.pm.kin_of(&h.genome) == Some(kin)
+                    && out
+                        .iter()
+                        .filter(|e| e.genome.organ.primary() == h.genome.organ.primary())
+                        .count()
+                        < per
+            };
+            let st = Picks {
+                out,
+                cells_used,
+                held,
+                kept,
+            };
+            let Some(h) = best_of(self.place, self.slots, self.sils, &st, &ok) else {
+                break;
+            };
+            out.push(entry(self.place, h, ""));
+            cells_used.push(h.cell);
+            kept.push((Shape::of(&h.genome), Silhouette::of(&h.genome)));
+            held.push(h);
+            taken += 1;
+        }
+        taken
+    }
+}
+
+/// What a dozen has chosen so far: for the filters the next pick is held to.
+struct Picks<'a, 'b> {
+    out: &'b [Entry],
+    cells_used: &'b [Cell],
+    held: &'b [&'a Held],
+    kept: &'b [(Shape, Silhouette)],
+}
+
+/// **The best of what is left**, from one archive's slots: a cell not yet used,
+/// under the caps of plan, haunt, swarm, armour, way of fighting, size and
+/// way of feeding, and not a near-copy of what is kept, the most worth by
+/// [`marginal`], and that `ok` allows.
+fn best_of<'a>(
+    place: usize,
+    slots: &'a [Option<Held>],
+    sils: &[Option<Silhouette>],
+    st: &Picks<'a, '_>,
+    ok: &dyn Fn(&Held) -> bool,
+) -> Option<&'a Held> {
+    let plan_full = |p: Plan| st.held.iter().filter(|h| h.plan == p).count() >= plan_cap(place, p);
+    let mut best: Option<(Fx, &Held)> = None;
+    for (j, h) in slots.iter().enumerate() {
+        let (Some(h), Some(sil)) = (h, &sils[j]) else {
+            continue;
+        };
+        if st.cells_used.contains(&h.cell)
+            || plan_full(h.plan)
+            || haunt_full(place, st.held, h)
+            || swarms_full(st.held, h)
+            || !habitat::room_to_fly(&h.genome, &PLACES[place])
+            || !ok(h)
+        {
+            continue;
+        }
+        if armoured(&h.genome)
+            && st.held.iter().filter(|k| armoured(&k.genome)).count() >= ARMOUR_CAP
+        {
+            continue;
+        }
+        let same_mode = st.out.iter().filter(|e| e.cell.mode == h.cell.mode).count();
+        let same_band = st.out.iter().filter(|e| e.cell.band == h.cell.band).count();
+        let same_feeding = st
+            .out
+            .iter()
+            .filter(|e| e.cell.feeding == h.cell.feeding)
+            .count();
+        if same_mode >= of_forty(3) + wanted_of_mode(place, h.cell.mode)
+            || same_band >= of_forty(4)
+            || same_feeding >= of_forty(4)
+        {
+            continue;
+        }
+        let Some(w) = marginal(h, &Shape::of(&h.genome), sil, st.kept, KEEP_FLOOR) else {
+            continue;
+        };
+        if better(w, h, &best) {
+            best = Some((w, h));
+        }
+    }
+    best.map(|(_, h)| h)
 }
 
 /// How many of a place's wants fight in this mode: those are not counted
