@@ -236,9 +236,48 @@ behaviours); the looks; how the look is chosen; the animal's cost.
 ## 3. How a look is chosen
 
 1. The body is built (as today).
-2. The school is drawn from the body's niche and room: what parts exist, the medium, the size,
-   the place (§7: a roofed pit is light-poor, so light animals are rarer there and dark ones
-   commoner; the wood favours air and shape).
+2. The school is drawn **first from the place, then from the body** (the owner, 2026-12-19:
+   "magic should be clustered, not scattered. An earth place tends to have more earth and less
+   other magic. This helps a place to have a theme and the world feel larger and less
+   monotonous"). A place names a **dominant school** (or the light+dark pair) among its
+   describing numbers (§3a). A magical kind takes the dominant school if its body has room for
+   any of that school's looks; otherwise, or by a minority share, it takes the place's
+   **neighbour** school, and those kinds den at the place's edges; any other school is rare or
+   absent. Within the school, the body still chooses the look.
+
+### 3a. Clustering: every place has a theme
+
+| Share of a place's magical kinds | School |
+| --- | --- |
+| about two-thirds (knob) | the **dominant** school |
+| about a quarter (knob) | the **neighbour** school, denning at the edges |
+| the rest, at most one or two kinds | rare: any other school the place's light and water allow |
+| none | a school the place's own rules forbid (no fire in a flooded place; no light where nothing pairs it) |
+
+The shares are generator knobs, checked by a test on the baked table; a place reads as its
+school because most of what the player meets there shows it.
+
+**The Underfall: stone, with light and dark at its edges.**
+- *Stone dominant.* The Underfall is a pit made by the ground giving way: the owner's opening has
+  "a big earth thing attacks from underground ... the ground collapses" (backlog item 3). Its way
+  up the falls is stalagmites, boulders and floating stones (backlog item 5), which are earth
+  magicked and holding (§7). So its animals are stone: crusted limbs, quarried backs, cracks
+  racing across the floor. It is also the school the classes define most fully (Quake, Fissure,
+  rough ground), so it is the first school built end to end.
+- *Light and dark the neighbours.* The roof's crystals glow by light magic (the owner), and
+  light always comes paired with dark: lit lurers and light-drinkers live near the crystal
+  patches and the two holes in the roof, at the pit's edges.
+- *Rare:* fire (the pit is wet), air (it is roofed). *None:* none forbidden outright.
+
+**The great wood: air, with shape at its edges.**
+- *Air dominant.* The wood is tall and open-canopied (height 95 in `places.md`), with updrafts
+  that are, by §7, air magicked into sustained jets. Its animals are fliers, vane-tailed gliders
+  and gusting browsers.
+- *Shape the neighbour.* The owner: "some things (trees, maybe some stones, etc) ... can change
+  shape to match the champion's shape shifting". Gold-running, reforming animals live among the
+  oldest trees, at the wood's edges and round the great tree.
+- *Rare:* stone, light/dark. *None:* fire (a wood would burn; refused until the owner wants a
+  burnt wood).
 3. For the school, the looks are tried in its order (§2, "chosen by"); the first the body has
    room for wins, with a seeded chance to take the second, so two animals of one school and one
    body plan can still differ.
@@ -347,6 +386,11 @@ Rules for creatures and places to agree on:
    pools that drain, marks that fade -- but nothing in the world holds them.
 5. **Shape is the world's too, slowly.** Some trees and stones are part-shaped (the owner); a
    shape animal's haunt has them.
+6. **Magic clusters by place** (the owner, 2026-12-19). A place's dominant school is in its
+   ground as much as its animals: the Underfall's floating and raised stones, the wood's
+   updrafts and reforming trees. A place's describing numbers (light, water, cover, height,
+   food, magic) name its school, and the creature generator and the place builders read the
+   same number, so the animals and the land agree (§3a).
 
 This section is for the Underfall and Look leads too; it is offered as the rule, not built.
 
@@ -368,7 +412,11 @@ This section is for the Underfall and Look leads too; it is offered as the rule,
   part to draw, and each residue an effect the player already has a material for (§5 reuses the
   player's effects). The first build round is mostly `crates/game`.
 
-## 9. For the owner to decide
+## 9. For the owner to decide (answered 2026-12-19)
+
+The owner: "Design looks good." The proposals stand: water is held; shape is a part only; the violet schools are told apart by form; no lightning for animals until the owner says. The one change is clustering (§3a, §7.6).
+
+The questions as they were put:
 
 1. **Water:** a school (with rules we would invent: drowning, pushing currents, cold), or not?
    The kits have none; the creatures already swim.
