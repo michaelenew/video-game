@@ -233,11 +233,11 @@ fn shore_of(i: &Island) -> (i32, Solid) {
     )
 }
 
-/// **A floating island is a Novice's jump from the shore**, at its lowest:
+/// **A floating island is a Novice's jump from the shore**:
 /// inside the tier (a gap of 4.5 m, a rise of 3.0 m), and jumped, up and back.
 #[test]
 fn the_floating_islands_are_a_novices_jump_from_the_shore() {
-    for (name, i) in [("fixed", crossing::FIXED), ("bobbing", crossing::BOBBING)] {
+    for (name, i) in [("fixed", crossing::FIXED), ("east", crossing::EAST)] {
         let (gap, pad) = shore_of(&i);
         let rise = i.top - (pad.max.y.raw() as i64 * 100 / 65536) as i32;
         println!("{name}: {gap} cm from the shore, {rise} cm over it");
@@ -249,13 +249,6 @@ fn the_floating_islands_are_a_novices_jump_from_the_shore() {
         pilot::jump(&mut w, a, b).unwrap_or_else(|e| panic!("{name} up: {e}"));
         pilot::jump(&mut w, b, a).unwrap_or_else(|e| panic!("{name} down: {e}"));
     }
-    // The bobbing one is a drift of its own travel, in the plan.
-    let d = crossing::drifts();
-    assert_eq!(d.len(), 1);
-    assert_eq!(
-        d[0].travel.y.raw() as i64 * 100 / 65536,
-        crossing::BOB_TRAVEL as i64
-    );
 }
 
 /// **A ledge overhang has headroom and a way onto it**: its slab's underside is
@@ -301,6 +294,37 @@ fn the_overhangs_have_headroom_and_are_off_the_way() {
     }
 }
 
+/// **Nothing of the crossing's stone is in the cart's trail's sight**: each
+/// piece of the trail is in sight of the one before (`tests/underfall_trail.rs`),
+/// and an island or an overhang 4 m or less from that line would stand in it.
+#[test]
+fn the_crossings_stone_keeps_off_the_trails_sight() {
+    let land = layout::land();
+    for s in crossing::solids(&land) {
+        let (x0, x1) = (
+            s.min.x.raw() as i64 * 100 / 65536,
+            s.max.x.raw() as i64 * 100 / 65536,
+        );
+        let (z0, z1) = (
+            s.min.z.raw() as i64 * 100 / 65536,
+            s.max.z.raw() as i64 * 100 / 65536,
+        );
+        for w in sim::underfall::cart_trail::PIECES.windows(2) {
+            for k in 0..=40 {
+                let (px, pz) = (
+                    w[0].0 as i64 + (w[1].0 - w[0].0) as i64 * k / 40,
+                    w[0].1 as i64 + (w[1].1 - w[0].1) as i64 * k / 40,
+                );
+                let (dx, dz) = ((x0 - px).max(px - x1).max(0), (z0 - pz).max(pz - z1).max(0));
+                assert!(
+                    dx * dx + dz * dz >= 400 * 400,
+                    "a crossing stone at ({x0}, {z0}) is in the trail's sight"
+                );
+            }
+        }
+    }
+}
+
 /// **What the crossing adds is counted** (`docs/world/land9/README.md`): the
 /// land is mounds (no triangles), the stone is a handful of rounded shapes.
 #[test]
@@ -309,10 +333,9 @@ fn the_crossings_stone_is_counted() {
     let n = crossing::solids(&land).len();
     let rubble = layout::rubble_stones(&land).len();
     println!(
-        "{} mounds of land, {n} solids of crossing stone, {rubble} of rubble, {} drift",
-        layout::CROSSING.len(),
-        crossing::drifts().len()
+        "{} mounds of land, {n} solids of crossing stone, {rubble} of rubble",
+        layout::CROSSING.len()
     );
-    assert!(n <= 10, "{n} solids");
+    assert!(n <= 12, "{n} solids");
     assert!(rubble <= 10, "{rubble} boulders of rubble");
 }

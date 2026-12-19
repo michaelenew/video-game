@@ -319,6 +319,12 @@ fn keepouts() -> Vec<Keep> {
         out.push(Keep::Seg(c(w[0]), c(w[1]), 300));
     }
     out.push(Keep::Seg(c(DEN), c(DEN), 600));
+    // The cart's trail (`super::cart_trail`): each piece is in sight of the
+    // one before (`tests/underfall_trail.rs`), and since round 9 the trail
+    // is on land, where trunks grow, so nothing stands on the line between two.
+    for w in super::cart_trail::PIECES.windows(2) {
+        out.push(Keep::Seg(w[0], w[1], 300));
+    }
     // The hill's ways up (`super::spray`): a tread is a place to stand, and
     // nothing solid grows on it or a metre round it; nor on the entries and
     // the summit's pads, nor round the den and the foot of its way.

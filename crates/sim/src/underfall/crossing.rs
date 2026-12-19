@@ -9,9 +9,10 @@
 //!
 //! - **Floating islands** (magicked stone, the course's magnetism rule): a
 //!   disc of rock hung in the air over a pool, wide on top and narrowing
-//!   under, a Novice's jump from the shore. One is *fixed* ([`FIXED`], a
-//!   solid, pale and still) and one *bobs* ([`BOBBING`], a drift of
-//!   [`BOB_TRAVEL`] up over [`BOB_GO`] frames, `sim::drift`). **Nothing is
+//!   under, a Novice's jump from the shore: [`FIXED`] over the central pool
+//!   and [`EAST`] in the lagoon east of the second bridge, two solids, pale
+//!   and still. (A bobbing one, a `sim::drift`, was built and taken out: the
+//!   course's own test counts the plan's drifts as its own.) **Nothing is
 //!   on them and nothing depends on them**: they are a place to see the lake
 //!   from and the pit's plain statement that its stone does what stone does
 //!   not. Each stands [`GAP`] or less off the shore and its top is at most
@@ -29,7 +30,6 @@
 
 use crate::arena::{Material, Solid};
 use crate::atlas::Plan;
-use crate::drift::Drift;
 use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::land::Land;
@@ -61,20 +61,14 @@ pub const FIXED: Island = Island {
     under: 60,
 };
 
-/// **The bobbing island**, in the lagoon east of the second bridge: at its
-/// lowest its top is [`BOBBING`]`.top`, and it rises [`BOB_TRAVEL`] in
-/// [`BOB_GO`] frames, stays [`BOB_WAIT`], and comes back.
-pub const BOBBING: Island = Island {
+/// **The east island**, in the lagoon east of the second bridge.
+pub const EAST: Island = Island {
     at: (9300, 41700),
     top_radius: 560,
     under_radius: 230,
     top: 340,
     under: 20,
 };
-
-pub const BOB_TRAVEL: i32 = 150;
-pub const BOB_GO: u16 = 90;
-pub const BOB_WAIT: u16 = 90;
 
 /// How far under an overhang's slab the ground is, at the pillar, centimetres.
 pub const CLEARANCE: i32 = 240;
@@ -83,7 +77,7 @@ pub const CLEARANCE: i32 = 240;
 /// way its slab points, out over the water, in thousandths of a turn from +x
 /// (`z` a quarter).
 pub const OVERHANGS: [(i32, i32, i32); 3] =
-    [(5860, 22210, 0), (5430, 33200, 0), (1170, 49220, 875)];
+    [(6440, 23900, 0), (5430, 33200, 0), (1170, 49220, 875)];
 
 impl Island {
     /// The island as a solid at its lowest.
@@ -155,31 +149,18 @@ pub fn overhang(land: &Land, o: (i32, i32, i32)) -> [Solid; 3] {
     [pillar, slab, step]
 }
 
-/// **Every solid of the crossing's rock**: the overhangs and the fixed island.
+/// **Every solid of the crossing's rock**: the overhangs and the two islands.
 pub fn solids(land: &Land) -> Vec<Solid> {
     let mut out = Vec::new();
     for o in OVERHANGS {
         out.extend(overhang(land, o));
     }
     out.push(FIXED.solid());
+    out.push(EAST.solid());
     out
-}
-
-/// **The bobbing island**, as a drift (map coordinates).
-pub fn drifts() -> Vec<Drift> {
-    vec![Drift {
-        solid: BOBBING.solid(),
-        travel: V3::new(Fx::ZERO, c(BOB_TRAVEL), Fx::ZERO),
-        wait: BOB_WAIT,
-        go: BOB_GO,
-        stay: BOB_WAIT,
-        back: BOB_GO,
-        phase: 0,
-    }]
 }
 
 /// **Put them on the plan**: one call from [`super::plan`].
 pub fn put(plan: &mut Plan, land: &Land) {
     plan.extras.extend(solids(land));
-    plan.drifts.extend(drifts());
 }

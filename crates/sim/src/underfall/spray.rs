@@ -6,9 +6,16 @@
 //! stepped pyramid of boxes, then slopes of boxes standing on the lake's flat
 //! bed -- was called, by a blind tester, "a golden shrine with pillars".
 //!
-//! **The mound by the fall** (kept as it is, 2026-12-19: a bonus lookout
-//! beside the fall's course, `super::course`, about 100 m west of its foot; the
-//! course is the Novice's way up and out, this is not).
+//! **Round 9: the builder's hill moved, 350 m from the fall** (the owner's
+//! standing principle, `docs/world/underfall-sections.md`, "Something with
+//! intent lives here"): the one sign of intent in the Underfall is the hill with
+//! its ordered spiral of treads and its den, unexplained, as a stop on the
+//! crossing -- on the neck's west bank (`layout::HILL`), on a plateau a metre
+//! over the lake ([`HILL_FLOOR`]) -- and the mound it stood on by the fall is
+//! plain rubble (`layout::RUBBLE`). **Every number below is where it stands now**
+//! (the baked tables were translated by +30 m in `x`, -364 m in `z` and +4 m in
+//! height, and the ground under the entries and caps re-read); `FLOOR` is the
+//! lake's bed under the fall, where the stones of the spray still stand.
 //!
 //! **What stands here now is a hill, and it is the land** (`layout::mounds`,
 //! `valley::land::Mound`): a broad low dome off the lake's bed, walkable all
