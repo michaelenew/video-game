@@ -5288,6 +5288,43 @@ pub fn breed_look_pull() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedLookPull))
 }
 
+/// **A stone creature's stamp** shivers a disc this many times the width of
+/// its eruption (`breed::stone`).
+pub fn stone_disc() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneDisc))
+}
+
+/// A creature with two stone attacks uses the nearer when its target is
+/// within this share of its reach.
+pub fn stone_near() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneNear))
+}
+
+/// A crack's half-width, as a share of the eruption's radius.
+pub fn stone_crack_width() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackWidth))
+}
+
+/// The share of its conjured damage a crack deals.
+pub fn stone_crack_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackDamage))
+}
+
+/// The share of its conjured damage a hurled slab deals.
+pub fn stone_hurl_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlDamage))
+}
+
+/// How long a hurled slab is in the air, frames.
+pub fn stone_hurl_flight() -> i32 {
+    oven::scalar(Scalar::StoneHurlFlight).max(2)
+}
+
+/// A hurled slab's radius, as a share of the eruption's radius.
+pub fn stone_hurl_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlSize))
+}
+
 /// The share of the light a drinking eye takes.
 pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))
