@@ -513,6 +513,7 @@ fn main() {
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
         .add_systems(Startup, wild::setup)
+        .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
         .add_systems(Update, wild::place_mites.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))

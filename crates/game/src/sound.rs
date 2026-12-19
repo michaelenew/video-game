@@ -105,7 +105,7 @@ pub fn play(
     if scape.pending.is_empty() {
         return;
     }
-    let at_ears = ears.single().map(|t| t.translation()).unwrap_or(Vec3::ZERO);
+    let (turn, at_ears) = listener(&ears);
     let master = settings.volume;
     let pending = std::mem::take(&mut scape.pending);
     // Many sources in one tick (a pack, a landing on a crowd) are capped, so
@@ -124,6 +124,7 @@ pub fn play(
         });
         let at = Vec3::new(cue.at[0], cue.at[1], cue.at[2]);
         let gain = falloff(at.distance(at_ears)) * master;
+        let at = at_ears + as_panned(turn, at - at_ears);
         commands.spawn((
             AudioPlayer::new(handle),
             PlaybackSettings {
@@ -175,18 +176,58 @@ const ROAR_OFFSET: f32 = 2.0;
 /// The mixer's metres-to-units scale for the roar: 2 m is 0.8 of a unit.
 const ROAR_SCALE: f32 = 0.4;
 
+/// The listener's rotation and place; no turn, at the origin, if there is
+/// none yet.
+fn listener(ears: &Query<&GlobalTransform, With<Ears>>) -> (Quat, Vec3) {
+    ears.single()
+        .map(|t| {
+            let (_, turn, at) = t.to_scale_rotation_translation();
+            (turn, at)
+        })
+        .unwrap_or((Quat::IDENTITY, Vec3::ZERO))
+}
+
 /// **Where to put a source so the mixer pans it the way it really is.**
-/// Rodio 0.20's pan is the wrong way round -- a source on the listener's left
-/// comes out louder on the right (`a_roar_on_the_left_is_heard_on_the_left`
-/// asks the mixer itself) -- so the roar is placed at the mirror image of its
-/// direction across the listener's own left-right axis, which the mixer
-/// then pans correctly. `turn` is the listener's rotation. (The one-shot
-/// cues, placed at their true places, are panned backwards by the same
-/// fault; they are left as they are.)
+/// Rodio 0.20.1's `Spatial` gives the *farther* ear the larger gain, so a
+/// source on the listener's left comes out louder on the right. This mirrors
+/// a direction across the listener's own left-right axis, which the mixer
+/// then pans correctly; distance is unchanged, so no loudness moves. Every
+/// spatial source in the game goes through it, the one-shot cues and the
+/// roar alike. `turn` is the listener's rotation.
+///
+/// **If a later rodio fixes its ears, `every_source_is_heard_on_its_own_side`
+/// fails -- that is the signal to delete this mirror** (and make
+/// `as_panned` the identity), not to fix the test.
 fn as_panned(turn: Quat, toward: Vec3) -> Vec3 {
     let mut local = turn.inverse() * toward;
     local.x = -local.x;
     turn * local
+}
+
+/// Render the roar's two loops into the sound assets, if they are not
+/// already.
+fn render_roar(bed: &mut Roaring, sources: &mut Assets<AudioSource>) {
+    bed.loops.get_or_insert_with(|| {
+        sound::patch::roar_loops(GREAT_FALL).map(|samples| {
+            sources.add(AudioSource {
+                bytes: sound::wav::encode(&samples).into(),
+            })
+        })
+    });
+}
+
+/// **Render the roar while the game loads**, beside the other startup work,
+/// so no frame of a fight pays for it (about 50 ms, on the desktop and the
+/// browser alike). Not done for a muted game: [`roar`] makes it if the volume
+/// comes up.
+pub fn prepare_roar(
+    mut bed: ResMut<Roaring>,
+    mut sources: ResMut<Assets<AudioSource>>,
+    settings: Res<crate::settings::Settings>,
+) {
+    if settings.volume > 0.0 {
+        render_roar(&mut bed, &mut sources);
+    }
 }
 
 /// Keep the roar going, set its two volumes and put it toward the fall.
@@ -205,23 +246,20 @@ pub fn roar(
         &mut GlobalTransform,
     )>,
 ) {
-    // The ears in the world's own frame: the renderer draws the map off the
-    // place's origin.
+    // The ears in the world's own frame. The renderer draws the map off the
+    // place's origin; for the Underfall that origin is zero today, so this
+    // shift changes nothing there, and it keeps the roar right if a place
+    // with a fall is ever put elsewhere on a map.
     let origin = sim.cur.map_origin();
-    let (turn, ears) = ears
-        .single()
-        .map(|t| {
-            let (_, turn, at) = t.to_scale_rotation_translation();
-            (turn, at)
-        })
-        .unwrap_or((Quat::IDENTITY, Vec3::ZERO));
+    let (turn, ears) = listener(&ears);
     let at = [
         ears.x + origin.x.to_f32_for_render(),
         ears.y + origin.y.to_f32_for_render(),
         ears.z + origin.z.to_f32_for_render(),
     ];
     let now = sound::roar_bed(&sim.cur, at);
-    if now.gain <= 0.0 {
+    // Muted, as the one-shot cues are: nothing is rendered or spawned.
+    if now.gain <= 0.0 || settings.volume <= 0.0 {
         for (e, ..) in &players {
             commands.entity(e).despawn();
         }
@@ -237,13 +275,10 @@ pub fn roar(
     let toward = sound::roar_heading(&sim.cur, at).map_or(Vec3::ZERO, Vec3::from_array);
     let place = ears + as_panned(turn, toward) * ROAR_OFFSET;
     if players.is_empty() {
-        let loops = bed.loops.get_or_insert_with(|| {
-            sound::patch::roar_loops(GREAT_FALL).map(|samples| {
-                sources.add(AudioSource {
-                    bytes: sound::wav::encode(&samples).into(),
-                })
-            })
-        });
+        render_roar(&mut bed, &mut sources);
+        let Some(loops) = bed.loops.as_ref() else {
+            return;
+        };
         for far in [false, true] {
             commands.spawn((
                 AudioPlayer::new(loops[far as usize].clone()),
@@ -305,34 +340,45 @@ mod tests {
         assert!(falloff(20.0) < 1.0 && falloff(20.0) > 0.25);
         assert_eq!(falloff(100.0), 0.25);
     }
-    /// What the roar's direction depends on: a source on the listener's left
-    /// must come out of the left channel. Asked of the mixer itself, with the
-    /// ears and the distance the roar uses, since a pan the wrong way round
-    /// would send a walker away from the goal.
+    /// Which channel a source comes out of, asked of the mixer itself
+    /// (`rodio::source::Spatial`, what Bevy's spatial sink is), for the
+    /// roar's place and for a one-shot cue's, with the listener facing
+    /// straight on and turned a quarter. **Rodio 0.20.1 gives the farther ear
+    /// the larger gain**; `as_panned` mirrors that. If this fails after a
+    /// rodio bump, the mixer was fixed: remove the mirror.
     #[test]
-    fn a_roar_on_the_left_is_heard_on_the_left() {
-        use rodio::Source;
+    fn every_source_is_heard_on_its_own_side() {
         use rodio::buffer::SamplesBuffer;
         let ears = (Vec3::new(-0.15, 0.0, 0.0), Vec3::new(0.15, 0.0, 0.0));
-        let side = |x: f32| {
+        // The channels a source at `toward` (relative to a listener turned
+        // by `turn`), `metres` away, comes out of at `scale`.
+        let heard = |turn: Quat, toward: Vec3, metres: f32, scale: f32| {
             let one = SamplesBuffer::new(1, 44_100, vec![1.0f32; 64]);
-            let at = (as_panned(Quat::IDENTITY, Vec3::new(x, 0.0, -1.0).normalize())
-                * ROAR_OFFSET
-                * ROAR_SCALE)
-                .to_array();
-            let mut s = rodio::source::Spatial::new(
-                one,
-                at,
-                (ears.0 * ROAR_SCALE).to_array(),
-                (ears.1 * ROAR_SCALE).to_array(),
-            );
-            let (l, r) = (s.next().unwrap(), s.next().unwrap());
-            let _ = s.channels();
-            (l, r)
+            let at = as_panned(turn, toward.normalize()) * metres;
+            let ear = |e: Vec3| (turn * e * scale).to_array();
+            let mut s =
+                rodio::source::Spatial::new(one, (at * scale).to_array(), ear(ears.0), ear(ears.1));
+            (s.next().unwrap(), s.next().unwrap())
         };
-        let (l, r) = side(-1.0);
-        assert!(l > r, "a source on the left: left {l}, right {r}");
-        let (l, r) = side(1.0);
-        assert!(r > l, "a source on the right: left {l}, right {r}");
+        for turn in [
+            Quat::IDENTITY,
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        ] {
+            // The listener's left and right, in the world.
+            let (left, right) = (
+                turn * Vec3::new(-1.0, 0.0, -1.0),
+                turn * Vec3::new(1.0, 0.0, -1.0),
+            );
+            for (metres, scale) in [
+                (ROAR_OFFSET, ROAR_SCALE),
+                (12.0, SPATIAL_SCALE),
+                (30.0, SPATIAL_SCALE),
+            ] {
+                let (l, r) = heard(turn, left, metres, scale);
+                assert!(l > r, "on the left at {metres} m: left {l}, right {r}");
+                let (l, r) = heard(turn, right, metres, scale);
+                assert!(r > l, "on the right at {metres} m: left {l}, right {r}");
+            }
+        }
     }
 }
