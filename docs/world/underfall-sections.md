@@ -47,6 +47,12 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 
 **Knobs** (`underfall/course.rs`, level data): `TIER_RISE` 300 cm, `TIER_RUN` 450 cm, `STAND` 300 cm, `LOOKOUT` 600 cm square, `REACH_RISE` 760 cm, `REACH_RUN` 300 cm, `ABSURD_RISE` 1400 cm, `BOB_TRAVEL` 150 cm, `BOB_GO` 90 frames, `PAIR_PHASE` half a period.
 
-## The mound by the fall
+## The mound by the fall: the builder's (the owner, 2026-12-19: "keep the spiral")
 
-**Not the collapse.** Keep the dome, the two shoulders and the den; retire the crag and its three tread-ways (the "golden shrine"; the way out does their job). Its own reason: it is the fall's **talus**, rock the water has broken off the wall over ages and piled at its foot, and the den is dug into it. Where it fits, its flank is the foot of the way out. Costs: the crag mound in `layout::mounds`, the treads in `spray.rs` (`tests/fall_way.rs` keeps the dome, the den and the atlas-floor test).
+**Not the collapse, and kept as built.** The ordered spiral up the mound -- the crag and its three tread-ways -- stays: "It makes me wonder what kind of creature built it because it contrasts with the randomness of the rest of the underfall." **Its maker**: a stone-school animal of this place that sets stones with its crusted forelimbs (the stone school's Hurl look, `docs/world/creatures/magic/stone.md` section 2); the spiral is its way up its mound, and the den in the mound is its. The creature itself is the Creature lead's to make (a want in the offer); this level builds only its work. **Other signs of the same maker**: one or two quiet places where stones are set in the same order -- a small ring on a stop, a short laid line across a gap near the fall's foot -- so it reads as a builder, not an accident.
+
+**How the two ways up relate**: the spiral is a **bonus lookout** beside the fall, about 100 m west of the fall's foot, ordered and easy, its top a view up the fall. The wild course at the fall itself (stalagmites, boulders, roots, floating stones) is the Novice's **main line to the lip and out**. One is made by something; the other grew.
+
+## Next: more land on the way to the fall (the owner, 2026-12-19)
+
+"This isn't a game about swimming." The crossing from the wake end to the fall is to be walked on land: the lake becomes pools and channels between natural land bridges, with a floating island or two (magicked stone, a drift or a solid) and stone ledge overhangs. The Novice's whole line, wake spot to lip, goes without wading, and nothing depends on walking the lake bed (swimming is the engine and Creature leads' to come). Round 9's first item.
