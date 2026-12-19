@@ -17,11 +17,24 @@ pub const FLOOR: f32 = 1.0;
 /// What the sun adds where it gets through: the patch of ground, as a share
 /// of its colour, and the haze above it. Light is added to the picture
 /// rather than laid over it (`game::lightwell`), so these are small.
-pub const PATCH_GAIN: f32 = 0.36;
 /// The pool under the fall's hole, the one the eye is meant to find first
 /// (`docs/world/fallgoal`): brighter than the new hole's, against it.
-pub const PATCH_GAIN_FALL: f32 = 1.1;
+pub const PATCH_GAIN_FALL: f32 = 2.2;
+/// The new hole's pool, where the fighter wakes: calmer than it was (0.36), so it reads as
+/// daylight lying on the ground and not as a lamp (`docs/world/fallgoal`).
+pub const PATCH_GAIN_NEW: f32 = 0.08;
+/// How far the new hole's pool is turned from the lake's lit water toward the fall's pale
+/// daylight ([`FALL_DAYLIGHT`]): it is the same sky.
+pub const NEW_DAYLIGHT_SHARE: f32 = 0.6;
+/// The new hole's pool fades over this many metres in from its edge (the fall's is [`FEATHER`]).
+pub const FEATHER_NEW: f32 = 45.0;
 pub const SHAFT_GAIN: f32 = 0.3;
+
+/// **The new hole's pool colour**: the lake's lit water pulled toward the fall's daylight.
+pub fn new_pool(lit_water: [f32; 3]) -> [f32; 3] {
+    let s = NEW_DAYLIGHT_SHARE;
+    [0, 1, 2].map(|i| (lit_water[i] * (1.0 - s) + FALL_DAYLIGHT[i] * s).clamp(0.0, 1.0))
+}
 /// **Daylight through the fall's hole**: pale and warm, a cream gold, against
 /// the crystals' cool cyan. Its pool and its shaft are drawn in it, so the
 /// fall's own light is the one warm thing under the roof.
@@ -101,9 +114,28 @@ pub const CLOUD_GAIN: f32 = 0.8;
 /// a fifth because a haze laid over the water hid it; it is back up, in the
 /// pale daylight colour, and kept beside and behind the sheet so the water
 /// still reads (`docs/world/fallgoal`).
-pub const SHAFT_FALL: f32 = 0.3;
+pub const SHAFT_FALL: f32 = 1.0;
 /// How much of the fall's shaft is held at the lid ([`Hole::high`]).
-pub const SHAFT_HIGH_FALL: f32 = 0.8;
+pub const SHAFT_HIGH_FALL: f32 = 0.9;
+/// **The spot light down each hole**, for what moves, as a share of
+/// `cave::DAYLIGHT_LUX`: the new hole's is held low and its edge made soft (the pool where the
+/// fighter wakes is daylight on the ground, not a lamp), the fall's is raised.
+pub const SPOT_NEW: f32 = 0.2;
+pub const SPOT_FALL: f32 = 2.2;
+/// How far in the new hole's spot's cone the light is full: a share of its angle (the fall's is
+/// 0.55). A small share is a long, soft edge.
+pub const SPOT_INNER_NEW: f32 = 0.2;
+
+/// **The glint on the lake**, from the great fall's foot toward the Lip
+/// (`game::lightwell::glint`): its brightness, how many metres it runs, how fast it fades
+/// with the distance from the fall (an exponent), how far its ribbons fan out and widen by
+/// the end (metres), and how far it sways (metres, on the simulation's clock).
+pub const GLINT_GAIN: f32 = 2.8;
+pub const GLINT_LENGTH: f32 = 330.0;
+pub const GLINT_FADE: f32 = 1.2;
+pub const GLINT_SPREAD: f32 = 40.0;
+pub const GLINT_HALF: f32 = 3.2;
+pub const GLINT_SWAY: f32 = 1.2;
 /// The new hole's shaft, as a share of [`SHAFT_GAIN`].
 pub const SHAFT_NEW: f32 = 0.12;
 /// And down the fall's hole: steeper, so the pool lies under the hole and the
@@ -383,7 +415,7 @@ mod tests {
         for c in [FALL_DAYLIGHT, MIST_DAYLIGHT, mist_by_day([0.2, 0.3, 0.9])] {
             assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
         }
-        const { assert!(PATCH_GAIN_FALL > PATCH_GAIN && SHAFT_FALL > 0.22) };
+        const { assert!(PATCH_GAIN_FALL > 20.0 * PATCH_GAIN_NEW && SHAFT_FALL > 0.22) };
     }
 
     #[test]

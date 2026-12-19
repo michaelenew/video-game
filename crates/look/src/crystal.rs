@@ -159,6 +159,9 @@ pub fn bake(clusters: &[Cluster]) -> Vec<[u8; 4]> {
 /// hole's (the Lip and the wreck's plain) and the fall's.
 pub const SKY_LIGHT: [f32; 3] = [0.80, 0.90, 1.0];
 pub const SKY_PEAK: f32 = 0.8;
+/// Each hole's share of [`SKY_PEAK`], the new hole first: the new hole's ground is where the
+/// fighter wakes and must not outshine the fall (`docs/world/fallgoal`).
+pub const SKY_SHARE: [f32; 2] = [0.25, 1.0];
 pub const SKY_REACH: [f32; 2] = [42.0, 60.0];
 
 /// The holes' outlines, and the reach of each.
@@ -175,10 +178,10 @@ fn sky_field() -> Vec<(Vec<[f32; 2]>, f32)> {
 /// metres from its edge; the brightest of them.
 pub fn sky_at(holes: &[(Vec<[f32; 2]>, f32)], x: f32, z: f32) -> f32 {
     let mut best: f32 = 0.0;
-    for (outline, reach) in holes {
+    for (i, (outline, reach)) in holes.iter().enumerate() {
         let d = -crate::lightwell::depth_in(outline, x, z);
         let s = if d <= 0.0 { 1.0 } else { (-d / reach).exp() };
-        best = best.max(s);
+        best = best.max(s * SKY_SHARE.get(i).copied().unwrap_or(1.0));
     }
     best * SKY_PEAK
 }
