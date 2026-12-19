@@ -319,6 +319,115 @@ pub fn stands_at(who: usize, look: Input, scene: &Scene) -> Stand {
     stands_along(who, eye, dir, near, limit, scene)
 }
 
+/// **What a standing swing is swung at**, for [`stoop`]: [`stands_at`], unless
+/// the crosshair's ray went over everything the swing can reach.
+///
+/// The camera is a boom over the shoulder, so at one or two metres its ray
+/// passes *through* a knee-high body only at a steep look (about -57 to -75
+/// degrees); from level to the dead zone's edge it goes over the creature's
+/// back and lands on the floor behind, `stands_at` finds a fighter's height,
+/// and the swing flies over the gnawer. A player looking level at a small
+/// thing in front of them must hit it, so:
+///
+/// - if the ray passed through a body **inside the swing's reach**, that body
+///   is what is pointed at, as before (a look over a gnawer at a Big One's
+///   head stays level);
+/// - otherwise the body the swing would meet is the **nearest body in reach
+///   along the facing**, within `tuning::swing_band` of its line (fighters
+///   count, so a fighter nearer than a gnawer means no stoop; a short body
+///   behind a taller nearer one is not the one met);
+/// - a ray that found a body *beyond* reach is not pointing at anything in
+///   reach, so the nearest one in reach wins over it; with none in reach the
+///   answer is `stands_at`'s, unchanged.
+///
+/// Where only fighters stand every candidate is a fighter and the answer is a
+/// fighter's height, so a fight between fighters is what it was. Creature
+/// parts are not bodies here, as in `stands_at`. Flat distances only: no ray.
+pub fn swing_stands(
+    who: usize,
+    look: Input,
+    pos: V3,
+    facing: V3,
+    reach: Fx,
+    scene: &Scene,
+) -> Stand {
+    let seen = stands_at(who, look, scene);
+    let flat = facing.flat_len();
+    if look.pitch_turns().raw() > 0 || flat.raw() <= 0 || reach.raw() <= 0 {
+        return seen;
+    }
+    let (fx, fz) = (facing.x.div(flat), facing.z.div(flat));
+    let band = t::swing_band();
+    // Forward distance to a body at `at` of half-size `r`, if the swing's
+    // line (reach long, `band` to each side) takes it.
+    let ahead = |at: V3, r: Fx, wide: bool| -> Option<Fx> {
+        let d = at.sub(pos);
+        let along = d.x.mul(fx).add(d.z.mul(fz));
+        let across = d.x.mul(fz).sub(d.z.mul(fx)).abs();
+        let ok = along.add(r).raw() > 0
+            && along.sub(r).raw() <= reach.raw()
+            && (!wide || across.raw() <= band.add(r).raw());
+        ok.then_some(along)
+    };
+    if let Some(at) = seen.at {
+        if ahead(at, t::body_radius(), false).is_some() {
+            return seen;
+        }
+    }
+    let mut best: Option<(Fx, Stand)> = None;
+    let mut keep = |along: Option<Fx>, stand: Stand| {
+        if let Some(a) = along {
+            if best.is_none_or(|(b, _)| a.raw() < b.raw()) {
+                best = Some((a, stand));
+            }
+        }
+    };
+    for (i, p) in scene.players.iter().enumerate() {
+        if i != who && p.health > 0 {
+            keep(
+                ahead(p.pos, t::body_radius(), true),
+                Stand {
+                    height: t::body_height(),
+                    at: Some(p.pos),
+                },
+            );
+        }
+    }
+    if scene.critters.any() {
+        let sp = scene.critters.sp();
+        for c in scene.critters.iter().filter(|c| c.alive()) {
+            let body = c.body(sp);
+            keep(
+                ahead(body.foot, body.half_len.max(body.half_wid), true),
+                Stand {
+                    height: body.height,
+                    at: Some(body.foot),
+                },
+            );
+        }
+    }
+    for slot in 0..crate::breed::world::LIVE {
+        let Some(pool) = scene.bred.pool else { break };
+        let l = &pool.live[slot];
+        if !l.alive() {
+            continue;
+        }
+        let (_, h) = crate::breed::world::size_of(l.kind as usize);
+        keep(
+            ahead(
+                l.pos(),
+                crate::breed::world::bound_of(l.kind as usize),
+                true,
+            ),
+            Stand {
+                height: h,
+                at: Some(l.pos()),
+            },
+        );
+    }
+    best.map_or(seen, |(_, s)| s)
+}
+
 /// What [`stands_at`] found: how tall the thing standing there is, and where
 /// its feet are -- `None` when the ray passed through nobody, and "there" is a
 /// fighter's height by definition.

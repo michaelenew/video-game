@@ -293,3 +293,16 @@ Reading: the result is a baked table (settled), and widening the genome's
 vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
 behaving -- is the first job, ahead of the ecology run: a generator can only
 vary what the genome can say.
+
+## 2026-12-19: half rate, magic in the body plan, up and out of reach (the owner)
+
+- **Half rate.** One lead works at a time. Under it, at most two Sonnet and two Haiku
+  workers. A lead that offers holds until told to go.
+- **Magic is part of a creature's body plan** — blood, light, dark, elemental, shadow,
+  shape changing; shown by visible structure that varies; used alone or combined. A
+  design and consistency pass first. The plan's §2g has the owner's words.
+- **Up, and just out of reach.** The first levels reward going up, show climbs the
+  player cannot make yet, show at least one that looks absurd, and put something visible
+  at the top of each. Say in every place's plan which section is which.
+- **The backlog** is `docs/world/backlog.md`, in the owner's words. Take an item when
+  your work reaches it; do not pivot to it.
