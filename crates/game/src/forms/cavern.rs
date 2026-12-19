@@ -526,7 +526,14 @@ fn throat(
                 let (_, y, x, z) = v[k];
                 let share = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);
                 let (open, _) = opening(x, z);
-                let lit = look::cave::THROAT_GAIN * share.powf(look::cave::THROAT_FALL) * open;
+                // The fall's hole is the one the day comes down brightest: its
+                // throat is lit harder; the new hole's is as it was.
+                let (gain, power) = if super::throat::at_the_fall(x, z) {
+                    (look::cave::THROAT_GAIN_FALL, look::cave::THROAT_LIP)
+                } else {
+                    (look::cave::THROAT_GAIN, look::cave::THROAT_FALL)
+                };
+                let lit = gain * share.powf(power) * open;
                 let rock = look::cave::rock(tone, stain, 0.0);
                 (
                     look::tint::mix(rock, bone, (0.35 + 0.5 * share) * open),

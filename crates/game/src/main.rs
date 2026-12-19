@@ -337,6 +337,7 @@ fn main() {
         .init_resource::<bag::Keeping>()
         .init_resource::<heel::Heels>()
         .init_resource::<sound::Soundscape>()
+        .init_resource::<sound::Roaring>()
         .init_resource::<Joints>()
         .init_resource::<tutorial::Coach>()
         .add_plugins(bevy_egui::EguiPlugin {
@@ -430,6 +431,7 @@ fn main() {
                     falls::update,
                     sky::follow,
                     sound::play,
+                    sound::roar,
                     sound::setup,
                 )
                     .chain(),
@@ -511,6 +513,7 @@ fn main() {
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
         .add_systems(Startup, wild::setup)
+        .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
         .add_systems(Update, wild::place_mites.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))
