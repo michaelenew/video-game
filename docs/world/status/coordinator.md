@@ -1108,3 +1108,17 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
 - Owner accepted the magic design at 04:30 and added: magic is clustered by place. In the
   plan's §2g and the brief.
 - Half rate: Look holds; the Creature lead goes next (clustering, then the magic genes).
+
+## 2026-12-19 10:35 UTC — Magic genes with clustering merged
+
+- `claude/world-creatures` 34c590e8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame, interleaved line / head: 156,982 / 165,343; 195,187 /
+  199,556 ns (a noisy hour here; level).
+- In it: a primary school, an optional accent and a look per school in the genome;
+  indicator parts as decoration only (no magic attacks yet); place themes with three Oven
+  knobs. Underfall: 13 of 33 magical — stone 9, light 2, dark 1, air 1. Wood: 12 of 31 —
+  air 8, shape 3, stone 1.
+- Fault sent back: 7 of the Underfall's 9 stone kinds carry the same pair (crusted
+  forelimb + dorsal ridge); the owner asked that indicators vary within a school.
+- Go given for order 3: stone end to end in the Underfall, after the look spread is fixed.
