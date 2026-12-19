@@ -119,7 +119,7 @@ pub const CLEAR_OF: i32 = 250;
 /// How far apart two stops are at the least, centimetres.
 pub const APART: i32 = 450;
 /// A spot's ring (the stop's reach) varies by at most this much, centimetres.
-pub const LEVEL: i32 = 60;
+pub const LEVEL: i32 = 90;
 /// A spot is a local high point when it stands this far over the lowest
 /// ground within [`HIGH_RING`], centimetres.
 pub const HIGH: i32 = 90;
@@ -140,6 +140,11 @@ pub const EAST_BANK: i32 = 5600;
 /// Ground under this (centimetres) is water too deep to wade: the stop
 /// stands on a shoal.
 pub const DEEP: i32 = -150;
+/// **Round 9**: a stop's ground is at least this far over the lake's surface
+/// all round it, centimetres: the crossing is land, and nothing is placed on
+/// the lake's floor (so a shoal is never built now; the code stands for a
+/// place that has deep water to stand in).
+pub const DRY: i32 = 30;
 /// A shoal's high mound over the lake's surface, centimetres.
 pub const PLINTH_OVER: i32 = 20;
 /// A stop's rocks stand this far from ground that falls away more than
@@ -406,17 +411,8 @@ pub fn ways() -> Vec<(i32, i32)> {
     // The walking line ends at the herd's cover, in its kept-clear room: the
     // main way leaves it at the plain's exit and goes round the room's foot.
     line.pop();
-    line.extend([
-        (1500, 7500),
-        (EAST_BANK - 400, 8200),
-        (EAST_BANK, 10500),
-        (6000, 17000),
-        (5000, 25000),
-        (3600, 34000),
-        (2200, 43000),
-        (1000, 50000),
-        (400, super::course::footprint().2 - 800),
-    ]);
+    line.extend([(1500, 7500), (EAST_BANK - 400, 8200), (EAST_BANK, 10500)]);
+    line.extend(layout::MAIN_WAY);
     line
 }
 
@@ -904,6 +900,10 @@ pub fn build(
     if hi - lo > LEVEL {
         return Err("not level");
     }
+    // Round 9: nothing on the way depends on wading, so a stop is on dry ground.
+    if lo < DRY {
+        return Err("wet");
+    }
     if way_d < (reach + WAY_CLEAR) as i64 {
         return Err("on a way");
     }
@@ -944,6 +944,17 @@ pub fn build(
         (Vec::new(), ladder, 0)
     };
     slabs.extend(parts.slabs);
+    // **A rock is wider than it is tall** (`tests/underfall_stops.rs`): on
+    // ground that is not quite level the foot is sunk to the low side, so a
+    // tall boulder is made as broad as it stands high.
+    for b in slabs.iter_mut() {
+        if let Form::Round { at, bottom, .. } = b.form {
+            let tall = b.top - b.low;
+            if 2 * bottom < tall {
+                *b = Slab::boulder(at, tall / 2 + 1, b.low, b.top);
+            }
+        }
+    }
     let stop = Stop {
         kind,
         at: p,

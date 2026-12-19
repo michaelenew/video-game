@@ -144,7 +144,7 @@ fn every_point_of_the_main_way_is_near_a_stop() {
 /// round, overlapping, each lower than the next toward the outside, with
 /// different radii -- never one block.
 #[test]
-fn nothing_is_a_square_slab_and_a_lake_stop_stands_on_a_shoal() {
+fn nothing_is_a_square_slab_and_every_stop_is_on_dry_ground() {
     use sim::underfall::stops::Form;
     let mut shoals = 0;
     for s in stops::stops() {
@@ -162,6 +162,13 @@ fn nothing_is_a_square_slab_and_a_lake_stop_stands_on_a_shoal() {
         );
         let ground = growth::height(s.at.0, s.at.1);
         let deep = ground < stops::DEEP;
+        // Round 9: the crossing is land, and a stop is never in the water.
+        assert!(
+            ground >= stops::DRY,
+            "{} at {:?} stands on ground {ground} cm over the lake",
+            s.kind.name(),
+            s.at
+        );
         assert_eq!(s.shoal > 0, deep, "{} at {:?}", s.kind.name(), s.at);
         if deep {
             shoals += 1;
@@ -194,7 +201,10 @@ fn nothing_is_a_square_slab_and_a_lake_stop_stands_on_a_shoal() {
         }
     }
     println!("{shoals} stops on shoals");
-    assert!(shoals >= 2, "{shoals} stops on shoals");
+    assert_eq!(
+        shoals, 0,
+        "{shoals} stops on shoals: nothing stands in the water"
+    );
 }
 
 /// **The stair has a stop on each of its treads**: the landing and each

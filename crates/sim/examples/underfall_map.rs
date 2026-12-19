@@ -104,6 +104,24 @@ fn main() {
             }
         }
     }
+    if let Ok(q) = std::env::var("NEAR") {
+        let v: Vec<f32> = q.split(',').map(|t| t.parse().unwrap()).collect();
+        for s in &plan.extras {
+            let (lx, hx, lz, hz) = (f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z));
+            if hx > v[0] - v[2] && lx < v[0] + v[2] && hz > v[1] - v[2] && lz < v[1] + v[2] {
+                eprintln!(
+                    "x {:.1}..{:.1} z {:.1}..{:.1} y {:.2}..{:.2} {:?}",
+                    lx,
+                    hx,
+                    lz,
+                    hz,
+                    f(s.min.y),
+                    f(s.max.y),
+                    s.shape
+                );
+            }
+        }
+    }
     print!("P6\n{} {}\n255\n", w, h);
     use std::io::Write;
     let mut out = Vec::new();
