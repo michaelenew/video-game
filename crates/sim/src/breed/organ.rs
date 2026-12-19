@@ -638,7 +638,7 @@ const STONE: [Look; 5] = [
         Region::Back,
         |_| true,
         Target::Back,
-        cut([7, 3, 5], [0, 0, 13]),
+        cut([10, 4, 9], [0, 0, 17]),
     ),
     look(
         "look.stone.burrowing_spades",
@@ -652,7 +652,7 @@ const STONE: [Look; 5] = [
         Region::Back,
         |p| p.plates,
         Target::Shoulders,
-        cut([5, 9, 4], [0, 0, 12]),
+        cut([6, 10, 6], [0, 0, 14]),
     ),
 ];
 const STONE_ORDER: [(u8, Prefer); 5] = [
@@ -669,14 +669,14 @@ const FIRE: [Look; 5] = [
         Region::Throat,
         |p| p.forward,
         Target::Head,
-        cut([6, 7, 7], [0, 0, -9]),
+        cut([7, 8, 8], [0, 0, -9]),
     ),
     look(
         "look.fire.flank_vents",
         Region::Back,
         |p| p.long || p.walk,
         Target::Back,
-        cut([7, 9, 3], [0, 0, 2]),
+        cut([8, 10, 4], [0, 0, 2]),
     ),
     look(
         "look.fire.shimmer_horns",
@@ -697,7 +697,7 @@ const FIRE: [Look; 5] = [
         Region::Head,
         |_| true,
         Target::Head,
-        cut([3, 9, 6], [-5, 0, 0]),
+        cut([4, 10, 7], [-5, 0, 0]),
     ),
 ];
 const FIRE_ORDER: [(u8, Prefer); 5] = [
@@ -765,7 +765,7 @@ const LIGHT: [Look; 5] = [
         Region::Back,
         |_| true,
         Target::Back,
-        cut([8, 9, 4], [0, 0, -3]),
+        cut([8, 10, 5], [0, 0, -3]),
     ),
     look(
         "look.light.crystal_crest",
@@ -779,7 +779,7 @@ const LIGHT: [Look; 5] = [
         Region::Back,
         |p| p.plates,
         Target::Back,
-        cut([10, 9, 4], [0, 0, 12]),
+        cut([10, 10, 5], [0, 0, 12]),
     ),
 ];
 const LIGHT_ORDER: [(u8, Prefer); 5] = [
@@ -796,28 +796,28 @@ const DARK: [Look; 4] = [
         Region::Back,
         |p| p.plates,
         Target::Back,
-        cut([9, 9, 4], [0, 0, 10]),
+        cut([10, 10, 5], [0, 0, 11]),
     ),
     look(
         "look.dark.ink_sac_and_fins",
         Region::Tail,
         |p| p.fins || p.water,
         Target::Tail,
-        cut([8, 12, 12], [-4, 0, -4]),
+        cut([9, 12, 12], [-4, 0, -4]),
     ),
     look(
         "look.dark.hollow_head",
         Region::Head,
         |_| true,
         Target::Head,
-        cut([6, 9, 6], [3, 0, 0]),
+        cut([8, 10, 8], [3, 0, 0]),
     ),
     look(
         "look.dark.tendril_feelers",
         Region::Head,
         |p| p.feelers,
         Target::Head,
-        cut([14, 2, 2], [14, 0, 6]),
+        cut([16, 3, 3], [16, 0, 6]),
     ),
 ];
 const DARK_ORDER: [(u8, Prefer); 4] = [
@@ -833,7 +833,7 @@ const BLOOD: [Look; 5] = [
         Region::Back,
         |_| true,
         Target::Back,
-        cut([9, 9, 3], [0, 0, 4]),
+        cut([10, 10, 4], [0, 0, 5]),
     ),
     look(
         "look.blood.throat_pouch",
@@ -861,7 +861,7 @@ const BLOOD: [Look; 5] = [
         Region::Head,
         |p| p.eyes,
         Target::Head,
-        cut([4, 9, 5], [4, 0, 3]),
+        cut([5, 10, 6], [4, 0, 3]),
     ),
 ];
 const BLOOD_ORDER: [(u8, Prefer); 5] = [
@@ -885,7 +885,7 @@ const SHADOW: [Look; 4] = [
         Region::Back,
         |_| true,
         Target::Back,
-        cut([10, 9, 8], [-4, 0, 0]),
+        cut([10, 10, 9], [-4, 0, 0]),
     ),
     look(
         "look.shadow.shadow_tail",
@@ -936,7 +936,7 @@ const SHAPE: [Look; 4] = [
         Region::Back,
         |_| true,
         Target::Back,
-        cut([10, 9, 3], [0, 0, 3]),
+        cut([10, 10, 4], [0, 0, 4]),
     ),
 ];
 const SHAPE_ORDER: [(u8, Prefer); 4] = [

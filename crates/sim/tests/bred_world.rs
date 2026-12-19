@@ -45,14 +45,30 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 }
 
 /// **The kind these tests fight when any hunter will do**: a huge hunter of
-/// the Underfall's floor that lies in wait and goes by sight (row 17 of round
-/// 6's table, a large body to hit and to be hit by: it winds up, strikes and
-/// flinches the way row 20 of round 4's did). A rebake that moves it moves this:
-/// the neck-fix rebake moved it from row 13 to row 20, the same body).
-const HUNTER: usize = 20;
+/// the Underfall that goes by sight (row 14 of the magic round's table:
+/// huge/hunt/charge, sees in the dark, a frill; a large body to hit and to be
+/// hit by: it winds up, strikes and flinches the way row 20 of round 4's did).
+/// A rebake that moves it moves this (it went from row 13 to row 20 in the
+/// neck-fix rebake, and to 14 in this one, each time the same kind of body):
+/// `the_hunter_is_the_body_these_tests_say` says what to look for.
+const HUNTER: usize = 14;
 
 fn m(x: f64) -> f64 {
     x
+}
+
+/// The kind these tests fight is what the comment above says it is.
+#[test]
+fn the_hunter_is_the_body_these_tests_say() {
+    let g = &TABLE[HUNTER].genome;
+    assert!(g.mind.hunts() && g.mind.fear == sim::breed::Fear::Fight);
+    assert!(g.mind.senses.eyes == sim::breed::Eyes::Sharp);
+    assert_eq!(
+        sim::breed::habitat::Band::of(g),
+        sim::breed::habitat::Band::Huge
+    );
+    assert_eq!(g.organ.primary(), sim::breed::School::None);
+    assert!(HUNTER < KINDS);
 }
 
 #[test]
@@ -964,9 +980,17 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
         .filter(|&k| TABLE[k].genome.mind.hunts())
         .collect();
     assert!(hunters.len() >= 4, "{hunters:?}");
-    for kind in [2usize, 4, 16, HUNTER] {
-        assert!(hunters.contains(&kind), "row {kind} is a hunt-diet row");
-    }
+    // What the other tests fight: a clinger, an ambusher on the floor, and
+    // the hunter they fight when any will do.
+    let clings = |k: usize| sim::breed::plan::assess(&TABLE[k].genome).caps.clings;
+    assert!(hunters.iter().any(|&k| clings(k)), "no clinger hunts");
+    assert!(
+        hunters
+            .iter()
+            .any(|&k| TABLE[k].genome.mind.ambush && !clings(k)),
+        "no ambusher on the floor hunts"
+    );
+    assert!(hunters.contains(&HUNTER), "row {HUNTER} is a hunt-diet row");
     let limit = 20 * 60;
     for &kind in &hunters {
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 24);

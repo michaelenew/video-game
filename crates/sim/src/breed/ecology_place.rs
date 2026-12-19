@@ -53,12 +53,14 @@ pub const CROWD_REACH: i64 = 60;
 
 /// **How hard a neighbour school's kind is pulled to the place's edge**, per
 /// metre from the middle of its ground, in the units a den's worth is counted
-/// in (a metre from its feeding ground costs ten): a soft preference, under
-/// what the kind eats and where it can live, so light and dark in the
-/// Underfall den by the walls and the crystals and shape in the wood among
-/// its oldest trees, and none of them is put where it cannot live
+/// in (a metre from its feeding ground costs ten): a soft preference that
+/// only chooses among the spots its body suits and the rest of the rules
+/// leave (the haunt, the spacing, the cover, away from what eats it). At 4
+/// it moved nothing; at 9 a little; at 25 the Underfall's light and dark den
+/// about 30 m further out than its stone, and the wood's shape (among its
+/// oldest trees) 40 m further out than its air
 /// (`docs/world/creatures/magic/design.md` section 3).
-pub const EDGE_PULL: i64 = 4;
+pub const EDGE_PULL: i64 = 25;
 
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]

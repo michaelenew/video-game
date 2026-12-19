@@ -15,10 +15,23 @@ use sim::effects::{Effect, EffectKind};
 use sim::fixed::Fx;
 use sim::{Input, V3, World};
 
-/// A huge hunter of the Underfall's floor that lies in wait (row 20 of the
-/// neck-fix rebake's table: huge/hunt/ambush, sees in the dark, a sail and a
-/// frill; it was row 13 before the rebake and is the same body).
-const HUNTER: usize = 20;
+/// A huge hunter of the Underfall's floor (row 14 of the magic round's table:
+/// huge/hunt/charge, sees in the dark, a frill; it was row 20 before the
+/// rebake and a body of the same size). The abilities are tried against a
+/// large body whose middle is where a fighter at its feet can reach it.
+const HUNTER: usize = 14;
+
+/// The kind these fight is the huge body the comment above says it is.
+#[test]
+fn the_hunter_is_the_body_these_tests_say() {
+    let g = &sim::breed::bred::TABLE[HUNTER].genome;
+    assert!(g.mind.hunts());
+    assert_eq!(
+        sim::breed::habitat::Band::of(g),
+        sim::breed::habitat::Band::Huge
+    );
+    assert_eq!(g.organ.primary(), sim::breed::School::None);
+}
 
 fn rig(class: Class, kind: usize) -> World {
     let mut w = World::bred_hunt([class; 2], kind, 12);
