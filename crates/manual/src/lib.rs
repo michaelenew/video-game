@@ -1226,6 +1226,10 @@ pub const SECTIONS: &[Section] = &[
                 "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_STONE=stamp|crack|hurl[,from]",
+                "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),

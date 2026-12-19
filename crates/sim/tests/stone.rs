@@ -233,8 +233,8 @@ fn first_cue(g: &Genome, aimed: Fx) -> stone::Cue {
 /// look nobody baked wears: (name, genome, an aim that makes it that attack).
 fn every_attack() -> Vec<(String, Genome, Fx)> {
     let mut out = Vec::new();
-    for k in 0..TABLE.len().min(ALL) {
-        let g = TABLE[k].genome;
+    for (k, row) in TABLE.iter().enumerate().take(ALL) {
+        let g = row.genome;
         if g.organ.magic != Magic::Stone {
             continue;
         }
@@ -656,8 +656,8 @@ fn the_stamp_staggers_a_mover_spares_one_standing_still_and_hits_the_centre() {
     put(&mut w, 2, centre);
     for _ in 0..30 {
         advance_n(&mut w, 3, [Input::default(); 4]);
-        for i in 0..3 {
-            w.players[i].vel = V3::ZERO;
+        for p in w.players.iter_mut().take(3) {
+            p.vel = V3::ZERO;
         }
     }
     let (spec, _) = begin(&mut w, slot, centre);

@@ -117,15 +117,14 @@ The `Stepped` the frame returns grew by the shivers (not state).
 
 ## 4. Told for a reaction (monster-design M1)
 
-Every baked stone kind has a 46-frame windup (`tests/stone.rs` reads each one): 31 frames more than
-`HUMAN_REACTION_FRAMES` (15). The floor is marked on every frame of it (45 frames observed, from
-frame 1), the body's tell grows monotonically to full, and no blow is out before the strike.
+Every baked stone kind has a 46-frame windup (`tests/stone.rs` reads each one and prints it): 31 frames more than
+`HUMAN_REACTION_FRAMES` (15). The floor is marked on every frame of it (46 of 46, from the first), the body's tell grows monotonically to full, and no blow is out before the strike.
 
 | Attack | Ground mark, frames before the hit | Body tell | Hit lands |
 | --- | --- | --- | --- |
-| Stamp | 45 (disc and centre) | indicator swells and warms to frame 46 | slab at the centre, 15 active frames |
-| Crack | 45 (whole line) | spades swell and warm | whole line, 15 active frames |
-| Hurl | 45 (landing mark and lane) | limb swells; slab grows in the hand | slab in flight, 20 frames |
+| Stamp | 46 (disc and centre) | indicator swells and warms to frame 46 | slab at the centre, 15 active frames |
+| Crack | 46 (whole line) | spades swell and warm | whole line, 15 active frames |
+| Hurl | 46 (landing mark and lane) | limb swells; slab grows in the hand | slab in flight, 20 frames |
 
 ## 5. What the game draws now
 
@@ -146,7 +145,7 @@ stagger and still-speed are the Quake's.
 
 ## Principles followed for this
 
-M1 (every attack told on the body and the ground for 45 frames, three times a reaction), M2 (the
+M1 (every attack told on the body and the ground for 46 frames, three times a reaction), M2 (the
 tell reads in silhouette first: the part grows before it glows), M3 (each names its answer and a
 test walks it, and walks failing it); D6 (what is stubbed is named: rough ground, the slab that
 stays, a spade or club kind in the Underfall); L1-L13 not applicable, no place was built.
