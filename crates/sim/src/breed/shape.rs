@@ -23,7 +23,7 @@
 //! [`habitat::RULES`]: super::habitat::RULES
 
 use super::build::proportions;
-use super::{Genome, Medium, Stance, Tail, TailTip, Tip, fx};
+use super::{Back, Crown, Genome, Lean, Medium, Stance, Tail, TailTip, Tip, fx};
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -56,6 +56,12 @@ pub struct Shape {
     /// 0 plain, 1 a ball, 2 in the water, 3 under the ground.
     pub form: u8,
     pub stance: Stance,
+    /// What stands up off it: a bit for a sail on the back (1), a bit for a
+    /// frill on the head (2).
+    pub plates: u8,
+    /// How far a lean pitches the torso, in turns, nose up positive: nought
+    /// for a body with no lean gene, whatever its pitch slider says.
+    pub lean: Fx,
 }
 
 fn tip_bit(t: Tip) -> u16 {
@@ -125,6 +131,13 @@ impl Shape {
             wings: g.has_wings(),
             form,
             stance: g.stance,
+            plates: (g.minors.back == Back::Sail) as u8
+                | ((g.minors.crown == Crown::Frill) as u8) << 1,
+            lean: if g.form.lean == Lean::Off {
+                Fx::ZERO
+            } else {
+                super::posture::start_pitch(g)
+            },
         }
     }
 
@@ -227,6 +240,8 @@ impl Plan {
 /// | tall, wide, leg | 1.5 each |
 /// | the kinds of foot | 1.5 |
 /// | wings, form | 1.5 each |
+/// | a sail or a frill on one and not the other | 1.5 |
+/// | a lean, a tenth of a turn apart | 1 |
 pub fn distance(a: &Shape, b: &Shape) -> Fx {
     let one = Fx::ONE;
     // How different two numbers are, nought to one: the difference over the
@@ -261,6 +276,12 @@ pub fn distance(a: &Shape, b: &Shape) -> Fx {
     if a.form != b.form {
         d = d.add(fx(3, 2));
     }
+    // A sail or a frill on one and not the other, each its own way; and a
+    // lean, up to a tenth of a turn apart.
+    if a.plates != b.plates {
+        d = d.add(fx(3, 2));
+    }
+    d = d.add(a.lean.sub(b.lean).abs().mul(Fx::from_int(10)).min(one));
     d
 }
 

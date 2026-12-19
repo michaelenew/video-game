@@ -373,10 +373,23 @@ pub enum Crown {
     Crest,
     /// Eyes on stalks, or feelers: a creature that senses more than it sees.
     Feelers,
+    /// **A frill** (vocabulary round): one flat plate standing behind the
+    /// skull, as wide as the torso -- wide at the top in the front view.
+    /// Not in [`Crown::ALL`], which the cast's lineages roll from: a frill
+    /// is bred only where the forms' rate is on ([`Crown::EVERY`]).
+    Frill,
 }
 
 impl Crown {
     pub const ALL: [Crown; 4] = [Crown::None, Crown::Horns, Crown::Crest, Crown::Feelers];
+    /// [`Crown::ALL`] and the frill: what the generator's search draws from.
+    pub const EVERY: [Crown; 5] = [
+        Crown::None,
+        Crown::Horns,
+        Crown::Crest,
+        Crown::Feelers,
+        Crown::Frill,
+    ];
 }
 
 /// What the tail ends in.
@@ -434,10 +447,22 @@ pub enum Back {
     Sacs,
     /// A load carried: the Siegeshell's siege works.
     Burden,
+    /// **A sail** (vocabulary round): one thin plate standing tall over the
+    /// spine -- tall and narrow in the side view. Not in [`Back::ALL`], as
+    /// [`Crown::Frill`] is not ([`Back::EVERY`] has it).
+    Sail,
 }
 
 impl Back {
     pub const ALL: [Back; 4] = [Back::Plain, Back::Ridge, Back::Sacs, Back::Burden];
+    /// [`Back::ALL`] and the sail: what the generator's search draws from.
+    pub const EVERY: [Back; 5] = [
+        Back::Plain,
+        Back::Ridge,
+        Back::Sacs,
+        Back::Burden,
+        Back::Sail,
+    ];
 }
 
 // ---------------------------------------------------------------------------
@@ -507,6 +532,34 @@ pub struct Form {
     /// **A6, the ball defence.** It rolls up, armoured on the outside, and
     /// rolls downhill.
     pub ball: bool,
+    /// **A long neck, the head carried high** (vocabulary round): `0` is
+    /// off, the head kind's own neck; `1` to [`MAX_NECK`] a neck of 0.30,
+    /// 0.45 or 0.60 of the body's length, held up at 56, 68 or 79 degrees.
+    /// Tall and narrow in the side view: a heron's, a giraffe's.
+    pub neck: u8,
+    /// **A lean** (vocabulary round): [`Lean::Off`] is the cast's, whose
+    /// pitch the posture holds to a hyena's back; a lean releases the cap
+    /// for this body alone.
+    pub lean: Lean,
+}
+
+/// The most a long neck steps up ([`Form::neck`]).
+pub const MAX_NECK: u8 = 3;
+
+/// Which way a level body leans, when it is let to ([`Form::lean`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Lean {
+    /// The cast's: the pitch slider moves the torso a hyena's back at most.
+    Off,
+    /// Front high: the pitch slider tips the nose up, a sixth of a turn
+    /// at the most on two legs and a tenth on four.
+    Up,
+    /// Rear high: the pitch slider tips the nose down, a hunch.
+    Down,
+}
+
+impl Lean {
+    pub const ALL: [Lean; 3] = [Lean::Off, Lean::Up, Lean::Down];
 }
 
 impl Form {
@@ -515,6 +568,8 @@ impl Form {
         burrow: Burrow::Auto,
         medium: Medium::Land,
         ball: false,
+        neck: 0,
+        lean: Lean::Off,
     };
 }
 
@@ -741,6 +796,13 @@ impl Genome {
             h.word(self.form.burrow as u32);
             h.word(self.form.medium as u32);
             h.word(self.form.ball as u32);
+        }
+        // The vocabulary round's two form genes hash only when on, so a row
+        // that has neither is the row it was.
+        if self.form.neck != 0 || self.form.lean != Lean::Off {
+            h.word(0x0c00_0010);
+            h.word(self.form.neck as u32);
+            h.word(self.form.lean as u32);
         }
         h
     }

@@ -15,7 +15,9 @@ use sim::effects::{Effect, EffectKind};
 use sim::fixed::Fx;
 use sim::{Input, V3, World};
 
-/// A large two-legged armoured hunter of the Underfall's floor.
+/// A huge hunter of the Underfall's floor that lies in wait (row 20 of the
+/// neck-fix rebake's table: huge/hunt/ambush, sees in the dark, a sail and a
+/// frill; it was row 13 before the rebake and is the same body).
 const HUNTER: usize = 20;
 
 fn rig(class: Class, kind: usize) -> World {

@@ -263,6 +263,7 @@ scalars! {
     TakeoffWindow,    "Champion", "Takeoff window around a jump", Frames, 0,        30;
     PoleDriveBoost,   "Champion", "Pole drive, forward boost",  Fixed,   0,         fx(30,1);
     SwingLevelTo,      "Aim",       "Swing stays level to (deg down)",       Int,    0,        89;
+    SwingBand,         "Aim",       "Swing finds a short body within (m of its line)", Fixed, 0, fx(3,1);
     HandOffset,        "Body",      "Hand out from the centre line",         Fixed,  0,        fx(1,1);
     OrbOut,            "Dual mage", "Orb, starts out from the shoulder (m)", Fixed,  0,        fx(1,1);
     OrbBowsOut,        "Dual mage", "Orb, bows out on its way (m)",          Fixed,  0,        fx(1,1);
@@ -1597,6 +1598,7 @@ scalars! {
     BredStamina,      "Bred creatures", "A chase lasts this long unless it lands a blow", Frames, 1, 36000;
     BredChaseMemory,  "Bred creatures", "Out of its senses this long, it has lost the quarry", Frames, 1, 3600;
     BredCooldown,     "Bred creatures", "After giving up, it starts no new chase for", Frames, 1, 36000;
+    BredCeiling,      "Bred creatures", "No chase lasts longer than this, blows landed or not", Frames, 1, 36000;
 }
 
 // ---------------------------------------------------------------------------

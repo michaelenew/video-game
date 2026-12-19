@@ -1048,3 +1048,48 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
   22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
   same trouble.
+
+## 2026-12-18 10:35 UTC — Engine's swing fix merged; Creature variety round held
+
+- `claude/world-engine` 7427d206 merged whole. Full check on the merge: fmt clean, clippy 0,
+  browser type-check, 51 pins unmoved, timing OK, workspace tests pass; worst sim frame
+  155,758 / 156,265 / 149,973 ns (level with the line).
+- In it: `aim::swing_stands` — a standing swing stoops to the nearest body in reach along
+  its own facing (band knob SwingBand 0.6 m) unless the crosshair names a body in reach.
+  Movers' standing swings at a knee-high body, level looks: 268 -> 300 of 392 land.
+- Engine's caveat: the Novice's bare hands already landed 10 of 10 level, so this does not
+  explain the walkers' floor-staring. Suspects for the Rig lead: the spear's Skewer running
+  through a gnawer at 1 m; how `play` points the look on attack.
+- Creature 6771ab8a (three new body genes, 33+31 kinds, chase ceiling) NOT merged yet: all
+  tests pass but worst frame is about +33% here (six of six runs above every line run;
+  median ~200,000 vs ~150,000 ns), spiky, also in the valley's cliffs. Sent back to find it.
+- Stray: a play test from the line writes crates/play/shots/eye-*.png into the tree.
+- Leads working: Look (fall daylight, a fall sound), Creature (the frame cost).
+
+## 2026-12-19 01:10 UTC — Restart at half rate; four rulings recorded
+
+- Creature and Look leads both stopped on the usage limit at about 10:20 UTC on the 18th
+  with nothing offered; the fleet has been still since.
+- The owner's rulings of today are in the plan's §2g, the lead brief and the new
+  `docs/world/backlog.md`: half rate (one lead, two Sonnet, two Haiku); magic in the body
+  plan; up and just out of reach; a play-through backlog not to pivot to.
+- Order of leads, one at a time: Creature (the frame cost on its held round, then the
+  magic design pass), then Look (fall daylight, fall sound), then Underfall.
+
+## 2026-12-19 03:05 UTC — Creature variety round merged; magic design with the owner
+
+- `claude/world-creatures` 90cc66ac merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing left
+  untracked. Worst sim frame, interleaved, line / head: 126,975 / 124,126; 130,025 /
+  124,441; 127,406 / 129,414 ns. Level.
+- The cost found: two wood creatures at the great tree's foot tested sight against ~233
+  tree solids with the exact test each frame; now a box test first (`aim::solids_clear`).
+  The cliffs rise I measured on the 18th was not reproduced by the lead or by me today;
+  put down to this machine's noise that day.
+- In it: long neck, sail, frill, lean; 33 + 31 kinds (the 64 cap); a chase ceiling; the
+  score counts blows on bred creatures; the magic design document and sheet
+  (docs/world/creatures/magic/), which carry no gene.
+- Magic design sent to the owner with four questions (water a school; shape part-only or
+  whole body; lightning for animals; violet shared by three schools). Creature lead holds
+  for the owner's read.
+- Half rate: next and only lead working is Look (fall daylight, a fall sound).

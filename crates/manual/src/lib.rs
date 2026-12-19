@@ -1001,6 +1001,14 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
             ),
             e(
+                "python3 scripts/bred-silhouettes.py <dumps> <outdir> [prefix]",
+                "Draw one sheet a place of every baked creature's side silhouette, small, in a grid (docs/world/creatures/generator/sheets/silhouettes_underfall.png and silhouettes_wood.png; the optional prefix, `before_`, names the sheet of an earlier table): flat ink so only the outline reads, the plates a vocabulary round added (a sail, a frill) in teal, a letter under each for the new genes it carries (N long neck, L lean, S sail, F frill). Reads the same `breedcheck bred` dumps as bred-sheet.py. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-sheet.py <dumps> <outdir>",
+                "Draw the creature-magic sheet (docs/world/creatures/magic/sheet.png) from a `breedcheck bred underfall` dump in <dumps>: a row a school (stone, fire, air, light, dark, blood, shadow, shape), its colour down the left, and the look the design's choosing rule picks drawn on three real bodies (a four-legged walker, a long-necked browser, a many-legged trunk) as grey side-view boxes, with the fall to the next look where a body lacks the part, and a column of the school's other looks. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
                 "python3 scripts/sleeper/pose.py [out.png]",
                 "Draw the Sleeper -- the beast asleep in the mountains east of the High Plane -- standing and asleep, from six sides (scripts/sleeper/beast.py builds it: a skeleton with flesh, plates, horns and a club on it, meshed from a distance field). python3 scripts/sleeper/terrain.py lays the sleeping beast on the map: it writes crates/sim/src/valley/sleeper.bin, how far it raises the land, and sleeper_arch.txt, its horns as stone arches. cargo run --release -p look --example sleeper, then python3 scripts/sleeper/sheet.py, draws the beast, the shape made of it and the mountain with it in, side by side; python3 scripts/sleeper/vista.py draws the land with it from where a player stands -- the High Plane's edge, the Pinewood road, the Saddle -- in seconds. Needs numpy, Pillow, scipy and scikit-image (docs/design/valley.md, the Sleeper).",
             ),

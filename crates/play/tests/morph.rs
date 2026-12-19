@@ -3,10 +3,12 @@
 
 use play::Session;
 
-/// Walk to each place in turn (a pickup wakes a `goto`, so ask again).
+/// Walk to each place in turn (a pickup wakes a `goto`, and so does a bred
+/// creature coming into view, so ask again, for as many newcomers as it
+/// takes).
 fn walk(s: &mut Session, to: &[(f32, f32)]) {
     for (x, z) in to {
-        for _ in 0..3 {
+        for _ in 0..8 {
             s.run(&format!("do goto {x} {z}"));
         }
     }

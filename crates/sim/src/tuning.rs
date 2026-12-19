@@ -2879,6 +2879,13 @@ pub fn swing_level_to() -> i32 {
     oven::scalar(Scalar::SwingLevelTo)
 }
 
+/// How far to either side of a swing's own line a short body still counts as
+/// the thing it is swung at (metres, past the body's own half-width). See
+/// `crate::aim::swing_stands`.
+pub fn swing_band() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::SwingBand))
+}
+
 // ---------------------------------------------------------------------------
 // The creatures
 //
@@ -5257,6 +5264,7 @@ pub fn bred_pursuit() -> crate::pursuit::Terms {
         stamina: oven::scalar(Scalar::BredStamina).max(1),
         memory: oven::scalar(Scalar::BredChaseMemory).max(1),
         cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+        ceiling: oven::scalar(Scalar::BredCeiling).max(1),
     }
 }
 

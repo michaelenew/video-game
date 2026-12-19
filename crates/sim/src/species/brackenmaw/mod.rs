@@ -218,6 +218,7 @@ crate::species_knobs! {
     Memory,       "pursuit", "Out of its senses this long, it has lost the fighter", Frames, 0, 3600;
     Cooldown,     "pursuit", "After giving up, it starts no new chase for", Frames, 0, 36000;
     SightRange,   "pursuit", "It sees a fighter in the open to", Fixed, 0, fx(300,1);
+    Ceiling,      "pursuit", "No chase lasts longer than this, blows landed or not", Frames, 0, 36000;
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -546,6 +547,7 @@ fn terms(m: &Monster) -> crate::pursuit::Terms {
         stamina: knob(m, Knob::Stamina).max(1),
         memory: knob(m, Knob::Memory).max(1),
         cooldown: knob(m, Knob::Cooldown).max(1),
+        ceiling: knob(m, Knob::Ceiling).max(1),
     }
 }
 
