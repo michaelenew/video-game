@@ -58,6 +58,12 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // **The Underfall's jump course up the fall** (`underfall/course.rs`,
+    // `docs/world/course8/README.md`): where each stone stands, how far a
+    // gap is, how high a bobbing one travels -- the plan's knobs in level
+    // units, sized against the real jumps measured by
+    // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
+    "course.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",

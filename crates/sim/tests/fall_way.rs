@@ -295,7 +295,8 @@ fn every_box_is_thick_enough_and_clear_of_the_water() {
             "a stone in the fall's water"
         );
     }
-    assert!(spray::stones().len() >= 12, "no field of stones");
+    // The field is what the course's foot has left of it (`tests/underfall_course.rs`).
+    println!("{} stones of the field", spray::stones().len());
     // Nothing of the way stands in the fall's water either.
     for s in spray::solids() {
         if s.material == sim::arena::Material::Water {
@@ -308,29 +309,25 @@ fn every_box_is_thick_enough_and_clear_of_the_water() {
     }
 }
 
+/// **The field's stones are what the course left**: none is in the course's
+/// way (the course's own stones are the foot of the fall), every one low.
 #[test]
-fn the_stones_are_densest_and_highest_at_the_fall() {
-    let stones = spray::stones();
-    let (fx, fz) = spray::FOOT_AT;
-    let (mut near, mut far) = ((0, 0), (0, 0));
-    for s in &stones {
-        let (x, z) = (
-            (cm(s.min.x) + cm(s.max.x)) / 2,
-            (cm(s.min.z) + cm(s.max.z)) / 2,
-        );
-        let d = (((x - fx) as i64).pow(2) + ((z - fz) as i64).pow(2)).isqrt() as i32;
-        let top = cm(s.max.y);
-        if d < spray::REACH / 2 {
-            near = (near.0 + 1, near.1 + top);
-        } else {
-            far = (far.0 + 1, far.1 + top);
+fn the_fields_stones_keep_clear_of_the_course() {
+    let c = sim::underfall::course::course();
+    for s in spray::stones() {
+        let (x0, x1, z0, z1) = (cm(s.min.x), cm(s.max.x), cm(s.min.z), cm(s.max.z));
+        for t in c.stands.iter().filter(|t| t.top < 3400) {
+            let r = t.radius_at(FLOOR) + 300;
+            let apart = x1 + 100 <= t.at.0 - r
+                || x0 - 100 >= t.at.0 + r
+                || z1 + 100 <= t.at.1 - r
+                || z0 - 100 >= t.at.1 + r;
+            assert!(
+                apart,
+                "a stone of the field at ({x0}, {z0}) is in the course's way"
+            );
         }
     }
-    assert!(near.0 > 0 && far.0 > 0, "{near:?} {far:?}");
-    assert!(
-        near.1 / near.0 > far.1 / far.0,
-        "no higher at the fall: {near:?} {far:?}"
-    );
 }
 
 /// **Up**: every mover jumps every hop of every way.

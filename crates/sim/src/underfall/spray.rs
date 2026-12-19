@@ -6,6 +6,10 @@
 //! stepped pyramid of boxes, then slopes of boxes standing on the lake's flat
 //! bed -- was called, by a blind tester, "a golden shrine with pillars".
 //!
+//! **The mound by the fall** (kept as it is, 2026-12-19: a bonus lookout
+//! beside the fall's course, `super::course`, about 100 m west of its foot; the
+//! course is the Novice's way up and out, this is not).
+//!
 //! **What stands here now is a hill, and it is the land** (`layout::mounds`,
 //! `valley::land::Mound`): a broad low dome off the lake's bed, walkable all
 //! round (its steepest 0.82), and on it a crag of rock 58 m higher, a wall
@@ -1059,6 +1063,21 @@ fn way() -> Vec<Ledge> {
     });
     for h in heaps() {
         out.extend(h.stands.iter().copied());
+    }
+    // The fall's course (`super::course`): its foot is a cluster of its own
+    // stones, and the field's low ones keep clear of each.
+    for s in super::course::course().stands.iter() {
+        if s.top < super::course::LOOKOUT_TOP + 1000 {
+            let r = s.radius_at(FLOOR).max(match s.form {
+                super::course::Form::Slab { half, wide, .. } => half.max(wide),
+                _ => 0,
+            });
+            out.push(Ledge {
+                x: (s.at.0 - r, s.at.0 + r),
+                z: (s.at.1 - r, s.at.1 + r),
+                top: s.top,
+            });
+        }
     }
     out
 }

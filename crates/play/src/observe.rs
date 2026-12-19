@@ -159,7 +159,7 @@ fn fx_m(v: f32) -> Fx {
 /// fall (its foot to the lid's hole it pours from), the crag beside it, the
 /// hole in the lid, and the trees that stand on the way down.
 fn underfall_landmarks() -> Vec<Landmark> {
-    use sim::underfall::{columns, layout, rent, spray};
+    use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
@@ -185,6 +185,17 @@ fn underfall_landmarks() -> Vec<Landmark> {
         foot: [cm(crag.x), floor, cm(crag.z)],
         half: cm(crag.radius) / 2.0,
         top: summit - floor,
+    });
+    // The fall's course (`sim::underfall::course`): the stones that climb the
+    // fall, named at the lookout, as wide as the foot's cluster, as high as the
+    // lid.
+    let course = course::course();
+    let look = course.stands[course.lookout].at;
+    out.push(Landmark {
+        name: "course",
+        foot: [cm(look.0), floor, cm(look.1)],
+        half: cm(course::FOOT_REACH) / 2.0,
+        top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;

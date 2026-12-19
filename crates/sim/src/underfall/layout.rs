@@ -352,7 +352,7 @@ pub fn land_with(mounds: &[Mound]) -> Land {
     )
 }
 
-/// **The crag's mounds**, in map centimetres.
+/// **The mounds of the mound by the fall**, in map centimetres.
 pub fn mounds() -> Vec<Mound> {
     vec![
         // The dome: a broad low hill off the bed beside the fall, walkable

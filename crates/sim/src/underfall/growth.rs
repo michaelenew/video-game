@@ -335,6 +335,9 @@ fn keepouts() -> Vec<Keep> {
             out.push(Keep::Seg((p.0, p.1), (p.0, p.1), 300));
         }
     }
+    // The fall's course (`super::course`): nothing solid grows in its foot.
+    let (cx0, cx1, cz0, cz1) = super::course::footprint();
+    out.push(Keep::Rect(cx0 - 100, cx1 + 100, cz0 - 100, cz1 + 100));
     let (fx0, fx1, fz0, fz1) = super::spray::den_clear();
     out.push(Keep::Rect(fx0, fx1, fz0, fz1));
     out

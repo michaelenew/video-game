@@ -25,6 +25,7 @@ use crate::valley::{Kind, Place};
 
 pub mod cart_trail;
 pub mod columns;
+pub mod course;
 pub mod cover;
 pub mod crag;
 pub mod crystals;
@@ -148,6 +149,7 @@ pub fn plan() -> Plan {
     wreck::put(&mut plan, &land);
     debris::put(&mut plan);
     spray::put(&mut plan);
+    course::put(&mut plan);
     columns::put(&mut plan);
     stops::put(&mut plan);
     cart_trail::put(&mut plan, &land);

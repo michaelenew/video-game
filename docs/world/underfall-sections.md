@@ -55,6 +55,10 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 - **The builder's work moves far from the fall** (round 9, with the land): the spiral becomes a stop on the crossing, its own point of interest, with the den beside it. Nothing else of the kind; animals' marks (dens, nests, webs, scratches) are the Creature lead's to look into. **The maker**: a stone-school animal that sets stones with its crusted forelimbs (`docs/world/creatures/magic/stone.md` section 2, Hurl); the creature is the Creature lead's to make, a want in the offer.
 - **This round** the crag and its treads stay as they are in the tree (an interim, said in the offer), and nothing new and ordered goes near the fall.
 
+## Built (round 8, `docs/world/course8/README.md`)
+
+The course is `underfall/course.rs`: the Novice's **one main line** (a braided foot to the lookout at 24 m, then 78 hung stones winding up with a resting slab every ninth, one hop onto the lid past the notch) is the pit's exit, walked foot to lid by the Novice and every mover; the out-of-reach roots, floating stones (two bobbing light/dark pairs as drifts) and absurd bare stones are **bonus branches** off it, each ending on a ledge with a crystal pair. The mound by the fall and its three ways are as they were (interim). The spray's field of stones is replaced by the foot.
+
 ## Next: more land on the way to the fall (the owner, 2026-12-19)
 
 "This isn't a game about swimming." The crossing from the wake end to the fall is to be walked on land: the lake becomes pools and channels between natural land bridges, with a floating island or two (magicked stone, a drift or a solid) and stone ledge overhangs. The Novice's whole line, wake spot to lip, goes without wading, and nothing depends on walking the lake bed (swimming is the engine and Creature leads' to come). Round 9's first item.

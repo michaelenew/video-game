@@ -79,12 +79,14 @@ fn cold_sight(a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
 /// The wake spot's eye (`docs/world/col6/README.md`: the Lip's spur, 2 m over
 /// the Lip) and the fall's foot, map centimetres.
 const WAKE_EYE: (i32, i32, i32) = (-2100, 4700, 2400);
-const FOOT: (i32, i32) = (300, 57500);
+const FOOT: (i32, i32) = (350, 55200);
 
 #[test]
 fn the_sight_line_from_the_wake_spot_to_the_foot_is_clear() {
     let w = world(Class::Champion);
-    let foot_y = ground_cm(&w, FOOT.0, FOOT.1);
+    // The foot of the fall is the course's lookout now (24 m, `underfall::course`).
+    let foot_y = sim::underfall::course::LOOKOUT_TOP + 120;
+    let _ = &w;
 
     assert!(
         cold_sight(WAKE_EYE, (FOOT.0, foot_y, FOOT.1)),
