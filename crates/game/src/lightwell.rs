@@ -15,7 +15,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
 use look::Palette;
-use look::lightwell::{FEATHER, PATCH_GAIN, Patch, SHAFT_GAIN};
+use look::lightwell::{FALL_DAYLIGHT, FEATHER, PATCH_GAIN, PATCH_GAIN_FALL, Patch, SHAFT_GAIN};
 
 use crate::paint::Materials;
 use crate::shapes::hash01;
@@ -59,7 +59,15 @@ impl Sheet {
 /// uneven, so it is a pool of light and not a tile. Where nothing is lit the
 /// cells are dark and add nothing. The grid covers `patch`, and the feather
 /// round it.
-fn pool(sun: Vec3, rent: &[[f32; 2]], patch: Patch, under: f32, top: f32, rgb: [f32; 3]) -> Mesh {
+fn pool(
+    sun: Vec3,
+    rent: &[[f32; 2]],
+    patch: Patch,
+    under: f32,
+    top: f32,
+    rgb: [f32; 3],
+    gain: f32,
+) -> Mesh {
     use sim::underfall::layout::land;
     let land = land();
     let cell = 12i32;
@@ -89,7 +97,7 @@ fn pool(sun: Vec3, rent: &[[f32; 2]], patch: Patch, under: f32, top: f32, rgb: [
                 Vec3::new(x as f32, y + 0.5, z as f32),
                 Vec3::Y,
                 rgb,
-                PATCH_GAIN * soft * (0.75 + 0.25 * k),
+                gain * soft * (0.75 + 0.25 * k),
             );
         }
     }
@@ -118,6 +126,7 @@ fn shaft(
     slide: [f32; 2],
     height: f32,
     gain: f32,
+    high: f32,
     rgb: [f32; 3],
 ) -> Mesh {
     let mut sheet = Sheet::default();
@@ -141,7 +150,10 @@ fn shaft(
         )
     };
     let gain = SHAFT_GAIN * gain;
-    let strength = |v: f32| gain * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v));
+    // Thickest low down (as it always was), or held at the lid (`Hole::high`).
+    let strength = |v: f32| {
+        gain * ((1.0 - high) * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v)) + high * v.powf(1.2))
+    };
     for i in 0..n {
         let (a, b) = (rent[i], rent[(i + 1) % n]);
         // Inward, in the ground's plane, for a counter-clockwise outline.
@@ -201,7 +213,11 @@ pub fn spawn(
     let shaft_light = material(materials, Some(bevy::render::render_resource::Face::Back));
     // Everything is built in world coordinates and moved into the box's own.
     let local = Transform::from_translation(-centre);
-    for hole in look::lightwell::holes() {
+    // Index 1 is the great fall's hole (`look::lightwell::holes`): its pool
+    // and shaft are the daylight's own warm colour and brighter, the new
+    // hole's are as they were.
+    for (i, hole) in look::lightwell::holes().into_iter().enumerate() {
+        let fall = i == 1;
         let sun = Vec3::from(hole.to_sun).normalize();
         let Some(patch) = look::lightwell::patch(
             sun.to_array(),
@@ -214,13 +230,19 @@ pub fn spawn(
         };
         let k = (under - hole.floor) / sun.y;
         let slide = [sun.x * k, sun.z * k];
+        let (pool_rgb, pool_gain, shaft_rgb) = if fall {
+            (FALL_DAYLIGHT, PATCH_GAIN_FALL, FALL_DAYLIGHT)
+        } else {
+            (palette.lit_water(), PATCH_GAIN, palette.shaft())
+        };
         let ground = meshes.add(pool(
             sun,
             &hole.outline,
             patch,
             under,
             top,
-            palette.lit_water(),
+            pool_rgb,
+            pool_gain,
         ));
         let air = meshes.add(shaft(
             &hole.outline,
@@ -228,7 +250,8 @@ pub fn spawn(
             slide,
             under - hole.floor,
             hole.shaft,
-            palette.shaft(),
+            hole.high,
+            shaft_rgb,
         ));
         for (mesh, light) in [(ground, pool_light.clone()), (air, shaft_light.clone())] {
             commands.spawn((

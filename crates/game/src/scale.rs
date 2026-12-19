@@ -151,7 +151,13 @@ pub fn mist(
         let at = Vec3::new(u * reach, rise, -size.z * 0.5 - m * 0.5 * hash01(s, d, 45));
         // Thinner as it climbs: the foot is where the spray is.
         let strength = gain * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
-        let rgb = palette.mist_puff(hash01(s, d, 46));
+        let puff = palette.mist_puff(hash01(s, d, 46));
+        // Under the roof the spray is lit by the day down the hole: warm white.
+        let rgb = if cave {
+            look::lightwell::mist_by_day(puff)
+        } else {
+            puff
+        };
         let turn = hash01(s, d, 48) * std::f32::consts::PI;
         for k in 0..3 {
             let a = turn + k as f32 * std::f32::consts::PI / 3.0;
@@ -178,8 +184,42 @@ pub fn mist(
         MeshMaterial3d(material),
         Transform::default(),
         bevy::pbr::NotShadowCaster,
+        // Under the roof the veil stirs a little, on the simulation's clock
+        // (`drift`); elsewhere it stays where it was built.
+        Drift {
+            phase: std::f32::consts::TAU * hash01(s, 0, 49),
+            amp: if cave { MIST_DRIFT } else { 0.0 },
+        },
         ChildOf(parent),
     ));
+}
+
+/// **The spray's drift under the roof**, in metres: how far the veil at a
+/// fall's foot moves sideways, and a third of that up and down. Slight: the
+/// spray is alive without a plume that visibly travels.
+const MIST_DRIFT: f32 = 0.6;
+
+/// The veil at a fall's foot, drifting on the simulation's clock
+/// (`docs/world/fallgoal`): a sway of `Drift::amp` metres, its phase its own.
+/// Off in every place but the roofed one (`amp` is 0 elsewhere, and the system
+/// returns before it reads anything).
+#[derive(Component)]
+pub struct Drift {
+    phase: f32,
+    amp: f32,
+}
+
+/// **Each frame**: the spray at a roofed fall's foot sways (`Drift`).
+pub fn drift(sim: Res<crate::Sim>, mut mists: Query<(&Drift, &mut Transform)>) {
+    if !crate::cave::roofed(&sim) {
+        return;
+    }
+    let seconds = sim.cur.frame as f32 / 60.0;
+    for (d, mut t) in &mut mists {
+        let w = seconds * 0.45 + d.phase;
+        t.translation.x = d.amp * w.sin();
+        t.translation.y = d.amp * 0.33 * (w * 1.3).sin();
+    }
 }
 
 /// **Cloud over the holes**: soft translucent cards, flat, high up over each
