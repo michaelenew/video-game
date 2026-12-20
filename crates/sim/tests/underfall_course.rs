@@ -186,7 +186,8 @@ fn the_paper_rule_holds_everywhere() {
     let c = course::course();
     assert_eq!(c.paper_faults(), Vec::<String>::new());
     // The foot: arms, the lookout at the end of each, 24 m over the lake.
-    assert_eq!(c.arms.len(), course::ARMS);
+    // The spiral, and the west step's way (round 10).
+    assert_eq!(c.arms.len(), course::ARMS + 1);
     for arm in &c.arms {
         assert_eq!(*arm.stands.last().unwrap(), c.lookout);
         assert!(
@@ -603,18 +604,180 @@ fn the_first_step_is_low_and_plain_and_no_spire_stands_in_front_of_it() {
             assert!(s.1.top <= course::GROUND_TOP, "a boulder of {}", s.1.top);
         }
     }
-    // Spires: behind and beside, none south of the lookout's middle (the
-    // apron's side), none lower than the lookout.
+    // Spires: behind, north and east of the lookout (round 10: not west of
+    // it either, where a walker from the west meets them first), none lower
+    // than the lookout.
     let spires: Vec<_> = c.stands.iter().filter(|s| s.sort == Sort::Spire).collect();
     assert_eq!(spires.len(), course::LOOSE);
     for s in spires {
         assert!(
-            s.at.1 >= course::CENTRE.1 - 500,
-            "a spire at {:?} faces the apron",
+            s.at.1 >= course::CENTRE.1 && s.at.0 >= course::CENTRE.0,
+            "a spire at {:?} is not north and east of the lookout",
             s.at
         );
         assert!(s.top > course::LOOKOUT_TOP);
     }
+    // The second first step (round 10): on the apron's west side, the same
+    // low rise, a hop from the apron's rim, and the first three steps of
+    // each way up all stand on the bed (their sides show), none hung.
+    assert_eq!(c.arms.len(), 2);
+    let west = &c.stands[c.arms[1].stands[0]];
+    assert_eq!(west.top - course::APRON.2, course::FIRST_RISE);
+    assert!(west.at.0 < course::APRON.0.0, "the west step is not west");
+    assert!((0..=course::TIER_RUN).contains(&course::apron_gap(west)));
+    for arm in &c.arms {
+        for &i in arm.stands.iter().take(3) {
+            assert_eq!(c.stands[i].sort, Sort::Boulder, "stand {i} is hung");
+        }
+    }
+}
+
+/// A point of the foot's picture: the map's centimetres to the world's metres
+/// and back.
+fn mp(w: &World, x: i32, y: i32, z: i32) -> V3 {
+    V3::new(sim::arena::cm(x), sim::arena::cm(y), sim::arena::cm(z)).sub(w.map_origin())
+}
+
+/// **What stops a straight line**: the first solid (not water) or the land
+/// itself on it, named, or none. Sampled every 20 cm.
+fn stopped_by(w: &World, a: (i32, i32, i32), b: (i32, i32, i32)) -> Option<String> {
+    let t = w.terrain();
+    let (from, to) = (mp(w, a.0, a.1, a.2), mp(w, b.0, b.1, b.2));
+    let n = (((b.0 - a.0) as f64).hypot((b.2 - a.2) as f64) / 20.0) as i32 + 1;
+    let q = V3::new(sim::arena::cm(8), sim::arena::cm(8), sim::arena::cm(8));
+    for i in 0..n - 1 {
+        let f = Fx::ratio(i, n);
+        let p = V3::new(
+            from.x.add(to.x.sub(from.x).mul(f)),
+            from.y.add(to.y.sub(from.y).mul(f)),
+            from.z.add(to.z.sub(from.z).mul(f)),
+        );
+        for s in t.near(p.sub(q), p.add(q)) {
+            if s.material != sim::arena::Material::Water
+                && p.y.raw() > s.min.y.raw()
+                && p.y.raw() < s.max.y.raw()
+                && s.covers_at(p.x, p.z, p.y, Fx::ZERO)
+            {
+                return Some(format!(
+                    "{:?} x {}..{} y {}..{} z {}..{}",
+                    s.material,
+                    cm(s.min.x),
+                    cm(s.max.x),
+                    cm(s.min.y),
+                    cm(s.max.y),
+                    cm(s.min.z),
+                    cm(s.max.z)
+                ));
+            }
+        }
+    }
+    None
+}
+
+/// Where a walker stands to see the foot from: 30 m west and 30 m south of
+/// the apron's middle.
+fn approaches() -> [(&'static str, (i32, i32)); 2] {
+    let (x, z) = course::APRON.0;
+    [("west", (x - 3000, z)), ("south", (x, z - 3000))]
+}
+
+/// **The foot reads as a stair from the west and from the south** (round 10,
+/// after the blind walkers of round 9, one of whom came in from the west and
+/// met tall stacks and dark discs): from 30 m off, a line to the rim of each
+/// first step, from a standing eye and from the camera's (a body's height
+/// over it), is clear; and at the standing eye three boulders of three
+/// different heights, each a step of the way up, are in sight (a step's side
+/// is what is seen from below, and the third of them from the south is a
+/// braid's, the spiral's own being behind the lookout's pillar there).
+#[test]
+fn a_walker_30_m_west_or_south_sees_the_first_steps_and_the_ones_behind() {
+    let w = world(Class::Champion);
+    let c = course::course();
+    let rim = |s: &Stand, (x, z): (i32, i32)| {
+        // The rim of its near side, a hand under the lip.
+        let (dx, dz) = ((x - s.at.0) as f64, (z - s.at.1) as f64);
+        let n = dx.hypot(dz);
+        let reach = s.radius_at(s.top - 10) as f64 + 30.0;
+        (
+            s.at.0 + (dx / n * reach) as i32,
+            s.top - 10,
+            s.at.1 + (dz / n * reach) as i32,
+        )
+    };
+    let firsts: Vec<usize> = c.arms.iter().map(|a| a.stands[0]).collect();
+    let mut blocked = Vec::new();
+    for (name, (x, z)) in approaches() {
+        for eye in [course::APRON.2 + 170, course::APRON.2 + 520] {
+            let mut seen_tops = Vec::new();
+            for (i, s) in c.stands.iter().enumerate() {
+                if s.tier != Tier::Foot || s.sort != Sort::Boulder {
+                    continue;
+                }
+                match stopped_by(&w, (x, eye, z), rim(s, (x, z))) {
+                    None => seen_tops.push(s.top),
+                    Some(by) if firsts.contains(&i) && eye > course::APRON.2 + 400 => {
+                        blocked.push(format!(
+                            "from the {name} at the camera's eye: the first step {i} is behind {by}"
+                        ));
+                    }
+                    Some(_) => {}
+                }
+            }
+            seen_tops.sort();
+            seen_tops.dedup_by(|a, b| (*a - *b).abs() < 100);
+            println!("from the {name} at eye {eye}: steps seen at {seen_tops:?}");
+            // The first step is in sight, and two more above it.
+            if !(seen_tops.len() >= 3 && seen_tops[0] == course::APRON.2 + course::FIRST_RISE) {
+                blocked.push(format!(
+                    "from the {name} at eye {eye}: only steps at {seen_tops:?} are in sight"
+                ));
+            }
+        }
+    }
+    assert!(blocked.is_empty(), "{}", blocked.join("\n"));
+}
+
+/// **Nothing tall stands between a walker and the first steps**: from each
+/// approach (30 m west, 30 m south) a cone of 12 degrees either side of the
+/// line to each first step, out to the step, holds no spire and no pillar (a
+/// rock of the course standing on the bed over 12 m tall).
+#[test]
+fn no_tall_rock_stands_in_the_cone_to_the_first_steps() {
+    let c = course::course();
+    let mut in_the_way = Vec::new();
+    for (name, (x, z)) in approaches() {
+        for arm in &c.arms {
+            let step = &c.stands[arm.stands[0]];
+            let (dx, dz) = ((step.at.0 - x) as f64, (step.at.1 - z) as f64);
+            let reach = dx.hypot(dz);
+            let axis = dz.atan2(dx);
+            for (i, s) in c.stands.iter().enumerate() {
+                if !matches!(s.sort, Sort::Spire | Sort::Pillar) {
+                    continue;
+                }
+                let r = if s.sort == Sort::Pillar {
+                    course::PILLAR_BED
+                } else {
+                    s.radius_at(course::BED)
+                } as f64;
+                let (ex, ez) = ((s.at.0 - x) as f64, (s.at.1 - z) as f64);
+                let d = ex.hypot(ez);
+                let mut off = (ez.atan2(ex) - axis).abs();
+                if off > std::f64::consts::PI {
+                    off = 2.0 * std::f64::consts::PI - off;
+                }
+                // Its middle is in the cone, and its near face is nearer
+                // than the step.
+                if d * off.cos() - r < reach && off < 12f64.to_radians() {
+                    in_the_way.push(format!(
+                        "from the {name}: stand {i} ({:?}) is in the cone to {:?}",
+                        s.sort, step.at
+                    ));
+                }
+            }
+        }
+    }
+    assert!(in_the_way.is_empty(), "{}", in_the_way.join("\n"));
 }
 
 /// **No lane in among the foot's stones** (round 8's walkers waded the bed
