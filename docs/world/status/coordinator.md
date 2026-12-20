@@ -1172,3 +1172,14 @@ lead's drawing figure (+3.6% vertices at the wake spot) is its own, not re-measu
 Next: the engine lead gets a short turn for the smallest honest water (deep water slows,
 the bed is not a road; owner's backlog 7), then Underfall round 10. Owner also added
 backlog 10 (day and night in the genomes).
+
+## 2026-12-20 05:25 UTC — Engine's water merged (wade, swim, no walking the bed)
+
+First offer f43fc595 sent back: manual test failed (SHOT_NOWATER undocumented; the lead
+had run part of the suite). Re-offer 5265aaf9 on the merge: no conflicts, clippy 0
+errors, wasm clean, versus-check PASS timing OK, full release workspace no failures; worst
+frame on the first offer 122-150k ns of 347k (code unchanged since). One rustfmt miss on
+the new manual line, fixed here in this commit rather than a third round. Merged whole.
+For Look: swimmer draws airborne; water drawn higher on a wading body than the sim's
+surface. For Rig: goto "stuck" from the shallows when the east strip exists. Underfall
+round 10 goes next.
