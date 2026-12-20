@@ -90,6 +90,11 @@ pub struct PoseInput {
     /// `PlayerView`. It is the same predicate that makes her walk faster, so
     /// the pose and the speed cannot disagree about whether she is walking.
     pub floating: bool,
+    /// **Over its head in water and in it** (`sim::water::afloat`, through
+    /// `interp::PlayerView::afloat`): the body is held with its feet
+    /// `sim::tuning::water_float` under the surface and swims, on the
+    /// simulation's frame ([`swim`]).
+    pub swimming: bool,
     pub speed: f32,
     /// Strafe and forward velocity in the character's own frame.
     pub travel: [f32; 2],
@@ -147,6 +152,7 @@ impl PoseInput {
             grounded: view.grounded,
             crouching: view.crouching,
             floating: view.floating,
+            swimming: view.afloat,
             speed: view.speed,
             travel: view.travel,
             eased_speed: view.speed,
@@ -225,6 +231,10 @@ fn shape_of(input: PoseInput) -> Shape {
                     Holding::Shuffle { right: false } => 214,
                     Holding::Climb => 215,
                 }
+            } else if input.swimming {
+                // Treading water and swimming are two stances the crossfade
+                // meets as it does a stand and a walk.
+                if input.speed < 0.5 { 220 } else { 221 }
             } else if let Some(wall) = input.wall {
                 // A side each, so changing which side of her the wall is on
                 // is a fade rather than a cut from one mirror to the other.
@@ -850,6 +860,11 @@ fn free(input: PoseInput) -> Pose {
     if let Some(hold) = input.ledge {
         return ledge(hold);
     }
+    // **Swimming** is not a flight: a body in deep water is never grounded
+    // (`sim::water`), and would take the airborne pose without this.
+    if input.swimming {
+        return swim(input);
+    }
     if let Some(wall) = input.wall {
         return on_the_wall(input, wall);
     }
@@ -875,6 +890,86 @@ fn free(input: PoseInput) -> Pose {
     }
 
     grounded(input)
+}
+
+/// Frames to one stroke of a swimming body's arms, and to one scull of a body
+/// treading water.
+const STROKE_FRAMES: f32 = 56.0;
+const TREAD_FRAMES: f32 = 96.0;
+
+/// **A body in deep water** (`sim::water::afloat`, 2026-12-20): the simulation
+/// holds its feet `water_float` under the surface and calls it swimming; this
+/// draws it so. Moving, it lies forward on the water with its head up, arms
+/// turning over in a crawl and the legs kicking; still, it stands in the water
+/// to the shoulders and sculls with its hands.
+///
+/// **Off the simulation's frame, nothing else**: the arms' phase is `sim_frame`
+/// over the stroke's length, and the kick runs on it at three times the rate,
+/// so a rollback redraws the same stroke. The hips are placed from the
+/// surface, which is `water_float` over the feet whatever the body's build (a
+/// pose's hip offset is in reference metres, scaled by the build when it is
+/// solved): moving, the back breaks the surface; still, the hips are a half metre under.
+fn swim(input: PoseInput) -> Pose {
+    let tau = std::f32::consts::TAU;
+    let float = sim::tuning::water_float().to_f32_for_render();
+    // The reference hip's height over its feet: 0.95 for the 1.8 m body.
+    let hip = crate::pose::reference().bone(Joint::Root).offset[1];
+    let tread = {
+        let phase = (input.sim_frame % TREAD_FRAMES as u32) as f32 / TREAD_FRAMES;
+        let sculling = (phase * tau).sin();
+        // Upright, the hips well under, the hands out to the sides pushing
+        // down and in, in turn.
+        Pose::rest()
+            .hips(0.0, float - 0.45 - hip + 0.02 * sculling, 0.0)
+            .root(10.0, 0.0, 0.0)
+            .head(-6.0, 0.0, 0.0)
+            .shoulder_l(18.0 + 12.0 * sculling, 38.0 + 8.0 * sculling, 0.0)
+            .shoulder_r(18.0 - 12.0 * sculling, 38.0 - 8.0 * sculling, 0.0)
+            .elbows(62.0)
+            .hip_l(8.0 + 10.0 * sculling, 8.0, 0.0)
+            .hip_r(8.0 - 10.0 * sculling, 8.0, 0.0)
+            .knee_l(30.0 + 14.0 * sculling)
+            .knee_r(30.0 - 14.0 * sculling)
+    };
+    if input.eased_speed < 0.15 {
+        return tread;
+    }
+    let phase = (input.sim_frame % STROKE_FRAMES as u32) as f32 / STROKE_FRAMES;
+    let arm = |phase: f32| {
+        let a = (phase * tau).cos();
+        // The recovery, arm coming over the water, is the half where the
+        // angle is rising: the elbow folds there, and runs straight in the pull.
+        let rising = (phase * tau).sin().max(0.0);
+        (70.0 + 100.0 * a, 12.0 + 66.0 * rising)
+    };
+    let (swing_l, bend_l) = arm(phase);
+    let (swing_r, bend_r) = arm(phase + 0.5);
+    let kick = ((phase * 3.0) * tau).sin();
+    let roll = (phase * tau).sin();
+    let crawl = Pose::rest()
+        .hips(
+            0.0,
+            float + 0.02 - hip + 0.025 * (phase * 2.0 * tau).sin(),
+            0.0,
+        )
+        .root(42.0, 5.0 * roll, 0.0)
+        .spine(22.0, 0.0, 6.0 * roll)
+        .chest(8.0, 0.0, -10.0 * roll)
+        .neck(-18.0, 0.0, 0.0)
+        .head(-26.0, 0.0, 4.0 * roll)
+        .shoulder_l(swing_l, 10.0, 0.0)
+        .shoulder_r(swing_r, 10.0, 0.0)
+        .elbow_l(bend_l)
+        .elbow_r(bend_r)
+        .hip_l(-6.0 + 16.0 * kick, 2.0, 0.0)
+        .hip_r(-6.0 - 16.0 * kick, 2.0, 0.0)
+        .knee_l(10.0 + 14.0 * (1.0 - kick))
+        .knee_r(10.0 + 14.0 * (1.0 + kick))
+        .ankles(35.0, 0.0, 0.0);
+    // Below a walking pace the stroke fades into the scull, so a swimmer
+    // who stops does not snap upright.
+    let moving = ((input.eased_speed - 0.15) / (WALK_AT * 0.5)).clamp(0.0, 1.0);
+    tread.blend(&crawl, moving)
 }
 
 /// How fast along the wall a hanging body has to be going before its hands

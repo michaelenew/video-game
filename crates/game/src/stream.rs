@@ -404,6 +404,7 @@ pub fn stream(
     mut meshes: ResMut<Assets<Mesh>>,
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut paints: ResMut<Assets<Paint>>,
+    mut lights: ResMut<Assets<crate::lightwell::Light>>,
     mut gates: Query<&mut Visibility>,
     mut moving: Query<&mut Transform, Without<crate::MainCamera>>,
     mut hold: ResMut<crate::opening::Hold>,
@@ -412,6 +413,7 @@ pub fn stream(
     let mut materials = Materials {
         standard: &mut standard,
         paint: &mut paints,
+        lights: &mut lights,
     };
     let w = &sim.cur;
     if !w.valley.on {
@@ -1322,10 +1324,13 @@ fn pond(
     surface: f32,
 ) -> Entity {
     let size = sim::atlas::TILE_M as f32;
-    let plane = st
+    let level = st
         .pond
         .get_or_insert_with(|| meshes.add(Plane3d::default().mesh().size(size, size)))
         .clone();
+    // Where the surface runs downhill (a river), the tile's water is a mesh
+    // that follows it (`land::sloped_water`); where it is level, one plane.
+    let sloped = crate::land::sloped_water(atlas, t).map(|m| meshes.add(m));
     // **By the tile's own place**, not the one the player is in: the map
     // shows its neighbours.
     let mid = sim::atlas::TILE_M / 2;
@@ -1363,11 +1368,15 @@ fn pond(
     }
     .clone();
     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
+    let (plane, at) = match sloped {
+        Some(mesh) => (mesh, corner),
+        None => (level, corner + Vec3::new(size * 0.5, surface, size * 0.5)),
+    };
     commands
         .spawn((
             Mesh3d(plane),
             MeshMaterial3d(colour),
-            Transform::from_translation(corner + Vec3::new(size * 0.5, surface, size * 0.5)),
+            Transform::from_translation(at),
             bevy::pbr::NotShadowCaster,
             ChildOf(root),
         ))

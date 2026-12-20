@@ -313,6 +313,7 @@ pub fn dress(
     mut meshes: ResMut<Assets<Mesh>>,
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut paints: ResMut<Assets<Paint>>,
+    mut lights: ResMut<Assets<crate::lightwell::Light>>,
     mut clear: ResMut<ClearColor>,
     mut suns: Query<&mut Transform, With<Sun>>,
     mut fill: Query<&mut DirectionalLight, With<Skylight>>,
@@ -392,6 +393,7 @@ pub fn dress(
     let mut materials = Materials {
         standard: &mut standard,
         paint: &mut paints,
+        lights: &mut lights,
     };
     let white = materials.paint.add(Paint::white());
     let see = windows.white(materials.paint);

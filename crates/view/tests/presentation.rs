@@ -747,6 +747,7 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
         grounded: true,
         crouching: false,
         floating: false,
+        swimming: false,
         crouched_for: 0,
         speed: 0.0,
         travel: [0.0, 0.0],
