@@ -137,7 +137,8 @@ the body is the blue cylinder and the water is flat cyan.
 
 `cargo fmt --all`: clean. `cargo clippy --workspace --all-targets`: nothing in the files touched.
 `./scripts/versus-check.sh`: PASS (51 test names, 48 s; TIMING OK). `cargo test --release --workspace
---no-fail-fast`: see the report. camcheck (`cargo run --release -p view --example camcheck -- underfall
+--no-fail-fast`: **2,964 passed, 0 failed, 35 ignored** (an earlier run found two failures, both the scramble's
+(`underfall_rocks`: a terrace "open to the sky"; `far_goal`: a goto whose way had changed), mended as above). camcheck (`cargo run --release -p view --example camcheck -- underfall
 ...`, from 15 to 52 m for what is underfoot):
 
 | Route | Frames | Cramped | Snapped | Result |
