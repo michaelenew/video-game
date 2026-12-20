@@ -1,6 +1,6 @@
 //! **The way back up to the wreck** (round 10, `docs/world/water10/README.md`,
 //! `underfall/scramble.rs`): the four faces of the way down have a scramble of
-//! boulders heaped against them at the west end, and the Novice, with the real
+//! slabs of rock heaped against them at the west end, and the Novice, with the real
 //! body, climbs from the plain to the landing's wreck by it, and comes down
 //! again. Each hop is also a Novice's tier (rise 3.0 m, run 4.5 m).
 
@@ -83,10 +83,10 @@ fn walk_to(w: &mut World, to: (i32, i32), limit: u32) -> Result<u32, String> {
 }
 
 /// The way up, waypoint by waypoint: the foot of the scramble, the top of
-/// each boulder, then the footing, the landing and the wreck's pieces.
+/// each slab, then the footing, the landing and the wreck's pieces.
 fn way_up() -> Vec<(i32, i32)> {
     let mut line = vec![(-6800, 7400)];
-    line.extend(scramble::BOULDERS.iter().map(|k| (k.x, k.z)));
+    line.extend(scramble::SLABS.iter().map(|k| (k.x, k.z)));
     // Along the footing and the landing to the wreck's spear.
     line.push((-7000, 2900));
     line.push((-5000, 2900));
@@ -119,7 +119,7 @@ fn the_novice_climbs_back_to_the_wreck() {
 }
 
 /// **And down again**: from the landing along the same line backwards, the
-/// Novice walks off every boulder and comes to the plain on its feet.
+/// Novice walks off every slab and comes to the plain on its feet.
 #[test]
 fn the_novice_comes_back_down() {
     let mut w = novice();
@@ -135,34 +135,32 @@ fn the_novice_comes_back_down() {
     assert!(w.players[0].grounded);
 }
 
-/// **Every hop is a Novice's**: each boulder's top is no more than 3.0 m
+/// **Every hop is a Novice's**: each slab's top is no more than 3.0 m
 /// over the last of its stair (or over the plain or terrace the stair begins
 /// from), the edge to edge gap between neighbours is at most 4.5 m, and every
 /// top is three metres across.
 #[test]
-fn every_boulder_is_a_novice_tier() {
+fn every_slab_is_a_novice_tier() {
     let land = layout::land();
-    let mut last: Option<&scramble::Boulder> = None;
-    for (k, b) in scramble::BOULDERS.iter().enumerate() {
+    let mut last: Option<&scramble::Slab> = None;
+    for (k, b) in scramble::SLABS.iter().enumerate() {
         let first = k % 5 == 0;
         let from = match (first, last) {
             (false, Some(p)) => p.top,
             _ => b.on.unwrap_or_else(|| cm(land.height(m(b.x), m(b.z)))),
         };
-        assert!(b.top - from <= 300, "boulder {k} rises {} cm", b.top - from);
+        assert!(b.top - from <= 300, "slab {k} rises {} cm", b.top - from);
+        assert!(b.top > from, "slab {k} is not higher than what it follows");
         assert!(
-            b.top > from,
-            "boulder {k} is not higher than what it follows"
-        );
-        assert!(
-            b.crown >= 150,
-            "boulder {k}'s top is {} cm across",
-            b.crown * 2
+            b.half >= 150 && b.wide >= 150,
+            "slab {k}'s top is {} by {} cm",
+            b.half * 2,
+            b.wide * 2
         );
         if let (Some(p), false) = (last, first) {
             let d = (((b.x - p.x) as i64).pow(2) + ((b.z - p.z) as i64).pow(2)).isqrt() as i32;
-            let gap = d - b.crown - p.crown;
-            assert!(gap <= 450, "boulder {k} is {gap} cm from the last");
+            let gap = d - b.half - p.half;
+            assert!(gap <= 450, "slab {k} is {gap} cm from the last");
         }
         last = Some(b);
     }

@@ -19,19 +19,6 @@ fn stand(s: &mut Session, x: i32, z: i32) {
     s.run("step 2");
 }
 
-/// [`stand`], at a place that is not a whole number of metres.
-fn stand_at_a_fraction(s: &mut Session, x: f32, z: f32) {
-    let o = s.world().map_origin();
-    let p = V3::new(
-        Fx::ratio((x * 100.0) as i32, 100).sub(o.x),
-        Fx::from_int(12),
-        Fx::ratio((z * 100.0) as i32, 100).sub(o.z),
-    );
-    let y = s.world().terrain().ground_under(p);
-    s.stand_at(x, y.to_f32_for_render(), z);
-    s.run("step 2");
-}
-
 #[test]
 fn a_goal_580_m_off_behind_a_face_is_refused_at_once() {
     let mut s = Session::new();
@@ -57,13 +44,7 @@ fn a_far_goal_that_can_be_walked_to_is_still_walked() {
 fn a_goto_that_ends_stuck_says_what_shuts_it_from_there() {
     let mut s = Session::new();
     s.run("start underfall novice");
-    // **Round 10:** this began at (-81, 52), 9 m under the second terrace,
-    // and the walker's way from there, to the plain and on, ended "no nearer
-    // the goal". The scramble that is the way back from the plain
-    // (`underfall::scramble`, at x -72 to -64) stands beside that start now
-    // and the walker's way changes; it begins on the third terrace instead,
-    // from where the plain and the face are the walker's way as they were.
-    stand_at_a_fraction(&mut s, -31.4, 65.3);
+    stand(&mut s, -81, 52);
     s.run("wake -new -seen -heard -windup -hit");
     let r = s.run("do goto -21 24 150s");
     let why = r

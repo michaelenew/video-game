@@ -55,7 +55,7 @@ fn the_wreck_is_no_longer_across_a_face() {
 }
 
 /// **`goto` climbs the scramble, leg by leg**: from the foot, a leg to each
-/// of the first three boulders of the plain's stair, and the walker is up on
+/// of the first three slabs of the plain's stair, and the walker is up on
 /// the third, five metres over the plain. (`goto` looks for its hops within
 /// nine metres of where it stands and walks the straight way otherwise, so it
 /// does not find the scramble from the wreck's line, thirty metres off, by
@@ -63,12 +63,12 @@ fn the_wreck_is_no_longer_across_a_face() {
 #[test]
 fn goto_climbs_the_scramble_leg_by_leg() {
     let mut s = begin((-70.4, 72.3, 12));
-    for k in &sim::underfall::scramble::BOULDERS[..3] {
+    for k in &sim::underfall::scramble::SLABS[..3] {
         let to = format!("{:.1} {:.1}", k.x as f32 / 100.0, k.z as f32 / 100.0);
         let r = go(&mut s, &to);
         assert!(r.contains("woke: arrived"), "to {to}: {r}");
     }
     let o = s.world().map_origin();
     let y = s.world().players[0].pos.y.add(o.y).to_f32_for_render();
-    assert!(y > 5.0, "up on the third boulder, not {y}");
+    assert!(y > 5.0, "up on the third slab, not {y}");
 }

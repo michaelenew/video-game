@@ -8,34 +8,43 @@ use sim::fixed::Fx;
 use sim::math::V3;
 
 /// `(file, x, z, yaw, pitch, in deep water)`.
-const SHOTS: [(&str, f32, f32, f32, f32, bool); 6] = [
-    ("1a_swimming_to_the_apron", 17.0, 500.0, 90.0, 4.0, true),
-    ("1b_climbing_onto_the_apron", -5.5, 531.5, 75.0, -3.0, false),
+const SHOTS: [(&str, f32, f32, f32, f32, bool); 8] = [
+    ("1a_swimming_to_the_apron", 21.0, 550.0, 209.0, 6.0, true),
+    ("1b_wading_onto_the_apron", 3.0, 551.5, 270.0, -3.0, false),
     (
         "2a_the_way_back_up_from_the_plain",
-        -61.0,
-        80.0,
-        239.0,
-        14.0,
+        -77.0,
+        71.0,
+        331.0,
+        12.0,
         false,
     ),
     (
-        "2b_the_way_back_up_from_the_third_terrace",
-        -62.0,
-        64.0,
-        232.0,
-        20.0,
+        "2b_the_whole_pile_from_the_plain",
+        -68.0,
+        92.0,
+        274.0,
+        22.0,
+        false,
+    ),
+    (
+        "2c_the_top_of_it_and_the_wreck_beyond",
+        -79.0,
+        30.5,
+        2.0,
+        3.0,
         false,
     ),
     (
         "3_the_approach_with_the_rubble",
-        -20.0,
-        480.0,
-        80.0,
+        5.3,
+        470.0,
+        108.0,
         6.0,
         false,
     ),
-    ("3b_the_approach_closer", 6.0, 505.0, 100.0, 8.0, false),
+    ("3b_the_approach_closer", 5.5, 500.0, 112.0, 8.0, false),
+    ("3c_the_rubble_framed", 5.5, 500.0, 124.0, 5.0, false),
 ];
 
 fn main() {
@@ -45,7 +54,7 @@ fn main() {
     std::fs::create_dir_all(&dir).unwrap();
     for (name, x, z, yaw, pitch, deep) in SHOTS {
         let mut s = play::Session::new();
-        s.set_shots(&dir);
+        s.set_shots(std::env::temp_dir().join("shots10"));
         s.run("start underfall novice");
         s.run("wake -new -seen -heard");
         s.world_mut().bred.on = false;
