@@ -1,8 +1,22 @@
-# Rig lead -- status (2026-12-18)
+# Rig lead -- status (2026-12-20)
 - Offered (2026-12-16): line 39669856 (creatures 3f39a474, Underfall 9b28f7a1, SlopeRound on) merged clean; rig tests green (play, eye, hunt, rig scripts); one unused import fixed.
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
-## Next rig turn (noted by the coordinator; start only when given a turn)
+## Now (2026-12-20): intents over a bot (backlog item 11, the owner) -- the working slot
+Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
+could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
+1. intents `go`, `climb`, `get away`, `fight` over a bot doing second-to-second control (land first, hops the class can
+   make, swim only when told or it is the only way and says so; course walking reused, aim only via aim.rs);
+2. blindness kept: route/target only through what has been on the tester's screen, else kick out and say so;
+3. kick-outs with a picture: hurt, new in view, no progress, a fall, finished, impossible (plain reason with sizes);
+4. review strip of pictures, annotatable after the fact; 5. fork a run from any strip picture with a revised intent;
+6. skill knob (clumsy..perfect, seeded): success rate for the Underfall course, Novice, at two settings.
+Cheap fixes: reach grid h+2.0 vs CLIMB 3.9; hop search stops at 9 m.
+Acceptance: three blind testers (two Sonnet, one Haiku) from the wake spot using intents; report intents given, whether
+they head for the fall, climb asked at the apron and at what, height reached, every kick-out, and what the old rig told
+us that this one cannot. Workers: Sonnet on 1-3 (rig/intents), running. Budget: two Sonnet + two Haiku.
+
+## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
 - the coarse far-goal grid is over-generous: `goto -100 620` from the herd was judged walkable, stuck after 90 s;
 - fewer `new` wakes breaking a goto;
