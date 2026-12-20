@@ -102,16 +102,18 @@ fn the_swim_is_a_pure_function_of_the_frame_and_stays_in_the_joints_limits() {
 
 #[test]
 fn the_swim_puts_the_hips_at_the_surface_whatever_the_build() {
-    // The pose's hip offset is in reference metres, so it is worked out from
-    // the float line (`water_float`) over the reference hip's height.
+    // The pose's hip offset is in reference metres and the build scales it, so
+    // the hips are solved for every class and measured over the feet.
     let float = sim::tuning::water_float().to_f32_for_render();
-    let hip = view::pose::reference()
-        .bone(view::skeleton::Joint::Root)
-        .offset[1];
-    let going = pose_for(swimming(0, 2.1));
-    let hips = hip + going.root_offset()[1];
-    assert!(
-        (float - 0.3..=float + 0.3).contains(&hips),
-        "hips {hips} m over the feet, surface {float}"
-    );
+    for class in sim::class::ALL_CLASSES {
+        let mut input = swimming(0, 2.1);
+        input.class = class;
+        let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
+        let skin = view::skeleton::solve(&skeleton, &pose_for(input));
+        let hips = skin.origin[view::skeleton::Joint::Root.index()][1];
+        assert!(
+            (float - 0.2..=float + 0.25).contains(&hips),
+            "{class:?}: hips {hips} m over the feet, surface {float}"
+        );
+    }
 }
