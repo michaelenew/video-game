@@ -1196,3 +1196,16 @@ the coordinator and not flagged in the offer: the mound by the fall draws as a s
 cone, not rubble. Round 11: dry land under the walker's line to the fall, the foot's
 north and west brought down to steps out of the water, the mound made a real pile. For
 Engine later: four small water faults (docs/world/water10/README.md).
+
+## 2026-12-20 14:50 UTC — Underfall round 11 merged (dry west way, step-out stones), still nobody climbs; the slot goes to Look
+
+Offer 9b9fafd2 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, worst frame 150-184k ns of
+347k (same restarted machine as round 10: level), no strays. Merged whole, unfinished:
+1 of 3 walkers stood on the apron, 0 of 3 stepped onto the course. The one who arrived
+saw boulders taller than itself and a gap, and walked into the gap. Coordinator's
+correction: the "smooth cone" called out in round 10 is a Shelf stem 291 m behind the
+rubble, not the mound. Seen in the pictures: every stone is the same sloped drum, so
+neither a first step nor rubble reads; step-out plates read as lily pads; the lit view is
+washed out. Drawing at the wake spot +4.7% on the pre-course baseline (the lead's figure).
+Look goes next; Underfall round 12 (a first step in front of the gap) follows.
