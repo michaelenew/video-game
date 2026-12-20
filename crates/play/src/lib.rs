@@ -16,6 +16,7 @@
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
 mod bot;
+mod hand;
 mod intent;
 mod jump;
 mod loot_c;
@@ -41,6 +42,7 @@ use sim::state::{MAX_PLAYERS, Phase, QUARRY};
 use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
+pub use hand::Skill;
 pub use observe::{Ent, Landmark, View, set_test_landmarks};
 pub use path::{HOP_REACH, rehearsed_frames};
 
@@ -52,6 +54,8 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
+        skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
+        mistimes jumps and drifts; the same seed plays the same. Also `start <scn> skill 50 seed 3`.
 §n       gear | take [name] | use    (the Novice)
 §z       bag | feed <n|name> | take [name] | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
@@ -358,6 +362,9 @@ pub struct Session {
     pub(crate) mem: seen::Memory,
     /// The last bot run ended in the air (a cap caught it mid-jump).
     pub(crate) bot_air: bool,
+    /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
+    pub(crate) skill: hand::Skill,
+    pub(crate) clumsy: hand::Clumsy,
     /// Frames the bot has walked in water over the ankles, and frames walked.
     pub(crate) bot_wet: (u32, u32),
     /// A `goto` a wake cut short: the frame it stopped on, and the walk in
@@ -452,6 +459,8 @@ impl Session {
             intent: None,
             mem: Default::default(),
             bot_air: false,
+            skill: hand::Skill::default(),
+            clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
             parked: None,
             hunter: None,
@@ -581,7 +590,64 @@ impl Session {
         out
     }
 
+    /// `skill [<0-100>] [seed <n>]`: how clumsy the bot's hand is (`hand.rs`); alone, what it is.
+    fn skill_cmd(&mut self, args: &[&str]) -> String {
+        match hand::Skill::parse(args) {
+            Ok((level, seed)) => {
+                if let Some(l) = level {
+                    self.skill.level = l;
+                }
+                if let Some(s) = seed {
+                    self.skill.seed = s;
+                }
+                format!(
+                    "skill {} seed {}: the bot's hand ({})",
+                    self.skill.level,
+                    self.skill.seed,
+                    if self.skill.level >= 100 {
+                        "perfect"
+                    } else {
+                        "it mistimes jumps, drifts, loses a run-up, as a person does; the same seed plays the same"
+                    }
+                )
+            }
+            Err(e) => err("usage", e, "skill <0-100> [seed <n>]"),
+        }
+    }
+
     fn start(&mut self, args: &[&str]) -> String {
+        // `skill <n>` and `seed <n>` among a start's words are the setting, not the scenario.
+        let mut rest: Vec<&str> = Vec::new();
+        let mut set: Vec<&str> = Vec::new();
+        let mut i = 0;
+        while i < args.len() {
+            if matches!(args[i], "skill" | "seed") && i + 1 < args.len() {
+                set.extend(&args[i..i + 2]);
+                i += 2;
+            } else {
+                rest.push(args[i]);
+                i += 1;
+            }
+        }
+        if !set.is_empty() {
+            let mut words: Vec<&str> = Vec::new();
+            for w in &set {
+                if *w != "skill" {
+                    words.push(w);
+                }
+            }
+            if let Err(e) = hand::Skill::parse(&words).map(|(l, s)| {
+                if let Some(l) = l {
+                    self.skill.level = l;
+                }
+                if let Some(s) = s {
+                    self.skill.seed = s;
+                }
+            }) {
+                return err("usage", e, "start <scn> [class] [skill <0-100>] [seed <n>]");
+            }
+        }
+        let args = &rest[..];
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
         // `start underfall novice` (`novice-c` is the name it had as a cut);
         // `start underfall morph` (`morph-y` the name of the cut it came from).
@@ -1284,6 +1350,7 @@ impl Session {
                 self.camp.is_some().then_some('n')
             }),
             "list" | "ls" => self.list(),
+            "skill" => self.skill_cmd(args),
             "start" => self.start(args),
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),

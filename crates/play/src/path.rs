@@ -77,6 +77,10 @@ const MARGIN: f32 = 14.0;
 const CLOSE: f32 = 8.0;
 /// How many metres of the way a metre of climb to the goal counts for.
 const PROGRESS_PER_CLIMB: f32 = 3.0;
+/// A climb has gone as high as asked when the height wanted is no more than this above the feet.
+pub(crate) const TOP_NEAR: f32 = 6.0;
+/// Within this of a place (metres) a body is on it: a walk that begins there has arrived.
+pub(crate) const ON_IT: f32 = 2.5;
 /// No progress for this long is "stuck": twenty-five seconds.
 const PATIENCE: u32 = 1500;
 
@@ -102,6 +106,9 @@ pub(crate) struct Opts<'a> {
     /// Has this map point (metres, map coordinates) been on the walker's
     /// screen? `None`: nothing is asked of where the way runs.
     pub seen: Option<&'a dyn Fn(V3) -> bool>,
+    /// A goal that is a place with a height of its own (a landmark's foot: the world's `y`, and
+    /// a band): arriving counts only within the band's metres of that height (or on the spot), so a landmark well above or below is not arrived at.
+    pub level: Option<(f32, f32)>,
 }
 
 impl Opts<'_> {
@@ -113,6 +120,7 @@ impl Opts<'_> {
         top: None,
         goal_y: None,
         seen: None,
+        level: None,
     };
 }
 
@@ -375,8 +383,13 @@ impl Path {
         let d = flat + PROGRESS_PER_CLIMB * (self.goal_y - m(me.pos.y)).max(0.0);
         // A climb has arrived when it stands over the place, at the height the
         // ground there is (not the height it was drawn to).
-        let high_enough = o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y);
-        if flat <= arrive && footed(w) && high_enough {
+        // ... and not far under what was asked for: a hole in a roof is not stood on from the floor.
+        let high_enough = o.top.is_none_or(|t| t - m(me.pos.y) <= TOP_NEAR)
+            && (o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y));
+        let level_ok = o
+            .level
+            .is_none_or(|(y, band)| flat <= ON_IT || (m(me.pos.y) - y).abs() <= band);
+        if flat <= arrive && footed(w) && high_enough && level_ok {
             return Err(Stop::Arrived(flat));
         }
         if d < self.best - 2.0 {
@@ -893,7 +906,9 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                 );
             }
         }
-        if let Some(n) = (1..nodes.len()).find(|&i| nodes[i].left <= ARRIVE_AT) {
+        if let Some(n) = (1..nodes.len()).find(|&i| {
+            nodes[i].left <= ARRIVE_AT && (o.top.is_none() || nodes[i].climb <= TOP_NEAR)
+        }) {
             goal_node = Some(n);
             break 'search;
         }

@@ -1,0 +1,294 @@
+//! Round 12's rig faults (scratch).
+use play::Session;
+use sim::fixed::Fx;
+use sim::math::V3;
+
+fn m(x: Fx) -> f32 {
+    x.to_f32_for_render()
+}
+fn underfall() -> Session {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    s.world_mut().bred.on = false;
+    s
+}
+fn look_round(s: &mut Session) {
+    for pitch in [0, -25, -50] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+}
+fn woke(r: &str) -> &str {
+    r.lines()
+        .rev()
+        .find(|l| l.starts_with("woke:"))
+        .unwrap_or("")
+}
+
+fn reason(r: &str) -> &str {
+    woke(r)
+        .trim_start_matches("woke: ")
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+}
+fn why(r: &str) -> String {
+    let w = woke(r);
+    match w.find("why=\"") {
+        Some(i) => w[i + 5..].split('"').next().unwrap_or("").to_string(),
+        None => String::new(),
+    }
+}
+fn ran(r: &str) -> u32 {
+    woke(r)
+        .split("ran=")
+        .nth(1)
+        .and_then(|t| t.split('f').next())
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(0)
+}
+
+/// **Round 12, fault 1**: in the pool at the fall's foot, `go` swims to the nearest seen dry
+/// ground first (and says so), instead of "a jump from here lands nowhere nearer".
+#[test]
+fn a_bot_in_deep_water_swims_out_first() {
+    let mut s = underfall();
+    s.stand_at(3.2, -1.3, 583.5);
+    s.run("step 2");
+    look_round(&mut s);
+    let r = s.run("go course 30s");
+    println!("{r}");
+    assert!(
+        r.starts_with("note: you are in water too deep to walk; swimming out to dry ground first"),
+        "{r}"
+    );
+    assert!(!r.contains("lands nowhere nearer"), "{r}");
+    assert!(ran(&r) > 0, "{r}");
+    let w = s.world();
+    let me = w.players[0];
+    let wet = sim::water::wet(&w.terrain(), me.pos);
+    assert!(
+        wet.is_none_or(|x| m(x.surface.sub(me.pos.y)) < 1.0),
+        "still deep: y {}",
+        m(me.pos.y)
+    );
+}
+
+/// **Round 12, fault 2**: `go <landmark>` never says `arrived` with no time run unless the body
+/// is already on the spot, and a landmark well above or below is not arrived at.
+#[test]
+fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
+    let c = sim::underfall::course::course();
+    let mut spots: Vec<(String, f32, f32, f32)> = Vec::new();
+    // On the stones, 5 to 10 m up the course, a few metres from the lookout's own place.
+    for i in [3usize, 4, 5] {
+        let st = &c.stands[i];
+        spots.push((
+            format!("stone {i}"),
+            st.at.0 as f32 / 100.0,
+            st.top as f32 / 100.0 + 0.1,
+            st.at.1 as f32 / 100.0,
+        ));
+    }
+    // Dry ground on the apron and short of it, inside the arrival radius.
+    for z in [537.0, 545.0, 552.0] {
+        spots.push((format!("apron z{z}"), 3.0, f32::NAN, z));
+    }
+    let mut asked = 0;
+    for (name, x, y, z) in spots {
+        let mut s = underfall();
+        let o = s.world().map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        let y = if y.is_nan() {
+            let p = V3::new(f(x).sub(o.x), Fx::from_int(60).sub(o.y), f(z).sub(o.z));
+            m(s.world().terrain().ground_under(p).add(o.y))
+        } else {
+            y
+        };
+        s.stand_at(x, y, z);
+        s.run("step 2");
+        look_round(&mut s);
+        let me0 = s.world().players[0].pos;
+        let r = s.run("go course 30s");
+        println!("{name}: {}", woke(&r));
+        asked += 1;
+        if reason(&r) == "arrived" {
+            let lm = (
+                c.stands[c.lookout].at.0 as f32 / 100.0,
+                c.stands[c.lookout].at.1 as f32 / 100.0,
+            );
+            let on_it = (m(me0.x.add(o.x)) - lm.0).hypot(m(me0.z.add(o.z)) - lm.1) <= 2.5;
+            assert!(
+                ran(&r) > 0 || on_it,
+                "{name}: arrived with no time run: {r}"
+            );
+            // And where it says it is, it is not a stone's height above the foot.
+            let here = m(s.world().players[0].pos.y.add(o.y));
+            let flat: f32 = why(&r)
+                .split('(')
+                .nth(1)
+                .and_then(|t| t.split(' ').next())
+                .and_then(|t| t.parse().ok())
+                .unwrap_or(99.0);
+            assert!(
+                flat <= 2.5 || here < -3.0 + 6.5,
+                "{name}: `arrived` at y {here}: {}",
+                why(&r)
+            );
+        }
+    }
+    assert_eq!(asked, 6);
+}
+
+/// **Round 12, fault 3**: `climb lid hole` from the floor under the hole in the cave's roof is
+/// not "on top, at lid hole": it says how high the steps go and how far above the hole is.
+#[test]
+fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
+    use sim::underfall::rent;
+    let n = rent::NEW_HOLE_BACK.len() as f32;
+    let (sx, sz) = rent::NEW_HOLE_BACK
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 as f32, a.1 + p.1 as f32));
+    let (hx, hz) = (sx / n, sz / n);
+    let mut s = underfall();
+    let o = s.world().map_origin();
+    let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let p = V3::new(
+        f(hx).sub(o.x),
+        Fx::from_int(150).sub(o.y),
+        f(hz - 4.0).sub(o.z),
+    );
+    let y = s.world().terrain().ground_under(p).add(o.y);
+    s.stand_at(hx, m(y), hz - 4.0);
+    s.run("step 2");
+    for pitch in [30, 60] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+    let mut r = String::new();
+    for _ in 0..8 {
+        r = s.run("climb lid hole 30s");
+        println!("{}", woke(&r));
+        if !matches!(reason(&r), "new" | "time") {
+            break;
+        }
+    }
+    let w = why(&r);
+    assert!(!w.contains("on top"), "{w}");
+    assert_eq!(reason(&r), "done", "{r}");
+    assert!(
+        w.starts_with("as high as the steps go toward lid hole: y "),
+        "{w}"
+    );
+    assert!(w.contains(" m higher"), "{w}");
+}
+
+/// **Round 12, tester A's stop at y 142**: `climb waterfall` is asked for the fall's own height
+/// (the lid's underside, 135 m), so on the line's 65th stone (y 142) it is done -- and says
+/// so -- while `climb course` goes on, over the next hop, to the lid.
+#[test]
+fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
+    let c = sim::underfall::course::course();
+    let st = &c.stands[65];
+    let stand = |s: &mut Session| {
+        s.stand_at(
+            st.at.0 as f32 / 100.0,
+            st.top as f32 / 100.0 + 0.05,
+            st.at.1 as f32 / 100.0,
+        );
+        s.run("step 5");
+        look_round(s);
+    };
+    let mut s = underfall();
+    stand(&mut s);
+    let r = s.run("climb waterfall 30s");
+    assert_eq!(reason(&r), "done", "{r}");
+    assert!(
+        why(&r).starts_with("as high as asked: waterfall tops out at y 135 m"),
+        "{}",
+        why(&r)
+    );
+    let mut s = underfall();
+    stand(&mut s);
+    for _ in 0..8 {
+        let r = s.run("climb course 30s");
+        if !matches!(reason(&r), "new" | "time") {
+            break;
+        }
+    }
+    let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
+    assert!(y > 180.0, "the course goes on from stone 65: y {y}");
+}
+
+/// A threat seen 16 m off on `bearing`, then gone (what is remembered is where it was), and a
+/// `get away` asked from standing in the shallows at (x, z): the `woke:` line.
+fn away_in_shallows(x: f32, z: f32, bearing: f32) -> String {
+    let mut s = underfall();
+    let o = s.world().map_origin();
+    let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let p = V3::new(f(x).sub(o.x), Fx::from_int(60).sub(o.y), f(z).sub(o.z));
+    let y = s.world().terrain().ground_under(p).add(o.y);
+    s.stand_at(x, m(y), z);
+    s.run("step 2");
+    look_round(&mut s);
+    let a = bearing.to_radians();
+    let (tx, tz) = (x + a.cos() * 16.0, z + a.sin() * 16.0);
+    let tp = V3::new(f(tx).sub(o.x), Fx::from_int(60).sub(o.y), f(tz).sub(o.z));
+    let ty = s.world().terrain().ground_under(tp);
+    if let Some(mon) = s.world_mut().monsters[0].as_mut() {
+        mon.pos = V3::new(tp.x, ty, tp.z);
+    }
+    s.run(&format!("look {bearing} 0"));
+    s.run("step 5");
+    s.run("obs");
+    // Gone again (the place it was seen is what is remembered): the run is a flight, not a fight.
+    if let Some(mon) = s.world_mut().monsters[0].as_mut() {
+        mon.pos = V3::new(mon.pos.x.add(Fx::from_int(600)), mon.pos.y, mon.pos.z);
+    }
+    s.run("step 1");
+    let r = s.run("get away 10s");
+    woke(&r).to_string()
+}
+
+/// **Round 12, fault 4**: water a body can wade is ground for fleeing. These two asks, in the
+/// shallows of the Underfall's lake (0.7 to 0.9 m over the feet), were `cannot: nowhere further
+/// ... water up to 0.8 m deep round it`; the runs are made now.
+#[test]
+fn get_away_wades_the_shallows() {
+    for (x, z, bearing) in [(10.0, 130.0, 270.0), (30.0, 130.0, 0.0)] {
+        let r = away_in_shallows(x, z, bearing);
+        println!("({x},{z}) b{bearing}: {r}");
+        assert!(!r.contains("woke: cannot"), "({x},{z}) b{bearing}: {r}");
+        assert!(!r.contains("ran=0f"), "({x},{z}) b{bearing}: {r}");
+    }
+}
+
+/// A body standing on a shelf under a metre of lake (not afloat, but over the waist, with deep
+/// water all round it) swims out as well: the bot's own falls from the course land there.
+#[test]
+fn a_bot_on_a_shelf_over_its_waist_swims_out_too() {
+    let mut s = underfall();
+    let (ax, az) = sim::underfall::course::APRON.0;
+    let (ax, az) = (ax as f32 / 100.0, az as f32 / 100.0 - 3.0);
+    let o = s.world().map_origin();
+    let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let p = V3::new(f(ax).sub(o.x), Fx::from_int(60).sub(o.y), f(az).sub(o.z));
+    let y = m(s.world().terrain().ground_under(p).add(o.y));
+    s.stand_at(ax, y, az);
+    s.run("step 2");
+    look_round(&mut s);
+    s.stand_at(-2.4, -1.1, 557.0);
+    s.run("step 2");
+    let r = s.run("climb course 5s");
+    assert!(
+        r.starts_with("note: you are in water too deep to walk; swimming out"),
+        "{r}"
+    );
+    assert!(ran(&r) > 0, "{r}");
+}
