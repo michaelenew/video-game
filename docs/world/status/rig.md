@@ -14,7 +14,16 @@ could not tell "does not see the way" from "cannot do it". Build, in order, offe
 Cheap fixes: reach grid h+2.0 vs CLIMB 3.9; hop search stops at 9 m.
 Acceptance: three blind testers (two Sonnet, one Haiku) from the wake spot using intents; report intents given, whether
 they head for the fall, climb asked at the apron and at what, height reached, every kick-out, and what the old rig told
-us that this one cannot. Workers: Sonnet on 1-3 (rig/intents), running. Budget: two Sonnet + two Haiku.
+us that this one cannot. Budget: two Sonnet + two Haiku (one Sonnet spent).
+**1-3 done, merged here (rig/intents 199d8216, b4d3d309), offered.** Top-level verbs `go <id|landmark|x z> [swim] [Ns]`,
+`climb <target>`, `get away [from id]`, `fight <id>`; ground memory from the eye picture read back into the world
+(`seen.rs`, `eye::Depth::point_at`), routes sampled every 4 m; kick-outs `woke: <kind> why="..."` (arrived, done,
+unseen, hurt, new, dropped, slow, cannot), each with picture; no reply says "stuck"/"no path" as a verdict (tested).
+`climb course` from the apron: lookout, y 1.45 -> 24.0, 11 steps; `climb waterfall` on to y ~142. Cheap fixes: reach
+grid climbs the class's measured jump (Novice 3.97 m), hop search 11.5 m (longest run-jump 7.0 m). Light gate: fmt,
+164 play/eye/manual tests, 30 python, clippy 0 new. Cost: a bot frame ~4 ms wall (~27x `goto`); a 40 s `go` 3-14 s.
+Weak: swimming off the apron (`go 60 560` no headway); `get away` keeps 8 m from the creature; slow planner.
+Next: 4-5 (strip, fork), then 6, then the acceptance walks.
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
