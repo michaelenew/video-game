@@ -191,6 +191,11 @@ const LEVEL_DATA: &[&str] = &[
     // level data sized to a Novice's jump and not a feel number; judged by
     // `tests/underfall_land.rs`).
     "crossing.rs",
+    // The way back up to the wreck from the plain (`underfall/scramble.rs`,
+    // round 10): where each boulder stands and how high, sized to a Novice's
+    // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
+    // `tests/underfall_scramble.rs`.
+    "scramble.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

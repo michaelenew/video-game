@@ -15,7 +15,7 @@
 //! This walks bodies off every tier over the heap's neighbourhood, in four
 //! directions, and asks that none ends still on an edge it cannot climb after
 //! a push into its wall: 326 of 15,832 such walks did before the heaps' treads
-//! were widened one over another (`debris::OVER`), none of them after.
+//! were widened one over another (0.5 m on each flank), none of them after.
 
 use sim::arena::ArenaId;
 use sim::{Class, Fx, Input, V3, World, valley};

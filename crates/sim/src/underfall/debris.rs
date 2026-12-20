@@ -37,10 +37,6 @@ use super::ledge::{self, ROCKS};
 /// face where the edge is at the face and wide enough to stand a heap under).
 pub const FLIGHTS: [i32; 2] = [-21, 79];
 
-/// How much wider each tread of a heap is than the one under it, on each
-/// flank, centimetres.
-pub const OVER: i32 = 50;
-
 fn mix(seed: u32, k: u32) -> u32 {
     let mut h = seed.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA6B);
     h ^= h >> 15;
@@ -154,7 +150,7 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
     // that has no room on it and nothing in a walker's hands lets go, so it
     // hung there, still (`docs/world/water10/README.md`, `tests/
     // underfall_hang.rs`: 326 of 15,832 walks off the landing and the
-    // terraces round the heap ended so). Each tread is now [`OVER`] wider
+    // terraces round the heap ended so). Each tread is now 0.5 m wider
     // than the one below on both flanks, so the body that would hang from a
     // lower rim has the tread above in its head and there is no rim to
     // catch; the top tread's rim and each front step's are clear.
@@ -165,7 +161,7 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
         let s = seed.wrapping_add(k as u32 * 7);
         let t = floor * 100 + k * rise + if k == 3 { 0 } else { jitter(s, 5, 15) };
         let reach = z0 + (4 - k) * run + jitter(s, 1, 40);
-        let half = base + (k - 1) * OVER;
+        let half = base + (k - 1) * 50;
         out.push(cm_box(
             [cx - half, under, z0 - embed],
             [cx + half, t, reach],
