@@ -143,6 +143,62 @@ fn cave_wall(
     look::tint::mix(rgb, rock, w)
 }
 
+/// **The water over a tile whose surface is not level** (a river running
+/// down a slope, the foot of a fall): a grid two metres to a cell, each vertex
+/// at the surface the simulation says is there (`Sample::water`, the answer
+/// `sim::water` reads for how deep a body is wading), so the line the water
+/// draws on a wading body is the one it is held at and not the tile's highest
+/// point. Where the ground is dry at a vertex the surface is a hand under the
+/// ground, out of sight, so no water lies on a bank lower than the river's
+/// upper reach. Local to the tile's corner. `None` for a tile whose water is
+/// level (every lake): that is one shared plane.
+pub fn sloped_water(atlas: &Atlas, t: (i32, i32)) -> Option<Mesh> {
+    const CELLS: usize = 8;
+    /// How much of a spread, in metres, is a slope.
+    const SLOPE: f32 = 0.05;
+    let land = atlas.land.as_ref()?;
+    let size = TILE_M as f32;
+    let step = size / CELLS as f32;
+    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    let mut at = Vec::with_capacity((CELLS + 1) * (CELLS + 1));
+    for r in 0..=CELLS {
+        for c in 0..=CELLS {
+            let s = land.sample(fx(x0 + c as f32 * step), fx(z0 + r as f32 * step));
+            let y = match s.water {
+                Some(w) => {
+                    lo = lo.min(f(w));
+                    hi = hi.max(f(w));
+                    f(w)
+                }
+                None => f(s.height) - 0.15,
+            };
+            at.push([c as f32 * step, y, r as f32 * step]);
+        }
+    }
+    if hi - lo < SLOPE {
+        return None;
+    }
+    let w = CELLS as u32 + 1;
+    let mut indices = Vec::with_capacity(CELLS * CELLS * 6);
+    for r in 0..CELLS as u32 {
+        for c in 0..CELLS as u32 {
+            let a = r * w + c;
+            indices.extend_from_slice(&[a, a + w, a + 1, a + 1, a + w, a + w + 1]);
+        }
+    }
+    let n = at.len();
+    Some(
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; n])
+        .with_inserted_indices(Indices::U32(indices)),
+    )
+}
+
 /// **One tile of land**, `cells` to a side, its vertices relative to the
 /// tile's corner at (`tx`, `tz`) tiles: the mesh, and the water's surface over
 /// it if any of it is under water.
