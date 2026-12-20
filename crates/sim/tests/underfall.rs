@@ -465,6 +465,10 @@ fn the_spur_is_not_climbed() {
 /// seconds; what it cost, and where they came to rest.
 fn dropped_from(x: i32, y: i32, z: i32) -> (i32, V3) {
     let mut w = on_underfall();
+    // What a *fall* costs: not what a creature that lives where the fighter
+    // lands does to somebody standing still (the table's homes move with
+    // every rebake).
+    w.bred.slain = u64::MAX;
     let p = &mut w.players[0];
     p.pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
     p.vel = V3::ZERO;

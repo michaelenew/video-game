@@ -5243,6 +5243,101 @@ pub fn breed_blood_heal() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBloodHeal))
 }
 
+/// **A place's magic** (generator, `breed::habitat`): the share of a place's
+/// kinds that are magical at all. Two in five: most of what a player meets
+/// in a place is an animal, and magic is what some of them do -- but with
+/// two thirds of those showing the place's school, two in five is a place
+/// that reads as its school at a glance, which a quarter was not (design
+/// section 3a, "a place reads as its school because most of what the player
+/// meets there shows it"). Read by the search, never in a frame.
+pub fn breed_magic_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicShare))
+}
+
+/// Of a place's magical kinds, the share that are its dominant school: about
+/// two thirds (design section 3a).
+pub fn breed_magic_dominant() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicDominant))
+}
+
+/// Of a place's magical kinds, the share that are its neighbour school (or
+/// pair): about a quarter; the rest are rare (design section 3a).
+pub fn breed_magic_neighbour() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedMagicNeighbour))
+}
+
+/// **The look spread** (design section 12): the most of one school's kinds in
+/// a place that may share the look their genes chose, a third; the count is
+/// rounded up, so three kinds may not repeat a look and nine may three times.
+/// Read by the search and the test of the baked table, never in a frame.
+pub fn breed_look_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookShare))
+}
+
+/// The most of one school's kinds in a place that may wear any one of its
+/// looks, the part every body of the school also has beside its chosen look
+/// counted: a body wears two of its school's looks, so this is larger than
+/// [`breed_look_share`] and no more than every body can give.
+pub fn breed_look_wear() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookWear))
+}
+
+/// How often the search grows a body toward the part its school's rarest
+/// look needs, rather than only choosing among the looks it has room for.
+pub fn breed_look_pull() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedLookPull))
+}
+
+/// **A stone creature's stamp** shivers a disc this many times the width of
+/// its eruption (`breed::stone`).
+pub fn stone_disc() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneDisc))
+}
+
+/// A creature with two stone attacks uses the nearer when its target is
+/// within this share of its reach.
+pub fn stone_near() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneNear))
+}
+
+/// A crack's half-width, as a share of the eruption's radius.
+pub fn stone_crack_width() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackWidth))
+}
+
+/// The share of its conjured damage a crack deals.
+pub fn stone_crack_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneCrackDamage))
+}
+
+/// The share of its conjured damage a hurled slab deals.
+pub fn stone_hurl_damage() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlDamage))
+}
+
+/// How long a hurled slab is in the air, frames.
+pub fn stone_hurl_flight() -> i32 {
+    oven::scalar(Scalar::StoneHurlFlight).max(2)
+}
+
+/// A hurled slab's radius, as a share of the eruption's radius.
+pub fn stone_hurl_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneHurlSize))
+}
+
+/// **A stone creature fights from range** (design 2.1, behaviours): with its
+/// target past this share of its stone's reach -- out of its bite, coming in
+/// or backing off -- it reaches for the stone first.
+pub fn stone_open_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenFrom))
+}
+
+/// At range, the chance a stone creature's choice is its stone attack rather
+/// than every move weighed alike.
+pub fn stone_open_chance() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::StoneOpenChance))
+}
+
 /// The share of the light a drinking eye takes.
 pub fn breed_drink() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedDrink))
@@ -5264,6 +5359,7 @@ pub fn bred_pursuit() -> crate::pursuit::Terms {
         stamina: oven::scalar(Scalar::BredStamina).max(1),
         memory: oven::scalar(Scalar::BredChaseMemory).max(1),
         cooldown: oven::scalar(Scalar::BredCooldown).max(1),
+        ceiling: oven::scalar(Scalar::BredCeiling).max(1),
     }
 }
 

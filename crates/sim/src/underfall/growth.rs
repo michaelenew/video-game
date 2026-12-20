@@ -319,6 +319,12 @@ fn keepouts() -> Vec<Keep> {
         out.push(Keep::Seg(c(w[0]), c(w[1]), 300));
     }
     out.push(Keep::Seg(c(DEN), c(DEN), 600));
+    // The cart's trail (`super::cart_trail`): each piece is in sight of the
+    // one before (`tests/underfall_trail.rs`), and since round 9 the trail
+    // is on land, where trunks grow, so nothing stands on the line between two.
+    for w in super::cart_trail::PIECES.windows(2) {
+        out.push(Keep::Seg(w[0], w[1], 300));
+    }
     // The hill's ways up (`super::spray`): a tread is a place to stand, and
     // nothing solid grows on it or a metre round it; nor on the entries and
     // the summit's pads, nor round the den and the foot of its way.
@@ -335,6 +341,9 @@ fn keepouts() -> Vec<Keep> {
             out.push(Keep::Seg((p.0, p.1), (p.0, p.1), 300));
         }
     }
+    // The fall's course (`super::course`): nothing solid grows in its foot.
+    let (cx0, cx1, cz0, cz1) = super::course::footprint();
+    out.push(Keep::Rect(cx0 - 100, cx1 + 100, cz0 - 100, cz1 + 100));
     let (fx0, fx1, fz0, fz1) = super::spray::den_clear();
     out.push(Keep::Rect(fx0, fx1, fz0, fz1));
     out
@@ -1984,10 +1993,12 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         let mut cx = 0;
         while x0 < -X0 {
             for t in 0..habit.tries {
-                // 227: the seed that the hill's growth (2026-12-18) left
-                // with no three sedges in a row (`tests/growth.rs`); the
-                // plants it added shifted the order the table relaxes in.
-                let seed = 227;
+                // 229: the seed that round 9's land and course together
+                // (2026-12-20) left with no three sedges in a row
+                // (`tests/growth.rs`; 228 after the land alone, 227 after the
+                // hill's growth): the plants they moved shift the order the
+                // table relaxes in.
+                let seed = 229;
                 let (x, z) = (
                     x0 + pick(seed, cx, cz, t * 2, habit.cell),
                     z0 + pick(seed, cx, cz, t * 2 + 1, habit.cell),
@@ -1998,6 +2009,12 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
                 let s = site(gr, x, z);
                 let d = density_at(Kind::Sedge, &s);
                 if d == 0 || in_cover_reeds(x, z) {
+                    continue;
+                }
+                // Round 9: the crossing's land bridges are edge all round,
+                // and a tussock to every metre of it would be a third more
+                // plants to draw from the wake spot: one try in three stands.
+                if on_the_crossing(x, z) && (cx * 7 + t) % 3 != 0 {
                     continue;
                 }
                 let n = noise(seed + 3, x, z, habit.clump);
@@ -2020,6 +2037,12 @@ fn sedge(gr: &Growth, b: &mut Builder, in_cover_reeds: &dyn Fn(i32, i32) -> bool
         z0 += habit.cell;
         cz += 1;
     }
+}
+
+/// **Is a point on the crossing's land** (a box round the neck's bar and the
+/// lake's bridges, map centimetres): where the sedge is thinned.
+fn on_the_crossing(x: i32, z: i32) -> bool {
+    (-4000..=13500).contains(&x) && (14000..=55500).contains(&z)
 }
 
 /// `(cos, sin)` of a 16-bit turn, in thousandths (0 along `+x`, a quarter

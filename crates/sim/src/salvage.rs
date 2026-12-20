@@ -440,9 +440,10 @@ pub fn armour_worth(a: Armour) -> i32 {
 
 /// **What the caravan's wreck holds**, piece by piece, in the order of
 /// [`crate::underfall::wreck::PIECES`] -- the one table of where they lie
-/// (the Underfall's, at its hulk). The armour and the weapons are in the
-/// hulk's lee, where a Novice who climbs to it comes to them together; the
-/// salves have rolled out toward the plain. Eight pieces, and [`LOOSE`] is eight.
+/// (the Underfall's, at its hulk). The armour and the weapons are on the
+/// landing round the hulk, where a Novice comes to them together a few steps
+/// from where it woke; the salves were thrown down the terraces, one on each
+/// tier and one at the foot, so the way down is the way past them. Eight pieces, and [`LOOSE`] is eight.
 pub const WRECK: [Piece; 8] = [
     Piece::Armour(Armour::Jerkin),
     Piece::Weapon(Weapon::Spear),

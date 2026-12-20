@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 947] = [
+pub const SCALARS: [i32; 963] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -955,6 +955,22 @@ pub const SCALARS: [i32; 947] = [
             1800, // bred_creatures.a_chase_lasts_this_long_unless_it_lands_a_blow = 1800
              150, // bred_creatures.out_of_its_senses_this_long,_it_has_lost_the_quarry = 150
             1800, // bred_creatures.after_giving_up,_it_starts_no_new_chase_for = 1800
+            5400, // bred_creatures.no_chase_lasts_longer_than_this,_blows_landed_or_not = 5400
+           26214, // breeding.share_of_a_place's_kinds_that_are_magical_(generator) = 0.4
+           43690, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_dominant_school_(generator) = 0.667
+           16384, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_neighbour_school_(generator;_the_rest_are_rare) = 0.25
+           21823, // breeding.look_share:_most_of_a_school's_kinds_that_share_a_chosen_look_(generator) = 0.333
+           36045, // breeding.look_wear:_most_of_a_school's_kinds_that_wear_any_one_look_(generator) = 0.55
+           39322, // breeding.look_pull:_share_of_magical_children_grown_toward_the_rarest_look_(generator) = 0.6
+          163840, // stone_creatures.a_stamp_shivers_a_disc_this_many_times_the_width_of_its_eruption = 2.5
+           32768, // stone_creatures.with_two_stone_attacks,_the_nearer_is_used_when_its_target_is_within_this_share_of_its_reach = 0.5
+           21845, // stone_creatures.a_crack_is_this_share_of_the_eruption's_radius_to_either_side_of_its_line = 0.333
+           49152, // stone_creatures.a_crack_deals_this_share_of_the_creature's_conjured_damage = 0.75
+           49152, // stone_creatures.a_hurled_slab_deals_this_share_of_the_creature's_conjured_damage = 0.75
+              20, // stone_creatures.a_hurled_slab_is_in_the_air_this_long = 20
+           32768, // stone_creatures.a_hurled_slab's_radius,_as_a_share_of_the_eruption's_radius = 0.5
+           26214, // stone_creatures.a_stone_creature_reaches_for_its_stone_first_when_its_target_is_past_this_share_of_the_stone's_reach = 0.4
+           32768, // stone_creatures.at_range,_the_chance_a_stone_creature's_choice_is_its_stone_attack = 0.5
 ];
 
 #[rustfmt::skip]

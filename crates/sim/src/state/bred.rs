@@ -12,9 +12,7 @@ impl World {
     /// pool stepped on them. Returns the blows the creatures have out.
     pub(super) fn step_the_bred(&mut self, here: &Terrain) -> Stepped {
         if !self.bred.on {
-            return Stepped {
-                blows: [None; world::LIVE],
-            };
+            return Stepped::NONE;
         }
         let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
         let mut n = 0;
@@ -80,6 +78,44 @@ impl World {
                 for l in self.bred.live.iter_mut() {
                     l.seared &= !(1 << i);
                 }
+            }
+        }
+
+        // **A stamp's shiver** (`breed::stone`): the Elementalist's Quake in an
+        // animal's body. Anybody *moving* on the ground it is shivering is
+        // staggered, once, and does no harm; standing still is the answer.
+        // The slab comes up at the centre alone, below.
+        for shiver in blows.shivers.iter().flatten() {
+            let slot = shiver.slot;
+            for i in 0..MAX_PLAYERS {
+                let victim = self.players[i];
+                if self.bred.live[slot].struck >> i & 1 != 0
+                    || victim.health <= 0
+                    || victim.untouchable()
+                    || !victim.grounded
+                    || crate::math::wide_flat_dist(victim.pos, shiver.at).raw()
+                        > shiver.radius.add(t::body_radius()).raw()
+                    || victim.vel.flat_len().raw() <= t::quake_still_speed().raw()
+                {
+                    continue;
+                }
+                apply_hit(
+                    &mut self.players[i],
+                    Hit {
+                        damage: 0,
+                        hitstun: t::quake_stagger(),
+                        blockstun: t::quake_stagger(),
+                        knockback: Fx::ZERO,
+                        launch: Fx::ZERO,
+                        grabs: 0,
+                        by: QUARRY,
+                        dir: V3::ZERO,
+                        blocked: false,
+                        parried: false,
+                        interrupts: true,
+                    },
+                );
+                self.bred.live[slot].struck |= 1 << i;
             }
         }
 

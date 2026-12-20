@@ -217,9 +217,10 @@ pub fn sample(me: &Actor, eye: V3, s: &Subject, around: &Surroundings) -> Option
     if !g.any() {
         return Some(whole);
     }
-    if sees(me, eye, s, around) {
-        return Some(whole);
-    }
+    // **The cheap senses first**: hearing and feeling are a distance, and
+    // sight is a line through every solid beside it, the dearest thing a
+    // creature asks in a frame. All three give the whole of it, so the order
+    // changes what is spent, never what is taken.
     let moving = s.moving();
     if g.hearing && moving && perception::within_reach(me.at, s.at, tuning::breed_hear()) {
         return Some(whole);
@@ -229,6 +230,9 @@ pub fn sample(me: &Actor, eye: V3, s: &Subject, around: &Surroundings) -> Option
         && s.grounded
         && perception::within_reach(me.at, s.at, tuning::breed_feel())
     {
+        return Some(whole);
+    }
+    if sees(me, eye, s, around) {
         return Some(whole);
     }
     if g.smell {

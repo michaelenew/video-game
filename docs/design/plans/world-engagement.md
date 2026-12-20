@@ -438,6 +438,131 @@ vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
 behaving -- is the first job, ahead of the ecology run: a generator can only
 vary what the genome can say.
 
+### 2026-12-19: four rulings from the owner
+
+**Half the rate.** "Pick this up at half the rate of consumption. Last week hit my
+usage limit in about 3 days." Read as: one lead working at a time (was two), at most
+two Sonnet and two Haiku workers under it (was four and four), check-ins no more often
+than before. Supersedes the 2026-12-16 limit.
+
+**Magic is part of the body plan.** "I need the creatures magic system incorporated
+into the body planning. Blood, light, dark, elemental, shadow, and shape changing. In
+monsters these would manifest in attacks and behaviors. Attacks need some visible
+structure (limbs, effects, etc) to indicate what kinds of magical strikes they have,
+and the indicator components themselves need some variety (it shouldn't be exactly the
+same indicator for earth magic everywhere). This probably requires a design and
+consistency pass. I think it's best to split class magic along their natural boundaries
+then give monsters a system for using each individually or in combination, not unlike
+how they can mix and match attack patterns based on the other parts of their body
+composition." Read as: a design document first (the schools split along the classes'
+own lines, what each does as an attack and as a behaviour, what organ or effect shows
+it, several looks per school, how schools combine), checked against the class kits for
+consistency, then genes in the generator. The Creature lead's.
+
+**Up, and just out of reach.** "since mobility increases are part of what a class
+advancement offers, we should structure the levels to suggest to them something more or
+bigger later. The goal needs to be incentivize them to go _up_, certainly in this first
+section, so we should make some sections that reward them for going up. Then we should
+show them sections that go up but that they cannot (yet) traverse. Giving them the hint
+of "just out of reach", but also giving them something almost absurd (a lot of the more
+challenging full-advancement courses look at first glance totally unachievable even
+with full characters). Putting something visible at the top of those out of reach
+sections makes it clear "you'll get here eventually" and gives them something to be
+excited for in the future even in their first moments. This is a decent template to
+incentivize or require "looping back" through the world, which is a pattern we want to
+follow anyway." Read as a standing principle for the first levels: (1) climbs the Novice
+can make, with a reward at the top; (2) climbs it visibly cannot make yet; (3) at least
+one that looks absurd; (4) something visible at the top of each. Every place's plan says
+which of its sections is which.
+
+**Backlog from a play-through** ("none of my last message is me trying to deviate the
+course. Just put these on the backlog and address them when it makes sense"). Kept in
+full, in the owner's words, in [`docs/world/backlog.md`](../../world/backlog.md).
+
+### 2026-12-19: the magic design is accepted; magic is clustered by place
+
+The owner, on reading `docs/world/creatures/magic/design.md` and its sheet: "Design looks
+good. Importantly, magic should be clustered, not scattered. An earth place tends to have
+more earth and less other magic. This helps a place to have a theme and the world feel
+larger and less monotonous". Read as: each place has a dominant school (or a kit-defined
+pair, light with dark) that most of its magical animals and its magicked nature share, a
+minority of neighbours' schools at its edges, and the rest rare or absent. A place's
+school is one of the numbers that describe it to the generator, and the place's own look
+(what floats, glows, burns) follows the same school. The four questions the design asked
+were not answered one by one; until the owner says otherwise the design's own proposals
+stand (water is not a school; shape is a changing part, not the whole body; the three
+violet schools are told apart by form) and animals do not get lightning.
+
+### 2026-12-19: the Underfall is the intro — one objective, one way out
+
+The owner, correcting the Underfall lead's round-8 plan (and the coordinator's brief,
+which wrongly said the Novice's reach ends partway up the fall): "This first section is an
+intro. It's a pit with one clear objective - get to the waterfall, ascend, escape the pit.
+This gives us a straightforward way to keep the player from wandering off while we walk
+them through the basic mechanics and showcase what the game is about. To make this happen
+in a way that feels natural, the player falls into it at one end with their caravan and
+must traverse the pit to the one escape route. It's restricted free roaming. ...
+unachievable doesn't necessarily mean there's no path to the top, just that there are
+bonuses ... the mound near the waterfall cannot be the caravan collapse mound".
+
+Read as: (1) the Novice can climb the fall's course from foot to lip and leave the pit —
+that is the section's one objective and only exit, walked by a test; (2) "just out of
+reach" is bonus branches with something visible on top, never a gate on the way out;
+(3) the caravan's collapse, the wreck and the wake spot are at the end of the pit far from
+the fall, and nothing by the fall is the collapse; (4) the section teaches the basic
+mechanics on the way across.
+
+### 2026-12-19 (later): the spiral stays, more land, and swimming is owed
+
+The owner, on the hill beside the fall: "I like the ordered spiral up the mound near the
+waterfall. It makes me wonder what kind of creature built it because it contrasts with the
+randomness of the rest of the underfall." Read as: keep the ordered spiral; give it a
+maker (a planned reason, as the owner asked of anything creature-made), and let its order
+against the pit's randomness be the hook.
+
+On the crossing: "I also want the way to the waterfall to have more land. This isn't a
+game about swimming. I would make it a little more intricate than a true natural marsh- or
+lake-scape, with some natural land bridges, a floating island or two, stone ledge
+overhangs, etc, since the underfall seems to be an earth-primary light/dark-secondary
+place in its magic". Read as: the way from the wake end to the fall is mostly land; the
+lake becomes pools and channels; the Novice's line stays dry.
+
+On water: "Eventually we do need to flesh out swimming and water creatures too, especially
+if this first place is meant to have a substantial presence of water. It is very clearly
+unfinished to simply walk into the water with no resistance, and keep walking along the
+bed with normal land traversal movement". Owed, not now; in the backlog.
+
+### 2026-12-19 (later still): signs of intent — a principle, not an object
+
+The owner, clarifying the spiral: "It's okay if the spiral moves. I think it would make an
+excellent point of interest far from the waterfall. I was sharing feedback that to me the
+spiral indicated something animal and intentional having a presence there, and that gave
+the place a sense of being alive. Kind of like environmental storytelling. It is a broad
+note, meant to help here and in future designs. This kind of thing gives a suggestion that
+something with intent lives and works here. That waterfall mound is probably better off as
+a random pile of rubble, otherwise it's concentrating different interests too close and
+suggesting they relate when they don't. And I'm okay if the spiral moves or morphs, splits
+or stays or goes, but the spiral struck me as the first thing I've seen that made me think
+'something with intent has recently interacted with this specific place, I wonder what
+that thing is. And I should probably be wary.'"
+
+**Corrected by the owner the same day** (the coordinator had turned this into a rule for
+every place): "This is more mechanical than I meant. 2-3 of these in every place will feel
+flat quickly. This is a tool in the tool box. Worth keeping in mind for when we want to
+announce the presence of a thing without its being there and create more interest in the
+landscape, or make a place feel more threatening and mysterious. Mechanically, yes let's
+keep it somewhere in the underfall specifically. Also worth looking into how we fold this
+into the procedural animals as a behavior and artifact. Digging dens or making mounds,
+webs, nests, scratch marks, etc are all marks that can make a place feel inhabited and
+alive."
+
+So: **signs of intent are a tool, not a quota.** Used where a place wants to announce
+something that is not there, or to feel threatening and mysterious; not counted out per
+place. The Underfall keeps one, somewhere away from the fall; the mound by the fall
+becomes random rubble (unrelated interests close together suggest they relate). And a
+line of work for the creature generator (backlog item 9): animals leave marks -- dens,
+mounds, webs, nests, scratch marks -- as a behaviour and an artifact.
+
 ## 3 · The animals
 
 ### 3a · How many, and of what kind

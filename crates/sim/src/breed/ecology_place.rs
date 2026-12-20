@@ -51,6 +51,20 @@ pub const SPACING: i32 = homes::MIN_SPACING + 4;
 pub const CROWD: i64 = 700;
 pub const CROWD_REACH: i64 = 60;
 
+/// **How hard a neighbour school's kind is pulled to the place's edge**, per
+/// metre from the middle of its ground, in the units a den's worth is counted
+/// in (a metre from its feeding ground costs ten): a soft preference that
+/// only chooses among the spots its body suits and the rest of the rules
+/// leave (the haunt, the spacing, the cover, away from what eats it). At 4
+/// it moved nothing; at 9 a little; at 25, in the baked run, the Underfall's
+/// dark dens about 50 m further out than its stone (its light hunter is
+/// exempt, below, and its other light kind has no spot further out that its
+/// body suits) and the wood's shape, among its oldest trees, about 40 m
+/// further out than its air
+/// (`docs/world/creatures/magic/design.md` section 3). A hunter the Underfall's
+/// tests walk a fighter at is not pulled: its home is where that walk reaches.
+pub const EDGE_PULL: i64 = 25;
+
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
@@ -69,6 +83,11 @@ pub struct Spot {
     pub shore: bool,
     /// A solid within three and a half metres: no room to be met in the open.
     pub tight: bool,
+    /// **A clear lane out**: the twenty-four metres from the spot toward the
+    /// middle of the plain have no prop within two metres of the line, so a
+    /// fighter walking at the spot from there reaches it (`tests/bred_world.rs`
+    /// walks a fighter at every hunter's home from that side).
+    pub lane: bool,
 }
 
 /// The ground of a place: its spots.
@@ -121,6 +140,14 @@ pub const SPILL: (i32, i32) = (0, 160);
 /// hunter east of it meets the fighter it woke for (`tests/chase_ends.rs`
 /// stands one beside its home and asks it to take the fight up again).
 pub const EAST: i32 = 4;
+/// **Which of [`homes::WALL`] a clinger keeps first**: the first two. A fighter
+/// stood under one of the east flank's three is not met by what hangs there
+/// (`tests/bred_world.rs`, the clinger's drop), as one under the west's is.
+pub const CLINGER_WALLS: [usize; 2] = [0, 1];
+/// The way down's own wall point, the last of [`homes::WALL`]: no clinger
+/// hangs over it, or it drops on the first fighter to walk down the terraces
+/// (`tests/underfall.rs`).
+pub const WAY_DOWN_WALL: usize = 5;
 /// How far from the wreck (metres) nobody sleeps: `bred_near` is 45.
 pub const WRECK_CLEAR: i32 = 50;
 /// The Underfall's carcass (`layout::carcass`, x 8 to 14, z 78).
@@ -199,6 +226,7 @@ impl Ground {
                 wall,
                 shore: near_water(&t, Fx::ZERO, Fx::ZERO, x, z),
                 tight: tight(&t, x, z),
+                lane: lane(&t, x, z),
             });
         }
         // **Nobody sleeps within reach of the wreck**: the hulk and its cage at
@@ -418,6 +446,23 @@ fn probe(
         wall: None,
         shore: near_water(t, ox, oz, x, z),
         tight: tight(t, x, z),
+        lane: lane(t, x, z),
+    })
+}
+
+/// Whether the twenty-four metres from a spot toward the middle of the
+/// Underfall's plain, (0, 96), are open: no prop within two metres of the line.
+fn lane(t: &Terrain, x: i32, z: i32) -> bool {
+    let (dx, dz) = (-(x as i64), 96 - z as i64);
+    let len = ((dx * dx + dz * dz) as u64).isqrt().max(1) as i64;
+    (1..=12i64).all(|k| {
+        let d = 2 * k;
+        let at = V3::new(
+            Fx::from_int((x as i64 + dx * d / len) as i32),
+            Fx::ZERO,
+            Fx::from_int((z as i64 + dz * d / len) as i32),
+        );
+        !t.around(at, Fx::from_int(2)).any(|s| is_prop(&s))
     })
 }
 
@@ -440,7 +485,7 @@ pub fn suits(place: usize, h: Haunt, s: &Spot) -> bool {
 pub fn suits_for(place: usize, h: Haunt, s: &Spot, hunter: bool) -> bool {
     match (place, h) {
         (0, Haunt::Shallows) => s.wet,
-        (0, Haunt::Wall) => s.wall.is_some(),
+        (0, Haunt::Wall) => s.wall.is_some_and(|w| w != WAY_DOWN_WALL),
         (0, _) => !s.wet && !(hunter && (s.shore || s.tight || s.x < EAST)) && s.wall.is_none(),
         (_, Haunt::Grove) => (9..=16).contains(&s.gap),
         (_, Haunt::Burrow) | (_, Haunt::Clearing) => s.gap >= 40,
@@ -658,6 +703,19 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
     });
     let mut dens: Vec<Option<(i32, i32)>> = vec![None; k];
     let mut why_den: Vec<String> = vec![String::new(); k];
+    // The middle of the ground, and which kinds are the place's neighbours.
+    let mid = {
+        let n = ground.spots.len().max(1) as i64;
+        (
+            ground.spots.iter().map(|s| s.x as i64).sum::<i64>() / n,
+            ground.spots.iter().map(|s| s.z as i64).sum::<i64>() / n,
+        )
+    };
+    let mid = (mid.0 as i32, mid.1 as i32);
+    let pm = super::habitat::PLACES[ground.place].magic;
+    let at_the_edge: Vec<bool> = (0..k)
+        .map(|i| pm.class_of(&m.members[i].genome) == Some(super::habitat::Kin::Neighbour))
+        .collect();
     // **The wreck keeps who slept there**: the table rows whose lattice home is
     // within reach of the hulk at about (-38, 82) stay where they were put.
     // `crates/play/tests/morph.rs` walks the fighter round the cage and its
@@ -667,7 +725,23 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         for i in 0..k {
             if let Some(row) = m.members[i].row {
                 let h = homes::lattice_home(row);
-                if (h.0 as i64 + 38).pow(2) + (h.1 as i64 - 82).pow(2) < (WRECK_CLEAR as i64).pow(2)
+                // **Only what runs from a fighter keeps the hulk**: a hunter,
+                // a den guard or a scavenger that stands and fights is moved
+                // with the rest (round 6: two of them by the hulk met every
+                // mover walking down the terraces, and `tests/underfall.rs`
+                // walks every mover down them unhurt).
+                let g = &super::bred::TABLE[row].genome;
+                let runs = matches!(g.mind.fear, super::Fear::Flee | super::Fear::Flock);
+                // **Nor what throws something** (the magic round: a light flier
+                // that spits, kept by the hulk, kept `crates/play/tests/novice_morph.rs`'s
+                // novice from the guard's spear): the hulk is where the
+                // novice's first walk goes, and it is walked unharassed.
+                let throws = super::habitat::mode(g) == Mode::Ranged;
+                if runs
+                    && !throws
+                    && !g.mind.hunts()
+                    && (h.0 as i64 + 38).pow(2) + (h.1 as i64 - 82).pow(2)
+                        < (WRECK_CLEAR as i64).pow(2)
                 {
                     dens[i] = Some(h);
                     why_den[i] = "where the first slice put it, by the wreck".to_string();
@@ -708,14 +782,18 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
         let fd = feed[i].unwrap_or((0, 0));
         let hides =
             t.cell.mode == Mode::Ambush || t.clings || t.burrows || t.cell.feeding == Feeding::Hunt;
-        let pick = |spacing: i32| -> Option<(i64, usize)> {
+        let fights = ground.place == 0
+            && m.members[i]
+                .row
+                .is_some_and(|r| super::bred::TABLE[r].genome.mind.hunts());
+        let pick = |spacing: i32, strict: bool| -> Option<(i64, usize)> {
             let mut best: Option<(i64, usize)> = None;
             for (si, s) in ground.spots.iter().enumerate() {
                 if !suits_for(
                     ground.place,
                     haunts[i],
                     s,
-                    t.cell.feeding == Feeding::Hunt && m.members[i].row.is_some(),
+                    strict && t.cell.feeding == Feeding::Hunt && m.members[i].row.is_some(),
                 ) {
                     continue;
                 }
@@ -727,8 +805,22 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                     continue;
                 }
                 let mut v = 1000 - 10 * dist_m((s.x, s.z), fd);
+                // Not a hunter that is fought in the Underfall: its home has to
+                // be one a fighter can walk at (`Spot::lane`), and the edge is
+                // where the walls and the rocks are (a light hunter at the edge
+                // was walled off from the straight walk `tests/bred_world.rs`
+                // makes at every hunter's home).
+                if at_the_edge[i] && !fights {
+                    v += EDGE_PULL * dist_m((s.x, s.z), mid);
+                }
                 if hides {
                     v += s.cover / 4;
+                }
+                // A hunter whose home has a clear lane out is met by a fighter
+                // who walks at it from the middle of the plain: the lane
+                // is worth more than the cover (`Spot::lane`).
+                if fights && s.lane {
+                    v += 5000;
                 }
                 // A clinger hangs five metres up the face, so a fighter in
                 // the basin's middle is further from it than from its home:
@@ -737,6 +829,9 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                 // nearest homes are the four awake).
                 if haunts[i] == Haunt::Wall {
                     v += dist_m((s.x, s.z), (0, 99)) * 40;
+                    if s.wall.is_some_and(|w| CLINGER_WALLS.contains(&w)) {
+                        v += 100_000;
+                    }
                 }
                 if haunts[i] == Haunt::Burrow {
                     v += (s.gap as i64).min(120);
@@ -759,7 +854,13 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
             }
             best
         };
-        let chosen = pick(SPACING).or_else(|| pick(homes::MIN_SPACING));
+        // The hunters' own rules ([`suits_for`]) leave the east of the plain, and
+        // there are only so many dens in it: a hunter past them takes any
+        // spot the rest of the rules allow (round 6: eleven hunters in the
+        // Underfall's table, nine before).
+        let chosen = pick(SPACING, true)
+            .or_else(|| pick(homes::MIN_SPACING, true))
+            .or_else(|| pick(homes::MIN_SPACING, false));
         let si = chosen.map(|c| c.1).unwrap_or_else(|| {
             panic!(
                 "no den for {} ({:?}): {} spots suit",

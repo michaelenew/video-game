@@ -74,3 +74,100 @@ pub fn mites(w: &World, ground: &dyn Place, out: &mut [Mite]) -> usize {
     }
     n
 }
+
+/// **A stone creature's attack, as the floor markers draw it**
+/// (`sim::breed::stone`, `game::beast::signs`): up to two [`Telegraph`]s,
+/// the same shape a species' windup is drawn from, so the markers that tell a
+/// bite tell a stamp, a crack and a hurl.
+///
+/// - **Stamp**: the disc that shivers (a fighter moving on it staggers), and
+///   inside it the centre the slab comes up at, which turns red when it does.
+/// - **Crack**: the line, from the body outward, filling along its length.
+/// - **Hurl**: the landing mark, and the lane the slab crosses to it.
+///
+/// What is drawn is what is tested: the sizes are the cue's, which are the
+/// hit's (`stone::hit`, `strike::hit_on`).
+pub fn stone_marks(cue: &sim::breed::stone::Cue) -> [Option<sim::monster::Telegraph>; 2] {
+    use sim::breed::stone::Attack;
+    use sim::fixed::Fx;
+    use sim::math::V3;
+    use sim::monster::Telegraph;
+    let tell = |anchor: V3, radius: Fx, along: V3, sweep: Fx, live: bool| Telegraph {
+        kind: u8::MAX,
+        anchor,
+        radius,
+        low: Fx::ZERO,
+        high: Fx::ZERO,
+        along,
+        sweep,
+        progress: cue.progress,
+        live,
+    };
+    let east = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    match cue.attack {
+        Attack::Stamp => {
+            let field = cue
+                .field
+                .filter(|_| !cue.live)
+                .map(|(at, r)| tell(at, r, east, Fx::ZERO, false));
+            let core = cue
+                .core
+                .map(|(at, r)| tell(at, r, east, Fx::ZERO, cue.live));
+            [field, core]
+        }
+        Attack::Crack => [
+            cue.line
+                .map(|l| tell(l.from, l.half, l.dir, l.length, cue.live)),
+            None,
+        ],
+        Attack::Hurl => [
+            cue.field
+                .map(|(at, r)| tell(at, r, east, Fx::ZERO, cue.live)),
+            cue.line
+                .map(|l| tell(l.from, l.half, l.dir, l.length, cue.live)),
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::breed::stone::{Attack, Cue, Line};
+    use sim::fixed::Fx;
+    use sim::math::V3;
+
+    fn cue(attack: Attack) -> Cue {
+        let p = V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO);
+        Cue {
+            attack,
+            frame: 10,
+            progress: Fx::ratio(1, 2),
+            live: false,
+            field: (attack != Attack::Crack).then_some((p, Fx::from_int(2))),
+            core: (attack == Attack::Stamp).then_some((p, Fx::ONE)),
+            line: (attack != Attack::Stamp).then_some(Line {
+                from: V3::ZERO,
+                dir: V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+                length: Fx::from_int(6),
+                half: Fx::ratio(1, 2),
+            }),
+            slab: None,
+        }
+    }
+
+    #[test]
+    fn each_attack_marks_the_floor_in_its_own_shape() {
+        let stamp = stone_marks(&cue(Attack::Stamp));
+        assert!(stamp[0].is_some() && stamp[1].is_some());
+        assert_eq!(stamp[0].unwrap().sweep, Fx::ZERO);
+        let crack = stone_marks(&cue(Attack::Crack));
+        assert!(crack[0].unwrap().sweep > Fx::ZERO && crack[1].is_none());
+        let hurl = stone_marks(&cue(Attack::Hurl));
+        assert!(hurl[0].unwrap().sweep == Fx::ZERO && hurl[1].unwrap().sweep > Fx::ZERO);
+        // When the blow is out the stamp's disc is gone and its centre is red.
+        let mut live = cue(Attack::Stamp);
+        live.live = true;
+        let m = stone_marks(&live);
+        assert!(m[0].is_none() && m[1].unwrap().live);
+    }
+}

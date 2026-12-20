@@ -47,6 +47,7 @@ use super::build::{self, MoveSpec, proportions};
 use super::homes;
 use super::place::Place;
 use super::senses::{Subject, Surroundings};
+use super::stone;
 use super::strike::{self, Beat, Hit};
 use super::{Genome, fx};
 use crate::beast::MAX_PARTS;
@@ -377,6 +378,9 @@ impl Kind {
             let mut far = Fx::ZERO;
             for i in 0..body.part_count {
                 let p = &body.parts[i];
+                if strike::decoration(p.name) {
+                    continue;
+                }
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 far = far.max(body.centre(i).len().add(half.x.max(half.y).max(half.z)));
             }
@@ -387,6 +391,9 @@ impl Kind {
             let body = build::body_in(&actor.genome, &actor.posture);
             let (mut best, mut volume) = (V3::ZERO, Fx::ZERO);
             for p in &body.parts[..body.part_count] {
+                if strike::decoration(p.name) {
+                    continue;
+                }
                 let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
                 let v = half.x.mul(half.y).mul(half.z);
                 if v >= volume {
@@ -534,6 +541,9 @@ pub fn size_of(kind: usize) -> (Fx, Fx) {
         for i in 0..body.part_count {
             let c = body.centre(i);
             let p = &body.parts[i];
+            if strike::decoration(p.name) {
+                continue;
+            }
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
             top = top.max(c.y.add(half.x.max(half.y).max(half.z)));
         }
@@ -708,10 +718,27 @@ pub struct Blow {
 /// fighters and a body for each slot.
 const SUBJECTS: usize = crate::state::MAX_PLAYERS + LIVE;
 
+/// **A stamp's shivering ground**: where, and how wide. A fighter who moves
+/// on it is staggered (`breed::stone`).
+#[derive(Clone, Copy, Debug)]
+pub struct Shiver {
+    pub slot: usize,
+    pub at: V3,
+    pub radius: Fx,
+}
+
 /// What a frame of the pool did.
 #[derive(Clone, Copy, Debug)]
 pub struct Stepped {
     pub blows: [Option<Blow>; LIVE],
+    pub shivers: [Option<Shiver>; LIVE],
+}
+
+impl Stepped {
+    pub const NONE: Stepped = Stepped {
+        blows: [None; LIVE],
+        shivers: [None; LIVE],
+    };
 }
 
 impl Pool {
@@ -727,9 +754,7 @@ impl Pool {
         map_origin: V3,
         kinds: std::ops::Range<usize>,
     ) -> Stepped {
-        let mut out = Stepped {
-            blows: [None; LIVE],
-        };
+        let mut out = Stepped::NONE;
         if !self.on {
             return out;
         }
@@ -786,14 +811,25 @@ impl Pool {
                 };
                 Brain::act(choice, &mut k.actor);
                 k.actor.step_in(place);
+                // A stamp's ground shivers through its windup, and the
+                // fighters it has staggered are forgotten the frame the
+                // slab comes up, so one at its centre is still hit.
+                out.shivers[slot] =
+                    stone::shiver(&k.actor).map(|(at, radius)| Shiver { slot, at, radius });
+                if stone::erupting_now(&k.actor) {
+                    l.struck = 0;
+                }
                 let blow = match k.actor.striking() {
-                    Some((spec, frame, _)) if strike::beat(&spec, frame) == Beat::Strike => {
+                    Some((spec, frame, _))
+                        if strike::beat(&spec, frame) == Beat::Strike
+                            || stone::blowing(&k.actor) =>
+                    {
                         let hit = k.actor.hit_in(place);
                         (hit.count > 0).then_some(Blow {
                             slot,
                             kind: l.kind,
                             index: l.index,
-                            damage: spec.damage,
+                            damage: stone::damage_of(&k.actor, &spec),
                             hit,
                         })
                     }
@@ -1132,6 +1168,11 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
         let mut n = 0;
         for i in 0..body.part_count {
             let p = &body.parts[i];
+            // A school's indicator is not what a blow strikes
+            // (`strike::decoration`).
+            if strike::decoration(p.name) {
+                continue;
+            }
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
             let thick = half.y.max(half.z).max(fx(1, 20));
             let c = body.centre(i);
@@ -1149,6 +1190,23 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
             }
         }
         n
+    })
+}
+
+/// **What a stone creature's move is showing**, for the picture (and the
+/// tests): the floor marks, the slab, how far into the windup. `None` for a
+/// creature that is not playing a stone move.
+pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Option<stone::Cue> {
+    if !l.alive() || l.act != 3 {
+        return None;
+    }
+    let origin = origin_of(l.kind as usize, map_origin);
+    with_kind(l.kind as usize, |k| {
+        if k.actor.genome.organ.magic != super::Magic::Stone {
+            return None;
+        }
+        load(k, l, now, origin);
+        k.actor.stone(place)
     })
 }
 

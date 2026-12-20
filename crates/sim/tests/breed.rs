@@ -1442,6 +1442,7 @@ fn every_form_at_its_extremes_fits_its_caps() {
                                     burrow,
                                     medium,
                                     ball,
+                                    ..Form::NONE
                                 };
                                 g.sliders.size = size;
                                 if let Some(t) = tip {
@@ -3117,7 +3118,12 @@ fn every_organ_at_its_extremes_fits_its_caps() {
                             let mut g = *base;
                             g.form.trunk = trunk;
                             g.sliders.size = size;
-                            g.organ = Organ { glow, spit, magic };
+                            g.organ = Organ {
+                                glow,
+                                spit,
+                                magic,
+                                ..Organ::NONE
+                            };
                             plan::repair(&mut g);
                             let b = build::budget(&g);
                             assert!(

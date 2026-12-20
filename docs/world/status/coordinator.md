@@ -1048,3 +1048,127 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
   22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
   same trouble.
+
+## 2026-12-18 10:35 UTC — Engine's swing fix merged; Creature variety round held
+
+- `claude/world-engine` 7427d206 merged whole. Full check on the merge: fmt clean, clippy 0,
+  browser type-check, 51 pins unmoved, timing OK, workspace tests pass; worst sim frame
+  155,758 / 156,265 / 149,973 ns (level with the line).
+- In it: `aim::swing_stands` — a standing swing stoops to the nearest body in reach along
+  its own facing (band knob SwingBand 0.6 m) unless the crosshair names a body in reach.
+  Movers' standing swings at a knee-high body, level looks: 268 -> 300 of 392 land.
+- Engine's caveat: the Novice's bare hands already landed 10 of 10 level, so this does not
+  explain the walkers' floor-staring. Suspects for the Rig lead: the spear's Skewer running
+  through a gnawer at 1 m; how `play` points the look on attack.
+- Creature 6771ab8a (three new body genes, 33+31 kinds, chase ceiling) NOT merged yet: all
+  tests pass but worst frame is about +33% here (six of six runs above every line run;
+  median ~200,000 vs ~150,000 ns), spiky, also in the valley's cliffs. Sent back to find it.
+- Stray: a play test from the line writes crates/play/shots/eye-*.png into the tree.
+- Leads working: Look (fall daylight, a fall sound), Creature (the frame cost).
+
+## 2026-12-19 01:10 UTC — Restart at half rate; four rulings recorded
+
+- Creature and Look leads both stopped on the usage limit at about 10:20 UTC on the 18th
+  with nothing offered; the fleet has been still since.
+- The owner's rulings of today are in the plan's §2g, the lead brief and the new
+  `docs/world/backlog.md`: half rate (one lead, two Sonnet, two Haiku); magic in the body
+  plan; up and just out of reach; a play-through backlog not to pivot to.
+- Order of leads, one at a time: Creature (the frame cost on its held round, then the
+  magic design pass), then Look (fall daylight, fall sound), then Underfall.
+
+## 2026-12-19 03:05 UTC — Creature variety round merged; magic design with the owner
+
+- `claude/world-creatures` 90cc66ac merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing left
+  untracked. Worst sim frame, interleaved, line / head: 126,975 / 124,126; 130,025 /
+  124,441; 127,406 / 129,414 ns. Level.
+- The cost found: two wood creatures at the great tree's foot tested sight against ~233
+  tree solids with the exact test each frame; now a box test first (`aim::solids_clear`).
+  The cliffs rise I measured on the 18th was not reproduced by the lead or by me today;
+  put down to this machine's noise that day.
+- In it: long neck, sail, frill, lean; 33 + 31 kinds (the 64 cap); a chase ceiling; the
+  score counts blows on bred creatures; the magic design document and sheet
+  (docs/world/creatures/magic/), which carry no gene.
+- Magic design sent to the owner with four questions (water a school; shape part-only or
+  whole body; lightning for animals; violet shared by three schools). Creature lead holds
+  for the owner's read.
+- Half rate: next and only lead working is Look (fall daylight, a fall sound).
+
+## 2026-12-19 07:00 UTC — Look's fall daylight and roar merged
+
+- `claude/world-picture` 605a5111 merged whole. Check on the merge: nothing in sim, play,
+  net, tend or hunt; fmt clean; clippy 0; browser type-check; game, view, look, manual and
+  sound tests pass.
+- In it: the fall's hole lit warm and doubled, the other hole's spot cut to a fifth and
+  softened, a glint on the lake, and a waterfall roar (crates/sound, reach 700 m, gain
+  0.089 at the wake spot, 1.0 at the foot) — measured, not yet heard by ear.
+- Seen by the coordinator, still wrong: the light shaft draws as a flat beige rectangle
+  round the fall from the wake spot and as grey slabs up close; the glint is straight
+  spokes; the fall is still small in the first look (about 70 px at 450 m).
+- Owner accepted the magic design at 04:30 and added: magic is clustered by place. In the
+  plan's §2g and the brief.
+- Half rate: Look holds; the Creature lead goes next (clustering, then the magic genes).
+
+## 2026-12-19 10:35 UTC — Magic genes with clustering merged
+
+- `claude/world-creatures` 34c590e8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame, interleaved line / head: 156,982 / 165,343; 195,187 /
+  199,556 ns (a noisy hour here; level).
+- In it: a primary school, an optional accent and a look per school in the genome;
+  indicator parts as decoration only (no magic attacks yet); place themes with three Oven
+  knobs. Underfall: 13 of 33 magical — stone 9, light 2, dark 1, air 1. Wood: 12 of 31 —
+  air 8, shape 3, stone 1.
+- Fault sent back: 7 of the Underfall's 9 stone kinds carry the same pair (crusted
+  forelimb + dorsal ridge); the owner asked that indicators vary within a school.
+- Go given for order 3: stone end to end in the Underfall, after the look spread is fixed.
+
+## 2026-12-19 14:35 UTC — Stone magic end to end merged
+
+- `claude/world-creatures` 6e721ae8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame: line 139,470 / 143,464 / 146,173; head nine runs 107,473 to
+  207,103 ns, median about 133,000 — level, but two of the nine head runs peaked at the
+  great tree's foot (173,133 and 207,103). Watch that scene; ask for its histogram.
+- In it: a spread rule and a body pull so a school's looks vary (Underfall stone now wears
+  all five looks); stamp, crack and hurl, each told on body and floor for the whole
+  windup; drawn plainly in the game; the play tool counts a bred creature's windup down.
+- Not answered: do walkers read the warning and find the answer — neither blind walker was
+  shown a stone attack. Next: the stone move's appetite at range, then the same two walks.
+- Seen in the pictures, still wrong: the creature is a dark featureless mass; the lit parts
+  are flat orange slabs; the ground marks are the same amber as every creature's.
+
+## 2026-12-19 16:00 UTC — Creature follow-up merged; the slot goes to Underfall
+
+- `claude/world-creatures` ae47b463 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame 108,386 / 108,161 / 107,371 ns.
+- In it: stone creatures open with their stone (9 of 27 scripted fights, was 3) and do not
+  rush from past it; a bred creature's windup wakes a walker's command; stamp and hurl are
+  named in the play tool's words.
+- The walk question's answer: the warning reaches the walker 45 frames ahead, and neither
+  walker showed it read it. Logged in the backlog with the slow single frames at the great
+  tree's foot (the engine lead's).
+
+## 2026-12-19 21:40 UTC — Underfall round 8 merged (the course up the fall), unfinished
+
+Offer 1df79e66 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS with timing OK, full release workspace no failures, worst sim frame
+139k / 148k / 108k ns of 347k, no strays. Merged whole. Known and not done: 0 of 2 blind
+walkers found the first step (they wade in between the spires); drawing +18% at the wake
+spot (round stones at full detail from 550 m) so the course is not complete by the
+performant rule; spiral still by the fall (moves in round 9). Owner the same day: signs
+of intent are a tool not a quota; animals leaving marks is backlog 9. Underfall goes on to
+round 9 (land, first step on dry land, spiral moved, fall mound to rubble).
+
+## 2026-12-20 02:20 UTC — Underfall round 9 merged (land, first step, spiral moved), test failed
+
+Offer 42adc1eb on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS timing OK, full release workspace no failures, worst sim frame 108-110k
+ns of 347k, no strays. Merged whole, unfinished: 0 of 2 blind walkers climbed; both waded
+the lake bed straight to the foot (goto walks straight, the bed is walkable). Spiral now
+at (-75,240), 350 m from the fall; course9's approach picture predates that move. The
+lead's drawing figure (+3.6% vertices at the wake spot) is its own, not re-measured here.
+Next: the engine lead gets a short turn for the smallest honest water (deep water slows,
+the bed is not a road; owner's backlog 7), then Underfall round 10. Owner also added
+backlog 10 (day and night in the genomes).

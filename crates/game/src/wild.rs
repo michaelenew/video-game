@@ -11,6 +11,14 @@
 //! A fixed pool of boxes is spawned at startup (four creatures of at most
 //! `MAX_PARTS` parts) and moved; nothing is spawned in a fight.
 //!
+//! **Stone magic is drawn here, plainly** (`sim::breed::stone`, `look::magic`,
+//! `docs/world/creatures/magic/look-wants.md`): a creature's `look.stone.*`
+//! parts are drawn in the stone's own grey, and through a stone windup they
+//! swell and their seams warm to ember; a slab is a box, cupped at the chest
+//! through a hurl's windup and in the air through its flight. The floor marks
+//! are `beast::signs`'. No new material type: the standard material, one for
+//! each creature slot so that one creature's windup does not light another's.
+//!
 //! **A swarm is drawn as its members** (round 4): one record in the snapshot,
 //! so its body is not drawn, and a second fixed pool of `MAX_MITES` boxes
 //! (every swarm of the Underfall at once, 430) is placed where
@@ -19,6 +27,7 @@
 //! the swarm's middle; a swarm that dies is drawn as that body.
 
 use bevy::prelude::*;
+use look::magic::{self, StoneTell};
 use sim::beast::MAX_PARTS;
 use sim::breed::world::{self, ALL, LIVE, PartBox};
 use sim::fixed::Fx;
@@ -32,10 +41,32 @@ pub struct Piece(pub usize, pub usize);
 #[derive(Component)]
 pub struct MitePiece(pub usize);
 
+/// The box a stone creature has in its hand, or has thrown: one a slot.
+#[derive(Component)]
+pub struct Slab(pub usize);
+
 #[derive(Resource)]
 pub struct Coats {
     alive: Vec<Handle<StandardMaterial>>,
     dead: Handle<StandardMaterial>,
+    /// What the stone indicator parts of each live slot are drawn in: a
+    /// material a slot, because a windup changes it.
+    stone: [Handle<StandardMaterial>; LIVE],
+}
+
+fn srgb(c: [f32; 3]) -> Color {
+    Color::srgb(c[0], c[1], c[2])
+}
+
+/// The standard material a stone indicator is drawn in, for a tell.
+fn stone_material(tell: &StoneTell) -> StandardMaterial {
+    let glow = LinearRgba::from(srgb(tell.glow));
+    StandardMaterial {
+        base_color: srgb(tell.colour),
+        emissive: LinearRgba::rgb(glow.red, glow.green, glow.blue) * 3.0,
+        perceptual_roughness: 0.9,
+        ..default()
+    }
 }
 
 fn f(x: Fx) -> f32 {
@@ -69,6 +100,24 @@ pub fn setup(
         ..default()
     });
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
+    let rest = magic::stone_tell(0.0, false);
+    let stone = std::array::from_fn(|_| materials.add(stone_material(&rest)));
+    let slab = materials.add(StandardMaterial {
+        base_color: srgb(magic::SLAB),
+        // Lit a little from within, so it is found in the Underfall's dark.
+        emissive: LinearRgba::from(srgb(magic::SLAB)) * 0.6,
+        perceptual_roughness: 1.0,
+        ..default()
+    });
+    for slot in 0..LIVE {
+        commands.spawn((
+            Mesh3d(cube.clone()),
+            MeshMaterial3d(slab.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            Slab(slot),
+        ));
+    }
     for slot in 0..LIVE {
         for part in 0..MAX_PARTS {
             commands.spawn((
@@ -89,7 +138,7 @@ pub fn setup(
             MitePiece(i),
         ));
     }
-    commands.insert_resource(Coats { alive, dead });
+    commands.insert_resource(Coats { alive, dead, stone });
 }
 
 /// Put every member of every awake swarm where its record says: the swarm's
@@ -151,6 +200,8 @@ pub fn place_mites(
 pub fn place(
     sim: Res<crate::Sim>,
     coats: Res<Coats>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut worn: Local<[Option<StoneTell>; LIVE]>,
     mut pieces: Query<(
         &Piece,
         &mut Transform,
@@ -166,6 +217,24 @@ pub fn place(
         return;
     }
     let origin = w.map_origin();
+    // What each slot's stone indicator is doing: swelling and warming
+    // through a stone windup, resting in grey otherwise.
+    let ground = w.terrain();
+    let now = w.frame as i32;
+    let tells: [StoneTell; LIVE] = std::array::from_fn(|slot| {
+        match world::stone_cue(&w.bred.live[slot], now, origin, &ground) {
+            Some(c) => magic::stone_tell(f(c.progress), c.live),
+            None => magic::stone_tell(0.0, false),
+        }
+    });
+    for slot in 0..LIVE {
+        if worn[slot] != Some(tells[slot]) {
+            if let Some(m) = materials.get_mut(&coats.stone[slot]) {
+                *m = stone_material(&tells[slot]);
+            }
+            worn[slot] = Some(tells[slot]);
+        }
+    }
     let blank = PartBox {
         centre: sim::V3::ZERO,
         axes: [sim::V3::ZERO; 3],
@@ -197,15 +266,56 @@ pub fn place(
             continue;
         }
         let side = along.cross(up);
+        // A stone look is the stone's, and swells through a stone windup.
+        let stone = live.alive() && b.name.starts_with("look.stone.");
+        let swell = if stone { tells[slot].swell } else { 1.0 };
         *transform = Transform {
             translation: v(b.centre),
             rotation: Quat::from_mat3(&Mat3::from_cols(along, up, side)),
-            scale: Vec3::new(f(b.half.x) * 2.0, f(b.half.z) * 2.0, f(b.half.y) * 2.0),
+            scale: Vec3::new(f(b.half.x) * 2.0, f(b.half.z) * 2.0, f(b.half.y) * 2.0) * swell,
         };
-        material.0 = if live.alive() {
+        material.0 = if stone {
+            coats.stone[slot].clone()
+        } else if live.alive() {
             coats.alive[(live.kind as usize).min(ALL - 1)].clone()
         } else {
             coats.dead.clone()
+        };
+        *visible = Visibility::Inherited;
+    }
+}
+
+/// **The slab a stone creature holds, and throws**: cupped at the chest
+/// through a hurl's windup, in the air through its flight (the cue's, which is
+/// where the blow is). Hidden otherwise.
+pub fn place_slabs(
+    sim: Res<crate::Sim>,
+    mut slabs: Query<(&Slab, &mut Transform, &mut Visibility)>,
+) {
+    let w = &sim.cur;
+    let ground = w.terrain();
+    let origin = w.map_origin();
+    let now = w.frame as i32;
+    for (slab, mut transform, mut visible) in slabs.iter_mut() {
+        let cue = w
+            .bred
+            .on
+            .then(|| world::stone_cue(&w.bred.live[slab.0], now, origin, &ground))
+            .flatten()
+            .and_then(|c| c.slab.map(|s| (c, s)));
+        let Some((cue, (at, radius))) = cue else {
+            if *visible != Visibility::Hidden {
+                *visible = Visibility::Hidden;
+            }
+            continue;
+        };
+        // A cupped slab grows in the hand as the windup goes; in the air it is
+        // the size the blow is.
+        let size = f(radius) * 2.0 * (0.4 + 0.6 * f(cue.progress));
+        *transform = Transform {
+            translation: v(at),
+            rotation: Quat::from_rotation_y(cue.frame as f32 * 0.12),
+            scale: Vec3::new(size, size * 0.7, size * 0.9),
         };
         *visible = Visibility::Inherited;
     }
