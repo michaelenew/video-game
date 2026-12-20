@@ -1,0 +1,119 @@
+//! **A body in deep water is drawn swimming** (2026-12-20, `sim::water`): the
+//! simulation holds it at the surface and never calls it grounded, so until
+//! this the drawn body took the airborne pose. The answer comes from the
+//! terrain (`sim::water::afloat`), through `PlayerView::afloat`, and the pose
+//! is a function of the simulation's frame and nothing else.
+
+use sim::arena::ArenaId;
+use sim::{Class, Fx, Input, V3, World, valley};
+use view::play::{PoseInput, pose_for};
+
+fn fx(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0) as i32)
+}
+
+fn world() -> World {
+    World::arrive(
+        [Class::Champion, Class::Champion],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+
+/// Player one at a point on the lake, settled: where the water is over its head.
+fn in_the_lake(x: f32, z: f32) -> World {
+    let mut w = world();
+    let y = w.terrain().ground_under(V3::new(fx(x), fx(60.0), fx(z)));
+    w.players[0].pos = V3::new(fx(x), y, fx(z));
+    w.players[0].vel = V3::ZERO;
+    for _ in 0..90 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    w
+}
+
+#[test]
+fn a_body_over_its_head_is_afloat_and_one_wading_is_not() {
+    // (-30, 548) is 3 m of water; (0, 380) 0.65 m (`sim/tests/water.rs`).
+    let deep = in_the_lake(-30.0, 548.0);
+    assert!(sim::water::afloat(&deep.players[0], &deep.terrain()));
+    assert!(view::interpolate(&deep, &deep, 1.0).players[0].afloat);
+
+    let shallow = in_the_lake(0.0, 380.0);
+    assert!(!view::interpolate(&shallow, &shallow, 1.0).players[0].afloat);
+
+    // On dry ground, in a fight arena, nobody is afloat.
+    let dry = World::new();
+    assert!(!view::interpolate(&dry, &dry, 1.0).players[0].afloat);
+}
+
+fn swimming(frame: u32, speed: f32) -> PoseInput {
+    let w = world();
+    let mut input = PoseInput::of(
+        &view::interpolate(&w, &w, 1.0).players[0],
+        Class::Champion,
+        &view::interpolate(&w, &w, 1.0),
+    );
+    input.swimming = true;
+    input.grounded = false;
+    input.sim_frame = frame;
+    input.speed = speed;
+    input.eased_speed = speed;
+    input
+}
+
+#[test]
+fn a_swimmer_is_not_drawn_in_flight_and_leans_into_the_water_when_it_goes() {
+    let still = pose_for(swimming(10, 0.0));
+    let going = pose_for(swimming(10, 2.0));
+    let mut air = swimming(10, 2.0);
+    air.swimming = false;
+    let flying = pose_for(air);
+    assert_ne!(going, flying, "the swim pose is not the airborne one");
+    assert_ne!(going, still, "a swimmer under way is not treading water");
+    // Under way, the body lies forward: more lean at the hips than treading.
+    let lean = |p: &view::pose::Pose| p.degrees(view::skeleton::Joint::Root, 0);
+    assert!(lean(&going) > lean(&still) + 20.0);
+}
+
+#[test]
+fn the_swim_is_a_pure_function_of_the_frame_and_stays_in_the_joints_limits() {
+    let skeleton = view::pose::reference();
+    for speed in [0.0, 0.1, 0.6, 2.1] {
+        for frame in 0..240 {
+            let a = pose_for(swimming(frame, speed));
+            assert_eq!(a, pose_for(swimming(frame, speed)), "frame {frame}");
+            assert!(a.channels.iter().all(|v| v.is_finite()));
+            let bad = a.violations(skeleton);
+            assert!(bad.is_empty(), "speed {speed} frame {frame}: {bad:?}");
+        }
+    }
+    // The stroke repeats: one cycle on, the same arms.
+    let a = pose_for(swimming(20, 2.1));
+    let b = pose_for(swimming(20 + 56, 2.1));
+    let (a, b) = (
+        a.angles(view::skeleton::Joint::ArmL),
+        b.angles(view::skeleton::Joint::ArmL),
+    );
+    assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1e-4), "{a:?} {b:?}");
+}
+
+#[test]
+fn the_swim_puts_the_hips_at_the_surface_whatever_the_build() {
+    // The pose's hip offset is in reference metres and the build scales it, so
+    // the hips are solved for every class and measured over the feet.
+    let float = sim::tuning::water_float().to_f32_for_render();
+    for class in sim::class::ALL_CLASSES {
+        let mut input = swimming(0, 2.1);
+        input.class = class;
+        let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(class));
+        let skin = view::skeleton::solve(&skeleton, &pose_for(input));
+        let hips = skin.origin[view::skeleton::Joint::Root.index()][1];
+        assert!(
+            (float - 0.2..=float + 0.25).contains(&hips),
+            "{class:?}: hips {hips} m over the feet, surface {float}"
+        );
+    }
+}

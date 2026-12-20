@@ -359,6 +359,7 @@ fn main() {
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
+        .add_plugins(lightwell::LightPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)
