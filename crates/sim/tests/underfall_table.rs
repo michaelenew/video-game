@@ -49,9 +49,12 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 31090;
-const TABLE_HASH: u64 = 0xff796a2d8769cad5;
-const SOLIDS_HASH: u64 = 0x867de80999d45b77;
+const TABLE_LEN: usize = 31770;
+const TABLE_HASH: u64 = 0x33286d523fe3e60c;
+const SOLIDS_HASH: u64 = 0xf9805564ab705dbc;
+// Re-pinned 2026-12-20, round 11 (`docs/world/line11`): the west way's land
+// is new ground for the plants (+680: the sedge on its banks, the reeds at
+// its edge); the crossing sedge's seed stays 229 (three in a row: none).
 // Re-pinned 2026-12-20, round 9 merged: the course's fewer, lower foot stones
 // beside the land's crossing (-33 plants; the crossing sedge's seed 229).
 // Re-pinned 2026-12-19, round 9 (`docs/world/land9`): the lake is land bridges

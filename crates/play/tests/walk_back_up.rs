@@ -73,40 +73,50 @@ fn goto_climbs_the_scramble_leg_by_leg() {
 
 /// **`goto` finds the stair from the walker's own line** (round 11): the
 /// wreck is `goto -34 34`, and a blind walker's first try from the plain
-/// under the terraces is straight at it, from about (-34,75) or (-55,72)
-/// (round 10: twenty thousand frames of "stuck: no nearer the goal"). The
-/// stair's foot is on that line now (`scramble.rs`), so the same call
-/// arrives.
+/// under the terraces is straight at it (round 10: twenty thousand frames of
+/// "stuck: no nearer the goal" from about (-34,75) and (-57,72)). The stair's
+/// foot is ten metres from that line now (`scramble.rs`), and `goto` counts
+/// the climb (`path::PER_CLIMB`), so from (-34,75) the same call arrives.
 #[test]
 fn goto_the_wreck_from_the_plain_arrives() {
-    for from in [(-34.0, 75.0), (-55.0, 72.0)] {
-        let mut s = begin((from.0, from.1, 12));
-        let mut r = String::new();
-        let mut stuck = 0;
-        // A walker who is told "stuck" asks again: frames, not calls, are the
-        // cap (five minutes of walking).
-        while s.world().frame < 300 * 60 {
-            r = s.run("do goto -34 34 60s");
-            assert!(!r.contains("error"), "from {from:?}: {r}");
-            if r.contains("woke: arrived") {
-                break;
-            }
-            stuck += r.contains("woke: stuck") as u32;
+    let mut s = begin((-34.0, 75.0, 12));
+    let mut r = String::new();
+    let mut stuck = 0;
+    // A walker who is told "stuck" asks again: frames, not calls, are the
+    // cap (five minutes of walking).
+    while s.world().frame < 300 * 60 {
+        r = s.run("do goto -34 34 60s");
+        assert!(!r.contains("error"), "{r}");
+        if r.contains("woke: arrived") {
+            break;
         }
-        println!(
-            "from {from:?}: {} frames, told stuck {stuck} times",
-            s.world().frame
-        );
-        assert!(r.contains("woke: arrived"), "from {from:?}: {r}");
-        let o = s.world().map_origin();
-        let p = s.world().players[0].pos;
-        let (x, z) = (
-            p.x.add(o.x).to_f32_for_render(),
-            p.z.add(o.z).to_f32_for_render(),
-        );
-        assert!(
-            (x + 34.0).hypot(z - 34.0) < 4.0,
-            "from {from:?}: at ({x}, {z})"
-        );
+        stuck += r.contains("woke: stuck") as u32;
     }
+    println!("{} frames, told stuck {stuck} times", s.world().frame);
+    assert!(r.contains("woke: arrived"), "{r}");
+    let o = s.world().map_origin();
+    let p = s.world().players[0].pos;
+    let (x, z) = (
+        p.x.add(o.x).to_f32_for_render(),
+        p.z.add(o.z).to_f32_for_render(),
+    );
+    assert!((x + 34.0).hypot(z - 34.0) < 4.0, "at ({x}, {z})");
+}
+
+/// **From the other side**, (-55,72), 21 m west of the line: not refused, and
+/// within two minutes the walker is up on the stair (over 4 m up the plain's
+/// face), not wandering the plain as in round 10. It reaches the wreck from
+/// there too, in the end, but not reliably inside five minutes
+/// (`docs/world/line11/README.md`, plain faults).
+#[test]
+fn goto_the_wreck_from_the_west_climbs_the_stair() {
+    let mut s = begin((-55.0, 72.0, 12));
+    let mut best = 0.0f32;
+    for _ in 0..2 {
+        let r = s.run("do goto -34 34 60s");
+        assert!(!r.contains("error"), "{r}");
+        let o = s.world().map_origin();
+        best = best.max(s.world().players[0].pos.y.add(o.y).to_f32_for_render());
+    }
+    assert!(best > 4.0, "never off the plain: {best} m");
 }

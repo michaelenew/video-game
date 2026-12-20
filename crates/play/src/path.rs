@@ -52,7 +52,7 @@ const PER_DROP: f32 = 6.0;
 /// goal up a stair is not nearer from the foot of the face than from the
 /// stair's first slab, and the search takes the stair rather than sitting
 /// at the foot. Down is `PER_DROP`; this is the other way.
-const PER_CLIMB: f32 = 30.0;
+const PER_CLIMB: f32 = 80.0;
 /// Frames of walking a metre of the straight distance is worth (the
 /// heuristic: a run is about eight metres a second).
 const PER_METRE: f32 = 7.5;

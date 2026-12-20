@@ -21,10 +21,10 @@
 //! 20,000 frames and was always "stuck". Its foot, a slab 5 m across, is now
 //! at x -44, 10 m from the line and in plain view from it and from the plain
 //! to the west; the climb is the same four stairs, now of **four slabs each**
-//! (the fifth was level with the ledge it led to), going west, east, west and
-//! east up x -60 to -44 and ending on the footing 13 m west of the wreck.
+//! (the fifth was level with the ledge it led to), going east, west, west and
+//! east up x -60 to -34 and ending on the footing 13 m west of the wreck.
 //!
-//! **Four scrambles of four slabs**, one against each face, each a stair of
+//! **Four scrambles (three slabs on the plain, four on each terrace)**, one against each face, each a stair of
 //! rises of 1.6 m (the plain's face is eight metres) or 1.8 m (the terraces',
 //! nine), 3.1 to 3.5 m apart along the face, so that the climb is about 27
 //! degrees (the camera walks it, `camcheck`: cramped 0.2%) against a Novice's
@@ -76,23 +76,24 @@ const fn b(x: i32, z: i32, on: Option<i32>, top: i32, half: i32, wide: i32, yaw:
     }
 }
 
-/// **The sixteen slabs**, in the order they are climbed: the plain's
+/// **The fifteen slabs**, in the order they are climbed: the plain's
 /// scramble (to the third terrace, `y` 9), the third's (to the second, 18),
 /// the second's (to the first, 27) and the first's (to the footing, 36).
-pub const SLABS: [Slab; 16] = [
-    // The plain to the third terrace: west, along the face at z 70, from a
-    // broad foot on the line a walker takes from the basin to the wreck
-    // (x -34): the first slab is 5 m across, so that it is within a walker's
-    // reach from the line and from 10 m west of it.
-    b(-4400, 7075, None, 260, 250, 215, 6),
-    b(-4750, 7000, None, 420, 185, 225, -9),
-    b(-5100, 6950, None, 580, 185, 215, 12),
-    b(-5450, 6875, None, 740, 185, 215, -5),
-    // The third to the second: back east, along the face at z 57 to 62.
-    b(-5700, 5675, Some(900), 1080, 185, 225, 8),
-    b(-5350, 5725, Some(900), 1260, 185, 215, -9),
-    b(-5000, 5925, Some(900), 1440, 185, 215, 12),
-    b(-4650, 6100, Some(900), 1620, 185, 225, -5),
+pub const SLABS: [Slab; 15] = [
+    // The plain to the third terrace: east, along the face at z 70, from a
+    // broad foot 10 m west of the line a walker takes from the basin to the
+    // wreck (x -34): the first slab is 5 m across, so that it is within a
+    // walker's reach from the line and from 10 m west of the foot. (Not
+    // west of x -48: the bred clinger's perch is the face at x -52, and its
+    // victim walks the plain's foot of it, `tests/bred_world.rs`.)
+    b(-4400, 7075, None, 305, 250, 215, 6),
+    b(-4040, 7225, None, 505, 185, 225, -9),
+    b(-3680, 7225, None, 700, 185, 215, 12),
+    // The third to the second: back west, along the face at z 61 to 63.
+    b(-3900, 6300, Some(900), 1080, 185, 225, 8),
+    b(-4170, 6175, Some(900), 1260, 185, 215, -9),
+    b(-4440, 6175, Some(900), 1440, 185, 215, 12),
+    b(-4710, 6005, Some(900), 1620, 185, 120, -5),
     // The second to the first: west again, along the face at z 45 to 48
     // (the boulder on the second terrace at x -45..-41 is left alone).
     b(-4800, 4825, Some(1800), 1980, 185, 215, 8),

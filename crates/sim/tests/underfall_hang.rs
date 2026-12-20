@@ -110,7 +110,7 @@ fn nobody_hangs_from_the_heaps() {
         // And the scramble of slabs by the wreck's way back
         // (`underfall::scramble`, moved in round 11 from x -72..-58 to the
         // wreck's own line, x -64..-42), which has rims of its own.
-        ("the scramble, x -64 to -42", (-6700, -3900)),
+        ("the scramble, x -64 to -32", (-6700, -3100)),
     ] {
         let (walks, stuck) = hangs(xs, (3000, 7600), (53, 131));
         println!(
