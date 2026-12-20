@@ -147,6 +147,12 @@ pub fn root_top(p: &Palette, k: f32) -> [f32; 3] {
     clamp1(tint::mix(bark(p, k, 0.0), [0.82, 0.72, 0.55], 0.5))
 }
 
+/// **The lip of a root's top**: the worn top, a third of the way to a pale
+/// cream, so a board's edge is a lit line as a stone's is.
+pub fn root_lip(p: &Palette, k: f32) -> [f32; 3] {
+    clamp1(tint::mix(root_top(p, k), [1.0, 0.95, 0.8], 0.3))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +177,7 @@ mod tests {
                 all.push(broken(&p, k, x, x, x));
                 all.push(bark(&p, k, x));
                 all.push(root_top(&p, k));
+                all.push(root_lip(&p, k));
             }
         }
         for c in all {

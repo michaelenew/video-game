@@ -197,6 +197,11 @@ struct Body<'a> {
     grain: f32,
     /// Whether the cap has middle rings (near) or is one fan (far).
     rings: bool,
+    /// Flat planes cut into the side, inward only, a few big faces; the
+    /// foot (under a metre of lake) is left whole, bedded.
+    cuts: usize,
+    /// How far the metre under the lip is drawn in, a share: an overhang.
+    waist: f32,
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -215,6 +220,36 @@ impl Body<'_> {
             s * g * 2.3 + wy * 1.7 + 7.0,
         );
         (0.7 * low + 0.3 * mid).clamp(0.0, 1.0)
+    }
+
+    /// **Break the side**: a few flat planes cut in (never out), strongest
+    /// up where the stone is seen and none in the lake, and an overhang under
+    /// the lip. `r` is the radius at bearing `a`; the new radius is never more.
+    fn carve(&self, a: f32, r: f32, t: f32, wy: f32, down: f32) -> f32 {
+        if self.cuts == 0 && self.waist == 0.0 {
+            return r;
+        }
+        let tau = std::f32::consts::TAU;
+        // Bedded: whole under a metre of lake, cut from the waterline up.
+        let live = smooth(-0.6, 1.2, wy);
+        let reach = (self.rim)(0.0).max((self.rim)(1.57)) * (self.w)(t);
+        let mut p = Vec2::new(a.cos(), a.sin()) * r;
+        for i in 0..self.cuts {
+            let h = |q: u32| hash01(self.seed, i as u32 * 8 + q, 0x51);
+            let ta = h(0) * tau;
+            let nrm = Vec2::new(ta.cos(), ta.sin());
+            let lim = reach * (0.68 + 0.2 * h(2));
+            let lim = lerp(reach * 2.0, lim, live);
+            let proj = nrm.dot(p);
+            if proj > lim {
+                p *= (lim / proj).max(0.7);
+            }
+        }
+        // Overhang: the first metre and a half under the lip, drawn in.
+        let under = 1.0 - smooth(0.2, 1.5, down);
+        let mut out = p.length() * (1.0 - self.waist * under * live);
+        out = out.min(r);
+        out.max(0.0)
     }
 
     fn rows(&self) -> Vec<Row> {
@@ -249,12 +284,15 @@ impl Body<'_> {
             } else {
                 (hash01(self.seed, j as u32, 91) - 0.5) * self.jag * self.h
             };
-            let y = (y0 + self.h * t + jig).max(y0 + 0.01);
-            let r = (0..n)
+            let y = (y0 + self.h * t + jig)
+                .max(y0 + 0.01)
+                .min(top - self.bevel - 0.02);
+            let r: Vec<f32> = (0..n)
                 .map(|k| {
                     let a = angle(k);
                     let pull = lerp(self.lump.0, self.lump.1, t) * self.pull(a, self.base + y - y0);
-                    (self.rim)(a) * (self.w)(t) * (1.0 - pull)
+                    let r = (self.rim)(a) * (self.w)(t) * (1.0 - pull);
+                    self.carve(a, r, t, self.base + y - y0, top - y)
                 })
                 .collect();
             let centre = if point {
@@ -262,6 +300,11 @@ impl Body<'_> {
             } else {
                 Vec2::ZERO
             };
+            // A ring off the middle is drawn in by how far, so it stays in the cone.
+            let r: Vec<f32> = r
+                .into_iter()
+                .map(|v: f32| (v - centre.length()).max(0.0))
+                .collect();
             out.push(Row {
                 y,
                 r,
@@ -598,6 +641,8 @@ fn grounded(
         closure: Closure::Flat,
         grain: if plate { 1.2 } else { 1.6 },
         rings: near,
+        cuts: if plate { 2 } else { 6 },
+        waist: if plate { 0.03 } else { 0.1 },
     };
     let from = kit.len();
     body(kit, &b, &|v: &V| match v.zone {
@@ -661,6 +706,8 @@ fn hung_round(
         closure: Closure::Point,
         grain: 2.2,
         rings: near,
+        cuts: 0,
+        waist: 0.0,
     };
     let from = kit.len();
     let depth = height;
@@ -721,6 +768,8 @@ pub fn slab(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         closure: Closure::Flat,
         grain: 1.8,
         rings: near,
+        cuts: 0,
+        waist: 0.0,
     };
     let mut kit = Kit::new();
     let top = hx.max(hz);
@@ -749,7 +798,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     let rim = move |a: f32| {
         let (c, s) = (a.cos().abs().max(1e-4), a.sin().abs().max(1e-4));
         let r = 1.0 / ((c / hx).powf(nth) + (s / hz).powf(nth)).powf(1.0 / nth);
-        r * (1.0 + 0.025 * (ridges * a + phase).cos())
+        r * (0.975 + 0.025 * (ridges * a + phase).cos())
     };
     // A rounded underside: a log's belly.
     let w = move |t: f32| (1.0 - (1.0 - t).powi(2)).max(0.0).sqrt() * 0.92 + 0.04;
@@ -772,6 +821,8 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         closure: Closure::Flat,
         grain: 1.4,
         rings: near,
+        cuts: 0,
+        waist: 0.0,
     };
     let mut kit = Kit::new();
     let top = hx.max(hz);
@@ -780,7 +831,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
             let k = mottle(seed, v.a.cos() * v.frac * top, v.a.sin() * v.frac * top);
             look::stone::root_top(p, k)
         }
-        Zone::Bevel => look::tint::mix(look::stone::root_top(p, v.k), [1.0, 0.95, 0.8], 0.3),
+        Zone::Bevel => look::stone::root_lip(p, v.k),
         Zone::Bottom | Zone::Side => {
             let ridge = 0.5 + 0.5 * (ridges * v.a + phase).cos();
             let c = look::stone::bark(p, 0.35 * v.k + 0.45 * ridge, smooth(0.6, 1.0, v.t) * 0.5);
@@ -843,11 +894,11 @@ fn broken(
                 let a =
                     turn + (k as f32 + 0.5 * (h(13) - 0.5)) / sides as f32 * tau + 0.4 * j as f32;
                 let pull = if j == 0 {
-                    0.92
+                    0.86
                 } else if last {
-                    0.94
+                    0.88
                 } else {
-                    0.7
+                    0.68
                 };
                 let r = cone * (pull + 0.12 * h(14)) * if last { 0.98 } else { 1.0 };
                 let dy = if j == 0 || last {
@@ -957,19 +1008,22 @@ mod tests {
                 f(s.max.y) - f(s.min.y),
                 f(s.max.z) - f(s.min.z),
             );
-            for near in [true, false] {
+            for (near, seed) in [true, false]
+                .into_iter()
+                .flat_map(|n| [7u32, 11, 123, 9999, 31337].map(move |sd| (n, sd)))
+            {
                 let mesh = match s.shape {
                     Shape::Round { bottom, top, .. } => {
-                        round(kind, s, (f(bottom), f(top)), size.y, 7, &p, near)
+                        round(kind, s, (f(bottom), f(top)), size.y, seed, &p, near)
                     }
                     Shape::Turned {
                         half, half_wide, ..
                     } => {
                         let own = Vec3::new(f(half) * 2.0, size.y, f(half_wide) * 2.0);
                         if kind == Kind::Root {
-                            root(own, f(s.min.y), 7, &p, near)
+                            root(own, f(s.min.y), seed, &p, near)
                         } else {
-                            slab(own, f(s.min.y), 7, &p, near)
+                            slab(own, f(s.min.y), seed, &p, near)
                         }
                     }
                     _ => continue,
@@ -977,13 +1031,6 @@ mod tests {
                 let ps = positions(&mesh);
                 assert!(!ps.is_empty(), "{kind:?} is empty");
                 let half = size.y * 0.5;
-                let reach = match s.shape {
-                    Shape::Round { bottom, top, .. } => f(bottom).max(f(top)),
-                    Shape::Turned {
-                        half, half_wide, ..
-                    } => f(half).hypot(f(half_wide)),
-                    _ => 0.0,
-                };
                 let top_cap = ps.iter().filter(|v| (v[1] - half).abs() < 1e-4).count();
                 for v in &ps {
                     assert!(v[1] <= half + 1e-4, "{kind:?} above its top: {}", v[1]);
@@ -991,10 +1038,32 @@ mod tests {
                     if kind != Kind::Root {
                         assert!(v[1] >= -half - 1e-4, "{kind:?} under its foot: {}", v[1]);
                     }
-                    assert!(
-                        Vec2::new(v[0], v[2]).length() <= reach + 0.05,
-                        "{kind:?} outside its radius"
-                    );
+                    let flat = Vec2::new(v[0], v[2]);
+                    match s.shape {
+                        // Inside the cone at the vertex's own height.
+                        Shape::Round { bottom, top, .. } => {
+                            let t = ((v[1] + half) / size.y).clamp(0.0, 1.0);
+                            let cone = f(bottom) + (f(top) - f(bottom)) * t;
+                            assert!(
+                                flat.length() <= cone + 1e-3,
+                                "{kind:?} seed {seed} near {near}: {} out of a cone of {cone} at {}",
+                                flat.length(),
+                                v[1]
+                            );
+                        }
+                        // Inside the turned rectangle, in its own axes.
+                        Shape::Turned {
+                            half, half_wide, ..
+                        } => assert!(
+                            v[0].abs() <= f(half) + 1e-3 && v[2].abs() <= f(half_wide) + 1e-3,
+                            "{kind:?} seed {seed} near {near}: ({}, {}) out of {} x {}",
+                            v[0],
+                            v[2],
+                            f(half),
+                            f(half_wide)
+                        ),
+                        _ => {}
+                    }
                 }
                 assert!(
                     top_cap >= 6,
@@ -1003,7 +1072,7 @@ mod tests {
                 seen += 1;
             }
         }
-        assert!(seen > 40, "only {seen} stones looked at");
+        assert!(seen > 200, "only {seen} stones looked at");
     }
 
     /// A far stone is a fraction of a near one.
