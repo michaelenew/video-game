@@ -1221,3 +1221,12 @@ step is edge-on (placement, Underfall's); the roof's lit throat is a pale zigzag
 from the wake spot the spiral hill lines up beside the fall; bred creatures untouched;
 judged on stills only. Owner's rig idea (backlog 11) goes to the Rig lead now, ahead of
 Underfall round 12, because half of the last four rounds' failures were the harness.
+
+## 2026-12-20 21:55 UTC — Rig: intents over a bot, part 1 merged (go, climb, get away, fight; blindness; kick-outs)
+
+Offer e58908de on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual no failures, rig python 30 OK,
+no strays. Merged whole. The lead's evidence (not re-run here): `go waterfall` from the
+wake spot arrives on the apron by land; `climb course` reaches the lookout. Weak: swimming
+away from the apron, planner slow, a bot frame ~4 ms. Not done yet: review strip, fork,
+skill knob, the three acceptance walks. The lead carries on with those.
