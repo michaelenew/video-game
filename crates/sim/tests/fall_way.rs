@@ -14,7 +14,7 @@ mod pilot;
 use sim::arena::{ArenaId, Solid};
 use sim::class::MOVERS;
 use sim::underfall::layout;
-use sim::underfall::spray::{self, FLOOR, Hop, Ledge};
+use sim::underfall::spray::{self, FLOOR, HILL_FLOOR, Hop, Ledge};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 /// The most boxes the way up may be: three ways of 21 to 28 treads, the foot,
@@ -57,7 +57,7 @@ fn the_foot_is_sized_for_the_novice_on_paper() {
     // The foot: three rises of 3.3 m, the first clear of the water (the lake's
     // surface is at y 0), under the porch the den's mouth stands over.
     let foot = spray::foot();
-    let mut under = FLOOR;
+    let mut under = HILL_FLOOR;
     for (i, l) in foot.iter().enumerate() {
         assert_eq!(l.top - under, spray::FOOT_RISE, "foot {i}");
         under = l.top;
@@ -66,7 +66,7 @@ fn the_foot_is_sized_for_the_novice_on_paper() {
     let p = spray::porch();
     assert!(p.x.0 <= spray::MOUTH_X.0 && spray::MOUTH_X.1 <= p.x.1);
     assert_eq!(p.top, spray::porch_top());
-    assert_eq!(p.top - FLOOR, 990);
+    assert_eq!(p.top - HILL_FLOOR, 990);
 }
 
 /// **The hill is the land, and each mound's slope is stated**: the steepest a
@@ -77,11 +77,11 @@ fn the_foot_is_sized_for_the_novice_on_paper() {
 /// asks).
 #[test]
 fn the_hill_is_a_walk_below_and_a_wall_above() {
-    let ms = layout::mounds();
-    assert_eq!(ms.len(), 4);
+    let ms = layout::hill();
+    assert_eq!(ms.len(), 5);
     let steepest: Vec<f32> = ms
         .iter()
-        .map(|m| m.steepest().raw() as f32 / 65536.0)
+        .map(|m| m.steepest().abs().raw() as f32 / 65536.0)
         .collect();
     println!("steepest of each mound: {steepest:?}");
     for (m, s) in ms.iter().zip(&steepest) {
@@ -257,7 +257,10 @@ fn every_stand_is_over_the_land_and_every_tread_is_a_ledge() {
                 let mut z = l.z.0;
                 while z <= l.z.1 {
                     assert!(
-                        ground(&land, x, z) <= l.top + 35,
+                        // 50: a hand's breadth more than the 35 it was at the
+                        // fall's bed -- the ground's noise is not the same at
+                        // the hill's new place (round 9: it moved).
+                        ground(&land, x, z) <= l.top + 50,
                         "{}: the ground at ({x}, {z}) is over its stand ({})",
                         h.name,
                         l.top
@@ -396,9 +399,9 @@ fn every_mover_gets_back_down_every_route() {
 /// land on it is 1.2 m lower, so any landing on the ground round it, which
 /// slopes, is on it or higher (a tread under it is not).
 fn stand_box(l: &Ledge, landing: bool) -> Solid {
-    if l.top == FLOOR {
+    if l.top == HILL_FLOOR {
         Ledge {
-            top: FLOOR - 40,
+            top: HILL_FLOOR - 40,
             ..*l
         }
         .solid()

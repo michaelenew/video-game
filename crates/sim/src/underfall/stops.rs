@@ -119,7 +119,12 @@ pub const CLEAR_OF: i32 = 250;
 /// How far apart two stops are at the least, centimetres.
 pub const APART: i32 = 450;
 /// A spot's ring (the stop's reach) varies by at most this much, centimetres.
-pub const LEVEL: i32 = 60;
+pub const LEVEL: i32 = 90;
+/// Where the stair ends and the crossing begins, `z` in centimetres.
+pub const STAIR_END: i32 = 7400;
+/// How much the ground just outside a stop's rocks may span, centimetres, on the
+/// crossing.
+pub const ROUND: i32 = 220;
 /// A spot is a local high point when it stands this far over the lowest
 /// ground within [`HIGH_RING`], centimetres.
 pub const HIGH: i32 = 90;
@@ -140,6 +145,14 @@ pub const EAST_BANK: i32 = 5600;
 /// Ground under this (centimetres) is water too deep to wade: the stop
 /// stands on a shoal.
 pub const DEEP: i32 = -150;
+/// A stop's rocks keep this far off the line of sight between two pieces of
+/// the cart's trail, centimetres.
+pub const TRAIL_SIGHT: i32 = 300;
+/// **Round 9**: a stop's ground is at least this far over the lake's surface
+/// all round it, centimetres: the crossing is land, and nothing is placed on
+/// the lake's floor (so a shoal is never built now; the code stands for a
+/// place that has deep water to stand in).
+pub const DRY: i32 = 30;
 /// A shoal's high mound over the lake's surface, centimetres.
 pub const PLINTH_OVER: i32 = 20;
 /// A stop's rocks stand this far from ground that falls away more than
@@ -160,8 +173,10 @@ pub const FALL: (i32, i32, i32) = (350, 2500, 55200);
 /// The eye over a standing body's feet, centimetres.
 pub const EYE: i32 = 160;
 /// How near a stop is to every point of the main way, at the most, centimetres
-/// (`tests/underfall_stops.rs`).
-pub const COVER: i32 = 3500;
+/// (`tests/underfall_stops.rs`). **55 m since round 9** (it was 35): the
+/// crossing is land bridges of the land's own lumpy shape, and a level
+/// place for a stop is scarcer on them than it was in the shallows.
+pub const COVER: i32 = 5500;
 /// A trunk is a wall to a line of sight this far out, centimetres.
 const SIGHT_MARGIN: i32 = 60;
 /// The least a lookout's top is over its ground, centimetres.
@@ -406,17 +421,8 @@ pub fn ways() -> Vec<(i32, i32)> {
     // The walking line ends at the herd's cover, in its kept-clear room: the
     // main way leaves it at the plain's exit and goes round the room's foot.
     line.pop();
-    line.extend([
-        (1500, 7500),
-        (EAST_BANK - 400, 8200),
-        (EAST_BANK, 10500),
-        (6000, 17000),
-        (5000, 25000),
-        (3600, 34000),
-        (2200, 43000),
-        (1000, 50000),
-        (400, super::course::footprint().2 - 800),
-    ]);
+    line.extend([(1500, 7500), (EAST_BANK - 400, 8200), (EAST_BANK, 10500)]);
+    line.extend(layout::MAIN_WAY);
     line
 }
 
@@ -470,6 +476,8 @@ fn others() -> &'static [Rect] {
         all.extend(spray::solids());
         all.extend(super::course::solids());
         all.extend(super::columns::solids());
+        all.extend(super::crossing::solids(&land));
+        all.extend(super::cart_trail::solids(&land));
         all.extend(layout::shore(&land));
         all.extend(layout::carcass(&land));
         all.extend(super::crag::slices(&super::crag::CRAGS[1]));
@@ -904,15 +912,22 @@ pub fn build(
     if hi - lo > LEVEL {
         return Err("not level");
     }
+    // Round 9: nothing on the way depends on wading, so a stop is on dry ground.
+    if lo < DRY {
+        return Err("wet");
+    }
     if way_d < (reach + WAY_CLEAR) as i64 {
         return Err("on a way");
     }
     let deep = hi < DEEP;
     // A deep bed is stood on a shoal: the stop's rocks stand on its mound.
+    // On ground that is not level the rocks are built from its low side, so
+    // that every hop up is no more than the rule's 1.5 m from the lowest
+    // place a body takes off from (the high side is where they sink in).
     let (base, foot) = if deep {
         (PLINTH_OVER, PLINTH_OVER - SINK)
     } else {
-        (hi, lo - SINK)
+        (lo, lo - SINK)
     };
     let parts = match kind {
         Kind::Lookout => knoll(p, face, base, foot, h),
@@ -944,6 +959,17 @@ pub fn build(
         (Vec::new(), ladder, 0)
     };
     slabs.extend(parts.slabs);
+    // **A rock is wider than it is tall** (`tests/underfall_stops.rs`): on
+    // ground that is not quite level the foot is sunk to the low side, so a
+    // tall boulder is made as broad as it stands high.
+    for b in slabs.iter_mut() {
+        if let Form::Round { at, bottom, .. } = b.form {
+            let tall = b.top - b.low;
+            if 2 * bottom < tall {
+                *b = Slab::boulder(at, tall / 2 + 1, b.low, b.top);
+            }
+        }
+    }
     let stop = Stop {
         kind,
         at: p,
@@ -967,6 +993,13 @@ pub fn build(
     if lo2 < lo - LEVEL {
         return Err("over an edge");
     }
+    // Round 9: the ground just outside the rocks, where a body takes off,
+    // does not span more than [`ROUND`] in all, so that the first hop up is
+    // the rule's 1.5 m from wherever it starts.
+    let (hi3, lo3) = ring(p, wide + 300);
+    if p.1 >= STAIR_END && hi3 - lo3 > ROUND {
+        return Err("sloped round it");
+    }
     // A body on a stop's top walks off it carrying its run: the stair's falls
     // are free (`tests/underfall_catch.rs`: a drop of eleven metres at the
     // most) only while a stop leaves its terrace's edge [`EDGE_ROOM`] clear.
@@ -986,6 +1019,14 @@ pub fn build(
     }
     if !rect_clear(r, CLEAR_OF) {
         return Err("on a solid");
+    }
+    // The cart's trail is a chain of pieces each in sight of the one before
+    // (`cart_trail`): no rock of a stop stands in the way of the sight.
+    for pair in super::cart_trail::PIECES.windows(2) {
+        let (d, _) = seg_near(p, pair[0], pair[1]);
+        if d < (wide + TRAIL_SIGHT) as i64 {
+            return Err("in the trail's sight");
+        }
     }
     if !growth::keep_clear(p.0, p.1, wide) {
         return Err("in the kept-clear ground");

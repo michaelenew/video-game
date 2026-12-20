@@ -186,6 +186,11 @@ const LEVEL_DATA: &[&str] = &[
     // centimetres, and what each is sized to; level data sized to a Novice's
     // sight and not a feel number; judged by `tests/underfall_trail.rs`).
     "cart_trail.rs",
+    // What stands on the Underfall's crossing besides land (`underfall/crossing.rs`,
+    // round 9: the floating islands' reach and bob, the overhangs' headroom;
+    // level data sized to a Novice's jump and not a feel number; judged by
+    // `tests/underfall_land.rs`).
+    "crossing.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

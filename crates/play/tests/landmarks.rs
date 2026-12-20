@@ -43,25 +43,27 @@ fn facing_away_it_is_not_named() {
 
 #[test]
 fn a_thing_behind_terrain_is_not_named() {
-    // The crag stands from z 600 to 640 across the walker's way; a mark
-    // behind it is hidden, the same mark in front of it is not.
+    // The builder's hill stands from z 180 to 305 on the neck's west bank
+    // (`layout::hill`, round 9; it stood by the fall before), across the
+    // walker's line to a mark at (-100, 330): a mark behind it is hidden, the
+    // same kind of mark before it is not.
     let mut s = start();
     let list = vec![
         Landmark {
             name: "behind",
-            foot: [-68.0, -3.0, 660.0],
+            foot: [-100.0, 1.0, 330.0],
             half: 0.0,
             top: 2.0,
         },
         Landmark {
             name: "front",
-            foot: [-68.0, -3.0, 300.0],
+            foot: [-68.0, 1.0, 150.0],
             half: 0.0,
             top: 2.0,
         },
     ];
     set_test_landmarks(Some(list));
-    let r = look_and_observe(&mut s, 90);
+    let r = look_and_observe(&mut s, 106);
     set_test_landmarks(None);
     let line = landmarks_line(&r).unwrap_or_else(|| panic!("no landmarks line: {r}"));
     assert!(line.contains("front d"), "{line}");

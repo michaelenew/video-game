@@ -49,9 +49,13 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 29662;
-const TABLE_HASH: u64 = 0x17763eeb4ca6e700;
-const SOLIDS_HASH: u64 = 0x69b1b8f5b24f9117;
+const TABLE_LEN: usize = 31123;
+const TABLE_HASH: u64 = 0x4c1d03e5fca264ac;
+const SOLIDS_HASH: u64 = 0x43eb541d85d6b0dd;
+// Re-pinned 2026-12-19, round 9 (`docs/world/land9`): the lake is land bridges
+// and the hill stands on the neck's west bank (+1461 plants: the sedge on the
+// crossing thinned to one try in three, `growth::on_the_crossing`), and the
+// growth keeps off the hill's ways and den where they now stand and off the cart trail's lines of sight.
 // Re-pinned 2026-12-17 for the crag's talus (`spray::talus`): the footprint
 // the growth keeps clear is wider (z to 700) and the pool's chute moved.
 // Re-pinned 2026-12-18 for the crag as a hill (`layout::mounds`,
