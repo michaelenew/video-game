@@ -1,0 +1,841 @@
+//! **The bot: intents from the tester, the moment-to-moment from here.**
+//!
+//! A blind tester can say what it wants -- `go waterfall`, `climb course`,
+//! `get away from m0`, `fight c3` -- and is poor at holding a stick for it. The
+//! bot plays the stick: it routes over the ground (the planner's rehearsed
+//! legs, `path.rs`, on the same hand governor every input goes through), hops
+//! what a body of the class can hop (the class's own measured jump,
+//! `jump.rs`), and **kicks out** to the tester when something happens, with a
+//! picture (every reply that ends time has one) and the reason in plain words
+//! with sizes.
+//!
+//! **It is as blind as the tester.** It targets only what has been on the
+//! tester's screen and routes only over ground that has (`seen.rs`): a way
+//! that would begin at, or pass through, ground nobody has looked at is not
+//! quietly found -- it is told, with where it is, and the tester looks there
+//! first. That is what the walks are *for*: can a player see the way? A bot
+//! that found it would answer for the harness.
+//!
+//! Nothing here aims. The crosshair is only the direction of travel; a fight
+//! is `do attack`'s own hands (`hunt::Hands`, `aim::look_onto_closely`).
+//!
+//! Left for later, and the design leaves room for them: a review strip of
+//! pictures (the kick-out is one picture today), a fork from a saved `World`
+//! (`Session` is a `World` and a tape), and a skill knob for timing and aim
+//! error (the hand governor is the one place a clumsier hand goes).
+
+use sim::V3;
+use sim::fixed::Fx;
+
+use crate::observe::{Ent, Landmark};
+use crate::path::{Opts, Path, Stop};
+use crate::seen::side_words;
+use crate::{Kind, Session, err, flat_gap, frames_of, m};
+
+/// A bot's walk stops this long without getting nearer (seconds).
+const SLOW_S: u32 = 10;
+/// A bot standing still this long (frames) while its leg wants to move.
+const STALL: u32 = 300;
+/// Frames a newcomer waits for the others that come in with it.
+const CROWD: u32 = 30;
+/// A drop this far, unplanned, is a fall (metres).
+const FALL: f32 = 2.5;
+/// How near a landmark counts as having gone to it, metres.
+const LANDMARK_ARRIVE: f32 = 20.0;
+/// How near a place or a body counts as there, metres.
+const ARRIVE: f32 = 2.5;
+/// Frames between looks at what is on the screen for a landmark not seen before.
+const LOOK_EVERY: u32 = 20;
+
+/// Which verb.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Verb {
+    Go,
+    Climb,
+    Away,
+}
+
+/// What an intent is about.
+#[derive(Clone, Debug)]
+struct Target {
+    /// What the tester called it.
+    label: String,
+    /// Map coordinates, flat (the `y` is the ground's, when known).
+    at: V3,
+    /// How near is there, metres.
+    arrive: f32,
+    /// A creature, if it is one.
+    ent: Option<Ent>,
+    /// For a climb: how high it stands, metres in map coordinates.
+    top: Option<f32>,
+    /// A named place on the map the tester may say `x z` of: its ground must
+    /// have been seen.
+    plain: bool,
+}
+
+/// How a bot's run ended.
+struct Out {
+    /// The `woke:` reason.
+    reason: &'static str,
+    /// In plain words, with sizes.
+    why: String,
+}
+
+impl Session {
+    /// `go`, `climb`, `get away`: `args` are what follow the verb.
+    pub(crate) fn bot_command(&mut self, verb: Verb, args: &[&str]) -> String {
+        if let Err(e) = self.can_run() {
+            return e;
+        }
+        let usage = match verb {
+            Verb::Go => "go <target> [swim] [30s]: a creature (c3), a landmark name, or <x> <z>",
+            Verb::Climb => "climb <target> [30s]: take the stones and steps up toward it",
+            Verb::Away => "get away [from <creature>] [10s]",
+        };
+        let mut cap = match verb {
+            Verb::Go => 90 * 60,
+            Verb::Climb => 60 * 60,
+            Verb::Away => 20 * 60,
+        };
+        let mut swim = false;
+        let mut words: Vec<&str> = Vec::new();
+        for a in args {
+            if *a == "swim" && verb == Verb::Go {
+                swim = true;
+            } else if a.ends_with('s') && a[..a.len() - 1].parse::<f32>().is_ok() {
+                match frames_of(a) {
+                    Some(n) => cap = n,
+                    None => return err("usage", format!("`{a}` is not a time"), usage),
+                }
+            } else {
+                words.push(a);
+            }
+        }
+        if verb == Verb::Away && words.first() == Some(&"from") {
+            words.remove(0);
+        }
+        let spec = words.join(" ");
+        let target = if verb == Verb::Away && spec.is_empty() {
+            None
+        } else if spec.is_empty() {
+            return err("usage", "where to?", usage);
+        } else {
+            match self.resolve_target(&spec, verb == Verb::Climb) {
+                Ok(t) => Some(t),
+                Err(e) => return e,
+            }
+        };
+        self.run_bot(verb, target, swim, cap)
+    }
+
+    /// What the tester named, if it has been on their screen.
+    fn resolve_target(&self, spec: &str, climbing: bool) -> Result<Target, String> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let seen_hint =
+            "`obs` and `look` show what is on your screen; a thing must have been on it";
+        // A creature.
+        if let Some(ent) = Ent::parse(spec) {
+            let Some(v) = self.locate(Some(ent)) else {
+                return Err(err(
+                    "no_target",
+                    format!("{spec} is not on your screen and not remembered"),
+                    seen_hint,
+                ));
+            };
+            let at = v.pos.add(o);
+            return Ok(Target {
+                label: format!("{} ({})", ent.label(), v.name),
+                at,
+                arrive: ARRIVE.max(3.0),
+                ent: Some(ent),
+                top: climbing.then(|| m(at.y) + 4.0),
+                plain: false,
+            });
+        }
+        // A place: `x z`, `x,z` or `@x,z` (the numbers `obs` prints).
+        let nums: Vec<f32> = spec
+            .trim_start_matches('@')
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|t| !t.is_empty())
+            .filter_map(|t| t.trim_start_matches('@').parse::<f32>().ok())
+            .collect();
+        if nums.len() == 2 && nums.iter().all(|v| v.is_finite()) {
+            let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+            let ground = self.w.terrain().ground_under(V3::new(
+                f(nums[0]).sub(o.x),
+                me.y.add(Fx::from_int(3)),
+                f(nums[1]).sub(o.z),
+            ));
+            let at = V3::new(f(nums[0]), ground.add(o.y), f(nums[1]));
+            return Ok(Target {
+                label: format!("{:.0},{:.0}", nums[0], nums[1]),
+                at,
+                arrive: ARRIVE,
+                ent: None,
+                top: climbing.then(|| m(ground.add(o.y))),
+                plain: true,
+            });
+        }
+        // A landmark by name, the nearest one of that name that has been seen.
+        let want = spec.to_lowercase();
+        let table = self.landmark_table();
+        let named: Vec<&Landmark> = table.iter().filter(|l| l.name == want).collect();
+        if named.is_empty() {
+            return Err(err(
+                "no_target",
+                format!("`{spec}` is not a creature, a landmark you have seen, or a place"),
+                "a creature id from `obs` (c3), a name from the `landmarks:` line, or <x> <z>",
+            ));
+        }
+        let best = named
+            .iter()
+            .filter(|l| self.mem.landmark_seen(l))
+            .min_by(|a, b| {
+                let g = |l: &Landmark| {
+                    (l.foot[0] - m(me.x.add(o.x))).hypot(l.foot[2] - m(me.z.add(o.z)))
+                };
+                g(a).total_cmp(&g(b))
+            });
+        let Some(lm) = best else {
+            return Err(err(
+                "no_target",
+                format!("no {spec} has been on your screen yet"),
+                seen_hint,
+            ));
+        };
+        // The point of it nearest the walker along its width.
+        let mx = m(me.x.add(o.x));
+        let x = mx.clamp(lm.foot[0] - lm.half, lm.foot[0] + lm.half);
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        Ok(Target {
+            label: lm.name.to_string(),
+            at: V3::new(f(x), f(lm.foot[1]), f(lm.foot[2])),
+            arrive: if climbing {
+                ARRIVE
+            } else {
+                LANDMARK_ARRIVE.max(lm.half + 25.0)
+            },
+            ent: None,
+            top: climbing.then(|| lm.foot[1] + lm.top),
+            plain: false,
+        })
+    }
+
+    /// The creature a bot gets away from: the one named, else the nearest
+    /// one of the kinds that hunt, on the screen or remembered.
+    fn threat(&self, named: Option<Ent>) -> Option<crate::observe::View> {
+        if let Some(e) = named {
+            return self.locate(Some(e));
+        }
+        self.bodies()
+            .into_iter()
+            .filter(|v| matches!(v.ent, Ent::Monster(_) | Ent::Bred(_)))
+            .filter_map(|v| self.locate(Some(v.ent)))
+            .min_by(|a, b| a.gap.total_cmp(&b.gap))
+    }
+
+    fn run_bot(&mut self, verb: Verb, target: Option<Target>, mut swim: bool, cap: u32) -> String {
+        let o = self.w.map_origin();
+        let mut note = String::new();
+        // **Before a step**: where is the goal, and does anything stop walking there?
+        if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
+            if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
+                return self.refuse(
+                    "unseen",
+                    format!(
+                        "{} has not been on your screen ({}); look at it first, or go to what you can see",
+                        t.label,
+                        self.where_from_me(m(t.at.x), m(t.at.z))
+                    ),
+                );
+            }
+            if verb == Verb::Go && !swim {
+                if let crate::reach::Verdict::Shut(why) = crate::reach::can_walk_near(
+                    &self.w,
+                    t.at.sub(o),
+                    t.arrive.max(3.0),
+                    t.plain || t.ent.is_some(),
+                ) {
+                    if why.contains("deep water") {
+                        // The only way is through water: said, and then swum.
+                        swim = true;
+                        note = format!(
+                            "note: the only way to {} is through deep water, over a head; swimming it\n",
+                            t.label
+                        );
+                    } else {
+                        return self.refuse("cannot", format!("{} -- {why}", t.label));
+                    }
+                }
+            }
+        }
+        let mut path = Path::default();
+        let me0 = self.w.players[0];
+        let hp0 = me0.health;
+        let start_y = m(me0.pos.y);
+        let class = me0.class;
+        let rise = crate::jump::landing_rise(class);
+        let mut ran = 0u32;
+        let mut all: Vec<crate::Ev> = Vec::new();
+        let mut out = Out {
+            reason: "time",
+            why: format!("{}s are up", cap / 60),
+        };
+        // State for the kick-outs.
+        let mut mark = (self.w.frame, me0.pos);
+        let mut was_grounded = me0.grounded;
+        let mut up_from = m(me0.pos.y);
+        let mut stood_y = m(me0.pos.y);
+        let mut steps = 0u32;
+        let mut highest = m(me0.pos.y);
+        let mut swim_noted = !note.is_empty();
+        let mut away_goal: Option<(V3, u32)> = None;
+        let mut crowd: Option<(u32, Vec<String>)> = None;
+        // Begun in the air, the fall is the last intent's (a cap caught it mid-jump).
+        let mut last_plan: Option<f32> = (!me0.grounded).then_some(f32::MIN);
+        self.ran = 0;
+        loop {
+            if ran >= cap {
+                break;
+            }
+            // ---- what the bot does this frame
+            let me = self.w.players[0];
+            let goal = match (&target, verb) {
+                (Some(t), Verb::Go | Verb::Climb) => t.at,
+                (_, Verb::Away) => {
+                    let named = target.as_ref().and_then(|t| t.ent);
+                    let Some(th) = self.threat(named) else {
+                        out = Out {
+                            reason: "done",
+                            why: "nothing in view or remembered to get away from".into(),
+                        };
+                        break;
+                    };
+                    let stale = away_goal.is_none_or(|(_, f)| self.w.frame.saturating_sub(f) > 90);
+                    if stale {
+                        match self.away_goal(&th) {
+                            Some(g) => away_goal = Some((g, self.w.frame)),
+                            None => {
+                                out = Out {
+                                    reason: "cannot",
+                                    why: format!(
+                                        "nowhere further from {} on ground you have seen: {}",
+                                        th.ent.label(),
+                                        self.hemmed_in()
+                                    ),
+                                };
+                                break;
+                            }
+                        }
+                    }
+                    away_goal.map(|(g, _)| g.add(o)).unwrap_or(me.pos.add(o))
+                }
+                _ => unreachable!("a go or a climb has a target"),
+            };
+            if verb == Verb::Away {
+                // Done: far enough, and out of its sight (or very far).
+                if let Some(th) = self.threat(target.as_ref().and_then(|t| t.ent)) {
+                    let blind = !self.in_sight_of(th.point);
+                    if (th.gap >= 40.0 && blind) || th.gap >= 70.0 {
+                        out = Out {
+                            reason: "done",
+                            why: format!(
+                                "{:.0} m from {}{}",
+                                th.gap,
+                                th.ent.label(),
+                                if blind { ", out of its sight" } else { "" }
+                            ),
+                        };
+                        break;
+                    }
+                }
+            }
+            let arrive = target.as_ref().map_or(ARRIVE, |t| t.arrive);
+            let top_world = match (&target, verb) {
+                (Some(t), Verb::Climb) => t.top.map(|y| y - m(o.y)),
+                _ => None,
+            };
+            let step = {
+                let seen_fn = |p: V3| self.mem.ground(m(p.x), m(p.z));
+                let opts = Opts {
+                    swim,
+                    rise,
+                    wet: 3.0,
+                    patience: SLOW_S * 60,
+                    top: top_world,
+                    goal_y: target.as_ref().map(|t| match top_world {
+                        // What stands at the place, up to the height wanted.
+                        Some(top) => m(self.w.terrain().ground_under(V3::new(
+                            t.at.x.sub(o.x),
+                            fx(top),
+                            t.at.z.sub(o.z),
+                        ))),
+                        None => m(t.at.y) - m(o.y),
+                    }),
+                    seen: Some(&seen_fn),
+                };
+                path.frame(&self.w, &self.gov[0], goal, arrive, &opts)
+            };
+            let input = match step {
+                Ok(i) => i,
+                Err(Stop::Arrived(d)) => {
+                    out = Out {
+                        reason: "arrived",
+                        why: match &target {
+                            Some(t) if verb == Verb::Climb => format!(
+                                "on top, at {} ({d:.1} m off): y {:.1} m, {:.1} m up in {steps} step{}",
+                                t.label,
+                                m(self.w.players[0].pos.y.add(o.y)),
+                                m(self.w.players[0].pos.y) - start_y,
+                                if steps == 1 { "" } else { "s" },
+                            ),
+                            Some(t) => format!("at {} ({d:.1} m off)", t.label),
+                            None => "there".into(),
+                        },
+                    };
+                    break;
+                }
+                Err(Stop::Top(y)) => {
+                    out = Out {
+                        reason: "done",
+                        why: self.top_words(start_y, highest.max(y), steps),
+                    };
+                    break;
+                }
+                Err(Stop::Unseen(p)) => {
+                    let (x, z) = (m(p.x), m(p.z));
+                    let to = p.sub(o).sub(self.w.players[0].pos);
+                    let near = self.where_from_me(x, z);
+                    out = Out {
+                        reason: "unseen",
+                        why: format!(
+                            "the way{} goes past ground you have not seen ({near}); look there first, or go to what you can see",
+                            if flat_gap(to, V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO)) < 8.0 {
+                                " from here"
+                            } else {
+                                ""
+                            }
+                        ),
+                    };
+                    break;
+                }
+                Err(Stop::Stuck(why)) => {
+                    out = self.out_of_options(&target, verb, &why);
+                    break;
+                }
+            };
+            if swim && !swim_noted {
+                swim_noted = true;
+            }
+            // ---- a stall the planner does not see: standing still on a leg
+            if self.w.frame.saturating_sub(mark.0) >= STALL {
+                if flat_gap(me.pos, mark.1) < 1.0 && me.grounded {
+                    out = Out {
+                        reason: "slow",
+                        why: format!(
+                            "made no headway for {} s (still within 1 m of {:.0},{:.0})",
+                            STALL / 60,
+                            m(me.pos.x.add(o.x)),
+                            m(me.pos.z.add(o.z))
+                        ),
+                    };
+                    break;
+                }
+                mark = (self.w.frame, me.pos);
+            }
+            let input = self.novice_buttons(input);
+            if let Some(p) = path.planned_y(&self.w) {
+                last_plan = Some(p);
+            }
+            let planned = last_plan;
+            let evs = self.frame(input);
+            ran += 1;
+            let now = self.w.players[0];
+            // ---- kick-outs
+            let hit = evs.iter().find(|e| e.kind == Kind::Hit).cloned();
+            let dead = evs
+                .iter()
+                .find(|e| matches!(e.kind, Kind::Dead | Kind::Won))
+                .cloned();
+            let fell = evs.iter().find(|e| e.kind == Kind::Fell).cloned();
+            let newcomer = self
+                .newcomers
+                .iter()
+                .find(|(_, first)| *first)
+                .and_then(|(e, _)| {
+                    evs.iter().find(|ev| {
+                        ev.kind == Kind::New && ev.text.starts_with(&format!("{} ", e.label()))
+                    })
+                })
+                .cloned();
+            // Standing: count the steps up; leaving the ground: where from.
+            if was_grounded && !now.grounded {
+                up_from = m(self.w.players[0].pos.y);
+            }
+            let mut landed_drop = None;
+            if !was_grounded && now.grounded {
+                let y = m(now.pos.y);
+                let drop = up_from.max(stood_y) - y;
+                // A landing no lower than where the leg in hand was going is the plan's.
+                let planned_there = planned.is_some_and(|p| y >= p - 1.5);
+                if drop >= FALL && !planned_there {
+                    landed_drop = Some(drop);
+                }
+                if y > stood_y + 0.4 {
+                    steps += 1;
+                }
+                stood_y = y;
+                highest = highest.max(y);
+            }
+            was_grounded = now.grounded;
+            all.extend(evs);
+            if let Some(e) = dead {
+                out = Out {
+                    reason: if e.kind == Kind::Dead { "dead" } else { "won" },
+                    why: e.text.clone(),
+                };
+                break;
+            }
+            if let Some(e) = fell {
+                out = Out {
+                    reason: "dropped",
+                    why: format!("{} (the game put you back)", e.text),
+                };
+                break;
+            }
+            if let Some(drop) = landed_drop {
+                out = Out {
+                    reason: "dropped",
+                    why: format!(
+                        "fell {drop:.1} m, to y {:.1} m; hp {}/{}{}",
+                        m(now.pos.y.add(o.y)),
+                        now.health,
+                        now.full_health(),
+                        if now.health < hp0 {
+                            format!(" (lost {})", hp0 - now.health)
+                        } else {
+                            String::new()
+                        }
+                    ),
+                };
+                break;
+            }
+            if let Some(e) = hit {
+                out = Out {
+                    reason: "hurt",
+                    why: format!(
+                        "lost {} hp, now {}/{}: {}",
+                        hp0 - now.health,
+                        now.health,
+                        now.full_health(),
+                        e.text
+                    ),
+                };
+                break;
+            }
+            // Newcomers that arrive together are told together: the herd coming
+            // over a rise is one thing seen, not twelve kick-outs.
+            if let Some(e) = newcomer {
+                crowd
+                    .get_or_insert((self.w.frame + CROWD, Vec::new()))
+                    .1
+                    .push(e.text);
+            }
+            if let Some((until, names)) = &crowd
+                && self.w.frame >= *until
+            {
+                let more = names.len().saturating_sub(3);
+                out = Out {
+                    reason: "new",
+                    why: format!(
+                        "{}{} came into view",
+                        names.iter().take(3).cloned().collect::<Vec<_>>().join("; "),
+                        if more > 0 {
+                            format!("; and {more} more")
+                        } else {
+                            String::new()
+                        }
+                    ),
+                };
+                break;
+            }
+            if ran % LOOK_EVERY == 0 {
+                let fresh = self
+                    .landmarks_on_screen()
+                    .into_iter()
+                    .find(|(_, _, lm)| !self.mem.landmark_seen(lm));
+                if let Some((gap, off, lm)) = fresh {
+                    out = Out {
+                        reason: "new",
+                        why: format!(
+                            "a {} came into view, {} m {}",
+                            lm.name,
+                            (gap / 10.0).round() * 10.0,
+                            side_words(off)
+                        ),
+                    };
+                    break;
+                }
+            }
+            if self.over.is_some() {
+                out = Out {
+                    reason: "over",
+                    why: "the game is over".into(),
+                };
+                break;
+            }
+        }
+        if !self.views().iter().any(|v| v.seen && v.gap <= 15.0) {
+            self.want.1 = 0;
+        }
+        let ev = all
+            .iter()
+            .find(|e| matches!(e.kind, Kind::Dead | Kind::Won))
+            .cloned();
+        self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
+        format!("{note}{}", self.timed(ran, &all))
+    }
+
+    /// A refusal that costs no time: still the shape of a wake, with the
+    /// reason, so the tester reads one thing.
+    fn refuse(&mut self, reason: &'static str, why: String) -> String {
+        self.ran = 0;
+        self.settle(reason, 0, None, Some(&why));
+        format!("+0f\n  {why}")
+    }
+
+    /// Say why the planner has no more to try, with the sizes the ground has.
+    fn out_of_options(&self, target: &Option<Target>, verb: Verb, why: &str) -> Out {
+        if why.starts_with("no nearer") {
+            return Out {
+                reason: "slow",
+                why: format!(
+                    "{} -- {}",
+                    why.replace("no nearer the goal", "no nearer"),
+                    self.hemmed_in()
+                ),
+            };
+        }
+        let o = self.w.map_origin();
+        let blocked = match target {
+            Some(t) if verb == Verb::Go => {
+                match crate::reach::can_walk_near(
+                    &self.w,
+                    t.at.sub(o),
+                    t.arrive.max(3.0),
+                    t.plain || t.ent.is_some(),
+                ) {
+                    crate::reach::Verdict::Shut(shut) => shut,
+                    crate::reach::Verdict::Open => self.hemmed_in(),
+                }
+            }
+            _ => self.hemmed_in(),
+        };
+        Out {
+            reason: "cannot",
+            why: format!("a jump from here lands nowhere nearer: {blocked}"),
+        }
+    }
+
+    /// What is round the feet that a jump of this class does not make, in sizes.
+    fn hemmed_in(&self) -> String {
+        let me = self.w.players[0];
+        let ground = self.w.terrain();
+        let jump = crate::jump::rise(me.class);
+        let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(fx(h)), p.z);
+        let (mut lowest_up, mut deepest, mut water) = (f32::MAX, 0.0f32, 0.0f32);
+        for r in [2.5f32, 4.0, 5.5, 7.0, 9.0] {
+            for k in 0..24 {
+                let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
+                let p = me.pos.add(dir.scale(fx(r)));
+                let y = m(ground.ground_under(up(p, 30.0)));
+                let dy = y - m(me.pos.y);
+                if dy > jump && dy < 30.0 {
+                    lowest_up = lowest_up.min(dy);
+                }
+                deepest = deepest.max(-dy);
+                if let Some(d) = ground.water_depth_at(p.x, p.z) {
+                    water = water.max(m(d));
+                }
+            }
+        }
+        let mut parts = Vec::new();
+        if lowest_up < f32::MAX {
+            parts.push(format!(
+                "the nearest higher ground within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
+            ));
+        }
+        if deepest > 13.0 {
+            parts.push(format!("a drop of {deepest:.0} m beside it"));
+        }
+        if water > 0.0 {
+            parts.push(format!("water up to {water:.1} m deep round it"));
+        }
+        if parts.is_empty() {
+            "nothing higher or lower within 9 m that a jump lands on".into()
+        } else {
+            parts.join("; ")
+        }
+    }
+
+    /// The end of a climb, in words: how high and how many steps, and what
+    /// is above.
+    fn top_words(&self, from_y: f32, y: f32, steps: u32) -> String {
+        let o = self.w.map_origin();
+        format!(
+            "climbed {:.1} m in {steps} step{}, to y {:.1} m; the steps end here: {}",
+            y - from_y,
+            if steps == 1 { "" } else { "s" },
+            y + m(o.y),
+            self.hemmed_in()
+        )
+    }
+
+    /// Can a thing at `point` see the walker? (`aim::sight_clear`, from its head.)
+    fn in_sight_of(&self, point: V3) -> bool {
+        let w = &self.w;
+        let stones = sim::stones::gather(&w.players);
+        let ground = w.terrain();
+        let scene = sim::aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: Default::default(),
+            arena: &ground,
+        };
+        sim::aim::sight_clear(
+            point.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)),
+            sim::aim::origin(w.players[0].pos),
+            &scene,
+        )
+    }
+
+    /// Where to run: a place on ground the tester has seen, dry, a walk from
+    /// here, further from the threat than here, with a rock between where
+    /// there is one. The world's frame.
+    fn away_goal(&self, th: &crate::observe::View) -> Option<V3> {
+        let me = self.w.players[0].pos;
+        let o = self.w.map_origin();
+        let ground = self.w.terrain();
+        let here = flat_gap(me, th.point);
+        let mut best: Option<(f32, V3)> = None;
+        for k in 0..24 {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
+            for d in [14.0f32, 24.0, 36.0] {
+                let p = me.add(dir.scale(fx(d)));
+                let y = ground.ground_under(V3::new(p.x, me.y.add(fx(3.0)), p.z));
+                let there = V3::new(p.x, y, p.z);
+                let dy = m(y.sub(me.y));
+                if !(-6.0..=3.0).contains(&dy) {
+                    continue;
+                }
+                if ground
+                    .water_depth_at(p.x, p.z)
+                    .is_some_and(|w| m(w) > crate::path::WADE)
+                {
+                    continue;
+                }
+                if !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z))) {
+                    continue;
+                }
+                // Not through the threat: the walk must not pass near it.
+                let (ax, az) = (m(p.x.sub(me.x)), m(p.z.sub(me.z)));
+                let (tx, tz) = (m(th.point.x.sub(me.x)), m(th.point.z.sub(me.z)));
+                let len2 = (ax * ax + az * az).max(0.01);
+                let along = ((tx * ax + tz * az) / len2).clamp(0.0, 1.0);
+                let near = (tx - ax * along).hypot(tz - az * along);
+                if near < 8.0 {
+                    continue;
+                }
+                if !self.line_walkable(me, there) {
+                    continue;
+                }
+                let gap = flat_gap(there, th.point);
+                if gap < here + 6.0 {
+                    continue;
+                }
+                let hidden = if self.in_sight_of_from(th.point, there) {
+                    0.0
+                } else {
+                    20.0
+                };
+                let score = gap + hidden - d * 0.3;
+                if best.is_none_or(|(s, _)| score > s) {
+                    best = Some((score, there));
+                }
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+
+    fn in_sight_of_from(&self, from: V3, to: V3) -> bool {
+        let w = &self.w;
+        let stones = sim::stones::gather(&w.players);
+        let ground = w.terrain();
+        let scene = sim::aim::Scene {
+            stones: &stones,
+            players: &w.players,
+            effects: &w.effects,
+            quarry: &w.monsters,
+            critters: &w.critters,
+            bred: Default::default(),
+            arena: &ground,
+        };
+        sim::aim::sight_clear(
+            from.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)),
+            to.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)),
+            &scene,
+        )
+    }
+
+    /// Is the straight line from `a` to `b` level enough to run (no step over a
+    /// stride's rise, no drop past the free fall)? Sampled every metre.
+    fn line_walkable(&self, a: V3, b: V3) -> bool {
+        let ground = self.w.terrain();
+        let n = flat_gap(a, b).ceil().max(1.0) as i32;
+        let mut last = a.y;
+        for i in 1..=n {
+            let p = a.add(b.sub(a).scale(Fx::ratio(i, n)));
+            let y = ground.ground_under(V3::new(p.x, last.add(fx(0.7)), p.z));
+            if m(y.sub(last)).abs() > 0.8 && m(last.sub(y)) > 3.0 || m(y.sub(last)) > 0.8 {
+                return false;
+            }
+            last = y;
+        }
+        true
+    }
+}
+
+fn fx(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0).round() as i32)
+}
+
+/// Is this the start of a bot verb? (`get away` is two words.)
+pub(crate) fn verb_of(cmd: &str, rest: &[&str]) -> Option<(Verb, usize)> {
+    match cmd {
+        "go" => Some((Verb::Go, 0)),
+        "climb" => Some((Verb::Climb, 0)),
+        "get" if rest.first() == Some(&"away") => Some((Verb::Away, 1)),
+        "flee" => Some((Verb::Away, 0)),
+        _ => None,
+    }
+}
+
+/// `fight <target> [8s]`: `do attack`, with the words a fight has.
+pub(crate) fn fight_args<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut v = vec!["attack"];
+    let mut have_target = false;
+    for a in args {
+        if !have_target && (Ent::parse(a).is_some() || *a == "near") {
+            have_target = true;
+        }
+        v.push(a);
+    }
+    if !have_target {
+        v.insert(1, "near");
+    }
+    v
+}

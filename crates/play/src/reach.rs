@@ -4,7 +4,7 @@
 //!
 //! The question is the terrain's, as everywhere here (`Terrain::ground_under`
 //! on a coarse grid; no table of boxes is walked). The grid is *generous*: a
-//! step may climb as high as the best held jump (`CLIMB`), fall as far as a
+//! step may climb as high as the best held jump (`climb`), fall as far as a
 //! planned drop (`FALL_LIMIT`), and cross a short void at the same height
 //! (`HOP`). A place the grid cannot reach is therefore out of reach of walking
 //! and jumping over this ground for anybody; a place it can reach may still be
@@ -25,8 +25,12 @@ use crate::{flat_gap, m};
 
 /// Grid cell, metres.
 const CELL: f32 = 2.5;
-/// The highest step up the grid allows: the movers' shortest full held jump.
-const CLIMB: f32 = 3.9;
+/// The highest step up the grid allows is **the class's own full held jump**
+/// (`crate::jump::rise`, measured by running it), not a number written here:
+/// the grid and the planner's search for a top (`path::candidates`) agree.
+fn climb(w: &World) -> f32 {
+    crate::jump::rise(w.players[0].class)
+}
 /// The widest void crossed at about the same height, in cells.
 const HOP: i32 = 3;
 /// How far past the two ends the grid reaches, metres.
@@ -58,6 +62,8 @@ struct Grid<'a> {
     me: V3,
     lo: (i32, i32),
     n: (i32, i32),
+    /// The highest step up, metres: the class's jump.
+    climb: f32,
 }
 
 impl Grid<'_> {
@@ -108,6 +114,17 @@ impl Grid<'_> {
 
 /// Is `goal` (the world's coordinates) walkable from where the fighter stands?
 pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
+    can_walk_near(w, goal, 3.0, true)
+}
+
+/// [`can_walk`] to within `near` metres of the goal (a landmark is a thing
+/// to come up to, not a point to stand on).
+///
+/// `level` asks that the place be at a height a jump makes from the last cell
+/// reached; a landmark is come up to at any height (the foot of a fall is a
+/// lake bed, and the apron is the near end of it).
+pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verdict {
+    let climb = climb(w);
     let me = w.players[0].pos;
     let (gx, gz) = (m(goal.x.sub(me.x)), m(goal.z.sub(me.z)));
     // The cell that makes the whole span, margins and all, fit in SIDE cells.
@@ -128,7 +145,14 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
     if n.0 > SIDE || n.1 > SIDE {
         return Verdict::Open;
     }
-    let g = Grid { cell, w, me, lo, n };
+    let g = Grid {
+        cell,
+        w,
+        me,
+        lo,
+        n,
+        climb,
+    };
     let gcell = ((gx / cell).round() as i32, (gz / cell).round() as i32);
     let gh = g.height(gcell.0, gcell.1, m(me.y) + 60.0);
     let mut height = vec![f32::NAN; (n.0 * n.1) as usize];
@@ -144,7 +168,7 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
         if flat < nearest.0 {
             nearest = (flat, i, j);
         }
-        if flat <= 3.0_f32.max(cell) && (h - gh).abs() <= CLIMB {
+        if flat <= near.max(cell) && (!level || (h - gh).abs() <= climb) {
             found = true;
             break;
         }
@@ -195,7 +219,7 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
         let (x, z) = (rx + ux * d, rz + uz * d);
         let probe = V3::new(
             me.x.add(Fx::from_raw((x * 65536.0) as i32)),
-            Fx::from_raw(((h + 2.0) * 65536.0) as i32),
+            Fx::from_raw(((h + climb) * 65536.0) as i32),
             me.z.add(Fx::from_raw((z * 65536.0) as i32)),
         );
         let y = m(w.terrain().ground_under(probe));
@@ -208,7 +232,7 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
             said = Some(format!(
                 "deep water ({swim:.1} m, over a head: it is swum, not walked, and goto does not swim)"
             ));
-        } else if y - last > CLIMB {
+        } else if y - last > climb {
             let what = if wet(y) { "a fall of water" } else { "a face" };
             said = Some(format!("{what} {:.0} m high", y - last));
         } else if h - y > FALL_LIMIT {
@@ -221,7 +245,7 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
         // Nothing sheer on the straight line: the ground beside it.
         format!(
             "ground that steps {:.0} m up or {:.0} m down at its edge",
-            CLIMB, FALL_LIMIT
+            climb, FALL_LIMIT
         )
     });
     let short = flat_gap(
@@ -246,10 +270,11 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
         g.me.x.add(Fx::from_raw((mi * g.cell * 65536.0) as i32)),
         g.me.z.add(Fx::from_raw((mj * g.cell * 65536.0) as i32)),
     );
-    let mid =
-        m(g.w
-            .terrain()
-            .ground_under(V3::new(mx, Fx::from_raw(((h + 2.0) * 65536.0) as i32), mz)));
+    let mid = m(g.w.terrain().ground_under(V3::new(
+        mx,
+        Fx::from_raw(((h + g.climb) * 65536.0) as i32),
+        mz,
+    )));
     // **Deep water is not a road** (`sim::water`): over a head a body swims,
     // slowly, at the surface, and the bed is not walked. A step into it is
     // refused unless it is no deeper than where the body already is, so a
@@ -258,9 +283,10 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
     if there >= deep() && there > g.water(i, j) {
         return None;
     }
-    let hn = g.height(i + di, j + dj, h + 2.0);
+    let hn = g.height(i + di, j + dj, h + g.climb);
     let up = hn - h;
-    ((-FALL_LIMIT..=CLIMB).contains(&up) && mid - h <= CLIMB && h - mid <= FALL_LIMIT).then_some(hn)
+    ((-FALL_LIMIT..=g.climb).contains(&up) && mid - h <= g.climb && h - mid <= FALL_LIMIT)
+        .then_some(hn)
 }
 
 /// A short void crossed along an axis: where it lands, if it does.

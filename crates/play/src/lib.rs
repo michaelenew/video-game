@@ -15,7 +15,9 @@
 //! (`regions::Ledger::for_tape`), so `save` writes a file the hunter's judge
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
+mod bot;
 mod intent;
+mod jump;
 mod loot_c;
 mod lures;
 mod morph;
@@ -25,6 +27,7 @@ mod observe;
 mod path;
 mod reach;
 mod round;
+mod seen;
 
 use std::path::PathBuf;
 
@@ -79,6 +82,17 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         they say why (`stuck: ...`). A body come back into view wakes an intent only
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
+BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
+        You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
+        line, or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
+        class can hop, and goes only over ground that has been on your screen (a picture, `obs`): where
+        the way would cross ground you have not looked at, it stops and says where (look there first).
+        `climb` takes the stones and steps up toward the target as far as they go. `get away` runs from
+        the nearest creature (or `from <id>`), keeping to ground you have seen, out of its sight where it can.
+        It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
+        and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
+        fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
+        unseen (ground not looked at). `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
         with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
@@ -92,6 +106,7 @@ REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at 
         `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
         (foes/nearest count only what is on the screen)
         reasons: time cap done arrived hit windup new kill fell dead won task stuck
+        (the BOT verbs add hurt dropped slow cannot unseen)
         errors: `error <code>: <message> -- <hint>`
 OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
         (R/L degrees, 180=behind) hp doing. Only what is on screen and not behind
@@ -329,6 +344,8 @@ pub struct Session {
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
+    /// What has been on the tester's screen (`seen.rs`): the bot's whole world.
+    pub(crate) mem: seen::Memory,
     /// A `goto` a wake cut short: the frame it stopped on, and the walk in
     /// hand (`intent::Intent::park`). The same `goto` on that very frame
     /// carries on with it, rather than replanning from wherever a wake caught
@@ -415,6 +432,7 @@ impl Session {
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
+            mem: Default::default(),
             parked: None,
             hunter: None,
             over: None,
@@ -693,6 +711,7 @@ impl Session {
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.mem = Default::default();
         self.lure_reached.clear();
         self.lure_seen.clear();
         self.intent = None;
@@ -1110,6 +1129,18 @@ impl Session {
                 Some("start" | "obs" | "o" | "look?")
             )
         });
+        // What the tester was shown: a picture, an observation, a look round.
+        let shown = line.split(';').any(|p| {
+            let mut w = p.split_whitespace();
+            match w.next() {
+                Some("eye" | "watch") => true,
+                Some("look") => w.next() == Some("round"),
+                _ => false,
+            }
+        });
+        if self.started && (self.chain.need_obs || asked || shown) {
+            self.remember_screen();
+        }
         let pic = self.picture && self.started && !self.replaying && (self.chain.need_obs || asked);
         if self.chain.need_obs && self.started {
             out.push(self.observe());
@@ -1262,6 +1293,11 @@ impl Session {
                 self.timed(ran, &evs)
             }
             "do" | "d" => self.do_intent(args),
+            "fight" => self.do_intent(&bot::fight_args(args)),
+            "go" | "climb" | "flee" | "get" if bot::verb_of(cmd, args).is_some() => {
+                let (verb, skip) = bot::verb_of(cmd, args).expect("checked");
+                self.bot_command(verb, &args[skip..])
+            }
             "watch" => self.watch_cmd(args),
             "save" => match args.first() {
                 None => err("usage", "save wants a path", "save <path>"),

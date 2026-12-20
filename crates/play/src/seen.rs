@@ -1,0 +1,190 @@
+//! **What has been on the tester's screen**: the ground, the landmarks, the
+//! creatures. The bot (`crate::bot`) may only aim at, and route through, what
+//! is here -- or it would be finding the way for a player who cannot see it,
+//! and hide the thing the walks are for.
+//!
+//! The ground is remembered in cells of [`CELL`] metres on the map (a cell is
+//! seen when a point of ground in it was on the screen, `aim::in_view`, from the
+//! walker's own eye: the cone round the look and nothing solid between). It is
+//! written when a reply ends a stretch of time or answers a look (`Session::run`
+//! calls [`Session::remember_screen`]): the picture and the words the tester
+//! was handed are what it was shown, and a bot that learned the ground as it
+//! walked would be exploring for them. Where the body has stood is remembered
+//! too (the feet see the ground they are on).
+
+use std::collections::HashSet;
+
+use sim::V3;
+use sim::fixed::Fx;
+
+use crate::observe::Landmark;
+use crate::{Session, flat_gap, m};
+
+/// Metres a cell of remembered ground.
+pub(crate) const CELL: f32 = 6.0;
+/// The ground nearer than this to the walker's own feet is known to them.
+const FEET: f32 = 6.0;
+/// How far ahead ground is looked at, metres: a view reaches the horizon, a
+/// person does not read a place that far off.
+const FAR: f32 = 600.0;
+/// Past this, a pixel stands for more than a cell: it marks the cells round it.
+const NEAR: f32 = 90.0;
+/// The picture read back: a small one, the same camera.
+const PIC: (usize, usize) = (240, 135);
+
+/// A landmark as the memory keeps it: its name and its place, whole metres.
+pub(crate) type LandKey = (&'static str, i32, i32);
+
+#[derive(Default, Clone, Debug)]
+pub(crate) struct Memory {
+    cells: HashSet<(i32, i32)>,
+    landmarks: Vec<LandKey>,
+}
+
+impl Memory {
+    fn key(x: f32, z: f32) -> (i32, i32) {
+        ((x / CELL).floor() as i32, (z / CELL).floor() as i32)
+    }
+
+    /// Has the ground at this map point been on the screen (or is it a cell
+    /// beside one that was: a picture shows a swathe, not a pinprick)?
+    pub(crate) fn ground(&self, x: f32, z: f32) -> bool {
+        let (i, j) = Memory::key(x, z);
+        (-1..=1).any(|di| (-1..=1).any(|dj| self.cells.contains(&(i + di, j + dj))))
+    }
+
+    pub(crate) fn mark(&mut self, x: f32, z: f32, wide: bool) {
+        let (i, j) = Memory::key(x, z);
+        self.cells.insert((i, j));
+        if wide {
+            for (di, dj) in [(1, 0), (0, 1), (1, 1)] {
+                self.cells.insert((i + di, j + dj));
+            }
+        }
+    }
+
+    pub(crate) fn landmark_seen(&self, lm: &Landmark) -> bool {
+        self.landmarks.contains(&Memory::land_key(lm))
+    }
+
+    fn land_key(lm: &Landmark) -> LandKey {
+        (lm.name, lm.foot[0] as i32, lm.foot[2] as i32)
+    }
+
+    pub(crate) fn note_landmark(&mut self, lm: &Landmark) {
+        let k = Memory::land_key(lm);
+        if !self.landmarks.contains(&k) {
+            self.landmarks.push(k);
+        }
+    }
+
+    /// How many cells of ground are remembered.
+    pub(crate) fn cells(&self) -> usize {
+        self.cells.len()
+    }
+}
+
+impl Session {
+    /// Write down what is on the screen now: the ground in the cone, the
+    /// landmarks, and the ground under the feet.
+    pub(crate) fn remember_screen(&mut self) {
+        if !self.started {
+            return;
+        }
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let (mx, mz) = (m(me.x.add(o.x)), m(me.z.add(o.z)));
+        let mut mem = std::mem::take(&mut self.mem);
+        // The feet.
+        let mut dx = -FEET;
+        while dx <= FEET {
+            let mut dz = -FEET;
+            while dz <= FEET {
+                mem.mark(mx + dx, mz + dz, false);
+                dz += CELL;
+            }
+            dx += CELL;
+        }
+        for (_, _, lm) in self.landmarks_on_screen() {
+            mem.note_landmark(&lm);
+        }
+        // The ground: the picture itself. What the tester was shown is what the
+        // quick eye draws from the game's camera (`eye::draw_with`, the same
+        // look the picture is drawn from); every pixel that is land or a
+        // standing top is read back into the world (`Depth::point_at`).
+        let mut opts = eye::Options::new(PIC.0, PIC.1);
+        opts.look = Some(eye::Look {
+            aim: self.aim,
+            pitch: self.pitch,
+        });
+        opts.names = false;
+        opts.overlay = false;
+        let img = eye::draw_with(&self.w, 0, &opts);
+        let (iw, ih) = (img.w, img.h);
+        for y in (0..ih).step_by(2) {
+            for x in (0..iw).step_by(2) {
+                let Some((p, tag)) = img.depth.point_at(iw, ih, x, y) else {
+                    continue;
+                };
+                if tag == eye::words::BODY || tag == eye::words::FALLING {
+                    continue;
+                }
+                let (px, pz) = (p[0] + m(o.x), p[2] + m(o.z));
+                let d = (p[0] - m(me.x)).hypot(p[2] - m(me.z));
+                if d > FAR {
+                    continue;
+                }
+                mem.mark(px, pz, d > NEAR);
+            }
+        }
+        self.mem = mem;
+    }
+
+    /// Has the ground at this map point (metres) been on the screen? For the
+    /// tests, and for anything that wants to say what the bot knows.
+    #[doc(hidden)]
+    pub fn has_seen_ground(&self, x: f32, z: f32) -> bool {
+        self.mem.ground(x, z)
+    }
+
+    /// How many cells of ground have been on the screen.
+    #[doc(hidden)]
+    pub fn seen_cells(&self) -> usize {
+        self.mem.cells()
+    }
+
+    /// Where a map point lies from the walker, in words: a side and a distance.
+    pub(crate) fn where_from_me(&self, x: f32, z: f32) -> String {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let at = V3::new(fx(x), me.y, fx(z)).sub(o);
+        format!(
+            "{}, {:.0} m",
+            side_words(self.off_look(at.sub(me))),
+            flat_gap(at, me)
+        )
+    }
+}
+
+/// A bearing off the look in words a person says.
+pub(crate) fn side_words(off: f32) -> String {
+    let a = off.abs();
+    if a < 15.0 {
+        "ahead".into()
+    } else if a > 165.0 {
+        "behind you".into()
+    } else {
+        let side = if off > 0.0 { "right" } else { "left" };
+        if a < 60.0 {
+            format!("ahead to your {side}")
+        } else if a < 120.0 {
+            format!("to your {side}")
+        } else {
+            format!("behind you to the {side}")
+        }
+    }
+}
+
+fn fx(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0).round() as i32)
+}
