@@ -1183,3 +1183,16 @@ the new manual line, fixed here in this commit rather than a third round. Merged
 For Look: swimmer draws airborne; water drawn higher on a wading body than the sim's
 surface. For Rig: goto "stuck" from the shallows when the east strip exists. Underfall
 round 10 goes next.
+
+## 2026-12-20 09:30 UTC — Underfall round 10 merged (foot as a stair, land checked against water), test failed again
+
+Offer 7b4b8750 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, no strays. Worst frame
+on a restarted (slower) machine: head 148-224k ns, line alone 150-240k ns of 347k — level.
+Merged whole, unfinished: 0 of 2 climbed. One walker went straight for the fall up the
+west bank (the dry way starts 80-90 m east), swam 200 m and met the foot as a wall from
+the north-west; the other spent its ten minutes "stuck" going back to the wreck. Seen by
+the coordinator and not flagged in the offer: the mound by the fall draws as a smooth
+cone, not rubble. Round 11: dry land under the walker's line to the fall, the foot's
+north and west brought down to steps out of the water, the mound made a real pile. For
+Engine later: four small water faults (docs/world/water10/README.md).
