@@ -6,6 +6,8 @@
 use crate::fixed::Fx;
 use crate::math::V3;
 
+use super::wreck;
+
 /// One thing worth telling a tester was seen or reached: a name, a point in
 /// map metres, and how near the feet must be for it to count as reached.
 #[derive(Clone, Copy, Debug)]
@@ -29,10 +31,16 @@ const fn cue(name: &'static str, x: i32, y: i32, z: i32, reach: i32) -> Cue {
 
 /// **The wreck** (`docs/world/lures.md` row `L3-2`, the one round-3 stop kept):
 /// the point of it a player would say they had got to, standing height.
-const WRECK: [Cue; 1] = [cue("the hulk's roof", -37, 3, 90, 3)];
+const WRECK: [Cue; 1] = [cue(
+    "the hulk's roof",
+    wreck::HULK.0,
+    wreck::HULK_FLOOR + 3,
+    wreck::HULK.1 + 2,
+    3,
+)];
 
 /// **The cart's trail** (F6): the first of the wagon's pieces on the way from
-/// the wreck (`cart_trail::PIECES[0]`, (-17, 82) m), on the ground.
+/// the plain's foot of the way down (`cart_trail::PIECES[0]`, (-17, 82) m), on the ground.
 const TRAIL: Cue = cue("the cart's trail", -17, 1, 82, 8);
 
 /// Every cue now in the Underfall: the wreck's and the cart's trail's.

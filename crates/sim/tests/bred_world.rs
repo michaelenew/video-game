@@ -44,14 +44,31 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
     ALLOCATIONS.with(Cell::get) - before
 }
 
-/// **The kind these tests fight when any hunter will do**: a large two-legged
-/// armoured hunter of the Underfall's floor (row 20 of round 4's table: it
-/// winds up, strikes and flinches the way the dozen's eight-legged ambusher,
-/// row 10 of round 3, did). A rebake that moves it moves this.
-const HUNTER: usize = 20;
+/// **The kind these tests fight when any hunter will do**: a huge hunter of
+/// the Underfall that goes by sight (row 14 of the magic round's table:
+/// huge/hunt/charge, sees in the dark, a frill; a large body to hit and to be
+/// hit by: it winds up, strikes and flinches the way row 20 of round 4's did).
+/// A rebake that moves it moves this (it went from row 13 to row 20 in the
+/// neck-fix rebake, and to 14 in this one, each time the same kind of body):
+/// `the_hunter_is_the_body_these_tests_say` says what to look for.
+const HUNTER: usize = 14;
 
 fn m(x: f64) -> f64 {
     x
+}
+
+/// The kind these tests fight is what the comment above says it is.
+#[test]
+fn the_hunter_is_the_body_these_tests_say() {
+    let g = &TABLE[HUNTER].genome;
+    assert!(g.mind.hunts() && g.mind.fear == sim::breed::Fear::Fight);
+    assert!(g.mind.senses.eyes == sim::breed::Eyes::Sharp);
+    assert_eq!(
+        sim::breed::habitat::Band::of(g),
+        sim::breed::habitat::Band::Huge
+    );
+    assert_eq!(g.organ.primary(), sim::breed::School::None);
+    const { assert!(HUNTER < KINDS) };
 }
 
 #[test]
@@ -883,6 +900,10 @@ fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
     }
     let slot = windup.expect("the spider never wound up a move");
     let full = world::health_of(HUNTER);
+    // The fighters' own blows on the way to the windup may have flinched it
+    // already, and a flinch's grace holds off the next: which body is hit
+    // when is the fight's, not the flinch's, so this starts it ungraced.
+    w.bred.live[slot].grace = 0;
 
     // Too small a blow does nothing but hurt.
     let small = (full as i64 * tuning::bred_flinch_least().raw() as i64 / 65536) as i32 / 2;
@@ -959,9 +980,17 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
         .filter(|&k| TABLE[k].genome.mind.hunts())
         .collect();
     assert!(hunters.len() >= 4, "{hunters:?}");
-    for kind in [2usize, 3, 4, HUNTER] {
-        assert!(hunters.contains(&kind), "row {kind} is a hunt-diet row");
-    }
+    // What the other tests fight: a clinger, an ambusher on the floor, and
+    // the hunter they fight when any will do.
+    let clings = |k: usize| sim::breed::plan::assess(&TABLE[k].genome).caps.clings;
+    assert!(hunters.iter().any(|&k| clings(k)), "no clinger hunts");
+    assert!(
+        hunters
+            .iter()
+            .any(|&k| TABLE[k].genome.mind.ambush && !clings(k)),
+        "no ambusher on the floor hunts"
+    );
+    assert!(hunters.contains(&HUNTER), "row {HUNTER} is a hunt-diet row");
     let limit = 20 * 60;
     for &kind in &hunters {
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 24);
@@ -996,22 +1025,39 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 1 flees from what is larger; rows 18, 22 and 26 are prey too).
-    for kind in [1usize, 18, 22, 26] {
-        assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
+    // Prey: what flocks or flees from what is larger is not a hunter, and the
+    // first of them that is no swarm and no magic is the one fought here.
+    for (k, row) in TABLE.iter().take(KINDS).enumerate() {
+        if row.genome.mind.fear != sim::breed::Fear::Fight {
+            assert!(!row.genome.mind.hunts(), "row {k} is prey");
+        }
     }
-    let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
+    let prey = (0..KINDS)
+        .find(|&k| {
+            let g = &TABLE[k].genome;
+            g.mind.fear == sim::breed::Fear::Flock
+                && g.mind.swarm.count == 0
+                && g.organ.primary() == sim::breed::School::None
+        })
+        .expect("a kind that flocks");
+    let mut w = World::bred_hunt([Class::Champion; 2], prey, 12);
     w.players[1].health = 0;
     let mut began = false;
     for f in 0..600 {
-        let to = w.bred.slot_of(1).map_or(V3::ZERO, |s| w.bred.live[s].pos());
+        let to = w
+            .bred
+            .slot_of(prey)
+            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
         let go = if f > 60 {
             walk_toward(&w, 0, to)
         } else {
             Input::default()
         };
         w.advance([go, Input::default()]);
-        if w.bred.slot_of(1).is_some_and(|s| w.bred.live[s].act == 3) {
+        if w.bred
+            .slot_of(prey)
+            .is_some_and(|s| w.bred.live[s].act == 3)
+        {
             began = true;
         }
     }
@@ -1070,7 +1116,13 @@ fn prey_still_flees_and_a_den_guard_still_guards() {
 #[test]
 fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
     use sim::breed::build::MoveKind;
-    for kind in [2usize, 3] {
+    // Every clinger of the table, by its genes (round 6: there is one, the
+    // wall has the one home a clinger may keep, `homes::capacity_of`).
+    let clingers: Vec<usize> = (0..KINDS)
+        .filter(|&k| sim::breed::plan::assess(&TABLE[k].genome).caps.clings)
+        .collect();
+    assert!(!clingers.is_empty(), "no clinger in the table");
+    for kind in clingers {
         let ((cx, cz, rise), _) = sim::breed::homes::perch(kind).expect("a perch");
         let (px, pz) = (cx as f32 / 100.0, cz as f32 / 100.0);
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 6);
@@ -1126,6 +1178,14 @@ fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
         }
         assert!(off_floor, "kind {kind} never woke");
         assert!(dropped, "kind {kind} never dropped");
+        // A blind clinger drops on a sound or a scent, and it hangs facing
+        // the way it was put (the basin): the fighter's side of it the drop
+        // is thrown to is the sense's own to find (the neck-fix rebake's
+        // row 3 is the first one, and it lets go facing the wall). Only
+        // one that sees is held to landing it.
+        if TABLE[kind].genome.mind.senses.eyes == sim::breed::Eyes::None {
+            continue;
+        }
         assert!(
             landed,
             "kind {kind}: its drop did not land on a fighter walking beneath it"

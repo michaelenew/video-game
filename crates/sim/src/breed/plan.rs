@@ -74,6 +74,16 @@ impl Wants {
         }
     }
 
+    /// The pitch asked to sit where a lean puts it, in place of every
+    /// say that it be level.
+    fn leaning(&mut self) {
+        for w in self.items[..self.count].iter_mut().flatten() {
+            if w.slider == Slider::Pitch {
+                w.target = fx(1, 2);
+            }
+        }
+    }
+
     /// The weighted mean target for a slider, if anything wants it.
     pub fn mean(&self, slider: Slider) -> Option<Fx> {
         let mut sum = Fx::ZERO;
@@ -335,6 +345,11 @@ pub fn wants(g: &Genome) -> Wants {
     if g.minors.jaw == Jaw::Grinder {
         out.push(Slider::Aggression, fx(1, 4), MINOR_SAY);
     }
+    // A body that leans says so with the pitch slider: the torso and the
+    // head's own wish for it level is not held against it.
+    if g.form.lean != super::Lean::Off {
+        out.leaning();
+    }
     out
 }
 
@@ -482,6 +497,16 @@ pub enum Fix {
     LureLiesStill,
     /// A creature drawn to light that is also shy of it: curious wins.
     CuriousNotShy,
+    /// A long neck on a head with no neck to lengthen, or past its steps.
+    NeckSettled,
+    /// A lean on a body that does not stand level, or one that leans
+    /// nowhere: it leans a third of the slider at the least.
+    LeanSettled,
+    /// A sail or a frill on a chain of rings: it has neither.
+    PlatesOffTrunk,
+    /// A school the body has no room to show, an accent that repeats the
+    /// primary or sits where it does, or a magic that is not the primary's.
+    SchoolsSettled,
 }
 
 /// The most fixes one repair records.
@@ -669,6 +694,57 @@ fn organs(g: &mut Genome, fixes: &mut Fixes) {
         g.mind.shy = false;
         fixes.push(Fix::CuriousNotShy);
     }
+    schools(g, fixes);
+}
+
+/// The schools settle (`docs/world/creatures/magic/design.md`): a primary the
+/// body has no room to show is dropped, and so is an accent that is the
+/// primary or would sit where its look does; a look the body cannot wear is
+/// chosen again by the one rule ([`super::organ::choose_look`]); and the
+/// kind of magic it conjures with is the primary's. Schools that are off
+/// are left alone, so the cast and its examples are what they were.
+fn schools(g: &mut Genome, fixes: &mut Fixes) {
+    use super::School;
+    use super::organ::{Parts, Regions, Schools, choose_look, look_fits};
+    let before = g.organ;
+    let s = g.organ.schools;
+    if s == Schools::NONE {
+        return;
+    }
+    let parts = Parts::of(g);
+    let mut primary = s.primary;
+    let mut look = s.look_of(primary);
+    if primary != School::None && !look_fits(primary, look, &parts) {
+        match choose_look(primary, &parts, Regions::NONE, false) {
+            Some(l) => look = l,
+            None => primary = School::None,
+        }
+    }
+    let mut accent = s.accent;
+    let mut accent_look = s.look_of(accent);
+    if primary == School::None || accent == primary {
+        accent = School::None;
+    }
+    if accent != School::None {
+        let taken = Regions::NONE.with(primary.looks()[look as usize].region);
+        if !look_fits(accent, accent_look, &parts)
+            || taken.has(accent.looks()[accent_look as usize].region)
+        {
+            match choose_look(accent, &parts, taken, false) {
+                Some(l) => accent_look = l,
+                None => accent = School::None,
+            }
+        }
+    }
+    g.organ.schools = Schools::new(primary, accent, look, accent_look).with_second(s.second);
+    if primary == School::None {
+        g.organ.magic = super::Magic::None;
+    } else {
+        g.organ.magic = primary.magic();
+    }
+    if g.organ != before {
+        fixes.push(Fix::SchoolsSettled);
+    }
 }
 
 /// The minds settle (generator Pass B): a creature that senses has eyes or
@@ -709,6 +785,10 @@ fn minds(g: &mut Genome, fixes: &mut Fixes) {
         fixes.push(Fix::SwarmSettled);
     }
 }
+
+/// The least pitch slider a body that leans has: a lean the slider does not
+/// show is no lean.
+pub const LEAN_LEAST: Fx = fx(3, 10);
 
 /// The forms settle (generator Pass A): the rules that let a many-legged
 /// trunk, a ball and a swimmer be what they say. Each changes the least it
@@ -792,6 +872,31 @@ fn forms(g: &mut Genome, fixes: &mut Fixes) {
         if changed {
             fixes.push(Fix::TrunkBody);
         }
+    }
+    // The vocabulary round's genes settle (a long neck, a lean, a sail and
+    // a frill); each changes the least it can.
+    let neckless = g.head == HeadKind::Merged || g.stance == Stance::Limbless;
+    if g.form.neck > 0 && (g.form.neck > super::MAX_NECK || neckless) {
+        g.form.neck = if neckless { 0 } else { super::MAX_NECK };
+        fixes.push(Fix::NeckSettled);
+    }
+    if g.form.lean != super::Lean::Off {
+        if g.stance != Stance::Level {
+            g.form.lean = super::Lean::Off;
+            fixes.push(Fix::LeanSettled);
+        } else if g.sliders.pitch < LEAN_LEAST {
+            g.sliders.pitch = LEAN_LEAST;
+            fixes.push(Fix::LeanSettled);
+        }
+    }
+    if g.form.trunk > 0 && (g.minors.back == Back::Sail || g.minors.crown == Crown::Frill) {
+        if g.minors.back == Back::Sail {
+            g.minors.back = Back::Plain;
+        }
+        if g.minors.crown == Crown::Frill {
+            g.minors.crown = Crown::None;
+        }
+        fixes.push(Fix::PlatesOffTrunk);
     }
     // A ball is armoured on the outside, and has no wings to fold in.
     if g.form.ball {

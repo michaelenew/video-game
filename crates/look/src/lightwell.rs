@@ -17,8 +17,28 @@ pub const FLOOR: f32 = 1.0;
 /// What the sun adds where it gets through: the patch of ground, as a share
 /// of its colour, and the haze above it. Light is added to the picture
 /// rather than laid over it (`game::lightwell`), so these are small.
-pub const PATCH_GAIN: f32 = 0.36;
-pub const SHAFT_GAIN: f32 = 0.3;
+/// The pool under the fall's hole, the one the eye is meant to find first
+/// (`docs/world/fallgoal`): brighter than the new hole's, against it.
+pub const PATCH_GAIN_FALL: f32 = 2.2;
+/// The new hole's pool, where the fighter wakes: calmer than it was (0.36), so it reads as
+/// daylight lying on the ground and not as a lamp (`docs/world/fallgoal`).
+pub const PATCH_GAIN_NEW: f32 = 0.08;
+/// How far the new hole's pool is turned from the lake's lit water toward the fall's pale
+/// daylight ([`FALL_DAYLIGHT`]): it is the same sky.
+pub const NEW_DAYLIGHT_SHARE: f32 = 0.6;
+/// The new hole's pool fades over this many metres in from its edge (the fall's is [`FEATHER`]).
+pub const FEATHER_NEW: f32 = 45.0;
+pub const SHAFT_GAIN: f32 = 1.5;
+
+/// **The new hole's pool colour**: the lake's lit water pulled toward the fall's daylight.
+pub fn new_pool(lit_water: [f32; 3]) -> [f32; 3] {
+    let s = NEW_DAYLIGHT_SHARE;
+    [0, 1, 2].map(|i| (lit_water[i] * (1.0 - s) + FALL_DAYLIGHT[i] * s).clamp(0.0, 1.0))
+}
+/// **Daylight through the fall's hole**: pale and warm, a cream gold, against
+/// the crystals' cool cyan. Its pool and its shaft are drawn in it, so the
+/// fall's own light is the one warm thing under the roof.
+pub const FALL_DAYLIGHT: [f32; 3] = [1.0, 0.95, 0.80];
 /// How far in from its edge the lit ground fades, in metres: a pool of light
 /// has no edge to stand on.
 pub const FEATHER: f32 = 30.0;
@@ -35,8 +55,22 @@ pub const HAZE_PER_M: f32 = 0.0012;
 /// through, at the heart of a puff: mist is a veil, not a body, so even its
 /// thickest part lets the fall behind it show.
 pub const MIST_GAIN: f32 = 0.42;
-/// The roofed Underfall's, lower, so the fall shows through it.
-pub const MIST_GAIN_CAVE: f32 = 0.24;
+/// The roofed Underfall's, lower, so the fall shows through it. It was 0.24
+/// before the fall's daylight came back (`docs/world/fallgoal`).
+pub const MIST_GAIN_CAVE: f32 = 0.34;
+/// The spray at a fall's foot under the roof is lit by the daylight down its
+/// hole: its puffs are pulled this far toward [`MIST_DAYLIGHT`].
+pub const MIST_DAYLIGHT_SHARE: f32 = 0.5;
+/// The colour the daylight makes of spray: a warm white.
+pub const MIST_DAYLIGHT: [f32; 3] = [1.0, 0.96, 0.84];
+
+/// **A puff of spray at a fall's foot, under the roof**: its colour pulled
+/// toward the warm white the daylight makes of it ([`MIST_DAYLIGHT`]). Never
+/// above one.
+pub fn mist_by_day(puff: [f32; 3]) -> [f32; 3] {
+    let s = MIST_DAYLIGHT_SHARE;
+    [0, 1, 2].map(|i| (puff[i] * (1.0 - s) + MIST_DAYLIGHT[i] * s).clamp(0.0, 1.0))
+}
 
 /// **How much of the horizon's colour a thing `distance` metres off has
 /// taken on**, 0..0.85: aerial perspective, which says how far off the lid
@@ -61,6 +95,12 @@ pub struct Hole {
     /// new hole is a room the fighters stand inside, not a column seen from
     /// outside, so its shaft is held low enough not to wash the picture.
     pub shaft: f32,
+    /// How much of the shaft is held at the lid rather than the floor: 0 is as
+    /// it always was (thickest low down, at the pool), 1 is brightest where the
+    /// day enters and gone by the pool. The fall's shaft is held high, so that
+    /// it is a beam out of the lid and not a haze over the cliff behind the
+    /// water (`docs/world/fallgoal`, the foot).
+    pub high: f32,
 }
 
 /// Where the daylight down the new hole comes from: behind the Lip's
@@ -70,13 +110,57 @@ pub struct Hole {
 pub const TO_SUN_NEW: [f32; 3] = [0.0, 14.0, -12.6];
 /// How much of a cloud card's colour is laid over the sky at its middle.
 pub const CLOUD_GAIN: f32 = 0.8;
-/// The fall's hole's shaft: the water is what is seen there, and a pale
-/// haze laid over it hides it (the owner: the fall is the objective).
-pub const SHAFT_FALL: f32 = 0.22;
+/// The fall's hole's shaft, as a share of [`SHAFT_GAIN`]. It was 0.22, cut to
+/// a fifth because a haze laid over the water hid it; it is back up, in the
+/// pale daylight colour, and kept beside and behind the sheet so the water
+/// still reads (`docs/world/fallgoal`).
+pub const SHAFT_FALL: f32 = 1.0;
+/// How much of the fall's shaft is held at the lid ([`Hole::high`]).
+pub const SHAFT_HIGH_FALL: f32 = 0.9;
+/// **The spot light down each hole**, for what moves, as a share of
+/// `cave::DAYLIGHT_LUX`: the new hole's is held low and its edge made soft (the pool where the
+/// fighter wakes is daylight on the ground, not a lamp), the fall's is raised.
+pub const SPOT_NEW: f32 = 0.2;
+pub const SPOT_FALL: f32 = 2.2;
+/// How far in the new hole's spot's cone the light is full: a share of its angle (the fall's is
+/// 0.55). A small share is a long, soft edge.
+pub const SPOT_INNER_NEW: f32 = 0.2;
+
+/// **The glint on the lake**, from the great fall's foot toward the Lip
+/// (`game::lightwell::glint`): not rays but flecks, [`GLINT_COUNT`] short soft dashes
+/// scattered along a fan of loose lanes, each flashing and going out on its own beat
+/// (`GLINT_RATE`, flashes a second, on the simulation's frame). `GLINT_GAIN` is the
+/// brightest, `GLINT_LENGTH` how many metres the path runs, `GLINT_FADE` how fast it thins
+/// with distance from the fall (an exponent), `GLINT_SPREAD` how far the lanes fan out by the
+/// end (metres), and `GLINT_SIZE` a dash's half length: at the fall, and the metres it gains
+/// by the far end, so it stays a speck the eye can find.
+pub const GLINT_GAIN: f32 = 3.5;
+pub const GLINT_COUNT: u32 = 240;
+pub const GLINT_LENGTH: f32 = 330.0;
+pub const GLINT_FADE: f32 = 0.9;
+pub const GLINT_SPREAD: f32 = 40.0;
+pub const GLINT_SIZE: [f32; 2] = [0.9, 5.0];
+pub const GLINT_RATE: [f32; 2] = [0.12, 0.5];
+/// A dash is drawn on the screen, not on the water (a flat one has no height at a low angle):
+/// at least `GLINT_PX` pixels long, and `GLINT_THIN` as thick as it is long.
+pub const GLINT_PX: f32 = 6.0;
+pub const GLINT_THIN: f32 = 0.28;
+
+/// **The shaft is air**: how hard a beam fades as its face turns edge-on to the eye
+/// (an exponent on the cosine between them: `BEAM_EDGE` 1.5 is nothing at the
+/// silhouette and full where the face is square on), the share of its brightness left
+/// between the beams (`BEAM_GAP`), and the three wavelengths the beams are laid in round
+/// its outline, in metres (`BEAM_WAVES`): broad shafts, and finer ones across them.
+pub const BEAM_EDGE: f32 = 1.5;
+pub const BEAM_GAP: f32 = 0.25;
+pub const BEAM_WAVES: [f32; 3] = [34.0, 19.0, 11.0];
 /// The new hole's shaft, as a share of [`SHAFT_GAIN`].
-pub const SHAFT_NEW: f32 = 0.12;
+pub const SHAFT_NEW: f32 = 0.06;
 /// And down the fall's hole: steeper, so the pool lies under the hole and the
-/// water falling through it, not out past the fall.
+/// water falling through it, not out past the fall. Its z is negative, so the
+/// light's slide (the rent carried down to the floor) runs toward +z: the
+/// shaft and its pool come down **behind** the falling sheet, not over its face
+/// (`docs/world/fallgoal`; +6 put them in front, over the water).
 pub const TO_SUN_FALL: [f32; 3] = [0.0, 24.0, -6.0];
 
 fn pts(poly: &[(i32, i32)]) -> Vec<[f32; 2]> {
@@ -113,12 +197,14 @@ pub fn holes() -> [Hole; 2] {
             to_sun: TO_SUN_NEW,
             floor: FLOOR,
             shaft: SHAFT_NEW,
+            high: 0.0,
         },
         Hole {
             outline: fall_hole(),
             to_sun: TO_SUN_FALL,
             floor: FLOOR,
             shaft: SHAFT_FALL,
+            high: SHAFT_HIGH_FALL,
         },
     ]
 }
@@ -336,6 +422,18 @@ mod tests {
         assert!(at(90.0, 90.0) < 0.0);
         assert!((at(20.0, 20.0) - 20.0).abs() < 1e-3);
         assert!(depth_in(&tri, 1.0, 1.0) > 0.0 && depth_in(&tri, -1.0, 1.0) < 0.0);
+    }
+
+    #[test]
+    fn the_fall_daylight_is_warm_and_no_colour_is_above_one() {
+        // Warm: red is at least as strong as blue, and the spray is no cooler
+        // than the daylight it is lit by.
+        let [r, _, b] = FALL_DAYLIGHT;
+        assert!(r > b && r <= 1.0);
+        for c in [FALL_DAYLIGHT, MIST_DAYLIGHT, mist_by_day([0.2, 0.3, 0.9])] {
+            assert!(c.iter().all(|v| (0.0..=1.0).contains(v)));
+        }
+        const { assert!(PATCH_GAIN_FALL > 20.0 * PATCH_GAIN_NEW && SHAFT_FALL > 0.22) };
     }
 
     #[test]

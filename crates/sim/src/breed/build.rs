@@ -469,6 +469,11 @@ pub fn proportions(g: &Genome) -> Proportions {
     };
     let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
     let neck_len = match g.head {
+        // A long neck (vocabulary round): 0.30, 0.45 or 0.60 of the length,
+        // whatever the head kind, which only says how it is carried.
+        _ if g.form.neck > 0 && g.head != HeadKind::Merged => {
+            len.mul(fx(3, 20).mul(Fx::from_int(1 + g.form.neck.min(super::MAX_NECK) as i32)))
+        }
         HeadKind::Forward => len.mul(fx(3, 20)),
         HeadKind::Raised => len.mul(fx(1, 5)),
         HeadKind::Low => len.mul(fx(3, 20)),
@@ -886,6 +891,22 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if g.minors.back == Back::Sail {
+        // A fin: a thin plate standing over the spine two and a half
+        // half-depths over it, a third of the torso long: tall and
+        // narrow from the side.
+        r.along(
+            "sail",
+            root,
+            v3(torso.mul(fx(1, 4)), half_h.mul(fx(11, 5)), Fx::ZERO),
+            along,
+            v3(
+                torso.mul(fx(3, 20)),
+                half_h.mul(fx(13, 10)),
+                half_w.mul(fx(1, 8)).max(fx(1, 100)),
+            ),
+        );
+    }
     if p.shell {
         r.along(
             "shell",
@@ -923,33 +944,57 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         let h = r.bone("head", n2, neck_dir.scale(head_half), 0);
         // The neck runs the whole way from the body to the head, in two
         // overlapping pieces: a stalk on a body stood up.
-        let stalk = if g.stance == Stance::Upright {
+        let stalk = if g.form.neck > 0 {
+            // A long neck is a column, nearly as thick as the head is deep
+            // (vocabulary round): a stalk read as a flagpole.
+            fx(9, 10)
+        } else if g.stance == Stance::Upright {
             fx(1, 3)
         } else {
             fx(3, 5)
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        // The bones are the joints: `n` is half a neck out from the thorax,
+        // `n2` a whole one, so a box a quarter of the neck ahead of its bone
+        // floats off the body (the long neck's bug). A long neck is drawn
+        // from the thorax to the head's centre instead -- one piece the first
+        // half and a second to the head -- and the necks of every body
+        // without the gene are as they were.
+        if g.form.neck > 0 {
+            let lap = head_half.mul(fx(1, 2));
+            let half = neck_len.mul(fx(1, 4));
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(half.neg()),
+                neck_dir,
+                v3(half.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+            // From half a neck out to the head's centre, hung on the second
+            // bone; `n2` is `far` less the half neck from its own start.
+            let far = neck_len.mul(fx(1, 2)).add(head_half);
+            let mid = far.mul(fx(1, 2));
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(mid.sub(neck_len.mul(fx(1, 2)))),
+                neck_dir,
+                v3(mid.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+        } else {
+            for bone in [n, n2] {
+                r.along(
+                    "neck",
+                    bone,
+                    neck_dir.scale(neck_len.mul(fx(1, 4))),
+                    neck_dir,
+                    v3(
+                        neck_len.mul(fx(3, 10)),
+                        head_half.mul(stalk),
+                        head_half.mul(stalk),
+                    ),
+                );
+            }
+        }
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level
@@ -992,6 +1037,25 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     head_half.mul(fx(3, 5)),
                     head_half.mul(fx(1, 2)),
                     head_half.mul(fx(1, 5)),
+                ),
+            );
+        }
+        Crown::Frill => {
+            // One flat plate behind the skull, standing across the neck's
+            // line and as wide as the torso: wide at the top from the front.
+            r.along(
+                "frill",
+                head,
+                neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
+                    Fx::ZERO,
+                    head_half.mul(fx(5, 4)),
+                    Fx::ZERO,
+                )),
+                neck_dir,
+                v3(
+                    head_half.mul(fx(1, 3)),
+                    head_half.mul(fx(5, 2)),
+                    half_w.mul(fx(7, 5)).max(head_half.mul(fx(5, 2))),
                 ),
             );
         }
@@ -2631,7 +2695,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain => {}
+        Back::Plain | Back::Sail => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));

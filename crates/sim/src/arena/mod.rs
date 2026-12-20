@@ -2321,6 +2321,14 @@ impl Terrain {
         }
     }
 
+    /// **How deep the water is over the ground here** (`Atlas::water_depth_at`),
+    /// in this place's coordinates: `None` on dry ground and in an arena
+    /// fought on alone, whose water is a box to stand on and not a depth.
+    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        self.atlas
+            .and_then(|a| a.water_depth_at(x.add(self.origin.x), z.add(self.origin.z)))
+    }
+
     /// [`Arena::inside`]: is a point still in the world at all? On a map,
     /// anywhere over the map and above its void.
     pub fn inside(&self, pos: V3) -> bool {

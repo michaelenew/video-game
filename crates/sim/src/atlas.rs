@@ -649,6 +649,21 @@ impl Atlas {
             .is_none_or(|p| arena::relief::is_flat(p.arena))
     }
 
+    /// **How deep the water is over the ground at a map point**: the land's
+    /// surface minus its height, or `None` where it is dry (and in a place
+    /// with its own floor -- a room, the town -- which holds none). The one
+    /// answer to *how deep is it here*, for a body (`crate::water`), a
+    /// creature's roam and the rig's reach alike; `floor_at` says only that
+    /// it is water.
+    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let land = self.land.as_ref()?;
+        if self.pad_at(x, z).is_some() {
+            return None;
+        }
+        let sample = land.sample(x, z);
+        sample.water.map(|surface| surface.sub(sample.height))
+    }
+
     /// What the floor is made of at a map point, ignoring every box.
     pub fn floor_at(&self, x: Fx, z: Fx) -> Material {
         if let Some(land) = &self.land {

@@ -334,6 +334,7 @@ fn print_boxes(body: &build::Body) {
             || name == "jaw"
             || name == "horns"
             || name == "crest"
+            || name == "frill"
             || name == "neck"
         {
             "head"
@@ -588,6 +589,26 @@ fn bred(args: &[String]) {
         Some("wood") => Some(1),
         _ => None,
     };
+    // A place's magic, one line each, for `scripts/magic-places.py`.
+    for (p, h) in PLACES.iter().enumerate() {
+        if want.is_some_and(|w| w != p) {
+            continue;
+        }
+        let names = |set: sim::breed::habitat::SchoolSet| {
+            set.schools()
+                .map(|s| s.name())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        println!(
+            "magic {} | dominant {} | neighbour {} | rare {} | forbidden {}",
+            h.name.replace(' ', "_"),
+            h.magic.dominant.name(),
+            names(h.magic.neighbour),
+            names(h.magic.rare),
+            names(h.magic.forbidden)
+        );
+    }
     for (i, e) in TABLE.iter().enumerate() {
         if want.is_some_and(|w| w != e.place as usize) {
             continue;

@@ -41,6 +41,7 @@ use crate::shadow;
 use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
+use crate::water;
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -3982,6 +3983,7 @@ impl World {
                 arena: here,
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
+            water::buoy(p, here);
             advance_clocks(p);
             step_aloft(p, &field, here, Some(input));
             fade_grey(p, frame);
@@ -7883,6 +7885,18 @@ fn step_player(
     // Crouch is a stance, not an action: it holds while the key is down and
     // only while you are otherwise free to move.
     p.crouching = input.has(Input::CROUCH) && p.grounded && p.action.actionable();
+
+    // **Water** (`crate::water`). Over her head a body swims: it moves at the
+    // swim's pace, held at the surface, and takes no jump, dodge, guard or
+    // click -- the step returns before any of them is read. Wading, it walks
+    // slower the deeper it goes.
+    if p.action.actionable() && water::afloat(p, scene.arena) {
+        swim_the_water(p, input, (ax, az), field, scene);
+        return;
+    }
+    if let Some(feet) = water::wading(p, scene.arena) {
+        p.slow(2, water::pace(feet));
+    }
 
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the
@@ -12069,7 +12083,7 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             // only in a fight with small bodies in it -- everywhere else the
             // answer is a fighter's height and the swing is what it was.
             let stands = if p.grounded && scene.critters.any() {
-                aim::stands_at(who, input, scene)
+                aim::swing_stands(who, input, p.pos, p.facing, reach, scene)
             } else {
                 aim::Stand::fighter()
             };
@@ -12677,6 +12691,40 @@ fn dives_in(p: &Player, input: Input) -> bool {
         && p.grounded
         && p.on_blood
         && p.swim == SWIM_NONE
+}
+
+/// **A swimmer's step** (`crate::water`): the stick moves her at the swim's
+/// pace, facing where she looks; she is held at the surface by
+/// [`water::buoy`] after it; a bank within reach of the surface is climbed
+/// onto. Nothing else is read: no jump, no dodge, no guard, no click.
+fn swim_the_water(
+    p: &mut Player,
+    input: Input,
+    (ax, az): (i32, i32),
+    field: &Field,
+    scene: &Scene,
+) {
+    p.crouching = false;
+    let dir = move_dir(input.aim_turns(), ax, az);
+    let speed = dragged(p, t::move_speed().mul(t::water_swim_speed()));
+    p.vel.x = dir.x.mul(speed);
+    p.vel.z = dir.z.mul(speed);
+    // A bank is looked for a body's width ahead: it is the edge of the stone
+    // that stops her, not its middle.
+    let ahead = p
+        .pos
+        .add(dir.scale(t::body_radius().add(t::water_climb_reach())));
+    if let Some(w) = water::wet(scene.arena, p.pos) {
+        if let Some(top) = water::bank_at(scene.arena, p.pos, ahead, w.surface) {
+            p.pos.y = top;
+        }
+    }
+    p.pos = p.pos.add(p.vel.scale(DT));
+    let r = scene.arena.resolve(p.pos, p.vel, false);
+    let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, false);
+    p.pos = r.pos;
+    p.vel = r.vel;
+    p.grounded = r.grounded;
 }
 
 /// **Swimming, one frame** (2026-10-18). Under, she stays under while `shift`

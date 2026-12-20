@@ -288,7 +288,7 @@ pub fn extent(body: &Body, limbless: bool) -> Extent {
     };
     for i in 0..body.part_count {
         let name = body.parts[i].name;
-        if !limbless && REACHING.iter().any(|r| name.starts_with(r)) {
+        if (!limbless && REACHING.iter().any(|r| name.starts_with(r))) || strike::decoration(name) {
             continue;
         }
         for c in body.corners(i) {

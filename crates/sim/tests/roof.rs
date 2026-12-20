@@ -35,7 +35,7 @@ fn the_sky_shows_through_two_holes_and_nowhere_else() {
         for x in (-560..=560).step_by(3) {
             let top = from_above(&w, x, z);
             if rent::open_to_sky(x, z) {
-                if !deep_in(x, z) {
+                if !deep_in(x, z) || under_the_course(x, z) {
                     continue;
                 }
                 // The holes: the ground, the Lip, the water -- never rock.
@@ -51,6 +51,21 @@ fn the_sky_shows_through_two_holes_and_nowhere_else() {
         }
     }
     assert!(open > 500 && shut > 50_000, "{open} open, {shut} shut");
+}
+
+/// **The fall's course hangs in the hole** (`underfall::course`: the roots,
+/// the floating stones and the bare ones of the lip, 2026-12-19): a stone is
+/// not a roof, and the sky shows round it. A column through one of the
+/// course's stones is not asked.
+fn under_the_course(x: i32, z: i32) -> bool {
+    let (px, pz) = (x * 100, z * 100);
+    sim::underfall::course::course().stands.iter().any(|s| {
+        let r = s.radius_at(s.top - 1).max(match s.form {
+            sim::underfall::course::Form::Slab { half, wide, .. } => half.max(wide),
+            _ => 0,
+        }) + 100;
+        (s.at.0 - px).abs() <= r && (s.at.1 - pz).abs() <= r
+    })
 }
 
 /// Is a point open with every neighbour a few metres round it open too?

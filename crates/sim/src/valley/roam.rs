@@ -362,6 +362,19 @@ pub fn ground_step(ground: &Terrain, from: V3, to: V3) -> Option<Fx> {
     if rise.raw() > t::roam_step().raw() || rise.neg().raw() > t::roam_drop().raw() {
         return None;
     }
+    // **Deep water is a wall to a body on foot**, going in: a step into
+    // water over `water_roam_deep` is refused unless it is no deeper than
+    // where the body stands, so what is in it can always walk out
+    // (`crate::water`; the lake is a place to wade, not a road).
+    if let Some(deep) = ground.water_depth_at(to.x, to.z) {
+        if deep.raw() > t::water_roam_deep().raw()
+            && ground
+                .water_depth_at(from.x, from.z)
+                .is_none_or(|here| here.raw() < deep.raw())
+        {
+            return None;
+        }
+    }
     // Up land steeper than a body can climb: the step's own slope, rise
     // over run, so walking along a steep bank or out of a dip is never a
     // climb it is refused.

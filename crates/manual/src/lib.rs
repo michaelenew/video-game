@@ -1001,6 +1001,18 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
             ),
             e(
+                "python3 scripts/bred-silhouettes.py <dumps> <outdir> [prefix]",
+                "Draw one sheet a place of every baked creature's side silhouette, small, in a grid (docs/world/creatures/generator/sheets/silhouettes_underfall.png and silhouettes_wood.png; the optional prefix, `before_`, names the sheet of an earlier table): flat ink so only the outline reads, the plates a vocabulary round added (a sail, a frill) in teal, a letter under each for the new genes it carries (N long neck, L lean, S sail, F frill). Reads the same `breedcheck bred` dumps as bred-sheet.py. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-sheet.py <dumps> <outdir>",
+                "Draw the creature-magic sheet (docs/world/creatures/magic/sheet.png) from a `breedcheck bred underfall` dump in <dumps>: a row a school (stone, fire, air, light, dark, blood, shadow, shape), its colour down the left, and the look the design's choosing rule picks drawn on three real bodies (a four-legged walker, a long-necked browser, a many-legged trunk) as grey side-view boxes, with the fall to the next look where a body lacks the part, and a column of the school's other looks. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-places.py <dumps> <outdir>",
+                "Draw one magic sheet a place (docs/world/creatures/magic/sheet_underfall.png and sheet_wood.png) from the `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: every kind of the baked table that has a school, its built body in side view with the indicator parts its genes chose (the real `look.*` parts of the body) in its school's colour, grouped by school -- the place's own, then its neighbours, then the rare -- under the place's dominant, neighbour and rare shares counted off the table. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
                 "python3 scripts/sleeper/pose.py [out.png]",
                 "Draw the Sleeper -- the beast asleep in the mountains east of the High Plane -- standing and asleep, from six sides (scripts/sleeper/beast.py builds it: a skeleton with flesh, plates, horns and a club on it, meshed from a distance field). python3 scripts/sleeper/terrain.py lays the sleeping beast on the map: it writes crates/sim/src/valley/sleeper.bin, how far it raises the land, and sleeper_arch.txt, its horns as stone arches. cargo run --release -p look --example sleeper, then python3 scripts/sleeper/sheet.py, draws the beast, the shape made of it and the mountain with it in, side by side; python3 scripts/sleeper/vista.py draws the land with it from where a player stands -- the High Plane's edge, the Pinewood road, the Saddle -- in seconds. Needs numpy, Pillow, scipy and scikit-image (docs/design/valley.md, the Sleeper).",
             ),
@@ -1214,6 +1226,10 @@ pub const SECTIONS: &[Section] = &[
                 "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_STONE=stamp|crack|hurl[,from]",
+                "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
@@ -1271,6 +1287,10 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("SHOT_PITCH=<radians>", "Start the camera at a known pitch."),
             e("SHOT_YAW=<radians>", "Start the camera at a known bearing."),
+            e(
+                "SHOT_NOWATER=1",
+                "Turn off wading and swimming (every water depth walks as dry land), for a before picture of the water from the same build. A capture hook only.",
+            ),
             e(
                 "SHOT_DIST=<metres>",
                 "Pull the camera in for a capture. The arena default of eleven metres makes a pose unreadable.",

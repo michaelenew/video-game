@@ -50,6 +50,10 @@ fn show(f: &Fight) {
         f.swings, f.hits_dealt, f.dodges
     );
     let (moves, n) = sim::breed::world::moves_of(f.kind);
+    match f.first.and_then(|k| moves[k]) {
+        Some(m) => println!("  opened with: {:?}", m.kind),
+        None => println!("  opened with: nothing"),
+    }
     for (k, (begun, landed)) in f.by_move.iter().enumerate().take(n) {
         let m = moves[k].unwrap();
         println!(

@@ -342,6 +342,8 @@ impl Material for Paint {
 pub struct Materials<'a> {
     pub standard: &'a mut Assets<StandardMaterial>,
     pub paint: &'a mut Assets<Paint>,
+    /// Light in air: the Underfall's shaft and glints (`crate::lightwell`).
+    pub lights: &'a mut Assets<crate::lightwell::Light>,
 }
 
 pub struct PaintPlugin;

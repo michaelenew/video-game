@@ -692,9 +692,21 @@ height is whatever stands there.**
   fighter at -- and `swing_path` tilts the line by the angle that drop makes over
   the distance to the body (or the swing's reach, if shorter). Only standing,
   only looking down, never shallower than the dead zone's own answer, and zero
-  where only fighters stand. **It reads the crosshair, not the pack**: a swing
-  that looked for the nearest short body and ducked for it would be aim assist.
-  Point over a gnawer at the Big One's head and it swings level.
+  where only fighters stand. **What it dips to is `aim::swing_stands`**
+  (2026-12-18), not `stands_at` alone: a blind walker's first complaint was
+  looking below -50 degrees to fight, because the boom camera's ray passes
+  through a knee-high body at 1-2.5 m only at about -57 to -75 degrees
+  (`crates/play/tests/close_aim.rs`) and over its back from level to the dead
+  zone's edge. So the crosshair still wins where it names a body in reach (point
+  over a gnawer at the Big One's head and it swings level), but where the ray
+  names nothing in the swing's reach -- it went over everything, or through a body
+  beyond reach -- the swing is at **the nearest body in reach along its own
+  facing**, within `swing_band` (0.6 m) of the line past the body's half-width.
+  Fighters are candidates too, so a fighter nearer than the gnawer means no stoop,
+  and a short body behind a nearer one is not the one met. Flat distances only: no
+  ray, nothing new in `math.rs`. This is a deliberate step toward the thing the
+  paragraph used to forbid, scoped to what the swing's own line covers; the
+  crosshair no longer has to be on a short body for a swing to meet it.
 
   The Gnawers' document proposed the *middle* of the body for the swing too. The
   instrument (`critcheck`) said otherwise: a swing leaves the hand at cast height,
