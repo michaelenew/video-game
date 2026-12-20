@@ -396,6 +396,7 @@ fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
     let me = &w.players[0];
     let keep = keep_from(w, goal);
     let ground = w.terrain();
+    let swimming = deep_water(&ground, me.pos);
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
     let mut spots: Vec<(f32, usize, V3, bool)> = Vec::new();
     for r in RINGS {
@@ -407,6 +408,9 @@ fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
                 continue;
             }
             let there = V3::new(p.x, y, p.z);
+            if !swimming && deep_water(&ground, there) {
+                continue;
+            }
             if near_any(&keep, there) && flat_gap(there, goal) > CLOSE {
                 continue;
             }
@@ -502,10 +506,20 @@ fn near_any(keep: &[V3], p: V3) -> bool {
     keep.iter().any(|k| flat_gap(*k, p) <= MARGIN)
 }
 
+/// Is there water over a head at this point (`sim::water`)? A goto's way
+/// does not run through it: a body there swims, slowly, at the surface.
+fn deep_water(ground: &sim::arena::Terrain, p: V3) -> bool {
+    ground
+        .water_depth_at(p.x, p.z)
+        .is_some_and(|d| d.raw() >= sim::tuning::water_swim_from().raw())
+}
+
 /// The straight run toward the goal, as far as the ground stays level.
 fn straight(w: &World, goal: V3) -> Option<V3> {
     let me = &w.players[0];
     let ground = w.terrain();
+    // A body already in deep water may go on through it, to the bank.
+    let swimming = deep_water(&ground, me.pos);
     let here = flat_gap(me.pos, goal);
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
     let dir = toward(me.pos, goal);
@@ -517,6 +531,10 @@ fn straight(w: &World, goal: V3) -> Option<V3> {
         let p = along(me.pos, dir, next);
         let g = ground.ground_under(up(p, 0.6));
         if m(g.sub(last)).abs() > 0.7 {
+            break;
+        }
+        // Not into water over a head: it is swum, and a goto does not swim.
+        if !swimming && deep_water(&ground, p) {
             break;
         }
         last = g;
