@@ -23,7 +23,11 @@ unseen, hurt, new, dropped, slow, cannot), each with picture; no reply says "stu
 grid climbs the class's measured jump (Novice 3.97 m), hop search 11.5 m (longest run-jump 7.0 m). Light gate: fmt,
 164 play/eye/manual tests, 30 python, clippy 0 new. Cost: a bot frame ~4 ms wall (~27x `goto`); a 40 s `go` 3-14 s.
 Weak: swimming off the apron (`go 60 560` no headway); `get away` keeps 8 m from the creature; slow planner.
-Next: 4-5 (strip, fork), then 6, then the acceptance walks.
+Merged on the line (17b2ea36). **Acceptance walks done (docs/world/playtests/round12/)**: Sonnet A, Sonnet B, Haiku;
+audits passed, all past 10:00, none died. A and B walked to the fall and climbed it the first time asked (y 142, y 89);
+Haiku never reached it (crag, lid hole; y 84). Rig faults next: bot cannot leave water; false `arrived` at a landmark
+below/above; `climb lid hole` says "on top" under the roof; `get away` refuses shallow water. For the Underfall lead:
+eight stops on steps 4.0-4.5 m up vs a 3.97 m jump; high ledges with no way down. Worker (Haiku) on 4-5 (rig/strip).
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
