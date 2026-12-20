@@ -76,8 +76,18 @@ impl Grid<'_> {
     /// there would meet it.
     fn height(&self, i: i32, j: i32, from: f32) -> f32 {
         let (x, z) = self.at(i, j);
-        let probe = V3::new(x, Fx::from_raw((from * 65536.0) as i32), z);
-        m(self.w.terrain().ground_under(probe))
+        let y = Fx::from_raw((from * 65536.0) as i32);
+        // **A point exactly on the joint of two tiles of rock is over neither**
+        // (round 11): a terrace is a row of boxes, and a cell centre that lands
+        // on the seam between two reads the land under them, a pit nobody
+        // stands in. Asked again a centimetre either way, the seam is not
+        // there; the top is the highest of them.
+        let cm = Fx::from_raw(655);
+        let ground = self.w.terrain();
+        let at = |dx: Fx, dz: Fx| ground.ground_under(V3::new(x.add(dx), y, z.add(dz)));
+        m(at(Fx::ZERO, Fx::ZERO)
+            .max(at(cm, cm))
+            .max(at(cm.neg(), cm.neg())))
     }
 
     /// How deep the water is over the cell, metres: nought on dry ground.

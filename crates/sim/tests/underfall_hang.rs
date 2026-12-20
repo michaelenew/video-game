@@ -78,8 +78,15 @@ fn hangs(xs: (i32, i32), zs: (i32, i32), step: (usize, usize)) -> (u32, Vec<(i32
                     // Into the wall of the edge it holds: does she climb?
                     let n = p.ledge.edge.normal;
                     let into = sim::math::atan2_turns(n.z.neg(), n.x.neg()).raw() as u16;
+                    // Pushed in until she has climbed it (the edge let go
+                    // of: she is up): a body that climbs and walks on across
+                    // the top, off its far side and onto another rim, was
+                    // never left hanging by the first.
                     for _ in 0..150 {
                         w.advance([Input::looking_at(Input::W, into, 0), Input::new(0)]);
+                        if !w.players[0].ledge.is_some() {
+                            break;
+                        }
                     }
                     if w.players[0].ledge.is_some() {
                         let p = w.players[0].pos;
@@ -100,9 +107,10 @@ fn nobody_hangs_from_the_heaps() {
     for (name, xs) in [
         ("x -21", (-3400, -1300)),
         ("x 79", (6800, 8000)),
-        // And the scramble of boulders by the wreck's way back
-        // (`underfall::scramble`), which has rims of its own.
-        ("the scramble, x -72 to -58", (-7900, -5400)),
+        // And the scramble of slabs by the wreck's way back
+        // (`underfall::scramble`, moved in round 11 from x -72..-58 to the
+        // wreck's own line, x -64..-42), which has rims of its own.
+        ("the scramble, x -64 to -42", (-6700, -3900)),
     ] {
         let (walks, stuck) = hangs(xs, (3000, 7600), (53, 131));
         println!(

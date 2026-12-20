@@ -47,6 +47,12 @@ const HURT: f32 = 4.0;
 /// down is not shorter for being straight, and a fold-back is not further
 /// from it.
 const PER_DROP: f32 = 6.0;
+/// What a metre still to climb to the goal is worth in frames (round 11):
+/// a stair is about 35 frames a metre of rise (a slab of 1.7 m in 60), so a
+/// goal up a stair is not nearer from the foot of the face than from the
+/// stair's first slab, and the search takes the stair rather than sitting
+/// at the foot. Down is `PER_DROP`; this is the other way.
+const PER_CLIMB: f32 = 30.0;
 /// Frames of walking a metre of the straight distance is worth (the
 /// heuristic: a run is about eight metres a second).
 const PER_METRE: f32 = 7.5;
@@ -63,6 +69,8 @@ const MARGIN: f32 = 14.0;
 /// Within this of the goal a leg may land inside the margin: the goal itself
 /// is where it is.
 const CLOSE: f32 = 8.0;
+/// How many metres of the way a metre of climb to the goal counts for.
+const PROGRESS_PER_CLIMB: f32 = 3.0;
 /// No progress for this long is "stuck": twenty-five seconds.
 const PATIENCE: u32 = 1500;
 
@@ -255,6 +263,8 @@ pub(crate) struct Path {
     best: f32,
     mark: u32,
     started: bool,
+    /// The goal's ground height (the world's), for the climb still to do.
+    goal_y: f32,
 }
 
 /// Why a path stopped.
@@ -278,17 +288,27 @@ impl Path {
     ) -> Result<Input, Stop> {
         let me = &w.players[0];
         let goal = goal.sub(w.map_origin());
-        let d = flat_gap(me.pos, goal);
+        let flat = flat_gap(me.pos, goal);
         if !self.started {
+            let top =
+                w.terrain()
+                    .ground_under(V3::new(goal.x, me.pos.y.add(Fx::from_int(3)), goal.z));
             *self = Path {
-                best: d,
-                mark: w.frame,
+                goal_y: m(top),
                 started: true,
                 ..Path::default()
             };
+            self.best = flat + PROGRESS_PER_CLIMB * (self.goal_y - m(me.pos.y)).max(0.0);
+            self.mark = w.frame;
         }
-        if d <= arrive && me.grounded {
-            return Err(Stop::Arrived(d));
+        // **Nearer, counting the climb** (round 11): a stair up to a goal
+        // above the walker goes sideways along each face, away from the goal
+        // on the flat, and is progress by the metre it rises: a metre to
+        // climb counts as three metres of the way (`PROGRESS_PER_CLIMB`), so
+        // a slab's rise outweighs its run.
+        let d = flat + PROGRESS_PER_CLIMB * (self.goal_y - m(me.pos.y)).max(0.0);
+        if flat <= arrive && me.grounded {
+            return Err(Stop::Arrived(flat));
         }
         if d < self.best - 2.0 {
             self.best = d;
@@ -371,12 +391,14 @@ struct Node {
     left: f32,
     /// Height still to come down to the goal's ground, metres.
     high: f32,
+    /// Height still to climb up to the goal's ground, metres.
+    climb: f32,
 }
 
 impl Node {
     /// Cost so far plus the guess at what is left.
     fn cost(&self) -> f32 {
-        self.g + self.left * PER_METRE + self.high * PER_DROP
+        self.g + self.left * PER_METRE + self.high * PER_DROP + self.climb * PER_CLIMB
     }
 }
 
@@ -583,6 +605,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
         g: 0.0,
         left: start,
         high: (m(me.pos.y) - low).max(0.0),
+        climb: (low - m(me.pos.y)).max(0.0),
     }];
     let mut open: Vec<usize> = vec![0];
     let mut closed: std::collections::HashMap<(i32, i32, i32), f32> = Default::default();
@@ -748,6 +771,7 @@ fn expand(
     open.push(nodes.len());
     let left = flat_gap(pos, goal);
     let high = (m(pos.y) - low).max(0.0);
+    let climb = (low - m(pos.y)).max(0.0);
     nodes.push(Node {
         world,
         gov,
@@ -756,6 +780,7 @@ fn expand(
         g,
         left,
         high,
+        climb,
     });
 }
 
