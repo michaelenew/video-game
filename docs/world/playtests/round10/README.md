@@ -7,13 +7,16 @@ the course on their own and climb it, and how far.
 
 | Walker | Played | Audit | Furthest toward the fall | Used the land | Climbed |
 | --- | --- | --- | --- | --- | --- |
-| Sonnet, slot 1 | 10:18 | passed | (-0.3,585), swimming under the fall | partly, to (-40,380), then swam | no |
+| Sonnet, slot 1 | 10:18 | passed | (-0.3,585), swimming under the fall | the west bank to (-40,380), not the main way; then swam | no |
 | Haiku, slot 2 | 10:02 | passed | (24,236), in the shallows | no; never left the landing basin's end | no |
 
 ## Sonnet
 
-- **Walked the main dry way.** It ran `do goto -30 300`, then `-40 380`, and
-  `goto` took it there on land. From the end of that, it asked
+- **Walked north on the west bank, not the main way.** It ran
+  `do goto -30 300`, then `-40 380`, and `goto` took it there on land.
+  - That is the neck's west bank by the builder's hill.
+  - The main way (`layout::MAIN_WAY`) starts at (70,150) and runs at x 40-60
+    as far as z 440. It is 80-90 m east of the walker's line. From the end of that, it asked
   `goto -100 500` and `-60 420`. Both were refused honestly: "deep water
   ... goto does not swim".
 - **Swam the rest.** It then held `w` into the lake and swam the last 200 m to
@@ -43,11 +46,13 @@ the course on their own and climb it, and how far.
 
 ## What this says
 
-- **The dry way stops being read as the way.** Somewhere about z 380 the
-  main way turns, narrows or drops below a reading as land. A walker who has
-  followed it will press on in the straight line and swim. The land should
-  carry on plainly toward the fall in the walker's view: broad, higher than a
-  sliver, with no stretch where it reads as water.
+- **The main way is not where a walker goes.** From the landing basin, the
+  fall is due north, and a walker heads due north up the west bank. The main
+  way begins 80-90 m east, at (70,150), and nothing draws a walker to it.
+  - The west bank dead-ends at about z 380 in deep water.
+  - Either the main way starts on the line a walker takes from the basin, or
+    the west bank itself carries on dry to the apron.
+  - The fall is the beacon, so the dry way should lie under it.
 - **The foot faces the north and west with a wall.** The low boulders stand 6-7
   m over the bed, which from the water is a wall. A swimmer or a walker who
   comes round that side meets no step. Either the foot's boulders on that
