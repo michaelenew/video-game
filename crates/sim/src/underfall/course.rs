@@ -18,8 +18,11 @@
 //!    ([`FIRST_RISE`]), the next a plain step up, a few more low boulders on the
 //!    bed that meet at their feet (no lane to wade in among them,
 //!    [`lane_free`]), and above them stones hung in the air like the line's,
-//!    winding up round the lookout; a few tall spires behind it and beside it,
-//!    never between it and the apron. A bypass beside some hops (many ways).
+//!    winding up round the lookout; round 10: a **second first step** on the
+//!    apron's west side, the first three steps of each way boulders on the
+//!    bed (their sides show from below), and one tall spire, north and east
+//!    of the lookout only, never between a walker and the steps from the west
+//!    or the south. A bypass beside some hops (many ways).
 //!    It ends at a lookout [`LOOKOUT_TOP`] over the lake, the first resting
 //!    place, on a pillar of stacked rock ([`pillar`]).
 //! 2. **The line** ([`Tier::Line`], [`Course::line`]): from the lookout a
@@ -170,14 +173,14 @@ pub const R_SPREAD: i32 = 225;
 /// [`TIER_RUN`].
 pub const GAP_LEAST: i32 = 230;
 pub const GAP_SPREAD: i32 = 190;
-/// How many tall spires stand about the foot, behind it and beside it (never
-/// between it and the apron).
-pub const LOOSE: usize = 2;
+/// How many tall spires stand about the foot: behind it, north and east of
+/// the lookout (round 10: one; there were three, and west of the lookout).
+pub const LOOSE: usize = 1;
 /// The bearings from the lookout the spires stand in (thousandths of a turn
 /// from `+x`, `+z` a quarter: 0 is east, 250 north) and how far over the
 /// lookout the tallest may stand above 3 m.
 pub const SPIRE_BEARING: (i32, i32) = (20, 230);
-pub const SPIRE_OVER: i32 = 900;
+pub const SPIRE_OVER: i32 = 500;
 /// A grounded stone's flare, per mille per centimetre, least and spread: wide
 /// at the foot, so the bed between two boulders is closed, not a lane.
 pub const FLARE: (i32, i32) = (150, 90);
