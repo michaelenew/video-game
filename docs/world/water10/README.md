@@ -167,7 +167,7 @@ the body is the blue cylinder and the water is flat cyan.
    remedy would be in `ledge_near`: refuse an edge whose `room_on_top` fails unless something is
    over it (the shelf under a roof it was meant for); or let go after some frames of "into the wall"
    that does not climb. Repro: second terrace, (-30.96, 18.1, 58.5), W held toward +x +z for 80
-   frames (with the heaps' old widths: `debris.rs` before this commit, or `OVER` at -40): hangs at
+   frames (with the heaps' old widths, `debris.rs` before this branch; the `50` in `let half = base + (k - 1) * 50` at -40 reproduces it): hangs at
    (-25.33, 9.47, 64.02) from the edge (-24.76, 11.36, 64.02), normal -x. Left in level data: 3 in
    21,548 walks on the first terrace's front rim at (-54.25, 27.0, 43.5).
 4. **`play`'s reach grid sees rises of 2.0 m, not its `CLIMB` of 3.9** (`g.height(.., h + 2.0)`):
