@@ -1,5 +1,5 @@
 ---
-status: ideas, recorded 2026-12-20, with the owner's first answers the same day (§2). Nothing built.
+status: direction note, merged 2026-12-20, with the owner's first answers the same day (§2). Nothing built.
 started: 2026-12-20
 depends: ../combat-kernel.md ("No cooldowns"), ../intent.md §4, ../parked.md, 0039_class_advancement.md
 ---
@@ -277,8 +277,10 @@ parts.
   the world, or a bar. Proposed: declared in the move table the way
   `Move::aim()` is, so every ability has an answer and a tool can print it.
 - **AB-3 · Start empty?** Do abilities start every fight uncharged (§3c)?
-- **AB-4 · The inversion.** Subclass changes clicks, class owns abilities (the
-  owner leans this way, not firmly). If yes, write each class's contract (§3e).
+- **AB-4 · The inversion.** Subclass changes clicks, class owns abilities, or
+  the other way round. **Undecided (the owner, 2026-12-20): made together with
+  the subclass call** in [0039](0039_class_advancement.md). If the inversion
+  is taken, write each class's contract (§3e).
 - **AB-5 · How many slots, and when.** Five keys at the top; how many slots at
   each stage, and which stage opens which.
 - **AB-6 · Leniency before speed?** (§3g.)
