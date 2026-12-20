@@ -38,6 +38,7 @@ pub mod lip;
 pub mod lures;
 pub mod rent;
 pub mod roof;
+pub mod scramble;
 pub mod signs;
 pub mod spray;
 pub mod stops;
@@ -156,6 +157,7 @@ pub fn plan() -> Plan {
     crossing::put(&mut plan, &land);
     cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
+    scramble::put(&mut plan, &land);
     plan.land = Some(land);
     plan
 }
