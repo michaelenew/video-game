@@ -609,6 +609,73 @@ pub const OTHER_WAY: [(i32, i32); 37] = [
     (300, 54000),
 ];
 
+/// **The west way** (round 11, `docs/world/line11/README.md`): dry land under
+/// the line a walker takes. Three rounds of blind walkers left the landing
+/// basin and went due north up the west bank toward the fall; the bank ended
+/// in deep water at z 380 and they swam. This carries the bank on, over the
+/// shallows and the deep water, bending and pinching (9 to 30 m of dry
+/// ground), with a pool of the lake left on its east side, to the apron's
+/// south-west rim (a mound each: `(x, z, radius, height)`, map centimetres,
+/// solved against the land as it was, so the ground is 0.9 to 1.5 m over the
+/// lake's surface along the line).
+pub const WEST_WAY_MOUNDS: [(i32, i32, i32, i32); 17] = [
+    (-3660, 32700, 1500, 185),
+    (-4020, 33730, 1120, 150),
+    (-4310, 34470, 970, 135),
+    (-4550, 35130, 1050, 138),
+    (-4790, 35880, 1240, 109),
+    (-4860, 36800, 1490, 150),
+    (-4630, 37870, 1970, 37),
+    (-4030, 39120, 2530, 235),
+    (-3300, 40700, 2390, 425),
+    (-3730, 42330, 1360, 341),
+    (-4150, 43280, 1130, 326),
+    (-3610, 45130, 1760, 423),
+    (-2470, 47200, 1490, 17),
+    (-2140, 48230, 1700, 340),
+    (-1660, 49410, 1780, 162),
+    (-1450, 50710, 1690, 149),
+    (-1310, 51950, 1710, 292),
+];
+
+/// **The west way's line**, from the landing basin up over the builder's
+/// hill's flank (existing land) and on along [`WEST_WAY_MOUNDS`] to the rim of
+/// [`APRON`]: map centimetres, beside [`MAIN_WAY`] and [`OTHER_WAY`]. It
+/// meets the apron on its south-west side, at z 535 m, nothing of it north of
+/// 540 m.
+pub const WEST_WAY: [(i32, i32); 30] = [
+    (-3000, 20000),
+    (-3000, 25000),
+    (-3000, 30000),
+    (-3600, 30600),
+    (-3583, 31502),
+    (-3615, 32417),
+    (-3871, 33371),
+    (-4232, 34243),
+    (-4550, 35134),
+    (-4830, 36109),
+    (-4836, 37018),
+    (-4598, 37976),
+    (-4221, 38844),
+    (-3620, 39617),
+    (-3290, 40500),
+    (-3429, 41411),
+    (-3734, 42332),
+    (-4128, 43195),
+    (-4034, 44103),
+    (-3685, 44969),
+    (-3186, 45820),
+    (-2692, 46645),
+    (-2374, 47511),
+    (-2074, 48397),
+    (-1695, 49315),
+    (-1471, 50253),
+    (-1411, 51231),
+    (-1271, 52179),
+    (-1200, 52500),
+    (-200, 53500),
+];
+
 /// **The builder's hill** (round 9): the one sign of intent in the Underfall
 /// (`docs/world/underfall-sections.md`, "Something with intent lives here"),
 /// moved off the fall to a stop on the crossing, 350 m from it, on the
@@ -696,11 +763,16 @@ pub fn rubble_stones(land: &Land) -> Vec<Solid> {
         .collect()
 }
 
-/// **The mounds of the land**: the hill's, the rubble's, then the crossing's.
+/// **The mounds of the land**: the hill's, the rubble's, the crossing's, then the west way's.
 pub fn mounds() -> Vec<Mound> {
     let mut out = hill();
     out.extend(RUBBLE.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
     out.extend(CROSSING.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
+    out.extend(
+        WEST_WAY_MOUNDS
+            .iter()
+            .map(|&(x, z, r, h)| mound(x, z, r, h)),
+    );
     out
 }
 
