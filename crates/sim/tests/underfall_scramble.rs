@@ -85,11 +85,10 @@ fn walk_to(w: &mut World, to: (i32, i32), limit: u32) -> Result<u32, String> {
 /// The way up, waypoint by waypoint: the foot of the scramble, the top of
 /// each slab, then the footing, the landing and the wreck's pieces.
 fn way_up() -> Vec<(i32, i32)> {
-    let mut line = vec![(-6800, 7400)];
+    let mut line = vec![(-3800, 7700)];
     line.extend(scramble::SLABS.iter().map(|k| (k.x, k.z)));
-    // Along the footing and the landing to the wreck's spear.
-    line.push((-7000, 2900));
-    line.push((-5000, 2900));
+    // Along the footing to the wreck's spear.
+    line.push((-4500, 2900));
     line.push((-3700, 3100));
     line
 }
@@ -144,15 +143,19 @@ fn every_slab_is_a_novice_tier() {
     let land = layout::land();
     let mut last: Option<&scramble::Slab> = None;
     for (k, b) in scramble::SLABS.iter().enumerate() {
-        let first = k % 5 == 0;
+        let first = k == 0 || scramble::SLABS[k - 1].on != b.on;
         let from = match (first, last) {
             (false, Some(p)) => p.top,
             _ => b.on.unwrap_or_else(|| cm(land.height(m(b.x), m(b.z)))),
         };
         assert!(b.top - from <= 300, "slab {k} rises {} cm", b.top - from);
         assert!(b.top > from, "slab {k} is not higher than what it follows");
+        // Three metres across the way; 2.4 deep for the top slab of a stair
+        // (round 11: it stands where the terrace below is only ten metres
+        // wide, and a fast walker running off it over a deeper slab was
+        // carried past that floor, `tests/underfall_catch.rs`).
         assert!(
-            b.half >= 150 && b.wide >= 150,
+            b.half >= 150 && b.wide >= 120,
             "slab {k}'s top is {} by {} cm",
             b.half * 2,
             b.wide * 2

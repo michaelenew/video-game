@@ -337,5 +337,7 @@ fn the_crossings_stone_is_counted() {
         layout::CROSSING.len()
     );
     assert!(n <= 12, "{n} solids");
-    assert!(rubble <= 10, "{rubble} boulders of rubble");
+    // Round 11: ten big ones and sixty-two more of scree, so the heap is a
+    // pile (`docs/world/line11/README.md`); still a table, not a search.
+    assert!(rubble <= 80, "{rubble} boulders of rubble");
 }

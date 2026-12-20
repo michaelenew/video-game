@@ -609,6 +609,73 @@ pub const OTHER_WAY: [(i32, i32); 37] = [
     (300, 54000),
 ];
 
+/// **The west way** (round 11, `docs/world/line11/README.md`): dry land under
+/// the line a walker takes. Three rounds of blind walkers left the landing
+/// basin and went due north up the west bank toward the fall; the bank ended
+/// in deep water at z 380 and they swam. This carries the bank on, over the
+/// shallows and the deep water, bending and pinching (9 to 30 m of dry
+/// ground), with a pool of the lake left on its east side, to the apron's
+/// south-west rim (a mound each: `(x, z, radius, height)`, map centimetres,
+/// solved against the land as it was, so the ground is 0.9 to 1.5 m over the
+/// lake's surface along the line).
+pub const WEST_WAY_MOUNDS: [(i32, i32, i32, i32); 17] = [
+    (-3660, 32700, 1500, 185),
+    (-4020, 33730, 1120, 150),
+    (-4310, 34470, 970, 135),
+    (-4550, 35130, 1050, 138),
+    (-4790, 35880, 1240, 109),
+    (-4860, 36800, 1490, 150),
+    (-4630, 37870, 1970, 37),
+    (-4030, 39120, 2530, 235),
+    (-3300, 40700, 2390, 425),
+    (-3730, 42330, 1360, 341),
+    (-4150, 43280, 1130, 326),
+    (-3610, 45130, 1760, 423),
+    (-2470, 47200, 1490, 17),
+    (-2140, 48230, 1700, 340),
+    (-1660, 49410, 1780, 162),
+    (-1450, 50710, 1690, 149),
+    (-1310, 51950, 1710, 292),
+];
+
+/// **The west way's line**, from the landing basin up over the builder's
+/// hill's flank (existing land) and on along [`WEST_WAY_MOUNDS`] to the rim of
+/// [`APRON`]: map centimetres, beside [`MAIN_WAY`] and [`OTHER_WAY`]. It
+/// meets the apron on its south-west side, at z 535 m, nothing of it north of
+/// 540 m.
+pub const WEST_WAY: [(i32, i32); 30] = [
+    (-3000, 20000),
+    (-3000, 25000),
+    (-3000, 30000),
+    (-3600, 30600),
+    (-3583, 31502),
+    (-3615, 32417),
+    (-3871, 33371),
+    (-4232, 34243),
+    (-4550, 35134),
+    (-4830, 36109),
+    (-4836, 37018),
+    (-4598, 37976),
+    (-4221, 38844),
+    (-3620, 39617),
+    (-3290, 40500),
+    (-3429, 41411),
+    (-3734, 42332),
+    (-4128, 43195),
+    (-4034, 44103),
+    (-3685, 44969),
+    (-3186, 45820),
+    (-2692, 46645),
+    (-2374, 47511),
+    (-2074, 48397),
+    (-1695, 49315),
+    (-1471, 50253),
+    (-1411, 51231),
+    (-1271, 52179),
+    (-1200, 52500),
+    (-200, 53500),
+];
+
 /// **The builder's hill** (round 9): the one sign of intent in the Underfall
 /// (`docs/world/underfall-sections.md`, "Something with intent lives here"),
 /// moved off the fall to a stop on the crossing, 350 m from it, on the
@@ -643,36 +710,103 @@ pub fn hill() -> Vec<Mound> {
     ]
 }
 
-/// **The rubble by the fall** (round 9): what the mound by the fall is now,
-/// a plain heap of fallen rock off the lake's floor, 40 m across, no middle
-/// and no order -- nine lumps of unlike size and height, which overlap and
-/// stand as islets, and ten loose boulders ([`RUBBLE_STONES`]) where they
-/// fell. Map centimetres: `(x, z, radius, height)`.
+/// **The rubble by the fall** (round 9, made a pile in round 11): what the
+/// mound by the fall is now, a heap of fallen rock off the lake's floor, 40 m
+/// across, no middle and no order. Nine low lumps of unlike size and height
+/// (4 m at the most: they were 5.4, and read as one smooth cone from the
+/// main way), which overlap and stand as islets, under [`RUBBLE_STONES`]:
+/// ten big boulders where they fell and sixty-odd more, from a half-metre of
+/// scree to the size of a cart, over all of it, so the heap's outline is
+/// broken stone and not a hill. Map centimetres: `(x, z, radius, height)`.
 pub const RUBBLE: [(i32, i32, i32, i32); 9] = [
-    (-10027, 60120, 904, 461),
-    (-10722, 60016, 531, 416),
-    (-9325, 60265, 854, 538),
-    (-10764, 59628, 755, 406),
-    (-10758, 61384, 512, 516),
-    (-9108, 59504, 881, 479),
-    (-12081, 58247, 847, 411),
-    (-11272, 58653, 1013, 492),
-    (-10725, 60785, 769, 484),
+    (-10027, 60120, 904, 332),
+    (-10722, 60016, 531, 300),
+    (-9325, 60265, 854, 387),
+    (-10764, 59628, 755, 292),
+    (-10758, 61384, 512, 372),
+    (-9108, 59504, 881, 345),
+    (-12081, 58247, 847, 296),
+    (-11272, 58653, 1013, 354),
+    (-10725, 60785, 769, 348),
 ];
 
 /// **The loose boulders of the rubble**: `(x, z, foot radius, height, crown
-/// percent of the foot)`, standing on the heap's ground wherever they fell.
-pub const RUBBLE_STONES: [(i32, i32, i32, i32, i32); 10] = [
-    (-9632, 59969, 242, 336, 75),
-    (-10486, 59897, 257, 320, 65),
+/// percent of the foot)`, standing on the heap's ground wherever they fell:
+/// the ten of round 9 are the biggest, the rest scree and cobbles at
+/// random (`docs/world/line11/README.md`).
+pub const RUBBLE_STONES: [(i32, i32, i32, i32, i32); 72] = [
     (-9656, 59739, 316, 280, 68),
-    (-10712, 59701, 275, 300, 71),
     (-10916, 61467, 313, 465, 82),
-    (-9055, 59566, 280, 276, 75),
-    (-10858, 60115, 239, 322, 63),
-    (-9069, 60408, 296, 264, 56),
-    (-9588, 60411, 268, 205, 65),
     (-9233, 60103, 307, 402, 57),
+    (-9069, 60408, 296, 264, 56),
+    (-9055, 59566, 280, 276, 75),
+    (-10712, 59701, 275, 300, 71),
+    (-9588, 60411, 268, 205, 65),
+    (-10486, 59897, 257, 320, 65),
+    (-9632, 59969, 242, 336, 75),
+    (-10858, 60115, 239, 322, 63),
+    (-9586, 60202, 148, 206, 83),
+    (-9495, 60199, 137, 212, 66),
+    (-9400, 60215, 131, 123, 59),
+    (-10675, 60080, 128, 135, 71),
+    (-9635, 60090, 126, 172, 65),
+    (-10747, 61310, 120, 156, 61),
+    (-9398, 60320, 103, 126, 64),
+    (-10606, 59873, 102, 95, 57),
+    (-9747, 60246, 100, 125, 82),
+    (-10839, 59958, 99, 124, 63),
+    (-9294, 59886, 90, 78, 60),
+    (-9327, 59998, 88, 86, 70),
+    (-10559, 59990, 87, 99, 72),
+    (-9511, 59933, 83, 75, 81),
+    (-9318, 60236, 77, 79, 52),
+    (-9309, 60288, 76, 113, 82),
+    (-9538, 60009, 74, 104, 75),
+    (-9729, 60322, 72, 104, 75),
+    (-10599, 59755, 71, 97, 73),
+    (-10784, 59824, 71, 63, 52),
+    (-9208, 59902, 70, 72, 79),
+    (-9514, 60280, 70, 74, 52),
+    (-9694, 60181, 66, 86, 82),
+    (-9696, 60106, 66, 84, 59),
+    (-10761, 60059, 65, 97, 85),
+    (-10775, 59954, 65, 67, 58),
+    (-10646, 59960, 64, 79, 62),
+    (-9244, 59951, 64, 73, 58),
+    (-9459, 60033, 63, 95, 80),
+    (-10839, 59847, 62, 58, 78),
+    (-9468, 59886, 61, 81, 74),
+    (-9414, 59945, 59, 90, 55),
+    (-9471, 60122, 59, 62, 82),
+    (-9392, 59881, 58, 74, 75),
+    (-10642, 60017, 58, 55, 52),
+    (-9276, 59988, 55, 70, 63),
+    (-9532, 60094, 55, 72, 64),
+    (-10744, 60016, 54, 82, 69),
+    (-9826, 60215, 54, 61, 72),
+    (-10597, 59947, 53, 46, 55),
+    (-10672, 59904, 51, 58, 69),
+    (-10643, 59827, 49, 58, 53),
+    (-10688, 59934, 49, 61, 54),
+    (-9700, 60060, 48, 41, 64),
+    (-10689, 59996, 47, 72, 64),
+    (-10749, 59868, 46, 42, 56),
+    (-9478, 60299, 46, 66, 61),
+    (-10804, 59907, 46, 55, 57),
+    (-9294, 59942, 45, 64, 52),
+    (-10580, 60063, 45, 68, 77),
+    (-9388, 59983, 44, 42, 77),
+    (-9766, 60145, 44, 62, 78),
+    (-10714, 59840, 42, 51, 68),
+    (-9343, 59901, 41, 59, 56),
+    (-9414, 60050, 41, 49, 54),
+    (-10484, 60009, 40, 43, 59),
+    (-10611, 59798, 38, 44, 84),
+    (-10531, 60051, 38, 36, 84),
+    (-9469, 59997, 37, 56, 58),
+    (-9408, 60125, 36, 34, 53),
+    (-9448, 59954, 36, 49, 72),
+    (-9379, 59915, 36, 37, 71),
 ];
 
 /// The rubble's boulders as solids on the land: each sunk 0.6 m into the
@@ -696,11 +830,16 @@ pub fn rubble_stones(land: &Land) -> Vec<Solid> {
         .collect()
 }
 
-/// **The mounds of the land**: the hill's, the rubble's, then the crossing's.
+/// **The mounds of the land**: the hill's, the rubble's, the crossing's, then the west way's.
 pub fn mounds() -> Vec<Mound> {
     let mut out = hill();
     out.extend(RUBBLE.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
     out.extend(CROSSING.iter().map(|&(x, z, r, h)| mound(x, z, r, h)));
+    out.extend(
+        WEST_WAY_MOUNDS
+            .iter()
+            .map(|&(x, z, r, h)| mound(x, z, r, h)),
+    );
     out
 }
 
