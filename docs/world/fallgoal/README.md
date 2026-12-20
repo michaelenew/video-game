@@ -15,3 +15,6 @@ The fall's spot is 2.2x and its pool 2.2 (was 1.1); its shaft is 1.0 held 0.9 at
 on the lake (`game::lightwell::glint`, `GLINT_*`): seven broken ribbons of the fall's daylight fanning
 from its foot toward the Lip, fading with distance, swaying on the sim's clock (`scale::Drift`).
 Also fixed on the way: `game::sound::roar` panicked at startup (two queries on `GlobalTransform`).
+
+Third pass (2026-12-20, `docs/world/light12`): the shaft and the glint are light, not surface
+(`game::lightwell::Light`, `light.wgsl`; `BEAM_*`, `GLINT_*` in `look::lightwell`).
