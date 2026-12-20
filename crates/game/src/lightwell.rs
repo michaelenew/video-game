@@ -11,18 +11,109 @@
 //! neither casts a shadow. Two meshes, one material each, no allocation
 //! after they are made.
 
+use bevy::asset::weak_handle;
+use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
 use bevy::prelude::*;
-use bevy::render::mesh::{Indices, PrimitiveTopology};
+use bevy::render::mesh::{
+    Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexAttributeValues,
+};
 use bevy::render::render_asset::RenderAssetUsages;
+use bevy::render::render_resource::{
+    AsBindGroup, RenderPipelineDescriptor, ShaderRef, SpecializedMeshPipelineError,
+};
 use look::Palette;
 use look::lightwell::{
-    FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_FADE, GLINT_GAIN, GLINT_HALF, GLINT_LENGTH,
-    GLINT_SPREAD, GLINT_SWAY, PATCH_GAIN_FALL, PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL,
-    SPOT_INNER_NEW, SPOT_NEW,
+    BEAM_EDGE, BEAM_GAP, BEAM_WAVES, FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_COUNT,
+    GLINT_FADE, GLINT_PX, GLINT_THIN, GLINT_GAIN, GLINT_LENGTH, GLINT_RATE, GLINT_SIZE, GLINT_SPREAD, PATCH_GAIN_FALL,
+    PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL, SPOT_INNER_NEW, SPOT_NEW,
 };
 
 use crate::paint::Materials;
 use crate::shapes::hash01;
+
+const SHADER: Handle<Shader> = weak_handle!("7c2e91a4-5b3d-4f68-a0c7-3e8d1b6f9a25");
+
+/// **Light in air**, as a material: the shaft's beams and the lake's glints
+/// (`light.wgsl`). Added to the picture, both sides, never lit, never fogged
+/// (it is light, and a thing 450 m off is the same light): what it varies by is in the
+/// vertices (rgb and strength, `uv`, `uv_b`) and the simulation's frame, which is
+/// the mesh's tag ([`clock`]).
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+pub struct Light {
+    /// `x`: 0 a beam, 1 a glint. `y`: how hard a beam fades as its face
+    /// turns edge-on to the eye (an exponent). `z`: the share of a beam's
+    /// brightness left between its waves.
+    #[uniform(0)]
+    pub look: Vec4,
+    /// How many of each of a beam's three waves fit round its outline.
+    #[uniform(1)]
+    pub waves: Vec4,
+}
+
+impl Light {
+    const BEAM: f32 = 0.0;
+    const GLINT: f32 = 1.0;
+}
+
+impl Material for Light {
+    fn vertex_shader() -> ShaderRef {
+        ShaderRef::Handle(SHADER)
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        ShaderRef::Handle(SHADER)
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Add
+    }
+
+    /// Faces wound toward the eye are drawn and the others are not: the
+    /// shaft is wound inward, so it is one layer deep from wherever it is
+    /// seen. Never in the depth prepass the outline reads: light has no outline.
+    fn specialize(
+        _pipeline: &MaterialPipeline<Self>,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
+        Ok(())
+    }
+}
+
+pub struct LightPlugin;
+
+impl Plugin for LightPlugin {
+    fn build(&self, app: &mut App) {
+        app.world_mut().resource_mut::<Assets<Shader>>().insert(
+            SHADER.id(),
+            Shader::from_wgsl(include_str!("light.wgsl"), "game/src/light.wgsl"),
+        );
+        app.add_plugins(MaterialPlugin::<Light> {
+            prepass_enabled: false,
+            shadows_enabled: false,
+            ..default()
+        })
+        .add_systems(Update, clock);
+    }
+}
+
+/// A mesh whose shimmer runs on the simulation's frame.
+#[derive(Component)]
+pub struct Shimmer;
+
+/// **The shimmer's clock**: the simulation's frame, written to the mesh's tag
+/// when it changes. A paused world holds still, and a rollback that rewinds the
+/// frame rewinds the glints with it (`light.wgsl` reads the tag).
+pub fn clock(sim: Res<crate::Sim>, mut tags: Query<&mut MeshTag, With<Shimmer>>) {
+    let frame = sim.cur.frame;
+    for mut tag in &mut tags {
+        if tag.0 != frame {
+            tag.0 = frame;
+        }
+    }
+}
 
 /// A mesh being laid out: positions, vertex colours (rgb with the light's
 /// strength in alpha), two triangles a cell.
@@ -31,6 +122,10 @@ struct Sheet {
     p: Vec<[f32; 3]>,
     n: Vec<[f32; 3]>,
     c: Vec<[f32; 4]>,
+    /// Only for what `light.wgsl` draws: a beam's (metres along its outline,
+    /// share of the way up), a glint's (across, along) and its own (phase, rate).
+    uv: Vec<[f32; 2]>,
+    uv_b: Vec<[f32; 2]>,
     i: Vec<u32>,
 }
 
@@ -42,15 +137,30 @@ impl Sheet {
         self.c.push([c[0], c[1], c[2], strength]);
     }
 
+    /// A vertex that `light.wgsl` draws.
+    fn lit(&mut self, at: Vec3, normal: Vec3, rgb: [f32; 3], strength: f32, uv: [f32; 2], b: [f32; 2]) {
+        self.vertex(at, normal, rgb, strength);
+        self.uv.push(uv);
+        self.uv_b.push(b);
+    }
+
     fn build(self) -> Mesh {
-        Mesh::new(
+        let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.p)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.n)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
-        .with_inserted_indices(Indices::U32(self.i))
+        .with_inserted_indices(Indices::U32(self.i));
+        if !self.uv.is_empty() {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, VertexAttributeValues::Float32x2(self.uv));
+            mesh.insert_attribute(
+                Mesh::ATTRIBUTE_UV_1,
+                VertexAttributeValues::Float32x2(self.uv_b),
+            );
+        }
+        mesh
     }
 }
 
@@ -116,13 +226,25 @@ fn pool(
     sheet.build()
 }
 
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// **The shaft**: the rent's outline carried down along the sun to the
-/// floor, drawn as one shell of haze, thickest low down and thinning where
-/// it leaves the rent. Open at both ends: it is air, not a pipe. **One
-/// shell**, because haze is paid for in every pixel it covers and three
-/// shells of it cost a frame and a half of overdraw (3.7 M fragments,
-/// measured): its faces are wound inward and culled from behind, so it is
-/// one layer deep from wherever it is seen.
+/// floor, drawn as one shell of light, brightest where the day comes in and
+/// gone by the floor. **It is air, not a panel**: each point of the shell
+/// carries the outline's smoothed inward normal, and `light.wgsl` fades the
+/// light by how squarely the shell faces the eye, so that seen edge-on it is
+/// nothing and there is no side to it, and breaks it into beams along the
+/// outline, drifting on the simulation's frame. **One layer**, because haze
+/// is paid for in every pixel it covers and three shells of it cost a frame
+/// and a half of overdraw (3.7 M fragments, measured): its faces are wound
+/// inward and culled from behind, so it is one layer deep from wherever it
+/// is seen.
+///
+/// Returns the mesh and how many beams of each wave fit round its outline
+/// (whole numbers, so the beams meet where the outline closes).
 fn shaft(
     rent: &[[f32; 2]],
     floor: f32,
@@ -131,7 +253,7 @@ fn shaft(
     gain: f32,
     high: f32,
     rgb: [f32; 3],
-) -> Mesh {
+) -> (Mesh, Vec4) {
     let mut sheet = Sheet::default();
     let n = rent.len();
     // Which way round the outline goes, so the faces can face in.
@@ -142,7 +264,7 @@ fn shaft(
         })
         .sum();
     let turn = if area >= 0.0 { 1.0 } else { -1.0 };
-    let levels = 6usize;
+    let levels = 12usize;
     let at = |i: usize, v: f32| {
         let p = rent[i % n];
         // At the roof (v = 1) the rent itself; at the floor, slid back.
@@ -153,100 +275,119 @@ fn shaft(
         )
     };
     let gain = SHAFT_GAIN * gain;
-    // Thickest low down (as it always was), or held at the lid (`Hole::high`).
+    // Brightest where the day comes in (`Hole::high`), or thickest low down
+    // (as it always was), and **nothing at the floor**: a soft foot.
     let strength = |v: f32| {
-        gain * ((1.0 - high) * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v)) + high * v.powf(1.2))
+        let foot = 1.0 + high * (smooth(v / 0.35) - 1.0);
+        gain * foot
+            * ((1.0 - high) * (1.0 - v).powf(1.2) * (0.35 + 0.65 * (1.0 - v)) + high * v.powf(1.2))
     };
+    // Inward, in the ground's plane, for each edge, and a point's own: the
+    // two edges at it, averaged, so the shell is round and not faceted.
+    let inward = |i: usize| {
+        let (a, b) = (rent[i % n], rent[(i + 1) % n]);
+        Vec3::new(-(b[1] - a[1]) * turn, 0.0, (b[0] - a[0]) * turn).normalize_or(Vec3::X)
+    };
+    let normal = |i: usize| (inward(i + n - 1) + inward(i)).normalize_or(inward(i));
+    let mut along = vec![0.0f32; n + 1];
     for i in 0..n {
         let (a, b) = (rent[i], rent[(i + 1) % n]);
-        // Inward, in the ground's plane, for a counter-clockwise outline.
-        let inward = Vec3::new(-(b[1] - a[1]) * turn, 0.0, (b[0] - a[0]) * turn);
-        for l in 0..levels {
-            let (v0, v1) = (l as f32 / levels as f32, (l + 1) as f32 / levels as f32);
-            let q = [at(i, v0), at(i + 1, v0), at(i + 1, v1), at(i, v1)];
-            let base = sheet.p.len() as u32;
-            for (k, p) in q.iter().enumerate() {
-                let v = if k < 2 { v0 } else { v1 };
-                sheet.vertex(*p, Vec3::Y, rgb, strength(v));
-            }
-            let facing = (q[1] - q[0]).cross(q[3] - q[0]).dot(inward);
+        along[i + 1] = along[i] + (b[0] - a[0]).hypot(b[1] - a[1]);
+    }
+    let round = along[n].max(1.0);
+    for i in 0..=n {
+        for l in 0..=levels {
+            let v = l as f32 / levels as f32;
+            sheet.lit(
+                at(i, v),
+                normal(i),
+                rgb,
+                strength(v),
+                [along[i] / round, v],
+                [0.0, 0.0],
+            );
+        }
+    }
+    let row = levels as u32 + 1;
+    for i in 0..n {
+        for l in 0..levels as u32 {
+            let q = |di: u32, dl: u32| (i as u32 + di) * row + l + dl;
+            let (a, b, c, d) = (q(0, 0), q(1, 0), q(1, 1), q(0, 1));
+            let p = |k: u32| Vec3::from(sheet.p[k as usize]);
+            let facing = (p(b) - p(a)).cross(p(d) - p(a)).dot(inward(i));
             if facing >= 0.0 {
-                sheet
-                    .i
-                    .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+                sheet.i.extend_from_slice(&[a, b, c, a, c, d]);
             } else {
-                sheet
-                    .i
-                    .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+                sheet.i.extend_from_slice(&[a, c, b, a, d, c]);
             }
         }
     }
-    sheet.build()
+    let waves = BEAM_WAVES.map(|w| (round / w).round().max(1.0));
+    (
+        sheet.build(),
+        Vec4::new(waves[0], waves[1], waves[2], 0.0),
+    )
 }
 
-/// **The glint on the lake**, from the great fall's foot toward the Lip: bright flecks of the
-/// fall's own daylight on the water in the way a low sun's path lies on a lake, a handful of
-/// broken ribbons that widen and fade as they come toward the eye, so the eye runs along them
-/// to the fall (`docs/world/fallgoal`). Added light on the water's surface; built once, in the
-/// box's own coordinates (`centre` is its middle), and swayed by the simulation's clock
-/// (`scale::Drift`).
+/// **The glint on the lake**, from the great fall's foot toward the Lip: flecks of the
+/// fall's own daylight on the water, the way a low sun's path lies on a lake -- short,
+/// scattered, each one a small soft dash that flashes and goes out on its own beat, thicker
+/// and lengthening as they come toward the eye, so the eye runs along them to the fall
+/// (`docs/world/fallgoal`). Nothing continuous: **no ray** reaches from one end to the other.
+/// Added light on the water's surface; built once, in the box's own coordinates (`centre` is
+/// its middle), and flashed by the simulation's frame (`Shimmer`, `light.wgsl`).
 fn glint(centre: Vec3, gain: f32, length: f32) -> Mesh {
     use sim::underfall::layout::land;
     let land = land();
     let fall = sim::underfall::rent::FALLS[0];
     let x_mid = (fall.x[0] + fall.x[1]) as f32 * 0.5;
     let z0 = fall.tip as f32 - 6.0;
-    let (ribbons, rows) = (7usize, 48usize);
     let mut sheet = Sheet::default();
-    let at = |x: f32, z: f32| {
-        let s = land.sample(sim::Fx::from_int(x as i32), sim::Fx::from_int(z as i32));
-        let ground = s.height.to_f32_for_render();
-        s.water
-            .map_or(ground, |w| w.to_f32_for_render().max(ground))
-            + 0.35
+    // The water's surface, or nothing where there is none: a glint is on water.
+    let water = |x: f32, z: f32| {
+        land.sample(sim::Fx::from_int(x as i32), sim::Fx::from_int(z as i32))
+            .water
+            .map(|w| w.to_f32_for_render() + 0.3)
     };
-    let fall_off = GLINT_FADE;
-    let spread = GLINT_SPREAD;
-    let half = GLINT_HALF;
-    for k in 0..ribbons {
-        let side = k as f32 / (ribbons - 1) as f32 * 2.0 - 1.0;
-        let wob = (hash01(11, k as u32, 92) - 0.5) * 18.0;
-        // A ribbon is a strip with a bright middle and nothing at its edges, its
-        // brightness flickering from row to row: glitter, not a painted stripe.
-        for r in 0..rows {
-            let t = r as f32 / (rows - 1) as f32;
-            let wave = hash01(11, (k * 131 + r / 3) as u32, 91);
-            let wave2 = hash01(11, (k * 131 + r / 3 + 1) as u32, 91);
-            let f = (r % 3) as f32 / 3.0;
-            let flick = wave + (wave2 - wave) * f;
-            let strength = gain * (1.0 - t).powf(fall_off) * (0.1 + 0.9 * flick * flick);
-            let cx = x_mid + side * (6.0 + spread * t) + wob * t;
-            let w = 1.0 + half * t;
-            let z = z0 - length * t;
-            for (dx, st) in [(-w, 0.0), (0.0, strength), (w, 0.0)] {
-                let x = cx + dx;
-                sheet.vertex(
-                    Vec3::new(x, at(x, z), z) - centre,
-                    Vec3::Y,
-                    FALL_DAYLIGHT,
-                    st,
-                );
-            }
+    let mut made = 0u32;
+    for k in 0..GLINT_COUNT * 3 {
+        if made >= GLINT_COUNT {
+            break;
         }
-        let base = (k * rows * 3) as u32;
-        for r in 0..rows as u32 - 1 {
-            let a = base + r * 3;
-            for c in 0..2 {
-                sheet.i.extend_from_slice(&[
-                    a + c,
-                    a + c + 1,
-                    a + c + 4,
-                    a + c,
-                    a + c + 4,
-                    a + c + 3,
-                ]);
-            }
+        let h = |salt: u32| hash01(13, k, salt);
+        // How far along the path, thinning with distance from the fall.
+        let t = h(1).powf(1.25);
+        let side = h(2) * 2.0 - 1.0;
+        // The path is a fan of loose lanes, not a cone filled in: flecks gather
+        // toward a handful of lines and are rarer between them.
+        let lane = ((side * 3.0).round() / 3.0 + side) * 0.5;
+        let cx = x_mid + lane * (8.0 + GLINT_SPREAD * t) + (h(3) - 0.5) * (4.0 + 18.0 * t);
+        let z = z0 - length * t;
+        let Some(y) = water(cx, z) else { continue };
+        made += 1;
+        // Nothing hot at the foot, where all the lanes meet.
+        let open = (t / 0.12).clamp(0.0, 1.0);
+        let open = open * open * (3.0 - 2.0 * open);
+        let strength = gain * (1.0 - t).powf(GLINT_FADE) * open * (0.4 + 0.6 * h(4));
+        // Its length in the world, longer far off; the screen shapes it
+        // (`light.wgsl`), all four corners being this one point.
+        let long = GLINT_SIZE[0] + GLINT_SIZE[1] * t;
+        let phase = h(7);
+        let base = sheet.p.len() as u32;
+        for (u, v) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            sheet.lit(
+                Vec3::new(cx, y, z) - centre,
+                Vec3::Y,
+                FALL_DAYLIGHT,
+                strength,
+                [u, v],
+                [phase, long],
+            );
         }
+        // Wound to face the eye: counter-clockwise on the screen.
+        sheet
+            .i
+            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     sheet.build()
 }
@@ -280,7 +421,6 @@ pub fn spawn(
         })
     };
     let pool_light = material(materials, None);
-    let shaft_light = material(materials, Some(bevy::render::render_resource::Face::Back));
     // Everything is built in world coordinates and moved into the box's own.
     let local = Transform::from_translation(-centre);
     // Index 1 is the great fall's hole (`look::lightwell::holes`): its pool
@@ -318,7 +458,7 @@ pub fn spawn(
             top,
             (pool_rgb, pool_gain, feather),
         ));
-        let air = meshes.add(shaft(
+        let (air, waves) = shaft(
             &hole.outline,
             hole.floor + 0.6,
             slide,
@@ -326,16 +466,27 @@ pub fn spawn(
             hole.shaft,
             hole.high,
             shaft_rgb,
+        );
+        let beams = materials.lights.add(Light {
+            look: Vec4::new(Light::BEAM, BEAM_EDGE, BEAM_GAP, 1.0),
+            waves,
+        });
+        commands.spawn((
+            Mesh3d(ground),
+            MeshMaterial3d(pool_light.clone()),
+            local,
+            bevy::pbr::NotShadowCaster,
+            ChildOf(parent),
         ));
-        for (mesh, light) in [(ground, pool_light.clone()), (air, shaft_light.clone())] {
-            commands.spawn((
-                Mesh3d(mesh),
-                MeshMaterial3d(light),
-                local,
-                bevy::pbr::NotShadowCaster,
-                ChildOf(parent),
-            ));
-        }
+        commands.spawn((
+            Mesh3d(meshes.add(air)),
+            MeshMaterial3d(beams),
+            local,
+            MeshTag(0),
+            Shimmer,
+            bevy::pbr::NotShadowCaster,
+            ChildOf(parent),
+        ));
         // **The spot light down the hole**, for what moves (the pool and the
         // shaft are drawn, and light nothing): from the hole's middle at the
         // roof's underside, along the way the day goes, its cone just wide
@@ -372,14 +523,14 @@ pub fn spawn(
     {
         commands.spawn((
             Mesh3d(meshes.add(glint(centre, GLINT_GAIN, GLINT_LENGTH))),
-            MeshMaterial3d(pool_light.clone()),
+            MeshMaterial3d(materials.lights.add(Light {
+                look: Vec4::new(Light::GLINT, 0.0, 0.0, 1.0),
+                waves: Vec4::new(GLINT_RATE[0], GLINT_RATE[1], GLINT_THIN, GLINT_PX),
+            })),
             Transform::default(),
+            MeshTag(0),
+            Shimmer,
             bevy::pbr::NotShadowCaster,
-            crate::scale::Drift {
-                phase: 1.7,
-                amp: GLINT_SWAY,
-                rise: 0.0,
-            },
             ChildOf(parent),
         ));
     }

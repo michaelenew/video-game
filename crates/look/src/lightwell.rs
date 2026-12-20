@@ -28,7 +28,7 @@ pub const PATCH_GAIN_NEW: f32 = 0.08;
 pub const NEW_DAYLIGHT_SHARE: f32 = 0.6;
 /// The new hole's pool fades over this many metres in from its edge (the fall's is [`FEATHER`]).
 pub const FEATHER_NEW: f32 = 45.0;
-pub const SHAFT_GAIN: f32 = 0.3;
+pub const SHAFT_GAIN: f32 = 1.5;
 
 /// **The new hole's pool colour**: the lake's lit water pulled toward the fall's daylight.
 pub fn new_pool(lit_water: [f32; 3]) -> [f32; 3] {
@@ -127,17 +127,35 @@ pub const SPOT_FALL: f32 = 2.2;
 pub const SPOT_INNER_NEW: f32 = 0.2;
 
 /// **The glint on the lake**, from the great fall's foot toward the Lip
-/// (`game::lightwell::glint`): its brightness, how many metres it runs, how fast it fades
-/// with the distance from the fall (an exponent), how far its ribbons fan out and widen by
-/// the end (metres), and how far it sways (metres, on the simulation's clock).
-pub const GLINT_GAIN: f32 = 2.8;
+/// (`game::lightwell::glint`): not rays but flecks, [`GLINT_COUNT`] short soft dashes
+/// scattered along a fan of loose lanes, each flashing and going out on its own beat
+/// (`GLINT_RATE`, flashes a second, on the simulation's frame). `GLINT_GAIN` is the
+/// brightest, `GLINT_LENGTH` how many metres the path runs, `GLINT_FADE` how fast it thins
+/// with distance from the fall (an exponent), `GLINT_SPREAD` how far the lanes fan out by the
+/// end (metres), and `GLINT_SIZE` a dash's half length: at the fall, and the metres it gains
+/// by the far end, so it stays a speck the eye can find.
+pub const GLINT_GAIN: f32 = 3.5;
+pub const GLINT_COUNT: u32 = 240;
 pub const GLINT_LENGTH: f32 = 330.0;
-pub const GLINT_FADE: f32 = 1.2;
+pub const GLINT_FADE: f32 = 0.9;
 pub const GLINT_SPREAD: f32 = 40.0;
-pub const GLINT_HALF: f32 = 3.2;
-pub const GLINT_SWAY: f32 = 1.2;
+pub const GLINT_SIZE: [f32; 2] = [0.9, 5.0];
+pub const GLINT_RATE: [f32; 2] = [0.12, 0.5];
+/// A dash is drawn on the screen, not on the water (a flat one has no height at a low angle):
+/// at least `GLINT_PX` pixels long, and `GLINT_THIN` as thick as it is long.
+pub const GLINT_PX: f32 = 6.0;
+pub const GLINT_THIN: f32 = 0.28;
+
+/// **The shaft is air**: how hard a beam fades as its face turns edge-on to the eye
+/// (an exponent on the cosine between them: `BEAM_EDGE` 1.5 is nothing at the
+/// silhouette and full where the face is square on), the share of its brightness left
+/// between the beams (`BEAM_GAP`), and the three wavelengths the beams are laid in round
+/// its outline, in metres (`BEAM_WAVES`): broad shafts, and finer ones across them.
+pub const BEAM_EDGE: f32 = 1.5;
+pub const BEAM_GAP: f32 = 0.25;
+pub const BEAM_WAVES: [f32; 3] = [34.0, 19.0, 11.0];
 /// The new hole's shaft, as a share of [`SHAFT_GAIN`].
-pub const SHAFT_NEW: f32 = 0.12;
+pub const SHAFT_NEW: f32 = 0.06;
 /// And down the fall's hole: steeper, so the pool lies under the hole and the
 /// water falling through it, not out past the fall. Its z is negative, so the
 /// light's slide (the rent carried down to the floor) runs toward +z: the
