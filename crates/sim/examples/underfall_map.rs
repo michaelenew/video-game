@@ -1,6 +1,17 @@
-//! Top-down map of the Underfall's crossing: ground colour by height over
-//! the lake's surface (blue under water, green dry), boxes in grey. Writes a
-//! PPM on stdout. `underfall_map x0 z0 x1 z1 metres_per_pixel`.
+//! **A top-down map of the Underfall's land and boxes** (round 9,
+//! `docs/world/land9/README.md`), written as a PPM on stdout:
+//!
+//! ```text
+//! cargo run --release -p sim --example underfall_map -- x0 z0 x1 z1 metres_per_pixel | convert ppm:- map.png
+//! ```
+//!
+//! Blue is water (darker is deeper), sand the shoreline, green dry ground
+//! (browner is higher), grey a box and pale blue-grey a box in the water.
+//! Environment: `MOUNDS=file` adds mounds (`x z radius height` a line, metres)
+//! to the land; `BASE=1` takes every mound off; `DUMP=file` writes the land's
+//! heights over x -220..220, z 100..620 as f32 (what `docs/world/land9/
+//! crossing.py` solves against); `NOISE=file` the old fall site and a flat
+//! plateau's noise; `NEAR=x,z,r` lists the boxes within r metres on stderr.
 use sim::underfall;
 
 fn main() {

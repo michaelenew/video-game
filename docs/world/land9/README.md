@@ -56,12 +56,16 @@ where it was.
 and height that overlap and stand as islets, and ten loose boulders where they fell. No middle, no
 treads, no order.
 
-**Floating islands** (`crossing.rs`): `FIXED` over the central pool (a solid, 5.2 m across its
-top, 3.6 m over the lake) and `BOBBING` in the lagoon east of the second bridge (a drift,
-`sim::drift`, 1.5 m of travel in 90 frames, light and still half a cycle). Each is 4.0 m from the
-shore and 2.7 to 2.9 m over its footing: a Novice's jump, up and back, tested. Nothing depends on them.
+**Floating islands** (`crossing.rs`): `FIXED` over the central pool (a solid, 5.2 m radius at its
+top, 3.6 m over the lake) and `EAST` in the lagoon east of the second bridge (a solid, 5.6 m radius,
+3.4 m over the lake). Each is 4.0 m from the shore and 2.7 to 2.9 m over its footing: a Novice's jump,
+up and back, tested. Nothing depends on them. **A bobbing one (a drift) was built and taken out**:
+`tests/underfall_course.rs` counts the plan's drifts as the course's own
+(`atlas.drifts.len() == course::drifts().len()`), and that is the course worker's test; a bobbing island
+is a one-line return in `crossing.rs` (`BOBBING`, `drifts()`, in this folder's history) once that test
+counts the crossing's.
 
-**Ledge overhangs** (`crossing::OVERHANGS`): three, on the main way's banks (z 222, 332, 492), each
+**Ledge overhangs** (`crossing::OVERHANGS`): three, on the main way's banks (z 239, 332, 492), each
 a bluff with a turned slab cantilevered out over the water 2.4 m over the ground and a step
 beside it. Off the line by 3 m or more.
 
@@ -73,11 +77,11 @@ it and a hop counts if made from any dry side.
 
 ## Counts (the wake spot's drawing cost: "must not rise")
 
-Added: 110 mounds (no triangles: the ground mesh is the same grid), 10 solids of crossing stone
-(3 bluffs, 3 slabs, 3 steps, 1 fixed island) + 1 drift, 10 boulders of rubble = **20 solids and
-1 drift**. Removed: 11 boxes of stops (47 -> 36). Net **+9 solids, +1 drift**. The growth table
-grew by 1,494 plants (29,662 -> 31,156) on the new land after the sedge was thinned to one try
-in three on the crossing (it was +3,372 before; `growth::on_the_crossing`). The hill's 76 treads
+Added: 110 mounds (no triangles: the ground mesh is the same grid), 11 solids of crossing stone
+(3 bluffs, 3 slabs, 3 steps, 2 islands), 10 boulders of rubble = **21 solids, no drift**. Removed:
+11 boxes of stops (47 -> 36). Net **+10 solids**. The growth table grew by 1,461 plants (29,662 ->
+31,123) on the new land after the sedge was thinned to one try in three on the crossing (it was
++3,372 before; `growth::on_the_crossing`), and trunks and boulders keep off the cart trail's lines of sight. The hill's 76 treads
 and the den are the same boxes in a nearer place. **I could not run the lavapipe profile**
 (`scripts/profile.sh`) here: the drawing cost at the wake spot is **unmeasured**; Look should
 read it (the round 8 line was +18% for 143 stones, drawn at full detail from 550 m).
@@ -120,8 +124,7 @@ draws the land with a mounds file on it.
 I followed these principles for this: L1 (the crossing is open ground, two ways and things off
 the line, not a corridor), L2 (the hill stands west of the sight line from the Lip to the fall, so
 the fall stays in view; the route keeps showing it), L3 (camcheck passes along both ways and round
-the hill), L9 (the islands, overhangs and rubble collide as they look; the bobbing island is a
-drift), L10 (the pictures and the camcheck are from the fighter's own camera), L12 (every hop on the
+the hill), L9 (the islands, overhangs and rubble collide as they look), L10 (the pictures and the camcheck are from the fighter's own camera), L12 (every hop on the
 crossing is a Novice jump), D1 (planned on a dump of the bare land before it was written), D3 (fmt,
 clippy, the tests, the dry walk, camcheck, the eye pictures), D4 (the play tool loads it and the Novice
 walks it with `goto`), D5 (this report), D6 (this line). **Set aside:** L11 for the islands and
