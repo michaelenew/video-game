@@ -238,6 +238,8 @@ impl Session {
     fn run_bot(&mut self, verb: Verb, target: Option<Target>, mut swim: bool, cap: u32) -> String {
         let o = self.w.map_origin();
         let mut note = String::new();
+        // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
+        let mut via: Option<(V3, f32)> = None;
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
             if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
@@ -250,22 +252,39 @@ impl Session {
                     ),
                 );
             }
-            if verb == Verb::Go && !swim {
-                if let crate::reach::Verdict::Shut(why) = crate::reach::can_walk_near(
+            if verb == Verb::Go && !swim && crate::path::footed(&self.w) {
+                let (verdict, dry) = crate::reach::can_walk_to(
                     &self.w,
                     t.at.sub(o),
                     t.arrive.max(3.0),
                     t.plain || t.ent.is_some(),
-                ) {
-                    if why.contains("deep water") {
+                );
+                match verdict {
+                    crate::reach::Verdict::Shut(why) if why.contains("deep water") => {
                         // The only way is through water: said, and then swum.
                         swim = true;
                         note = format!(
                             "note: the only way to {} is through deep water, over a head; swimming it\n",
                             t.label
                         );
-                    } else {
-                        return self.refuse("cannot", format!("{} -- {why}", t.label));
+                    }
+                    crate::reach::Verdict::Shut(why) => {
+                        return self.refuse(
+                            "cannot",
+                            format!(
+                                "{} -- {}",
+                                t.label,
+                                why.replace(", and goto does not swim", "")
+                            ),
+                        );
+                    }
+                    crate::reach::Verdict::Open => {
+                        // A landmark, or a place in the water or on a stone, is gone to by
+                        // the dry place walking reaches within its arrival, not at the
+                        // straight distance to it (which a lake lies across).
+                        if let (Some(p), None, false) = (dry, t.ent, t.plain) {
+                            via = Some((p.add(o), crate::reach::STEP));
+                        }
                     }
                 }
             }
@@ -284,16 +303,17 @@ impl Session {
         };
         // State for the kick-outs.
         let mut mark = (self.w.frame, me0.pos);
-        let mut was_grounded = me0.grounded;
+        let mut was_grounded = crate::path::footed(&self.w);
         let mut up_from = m(me0.pos.y);
         let mut stood_y = m(me0.pos.y);
         let mut steps = 0u32;
         let mut highest = m(me0.pos.y);
+        let (mut wet_frames, mut frames_walked) = (0u32, 0u32);
         let mut swim_noted = !note.is_empty();
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
-        // Begun in the air, the fall is the last intent's (a cap caught it mid-jump).
-        let mut last_plan: Option<f32> = (!me0.grounded).then_some(f32::MIN);
+        // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
+        let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
         loop {
             if ran >= cap {
@@ -302,7 +322,7 @@ impl Session {
             // ---- what the bot does this frame
             let me = self.w.players[0];
             let goal = match (&target, verb) {
-                (Some(t), Verb::Go | Verb::Climb) => t.at,
+                (Some(t), Verb::Go | Verb::Climb) => via.map_or(t.at, |(p, _)| p),
                 (_, Verb::Away) => {
                     let named = target.as_ref().and_then(|t| t.ent);
                     let Some(th) = self.threat(named) else {
@@ -351,7 +371,7 @@ impl Session {
                     }
                 }
             }
-            let arrive = target.as_ref().map_or(ARRIVE, |t| t.arrive);
+            let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let top_world = match (&target, verb) {
                 (Some(t), Verb::Climb) => t.top.map(|y| y - m(o.y)),
                 _ => None,
@@ -365,6 +385,7 @@ impl Session {
                     patience: SLOW_S * 60,
                     top: top_world,
                     goal_y: target.as_ref().map(|t| match top_world {
+                        None if via.is_some() => m(via.map_or(t.at.y, |v| v.0.y)) - m(o.y),
                         // What stands at the place, up to the height wanted.
                         Some(top) => m(self.w.terrain().ground_under(V3::new(
                             t.at.x.sub(o.x),
@@ -380,6 +401,11 @@ impl Session {
             let input = match step {
                 Ok(i) => i,
                 Err(Stop::Arrived(d)) => {
+                    // Said from the target, not from the dry place it was planned to.
+                    let d = target
+                        .as_ref()
+                        .filter(|_| via.is_some())
+                        .map_or(d, |t| flat_gap(self.w.players[0].pos.add(o), t.at));
                     out = Out {
                         reason: "arrived",
                         why: match &target {
@@ -390,7 +416,18 @@ impl Session {
                                 m(self.w.players[0].pos.y) - start_y,
                                 if steps == 1 { "" } else { "s" },
                             ),
-                            Some(t) => format!("at {} ({d:.1} m off)", t.label),
+                            Some(t) => format!(
+                                "at {} ({d:.1} m off){}",
+                                t.label,
+                                if wet_frames * 10 > frames_walked {
+                                    format!(
+                                        "; {}% of the way was in water",
+                                        wet_frames * 100 / frames_walked.max(1)
+                                    )
+                                } else {
+                                    String::new()
+                                }
+                            ),
                             None => "there".into(),
                         },
                     };
@@ -421,7 +458,7 @@ impl Session {
                     break;
                 }
                 Err(Stop::Stuck(why)) => {
-                    out = self.out_of_options(&target, verb, &why);
+                    out = self.out_of_options(&target, verb, &why, swim);
                     break;
                 }
             };
@@ -430,7 +467,7 @@ impl Session {
             }
             // ---- a stall the planner does not see: standing still on a leg
             if self.w.frame.saturating_sub(mark.0) >= STALL {
-                if flat_gap(me.pos, mark.1) < 1.0 && me.grounded {
+                if flat_gap(me.pos, mark.1) < 1.0 && crate::path::footed(&self.w) {
                     out = Out {
                         reason: "slow",
                         why: format!(
@@ -452,6 +489,13 @@ impl Session {
             let evs = self.frame(input);
             ran += 1;
             let now = self.w.players[0];
+            frames_walked += 1;
+            if crate::path::wading(&self.w)
+                || crate::path::feet_water(&self.w.terrain(), now.pos)
+                    >= m(sim::tuning::water_swim_from())
+            {
+                wet_frames += 1;
+            }
             // ---- kick-outs
             let hit = evs.iter().find(|e| e.kind == Kind::Hit).cloned();
             let dead = evs
@@ -470,11 +514,12 @@ impl Session {
                 })
                 .cloned();
             // Standing: count the steps up; leaving the ground: where from.
-            if was_grounded && !now.grounded {
+            let footed = crate::path::footed(&self.w);
+            if was_grounded && !footed {
                 up_from = m(self.w.players[0].pos.y);
             }
             let mut landed_drop = None;
-            if !was_grounded && now.grounded {
+            if !was_grounded && footed {
                 let y = m(now.pos.y);
                 let drop = up_from.max(stood_y) - y;
                 // A landing no lower than where the leg in hand was going is the plan's.
@@ -488,7 +533,7 @@ impl Session {
                 stood_y = y;
                 highest = highest.max(y);
             }
-            was_grounded = now.grounded;
+            was_grounded = footed;
             all.extend(evs);
             if let Some(e) = dead {
                 out = Out {
@@ -505,8 +550,9 @@ impl Session {
                 break;
             }
             if let Some(drop) = landed_drop {
+                // A fall that cost health is told as hurt, with the fall in it.
                 out = Out {
-                    reason: "dropped",
+                    reason: if now.health < hp0 { "hurt" } else { "dropped" },
                     why: format!(
                         "fell {drop:.1} m, to y {:.1} m; hp {}/{}{}",
                         m(now.pos.y.add(o.y)),
@@ -593,6 +639,8 @@ impl Session {
             .iter()
             .find(|e| matches!(e.kind, Kind::Dead | Kind::Won))
             .cloned();
+        self.bot_air = !crate::path::footed(&self.w);
+        self.bot_wet = (self.bot_wet.0 + wet_frames, self.bot_wet.1 + frames_walked);
         self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
         format!("{note}{}", self.timed(ran, &all))
     }
@@ -606,7 +654,7 @@ impl Session {
     }
 
     /// Say why the planner has no more to try, with the sizes the ground has.
-    fn out_of_options(&self, target: &Option<Target>, verb: Verb, why: &str) -> Out {
+    fn out_of_options(&self, target: &Option<Target>, verb: Verb, why: &str, swim: bool) -> Out {
         if why.starts_with("no nearer") {
             return Out {
                 reason: "slow",
@@ -619,14 +667,16 @@ impl Session {
         }
         let o = self.w.map_origin();
         let blocked = match target {
-            Some(t) if verb == Verb::Go => {
+            Some(t) if verb == Verb::Go && !swim => {
                 match crate::reach::can_walk_near(
                     &self.w,
                     t.at.sub(o),
                     t.arrive.max(3.0),
                     t.plain || t.ent.is_some(),
                 ) {
-                    crate::reach::Verdict::Shut(shut) => shut,
+                    crate::reach::Verdict::Shut(shut) => {
+                        shut.replace(", and goto does not swim", "")
+                    }
                     crate::reach::Verdict::Open => self.hemmed_in(),
                 }
             }

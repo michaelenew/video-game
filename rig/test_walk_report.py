@@ -51,6 +51,13 @@ class WalkReport(unittest.TestCase):
         self.assertIn("f5700 died", out)
         self.assertIn("climb the column", out)
 
+    def test_bot_kickouts_are_listed_with_the_stuck_ones(self):
+        log = LOG.replace('woke: stuck t=5400 why="no nearer"',
+                          'woke: cannot t=5400 why="a face 8 m high lies across the way"')
+        out = self.run_report(log)
+        self.assertIn("woke: cannot", out)
+        self.assertIn("a face 8 m high", out)
+
     def run_report(self, log, *extra):
         d = tempfile.mkdtemp()
         lp = os.path.join(d, "slot1-x.log")

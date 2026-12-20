@@ -25,6 +25,8 @@ use crate::{flat_gap, m};
 
 /// Grid cell, metres.
 const CELL: f32 = 2.5;
+/// How near a place the grid chose is reached, metres: a coarse cell and its corner.
+pub(crate) const STEP: f32 = COARSEST * 0.8;
 /// The highest step up the grid allows is **the class's own full held jump**
 /// (`crate::jump::rise`, measured by running it), not a number written here:
 /// the grid and the planner's search for a top (`path::candidates`) agree.
@@ -124,6 +126,14 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
 /// reached; a landmark is come up to at any height (the foot of a fall is a
 /// lake bed, and the apron is the near end of it).
 pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verdict {
+    can_walk_to(w, goal, near, level).0
+}
+
+/// [`can_walk_near`], and where the grid's search stood when it got there: the
+/// place (the world's frame, a cell's middle at that cell's height) within `near`
+/// of the goal that walking reaches. A goal in the water, or on a stone, is
+/// walked toward by way of such a place, not at the straight distance to it.
+pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdict, Option<V3>) {
     let climb = climb(w);
     let me = w.players[0].pos;
     let (gx, gz) = (m(goal.x.sub(me.x)), m(goal.z.sub(me.z)));
@@ -131,7 +141,7 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
     let span = gx.abs().max(gz.abs()) + 2.0 * MARGIN;
     let cell = CELL.max(span / (SIDE - 4) as f32);
     if cell > COARSEST {
-        return Verdict::Open;
+        return (Verdict::Open, None);
     }
     let lo = (
         ((gx.min(0.0) - MARGIN) / cell).floor() as i32,
@@ -143,7 +153,7 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
     );
     let n = (hi.0 - lo.0 + 1, hi.1 - lo.1 + 1);
     if n.0 > SIDE || n.1 > SIDE {
-        return Verdict::Open;
+        return (Verdict::Open, None);
     }
     let g = Grid {
         cell,
@@ -161,7 +171,8 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
     queue.push_back((0, 0));
     // The cell nearest the goal that was reached: (flat metres, i, j).
     let mut nearest = (f32::MAX, 0, 0);
-    let mut found = false;
+    let mut found = None;
+    let mut best: Option<(f32, i32, i32, f32)> = None;
     while let Some((i, j)) = queue.pop_front() {
         let h = height[g.index(i, j)];
         let flat = ((i - gcell.0) as f32).hypot((j - gcell.1) as f32) * cell;
@@ -169,8 +180,21 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
             nearest = (flat, i, j);
         }
         if flat <= near.max(cell) && (!level || (h - gh).abs() <= climb) {
-            found = true;
-            break;
+            if near <= 3.5 {
+                found = Some((i, j, h));
+                break;
+            }
+            // A place to come up to: the search goes on, for the driest cell
+            // within it, nearest the goal (a shore, not a ford).
+            let wet = if g.water(i, j) > crate::path::WADE {
+                1000.0
+            } else {
+                0.0
+            };
+            let score = flat + wet;
+            if best.is_none_or(|(s, ..)| score < s) {
+                best = Some((score, i, j, h));
+            }
         }
         for (di, dj) in [
             (1, 0),
@@ -202,8 +226,15 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
             queue.push_back((ni, nj));
         }
     }
-    if found {
-        return Verdict::Open;
+    if found.is_none() {
+        found = best.map(|(_, i, j, h)| (i, j, h));
+    }
+    if let Some((i, j, h)) = found {
+        let (x, z) = g.at(i, j);
+        return (
+            Verdict::Open,
+            Some(V3::new(x, Fx::from_raw((h * 65536.0) as i32), z)),
+        );
     }
     let (_, ri, rj) = nearest;
     let (rx, rz) = (ri as f32 * cell, rj as f32 * cell);
@@ -256,10 +287,13 @@ pub(crate) fn can_walk_near(w: &World, goal: V3, near: f32, level: bool) -> Verd
         ),
         goal,
     );
-    Verdict::Shut(format!(
-        "walking stops {short:.0} m short of that place: {blocker} lies across the way. \
+    (
+        Verdict::Shut(format!(
+            "walking stops {short:.0} m short of that place: {blocker} lies across the way. \
          That is the limit of walking over this ground, not of your class"
-    ))
+        )),
+        None,
+    )
 }
 
 /// One step to a neighbour cell: its height, if a body walks or drops to it.

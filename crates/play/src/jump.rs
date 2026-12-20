@@ -29,3 +29,21 @@ pub(crate) fn rise(class: Class) -> f32 {
 pub(crate) fn landing_rise(class: Class) -> f32 {
     rise(class) - 0.3
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The jump the grid and the planner ask is the class's own, run.
+    #[test]
+    fn the_rise_is_the_measured_full_jump() {
+        // The movers: the Bulwark is not one (CLAUDE.md), and jumps 2.7 m.
+        for c in sim::class::MOVERS {
+            let run = sim::fightspace::full_jump(c).to_f32_for_render();
+            assert_eq!(rise(c), run, "{c:?}");
+            assert!(rise(c) > 3.5, "{c:?} jumps {}", rise(c));
+        }
+        // A Dual mage springs higher than a Champion walks up.
+        assert!(rise(Class::DualMage) > rise(Class::Champion) + 1.0);
+    }
+}

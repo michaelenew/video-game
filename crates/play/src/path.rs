@@ -63,6 +63,9 @@ const RINGS: [f32; 5] = [2.5, 4.0, 5.5, 7.0, 9.0];
 /// The same, for a body that looks for tops a jump high (a stair's next stone
 /// is a body's width and a gap away, not a stride).
 const RINGS_FAR: [f32; 6] = [2.5, 4.0, 5.5, 7.0, 9.0, 11.5];
+/// The furthest a landing is looked for from the feet, metres: further than any
+/// class's run-jump (`tests/intents.rs` measures them).
+pub const HOP_REACH: f32 = RINGS_FAR[5];
 /// A drop that costs nothing (`Oven::FallFree`), metres, with a margin.
 const FREE_DROP: f32 = 8.5;
 /// How near a creature that can hurt a plan lands or runs, metres: the
@@ -174,7 +177,7 @@ impl Leg {
         let me = &w.players[0];
         let o = w.map_origin();
         self.age = self.age.saturating_add(1);
-        if !me.grounded {
+        if !footed(w) {
             self.aloft = true;
         }
         if let Some(b) = self.back {
@@ -187,7 +190,7 @@ impl Leg {
         }
         let to = self.to.sub(o);
         let mut aim = Leg::yaw(to.sub(me.pos));
-        if !me.grounded && flat_gap(me.pos, to) < 2.0 {
+        if !footed(w) && flat_gap(me.pos, to) < 2.0 {
             aim = self.face.unwrap_or(aim);
         } else {
             self.face = Some(aim);
@@ -226,7 +229,7 @@ impl Leg {
         if me.health <= 0 || self.age > self.cap {
             return Some(false);
         }
-        if !me.grounded || self.back.is_some() {
+        if !footed(w) || self.back.is_some() {
             return None;
         }
         let to = self.to.sub(w.map_origin());
@@ -373,7 +376,7 @@ impl Path {
         // A climb has arrived when it stands over the place, at the height the
         // ground there is (not the height it was drawn to).
         let high_enough = o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y);
-        if flat <= arrive && me.grounded && high_enough {
+        if flat <= arrive && footed(w) && high_enough {
             return Err(Stop::Arrived(flat));
         }
         if d < self.best - 2.0 {
@@ -399,7 +402,7 @@ impl Path {
                 self.queue.clear();
             }
         }
-        if me.grounded
+        if footed(w)
             && let Some(mut leg) = self.queue.pop_front()
         {
             let input = leg.step(w);
@@ -407,7 +410,7 @@ impl Path {
             return Ok(input);
         }
         let aim = Leg::yaw(goal.sub(me.pos));
-        if !me.grounded {
+        if !footed(w) {
             // Between legs in the air (a push, a fall): nothing to plan from.
             return Ok(Input::looking_at(0, aim, 0));
         }
@@ -676,16 +679,19 @@ fn near_any(keep: &[V3], p: V3) -> bool {
     keep.iter().any(|k| flat_gap(*k, p) <= MARGIN)
 }
 
-/// **Water over the feet at `p`**, metres: the lake's surface (the land's bed
-/// there, `water_depth_at` over it) less the height of the feet. A stone stood
-/// on in a lake has none, however deep the lake under it.
+/// **Water over the feet at `p`**, metres: `sim::water::wet`, the game's own
+/// answer (the lake's surface less the feet, no more than the water is deep
+/// over the highest thing there). A stone stood on in a lake has none, however
+/// deep the lake under it.
 pub(crate) fn feet_water(ground: &sim::arena::Terrain, p: V3) -> f32 {
-    let Some(d) = ground.water_depth_at(p.x, p.z) else {
-        return 0.0;
-    };
-    // The land's own height: asked from far below, the floor is what answers.
-    let bed = ground.ground_under(V3::new(p.x, p.y.sub(Fx::from_int(300)), p.z));
-    (m(bed) + m(d) - m(p.y)).max(0.0)
+    sim::water::wet(ground, p).map_or(0.0, |w| m(w.surface.sub(p.y).clamp(Fx::ZERO, w.depth)))
+}
+
+/// On its feet, or afloat: a swimmer is never footed (`sim::water::buoy`) and
+/// is as much on its way as one who is.
+pub(crate) fn footed(w: &World) -> bool {
+    let me = &w.players[0];
+    me.grounded || sim::water::afloat(me, &w.terrain())
 }
 
 /// Is there water over a head at this point (`sim::water`)? A goto's way
@@ -737,18 +743,19 @@ fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
     })
 }
 
-/// Choose the way on: a best-first search over rehearsed landings.
-///
-/// Each node is a body standing where a rehearsed leg left it (the world and
-/// the hand as they were that frame). A node is expanded by trying the straight
-/// run toward the goal and the tops round it in every direction -- not only
-/// the nearer ones, which is what a fold-back needs -- and keeping those whose
-/// rehearsal lands whole. Cost is frames walked plus health lost; the
-/// heuristic is the straight distance at a run. Caps: `NODES` expansions and
-/// `BUDGET` rehearsal frames per plan, `FANOUT` tops per node, a 2.5 m by
-/// 1.5 m cell closed once reached. The whole chain of legs is returned, to be
-/// walked as rehearsed and replanned when a leg fails.
-/// A plan: the legs, where each ends (the world's frame), and whether the goal was reached.
+thread_local! {
+    /// Frames rehearsed on cloned worlds by every plan this thread has made: the
+    /// cost of a walk, for the tool's documentation and its tests.
+    static REHEARSED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Rehearsal frames spent so far on this thread (`play.md` quotes them).
+#[doc(hidden)]
+pub fn rehearsed_frames() -> u64 {
+    REHEARSED.with(|c| c.get())
+}
+
+/// A plan: the legs, where each ends (the world's frame).
 pub(crate) struct Found {
     pub legs: Vec<Leg>,
     pub ends: Vec<V3>,
@@ -763,6 +770,17 @@ pub(crate) fn wading(w: &World) -> bool {
 /// Water this deep (metres) is waded, not walked.
 pub(crate) const WADE: f32 = 0.35;
 
+/// Choose the way on: a best-first search over rehearsed landings.
+///
+/// Each node is a body standing where a rehearsed leg left it (the world and
+/// the hand as they were that frame). A node is expanded by trying the straight
+/// run toward the goal and the tops round it in every direction -- not only
+/// the nearer ones, which is what a fold-back needs -- and keeping those whose
+/// rehearsal lands whole. Cost is frames walked plus health lost; the
+/// heuristic is the straight distance at a run. Caps: `NODES` expansions and
+/// `BUDGET` rehearsal frames per plan, `FANOUT` tops per node, a 2.5 m by
+/// 1.5 m cell closed once reached. The whole chain of legs is returned, to be
+/// walked as rehearsed and replanned when a leg fails.
 fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
     let me = &w.players[0];
     let start = flat_gap(me.pos, goal);
@@ -884,6 +902,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
     // cost-so-far plus distance left), which the next plan carries on from;
     // and if nothing is open, the landing nearest the goal if that is nearer
     // than the start.
+    REHEARSED.with(|c| c.set(c.get() + u64::from(BUDGET - budget)));
     let best = if o.top.is_some() {
         // A climb takes the highest place any rehearsal reached (the nearest to
         // the goal's flat, at a height): the open landings left over after the

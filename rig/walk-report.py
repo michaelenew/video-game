@@ -213,7 +213,8 @@ def main(argv):
     stuck = []
     for s in steps:
         for l in s["reply"].splitlines():
-            if l.startswith("woke: stuck") or "error" in l[:6]:
+            # `go`/`climb`/`get away` (the bot) kick out as slow, cannot, unseen.
+            if re.match(r"woke: (stuck|slow|cannot|unseen)\b", l) or "error" in l[:6]:
                 stuck.append("f%d `%s` -> %s" % (s["frame"], s["cmd"], l.strip()[:110]))
     P("- **Stuck / refused**: " + ("; ".join(stuck[:8]) + (" ... +%d more" % (len(stuck) - 8) if len(stuck) > 8 else "")
                                   if stuck else "none"))

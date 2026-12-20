@@ -147,6 +147,12 @@ impl Session {
         self.mem.ground(x, z)
     }
 
+    /// Frames the bot has walked wading or swimming, and frames it has walked, since `start`.
+    #[doc(hidden)]
+    pub fn bot_wet(&self) -> (u32, u32) {
+        self.bot_wet
+    }
+
     /// How many cells of ground have been on the screen.
     #[doc(hidden)]
     pub fn seen_cells(&self) -> usize {

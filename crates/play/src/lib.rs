@@ -40,6 +40,7 @@ use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
 pub use observe::{Ent, Landmark, View, set_test_landmarks};
+pub use path::{HOP_REACH, rehearsed_frames};
 
 /// The text of `help`: the whole protocol.
 pub const HELP: &str = "\
@@ -346,6 +347,10 @@ pub struct Session {
     pub(crate) intent: Option<Intent>,
     /// What has been on the tester's screen (`seen.rs`): the bot's whole world.
     pub(crate) mem: seen::Memory,
+    /// The last bot run ended in the air (a cap caught it mid-jump).
+    pub(crate) bot_air: bool,
+    /// Frames the bot has walked in water over the ankles, and frames walked.
+    pub(crate) bot_wet: (u32, u32),
     /// A `goto` a wake cut short: the frame it stopped on, and the walk in
     /// hand (`intent::Intent::park`). The same `goto` on that very frame
     /// carries on with it, rather than replanning from wherever a wake caught
@@ -433,6 +438,8 @@ impl Session {
             max_hp: Vec::new(),
             intent: None,
             mem: Default::default(),
+            bot_air: false,
+            bot_wet: (0, 0),
             parked: None,
             hunter: None,
             over: None,
@@ -712,6 +719,8 @@ impl Session {
         self.bolted = false;
         self.last_seen.clear();
         self.mem = Default::default();
+        self.bot_air = false;
+        self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
         self.intent = None;
