@@ -76,11 +76,13 @@ pub const STAND: i32 = 300;
 /// the way across the pit ends and the course begins (centre `x`, `z`, its
 /// radius and its top over the lake's surface, centimetres).
 ///
-/// **PROVISIONAL**: these are the numbers the land lead was given, to be read
-/// from `layout::APRON` when the two are merged (the owner's order, round 9).
-/// Nothing here depends on the apron being exactly this; the first step is
-/// put where the rim is.
-pub const APRON: ((i32, i32), i32, i32) = ((300, 54000), 700, 100);
+/// Read from the land's own [`super::layout::APRON`], so the two cannot part;
+/// the first step is put where its rim is.
+pub const APRON: ((i32, i32), i32, i32) = (
+    (super::layout::APRON.x, super::layout::APRON.z),
+    super::layout::APRON.radius,
+    super::layout::APRON.top,
+);
 /// The first step's top over the apron: a broad boulder, plain, one
 /// hand-jump up from the apron's rim.
 pub const FIRST_RISE: i32 = 120;

@@ -79,17 +79,23 @@ fn apron_pad(s: &Stand) -> Solid {
     )
 }
 
-/// Is there an apron in this world under the pad? The land lead's dry land is
-/// `layout::APRON`; until the two are merged this tree has none, and a body
-/// put on the pad would stand in the air. The hop off the apron is asked of
-/// the real body the day it is there (and is on paper till then: the first
-/// step is [`course::FIRST_RISE`] over its top and [`course::TIER_RUN`] or
-/// less from its rim, which `paper_faults` holds).
-fn apron_is_here(w: &World, pad: &Solid) -> bool {
+/// The pad set down on the land's real apron: its top is the ground there,
+/// which is dry (the apron's contract, `underfall_land`) but lower than the
+/// apron's middle near its rim, so the first hop is asked from where a body
+/// really stands rather than from the nominal top.
+fn on_apron(w: &World, pad: Solid) -> Solid {
     let t = w.terrain();
     let (mx, mz) = pad.middle();
-    let at = V3::new(mx, Fx::from_int(40), mz);
-    cm(t.ground_under(at).add(w.map_origin().y)) >= course::APRON.2 - 10
+    let g = t.ground_under(V3::new(mx, Fx::from_int(40), mz));
+    let dry = cm(g.add(w.map_origin().y));
+    assert!(
+        dry >= 50,
+        "the apron under the pad is {dry} cm over the lake, not dry"
+    );
+    Solid {
+        max: V3::new(pad.max.x, g, pad.max.z),
+        ..pad
+    }
 }
 
 fn gap_between(a: &Stand, b: &Stand) -> i32 {
@@ -338,9 +344,7 @@ fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
                 && s.sort != Sort::Pillar
             {
                 let (pad, b) = (pilot::local(&w, apron_pad(s)), pilot::local(&w, lowest(s)));
-                if !apron_is_here(&w, &pad) {
-                    continue;
-                }
+                let pad = on_apron(&w, pad);
                 if let Err(e) = pilot::jump(&mut w, pad, b) {
                     failed.push(format!("{name}: bed -> {j}: {e}"));
                 } else if let Err(e) = pilot::jump(&mut w, b, pad) {
@@ -369,9 +373,7 @@ fn every_arm_is_walked_to_the_lookout_and_back() {
             let mut chain: Vec<Solid> = vec![apron_pad(first)];
             chain.extend(arm.stands.iter().map(|&i| lowest(&c.stands[i])));
             let mut local: Vec<Solid> = chain.iter().map(|&s| pilot::local(&w, s)).collect();
-            if !apron_is_here(&w, &local[0]) {
-                local.remove(0);
-            }
+            local[0] = on_apron(&w, local[0]);
             for (k, pair) in local.windows(2).enumerate() {
                 if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
                     failed.push(format!("{name}: {}: up {k}: {e}", arm.name));
@@ -424,9 +426,7 @@ fn the_novice_and_every_mover_walk_the_line_from_the_foot_out_of_the_pit() {
     let mut failed = Vec::new();
     for (name, mut w) in bodies() {
         let mut local: Vec<Solid> = chain.iter().map(|&s| pilot::local(&w, s)).collect();
-        if !apron_is_here(&w, &local[0]) {
-            local.remove(0);
-        }
+        local[0] = on_apron(&w, local[0]);
         for (k, pair) in local.windows(2).enumerate() {
             if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
                 failed.push(format!("{name}: hop {k}: {e}"));
