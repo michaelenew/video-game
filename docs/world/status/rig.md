@@ -27,7 +27,13 @@ Merged on the line (17b2ea36). **Acceptance walks done (docs/world/playtests/rou
 audits passed, all past 10:00, none died. A and B walked to the fall and climbed it the first time asked (y 142, y 89);
 Haiku never reached it (crag, lid hole; y 84). Rig faults next: bot cannot leave water; false `arrived` at a landmark
 below/above; `climb lid hole` says "on top" under the roof; `get away` refuses shallow water. For the Underfall lead:
-eight stops on steps 4.0-4.5 m up vs a 3.97 m jump; high ledges with no way down. Worker (Haiku) on 4-5 (rig/strip).
+eight stops on steps 4.0-4.5 m up vs a 3.97 m jump; high ledges with no way down.
+**4-5 done, merged here (rig/strip bd174588; audit change 969a116f), offered.** `strip`, `note <n> <text>`, `shot <n>`,
+`fork <n|run:n> [then <cmd>]`, `runs`; time-ending replies carry `run=r1 pic=N`; a fork restores the World, the seen
+ground and the governor at that picture (tested: World equal by checksum, later-seen ground unknown). ~75 KB a picture,
+200 kept; a fork ~4 ms. The audit notes a fork, never fails it (my change: forking is the tester's own). Not carried by a
+fork: the intent in hand and the hunter's plan; `then` takes one command. Adds `Clone` to `tend::Kept` (tool crate).
+Worker (Sonnet) on the four round-12 bot faults, then 6 (skill knob, course success at two settings): rig/skill.
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
