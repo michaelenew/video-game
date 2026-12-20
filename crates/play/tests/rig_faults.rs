@@ -73,3 +73,63 @@ fn a_bot_in_deep_water_swims_out_first() {
         m(me.pos.y)
     );
 }
+
+/// **Round 12, fault 2**: `go <landmark>` never says `arrived` with no time run unless the body
+/// is already on the spot, and a landmark well above or below is not arrived at.
+#[test]
+fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
+    let c = sim::underfall::course::course();
+    let mut spots: Vec<(String, f32, f32, f32)> = Vec::new();
+    // On the stones, 5 to 10 m up the course, a few metres from the lookout's own place.
+    for i in [3usize, 4, 5] {
+        let st = &c.stands[i];
+        spots.push((
+            format!("stone {i}"),
+            st.at.0 as f32 / 100.0,
+            st.top as f32 / 100.0 + 0.1,
+            st.at.1 as f32 / 100.0,
+        ));
+    }
+    // Dry ground on the apron and short of it, inside the arrival radius.
+    for z in [537.0, 545.0, 552.0] {
+        spots.push((format!("apron z{z}"), 3.0, f32::NAN, z));
+    }
+    let mut asked = 0;
+    for (name, x, y, z) in spots {
+        let mut s = underfall();
+        let o = s.world().map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        let y = if y.is_nan() {
+            let p = V3::new(f(x).sub(o.x), Fx::from_int(60).sub(o.y), f(z).sub(o.z));
+            m(s.world().terrain().ground_under(p).add(o.y))
+        } else {
+            y
+        };
+        s.stand_at(x, y, z);
+        s.run("step 2");
+        look_round(&mut s);
+        let me0 = s.world().players[0].pos;
+        let r = s.run("go course 30s");
+        println!("{name}: {}", woke(&r));
+        asked += 1;
+        if reason(&r) == "arrived" {
+            let lm = (c.stands[c.lookout].at.0 as f32 / 100.0, c.stands[c.lookout].at.1 as f32 / 100.0);
+            let on_it = (m(me0.x.add(o.x)) - lm.0).hypot(m(me0.z.add(o.z)) - lm.1) <= 2.5;
+            assert!(ran(&r) > 0 || on_it, "{name}: arrived with no time run: {r}");
+            // And where it says it is, it is not a stone's height above the foot.
+            let here = m(s.world().players[0].pos.y.add(o.y));
+            let flat: f32 = why(&r)
+                .split('(')
+                .nth(1)
+                .and_then(|t| t.split(' ').next())
+                .and_then(|t| t.parse().ok())
+                .unwrap_or(99.0);
+            assert!(
+                flat <= 2.5 || here < -3.0 + 6.5,
+                "{name}: `arrived` at y {here}: {}",
+                why(&r)
+            );
+        }
+    }
+    assert_eq!(asked, 6);
+}

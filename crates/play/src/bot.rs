@@ -42,6 +42,8 @@ const CROWD: u32 = 30;
 const FALL: f32 = 2.5;
 /// How near a landmark counts as having gone to it, metres.
 const LANDMARK_ARRIVE: f32 = 20.0;
+/// How far above or below a landmark's foot a walker may be and have arrived there, metres.
+const LANDMARK_LEVEL: f32 = 6.0;
 /// How near a place or a body counts as there, metres.
 const ARRIVE: f32 = 2.5;
 /// The longest a swim out of deep water is given (frames).
@@ -364,6 +366,13 @@ impl Session {
         let (mut wet_frames, mut frames_walked) = (0u32, 0u32);
         let mut swim_noted = !note.is_empty();
         let mut swum_out = 0u32;
+        // **Never arrived at without a step**: inside a landmark's arrival radius at the start,
+        // but not on it, the walk goes at least half the way in before it says so.
+        let tight = target.as_ref().filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none()).and_then(|t| {
+            let flat0 = flat_gap(me0.pos.add(o), t.at);
+            (flat0 <= t.arrive && flat0 > crate::path::ON_IT)
+                .then(|| (flat0 * 0.5).max(crate::path::ON_IT))
+        });
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
@@ -456,6 +465,7 @@ impl Session {
                 mark = (self.w.frame, self.w.players[0].pos);
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
+            let arrive = tight.map_or(arrive, |t| arrive.min(t));
             let top_world = match (&target, verb) {
                 (Some(t), Verb::Climb) => t.top.map(|y| y - m(o.y)),
                 _ => None,
@@ -479,6 +489,10 @@ impl Session {
                         None => m(t.at.y) - m(o.y),
                     }),
                     seen: Some(&seen_fn),
+                    level: target
+                        .as_ref()
+                        .filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none())
+                        .map(|t| (m(t.at.y) - m(o.y), LANDMARK_LEVEL)),
                 };
                 path.frame(&self.w, &self.gov[0], goal, arrive, &opts)
             };
@@ -490,6 +504,20 @@ impl Session {
                         .as_ref()
                         .filter(|_| via.is_some())
                         .map_or(d, |t| flat_gap(self.w.players[0].pos.add(o), t.at));
+                    // **Never arrived at without a step**: standing on the nearest dry ground to a
+                    // place in the water is not having gone there.
+                    if let (Some(t), Verb::Go, 0, true) = (&target, verb, ran, via.is_some())
+                        && d > crate::path::ON_IT
+                    {
+                        out = Out {
+                            reason: "done",
+                            why: format!(
+                                "already on the nearest dry ground to {} ({d:.1} m off); the rest is water: `go {} swim`",
+                                t.label, t.label
+                            ),
+                        };
+                        break;
+                    }
                     out = Out {
                         reason: "arrived",
                         why: match &target {
