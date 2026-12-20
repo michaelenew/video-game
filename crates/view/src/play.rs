@@ -947,7 +947,11 @@ fn swim(input: PoseInput) -> Pose {
     let kick = ((phase * 3.0) * tau).sin();
     let roll = (phase * tau).sin();
     let crawl = Pose::rest()
-        .hips(0.0, float + 0.02 - hip + 0.025 * (phase * 2.0 * tau).sin(), 0.0)
+        .hips(
+            0.0,
+            float + 0.02 - hip + 0.025 * (phase * 2.0 * tau).sin(),
+            0.0,
+        )
         .root(42.0, 5.0 * roll, 0.0)
         .spine(22.0, 0.0, 6.0 * roll)
         .chest(8.0, 0.0, -10.0 * roll)

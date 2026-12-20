@@ -375,9 +375,7 @@ pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
         .zip(prev.players.iter().zip(cur.players.iter()))
     {
         *slot = view_of(p, c, a);
-        slot.afloat = ground
-            .as_ref()
-            .is_some_and(|g| sim::water::afloat(c, g));
+        slot.afloat = ground.as_ref().is_some_and(|g| sim::water::afloat(c, g));
     }
     let shadows = std::array::from_fn(|i| shadow_of(&prev.players[i], &cur.players[i], a));
     Frame {

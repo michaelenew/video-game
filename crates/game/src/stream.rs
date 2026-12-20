@@ -1370,10 +1370,7 @@ fn pond(
     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
     let (plane, at) = match sloped {
         Some(mesh) => (mesh, corner),
-        None => (
-            level,
-            corner + Vec3::new(size * 0.5, surface, size * 0.5),
-        ),
+        None => (level, corner + Vec3::new(size * 0.5, surface, size * 0.5)),
     };
     commands
         .spawn((

@@ -23,9 +23,9 @@ use bevy::render::render_resource::{
 };
 use look::Palette;
 use look::lightwell::{
-    BEAM_EDGE, BEAM_GAP, BEAM_WAVES, FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_COUNT,
-    GLINT_FADE, GLINT_PX, GLINT_THIN, GLINT_GAIN, GLINT_LENGTH, GLINT_RATE, GLINT_SIZE, GLINT_SPREAD, PATCH_GAIN_FALL,
-    PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL, SPOT_INNER_NEW, SPOT_NEW,
+    BEAM_EDGE, BEAM_GAP, BEAM_WAVES, FALL_DAYLIGHT, FEATHER, FEATHER_NEW, GLINT_COUNT, GLINT_FADE,
+    GLINT_GAIN, GLINT_LENGTH, GLINT_PX, GLINT_RATE, GLINT_SIZE, GLINT_SPREAD, GLINT_THIN,
+    PATCH_GAIN_FALL, PATCH_GAIN_NEW, Patch, SHAFT_GAIN, SPOT_FALL, SPOT_INNER_NEW, SPOT_NEW,
 };
 
 use crate::paint::Materials;
@@ -138,7 +138,15 @@ impl Sheet {
     }
 
     /// A vertex that `light.wgsl` draws.
-    fn lit(&mut self, at: Vec3, normal: Vec3, rgb: [f32; 3], strength: f32, uv: [f32; 2], b: [f32; 2]) {
+    fn lit(
+        &mut self,
+        at: Vec3,
+        normal: Vec3,
+        rgb: [f32; 3],
+        strength: f32,
+        uv: [f32; 2],
+        b: [f32; 2],
+    ) {
         self.vertex(at, normal, rgb, strength);
         self.uv.push(uv);
         self.uv_b.push(b);
@@ -154,7 +162,10 @@ impl Sheet {
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
         .with_inserted_indices(Indices::U32(self.i));
         if !self.uv.is_empty() {
-            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, VertexAttributeValues::Float32x2(self.uv));
+            mesh.insert_attribute(
+                Mesh::ATTRIBUTE_UV_0,
+                VertexAttributeValues::Float32x2(self.uv),
+            );
             mesh.insert_attribute(
                 Mesh::ATTRIBUTE_UV_1,
                 VertexAttributeValues::Float32x2(self.uv_b),
@@ -323,10 +334,7 @@ fn shaft(
         }
     }
     let waves = BEAM_WAVES.map(|w| (round / w).round().max(1.0));
-    (
-        sheet.build(),
-        Vec4::new(waves[0], waves[1], waves[2], 0.0),
-    )
+    (sheet.build(), Vec4::new(waves[0], waves[1], waves[2], 0.0))
 }
 
 /// **The glint on the lake**, from the great fall's foot toward the Lip: flecks of the
