@@ -18,8 +18,11 @@
 //!    ([`FIRST_RISE`]), the next a plain step up, a few more low boulders on the
 //!    bed that meet at their feet (no lane to wade in among them,
 //!    [`lane_free`]), and above them stones hung in the air like the line's,
-//!    winding up round the lookout; a few tall spires behind it and beside it,
-//!    never between it and the apron. A bypass beside some hops (many ways).
+//!    winding up round the lookout; round 10: a **second first step** on the
+//!    apron's west side, the first three steps of each way boulders on the
+//!    bed (their sides show from below), and one tall spire, north and east
+//!    of the lookout only, never between a walker and the steps from the west
+//!    or the south. A bypass beside some hops (many ways).
 //!    It ends at a lookout [`LOOKOUT_TOP`] over the lake, the first resting
 //!    place, on a pillar of stacked rock ([`pillar`]).
 //! 2. **The line** ([`Tier::Line`], [`Course::line`]): from the lookout a
@@ -155,6 +158,10 @@ pub const CENTRE: (i32, i32) = (350, 55200);
 pub const ARM_FROM: [(i32, i32); ARMS] = [(560, 1250)];
 pub const SWEEP: i32 = -1350;
 pub const ARM_END: i32 = 950;
+/// **The west step**: the bearings round the apron's middle (thousandths of
+/// a turn from `+x`, `+z` a quarter: 500 is west, 625 south-west) it is
+/// searched over, from the south-west end to the west end.
+pub const WEST_BEARING: (i32, i32) = (500, 640);
 /// How many of the arm's stones, in a hundred, have a sibling in the lane
 /// outside it, and how many of its last stones have none (the lookout's own).
 pub const BRAID_PCT: i32 = 45;
@@ -166,9 +173,14 @@ pub const R_SPREAD: i32 = 225;
 /// [`TIER_RUN`].
 pub const GAP_LEAST: i32 = 230;
 pub const GAP_SPREAD: i32 = 190;
-/// How many tall spires stand about the foot, behind it and beside it (never
-/// between it and the apron).
-pub const LOOSE: usize = 3;
+/// How many tall spires stand about the foot: behind it, north and east of
+/// the lookout (round 10: one; there were three, and west of the lookout).
+pub const LOOSE: usize = 1;
+/// The bearings from the lookout the spires stand in (thousandths of a turn
+/// from `+x`, `+z` a quarter: 0 is east, 250 north) and how far over the
+/// lookout the tallest may stand above 3 m.
+pub const SPIRE_BEARING: (i32, i32) = (20, 230);
+pub const SPIRE_OVER: i32 = 500;
 /// A grounded stone's flare, per mille per centimetre, least and spread: wide
 /// at the foot, so the bed between two boulders is closed, not a lane.
 pub const FLARE: (i32, i32) = (150, 90);
@@ -821,7 +833,22 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         let top0 = APRON.2 + FIRST_RISE;
         let step = 230 + pick(seed, 400, 50);
         let n = at.len();
-        let rise = rises_capped(seed, n - 1, LOOKOUT_TOP - top0 - step);
+        let mut rise = rises_capped(seed, n - 1, LOOKOUT_TOP - top0 - step);
+        // The third step stands on the bed too (a boulder, so its sides
+        // show from below, not a hung plate seen as a dark disc): its top is
+        // no higher than [`GROUND_TOP`], and what it gives up goes to the
+        // hops above it.
+        let over = rise[0] - (GROUND_TOP - (top0 + step)).max(150);
+        if over > 0 {
+            rise[0] -= over;
+            let mut left = over;
+            for r in rise.iter_mut().skip(1) {
+                let take = left.min(TIER_RISE - 8 - *r).max(0);
+                *r += take;
+                left -= take;
+            }
+            assert!(left == 0, "the foot's rises have no room for {left}");
+        }
         let mut tops = vec![top0, top0 + step];
         for r in rise.iter().take(n - 2) {
             tops.push(tops.last().unwrap() + r);
@@ -910,10 +937,49 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                 stands.push(c);
             }
         }
+        // **The west step**: a second first step on the apron's west side, so
+        // a walker who comes in from the west or the south-west meets a low
+        // broad stone too. A level hop from the first stone, then the same
+        // way up. Searched from the south-west round to the west for the
+        // first place that is a hand from the apron's rim, a hop from the
+        // first stone, clear of everything and no lane.
+        let first = route[0];
+        let top0 = stands[first].top;
+        let mut west = None;
+        'west: for bearing in (WEST_BEARING.0..=WEST_BEARING.1).rev().step_by(10) {
+            for far in (900..=1700).step_by(20) {
+                let (x, z) = along(bearing, far);
+                let (ax, az) = APRON.0;
+                let at = (ax + x, az + z);
+                let form = Form::Disc {
+                    r: 320 + pick(seed, 450, 80),
+                };
+                let cand = foot_stone(seed, 60, at, top0, form);
+                let g = gap(&cand.poly(), &stands[first].poly());
+                if (100..=TIER_RUN - 120).contains(&apron_gap(&cand))
+                    && (CLEAR..=TIER_RUN - 30).contains(&g)
+                    && at.1 + cand.radius_at(BED) < WATER_Z - 300
+                    && clear_of(&cand, stands, &[])
+                    && lane_free(&cand, stands)
+                {
+                    west = Some(cand);
+                    break 'west;
+                }
+            }
+        }
+        let west = west.expect("the foot has no room for a west step");
+        stands.push(west);
+        let mut by_west = vec![stands.len() - 1];
+        by_west.extend(route.iter().copied());
         route.push(look);
+        by_west.push(look);
         arms.push(Route {
             name: "the spiral",
             stands: route,
+        });
+        arms.push(Route {
+            name: "the west step",
+            stands: by_west,
         });
     }
     (arms, look)
@@ -928,10 +994,15 @@ fn loose(stands: &mut Vec<Stand>) {
     while made < LOOSE && k < 1500 {
         k += 1;
         let seed = 0xB500 + k * 13;
-        // From the lookout: the half of the compass that is not the apron's.
-        let (x, z) = along(pick(seed, 1, 560) - 30, 1900 + pick(seed, 2, 1500));
+        // From the lookout: north and east of it only, behind the foot as a
+        // walker sees it from the west or the south, never to the west or
+        // the south of it (round 10).
+        let (x, z) = along(
+            SPIRE_BEARING.0 + pick(seed, 1, SPIRE_BEARING.1 - SPIRE_BEARING.0),
+            2000 + pick(seed, 2, 1500),
+        );
         let at = (CENTRE.0 + x, CENTRE.1 + z);
-        let top = LOOKOUT_TOP + 300 + pick(seed, 4, 1400);
+        let top = LOOKOUT_TOP + 300 + pick(seed, 4, SPIRE_OVER);
         let r = R_LEAST + pick(seed, 5, 90);
         let s = Stand {
             at,
