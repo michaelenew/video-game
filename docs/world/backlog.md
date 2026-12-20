@@ -67,3 +67,44 @@ the line.
   the look (Rig).
 - Kit through Restart in a hunt or arena; morph through Hunt/Arena/Versus trips
   (Systems).
+
+## Found by the fleet, 2026-12-19
+
+- **Single slow frames at the great tree's foot** (Engine). Per-frame timing there shows
+  single frames of 300-630 µs on the line itself, past the 347 µs budget; `budget.rs`
+  takes the best of three 600-frame averages and cannot see them. Not caused by the bred
+  creatures' rounds (line and head level). The Creature lead has a scratch per-frame timer
+  it can commit as an ignored test.
+- **A stone warning is delivered but not read** (Underfall, Creature, Look). Walkers answer
+  every windup by dodging; stone's answer is where you stand, and nothing teaches it. Wants
+  a first, low-stakes lesson near the start and a floor mark that reads as stone's own.
+
+## From the owner, 2026-12-19 (later)
+
+7. **Swimming and water creatures** (Engine for water movement; Creature for what lives
+   in it). "Eventually we do need to flesh out swimming and water creatures too,
+   especially if this first place is meant to have a substantial presence of water. It is
+   very clearly unfinished to simply walk into the water with no resistance, and keep
+   walking along the bed with normal land traversal movement". Until it exists, no route
+   depends on walking a lake bed.
+8. **Who built the spiral** (Underfall, with the Creature lead's stone school). The owner
+   likes the ordered spiral up the mound by the fall and wonders "what kind of creature
+   built it". It needs a maker and a few more signs of that maker.
+
+9. **Animals leave marks** (the owner, 2026-12-19; Creature lead, when its turn comes):
+   "worth looking into how we fold this into the procedural animals as a behavior and
+   artifact. Digging dens or making mounds, webs, nests, scratch marks, etc are all marks
+   that can make a place feel inhabited and alive." A look-into first, not a build: which
+   body plans make which marks, where the marks go on the map, what they cost.
+
+10. **Day and night in the animals' genomes** (the owner, 2026-12-19; Creature lead for the
+    gene, Systems and Engine for the cycle itself, when it makes sense -- a direction, not
+    an order to build now): "I am realizing we probably also want to fold nocturnal /
+    diurnal behavior into the animals genomes. Eventually I think hunting animals becomes
+    either the main system or a major subsystem, and a day night cycle helps with
+    strategizing about how to approach one. A day or night expedition may have different
+    risks, different monsters on the trek, different fight proper, or perhaps a stealth
+    mode to get the eggs." Open questions for the look-into: what the clock is (it must
+    live in the snapshot); what a sleeping animal is (the generator already has resting
+    and waking by distance); how the roofed Underfall tells day from night (its two
+    holes); whether stealth is a mode or just what a sleeping animal allows.

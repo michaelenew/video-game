@@ -380,6 +380,11 @@ impl Silhouette {
         );
         for i in 0..body.part_count {
             let p = &body.parts[i];
+            // A school's indicator is decoration: the outline the search keeps
+            // bodies apart by is the body's own (`strike::decoration`).
+            if super::strike::decoration(p.name) {
+                continue;
+            }
             let (v, w) = super::build::frame(body.axes[i]);
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
             boxes.push(([body.axes[i], v, w], body.centre(i), half));

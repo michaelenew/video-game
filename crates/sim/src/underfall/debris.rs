@@ -141,17 +141,27 @@ fn flight(level: usize, x: i32, seed: u32, out: &mut Vec<Solid>) {
     // nothing is built in them, `tests/lip.rs`).
     let embed = if level == 0 { 0 } else { 30 };
     let _ = top;
-    // Treads, nearest the cliff last: tread `k` (1..=3) tops at floor + k
-    // rises and runs out to `z0 + (4 - k)` runs.
+    // **Each tread out over the one under it** (round 10). They were each
+    // narrower than the one below, "so each tread stands inside the one
+    // below", and the lower tread's top showed along the flank as a strip
+    // from 0.1 to 0.6 m wide beside the next tread's wall: a rim a body
+    // falling beside the heap caught at the hands and could not climb, there
+    // being no room on a strip narrower than itself. The engine holds an edge
+    // that has no room on it and nothing in a walker's hands lets go, so it
+    // hung there, still (`docs/world/water10/README.md`, `tests/
+    // underfall_hang.rs`: 326 of 15,832 walks off the landing and the
+    // terraces round the heap ended so). Each tread is now 0.5 m wider
+    // than the one below on both flanks, so the body that would hang from a
+    // lower rim has the tread above in its head and there is no rim to
+    // catch; the top tread's rim and each front step's are clear.
+    let cx = sx + jitter(seed, 2, 25);
+    let base = 300 + (mix(seed, 3) % 20) as i32 + if level == 0 { 0 } else { 80 };
     let mut under = floor * 100;
     for k in 1..=3i32 {
         let s = seed.wrapping_add(k as u32 * 7);
         let t = floor * 100 + k * rise + if k == 3 { 0 } else { jitter(s, 5, 15) };
         let reach = z0 + (4 - k) * run + jitter(s, 1, 40);
-        let cx = sx + jitter(s, 2, 25);
-        // Broader at the foot, so each tread stands inside the one below.
-        let half = 300 + (mix(s, 3) % 20) as i32;
-        let half = half + if level == 0 { 0 } else { (3 - k) * 40 };
+        let half = base + (k - 1) * 50;
         out.push(cm_box(
             [cx - half, under, z0 - embed],
             [cx + half, t, reach],

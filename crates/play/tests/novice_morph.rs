@@ -47,14 +47,8 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     // twenty-nine homes on this floor, one of which wakes and fights a Novice
     // walking to the hulk's pieces): they are put to sleep for it.
     s.world_mut().bred.on = false;
-    // Within sight of the hulk (`take` goes for what is within 30 m).
-    walk(&mut s, &[(-30.0, 66.0)]);
-    // A part, by name: it is gone for and put in the bag.
-    let went = s.run("take tooth");
-    assert!(went.contains("going for the gnawers tooth"), "{went}");
-    walk(&mut s, &[(-34.0, 82.0)]);
-    assert!(s.run("bag").contains("tooth"), "{}", s.run("bag"));
-    // A piece, by name: walked to, then taken by the Novice's own rule.
+    // A piece, by name, first: the wagon lies on the landing, 16 m from where
+    // you wake (round eight), so the spear is in reach from the start.
     let went = s.run("take spear");
     assert!(
         went.contains("going for the guard's spear") || went.contains("taking the"),
@@ -65,10 +59,20 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
         if g.contains("spear") {
             break;
         }
+        // A walk to the spear stops short of it (its arrival radius is wider
+        // than the reach): a point just past it, and the take from there.
+        walk(&mut s, &[(-38.0, 31.0)]);
         s.run("take spear");
         s.run("step 5");
     }
     assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
+    // Down the terraces to the cage on the plain (`take` goes for what is
+    // within 30 m). A part, by name: it is gone for and put in the bag.
+    walk(&mut s, &[(-30.0, 66.0)]);
+    let went = s.run("take tooth");
+    assert!(went.contains("going for the gnawers tooth"), "{went}");
+    walk(&mut s, &[(-34.0, 82.0)]);
+    assert!(s.run("bag").contains("tooth"), "{}", s.run("bag"));
     // The salve: not hurt, so it keeps (the Novice's rule, still).
     let no = s.run("use");
     assert!(no.contains("no_salve") || no.contains("not hurt"), "{no}");
@@ -112,17 +116,9 @@ fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
 fn one_take_by_name_walks_to_a_piece_and_takes_it() {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
-    walk(&mut s, &[(-30.0, 66.0)]);
-    // The parts at the hulk are taken first: a part picked up on the way
-    // would wake the walk short of the spear.
-    for _ in 0..4 {
-        s.run("take tooth");
-        s.run("take egg");
-        s.run("step 5");
-    }
-    walk(&mut s, &[(-34.0, 82.0)]);
-    // The guard's spear lies out on the plain: one `take` walks there and
-    // takes it, with no second `take` once it is in reach.
+    // The guard's spear lies on the landing by the wagon, 17 m from where you
+    // wake (round eight): one `take` walks there and takes it, with no second
+    // `take` once it is in reach.
     // A bred creature coming into view can stop the walk short of the spear
     // (the reply then says `take` again once you are there). Its arrival
     // radius is wider than the reach, so a walk to the spear itself stops
@@ -134,7 +130,7 @@ fn one_take_by_name_walks_to_a_piece_and_takes_it() {
         // Nothing came into view: one take, no second one asked for.
         assert!(!went.contains("on the next frame"), "{went}");
     } else {
-        walk(&mut s, &[(-36.0, 97.0)]);
+        walk(&mut s, &[(-38.0, 31.0)]);
         went = s.run("take spear");
     }
     assert!(went.contains("took the guard's spear"), "{went}");

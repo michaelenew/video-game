@@ -36,6 +36,12 @@ const SIDE: i32 = 220;
 /// The coarsest cell, metres: a goal so far that even this does not fit is not judged.
 const COARSEST: f32 = 10.0;
 
+/// Water this deep is over a head (`tuning::water_swim_from`, in metres): not
+/// walked, so not a road for a goto.
+fn deep() -> f32 {
+    m(sim::tuning::water_swim_from())
+}
+
 /// What the grid made of a goal.
 pub(crate) enum Verdict {
     /// Walking reaches it, or the grid could not judge: carry on.
@@ -70,8 +76,25 @@ impl Grid<'_> {
     /// there would meet it.
     fn height(&self, i: i32, j: i32, from: f32) -> f32 {
         let (x, z) = self.at(i, j);
-        let probe = V3::new(x, Fx::from_raw((from * 65536.0) as i32), z);
-        m(self.w.terrain().ground_under(probe))
+        let y = Fx::from_raw((from * 65536.0) as i32);
+        // **A point exactly on the joint of two tiles of rock is over neither**
+        // (round 11): a terrace is a row of boxes, and a cell centre that lands
+        // on the seam between two reads the land under them, a pit nobody
+        // stands in. Asked again a centimetre either way, the seam is not
+        // there; the top is the highest of them.
+        let cm = Fx::from_raw(655);
+        let ground = self.w.terrain();
+        let at = |dx: Fx, dz: Fx| ground.ground_under(V3::new(x.add(dx), y, z.add(dz)));
+        m(at(Fx::ZERO, Fx::ZERO)
+            .max(at(cm, cm))
+            .max(at(cm.neg(), cm.neg())))
+    }
+
+    /// How deep the water is over the cell, metres: nought on dry ground.
+    /// `Terrain::water_depth_at`, the one question.
+    fn water(&self, i: i32, j: i32) -> f32 {
+        let (x, z) = self.at(i, j);
+        self.w.terrain().water_depth_at(x, z).map_or(0.0, m)
     }
 
     fn inside(&self, i: i32, j: i32) -> bool {
@@ -180,7 +203,12 @@ pub(crate) fn can_walk(w: &World, goal: V3) -> Verdict {
             let p = V3::new(probe.x, Fx::from_raw((y * 65536.0) as i32), probe.z);
             w.terrain().material_under(p) == sim::arena::Material::Water
         };
-        if y - last > CLIMB {
+        let swim = w.terrain().water_depth_at(probe.x, probe.z).map_or(0.0, m);
+        if swim >= deep() {
+            said = Some(format!(
+                "deep water ({swim:.1} m, over a head: it is swum, not walked, and goto does not swim)"
+            ));
+        } else if y - last > CLIMB {
             let what = if wet(y) { "a fall of water" } else { "a face" };
             said = Some(format!("{what} {:.0} m high", y - last));
         } else if h - y > FALL_LIMIT {
@@ -222,6 +250,14 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
         m(g.w
             .terrain()
             .ground_under(V3::new(mx, Fx::from_raw(((h + 2.0) * 65536.0) as i32), mz)));
+    // **Deep water is not a road** (`sim::water`): over a head a body swims,
+    // slowly, at the surface, and the bed is not walked. A step into it is
+    // refused unless it is no deeper than where the body already is, so a
+    // swimmer can always be walked to the bank.
+    let there = g.water(i + di, j + dj);
+    if there >= deep() && there > g.water(i, j) {
+        return None;
+    }
     let hn = g.height(i + di, j + dj, h + 2.0);
     let up = hn - h;
     ((-FALL_LIMIT..=CLIMB).contains(&up) && mid - h <= CLIMB && h - mid <= FALL_LIMIT).then_some(hn)

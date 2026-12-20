@@ -29,7 +29,7 @@ use super::posture::posture;
 use super::shape::{self, Shape};
 use super::strike::Delivery;
 use super::verdict;
-use super::{Eyes, Fear, Genome, Hide, Jaw, Magic, Medium, Stance, Tip, fx};
+use super::{Eyes, Fear, Genome, Hide, Jaw, Magic, Medium, School, Stance, Tip, fx};
 use crate::fixed::Fx;
 use crate::tuning::HUMAN_REACTION_FRAMES;
 
@@ -84,10 +84,118 @@ pub struct Habitat {
     pub roof: Fx,
     /// Nought is hard rock, one is deep soft soil: the burrower's end.
     pub footing: Fx,
-    /// The magic in the ground. **None of the docs name one for either
-    /// place**, so both are [`Magic::None`]; a creature that carries a magic
-    /// is a little out of place in either.
-    pub magic: Magic,
+    /// **The magic in the ground** (`docs/world/creatures/magic/design.md`
+    /// section 3a): a place has a theme, so a magic that is not its own is a
+    /// little out of place and one it forbids is never kept.
+    pub magic: PlaceMagic,
+}
+
+/// A set of schools, a bit each.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SchoolSet(pub u16);
+
+impl SchoolSet {
+    pub const NONE: SchoolSet = SchoolSet(0);
+
+    pub const fn of(schools: &[School]) -> SchoolSet {
+        let mut bits = 0;
+        let mut i = 0;
+        while i < schools.len() {
+            bits |= 1 << schools[i] as u16;
+            i += 1;
+        }
+        SchoolSet(bits)
+    }
+
+    pub const fn has(self, s: School) -> bool {
+        self.0 & (1 << s as u16) != 0
+    }
+
+    pub fn schools(self) -> impl Iterator<Item = School> {
+        School::ALL.into_iter().filter(move |s| self.has(*s))
+    }
+}
+
+/// How a school stands in a place.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, PartialOrd, Ord)]
+pub enum Kin {
+    /// The place's own school: about two thirds of its magical kinds.
+    Dominant,
+    /// The neighbour school (or the pair): about a quarter, denning at the
+    /// place's edges.
+    Neighbour,
+    /// A school the place allows and seldom shows: one or two kinds.
+    Rare,
+    /// A school the place names nowhere: it is allowed, and a little out of
+    /// place.
+    Stray,
+    /// A school the place's own rules forbid: never kept.
+    Forbidden,
+}
+
+/// **A place's magic** (design section 3a): the dominant school, the
+/// neighbour school or pair, the rare set and the forbidden set.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlaceMagic {
+    pub dominant: School,
+    pub neighbour: SchoolSet,
+    pub rare: SchoolSet,
+    pub forbidden: SchoolSet,
+}
+
+impl PlaceMagic {
+    /// A place with no theme: nothing is its own, nothing forbidden.
+    pub const NONE: PlaceMagic = PlaceMagic {
+        dominant: School::None,
+        neighbour: SchoolSet::NONE,
+        rare: SchoolSet::NONE,
+        forbidden: SchoolSet::NONE,
+    };
+
+    pub fn kin(&self, s: School) -> Kin {
+        if s == School::None {
+            Kin::Stray
+        } else if self.forbidden.has(s) {
+            Kin::Forbidden
+        } else if self.dominant == s {
+            Kin::Dominant
+        } else if self.neighbour.has(s) {
+            Kin::Neighbour
+        } else if self.rare.has(s) {
+            Kin::Rare
+        } else {
+            Kin::Stray
+        }
+    }
+
+    /// How a creature stands here: the worst of its primary school and its
+    /// accent, or nothing for one that has none.
+    pub fn kin_of(&self, g: &Genome) -> Option<Kin> {
+        let p = g.organ.primary();
+        if p == School::None {
+            return None;
+        }
+        let a = g.organ.accent();
+        Some(if a == School::None {
+            self.kin(p)
+        } else {
+            self.kin(p).max(self.kin(a))
+        })
+    }
+
+    /// **Which class of the place's kinds a creature is in**: its primary
+    /// school's. An accent changes how well it fits ([`PlaceMagic::kin_of`])
+    /// and may not be forbidden, and does not move it from one class to
+    /// another.
+    pub fn class_of(&self, g: &Genome) -> Option<Kin> {
+        let p = g.organ.primary();
+        (p != School::None).then(|| self.kin(p))
+    }
+
+    /// Whether a school of this creature is one the place forbids.
+    pub fn forbids(&self, g: &Genome) -> bool {
+        self.kin_of(g) == Some(Kin::Forbidden)
+    }
 }
 
 /// **The Underfall**: a roofed, dark, wet pit under a waterfall, where the
@@ -109,7 +217,16 @@ pub const UNDERFALL: Habitat = Habitat {
     // the open sky's 130, daylight only in the shafts), plus the crystals.
     roof: fx(135, 1),
     footing: fx(25, 100),
-    magic: Magic::None,
+    // Stone: the pit is the ground giving way, and its way up is stalagmites,
+    // boulders and floating stones. Light and dark are its neighbours at the
+    // edges, by the roof's crystals; fire (the pit is wet) and air (it is
+    // roofed) are rare (section 3a).
+    magic: PlaceMagic {
+        dominant: School::Stone,
+        neighbour: SchoolSet::of(&[School::Light, School::Dark]),
+        rare: SchoolSet::of(&[School::Fire, School::Air]),
+        forbidden: SchoolSet::NONE,
+    },
 };
 
 /// **The Great Wood**: open sky over a 400 m clearing, giants a hundred
@@ -125,7 +242,15 @@ pub const GREAT_WOOD: Habitat = Habitat {
     food_where: FoodWhere::FLOOR.with(FoodWhere::ALOFT),
     roof: OPEN,
     footing: fx(60, 100),
-    magic: Magic::None,
+    // Air: tall, open-canopied, with updrafts. Shape is its neighbour among
+    // the oldest trees; stone and light and dark are rare; fire is forbidden
+    // (a wood would burn).
+    magic: PlaceMagic {
+        dominant: School::Air,
+        neighbour: SchoolSet::of(&[School::Shape]),
+        rare: SchoolSet::of(&[School::Stone, School::Light, School::Dark]),
+        forbidden: SchoolSet::of(&[School::Fire]),
+    },
 };
 
 /// A place with sky over it: no roof to meet.
@@ -441,7 +566,8 @@ pub const TERMS: usize = 10;
 ///   small one in the bare is exposed;
 /// - **food**: its feeding against where the place's food is, and a big
 ///   mouth against how rich the food is;
-/// - **magic**: a magic the ground does not have is a little out of place;
+/// - **magic**: a school the place does not have is a little out of place, and
+///   one it forbids does not fit at all ([`PlaceMagic`]);
 /// - **air** (round 3): a flier needs [`FLIGHT_ROOM`] of its own lengths of
 ///   clear air, and half again of its reach is lost under a roof.
 pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
@@ -528,11 +654,13 @@ pub fn terms(g: &Genome, h: &Habitat) -> [Term; TERMS] {
         .mul(fx(1, 2));
     let food = kind.mul(one.sub(hunger));
 
-    // Magic.
-    let magic = if g.organ.magic == Magic::None || g.organ.magic == h.magic {
-        one
-    } else {
-        fx(1, 2)
+    // Magic: the place's own schools suit it, the rare ones a little less, a
+    // school it does not name less again, and one it forbids not at all.
+    let magic = match h.magic.kin_of(g) {
+        None | Some(Kin::Dominant) | Some(Kin::Neighbour) => one,
+        Some(Kin::Rare) => fx(9, 10),
+        Some(Kin::Stray) => fx(3, 5),
+        Some(Kin::Forbidden) => Fx::ZERO,
     };
 
     // Air: only a flier asks it.
@@ -804,7 +932,8 @@ pub fn tricks(g: &Genome) -> usize {
         m.lure,
         g.organ.glows(),
         g.organ.spit,
-        g.organ.magic != Magic::None,
+        g.organ.primary() != School::None,
+        g.organ.accent() != School::None,
     ]
     .iter()
     .filter(|b| **b)
@@ -886,7 +1015,7 @@ fn armoured_hide(g: &Genome) -> bool {
 /// more pairs are in [`RULES`] already: a filter feeder with a spitter
 /// (`filter-hunter`), a swarm too big for its members (`huge-swarm`) and a
 /// blind creature drawn to light (`blind-moth`).
-pub const CONTRADICTIONS: [Rule; 18] = [
+pub const CONTRADICTIONS: [Rule; 26] = [
     Rule {
         name: "hoof-grip",
         why: "a hoof is for running and a talon, sucker or hook is for holding: one body has one",
@@ -1006,7 +1135,81 @@ pub const CONTRADICTIONS: [Rule; 18] = [
         penalty: CONTRADICTION_COST,
         broken: |g| Shape::of(g).tips.count_ones() > MAX_TIP_KINDS,
     },
+    Rule {
+        name: "clinger-den",
+        why: "a clinger hangs from its wall and drops on what passes under it: a den is ground to hold, and one that guards it climbs back to it instead of dropping (`tests/bred_world.rs` walks a fighter under every clinger of the table)",
+        penalty: CONTRADICTION_COST,
+        broken: |g| assess(g).caps.clings && g.mind.den > Fx::ZERO,
+    },
+    // The magic round (`docs/world/creatures/magic/design.md` section 4):
+    // one primary and one accent, one school to a body region, and the
+    // pairs that are refused. Light and dark together are not among them: the
+    // world pairs them and so does the Dual mage.
+    Rule {
+        name: "accent-repeats",
+        why: "an animal has one primary school and at most one accent: the accent is another school, and there is no accent without a primary",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            let s = &g.organ.schools;
+            s.accent != School::None
+                && (s.accent == g.organ.primary() || g.organ.primary() == School::None)
+        },
+    },
+    Rule {
+        name: "school-region",
+        why: "one school to a region of the body: the primary and the accent never show in the same part",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            let s = &g.organ.schools;
+            s.primary != School::None
+                && s.accent != School::None
+                && s.accent != s.primary
+                && school_region(g, s.primary)
+                    .is_some_and(|r| school_region(g, s.accent) == Some(r))
+        },
+    },
+    Rule {
+        name: "shadow-dark",
+        why: "shadow and dark both read as a dark outline: the player cannot tell which attack is coming, so a body has one or the other",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Shadow) && g.organ.has_school(School::Dark),
+    },
+    Rule {
+        name: "shape-shadow",
+        why: "shape and shadow both break the outline: a part that reforms and a copy that lags cannot be told apart",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Shape) && g.organ.has_school(School::Shadow),
+    },
+    Rule {
+        name: "fire-in-water",
+        why: "a fire animal does not live in the water: its glow goes out",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Fire) && g.form.medium == Medium::Water,
+    },
+    Rule {
+        name: "blood-fire-part",
+        why: "blood and fire on one part: both want the throat sac, and a part shows one school",
+        penalty: CONTRADICTION_COST,
+        broken: |g| {
+            g.organ.has_school(School::Blood)
+                && g.organ.has_school(School::Fire)
+                && school_region(g, School::Blood)
+                    .is_some_and(|r| school_region(g, School::Fire) == Some(r))
+        },
+    },
+    Rule {
+        name: "stone-flier",
+        why: "stone is too heavy to fly: a body with wings does not carry it (the heavy-wings rule)",
+        penalty: CONTRADICTION_COST,
+        broken: |g| g.organ.has_school(School::Stone) && g.has_wings(),
+    },
 ];
+
+/// The body region a creature's look of a school is in, if it has one.
+fn school_region(g: &Genome, s: School) -> Option<super::organ::Region> {
+    let l = g.organ.schools.look_of(s);
+    s.looks().get(l as usize).map(|l| l.region)
+}
 
 /// Which contradictions a genome has, as a bit for each in [`CONTRADICTIONS`].
 pub fn contradictions(g: &Genome) -> u32 {

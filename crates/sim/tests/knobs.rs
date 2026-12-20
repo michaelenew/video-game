@@ -58,6 +58,12 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // **The Underfall's jump course up the fall** (`underfall/course.rs`,
+    // `docs/world/course8/README.md`): where each stone stands, how far a
+    // gap is, how high a bobbing one travels -- the plan's knobs in level
+    // units, sized against the real jumps measured by
+    // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
+    "course.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
@@ -180,6 +186,16 @@ const LEVEL_DATA: &[&str] = &[
     // centimetres, and what each is sized to; level data sized to a Novice's
     // sight and not a feel number; judged by `tests/underfall_trail.rs`).
     "cart_trail.rs",
+    // What stands on the Underfall's crossing besides land (`underfall/crossing.rs`,
+    // round 9: the floating islands' reach and bob, the overhangs' headroom;
+    // level data sized to a Novice's jump and not a feel number; judged by
+    // `tests/underfall_land.rs`).
+    "crossing.rs",
+    // The way back up to the wreck from the plain (`underfall/scramble.rs`,
+    // round 10): where each boulder stands and how high, sized to a Novice's
+    // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
+    // `tests/underfall_scramble.rs`.
+    "scramble.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",

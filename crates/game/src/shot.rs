@@ -55,6 +55,16 @@ impl Plugin for ShotPlugin {
             sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, 0);
         }
+        // `SHOT_NOWATER=1` is the build before the water (2026-12-20): no
+        // slowing and no swimming, whatever the depth, for a before picture
+        // from the same tree.
+        if platform::env("SHOT_NOWATER").is_some() {
+            sim::oven::set_scalar(sim::oven::Scalar::WaterKnee, i32::MAX);
+            sim::oven::set_scalar(sim::oven::Scalar::WaterWaist, i32::MAX);
+            sim::oven::set_scalar(sim::oven::Scalar::WaterSwimFrom, i32::MAX);
+            sim::oven::set_scalar(sim::oven::Scalar::WaterSwimSpeed, 1 << 16);
+            sim::oven::set_scalar(sim::oven::Scalar::WaterWaistSlow, 1 << 16);
+        }
         // `SHOT_SHARE=0.25` sets how much of the eye's distance a rise may be
         // (2026-12-15), for pictures of one value against another.
         if let Some(share) = platform::env_parsed::<f32>("SHOT_SHARE") {

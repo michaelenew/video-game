@@ -5,7 +5,8 @@
 //! Two parts at most; [`Body::overflow`] says if there was no room for them.
 
 use super::*;
-use crate::breed::organ::{Magic, expression};
+use crate::breed::organ::{Magic, Parts, Target, expression, indicators};
+use crate::breed::{Role, Station};
 use crate::tuning;
 
 /// How far a spit flies, metres: so many of its lengths, and never less
@@ -128,5 +129,88 @@ pub(super) fn attach(g: &Genome, body: Body) -> Body {
             v3(half.mul(fx(3, 2)), half, half.mul(fx(5, 4))),
         );
     }
+    // The schools' looks: up to three parts, each cut from a part the body
+    // has (`organ::indicators`).
+    if g.organ.schools == crate::breed::Schools::NONE {
+        return r.body;
+    }
+    let parts = Parts::of(g);
+    for ind in indicators(&g.organ.schools, &parts).into_iter().flatten() {
+        let look = ind.look();
+        let at = find_target(&r.body, g, look.target, p.torso)
+            .or_else(|| find_target(&r.body, g, Target::Back, p.torso));
+        let Some(t) = at else { continue };
+        let (bone, axis, shape) = (
+            r.body.parts[t].shape.bone,
+            r.body.axes[t],
+            r.body.parts[t].shape,
+        );
+        let c = shape.min.add(shape.max).scale(fx(1, 2));
+        let h = shape.max.sub(shape.min).scale(fx(1, 2));
+        let floor = r.body.length.mul(fx(1, 120));
+        let eighth = |n: i8| fx(n as i32, 8);
+        let half = v3(
+            h.x.mul(eighth(look.style.scale[0])).max(floor),
+            h.y.mul(eighth(look.style.scale[1])).max(floor),
+            h.z.mul(eighth(look.style.scale[2])).max(floor),
+        );
+        let centre = v3(
+            c.x.add(h.x.mul(eighth(look.style.shift[0]))),
+            c.y.add(h.y.mul(eighth(look.style.shift[1]))),
+            c.z.add(h.z.mul(eighth(look.style.shift[2]))),
+        );
+        let i = r.part(look.name, bone, centre.sub(half), centre.add(half));
+        r.body.axes[i] = axis;
+    }
     r.body
+}
+
+/// The index of the first part with this name.
+fn named(body: &Body, name: &str) -> Option<usize> {
+    (0..body.part_count).find(|&i| body.parts[i].name == name)
+}
+
+/// The spine part nearest body-frame `x`.
+fn spine_at(body: &Body, x: Fx) -> Option<usize> {
+    let root = body.at(0);
+    (0..body.part_count)
+        .filter(|&i| is_spine(body.parts[i].name))
+        .min_by_key(|&i| body.centre(i).x.sub(root.x).sub(x).abs().raw())
+}
+
+/// The part of the body an indicator is cut from.
+fn find_target(body: &Body, g: &Genome, t: Target, torso: Fx) -> Option<usize> {
+    let lower = |station: Station| named(body, super::LIMB_NAMES[station.index()][0][1]);
+    let foot = |station: Station| named(body, super::LIMB_NAMES[station.index()][0][2]);
+    let pair_where =
+        |f: &dyn Fn(&crate::breed::LimbPair) -> bool| g.pairs().find(|(_, p)| f(p)).map(|(s, _)| s);
+    match t {
+        Target::StrikeLimb => {
+            pair_where(&|p| matches!(p.role, Role::Both | Role::Strike)).and_then(lower)
+        }
+        Target::WalkLimb => {
+            pair_where(&|p| matches!(p.role, Role::Walk | Role::Both)).and_then(lower)
+        }
+        Target::DigFoot => pair_where(&|p| p.build == crate::breed::Build::Spade)
+            .or_else(|| pair_where(&|p| p.role.grounded()))
+            .and_then(foot),
+        Target::Wing => (0..body.part_count)
+            .find(|&i| body.parts[i].name.starts_with("wing") && body.parts[i].name.ends_with(".l"))
+            .or_else(|| (0..body.part_count).find(|&i| body.parts[i].name.starts_with("wing"))),
+        Target::Tail => (0..body.part_count)
+            .rev()
+            .find(|&i| body.parts[i].name.starts_with("tail")),
+        Target::Head => named(body, "head"),
+        Target::Jaw => named(body, "jaw").or_else(|| named(body, "head")),
+        Target::Crown => ["frill", "crest", "horns"]
+            .iter()
+            .find_map(|n| named(body, n))
+            .or_else(|| named(body, "head")),
+        Target::CrownOrFin => ["frill", "crest", "horns"]
+            .iter()
+            .find_map(|n| named(body, n))
+            .or_else(|| pair_where(&|p| p.tip == crate::breed::Tip::Fin).and_then(foot)),
+        Target::Back => spine_at(body, Fx::ZERO),
+        Target::Shoulders => spine_at(body, torso.mul(fx(1, 4))),
+    }
 }

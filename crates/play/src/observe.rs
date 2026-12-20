@@ -156,10 +156,10 @@ fn fx_m(v: f32) -> Fx {
 }
 
 /// **The Underfall's large things**, from what `sim` says of them: the great
-/// fall (its foot to the lid's hole it pours from), the crag beside it, the
-/// hole in the lid, and the trees that stand on the way down.
+/// fall (its foot to the lid's hole it pours from), the builder's crag on the
+/// crossing, the hole in the lid, and the trees that stand on the way down.
 fn underfall_landmarks() -> Vec<Landmark> {
-    use sim::underfall::{columns, layout, rent, spray};
+    use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
@@ -170,10 +170,11 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
-    // The crag: the hill raised beside the fall (`layout::mounds`), named at
-    // the crag mound's middle, as wide as its radius, as high as the land
-    // stands there.
-    let crag = layout::mounds()[1];
+    // The crag: the builder's hill, on the neck's west bank since round 9
+    // (`layout::hill`), named at the crag mound's middle, as wide as its
+    // radius, as high as the land stands there over the hill's floor.
+    let hill_floor = cm(spray::HILL_FLOOR);
+    let crag = layout::hill()[1];
     let summit = layout::land()
         .height(
             sim::Fx::from_int(crag.x / 100),
@@ -182,9 +183,20 @@ fn underfall_landmarks() -> Vec<Landmark> {
         .to_f32_for_render();
     out.push(Landmark {
         name: "crag",
-        foot: [cm(crag.x), floor, cm(crag.z)],
+        foot: [cm(crag.x), hill_floor, cm(crag.z)],
         half: cm(crag.radius) / 2.0,
-        top: summit - floor,
+        top: summit - hill_floor,
+    });
+    // The fall's course (`sim::underfall::course`): the stones that climb the
+    // fall, named at the lookout, as wide as the foot's cluster, as high as the
+    // lid.
+    let course = course::course();
+    let look = course.stands[course.lookout].at;
+    out.push(Landmark {
+        name: "course",
+        foot: [cm(look.0), floor, cm(look.1)],
+        half: cm(course::FOOT_REACH) / 2.0,
+        top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;
@@ -323,6 +335,90 @@ impl Session {
 
     /// Every body in the fight that can be hurt, nearest first, with whether
     /// it is on the screen.
+    /// **A bred creature in a move, as the screen shows it**: its windup
+    /// counted down as every creature's is (`WINDUP ... left/startup`), the
+    /// strike, the recovery; and for a stone attack, what is on the floor --
+    /// the stamp's shivering ring, the crack's churning line, the hurl's slab
+    /// at the chest and its mark -- and whether you stand on it. What the
+    /// picture draws (`view::wild::stone_marks`), in words; never the intent.
+    fn bred_move(&self, kind: usize, l: &sim::breed::world::Live) -> (String, Option<(u16, u16)>) {
+        use sim::breed::stone::Attack;
+        let w = &self.w;
+        let (moves, n) = sim::breed::world::moves_of(kind);
+        let Some(spec) = moves[..n].get(l.index as usize).copied().flatten() else {
+            return ("in a move".to_string(), None);
+        };
+        let terrain = w.terrain();
+        let cue = sim::breed::world::stone_cue(l, w.frame as i32, w.map_origin(), &terrain);
+        let name = match cue {
+            Some(c) => c.attack.name().to_string(),
+            None => format!("{:?}", spec.kind).to_lowercase(),
+        };
+        let frame = i32::from(l.act_a).max(0);
+        let (mut text, windup) = if frame < spec.startup {
+            let left = (spec.startup - frame) as u16;
+            let startup = spec.startup.max(1) as u16;
+            (
+                format!("WINDUP {name} {left}/{startup}f"),
+                (spec.damage > 0).then_some((left, startup)),
+            )
+        } else if frame < spec.startup + spec.active {
+            (format!("STRIKING {name}"), None)
+        } else {
+            (format!("recovering {name} (open)"), None)
+        };
+        let Some(c) = cue else {
+            return (text, windup);
+        };
+        let me = w.players[0].pos;
+        let m = |x: Fx| x.to_f32_for_render();
+        let on_line = |line: &sim::breed::stone::Line| {
+            let to = me.sub(line.from);
+            let along = m(to.x) * m(line.dir.x) + m(to.z) * m(line.dir.z);
+            let side = (m(to.x) * m(line.dir.z) - m(to.z) * m(line.dir.x)).abs();
+            along >= 0.0 && along <= m(line.length) && side <= m(line.half)
+        };
+        let floor = match c.attack {
+            Attack::Stamp => c.field.or(c.core).map(|(at, r)| {
+                let on = flat_gap(at, me) <= m(r);
+                format!(
+                    "the floor shivers in a ring {:.0} m across, its middle {:.0} m from you{}",
+                    m(r) * 2.0,
+                    flat_gap(at, me),
+                    if on { ", you are on it" } else { "" }
+                )
+            }),
+            Attack::Crack => c.line.map(|line| {
+                format!(
+                    "a line churns along the floor from it, {:.0} m long{}",
+                    m(line.length),
+                    if on_line(&line) {
+                        ", you are on the line"
+                    } else {
+                        ""
+                    }
+                )
+            }),
+            Attack::Hurl => c.field.map(|(at, r)| {
+                let on = flat_gap(at, me) <= m(r);
+                format!(
+                    "{}; a mark on the floor {:.0} m from you{}",
+                    if c.live {
+                        "a slab flies from it"
+                    } else {
+                        "it holds a slab at its chest"
+                    },
+                    flat_gap(at, me),
+                    if on { ", you are on the mark" } else { "" }
+                )
+            }),
+        };
+        if let Some(floor) = floor {
+            text = format!("{text} -- {floor}");
+        }
+        (text, windup)
+    }
+
     pub(crate) fn bodies(&self) -> Vec<View> {
         let w = &self.w;
         let me = &w.players[0];
@@ -487,11 +583,15 @@ impl Session {
                 let (_, top) = sim::breed::world::size_of(kind);
                 let at = l.pos();
                 let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
-                let doing = match l.act {
-                    1 => "walking",
-                    2 => "under the ground",
-                    3 => "in a move",
-                    _ => "standing",
+                let (doing, windup) = if l.act == 3 {
+                    self.bred_move(kind, &l)
+                } else {
+                    let words = match l.act {
+                        1 => "walking",
+                        2 => "under the ground",
+                        _ => "standing",
+                    };
+                    (words.to_string(), None)
                 };
                 push(
                     Ent::Bred(kind),
@@ -499,8 +599,8 @@ impl Session {
                     at,
                     point,
                     i32::from(l.health),
-                    doing.to_string(),
-                    None,
+                    doing,
+                    windup,
                     false,
                     false,
                 );
@@ -1478,7 +1578,27 @@ impl Session {
                             .iter()
                             .any(|b| b.kind == l.kind && b.struck & 1 != 0)
                 })
-                .map(|l| l.kind as usize);
+                .map(|l| l.kind as usize)
+                // A stone creature's stamp keeps the `struck` bit for its
+                // stagger through the windup, so its slab's blow is not a new
+                // bit: the stone creature whose attack is striking now is it.
+                .or_else(|| {
+                    let ground = self.w.terrain();
+                    self.w
+                        .bred
+                        .live
+                        .iter()
+                        .find(|l| {
+                            sim::breed::world::stone_cue(
+                                l,
+                                self.w.frame as i32,
+                                self.w.map_origin(),
+                                &ground,
+                            )
+                            .is_some_and(|c| c.live)
+                        })
+                        .map(|l| l.kind as usize)
+                });
             let striker = if bred.is_some() {
                 None
             } else {
@@ -1732,6 +1852,46 @@ impl Session {
                     });
                 }
             }
+        }
+        // **A bred creature beginning a blow**, as every creature's windup is
+        // told: the moment a damaging move starts near you, on the screen by
+        // its id and move (a stone attack by its name, with the floor it
+        // marks), off it by the sound alone. It wakes a command, as the others
+        // do: a stone windup run past inside a long `do` is a warning nobody
+        // was shown (magic/stone/walks.md, round 3).
+        for kind in 0..sim::breed::world::KINDS {
+            let Some(s) = after.bred.slot_of(kind) else {
+                continue;
+            };
+            let a = after.bred.live[s];
+            if !a.alive() || a.act != 3 {
+                continue;
+            }
+            // Once, on the move's first frame: the frame it shows as 1, from
+            // nothing, from another move, or from its own frame 0.
+            let fresh = a.act_a == 1
+                && before.bred.slot_of(kind).is_none_or(|bs| {
+                    let b = before.bred.live[bs];
+                    b.act != 3 || b.index != a.index || b.act_a == 0
+                });
+            let (moves, n) = sim::breed::world::moves_of(kind);
+            let Some(spec) = moves[..n].get(a.index as usize).copied().flatten() else {
+                continue;
+            };
+            let d = flat(a.pos());
+            if !fresh || spec.damage <= 0 || d > within + 6.0 {
+                continue;
+            }
+            if !on_screen(self, Ent::Bred(kind)) {
+                evs.extend(heard(self, a.pos()));
+                continue;
+            }
+            let (doing, _) = self.bred_move(kind, &a);
+            evs.push(Ev {
+                kind: Kind::Windup,
+                at,
+                text: format!("b{kind} {doing} d{d:.0}"),
+            });
         }
         // **A bred creature falling** (not by the fighter's hand, which `dealt`
         // said): told when its body was on the screen.

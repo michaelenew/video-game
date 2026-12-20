@@ -10,6 +10,7 @@
 //! file is not what this writes. See
 //! `docs/world/creatures/generator/first-proof.md`.
 
+use sim::breed::School;
 use sim::breed::habitat::PLACES;
 use sim::breed::search::{self, Config, decimal};
 use std::time::Instant;
@@ -66,6 +67,33 @@ fn main() {
         s.kept[1],
         sim::breed::habitat::MAX_KINDS
     );
+    for (p, place) in PLACES.iter().enumerate() {
+        let mine: Vec<_> = out
+            .entries
+            .iter()
+            .filter(|e| e.place == p && e.name.is_empty())
+            .collect();
+        let mut line = String::new();
+        for school in School::ALL.iter().skip(1) {
+            let n = mine
+                .iter()
+                .filter(|e| e.genome.organ.primary() == *school)
+                .count();
+            if n > 0 {
+                line.push_str(&format!(" {} {n}", school.name()));
+            }
+        }
+        let accents = mine
+            .iter()
+            .filter(|e| e.genome.organ.accent() != School::None)
+            .count();
+        println!(
+            "{}: {} kinds, magical:{} (with an accent: {accents})",
+            place.name,
+            mine.len(),
+            line
+        );
+    }
     if print {
         for e in &out.entries {
             println!(

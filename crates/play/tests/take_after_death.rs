@@ -17,7 +17,7 @@ fn after_a_death_the_novice_still_takes_the_loot() {
     // Before: standing by a piece, it is offered and taken.
     let mut r = String::new();
     for _ in 0..20 {
-        r = s.run("do goto -29 92 30s");
+        r = s.run("do goto -38 31 30s");
         if r.contains("woke: arrived") || r.contains("error") {
             break;
         }
@@ -36,7 +36,7 @@ fn after_a_death_the_novice_still_takes_the_loot() {
         "a Novice who dies wakes a Novice"
     );
     for _ in 0..20 {
-        r = s.run("do goto -29 92 30s");
+        r = s.run("do goto -38 31 30s");
         if r.contains("woke: arrived") || r.contains("error") {
             break;
         }

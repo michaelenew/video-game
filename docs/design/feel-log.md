@@ -10696,3 +10696,62 @@ if it is in the swing's reach, else the nearest body in reach along the facing
 within `SwingBand` (0.6 m past its half-width), fighters included. Only fighters
 standing: unchanged. Considered, not built: a camera-ray-by-angle pick (ray code
 beside the ability, and it picks the wrong body when two are close).
+
+## 2026-12-20: water has a depth, and over a head it is swum (`sim::water`)
+
+The owner: "This isn't a game about swimming... It is very clearly unfinished to
+simply walk into the water with no resistance, and keep walking along the bed
+with normal land traversal movement." Four of four blind walkers crossed the
+Underfall's lake by its bed (`docs/world/playtests/round9`). The smallest honest
+water, from one question, `Terrain::water_depth_at(x, z)` (the land's water
+level minus its height; none on dry ground and in a fight arena, which holds no
+depth):
+
+- **To the knee (0.45 m): land speed.** Marsh edges and the 0.7 m shallows
+  (knee deep, ankle at their rims) are as they were.
+- **Knee to waist: slowed, eased in.** Full pace at the knee, 0.6 of a walk at
+  the waist (0.9 m), then down to the swim's pace at 1.6 m. A wader at 0.7-0.8 m
+  walks at about 0.8 of land speed.
+- **Over its head (1.6 m): it swims.** No state: derived from where it is
+  (`water::afloat`). The feet hang 1.3 m under the surface, the head above;
+  the body comes to that line at 5 m/s from the bed or from a fall (a fall into
+  deep water is soft: never footed, so the fall rule never meets it, and
+  `water::buoy` restarts the fall at the surface). It moves at 0.3 of a walk
+  (2.1 m/s), no sprint (there is none). **It cannot attack, dodge, guard, use an
+  ability or jump**: a swimmer's step (`state::swim_the_water`) returns before
+  any of them is read, so no click or key does anything. A move already under
+  way when the water closes over it runs out; the body is held at the surface
+  through it. **Climbing out**: onto ground within 0.8 m over the surface at the
+  edge (a bank, a stone), lifted in one step, looked for a body's width ahead; the
+  shallows need no lift (the bed rises into the wading depth and it walks out).
+- **Creatures on foot** refuse a step into water over 1.6 m, unless it is
+  no deeper than where they stand (`valley::roam::ground_step`, the one rule of
+  their roam and steering), so what is in water can always walk out. Bred
+  creatures keep their own medium rules (`breed::place`); water creatures are
+  not this change.
+- **The rig's goto does not path along a bed**: the reach grid will not step into
+  deep water (and says "deep water (N m, over a head: it is swum, not walked,
+  and goto does not swim)" when that is what shuts the goal), and the planner's
+  straight run and landing tops stop at it, unless the body is already in it.
+
+Knobs, group Water: `WaterKnee` 0.45, `WaterWaist` 0.9, `WaterWaistSlow` 0.6,
+`WaterSwimFrom` 1.6, `WaterSwimSpeed` 0.3, `WaterFloat` 1.3, `WaterBuoy` 5,
+`WaterClimbOut` 0.8, `WaterClimbReach` 0.2, `WaterRoamDeep` 1.6.
+
+Tried and left: swimming with a dead stop in the stick's absence (a drift
+would be a second velocity to snapshot); a jump out of deep water (none: the
+climb at an edge is the way out, and a swimmer cannot hop the bank); `grounded`
+held true while afloat (the land's step-down snapped a non-free body to the bed
+and the buoy lifted it again each frame: a jitter; a swimmer is never
+`grounded`, so the drawn body takes the airborne pose until the Look lead gives
+it a swim, which wants `water::afloat` and the terrain, not the snapshot alone).
+
+Pictures (the fighter's own camera, `--underfall --novice`, `SHOT_YAW=1.57`;
+`SHOT_NOWATER=1` is the build before): `docs/world/pictures/water_wade_*`
+((0, 330), 0.8 m: the same still before and after, since wading is a slowing)
+and `water_swim_*` ((0, 420), the lake's 2.9 m channel: before, the whole body
+standing on the bed under the surface; after, head and shoulders out at the
+surface). Cost: the Underfall Lip step is about 21 microseconds a frame and a
+swimmer in the lake about 20, alternating base and this tree five runs each,
+and the same within the machine's noise (`tests/water_cost.rs`, ignored); the
+budget's worst frame 130-210 microseconds either way.

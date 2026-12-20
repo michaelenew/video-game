@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 948] = [
+pub const SCALARS: [i32; 973] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -956,6 +956,31 @@ pub const SCALARS: [i32; 948] = [
              150, // bred_creatures.out_of_its_senses_this_long,_it_has_lost_the_quarry = 150
             1800, // bred_creatures.after_giving_up,_it_starts_no_new_chase_for = 1800
             5400, // bred_creatures.no_chase_lasts_longer_than_this,_blows_landed_or_not = 5400
+           26214, // breeding.share_of_a_place's_kinds_that_are_magical_(generator) = 0.4
+           43690, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_dominant_school_(generator) = 0.667
+           16384, // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_neighbour_school_(generator;_the_rest_are_rare) = 0.25
+           21823, // breeding.look_share:_most_of_a_school's_kinds_that_share_a_chosen_look_(generator) = 0.333
+           36045, // breeding.look_wear:_most_of_a_school's_kinds_that_wear_any_one_look_(generator) = 0.55
+           39322, // breeding.look_pull:_share_of_magical_children_grown_toward_the_rarest_look_(generator) = 0.6
+          163840, // stone_creatures.a_stamp_shivers_a_disc_this_many_times_the_width_of_its_eruption = 2.5
+           32768, // stone_creatures.with_two_stone_attacks,_the_nearer_is_used_when_its_target_is_within_this_share_of_its_reach = 0.5
+           21845, // stone_creatures.a_crack_is_this_share_of_the_eruption's_radius_to_either_side_of_its_line = 0.333
+           49152, // stone_creatures.a_crack_deals_this_share_of_the_creature's_conjured_damage = 0.75
+           49152, // stone_creatures.a_hurled_slab_deals_this_share_of_the_creature's_conjured_damage = 0.75
+              20, // stone_creatures.a_hurled_slab_is_in_the_air_this_long = 20
+           32768, // stone_creatures.a_hurled_slab's_radius,_as_a_share_of_the_eruption's_radius = 0.5
+           26214, // stone_creatures.a_stone_creature_reaches_for_its_stone_first_when_its_target_is_past_this_share_of_the_stone's_reach = 0.4
+           32768, // stone_creatures.at_range,_the_chance_a_stone_creature's_choice_is_its_stone_attack = 0.5
+           29491, // water.wading:_no_slowing_in_water_shallower_than_(m) = 0.45
+           58982, // water.wading:_the_slowing_is_full_at_this_depth,_the_waist_(m) = 0.9
+           39322, // water.wading:_walks_at_(x_walk)_at_the_waist = 0.6
+          104858, // water.over_its_head:_swims,_and_does_not_walk_the_bed,_from_(m) = 1.6
+           19661, // water.swimming:_moves_at_(x_walk) = 0.3
+           85197, // water.swimming:_the_feet_hang_this_far_under_the_surface_(m) = 1.3
+          327680, // water.swimming:_rises_or_sinks_to_the_surface_line_at_most_(m/s) = 5
+           52429, // water.swimming:_climbs_out_onto_a_bank_no_higher_over_the_surface_than_(m) = 0.8
+          104858, // water.a_creature_on_foot_will_not_step_into_water_deeper_than_(m) = 1.6
+           13107, // water.swimming:_a_bank_is_looked_for_this_far_past_the_body's_width_(m) = 0.2
 ];
 
 #[rustfmt::skip]

@@ -399,7 +399,9 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
             g.organ.spit = b.organ.spit;
         }
         if o.chance(fx(1, 2)) {
+            // The kind of magic and the schools it is a kind of go together.
             g.organ.magic = b.organ.magic;
+            g.organ.schools = b.organ.schools;
         }
         if o.chance(fx(1, 2)) {
             g.mind.curious = b.mind.curious;

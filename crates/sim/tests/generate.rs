@@ -190,16 +190,56 @@ fn food_follows_where_it_is() {
 
 #[test]
 fn a_magic_the_ground_has_not_got_is_a_little_out_of_place() {
+    use habitat::{Kin, PlaceMagic};
+    use sim::breed::{Magic, School};
+    // Blood is nowhere in the Underfall's rules: a creature that has it is a
+    // little out of place there, and not in a place that is blood's.
     let mut g = GNAWER;
-    g.organ.magic = sim::breed::Magic::Stone;
+    g.organ.magic = Magic::Blood;
+    assert_eq!(UNDERFALL.magic.kin_of(&g), Some(Kin::Stray));
     assert!(habitat::fit(&g, &UNDERFALL) < habitat::fit(&GNAWER, &UNDERFALL));
-    let stony = Habitat {
-        magic: sim::breed::Magic::Stone,
+    let bloody = Habitat {
+        magic: PlaceMagic {
+            dominant: School::Blood,
+            ..PlaceMagic::NONE
+        },
         ..UNDERFALL
     };
-    assert!(habitat::fit(&g, &stony) > habitat::fit(&g, &UNDERFALL));
-    assert_eq!(UNDERFALL.magic, sim::breed::Magic::None);
-    assert_eq!(GREAT_WOOD.magic, sim::breed::Magic::None);
+    assert!(habitat::fit(&g, &bloody) > habitat::fit(&g, &UNDERFALL));
+    assert_eq!(habitat::fit(&g, &bloody), habitat::fit(&GNAWER, &bloody));
+    // A school a place forbids does not fit it at all, and is never kept.
+    let mut fiery = GNAWER;
+    fiery.organ.magic = Magic::Fire;
+    assert_eq!(GREAT_WOOD.magic.kin_of(&fiery), Some(Kin::Forbidden));
+    assert!(GREAT_WOOD.magic.forbids(&fiery));
+    assert!(habitat::fit(&fiery, &GREAT_WOOD) < habitat::fit(&g, &GREAT_WOOD));
+}
+
+/// **Each place has the theme section 3a gives it**: the Underfall is stone,
+/// with light and dark at its edges and fire and air rare; the Great Wood is
+/// air, with shape at its edges, stone, light and dark rare and no fire.
+#[test]
+fn each_place_has_its_theme() {
+    use habitat::Kin;
+    use sim::breed::School as S;
+    let u = UNDERFALL.magic;
+    assert_eq!(u.dominant, S::Stone);
+    assert!(u.neighbour.has(S::Light) && u.neighbour.has(S::Dark));
+    assert_eq!(u.neighbour.schools().count(), 2);
+    assert!(u.rare.has(S::Fire) && u.rare.has(S::Air));
+    assert_eq!(u.rare.schools().count(), 2);
+    assert_eq!(u.forbidden.schools().count(), 0);
+    let w = GREAT_WOOD.magic;
+    assert_eq!(w.dominant, S::Air);
+    assert!(w.neighbour.has(S::Shape));
+    assert_eq!(w.neighbour.schools().count(), 1);
+    assert!(w.rare.has(S::Stone) && w.rare.has(S::Light) && w.rare.has(S::Dark));
+    assert_eq!(w.rare.schools().count(), 3);
+    assert!(w.forbidden.has(S::Fire));
+    assert_eq!(w.forbidden.schools().count(), 1);
+    assert_eq!(w.kin(S::Fire), Kin::Forbidden);
+    assert_eq!(u.kin(S::Stone), Kin::Dominant);
+    assert_eq!(u.kin(S::Blood), Kin::Stray);
 }
 
 // ---------------------------------------------------------------------------
@@ -467,7 +507,36 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
     medley_of_display.minors.back = sim::breed::Back::Sail;
     medley_of_display.minors.crown = sim::breed::Crown::Frill;
     medley_of_display.form.neck = 1;
-    let cases: [(&str, &Genome); 18] = [
+    // The magic round's: one primary and one accent, one school to a region,
+    // and the pairs that are refused.
+    let schooled = |primary, accent, a, b| {
+        let mut g = GNAWER;
+        g.organ.schools = sim::breed::Schools::new(primary, accent, a, b);
+        g.organ.magic = primary.magic();
+        g
+    };
+    use sim::breed::School as S;
+    let accent_repeats = schooled(S::Stone, S::Stone, 2, 2);
+    let same_region = schooled(S::Stone, S::Blood, 2, 0);
+    let shadow_dark = schooled(S::Shadow, S::Dark, 1, 2);
+    let shape_shadow = schooled(S::Shape, S::Shadow, 3, 1);
+    let mut fire_water = schooled(S::Fire, S::None, 4, 0);
+    fire_water.form.medium = Medium::Water;
+    let blood_fire = schooled(S::Fire, S::Blood, 0, 1);
+    let mut stone_flier = GALEWING;
+    stone_flier.organ.schools = sim::breed::Schools::new(S::Stone, S::None, 2, 0);
+    stone_flier.organ.magic = sim::breed::Magic::Stone;
+    let mut clinger_den = GECKO;
+    clinger_den.mind.den = fx(1, 2);
+    let cases: [(&str, &Genome); 26] = [
+        ("clinger-den", &clinger_den),
+        ("accent-repeats", &accent_repeats),
+        ("school-region", &same_region),
+        ("shadow-dark", &shadow_dark),
+        ("shape-shadow", &shape_shadow),
+        ("fire-in-water", &fire_water),
+        ("blood-fire-part", &blood_fire),
+        ("stone-flier", &stone_flier),
         ("display-medley", &medley_of_display),
         ("neck-ball", &neck_ball),
         ("sail-burrower", &sail_burrower),
@@ -502,6 +571,23 @@ fn every_contradiction_fires_on_the_pair_it_names_and_costs() {
             assert!(i == j || r.name != o.name);
         }
     }
+}
+
+/// Light and dark are paired in the world and in the Dual mage's bars: an
+/// animal with both is encouraged, never refused.
+#[test]
+fn light_and_dark_together_contradict_nothing() {
+    use sim::breed::School as S;
+    let mut g = GNAWER;
+    g.organ.schools = sim::breed::Schools::new(S::Light, S::Dark, 2, 2);
+    g.organ.magic = S::Light.magic();
+    // Lanterns on the flank, a hollow head: two regions.
+    assert_eq!(habitat::contradictions(&g), 0);
+    let mut h = g;
+    h.organ.schools = sim::breed::Schools::new(S::Dark, S::Light, 2, 2);
+    h.organ.magic = S::Dark.magic();
+    assert_eq!(habitat::contradictions(&h), 0);
+    assert!(habitat::presentable(&h));
 }
 
 #[test]
@@ -1052,4 +1138,159 @@ fn the_committed_table_is_what_the_search_writes() {
         "src/breed/bred.rs is not what the search writes: \
          run `cargo run --release -p sim --bin generate` and commit it"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The magic round: a place has a theme
+// ---------------------------------------------------------------------------
+
+/// **The baked table clusters its magic by place** (design section 3a): in
+/// each place the share of kinds that are magical, and of those the dominant
+/// school's and the neighbour's, are within a tolerance of their Oven knobs;
+/// the rest are rare, at most two; no forbidden school appears, in a primary
+/// or an accent; and every kept combination passes the contradictions.
+#[test]
+fn the_baked_table_clusters_its_magic_by_place() {
+    use habitat::Kin;
+    use sim::breed::School;
+    let share = sim::tuning::breed_magic_share();
+    let dominant = sim::tuning::breed_magic_dominant();
+    let neighbour = sim::tuning::breed_magic_neighbour();
+    let near = |got: usize, of: usize, knob: Fx, tol: Fx| {
+        let have = Fx::from_int(got as i32).div(Fx::from_int(of.max(1) as i32));
+        (have.sub(knob)).abs() <= tol
+    };
+    for (p, h) in PLACES.iter().enumerate() {
+        let rows: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| e.place as usize == p && e.name.is_empty())
+            .collect();
+        let kin: Vec<Option<Kin>> = rows.iter().map(|e| h.magic.class_of(&e.genome)).collect();
+        let magical = kin.iter().flatten().count();
+        let count = |k: Kin| kin.iter().filter(|x| **x == Some(k)).count();
+        assert!(
+            near(magical, rows.len(), share, fx(1, 10)),
+            "{}: {magical} of {} kinds are magical",
+            h.name,
+            rows.len()
+        );
+        assert!(
+            near(count(Kin::Dominant), magical, dominant, fx(3, 20)),
+            "{}: {} of {magical} are the dominant school",
+            h.name,
+            count(Kin::Dominant)
+        );
+        assert!(
+            near(count(Kin::Neighbour), magical, neighbour, fx(3, 20)),
+            "{}: {} of {magical} are the neighbour's",
+            h.name,
+            count(Kin::Neighbour)
+        );
+        let rest = count(Kin::Rare) + count(Kin::Stray);
+        assert!(rest <= 2, "{}: {rest} rare kinds", h.name);
+        assert_eq!(count(Kin::Forbidden), 0, "{}", h.name);
+        for e in &rows {
+            let g = &e.genome;
+            assert!(!h.magic.forbids(g), "{}: `{}`", h.name, e.description);
+            assert_eq!(habitat::contradictions(g), 0, "{}", e.description);
+            // A kind that has a school has the genes that say so.
+            if g.organ.primary() != School::None {
+                assert_ne!(g.organ.schools, sim::breed::Schools::NONE);
+            }
+        }
+        // Every school the place names as its own is on the table: the pair
+        // that is the Underfall's neighbour is both of it.
+        for s in h.magic.neighbour.schools() {
+            if magical >= 8 && h.magic.neighbour.schools().count() == 2 {
+                assert!(
+                    rows.iter().any(|e| e.genome.organ.primary() == s),
+                    "{}: no {} kind",
+                    h.name,
+                    s.name()
+                );
+            }
+        }
+    }
+}
+
+/// **The looks are spread** (`docs/world/creatures/magic/design.md` section
+/// 12; the owner: "it shouldn't be exactly the same indicator for earth magic
+/// everywhere"): in one place, of the kinds that wear a school, no look is the
+/// look the genes chose for more than `breed_look_share` of them nor worn at
+/// all (the primary's second part too) by more than `breed_look_wear`, each
+/// rounded up -- the rule the search keeps (`search::crowds`).
+#[test]
+fn the_baked_table_spreads_its_looks_within_a_place() {
+    use sim::breed::School;
+    use sim::breed::organ::{Parts, look_cap, worn_by};
+    let (share, wear) = (
+        sim::tuning::breed_look_share(),
+        sim::tuning::breed_look_wear(),
+    );
+    let mut checked = 0;
+    for (p, h) in PLACES.iter().enumerate() {
+        let rows: Vec<_> = bred::TABLE
+            .iter()
+            .filter(|e| e.place as usize == p && e.name.is_empty())
+            .map(|e| worn_by(&e.genome.organ.schools, &Parts::of(&e.genome)))
+            .collect();
+        for s in School::ALL.iter().skip(1) {
+            let kinds = rows
+                .iter()
+                .filter(|w| w.iter().flatten().any(|x| x.0 == *s))
+                .count();
+            if kinds < 3 {
+                continue;
+            }
+            for l in 0..s.looks().len() as u8 {
+                let chose = rows
+                    .iter()
+                    .filter(|w| w.iter().flatten().any(|x| x.0 == *s && x.1 == l && x.2))
+                    .count();
+                let wore = rows
+                    .iter()
+                    .filter(|w| w.iter().flatten().any(|x| x.0 == *s && x.1 == l))
+                    .count();
+                let name = s.looks()[l as usize].name;
+                assert!(
+                    chose <= look_cap(kinds, share),
+                    "{}: {chose} of {kinds} {} kinds chose `{name}`",
+                    h.name,
+                    s.name()
+                );
+                assert!(
+                    wore <= look_cap(kinds, wear),
+                    "{}: {wore} of {kinds} {} kinds wear `{name}`",
+                    h.name,
+                    s.name()
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked >= 10, "{checked} looks checked");
+}
+
+/// The Underfall is stone, and its stone is not one indicator over and over:
+/// at least four of the five looks of the school are worn there.
+#[test]
+fn the_underfalls_stone_wears_at_least_four_of_its_five_looks() {
+    use sim::breed::School;
+    use sim::breed::organ::{Parts, worn_by};
+    let mut seen = [false; 5];
+    for e in bred::TABLE
+        .iter()
+        .filter(|e| e.place == 0 && e.name.is_empty() && e.genome.organ.primary() == School::Stone)
+    {
+        for (s, l, _) in worn_by(&e.genome.organ.schools, &Parts::of(&e.genome))
+            .into_iter()
+            .flatten()
+        {
+            if s == School::Stone {
+                seen[l as usize] = true;
+            }
+        }
+    }
+    let n = seen.iter().filter(|x| **x).count();
+    assert!(n >= 4, "the Underfall's stone wears {n} looks: {seen:?}");
 }

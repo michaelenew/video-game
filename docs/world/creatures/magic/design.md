@@ -236,9 +236,48 @@ behaviours); the looks; how the look is chosen; the animal's cost.
 ## 3. How a look is chosen
 
 1. The body is built (as today).
-2. The school is drawn from the body's niche and room: what parts exist, the medium, the size,
-   the place (§7: a roofed pit is light-poor, so light animals are rarer there and dark ones
-   commoner; the wood favours air and shape).
+2. The school is drawn **first from the place, then from the body** (the owner, 2026-12-19:
+   "magic should be clustered, not scattered. An earth place tends to have more earth and less
+   other magic. This helps a place to have a theme and the world feel larger and less
+   monotonous"). A place names a **dominant school** (or the light+dark pair) among its
+   describing numbers (§3a). A magical kind takes the dominant school if its body has room for
+   any of that school's looks; otherwise, or by a minority share, it takes the place's
+   **neighbour** school, and those kinds den at the place's edges; any other school is rare or
+   absent. Within the school, the body still chooses the look.
+
+### 3a. Clustering: every place has a theme
+
+| Share of a place's magical kinds | School |
+| --- | --- |
+| about two-thirds (knob) | the **dominant** school |
+| about a quarter (knob) | the **neighbour** school, denning at the edges |
+| the rest, at most one or two kinds | rare: any other school the place's light and water allow |
+| none | a school the place's own rules forbid (no fire in a flooded place; no light where nothing pairs it) |
+
+The shares are generator knobs, checked by a test on the baked table; a place reads as its
+school because most of what the player meets there shows it.
+
+**The Underfall: stone, with light and dark at its edges.**
+- *Stone dominant.* The Underfall is a pit made by the ground giving way: the owner's opening has
+  "a big earth thing attacks from underground ... the ground collapses" (backlog item 3). Its way
+  up the falls is stalagmites, boulders and floating stones (backlog item 5), which are earth
+  magicked and holding (§7). So its animals are stone: crusted limbs, quarried backs, cracks
+  racing across the floor. It is also the school the classes define most fully (Quake, Fissure,
+  rough ground), so it is the first school built end to end.
+- *Light and dark the neighbours.* The roof's crystals glow by light magic (the owner), and
+  light always comes paired with dark: lit lurers and light-drinkers live near the crystal
+  patches and the two holes in the roof, at the pit's edges.
+- *Rare:* fire (the pit is wet), air (it is roofed). *None:* none forbidden outright.
+
+**The great wood: air, with shape at its edges.**
+- *Air dominant.* The wood is tall and open-canopied (height 95 in `places.md`), with updrafts
+  that are, by §7, air magicked into sustained jets. Its animals are fliers, vane-tailed gliders
+  and gusting browsers.
+- *Shape the neighbour.* The owner: "some things (trees, maybe some stones, etc) ... can change
+  shape to match the champion's shape shifting". Gold-running, reforming animals live among the
+  oldest trees, at the wood's edges and round the great tree.
+- *Rare:* stone, light/dark. *None:* fire (a wood would burn; refused until the owner wants a
+  burnt wood).
 3. For the school, the looks are tried in its order (§2, "chosen by"); the first the body has
    room for wins, with a seeded chance to take the second, so two animals of one school and one
    body plan can still differ.
@@ -347,6 +386,11 @@ Rules for creatures and places to agree on:
    pools that drain, marks that fade -- but nothing in the world holds them.
 5. **Shape is the world's too, slowly.** Some trees and stones are part-shaped (the owner); a
    shape animal's haunt has them.
+6. **Magic clusters by place** (the owner, 2026-12-19). A place's dominant school is in its
+   ground as much as its animals: the Underfall's floating and raised stones, the wood's
+   updrafts and reforming trees. A place's describing numbers (light, water, cover, height,
+   food, magic) name its school, and the creature generator and the place builders read the
+   same number, so the animals and the land agree (§3a).
 
 This section is for the Underfall and Look leads too; it is offered as the rule, not built.
 
@@ -368,7 +412,11 @@ This section is for the Underfall and Look leads too; it is offered as the rule,
   part to draw, and each residue an effect the player already has a material for (§5 reuses the
   player's effects). The first build round is mostly `crates/game`.
 
-## 9. For the owner to decide
+## 9. For the owner to decide (answered 2026-12-19)
+
+The owner: "Design looks good." The proposals stand: water is held; shape is a part only; the violet schools are told apart by form; no lightning for animals until the owner says. The one change is clustering (§3a, §7.6).
+
+The questions as they were put:
 
 1. **Water:** a school (with rules we would invent: drowning, pushing currents, cold), or not?
    The kits have none; the creatures already swim.
@@ -384,6 +432,114 @@ This section is for the Underfall and Look leads too; it is offered as the rule,
 a four-legged walker, a long-necked browser, and a many-legged trunk -- so the owner can see
 the same school take different forms on different bodies, and the choosing rule decide which.
 Boxes, as the silhouette sheets are, with the indicator parts in the school's colour.
+
+## 11. Built, round 1: the genes, the clustering and a re-bake (2026-12-19)
+
+What this round made, and the calls it had to make where the design was silent. No attack,
+effect or drawing was built: a creature shows its school as parts on its body (the sheets,
+`sheet_underfall.png` and `sheet_wood.png`, draw them), and its one conjured move is still the
+class kind's (`organ::expression`); shape conjures nothing yet.
+
+- **The genome.** `Organ::schools` is a primary and an accent (`School`: none, stone, fire,
+  air, light, dark, blood, shadow, shape) and a look index a school. It is off for the cast and
+  the examples, adds nothing to any fingerprint, and with a primary on, `Organ::magic` is
+  that school's kind (`School::magic`, none for shape) so every behaviour that reads the kind
+  still does.
+- **The look.** One pure function, `organ::choose_look`: the school's "chosen by" order, the
+  first look the body has room for, the next with `SECOND_CHOICE` (a quarter), never in a region
+  already taken. The orders are section 2's, with two looks the prose did not place: light's
+  crystal crest comes after the lure and before the facets, blood's eye sinuses before the seams.
+  A primary wears two looks (the chosen one, and the next that is in a region neither school
+  has), an accent one: at most three indicator parts a body, each cut from a part the body
+  already has (`look.<school>.<look>`, `organ::indicators`).
+- **Decoration.** An indicator weighs nothing, stands on nothing and is neither what strikes nor
+  what is struck, so posture, the body's extent, the kit's measures of mass and clearance, a
+  creature's hit balls and bound, and the search's silhouette ignore it (`strike::decoration`); a school adds parts, and no move, bone or leg
+  (`tests/schools.rs`, at every extreme).
+- **Refused** (`habitat::CONTRADICTIONS`, with their reasons): an accent that repeats the
+  primary or has none; two schools in one region; shadow with dark; shape with shadow; fire in a
+  water medium; blood with fire on one part; stone with wings. Light with dark is allowed and
+  tested. One more that section 4 did not name: **a clinger that guards a den**, which climbs
+  back to the den instead of dropping (the first bake kept one and `tests/bred_world.rs` found it).
+- **Places.** `Habitat::magic` is a `PlaceMagic`: a dominant school, a neighbour set, a rare set,
+  a forbidden set. The Underfall: stone; light and dark; fire and air; none forbidden. The
+  Great Wood: air; shape; stone, light and dark; fire forbidden. Fit scores the dominant and the
+  neighbour 1, the rare nine tenths, a school the place names nowhere three fifths, a forbidden
+  one nothing, and the search never keeps it.
+- **The shares are three Oven knobs**, baked (`breeding.*(generator)`): of a place's kinds,
+  **two fifths are magical** -- a place has animals first, but at two thirds of those showing
+  the place's school, two fifths is what makes a place read as its school at a glance and still
+  leaves most of what the player meets in a place as animals; of the magical, **two thirds
+  dominant** and **a quarter neighbour**, the rest rare (one or two).
+- **How the search keeps them.** The first phase is the old search, on its old stream of dice,
+  and finds the kinds that have no school. A second phase, as long again, finds the magical ones
+  (and offers only those) in an archive of their own (a slot a cell, a body plan and a school). Then the magical take
+  the places of the lowest-scoring plain kinds (never a wanted cell, never a swarm while there are
+  three or fewer), each class from its own schools' bodies under the same caps and the same
+  near-copy distance.
+- **Dens.** Neighbour-school kinds are pulled to a place's edge when they den
+  (`ecology_place::EDGE_PULL`): a soft preference that only chooses among the spots the body
+  suits.
+
+**Not built, and the next round's:** every attack and behaviour the schools promise (sections 2
+and 5); the residues and the effects; the drawing in `crates/game` (the indicator parts are on
+the body, and the game draws a body's parts as it draws all of them, with no school's colour,
+glow or swell yet); light's pairing rule
+for a place (section 7.3) as anything but the Underfall's neighbour pair.
+
+## 12. The looks are spread, and the body is pulled toward them (2026-12-19)
+
+The owner, on the sheets: "the indicator components themselves need some variety (it
+shouldn't be exactly the same indicator for earth magic everywhere)". Round 1 gave the
+Underfall nine stone kinds and seven of them wore the same pair, a crusted forelimb and a
+dorsal ridge: the club, the spades and the plates were rare because few bodies had the parts,
+and the ridge (which any body has) was every body's second look. **Both of the two remedies
+were built**, in the rule and never in the table.
+
+- **A spread rule in the search.** In one place, of the kinds that wear a school, no look is
+  the look the genes *chose* for more than a third of them (`breed_look_share`, rounded up:
+  nine kinds, three), nor worn at all by more than three fifths (`breed_look_wear`, rounded up:
+  nine kinds, six; eight, five). Two knobs, not one, because a primary wears two looks of its
+  school (the chosen one and a second part) and nine kinds wearing two looks each is eighteen
+  wearings, more than five looks can give at three each. The rule is `search::crowds`: the
+  magical picks of a place's table (`Magical::fill`) refuse a body that would crowd a look, as
+  `MIN_APART` refuses a near-copy. The magical archive keeps the best body of **each look** a
+  cell, plan and school (it kept one a school), so there is something to choose from.
+  `tests/generate.rs` holds the baked table to the same rule
+  (`the_baked_table_spreads_its_looks_within_a_place`) and to the Underfall's stone wearing
+  four of its five looks.
+- **The primary's second look is chosen, not derived.** `Schools::second` is the look the
+  search picked, the least worn the body has room for outside the regions already taken
+  (`pick_spread`); `SECOND_DERIVED` (the default, so every earlier table is what it was) is the
+  old rule. `choose_look` stays what section 3 says; `pick_spread` is the same candidates
+  (`organ::candidates`), the least-worn first and the order breaking a tie, with the same
+  `SECOND_CHOICE` on the die.
+- **A school pulls the body toward its rarer looks** (principle 4, "body first"). When the
+  search makes a magical child, at `breed_look_pull` (0.6, three in five) it takes the school's
+  look that the place's archive wears least and, if the body has no room for it, *grows* what it
+  needs (`organ::grow`: a tail with a club tip, a pair turned to spades, plates for a hide, a
+  forward or raised head, a crown, wings, a blade tail, eyes, a longer torso, a walking or
+  striking pair) and lets the generator's own repair, the contradiction rules and the habitat
+  judge the result like any other body. The table of needs is `organ::growth`, one entry a
+  look.
+- **Knob values were chosen against the whole gate.** A pull of 0.75 spread the looks well and
+  moved the Underfall's ecology so that a huge hunter was denned where
+  `chase_ends`' running fighter is always in reach of it; 0.85 broke
+  `the_dozen_is_chosen_for_variety_not_just_for_score`. 0.6 with a wear share of 0.55 keeps
+  every test as it was and puts all five of the Underfall's stone looks on its nine stone kinds.
+- **Not done:** the choice of school itself (section 3a) is untouched, and no look is
+  forced onto a body that cannot wear it.
+
+## 13. Built, round 2: stone end to end (2026-12-19)
+
+The first school with attacks, tells, hits and a drawing: `stone.md` is what was built and what
+it found (stone creatures did not use their move in the world, and the game drew none of it).
+Stamp, crack and hurl by look, the looks' written mapping, the one change to this design (the
+stamp's disc is centred where the slab comes up, not under the creature), what is stubbed (the
+crack's rough ground, the slab that stays; the spread of section 12, merged after, gave the
+Underfall a spades kind and two club kinds) and the
+seven knobs. `look-wants.md` is what the plain drawing leaves to the Look lead. Fire, air, light,
+dark, blood, shadow and shape are still the genes of round 1.
 
 ## Principles followed for this
 

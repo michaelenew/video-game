@@ -51,6 +51,20 @@ pub const SPACING: i32 = homes::MIN_SPACING + 4;
 pub const CROWD: i64 = 700;
 pub const CROWD_REACH: i64 = 60;
 
+/// **How hard a neighbour school's kind is pulled to the place's edge**, per
+/// metre from the middle of its ground, in the units a den's worth is counted
+/// in (a metre from its feeding ground costs ten): a soft preference that
+/// only chooses among the spots its body suits and the rest of the rules
+/// leave (the haunt, the spacing, the cover, away from what eats it). At 4
+/// it moved nothing; at 9 a little; at 25, in the baked run, the Underfall's
+/// dark dens about 50 m further out than its stone (its light hunter is
+/// exempt, below, and its other light kind has no spot further out that its
+/// body suits) and the wood's shape, among its oldest trees, about 40 m
+/// further out than its air
+/// (`docs/world/creatures/magic/design.md` section 3). A hunter the Underfall's
+/// tests walk a fighter at is not pulled: its home is where that walk reaches.
+pub const EDGE_PULL: i64 = 25;
+
 /// A place the ground offers a kind to den or feed at.
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
@@ -689,6 +703,19 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
     });
     let mut dens: Vec<Option<(i32, i32)>> = vec![None; k];
     let mut why_den: Vec<String> = vec![String::new(); k];
+    // The middle of the ground, and which kinds are the place's neighbours.
+    let mid = {
+        let n = ground.spots.len().max(1) as i64;
+        (
+            ground.spots.iter().map(|s| s.x as i64).sum::<i64>() / n,
+            ground.spots.iter().map(|s| s.z as i64).sum::<i64>() / n,
+        )
+    };
+    let mid = (mid.0 as i32, mid.1 as i32);
+    let pm = super::habitat::PLACES[ground.place].magic;
+    let at_the_edge: Vec<bool> = (0..k)
+        .map(|i| pm.class_of(&m.members[i].genome) == Some(super::habitat::Kin::Neighbour))
+        .collect();
     // **The wreck keeps who slept there**: the table rows whose lattice home is
     // within reach of the hulk at about (-38, 82) stay where they were put.
     // `crates/play/tests/morph.rs` walks the fighter round the cage and its
@@ -705,7 +732,13 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                 // walks every mover down them unhurt).
                 let g = &super::bred::TABLE[row].genome;
                 let runs = matches!(g.mind.fear, super::Fear::Flee | super::Fear::Flock);
+                // **Nor what throws something** (the magic round: a light flier
+                // that spits, kept by the hulk, kept `crates/play/tests/novice_morph.rs`'s
+                // novice from the guard's spear): the hulk is where the
+                // novice's first walk goes, and it is walked unharassed.
+                let throws = super::habitat::mode(g) == Mode::Ranged;
                 if runs
+                    && !throws
                     && !g.mind.hunts()
                     && (h.0 as i64 + 38).pow(2) + (h.1 as i64 - 82).pow(2)
                         < (WRECK_CLEAR as i64).pow(2)
@@ -772,6 +805,14 @@ pub fn place(rep: &Report, ground: &Ground) -> Vec<Placement> {
                     continue;
                 }
                 let mut v = 1000 - 10 * dist_m((s.x, s.z), fd);
+                // Not a hunter that is fought in the Underfall: its home has to
+                // be one a fighter can walk at (`Spot::lane`), and the edge is
+                // where the walls and the rocks are (a light hunter at the edge
+                // was walled off from the straight walk `tests/bred_world.rs`
+                // makes at every hunter's home).
+                if at_the_edge[i] && !fights {
+                    v += EDGE_PULL * dist_m((s.x, s.z), mid);
+                }
                 if hides {
                     v += s.cover / 4;
                 }
