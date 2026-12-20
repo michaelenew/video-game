@@ -1209,3 +1209,15 @@ rubble, not the mound. Seen in the pictures: every stone is the same sloped drum
 neither a first step nor rubble reads; step-out plates read as lily pads; the lit view is
 washed out. Drawing at the wake spot +4.7% on the pre-course baseline (the lead's figure).
 Look goes next; Underfall round 12 (a first step in front of the gap) follows.
+
+## 2026-12-20 21:00 UTC — Look's foot-of-the-course work merged; the slot goes to Rig
+
+Offer 25675f7f on the merge (drawing gate): no conflicts, no diff in sim/play/net/tend/hunt,
+fmt clean, clippy 0 errors, wasm clean, release tests for game/view/look/manual/sound no
+failures, no strays. Merged whole. Stones drawn by kind, a far form (-3% triangles at the
+wake spot, the lead's figure), the fall's light as light, a swim pose, river waterline at
+the sim's surface. Still wrong: from the apron the eye goes to the pillar and the first
+step is edge-on (placement, Underfall's); the roof's lit throat is a pale zigzag panel;
+from the wake spot the spiral hill lines up beside the fall; bred creatures untouched;
+judged on stills only. Owner's rig idea (backlog 11) goes to the Rig lead now, ahead of
+Underfall round 12, because half of the last four rounds' failures were the harness.
