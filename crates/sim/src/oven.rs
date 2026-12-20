@@ -1624,6 +1624,20 @@ scalars! {
     StoneHurlSize,    "Stone creatures", "A hurled slab's radius, as a share of the eruption's radius", Fixed, fx(1,10), fx(2,1);
     StoneOpenFrom,    "Stone creatures", "A stone creature reaches for its stone first when its target is past this share of the stone's reach", Fixed, 0, fx(1,1);
     StoneOpenChance,  "Stone creatures", "At range, the chance a stone creature's choice is its stone attack", Fixed, 0, fx(1,1);
+    // **Water a body wades and swims in** (`crate::water`, 2026-12-20, the
+    // owner: "it is very clearly unfinished to simply walk into the water
+    // with no resistance, and keep walking along the bed"). Appended, as
+    // every knob above is. Depths are the water's own, over the ground.
+    WaterKnee,        "Water", "Wading: no slowing in water shallower than (m)",             Fixed, 0, fx(3,1);
+    WaterWaist,       "Water", "Wading: the slowing is full at this depth, the waist (m)",    Fixed, fx(1,10), fx(3,1);
+    WaterWaistSlow,   "Water", "Wading: walks at (x walk) at the waist",                      Fixed, fx(1,10), fx(1,1);
+    WaterSwimFrom,    "Water", "Over its head: swims, and does not walk the bed, from (m)",   Fixed, fx(1,2), fx(6,1);
+    WaterSwimSpeed,   "Water", "Swimming: moves at (x walk)",                                 Fixed, fx(1,20), fx(1,1);
+    WaterFloat,       "Water", "Swimming: the feet hang this far under the surface (m)",      Fixed, 0, fx(4,1);
+    WaterBuoy,        "Water", "Swimming: rises or sinks to the surface line at most (m/s)",  Fixed, fx(1,1), fx(20,1);
+    WaterClimbOut,    "Water", "Swimming: climbs out onto a bank no higher over the surface than (m)", Fixed, 0, fx(3,1);
+    WaterRoamDeep,    "Water", "A creature on foot will not step into water deeper than (m)", Fixed, fx(1,2), fx(30,1);
+    WaterClimbReach,  "Water", "Swimming: a bank is looked for this far past the body's width (m)", Fixed, 0, fx(2,1);
 }
 
 // ---------------------------------------------------------------------------
