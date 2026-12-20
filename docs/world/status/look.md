@@ -1,6 +1,7 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **Now (coordinator 2026-12-20, the line 7572972a merged 4c4e62f1): the jump course's foot reads as a way up.** Blind walkers reach the foot and none steps on. Two Sonnet workers, worktrees and a shared target in /dev/shm (disk ~0.9 GB free):
+- **OFFERED 2026-12-20 (7e8287c8), holding:** course stones merged c6210332 (look/course-stones, reviewed and fixed); the fall's light as light, flecks, swim pose, sloped water merged 2629aa00 + review fixes 7e8287c8. Pictures docs/world/stones12/, docs/world/light12/. Still wrong: the pillar draws the eye from the apron and the first step is off to the right; the roof's lit throat is the pale zigzag slab at the foot; bred creatures not touched.
+- **Was (coordinator 2026-12-20, the line 7572972a merged 4c4e62f1): the jump course's foot reads as a way up.** Blind walkers reach the foot and none steps on. Two Sonnet workers, worktrees and a shared target in /dev/shm (disk ~0.9 GB free):
   - look/course-stones: every round/turned stone drawn as what it is (boulder, step with a lit flat top, broken rubble, wet climbable plate, roots, floating stones, lit undersides) inside the same collision; a far form to win back vertex headroom (+4.7% of a 5% allowance); profile at the wake spot before and after. Pictures in docs/world/stones12/.
   - look/fall-light-air: the fall's shaft as light in air (no panel, no slabs, no pale wash from the north), the glint as shimmer, no hot band; then water on a body (a swim pose from the sim's depth, the waterline at the sim's surface). Pictures in docs/world/light12/.
   - Not this round: bred creatures' skin (item 5), unless room.
