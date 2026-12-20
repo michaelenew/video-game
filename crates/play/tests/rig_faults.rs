@@ -133,3 +133,71 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
     }
     assert_eq!(asked, 6);
 }
+
+/// **Round 12, fault 3**: `climb lid hole` from the floor under the hole in the cave's roof is
+/// not "on top, at lid hole": it says how high the steps go and how far above the hole is.
+#[test]
+fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
+    use sim::underfall::rent;
+    let n = rent::NEW_HOLE_BACK.len() as f32;
+    let (sx, sz) = rent::NEW_HOLE_BACK
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 as f32, a.1 + p.1 as f32));
+    let (hx, hz) = (sx / n, sz / n);
+    let mut s = underfall();
+    let o = s.world().map_origin();
+    let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let p = V3::new(f(hx).sub(o.x), Fx::from_int(150).sub(o.y), f(hz - 4.0).sub(o.z));
+    let y = s.world().terrain().ground_under(p).add(o.y);
+    s.stand_at(hx, m(y), hz - 4.0);
+    s.run("step 2");
+    for pitch in [30, 60] {
+        for k in 0..12 {
+            s.run(&format!("look {} {pitch}", k * 30));
+            s.run("step 20");
+            s.run("obs");
+        }
+    }
+    let mut r = String::new();
+    for _ in 0..8 {
+        r = s.run("climb lid hole 30s");
+        println!("{}", woke(&r));
+        if !matches!(reason(&r), "new" | "time") {
+            break;
+        }
+    }
+    let w = why(&r);
+    assert!(!w.contains("on top"), "{w}");
+    assert_eq!(reason(&r), "done", "{r}");
+    assert!(w.starts_with("as high as the steps go toward lid hole: y "), "{w}");
+    assert!(w.contains(" m higher"), "{w}");
+}
+
+/// **Round 12, tester A's stop at y 142**: `climb waterfall` is asked for the fall's own height
+/// (the lid's underside, 135 m), so on the line's 65th stone (y 142) it is done -- and says
+/// so -- while `climb course` goes on, over the next hop, to the lid.
+#[test]
+fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
+    let c = sim::underfall::course::course();
+    let st = &c.stands[65];
+    let stand = |s: &mut Session| {
+        s.stand_at(st.at.0 as f32 / 100.0, st.top as f32 / 100.0 + 0.05, st.at.1 as f32 / 100.0);
+        s.run("step 5");
+        look_round(s);
+    };
+    let mut s = underfall();
+    stand(&mut s);
+    let r = s.run("climb waterfall 30s");
+    assert_eq!(reason(&r), "done", "{r}");
+    assert!(why(&r).starts_with("as high as asked: waterfall tops out at y 135 m"), "{}", why(&r));
+    let mut s = underfall();
+    stand(&mut s);
+    for _ in 0..8 {
+        let r = s.run("climb course 30s");
+        if !matches!(reason(&r), "new" | "time") {
+            break;
+        }
+    }
+    let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
+    assert!(y > 180.0, "the course goes on from stone 65: y {y}");
+}

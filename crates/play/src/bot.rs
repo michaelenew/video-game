@@ -546,9 +546,38 @@ impl Session {
                     break;
                 }
                 Err(Stop::Top(y)) => {
+                    let words = self.top_words(start_y, highest.max(y), steps);
+                    // A target far over the stones is not "on top": how far short, in metres.
+                    // ... and a target the stones went past is asked for no more: say what it was.
+                    let asked = match (&target, verb) {
+                        (Some(t), Verb::Climb) => t.top.map(|top| (t.label.clone(), top)),
+                        _ => None,
+                    };
+                    let short = match &target {
+                        Some(t) if verb == Verb::Climb => t
+                            .top
+                            .map(|top| top - (m(self.w.players[0].pos.y) + m(o.y)))
+                            .filter(|s| *s > crate::path::TOP_NEAR)
+                            .map(|s| (t.label.clone(), s)),
+                        _ => None,
+                    };
                     out = Out {
                         reason: "done",
-                        why: self.top_words(start_y, highest.max(y), steps),
+                        why: match short {
+                            Some((label, gap)) => format!(
+                                "as high as the steps go toward {label}: y {:.1} m, the target is {gap:.0} m higher; {words}",
+                                m(self.w.players[0].pos.y) + m(o.y)
+                            ),
+                            None => match asked {
+                                Some((label, top)) if top <= m(self.w.players[0].pos.y) + m(o.y) => {
+                                    format!(
+                                        "as high as asked: {label} tops out at y {top:.0} m and this is y {:.1} m; {words}",
+                                        m(self.w.players[0].pos.y) + m(o.y)
+                                    )
+                                }
+                                _ => words,
+                            },
+                        },
                     };
                     break;
                 }

@@ -77,6 +77,8 @@ const MARGIN: f32 = 14.0;
 const CLOSE: f32 = 8.0;
 /// How many metres of the way a metre of climb to the goal counts for.
 const PROGRESS_PER_CLIMB: f32 = 3.0;
+/// A climb has gone as high as asked when the height wanted is no more than this above the feet.
+pub(crate) const TOP_NEAR: f32 = 6.0;
 /// Within this of a place (metres) a body is on it: a walk that begins there has arrived.
 pub(crate) const ON_IT: f32 = 2.5;
 /// No progress for this long is "stuck": twenty-five seconds.
@@ -381,7 +383,9 @@ impl Path {
         let d = flat + PROGRESS_PER_CLIMB * (self.goal_y - m(me.pos.y)).max(0.0);
         // A climb has arrived when it stands over the place, at the height the
         // ground there is (not the height it was drawn to).
-        let high_enough = o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y);
+        // ... and not far under what was asked for: a hole in a roof is not stood on from the floor.
+        let high_enough = o.top.is_none_or(|t| t - m(me.pos.y) <= TOP_NEAR)
+            && (o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y));
         let level_ok = o
             .level
             .is_none_or(|(y, band)| flat <= ON_IT || (m(me.pos.y) - y).abs() <= band);
@@ -902,7 +906,8 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                 );
             }
         }
-        if let Some(n) = (1..nodes.len()).find(|&i| nodes[i].left <= ARRIVE_AT) {
+        if let Some(n) = (1..nodes.len())
+            .find(|&i| nodes[i].left <= ARRIVE_AT && (o.top.is_none() || nodes[i].climb <= TOP_NEAR)) {
             goal_node = Some(n);
             break 'search;
         }
