@@ -209,7 +209,11 @@ impl Body<'_> {
         let (c, s) = (a.cos(), a.sin());
         let g = self.grain;
         let low = noise(self.seed, c * g + 40.0, s * g + wy * 0.7 + 40.0);
-        let mid = noise(self.seed ^ 0x11, c * g * 2.3 + 7.0, s * g * 2.3 + wy * 1.7 + 7.0);
+        let mid = noise(
+            self.seed ^ 0x11,
+            c * g * 2.3 + 7.0,
+            s * g * 2.3 + wy * 1.7 + 7.0,
+        );
         (0.7 * low + 0.3 * mid).clamp(0.0, 1.0)
     }
 
@@ -253,8 +257,19 @@ impl Body<'_> {
                     (self.rim)(a) * (self.w)(t) * (1.0 - pull)
                 })
                 .collect();
-            let centre = if point { apex_at * (1.0 - t).max(0.0) } else { Vec2::ZERO };
-            out.push(Row { y, r, centre, zone: Zone::Side, t, frac: 1.0 });
+            let centre = if point {
+                apex_at * (1.0 - t).max(0.0)
+            } else {
+                Vec2::ZERO
+            };
+            out.push(Row {
+                y,
+                r,
+                centre,
+                zone: Zone::Side,
+                t,
+                frac: 1.0,
+            });
         }
         // A flat bed: a ring on the floor, closed by a disc.
         if !point {
@@ -267,7 +282,17 @@ impl Body<'_> {
                 })
                 .collect();
             out[0].zone = Zone::Bottom;
-            out.insert(1, Row { y: y0, r, centre: Vec2::ZERO, zone: Zone::Bottom, t: 0.0, frac: 1.0 });
+            out.insert(
+                1,
+                Row {
+                    y: y0,
+                    r,
+                    centre: Vec2::ZERO,
+                    zone: Zone::Bottom,
+                    t: 0.0,
+                    frac: 1.0,
+                },
+            );
         }
         // The lip: a ring at the bevel's foot (the side's last), then the cap's
         // edge (the bevel), then the cap's rings and its middle.
@@ -287,9 +312,27 @@ impl Body<'_> {
                 (r - self.bevel).max(r * 0.84).min(own)
             })
             .collect();
-        out.push(Row { y: top - self.bevel, r: lip_r, centre: Vec2::ZERO, zone: Zone::Side, t: bt, frac: 1.0 });
-        out.push(Row { y: top, r: edge.clone(), centre: Vec2::ZERO, zone: Zone::Bevel, t: 1.0, frac: 1.0 });
-        for f in if self.rings { vec![0.62f32, 0.3] } else { vec![0.45f32] } {
+        out.push(Row {
+            y: top - self.bevel,
+            r: lip_r,
+            centre: Vec2::ZERO,
+            zone: Zone::Side,
+            t: bt,
+            frac: 1.0,
+        });
+        out.push(Row {
+            y: top,
+            r: edge.clone(),
+            centre: Vec2::ZERO,
+            zone: Zone::Bevel,
+            t: 1.0,
+            frac: 1.0,
+        });
+        for f in if self.rings {
+            vec![0.62f32, 0.3]
+        } else {
+            vec![0.45f32]
+        } {
             out.push(Row {
                 y: top,
                 r: edge.iter().map(|r| r * f).collect(),
@@ -299,12 +342,22 @@ impl Body<'_> {
                 frac: f,
             });
         }
-        out.push(Row { y: top, r: vec![0.0; n], centre: Vec2::ZERO, zone: Zone::Cap, t: 1.0, frac: 0.0 });
+        out.push(Row {
+            y: top,
+            r: vec![0.0; n],
+            centre: Vec2::ZERO,
+            zone: Zone::Cap,
+            t: 1.0,
+            frac: 0.0,
+        });
         out
     }
 }
 
 /// Build the lathe of `b` into `kit`, each vertex coloured by `colour`.
+// The rows and the sides are indexed by number on purpose: a vertex is its row's
+// and its bearing's, and a neighbour is one more or one less of either.
+#[allow(clippy::needless_range_loop)]
 fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
     let rows = b.rows();
     let n = b.sides;
@@ -315,7 +368,11 @@ fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
         let row = &rows[j];
         let a = (k % n) as f32 / n as f32 * tau;
         let r = row.r[k % n];
-        Vec3::new(row.centre.x + a.cos() * r, row.y, row.centre.y + a.sin() * r)
+        Vec3::new(
+            row.centre.x + a.cos() * r,
+            row.y,
+            row.centre.y + a.sin() * r,
+        )
     };
     // The rows split into bands, a band the run of rows of one zone (a row's
     // zone is the band that ends at it) and the row before the run, which it
@@ -367,7 +424,11 @@ fn body(kit: &mut Kit, b: &Body, colour: &dyn Fn(&V) -> [f32; 3]) {
                     down: top - p.y,
                     t: row.t,
                     frac: row.frac,
-                    k: fbm(b.seed ^ 0x43, a.cos() * 1.7 + 2.0, a.sin() * 1.7 + (b.base + p.y) * 1.3 + 2.0),
+                    k: fbm(
+                        b.seed ^ 0x43,
+                        a.cos() * 1.7 + 2.0,
+                        a.sin() * 1.7 + (b.base + p.y) * 1.3 + 2.0,
+                    ),
                 };
                 let id = kit.vert(p, nrm, colour(&v), 1.0);
                 ids[jj][k] = id;
@@ -425,7 +486,9 @@ pub fn round(
     let base = solid.min.y.to_f32_for_render();
     let mut kit = Kit::new();
     match kind {
-        Kind::Step | Kind::Plate => grounded(&mut kit, kind, (bottom, top), height, base, seed, p, near),
+        Kind::Step | Kind::Plate => {
+            grounded(&mut kit, kind, (bottom, top), height, base, seed, p, near)
+        }
         Kind::Float => hung_round(&mut kit, (bottom, top), height, base, seed, p, near),
         Kind::Broken => broken(&mut kit, (bottom, top), height, seed, p, near),
         Kind::Slab | Kind::Root => {}
@@ -470,7 +533,9 @@ fn grounded(
         if plate {
             // A broad, irregular outline: kidney or bean, never a circle.
             let s = seed;
-            top * (0.93 + 0.04 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin() + 0.03 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
+            top * (0.93
+                + 0.04 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin()
+                + 0.03 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
         } else {
             top
         }
@@ -514,7 +579,11 @@ fn grounded(
         push(wl_t);
     }
     push(top_t);
-    let bevel = if plate { 0.15_f32.min(height * 0.2) } else { 0.16 };
+    let bevel = if plate {
+        0.15_f32.min(height * 0.2)
+    } else {
+        0.16
+    };
     let b = Body {
         h: height,
         base,
@@ -628,7 +697,11 @@ pub fn slab(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     // A shallow keel: a slab's underside is rough but not deep.
     let w = move |t: f32| (0.55 + 0.45 * t.powf(0.6)).min(0.99);
     let ts: Vec<f32> = if own.y > 0.8 {
-        if near { vec![0.2, 0.45, 0.7, 0.88] } else { vec![0.4, 0.8] }
+        if near {
+            vec![0.2, 0.45, 0.7, 0.88]
+        } else {
+            vec![0.4, 0.8]
+        }
     } else if near {
         vec![0.3, 0.7]
     } else {
@@ -672,7 +745,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     let (hx, hz) = (own.x * 0.5, own.z * 0.5);
     let nth = 3.4_f32;
     let ridges = 9.0 + (seed % 5) as f32;
-    let phase = hash01(seed, 3, 55) * 6.28;
+    let phase = hash01(seed, 3, 55) * std::f32::consts::TAU;
     let rim = move |a: f32| {
         let (c, s) = (a.cos().abs().max(1e-4), a.sin().abs().max(1e-4));
         let r = 1.0 / ((c / hx).powf(nth) + (s / hz).powf(nth)).powf(1.0 / nth);
@@ -680,7 +753,11 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
     };
     // A rounded underside: a log's belly.
     let w = move |t: f32| (1.0 - (1.0 - t).powi(2)).max(0.0).sqrt() * 0.92 + 0.04;
-    let ts: Vec<f32> = if near { vec![0.3, 0.55, 0.78, 0.92] } else { vec![0.5, 0.85] };
+    let ts: Vec<f32> = if near {
+        vec![0.3, 0.55, 0.78, 0.92]
+    } else {
+        vec![0.5, 0.85]
+    };
     let b = Body {
         h: own.y,
         base,
@@ -723,8 +800,13 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         let z = a.sin() * at;
         let len = (0.8 + 1.6 * hash01(seed, key, 62)).min(own.y * 2.0 + 1.0);
         let from = Vec3::new(x, y0 + own.y * 0.12, z);
-        let to = from + Vec3::new(0.0, -len, 0.0)
-            + Vec3::new((hash01(seed, key, 63) - 0.5) * 0.6, 0.0, (hash01(seed, key, 64) - 0.5) * 0.6);
+        let to = from
+            + Vec3::new(0.0, -len, 0.0)
+            + Vec3::new(
+                (hash01(seed, key, 63) - 0.5) * 0.6,
+                0.0,
+                (hash01(seed, key, 64) - 0.5) * 0.6,
+            );
         let bark = look::stone::bark(p, 0.3, 0.0);
         kit.tube(from, to, 0.09, 0.015, 4, bark, None);
     }
@@ -735,7 +817,14 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
 /// **A broken boulder of the rubble**: angular, faceted, flat on top where it
 /// stands, each face its own tone and the fresh breaks pale. Built in the
 /// box's coordinates, inside its cone.
-fn broken(kit: &mut Kit, (bottom, top): (f32, f32), height: f32, seed: u32, p: &Palette, near: bool) {
+fn broken(
+    kit: &mut Kit,
+    (bottom, top): (f32, f32),
+    height: f32,
+    seed: u32,
+    p: &Palette,
+    near: bool,
+) {
     let rows = if near { 4usize } else { 2 };
     let sides = if near { 8usize } else { 5 };
     let tau = std::f32::consts::TAU;
@@ -751,10 +840,21 @@ fn broken(kit: &mut Kit, (bottom, top): (f32, f32), height: f32, seed: u32, p: &
                 // Each ring turned off the one under it, each corner pulled
                 // in by its own share and up or down by its own: broken, not
                 // turned. The top ring stays at the top, flat.
-                let a = turn + (k as f32 + 0.5 * (h(13) - 0.5)) / sides as f32 * tau + 0.4 * j as f32;
-                let pull = if j == 0 { 0.92 } else if last { 0.94 } else { 0.7 };
+                let a =
+                    turn + (k as f32 + 0.5 * (h(13) - 0.5)) / sides as f32 * tau + 0.4 * j as f32;
+                let pull = if j == 0 {
+                    0.92
+                } else if last {
+                    0.94
+                } else {
+                    0.7
+                };
                 let r = cone * (pull + 0.12 * h(14)) * if last { 0.98 } else { 1.0 };
-                let dy = if j == 0 || last { 0.0 } else { (h(17) - 0.5) * 0.35 * height / (rows - 1) as f32 };
+                let dy = if j == 0 || last {
+                    0.0
+                } else {
+                    (h(17) - 0.5) * 0.35 * height / (rows - 1) as f32
+                };
                 Vec3::new(a.cos() * r, y0 + height * t + dy, a.sin() * r)
             })
             .collect()
@@ -771,7 +871,11 @@ fn broken(kit: &mut Kit, (bottom, top): (f32, f32), height: f32, seed: u32, p: &
             // Each face is two triangles, each its own plane and its own
             // tone: a quad of a broken stone is never flat.
             let shade = hash01(seed, (j * 16 + k) as u32, 15);
-            let fresh = if hash01(seed, (j * 16 + k) as u32, 16) > 0.68 { 1.0 } else { 0.0 };
+            let fresh = if hash01(seed, (j * 16 + k) as u32, 16) > 0.68 {
+                1.0
+            } else {
+                0.0
+            };
             let c = look::stone::broken(p, shade, fresh, 0.4, wet(mid.y));
             let c2 = look::stone::broken(p, (shade + 0.35) % 1.0, 1.0 - fresh, 0.5, wet(mid.y));
             kit.poly(&[q[0], q[1], q[2]], out, c);
@@ -803,7 +907,8 @@ mod tests {
     #[test]
     fn the_table_names_the_courses_stones() {
         let atlas = sim::atlas::underfall();
-        let (mut steps, mut plates, mut floats, mut slabs, mut roots, mut broken) = (0, 0, 0, 0, 0, 0);
+        let (mut steps, mut plates, mut floats, mut slabs, mut roots, mut broken) =
+            (0, 0, 0, 0, 0, 0);
         for s in &atlas.solids {
             match kind_of(s) {
                 Some(Kind::Step) => steps += 1,
@@ -816,12 +921,24 @@ mod tests {
             }
         }
         let c = course::course();
+        let still = |f: &dyn Fn(&course::Stand) -> bool| {
+            c.stands.iter().filter(|s| s.bob.is_none() && f(s)).count()
+        };
+        assert_eq!(steps, still(&|s| s.sort == Sort::Boulder), "steps");
         assert_eq!(plates, c.shore.len(), "plates");
-        assert!(steps >= 10, "steps {steps}");
-        assert!(floats >= 20, "floats {floats}");
-        assert!(slabs >= 3, "slabs {slabs}");
-        assert!(roots >= 1, "roots {roots}");
-        assert_eq!(broken, sim::underfall::layout::RUBBLE_STONES.len(), "rubble");
+        let hung = still(&|s| matches!(s.sort, Sort::Float | Sort::Bare));
+        assert_eq!(floats, hung - c.shore.len(), "hung stones");
+        assert_eq!(
+            slabs,
+            still(&|s| matches!(s.sort, Sort::Rest | Sort::Shelf | Sort::Lookout)),
+            "slabs"
+        );
+        assert_eq!(roots, still(&|s| s.sort == Sort::Root), "roots");
+        assert_eq!(
+            broken,
+            sim::underfall::layout::RUBBLE_STONES.len(),
+            "rubble"
+        );
     }
 
     /// **Every stone of the course is drawn inside its solid, its top at its
@@ -835,13 +952,25 @@ mod tests {
         for s in &atlas.solids {
             let Some(kind) = kind_of(s) else { continue };
             let f = |v: sim::Fx| v.to_f32_for_render();
-            let size = Vec3::new(f(s.max.x) - f(s.min.x), f(s.max.y) - f(s.min.y), f(s.max.z) - f(s.min.z));
+            let size = Vec3::new(
+                f(s.max.x) - f(s.min.x),
+                f(s.max.y) - f(s.min.y),
+                f(s.max.z) - f(s.min.z),
+            );
             for near in [true, false] {
                 let mesh = match s.shape {
-                    Shape::Round { bottom, top, .. } => round(kind, s, (f(bottom), f(top)), size.y, 7, &p, near),
-                    Shape::Turned { half, half_wide, .. } => {
+                    Shape::Round { bottom, top, .. } => {
+                        round(kind, s, (f(bottom), f(top)), size.y, 7, &p, near)
+                    }
+                    Shape::Turned {
+                        half, half_wide, ..
+                    } => {
                         let own = Vec3::new(f(half) * 2.0, size.y, f(half_wide) * 2.0);
-                        if kind == Kind::Root { root(own, f(s.min.y), 7, &p, near) } else { slab(own, f(s.min.y), 7, &p, near) }
+                        if kind == Kind::Root {
+                            root(own, f(s.min.y), 7, &p, near)
+                        } else {
+                            slab(own, f(s.min.y), 7, &p, near)
+                        }
                     }
                     _ => continue,
                 };
@@ -850,7 +979,9 @@ mod tests {
                 let half = size.y * 0.5;
                 let reach = match s.shape {
                     Shape::Round { bottom, top, .. } => f(bottom).max(f(top)),
-                    Shape::Turned { half, half_wide, .. } => f(half).hypot(f(half_wide)),
+                    Shape::Turned {
+                        half, half_wide, ..
+                    } => f(half).hypot(f(half_wide)),
                     _ => 0.0,
                 };
                 let top_cap = ps.iter().filter(|v| (v[1] - half).abs() < 1e-4).count();
@@ -860,9 +991,15 @@ mod tests {
                     if kind != Kind::Root {
                         assert!(v[1] >= -half - 1e-4, "{kind:?} under its foot: {}", v[1]);
                     }
-                    assert!(Vec2::new(v[0], v[2]).length() <= reach + 0.05, "{kind:?} outside its radius");
+                    assert!(
+                        Vec2::new(v[0], v[2]).length() <= reach + 0.05,
+                        "{kind:?} outside its radius"
+                    );
                 }
-                assert!(top_cap >= 6, "{kind:?} has no flat top at its top ({top_cap})");
+                assert!(
+                    top_cap >= 6,
+                    "{kind:?} has no flat top at its top ({top_cap})"
+                );
                 seen += 1;
             }
         }
@@ -885,6 +1022,15 @@ mod tests {
         for (kind, h) in [(Kind::Step, 6.95), (Kind::Float, 1.0), (Kind::Plate, 0.9)] {
             let n = positions(&round(kind, &solid, (3.0, 2.5), h, 7, &p, true)).len();
             let f = positions(&round(kind, &solid, (3.0, 2.5), h, 7, &p, false)).len();
+            let old = positions(&super::super::shore::boulder(
+                (3.0, 2.5),
+                h,
+                Vec3::ZERO,
+                7,
+                &p,
+            ))
+            .len();
+            eprintln!("{kind:?}: {n} near, {f} far, {old} the old drum (near or far)");
             assert!(f * 3 <= n, "{kind:?}: {f} far, {n} near");
         }
     }

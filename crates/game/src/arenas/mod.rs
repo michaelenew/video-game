@@ -952,7 +952,8 @@ pub fn solid_mesh(
                 && solid.material == Material::Rock
                 && let Some(kind) = crate::forms::stone::kind_of(solid)
             {
-                let seed = crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
+                let seed =
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
                 let mesh = crate::forms::stone::round(
                     kind,
                     solid,
@@ -1015,7 +1016,8 @@ pub fn solid_mesh(
             if look.id == ArenaId::UNDERFALL
                 && let Some(kind) = crate::forms::stone::kind_of(solid)
             {
-                let seed = crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
+                let seed =
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
                 let base = fx(solid.min.y);
                 let mut mesh = match kind {
                     crate::forms::stone::Kind::Root => {
