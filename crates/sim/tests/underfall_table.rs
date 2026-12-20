@@ -49,9 +49,11 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 31123;
-const TABLE_HASH: u64 = 0x4c1d03e5fca264ac;
-const SOLIDS_HASH: u64 = 0x43eb541d85d6b0dd;
+const TABLE_LEN: usize = 31090;
+const TABLE_HASH: u64 = 0xff796a2d8769cad5;
+const SOLIDS_HASH: u64 = 0x867de80999d45b77;
+// Re-pinned 2026-12-20, round 9 merged: the course's fewer, lower foot stones
+// beside the land's crossing (-33 plants; the crossing sedge's seed 229).
 // Re-pinned 2026-12-19, round 9 (`docs/world/land9`): the lake is land bridges
 // and the hill stands on the neck's west bank (+1461 plants: the sedge on the
 // crossing thinned to one try in three, `growth::on_the_crossing`), and the
