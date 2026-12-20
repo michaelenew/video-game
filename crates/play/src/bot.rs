@@ -24,8 +24,8 @@
 //! (`Session` is a `World` and a tape), and a skill knob for timing and aim
 //! error (the hand governor is the one place a clumsier hand goes).
 
-use sim::V3;
 use sim::fixed::Fx;
+use sim::{Input, V3};
 
 use crate::observe::{Ent, Landmark};
 use crate::path::{Opts, Path, Stop};
@@ -44,6 +44,8 @@ const FALL: f32 = 2.5;
 const LANDMARK_ARRIVE: f32 = 20.0;
 /// How near a place or a body counts as there, metres.
 const ARRIVE: f32 = 2.5;
+/// The longest a swim out of deep water is given (frames).
+const SWIM_OUT_FRAMES: u32 = 900;
 /// Frames between looks at what is on the screen for a landmark not seen before.
 const LOOK_EVERY: u32 = 20;
 
@@ -222,6 +224,48 @@ impl Session {
         })
     }
 
+    /// **Where to swim to when the body is already in deep water**: the nearest dry ground
+    /// that has been on the tester's screen and that a swimmer can climb out onto (no higher
+    /// over the surface than `water_climb_out`), with nothing taller between. The world's frame.
+    fn swim_out_goal(&self) -> Option<V3> {
+        let me = self.w.players[0];
+        let ground = self.w.terrain();
+        let o = self.w.map_origin();
+        let wet = sim::water::wet(&ground, me.pos)?;
+        if !(sim::water::afloat(&me, &ground)
+            || crate::path::feet_water(&ground, me.pos) >= m(sim::tuning::water_swim_from()))
+        {
+            return None;
+        }
+        let reach = wet.surface.add(sim::tuning::water_climb_out());
+        let top_at = |p: V3| ground.ground_under(V3::new(p.x, reach, p.z));
+        let mut r = 2.0f32;
+        while r <= 60.0 {
+            for k in 0..24 {
+                let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
+                let p = me.pos.add(dir.scale(fx(r)));
+                let y = top_at(p);
+                let there = V3::new(p.x, y, p.z);
+                if y.raw() > reach.raw()
+                    || crate::path::feet_water(&ground, there) >= crate::path::WADE
+                    || !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)))
+                {
+                    continue;
+                }
+                // Nothing taller than a swimmer climbs out onto in the way.
+                let clear = (1..r as i32).all(|i| {
+                    let q = me.pos.add(dir.scale(fx(i as f32)));
+                    top_at(q).raw() <= reach.raw()
+                });
+                if clear {
+                    return Some(there);
+                }
+            }
+            r += 2.0;
+        }
+        None
+    }
+
     /// The creature a bot gets away from: the one named, else the nearest
     /// one of the kinds that hunt, on the screen or remembered.
     fn threat(&self, named: Option<Ent>) -> Option<crate::observe::View> {
@@ -240,6 +284,15 @@ impl Session {
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
         let mut via: Option<(V3, f32)> = None;
+        // **In deep water already**: the first leg is a swim to the nearest seen dry ground it
+        // can climb out onto, said, and then the walk goes on from there.
+        let mut swim_out = self.swim_out_goal();
+        if let Some(g) = swim_out {
+            note.push_str(&format!(
+                "note: you are in deep water; swimming out to dry ground first ({})\n",
+                self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
+            ));
+        }
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
             if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
@@ -252,7 +305,7 @@ impl Session {
                     ),
                 );
             }
-            if verb == Verb::Go && !swim && crate::path::footed(&self.w) {
+            if verb == Verb::Go && !swim && swim_out.is_none() && crate::path::footed(&self.w) {
                 let (verdict, dry) = crate::reach::can_walk_to(
                     &self.w,
                     t.at.sub(o),
@@ -310,6 +363,7 @@ impl Session {
         let mut highest = m(me0.pos.y);
         let (mut wet_frames, mut frames_walked) = (0u32, 0u32);
         let mut swim_noted = !note.is_empty();
+        let mut swum_out = 0u32;
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
@@ -370,6 +424,36 @@ impl Session {
                         break;
                     }
                 }
+            }
+            if let Some(g) = swim_out {
+                let in_water = !me.grounded
+                    || crate::path::feet_water(&self.w.terrain(), me.pos)
+                        >= m(sim::tuning::water_swim_from());
+                swum_out += 1;
+                if in_water && swum_out < SWIM_OUT_FRAMES {
+                    let to = g.sub(me.pos);
+                    let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+                    let input = self.novice_buttons(Input::looking_at(Input::W, yaw, 0));
+                    let evs = self.frame(input);
+                    ran += 1;
+                    frames_walked += 1;
+                    wet_frames += 1;
+                    let dead = evs
+                        .iter()
+                        .find(|e| matches!(e.kind, Kind::Dead | Kind::Won))
+                        .cloned();
+                    all.extend(evs);
+                    if let Some(e) = dead {
+                        out = Out {
+                            reason: if e.kind == Kind::Dead { "dead" } else { "won" },
+                            why: e.text.clone(),
+                        };
+                        break;
+                    }
+                    continue;
+                }
+                swim_out = None;
+                mark = (self.w.frame, self.w.players[0].pos);
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let top_world = match (&target, verb) {
