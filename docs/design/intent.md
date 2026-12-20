@@ -88,6 +88,12 @@ class, then subclasses, earned by trials -- a way to unlock parts of the charact
 without swapping parts out, and a thread for §5's "forward". Ideas and open
 questions are [exploration/0039](exploration/0039_class_advancement.md).
 
+**The ability layer** (the owner, 2026-12-20): bigger abilities on `Q`, `E`, `1`, `2`, `3`
+over the three-click core, doled out a stage at a time -- a ramp of power, then a plateau where
+complexity is added. Equipment gates and strengthens abilities rather than the clicks, which
+replaces the weapon direction above. Versus is an open loadout fixed for the match. See
+[exploration/0041](exploration/0041_the_ability_layer.md).
+
 How this meets what is already written in [parked.md](parked.md):
 
 - The gear row is the bounded ramp parked.md credits to Monster Hunter ("a
