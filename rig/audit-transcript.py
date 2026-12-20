@@ -111,6 +111,20 @@ def main(argv):
         print("  %5d  %s" % (c, n))
     if not used:
         warns.append("the tester made no tool calls at all")
+    # 1b. the review strip is the lead's: a fork rewinds the walk, so a tester who
+    # forks has not walked it blind. The rest of the strip's words are noted.
+    for d in lines:
+        if d.get("type") != "assistant":
+            continue
+        for b in blocks(d.get("message")):
+            if not (isinstance(b, dict) and b.get("type") == "tool_use"):
+                continue
+            line = str((b.get("input") or {}).get("line", "")).strip()
+            word = line.split()[0] if line.split() else ""
+            if word == "fork":
+                fails.append("the tester forked the walk (`%s`): a fork rewinds it" % line)
+            elif word in ("strip", "note", "shot", "runs"):
+                warns.append("the tester used the review strip (`%s`)" % line)
     for n in used:
         if n == HANDBACK:
             warns.append("the tester called %s (harness hand-back, harmless)" % HANDBACK)

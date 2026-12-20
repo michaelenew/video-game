@@ -58,6 +58,23 @@ class WalkReport(unittest.TestCase):
         self.assertIn("woke: cannot", out)
         self.assertIn("a face 8 m high", out)
 
+    def test_a_fork_is_not_time_passed(self):
+        # 600 frames, a fork back to frame 300, then 60 more: 660 played, not 360.
+        def reply(cmd, t, woke):
+            return ("2026-01-01T00:00:0%dZ CALL\n    %s\n2026-01-01T00:00:0%dZ REPLY\n"
+                    "    t=%d champion hp1000/1000 free ground @0.0,0.0 y0.0 look 0/0\n"
+                    "    woke: %s t=%d ran=0f hp=1000/1000 run=r1.1 pic=1\n") % (
+                        1, cmd, 2, t, woke, t)
+        log = ("2026-01-01T00:00:00Z SIGHT\n    text\n"
+               + reply("start underfall champion", 0, "time")
+               + reply("step 10s", 600, "time")
+               + reply("fork 1", 300, "time")
+               + reply("step 1s", 360, "time"))
+        out = self.run_report(log)
+        self.assertIn("660 frames", out)
+        self.assertIn("**Forks** (review strip", out)
+        self.assertIn("`fork 1`", out)
+
     def run_report(self, log, *extra):
         d = tempfile.mkdtemp()
         lp = os.path.join(d, "slot1-x.log")

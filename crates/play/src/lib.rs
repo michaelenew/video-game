@@ -28,6 +28,8 @@ mod path;
 mod reach;
 mod round;
 mod seen;
+mod strip;
+pub use strip::KEEP as STRIP_KEEP;
 
 use std::path::PathBuf;
 
@@ -139,6 +141,11 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
 §bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
 §bBOTH   `bag`/`feed <n|name> [yes]`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
+STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived  why`
+        note <n> <text>: your words on picture n.  shot <n>: picture n again, from its moment
+        fork <n> [then <command>]: a new run (r1.1) from picture n, the game as it was there,
+        and what the screen had shown; then carries on with the command. runs: each run and
+        where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
@@ -239,6 +246,8 @@ pub struct Ev {
 struct Chain {
     woke: Option<String>,
     need_obs: bool,
+    /// The last stretch's kick-out: its reason, and what it said of it.
+    settled: Option<(String, String)>,
 }
 
 /// An error line, the one shape every refusal takes.
@@ -366,6 +375,10 @@ pub struct Session {
     pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
+    /// The review strip: every run's pictures (`strip.rs`).
+    pub(crate) strip: strip::Strip,
+    /// Frames stepped since the session began, for knowing whether a line ran time.
+    pub(crate) stepped: u64,
 }
 
 impl Default for Session {
@@ -446,6 +459,8 @@ impl Session {
             camp: None,
             morph: None,
             ran: 0,
+            strip: Default::default(),
+            stepped: 0,
         }
     }
 
@@ -726,10 +741,8 @@ impl Session {
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
-        self.hunter = self.w.hunted().into_iter().flatten().next().and_then(|sp| {
-            hunt::plans::card(sp)
-                .map(|card| hunt::Hunter::of(card, 0, 0x2545_F491, hunt::jump_apex(class)))
-        });
+        self.hunter = self.fresh_hunter();
+        self.begin_strip();
         self.over = None;
         self.ran = 0;
         // The opening look is the game's: along the fighter's facing, level
@@ -850,6 +863,7 @@ impl Session {
     /// and what it sends is what is recorded on the tape and fed the way the
     /// game feeds it. Returns what happened in it.
     pub(crate) fn frame(&mut self, want: Input) -> Vec<Ev> {
+        self.stepped += 1;
         let before = self.w.clone();
         if let Some(h) = self.hunter.as_mut() {
             h.watch(&self.w);
@@ -1108,6 +1122,16 @@ impl Session {
         if let Some(e) = ev {
             s.push_str(&format!(" ev={}", quoted(&e.text)));
         }
+        // What the strip says of it: the reason, else the event, else what was nearest.
+        let near = match foes.first() {
+            Some(n) => format!("nearest {}@{:.1}m", n.ent.label(), n.gap),
+            None => "nothing on the screen".to_string(),
+        };
+        let said = why
+            .map(str::to_string)
+            .or_else(|| ev.map(|e| e.text.clone()))
+            .unwrap_or(near);
+        self.chain.settled = Some((reason.to_string(), said));
         self.chain.woke = Some(s);
         self.chain.need_obs = true;
     }
@@ -1121,6 +1145,7 @@ impl Session {
     /// closed the line -- the observation, then the `woke:` line.
     pub fn run(&mut self, line: &str) -> String {
         self.chain = Chain::default();
+        let stepped0 = self.stepped;
         let mut out = Vec::new();
         for part in line.split(';') {
             let part = part.trim();
@@ -1147,6 +1172,22 @@ impl Session {
                 _ => false,
             }
         });
+        // A line that ended game time keeps its picture (`strip.rs`). A `start`
+        // is a new walk, not a reply within one.
+        let begins = line
+            .split(';')
+            .any(|p| p.split_whitespace().next() == Some("start"));
+        let mut picture = None;
+        if self.started && !begins && self.stepped > stepped0 {
+            let (kind, reason) = match self.chain.settled.clone() {
+                Some(k) => k,
+                None => (
+                    line.split_whitespace().next().unwrap_or("").to_string(),
+                    String::new(),
+                ),
+            };
+            picture = Some(self.record_picture(kind, reason));
+        }
         if self.started && (self.chain.need_obs || asked || shown) {
             self.remember_screen();
         }
@@ -1166,7 +1207,10 @@ impl Session {
             });
         }
         if let Some(w) = self.chain.woke.take() {
-            out.push(w);
+            out.push(match picture {
+                Some(n) => format!("{w} run={} pic={n}", self.run_id()),
+                None => w,
+            });
         }
         out.join("\n")
     }
@@ -1308,6 +1352,11 @@ impl Session {
                 self.bot_command(verb, &args[skip..])
             }
             "watch" => self.watch_cmd(args),
+            "strip" => self.strip_cmd(args),
+            "note" => self.note_cmd(args),
+            "shot" => self.shot_cmd(args),
+            "fork" => self.fork_cmd(args),
+            "runs" => self.runs_cmd(),
             "save" => match args.first() {
                 None => err("usage", "save wants a path", "save <path>"),
                 Some(path) => {
@@ -1361,6 +1410,15 @@ impl Session {
             "quit" | "exit" => "bye".into(),
             _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
         }
+    }
+
+    /// The scripted hunter for this world, as `start` makes it.
+    pub(crate) fn fresh_hunter(&self) -> Option<hunt::Hunter> {
+        let class = self.class;
+        self.w.hunted().into_iter().flatten().next().and_then(|sp| {
+            hunt::plans::card(sp)
+                .map(|card| hunt::Hunter::of(card, 0, 0x2545_F491, hunt::jump_apex(class)))
+        })
     }
 
     fn can_see(&self) -> Result<(), String> {
@@ -1838,6 +1896,12 @@ fn state_key(doing: &str) -> String {
 
 /// `30` frames, or `2s` / `1.5s` seconds.
 /// One command runs at most [`MAX_FRAMES`].
+/// Game time in the strip's words: `mm:ss`.
+pub(crate) fn mmss_of(frame: u32) -> String {
+    let s = frame / 60;
+    format!("{:02}:{:02}", s / 60, s % 60)
+}
+
 pub fn frames_of(s: &str) -> Option<u32> {
     uncapped(s).filter(|n| *n <= MAX_FRAMES)
 }

@@ -61,9 +61,26 @@ def walk(entries):
                 frame = int(last.group(1))
                 hp = (int(last.group(2)), int(last.group(3)))
                 pos = (float(last.group(4)), float(last.group(5)), float(last.group(6)))
-            steps.append({"cmd": pending, "reply": text, "frame": frame, "pos": pos, "hp": hp, "ts": e["ts"]})
+            word = (pending or "").split()[0] if pending else ""
+            steps.append({"cmd": pending, "reply": text, "frame": frame, "pos": pos, "hp": hp,
+                          "ts": e["ts"], "fork": word == "fork"})
             pending = None
     return steps
+
+
+def played(steps, base):
+    """Frames of play from the `start` at `base`, summed forward. A fork (`fork`, the
+    review strip) is a new run from an earlier picture: its frame starts the count
+    again and is not counted as time passed."""
+    total, prev = 0, base
+    for s in steps:
+        if s["fork"]:
+            prev = s["frame"]
+            continue
+        if s["frame"] > prev:
+            total += s["frame"] - prev
+        prev = s["frame"]
+    return total
 
 
 def d2(a, b):
@@ -167,15 +184,19 @@ def main(argv):
     P("- **Sight mode**: %s" % sight)
     P("- **Tester model**: %s" % tester_model(opt["--model"], opt["--transcript"]))
     calls = [s for s in steps if s["cmd"]]
+    forks = [s["cmd"] for s in calls if s["fork"]]
     started = [s for s in calls if s["cmd"].startswith("start")]
     # a scenario can start late (f8955): count from the frame of THIS run's `start` reply
     base = next((s["frame"] for s in started if s["pos"]), 0)
-    frames = max(0, steps[-1]["frame"] - base) if steps else 0
+    frames = played(steps, base) if steps else 0
     t0, t1 = (entries[0]["ts"], entries[-1]["ts"]) if entries else ("?", "?")
     P("- **Played**: %d frames = %.0f s of game time (%s), %d commands; began %s, ended %s (log time)."
       % (frames, secs(frames), mmss(secs(frames)), len(calls), t0[11:19], t1[11:19]))
     if started:
         P("- **Started**: `%s`" % started[0]["cmd"])
+    if forks:
+        P("- **Forks** (review strip; time after one is counted from where it starts): %s"
+          % ", ".join("`%s`" % f for f in forks[:8]))
 
     # first looks and goings
     looks = [s for s in calls if re.match(r"(look|eye|obs|o\b|watch)", s["cmd"])][:4]

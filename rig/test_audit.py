@@ -52,6 +52,22 @@ class Audit(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("WARN", out)
 
+    def test_a_tester_who_forks_fails(self):
+        d = tempfile.mkdtemp()
+        base = os.path.join(d, "agent-x")
+        rows = transcript(["mcp__play2__command"])
+        rows[1]["message"]["content"][0]["input"] = {"line": "fork 1 then step 1s"}
+        with open(base + ".jsonl", "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        with open(base + ".meta.json", "w") as f:
+            json.dump({"agentType": "blind-playtester-2", "model": "sonnet"}, f)
+        with open(base + ".prefix.json", "w") as f:
+            json.dump({"state": {"toolNames": ["mcp__play2__command"]}}, f)
+        p = subprocess.run([sys.executable, AUDIT, base + ".jsonl"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn("forked the walk", p.stdout)
+
     def test_odd_agent_type_fails_but_names_the_slot(self):
         rc, out = run(["mcp__play3__command"], slot=3, agent_type="blind-playtester")
         self.assertEqual(rc, 1, out)
