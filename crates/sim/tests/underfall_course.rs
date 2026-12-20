@@ -340,9 +340,12 @@ fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
             }
         }
         for (j, s) in c.stands.iter().enumerate() {
+            // The stones a hop from the apron's rim (the shore's plates, a
+            // lake away from it, are walked from the water: below).
             if s.tier == Tier::Foot
                 && s.top - course::APRON.2 <= course::TIER_RISE
                 && s.sort != Sort::Pillar
+                && course::apron_gap(s) <= course::TIER_RUN
             {
                 let (pad, b) = (pilot::local(&w, apron_pad(s)), pilot::local(&w, lowest(s)));
                 let pad = on_apron(&w, pad);
@@ -1187,5 +1190,408 @@ fn the_counts() {
             .iter()
             .map(|b| b.levels.len())
             .collect::<Vec<_>>()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The shore (round 11): no side of the foot is a wall to somebody arriving
+// ---------------------------------------------------------------------------
+
+/// A swimmer's feet, under the lake's surface (`water_float`), centimetres.
+const SWIMMING: i32 = -130;
+
+/// How near a step-out stone is to where a swimmer arrives, edge to edge.
+const NEAR_STEP: i32 = 500;
+/// The most stones from the step-out stone to the arms.
+const MOST_STONES: usize = 8;
+
+/// The foot's stand that stands in the water where a swimmer is (its body's
+/// height over her feet, `SWIMMING` to a hand over the surface), and the
+/// radius it has there: the stones on the bed and the shore's plates. The
+/// spire is out in the lake and is swum round.
+fn at_the_water(s: &Stand) -> Option<i32> {
+    if s.tier != Tier::Foot || s.sort == Sort::Spire {
+        return None;
+    }
+    let reaches = s.bottom() < 60 && s.high() > SWIMMING;
+    reaches.then(|| match s.sort {
+        Sort::Pillar | Sort::Lookout => 0,
+        _ => s.radius_at(SWIMMING + 80),
+    })
+}
+
+/// The pillar's radius at the water, from its table.
+fn pillar_at_the_water() -> i32 {
+    let (lo, hi, bottom, top) = course::PILLAR[0];
+    bottom - (bottom - top) * (SWIMMING + 80 - lo) / (hi - lo)
+}
+
+/// **Where a swimmer or wader arrives**, from far off to the lookout along
+/// `bearing` (degrees): the first thing the foot has in the water, or the
+/// dry land. `(point, what)`: a stand's index, or `None` for the land.
+fn arrival(w: &World, bearing: i32) -> ((i32, i32), Option<usize>) {
+    let c = course::course();
+    let a = bearing as f32 * std::f32::consts::PI / 180.0;
+    let (dx, dz) = (a.cos(), a.sin());
+    let terrain = w.terrain();
+    let body = cm(sim::tuning::body_radius());
+    let mut d = 4500;
+    while d > 0 {
+        let p = (
+            course::CENTRE.0 + (dx * d as f32) as i32,
+            course::CENTRE.1 + (dz * d as f32) as i32,
+        );
+        for (i, s) in c.stands.iter().enumerate() {
+            let r = match s.sort {
+                Sort::Pillar => pillar_at_the_water(),
+                _ => match at_the_water(s) {
+                    Some(r) => r,
+                    None => continue,
+                },
+            };
+            if s.sort == Sort::Lookout || r == 0 {
+                continue;
+            }
+            let (ex, ez) = ((p.0 - s.at.0) as i64, (p.1 - s.at.1) as i64);
+            if ((ex * ex + ez * ez) as f64).sqrt() as i32 <= r + body {
+                return (p, Some(i));
+            }
+        }
+        let o = w.map_origin();
+        let (px, pz) = (sim::arena::cm(p.0).sub(o.x), sim::arena::cm(p.1).sub(o.z));
+        if terrain.water_depth_at(px, pz).is_none() {
+            return (p, None);
+        }
+        d -= 10;
+    }
+    ((course::CENTRE.0, course::CENTRE.1), None)
+}
+
+/// Is a step from `a` to `b` one a body makes (up at most the tier's rise or
+/// down as far, across at most its run)?
+fn step_between(a: &Stand, b: &Stand) -> bool {
+    (-course::TIER_RISE..=course::TIER_RISE).contains(&(b.top - a.top))
+        && gap_between(a, b) <= course::TIER_RUN
+        && !matches!(a.sort, Sort::Pillar)
+        && !matches!(b.sort, Sort::Pillar)
+        && a.tier == Tier::Foot
+        && b.tier == Tier::Foot
+}
+
+/// The fewest stones from stand `from` to the lookout by steps of the Novice
+/// tier, counting both ends, and the stones.
+fn climb_from(from: usize) -> Option<Vec<usize>> {
+    let c = course::course();
+    let mut came: Vec<Option<usize>> = vec![None; c.stands.len()];
+    let mut seen = vec![false; c.stands.len()];
+    let mut queue = std::collections::VecDeque::from([from]);
+    seen[from] = true;
+    while let Some(i) = queue.pop_front() {
+        if i == c.lookout {
+            let mut path = vec![i];
+            while let Some(p) = came[*path.last().unwrap()] {
+                path.push(p);
+            }
+            path.reverse();
+            return Some(path);
+        }
+        for j in 0..c.stands.len() {
+            if !seen[j]
+                && step_between(&c.stands[i], &c.stands[j])
+                && c.stands[j].top >= c.stands[i].top - course::TIER_RISE
+            {
+                // The way is never down by more than a hop, and always
+                // reaches the lookout: climb by up-steps and ring-steps.
+                seen[j] = true;
+                came[j] = Some(i);
+                queue.push_back(j);
+            }
+        }
+    }
+    None
+}
+
+/// The stones from `from` to the first stone of an arm (counting both).
+fn onto_the_arms(from: usize) -> Option<Vec<usize>> {
+    let c = course::course();
+    let on_arm = |i: usize| c.arms.iter().any(|a| a.stands.contains(&i));
+    let mut came: Vec<Option<usize>> = vec![None; c.stands.len()];
+    let mut seen = vec![false; c.stands.len()];
+    let mut queue = std::collections::VecDeque::from([from]);
+    seen[from] = true;
+    while let Some(i) = queue.pop_front() {
+        if on_arm(i) {
+            let mut path = vec![i];
+            while let Some(p) = came[*path.last().unwrap()] {
+                path.push(p);
+            }
+            path.reverse();
+            return Some(path);
+        }
+        for j in 0..c.stands.len() {
+            if !seen[j] && step_between(&c.stands[i], &c.stands[j]) {
+                seen[j] = true;
+                came[j] = Some(i);
+                queue.push_back(j);
+            }
+        }
+    }
+    None
+}
+
+#[test]
+#[ignore = "prints the shore"]
+fn print_shore() {
+    let c = course::course();
+    let w = novice();
+    for &i in &c.shore {
+        let s = &c.stands[i];
+        println!("shore {i} at {:?} top {} {:?}", s.at, s.top, s.form);
+    }
+    for r in &c.ramps {
+        for &i in &r.stands {
+            let s = &c.stands[i];
+            println!(
+                "ramp {} {i} at {:?} top {} {:?} {:?}",
+                r.name, s.at, s.top, s.form, s.sort
+            );
+        }
+    }
+    for bearing in (0..360).step_by(15) {
+        let (p, hit) = arrival(&w, bearing);
+        let near = c
+            .shore
+            .iter()
+            .map(|&i| {
+                let s = &c.stands[i];
+                let Form::Disc { r } = s.form else {
+                    unreachable!()
+                };
+                let (dx, dz) = ((p.0 - s.at.0) as f64, (p.1 - s.at.1) as f64);
+                ((dx * dx + dz * dz).sqrt() as i32 - r, i)
+            })
+            .min();
+        let chain = near.and_then(|(_, i)| onto_the_arms(i));
+        println!(
+            "bearing {bearing:3} arrives at {p:?} on {hit:?}; nearest step-out {near:?}, chain {:?}",
+            chain.map(|c| c.len())
+        );
+    }
+    println!("{} stands", c.stands.len());
+}
+
+/// Which of the shore's plates is nearest `p` (edge to edge), and how far.
+fn nearest_step(p: (i32, i32)) -> (i32, usize) {
+    let c = course::course();
+    c.shore
+        .iter()
+        .map(|&i| {
+            let s = &c.stands[i];
+            let Form::Disc { r } = s.form else {
+                unreachable!()
+            };
+            let (dx, dz) = ((p.0 - s.at.0) as f64, (p.1 - s.at.1) as f64);
+            ((dx * dx + dz * dz).sqrt() as i32 - r, i)
+        })
+        .min()
+        .expect("the foot has a shore")
+}
+
+/// **No side of the foot is a wall to somebody arriving** (round 11: a blind
+/// walker swam to the foot from the north-west, met the low boulders, 6 to 7 m
+/// over the bed, and jumped at them twice). Round the foot, at every 15
+/// degrees of bearing from the lookout, a swimmer or wader coming in meets the
+/// first thing the foot has in the water (or the land, which is the apron's
+/// and the west bank's): and there is a step-out stone within a few metres
+/// of that place -- its top a hand over the lake's surface, within what
+/// `water_climb_out` lifts a swimmer onto, broad -- and from it a chain of
+/// Novice-tier steps onto the arms.
+#[test]
+fn no_side_of_the_foot_is_a_wall_to_somebody_arriving() {
+    let c = course::course();
+    let w = novice();
+    let terrain = w.terrain();
+    let o = w.map_origin();
+    let wet = |p: (i32, i32)| {
+        terrain
+            .water_depth_at(sim::arena::cm(p.0).sub(o.x), sim::arena::cm(p.1).sub(o.z))
+            .is_some()
+    };
+    // The lake's surface is where the course measures its tops from.
+    let (x, z) = (-2548, 54661);
+    let (px, pz) = (sim::arena::cm(x).sub(o.x), sim::arena::cm(z).sub(o.z));
+    let surface = terrain
+        .relief_at(px, pz)
+        .add(
+            terrain
+                .water_depth_at(px, pz)
+                .expect("the shore is in the water"),
+        )
+        .add(o.y);
+    assert_eq!(
+        cm(surface),
+        0,
+        "the lake's surface is not the course's zero"
+    );
+    let climb = cm(sim::tuning::water_climb_out());
+    let mut report = Vec::new();
+    let mut land = 0;
+    let mut worst = 0;
+    let mut longest = 0;
+    for bearing in (0..360).step_by(15) {
+        let (p, hit) = arrival(&w, bearing);
+        let Some(_) = hit else {
+            assert!(
+                !wet(p),
+                "bearing {bearing}: the walk ends at {p:?} in the water"
+            );
+            land += 1;
+            continue;
+        };
+        let (d, step) = nearest_step(p);
+        assert!(
+            d <= NEAR_STEP,
+            "bearing {bearing}: arrives at {p:?} and the nearest step-out stone ({step}) is {d} cm off"
+        );
+        worst = worst.max(d);
+        let s = &c.stands[step];
+        assert!(
+            (20..=climb).contains(&s.top),
+            "step-out stone {step} is {} over the surface (a swimmer climbs out onto 20 to {climb})",
+            s.top
+        );
+        let Form::Disc { r } = s.form else {
+            unreachable!()
+        };
+        assert!(2 * r >= 300, "step-out stone {step} is {} across", 2 * r);
+        let chain = onto_the_arms(step)
+            .unwrap_or_else(|| panic!("bearing {bearing}: no way from stone {step} onto the arms"));
+        assert!(
+            chain.len() <= MOST_STONES,
+            "bearing {bearing}: {} stones from stone {step} onto the arms",
+            chain.len()
+        );
+        longest = longest.max(chain.len());
+        report.push(format!(
+            "{bearing:3} arrives {p:?} step-out {step} {d} cm, {} stones",
+            chain.len()
+        ));
+    }
+    println!(
+        "{}\n{} bearings on the foot, {land} on the land; worst step-out {worst} cm, longest chain {longest}",
+        report.join("\n"),
+        report.len()
+    );
+    assert!(
+        report.len() >= 16,
+        "only {} bearings meet the foot",
+        report.len()
+    );
+    // The plates are all in the water, none on the dry land, and each is a
+    // hop from the next.
+    for (k, &i) in c.shore.iter().enumerate() {
+        let s = &c.stands[i];
+        assert!(
+            wet(s.at),
+            "shore plate {i} stands on dry land at {:?}",
+            s.at
+        );
+        if k > 0 {
+            let g = gap_between(&c.stands[c.shore[k - 1]], s);
+            assert!(
+                (course::CLEAR..=course::TIER_RUN).contains(&g),
+                "shore plates {} and {i} are {g} apart",
+                c.shore[k - 1]
+            );
+        }
+    }
+}
+
+/// Put fighter one swimming at `from`, hold forward at `to`, and say where it
+/// is standing after: on the stone, or not.
+fn swim_to(w: &mut World, from: (i32, i32), to: (i32, i32), top: i32) -> Result<(), String> {
+    let at = mp(w, from.0, SWIMMING, from.1);
+    {
+        let p = &mut w.players[0];
+        p.pos = at;
+        p.vel = V3::ZERO;
+        p.grounded = false;
+        p.fall_over = at.y;
+        p.health = p.health.max(1000);
+    }
+    let target = mp(w, to.0, top, to.1);
+    if !sim::water::afloat(&w.players[0], &w.terrain()) {
+        return Err(format!("not swimming at {from:?}"));
+    }
+    for f in 0..1500 {
+        let p = w.players[0].pos;
+        let (dx, dz) = (target.x.sub(p.x), target.z.sub(p.z));
+        let aim = sim::math::atan2_turns(dz, dx).raw() as u16;
+        w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+        let p = &w.players[0];
+        if p.health <= 0 {
+            return Err("died".into());
+        }
+        let up = cm(p.pos.y) - top;
+        if p.grounded && (-30..=30).contains(&up) && cm(p.pos.x.sub(target.x)).abs() < 400 {
+            return Ok(());
+        }
+        if f == 1499 {
+            return Err(format!(
+                "after {f} frames at {:?}, {}",
+                (cm(p.pos.x), cm(p.pos.y), cm(p.pos.z)),
+                if p.grounded {
+                    "standing"
+                } else {
+                    "in the water"
+                }
+            ));
+        }
+    }
+    unreachable!()
+}
+
+/// **The real body climbs out and walks up** (round 11): the Novice and every
+/// mover, put swimming 4 m off the foot on its north and on its west, swim at
+/// the step-out stone there, climb out onto it, and walk (and hop) the chain
+/// to the lookout.
+#[test]
+fn a_swimmer_4_m_off_the_foot_climbs_out_and_walks_up_to_the_lookout() {
+    let c = course::course();
+    let mut failed = Vec::new();
+    for (name, mut w) in bodies() {
+        for (side, bearing) in [("north", 90), ("west", 180), ("north-west", 135)] {
+            let (p, hit) = arrival(&w, bearing);
+            assert!(hit.is_some(), "{side}: the walk meets nothing");
+            let a = bearing as f32 * std::f32::consts::PI / 180.0;
+            let start = (
+                p.0 + (a.cos() * 400.0) as i32,
+                p.1 + (a.sin() * 400.0) as i32,
+            );
+            let (_, step) = nearest_step(p);
+            let s = &c.stands[step];
+            if let Err(e) = swim_to(&mut w, start, s.at, s.top) {
+                failed.push(format!(
+                    "{name}, {side}: swimming from {start:?} to stone {step}: {e}"
+                ));
+                continue;
+            }
+            let path = climb_from(step).expect("a way to the lookout");
+            for pair in path.windows(2) {
+                let (a, b) = (
+                    pilot::local(&w, lowest(&c.stands[pair[0]])),
+                    pilot::local(&w, lowest(&c.stands[pair[1]])),
+                );
+                if let Err(e) = pilot::jump(&mut w, a, b) {
+                    failed.push(format!("{name}, {side}: {} -> {}: {e}", pair[0], pair[1]));
+                }
+            }
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "{} failed:\n{}",
+        failed.len(),
+        failed.join("\n")
     );
 }

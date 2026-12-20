@@ -23,6 +23,11 @@
 //!    bed (their sides show from below), and one tall spire, north and east
 //!    of the lookout only, never between a walker and the steps from the west
 //!    or the south. A bypass beside some hops (many ways).
+//!    **Round 11: no side of the foot is a wall to somebody arriving**: round
+//!    its water side runs a ring of broad plates a hand over the lake's surface
+//!    ([`SHORE_TOP`], [`Course::shore`]) that a swimmer climbs out onto
+//!    (`water_climb_out`), with two boulders up the north side ([`Course::ramps`])
+//!    and the west braid's stone brought down ([`BRAID_LOW`]) to meet them.
 //!    It ends at a lookout [`LOOKOUT_TOP`] over the lake, the first resting
 //!    place, on a pillar of stacked rock ([`pillar`]).
 //! 2. **The line** ([`Tier::Line`], [`Course::line`]): from the lookout a
@@ -181,6 +186,9 @@ pub const LOOSE: usize = 1;
 /// lookout the tallest may stand above 3 m.
 pub const SPIRE_BEARING: (i32, i32) = (20, 230);
 pub const SPIRE_OVER: i32 = 500;
+/// How far from the lookout a spire stands, least and spread (round 11: out
+/// beyond the shore's ring, which runs round the foot's water side).
+pub const SPIRE_FAR: (i32, i32) = (3700, 800);
 /// A grounded stone's flare, per mille per centimetre, least and spread: wide
 /// at the foot, so the bed between two boulders is closed, not a lane.
 pub const FLARE: (i32, i32) = (150, 90);
@@ -192,6 +200,34 @@ pub const WATER_Z: i32 = 58600;
 /// How far the foot reaches from its middle, which the spray's field keeps
 /// out of ([`footprint`]).
 pub const FOOT_REACH: i32 = 3900;
+
+/// **The shore** (round 11: no side of the foot is a wall to somebody
+/// arriving): a ring of broad plates a hand over the lake's surface round the
+/// foot's water side, so a swimmer climbs out wherever she meets it
+/// (`water_climb_out` is 0.8 m, and a stone whose top is under the surface
+/// cannot be climbed from a swim, so every top is over it). Their tops over
+/// the surface, least and spread; their radius, least and spread (6.6 to
+/// 8.4 m across); how thick (a plate, drawn in three bands); the bearing
+/// from the lookout the first plate is searched from (south-west) and the
+/// least it goes down to, and the step it is searched by. The ring runs
+/// from there round the west and the north to the east, hugging the foot,
+/// until the land.
+pub const SHORE_TOP: (i32, i32) = (35, 35);
+pub const SHORE_R: (i32, i32) = (330, 90);
+pub const SHORE_PLATE: i32 = 90;
+pub const SHORE_SWEEP: (i32, i32) = (590, -80);
+pub const SHORE_STEP: i32 = 4;
+/// How high the first braid's stone stands between its two ends, in a
+/// hundred: low, so a plate of the shore reaches it in one hop.
+pub const BRAID_LOW: i32 = 40;
+/// The north ramp: the bearing from the tallest low boulder (a third step of
+/// the arm) its two boulders are searched from, thousandths of a turn, and
+/// how far round it is searched each way; how high the first stands over the
+/// shore's highest plate, and the rise to the second.
+pub const RAMP_FROM: i32 = 20;
+pub const RAMP_ROUND: i32 = 150;
+pub const RAMP_FIRST: i32 = 250;
+pub const RAMP_RISE: i32 = 270;
 
 /// The roots' lane: `x` from and to, `z` from and to.
 pub const ROOT_LANE: ((i32, i32), (i32, i32)) = ((400, 3300), (54400, 57600));
@@ -456,6 +492,12 @@ pub struct Course {
     /// The foot's arms, each from a first stand off the bed to the lookout.
     pub arms: Vec<Route>,
     pub lookout: usize,
+    /// **The shore** (round 11): the plates a swimmer climbs out onto, round
+    /// the foot, in order round it from the south-west.
+    pub shore: Vec<usize>,
+    /// **The ramps** from the shore up onto the arms: each from a shore
+    /// plate, stone by stone, to the foot stone it joins.
+    pub ramps: Vec<Route>,
     /// **The main line**: from the lookout (not in it) up to the last stone
     /// before the lid, every hop Novice tier.
     pub line: Vec<usize>,
@@ -913,7 +955,11 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
             let form = Form::Disc {
                 r: R_LEAST + 40 + pick(seed, 800 + j as u32, R_SPREAD - 40),
             };
-            let share = 30 + pick(seed, 720 + j as u32, 40);
+            let share = if j == 0 {
+                BRAID_LOW
+            } else {
+                30 + pick(seed, 720 + j as u32, 40)
+            };
             let top = a.top + (b.top - a.top) * share / 100;
             let mut made = None;
             'sides: for sd in [side, -side] {
@@ -999,7 +1045,7 @@ fn loose(stands: &mut Vec<Stand>) {
         // the south of it (round 10).
         let (x, z) = along(
             SPIRE_BEARING.0 + pick(seed, 1, SPIRE_BEARING.1 - SPIRE_BEARING.0),
-            2000 + pick(seed, 2, 1500),
+            SPIRE_FAR.0 + pick(seed, 2, SPIRE_FAR.1),
         );
         let at = (CENTRE.0 + x, CENTRE.1 + z);
         let top = LOOKOUT_TOP + 300 + pick(seed, 4, SPIRE_OVER);
@@ -1460,6 +1506,181 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
     out
 }
 
+/// A plate of the shore or a ramp: hung at `top`, [`SHORE_PLATE`] thick.
+fn plate(at: (i32, i32), top: i32, r: i32) -> Stand {
+    hung(
+        at,
+        top,
+        Form::Disc { r },
+        Tier::Foot,
+        Sort::Float,
+        SHORE_PLATE,
+    )
+}
+
+/// The innermost place along `bearing` from the lookout a plate of `r` and
+/// `top` is clear of everything (what the others have made, the apron's top):
+/// walking in from far off, so it is the foot's outline at the water.
+fn shore_place(
+    stands: &[Stand],
+    core: &[Stand],
+    bearing: i32,
+    top: i32,
+    r: i32,
+) -> Option<(i32, i32)> {
+    let mut best = None;
+    for d in (900..=3200).rev().step_by(10) {
+        let (x, z) = along(bearing, d);
+        let at = (CENTRE.0 + x, CENTRE.1 + z);
+        let c = plate(at, top, r);
+        if clear_of(&c, core, &[]) && apron_gap(&c) >= 100 {
+            best = Some(at);
+        } else if best.is_some() {
+            break;
+        }
+    }
+    best.filter(|&at| clear_of(&plate(at, top, r), stands, &[]))
+}
+
+/// A boulder of the foot that stands beside `beside`, at `top`: the nearest
+/// place along bearings from `from` round it (alternating either side) that is
+/// a hop from it, clear of everything and no wading lane.
+fn boulder_beside(
+    stands: &[Stand],
+    beside: usize,
+    top: i32,
+    seed: u32,
+    from: i32,
+) -> Option<Stand> {
+    let b = &stands[beside];
+    let r = R_LEAST + 40 + pick(seed, 1, R_SPREAD - 40);
+    for off in (0..=RAMP_ROUND / 5).flat_map(|k| [k * 5, -k * 5]) {
+        for far in (b.radius_at(top) + r..=b.radius_at(top) + r + 800).step_by(10) {
+            let (x, z) = along(from + off, far);
+            let at = (b.at.0 + x, b.at.1 + z);
+            let c = foot_stone(seed, 90, at, top, Form::Disc { r });
+            let g = gap(&b.poly(), &c.poly());
+            if (CLEAR..=TIER_RUN - 30).contains(&g)
+                && at.1 + c.radius_at(BED) < WATER_Z - 300
+                && apron_gap(&c) >= 100
+                && clear_of(&c, stands, &[])
+                && lane_free(&c, stands)
+            {
+                return Some(c);
+            }
+        }
+    }
+    None
+}
+
+/// A plate's radius and top, by hash.
+fn shore_size(seed: u32) -> (i32, i32) {
+    (
+        SHORE_R.0 + pick(seed, 1, SHORE_R.1),
+        SHORE_TOP.0 + pick(seed, 2, SHORE_TOP.1),
+    )
+}
+
+/// **The shore, and the ramps off it**: the ring first (each plate a hop from
+/// the last, walked round the foot from the south-west by the bearing from
+/// the lookout until the land or the sweep's end), then what joins it to the
+/// arms.
+fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
+    // The north ramp: two boulders up the tallest low boulder's side (the
+    // third step of the arm), so the plates that come round to them reach
+    // it in three hops.
+    let arm_third = (0..stands.len())
+        .filter(|&i| stands[i].sort == Sort::Boulder)
+        .max_by_key(|&i| stands[i].top)
+        .expect("the foot has boulders");
+    let first = SHORE_TOP.0 + SHORE_TOP.1 + RAMP_FIRST;
+    let second = first + RAMP_RISE;
+    let two = boulder_beside(stands, arm_third, second, 0xF900, RAMP_FROM)
+        .expect("the foot has no room for the north ramp's second boulder");
+    stands.push(two);
+    let two_at = stands.len() - 1;
+    let one = boulder_beside(stands, two_at, first, 0xF910, RAMP_FROM)
+        .expect("the foot has no room for the north ramp's first boulder");
+    stands.push(one);
+    let ramp = vec![stands.len() - 1, two_at, arm_third];
+    // The foot's own stones on the bed (the spire stands out in the lake on
+    // its own, and the hung ones are overhead).
+    let core: Vec<Stand> = stands
+        .iter()
+        .filter(|s| matches!(s.sort, Sort::Boulder | Sort::Pillar))
+        .copied()
+        .collect();
+    let mut ring: Vec<usize> = Vec::new();
+    let first = {
+        let (r, top) = shore_size(0xF100);
+        let mut b = SHORE_SWEEP.0;
+        loop {
+            if let Some(at) = shore_place(stands, &core, b, top, r) {
+                break plate(at, top, r);
+            }
+            b -= SHORE_STEP;
+            assert!(b > SHORE_SWEEP.1, "the shore has no place to start");
+        }
+    };
+    stands.push(first);
+    ring.push(stands.len() - 1);
+    // Then round the foot's edge: each the next plate a hop from the last,
+    // hugging the foot's outline (2.5 to 4 m from its nearest stone on the
+    // bed, at the plate's own height), the furthest round the lookout it can
+    // go, until the land.
+    for k in 1..40u32 {
+        let (r, top) = shore_size(0xF100 + k * 17);
+        let prev = stands[*ring.last().unwrap()];
+        let Form::Disc { r: rp } = prev.form else {
+            unreachable!()
+        };
+        let from = bearing_of(prev.at.0 - CENTRE.0, prev.at.1 - CENTRE.1);
+        let mut best: Option<(i32, Stand)> = None;
+        // Hugging as tight as it can be: a wider band only where the
+        // outline turns away from it.
+        for band in [60, 150, 300] {
+            for g in [CLEAR, CLEAR + 40, CLEAR + 80] {
+                for ang in (0..1000).step_by(8) {
+                    let (x, z) = along(ang, rp + r + g);
+                    let c = plate((prev.at.0 + x, prev.at.1 + z), top, r);
+                    let went =
+                        (from - bearing_of(c.at.0 - CENTRE.0, c.at.1 - CENTRE.1)).rem_euclid(1000);
+                    let hug = core
+                        .iter()
+                        .map(|o| gap(&grow(&c, c.top), &grow(o, c.top.min(o.top))))
+                        .min()
+                        .unwrap_or(i32::MAX);
+                    if (1..=150).contains(&went)
+                        && hug <= CLEAR + band
+                        && apron_gap(&c) >= 100
+                        && c.at.1 + r < WATER_Z - 300
+                        && clear_of(&c, stands, &[])
+                        && best.as_ref().is_none_or(|b| went > b.0)
+                    {
+                        best = Some((went, c));
+                    }
+                }
+            }
+            if best.is_some() {
+                break;
+            }
+        }
+        let Some((_, c)) = best else { break };
+        stands.push(c);
+        ring.push(stands.len() - 1);
+        if apron_gap(&c) <= TIER_RUN - 30 {
+            break;
+        }
+    }
+    (
+        ring,
+        vec![Route {
+            name: "the north ramp",
+            stands: ramp,
+        }],
+    )
+}
+
 /// **The course**, made once.
 pub fn course() -> &'static Course {
     static COURSE: std::sync::OnceLock<Course> = std::sync::OnceLock::new();
@@ -1469,6 +1690,7 @@ pub fn course() -> &'static Course {
         loose(&mut stands);
         let (line, exit) = main_line(&mut stands, lookout);
         let branches = branches(&mut stands, &line);
+        let (shore, ramps) = shore(&mut stands);
         let mut marks = Vec::new();
         let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
             marks.push(Mark {
@@ -1495,6 +1717,8 @@ pub fn course() -> &'static Course {
             stands,
             arms,
             lookout,
+            shore,
+            ramps,
             line,
             exit,
             branches,
