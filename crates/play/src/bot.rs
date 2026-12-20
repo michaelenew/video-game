@@ -923,10 +923,8 @@ impl Session {
                 if !(-6.0..=3.0).contains(&dy) {
                     continue;
                 }
-                if ground
-                    .water_depth_at(p.x, p.z)
-                    .is_some_and(|w| m(w) > crate::path::WADE)
-                {
+                // Water a body can wade (short of a swim) is ground to run over.
+                if crate::path::feet_water(&ground, there) >= m(sim::tuning::water_swim_from()) {
                     continue;
                 }
                 if !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z))) {

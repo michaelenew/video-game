@@ -201,3 +201,46 @@ fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
     let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
     assert!(y > 180.0, "the course goes on from stone 65: y {y}");
 }
+
+/// A threat seen 16 m off on `bearing`, then gone (what is remembered is where it was), and a
+/// `get away` asked from standing in the shallows at (x, z): the `woke:` line.
+fn away_in_shallows(x: f32, z: f32, bearing: f32) -> String {
+    let mut s = underfall();
+    let o = s.world().map_origin();
+    let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+    let p = V3::new(f(x).sub(o.x), Fx::from_int(60).sub(o.y), f(z).sub(o.z));
+    let y = s.world().terrain().ground_under(p).add(o.y);
+    s.stand_at(x, m(y), z);
+    s.run("step 2");
+    look_round(&mut s);
+    let a = bearing.to_radians();
+    let (tx, tz) = (x + a.cos() * 16.0, z + a.sin() * 16.0);
+    let tp = V3::new(f(tx).sub(o.x), Fx::from_int(60).sub(o.y), f(tz).sub(o.z));
+    let ty = s.world().terrain().ground_under(tp);
+    if let Some(mon) = s.world_mut().monsters[0].as_mut() {
+        mon.pos = V3::new(tp.x, ty, tp.z);
+    }
+    s.run(&format!("look {bearing} 0"));
+    s.run("step 5");
+    s.run("obs");
+    // Gone again (the place it was seen is what is remembered): the run is a flight, not a fight.
+    if let Some(mon) = s.world_mut().monsters[0].as_mut() {
+        mon.pos = V3::new(mon.pos.x.add(Fx::from_int(600)), mon.pos.y, mon.pos.z);
+    }
+    s.run("step 1");
+    let r = s.run("get away 10s");
+    woke(&r).to_string()
+}
+
+/// **Round 12, fault 4**: water a body can wade is ground for fleeing. These two asks, in the
+/// shallows of the Underfall's lake (0.7 to 0.9 m over the feet), were `cannot: nowhere further
+/// ... water up to 0.8 m deep round it`; the runs are made now.
+#[test]
+fn get_away_wades_the_shallows() {
+    for (x, z, bearing) in [(10.0, 130.0, 270.0), (30.0, 130.0, 0.0)] {
+        let r = away_in_shallows(x, z, bearing);
+        println!("({x},{z}) b{bearing}: {r}");
+        assert!(!r.contains("woke: cannot"), "({x},{z}) b{bearing}: {r}");
+        assert!(!r.contains("ran=0f"), "({x},{z}) b{bearing}: {r}");
+    }
+}
