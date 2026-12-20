@@ -328,3 +328,22 @@ A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg 
 
 A runner may **pin a slot to one scenario** (`rig/slot-start/<N>`, or `PLAY_START`): `start` of any other is
 refused (`error pinned`) and `list` shows only that one and the classes (rig/README.md).
+
+## The review strip (`strip`, `note`, `shot`, `fork`, `runs`)
+
+Every reply that ends game time keeps a numbered picture: the reply's `woke:` line
+carries `run=<id> pic=<n>` (a run is the walk, `r1`, or a fork of it, `r1.1`). A
+picture is the game at the end of that reply, and it can be drawn again or played on
+from:
+
+* `strip [run]` lists a run's pictures, one line each: number, game time, why the
+  reply stopped, and what it said of it. `note <n> <text>` puts the tester's words on
+  picture `n`, and `strip` shows them.
+* `shot <n>` draws picture `n` again, with its `eye:` picture, as the reply showed it.
+* `fork <n> [then <command>]` starts a new run from picture `n`: the game as it was
+  there, the ground the screen had shown by then, and the hand. The reply is the
+  screen at that picture, or the result of `then <command>` run at once. A fork
+  is `r1.1` (a fork of `r1`), and a fork of that is `r1.1.1`. `runs` lists them with
+  where each forks. Address another run's picture as `r1:7`.
+* A fork does not carry an intent that was in hand (`do`, `go`), and the scripted
+  hunter starts again at the fork's frame. Only the last 200 pictures of a run are kept.

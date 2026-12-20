@@ -1,0 +1,426 @@
+//! **The review strip**: a numbered picture for every reply that ends game
+//! time, what the reply said, and enough of the game to start again from it.
+//!
+//! Each run keeps its own pictures, numbered from 1 in the order they were
+//! made, and keeps the last [`KEEP`] of them. A picture is a snapshot taken at
+//! the end of the reply: the `World`, the Meadow beside it, the bot's memory of
+//! what has been on the screen (`seen.rs`), the hand governors and the look.
+//! A picture is drawn again from its snapshot on request (`shot`), so the
+//! reply itself costs nothing more than the clone.
+//!
+//! `fork <n>` starts a new run from picture `n` (`r1.1`, a fork of `r1`; a
+//! fork of `r1.1` is `r1.1.1`). The original runs are kept and can still be
+//! reached as `r1:7`. What a fork does not carry is the intent in hand and the
+//! scripted hunter's plan: the hunter is set up fresh at the fork's frame, and
+//! an intent that was running at the picture is not resumed.
+
+use std::path::PathBuf;
+
+use sim::World;
+use sim::meadow::Meadow;
+use sim::replay::Tape;
+use sim::tutorial::Progress;
+use sim::{Class, V3};
+
+use crate::observe::Ent;
+use crate::{BUILD, Session, err, mmss_of};
+
+/// The pictures kept per run.
+pub const KEEP: usize = 200;
+
+/// Everything a fork needs to be the game as it was at the picture.
+#[derive(Clone)]
+pub(crate) struct Snap {
+    pub w: World,
+    pub meadow: Meadow,
+    pub mem: crate::seen::Memory,
+    pub gov: [hunt::hand::Governor; 2],
+    pub governed: u32,
+    pub aim: u16,
+    pub pitch: i16,
+    pub want: (u16, i16),
+    pub class: Class,
+    pub scn: String,
+    pub started: bool,
+    pub hp0: i32,
+    pub bot_air: bool,
+    pub bot_wet: (u32, u32),
+    pub camp: Option<crate::loot_c::Camp>,
+    pub morph: Option<crate::morph::Play>,
+    pub max_hp: Vec<(Ent, i32)>,
+    pub last_seen: Vec<(Ent, u32, V3)>,
+    pub lure_reached: Vec<&'static str>,
+    pub lure_seen: Vec<&'static str>,
+    pub lure_points: Vec<(&'static str, [f32; 3])>,
+    pub progress: Progress,
+    pub wake: u16,
+    pub windup_within: f32,
+    pub bolted: bool,
+    pub heard: Vec<crate::Heard>,
+    pub parked: Option<(u32, V3, crate::path::Path)>,
+    pub over: Option<String>,
+}
+
+/// One picture: what the reply said, and the game it was said of.
+pub(crate) struct Entry {
+    pub n: u32,
+    pub frame: u32,
+    /// The kick-out's reason (`arrived`, `hit`, `time`...), or the command.
+    pub kind: String,
+    /// The reason in words, as the reply said it.
+    pub reason: String,
+    /// The tester's annotation (`note`).
+    pub note: Option<String>,
+    pub snap: Box<Snap>,
+}
+
+/// A run: a walk from `start`, or a fork of another run at one of its pictures.
+pub(crate) struct Run {
+    pub id: String,
+    /// The run it forks from, and the picture it forks at.
+    pub from: Option<(String, u32)>,
+    /// The number the last picture made got.
+    pub next: u32,
+    pub entries: Vec<Entry>,
+}
+
+/// Every run of the walk, and the one being played.
+#[derive(Default)]
+pub(crate) struct Strip {
+    pub runs: Vec<Run>,
+    pub cur: usize,
+}
+
+fn fork_id(runs: &[Run], parent: &str) -> String {
+    let children = runs
+        .iter()
+        .filter(|r| r.from.as_ref().is_some_and(|f| f.0 == parent))
+        .count();
+    format!("{parent}.{}", children + 1)
+}
+
+impl Session {
+    /// The game as it is now, for a picture.
+    pub(crate) fn snapshot(&self) -> Snap {
+        Snap {
+            w: self.w.clone(),
+            meadow: self.meadow().clone(),
+            mem: self.mem.clone(),
+            gov: self.gov,
+            governed: self.governed,
+            aim: self.aim,
+            pitch: self.pitch,
+            want: self.want,
+            class: self.class,
+            scn: self.scn.clone(),
+            started: self.started,
+            hp0: self.hp0,
+            bot_air: self.bot_air,
+            bot_wet: self.bot_wet,
+            camp: self.camp.clone(),
+            morph: self.morph.clone(),
+            max_hp: self.max_hp.clone(),
+            last_seen: self.last_seen.clone(),
+            lure_reached: self.lure_reached.clone(),
+            lure_seen: self.lure_seen.clone(),
+            lure_points: self.lure_points.clone(),
+            progress: self.progress,
+            wake: self.wake,
+            windup_within: self.windup_within,
+            bolted: self.bolted,
+            heard: self.heard.clone(),
+            parked: self.parked.clone(),
+            over: self.over.clone(),
+        }
+    }
+
+    /// Keep a picture of the reply that just ended time. Returns its number.
+    pub(crate) fn record_picture(&mut self, kind: String, reason: String) -> u32 {
+        if self.strip.runs.is_empty() {
+            return 0;
+        }
+        let snap = Box::new(self.snapshot());
+        let frame = self.w.frame;
+        let run = &mut self.strip.runs[self.strip.cur];
+        run.next += 1;
+        let n = run.next;
+        run.entries.push(Entry {
+            n,
+            frame,
+            kind,
+            reason,
+            note: None,
+            snap,
+        });
+        if run.entries.len() > KEEP {
+            run.entries.remove(0);
+        }
+        n
+    }
+
+    /// A fresh first run, for a `start`.
+    pub(crate) fn begin_strip(&mut self) {
+        self.strip = Strip {
+            runs: vec![Run {
+                id: "r1".into(),
+                from: None,
+                next: 0,
+                entries: Vec::new(),
+            }],
+            cur: 0,
+        };
+    }
+
+    /// The run id the reply headers name.
+    pub(crate) fn run_id(&self) -> String {
+        self.strip
+            .runs
+            .get(self.strip.cur)
+            .map(|r| r.id.clone())
+            .unwrap_or_default()
+    }
+
+    /// Which run and which picture (indexes) an address names: `7` in the
+    /// run being played, or `r1:7` (a run's own id, then its picture).
+    fn find_picture(&self, spec: &str) -> Result<(usize, usize), String> {
+        if self.strip.runs.is_empty() {
+            return Err(err("no_walk", "there is no walk yet", "`start` begins one"));
+        }
+        let usage = "a picture number as `strip` lists it, or run:n such as r1:7";
+        let (ri, num) = match spec.split_once(':') {
+            Some((r, n)) => {
+                let ri = self
+                    .strip
+                    .runs
+                    .iter()
+                    .position(|x| x.id == r)
+                    .ok_or_else(|| err("no_run", format!("no run `{r}`"), "`runs` lists them"))?;
+                (ri, n)
+            }
+            None => (self.strip.cur, spec),
+        };
+        let n: u32 = num
+            .parse()
+            .map_err(|_| err("usage", format!("`{spec}` is not a picture"), usage))?;
+        let run = &self.strip.runs[ri];
+        let ei = run.entries.iter().position(|e| e.n == n).ok_or_else(|| {
+            err(
+                "no_picture",
+                format!("picture {n} of {} is not kept", run.id),
+                "`strip` lists the pictures kept; the last 200 of a run are",
+            )
+        })?;
+        Ok((ri, ei))
+    }
+
+    /// `strip [run]`: the pictures of a run, one short line each.
+    pub(crate) fn strip_cmd(&self, args: &[&str]) -> String {
+        if self.strip.runs.is_empty() {
+            return err("no_walk", "there is no walk yet", "`start` begins one");
+        }
+        let ri = match args.first() {
+            None => self.strip.cur,
+            Some(id) => match self.strip.runs.iter().position(|r| r.id == *id) {
+                Some(i) => i,
+                None => return err("no_run", format!("no run `{id}`"), "`runs` lists them"),
+            },
+        };
+        let run = &self.strip.runs[ri];
+        let mut out = format!("strip {} ({} pictures kept)", run.id, run.entries.len());
+        if run.entries.is_empty() {
+            out.push_str("\n  no time has passed in this run yet");
+        }
+        for e in &run.entries {
+            out.push_str(&format!(
+                "\n  {:>3}  {}  {:<8} {}",
+                e.n,
+                mmss_of(e.frame),
+                e.kind,
+                e.reason
+            ));
+            if let Some(note) = &e.note {
+                out.push_str(&format!("\n       note: {note}"));
+            }
+        }
+        out
+    }
+
+    /// `note <n> <text>`: the tester's words on picture n.
+    pub(crate) fn note_cmd(&mut self, args: &[&str]) -> String {
+        let usage = "note <n> <text>, e.g. note 7 the gnawer came too soon";
+        let Some((spec, text)) = args.split_first() else {
+            return err("usage", "note wants a picture", usage);
+        };
+        if text.is_empty() {
+            return err("usage", "note wants some words", usage);
+        }
+        match self.find_picture(spec) {
+            Err(e) => e,
+            Ok((ri, ei)) => {
+                let id = self.strip.runs[ri].id.clone();
+                let entry = &mut self.strip.runs[ri].entries[ei];
+                entry.note = Some(text.join(" "));
+                format!("noted {id}:{}", entry.n)
+            }
+        }
+    }
+
+    /// `shot <n>`: picture n again, drawn from its snapshot, and what it said.
+    pub(crate) fn shot_cmd(&mut self, args: &[&str]) -> String {
+        let Some(spec) = args.first() else {
+            return err("usage", "shot wants a picture", "shot <n> or shot run:n");
+        };
+        let (ri, ei) = match self.find_picture(spec) {
+            Ok(x) => x,
+            Err(e) => return e,
+        };
+        let (id, n, frame, kind, reason) = {
+            let run = &self.strip.runs[ri];
+            let e = &run.entries[ei];
+            (
+                run.id.clone(),
+                e.n,
+                e.frame,
+                e.kind.clone(),
+                e.reason.clone(),
+            )
+        };
+        let snap = self.strip.runs[ri].entries[ei].snap.clone();
+        match self.picture_of(&snap) {
+            Ok(p) => format!(
+                "pic {id}:{n} t={} {kind} {reason}\neye: {}",
+                mmss_of(frame),
+                p.display()
+            ),
+            Err(e) => err(
+                "io",
+                e,
+                "--shots <dir> names a directory that can be written",
+            ),
+        }
+    }
+
+    /// The quick picture of a snapshot's game, as `sight` draws the live one.
+    fn picture_of(&self, s: &Snap) -> Result<PathBuf, String> {
+        let path = self.next_shot()?;
+        let mut opts = eye::Options::new(480, 270);
+        opts.look = Some(eye::Look {
+            aim: s.aim,
+            pitch: s.pitch,
+        });
+        opts.names = false;
+        opts.distant = eye::distant(&s.w, &s.meadow);
+        let img = eye::draw_with(&s.w, 0, &opts);
+        img.write_png(&path.to_string_lossy())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    /// `runs`: each run, its parent and the picture it forks from.
+    pub(crate) fn runs_cmd(&self) -> String {
+        if self.strip.runs.is_empty() {
+            return err("no_walk", "there is no walk yet", "`start` begins one");
+        }
+        let mut out = String::from("runs");
+        for (i, r) in self.strip.runs.iter().enumerate() {
+            let cur = if i == self.strip.cur {
+                " (playing)"
+            } else {
+                ""
+            };
+            let from = match &r.from {
+                None => "from start".to_string(),
+                Some((p, n)) => format!("from {p}:{n}"),
+            };
+            out.push_str(&format!(
+                "\n  {}  {from}, {} pictures{cur}",
+                r.id,
+                r.entries.len()
+            ));
+        }
+        out
+    }
+
+    /// `fork <n|run:n> [then <command>]`: start a new run from picture n.
+    pub(crate) fn fork_cmd(&mut self, args: &[&str]) -> String {
+        let usage = "fork <n|run:n> [then <command>], e.g. fork 7 then go waterfall";
+        let Some(spec) = args.first() else {
+            return err("usage", "fork wants a picture", usage);
+        };
+        let then = match args.get(1) {
+            None => None,
+            Some(&"then") if args.len() > 2 => Some(args[2..].join(" ")),
+            Some(&"then") => return err("usage", "then wants a command", usage),
+            Some(other) => {
+                return err("usage", format!("`{other}` is not `then`"), usage);
+            }
+        };
+        let (ri, ei) = match self.find_picture(spec) {
+            Ok(x) => x,
+            Err(e) => return e,
+        };
+        let snap = (*self.strip.runs[ri].entries[ei].snap).clone();
+        let n = self.strip.runs[ri].entries[ei].n;
+        let parent = self.strip.runs[ri].id.clone();
+        let id = fork_id(&self.strip.runs, &parent);
+        self.restore(snap);
+        self.strip.runs.push(Run {
+            id: id.clone(),
+            from: Some((parent.clone(), n)),
+            next: 0,
+            entries: Vec::new(),
+        });
+        self.strip.cur = self.strip.runs.len() - 1;
+        let head = format!(
+            "fork: run {id} from {parent}:{n} (t={})",
+            mmss_of(self.w.frame)
+        );
+        match then {
+            None => {
+                // The screen as it was at the picture, with the observation.
+                self.chain.need_obs = true;
+                head
+            }
+            Some(cmd) => format!("{head}\n{}", self.command(&cmd)),
+        }
+    }
+
+    /// Put the game back to a snapshot: the World, its Meadow, and every
+    /// piece of the bot's memory and the hand that was kept with it.
+    fn restore(&mut self, s: Snap) {
+        self.w = s.w;
+        self.tape = Tape::begin(&self.w, BUILD);
+        self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
+        let _ = self.books.install_meadow(s.meadow);
+        self.mem = s.mem;
+        self.gov = s.gov;
+        self.governed = s.governed;
+        self.aim = s.aim;
+        self.pitch = s.pitch;
+        self.want = s.want;
+        self.class = s.class;
+        self.scn = s.scn;
+        self.started = s.started;
+        self.hp0 = s.hp0;
+        self.bot_air = s.bot_air;
+        self.bot_wet = s.bot_wet;
+        self.camp = s.camp;
+        self.morph = s.morph;
+        self.max_hp = s.max_hp;
+        self.last_seen = s.last_seen;
+        self.lure_reached = s.lure_reached;
+        self.lure_seen = s.lure_seen;
+        self.lure_points = s.lure_points;
+        self.progress = s.progress;
+        self.wake = s.wake;
+        self.windup_within = s.windup_within;
+        self.bolted = s.bolted;
+        self.heard = s.heard;
+        self.parked = s.parked;
+        self.over = s.over;
+        self.intent = None;
+        self.newcomers.clear();
+        self.ran = 0;
+        self.hunter = self.fresh_hunter();
+    }
+}
