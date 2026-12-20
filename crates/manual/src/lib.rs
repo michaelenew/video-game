@@ -1287,6 +1287,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("SHOT_PITCH=<radians>", "Start the camera at a known pitch."),
             e("SHOT_YAW=<radians>", "Start the camera at a known bearing."),
+            e("SHOT_NOWATER=1", "Turn off wading and swimming (every water depth walks as dry land), for a before picture of the water from the same build. A capture hook only."),
             e(
                 "SHOT_DIST=<metres>",
                 "Pull the camera in for a capture. The arena default of eleven metres makes a pose unreadable.",
