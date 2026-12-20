@@ -59,6 +59,13 @@ Side climbs off the main line at the **out-of-reach** rule (rise 7.6 m, gap 3.0 
 
 The course is `underfall/course.rs`: the Novice's **one main line** (a braided foot to the lookout at 24 m, then 78 hung stones winding up with a resting slab every ninth, one hop onto the lid past the notch) is the pit's exit, walked foot to lid by the Novice and every mover; the out-of-reach roots, floating stones (two bobbing light/dark pairs as drifts) and absurd bare stones are **bonus branches** off it, each ending on a ledge with a crystal pair. The mound by the fall and its three ways are as they were (interim). The spray's field of stones is replaced by the foot.
 
+## Round 9 (`docs/world/course9/README.md`): the first step, and the cost
+
+The foot begins on the **apron** (the land lead's dry land at the fall's foot): a broad boulder a hand over it, a plain step up, a few
+low boulders that meet at their feet (no lane to wade), hung stones above them, tall spires behind and beside only. The lookout's pillar
+is three stacked rocks (the camera is no longer inside it). 103 stands (was 137); the course draws at +2.9 % of the picture's vertices at
+the steady state (was +11.3 %). Round 8's readings of those counters were taken before they settled.
+
 ## Next: more land on the way to the fall (the owner, 2026-12-19)
 
 "This isn't a game about swimming." The crossing from the wake end to the fall is to be walked on land: the lake becomes pools and channels between natural land bridges, with a floating island or two (magicked stone, a drift or a solid) and stone ledge overhangs. The Novice's whole line, wake spot to lip, goes without wading, and nothing depends on walking the lake bed (swimming is the engine and Creature leads' to come). Round 9's first item.

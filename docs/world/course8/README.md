@@ -45,7 +45,7 @@ landing of each stand cramped 4.7 %, snapped 0; at the middle 4.5 %, 0; the stan
 ## Plain faults
 
 - The lookout's camera sits inside a dark mass (the pillar under the lookout is drawn wider than it collides); the picture from it was
-  taken twice and filled by wall, so none is kept.
+  taken twice and filled by wall, so none is kept. **Fixed in round 9** (`docs/world/course9/README.md`): the pillar is three stacked rocks.
 - The foot's spires are drawn as one dark green block from the lake; the roots read as logs; the floating stones are plain lumps. The
   Look lead's.
 - A bobbing stone does not sink when stood on (a drift is a function of the frame number only), so the "half-deflated" part of backlog 6 is not

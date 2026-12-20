@@ -13,10 +13,15 @@
 //! **One main line and bonus branches** (the owner's correction, 2026-12-19:
 //! the Novice escapes). The pit has one exit and this is it:
 //!
-//! 1. **The foot** ([`Tier::Foot`]): stalagmites and boulders of every size
-//!    clustered round the base of the fall in a braided spiral (many ways), from
-//!    the lake's bed to a lookout [`LOOKOUT_TOP`] over the lake, the first
-//!    resting place.
+//! 1. **The foot** ([`Tier::Foot`]), round 9: from the **apron** (the dry
+//!    land at the fall's foot, [`APRON`]) a broad boulder a hand over it
+//!    ([`FIRST_RISE`]), the next a plain step up, a few more low boulders on the
+//!    bed that meet at their feet (no lane to wade in among them,
+//!    [`lane_free`]), and above them stones hung in the air like the line's,
+//!    winding up round the lookout; a few tall spires behind it and beside it,
+//!    never between it and the apron. A bypass beside some hops (many ways).
+//!    It ends at a lookout [`LOOKOUT_TOP`] over the lake, the first resting
+//!    place, on a pillar of stacked rock ([`pillar`]).
 //! 2. **The line** ([`Tier::Line`], [`Course::line`]): from the lookout a
 //!    winding climb round an axis in the pit, hung boulders, boards of root and
 //!    a wide resting slab every [`REST_EVERY`] stones, to the lid 190 m over the
@@ -67,11 +72,28 @@ pub const TIER_RISE: i32 = 300;
 pub const TIER_RUN: i32 = 450;
 /// The least a stand is across (a body and room to land and turn).
 pub const STAND: i32 = 300;
-/// The foot's three arms: how many; the fewest steps and the most an arm
-/// takes from the bed to the lookout (the rises are shared out by a hash, each
-/// an eighth to a seventh less than the knob).
+/// **The apron**: the dry land the land lead makes at the fall's foot, where
+/// the way across the pit ends and the course begins (centre `x`, `z`, its
+/// radius and its top over the lake's surface, centimetres).
+///
+/// **PROVISIONAL**: these are the numbers the land lead was given, to be read
+/// from `layout::APRON` when the two are merged (the owner's order, round 9).
+/// Nothing here depends on the apron being exactly this; the first step is
+/// put where the rim is.
+pub const APRON: ((i32, i32), i32, i32) = ((300, 54000), 700, 100);
+/// The first step's top over the apron: a broad boulder, plain, one
+/// hand-jump up from the apron's rim.
+pub const FIRST_RISE: i32 = 120;
+/// The foot's arms: how many. The foot is a few boulders on the bed round the
+/// apron's north rim, and above them stones hung in the air, like the line's.
 pub const ARMS: usize = 1;
-pub const FOOT_STEPS: (usize, usize) = (10, 12);
+/// The highest a stone of the foot stands on the bed; above it, hung (a
+/// stone off the bed that is taller than this is a stem of the lid's kind, a
+/// dozen metres of rock drawn and paid for).
+pub const GROUND_TOP: i32 = 740;
+/// The tallest a piece of rock is (a boulder is drawn up to 12 m, a stem
+/// above it).
+pub const PIECE: i32 = 1050;
 /// The lookout: a stand this wide each way, its top over the lake's surface.
 pub const LOOKOUT: i32 = 640;
 pub const LOOKOUT_TOP: i32 = 2400;
@@ -97,11 +119,20 @@ pub const PAIR_PHASE: u16 = BOB_WAIT + BOB_GO;
 /// this far to a side, in the lid's rock past the notch's west shoulder.
 pub const AXIS: (i32, i32) = (350, 56200);
 pub const LINE_R: i32 = 1000;
-pub const LINE_RISE: (i32, i32) = (170, 110);
-pub const REST_EVERY: usize = 9;
+pub const LINE_RISE: (i32, i32) = (225, 66);
+pub const REST_EVERY: usize = 12;
 pub const REST_HALF: i32 = 300;
-pub const ROOT_PCT: i32 = 20;
-pub const FINISH_FROM: i32 = 17900;
+pub const ROOT_PCT: i32 = 25;
+/// A long slab of the line is this thick: a flagstone, not a block (it blocks
+/// less of the lookout's view up the fall, and is drawn the same).
+pub const SHELF_THICK: i32 = 120;
+/// A hung stone of the foot and the line is a plate: this thick, least and
+/// the spread (a stone under a metre thick is drawn in three bands, not six).
+pub const PLATE: (i32, i32) = (84, 14);
+/// How many of the line's stones, in a hundred, are a long flat slab of rock
+/// rather than a round boulder (a slab is the cheaper to draw).
+pub const SHELF_PCT: i32 = 55;
+pub const FINISH_FROM: i32 = 17300;
 pub const EXIT_AT: (i32, i32) = (-2400, 57400);
 pub const EXIT_HALF: i32 = 220;
 /// The branches' stones: how many of each kind in a branch (roots, then the
@@ -119,22 +150,26 @@ pub const HELIX_TURN: i32 = 130;
 /// turn from `+x` with `+z` a quarter, and a distance) through [`SWEEP`] of a
 /// turn the way the bearing grows, in to [`ARM_END`] from the lookout.
 pub const CENTRE: (i32, i32) = (350, 55200);
-pub const ARM_FROM: [(i32, i32); ARMS] = [(694, 3000)];
-pub const SWEEP: i32 = 1000;
-pub const ARM_END: i32 = 900;
+pub const ARM_FROM: [(i32, i32); ARMS] = [(560, 1250)];
+pub const SWEEP: i32 = -1350;
+pub const ARM_END: i32 = 950;
 /// How many of the arm's stones, in a hundred, have a sibling in the lane
 /// outside it, and how many of its last stones have none (the lookout's own).
-pub const BRAID_PCT: i32 = 85;
+pub const BRAID_PCT: i32 = 45;
 pub const BRAID_SKIP: usize = 2;
-/// A stand's top radius, the least and the spread (a 3.2 m to 8 m stand).
-pub const R_LEAST: i32 = 175;
+/// A stand's top radius, the least and the spread (a 4 m to 8.5 m stand).
+pub const R_LEAST: i32 = 200;
 pub const R_SPREAD: i32 = 225;
 /// A gap's least and spread, on the foot (so none is alike), at most
 /// [`TIER_RUN`].
 pub const GAP_LEAST: i32 = 230;
 pub const GAP_SPREAD: i32 = 190;
-/// Fewest and most of the loose boulders and spires of the foot.
-pub const LOOSE: usize = 26;
+/// How many tall spires stand about the foot, behind it and beside it (never
+/// between it and the apron).
+pub const LOOSE: usize = 3;
+/// A grounded stone's flare, per mille per centimetre, least and spread: wide
+/// at the foot, so the bed between two boulders is closed, not a lane.
+pub const FLARE: (i32, i32) = (150, 90);
 /// How near a stand's side is to another's top: nothing is put closer.
 pub const CLEAR: i32 = 250;
 /// The part of the fall's water the stones keep out of (`spray::WATER`'s
@@ -152,7 +187,7 @@ pub const ROOT_WIDE: (i32, i32) = (170, 70);
 /// A root's thickness.
 pub const ROOT_THICK: i32 = 130;
 /// A floating stone's top radius, least and spread, and how deep it hangs.
-pub const FLOAT_R: (i32, i32) = (190, 160);
+pub const FLOAT_R: (i32, i32) = (230, 160);
 pub const FLOAT_DEEP: (i32, i32) = (260, 160);
 /// The lane the floating stones and the bare ones climb: the notch's mouth.
 pub const NOTCH_LANE: ((i32, i32), (i32, i32)) = ((-2800, 2600), (55400, 58100));
@@ -187,7 +222,8 @@ pub enum Sort {
     Boulder,
     /// The lookout slab.
     Lookout,
-    /// The pillar under the lookout.
+    /// The pillar under the lookout (drawn and collided as [`pillar`]'s
+    /// stacked pieces; this stand is its middle column).
     Pillar,
     /// A root: a turned board of wood in the air.
     Root,
@@ -197,6 +233,8 @@ pub enum Sort {
     Bare,
     /// A resting place: a wide slab hung in the air.
     Rest,
+    /// A long flat slab of rock hung in the air, a hop of the line.
+    Shelf,
     /// The place the line ends: the lid's top by the notch (it is the lid's
     /// own, no solid of the course).
     Exit,
@@ -279,6 +317,7 @@ impl Stand {
             (Form::Slab { half, wide, yaw }, sort) => {
                 let (low, material) = match sort {
                     Sort::Root => (self.top - ROOT_THICK, Material::Wood),
+                    Sort::Shelf => (self.top - SHELF_THICK, Material::Rock),
                     _ => (self.top - 300, Material::Rock),
                 };
                 Solid::turned(
@@ -293,6 +332,39 @@ impl Stand {
                 )
             }
         }
+    }
+
+    /// **Its solids**: one, or, for a grounded stone taller than a boulder
+    /// is drawn (a dozen metres from the bed: what is taller is drawn as a
+    /// stem of the lid's kind, `forms::stem`, the heaviest form there is), a
+    /// stack of pieces under [`PIECE`] tall each, on the same cone.
+    pub fn solids(&self) -> Vec<Solid> {
+        let tall = self.top - FOOT;
+        if !matches!(self.sort, Sort::Spire) || tall <= PIECE {
+            return vec![self.solid()];
+        }
+        let Form::Disc { r } = self.form else {
+            return vec![self.solid()];
+        };
+        let c = |v: i32| crate::arena::cm(v);
+        let n = (tall + PIECE - 1) / PIECE;
+        (0..n)
+            .map(|k| {
+                let (lo, hi) = (FOOT + tall * k / n, FOOT + tall * (k + 1) / n);
+                // Each overlaps the one under it, so no seam can be walked.
+                let lo = if k == 0 { lo } else { lo - 60 };
+                let radius = |y: i32| r + (self.top - y) * self.spread / 1000;
+                Solid::round(
+                    c(self.at.0),
+                    c(self.at.1),
+                    c(lo),
+                    c(hi),
+                    c(radius(lo)),
+                    c(radius(hi)),
+                    Material::Rock,
+                )
+            })
+            .collect()
     }
 
     /// The bobbing stone as a drift (travel up from its low place).
@@ -314,6 +386,7 @@ impl Stand {
         match self.sort {
             Sort::Float | Sort::Bare => self.top - self.spread,
             Sort::Exit | Sort::Rest => self.top - 300,
+            Sort::Shelf => self.top - SHELF_THICK,
             Sort::Root => self.top - ROOT_THICK,
             Sort::Lookout => self.top - 300,
             _ => FOOT,
@@ -596,7 +669,94 @@ fn rises_capped(seed: u32, n: usize, total: i32) -> Vec<i32> {
     r
 }
 
-/// **The foot's arms**, and the lookout they climb to.
+/// The pillar under the lookout, from the bed to the lookout's underside, as
+/// three stacked pieces of rock, each under a dozen metres (what is higher is a
+/// stem of the lid's kind, which flares to twice its width and fills the
+/// camera): its floor, its top, and its radius at each, centimetres.
+pub const PILLAR: [(i32, i32, i32, i32); 3] = [
+    (FOOT, 450, 780, 520),
+    (380, 1400, 520, 420),
+    (1320, LOOKOUT_TOP - 300, 420, 380),
+];
+
+/// The pillar's pieces, as solids.
+pub fn pillar() -> Vec<Solid> {
+    let c = |v: i32| crate::arena::cm(v);
+    PILLAR
+        .iter()
+        .map(|&(lo, hi, bottom, top)| {
+            Solid::round(
+                c(CENTRE.0),
+                c(CENTRE.1),
+                c(lo),
+                c(hi),
+                c(bottom),
+                c(top),
+                Material::Rock,
+            )
+        })
+        .collect()
+}
+
+/// How far the apron's rim is from a stand's outline, centimetres (negative
+/// where they overlap).
+pub fn apron_gap(s: &Stand) -> i32 {
+    gap(&ring(APRON.0, APRON.1), &s.poly())
+}
+
+/// **A lane**: two things standing on the bed whose feet are more than a
+/// body across apart (a body is [`tuning::body_radius`] wide on each side of
+/// it) and less than this: a way in among them a body wades.
+pub const LANE: (i32, i32) = (100, 450);
+/// The pillar's radius at the bed.
+pub const PILLAR_BED: i32 = {
+    let (lo, _, bottom, top) = PILLAR[0];
+    bottom - (bottom - top) * (BED - lo) / (PILLAR[0].1 - lo)
+};
+
+/// Does a stand's foot stand on the bed (and so have a foot to be near)?
+fn on_the_bed(s: &Stand) -> bool {
+    matches!(s.sort, Sort::Boulder | Sort::Spire)
+}
+
+/// **No lane in among the foot's stones**: is a new stand's foot at the bed
+/// either under [`LANE`]'s least from every other's (they meet) or over its
+/// most? What is hung leaves the bed open and is not asked.
+fn lane_free(c: &Stand, made: &[Stand]) -> bool {
+    if !on_the_bed(c) {
+        return true;
+    }
+    let r = c.radius_at(BED);
+    let open = |between: i32| !(LANE.0 < between && between < LANE.1);
+    open(dist(c.at, CENTRE) - r - PILLAR_BED)
+        && made
+            .iter()
+            .filter(|o| on_the_bed(o))
+            .all(|o| open(dist(c.at, o.at) - r - o.radius_at(BED)))
+}
+
+/// A stone of the foot: on the bed, flared, if it is low; hung, if it is
+/// high.
+fn foot_stone(seed: u32, k: u32, at: (i32, i32), top: i32, form: Form) -> Stand {
+    let low = top <= GROUND_TOP;
+    Stand {
+        at,
+        top,
+        form,
+        tier: Tier::Foot,
+        sort: if low { Sort::Boulder } else { Sort::Float },
+        spread: if low {
+            FLARE.0 + pick(seed, 200 + k, FLARE.1)
+        } else {
+            PLATE.0 + pick(seed, 200 + k, PLATE.1)
+        },
+        bob: None,
+    }
+}
+
+/// **The foot's arm**, and the lookout it climbs to: a broad low boulder at
+/// the apron's rim, a step up from it, a few more on the bed, and above them
+/// hung stones winding up round the lookout.
 fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
     // The lookout first: a slab over a pillar, in the middle of the arms.
     let pillar = Stand {
@@ -628,65 +788,57 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
     for arm in 0..ARMS {
         let seed = 0xA400 + arm as u32 * 31;
         // The stones of the arm, bottom to top, by where they stand on it:
-        // each as far on as its own size and a gap of its own put it.
-        let mut at: Vec<((i32, i32), Form, i32)> = Vec::new();
-        // Laid from the lookout outward, so the last stone is where the hop
-        // onto the lookout wants it and the arm ends wherever it ends.
-        let mut s = 10000;
+        // the first at its start (the apron's rim) and each the nearest
+        // place along it that its own size and a gap of its own put it, as
+        // far as the arm goes.
+        let mut at: Vec<((i32, i32), Form)> = Vec::new();
+        let mut s = 0;
         let mut k = 0u32;
         loop {
             let form = disc(seed, 100 + k);
-            let spread = 40 + pick(seed, 200 + k, 70);
-            let mut spot = on_arm(arm, s);
-            if let Some(&(pa, pf, _)) = at.last() {
+            if let Some(&(pa, pf)) = at.last() {
                 let (r_prev, r_this) = match (pf, form) {
                     (Form::Disc { r: a }, Form::Disc { r: b }) => (a, b),
                     _ => (0, 0),
                 };
                 let g = GAP_LEAST + pick(seed, 300 + k, GAP_SPREAD);
                 let want = r_prev + r_this + g;
-                let mut t = s;
-                while t > 0 && dist(on_arm(arm, t), pa) < want {
-                    t -= 20;
+                while s <= 10000 && dist(on_arm(arm, s), pa) < want {
+                    s += 20;
                 }
-                s = t.max(0);
-                spot = on_arm(arm, s);
+                if s > 10000 || k > 24 {
+                    break;
+                }
             }
-            at.push((spot, form, spread));
+            at.push((on_arm(arm, s), form));
             k += 1;
-            if s <= 0 || k > 24 {
-                break;
-            }
         }
-        at.reverse();
-        let n = at.len() + 1;
-        let rise = rises_capped(seed, n, LOOKOUT_TOP - BED);
-        let mut top = BED;
+        assert!(at.len() >= 10, "the foot's arm has {} stones", at.len());
+        // The first stone is broad (6.4 to 8 m across), a hand over the apron;
+        // the second a plain step up; the rest share what is left.
+        let top0 = APRON.2 + FIRST_RISE;
+        let step = 230 + pick(seed, 400, 50);
+        let n = at.len();
+        let rise = rises_capped(seed, n - 1, LOOKOUT_TOP - top0 - step);
+        let mut tops = vec![top0, top0 + step];
+        for r in rise.iter().take(n - 2) {
+            tops.push(tops.last().unwrap() + r);
+        }
+        at[0].1 = Form::Disc {
+            r: 320 + pick(seed, 401, 80),
+        };
         let mut route = Vec::new();
-        for (j, ((p, form, spread), r)) in at.iter().zip(&rise).enumerate() {
-            top += r;
+        for (j, ((p, form), top)) in at.iter().zip(&tops).enumerate() {
             let spot = *p;
             let mut made = None;
             // Nudged outward a little at a time until it is clear of the
-            // other arms.
-            for t in 0..14i32 {
+            // others (the first, both ways, to be where the apron's rim is).
+            for t in (0..=12i32).flat_map(|n| [n, -n]) {
                 let (bx, bz) = (spot.0 - CENTRE.0, spot.1 - CENTRE.1);
                 let len = dist(spot, CENTRE).max(1);
                 let push = t * 90;
                 let cand_at = (spot.0 + bx * push / len, spot.1 + bz * push / len);
-                let cand = Stand {
-                    at: cand_at,
-                    top,
-                    form: *form,
-                    tier: Tier::Foot,
-                    sort: if top - BED > 1800 {
-                        Sort::Spire
-                    } else {
-                        Sort::Boulder
-                    },
-                    spread: *spread,
-                    bob: None,
-                };
+                let cand = foot_stone(seed, j as u32, cand_at, *top, *form);
                 let mut skip: Vec<usize> = route.last().copied().into_iter().collect();
                 let last = j + 1 == at.len();
                 if last {
@@ -694,10 +846,13 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
                     // not [`CLEAR`] of it.
                     skip.extend([look - 1, look]);
                 }
-                let in_lane = cand_at.1 + cand.radius_at(top) < WATER_Z - 300;
+                let in_lane = cand_at.1 + cand.radius_at(*top) < WATER_Z - 300;
                 let to_look = gap(&cand.poly(), &stands[look].poly());
+                let to_apron = apron_gap(&cand);
                 let ok = clear_of(&cand, stands, &skip)
-                    && (!last || (150..=TIER_RUN - 30).contains(&to_look));
+                    && lane_free(&cand, stands)
+                    && (!last || (150..=TIER_RUN - 30).contains(&to_look))
+                    && (j != 0 || (100..=TIER_RUN - 120).contains(&to_apron));
                 if in_lane && ok {
                     made = Some(cand);
                     break;
@@ -707,7 +862,7 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
             stands.push(s);
             route.push(stands.len() - 1);
         }
-        // **The braid**: a bypass beside most of the arm's hops, a stone a
+        // **The braid**: a bypass beside some of the arm's hops, a stone a
         // hop from both its ends, of a height between theirs, off to one
         // side of the line: a body may take it or not, so the way up is
         // many ways.
@@ -726,33 +881,23 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
             } else {
                 -1
             };
-            let form = disc(seed, 800 + j as u32);
+            let form = Form::Disc {
+                r: R_LEAST + 40 + pick(seed, 800 + j as u32, R_SPREAD - 40),
+            };
             let share = 30 + pick(seed, 720 + j as u32, 40);
             let top = a.top + (b.top - a.top) * share / 100;
-            let spread = 40 + pick(seed, 1100 + j as u32, 70);
             let mut made = None;
             'sides: for sd in [side, -side] {
                 for h in (560..=1000).step_by(20) {
                     let at = (mid.0 + sd * (-cz) * h / n, mid.1 + sd * cx * h / n);
-                    let cand = Stand {
-                        at,
-                        top,
-                        form,
-                        tier: Tier::Foot,
-                        sort: if top - BED > 1800 {
-                            Sort::Spire
-                        } else {
-                            Sort::Boulder
-                        },
-                        spread,
-                        bob: None,
-                    };
+                    let cand = foot_stone(seed, 50 + j as u32, at, top, form);
                     let (ga, gb) = (gap(&a.poly(), &cand.poly()), gap(&b.poly(), &cand.poly()));
                     let lane = at.1 + cand.radius_at(BED) < WATER_Z - 300;
                     if lane
                         && (GAP_LEAST..=TIER_RUN - 30).contains(&ga)
                         && (GAP_LEAST..=TIER_RUN - 30).contains(&gb)
                         && clear_of(&cand, stands, pair)
+                        && lane_free(&cand, stands)
                     {
                         made = Some(cand);
                         break 'sides;
@@ -772,42 +917,33 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
     (arms, look)
 }
 
-/// The loose boulders and spires of the foot, of every size.
+/// **The spires about the foot**: tall, behind it and beside it, never on
+/// the apron's side. Scenery the Novice does not climb (each is higher than
+/// the lookout), so the way up is read against something.
 fn loose(stands: &mut Vec<Stand>) {
     let mut made = 0;
     let mut k = 0u32;
     while made < LOOSE && k < 1500 {
         k += 1;
         let seed = 0xB500 + k * 13;
-        let (x, z) = along(pick(seed, 1, 1000), 700 + pick(seed, 2, FOOT_REACH - 700));
+        // From the lookout: the half of the compass that is not the apron's.
+        let (x, z) = along(pick(seed, 1, 560) - 30, 1900 + pick(seed, 2, 1500));
         let at = (CENTRE.0 + x, CENTRE.1 + z);
-        let tall = pick(seed, 3, 100) < 22;
-        let top = if tall {
-            LOOKOUT_TOP + 300 + pick(seed, 4, 1200)
-        } else {
-            BED + 80 + pick(seed, 4, 520)
-        };
-        let r = if tall {
-            R_LEAST + pick(seed, 5, 90)
-        } else {
-            R_LEAST + 60 + pick(seed, 5, 300)
-        };
+        let top = LOOKOUT_TOP + 300 + pick(seed, 4, 1400);
+        let r = R_LEAST + pick(seed, 5, 90);
         let s = Stand {
             at,
             top,
             form: Form::Disc { r },
             tier: Tier::Foot,
-            sort: if tall { Sort::Spire } else { Sort::Boulder },
-            spread: if tall {
-                60 + pick(seed, 6, 60)
-            } else {
-                20 + pick(seed, 6, 80)
-            },
+            sort: Sort::Spire,
+            spread: 60 + pick(seed, 6, 60),
             bob: None,
         };
         if at.1 + s.radius_at(BED) < WATER_Z - 400
-            && (!tall || dist(at, AXIS) > 2600)
+            && dist(at, AXIS) > 1900
             && clear_of(&s, stands, &[])
+            && lane_free(&s, stands)
         {
             stands.push(s);
             made += 1;
@@ -892,19 +1028,20 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
         k += 1;
         assert!(k < 200, "the main line does not end");
         let seed = 0xD100 + k * 7;
-        let finishing = top >= FINISH_FROM;
+        // It heads for the exit once the rise left can be had on the way
+        // there (a plan advance of about seven metres a hop), and rounds the
+        // notch again if it cannot.
+        let hops_left = (dist(stands[prev].at, EXIT_AT) - 300).max(0) / 700 + 1;
+        let finishing = top >= FINISH_FROM && LID_TOP - top <= hops_left * 270;
         let rest = k as usize % REST_EVERY == 0 && !finishing;
         let rise = if rest {
-            110 + pick(seed, 1, 100)
+            150 + pick(seed, 1, 100)
         } else {
             LINE_RISE.0 + pick(seed, 1, LINE_RISE.1)
         };
-        let ntop = if finishing {
-            (top + rise).min(LID_TOP - 150)
-        } else {
-            top + rise
-        };
+        let ntop = (top + rise).min(LID_TOP - 150);
         let root = !rest && pick(seed, 3, 100) < ROOT_PCT;
+        let shelf = !rest && !root && !finishing && pick(seed, 10, 100) < SHELF_PCT;
         let (form, sort, depth) = if rest {
             (
                 Form::Slab {
@@ -925,11 +1062,29 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                 Sort::Root,
                 ROOT_THICK,
             )
+        } else if shelf {
+            (
+                Form::Slab {
+                    half: 400 + pick(seed, 2, 200),
+                    wide: 230 + pick(seed, 4, 110),
+                    yaw: 0,
+                },
+                Sort::Shelf,
+                300,
+            )
         } else {
             (
-                disc(seed, 2),
+                // Near the notch's wall a stone is smaller, to fit between
+                // it and the next.
+                if finishing {
+                    Form::Disc {
+                        r: R_LEAST + pick(seed, 2, 90),
+                    }
+                } else {
+                    disc(seed, 2)
+                },
                 Sort::Float,
-                FLOAT_DEEP.0 + pick(seed, 6, FLOAT_DEEP.1),
+                PLATE.0 + pick(seed, 6, PLATE.1),
             )
         };
         let g = GAP_LEAST + pick(seed, 7, 110);
@@ -938,13 +1093,15 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
             // Toward the exit: the way the line has left to go.
             let from = stands[prev].at;
             let heading = bearing_of(EXIT_AT.0 - from.0, EXIT_AT.1 - from.1);
-            'near: for off in (0..=8).flat_map(|n| [n * 20, -n * 20]) {
+            'near: for off in (0..=16).flat_map(|n| [n * 20, -n * 20]) {
                 let form = match form {
-                    Form::Slab { half, wide, .. } if sort == Sort::Root => Form::Slab {
-                        half,
-                        wide,
-                        yaw: heading + off,
-                    },
+                    Form::Slab { half, wide, .. } if matches!(sort, Sort::Root | Sort::Shelf) => {
+                        Form::Slab {
+                            half,
+                            wide,
+                            yaw: heading + off,
+                        }
+                    }
                     f => f,
                 };
                 let at = place(&stands[prev], heading + off, form, g);
@@ -967,11 +1124,15 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                     let (x, z) = along(th, rho_c);
                     let at = (AXIS.0 + x, AXIS.1 + z);
                     let form = match form {
-                        Form::Slab { half, wide, .. } if sort == Sort::Root => Form::Slab {
-                            half,
-                            wide,
-                            yaw: th + 250 + pick(seed, 9, 80) - 40,
-                        },
+                        Form::Slab { half, wide, .. }
+                            if matches!(sort, Sort::Root | Sort::Shelf) =>
+                        {
+                            Form::Slab {
+                                half,
+                                wide,
+                                yaw: th + 250 + pick(seed, 9, 80) - 40,
+                            }
+                        }
                         f => f,
                     };
                     let cand = hung(at, ntop, form, Tier::Line, sort, depth);
@@ -994,7 +1155,12 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                 }
             }
         }
-        let (cand, th) = found.unwrap_or_else(|| panic!("no room for the main line at stone {k}"));
+        let (cand, th) = found.unwrap_or_else(|| {
+            panic!(
+                "no room for the main line at stone {k} (top {top}, ntop {ntop}, after {:?}, finishing {finishing}, {sort:?})",
+                stands[prev].at
+            )
+        });
         stands.push(cand);
         prev = stands.len() - 1;
         line.push(prev);
@@ -1021,7 +1187,7 @@ fn branch(
     steps: &[Option<bool>],
     roots: bool,
     seed0: u32,
-) -> Branch {
+) -> Result<Branch, String> {
     let tier = if steps.iter().any(Option::is_none) {
         Tier::Lip
     } else if roots {
@@ -1097,9 +1263,9 @@ fn branch(
             }
         };
         let mut found: Option<(Vec<Stand>, i32, (i32, i32))> = None;
-        'search: for off in (0..=10).flat_map(|k| [k * 25, -k * 25]) {
+        'search: for off in (0..=40).flat_map(|k| [k * 25, -k * 25]) {
             let hdg = heading + off;
-            for d in (500..=2600).step_by(50) {
+            for d in (500..=3200).step_by(50) {
                 for lat in if pair {
                     vec![330, 380, 430, 480, 530, 600, 680]
                 } else {
@@ -1142,7 +1308,9 @@ fn branch(
                 }
             }
         }
-        let (group, hdg, c) = found.unwrap_or_else(|| panic!("no room for {name}, level {lv}"));
+        let Some((group, hdg, c)) = found else {
+            return Err(format!("no room for {name}, level {lv}"));
+        };
         centre = c;
         heading = hdg + HELIX_TURN / 2 + pick(seed, 99, 40) - 20;
         let mut level = Vec::new();
@@ -1153,7 +1321,30 @@ fn branch(
         before = level.clone();
         levels.push(level);
     }
-    Branch { name, from, levels }
+    Ok(Branch { name, from, levels })
+}
+
+/// [`branch`], by the next hash if the place its levels fell in has no room.
+fn branch_somewhere(
+    stands: &mut Vec<Stand>,
+    name: &'static str,
+    from: usize,
+    steps: &[Option<bool>],
+    roots: bool,
+    seed0: u32,
+) -> Branch {
+    let mark = stands.len();
+    let mut why = String::new();
+    for attempt in 0..16 {
+        match branch(stands, name, from, steps, roots, seed0 + attempt * 0x1100) {
+            Ok(b) => return b,
+            Err(e) => {
+                why = e;
+                stands.truncate(mark);
+            }
+        }
+    }
+    panic!("{why}");
 }
 
 /// The branches off the line, and what is at each one's top.
@@ -1166,7 +1357,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
     };
     let mut out = Vec::new();
     let from = leave(stands, BRANCH_FROM[0]);
-    out.push(branch(
+    out.push(branch_somewhere(
         stands,
         "the root climb",
         from,
@@ -1176,7 +1367,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
     ));
     let from = leave(stands, BRANCH_FROM[1]);
     let steps: Vec<Option<bool>> = BRANCH_FLOATS.iter().map(|&p| Some(p)).collect();
-    out.push(branch(
+    out.push(branch_somewhere(
         stands,
         "the floating stones",
         from,
@@ -1185,7 +1376,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         0xE300,
     ));
     let from = leave(stands, BRANCH_FROM[2]);
-    out.push(branch(
+    out.push(branch_somewhere(
         stands,
         "the bare stones",
         from,
@@ -1209,16 +1400,16 @@ pub fn course() -> &'static Course {
         let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
             marks.push(Mark {
                 spot: Spot::Lit,
-                at: (at.0 + 200, top, at.1 + 200),
+                at: (at.0 + 130, top, at.1 + 130),
             });
             marks.push(Mark {
                 spot: Spot::Dark,
-                at: (at.0 - 200, top, at.1 + 200),
+                at: (at.0 - 130, top, at.1 + 130),
             });
             if cache {
                 marks.push(Mark {
                     spot: Spot::Cache,
-                    at: (at.0 - 180, top, at.1 - 180),
+                    at: (at.0 - 130, top, at.1 - 130),
                 });
             }
         };
@@ -1248,8 +1439,23 @@ impl Course {
     pub fn paper_faults(&self) -> Vec<String> {
         let mut out = Vec::new();
         for r in &self.arms {
-            let mut under = BED;
+            let mut under = APRON.2;
             let mut last: Option<usize> = None;
+            // The first step: a broad boulder a hand over the apron, a hop
+            // from its rim.
+            let first = &self.stands[r.stands[0]];
+            if first.top - APRON.2 != FIRST_RISE {
+                out.push(format!(
+                    "the first step is {} over the apron",
+                    first.top - APRON.2
+                ));
+            }
+            if !(0..=TIER_RUN).contains(&apron_gap(first)) {
+                out.push(format!(
+                    "the first step is {} from the apron",
+                    apron_gap(first)
+                ));
+            }
             for &i in &r.stands {
                 let s = &self.stands[i];
                 if s.top - under > TIER_RISE {
@@ -1307,7 +1513,7 @@ impl Course {
 
     /// **How many ways there are**: the number of different chains of
     /// Novice-tier hops (up, a rise of at most [`TIER_RISE`], a run of at most
-    /// [`TIER_RUN`]) from a stand a hop off the bed to the lookout.
+    /// [`TIER_RUN`]) from a stand a hop off the apron to the lookout.
     pub fn ways_up(&self) -> u64 {
         let foot: Vec<usize> = (0..self.stands.len())
             .filter(|&i| self.stands[i].tier == Tier::Foot && self.stands[i].sort != Sort::Pillar)
@@ -1332,7 +1538,7 @@ impl Course {
             count[i] = n;
         }
         foot.iter()
-            .filter(|&&i| self.stands[i].top - BED <= TIER_RISE)
+            .filter(|&&i| self.stands[i].top - APRON.2 <= TIER_RISE)
             .map(|&i| count[i])
             .sum()
     }
@@ -1347,23 +1553,20 @@ impl Course {
 }
 
 /// **Where the foot is**, as a box in map centimetres `(x0, x1, z0, z1)`:
-/// what the stops and the growth keep clear of, the bounding box of the foot's
-/// stones.
+/// what the stops and the growth keep clear of, the lookout's middle and
+/// [`FOOT_REACH`] each way.
+///
+/// It is the foot's old room, not the bounding box of the fewer stones of
+/// round 9: the main way's end (`stops::ways`) and what the stops and the growth
+/// keep clear of are read off it, and they are other leads' to move (measured:
+/// the two boxes cost the picture the same, to the thousand vertices).
 pub fn footprint() -> (i32, i32, i32, i32) {
-    let mut b = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
-    for s in course().stands.iter().filter(|s| s.tier == Tier::Foot) {
-        let r = s.radius_at(BED).max(match s.form {
-            Form::Slab { half, wide, .. } => half.max(wide),
-            _ => 0,
-        });
-        b = (
-            b.0.min(s.at.0 - r),
-            b.1.max(s.at.0 + r),
-            b.2.min(s.at.1 - r),
-            b.3.max(s.at.1 + r),
-        );
-    }
-    b
+    (
+        CENTRE.0 - FOOT_REACH,
+        CENTRE.0 + FOOT_REACH,
+        CENTRE.1 - FOOT_REACH,
+        CENTRE.1 + FOOT_REACH,
+    )
 }
 
 /// **The lit crystal and its dark twin on the lid's edge**, the thing seen
@@ -1396,9 +1599,10 @@ pub fn solids() -> Vec<Solid> {
     let mut out: Vec<Solid> = course
         .stands
         .iter()
-        .filter(|s| s.bob.is_none())
-        .map(Stand::solid)
+        .filter(|s| s.bob.is_none() && s.sort != Sort::Pillar)
+        .flat_map(|s| s.solids())
         .collect();
+    out.extend(pillar());
     let c = |v: i32| crate::arena::cm(v);
     for m in &course.marks {
         let material = match m.spot {
