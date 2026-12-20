@@ -191,32 +191,3 @@ mod tests {
         assert!(u > 0.2, "an underside is lit: {u}");
     }
 }
-
-#[cfg(test)]
-mod print {
-    use super::*;
-    use sim::arena::ArenaId;
-    #[test]
-    fn print_the_stones() {
-        let p = crate::palette::of(ArenaId::UNDERFALL);
-        let show = |n: &str, c: [f32; 3]| {
-            let l = crate::palette::lit(c);
-            eprintln!("{n:10} albedo {c:.2?}  lit {l:.2?}");
-        };
-        show("lip_rock", p.lip_rock());
-        show("crag", p.crag());
-        show("moss", p.moss());
-        show("lip", lip(&p));
-        show("top", top(&p, 0.5, 0.0));
-        show("face", face(&p, 0.5, 0.0, 0.0));
-        show("facelip", face(&p, 0.5, 0.0, 1.0));
-        show("wet", wet(&p, face(&p, 0.5, 0.0, 0.0), 1.0));
-        show("under", under(&p, 0.5, 0.5));
-        show("broken", broken(&p, 0.5, 0.0, 0.5, 0.0));
-        show("bark", bark(&p, 0.5, 0.0));
-        show("roottop", root_top(&p, 0.5));
-        for up in [0.0, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0] {
-            eprintln!("bounce({up}) {:?}", p.bounce(up));
-        }
-    }
-}

@@ -115,7 +115,7 @@ waterfall `SHOT_PITCH=0.3`), 1280x760 = 972 800 pixels, the old binary twice and
 | arena | old against old (the noise) | old against new |
 | --- | --- | --- |
 | waterfall | 0 pixels | 0 and 0 |
-| pinewood | 14 655 pixels (its sky and wind move) | 18 791 and 17 394 |
+| pinewood | 14 655 pixels (something in it moves) | 18 791 and 17 394 |
 
 Waterfall is pixel-identical. Pinewood moves between two runs of the *same* binary by 14 655 pixels, and new against old is
 17 to 19 thousand: the same order, nothing distinguishable from the noise; and nothing in the change can reach it
@@ -128,8 +128,10 @@ arena changes.
 `cargo check -p game --target wasm32-unknown-unknown`. New tests: `look::stone::tests` (every colour an albedo; the ladder reads lit),
 `forms::stone::tests` (the table names the course's stones to the count; every stone is inside its solid with its top at its top, near
 and far; a far stone is a third of a near one or less).
-**`cargo test -p view` does not compile at 4c4e62f1** (`tests/presentation.rs:744` lacks `PoseInput::swimming`); that is the
-Engine's and was not touched. The other view tests were not run for that reason only if they share the build.
+All passed: game 179 tests (and `tests/warm.rs`, `one_platform.rs`), look 82, manual, wasm32 check. **`cargo test -p view` does
+not compile at 4c4e62f1** (`crates/view/tests/presentation.rs:744`: `PoseInput` has no `swimming` in the initializer); that is the
+Engine's, not touched; every other view test target (`--lib` and the other fourteen `--test`s) passes.
+clippy's remaining warnings are `sim`, `hunt` and `beast.rs`, all older than this branch.
 
 ## Still wrong
 
