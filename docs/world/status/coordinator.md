@@ -1160,3 +1160,15 @@ spot (round stones at full detail from 550 m) so the course is not complete by t
 performant rule; spiral still by the fall (moves in round 9). Owner the same day: signs
 of intent are a tool not a quota; animals leaving marks is backlog 9. Underfall goes on to
 round 9 (land, first step on dry land, spiral moved, fall mound to rubble).
+
+## 2026-12-20 02:20 UTC — Underfall round 9 merged (land, first step, spiral moved), test failed
+
+Offer 42adc1eb on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS timing OK, full release workspace no failures, worst sim frame 108-110k
+ns of 347k, no strays. Merged whole, unfinished: 0 of 2 blind walkers climbed; both waded
+the lake bed straight to the foot (goto walks straight, the bed is walkable). Spiral now
+at (-75,240), 350 m from the fall; course9's approach picture predates that move. The
+lead's drawing figure (+3.6% vertices at the wake spot) is its own, not re-measured here.
+Next: the engine lead gets a short turn for the smallest honest water (deep water slows,
+the bed is not a road; owner's backlog 7), then Underfall round 10. Owner also added
+backlog 10 (day and night in the genomes).
