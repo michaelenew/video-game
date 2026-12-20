@@ -914,13 +914,18 @@ fn swim(input: PoseInput) -> Pose {
     let float = sim::tuning::water_float().to_f32_for_render();
     // The reference hip's height over its feet: 0.95 for the 1.8 m body.
     let hip = crate::pose::reference().bone(Joint::Root).offset[1];
+    // A pose's hip offset is in reference metres and the build scales it (and
+    // the hip's own height) when solved, so a height over the feet is asked of
+    // the reference body as that height over the build's scale.
+    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
+    let hips = |height: f32| height / scale - hip;
     let tread = {
         let phase = (input.sim_frame % TREAD_FRAMES as u32) as f32 / TREAD_FRAMES;
         let sculling = (phase * tau).sin();
         // Upright, the hips well under, the hands out to the sides pushing
         // down and in, in turn.
         Pose::rest()
-            .hips(0.0, float - 0.45 - hip + 0.02 * sculling, 0.0)
+            .hips(0.0, hips(float - 0.45) + 0.02 * sculling, 0.0)
             .root(10.0, 0.0, 0.0)
             .head(-6.0, 0.0, 0.0)
             .shoulder_l(18.0 + 12.0 * sculling, 38.0 + 8.0 * sculling, 0.0)
@@ -949,7 +954,7 @@ fn swim(input: PoseInput) -> Pose {
     let crawl = Pose::rest()
         .hips(
             0.0,
-            float + 0.02 - hip + 0.025 * (phase * 2.0 * tau).sin(),
+            hips(float + 0.02) + 0.025 * (phase * 2.0 * tau).sin(),
             0.0,
         )
         .root(42.0, 5.0 * roll, 0.0)

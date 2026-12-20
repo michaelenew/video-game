@@ -52,9 +52,12 @@ fn vertex(vertex: Vertex) -> VertexOutput {
 #ifdef VERTEX_UVS_A
 #ifdef VERTEX_UVS_B
     if (look.x > 0.5) {
+        // Sized by the mesh's own scale too, so a primer (a speck at the
+        // origin, `warm`) is a speck and not a flash of every fleck at once.
+        let scale = length(world_from_local[0].xyz);
         let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
-        let long = max(vertex.uv_b.y * focal / max(clip.w, 0.1), waves.w);
-        let thick = max(long * waves.z, 1.2);
+        let long = scale * max(vertex.uv_b.y * focal / max(clip.w, 0.1), waves.w);
+        let thick = max(long * waves.z, 1.2 * scale);
         let ndc = vec2<f32>(2.0 / view.viewport.z, 2.0 / view.viewport.w);
         clip = vec4<f32>(clip.xy + vec2<f32>(vertex.uv.x * long, vertex.uv.y * thick) * ndc * clip.w, clip.zw);
     }
@@ -111,7 +114,7 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         let comb = w0 * 0.5 + w1 * 0.3 + w2 * 0.2;
         let beams = look.z + (1.0 - look.z) * smoothstep(0.35, 0.85, comb);
         // A slow breath, out of step along the outline.
-        let breath = 0.92 + 0.08 * sin(t * 0.6 + uv.x * 37.0);
+        let breath = 0.92 + 0.08 * sin(t * 0.6 + uv.x * TAU * 37.0);
         a = strength * look.w * face * beams * breath;
     } else {
         let r2 = dot(uv, uv);

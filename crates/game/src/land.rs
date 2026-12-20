@@ -164,14 +164,18 @@ pub fn sloped_water(atlas: &Atlas, t: (i32, i32)) -> Option<Mesh> {
     let mut at = Vec::with_capacity((CELLS + 1) * (CELLS + 1));
     for r in 0..=CELLS {
         for c in 0..=CELLS {
-            let s = land.sample(fx(x0 + c as f32 * step), fx(z0 + r as f32 * step));
-            let y = match s.water {
+            let (x, z) = (x0 + c as f32 * step, z0 + r as f32 * step);
+            let s = land.sample(fx(x), fx(z));
+            // A pad (the town, a room) holds no depth of water: dry, as the
+            // simulation says, and the ground there is the atlas's relief.
+            let wet = s.water.filter(|_| atlas.pad_at(fx(x), fx(z)).is_none());
+            let y = match wet {
                 Some(w) => {
                     lo = lo.min(f(w));
                     hi = hi.max(f(w));
                     f(w)
                 }
-                None => f(s.height) - 0.15,
+                None => f(atlas.relief_at(fx(x), fx(z))) - 0.15,
             };
             at.push([c as f32 * step, y, r as f32 * step]);
         }

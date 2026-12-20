@@ -1226,8 +1226,11 @@ fn land_tiles(
                         ChildOf(root),
                     ))
                     .id();
-                let w = water
-                    .map(|surface| pond(commands, meshes, materials, st, root, atlas, t, surface));
+                let w = water.map(|surface| {
+                    pond(
+                        commands, meshes, materials, st, root, atlas, t, surface, true,
+                    )
+                });
                 drop_tile(commands, st, t);
                 st.tiles.insert(t, (e, cells, w));
             }
@@ -1258,7 +1261,11 @@ fn land_tiles(
                 // elsewhere nothing at all.
                 for t in tiles_of(b) {
                     let w = water.get(&t).map(|&surface| {
-                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                        // A far block keeps the level plane: a mesh a tile for
+                        // water seen from this far would be a draw each.
+                        pond(
+                            commands, meshes, materials, st, root, atlas, t, surface, false,
+                        )
                     });
                     drop_tile(commands, st, t);
                     let stub = if crate::splats::on() {
@@ -1285,7 +1292,9 @@ fn land_tiles(
                         ))
                         .id();
                     let w = water.map(|surface| {
-                        pond(commands, meshes, materials, st, root, atlas, t, surface)
+                        pond(
+                            commands, meshes, materials, st, root, atlas, t, surface, true,
+                        )
                     });
                     drop_tile(commands, st, t);
                     st.tiles.insert(t, (e, cells, w));
@@ -1322,6 +1331,7 @@ fn pond(
     atlas: &Atlas,
     t: (i32, i32),
     surface: f32,
+    near: bool,
 ) -> Entity {
     let size = sim::atlas::TILE_M as f32;
     let level = st
@@ -1330,7 +1340,10 @@ fn pond(
         .clone();
     // Where the surface runs downhill (a river), the tile's water is a mesh
     // that follows it (`land::sloped_water`); where it is level, one plane.
-    let sloped = crate::land::sloped_water(atlas, t).map(|m| meshes.add(m));
+    let sloped = near
+        .then(|| crate::land::sloped_water(atlas, t))
+        .flatten()
+        .map(|m| meshes.add(m));
     // **By the tile's own place**, not the one the player is in: the map
     // shows its neighbours.
     let mid = sim::atlas::TILE_M / 2;
