@@ -906,8 +906,9 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                 );
             }
         }
-        if let Some(n) = (1..nodes.len())
-            .find(|&i| nodes[i].left <= ARRIVE_AT && (o.top.is_none() || nodes[i].climb <= TOP_NEAR)) {
+        if let Some(n) = (1..nodes.len()).find(|&i| {
+            nodes[i].left <= ARRIVE_AT && (o.top.is_none() || nodes[i].climb <= TOP_NEAR)
+        }) {
             goal_node = Some(n);
             break 'search;
         }

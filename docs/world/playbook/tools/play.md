@@ -261,11 +261,31 @@ and Champion 5.7 m, Blood mage 5.8, Reaver 6.7, Dual mage 6.8, Elementalist 7.0;
 `play::rehearsed_frames()`. The reach grid check before a `go` is the 5 ms the old one was, plus up to 40 ms for a landmark
 (the search goes on to find the driest cell near it).
 
-Not yet (the design keeps room): a review strip of pictures (the kick-out is one picture), a fork of a run from a saved
-`World` (`Session` is a `World` and a tape), a skill knob for timing and aim error (the hand governor is where a clumsier
-hand goes). A swim to a place across a lake from the apron can end `slow` (`go 60 560` from the apron makes no headway: the
-first step into the water is not found); `get away` keeps 8 m clear of the creature on the way, which a narrow place can
-refuse.
+**Round 12's four faults, mended** (`tests/rig_faults.rs`): a body **already in deep water** swims out first, to the
+nearest dry ground on the screen's memory that a swimmer can climb onto, and the reply opens `note: you are in deep water;
+swimming out to dry ground first (to your left, 8 m)`; a `go` to a **landmark is not `arrived` at without a step** (inside
+its radius at the start but not on it, the walk goes at least half the way in; standing on the nearest dry ground to a
+place in the water is `done: already on the nearest dry ground to course (7.0 m off); the rest is water: go course swim`)
+and not from more than 6 m above or below its foot; a `climb` **to something far over the stones** is `done: as high as
+the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top", and one whose target height the stones
+have passed says `as high as asked: waterfall tops out at y 135 m and this is y 142.1 m` (the climb's height for a
+landmark is its own `top`, the fall's is the lid's underside, 135 m; `climb course` goes on to the lid, y 190); `get away`
+counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
+
+### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
+
+How clumsy the bot's hand is, **100 = the bot as it always was** (the default; the generator is never touched), lower
+mistimes what a person mistimes -- a heading that drifts, a jump pressed late, let go too soon, a run-up lost -- all
+through the inputs, after the plan and before the hand governor (`crates/play/src/hand.rs`; nothing in `sim`). Also
+`start underfall novice skill 50 seed 3`. The planner still rehearses with a perfect hand (the bot's idea of what is
+possible); what is played is the clumsy one, so a rehearsed hop can come up short and the bot plans again from where it
+landed. A run is a function of the seed, the skill and the frame it began on: reproducible, a `fork` included. It touches
+`go`, `climb`, `get away`, not `fight`, `raw` or `do`. What it did to the Underfall's course:
+`docs/world/playtests/round12/skill.md` (`cargo run --release -p play --example skill_course`).
+
+Not yet (the design keeps room): a swim to a place across a lake from the apron can end `slow` (`go 60 560` from the apron
+makes no headway: the first step into the water is not found); `get away` keeps 8 m clear of the creature on the way,
+which a narrow place can refuse.
 
 ## What hit the blind testers on the Underfall (2026-12-08)
 

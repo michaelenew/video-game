@@ -19,10 +19,8 @@
 //! Nothing here aims. The crosshair is only the direction of travel; a fight
 //! is `do attack`'s own hands (`hunt::Hands`, `aim::look_onto_closely`).
 //!
-//! Left for later, and the design leaves room for them: a review strip of
-//! pictures (the kick-out is one picture today), a fork from a saved `World`
-//! (`Session` is a `World` and a tape), and a skill knob for timing and aim
-//! error (the hand governor is the one place a clumsier hand goes).
+//! **A clumsier hand** is `skill <0-100>` (`hand.rs`): mistakes put into the inputs just
+//! before the hand governor, so a person's mistimed hop is what is played; 100 is untouched.
 
 use sim::fixed::Fx;
 use sim::{Input, V3};
@@ -46,6 +44,11 @@ const LANDMARK_ARRIVE: f32 = 20.0;
 const LANDMARK_LEVEL: f32 = 6.0;
 /// How near a place or a body counts as there, metres.
 const ARRIVE: f32 = 2.5;
+/// Water this deep over the feet (metres, over the waist) is left before the walk goes on: a
+/// body on a shelf in the lake has no landing round it that a walk makes.
+const WAIST_DEEP: f32 = 0.9;
+/// ... and the swim out is done when the feet are in less than this.
+const WAIST_OUT: f32 = 0.5;
 /// The longest a swim out of deep water is given (frames).
 const SWIM_OUT_FRAMES: u32 = 900;
 /// Frames between looks at what is on the screen for a landmark not seen before.
@@ -235,7 +238,7 @@ impl Session {
         let o = self.w.map_origin();
         let wet = sim::water::wet(&ground, me.pos)?;
         if !(sim::water::afloat(&me, &ground)
-            || crate::path::feet_water(&ground, me.pos) >= m(sim::tuning::water_swim_from()))
+            || crate::path::feet_water(&ground, me.pos) >= WAIST_DEEP)
         {
             return None;
         }
@@ -288,10 +291,10 @@ impl Session {
         let mut via: Option<(V3, f32)> = None;
         // **In deep water already**: the first leg is a swim to the nearest seen dry ground it
         // can climb out onto, said, and then the walk goes on from there.
-        let mut swim_out = self.swim_out_goal();
+        let mut swim_out = if swim { None } else { self.swim_out_goal() };
         if let Some(g) = swim_out {
             note.push_str(&format!(
-                "note: you are in deep water; swimming out to dry ground first ({})\n",
+                "note: you are in water too deep to walk; swimming out to dry ground first ({})\n",
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
             ));
         }
@@ -345,6 +348,7 @@ impl Session {
             }
         }
         let mut path = Path::default();
+        self.clumsy = crate::hand::Clumsy::for_run(self.skill, self.w.frame);
         let me0 = self.w.players[0];
         let hp0 = me0.health;
         let start_y = m(me0.pos.y);
@@ -368,11 +372,14 @@ impl Session {
         let mut swum_out = 0u32;
         // **Never arrived at without a step**: inside a landmark's arrival radius at the start,
         // but not on it, the walk goes at least half the way in before it says so.
-        let tight = target.as_ref().filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none()).and_then(|t| {
-            let flat0 = flat_gap(me0.pos.add(o), t.at);
-            (flat0 <= t.arrive && flat0 > crate::path::ON_IT)
-                .then(|| (flat0 * 0.5).max(crate::path::ON_IT))
-        });
+        let tight = target
+            .as_ref()
+            .filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none())
+            .and_then(|t| {
+                let flat0 = flat_gap(me0.pos.add(o), t.at);
+                (flat0 <= t.arrive && flat0 > crate::path::ON_IT)
+                    .then(|| (flat0 * 0.5).max(crate::path::ON_IT))
+            });
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
@@ -435,9 +442,8 @@ impl Session {
                 }
             }
             if let Some(g) = swim_out {
-                let in_water = !me.grounded
-                    || crate::path::feet_water(&self.w.terrain(), me.pos)
-                        >= m(sim::tuning::water_swim_from());
+                let in_water =
+                    !me.grounded || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT;
                 swum_out += 1;
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
@@ -569,7 +575,9 @@ impl Session {
                                 m(self.w.players[0].pos.y) + m(o.y)
                             ),
                             None => match asked {
-                                Some((label, top)) if top <= m(self.w.players[0].pos.y) + m(o.y) => {
+                                Some((label, top))
+                                    if top <= m(self.w.players[0].pos.y) + m(o.y) =>
+                                {
                                     format!(
                                         "as high as asked: {label} tops out at y {top:.0} m and this is y {:.1} m; {words}",
                                         m(self.w.players[0].pos.y) + m(o.y)
@@ -623,6 +631,7 @@ impl Session {
                 mark = (self.w.frame, me.pos);
             }
             let input = self.novice_buttons(input);
+            let input = self.clumsy.apply(self.skill.level, input);
             if let Some(p) = path.planned_y(&self.w) {
                 last_plan = Some(p);
             }
