@@ -306,7 +306,7 @@ fn shaft(
         along[i + 1] = along[i] + (b[0] - a[0]).hypot(b[1] - a[1]);
     }
     let round = along[n].max(1.0);
-    for i in 0..=n {
+    for (i, &run) in along.iter().enumerate() {
         for l in 0..=levels {
             let v = l as f32 / levels as f32;
             sheet.lit(
@@ -314,7 +314,7 @@ fn shaft(
                 normal(i),
                 rgb,
                 strength(v),
-                [along[i] / round, v],
+                [run / round, v],
                 [0.0, 0.0],
             );
         }
