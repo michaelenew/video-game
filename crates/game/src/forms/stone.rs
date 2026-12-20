@@ -195,6 +195,8 @@ struct Body<'a> {
     closure: Closure,
     /// The side's lumps' scale round the stone.
     grain: f32,
+    /// Whether the cap has middle rings (near) or is one fan (far).
+    rings: bool,
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -287,7 +289,7 @@ impl Body<'_> {
             .collect();
         out.push(Row { y: top - self.bevel, r: lip_r, centre: Vec2::ZERO, zone: Zone::Side, t: bt, frac: 1.0 });
         out.push(Row { y: top, r: edge.clone(), centre: Vec2::ZERO, zone: Zone::Bevel, t: 1.0, frac: 1.0 });
-        for f in [0.62f32, 0.3] {
+        for f in if self.rings { vec![0.62f32, 0.3] } else { vec![0.45f32] } {
             out.push(Row {
                 y: top,
                 r: edge.iter().map(|r| r * f).collect(),
@@ -468,13 +470,11 @@ fn grounded(
         if plate {
             // A broad, irregular outline: kidney or bean, never a circle.
             let s = seed;
-            top * (1.0 + 0.07 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin() + 0.04 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
+            top * (0.93 + 0.04 * (2.0 * a + hash01(s, 1, 31) * 6.0).sin() + 0.03 * (3.0 * a + hash01(s, 2, 31) * 6.0).cos())
         } else {
             top
         }
     };
-    let rim_max = if plate { top * 1.11 } else { top };
-    let _ = rim_max;
     // How much wider than the top it is at a share of the height: the
     // simulation's cone.
     let w = move |t: f32| (bottom + (top - bottom) * t) / top;
@@ -498,18 +498,20 @@ fn grounded(
             ts.push(t);
         }
     };
-    push(0.02);
     if near {
+        push(0.02);
         for f in [0.25, 0.5] {
             push(f * lo_t);
         }
-    }
-    push(lo_t);
-    push(wl_t);
-    push(hi_t);
-    let upto = if near { 3 } else { 1 };
-    for i in 1..=upto {
-        push(lerp(hi_t, top_t, i as f32 / (upto + 1) as f32));
+        push(lo_t);
+        push(wl_t);
+        push(hi_t);
+        for i in 1..=3 {
+            push(lerp(hi_t, top_t, i as f32 / 4.0));
+        }
+    } else {
+        // Far, the lake's wet band is one ring and the lip is another.
+        push(wl_t);
     }
     push(top_t);
     let bevel = if plate { 0.15_f32.min(height * 0.2) } else { 0.16 };
@@ -526,6 +528,7 @@ fn grounded(
         bevel,
         closure: Closure::Flat,
         grain: if plate { 1.2 } else { 1.6 },
+        rings: near,
     };
     let from = kit.len();
     body(kit, &b, &|v: &V| match v.zone {
@@ -588,6 +591,7 @@ fn hung_round(
         bevel: 0.11_f32.min(height * 0.2),
         closure: Closure::Point,
         grain: 2.2,
+        rings: near,
     };
     let from = kit.len();
     let depth = height;
@@ -643,6 +647,7 @@ pub fn slab(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         bevel: 0.1_f32.min(own.y * 0.25),
         closure: Closure::Flat,
         grain: 1.8,
+        rings: near,
     };
     let mut kit = Kit::new();
     let top = hx.max(hz);
@@ -689,6 +694,7 @@ pub fn root(own: Vec3, base: f32, seed: u32, p: &Palette, near: bool) -> Mesh {
         bevel: 0.14_f32.min(own.y * 0.25),
         closure: Closure::Flat,
         grain: 1.4,
+        rings: near,
     };
     let mut kit = Kit::new();
     let top = hx.max(hz);
@@ -796,7 +802,7 @@ mod tests {
     /// hung stone in the plan is a kind, and the spires and the pillar are not.
     #[test]
     fn the_table_names_the_courses_stones() {
-        let atlas = sim::atlas::valley();
+        let atlas = sim::atlas::underfall();
         let (mut steps, mut plates, mut floats, mut slabs, mut roots, mut broken) = (0, 0, 0, 0, 0, 0);
         for s in &atlas.solids {
             match kind_of(s) {
@@ -823,7 +829,7 @@ mod tests {
     /// top's own height covering most of its disc.
     #[test]
     fn every_stone_stays_in_its_solid_with_its_top_at_its_top() {
-        let atlas = sim::atlas::valley();
+        let atlas = sim::atlas::underfall();
         let p = look::palette::of(ArenaId::UNDERFALL);
         let mut seen = 0;
         for s in &atlas.solids {

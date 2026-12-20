@@ -97,7 +97,7 @@ pub fn lip(p: &Palette) -> [f32; 3] {
 pub fn face(p: &Palette, k: f32, crack: f32, under: f32) -> [f32; 3] {
     let c = scale(
         tint::mix(bone(p), p.crag(), 0.22),
-        0.6 + 0.2 * k.clamp(0.0, 1.0),
+        0.66 + 0.2 * k.clamp(0.0, 1.0),
     );
     let c = scale(c, 1.0 - 0.7 * crack.clamp(0.0, 1.0));
     clamp1(scale(c, 1.0 - 0.28 * under.clamp(0.0, 1.0)))
@@ -129,14 +129,14 @@ pub fn broken(p: &Palette, k: f32, fresh: f32, up: f32, w: f32) -> [f32; 3] {
         (0.7 + 0.35 * k.clamp(0.0, 1.0)) * (0.88 + 0.22 * up.clamp(0.0, 1.0)),
     );
     let fresh_c = tint::mix(bone(p), [0.86, 0.82, 0.72], 0.5);
-    let c = tint::mix(lit, fresh_c, 0.55 * fresh.clamp(0.0, 1.0));
+    let c = tint::mix(lit, fresh_c, 0.4 * fresh.clamp(0.0, 1.0));
     wet(p, c, 0.7 * w)
 }
 
 /// **A root's bark**, `k` 0..1 mottled, `up` 0..1 facing the sky (a little grey
 /// moss on what faces up).
 pub fn bark(p: &Palette, k: f32, up: f32) -> [f32; 3] {
-    let wood = tint::mix(p.of(Material::Wood), [0.56, 0.46, 0.36], 0.55);
+    let wood = tint::mix(p.of(Material::Wood), [0.5, 0.46, 0.4], 0.72);
     let c = scale(wood, 0.8 + 0.4 * k.clamp(0.0, 1.0));
     clamp1(tint::mix(c, scale(p.moss(), 0.9), 0.2 * up.clamp(0.0, 1.0)))
 }
