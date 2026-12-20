@@ -949,7 +949,8 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         'west: for bearing in (WEST_BEARING.0..=WEST_BEARING.1).rev().step_by(10) {
             for far in (900..=1700).step_by(20) {
                 let (x, z) = along(bearing, far);
-                let at = (APRON.0.0 + x, APRON.0.1 + z);
+                let (ax, az) = APRON.0;
+                let at = (ax + x, az + z);
                 let form = Form::Disc {
                     r: 320 + pick(seed, 450, 80),
                 };
