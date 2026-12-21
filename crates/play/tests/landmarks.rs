@@ -128,7 +128,8 @@ fn a_picture_session_hears_nothing_of_one_off_screen_or_behind_terrain() {
 }
 
 /// **Which one a name came to**: with several of a name, `go`/`climb` say
-/// which, how far and which way, and that a nearer one has not been seen.
+/// which, how far and which way -- of the ones the walker has seen, and nothing
+/// said of one it has not.
 #[test]
 fn a_shared_name_says_which_one_it_went_to() {
     let mut s = start();
@@ -153,14 +154,20 @@ fn a_shared_name_says_which_one_it_went_to() {
     set_test_landmarks(None);
     let said = r
         .lines()
-        .find(|l| l.starts_with("going to crag: the one "))
+        .find(|l| l.starts_with("going to crag: the one you saw "))
         .unwrap_or_else(|| panic!("no word on which crag: {r}"));
+    assert!(said.contains(" m "), "{said}");
+    // Only one crag has been seen, so the reply names no count and no unseen one.
+    for hidden in [
+        "on the map",
+        "has not been on your screen",
+        "nearer one",
+        " of 2",
+    ] {
+        assert!(!said.contains(hidden), "leaks `{hidden}`: {said}");
+    }
     assert!(
-        said.contains(" m ") && said.contains("of 2 on the map"),
-        "{said}"
-    );
-    assert!(
-        said.contains("a nearer one") && said.contains("not been on your screen"),
-        "{said}"
+        !r.contains("on the map") && !r.contains("nearer one"),
+        "{r}"
     );
 }

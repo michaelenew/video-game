@@ -240,29 +240,22 @@ impl Session {
                 seen_hint,
             ));
         };
-        // Which one: the name is shared, so the walker is told which it came to, and
-        // when a nearer one stands unseen, that.
-        let dist =
-            |l: &Landmark| (l.foot[0] - m(me.x.add(o.x))).hypot(l.foot[2] - m(me.z.add(o.z)));
-        let mut said = format!(
-            "{}: the one {}",
-            lm.name,
-            self.distance_words(lm.foot[0], lm.foot[2])
-        );
-        let others = named.len() - 1;
-        if others > 0 {
-            let nearer_unseen = named
-                .iter()
-                .filter(|l| !self.mem.landmark_seen(l) && dist(l) < dist(lm))
-                .min_by(|a, b| dist(a).total_cmp(&dist(b)));
-            said.push_str(&format!(" (of {} on the map)", named.len()));
-            if let Some(n) = nearer_unseen {
-                said.push_str(&format!(
-                    "; a nearer one, {}, has not been on your screen",
-                    self.distance_words(n.foot[0], n.foot[2])
-                ));
-            }
-        }
+        // Which one: the name is shared, so the walker is told which it came to. Only
+        // what the walker has seen is said of: never a count or a place of one unseen.
+        let seen_count = named.iter().filter(|l| self.mem.landmark_seen(l)).count();
+        let said = if seen_count > 1 {
+            format!(
+                "{}: the nearest you have seen, {}",
+                lm.name,
+                self.distance_words(lm.foot[0], lm.foot[2])
+            )
+        } else {
+            format!(
+                "{}: the one you saw {}",
+                lm.name,
+                self.distance_words(lm.foot[0], lm.foot[2])
+            )
+        };
         // The point of it nearest the walker along its width.
         let mx = m(me.x.add(o.x));
         let x = mx.clamp(lm.foot[0] - lm.half, lm.foot[0] + lm.half);
