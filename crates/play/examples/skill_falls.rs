@@ -199,11 +199,18 @@ fn run(skill: u8, seed: u32, minutes: u32, lid: bool) -> Out {
                     match asks_without_ground {
                         0 => look_round(&mut s),
                         1 | 3 | 5 | 7 if now < 3.0 => {
-                            let (ax, az) = sim::underfall::course::APRON.0;
+                            // The apron, or (every other time) the north ramp's first boulder,
+                            // which the shore's plates lead to: the way a swimmer climbs out.
+                            let (x, z) = if asks_without_ground % 4 == 1 {
+                                let (ax, az) = sim::underfall::course::APRON.0;
+                                (ax, az - 200)
+                            } else {
+                                course.stands[course.ramps[0].stands[0]].at
+                            };
                             s.run(&format!(
                                 "go {} {} swim 20s",
-                                ax as f32 / 100.0,
-                                az as f32 / 100.0 - 2.0
+                                x as f32 / 100.0,
+                                z as f32 / 100.0
                             ));
                             out.swims += 1;
                         }

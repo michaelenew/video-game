@@ -100,7 +100,7 @@ pub const ARMS: usize = 1;
 /// The highest a stone of the foot stands on the bed; above it, hung (a
 /// stone off the bed that is taller than this is a stem of the lid's kind, a
 /// dozen metres of rock drawn and paid for).
-pub const GROUND_TOP: i32 = 780;
+pub const GROUND_TOP: i32 = 740;
 /// The tallest a piece of rock is (a boulder is drawn up to 12 m, a stem
 /// above it).
 pub const PIECE: i32 = 1050;
@@ -163,7 +163,7 @@ pub const HELIX_TURN: i32 = 130;
 /// turn the way the bearing grows, in to [`ARM_END`] from the lookout.
 pub const CENTRE: (i32, i32) = (350, 55200);
 pub const ARM_FROM: [(i32, i32); ARMS] = [(560, 1250)];
-pub const SWEEP: i32 = -1550;
+pub const SWEEP: i32 = -2100;
 pub const ARM_END: i32 = 950;
 /// **The west step**: the bearings round the apron's middle (thousandths of
 /// a turn from `+x`, `+z` a quarter: 500 is west, 625 south-west) it is
@@ -171,7 +171,7 @@ pub const ARM_END: i32 = 950;
 pub const WEST_BEARING: (i32, i32) = (500, 640);
 /// How many of the arm's stones, in a hundred, have a sibling in the lane
 /// outside it, and how many of its last stones have none (the lookout's own).
-pub const BRAID_PCT: i32 = 45;
+pub const BRAID_PCT: i32 = 0;
 pub const BRAID_SKIP: usize = 2;
 /// A stand's top radius, the least and the spread (a 4 m to 8.5 m stand).
 pub const R_LEAST: i32 = 200;
@@ -187,8 +187,8 @@ pub const GAP_SPREAD: i32 = 190;
 /// second), its gaps are [`FOOT_GAP`] (least and spread), its tops [`FOOT_R`] across.
 pub const FOOT_GAP: (i32, i32) = (170, 110);
 pub const FOOT_R: (i32, i32) = (280, 140);
-pub const FOOT_RISE: i32 = 185;
-pub const FOOT_STEP: (i32, i32) = (170, 30);
+pub const FOOT_RISE: i32 = 150;
+pub const FOOT_STEP: (i32, i32) = (125, 20);
 /// The line's stones, the same ease: a gap's least and spread, a boulder's radius (least and
 /// spread), a root's width (least and spread).
 pub const LINE_GAP: (i32, i32) = (180, 100);
@@ -253,8 +253,8 @@ pub const BRAID_LOW: i32 = 40;
 /// shore's highest plate, and the rise to the second.
 pub const RAMP_FROM: i32 = 20;
 pub const RAMP_ROUND: i32 = 150;
-pub const RAMP_FIRST: i32 = 220;
-pub const RAMP_RISE: i32 = 230;
+pub const RAMP_FIRST: i32 = 200;
+pub const RAMP_RISE: i32 = 190;
 
 /// The roots' lane: `x` from and to, `z` from and to.
 pub const ROOT_LANE: ((i32, i32), (i32, i32)) = ((400, 3300), (54400, 57600));
@@ -1621,7 +1621,8 @@ fn boulder_beside(
             let g = gap(&b.poly(), &c.poly());
             if (CLEAR..=TIER_RUN - 30).contains(&g)
                 && best.as_ref().is_none_or(|(bg, _)| g < *bg)
-                && at.1 + c.radius_at(BED) < WATER_Z - 300
+                // Room for the shore's plates to go round its north side (round 12).
+                && at.1 + c.radius_at(BED) < WATER_Z - 1100
                 && apron_gap(&c) >= 100
                 && clear_of(&c, stands, &[])
                 && lane_free(&c, stands)
@@ -1649,9 +1650,11 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
     // The north ramp: two boulders up the tallest low boulder's side (the
     // third step of the arm), so the plates that come round to them reach
     // it in three hops.
+    // (Round 12: the third boulder made, which is the arm's third step; the tallest low boulder
+    // is further round now that more of the arm stands on the bed.)
     let arm_third = (0..stands.len())
         .filter(|&i| stands[i].sort == Sort::Boulder)
-        .max_by_key(|&i| stands[i].top)
+        .nth(2)
         .expect("the foot has boulders");
     let first = SHORE_TOP.0 + SHORE_TOP.1 + RAMP_FIRST;
     let second = first + RAMP_RISE;
@@ -1698,7 +1701,7 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
         let mut best: Option<(i32, Stand)> = None;
         // Hugging as tight as it can be: a wider band only where the
         // outline turns away from it.
-        for band in [60, 150, 300] {
+        for band in [60, 150, 300, 450] {
             for g in [CLEAR, CLEAR + 40, CLEAR + 80] {
                 for ang in (0..1000).step_by(8) {
                     let (x, z) = along(ang, rp + r + g);
@@ -1713,7 +1716,7 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
                     if (1..=150).contains(&went)
                         && hug <= CLEAR + band
                         && apron_gap(&c) >= 100
-                        && c.at.1 + r < WATER_Z - 300
+                        && c.at.1 + r < WATER_Z - 150
                         && clear_of(&c, stands, &[])
                         && best.as_ref().is_none_or(|b| went > b.0)
                     {
