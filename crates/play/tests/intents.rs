@@ -405,7 +405,10 @@ fn no_headway_and_cannot_say_how_long_and_how_big() {
     if reason(&r) == "slow" {
         // (Round 12, ease: the walk toward the water wades into the channel beside the front
         // step and stops: no headway, said in seconds, which is the other half of this test.)
-        assert!(w.contains("no headway for") && w.contains(" s"), "how long: {w}");
+        assert!(
+            w.contains("no headway for") && w.contains(" s"),
+            "how long: {w}"
+        );
     } else {
         assert_eq!(reason(&r), "cannot", "{r}");
         assert!(

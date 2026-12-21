@@ -199,13 +199,36 @@ fn run(skill: u8, seed: u32, minutes: u32, lid: bool) -> Out {
                     match asks_without_ground {
                         0 => look_round(&mut s),
                         1 | 3 | 5 | 7 if now < 3.0 => {
-                            // The apron, or (every other time) the north ramp's first boulder,
-                            // which the shore's plates lead to: the way a swimmer climbs out.
-                            let (x, z) = if asks_without_ground % 4 == 1 {
-                                let (ax, az) = sim::underfall::course::APRON.0;
-                                (ax, az - 200)
-                            } else {
-                                course.stands[course.ramps[0].stands[0]].at
+                            // The apron, the north ramp's first boulder (which the shore's plates
+                            // lead to) or the first step: where a swimmer climbs out.
+                            let (x, z) = match asks_without_ground {
+                                1 => {
+                                    let (ax, az) = sim::underfall::course::APRON.0;
+                                    (ax, az - 200)
+                                }
+                                3 => course.stands[course.ramps[0].stands[0]].at,
+                                _ => {
+                                    // The nearest low stone in sight: a swimmer's way out.
+                                    let w = s.world();
+                                    let (px, pz) = (
+                                        m(w.players[0].pos.x.add(w.map_origin().x)) * 100.0,
+                                        m(w.players[0].pos.z.add(w.map_origin().z)) * 100.0,
+                                    );
+                                    course
+                                        .stands
+                                        .iter()
+                                        .filter(|st| {
+                                            st.top <= 300
+                                                && st.sort != sim::underfall::course::Sort::Pillar
+                                        })
+                                        .min_by(|a, b| {
+                                            let d = |st: &sim::underfall::course::Stand| {
+                                                (st.at.0 as f32 - px).hypot(st.at.1 as f32 - pz)
+                                            };
+                                            d(a).total_cmp(&d(b))
+                                        })
+                                        .map_or((0, 0), |st| st.at)
+                                }
                             };
                             s.run(&format!(
                                 "go {} {} swim 20s",
