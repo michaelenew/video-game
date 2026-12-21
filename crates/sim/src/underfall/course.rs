@@ -2136,8 +2136,16 @@ pub fn solids() -> Vec<Solid> {
         ));
     }
     out.extend(lip_crystals());
+    let (lo, hi) = SUNK;
+    out.push(Solid::cm(lo, hi, Material::Rock));
     out
 }
+
+/// **A stone whose top is just under the surface**, in the fall's pool west
+/// of the coil, clear of where a fall off it comes down: the Engine lead's
+/// `water_exits` a1 looks for one (a swimmer pushed at it is lifted onto it
+/// and stays), so the lake keeps one whatever the line does.
+pub const SUNK: ([i32; 3], [i32; 3]) = ([-3000, BED, 57000], [-2700, -10, 57300]);
 
 /// **The bobbing stones**, as drifts, in map coordinates.
 pub fn drifts() -> Vec<Drift> {
