@@ -186,6 +186,11 @@ pub const FRONT_R: (i32, i32) = (350, 70);
 pub const SLOT: (i32, i32) = (-270, 55090);
 pub const SLOT_R: (i32, i32) = (190, 50);
 pub const SLOT_ROUND: i32 = 250;
+/// The pit behind it, (-3.7, 557.5): where it is, and its stone's radius at the top and top over
+/// the lake's surface (the most a wader is lifted onto is 0.8 m).
+pub const PIT: (i32, i32) = (-190, 55700);
+pub const PIT_R: (i32, i32) = (300, 60);
+pub const PIT_TOP: i32 = 55;
 /// A stand's top radius, the least and the spread (a 4 m to 8.5 m stand).
 pub const R_LEAST: i32 = 200;
 pub const R_SPREAD: i32 = 225;
@@ -1080,22 +1085,30 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         // and wedged there (two rounds' playtests). A low boulder, a hand over the apron like
         // the front step, plugs its mouth: searched round [`SLOT`] for the nearest place that
         // is no lane, so the bar ends in a step, not in a pit.
-        let mut slot = None;
-        'slot: for d in (0..=SLOT_ROUND).step_by(10) {
-            for ang in (0..1000).step_by(50) {
-                let (x, z) = along(ang, d);
-                let at = (SLOT.0 + x, SLOT.1 + z);
-                let form = Form::Disc {
-                    r: SLOT_R.0 + pick(seed, 470, SLOT_R.1),
-                };
-                let cand = foot_stone(seed, 71, at, APRON.2 + FIRST_RISE, form);
-                if lane_free(&cand, stands) {
-                    slot = Some(cand);
-                    break 'slot;
+        // And the pit itself, [`PIT`], is filled to a hand over the water by a second, so a
+        // body that falls from the arm onto it stands on rock (a swimmer is lifted onto what
+        // is no more than [`PIT_TOP`] over the surface) and hops up to the first: nobody lands
+        // in water walled in on every side.
+        for (spot, top, r, k) in [
+            (SLOT, APRON.2 + FIRST_RISE, SLOT_R, 71),
+            (PIT, PIT_TOP, PIT_R, 72),
+        ] {
+            let mut made = None;
+            'find: for d in (0..=SLOT_ROUND).step_by(10) {
+                for ang in (0..1000).step_by(50) {
+                    let (x, z) = along(ang, d);
+                    let form = Form::Disc {
+                        r: r.0 + pick(seed, 470 + k, r.1),
+                    };
+                    let cand = foot_stone(seed, k, (spot.0 + x, spot.1 + z), top, form);
+                    if lane_free(&cand, stands) {
+                        made = Some(cand);
+                        break 'find;
+                    }
                 }
             }
+            stands.push(made.expect("the foot has no room for a stone in the slot"));
         }
-        stands.push(slot.expect("the foot has no room for a stone in the slot"));
         route.push(look);
         by_west.push(look);
         arms.push(Route {
