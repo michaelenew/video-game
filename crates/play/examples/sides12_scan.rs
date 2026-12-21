@@ -83,12 +83,6 @@ fn main() {
         }
         return;
     }
-    let grid: Vec<(i32, i32)> = (0..)
-        .map(|k| k)
-        .take_while(|&k| k < 1)
-        .map(|_| (0, 0))
-        .collect();
-    let _ = grid;
     for z in (-60..560).step_by(4) {
         for x in (-200..200).step_by(4) {
             // The ground there, from under the lid.
