@@ -624,7 +624,18 @@ fn the_top_of_the_hill_looks_into_the_hole_in_the_lid() {
                         && p.y.raw() < s.max.y.raw()
                         && p.z.raw() > s.min.z.raw()
                         && p.z.raw() < s.max.z.raw();
-                    if inside {
+                    // A stone of the line standing at the point looked at
+                    // (the coil, round 13) is the hole being seen, not a
+                    // wall in front of it: a box within 3 m of the point
+                    // does not block the look.
+                    let g3 = m(300).raw();
+                    let at_the_point = to.x.raw() > s.min.x.raw() - g3
+                        && to.x.raw() < s.max.x.raw() + g3
+                        && to.y.raw() > s.min.y.raw() - g3
+                        && to.y.raw() < s.max.y.raw() + g3
+                        && to.z.raw() > s.min.z.raw() - g3
+                        && to.z.raw() < s.max.z.raw() + g3;
+                    if inside && !at_the_point {
                         blocked = Some((i, s.min, s.max));
                     }
                 }
