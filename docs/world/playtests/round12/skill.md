@@ -73,3 +73,16 @@ the same seed twice at skill 30: about 25 seconds of wall time alone.
   so this measures *executing* the course, not finding it (the review strip is for finding).
 - `go`, `climb`, `get away` only. `fight`, `raw` and `do` are as they were.
 - Only the Novice and only the first 24 m. The higher course (the line, to the lid) has not been run at a clumsy hand.
+
+## For the Underfall lead: tester A's stop at y 142
+
+Neither a missed hop nor a break in the course. Tester A stood on course stone 65 (top y 142.15, at 8.6, 575.6). It had
+asked `climb waterfall`, and the waterfall landmark's top is the lid's underside, y 135, so the climb had already passed
+the height it was asked for and stopped. The next stone, 66 (top y 144.5, at -4.2, 574.2), is a 2.4 m gap and 2.4 m
+up; the bot's own rehearsal of that hop succeeds. From stone 65, `climb course` reaches the lid (y 190.9) in three asks
+(`tests/rig_faults.rs`, `a_climb_stops_at_the_height_asked_and_the_course_goes_on`).
+
+The reply misled: it said "the steps end here: the nearest higher ground within 9 m is 17.7 m up". That figure came
+from a ring 9 m round the feet, which counts only ground out of a jump's reach and misses stone 66 (its centre is 13 m
+off). Now a passed height says `as high as asked: waterfall tops out at y 135 m and this is y 142.1 m; this climb did
+not look for higher steps`, and a climb's end names ground in a jump's reach when the ring finds any.

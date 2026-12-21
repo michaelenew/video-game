@@ -214,6 +214,10 @@ fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
         "{}",
         why(&r)
     );
+    // The next stone (66) is 2.4 m up across a 2.4 m gap: a passed height never says the
+    // steps end (round 12: "17.7 m up" was a stone beside it, not the next step).
+    assert!(!why(&r).contains("the steps end here"), "{}", why(&r));
+    assert!(!why(&r).contains("higher ground"), "{}", why(&r));
     let mut s = underfall();
     stand(&mut s);
     for _ in 0..8 {

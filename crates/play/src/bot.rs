@@ -579,7 +579,10 @@ impl Session {
                                     if top <= m(self.w.players[0].pos.y) + m(o.y) =>
                                 {
                                     format!(
-                                        "as high as asked: {label} tops out at y {top:.0} m and this is y {:.1} m; {words}",
+                                        // Passed, not ended: the ground round it is not
+                                        // told, since a ring 9 m round the feet misses
+                                        // the next stone (round 12, stone 65 -> 66).
+                                        "as high as asked: {label} tops out at y {top:.0} m and this is y {:.1} m; this climb did not look for higher steps",
                                         m(self.w.players[0].pos.y) + m(o.y)
                                     )
                                 }
@@ -845,6 +848,9 @@ impl Session {
         let jump = crate::jump::rise(me.class);
         let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(fx(h)), p.z);
         let (mut lowest_up, mut deepest, mut water) = (f32::MAX, 0.0f32, 0.0f32);
+        // Higher ground a held jump does reach: told first, so a stop is never
+        // read as the end of the steps when a step is in reach (round 12, stone 65).
+        let mut in_reach = 0.0f32;
         for r in [2.5f32, 4.0, 5.5, 7.0, 9.0] {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
@@ -853,6 +859,8 @@ impl Session {
                 let dy = y - m(me.pos.y);
                 if dy > jump && dy < 30.0 {
                     lowest_up = lowest_up.min(dy);
+                } else if dy > 0.5 && dy <= jump {
+                    in_reach = in_reach.max(dy);
                 }
                 deepest = deepest.max(-dy);
                 if let Some(d) = ground.water_depth_at(p.x, p.z) {
@@ -861,9 +869,19 @@ impl Session {
             }
         }
         let mut parts = Vec::new();
-        if lowest_up < f32::MAX {
+        if in_reach > 0.0 {
             parts.push(format!(
-                "the nearest higher ground within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
+                "ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
+            ));
+        }
+        if lowest_up < f32::MAX {
+            let what = if in_reach > 0.0 {
+                "the nearest ground above a jump"
+            } else {
+                "the nearest higher ground"
+            };
+            parts.push(format!(
+                "{what} within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
             ));
         }
         if deepest > 13.0 {
@@ -883,12 +901,18 @@ impl Session {
     /// is above.
     fn top_words(&self, from_y: f32, y: f32, steps: u32) -> String {
         let o = self.w.map_origin();
+        let hemmed = self.hemmed_in();
         format!(
-            "climbed {:.1} m in {steps} step{}, to y {:.1} m; the steps end here: {}",
+            "climbed {:.1} m in {steps} step{}, to y {:.1} m; {}: {}",
             y - from_y,
             if steps == 1 { "" } else { "s" },
             y + m(o.y),
-            self.hemmed_in()
+            if hemmed.starts_with("ground ") {
+                "the climb stops here"
+            } else {
+                "the steps end here"
+            },
+            hemmed
         )
     }
 

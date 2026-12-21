@@ -268,7 +268,9 @@ fn climb_from_the_apron_gets_the_novice_up_the_course() {
     let w = why(&r);
     assert!(w.contains("step"), "{w}");
     assert!(
-        reason(&r) == "arrived" || w.contains("the steps end here"),
+        reason(&r) == "arrived"
+            || w.contains("the steps end here")
+            || w.starts_with("as high as asked"),
         "{w}"
     );
     // The whole course: the lookout, a long way over the apron.
@@ -305,8 +307,15 @@ fn a_climb_that_ends_says_how_high_the_next_ground_is() {
     println!("climbed from y {y0:.2} to y {y1:.2}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
-    assert!(w.contains("the steps end here"), "{w}");
-    assert!(w.contains(" m up (a held jump makes"), "{w}");
+    // Either the stones end (and the reply gives the next height against the jump),
+    // or the climb passed the height it was asked for and says so -- never a ring's
+    // "higher ground" for a passed height (round 12, stone 65).
+    if w.starts_with("as high as asked") {
+        assert!(!w.contains("higher ground"), "{w}");
+    } else {
+        assert!(w.contains("the steps end here"), "{w}");
+        assert!(w.contains(" m up (a held jump makes"), "{w}");
+    }
     assert!(y1 - y0 > 100.0, "only {:.1} m up the fall", y1 - y0);
 }
 
