@@ -131,6 +131,11 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   stretch (only the parts that happened). Blows, kills and deaths are never crowded out by the six-event cap
   (up to 14). `dealt` does not wake an intent (`wake +dealt` makes it). `do attack c0` on a body that has
   fallen ends `woke: done why="c0 is dead"`, not `stuck: ... lost sight of it`.
+* **`do approach|attack|circle|retreat` at a short body within 4 m keeps your pitch** (`tests/attack_look.rs`):
+  the yaw turns onto it, the pitch stays what it was before the intent, and returns to that when the
+  intent ends. The swing stoops to a knee-high body by itself (`aim::swing_stands`), so a level look
+  lands blows (7 against a gnawer pack in 10 s, 6 with the steep look) and nobody has to type `look 0 0`.
+  Ranged classes aim their own shots as before.
 * **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
   answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
   that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
@@ -197,8 +202,7 @@ the cheapest step that leaves half the health: the 12 m drop on the Underfall's 
 75 for most). That is the recipe of `sim/tests/pilot` (what the level checks walk their routes
 with: `hunt` has no movement search of its own), played live from where the body stands.
 Every frame goes through the hand. The look is level along the direction of travel; a target is
-looked at only when in reach (and after any intent the pitch is left level unless a body is on
-the screen within 15 m). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
+looked at only when in reach (and after any intent the pitch is what it was before the intent). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
 top nearer the goal that a walk or jump reaches: `why=` says which), `hit`, `fell`, `new`.
 
 Proof: `crates/play/tests/goto.rs` sends every mover (`sim::class::MOVERS`) from the Underfall's

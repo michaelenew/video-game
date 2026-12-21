@@ -1937,16 +1937,17 @@ impl Session {
                 break;
             }
         }
+        let rest = self.intent.as_ref().map(|i| i.rest);
         if reason != "arrived" && reason != "stuck" {
             if let Some(i) = self.intent.take() {
                 self.parked = i.park(self.w.frame);
             }
         }
         self.intent = None;
-        // Leave the look level unless something is on the screen in reach: a
-        // far target below is not looked down at.
-        if !self.views().iter().any(|v| v.seen && v.gap <= 15.0) {
-            self.want.1 = 0;
+        // The pitch the player had before the intent comes back: what was
+        // looked down at to fight stays where the fight was.
+        if let Some(rest) = rest {
+            self.want.1 = rest;
         }
         self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
         self.timed(ran, &all)
