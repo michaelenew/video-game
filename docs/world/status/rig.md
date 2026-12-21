@@ -40,7 +40,11 @@ Skill knob `skill <0-100> [seed n]` (inputs only, seeded): Underfall course to t
 seeds each: 100 -> 20/20, 75 -> 12/20, 50 -> 6/20, 25 -> 3/20 (docs/world/playtests/round12/skill.md).
 The y 142 stop: neither a missed hop nor a course break -- the climb had passed the waterfall landmark's height
 (y 135); the next stone is 2.4 m across and up; `climb course` from there reaches the lid. The reply misled and is fixed.
-Merged on the line (e71f2b5d), 2026-12-21; holding, the working slot is with the Underfall lead. Nothing building; acceptance done. Open: the knob's constants are guesses; only the lookout measured clumsy.
+Merged on the line (e71f2b5d), 2026-12-21.
+**Now (2026-12-21, short job, the working slot): line f4e73610 merged (e59d810d).** Worker (Sonnet) on rig/look: the look
+dropping to the floor on attack (the engine lead traced it to `intent.rs` `facing`; repro `tests/attack_look.rs`), then
+`go down` / the way back in stop lines, landmark names resolving to the nearest, full stop lines in walk files. The
+engine lead's change to `intents::no_headway_and_cannot_say_how_long_and_how_big` (a swim may end `slow: no nearer`) is agreed. Nothing building; acceptance done. Open: the knob's constants are guesses; only the lookout measured clumsy.
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
