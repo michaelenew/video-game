@@ -46,6 +46,10 @@ pub(crate) struct Intent {
     pub what: What,
     /// A frame and a place to judge "going nowhere" against.
     mark: (u32, V3),
+    /// The pitch wanted before the intent began: what a close melee target is
+    /// looked at with (`Session::close_look`), and what the look returns to
+    /// when it ends.
+    pub(crate) rest: i16,
 }
 
 impl Intent {
@@ -176,11 +180,34 @@ impl Intent {
         Ok(Intent {
             what,
             mark: (s.w.frame, s.w.players[0].pos),
+            rest: s.want.1,
         })
     }
 }
 
+/// A body this far (flat, metres) or nearer is in a melee swing's reach.
+const CLOSE: f32 = 4.0;
+/// A body whose middle is lower than this above the feet is shorter than a
+/// fighter; `aim::swing_stands` stoops a level swing to it.
+const SHORT: f32 = 1.2;
+
 impl Session {
+    /// Where to look at a target during an intent. The yaw is always onto it.
+    /// The pitch is `aim::look_onto`'s full answer, except for a short body
+    /// within a melee reach: its middle is far below the camera's ray, so the
+    /// crosshair would have to point at the floor (-60 to -75 degrees), and
+    /// the swing already stoops to it (`aim::swing_stands`). Those keep the
+    /// pitch the player had before the intent.
+    pub(crate) fn close_look(&self, v: &View, rest: i16) -> (u16, i16) {
+        let (a, p) = self.look_onto(v.point);
+        let low = m(v.point.y.sub(self.w.players[0].pos.y)) < SHORT;
+        if v.gap <= CLOSE && low {
+            (a, rest)
+        } else {
+            (a, p)
+        }
+    }
+
     /// Why a walk at a target is going nowhere, from where the body stands.
     fn why_not(&self, v: Option<&View>) -> String {
         let Some(v) = v else {
@@ -276,8 +303,9 @@ impl Session {
             }
             intent.mark = (self.w.frame, me.pos);
         }
+        let rest = intent.rest;
         let facing = |s: &Session, v: &View, bits: u16| {
-            let (a, p) = s.look_onto(v.point);
+            let (a, p) = s.close_look(v, rest);
             Input::looking_at(bits, a, p)
         };
         match &mut intent.what {
@@ -337,7 +365,7 @@ impl Session {
                 }
                 // From far, the way there is a path; near, a walk at it, unless
                 // the walk goes off a drop the planner would not take.
-                let straight = level_or_onto(self, &v, Input::W, reach);
+                let straight = level_or_onto(self, &v, Input::W, reach, rest);
                 if v.gap > 25.0
                     || (path.active() && v.gap > 20.0)
                     || walks_off(&self.w, &self.gov[0], straight)
@@ -480,9 +508,9 @@ const RETREAT_MIN: u32 = 60;
 /// Walking at something: the crosshair on it if it is in reach, otherwise
 /// along the way there with the look level (a target far below is not looked
 /// down at: the tester's -31 degrees).
-fn level_or_onto(s: &Session, v: &View, bits: u16, reach: f32) -> Input {
+fn level_or_onto(s: &Session, v: &View, bits: u16, reach: f32, rest: i16) -> Input {
     if v.gap <= reach * 1.5 {
-        let (a, p) = s.look_onto(v.point);
+        let (a, p) = s.close_look(v, rest);
         return Input::looking_at(bits, a, p);
     }
     let to = v.point.sub(s.w.players[0].pos);

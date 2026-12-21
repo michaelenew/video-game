@@ -126,3 +126,41 @@ fn a_picture_session_hears_nothing_of_one_off_screen_or_behind_terrain() {
     set_test_landmarks(None);
     assert!(!r.contains("behind"), "{r}");
 }
+
+/// **Which one a name came to**: with several of a name, `go`/`climb` say
+/// which, how far and which way, and that a nearer one has not been seen.
+#[test]
+fn a_shared_name_says_which_one_it_went_to() {
+    let mut s = start();
+    let list = vec![
+        Landmark {
+            name: "crag",
+            foot: [-76.0, 1.0, 164.0],
+            half: 0.0,
+            top: 2.0,
+        },
+        Landmark {
+            name: "crag",
+            foot: [-31.0, 1.0, 20.0],
+            half: 0.0,
+            top: 2.0,
+        },
+    ];
+    set_test_landmarks(Some(list));
+    // Looking at the far one only: the near one is behind the walker.
+    look_and_observe(&mut s, 111);
+    let r = s.run("go crag 2s");
+    set_test_landmarks(None);
+    let said = r
+        .lines()
+        .find(|l| l.starts_with("going to crag: the one "))
+        .unwrap_or_else(|| panic!("no word on which crag: {r}"));
+    assert!(
+        said.contains(" m ") && said.contains("of 2 on the map"),
+        "{said}"
+    );
+    assert!(
+        said.contains("a nearer one") && said.contains("not been on your screen"),
+        "{said}"
+    );
+}

@@ -131,6 +131,11 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   stretch (only the parts that happened). Blows, kills and deaths are never crowded out by the six-event cap
   (up to 14). `dealt` does not wake an intent (`wake +dealt` makes it). `do attack c0` on a body that has
   fallen ends `woke: done why="c0 is dead"`, not `stuck: ... lost sight of it`.
+* **`do approach|attack|circle|retreat` at a short body within 4 m keeps your pitch** (`tests/attack_look.rs`):
+  the yaw turns onto it, the pitch stays what it was before the intent, and returns to that when the
+  intent ends. The swing stoops to a knee-high body by itself (`aim::swing_stands`), so a level look
+  lands blows (7 against a gnawer pack in 10 s, 6 with the steep look) and nobody has to type `look 0 0`.
+  Ranged classes aim their own shots as before.
 * **`look at` a body close by pitches steeply down (about -70 deg at 1-2 m)**: that is the true
   answer, not a fault. The camera is a boom over the shoulder (about 9 m up and 2 m behind at
   that pitch), so the ray that meets a point 1.3 m ahead on the floor is that steep
@@ -197,8 +202,7 @@ the cheapest step that leaves half the health: the 12 m drop on the Underfall's 
 75 for most). That is the recipe of `sim/tests/pilot` (what the level checks walk their routes
 with: `hunt` has no movement search of its own), played live from where the body stands.
 Every frame goes through the hand. The look is level along the direction of travel; a target is
-looked at only when in reach (and after any intent the pitch is left level unless a body is on
-the screen within 15 m). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
+looked at only when in reach (and after any intent the pitch is what it was before the intent). It wakes on `arrived` (within 2.5 m), `stuck` (no nearer for 10 s, or no
 top nearer the goal that a walk or jump reaches: `why=` says which), `hit`, `fell`, `new`.
 
 Proof: `crates/play/tests/goto.rs` sends every mover (`sim::class::MOVERS`) from the Underfall's
@@ -221,7 +225,9 @@ can express intent but not moment to moment control"). **Top-level verbs** (not 
 | `fight <id\|near> [8s]` | `do attack`, with the words a fight has. |
 
 Targets: a creature id (`c3`, `m0`), a name from the `landmarks:` line (`waterfall`; the nearest one of that name
-that has been seen), or `<x> <z>` / `x,z` / `@x,z` (the numbers `obs` prints). Every input goes through the hand
+that has been seen; a name shared by several opens the reply with `going to crag: the one 42 m ahead to your
+right (of 3 on the map)` and, if a nearer one has not been on your screen, `; a nearer one, 11 m to your
+right, has not been on your screen`), `down` / `back` (the last place you stood on that is lower than this one; `going to the stone you came from: 14 m behind you, 3 m down`), or `<x> <z>` / `x,z` / `@x,z` (the numbers `obs` prints). A `go`/`climb` that ends `slow`, `done` or `cannot` on a stone adds `; the stone you came from is 14 m behind you, 3 m down` to its why. Every input goes through the hand
 governor (`Session::frame`), every aim through `sim::aim` (the bot only sets a direction of travel; a fight is
 `hunt::Hands`).
 
