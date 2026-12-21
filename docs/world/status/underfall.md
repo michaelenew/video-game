@@ -378,3 +378,4 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - Sonnet 3 reached the apron and stood on the foot stones at y 11.4.
   - Checks: suite 3020/0/36; versus-check PASS; profile 1,177k (+3.3%), 127.7 MB.
   - Offered.
+- 2026-12-21, round 12 merged whole by the coordinator (line 89af7f22). Holding: the slot is Engine's (the swimmer leaving a flared stone, which blocks the front step). For round 13, workers' skill runs are capped at about 2 h of wall time each. The darker first-look picture is the same command as Look's, so its cause is not yet known.
