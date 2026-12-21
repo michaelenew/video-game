@@ -1240,3 +1240,12 @@ Sonnets headed for the fall and asked to climb it (y 142 and y 89); Haiku never 
 The bot never misses, so execution and on-screen legibility are no longer tested by the
 walks (the lead's own caveat). The Rig lead carries on: four bot faults, then the skill
 knob with a course success rate.
+
+## 2026-12-21 00:15 UTC — Rig: bot faults and the skill knob merged; backlog 11 built; Underfall round 12 goes
+
+Offer e71f2b5d on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 32
+OK, no strays. Merged whole. Skill knob, Novice, apron to the lookout, 20 seeds each (the
+lead's run, not repeated here): skill 100 20/20, 75 12/20, 50 6/20, 25 3/20. The knob's
+constants are guesses, not measured from people. Tester A's stop at y 142 was the climb
+reaching the height it was asked for, not a break in the course.
