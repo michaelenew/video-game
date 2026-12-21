@@ -10799,7 +10799,7 @@ first (`tests/water_exits.rs`; each failed on the base).
   by a test, nothing changed.
 - **A ledge hold with no way up lets go** (`state::hang_on`). Into the wall
   for `LedgeNowhere` (30) frames, with no room on top (`room_on_top`) and
-  **open sky over where she would stand** (`Terrain::ceiling_over` finds
+  **open sky over where she would stand** (`Terrain::roofed` finds
   nothing), she lets go as pressing away does. A shelf under a roof is a hang
   meant to be gone along, and keeps it. No new state: the hang's own `clock`
   (nothing else reads it there) counts the frames pressed in and is cleared by

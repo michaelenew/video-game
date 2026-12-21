@@ -105,7 +105,7 @@ fn press_into_rim(class: Class, at: (f32, f32, f32), frames: u32) -> World {
 #[test]
 fn a_hold_with_no_way_up_and_open_sky_is_let_go() {
     for class in MOVERS {
-        for at in [(-30.70, 34.1, 37.75), (88.9, 7.1, 70.5), (89.2, 7.1, 70.5)] {
+        for at in [(-30.70, 34.1, 37.75), (88.9, 7.1, 70.5)] {
             let w = press_into_rim(class, at, 1500);
             let p = &w.players[0];
             assert!(

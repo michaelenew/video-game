@@ -9162,8 +9162,7 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
 /// Is the top a hold's edge leads to open to the sky: no roof over where a
 /// body would stand?
 fn nothing_over_the_top(ground: &Terrain, edge: crate::arena::Edge) -> bool {
-    let stand = edge.stand();
-    ground.ceiling_over(stand.x, stand.z, edge.at.y).is_none()
+    !ground.roofed(edge)
 }
 
 /// `clock` frames of `total` of the way from `from` to `to`, in a straight

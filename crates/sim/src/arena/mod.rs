@@ -2575,6 +2575,32 @@ impl Terrain {
         supported_among(self, stand, radius) && headroom(self, stand, radius, t::body_height())
     }
 
+    /// **Is something hung over where a body would stand** on this edge's
+    /// top: a ceiling over it, or a solid that starts at the top or above it, in the way of its head? A shelf under
+    /// a vault is hung from on purpose and gone along; a wall standing on the
+    /// floor beside a rim (the next tread of a heap) is not a roof, and a hold
+    /// with no room under open sky has nowhere to go (`state::hang_on`).
+    pub fn roofed(&self, edge: Edge) -> bool {
+        let stand = edge.stand();
+        let radius = t::body_radius();
+        let feet = stand.y.add(SKIN);
+        let head = stand.y.add(t::body_height());
+        if self.ceiling_over(stand.x, stand.z, stand.y).is_some() {
+            return true;
+        }
+        self.around(stand, radius).any(|s| {
+            s.min.y.raw() < head.raw()
+                && s.max.y.raw() > feet.raw()
+                && match s.shape {
+                    Shape::Box => s.over(stand.x, stand.z, radius),
+                    _ => s.side_push(stand.x, stand.z, radius, feet, head).is_some(),
+                }
+                // Over the top, not standing up through it: a wall beside a
+                // rim runs down past it.
+                && s.min.y.raw() >= stand.y.sub(SKIN).raw()
+        })
+    }
+
     /// **A creature against the solids** (for a species that `collides`): an
     /// upright cylinder of `radius`, pushed out sideways only, along the
     /// shallower axis, of every solid standing on the floor whose top is at
