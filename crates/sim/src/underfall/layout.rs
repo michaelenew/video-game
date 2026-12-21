@@ -339,6 +339,7 @@ pub fn land_with(mounds: &[Mound]) -> Land {
                 (1500, 77800, -3000, 2000),
             ]),
             plateau(),
+            bank(),
             // The far plain under the Shelf.
             way(
                 vec![
@@ -679,12 +680,21 @@ pub const WEST_WAY: [(i32, i32); 30] = [
 /// **The builder's hill** (round 9): the one sign of intent in the Underfall
 /// (`docs/world/underfall-sections.md`, "Something with intent lives here"),
 /// moved off the fall to a stop on the crossing, 350 m from it, on the
-/// neck's west bank, where the plain meets the shallows. Its ground is a
+/// neck's west bank, where the plain meets the shallows. **Round 12 moved it
+/// again**, 85 m west and 140 m on (it stood at (-75, 240), 16 degrees off the
+/// fall from the wake spot and touching it: "the spiral right beside the
+/// fall", the owner), to the west shore's shallows at (-160, 380): 12 degrees
+/// clear of the fall from the wake spot, 264 m from it, and small against the
+/// west wall instead of lit against the fall
+/// (`tests/underfall_sides.rs`, `docs/world/sides12/README.md`). Every number
+/// of [`super::spray`] was translated with it. Its ground is a
 /// plateau, flat at [`super::spray::HILL_FLOOR`] over the lake (a way that
 /// holds the ground up to its floor, `Way::path`, so the treads laid on it
 /// keep what they were laid on), 108 m across, with the dome, the crag and its
 /// two shoulders raised on it exactly as they were raised on the fall's bed.
-pub const HILL: (i32, i32) = (-7500, 24000);
+pub const HILL: (i32, i32) = (-16000, 38000);
+/// Where the hill stood before round 12 (round 9's place): its plateau is kept as [`bank`].
+pub const HILL_WAS: (i32, i32) = (-7500, 24000);
 
 /// **The mounds of the hill**, in map centimetres: the dome, the crag, its two
 /// shoulders and the hollow.
@@ -850,6 +860,22 @@ pub fn mounds() -> Vec<Mound> {
 /// porch.)
 fn plateau() -> Way {
     let (x, z) = HILL;
+    Way {
+        points: vec![
+            at(x + 2600, z + 500, super::spray::HILL_FLOOR, 5400),
+            at(x + 2600, z + 3000, super::spray::HILL_FLOOR, 5400),
+        ],
+        path: true,
+        water: None,
+    }
+}
+
+/// **The west bank where the hill stood** (round 12): the old hill's plateau, kept when the hill
+/// moved (`HILL_WAS`). Round 11's west way carries the bank on over the shallows at `z` 300 to 330
+/// and was dry there only because that plateau held the ground up; without it the way is wading.
+/// The same stadium as [`plateau`] was: flat at the hill's floor, 54 m of half-width.
+fn bank() -> Way {
+    let (x, z) = HILL_WAS;
     Way {
         points: vec![
             at(x + 2600, z + 500, super::spray::HILL_FLOOR, 5400),
