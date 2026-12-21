@@ -42,6 +42,7 @@ pub mod scramble;
 pub mod signs;
 pub mod spray;
 pub mod stops;
+pub mod summit;
 pub mod trail;
 pub mod wreck;
 
@@ -157,6 +158,7 @@ pub fn plan() -> Plan {
     crossing::put(&mut plan, &land);
     cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
+    summit::put(&mut plan);
     scramble::put(&mut plan, &land);
     plan.land = Some(land);
     plan
