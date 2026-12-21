@@ -13,14 +13,25 @@ fn trace(start: &str) {
     s.run(start);
     s.run("wake -windup -new");
     println!("{start}: before {}", pitch(&mut s));
-    println!("approach: {}", s.run("do approach near 4s").lines().next().unwrap_or(""));
+    println!(
+        "approach: {}",
+        s.run("do approach near 4s").lines().next().unwrap_or("")
+    );
     println!("after approach {}", pitch(&mut s));
     for i in 0..12 {
         let r = s.run("do attack near 0.25s");
-        println!("attack {i}: {} | {}", pitch(&mut s), r.lines().next().unwrap_or(""));
+        println!(
+            "attack {i}: {} | {}",
+            pitch(&mut s),
+            r.lines().next().unwrap_or("")
+        );
     }
     let r = s.run("do attack near 6s");
-    println!("long attack: {} | {}", pitch(&mut s), r.lines().next().unwrap_or(""));
+    println!(
+        "long attack: {} | {}",
+        pitch(&mut s),
+        r.lines().next().unwrap_or("")
+    );
     println!("{}", s.run("obs"));
 }
 
@@ -39,7 +50,12 @@ fn trace_the_look_frame_by_frame_into_a_gnawer() {
     for f in 0..90 {
         let r = s.run("do approach near 0.02s");
         let d = s.run("obs").lines().nth(1).unwrap_or("").to_string();
-        println!("f{f:02} {} | {} | {}", pitch(&mut s), r.lines().next().unwrap_or(""), d);
+        println!(
+            "f{f:02} {} | {} | {}",
+            pitch(&mut s),
+            r.lines().next().unwrap_or(""),
+            d
+        );
     }
 }
 
