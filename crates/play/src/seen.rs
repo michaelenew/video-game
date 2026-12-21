@@ -159,6 +159,18 @@ impl Session {
         self.mem.cells()
     }
 
+    /// A map point as `42 m ahead to your right`: how far, then which way.
+    pub(crate) fn distance_words(&self, x: f32, z: f32) -> String {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let at = V3::new(fx(x), me.y, fx(z)).sub(o);
+        format!(
+            "{:.0} m {}",
+            flat_gap(at, me),
+            side_words(self.off_look(at.sub(me)))
+        )
+    }
+
     /// Where a map point lies from the walker, in words: a side and a distance.
     pub(crate) fn where_from_me(&self, x: f32, z: f32) -> String {
         let o = self.w.map_origin();
