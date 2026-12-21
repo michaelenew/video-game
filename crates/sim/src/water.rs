@@ -23,9 +23,13 @@
 //!                    closes over her runs out; she is held at the surface
 //!                    through it all the same ([`buoy`]).
 //!   a bank           climbs out onto ground within `water_climb_out` over
-//!                    the surface (a bank, a stone at the edge) in one step,
-//!                    which is all a hoist is; a face higher is a wall, and
-//!                    the way out is the shallows.
+//!                    the surface (a bank, a stone at the edge, or one whose
+//!                    top is under it) in one step, which is all a hoist is:
+//!                    pressed against it and stopped, she is put on its top
+//!                    ([`hoist`], from where she was stopped, so a stone that
+//!                    flares is found). A face higher is a wall, and the way
+//!                    out is the shallows. A body wading past its knees is
+//!                    hoisted the same way ([`climb_out`]).
 //! ```
 //!
 //! **No state.** Whether a body swims is worked out from where it is, every
@@ -128,12 +132,84 @@ pub fn wading(p: &Player, ground: &Terrain) -> Option<Fx> {
 
 /// Where a swimmer's feet go to climb out at `to`: the top of what is there,
 /// if it is over her feet and no higher over the surface than she can pull
-/// herself up. `None` where it is no higher than a step (the walk gets her
-/// up that) or is a wall.
+/// herself up. `None` where it is no higher than her feet or is a wall. (A
+/// top only a step over her feet counts: a swimmer's step has no stepping
+/// up, and she is held a float under the surface, so a stone whose top is
+/// under the water is a wall to her unless she is lifted onto it.)
 pub fn bank_at(ground: &Terrain, from: V3, to: V3, surface: Fx) -> Option<Fx> {
+    match bank_top(ground, from, to, surface) {
+        Bank::Top(top) => Some(top),
+        _ => None,
+    }
+}
+
+/// What is at a point a swimmer might climb onto.
+enum Bank {
+    /// Nothing over her feet.
+    None,
+    /// A top she can reach.
+    Top(Fx),
+    /// A face higher than she can pull herself up: nothing past it is hers.
+    Wall,
+}
+
+fn bank_top(ground: &Terrain, from: V3, to: V3, surface: Fx) -> Bank {
     let reach = surface.add(t::water_climb_out());
     let top = ground.ground_under(V3::new(to.x, reach, to.z));
-    (top.raw() > from.y.add(t::step_over()).raw() && top.raw() <= reach.raw()).then_some(top)
+    if top.raw() > reach.raw() {
+        Bank::Wall
+    } else if top.raw() > from.y.raw() {
+        Bank::Top(top)
+    } else {
+        Bank::None
+    }
+}
+
+/// **A swimmer pressed against a bank is hoisted onto it** (2026-12-21,
+/// `docs/world/water10/README.md`): from where she was stopped, the ground
+/// is asked at eight points out along `dir`, to a body's width past her
+/// middle and `water_climb_reach` more. The first that is a top over her
+/// feet and within her reach is where her feet and her middle go, so she is
+/// on the stone and not beside it. Out from where she **is stopped**, not a
+/// body's width from where she would be: a stone that flares has a waist
+/// wider than its top, and the waist is what stops her. A face too high on
+/// the way is a wall, and nothing past it is looked at.
+pub fn hoist(ground: &Terrain, from: V3, dir: V3, surface: Fx) -> Option<V3> {
+    if dir.flat_len().raw() == 0 {
+        return None;
+    }
+    let far = t::body_radius().add(t::water_climb_reach());
+    for i in 1..=8 {
+        let d = far.mul(Fx::ratio(i, 8));
+        let at = V3::new(from.x.add(dir.x.mul(d)), from.y, from.z.add(dir.z.mul(d)));
+        match bank_top(ground, from, at, surface) {
+            Bank::Top(top) => return Some(V3::new(at.x, top, at.z)),
+            Bank::Wall => return None,
+            Bank::None => {}
+        }
+    }
+    None
+}
+
+/// **Out of the water onto a bank she is pressed against**: [`hoist`] along
+/// the way she pushes (`pushing`), and then along the way into the face that
+/// stopped her (`face`, the face's own normal, out of it), and she is put
+/// on what she is hoisted onto, standing. Swimming or wading, in water over
+/// her knees; true if she was lifted.
+pub fn climb_out(p: &mut Player, ground: &Terrain, pushing: V3, face: V3) -> bool {
+    let Some(w) = wet(ground, p.pos) else {
+        return false;
+    };
+    let into = V3::new(face.x.neg(), Fx::ZERO, face.z.neg());
+    let Some(on) =
+        hoist(ground, p.pos, pushing, w.surface).or_else(|| hoist(ground, p.pos, into, w.surface))
+    else {
+        return false;
+    };
+    p.pos = on;
+    p.vel.y = Fx::ZERO;
+    p.grounded = true;
+    true
 }
 
 /// **Held at the surface**, after the step, for anybody in water over their
