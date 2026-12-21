@@ -203,6 +203,12 @@ impl Leg {
         } else {
             self.face = Some(aim);
         }
+        // Hanging from a ledge (a hop that came up short grabs the lip): face the wall, so the
+        // stick leans into it and the body pulls itself up, as a person does (round 12, ease:
+        // it hung there for the rest of the run, facing along the plan's way).
+        if me.ledge.is_some() {
+            aim = Leg::yaw(me.facing);
+        }
         let ground = w.terrain();
         if self.jump && !self.jumped && me.grounded {
             // At the edge: the ground a stride on is under the feet.
@@ -351,6 +357,11 @@ impl Path {
         self.leg.map(|l| m(l.to.sub(w.map_origin()).y))
     }
 
+    /// Where the leg in hand ends, map metres.
+    pub(crate) fn planned_to(&self) -> Option<[f32; 3]> {
+        self.leg.map(|l| [m(l.to.x), m(l.to.y), m(l.to.z)])
+    }
+
     /// The next frame toward `goal` (map coordinates, flat), or why not.
     pub(crate) fn frame(
         &mut self,
@@ -423,6 +434,10 @@ impl Path {
             return Ok(input);
         }
         let aim = Leg::yaw(goal.sub(me.pos));
+        if me.ledge.is_some() {
+            // Still hanging once the leg is spent: pull up (the wall is the way faced).
+            return Ok(Input::looking_at(Input::W, Leg::yaw(me.facing), 0));
+        }
         if !footed(w) {
             // Between legs in the air (a push, a fall): nothing to plan from.
             return Ok(Input::looking_at(0, aim, 0));

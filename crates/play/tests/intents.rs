@@ -391,10 +391,24 @@ fn no_headway_and_cannot_say_how_long_and_how_big() {
     stand(&mut s, ax, az - 3.0);
     look_round(&mut s);
     // The fall's foot: the way is water, over a head, to ground nobody walks.
-    let r = s.run("go 6 585 swim 40s");
+    // Since swimmers climb out onto stones (2026-12-21, the Engine lead) the
+    // swim reaches the stones by the fall before the cliff stops it: the go
+    // ends `slow`, no nearer, with the same sizes, rather than `cannot`. A
+    // creature coming into view first (`new`) is asked again from there,
+    // up to four times.
+    let mut r = s.run("go 6 585 swim 40s");
+    for _ in 0..4 {
+        if reason(&r) != "new" {
+            break;
+        }
+        r = s.run("go 6 585 swim 40s");
+    }
     plain(&r);
     println!("{} -- {}", reason(&r), why(&r));
-    assert_eq!(reason(&r), "cannot", "{r}");
+    assert!(
+        reason(&r) == "cannot" || (reason(&r) == "slow" && why(&r).contains("no nearer")),
+        "{r}"
+    );
     let w = why(&r);
     assert!(
         w.chars().any(|c| c.is_ascii_digit()) && w.contains(" m"),

@@ -49,9 +49,13 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 31770;
-const TABLE_HASH: u64 = 0x33286d523fe3e60c;
-const SOLIDS_HASH: u64 = 0xf9805564ab705dbc;
+const TABLE_LEN: usize = 32722;
+const TABLE_HASH: u64 = 0x04198efde16578c1;
+const SOLIDS_HASH: u64 = 0xa2f3aeb3e29ac733;
+// Re-pinned 2026-12-21, round 12 SIDES (`docs/world/sides12`): the builder's hill moved
+// 85 m west and 140 m on, to the west shore (`layout::HILL`); where it stood is the
+// plain again (`layout::bank`, flat at 1 m) and grows plants (+952: grass and sedge, the
+// way and den's keep-outs gone from it), and the new site is the shore's shallows.
 // Re-pinned 2026-12-20, round 11 (`docs/world/line11`): the west way's land
 // is new ground for the plants (+680: the sedge on its banks, the reeds at
 // its edge); the crossing sedge's seed stays 229 (three in a row: none).

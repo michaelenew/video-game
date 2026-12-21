@@ -366,3 +366,15 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 2026-12-20, round 11: foot11 reported (wt/foot11 817b1501): 12 step-out plates 0.35-0.69 m over the water round the foot, two ramp boulders on the north-east, west braid stone lowered; every-15° test and real-body swims from N/W/NW green; profile +0.24% on round 10. Open: a NW swimmer walks 5-6 stones round to the ramp; plates read as lily pads. Waiting on line11 before merging.
 - 2026-12-20, round 11: line11 and foot11 merged (71f1c99d). Full suite 2975 passed / 0 failed / 36 ignored; clippy nothing in ours; versus-check PASS. The "cone" in water10/3c is a Shelf stem 291 m off, not the rubble; the rubble is now lower lumps under 72 boulders. Profile and three blind walks (Sonnet slot 1, Haiku slot 2, Sonnet slot 3) running.
 - 2026-12-20, round 11 walks: Sonnet 1 reached the apron dry via `goto 3 500` (first in four rounds), walked north off it into a channel between foot boulders; no stone. Haiku never left the wreck. Sonnet 3's `goto -10 500` from the terrace went 120 m west; swam past the plates. Profile 1,192k (+4.7%), 128.6 MB. Offered.
+- 2026-12-20, round 11 merged whole by the coordinator (line 7572972a). Holding: the working slot is Look's. Round 12 is next after it: a first step in front of the gap between the foot boulders (or the gap closed), then three walks.
+- 2026-12-21, round 12 started: merged the line 4b49f66f (Look's stones and light, the new intents rig with the skill knob). Two Sonnet workers: ease12 (which hops clumsy runs fall at, ease the main line until skill 50 mostly reaches the lookout, the whole line to the lid at 100/75/50, the first step where the eye goes from the apron) and sides12 (the eight 4.0-4.5 m branch steps, ways down from high branch stones, the spiral hill out of the first look's sightline).
+- 2026-12-21, round 12: sides12 and ease12 merged (bf1689a4).
+  - sides12: the spiral hill moved to (-160,380), 12.3 deg clear of the fall from the wake spot, but still at the first look's right edge. A way-down test is added. The eight 4.0-4.5 m steps were not identified (the walk files truncate the stops).
+  - ease12: the bot's ledge hang mended in play (lookout 19/20 at skill 75, 11/20 at 50, course unchanged). The line from the lookout to the lid eased: 75 stones, rise 2.2 m, gap 2.4 m; skill 100 reaches the lid in 136 s with no hp lost. The foot and the first step are NOT changed: four tries were all worse, because of the pockets at the pillar's flared foot.
+  - Full suite, profile and walks next.
+- 2026-12-21, round 12 walks:
+  - Sonnet 1 escaped to y 190 via `climb crag` and `climb lid hole` (after wedging in the foot slot again).
+  - Haiku climbed the builder's hill to y 83.7.
+  - Sonnet 3 reached the apron and stood on the foot stones at y 11.4.
+  - Checks: suite 3020/0/36; versus-check PASS; profile 1,177k (+3.3%), 127.7 MB.
+  - Offered.

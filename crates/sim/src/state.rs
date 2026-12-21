@@ -8685,10 +8685,27 @@ fn step_player(
     let was_grounded = p.grounded;
     let r = scene.arena.resolve(p.pos, p.vel, was_grounded);
     let wall_normal = r.wall_normal;
+    let hit_a_wall = r.wall;
+    let pushing = p.vel;
     let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
+    // **Past the waist in water, pressed against a bank she cannot step onto,
+    // she climbs out** as a swimmer does (`water::climb_out`): the band of
+    // water between a wader's and a swimmer's was a place a body could stand
+    // against a stone it could reach and not get out.
+    if hit_a_wall
+        && water::wading(p, scene.arena).is_some_and(|feet| feet.raw() > t::water_waist().raw())
+    {
+        let dir = V3::new(pushing.x, Fx::ZERO, pushing.z);
+        let dir = if dir.flat_len().raw() > 0 {
+            dir.normalized()
+        } else {
+            dir
+        };
+        water::climb_out(p, scene.arena, dir, wall_normal);
+    }
     cling_to_the_wall(p, wall_normal, scene.arena);
     // Every creature there is, in slot order, until one of them has you --
     // unless she is slipping past them (`dual::slips_past`).
@@ -9057,6 +9074,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
             if input.has(Input::CROUCH) {
                 return let_go_of_the_ledge(p, true, ground);
             }
+            // In the hang the clock counts the frames pressed into the wall
+            // (nothing else reads it here).
+            if lean != Lean::Into {
+                p.ledge.clock = 0;
+            }
             match lean {
                 // Only where there is a top to stand on, with room: under a
                 // roof, into the wall is as nothing.
@@ -9066,6 +9088,21 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 {
                     p.ledge.grip = Grip::Climb;
                     p.ledge.clock = 0;
+                }
+                // **A hold with no way up lets go** (2026-12-21,
+                // `docs/world/water10/README.md` item 3): an edge whose top
+                // has no room, with open sky over it -- a rim a hand wide
+                // beside the next tread's wall -- is a hang a walker
+                // pressing into the wall for ever is never let out of, and
+                // nothing shuffles it along. A roof over it is a hang that
+                // was meant (a shelf to go along hand over hand), and stays.
+                Lean::Into
+                    if t::ledge_nowhere() > 0
+                        && p.ledge.clock >= t::ledge_nowhere()
+                        && p.ledge.since >= t::ledge_hold_on()
+                        && nothing_over_the_top(ground, p.ledge.edge) =>
+                {
+                    return let_go_of_the_ledge(p, false, ground);
                 }
                 Lean::Away => return let_go_of_the_ledge(p, false, ground),
                 Lean::Along(dir) => {
@@ -9120,6 +9157,12 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
         }
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
+}
+
+/// Is the top a hold's edge leads to open to the sky: no roof over where a
+/// body would stand?
+fn nothing_over_the_top(ground: &Terrain, edge: crate::arena::Edge) -> bool {
+    !ground.roofed(edge)
 }
 
 /// `clock` frames of `total` of the way from `from` to `to`, in a straight
@@ -12709,22 +12752,17 @@ fn swim_the_water(
     let speed = dragged(p, t::move_speed().mul(t::water_swim_speed()));
     p.vel.x = dir.x.mul(speed);
     p.vel.z = dir.z.mul(speed);
-    // A bank is looked for a body's width ahead: it is the edge of the stone
-    // that stops her, not its middle.
-    let ahead = p
-        .pos
-        .add(dir.scale(t::body_radius().add(t::water_climb_reach())));
-    if let Some(w) = water::wet(scene.arena, p.pos) {
-        if let Some(top) = water::bank_at(scene.arena, p.pos, ahead, w.surface) {
-            p.pos.y = top;
-        }
-    }
     p.pos = p.pos.add(p.vel.scale(DT));
-    let r = scene.arena.resolve(p.pos, p.vel, false);
-    let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, false);
+    let hit = scene.arena.resolve(p.pos, p.vel, false);
+    let r = stones::resolve_body(field, hit.pos, hit.vel, hit.grounded, false);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
+    // **A bank she is pressed against is climbed**, where she was stopped
+    // (`water::climb_out`).
+    if hit.wall && !p.grounded {
+        water::climb_out(p, scene.arena, dir, hit.wall_normal);
+    }
 }
 
 /// **Swimming, one frame** (2026-10-18). Under, she stays under while `shift`
