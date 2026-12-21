@@ -29,7 +29,7 @@
 //!                    ([`hoist`], from where she was stopped, so a stone that
 //!                    flares is found). A face higher is a wall, and the way
 //!                    out is the shallows. A body wading past its knees is
-//!                    hoisted the same way ([`climb_out`]).
+//!                    hoisted the same way past its waist ([`climb_out`]).
 //! ```
 //!
 //! **No state.** Whether a body swims is worked out from where it is, every

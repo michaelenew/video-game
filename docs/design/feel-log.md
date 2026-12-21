@@ -10788,7 +10788,7 @@ first (`tests/water_exits.rs`; each failed on the base).
   0.69 over the surface it is 2.07 m under the top, past a step, and no part
   of the water rules got it out: five of forty pockets round the first pillar
   at map (4..8, 558..559) held a body for ever. `step_aloft`'s resolve now
-  asks the same of a body past its knees (`water::wading`) that a wall stopped:
+  asks the same of a body past its waist (`water::wading` over `WaterWaist`) that a wall stopped (past its knees first: the bot walking to the brackenmaw was hoisted onto stones in 0.9 m of shallows and stopped; `intents`):
   `water::climb_out`, the same hoist.
 - **The waterfall does not hold.** The Underfall's table has no sheet of
   falling water (`arena::waterfall::sheets` is the Pinewood's and the climb's);

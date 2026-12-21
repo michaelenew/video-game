@@ -8691,11 +8691,13 @@ fn step_player(
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
-    // **Past the knee in water, pressed against a bank she cannot step onto,
+    // **Past the waist in water, pressed against a bank she cannot step onto,
     // she climbs out** as a swimmer does (`water::climb_out`): the band of
     // water between a wader's and a swimmer's was a place a body could stand
     // against a stone it could reach and not get out.
-    if hit_a_wall && water::wading(p, scene.arena).is_some() {
+    if hit_a_wall
+        && water::wading(p, scene.arena).is_some_and(|feet| feet.raw() > t::water_waist().raw())
+    {
         let dir = V3::new(pushing.x, Fx::ZERO, pushing.z);
         let dir = if dir.flat_len().raw() > 0 {
             dir.normalized()
