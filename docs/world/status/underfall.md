@@ -384,3 +384,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - line13 (Sonnet): route the line so any fall costs < 150 hp and < 90 s, never the Lip; whole-line skill at 100/75.
   - top13 (Haiku): a small end at y 190 (a view back down the hole, a far landmark, a clear stop).
   - Skill runs capped at 2 h per worker.
+
+- 2026-12-21: round 13 — top13 reported (wt/top13 61269b2f, not yet merged): summit.rs, nine boxes at y 190 — a lip slab jutting 10 m over the fall hole (view down), a ledge with a cairn and two standing stones beside the exit stone (the stop), a 63 m tower 600 m NW (the next "out there"); tests/underfall_summit.rs, 6 pass; versus-check PASS. Faults it names: the Lip is not visible from the hole (the roof hides it), the tower is walkable, the lip reads pale, cairn drawn as boulders. Waiting on foot13 and line13 before merging all three.
