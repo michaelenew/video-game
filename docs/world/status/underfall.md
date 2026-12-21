@@ -400,3 +400,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 2026-12-21: coordinator holds round 13 until Engine repoints water_exits a1 (Engine merges our head). Listed the 25 old worktrees for it: 6 hold unpushed, superseded candidates (lures2-a/b/c, the Lip's balcony/prow/reveal), 1 has an untracked scratch file, 18 are clean; nothing deleted. Round 14 notes: the summit must become natural terrain (the boxes are placeholders), and the coil's regular spiral is an ordered shape by the fall, which the owner does not want. Holding.
 
 - 2026-12-21: on the coordinator's word, removed the 19 clean old worktrees (plain `git worktree remove`, branches kept); the 6 with unpushed commits and the dirty one are untouched. Holding.
+
+- 2026-12-21: Engine repointed water_exits a1 to search for its stone (claude/world-engine 14988531); on f177716c it finds course::SUNK and passes 8/8. Round 13 reaches the line through Engine, per the coordinator. Holding.
