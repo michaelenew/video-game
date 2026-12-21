@@ -372,3 +372,9 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - sides12: the spiral hill moved to (-160,380), 12.3 deg clear of the fall from the wake spot, but still at the first look's right edge. A way-down test is added. The eight 4.0-4.5 m steps were not identified (the walk files truncate the stops).
   - ease12: the bot's ledge hang mended in play (lookout 19/20 at skill 75, 11/20 at 50, course unchanged). The line from the lookout to the lid eased: 75 stones, rise 2.2 m, gap 2.4 m; skill 100 reaches the lid in 136 s with no hp lost. The foot and the first step are NOT changed: four tries were all worse, because of the pockets at the pillar's flared foot.
   - Full suite, profile and walks next.
+- 2026-12-21, round 12 walks:
+  - Sonnet 1 escaped to y 190 via `climb crag` and `climb lid hole` (after wedging in the foot slot again).
+  - Haiku climbed the builder's hill to y 83.7.
+  - Sonnet 3 reached the apron and stood on the foot stones at y 11.4.
+  - Checks: suite 3020/0/36; versus-check PASS; profile 1,177k (+3.3%), 127.7 MB.
+  - Offered.
