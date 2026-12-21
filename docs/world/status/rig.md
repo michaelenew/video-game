@@ -33,7 +33,14 @@ eight stops on steps 4.0-4.5 m up vs a 3.97 m jump; high ledges with no way down
 ground and the governor at that picture (tested: World equal by checksum, later-seen ground unknown). ~75 KB a picture,
 200 kept; a fork ~4 ms. The audit notes a fork, never fails it (my change: forking is the tester's own). Not carried by a
 fork: the intent in hand and the hunter's plan; `then` takes one command. Adds `Clone` to `tend::Kept` (tool crate).
-Worker (Sonnet) on the four round-12 bot faults, then 6 (skill knob, course success at two settings): rig/skill.
+**Faults and 6 done, merged here (rig/skill, 5 commits; my wording fix on top), offered.** Deep water: swims out to
+seen dry ground first, with a `note:`. No `arrived` from 0 frames or >6 m above/below. A climb to a roof hole ends
+"as high as the steps go toward lid hole: ... the target is 145 m higher". `get away` wades shallow water.
+Skill knob `skill <0-100> [seed n]` (inputs only, seeded): Underfall course to the lookout, Novice from the apron, 20
+seeds each: 100 -> 20/20, 75 -> 12/20, 50 -> 6/20, 25 -> 3/20 (docs/world/playtests/round12/skill.md).
+The y 142 stop: neither a missed hop nor a course break -- the climb had passed the waterfall landmark's height
+(y 135); the next stone is 2.4 m across and up; `climb course` from there reaches the lid. The reply misled and is fixed.
+Next: nothing building; acceptance done. Open: the knob's constants are guesses; only the lookout measured clumsy.
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);
