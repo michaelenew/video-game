@@ -379,3 +379,8 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - Checks: suite 3020/0/36; versus-check PASS; profile 1,177k (+3.3%), 127.7 MB.
   - Offered.
 - 2026-12-21, round 12 merged whole by the coordinator (line 89af7f22). Holding: the slot is Engine's (the swimmer leaving a flared stone, which blocks the front step). For round 13, workers' skill runs are capped at about 2 h of wall time each. The darker first-look picture is the same command as Look's, so its cause is not yet known.
+- 2026-12-21, round 13 started: merged the line 50fb4c61 (Engine: swimmer lifted onto stops up to 0.8 m; Rig: go down/back, whole stop lines, look kept on attack). Workers:
+  - foot13 (Sonnet): the front step before the pillar; close the slot at (-3.7,557.5); skill to the lookout at 75/50.
+  - line13 (Sonnet): route the line so any fall costs < 150 hp and < 90 s, never the Lip; whole-line skill at 100/75.
+  - top13 (Haiku): a small end at y 190 (a view back down the hole, a far landmark, a clear stop).
+  - Skill runs capped at 2 h per worker.
