@@ -227,7 +227,7 @@ can express intent but not moment to moment control"). **Top-level verbs** (not 
 Targets: a creature id (`c3`, `m0`), a name from the `landmarks:` line (`waterfall`; the nearest one of that name
 that has been seen; a name shared by several opens the reply with `going to crag: the one 42 m ahead to your
 right (of 3 on the map)` and, if a nearer one has not been on your screen, `; a nearer one, 11 m to your
-right, has not been on your screen`), or `<x> <z>` / `x,z` / `@x,z` (the numbers `obs` prints). Every input goes through the hand
+right, has not been on your screen`), `down` / `back` (the last place you stood on that is lower than this one; `going to the stone you came from: 14 m behind you, 3 m down`), or `<x> <z>` / `x,z` / `@x,z` (the numbers `obs` prints). A `go`/`climb` that ends `slow`, `done` or `cannot` on a stone adds `; the stone you came from is 14 m behind you, 3 m down` to its why. Every input goes through the hand
 governor (`Session::frame`), every aim through `sim::aim` (the bot only sets a direction of travel; a fight is
 `hunt::Hands`).
 

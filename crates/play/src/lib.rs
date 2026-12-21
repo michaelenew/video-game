@@ -91,7 +91,7 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         are listed in the reply.
 BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
         You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
-        line, or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
+        line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
         class can hop, and goes only over ground that has been on your screen (a picture, `obs`): where
         the way would cross ground you have not looked at, it stops and says where (look there first).
         `climb` takes the stones and steps up toward the target as far as they go. `get away` runs from
@@ -964,6 +964,12 @@ impl Session {
         self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
+        if self.started && self.w.players[0].grounded {
+            let o = self.w.map_origin();
+            let p = self.w.players[0].pos;
+            self.mem
+                .stood([m(p.x.add(o.x)), m(p.y.add(o.y)), m(p.z.add(o.z))]);
+        }
         if self.ran == 0 {
             self.hp0 = hp_before;
         }

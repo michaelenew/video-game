@@ -97,7 +97,9 @@ impl Session {
             return e;
         }
         let usage = match verb {
-            Verb::Go => "go <target> [swim] [30s]: a creature (c3), a landmark name, or <x> <z>",
+            Verb::Go => {
+                "go <target> [swim] [30s]: a creature (c3), a landmark name, <x> <z>, or `down` (the last lower place you stood)"
+            }
             Verb::Climb => "climb <target> [30s]: take the stones and steps up toward it",
             Verb::Away => "get away [from <creature>] [10s]",
         };
@@ -186,6 +188,29 @@ impl Session {
                 top: climbing.then(|| m(ground.add(o.y))),
                 plain: true,
                 said: None,
+            });
+        }
+        // The way back down: the last place stood on that is lower than here.
+        if matches!(spec, "down" | "back") {
+            let Some(p) = self.mem.lower_than(m(me.y.add(o.y))) else {
+                return Err(err(
+                    "no_target",
+                    "there is no lower place you have stood on",
+                    "`go <x> <z>`, or a name from the `landmarks:` line",
+                ));
+            };
+            return Ok(Target {
+                label: "the stone you came from".into(),
+                at: V3::new(fx(p[0]), fx(p[1]), fx(p[2])),
+                arrive: ARRIVE,
+                ent: None,
+                top: None,
+                plain: true,
+                said: Some(format!(
+                    "the stone you came from: {}, {:.0} m down",
+                    self.distance_words(p[0], p[2]),
+                    m(me.y.add(o.y)) - p[1]
+                )),
             });
         }
         // A landmark by name, the nearest one of that name that has been seen.
@@ -845,8 +870,14 @@ impl Session {
             .cloned();
         self.bot_air = !crate::path::footed(&self.w);
         self.bot_wet = (self.bot_wet.0 + wet_frames, self.bot_wet.1 + frames_walked);
+        if matches!(out.reason, "slow" | "done" | "cannot")
+            && verb != Verb::Away
+            && let Some(back) = self.way_back_words()
+        {
+            out.why = format!("{}; {back}", out.why);
+        }
         self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
-        format!("{said}{note}{}", self.timed(ran, &all))
+        format!("{note}{said}{}", self.timed(ran, &all))
     }
 
     /// A refusal that costs no time: still the shape of a wake, with the
