@@ -84,7 +84,9 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
     let c = sim::underfall::course::course();
     let mut spots: Vec<(String, f32, f32, f32)> = Vec::new();
     // On the stones, 5 to 10 m up the course, a few metres from the lookout's own place.
-    for i in [3usize, 4, 5] {
+    // (Round 12, ease: the spiral's third to fifth stones, as they were stands 3 to 5 before the
+    // front step was put before the arm.)
+    for &i in &c.arms[0].stands[2..5] {
         let st = &c.stands[i];
         spots.push((
             format!("stone {i}"),
@@ -103,7 +105,8 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
         let o = s.world().map_origin();
         let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
         let y = if y.is_nan() {
-            let p = V3::new(f(x).sub(o.x), Fx::from_int(60).sub(o.y), f(z).sub(o.z));
+            // From 3 m over the apron, not 60: a stone of the line hung over it is not the apron (round 12).
+            let p = V3::new(f(x).sub(o.x), Fx::from_int(3).sub(o.y), f(z).sub(o.z));
             m(s.world().terrain().ground_under(p).add(o.y))
         } else {
             y
@@ -134,7 +137,8 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
                 .and_then(|t| t.parse().ok())
                 .unwrap_or(99.0);
             assert!(
-                flat <= 2.5 || here < -3.0 + 6.5,
+                // (Round 12: the second step is 4.25 m up now, the front step being the first.)
+                flat <= 2.5 || here < 4.5,
                 "{name}: `arrived` at y {here}: {}",
                 why(&r)
             );
@@ -195,7 +199,14 @@ fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
 #[test]
 fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
     let c = sim::underfall::course::course();
-    let st = &c.stands[65];
+    // The first stone of the line over the waterfall's top (the 65th, y 142, until round 12's
+    // line was eased: it has more, lower stones; the stone is found, not numbered).
+    let first_over = *c
+        .line
+        .iter()
+        .find(|&&i| c.stands[i].top >= 13800)
+        .expect("the line goes over the fall's top");
+    let st = &c.stands[first_over];
     let stand = |s: &mut Session| {
         s.stand_at(
             st.at.0 as f32 / 100.0,

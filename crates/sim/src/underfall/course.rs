@@ -205,6 +205,13 @@ pub const FRONT_BEARING: i32 = 750;
 pub const FRONT_ROUND: i32 = 140;
 pub const FRONT_FAR: (i32, i32) = (600, 1000);
 pub const FRONT_R: (i32, i32) = (350, 70);
+/// **The catch plate** in the pocket (round 12, ease): the front step and the second step close
+/// the water between the pillar and the arm's boulders, and a body that falls from the second or
+/// third step into it (`tests/no_traps.rs`: "2 cannot get back") has no floor to climb out from. A
+/// plate a hand over the surface, this wide (radius), this far from the third step's cone toward
+/// the pillar, is that floor: a hop up onto the front step is a metre away.
+pub const CATCH_R: i32 = 160;
+pub const CATCH_OFF: i32 = 90;
 /// How many tall spires stand about the foot: behind it, north and east of
 /// the lookout (round 10: one; there were three, and west of the lookout).
 pub const LOOSE: usize = 1;
@@ -985,6 +992,19 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         let front = front.expect("the foot has no room for a front step");
         stands.push(front);
         route.insert(0, stands.len() - 1);
+        // The catch plate, on the line from the third step toward the pillar, just outside the
+        // third step's cone at the water.
+        {
+            let third = stands[route[2]];
+            let (dx, dz) = (CENTRE.0 - third.at.0, CENTRE.1 - third.at.1);
+            let len = dist(third.at, CENTRE).max(1);
+            let reach = third.radius_at(0) + CATCH_OFF;
+            let at = (third.at.0 + dx * reach / len, third.at.1 + dz * reach / len);
+            let mut catch = foot_stone(seed, 80, at, SHORE_TOP.0 + 15, Form::Disc { r: CATCH_R });
+            catch.sort = Sort::Float;
+            catch.spread = PLATE.0;
+            stands.push(catch);
+        }
         // **The braid**: a bypass beside some of the arm's hops, a stone a
         // hop from both its ends, of a height between theirs, off to one
         // side of the line: a body may take it or not, so the way up is
