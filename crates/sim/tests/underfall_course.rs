@@ -601,7 +601,7 @@ fn the_first_step_is_low_and_plain_and_no_spire_stands_in_front_of_it() {
     );
     let up = second.top - first.top;
     assert!(
-        (100..=course::TIER_RISE).contains(&up),
+        (150..=course::TIER_RISE).contains(&up),
         "the step after it rises {up}"
     );
     // The foot's low stones are on the bed, the rest hung: nothing but the
