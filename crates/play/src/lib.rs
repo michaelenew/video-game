@@ -299,6 +299,14 @@ const DEFAULT_CAP: u32 = 8 * 60;
 /// A `goto` crosses a level: a minute unless told.
 const GOTO_CAP: u32 = 60 * 60;
 
+/// One fall, in map metres: left from, aimed at, landed at.
+#[derive(Clone, Copy, Debug)]
+pub struct Fall {
+    pub from: [f32; 3],
+    pub aim: Option<[f32; 3]>,
+    pub landed: [f32; 3],
+}
+
 /// A session: the world, the tape of it, and everything the agent has set.
 pub struct Session {
     pub(crate) w: World,
@@ -330,6 +338,9 @@ pub struct Session {
     /// (`eye::words`), and the cost of the last one, in milliseconds.
     scene_words: bool,
     pub scene_ms: f32,
+    /// Every fall a walk ended on (round 12, ease): where the feet left the ground, where the leg in
+    /// hand was going (map metres, `x y z`), and where they came down.
+    pub fall_log: Vec<Fall>,
     /// What the line being run has done so far.
     chain: Chain,
     progress: Progress,
@@ -428,6 +439,7 @@ impl Session {
             replaying: false,
             scene_words: false,
             scene_ms: 0.0,
+            fall_log: Vec::new(),
             chain: Chain::default(),
             progress: Progress::default(),
             hp0: 0,
