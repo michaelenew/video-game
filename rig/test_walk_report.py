@@ -58,6 +58,12 @@ class WalkReport(unittest.TestCase):
         self.assertIn("woke: cannot", out)
         self.assertIn("a face 8 m high", out)
 
+    def test_stop_lines_are_kept_whole(self):
+        why = "the stone you came from is 31.5 m back, 12.0 m down; " + "x" * 200 + " @412.5,-88.0"
+        log = LOG.replace('woke: stuck t=5400 why="no nearer"', 'woke: slow t=5400 why="%s"' % why)
+        out = self.run_report(log)
+        self.assertIn(why, out)
+
     def test_a_fork_is_not_time_passed(self):
         # 600 frames, a fork back to frame 300, then 60 more: 660 played, not 360.
         def reply(cmd, t, woke):

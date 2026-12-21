@@ -1249,3 +1249,37 @@ OK, no strays. Merged whole. Skill knob, Novice, apron to the lookout, 20 seeds 
 lead's run, not repeated here): skill 100 20/20, 75 12/20, 50 6/20, 25 3/20. The knob's
 constants are guesses, not measured from people. Tester A's stop at y 142 was the climb
 reaching the height it was asked for, not a break in the course.
+
+## 2026-12-21 12:40 UTC — Underfall round 12 merged (eased upper line, hill moved); first escape; the slot goes to Engine
+
+Offer 6075201c on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, worst frame 135-146k ns
+of 347k, no strays. Merged whole, unfinished. One of three walkers got out the top (by
+the lid-hole route, not the course). Apron to lookout after a bot fix (pull up from a
+lip): skill 75 19/20, skill 50 11/20 (the lead's runs). Above the lookout a fall of 15 m
+costs 150-580 hp and skill 75 reached the lid 0 of 4: too punishing for an intro. Front
+step pulled (traps a faller in pockets at the pillar's flared foot — the same thing as
+Engine's water faults 1-2). The top is empty. First-look picture much darker than Look's
+of the day before: asked. One worker ran ~16 h on skill runs: cap such runs in future
+briefs. Engine next: water exits, camera to the floor on attack, slow frames.
+
+## 2026-12-21 17:10 UTC — Engine merged: water exits, the great tree's slow frames; the attack camera is the rig's
+
+Offer 02c0e679 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, no strays. Worst frame:
+two early head readings of 247k ns, then seven interleaved pairs level (head 144-173k,
+line 147-195k) — noise, under 347k either way. Merged whole. Water: a swimmer is lifted
+onto what stops her up to 0.8 m over the surface; pillar-foot pockets strand 0 of 40
+(were 5). Great tree: Atlas::near skips boxes that cannot overlap; the lead's figure on
+the reproducing test is 285 -> 111 us worst frame. Camera-to-floor on attack is the
+rig's facing (docs/world/status/attack-look.md): Rig lead gets it as a short job, then
+Underfall round 13.
+
+## 2026-12-21 17:55 UTC — Rig's short job merged (look on attack, go down, names say what they took)
+
+Offer 981a4be3 on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 33
+OK, no strays. Merged whole. One thing sent back: the landmark reply names a nearer
+landmark the tester has NOT seen ("a nearer one, 11 m to your right, has not been on your
+screen") and how many are on the map — that tells a blind tester what it has not seen.
+Underfall round 13 goes now.

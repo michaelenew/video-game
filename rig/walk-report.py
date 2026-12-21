@@ -236,7 +236,7 @@ def main(argv):
         for l in s["reply"].splitlines():
             # `go`/`climb`/`get away` (the bot) kick out as slow, cannot, unseen.
             if re.match(r"woke: (stuck|slow|cannot|unseen)\b", l) or "error" in l[:6]:
-                stuck.append("f%d `%s` -> %s" % (s["frame"], s["cmd"], l.strip()[:110]))
+                stuck.append("f%d `%s` -> %s" % (s["frame"], s["cmd"], l.strip()))
     P("- **Stuck / refused**: " + ("; ".join(stuck[:8]) + (" ... +%d more" % (len(stuck) - 8) if len(stuck) > 8 else "")
                                   if stuck else "none"))
     stalls, win = [], []
@@ -268,7 +268,7 @@ def main(argv):
     last = steps[-1] if steps else None
     if last:
         wk = [l for l in last["reply"].splitlines() if l.startswith("woke:")]
-        P("- **Last reply** f%d after `%s`: %s" % (last["frame"], last["cmd"], wk[0][:120] if wk else "(no woke line)"))
+        P("- **Last reply** f%d after `%s`: %s" % (last["frame"], last["cmd"], wk[0] if wk else "(no woke line)"))
 
     # the tester's own words
     if rep:

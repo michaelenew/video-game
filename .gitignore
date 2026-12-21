@@ -1,4 +1,5 @@
 /target
+/target-*/
 **/*.rs.bk
 .claude/worktrees/
 __pycache__/

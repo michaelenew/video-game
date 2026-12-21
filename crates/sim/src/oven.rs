@@ -1638,6 +1638,10 @@ scalars! {
     WaterClimbOut,    "Water", "Swimming: climbs out onto a bank no higher over the surface than (m)", Fixed, 0, fx(3,1);
     WaterRoamDeep,    "Water", "A creature on foot will not step into water deeper than (m)", Fixed, fx(1,2), fx(30,1);
     WaterClimbReach,  "Water", "Swimming: a bank is looked for this far past the body's width (m)", Fixed, 0, fx(2,1);
+    // **A hold with no way up lets go** (2026-12-21, `state::hang_on`): a
+    // ledge with no room on top and nothing over it, pressed into, is let go
+    // of after this long.
+    LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
 }
 
 // ---------------------------------------------------------------------------
