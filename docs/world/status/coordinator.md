@@ -1262,3 +1262,15 @@ step pulled (traps a faller in pockets at the pillar's flared foot — the same 
 Engine's water faults 1-2). The top is empty. First-look picture much darker than Look's
 of the day before: asked. One worker ran ~16 h on skill runs: cap such runs in future
 briefs. Engine next: water exits, camera to the floor on attack, slow frames.
+
+## 2026-12-21 17:10 UTC — Engine merged: water exits, the great tree's slow frames; the attack camera is the rig's
+
+Offer 02c0e679 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, no strays. Worst frame:
+two early head readings of 247k ns, then seven interleaved pairs level (head 144-173k,
+line 147-195k) — noise, under 347k either way. Merged whole. Water: a swimmer is lifted
+onto what stops her up to 0.8 m over the surface; pillar-foot pockets strand 0 of 40
+(were 5). Great tree: Atlas::near skips boxes that cannot overlap; the lead's figure on
+the reproducing test is 285 -> 111 us worst frame. Camera-to-floor on attack is the
+rig's facing (docs/world/status/attack-look.md): Rig lead gets it as a short job, then
+Underfall round 13.
