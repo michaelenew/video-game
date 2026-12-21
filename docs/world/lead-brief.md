@@ -320,3 +320,8 @@ vary what the genome can say.
   there, or feel threatening and mysterious. "2-3 of these in every place will feel flat
   quickly." The Underfall keeps one. Keep unrelated interests apart: nearness suggests
   they relate.
+- **Build alert** (the owner, 2026-12-21): "there needs to be a recurring alert for build
+  optimization when builds get over 10 minutes." Time your builds. Any single build or
+  test-build that takes over 10 minutes of wall time is reported to the coordinator the
+  same turn as `BUILD ALERT: <command>, <minutes>, <what changed>, cold or warm`, and every
+  offer's TIME line says how much of the round was spent building. Do not quietly wait.

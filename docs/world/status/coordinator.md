@@ -1274,3 +1274,12 @@ onto what stops her up to 0.8 m over the surface; pillar-foot pockets strand 0 o
 the reproducing test is 285 -> 111 us worst frame. Camera-to-floor on attack is the
 rig's facing (docs/world/status/attack-look.md): Rig lead gets it as a short job, then
 Underfall round 13.
+
+## 2026-12-21 17:55 UTC — Rig's short job merged (look on attack, go down, names say what they took)
+
+Offer 981a4be3 on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 33
+OK, no strays. Merged whole. One thing sent back: the landmark reply names a nearer
+landmark the tester has NOT seen ("a nearer one, 11 m to your right, has not been on your
+screen") and how many are on the map — that tells a blind tester what it has not seen.
+Underfall round 13 goes now.

@@ -40,7 +40,13 @@ Skill knob `skill <0-100> [seed n]` (inputs only, seeded): Underfall course to t
 seeds each: 100 -> 20/20, 75 -> 12/20, 50 -> 6/20, 25 -> 3/20 (docs/world/playtests/round12/skill.md).
 The y 142 stop: neither a missed hop nor a course break -- the climb had passed the waterfall landmark's height
 (y 135); the next stone is 2.4 m across and up; `climb course` from there reaches the lid. The reply misled and is fixed.
-Next: nothing building; acceptance done. Open: the knob's constants are guesses; only the lookout measured clumsy.
+Merged on the line (e71f2b5d), 2026-12-21.
+**Short job (2026-12-21) done, merged here (rig/look, 4 commits), offered.** Attack look: yaw from look_onto, the
+player's own pitch kept for a short body within 4 m and restored when an intent ends (repro `tests/attack_look.rs` now
+live: look within 15 deg over 12 attacks, blows still land, pitch -10 returns). `go down`/`go back` to the last lower
+place stood on; slow/done/cannot stops add "the stone you came from is 14 m behind you, 3 m down" (no end-to-end
+test). A landmark name says which seen one it took ("going to crag: the one you saw 151 m ahead"; the first wording leaked
+unseen ones and their count -- caught by the coordinator, fixed in rig/seenonly). Holding. walk-report keeps whole stop lines. The engine lead's change to my swim test is agreed. Nothing building; acceptance done. Open: the knob's constants are guesses; only the lookout measured clumsy.
 
 ## Older wants (2026-12-18; most folded into the intents work)
 - `goto` to a landmark by name (the landmarks line gives bearing and distance only);

@@ -39,7 +39,18 @@ pub(crate) type LandKey = (&'static str, i32, i32);
 pub(crate) struct Memory {
     cells: HashSet<(i32, i32)>,
     landmarks: Vec<LandKey>,
+    /// Where the body has stood on its feet, oldest first, in map metres
+    /// `[x, y, z]`: the way back down (`go down`, and the stone words).
+    trail: Vec<[f32; 3]>,
 }
+
+/// A place stood on is kept when it is this far (flat) or this high from the last one.
+const TRAIL_FLAT: f32 = 3.0;
+const TRAIL_RISE: f32 = 1.0;
+/// How many places are kept.
+const TRAIL_LEN: usize = 256;
+/// Lower than this under the feet is "down".
+pub(crate) const DOWN: f32 = 1.0;
 
 impl Memory {
     fn key(x: f32, z: f32) -> (i32, i32) {
@@ -76,6 +87,27 @@ impl Memory {
         if !self.landmarks.contains(&k) {
             self.landmarks.push(k);
         }
+    }
+
+    /// The feet are on a place: kept if it is a step from the last, and the
+    /// ground there is known (the feet see what they stand on).
+    pub(crate) fn stood(&mut self, p: [f32; 3]) {
+        if let Some(l) = self.trail.last()
+            && (l[0] - p[0]).hypot(l[2] - p[2]) < TRAIL_FLAT
+            && (l[1] - p[1]).abs() < TRAIL_RISE
+        {
+            return;
+        }
+        self.mark(p[0], p[2], false);
+        self.trail.push(p);
+        if self.trail.len() > TRAIL_LEN {
+            self.trail.drain(..TRAIL_LEN / 4);
+        }
+    }
+
+    /// The last place stood on that is lower than `y` by [`DOWN`].
+    pub(crate) fn lower_than(&self, y: f32) -> Option<[f32; 3]> {
+        self.trail.iter().rev().find(|p| p[1] <= y - DOWN).copied()
     }
 
     /// How many cells of ground are remembered.
@@ -157,6 +189,33 @@ impl Session {
     #[doc(hidden)]
     pub fn seen_cells(&self) -> usize {
         self.mem.cells()
+    }
+
+    /// The way back down, in words, from where the body stands on a place: `the
+    /// stone you came from is 14 m behind you, 3 m down`. `None` where no place
+    /// it has stood on is lower.
+    #[doc(hidden)]
+    pub fn way_back_words(&self) -> Option<String> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let p = self.mem.lower_than(m(me.y.add(o.y)))?;
+        Some(format!(
+            "the stone you came from is {}, {:.0} m down",
+            self.distance_words(p[0], p[2]),
+            m(me.y.add(o.y)) - p[1]
+        ))
+    }
+
+    /// A map point as `42 m ahead to your right`: how far, then which way.
+    pub(crate) fn distance_words(&self, x: f32, z: f32) -> String {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let at = V3::new(fx(x), me.y, fx(z)).sub(o);
+        format!(
+            "{:.0} m {}",
+            flat_gap(at, me),
+            side_words(self.off_look(at.sub(me)))
+        )
     }
 
     /// Where a map point lies from the walker, in words: a side and a distance.

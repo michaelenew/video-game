@@ -78,6 +78,8 @@ struct Target {
     /// A named place on the map the tester may say `x z` of: its ground must
     /// have been seen.
     plain: bool,
+    /// Which one a landmark's name came to, and how far: said before the walk.
+    said: Option<String>,
 }
 
 /// How a bot's run ended.
@@ -95,7 +97,9 @@ impl Session {
             return e;
         }
         let usage = match verb {
-            Verb::Go => "go <target> [swim] [30s]: a creature (c3), a landmark name, or <x> <z>",
+            Verb::Go => {
+                "go <target> [swim] [30s]: a creature (c3), a landmark name, <x> <z>, or `down` (the last lower place you stood)"
+            }
             Verb::Climb => "climb <target> [30s]: take the stones and steps up toward it",
             Verb::Away => "get away [from <creature>] [10s]",
         };
@@ -158,6 +162,7 @@ impl Session {
                 ent: Some(ent),
                 top: climbing.then(|| m(at.y) + 4.0),
                 plain: false,
+                said: None,
             });
         }
         // A place: `x z`, `x,z` or `@x,z` (the numbers `obs` prints).
@@ -182,6 +187,30 @@ impl Session {
                 ent: None,
                 top: climbing.then(|| m(ground.add(o.y))),
                 plain: true,
+                said: None,
+            });
+        }
+        // The way back down: the last place stood on that is lower than here.
+        if matches!(spec, "down" | "back") {
+            let Some(p) = self.mem.lower_than(m(me.y.add(o.y))) else {
+                return Err(err(
+                    "no_target",
+                    "there is no lower place you have stood on",
+                    "`go <x> <z>`, or a name from the `landmarks:` line",
+                ));
+            };
+            return Ok(Target {
+                label: "the stone you came from".into(),
+                at: V3::new(fx(p[0]), fx(p[1]), fx(p[2])),
+                arrive: ARRIVE,
+                ent: None,
+                top: None,
+                plain: true,
+                said: Some(format!(
+                    "the stone you came from: {}, {:.0} m down",
+                    self.distance_words(p[0], p[2]),
+                    m(me.y.add(o.y)) - p[1]
+                )),
             });
         }
         // A landmark by name, the nearest one of that name that has been seen.
@@ -211,6 +240,22 @@ impl Session {
                 seen_hint,
             ));
         };
+        // Which one: the name is shared, so the walker is told which it came to. Only
+        // what the walker has seen is said of: never a count or a place of one unseen.
+        let seen_count = named.iter().filter(|l| self.mem.landmark_seen(l)).count();
+        let said = if seen_count > 1 {
+            format!(
+                "{}: the nearest you have seen, {}",
+                lm.name,
+                self.distance_words(lm.foot[0], lm.foot[2])
+            )
+        } else {
+            format!(
+                "{}: the one you saw {}",
+                lm.name,
+                self.distance_words(lm.foot[0], lm.foot[2])
+            )
+        };
         // The point of it nearest the walker along its width.
         let mx = m(me.x.add(o.x));
         let x = mx.clamp(lm.foot[0] - lm.half, lm.foot[0] + lm.half);
@@ -226,6 +271,7 @@ impl Session {
             ent: None,
             top: climbing.then(|| lm.foot[1] + lm.top),
             plain: false,
+            said: Some(said),
         })
     }
 
@@ -291,6 +337,11 @@ impl Session {
         let mut via: Option<(V3, f32)> = None;
         // **In deep water already**: the first leg is a swim to the nearest seen dry ground it
         // can climb out onto, said, and then the walk goes on from there.
+        let said = target
+            .as_ref()
+            .and_then(|t| t.said.as_deref())
+            .map(|s| format!("going to {s}\n"))
+            .unwrap_or_default();
         let mut swim_out = if swim { None } else { self.swim_out_goal() };
         if let Some(g) = swim_out {
             note.push_str(&format!(
@@ -812,8 +863,14 @@ impl Session {
             .cloned();
         self.bot_air = !crate::path::footed(&self.w);
         self.bot_wet = (self.bot_wet.0 + wet_frames, self.bot_wet.1 + frames_walked);
+        if matches!(out.reason, "slow" | "done" | "cannot")
+            && verb != Verb::Away
+            && let Some(back) = self.way_back_words()
+        {
+            out.why = format!("{}; {back}", out.why);
+        }
         self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
-        format!("{note}{}", self.timed(ran, &all))
+        format!("{note}{said}{}", self.timed(ran, &all))
     }
 
     /// A refusal that costs no time: still the shape of a wake, with the

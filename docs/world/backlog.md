@@ -133,3 +133,9 @@ the line.
   docs/world/light12/a_open_after.jpg a day earlier; same capture command. Either the
   light changed on the line or the one captured frame catches the fall's flashing light
   on a dark beat. Find which; a first look must not depend on the beat.
+
+12. **Build time** (the owner, 2026-12-21; in hand now, coordinator measuring, Engine lead
+    to fix): "Latest round took most of 2.3 hours building. Build needs to be optimized,
+    and there needs to be a recurring alert for build optimization when builds get over 10
+    minutes." Standing rule from this: any single build or test-build over 10 minutes is
+    reported as a build alert, and build optimisation is scheduled when one is.
