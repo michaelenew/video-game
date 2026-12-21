@@ -1230,3 +1230,13 @@ no strays. Merged whole. The lead's evidence (not re-run here): `go waterfall` f
 wake spot arrives on the apron by land; `climb course` reaches the lookout. Weak: swimming
 away from the apron, planner slow, a bot frame ~4 ms. Not done yet: review strip, fork,
 skill knob, the three acceptance walks. The lead carries on with those.
+
+## 2026-12-20 22:30 UTC — Rig: round 12 walks, review strip and fork merged
+
+b58235d8 (docs only: three intent walks) and 5d4682dc on the merge (rig gate): no
+conflicts, no diff in sim/net/game/view, fmt clean, clippy 0 errors, release tests for
+play/eye/manual/tend no failures, rig python 32 OK, no strays. Merged whole. Walks: both
+Sonnets headed for the fall and asked to climb it (y 142 and y 89); Haiku never arrived.
+The bot never misses, so execution and on-screen legibility are no longer tested by the
+walks (the lead's own caveat). The Rig lead carries on: four bot faults, then the skill
+knob with a course success rate.
