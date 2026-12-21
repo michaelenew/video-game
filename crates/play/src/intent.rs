@@ -11,7 +11,7 @@ use sim::fixed::Fx;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
-use crate::path::{FALL_LIMIT, Path, Stop, walks_off};
+use crate::path::{FALL_LIMIT, Opts, Path, Stop, walks_off};
 use crate::{Session, err, m};
 
 /// Who an intent is about.
@@ -227,7 +227,7 @@ impl Session {
     /// click. The class plans behind `attack`
     /// and `auto` press the whole Champion kit; a press of a button the Novice
     /// has not got is a press of the left click instead, never a dead button.
-    fn novice_buttons(&self, mut input: Input) -> Input {
+    pub(crate) fn novice_buttons(&self, mut input: Input) -> Input {
         if !self.is_novice() {
             return input;
         }
@@ -310,7 +310,7 @@ impl Session {
                     };
                     let o = self.w.map_origin();
                     let place = format!("{:.1},{:.1}", m(at.x.add(o.x)), m(at.z.add(o.z)));
-                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE) {
+                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE, &Opts::OLD) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             idle,
@@ -324,6 +324,7 @@ impl Session {
                                 "stuck: lost sight -- going to last seen at {place}: {why}"
                             )),
                         ),
+                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 };
                 *last = Some(v.point);
@@ -342,43 +343,47 @@ impl Session {
                     || walks_off(&self.w, &self.gov[0], straight)
                 {
                     let arrive = reach * 0.8;
-                    return match path.frame(&self.w, &self.gov[0], v.point, arrive) {
+                    return match path.frame(&self.w, &self.gov[0], v.point, arrive, &Opts::OLD) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             facing(self, &v, 0),
                             Some(format!("in reach of {}", v.ent.label())),
                         ),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 *path = Path::default();
                 (straight, None)
             }
-            What::Goto(goal, path) => match path.frame(&self.w, &self.gov[0], *goal, ARRIVE) {
-                Ok(input) => (input, None),
-                Err(Stop::Arrived(d)) => {
-                    let at = *goal;
-                    let o = self.w.map_origin();
-                    (
-                        idle,
-                        Some(format!(
-                            "arrived at {:.1},{:.1} ({d:.1} m off)",
-                            m(at.x.sub(o.x)),
-                            m(at.z.sub(o.z))
-                        )),
-                    )
+            What::Goto(goal, path) => {
+                match path.frame(&self.w, &self.gov[0], *goal, ARRIVE, &Opts::OLD) {
+                    Ok(input) => (input, None),
+                    Err(Stop::Arrived(d)) => {
+                        let at = *goal;
+                        let o = self.w.map_origin();
+                        (
+                            idle,
+                            Some(format!(
+                                "arrived at {:.1},{:.1} ({d:.1} m off)",
+                                m(at.x.sub(o.x)),
+                                m(at.z.sub(o.z))
+                            )),
+                        )
+                    }
+                    Err(Stop::Stuck(why)) => {
+                        // Asked again from where the walk ended: a goal that looked
+                        // open from far away can be plainly shut from here.
+                        let o = self.w.map_origin();
+                        let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
+                            crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
+                            crate::reach::Verdict::Open => String::new(),
+                        };
+                        (idle, Some(format!("stuck: {why}{from_here}")))
+                    }
+                    Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
                 }
-                Err(Stop::Stuck(why)) => {
-                    // Asked again from where the walk ended: a goal that looked
-                    // open from far away can be plainly shut from here.
-                    let o = self.w.map_origin();
-                    let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
-                        crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
-                        crate::reach::Verdict::Open => String::new(),
-                    };
-                    (idle, Some(format!("stuck: {why}{from_here}")))
-                }
-            },
+            }
             What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
                     return (idle, Some(self.gone_why(*t)));
@@ -393,10 +398,12 @@ impl Session {
                 // The walk to it goes the planner's way where the straight
                 // one is off a drop.
                 if bits == Input::W && walks_off(&self.w, &self.gov[0], plan) {
-                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8) {
+                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8, &Opts::OLD)
+                    {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (idle, None),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 let out = hands.hit(&self.w, &me, v.point, plan, None);

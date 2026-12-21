@@ -103,6 +103,12 @@ pub struct PlayerView {
     /// between the two snapshots so she slides under and back up rather than
     /// popping. Nought for everybody else, always.
     pub sunk: f32,
+    /// **Swimming**: over its head in water and in it (`sim::water::afloat`, the
+    /// same answer the simulation's step reads, worked out from the terrain
+    /// and not kept in the snapshot). The body is held with its feet
+    /// `sim::tuning::water_float` under the surface, which is where the swim's
+    /// pose (`play::swim`) puts the hips from.
+    pub afloat: bool,
     /// Which force she is carrying, for whatever is drawn in its colour. Only
     /// the Dual mage has one.
     pub force: Option<sim::class::Force>,
@@ -359,12 +365,17 @@ pub struct Frame {
 /// is no meaningful halfway point between startup frame 3 and startup frame 4.
 pub fn interpolate(prev: &World, cur: &World, alpha: f32) -> Frame {
     let a = alpha.clamp(0.0, 1.0);
+    // Who swims is a question of the land under them, so it is asked of the
+    // terrain, once, and only where there is a map with water on it. The ground
+    // is built on the stack, as the simulation's own step builds it.
+    let ground = cur.valley.on.then(|| cur.terrain());
     let mut players = [view_of(&prev.players[0], &cur.players[0], a); MAX_PLAYERS];
     for (slot, (p, c)) in players
         .iter_mut()
         .zip(prev.players.iter().zip(cur.players.iter()))
     {
         *slot = view_of(p, c, a);
+        slot.afloat = ground.as_ref().is_some_and(|g| sim::water::afloat(c, g));
     }
     let shadows = std::array::from_fn(|i| shadow_of(&prev.players[i], &cur.players[i], a));
     Frame {
@@ -466,6 +477,7 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
         carried,
         floating: sim::state::floating(c),
         sunk: lerp(p.swimming() as u8 as f32, c.swimming() as u8 as f32, a),
+        afloat: false,
         force: match c.mechanic {
             sim::class::Mechanic::Meter { colour, .. } => Some(colour),
             _ => None,

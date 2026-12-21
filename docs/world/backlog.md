@@ -108,3 +108,22 @@ the line.
     live in the snapshot); what a sleeping animal is (the generator already has resting
     and waking by distance); how the roofed Underfall tells day from night (its two
     holes); whether stealth is a mode or just what a sleeping animal allows.
+
+11. **The rig: intent from the tester, moment-to-moment control from a bot** (the owner,
+    2026-12-20; Rig lead, next after Look): "I think what it lacks right now is second to
+    second fine grain control. The AI can express intent but not moment to moment control
+    efficiently. A bot is the opposite. I wonder if we ought to improve the bots moment to
+    moment abilities, then give the AI a way to express at a high level what the bot
+    should do. A general 'go here', fight or escape as intent. Then the bot side of the
+    rig would be able to handle pathing, kick out to the AI if something unexpected
+    happened, could do the jump courses, etc. ... Screenshots and short recordings should
+    give enough for the agent to set intent and review to express feelings, even post
+    facto ... and we could potentially do a 'many universes' split where the playtester
+    can queue a spawn from a specific point with its revised intent if we want." The
+    owner's reading of a walker that fell and stuck: partly a world issue (nothing should
+    wedge) but more a harness issue (jumps are fine control an agent is not good at).
+    Coordinator's notes for the look-into: the bot may only aim at what has been on the
+    tester's screen, or it will hide the very thing the walks test (can a player see the
+    way); the bot's skill should be a knob (a clumsy person to a perfect one) so many runs
+    give a difficulty figure without an AI in the loop; the snapshot already makes a fork
+    from any frame cheap.

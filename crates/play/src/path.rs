@@ -60,6 +60,12 @@ const PER_METRE: f32 = 7.5;
 const STRAIGHT: f32 = 24.0;
 /// The rings round the fighter the next top is looked for on, metres.
 const RINGS: [f32; 5] = [2.5, 4.0, 5.5, 7.0, 9.0];
+/// The same, for a body that looks for tops a jump high (a stair's next stone
+/// is a body's width and a gap away, not a stride).
+const RINGS_FAR: [f32; 6] = [2.5, 4.0, 5.5, 7.0, 9.0, 11.5];
+/// The furthest a landing is looked for from the feet, metres: further than any
+/// class's run-jump (`tests/intents.rs` measures them).
+pub const HOP_REACH: f32 = RINGS_FAR[5];
 /// A drop that costs nothing (`Oven::FallFree`), metres, with a margin.
 const FREE_DROP: f32 = 8.5;
 /// How near a creature that can hurt a plan lands or runs, metres: the
@@ -71,8 +77,52 @@ const MARGIN: f32 = 14.0;
 const CLOSE: f32 = 8.0;
 /// How many metres of the way a metre of climb to the goal counts for.
 const PROGRESS_PER_CLIMB: f32 = 3.0;
+/// A climb has gone as high as asked when the height wanted is no more than this above the feet.
+pub(crate) const TOP_NEAR: f32 = 6.0;
+/// Within this of a place (metres) a body is on it: a walk that begins there has arrived.
+pub(crate) const ON_IT: f32 = 2.5;
 /// No progress for this long is "stuck": twenty-five seconds.
 const PATIENCE: u32 = 1500;
+
+/// **How a walk is planned**, beyond where it goes. `Opts::OLD` is what `do goto` has always
+/// been; the bot's intents (`crate::bot`) ask for more.
+#[derive(Clone, Copy)]
+pub(crate) struct Opts<'a> {
+    /// Deep water may be swum (otherwise only from where the body already is).
+    pub swim: bool,
+    /// The highest top a landing is looked for above the feet, metres: the
+    /// class's own full jump for a bot, 2.0 for the old goto.
+    pub rise: f32,
+    /// What a frame spent wading (water over the ankles, short of a swim) adds
+    /// to a leg's cost, in frames: a dry way is preferred, not required.
+    pub wet: f32,
+    /// A walk that has got no nearer for this many frames has stopped.
+    pub patience: u32,
+    /// A climb: the height wanted, metres in the world's frame. The goal is up.
+    pub top: Option<f32>,
+    /// The ground's height at the goal, where the terrain under a point above
+    /// it is not it (the foot of a fall of water): metres, the world's frame.
+    pub goal_y: Option<f32>,
+    /// Has this map point (metres, map coordinates) been on the walker's
+    /// screen? `None`: nothing is asked of where the way runs.
+    pub seen: Option<&'a dyn Fn(V3) -> bool>,
+    /// A goal that is a place with a height of its own (a landmark's foot: the world's `y`, and
+    /// a band): arriving counts only within the band's metres of that height (or on the spot), so a landmark well above or below is not arrived at.
+    pub level: Option<(f32, f32)>,
+}
+
+impl Opts<'_> {
+    pub(crate) const OLD: Opts<'static> = Opts {
+        swim: false,
+        rise: 2.0,
+        wet: 0.0,
+        patience: PATIENCE,
+        top: None,
+        goal_y: None,
+        seen: None,
+        level: None,
+    };
+}
 
 /// One stretch of the way: a walk to a point, or a hop to a top.
 #[derive(Clone, Copy, Debug)]
@@ -87,6 +137,9 @@ pub(crate) struct Leg {
     /// A point to walk back to first, for a run-up (map coordinates).
     back: Option<V3>,
     jumped: bool,
+    /// Jump only at the edge, never from the first stride for a top above:
+    /// a hop over a gap to a higher stone.
+    edge: bool,
     aloft: bool,
     /// The way faced while the target was still ahead: held over it, so the
     /// look does not whip round when the body passes above the point.
@@ -104,6 +157,7 @@ impl Leg {
             coast: false,
             back: None,
             jumped: false,
+            edge: false,
             aloft: false,
             face: None,
             age: 0,
@@ -131,7 +185,7 @@ impl Leg {
         let me = &w.players[0];
         let o = w.map_origin();
         self.age = self.age.saturating_add(1);
-        if !me.grounded {
+        if !footed(w) {
             self.aloft = true;
         }
         if let Some(b) = self.back {
@@ -144,7 +198,7 @@ impl Leg {
         }
         let to = self.to.sub(o);
         let mut aim = Leg::yaw(to.sub(me.pos));
-        if !me.grounded && flat_gap(me.pos, to) < 2.0 {
+        if !footed(w) && flat_gap(me.pos, to) < 2.0 {
             aim = self.face.unwrap_or(aim);
         } else {
             self.face = Some(aim);
@@ -157,7 +211,7 @@ impl Leg {
             let below = ground.ground_under(V3::new(at.x, me.pos.y.add(Fx::ratio(1, 10)), at.z));
             // A top above the feet is jumped for from the first stride: the
             // face it will meet is not always under the point a stride on.
-            let up = m(to.y.sub(me.pos.y)) > 0.6;
+            let up = !self.edge && m(to.y.sub(me.pos.y)) > 0.6;
             if m(me.pos.y.sub(below)) > 0.8 || up || self.age > 150 {
                 self.jumped = true;
             }
@@ -183,7 +237,7 @@ impl Leg {
         if me.health <= 0 || self.age > self.cap {
             return Some(false);
         }
-        if !me.grounded || self.back.is_some() {
+        if !footed(w) || self.back.is_some() {
             return None;
         }
         let to = self.to.sub(w.map_origin());
@@ -207,15 +261,18 @@ struct Tried {
     ok: bool,
     lost: i32,
     frames: u32,
+    /// Frames spent wading.
+    wet: u32,
     end: Option<(Box<World>, Governor)>,
 }
 
 /// Play `leg` on a clone of the world, through a clone of the hand.
-fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32) -> Tried {
+fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -> Tried {
     let mut w = Box::new(w.clone());
     let mut gov = *gov;
     let mut leg = leg;
     let mut frames = 0;
+    let mut wet = 0;
     let hp = w.players[0].health;
     loop {
         if *budget == 0 {
@@ -223,6 +280,7 @@ fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32) -> Tried {
                 ok: false,
                 lost: 0,
                 frames,
+                wet,
                 end: None,
             };
         }
@@ -240,14 +298,19 @@ fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32) -> Tried {
                 ok: false,
                 lost: 1000,
                 frames,
+                wet,
                 end: None,
             };
+        }
+        if wets && wading(&w) {
+            wet += 1;
         }
         if let Some(ok) = leg.status(&w) {
             return Tried {
                 ok,
                 lost,
                 frames,
+                wet,
                 end: ok.then_some((w, gov)),
             };
         }
@@ -271,11 +334,21 @@ pub(crate) struct Path {
 pub(crate) enum Stop {
     Arrived(f32),
     Stuck(String),
+    /// The way would run over ground that has not been on the screen: the
+    /// first such place, in map coordinates.
+    Unseen(V3),
+    /// A climb that goes no higher: the height it stands at (the world's).
+    Top(f32),
 }
 
 impl Path {
     pub(crate) fn active(&self) -> bool {
         self.started
+    }
+
+    /// The height (the world's) the leg in hand lands at: a drop to it is the plan's.
+    pub(crate) fn planned_y(&self, w: &World) -> Option<f32> {
+        self.leg.map(|l| m(l.to.sub(w.map_origin()).y))
     }
 
     /// The next frame toward `goal` (map coordinates, flat), or why not.
@@ -285,6 +358,7 @@ impl Path {
         gov: &Governor,
         goal: V3,
         arrive: f32,
+        o: &Opts,
     ) -> Result<Input, Stop> {
         let me = &w.players[0];
         let goal = goal.sub(w.map_origin());
@@ -294,7 +368,7 @@ impl Path {
                 w.terrain()
                     .ground_under(V3::new(goal.x, me.pos.y.add(Fx::from_int(3)), goal.z));
             *self = Path {
-                goal_y: m(top),
+                goal_y: o.top.or(o.goal_y).unwrap_or(m(top)),
                 started: true,
                 ..Path::default()
             };
@@ -307,16 +381,24 @@ impl Path {
         // climb counts as three metres of the way (`PROGRESS_PER_CLIMB`), so
         // a slab's rise outweighs its run.
         let d = flat + PROGRESS_PER_CLIMB * (self.goal_y - m(me.pos.y)).max(0.0);
-        if flat <= arrive && me.grounded {
+        // A climb has arrived when it stands over the place, at the height the
+        // ground there is (not the height it was drawn to).
+        // ... and not far under what was asked for: a hole in a roof is not stood on from the floor.
+        let high_enough = o.top.is_none_or(|t| t - m(me.pos.y) <= TOP_NEAR)
+            && (o.top.is_none() || o.goal_y.is_none_or(|y| m(me.pos.y) + 1.0 >= y));
+        let level_ok = o
+            .level
+            .is_none_or(|(y, band)| flat <= ON_IT || (m(me.pos.y) - y).abs() <= band);
+        if flat <= arrive && footed(w) && high_enough && level_ok {
             return Err(Stop::Arrived(flat));
         }
         if d < self.best - 2.0 {
             self.best = d;
             self.mark = w.frame;
-        } else if w.frame.saturating_sub(self.mark) > PATIENCE {
+        } else if w.frame.saturating_sub(self.mark) > o.patience {
             return Err(Stop::Stuck(format!(
                 "no nearer the goal for {}s (best {:.0} m off, now {:.0} m)",
-                PATIENCE / 60,
+                o.patience / 60,
                 self.best,
                 d
             )));
@@ -333,7 +415,7 @@ impl Path {
                 self.queue.clear();
             }
         }
-        if me.grounded
+        if footed(w)
             && let Some(mut leg) = self.queue.pop_front()
         {
             let input = leg.step(w);
@@ -341,11 +423,32 @@ impl Path {
             return Ok(input);
         }
         let aim = Leg::yaw(goal.sub(me.pos));
-        if !me.grounded {
+        if !footed(w) {
             // Between legs in the air (a push, a fall): nothing to plan from.
             return Ok(Input::looking_at(0, aim, 0));
         }
-        let mut legs = plan(w, gov, goal)?;
+        let found = plan(w, gov, goal, o)?;
+        // **The way runs over ground nobody has looked at**: said before a step.
+        if let Some(seen) = o.seen {
+            let mo = w.map_origin();
+            let mut from = me.pos;
+            for to in found.ends.iter() {
+                let len = flat_gap(from, *to);
+                let n = (len / 4.0).ceil().max(1.0) as u32;
+                for i in 1..=n {
+                    let p = from.add(to.sub(from).scale(Fx::ratio(i as i32, n as i32)));
+                    if !seen(p.add(mo)) {
+                        return Err(Stop::Unseen(p.add(mo)));
+                    }
+                }
+                from = *to;
+            }
+        }
+        if o.top.is_some() && found.legs.is_empty() {
+            // Nothing a rehearsal reached is higher than where it stands.
+            return Err(Stop::Top(m(me.pos.y)));
+        }
+        let mut legs = found.legs;
         let mut leg = legs.remove(0);
         self.queue = legs.into();
         let input = leg.step(w);
@@ -393,12 +496,14 @@ struct Node {
     high: f32,
     /// Height still to climb up to the goal's ground, metres.
     climb: f32,
+    /// How much of the flat distance counts: a climb cares for height.
+    flat: f32,
 }
 
 impl Node {
     /// Cost so far plus the guess at what is left.
     fn cost(&self) -> f32 {
-        self.g + self.left * PER_METRE + self.high * PER_DROP + self.climb * PER_CLIMB
+        self.g + self.left * PER_METRE * self.flat + self.high * PER_DROP + self.climb * PER_CLIMB
     }
 }
 
@@ -414,48 +519,65 @@ fn cell(p: V3) -> (i32, i32, i32) {
 /// The tops a body at `at` might go to next: on rings, each with whether a
 /// void lies between, a direction at a time so the search has somewhere
 /// away from the goal to go as well as toward it.
-fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
+fn candidates(w: &World, goal: V3, o: &Opts) -> Vec<(V3, bool)> {
     let me = &w.players[0];
     let keep = keep_from(w, goal);
     let ground = w.terrain();
-    let swimming = deep_water(&ground, me.pos);
+    let swimming = o.swim || deep_water(&ground, me.pos);
+    let high_probe = o.rise > 2.0;
+    let rise_cap = o.rise.max(2.0) + 0.3;
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
     let mut spots: Vec<(f32, usize, V3, bool)> = Vec::new();
-    for r in RINGS {
+    let rings: &[f32] = if high_probe { &RINGS_FAR } else { &RINGS };
+    for &r in rings {
         for k in 0..24 {
             let p = along(me.pos, ring(k, 24), r);
-            let y = ground.ground_under(up(p, 2.0));
-            let dy = m(y.sub(me.pos.y));
-            if !(-FALL_LIMIT..=2.3).contains(&dy) {
-                continue;
-            }
-            let there = V3::new(p.x, y, p.z);
-            if !swimming && deep_water(&ground, there) {
-                continue;
-            }
-            if near_any(&keep, there) && flat_gap(there, goal) > CLOSE {
-                continue;
-            }
-            if spots
-                .iter()
-                .any(|(_, _, s, _)| flat_gap(*s, there) < 2.0 && m(s.y.sub(y)).abs() < 0.5)
-            {
-                continue;
-            }
-            // Is there a void between? Samples along the way under both ends.
-            let floor = me.pos.y.min(y).sub(Fx::ratio(1, 2));
-            let mut gap = false;
-            let steps = (r * 2.0) as u32;
-            for i in 1..steps {
-                let s = along(me.pos, toward(me.pos, there), i as f32 * 0.5);
-                if ground.ground_under(up(s, 2.0)).raw() < floor.raw() {
-                    gap = true;
-                    break;
+            // The floor a body meets there, and (for a body that jumps higher
+            // than a stride's rise) the top a jump could be made at.
+            let mut ys = vec![ground.ground_under(up(p, 2.0))];
+            if high_probe {
+                let hi = ground.ground_under(up(p, o.rise));
+                if m(hi.sub(ys[0])) > 0.6 {
+                    ys.push(hi);
                 }
             }
-            let drop = (-dy - FREE_DROP).max(0.0);
-            let score = flat_gap(there, goal) + drop * 1.5 + dy.max(0.0);
-            spots.push((score, (k * 16 / 24) as usize % 16, there, gap));
+            for y in ys {
+                let dy = m(y.sub(me.pos.y));
+                if !(-FALL_LIMIT..=rise_cap).contains(&dy) {
+                    continue;
+                }
+                let there = V3::new(p.x, y, p.z);
+                if !swimming && deep_water(&ground, there) {
+                    continue;
+                }
+                if near_any(&keep, there) && flat_gap(there, goal) > CLOSE {
+                    continue;
+                }
+                if spots
+                    .iter()
+                    .any(|(_, _, s, _)| flat_gap(*s, there) < 2.0 && m(s.y.sub(y)).abs() < 0.5)
+                {
+                    continue;
+                }
+                // Is there a void between? Samples along the way under both ends.
+                let floor = me.pos.y.min(y).sub(Fx::ratio(1, 2));
+                let mut gap = false;
+                let steps = (r * 2.0) as u32;
+                for i in 1..steps {
+                    let s = along(me.pos, toward(me.pos, there), i as f32 * 0.5);
+                    if ground.ground_under(up(s, 2.0)).raw() < floor.raw() {
+                        gap = true;
+                        break;
+                    }
+                }
+                let drop = (-dy - FREE_DROP).max(0.0);
+                let score = if o.top.is_some() {
+                    flat_gap(there, goal) * 0.4 + drop * 1.5 - dy * 3.0
+                } else {
+                    flat_gap(there, goal) + drop * 1.5 + dy.max(0.0)
+                };
+                spots.push((score, (k * 16 / 24) as usize % 16, there, gap));
+            }
         }
     }
     spots.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -480,7 +602,7 @@ fn candidates(w: &World, goal: V3) -> Vec<(V3, bool)> {
 }
 
 /// The legs that might reach `there` from `me`, cheapest first.
-fn legs_to(w: &World, there: V3, gap: bool) -> Vec<Leg> {
+fn legs_to(w: &World, there: V3, gap: bool, edge_first: bool) -> Vec<Leg> {
     let me = &w.players[0];
     let o = w.map_origin();
     let ground = w.terrain();
@@ -493,19 +615,61 @@ fn legs_to(w: &World, there: V3, gap: bool) -> Vec<Leg> {
         }
         return vec![Leg::walk(to)];
     }
-    let back = |far: f32| {
-        let b = along(me.pos, toward(there, me.pos), far);
-        let p = V3::new(b.x, me.pos.y.add(Fx::ratio(1, 10)), b.z);
-        let level = ground.ground_under(p).sub(me.pos.y).abs();
-        (level.raw() < Fx::ratio(1, 2).raw()).then(|| V3::new(b.x, me.pos.y, b.z).add(o))
+    // **A run-up**: a place on the same top (a stand's whole width, if it has
+    // it) from which the run to the target is longest before the edge, found
+    // by looking round the body -- not only straight back from the target, which
+    // is off the stand where the stand is long the other way.
+    let level = |p: V3| {
+        let q = V3::new(p.x, me.pos.y.add(Fx::ratio(1, 10)), p.z);
+        ground.ground_under(q).sub(me.pos.y).abs().raw() < Fx::ratio(1, 2).raw()
     };
-    let mut legs = vec![Leg::hop(to, false, None), Leg::hop(to, true, None)];
-    if let Some(b) = back(3.0) {
-        legs.push(Leg::hop(to, false, Some(b)));
-        legs.push(Leg::hop(to, true, Some(b)));
+    let run_from = |p: V3| {
+        let dir = toward(p, there);
+        let mut run = 0.0;
+        while run < 12.0 && level(along(p, dir, run + 0.5)) {
+            run += 0.5;
+        }
+        run
+    };
+    let own = run_from(me.pos);
+    let mut spots: Vec<(f32, V3)> = Vec::new();
+    for k in 0..12 {
+        for r in [2.5f32, 4.5, 6.5] {
+            let p = along(me.pos, ring(k, 12), r);
+            let walkable = (1..=(r as u32)).all(|i| level(along(me.pos, ring(k, 12), i as f32)));
+            if level(p) && walkable {
+                let run = run_from(p);
+                if run >= own + 1.5 {
+                    spots.push((run, p));
+                }
+            }
+        }
     }
-    if let Some(b) = back(6.0) {
-        legs.push(Leg::hop(to, false, Some(b)));
+    spots.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let hop = |coast: bool, back: Option<V3>, edge: bool| Leg {
+        edge,
+        ..Leg::hop(to, coast, back)
+    };
+    let mut legs = Vec::new();
+    // The run to the edge first, for a body that hops up over a gap.
+    let edge_first = edge_first && m(there.y.sub(me.pos.y)) > 0.6;
+    if edge_first {
+        legs.push(hop(false, None, true));
+    }
+    legs.push(hop(false, None, false));
+    legs.push(hop(true, None, edge_first));
+    let mut told: Vec<V3> = Vec::new();
+    for (_, p) in spots {
+        if told.iter().any(|t| flat_gap(*t, p) < 2.0) || told.len() >= 3 {
+            continue;
+        }
+        told.push(p);
+        let b = V3::new(p.x, me.pos.y, p.z).add(o);
+        if edge_first {
+            legs.push(hop(false, Some(b), true));
+        }
+        legs.push(hop(false, Some(b), false));
+        legs.push(hop(true, Some(b), edge_first));
     }
     legs
 }
@@ -528,20 +692,33 @@ fn near_any(keep: &[V3], p: V3) -> bool {
     keep.iter().any(|k| flat_gap(*k, p) <= MARGIN)
 }
 
+/// **Water over the feet at `p`**, metres: `sim::water::wet`, the game's own
+/// answer (the lake's surface less the feet, no more than the water is deep
+/// over the highest thing there). A stone stood on in a lake has none, however
+/// deep the lake under it.
+pub(crate) fn feet_water(ground: &sim::arena::Terrain, p: V3) -> f32 {
+    sim::water::wet(ground, p).map_or(0.0, |w| m(w.surface.sub(p.y).clamp(Fx::ZERO, w.depth)))
+}
+
+/// On its feet, or afloat: a swimmer is never footed (`sim::water::buoy`) and
+/// is as much on its way as one who is.
+pub(crate) fn footed(w: &World) -> bool {
+    let me = &w.players[0];
+    me.grounded || sim::water::afloat(me, &w.terrain())
+}
+
 /// Is there water over a head at this point (`sim::water`)? A goto's way
 /// does not run through it: a body there swims, slowly, at the surface.
 fn deep_water(ground: &sim::arena::Terrain, p: V3) -> bool {
-    ground
-        .water_depth_at(p.x, p.z)
-        .is_some_and(|d| d.raw() >= sim::tuning::water_swim_from().raw())
+    feet_water(ground, p) >= m(sim::tuning::water_swim_from())
 }
 
 /// The straight run toward the goal, as far as the ground stays level.
-fn straight(w: &World, goal: V3) -> Option<V3> {
+fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
     let me = &w.players[0];
     let ground = w.terrain();
     // A body already in deep water may go on through it, to the bank.
-    let swimming = deep_water(&ground, me.pos);
+    let swimming = o.swim || deep_water(&ground, me.pos);
     let here = flat_gap(me.pos, goal);
     let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(Fx::ratio((h * 100.0) as i32, 100)), p.z);
     let dir = toward(me.pos, goal);
@@ -556,7 +733,7 @@ fn straight(w: &World, goal: V3) -> Option<V3> {
             break;
         }
         // Not into water over a head: it is swum, and a goto does not swim.
-        if !swimming && deep_water(&ground, p) {
+        if !swimming && deep_water(&ground, V3::new(p.x, g, p.z)) {
             break;
         }
         last = g;
@@ -579,6 +756,33 @@ fn straight(w: &World, goal: V3) -> Option<V3> {
     })
 }
 
+thread_local! {
+    /// Frames rehearsed on cloned worlds by every plan this thread has made: the
+    /// cost of a walk, for the tool's documentation and its tests.
+    static REHEARSED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Rehearsal frames spent so far on this thread (`play.md` quotes them).
+#[doc(hidden)]
+pub fn rehearsed_frames() -> u64 {
+    REHEARSED.with(|c| c.get())
+}
+
+/// A plan: the legs, where each ends (the world's frame).
+pub(crate) struct Found {
+    pub legs: Vec<Leg>,
+    pub ends: Vec<V3>,
+}
+
+/// Is the body wading: water over the ankles, short of a swim?
+pub(crate) fn wading(w: &World) -> bool {
+    let d = feet_water(&w.terrain(), w.players[0].pos);
+    d > WADE && d < m(sim::tuning::water_swim_from())
+}
+
+/// Water this deep (metres) is waded, not walked.
+pub(crate) const WADE: f32 = 0.35;
+
 /// Choose the way on: a best-first search over rehearsed landings.
 ///
 /// Each node is a body standing where a rehearsed leg left it (the world and
@@ -590,13 +794,15 @@ fn straight(w: &World, goal: V3) -> Option<V3> {
 /// `BUDGET` rehearsal frames per plan, `FANOUT` tops per node, a 2.5 m by
 /// 1.5 m cell closed once reached. The whole chain of legs is returned, to be
 /// walked as rehearsed and replanned when a leg fails.
-fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
+fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
     let me = &w.players[0];
     let start = flat_gap(me.pos, goal);
     let mut budget = BUDGET;
-    let low = m(w
-        .terrain()
-        .ground_under(V3::new(goal.x, me.pos.y.add(Fx::from_int(3)), goal.z)));
+    let low = o.top.or(o.goal_y).unwrap_or_else(|| {
+        m(w.terrain()
+            .ground_under(V3::new(goal.x, me.pos.y.add(Fx::from_int(3)), goal.z)))
+    });
+    let flat = 1.0;
     let mut nodes: Vec<Node> = vec![Node {
         world: Box::new(w.clone()),
         gov: *gov,
@@ -606,6 +812,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
         left: start,
         high: (m(me.pos.y) - low).max(0.0),
         climb: (low - m(me.pos.y)).max(0.0),
+        flat,
     }];
     let mut open: Vec<usize> = vec![0];
     let mut closed: std::collections::HashMap<(i32, i32, i32), f32> = Default::default();
@@ -628,21 +835,21 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
         };
         let nme = &nw.players[0];
         let mut tries: Vec<Leg> = Vec::new();
-        if let Some(to) = straight(&nw, goal) {
+        if let Some(to) = straight(&nw, goal, o) {
             tries.push(Leg {
                 cap: 330,
                 ..Leg::walk(to)
             });
         }
-        for (there, gap) in candidates(&nw, goal) {
+        for (there, gap) in candidates(&nw, goal, o) {
             if closed.contains_key(&cell(there)) {
                 continue;
             }
             // One landing a top: the cheapest variant that comes down whole.
             let mut hurt: Option<(i32, Tried, Leg)> = None;
             let mut landed = false;
-            for leg in legs_to(&nw, there, gap) {
-                let t = rehearse(&nw, &ngov, leg, &mut budget);
+            for leg in legs_to(&nw, there, gap, o.rise > 2.0) {
+                let t = rehearse(&nw, &ngov, leg, &mut budget, o.wet > 0.0);
                 if t.ok && t.lost == 0 {
                     expand(
                         &mut nodes,
@@ -652,8 +859,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
                         ng,
                         leg,
                         t,
-                        goal,
-                        low,
+                        (goal, low, flat, o.wet),
                     );
                     landed = true;
                     break;
@@ -678,8 +884,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
                     ng,
                     leg,
                     t,
-                    goal,
-                    low,
+                    (goal, low, flat, o.wet),
                 );
             }
             if budget == 0 {
@@ -687,7 +892,7 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
             }
         }
         for leg in tries {
-            let t = rehearse(&nw, &ngov, leg, &mut budget);
+            let t = rehearse(&nw, &ngov, leg, &mut budget, o.wet > 0.0);
             if t.ok && t.lost == 0 {
                 expand(
                     &mut nodes,
@@ -697,12 +902,13 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
                     ng,
                     leg,
                     t,
-                    goal,
-                    low,
+                    (goal, low, flat, o.wet),
                 );
             }
         }
-        if let Some(n) = (1..nodes.len()).find(|&i| nodes[i].left <= ARRIVE_AT) {
+        if let Some(n) = (1..nodes.len()).find(|&i| {
+            nodes[i].left <= ARRIVE_AT && (o.top.is_none() || nodes[i].climb <= TOP_NEAR)
+        }) {
             goal_node = Some(n);
             break 'search;
         }
@@ -711,18 +917,38 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
     // cost-so-far plus distance left), which the next plan carries on from;
     // and if nothing is open, the landing nearest the goal if that is nearer
     // than the start.
-    let best = goal_node
-        .or_else(|| {
-            open.iter().copied().min_by(|&a, &b| {
-                let f = |i: usize| nodes[i].cost();
-                f(a).total_cmp(&f(b))
+    REHEARSED.with(|c| c.set(c.get() + u64::from(BUDGET - budget)));
+    let best = if o.top.is_some() {
+        // A climb takes the highest place any rehearsal reached (the nearest to
+        // the goal's flat, at a height): the open landings left over after the
+        // search are not where it got to. Nothing higher than where the body
+        // stands: no leg at all.
+        let reach =
+            |i: usize| nodes[i].climb * PER_CLIMB + nodes[i].left * PER_METRE + nodes[i].g * 0.01;
+        let top = (1..nodes.len())
+            .min_by(|&a, &b| reach(a).total_cmp(&reach(b)))
+            .filter(|&i| nodes[i].climb < nodes[0].climb - 0.25);
+        let Some(i) = goal_node.or(top) else {
+            return Ok(Found {
+                legs: Vec::new(),
+                ends: Vec::new(),
+            });
+        };
+        Some(i)
+    } else {
+        goal_node
+            .or_else(|| {
+                open.iter().copied().min_by(|&a, &b| {
+                    let f = |i: usize| nodes[i].cost();
+                    f(a).total_cmp(&f(b))
+                })
             })
-        })
-        .or_else(|| {
-            (1..nodes.len())
-                .min_by(|&a, &b| nodes[a].left.total_cmp(&nodes[b].left))
-                .filter(|&i| nodes[i].left < start - 1.0)
-        });
+            .or_else(|| {
+                (1..nodes.len())
+                    .min_by(|&a, &b| nodes[a].left.total_cmp(&nodes[b].left))
+                    .filter(|&i| nodes[i].left < start - 1.0)
+            })
+    };
     let Some(mut i) = best else {
         return Err(Stop::Stuck(format!(
             "no way on from here: {} landings tried from {} places, no open landing left{}",
@@ -736,12 +962,15 @@ fn plan(w: &World, gov: &Governor, goal: V3) -> Result<Vec<Leg>, Stop> {
         )));
     };
     let mut legs = Vec::new();
+    let mut ends = Vec::new();
     while i != 0 {
         legs.push(nodes[i].leg.expect("a landing has its leg"));
+        ends.push(nodes[i].world.players[0].pos);
         i = nodes[i].parent;
     }
     legs.reverse();
-    Ok(legs)
+    ends.reverse();
+    Ok(Found { legs, ends })
 }
 
 /// How near the goal a landing is the goal's, metres.
@@ -757,11 +986,10 @@ fn expand(
     g: f32,
     leg: Leg,
     t: Tried,
-    goal: V3,
-    low: f32,
+    (goal, low, flat, wet): (V3, f32, f32, f32),
 ) {
     let Some((world, gov)) = t.end else { return };
-    let g = g + t.frames as f32 + t.lost as f32 * HURT;
+    let g = g + t.frames as f32 + t.lost as f32 * HURT + t.wet as f32 * wet;
     let pos = world.players[0].pos;
     let key = cell(pos);
     if closed.get(&key).is_some_and(|&c| c <= g) {
@@ -781,6 +1009,7 @@ fn expand(
         left,
         high,
         climb,
+        flat,
     });
 }
 
@@ -875,7 +1104,7 @@ mod tests {
         assert!(!keep.is_empty(), "a creature to keep from: {me:?}");
         // Tops to land on are looked for round the fighter on rings out to 9 m,
         // so with the hunter 18 m off some of them are inside the margin.
-        let spots = candidates(&w, goal);
+        let spots = candidates(&w, goal, &Opts::OLD);
         assert!(spots.len() > 3, "tops to try");
         for (at, _) in spots {
             assert!(

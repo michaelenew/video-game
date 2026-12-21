@@ -1196,3 +1196,56 @@ the coordinator and not flagged in the offer: the mound by the fall draws as a s
 cone, not rubble. Round 11: dry land under the walker's line to the fall, the foot's
 north and west brought down to steps out of the water, the mound made a real pile. For
 Engine later: four small water faults (docs/world/water10/README.md).
+
+## 2026-12-20 14:50 UTC — Underfall round 11 merged (dry west way, step-out stones), still nobody climbs; the slot goes to Look
+
+Offer 9b9fafd2 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, worst frame 150-184k ns of
+347k (same restarted machine as round 10: level), no strays. Merged whole, unfinished:
+1 of 3 walkers stood on the apron, 0 of 3 stepped onto the course. The one who arrived
+saw boulders taller than itself and a gap, and walked into the gap. Coordinator's
+correction: the "smooth cone" called out in round 10 is a Shelf stem 291 m behind the
+rubble, not the mound. Seen in the pictures: every stone is the same sloped drum, so
+neither a first step nor rubble reads; step-out plates read as lily pads; the lit view is
+washed out. Drawing at the wake spot +4.7% on the pre-course baseline (the lead's figure).
+Look goes next; Underfall round 12 (a first step in front of the gap) follows.
+
+## 2026-12-20 21:00 UTC — Look's foot-of-the-course work merged; the slot goes to Rig
+
+Offer 25675f7f on the merge (drawing gate): no conflicts, no diff in sim/play/net/tend/hunt,
+fmt clean, clippy 0 errors, wasm clean, release tests for game/view/look/manual/sound no
+failures, no strays. Merged whole. Stones drawn by kind, a far form (-3% triangles at the
+wake spot, the lead's figure), the fall's light as light, a swim pose, river waterline at
+the sim's surface. Still wrong: from the apron the eye goes to the pillar and the first
+step is edge-on (placement, Underfall's); the roof's lit throat is a pale zigzag panel;
+from the wake spot the spiral hill lines up beside the fall; bred creatures untouched;
+judged on stills only. Owner's rig idea (backlog 11) goes to the Rig lead now, ahead of
+Underfall round 12, because half of the last four rounds' failures were the harness.
+
+## 2026-12-20 21:55 UTC — Rig: intents over a bot, part 1 merged (go, climb, get away, fight; blindness; kick-outs)
+
+Offer e58908de on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual no failures, rig python 30 OK,
+no strays. Merged whole. The lead's evidence (not re-run here): `go waterfall` from the
+wake spot arrives on the apron by land; `climb course` reaches the lookout. Weak: swimming
+away from the apron, planner slow, a bot frame ~4 ms. Not done yet: review strip, fork,
+skill knob, the three acceptance walks. The lead carries on with those.
+
+## 2026-12-20 22:30 UTC — Rig: round 12 walks, review strip and fork merged
+
+b58235d8 (docs only: three intent walks) and 5d4682dc on the merge (rig gate): no
+conflicts, no diff in sim/net/game/view, fmt clean, clippy 0 errors, release tests for
+play/eye/manual/tend no failures, rig python 32 OK, no strays. Merged whole. Walks: both
+Sonnets headed for the fall and asked to climb it (y 142 and y 89); Haiku never arrived.
+The bot never misses, so execution and on-screen legibility are no longer tested by the
+walks (the lead's own caveat). The Rig lead carries on: four bot faults, then the skill
+knob with a course success rate.
+
+## 2026-12-21 00:15 UTC — Rig: bot faults and the skill knob merged; backlog 11 built; Underfall round 12 goes
+
+Offer e71f2b5d on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 32
+OK, no strays. Merged whole. Skill knob, Novice, apron to the lookout, 20 seeds each (the
+lead's run, not repeated here): skill 100 20/20, 75 12/20, 50 6/20, 25 3/20. The knob's
+constants are guesses, not measured from people. Tester A's stop at y 142 was the climb
+reaching the height it was asked for, not a break in the course.

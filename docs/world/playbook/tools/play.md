@@ -105,7 +105,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
   dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
 * **`do goto` refuses at once a place walking cannot reach** (`error not_walkable`, no time spent): a coarse grid over
-  the terrain (`play::reach`, generous: climbs to 3.9 m, drops to 13 m, voids of 7.5 m) says what stops it with a size
+  the terrain (`play::reach`, generous: climbs to the class's own full jump (3.97 m for the Novice and Champion; `jump::rise`), drops to 13 m, voids of 7.5 m) says what stops it with a size
   (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.
   The planner keeps 14 m from any live creature it is not already inside the margin of (the last 8 m to a goal beside
   one excepted). Cost about 5 ms a `goto`.
@@ -208,6 +208,85 @@ catch to climb above a jump's height, a ledge only a wall slide makes free (the 
 is not used, so that step hurts), a way that must go *away* from the goal first (the search is
 greedy by distance to the goal, with ten seconds' patience).
 
+## The bot: `go`, `climb`, `get away`, `fight` (2026-12-20, backlog item 11)
+
+The tester says what it wants and a bot plays the stick (`crates/play/src/bot.rs`; the owner: "the AI
+can express intent but not moment to moment control"). **Top-level verbs** (not `do`), each with an optional cap (`30s`):
+
+| Verb | Does |
+| --- | --- |
+| `go <target> [swim] [90s]` | Walks there over land, dry ground first (a frame wading costs three frames in the search, so the lake bed is not a road), hops the stones and steps a body of the class can make. **Swims only if told, or when water is the only way, and then the reply opens with `note: the only way to <t> is through deep water, over a head; swimming it`.** A landmark is gone to by the dry place walking reaches within its arrival (`reach::can_walk_to`), a creature to 3 m. |
+| `climb <target> [60s]` | Takes the stones and steps upward from here toward what it points at, as far as they go: the planner's search with the goal up (`Opts.top`), landings looked for a class's jump high (11.5 m out), a hop over a gap to a higher stone jumped **at the edge** and with a run-up found by looking round the body (a stand's long way, not straight back from the target). Ends `arrived` over the place, or `done` where nothing higher is reached, with how many steps, how high and what is above in sizes. |
+| `get away [from <id>] [20s]` | Runs from the nearest creature (seen or remembered, or the one named) on ground that has been on the screen, never through it, breaking its line of sight (`aim::sight_clear`) where it can; done at 40 m out of its sight or 70 m. |
+| `fight <id\|near> [8s]` | `do attack`, with the words a fight has. |
+
+Targets: a creature id (`c3`, `m0`), a name from the `landmarks:` line (`waterfall`; the nearest one of that name
+that has been seen), or `<x> <z>` / `x,z` / `@x,z` (the numbers `obs` prints). Every input goes through the hand
+governor (`Session::frame`), every aim through `sim::aim` (the bot only sets a direction of travel; a fight is
+`hunt::Hands`).
+
+**Blindness kept** (`crates/play/src/seen.rs`): the bot targets only what has been on the tester's screen and
+routes only over ground that has. The ground memory is the quick eye read back into the world (`eye::Depth::point_at`,
+a 240x135 picture from the same camera as the reply's, 6 m cells, written at the end of every reply that ends time,
+every `obs`, `eye`, `watch` and `look round`, and from the feet). Landmarks seen, creatures seen (`last_seen`).
+A route is checked a sample every 4 m before a step: where it begins at, or passes through, ground never on the
+screen, it says so and does not go: `the way goes past ground you have not seen (ahead to your left, 39 m); look there
+first, or go to what you can see` (`woke: unseen`, no time spent). A place by its numbers that was never on the
+screen: `3,600 has not been on your screen (behind you to the right, 63 m); look at it first ...`. It learns nothing
+while it walks: the kick-out's picture is what the tester gets and what the bot then knows, so the next `go` carries on.
+
+**Kick-outs** (`woke: <reason> ... why="..."`, each with the picture and observation every reply that ends time has):
+`hurt` (health lost: how much, from what; a fall that cost health says both), `new` (a creature not seen before, or a
+landmark: several that come into view together are one kick-out, 30 frames' worth), `dropped` (an unplanned fall: how
+far, to what height), `slow` (no nearer for 10 s, or standing within 1 m for 5 s: `no nearer for 10s (best 45 m off,
+now 48 m) -- the nearest higher ground within 9 m is 11.4 m up (a held jump makes 4.0 m)`), `arrived` / `done`
+(finished), `cannot` (the reason in sizes: `walking stops 6 m short of that place: a face 8 m high lies across the
+way`, `a drop of 30 m`, `deep water (3.0 m, over a head)`, `the nearest higher ground within 9 m is 6.4 m up (a held
+jump makes 4.0 m)`), `unseen`. `dead`, `won` and the game's own `fell` (put back) always stop it. The words "stuck",
+"no way", "no path" and "unreachable" are never a verdict in these replies (`tests/intents.rs`); the old `do goto`
+keeps its `stuck`.
+
+**Measured (2026-12-20, `tests/intents.rs`)**: the Novice from the Underfall's wake spot, after looking round, `go waterfall`
+arrives at the apron (-4.0, 543.4) over four replies (`new` lid hole, `time`, `new` herd, `arrived`), 6,744 frames, **23 of
+them in water** (0.3 %). `climb waterfall` from the apron (y 1.45) to y 142 m: 13 steps in the last stretch, and `climb course`
+ends `arrived` on the lookout (y 24.0 m, 22.5 m up, 11 steps). Run-jumps measured by running them from the apron: Novice
+and Champion 5.7 m, Blood mage 5.8, Reaver 6.7, Dual mage 6.8, Elementalist 7.0; the planner looks as far as `HOP_REACH`
+(11.5 m); full held jumps 4.0 (Novice, Champion), 4.0 (Blood), 5.1 (Reaver), 5.0 (Elementalist), 6.0 m (Dual mage), read by
+`jump::rise` for the reach grid and the planner both (the grid's climb was 3.9 and its probe 2.0 above the feet).
+
+**Cost**: `obs` and every reply that ends time add **about 11 ms** (the picture read back for the memory, 240x135).
+`go`/`climb` are the planner's rehearsals on cloned worlds, more of them than `goto` (landings a jump high, more run-ups):
+**about 4 ms of wall time per game frame, about 130 rehearsal frames per game frame**; a 40 s `go` is 3 to 14 s, a
+`climb` of the whole fall 2.5 to 5 s a call; a plan spends at most 90,000 rehearsal frames (`BUDGET`). Counted by
+`play::rehearsed_frames()`. The reach grid check before a `go` is the 5 ms the old one was, plus up to 40 ms for a landmark
+(the search goes on to find the driest cell near it).
+
+**Round 12's four faults, mended** (`tests/rig_faults.rs`): a body **already in deep water** swims out first, to the
+nearest dry ground on the screen's memory that a swimmer can climb onto, and the reply opens `note: you are in deep water;
+swimming out to dry ground first (to your left, 8 m)`; a `go` to a **landmark is not `arrived` at without a step** (inside
+its radius at the start but not on it, the walk goes at least half the way in; standing on the nearest dry ground to a
+place in the water is `done: already on the nearest dry ground to course (7.0 m off); the rest is water: go course swim`)
+and not from more than 6 m above or below its foot; a `climb` **to something far over the stones** is `done: as high as
+the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top", and one whose target height the stones
+have passed says `as high as asked: waterfall tops out at y 135 m and this is y 142.1 m` (the climb's height for a
+landmark is its own `top`, the fall's is the lid's underside, 135 m; `climb course` goes on to the lid, y 190); `get away`
+counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
+
+### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
+
+How clumsy the bot's hand is, **100 = the bot as it always was** (the default; the generator is never touched), lower
+mistimes what a person mistimes -- a heading that drifts, a jump pressed late, let go too soon, a run-up lost -- all
+through the inputs, after the plan and before the hand governor (`crates/play/src/hand.rs`; nothing in `sim`). Also
+`start underfall novice skill 50 seed 3`. The planner still rehearses with a perfect hand (the bot's idea of what is
+possible); what is played is the clumsy one, so a rehearsed hop can come up short and the bot plans again from where it
+landed. A run is a function of the seed, the skill and the frame it began on: reproducible, a `fork` included. It touches
+`go`, `climb`, `get away`, not `fight`, `raw` or `do`. What it did to the Underfall's course:
+`docs/world/playtests/round12/skill.md` (`cargo run --release -p play --example skill_course`).
+
+Not yet (the design keeps room): a swim to a place across a lake from the apron can end `slow` (`go 60 560` from the apron
+makes no headway: the first step into the water is not found); `get away` keeps 8 m clear of the creature on the way,
+which a narrow place can refuse.
+
 ## What hit the blind testers on the Underfall (2026-12-08)
 
 Nothing alive. Reproduced with one session (`raw w`, and the dual mage's own buttons): the -25 is
@@ -269,3 +348,22 @@ A level look from the Lip shows no basin (the Lip's edge hides it below 6.5 deg 
 
 A runner may **pin a slot to one scenario** (`rig/slot-start/<N>`, or `PLAY_START`): `start` of any other is
 refused (`error pinned`) and `list` shows only that one and the classes (rig/README.md).
+
+## The review strip (`strip`, `note`, `shot`, `fork`, `runs`)
+
+Every reply that ends game time keeps a numbered picture: the reply's `woke:` line
+carries `run=<id> pic=<n>` (a run is the walk, `r1`, or a fork of it, `r1.1`). A
+picture is the game at the end of that reply, and it can be drawn again or played on
+from:
+
+* `strip [run]` lists a run's pictures, one line each: number, game time, why the
+  reply stopped, and what it said of it. `note <n> <text>` puts the tester's words on
+  picture `n`, and `strip` shows them.
+* `shot <n>` draws picture `n` again, with its `eye:` picture, as the reply showed it.
+* `fork <n> [then <command>]` starts a new run from picture `n`: the game as it was
+  there, the ground the screen had shown by then, and the hand. The reply is the
+  screen at that picture, or the result of `then <command>` run at once. A fork
+  is `r1.1` (a fork of `r1`), and a fork of that is `r1.1.1`. `runs` lists them with
+  where each forks. Address another run's picture as `r1:7`.
+* A fork does not carry an intent that was in hand (`do`, `go`), and the scripted
+  hunter starts again at the fork's frame. Only the last 200 pictures of a run are kept.

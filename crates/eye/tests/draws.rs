@@ -105,3 +105,47 @@ fn it_is_deterministic_and_a_png() {
         &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
     );
 }
+
+/// **A picture can be read back into the world** (`Depth::point_at`, which the
+/// play tool's bot uses to know what ground the tester was shown): a pixel
+/// gives the point it shows, as far ahead along the look as the picture
+/// recorded, and in that direction on the screen; a pixel where nothing was drawn gives nothing.
+#[test]
+fn a_pixel_reads_back_to_the_point_it_shows() {
+    let world = World::hunt_of([Class::Champion], SpeciesId::RIDGEBACK);
+    let mut opts = eye::Options::new(160, 90);
+    opts.overlay = false;
+    let img = eye::draw_with(&world, 0, &opts);
+    let d = &img.depth;
+    let (mut land, mut sky) = (0, 0);
+    for y in (0..img.h).step_by(5) {
+        for x in (0..img.w).step_by(5) {
+            let Some((p, tag)) = d.point_at(img.w, img.h, x, y) else {
+                sky += 1;
+                continue;
+            };
+            if tag == eye::words::LAND {
+                land += 1;
+            }
+            // Ahead of the eye by the recorded depth.
+            let to = [p[0] - d.eye[0], p[1] - d.eye[1], p[2] - d.eye[2]];
+            let ahead = to[0] * d.fwd[0] + to[1] * d.fwd[1] + to[2] * d.fwd[2];
+            let want = 1.0 / d.inv[y * img.w + x];
+            assert!(
+                (ahead - want).abs() < 0.01 * want.max(1.0),
+                "({x},{y}): {ahead} vs {want}"
+            );
+            // And right of the look as far as the pixel is right of the middle.
+            let right = [-d.fwd[2], 0.0, d.fwd[0]];
+            let norm = (right[0] * right[0] + right[2] * right[2]).sqrt().max(1e-3);
+            let across = (to[0] * right[0] + to[2] * right[2]) / norm;
+            let expect = (x as f32 + 0.5 - img.w as f32 * 0.5) / d.focal * want;
+            assert!(
+                (across - expect).abs() < 0.02 * want.max(1.0),
+                "({x},{y}): across {across} vs {expect}"
+            );
+        }
+    }
+    assert!(land > 50, "{land} land pixels");
+    let _ = sky;
+}

@@ -10755,3 +10755,8 @@ surface). Cost: the Underfall Lip step is about 21 microseconds a frame and a
 swimmer in the lake about 20, alternating base and this tree five runs each,
 and the same within the machine's noise (`tests/water_cost.rs`, ignored); the
 budget's worst frame 130-210 microseconds either way.
+
+Look, 2026-12-20: a body over its head in water is now drawn swimming (`view::play::swim`, from
+`PlayerView::afloat`, which asks `sim::water::afloat` of the terrain), so the airborne pose noted above
+is gone; and a tile of water whose surface is not level is drawn at the simulation's surface
+(`land::sloped_water`), so the wading line on a body is where the step holds it.
