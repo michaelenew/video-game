@@ -84,9 +84,7 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
     let c = sim::underfall::course::course();
     let mut spots: Vec<(String, f32, f32, f32)> = Vec::new();
     // On the stones, 5 to 10 m up the course, a few metres from the lookout's own place.
-    // (Round 12, ease: the spiral's third to fifth stones, as they were stands 3 to 5 before the
-    // front step was put before the arm.)
-    for &i in &c.arms[0].stands[2..5] {
+    for i in [3usize, 4, 5] {
         let st = &c.stands[i];
         spots.push((
             format!("stone {i}"),
@@ -137,8 +135,7 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
                 .and_then(|t| t.parse().ok())
                 .unwrap_or(99.0);
             assert!(
-                // (Round 12: the second step is 4.25 m up now, the front step being the first.)
-                flat <= 2.5 || here < 4.5,
+                flat <= 2.5 || here < -3.0 + 6.5,
                 "{name}: `arrived` at y {here}: {}",
                 why(&r)
             );

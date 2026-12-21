@@ -86,9 +86,7 @@ fn apron_pad(s: &Stand) -> Solid {
 fn on_apron(w: &World, pad: Solid) -> Solid {
     let t = w.terrain();
     let (mx, mz) = pad.middle();
-    // From a body's height over the apron, not from 40 m: a stone hung over the pad
-    // (round 12) is not the ground under it.
-    let g = t.ground_under(V3::new(mx, Fx::from_int(3), mz));
+    let g = t.ground_under(V3::new(mx, Fx::from_int(40), mz));
     let dry = cm(g.add(w.map_origin().y));
     assert!(
         dry >= 50,
@@ -593,15 +591,13 @@ fn the_first_step_is_low_and_plain_and_no_spire_stands_in_front_of_it() {
     };
     assert!(2 * r >= 600, "the first step is {} across", 2 * r);
     let gap = course::apron_gap(first);
-    // Round 12 (ease): the first step stands in front of the pillar on the apron's north
-    // side, against the apron (overlapping it: gap -1) or a hop from its rim.
     assert!(
-        gap <= course::TIER_RUN,
+        (0..=course::TIER_RUN).contains(&gap),
         "the first step is {gap} from the apron's rim"
     );
     let up = second.top - first.top;
     assert!(
-        (150..=course::TIER_RISE).contains(&up),
+        (200..=course::TIER_RISE).contains(&up),
         "the step after it rises {up}"
     );
     // The foot's low stones are on the bed, the rest hung: nothing but the
@@ -716,29 +712,19 @@ fn a_walker_30_m_west_or_south_sees_the_first_steps_and_the_ones_behind() {
     for (name, (x, z)) in approaches() {
         for eye in [course::APRON.2 + 170, course::APRON.2 + 520] {
             let mut seen_tops = Vec::new();
-            // Round 12 (ease): the spiral's first step is in front of the pillar, behind the
-            // second step from the west, which the west step is for: of the first steps, one
-            // is in sight from each way, not each of them.
-            let (mut first_seen, mut first_behind) = (0, Vec::new());
             for (i, s) in c.stands.iter().enumerate() {
                 if s.tier != Tier::Foot || s.sort != Sort::Boulder {
                     continue;
                 }
                 match stopped_by(&w, (x, eye, z), rim(s, (x, z))) {
-                    None => {
-                        seen_tops.push(s.top);
-                        first_seen += usize::from(firsts.contains(&i));
-                    }
+                    None => seen_tops.push(s.top),
                     Some(by) if firsts.contains(&i) && eye > course::APRON.2 + 400 => {
-                        first_behind.push(format!(
+                        blocked.push(format!(
                             "from the {name} at the camera's eye: the first step {i} is behind {by}"
                         ));
                     }
                     Some(_) => {}
                 }
-            }
-            if first_seen == 0 {
-                blocked.extend(first_behind);
             }
             seen_tops.sort();
             seen_tops.dedup_by(|a, b| (*a - *b).abs() < 100);
@@ -783,11 +769,9 @@ fn no_tall_rock_stands_in_the_cone_to_the_first_steps() {
                 if off > std::f64::consts::PI {
                     off = 2.0 * std::f64::consts::PI - off;
                 }
-                // Its middle is in the cone, and nearer than the step's middle
-                // (round 12: the pillar's foot is the front step's back, which
-                // is not in a walker's way; its middle is behind the step).
-                let _ = r;
-                if d * off.cos() < reach && off < 12f64.to_radians() {
+                // Its middle is in the cone, and its near face is nearer
+                // than the step.
+                if d * off.cos() - r < reach && off < 12f64.to_radians() {
                     in_the_way.push(format!(
                         "from the {name}: stand {i} ({:?}) is in the cone to {:?}",
                         s.sort, step.at

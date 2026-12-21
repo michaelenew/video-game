@@ -391,31 +391,15 @@ fn no_headway_and_cannot_say_how_long_and_how_big() {
     stand(&mut s, ax, az - 3.0);
     look_round(&mut s);
     // The fall's foot: the way is water, over a head, to ground nobody walks.
-    let mut r = s.run("go 6 585 swim 40s");
-    // (Round 12, ease: the herd across the lake comes into view from the stones on the way, a
-    // `new` wake; a tester asks again.)
-    for _ in 0..3 {
-        if reason(&r) == "new" {
-            r = s.run("go 6 585 swim 40s");
-        }
-    }
+    let r = s.run("go 6 585 swim 40s");
     plain(&r);
     println!("{} -- {}", reason(&r), why(&r));
+    assert_eq!(reason(&r), "cannot", "{r}");
     let w = why(&r);
-    if reason(&r) == "slow" {
-        // (Round 12, ease: the walk toward the water wades into the channel beside the front
-        // step and stops: no headway, said in seconds, which is the other half of this test.)
-        assert!(
-            w.contains("no headway for") && w.contains(" s"),
-            "how long: {w}"
-        );
-    } else {
-        assert_eq!(reason(&r), "cannot", "{r}");
-        assert!(
-            w.chars().any(|c| c.is_ascii_digit()) && w.contains(" m"),
-            "sizes: {w}"
-        );
-    }
+    assert!(
+        w.chars().any(|c| c.is_ascii_digit()) && w.contains(" m"),
+        "sizes: {w}"
+    );
     // A place across the lake on a rim of the water, asked by its numbers.
     stand(&mut s, ax, az - 3.0);
     let r = s.run("go 60 560 swim 40s");
@@ -448,14 +432,6 @@ fn swimming_is_said_before_it_is_done() {
         first.starts_with("note: the only way to 0,575 is through deep water"),
         "the reply opens by saying so: {r}"
     );
-    // (Round 12, ease: the front step makes the stones a way too, and from their tops the herd
-    // across the lake comes into view on the way: a tester asks again.)
-    let mut r = r;
-    for _ in 0..3 {
-        if reason(&r) == "new" {
-            r = s.run("go 0 575 40s");
-        }
-    }
     assert_eq!(reason(&r), "arrived", "{r}");
     // And with it said, no note: the tester knew.
     stand(&mut s, ax, az - 3.0);
