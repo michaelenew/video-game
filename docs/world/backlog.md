@@ -127,3 +127,9 @@ the line.
     way); the bot's skill should be a knob (a clumsy person to a perfect one) so many runs
     give a difficulty figure without an AI in the loop; the snapshot already makes a fork
     from any frame cheap.
+
+- **First look gone dark?** (2026-12-21, for Look's next turn): the wake-spot picture in
+  docs/world/playtests/round12-underfall/1 is near-black in the trees and ground, against
+  docs/world/light12/a_open_after.jpg a day earlier; same capture command. Either the
+  light changed on the line or the one captured frame catches the fall's flashing light
+  on a dark beat. Find which; a first look must not depend on the beat.
