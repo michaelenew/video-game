@@ -129,8 +129,10 @@ pub const PAIR_PHASE: u16 = BOB_WAIT + BOB_GO;
 /// this far to a side, in the lid's rock past the notch's west shoulder.
 pub const AXIS: (i32, i32) = (350, 56200);
 pub const LINE_R: i32 = 1000;
-pub const LINE_RISE: (i32, i32) = (225, 66);
-pub const REST_EVERY: usize = 12;
+pub const LINE_RISE: (i32, i32) = (200, 50);
+pub const REST_EVERY: usize = 8;
+/// No resting slab, board or long slab above this: the notch is too narrow for one (round 12).
+pub const REST_UNTIL: i32 = 15500;
 pub const REST_HALF: i32 = 300;
 pub const ROOT_PCT: i32 = 25;
 /// A long slab of the line is this thick: a flagstone, not a block (it blocks
@@ -142,7 +144,7 @@ pub const PLATE: (i32, i32) = (84, 14);
 /// How many of the line's stones, in a hundred, are a long flat slab of rock
 /// rather than a round boulder (a slab is the cheaper to draw).
 pub const SHELF_PCT: i32 = 55;
-pub const FINISH_FROM: i32 = 17300;
+pub const FINISH_FROM: i32 = 16300;
 pub const EXIT_AT: (i32, i32) = (-2400, 57400);
 pub const EXIT_HALF: i32 = 220;
 /// The branches' stones: how many of each kind in a branch (roots, then the
@@ -151,7 +153,7 @@ pub const EXIT_HALF: i32 = 220;
 pub const BRANCH_ROOTS: usize = 4;
 pub const BRANCH_FLOATS: [bool; 4] = [false, true, false, true];
 pub const BRANCH_BARE: usize = 3;
-pub const BRANCH_FROM: [i32; 3] = [3600, 7400, 12200];
+pub const BRANCH_FROM: [i32; 3] = [3600, 7200, 12200];
 /// How far a branch's heading turns each level (thousandths of a turn).
 pub const HELIX_TURN: i32 = 130;
 
@@ -178,6 +180,11 @@ pub const R_SPREAD: i32 = 225;
 /// [`TIER_RUN`].
 pub const GAP_LEAST: i32 = 230;
 pub const GAP_SPREAD: i32 = 190;
+/// **Round 12, ease** (`docs/world/ease12/README.md`): the line's stones, easier for a clumsy
+/// hand: a gap's least and spread, a boulder's radius (least and spread), a root's width.
+pub const LINE_GAP: (i32, i32) = (180, 100);
+pub const LINE_DISC: (i32, i32) = (250, 150);
+pub const LINE_ROOT_WIDE: (i32, i32) = (200, 70);
 /// How many tall spires stand about the foot: behind it, north and east of
 /// the lookout (round 10: one; there were three, and west of the lookout).
 pub const LOOSE: usize = 1;
@@ -1151,16 +1158,18 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
         // there (a plan advance of about seven metres a hop), and rounds the
         // notch again if it cannot.
         let hops_left = (dist(stands[prev].at, EXIT_AT) - 300).max(0) / 700 + 1;
-        let finishing = top >= FINISH_FROM && LID_TOP - top <= hops_left * 270;
-        let rest = k as usize % REST_EVERY == 0 && !finishing;
+        let finishing =
+            top >= FINISH_FROM && LID_TOP - top <= hops_left * (LINE_RISE.0 + LINE_RISE.1);
+        let rest = k as usize % REST_EVERY == 0 && !finishing && top < REST_UNTIL;
         let rise = if rest {
             150 + pick(seed, 1, 100)
         } else {
             LINE_RISE.0 + pick(seed, 1, LINE_RISE.1)
         };
         let ntop = (top + rise).min(LID_TOP - 150);
-        let root = !rest && pick(seed, 3, 100) < ROOT_PCT;
-        let shelf = !rest && !root && !finishing && pick(seed, 10, 100) < SHELF_PCT;
+        let root = !rest && top < REST_UNTIL && pick(seed, 3, 100) < ROOT_PCT;
+        let shelf =
+            !rest && !root && !finishing && top < REST_UNTIL && pick(seed, 10, 100) < SHELF_PCT;
         let (form, sort, depth) = if rest {
             (
                 Form::Slab {
@@ -1175,7 +1184,7 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
             (
                 Form::Slab {
                     half: 380 + pick(seed, 2, 160),
-                    wide: 170 + pick(seed, 4, 60),
+                    wide: LINE_ROOT_WIDE.0 + pick(seed, 4, LINE_ROOT_WIDE.1),
                     yaw: 0,
                 },
                 Sort::Root,
@@ -1197,16 +1206,18 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                 // it and the next.
                 if finishing {
                     Form::Disc {
-                        r: R_LEAST + pick(seed, 2, 90),
+                        r: LINE_DISC.0 + pick(seed, 2, 90),
                     }
                 } else {
-                    disc(seed, 2)
+                    Form::Disc {
+                        r: LINE_DISC.0 + pick(seed, 2, LINE_DISC.1),
+                    }
                 },
                 Sort::Float,
                 PLATE.0 + pick(seed, 6, PLATE.1),
             )
         };
-        let g = GAP_LEAST + pick(seed, 7, 110);
+        let g = LINE_GAP.0 + pick(seed, 7, LINE_GAP.1);
         let mut found: Option<(Stand, i32)> = None;
         if finishing {
             // Toward the exit: the way the line has left to go.

@@ -383,6 +383,8 @@ impl Session {
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
+        let mut leaving = [0.0f32; 3];
+        let mut last_to: Option<[f32; 3]> = None;
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
         loop {
@@ -638,6 +640,9 @@ impl Session {
             if let Some(p) = path.planned_y(&self.w) {
                 last_plan = Some(p);
             }
+            if let Some(t) = path.planned_to() {
+                last_to = Some(t);
+            }
             let planned = last_plan;
             let evs = self.frame(input);
             ran += 1;
@@ -670,6 +675,8 @@ impl Session {
             let footed = crate::path::footed(&self.w);
             if was_grounded && !footed {
                 up_from = m(self.w.players[0].pos.y);
+                let q = self.w.players[0].pos;
+                leaving = [m(q.x.add(o.x)), m(q.y.add(o.y)), m(q.z.add(o.z))];
             }
             let mut landed_drop = None;
             if !was_grounded && footed {
@@ -694,6 +701,17 @@ impl Session {
                     why: e.text.clone(),
                 };
                 break;
+            }
+            if fell.is_some() || landed_drop.is_some() {
+                self.fall_log.push(crate::Fall {
+                    from: leaving,
+                    aim: last_to,
+                    landed: [
+                        m(now.pos.x.add(o.x)),
+                        m(now.pos.y.add(o.y)),
+                        m(now.pos.z.add(o.z)),
+                    ],
+                });
             }
             if let Some(e) = fell {
                 out = Out {
