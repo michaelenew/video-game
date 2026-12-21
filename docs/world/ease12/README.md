@@ -184,7 +184,7 @@ hung over the spot is not the ground).
 | `a_apron.png` | the apron looking at the fall, the course as shipped (the first step is off to the right, as in `../light12/b_apron_after.jpg`) | `SHOT_AT=1.2,533.5,3 SHOT_FACE=90 SHOT_PITCH=0.1` |
 | `a_apron_front_step.png` | the same with the front step of section 4 (not shipped; commit `41850bda`) | same |
 | `b_line_hop.png` | the line's first hops, from stone 20, the next stone ahead (gap 2.8 m, rise 2.1) | `SHOT_AT=17.6,560.8,28.7 SHOT_FACE=100 SHOT_PITCH=0.1` |
-| `c_line_shelf_to_root.png` | a long slab to a board of root (gap 2.2 m, rise 2.0), the eased line | `SHOT_AT=7.0,575.6,33.1 SHOT_FACE=188 SHOT_PITCH=0.1` |
+| `c_line_shelf_to_root.png` | on a long slab of the line (stone 22, 9 m long), looking along it toward the board of root (stone 23: gap 2.2 m, rise 2.0), which is in the spray; the width of the stand is the point | `SHOT_AT=7.0,575.6,33.1 SHOT_FACE=188 SHOT_PITCH=0.1` |
 
 ## Checks
 
