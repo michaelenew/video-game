@@ -751,6 +751,19 @@ fn shift_player(p: &mut Player, d: V3) {
     }
 }
 
+/// Is the map point `at` within `ranges::WAKE`, and a metre, of the box round
+/// the loop `r`'s herd walks (`super::sight::herd_middle`), on both axes?
+fn near_the_loop(r: &super::ranges::Range, at: V3) -> bool {
+    let cm = crate::arena::cm;
+    let reach = super::ranges::WAKE + 100;
+    let span = |of: fn(&(i32, i32)) -> i32, past: i32, v: Fx| {
+        let lo = r.walk.iter().map(of).min().unwrap_or(0) + past;
+        let hi = r.walk.iter().map(of).max().unwrap_or(0) + past;
+        v.raw() >= cm(lo - reach).raw() && v.raw() <= cm(hi + reach).raw()
+    };
+    span(|p| p.0, 0, at.x) && span(|p| p.1, r.half / 3, at.z)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -798,17 +811,4 @@ mod tests {
         assert!(w.trail.is_blank(), "the thread went with the world");
         assert_eq!(w.arena, other.arena);
     }
-}
-
-/// Is the map point `at` within `ranges::WAKE`, and a metre, of the box round
-/// the loop `r`'s herd walks (`super::sight::herd_middle`), on both axes?
-fn near_the_loop(r: &super::ranges::Range, at: V3) -> bool {
-    let cm = crate::arena::cm;
-    let reach = super::ranges::WAKE + 100;
-    let span = |of: fn(&(i32, i32)) -> i32, past: i32, v: Fx| {
-        let lo = r.walk.iter().map(of).min().unwrap_or(0) + past;
-        let hi = r.walk.iter().map(of).max().unwrap_or(0) + past;
-        v.raw() >= cm(lo - reach).raw() && v.raw() <= cm(hi + reach).raw()
-    };
-    span(|p| p.0, 0, at.x) && span(|p| p.1, r.half / 3, at.z)
 }
