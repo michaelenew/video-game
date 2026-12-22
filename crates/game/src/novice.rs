@@ -29,6 +29,9 @@ pub struct Lying(usize);
 pub struct Beam(usize);
 #[derive(Component)]
 pub struct KitText;
+/// The cairn's offer: its own panel, up only while it is made.
+#[derive(Component)]
+pub struct OfferText;
 
 #[derive(Resource)]
 pub struct Shapes {
@@ -125,6 +128,27 @@ pub fn setup(
             ..default()
         },
         KitText,
+    ));
+    // To the right of the fighter, on a dark ground: it stands over the pale
+    // sky at the top of the climb, and clear of the kit's line and the bars.
+    commands.spawn((
+        Text::new(""),
+        TextFont {
+            font_size: 16.0,
+            ..default()
+        },
+        TextColor(Color::srgba(0.97, 0.95, 0.88, 1.0)),
+        Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(110.0),
+            right: Val::Px(18.0),
+            max_width: Val::Px(420.0),
+            padding: UiRect::all(Val::Px(10.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.05, 0.08, 0.8)),
+        Visibility::Hidden,
+        OfferText,
     ));
 }
 
@@ -299,7 +323,28 @@ fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
 }
 
 /// The kit line, the wagon's cue and the last thing that happened.
-pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText>>) {
+pub fn update_text(
+    sim: Res<crate::Sim>,
+    mut text: Query<&mut Text, (With<KitText>, Without<OfferText>)>,
+    mut offer: Query<(&mut Text, &mut Visibility), With<OfferText>>,
+) {
+    if let Ok((mut o, mut shown)) = offer.single_mut() {
+        let up = sim.camp.is_some() && sim.cur.may_step_up(0);
+        let want = if up {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *shown != want {
+            *shown = want;
+        }
+        if up {
+            let s = offer_lines(sim.offer_pick).join("\n");
+            if o.0 != s {
+                *o = Text::new(s);
+            }
+        }
+    }
     let Ok(mut t) = text.single_mut() else {
         return;
     };
@@ -359,9 +404,6 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
     }
     if both {
         lines.push(KEYS_BOTH.to_string());
-    }
-    if sim.cur.may_step_up(0) {
-        lines.extend(offer_lines(sim.offer_pick));
     }
     let s = lines.join("\n");
     if t.0 != s {
