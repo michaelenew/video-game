@@ -32,6 +32,10 @@ before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the 
 `wake new=off` holds on a walk; `look at` a landmark or place.
 Working: rig/down (asked for lower ground on the crag, `go` climbed; `go down` in one ask; "free air" when afloat);
 rig/wants2 (morph `take` told of unseen parts; far, known, standing creatures no longer stop a walk).
+Underfall asks (2026-12-22): tell them before a change to the bot's hop choice reaches the line. At skill 75 it often skips
+from line stone 3 to 5 (5.5 m gap, 3.9 m rise) instead of taking 4, and falls. Not looked at.
+rig/wants2 is merged here. Left for the coordinator: `obs` lists pieces within 12 m never on screen; attackers off screen are named
+with side and distance; the brackenmaw's fall or flight, and the morph's bearing, are told off screen.
 Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
 is read as a thing in pictures.
 
