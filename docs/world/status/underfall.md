@@ -402,3 +402,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 2026-12-21: on the coordinator's word, removed the 19 clean old worktrees (plain `git worktree remove`, branches kept); the 6 with unpushed commits and the dirty one are untouched. Holding.
 
 - 2026-12-21: Engine repointed water_exits a1 to search for its stone (claude/world-engine 14988531); on f177716c it finds course::SUNK and passes 8/8. Round 13 reaches the line through Engine, per the coordinator. Holding.
+
+- 2026-12-22: Engine's answer on foot13's bay (-5.2,552.8): not a trap, no water change. Holding jump gets out in 79 of 80 tries (5 movers x 16 bearings, about 1 s), tapping 57 of 80, walking alone 0 of 80; the clumsy bot stays in because it does not jump there, which is Rig's (Engine tells the coordinator). So wt/foot13 no longer waits on Engine; it waits on the bot and on round 14's order. Engine also made course.rs gap/place/clear_of cheap (11 s to under 1 s a load, output byte-identical), on claude/world-engine: merge before the next course change. Holding.
