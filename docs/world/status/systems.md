@@ -105,6 +105,14 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Working** (2026-12-22; the owner opened the fleet to Friday 12-25, four workers a lead).
+  Line 86e4b7ca merged. Running: **alive** (the morph close when safe, hiding in danger;
+  backlog 2), **trophy** (a feeding seen, heard and told; backlog 2), **keepall** (kit and
+  morph through hunt and arena, `dev` in the replay line, `obs` with a full bag), **top**
+  (what a system gives at the top of the climb: proposal and one cheap build). Offers: one
+  small head as each lands. Brief: [`worker-brief.md`](../systems/worker-brief.md).
+  Defaults in force: no healing for other classes; the morph does not fight.
+
 - **Offer 05 merged** (2026-12-17): passed the full check; line at b0fc15de. Holding, no
   workers. Queued for the next turn: the kit through a Restart in a hunt or arena; the
   morph through Hunt, Arena and Versus trips; `dev` in `replay::Start`; `obs` marking parts
