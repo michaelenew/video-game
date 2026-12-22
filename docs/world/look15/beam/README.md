@@ -26,3 +26,15 @@ software Vulkan. Each pair is the same command before and after.
 | `far` | -10,300 / 90 / 0.25 | After: the beam's two sides are still visible as soft vertical warm bands; the lid's torn edge above is a stair of flat slabs. |
 | `wake` | the spawn | Much the same as before, which was wanted. The sheet's edge at 500 m is slightly less broken. |
 | `under` | -11.5,573.5,-1.3 / 90 / 0.9 | The camera is at the water's surface and the whole view is washed pale, before and after: that is not fixed here. The zigzags are gone; the inked outlines remain. |
+
+## `docs/world/look14/throat-beds.patch`: tried, not kept
+
+Looking up at the hole (-45,40 / face 0 / pitch 1.0, top 300 rows), before and with the patch.
+The patch turns the throat's side faces into a tight comb of thin dark ridges, seen edge-on
+from below: it reads as corrugation, not as beds of rock round a hole. A second spot
+(-60,20 / 160 / 0.85) showed the same. The patch stays where it was, unapplied.
+
+| Picture | What is still wrong |
+| --- | --- |
+| `throat_before` | The throat's side faces are flat pale slabs with a few dark slivers; the far wall below them is a smooth ribbed band; the stones in the sky are tiny flat polygons. |
+| `throat_with_patch` | All of the above but the slabs, which are now the comb of ridges. |
