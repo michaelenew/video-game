@@ -83,3 +83,29 @@ fn a_name_nothing_matches_is_nothing_near() {
     assert!(said.starts_with("error nothing_near"), "{said}");
     assert!(said.contains("unicorn"), "{said}");
 }
+
+/// `obs` marks a part it cannot take for a full bag, and drops the mark the
+/// frame there is room again: the same test `take` makes.
+#[test]
+fn obs_marks_a_part_that_cannot_be_taken_and_unmarks_it_when_there_is_room() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    lay_talon(&mut s, 1.0, 0.0);
+    fill_bag(&mut s);
+    let line = |s: &mut Session| {
+        s.run("obs")
+            .lines()
+            .find(|l| l.starts_with("part lakestilts talon"))
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(line(&mut s).ends_with("(bag full)"), "{}", line(&mut s));
+
+    for slot in s.world_mut().morphs[0].bag.iter_mut() {
+        *slot = None;
+    }
+    let open = line(&mut s);
+    assert!(!open.is_empty(), "the part is still listed");
+    assert!(!open.contains("bag full"), "{open}");
+    assert!(s.run("take lakestilts talon").contains("going for"));
+}

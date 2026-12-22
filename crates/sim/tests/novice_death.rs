@@ -9,6 +9,7 @@ use sim::input::Travel;
 use sim::keep::Item;
 use sim::replay::Start;
 use sim::salvage::{Armour, Carry, Piece, Weapon};
+use sim::species::SpeciesId;
 use sim::state::{MAX_PLAYERS, World};
 use sim::tuning as t;
 use sim::{Class, Input};
@@ -29,6 +30,7 @@ fn underfall() -> World {
         temper: 0,
         seats: 1,
         draft: false,
+        dev: false,
     }
     .tidied()
     .world()
@@ -142,6 +144,7 @@ fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         }
         .tidied()
         .world();
@@ -170,5 +173,111 @@ fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
         assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
         assert_eq!(after.salves(), 1, "{at}");
         assert_eq!(after, before.kept_through_death(), "{at}");
+    }
+}
+
+/// **The kit and the morph through a hunt and a course, and back again**: a
+/// Hunt and an Arena (a jump course) keep the seat's kit and morph as a
+/// restart does, and a Valley word from either keeps them too. A versus
+/// match keeps neither -- a Novice's kit turns a blow and a morph lends a
+/// virtue, and a versus match must be exactly what it was (`travelled`).
+#[test]
+fn a_novice_keeps_its_kit_and_morph_through_a_hunt_and_a_course() {
+    let mut w = underfall();
+    w.advance(ask(Travel::NOVICE));
+    take_first(&mut w, |p| p == Piece::Weapon(Weapon::Spear));
+    take_first(&mut w, |p| p == Piece::Armour(Armour::Jerkin));
+    take_first(&mut w, |p| p == Piece::Salve);
+    w.players[0].kit.landed_blow();
+    w.players[0].kit.turn(10);
+    w.wake_morph(0);
+    w.morphs[0].meals = 2;
+    let kit = w.players[0].kit;
+    let morph = w.morphs[0];
+
+    let course = sim::course::all().next().expect("a course").arena;
+    let stage = sim::versus::STAGES[0].arena;
+    let hunt = SpeciesId::HORNBACK;
+    let kept = |w: &World, at: &str| {
+        assert_eq!(w.players[0].kit, kit.kept_through_death(), "{at}: kit");
+        assert_eq!(w.morphs[0], morph, "{at}: morph");
+    };
+
+    for (at, travel) in [
+        ("hunt", Travel::hunt(hunt)),
+        ("course", Travel::arena(course)),
+    ] {
+        let mut out = w.clone();
+        out.advance(ask(travel));
+        kept(&out, at);
+        // And back to the valley from there, keeping both.
+        out.advance(ask(Travel::VALLEY));
+        out.advance(idle());
+        kept(&out, &format!("{at} then valley"));
+    }
+
+    // Versus, and a versus stage reached as an arena: neither carries them.
+    for (at, travel) in [
+        ("versus", Travel::VERSUS),
+        ("versus stage", Travel::arena(stage)),
+    ] {
+        let mut out = w.clone();
+        out.advance(ask(travel));
+        out.advance(idle());
+        let at = at.to_string();
+        assert_eq!(out.players[0].kit, Carry::NONE, "{at}: no kit in a match");
+        assert!(!out.morphs[0].has, "{at}: no morph in a match");
+    }
+}
+
+/// **A Novice's kit through a restart in a hunt or an arena** (the last
+/// branch of `World::restarted`): the same kit, and the morph, as the valley
+/// keeps them. A hunt in the Underfall, a hunt in its own place, and a
+/// creature in the Hearth are each restarted from the top.
+#[test]
+fn a_novice_keeps_its_kit_and_morph_through_a_restart_in_a_hunt_or_an_arena() {
+    for (at, hunt, arena) in [
+        ("hunt", Some(SpeciesId::HORNBACK), None),
+        (
+            "hunt in the Underfall",
+            Some(SpeciesId::HORNBACK),
+            Some(ArenaId::UNDERFALL),
+        ),
+        ("arena", None, Some(ArenaId::UNDERFALL)),
+    ] {
+        let mut w = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt,
+            arena,
+            temper: 0,
+            seats: 1,
+            draft: false,
+            dev: false,
+        }
+        .tidied()
+        .world();
+        w.advance(ask(Travel::NOVICE));
+        let k = &mut w.players[0].kit;
+        k.take(Piece::Weapon(Weapon::Spear)).unwrap();
+        k.take(Piece::Armour(Armour::Jerkin)).unwrap();
+        k.take(Piece::Salve).unwrap();
+        w.players[0].kit.landed_blow();
+        w.players[0].kit.turn(10);
+        w.wake_morph(0);
+        w.morphs[0].meals = 2;
+        let before = w.players[0].kit;
+        let morph = w.morphs[0];
+
+        w.advance(ask(Travel::RESTART));
+        w.advance(idle());
+
+        let after = w.players[0].kit;
+        assert!(after.is_novice(), "{at}: still a Novice");
+        assert_eq!(after.weapon(), Some(Weapon::Spear), "{at}");
+        assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
+        assert_eq!(after.salves(), 1, "{at}");
+        assert_eq!(after, before.kept_through_death(), "{at}");
+        assert_eq!(w.morphs[0].meals, morph.meals, "{at}: the morph is kept");
+        assert!(w.morphs[0].has, "{at}: the morph is kept");
     }
 }

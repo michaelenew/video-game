@@ -68,6 +68,10 @@ pub struct Start {
     /// ([`World::drafting`]): what the game plays, and not what a bare
     /// harness fight is.
     pub draft: bool,
+    /// A developer's world (`World::dev`): the only one where a grant is
+    /// heard. Written as `dev=1` only when set, so an older tape reads as
+    /// it did, and a tape recorded in one plays back to the same checksum.
+    pub dev: bool,
 }
 
 impl Start {
@@ -83,6 +87,7 @@ impl Start {
         w.tempered(self.temper)
             .seated(self.seats)
             .drafting(self.draft)
+            .developer(self.dev)
     }
 
     /// The settings a world was started from, read back off it: the inverse
@@ -109,6 +114,7 @@ impl Start {
             temper: w.temper(),
             seats: w.seats,
             draft: w.draft,
+            dev: w.dev,
         }
         .tidied()
     }
@@ -152,6 +158,9 @@ impl Start {
         if self.draft {
             out.push_str(" draft=1");
         }
+        if self.dev {
+            out.push_str(" dev=1");
+        }
         out
     }
 
@@ -165,6 +174,7 @@ impl Start {
             temper: 0,
             seats: 2,
             draft: false,
+            dev: false,
         };
         for word in line.split_whitespace() {
             let Some((key, value)) = word.split_once('=') else {
@@ -194,6 +204,7 @@ impl Start {
                 "temper" => start.temper = value.parse().map_err(|_| "bad temper")?,
                 "seats" => start.seats = value.parse().map_err(|_| "bad seats")?,
                 "draft" => start.draft = value == "1",
+                "dev" => start.dev = value == "1",
                 _ => {}
             }
         }
@@ -1064,6 +1075,7 @@ mod tests {
                     temper: 1,
                     seats,
                     draft: seats == 2,
+                    dev: false,
                 };
                 let w = start.world();
                 assert_eq!(Start::of(&w), start, "{}", sp.name);
@@ -1078,6 +1090,7 @@ mod tests {
                 temper: 0,
                 seats: 2,
                 draft: true,
+                dev: false,
             };
             let w = start.world();
             assert_eq!(Start::of(&w), start, "{}", a.name);

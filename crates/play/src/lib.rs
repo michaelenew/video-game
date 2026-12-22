@@ -419,6 +419,7 @@ impl Session {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         };
         let w = start.world();
         let tape = Tape::begin(&w, BUILD);
@@ -691,6 +692,7 @@ impl Session {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         };
         let class;
         let mut walk = false;
