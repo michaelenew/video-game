@@ -453,3 +453,11 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
 - **The skill tables before Rig's 808fd86a counted a death as reaching the lookout** (a dead body wakes at y 45, over the 22.5 line). Round 13's and 14's lookout figures at 75 and 50, and so round 15's target, are suspect. Being re-measured on the line's climb (`d45d90e3`) with Rig's 8418372f; the foot is judged old against new with that tool only. Rig's fixed figures for round 14's climb: lookout 100 10/10, 75 10/10, 50 3/10; lid 100 10/10, 75 0/10, 50 0/10, 7 of 10 dying of falls at both 75 and 50.
 - Systems has a first reward for getting out (a Novice may take a first class at the top; claude/world-systems-top). It holds until rounds 14 and 15 are on the line. Place given: the first broken rock by the exit, `summit::BROKEN[0]` (-26.8, 565.0), not the spur's narrow tip. **Tell Systems when we offer; do not move or remove that rock without telling it.**
+
+## Rounds 14 + 15 OFFERED (2026-12-22, head 440b7418)
+
+- `gate: PASS in 972 s at 440b7418` (3077 passed, timing OK), on the line at 2cf14fc3.
+- Fixed tool, 10 seeds. Lookout: 75 old 10/10, new 10/10; 50 old 2/10, new 3/10. **Top: 75 old 5/10 (4 died), new 0/10 (7 died): worse above the lookout**, said in the offer.
+- shore15 dropped: worse on standing slips (2 deadly) and on hops (4.78 m). Kept on the local branch `wt/shore15` (1486a98f).
+- Next, running: upper16 (`wt/upper16`, the upper climb for a medium hand); find15 (`wt/find15`, the find on the builder's hill, y 84), both for small heads after this one.
+- For Look, with find15's report: `game/src/forms/shore.rs` throws long blades from rocks much taller than wide.
