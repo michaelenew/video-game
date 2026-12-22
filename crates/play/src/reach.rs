@@ -290,7 +290,9 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     (
         Verdict::Shut(format!(
             "walking stops {short:.0} m short of that place: {blocker} lies across the way. \
-         That is the limit of walking over this ground, not of your class"
+         That is the limit of walking over this ground, which climbs no higher than a jump; \
+         by hand, {}",
+            crate::jump::words(w.players[0].class)
         )),
         None,
     )
