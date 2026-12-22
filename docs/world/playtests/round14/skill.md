@@ -15,7 +15,7 @@ over and over, 10 seeds, 8 game minutes. The level is Underfall's head 642ff15f.
 
 **What to read in it.** Before, 8 of 10 runs at 75 and 2 of 10 at 50 ended with the bot standing still ("no way on"),
 and skill 100 was let go of in mid-jump; none of that was the course. After, no run ends so: a run ends at the lid, on
-the clock, or dead of its falls (17 to 23 falls a run is usual). A clumsy hand still never reaches the lid.
+the clock, or dead of its falls (4 to 41 falls a run, 20 to 30 usual). A clumsy hand still never reaches the lid.
 Skill 100 presses the same buttons whatever the seed, so its ten runs are one run.
 The tool's hands are guesses at a clumsy player, not measured from one.
 
