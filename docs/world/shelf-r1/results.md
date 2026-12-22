@@ -42,9 +42,39 @@ lure and every node it reaches on the lid gets back (flood on a 1 m grid, ~30 s)
 over its cycle (real shapes); nothing east of x -36, over the hole or below the lid; cost ceiling. Findings fixed on the way:
 pits between lumps (pit filler `kit::fill_pits`, denser ridge), peg root clipped the trunk, hawser sway touched its neighbour.
 
-## Blind walks: NOT RUN
-The builder had no Agent tool, so `blind-playtester-1..3` could not be started; no walker verdict, wishes or pictures exist.
-To run them: the scenario `start underfall <class>` spawns at the Lip, not the exit. A scenario at the exit needs a new
-arm in `crates/play/src/lib.rs` next to `underfall_walk` (~line 755) that places the fighter at (-24, 574, y 190.2) facing
-west (`SHOT_AT=-24,574` is the game's own equivalent). Prompt for each walker: `start <that scenario> <class>`, nothing else,
-one slot per walker (`rig/README.md`).
+## Blind walks (run 2026-12-22, `start shelf <class>`)
+
+Two walkers, both audits passed (only the game tool), both past 10:00, neither died. Full reports: `walks.md`.
+
+| | slot 1 | slot 2 |
+| --- | --- | --- |
+| model, class | Haiku, Champion | Sonnet, Elementalist |
+| played | 10:01, 252 commands | 10:50, 138 commands |
+| time on the roof | first 3:11, then fell into the pit and never came back | about 3:45, in three spells |
+| left the roof by | walking off the lid hole's edge (f11460) | going down the pit at the exit (f779) |
+| highest on the roof | y 192 | y 201 (f18348, at -111,576: by position, the Tumble) |
+
+**Verdict: none of the eight lures paid either walker.** No walker report names anything reached or received on top.
+The "NOT WALKED" column above is per lure and is not proof either way for the ones they passed near: closest
+logged positions on the roof were Hawser 14 m (slot 1, f2532, walked past without remark), Peg 8 m and Tumble
+30 m (slot 2, f16554 and f18308). Nobody came within 130 m of the Welling. The Shelf has no lure cues in
+`sim::underfall::lures`, so "lure seen/reached" lines never name one: these figures are positions only.
+
+What they did and said:
+- Both went for the mountain first or second and could not climb it (slot 1 f4678, slot 2 f12645-12966), as in
+  the walks before this round.
+- Slot 2 spent f15413-18494 near the Peg and Tumble trying to get up a ledged tower: from y 190 to 201, never
+  onto a ledge. "It would be cool if ... the tower had one visible first step." (By position it is the Peg,
+  whose first ledge is 6 m and reached only off the drover; the walker never mentions the drover.)
+- Both found the pit a stronger pull than anything on top once they looked down.
+- Neither remarked on the drover, the mat's hollows, the slabs or the gate.
+
+Play-tool faults that muddy the walk (for whoever owns `play`):
+- The walker's own figure is a plain blue cylinder in the pictures and their own footsteps print as
+  `snd: step stone`; both walkers read the two together as some "step stone" object. Slot 2 wished to be told
+  what it does.
+- `do attack` pitched the view to the ground at small targets (slot 1). Deep water left `get away` and `go`
+  refusing (slot 1, f32219).
+
+To add before another round: lure cues for the eight, so the logs say what was seen; a first step at the Peg
+that does not need the drover.
