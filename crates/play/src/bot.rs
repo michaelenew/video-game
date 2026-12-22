@@ -757,6 +757,10 @@ impl Session {
                 }
                 mark = (self.w.frame, me.pos);
             }
+            let mut input = input;
+            if input.bits & Input::W != 0 && wade.hop(&self.w, input.aim) {
+                input.bits |= Input::SPACE;
+            }
             let input = self.novice_buttons(input);
             let input = self.clumsy.apply(self.skill.level, input);
             if let Some(p) = path.planned_y(&self.w) {

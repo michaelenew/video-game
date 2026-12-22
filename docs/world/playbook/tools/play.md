@@ -280,7 +280,8 @@ above your feet: go walks over ground and does not get up there; go to a place o
 
 **A wader held by a low step jumps** (`path::Wade`, `tests/wading.rs`): walking never takes a body with its feet in the
 water up a step taller than `movement.step`, so a bot that is wading, pushing and getting no further for a sixth of a
-second holds the jump, on a planned leg and on the swim out alike (`go`, `climb`, `get away`, and `do goto`).
+second holds the jump, on the swim out and on a planned leg alike (`go`, `climb`, `get away`; not `do goto`). It is
+asked of the live frames only: the planner rehearses its own hops as before.
 
 ### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
 
