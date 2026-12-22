@@ -28,6 +28,12 @@
 # A unit arrives whole, by a rename, and never over one that is there, so
 # either checkout may be building meanwhile.
 #
+# **Every library carries one date** once it has been handed over, on both
+# sides. Cargo rebuilds what is older than something it depends on, and units
+# from two checkouts' builds are of any age; the unit's name is already a hash
+# of what is in it. The date is after any the registry gives a source file and
+# before any build.
+#
 # Quiet and quick when there is nothing to do; does nothing in the main
 # checkout, outside git, or with CARGO_TARGET_DIR set.
 set -uo pipefail
@@ -67,7 +73,8 @@ trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 
 # Few processes, many files each: there are some 1,700 units.
 wasm=wasm32-unknown-unknown
-for profile in release debug "$wasm/debug" wasm-release "$wasm/wasm-release"; do
+profiles=(release debug "$wasm/debug" wasm-release "$wasm/wasm-release")
+for profile in "${profiles[@]}"; do
   from="$giver/target/$profile/build"
   to="$taker/target/$profile/build"
   [ -d "$from" ] || continue
@@ -93,6 +100,7 @@ for profile in release debug "$wasm/debug" wasm-release "$wasm/wasm-release"; do
   [ ${#pkgs[@]} -gt 0 ] || continue
   mkdir -p "$to"
   [ -n "$stage" ] || stage=$(mktemp -d "$taker/target/.seed.XXXXXX") || exit 0
+  touch -t 202601010000 "$stage/date"
   s="$stage/$profile"
   mkdir -p "$s"
   if [ "$gnu" = 1 ]; then
@@ -131,6 +139,17 @@ for profile in release debug "$wasm/debug" wasm-release "$wasm/wasm-release"; do
 done
 
 if [ "$seeded" -gt 0 ]; then
+  for tree in "$giver" "$taker"; do
+    for profile in "${profiles[@]}"; do
+      dir="$tree/target/$profile/build"
+      [ -d "$dir" ] || continue
+      for pkg in "$dir"/*/; do
+        pkg=${pkg%/}
+        case "$names" in *" ${pkg##*/} "*) printf '%s\0' "$pkg" ;; esac
+      done
+    done
+  done | xargs -0 sh -c 'find "$@" -type f -newer "$0" -print0' "$stage/date" |
+    xargs -0 touch -r "$stage/date" 2>/dev/null
   echo "seed-target: $seeded dependency units from $giver/target in $((SECONDS - start))s" >&2
 fi
 exit 0
