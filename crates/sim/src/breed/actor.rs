@@ -101,7 +101,10 @@ pub struct Actor {
     pub caps: super::plan::Caps,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
-    /// It is in water this frame (a swimmer's gait, a Water body's depth).
+    /// It is swimming this frame: a swimmer's gait. For a body that lives
+    /// only in water, any water; for the rest, water enough to swim in
+    /// ([`crate::water::draught`]), kept down to half of that so the gait
+    /// does not flicker at the edge.
     pub in_water: bool,
     /// A ball's roll, metres a frame: where the slope is carrying it.
     pub roll: V3,
@@ -197,6 +200,12 @@ impl Actor {
             .div(len.sqrt())
             .mul(fx(1, 2).add(self.genome.sliders.speed));
         per_second.div(Fx::from_int(FPS))
+    }
+
+    /// How tall it stands, metres: what another creature's senses take of
+    /// it, and what the water is measured against.
+    pub fn height(&self) -> Fx {
+        self.posture.root.add(proportions(&self.genome).half_h)
     }
 
     /// Whether it is free to be told something new.
@@ -599,7 +608,7 @@ impl Actor {
     /// by, and a curious one goes to.
     pub fn subject(&self) -> Subject {
         let mut s = Subject::standing(self.at, self.velocity);
-        s.size = self.posture.root.add(proportions(&self.genome).half_h);
+        s.size = self.height();
         s.grounded = self.surface == Surface::Floor;
         s.lit = self
             .glow()
@@ -666,17 +675,17 @@ impl Actor {
 
     fn settle(&mut self, place: &dyn Place, before: V3) {
         let len = proportions(&self.genome).len;
-        // A water body never leaves water: where its step would take it dry
-        // it stays where it was, and turns to look for the way along.
-        if self.genome.form.medium == super::Medium::Water
-            && place.water(self.at.x, self.at.z).is_none()
-        {
-            self.at.x = before.x;
-            self.at.z = before.z;
-            self.facing = wrap_half(self.facing.add(fx(1, 4)));
+        let medium = self.genome.form.medium;
+        if medium != super::Medium::Land && self.surface == Surface::Floor {
+            self.keep_to_water(place, before);
         }
-        let wet = place.water(self.at.x, self.at.z);
-        self.in_water = wet.is_some();
+        let column = place.water_column(self.at.x, self.at.z);
+        let deep = column.map_or(Fx::ZERO, |(s, b)| s.sub(b).max(Fx::ZERO));
+        let need = crate::water::draught(self.height());
+        self.in_water = deep > Fx::ZERO
+            && (medium == super::Medium::Water
+                || deep >= need
+                || (self.in_water && deep >= need.mul(fx(1, 2))));
 
         // A drop: held on the roof through its windup, then down.
         if let Some((spec, frame, _)) = self.striking()
@@ -712,11 +721,32 @@ impl Actor {
         match self.surface {
             Surface::Floor => {
                 let floor = place.floor(self.at.x, self.at.z);
-                self.at.y = match wet {
-                    // A swimmer holds a depth: part of the way down.
-                    Some(depth) if self.caps.swims => floor
-                        .add(depth.sub(depth.mul(crate::tuning::breed_swim_hold())))
-                        .max(floor),
+                self.at.y = match column {
+                    // In the lake: a swimmer holds a depth, or stands on the
+                    // bed; on a stone or a bank within a climb of the
+                    // surface it is on top of it.
+                    Some((surface, bed))
+                        if self.caps.swims
+                            && bed <= surface.add(crate::tuning::water_climb_out()) =>
+                    {
+                        let want = if deep > Fx::ZERO {
+                            crate::water::held(surface, bed, self.height())
+                        } else {
+                            bed.max(floor)
+                        };
+                        // It rises and sinks at the water's own pace (no
+                        // pop onto a stone); the first frame it is simply
+                        // there.
+                        let step = crate::tuning::water_buoy().mul(crate::DT);
+                        let gap = want.sub(self.at.y);
+                        if self.age <= 1 || gap.abs() <= step {
+                            want
+                        } else if gap > Fx::ZERO {
+                            self.at.y.add(step).max(floor.min(want))
+                        } else {
+                            self.at.y.sub(step).max(floor.min(want))
+                        }
+                    }
                     _ => floor,
                 };
                 if self.caps.clings {
@@ -748,6 +778,79 @@ impl Actor {
                     self.at.y = place.floor(self.at.x, self.at.z);
                 }
             },
+        }
+    }
+
+    /// **A creature of the water stays where it can be.** One that lives only
+    /// in water goes nowhere too shallow for it (unless that is no shallower
+    /// than where it is, so it is never held fast); one that lives in both
+    /// does not go into what stands higher out of the lake than it can climb.
+    /// A step that would is cut short, or slid along whichever axis is open,
+    /// and a body going straight at it turns toward the side with more water.
+    fn keep_to_water(&mut self, place: &dyn Place, before: V3) {
+        if self.at.x == before.x && self.at.z == before.z {
+            return;
+        }
+        let only_water = self.genome.form.medium == super::Medium::Water;
+        let need = crate::water::draught(self.height());
+        let climb = crate::tuning::water_climb_out();
+        let deep = |x: Fx, z: Fx| place.water(x, z).unwrap_or(Fx::ZERO);
+        let walled = |x: Fx, z: Fx| {
+            place
+                .water_column(x, z)
+                .is_some_and(|(surface, bed)| bed > surface.add(climb))
+        };
+        let was = deep(before.x, before.z);
+        let was_walled = walled(before.x, before.z);
+        let open = |x: Fx, z: Fx| {
+            if only_water {
+                let d = deep(x, z);
+                d >= need || (d > Fx::ZERO && d >= was)
+            } else {
+                was_walled || !walled(x, z)
+            }
+        };
+        if open(self.at.x, self.at.z) {
+            return;
+        }
+        let (dx, dz) = (self.at.x.sub(before.x), self.at.z.sub(before.z));
+        // As far along the way as is open (a charge's whole length may have
+        // come at once), then either axis alone.
+        let part = (1..8).rev().map(|i| fx(i, 8)).find_map(|s| {
+            let (x, z) = (before.x.add(dx.mul(s)), before.z.add(dz.mul(s)));
+            open(x, z).then_some((x, z))
+        });
+        let slide = || {
+            let least = fx(1, 256);
+            if dx.abs() > least && open(self.at.x, before.z) {
+                Some((self.at.x, before.z))
+            } else if dz.abs() > least && open(before.x, self.at.z) {
+                Some((before.x, self.at.z))
+            } else {
+                None
+            }
+        };
+        let (x, z) = slide().or(part).unwrap_or((before.x, before.z));
+        self.at.x = x;
+        self.at.z = z;
+        // Turned, never snapped round: at its own rate, and only when it is
+        // not already steering.
+        if matches!(self.act, Act::Go { turn, .. } if turn == Fx::ZERO) {
+            // A run's length ahead, on each side.
+            let reach = proportions(&self.genome)
+                .len
+                .mul(crate::tuning::breed_run_lengths());
+            let room = |side: Fx| {
+                let dir = spin(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO), self.facing.add(side));
+                place.deep_room(self.at, dir, reach, need)
+            };
+            let rate = self.turn_rate();
+            let way = if room(fx(1, 8)) >= room(fx(-1, 8)) {
+                rate
+            } else {
+                Fx::ZERO.sub(rate)
+            };
+            self.facing = wrap_half(self.facing.add(way));
         }
     }
 
