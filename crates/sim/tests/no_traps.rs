@@ -1301,17 +1301,14 @@ fn grow(b: &mut Option<Boxed>, p: V3) {
 /// being there). The drops that strand it are the edges that leave a
 /// component for a stranded one that cannot return, grouped by the two
 /// components.
-fn way_back(terr: &Terrain, walked: &Graph, mover: &Mover, goal: &dyn Fn(V3) -> bool) -> Way {
-    let mut g = walked.clone();
-    let all: Vec<u32> = (0..g.at.len() as u32).collect();
-    add_jumps_from(terr, &mut g, mover, all);
+fn way_back(g: &Graph, goal: &dyn Fn(V3) -> bool) -> Way {
     let goals: Vec<u32> = (0..g.at.len() as u32)
         .filter(|&i| goal(g.at[i as usize]))
         .collect();
-    let ok = reach_any(&g, &goals);
+    let ok = reach_any(g, &goals);
     let n = g.at.len();
     let bad: Vec<bool> = ok.iter().map(|&o| !o).collect();
-    let comp = components(&g);
+    let comp = components(g);
     let mut size: HashMap<u32, usize> = HashMap::new();
     for &c in &comp {
         *size.entry(c).or_default() += 1;
@@ -1410,13 +1407,17 @@ fn the_novice_can_get_back_to_where_it_came_to() {
         ("height", novice(), true),
         ("length", novice_length(), false),
     ] {
-        let walked = flood_walk(&terr, spawn, mover.speed);
+        // Every node jumped from, once: the graph is the same whichever
+        // goal is asked of it.
+        let mut graph = flood_walk(&terr, spawn, mover.speed);
+        let all: Vec<u32> = (0..graph.at.len() as u32).collect();
+        add_jumps_from(&terr, &mut graph, &mover, all);
         for (goal_name, goal) in [
             ("spawn", &at_spawn as &dyn Fn(V3) -> bool),
             ("hulk", &at_hulk as &dyn Fn(V3) -> bool),
         ] {
             let t = std::time::Instant::now();
-            let way = way_back(&terr, &walked, &mover, goal);
+            let way = way_back(&graph, goal);
             print_way(&format!("{reading} -> {goal_name}"), &way);
             eprintln!("  ({:.0}s)", t.elapsed().as_secs_f32());
             assert!(

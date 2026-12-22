@@ -35,3 +35,28 @@ fn the_short_square_root_is_the_long_one() {
         assert_eq!(x.sqrt(), x.sqrt_by_steps(), "sqrt of raw {raw}");
     }
 }
+
+/// The root under every distance, against the standard library's: round every
+/// power of two, round squares, and a spread of everything between.
+#[test]
+fn floor_sqrt_is_the_floor_of_the_root() {
+    let same = |n: u64| assert_eq!(sim::fixed::floor_sqrt(n), n.isqrt(), "root of {n}");
+    for n in 0..100_000 {
+        same(n);
+        same(u64::MAX - n);
+    }
+    let mut r = 1u64;
+    for i in 0..1_000_000u64 {
+        r = r.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        same(r >> (i % 64));
+        let q = (r >> (32 + i % 32)) + 2;
+        same(q * q - 1);
+        same(q * q);
+    }
+    for bit in 0..64 {
+        for d in 0..3 {
+            same((1u64 << bit).saturating_add(d));
+            same((1u64 << bit).saturating_sub(d));
+        }
+    }
+}
