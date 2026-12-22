@@ -1282,6 +1282,10 @@ pub const SECTIONS: &[Section] = &[
                 "Take the camera off the fight and put it distance metres from that seat's fighter (0 is player one), angle degrees round from straight in front of them, looking at height metres above their feet -- how a character is looked at as a piece of art: SHOT_PORTRAIT=0,25,2.4,1.0 is the Shadow Reaver head to foot, 0,20,0.9,1.62 her face. Pair it with DEMO=0 and SHOT_FRAME, and --look brushed for the painted picture.",
             ),
             e(
+                "BODIES=0/4 cargo test --release -p game --bin game bodies_digest -- --ignored --nocapture",
+                "A line for every grown body: how many vertices, and one number for the whole of it at the detail the game draws. Run before and after a change to how a body is grown, and compare. BODIES=<share>/<shares> does one share of them, to run several side by side; left out, it does them all.",
+            ),
+            e(
                 "GROWN_OBJ=1 cargo test -p game --bin game grown_obj",
                 "Write the grown Ridgeback's mesh to target/grown.obj, to look at outside the game: what --grown-creatures draws, before the skin's detail. GROWN_OBJ=<species> (galewing, mantis, ...) writes that species' to target/grown_<species>.obj.",
             ),
