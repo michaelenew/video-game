@@ -1,3 +1,55 @@
+# The first frame of a cold process, and rollback bursts (measured 2026-12-22)
+
+Release, thread CPU time, a 4-core cloud machine shared with another build (expect +-30 %).
+`sim/tests/cold_start.rs` (`cold_frame_report`, ignored: one process a case, `COLD_CASE=name`) and
+`net/tests/burst.rs` (ignored).
+
+**Built at a load already:** the valley's map (130-225 ms) and the Great Wood's bred kinds (~100 ms) as a
+valley world is built; the Underfall's map (1.2-1.8 s, of it growth 0.6-0.9 s, the course 0.4-0.65 s, the
+stops 0.15 s) and its kinds (~130 ms) as an Underfall world is. Versus and hunt worlds build none. A first
+frame is 0.06-0.33 ms against 0.01-0.07 ms warm: first touch of code, memory and the small per-thread memos
+(rig, climb shapes, land samples, tuning hash), not a table.
+
+**Which thread steps the world:** the game's `tick_sim`, a Bevy system that could run on any pool thread
+(one thread in a browser). `net`'s own threads only signal. The bred kinds' derived halves are kept by
+thread, and renderer systems ask for them too.
+
+| Landed in play | before | after |
+| --- | --- | --- |
+| versus, then into the valley or a hall (V, the menu) | 234-240 ms | under 0.1 ms; the game's start is ~240 ms longer |
+| rollback burst on a thread that had built nothing (its load built every kind) | 105-150 ms | 1.5-3.6 ms |
+| Underfall restart on such a thread | 124 ms | 0.7 ms |
+| a bred creature woken on such a thread, each kind | 2.7 ms | 0.35 ms |
+
+Fixed by: the game asks for the map and the Wood's kinds as it starts (`sim::lazy::load_valley`) and steps the
+world on the main thread; a process keeps each kind as first built and a thread copies it. Every lazy table is
+counted (`sim::lazy::built`), and `no_frame_builds_a_table` fails if a frame moves the count.
+
+**Rollback bursts** (load, 12 frames again with a save and checksum each, the new frame; GGRS SyncTest through
+`handle_requests_kept`; quickest of 5; us). Budget 4167. 227 bursts a case.
+
+| Case | players | mean | p99 | worst | step | save | load | checksum |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| versus | 2 | 164 | 185 | 185 | 120 | 7 | 1 | 40 |
+| hunt | 2 | 322 | 435 | 437 | 272 | 8 | 1 | 42 |
+| the valley's cliffs | 2 | 657 | 732 | 738 | 595 | 8 | 1 | 58 |
+| the Glade | 2 | 1278 | 1358 | 1375 | 1199 | 9 | 1 | 62 |
+| the great tree's foot | 2 | 267 | 306 | 323 | 222 | 8 | 1 | 43 |
+| the Underfall herd | 2 | 695 | 919 | 936 | 653 | 10 | 1 | 81 |
+| four bred awake | 4 | 1009 | 1273 | 1337 | 915 | 11 | 1 | 85 |
+| the course's foot | 2 | 631 | 743 | 753 | 561 | 9 | 1 | 72 |
+| the Siegeshell | 2 | 726 | 982 | 994 | 656 | 11 | 1 | 89 |
+| eight on the busiest hill | 8 | 450 | 527 | 536 | 563 | 15 | 2 | 48 |
+| eight on the valley's saddle | 8 | 521 | 633 | 669 | 464 | 8 | 1 | 47 |
+| eight in the Glade | 8 | 1648 | 1781 | 1786 | 1632 | 13 | 2 | 69 |
+
+All 2724: mean 697, p99 1730, worst 1786 (before this change 711, 1753, 1818). Nothing is over. One cut: the
+glue copied the world twice a frame (the tape's and the watcher's), now once, about 6 us a burst. Per-frame
+checksums of every burst, and of the 399-case frame sweep, are the same before and after.
+
+Not measured: a browser; the game's own per-frame watcher (replay tape, sound, bag, tutorial); a knob tuned
+in a match, which makes the Oven rebuild the awake kinds inside frames (4 ms each).
+
 # Every single frame, everywhere (measured 2026-12-22)
 
 `sim/tests/budget.rs` `every_frame_everywhere` (ignored): 399 cases, 239,400 frames -- the budget

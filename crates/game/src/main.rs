@@ -878,6 +878,9 @@ impl Default for Sim {
         // run's own start, and not from a room's link -- a room's peers must
         // agree on the flag, and a developer's build does not share its
         // world with a player's.
+        // The menu walks from a versus stage into the valley on a frame: its
+        // map is asked for now, where the run is loading anyway (`sim::lazy`).
+        sim::lazy::load_valley();
         let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
@@ -8000,6 +8003,10 @@ fn place_shields(
 // Systems
 // ---------------------------------------------------------------------------
 
+/// Never inserted: a system that asks for it, even as an `Option`, is run on
+/// the main thread.
+struct MainThread;
+
 /// Read real input, run whole fixed ticks, keep the previous snapshot.
 // A Bevy system's parameter list *is* its dependency declaration: every entry
 // is something the scheduler has to know this system touches. Splitting one to
@@ -8022,7 +8029,10 @@ fn tick_sim(
     mut trophies: ResMut<trophies::Trophies>,
     mut scape: ResMut<sound::Soundscape>,
     mut keeping: ResMut<bag::Keeping>,
-    settings: Res<settings::Settings>,
+    // **The world is stepped on the main thread**, the one that built it: the
+    // sim keeps what it has worked out by thread (`sim::lazy`), and a frame
+    // run on a fresh one of the pool's pays for it again, and allocates.
+    (settings, _main): (Res<settings::Settings>, Option<NonSend<MainThread>>),
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {

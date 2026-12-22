@@ -1414,3 +1414,16 @@ Underfall round 13 goes now.
   compile again.
 - Rule from now: "doc only" is checked by me with the full file list
   (`git diff --name-only`), and anything outside docs/ gets the gate.
+
+## 2026-12-22 22:20 UTC — Engine merged: warm first builds, water for creatures, worst frames
+
+- Merged whole (fast-forward): `claude/world-engine` 748eb79d. It sat on the
+  line as it stood, so its `gate: PASS in 478 s` (3074 passed, 0 failed,
+  TIMING OK) is on exactly this tree; not rerun.
+- A fresh worktree compiles no outside libraries; `scripts/warm.sh --state`
+  for a restarted container; game-bin keeps three; clean-targets.sh.
+- Creatures get the fighters' water; land kinds stop at 0.6 of their height.
+  Not seen in the game by anyone yet.
+- A swing in the open ray-tested every box (885 us frame); worst of 239,400
+  frames now 228 us.
+- Open for the owner: should water slow a shot and stop it past a depth.

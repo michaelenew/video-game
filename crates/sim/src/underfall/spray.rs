@@ -826,25 +826,24 @@ pub fn heaps() -> Vec<Heap> {
 /// a tread as a heap of fallen rock rather than as the block its box is.
 pub fn which_heap(s: &Solid) -> Option<usize> {
     static BLOCKS: std::sync::OnceLock<Vec<(Solid, usize)>> = std::sync::OnceLock::new();
-    BLOCKS
-        .get_or_init(|| {
-            let mut out = Vec::new();
-            for (i, h) in heaps().iter().enumerate() {
-                for b in &h.boxes {
-                    out.push((*b, i));
-                }
-                // And a stand's own pillar ([`Ledge::solid`]), which is on no
-                // plan but is what the renderer's tests build a heap block
-                // from (`game::forms::rubble`).
-                for l in &h.stands {
-                    out.push((l.solid(), i));
-                }
+    crate::lazy::table(&BLOCKS, || {
+        let mut out = Vec::new();
+        for (i, h) in heaps().iter().enumerate() {
+            for b in &h.boxes {
+                out.push((*b, i));
             }
-            out
-        })
-        .iter()
-        .find(|(b, _)| b == s)
-        .map(|&(_, i)| i)
+            // And a stand's own pillar ([`Ledge::solid`]), which is on no
+            // plan but is what the renderer's tests build a heap block
+            // from (`game::forms::rubble`).
+            for l in &h.stands {
+                out.push((l.solid(), i));
+            }
+        }
+        out
+    })
+    .iter()
+    .find(|(b, _)| b == s)
+    .map(|&(_, i)| i)
 }
 
 // ---------------------------------------------------------------------------

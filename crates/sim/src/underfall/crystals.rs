@@ -234,7 +234,7 @@ fn build() -> Vec<Cluster> {
 /// **The table**, built once: every cluster on the roof, in `z` then `x`.
 pub fn table() -> &'static [Cluster] {
     static TABLE: OnceLock<Vec<Cluster>> = OnceLock::new();
-    TABLE.get_or_init(build)
+    crate::lazy::table(&TABLE, build)
 }
 
 #[cfg(test)]
