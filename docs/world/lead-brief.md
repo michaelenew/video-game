@@ -38,9 +38,10 @@ The owner found the day slow and left conservative calls to the coordinator.
 - **A wake delivers a playable slice**, not a tweak: something a tester can
   walk or fight end to end. Leads still only steer; workers build.
 - **Up to three seats** when their work does not overlap.
-- **The merge gate** is: format, lint, `scripts/versus-check.sh`, and the
-  tests of what changed, on every merge; the full suite once per batch of
-  merges (and by the lead before offering, as now).
+- **The merge gate** is `./scripts/gate.sh` on every merge, and by the lead
+  before offering (2026-12-22): format, every test, the versus pins among
+  them, lint, the browser check and the frame budgets, once each, in about
+  11 minutes. Nothing is run beside it or again after it.
 - **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
   another still picture.
 
