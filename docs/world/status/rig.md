@@ -23,6 +23,8 @@ have seen; look round first". Parked.
 **Offered at 0fa064ea (gate PASS in 874 s)**, then rig/ python fixes found by the first live round: the walk tool missed a
 tester, and misjudged ones that started again or forked at the end; the audit now fails a walk to which the harness
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
+**That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
+0.75); once Engine's note and code land, the bot must fight in water sensibly.
 **Merged since, for the next offer** (`test-all -p play` 167 passed; gate owed): the look stays level in fights (hits as
 before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the hands catch, not only the jump (Novice
 4.0 / 6.2 m; the bot itself still climbs a jump at most: with the catch it did worse); `take <name>` steps to the piece;
