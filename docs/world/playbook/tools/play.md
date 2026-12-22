@@ -270,18 +270,33 @@ nearest dry ground on the screen's memory that a swimmer can climb onto, and the
 swimming out to dry ground first (to your left, 8 m)`; a `go` to a **landmark is not `arrived` at without a step** (inside
 its radius at the start but not on it, the walk goes at least half the way in; standing on the nearest dry ground to a
 place in the water is `done: already on the nearest dry ground to course (7.0 m off); the rest is water: go course swim`)
-and not from more than 6 m above or below its foot; a `climb` **to something far over the stones** is `done: as high as
-the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top" (a `climb` to a creature or `<x> <z>`
-whose height has passed says `as high as asked`; toward a landmark it goes on, see above); `get away`
+and not from more than 6 m above or below its foot; a `climb` **to something far over the stones** is not "on top" (a `climb` to a creature or `<x> <z>`
+whose height has passed says `as high as asked`; toward a landmark it goes on, see above; toward a landmark in the roof
+it is refused, see below); `get away`
 counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
 
-**A landmark up in the roof is not walked to** (`lid hole`): `go` says at once `lid hole is up in the roof, about 135 m
-above your feet: go walks over ground and does not get up there; go to a place on the ground (go <x> <z>)`.
+**A landmark up in the roof is not walked to** (`lid hole`): `go`, `go ... swim` and `climb` (from below it) all say at
+once, with no frame run, `lid hole is up in the roof, about 135 m above your feet; choose a place you can see on the ground
+or on a stone`. It says nothing of whether a way up exists and names no other landmark. A `climb` already on the hole's
+level is not refused (`tests/rig_faults.rs`, `every_verb_refuses_a_hole_in_the_roof_before_a_step`).
 
 **A wader held by a low step jumps** (`path::Wade`, `tests/wading.rs`): walking never takes a body with its feet in the
 water up a step taller than `movement.step`, so a bot that is wading, pushing and getting no further for a sixth of a
 second holds the jump, on the swim out and on a planned leg alike (`go`, `climb`, `get away`; not `do goto`). It is
 asked of the live frames only: the planner rehearses its own hops as before.
+
+**A run out of time comes down first** (`tests/time_cap.rs`): a cap that falls mid-leap goes on until the body is on
+its feet or afloat (3 s at most), so `15s are up` can report a few frames more.
+
+**No way out of the lake is not the end** (`tests/water_stuck.rs`): a swimmer's legs are planned to the line it floats
+at, not the lake's bed, and a stroke is given its time; the dry ground swum to first is one whose straight way there the
+body's own push leaves open (a round rock stands out well past its top). Where
+no straight way is open (behind the great fall) it swims round, over water and ground that have been seen (`swimming
+round to dry ground first (...)`: the place named is the first turn), and a swim that comes no nearer for 4 s is left
+for other ground. A `climb` on its feet or afloat at the surface,
+with deep water round it and nothing higher to take, swims to other seen ground with seen ground over it and goes on,
+saying `note: found no step up from here; swimming to other ground you have seen (behind you to the left, 14 m)`;
+a spot it has left that way is not swum back to.
 
 ### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
 

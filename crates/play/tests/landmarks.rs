@@ -171,3 +171,48 @@ fn a_shared_name_says_which_one_it_went_to() {
         "{r}"
     );
 }
+
+/// Two crags really seen and a third, nearer than either, never seen: the name
+/// comes to the nearest seen one, with no word of the third or of how many.
+#[test]
+fn several_seen_of_a_name_go_to_the_nearest_of_them() {
+    let mut s = start();
+    let crag = |x: f32, z: f32| Landmark {
+        name: "crag",
+        foot: [x, 1.0, z],
+        half: 0.0,
+        top: 2.0,
+    };
+    let me = s.world().players[0].pos;
+    let o = s.world().map_origin();
+    let mx = me.x.to_f32_for_render() + o.x.to_f32_for_render();
+    let mz = me.z.to_f32_for_render() + o.z.to_f32_for_render();
+    // Behind the walker's look (yaw 111), and close: never on its screen.
+    let hidden = crag(mx + 8.0, mz - 20.0);
+    set_test_landmarks(Some(vec![crag(-76.0, 164.0), crag(-90.0, 190.0), hidden]));
+    let seen = look_and_observe(&mut s, 111);
+    let r = s.run("go crag 2s");
+    set_test_landmarks(None);
+    let line = landmarks_line(&seen).unwrap_or_else(|| panic!("no landmarks line: {seen}"));
+    assert_eq!(line.matches("crag d").count(), 2, "both seen: {line}");
+    let said = r
+        .lines()
+        .find(|l| l.starts_with("going to crag: the nearest you have seen, "))
+        .unwrap_or_else(|| panic!("no word on which crag: {r}"));
+    let far = |x: f32, z: f32| (x - mx).hypot(z - mz);
+    let metres: f32 = said
+        .split(", ")
+        .nth(1)
+        .and_then(|w| w.split(' ').find_map(|n| n.parse().ok()))
+        .unwrap_or_else(|| panic!("no distance: {said}"));
+    let near = far(-76.0, 164.0).min(far(-90.0, 190.0));
+    let other = far(-76.0, 164.0).max(far(-90.0, 190.0));
+    assert!(
+        (metres - near).abs() < (metres - other).abs(),
+        "{said}: nearest seen is {near:.0} m, the other {other:.0} m"
+    );
+    assert!((metres - far(mx + 8.0, mz - 20.0)).abs() > 20.0, "{said}");
+    for leak in ["on the map", "has not been", "nearer one", " of 2", " of 3"] {
+        assert!(!r.contains(leak), "leaks `{leak}`: {r}");
+    }
+}

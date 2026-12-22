@@ -413,6 +413,7 @@ def main():
     play = None
     launched = None
     base = None   # the frame of this run's `start` reply
+    played = 0     # frames played since it, summed forward
     last = None   # the latest frame seen
     log("SERVER START", "bin=%s args=%s" % (binpath, argv))
 
@@ -541,12 +542,17 @@ def main():
                         _mark_started()
                     if is_start:
                         base = last = None
+                        played = 0
                     rep, bad = play.send(line)
                     rep = note + rep
-                    for m in FRAME.finditer(rep):
-                        last = int(m.group(1))
+                    frames = [int(m.group(1)) for m in FRAME.finditer(rep)]
+                    if frames:
                         if is_start and base is None:
-                            base = last
+                            base = last = frames[0]
+                        # summed forward: a `fork` rewinds the clock, not the session
+                        if base is not None:
+                            played += max(0, frames[-1] - last)
+                        last = frames[-1]
             except OSError as e:
                 rep, bad = "[rig: cannot start the game: %s]" % e, True
             side = play.side() if play is not None else []
@@ -556,7 +562,7 @@ def main():
             for l in side:
                 log("SIDE", l)
             rep = strip_lures(rep)
-            rep += "\n" + time_line((last or 0) - (base or 0) if base is not None else 0)
+            rep += "\n" + time_line(played)
             content = [{"type": "text", "text": rep}]
             for path, data in find_images(rep, base_dirs):
                 content.append({"type": "image", "data": base64.b64encode(data).decode(),
