@@ -440,3 +440,13 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 
 - Keep the ledges; put a small find where they end, as a bonus branch. The hole stays visibly out of reach above it, and it must not read as the way out.
 - Measured from round 14's slot 2 log: from the ground at about (-152, 353) y 24 up 59.3 m in 20 steps to **(-152.4, 397.4) y 83.7**, where the steps end. Seen on the way or after: (-129, 395) y 52, (-133, 408) y 60, (-143, 412) y 65, (-159, 407) y 76. One tester climbed it. Round 13's slot 3 headed for the same hole and was stopped at a ledge low down.
+
+## Round 15, widened (2026-12-22, line 86e4b7ca merged)
+
+- Look's stone test: fixed (33581f9c), approved by the owner in this seat. For Look's review.
+- Up to four workers a lead until 2026-12-25 (owner, by the coordinator). Three are out, on files that do not collide:
+  - shore15 (`wt/shore15`): the shore and the climb's line, `course.rs`.
+  - find15 (`wt/find15`): a small find where the second hole's ledges end, a new file.
+  - steps15 (`wt/steps15`): the eight 4.0-4.5 m steps, and the hold under the overhang at (89.2, 7.7, 69.9).
+- Told the Shelf lead where the climb comes out and what is seen. Proposed: the exit, the hole's rim and the spur stay ours (x > -36); the rest of the top, the mountain included, is the Shelf's. Waiting on its answer; `RISE` and `PEAK` are left alone until then.
+- Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
