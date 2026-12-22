@@ -1566,6 +1566,52 @@ impl Niche {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The builder
+// ---------------------------------------------------------------------------
+
+/// **The shortest the builder may be**, metres of body: the Underfall's one
+/// sign of intent is an ordered spiral of stones as long as a way is high
+/// (`underfall::spray`, a tread a body-length and more across and two to three
+/// metres over the one before), set by something that can raise a slab its
+/// own size. The Large band begins at three metres.
+pub const BUILDER_LENGTH: Fx = fx(3, 1);
+
+/// **How much longer than the work's farthest tread its leash is**, metres:
+/// the maker's home is the nearest good ground to the den's foot, not the foot.
+pub const BUILDER_SLACK: i32 = 6;
+
+/// **Whether a creature is the kind that built the Underfall's spiral**
+/// (`docs/world/creatures/magic/stone.md`, "The builder"): a stone animal
+/// that sets stones with its crusted forelimb (its first look is the Hurl's),
+/// big enough to raise one the size of a tread, that fights what it meets
+/// rather than running from it, on land, and no scavenger or swarm. Read off
+/// the genes, so a re-bake that moves the table's rows finds it again.
+pub fn builds(g: &Genome) -> bool {
+    g.organ.magic == Magic::Stone
+        && super::stone::attacks(g)[0] == Some(super::stone::Attack::Hurl)
+        && g.mind.fear == Fear::Fight
+        && !g.mind.scavenger
+        && g.mind.swarm.count == 0
+        && g.form.medium == Medium::Land
+        && length_m(g.sliders.size) >= BUILDER_LENGTH
+}
+
+/// **The builder's leash**, in its own body lengths (the den gene): enough to
+/// reach the farthest tread of the way beside its den from its home, and no
+/// more. It lies inside the leash a den guard may keep
+/// ([`super::mind::LEASH_LEAST`] to [`super::mind::LEASH_MOST`]).
+pub fn builder_leash(g: &Genome) -> Fx {
+    let metres =
+        crate::underfall::spray::work_reach(crate::underfall::spray::BUILDER_DEN) + BUILDER_SLACK;
+    let len = length_m(g.sliders.size).raw().max(1) as i64;
+    let lengths = (metres as i64 * 65536 + len - 1) / len;
+    Fx::from_int(lengths.clamp(
+        super::mind::LEASH_LEAST.to_int() as i64,
+        super::mind::LEASH_MOST.to_int() as i64,
+    ) as i32)
+}
+
 /// One cell a place is asked to fill, from places.md section 3.
 #[derive(Clone, Copy, Debug)]
 pub struct Want {
