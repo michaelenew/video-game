@@ -402,3 +402,54 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 2026-12-21: on the coordinator's word, removed the 19 clean old worktrees (plain `git worktree remove`, branches kept); the 6 with unpushed commits and the dirty one are untouched. Holding.
 
 - 2026-12-21: Engine repointed water_exits a1 to search for its stone (claude/world-engine 14988531); on f177716c it finds course::SUNK and passes 8/8. Round 13 reaches the line through Engine, per the coordinator. Holding.
+
+- 2026-12-22: Engine's answer on foot13's bay (-5.2,552.8): not a trap, no water change. Holding jump gets out in 79 of 80 tries (5 movers x 16 bearings, about 1 s), tapping 57 of 80, walking alone 0 of 80; the clumsy bot stays in because it does not jump there, which is Rig's (Engine tells the coordinator). So wt/foot13 no longer waits on Engine; it waits on the bot and on round 14's order. Engine also made course.rs gap/place/clear_of cheap (11 s to under 1 s a load, output byte-identical), on claude/world-engine: merge before the next course change. Holding.
+
+- 2026-12-22: ROUND 14 started (line 2dbeba14 merged). (1) foot13 merged into the working head to rerun apron→lookout at 75/50 with the Rig's jumping bot; it stays only if no worse than 10/10, 9/10 -- a revert follows if not. (2) coil14 (Sonnet, wt/coil14): break the coil's regularity, get the 67/584 fatal falls onto foot rock down. (3) top14 (Sonnet, wt/top14): the summit as land, a look down that shows the pit, a far thing worth going to. (4) The lid hole has no walkable way from the floor, and that is intended: the course up the fall is the one way out.
+
+- 2026-12-22: round 14 (1) -- foot13 is OUT (merge reverted). With the Rig's jumping bot, apron→lookout, 10 seeds, 8 min: with foot13 75 3/10, 50 0/10; without it 75 10/10 (50 still finishing). What stops the bot (SKILL_DEBUG traces, seeds 1, 4, 6): it falls 5-9 m off the arm into the water between the arm, the pillar and the new stones -- (-6.6,560.6), (4.1,558.6), (-6.7,552.0) -- and stays there waist-deep for the rest of the run. Its planner finds no step up from there ("climbed 0.0 m in 0 steps") while saying in the same line that ground 1.8-3.1 m up is within a held jump. Without foot13 a faller there wades south along the bar to the apron and starts again: the plug closes that way back. So half is ours (a stone that shuts the walk out) and half the Rig's (no jump planned out of waist-deep water). A front step has to come without the plug, or with a walk out.
+
+- 2026-12-22: the baseline finished: without foot13, apron→lookout at skill 50 is 7/10 (median 208 s; it was 9/10 with the old bot), 75 is 10/10 (median 88 s). With foot13: 0/10 and 3/10. Waiting on coil14 and top14.
+
+- 2026-12-22: round 14 (3) -- top14 merged (9401e2da): summit.rs is now 25 rounded or turned rocks: a spur over the fall's hole whose tip looks down on the pit, the lake, the falls and the climb; broken rim rock; a split, leaning mountain 360 m west, seen on stepping off the exit. Its own checks pass (192 tests, camcheck 0.5% cramped). Still wrong: the ground between the rocks is the lid's own flat pale plate, and no land can go over it (land is one height a point, and under the lid that is the cave floor); from the spur's tip the drawn trees hide the mountain; the mountain reads as stacked layers. For Look: the lid's drawn edge reaches about 7 m past where it is solid, so a player who steps on that turf falls; the trees round x -40..-20, z 530..558; the lid's colour and relief. BUILD ALERT sent (game, 10.2 min, cold in a seeded worktree). Waiting on coil14.
+
+## Round 14 (2): the coil is gone, merged (wt/coil14)
+
+- 75 stones laid by hand-table (`course::FALLEN`), no lap, no even step. Looked at in four pictures (`docs/world/coil14`): no stair from any side.
+- Slips past the lead-in at rest: none costs 150 hp (was 56 of 592, 37 fatal). A running stumble still can: 53 of 600 fatal (was 58).
+- Skill 75 to the lid: 0/5 (was 2/5); to the lookout 5/5. Skill 100: 5/5, 103 s.
+- The look down from the summit's spur: 38% of the lake and 85% of the fall in sight (old coil 29% and 73%). The summit test asked one sight line, which a new stone stands in; it now asks for the share.
+
+## Round 14: walks, and what is open
+
+- Second stone made wider and nearer (the hop past it was 5.4 m, over the 4.5 m tier). Slips at rest: still none fatal past the lead-in.
+- Play bot (Rig has read it): sightings wait for a jump to land. The same for the time cap was tried and taken out: it broke Rig's `wading` test.
+- Three walks: two Sonnets climbed out to y 197 (first ever), Haiku stopped at y 84 at the lid hole's dead end. `docs/world/playtests/round14-underfall`.
+- **Open: skill 50 no longer reaches the lookout (0/10)**; three cures tried, none kept.
+- **Open: Look's `the_table_names_the_courses_stones` fails** (one solid a stone assumed). A two-line fix is ready; the permission check refused my commit of it and the user has been asked.
+- Frame at the wake spot: 1,186k vertex runs (r13 1,183k), 128.3 MB of meshes (128.1).
+
+## Round 15 (coordinator: round 14 not merged; the climb and top wanted on the line with the foot mended)
+
+- Worker shore15 (one Sonnet, `wt/shore15`): broad shore plates back, the line's stones moved off them. Targets: apron to lookout 75 10/10 and 50 7/10; standing slips 0 deadly; stumble slips at most 53 of 600.
+- "Lid hole" is a name in the play tool only, over a real second hole no one can reach. Asked Rig to change it.
+- Left for a later round, by the coordinator: nothing to do at the top, and the mountain that cannot be climbed.
+- Look's stone test: still waits on the user's answer, or on Look.
+
+## For a later round: the second hole's ledges (coordinator's decision, 2026-12-22)
+
+- Keep the ledges; put a small find where they end, as a bonus branch. The hole stays visibly out of reach above it, and it must not read as the way out.
+- Measured from round 14's slot 2 log: from the ground at about (-152, 353) y 24 up 59.3 m in 20 steps to **(-152.4, 397.4) y 83.7**, where the steps end. Seen on the way or after: (-129, 395) y 52, (-133, 408) y 60, (-143, 412) y 65, (-159, 407) y 76. One tester climbed it. Round 13's slot 3 headed for the same hole and was stopped at a ledge low down.
+
+## Round 15, widened (2026-12-22, line 86e4b7ca merged)
+
+- Look's stone test: fixed (33581f9c), approved by the owner in this seat. For Look's review.
+- Up to four workers a lead until 2026-12-25 (owner, by the coordinator). Three are out, on files that do not collide:
+  - shore15 (`wt/shore15`): the shore and the climb's line, `course.rs`.
+  - find15 (`wt/find15`): a small find where the second hole's ledges end, a new file.
+  - steps15 (`wt/steps15`): the eight 4.0-4.5 m steps, and the hold under the overhang at (89.2, 7.7, 69.9).
+- Told the Shelf lead where the climb comes out and what is seen. Proposed: the exit, the hole's rim and the spur stay ours (x > -36); the rest of the top, the mountain included, is the Shelf's. **Agreed by the Shelf lead** (`RISE` and `PEAK` are its, in its own file). When it says its file is in, delete `RISE` and `PEAK` from `summit.rs` and mend their three tests in the same step; until then leave them. The Shelf's arrival is at this hole; no way up a stem is planned in the first pass.
+- steps15 is merged: 26 lone steps of 4.0-4.5 m found, 25 makeable (hands catch to 6.25 m; the play tool speaks only of the jump), one at (67.6,171.1) inside a drawn trunk, left. The hold at (89.2,7.7,69.9) is mended in `columns.rs` (111 of 960 stuck before, 0 after; nothing drawn changes). Left: five shelf-edge holds that crouch lets go of, (-97,65) y 7.1 and 9, (100,177) y 4.6, (-94,198) y 4.3 and 6.
+- Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
+- **The skill tables before Rig's 808fd86a counted a death as reaching the lookout** (a dead body wakes at y 45, over the 22.5 line). Round 13's and 14's lookout figures at 75 and 50, and so round 15's target, are suspect. Being re-measured on the line's climb (`d45d90e3`) with Rig's 8418372f; the foot is judged old against new with that tool only. Rig's fixed figures for round 14's climb: lookout 100 10/10, 75 10/10, 50 3/10; lid 100 10/10, 75 0/10, 50 0/10, 7 of 10 dying of falls at both 75 and 50.
+- Systems has a first reward for getting out (a Novice may take a first class at the top; claude/world-systems-top). It holds until rounds 14 and 15 are on the line. Place given: the first broken rock by the exit, `summit::BROKEN[0]` (-26.8, 565.0), not the spur's narrow tip. **Tell Systems when we offer; do not move or remove that rock without telling it.**

@@ -29,7 +29,7 @@ pub struct Lying(usize);
 pub struct Beam(usize);
 #[derive(Component)]
 pub struct KitText;
-/// The cairn's offer: its own panel, up only while it is made.
+/// The rock's offer: its own panel, up only while it is made.
 #[derive(Component)]
 pub struct OfferText;
 
@@ -291,7 +291,7 @@ pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
     }
 }
 
-/// The keys that pick a class off the cairn's list, in the order of
+/// The keys that pick a class off the rock's list, in the order of
 /// `sim::class::MOVERS`.
 pub(crate) const OFFER_KEYS: [KeyCode; 5] = [
     KeyCode::Digit1,
@@ -301,10 +301,10 @@ pub(crate) const OFFER_KEYS: [KeyCode; 5] = [
     KeyCode::Digit5,
 ];
 
-/// What the cairn at the top of the climb offers, a line a class.
+/// What the rock at the top of the climb offers, a line a class.
 fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
     let mut out = vec![
-        "The cairn offers a first class. Your weapon, armour and salves stay here.".to_string(),
+        "The broken rock offers a first class. Your weapon, armour and salves stay here.".to_string(),
     ];
     for (n, class) in sim::class::MOVERS.into_iter().enumerate() {
         out.push(format!(

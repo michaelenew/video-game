@@ -8189,7 +8189,7 @@ fn tick_sim(
             ..
         } = &mut *sim;
         // **The stop at the top of the climb**: a number picks a class off
-        // the cairn's list, and `X` takes it.
+        // the rock's list, and `X` takes it.
         let offered = camp.is_some() && cur.may_step_up(0);
         if offered {
             for (key, class) in novice::OFFER_KEYS.into_iter().zip(sim::class::MOVERS) {
@@ -8291,9 +8291,9 @@ fn tick_sim(
         // Training's alone: the dummy is this machine's, and the seats are
         // the world's -- changed here, on one machine only, they would split
         // the two worlds apart. Online, every seat is somebody.
-        // The cairn's list at the top of the climb takes the number keys.
-        let at_the_cairn = sim.camp.is_some() && sim.cur.may_step_up(0);
-        if training && !at_the_cairn && keys.just_pressed(key) {
+        // The rock's list at the top of the climb takes the number keys.
+        let at_the_rock = sim.camp.is_some() && sim.cur.may_step_up(0);
+        if training && !at_the_rock && keys.just_pressed(key) {
             sim.dummy = mode;
             reseat(&mut sim);
         }

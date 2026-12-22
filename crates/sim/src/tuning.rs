@@ -6222,14 +6222,13 @@ pub fn salvage_salve_floor() -> i32 {
 pub fn salvage_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageReach))
 }
-/// How far off the wagon's creak is heard.
-/// How near the cairn at the top of the Underfall's climb a Novice stands to
-/// take its first class.
+/// How near the broken rock at the top of the Underfall's climb a Novice
+/// stands to take its first class.
 pub fn salvage_top_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageTopReach))
 }
 
-/// The wagon's creak.
+/// How far off the wagon's creak is heard.
 pub fn salvage_heard() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::SalvageHeard))
 }

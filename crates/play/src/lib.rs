@@ -871,7 +871,7 @@ impl Session {
         opening
     }
 
-    /// **Stand the player on the last stone of the climb, facing the stop**
+    /// **Stand the player on the last stone of the climb, facing the rock**
     /// (`start underfall top`), so the top can be tried without the climb. On
     /// the tape as an event, so a saved tape replays.
     fn stand_at_the_top(&mut self) {
@@ -884,7 +884,7 @@ impl Session {
             mid(exit.min.z, exit.max.z),
         )
         .sub(o);
-        let to = sim::underfall::summit::cairn().sub(o).sub(at);
+        let to = sim::underfall::step_up::rock().sub(o).sub(at);
         let flat = V3::new(to.x, Fx::ZERO, to.z).normalized();
         let stand = sim::replay::Event::Stand {
             seat: 0,

@@ -242,11 +242,11 @@ impl Session {
             }
     }
 
-    /// `take` at the cairn: what each class offers; `take <class>`: become
+    /// `take` at the rock: what each class offers; `take <class>`: become
     /// it. The world does it, on the frame this steps.
     pub(crate) fn take_class(&mut self, args: &[&str]) -> String {
         let Some(class) = sim::replay::class_named(&args.join("")) else {
-            return format!("at the cairn.{}", self.offer_text());
+            return format!("at the broken rock.{}", self.offer_text());
         };
         let asked = self
             .camp
@@ -255,7 +255,7 @@ impl Session {
         if !asked {
             return err(
                 "not_offered",
-                format!("the cairn does not offer the {}", class.name()),
+                format!("the rock does not offer the {}", class.name()),
                 "`take` lists what it does",
             );
         }
@@ -266,11 +266,11 @@ impl Session {
         self.timed(ran, &evs)
     }
 
-    /// The five lines at the cairn.
+    /// The five lines at the rock.
     fn offer_text(&self) -> String {
         let mut out = String::from(
             "
-the cairn offers a first class: `take <class>` to become it, or walk away and stay a Novice (it will ask again). Your weapon, armour and salves stay here.",
+the broken rock offers a first class: `take <class>` to become it, or walk away and stay a Novice (it will ask again). Your weapon, armour and salves stay here.",
         );
         for class in sim::class::MOVERS {
             out.push_str(&format!(
@@ -296,7 +296,7 @@ the cairn offers a first class: `take <class>` to become it, or walk away and st
         evs.push(ev(
             self.ran,
             format!(
-                "you are the {} now: {}. The Novice's weapon, armour and salves stay at the cairn. `kit` says your buttons.",
+                "you are the {} now: {}. The Novice's weapon, armour and salves stay at the rock. `kit` says your buttons.",
                 now.class.name(),
                 sim::wreck::offer_line(now.class)
             ),
@@ -445,18 +445,17 @@ the cairn offers a first class: `take <class>` to become it, or walk away and st
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
         out.push_str(&self.camp_held());
-        // The stop at the top: its cairn when in sight of the ledge, and what
-        // it offers once stood at it.
+        // The stop at the top: the rock while it is in sight and near, and
+        // what it offers once stood at it.
         if self.w.may_step_up(0) {
             out.push_str(&self.offer_text());
         } else if sim::underfall::is(self.w.arena) {
-            let at = sim::underfall::summit::cairn().sub(self.w.map_origin());
-            let up = at.add(V3::new(Fx::ZERO, Fx::from_int(7), Fx::ZERO));
+            let at = sim::underfall::step_up::rock().sub(self.w.map_origin());
+            let up = at.add(V3::new(Fx::ZERO, Fx::from_int(2), Fx::ZERO));
             let gap = flat_gap(at, me);
-            if kit.is_novice() && gap <= 60.0 && self.visible(up) {
+            if kit.is_novice() && me.y >= at.y && gap <= 60.0 && self.visible(up) {
                 out.push_str(&format!(
-                    "
-cairn of stones on a ledge d{gap:.0} {} @{:.1},{:.1}",
+                    "\na broken rock by the way out d{gap:.0} {} @{:.1},{:.1}",
                     bearing_text(self.off_look(at.sub(me))),
                     m(at.x),
                     m(at.z)

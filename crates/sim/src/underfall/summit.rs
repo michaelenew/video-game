@@ -1,141 +1,194 @@
-//! **The top of the climb** (round 13, `docs/world/top13/README.md`): the end
-//! of the line up the fall, on the lid's top by the fall's hole. Round 12's
-//! first walker to escape walked three minutes across a flat, empty top;
-//! this is what it arrives at.
+//! **The top of the climb** (round 14, `docs/world/top14/README.md`): where
+//! the line up the fall comes out, on the lid by the fall's hole. The owner's
+//! rule is that natural ground has a natural shape, so everything here is
+//! rounded or turned rock (`Shape::Round`, `Shape::Turned`, drawn as worn
+//! stone) and none of it is a box. Level data only; no message, item or
+//! system.
 //!
-//! Three things, all level data and nothing else (no message, no item, no
-//! system):
+//! **The lid's top cannot be land**: the land is a height under each point of
+//! the map, and under the lid that point is the cave's floor. The lid stays
+//! the flat ground, and rock is put over it where the climber stands and
+//! looks:
 //!
-//! - **A view back down**: the lip, a slab that juts out over the fall's hole
-//!   from its northern rim, so a body stood on its tip looks straight down
-//!   the hole to the lake.
-//! - **The stop**: a ledge of stone at the course's exit (`course`'s `exit`,
-//!   the lid's own top by the notch), with a cairn on it and two
-//!   standing stones at its back. It is one metre and a half above the lid,
-//!   which the Novice's hop from the exit makes with room to spare.
-//! - **Something further off**: a tall marker out on the plateau
-//!   to the north-west, seen across the lid from the stop. It is walkable
-//!   (the lid's top is one plateau); it is a sight, not a place.
+//! - **The spur** ([`SPUR`]): six slabs of rock from the hole's western rim
+//!   out over the hole, hooked at its end, stepping up a little to a narrow tip.
+//!   The tip looks north over the whole pit: the lake, the climb and the
+//!   great fall coming down under the far rim. It is the rim point, and it
+//!   ends in the air.
+//! - **The broken rim** ([`BROKEN`], [`RISE`]): tumbled rocks along the edge
+//!   on the way there, and boulders rising away to the north-west.
+//! - **The far thing** ([`PEAK`]): a leaning, two-horned mountain 360 m out to
+//!   the west, seen ahead as the climber steps off the last stone. Nothing is
+//!   built there.
 //!
-//! The lid is at [`super::layout::SHELF_TOP`] (190 m) over all of this, so
-//! nothing here needs a stair. Nine solids in all; the drawing budget is spent,
-//! so there are no round rocks and every solid is a plain box.
-//!
-//! Joined into the plan by `super::plan` after the roof, the same way the
-//! other small modules are (`signs`, `wreck`, `cart_trail`).
+//! Joined into the plan by `super::plan` after the roof.
 
 use crate::arena::{Material, Solid};
 use crate::atlas::Plan;
 use crate::fixed::Fx;
-use crate::math::V3;
 
 /// The lid's top, in centimetres (`layout::SHELF_TOP`, 190 m).
 const TOP: i32 = 19000;
 
-/// The lip over the fall's hole: `x` -4..4 m, `z` 574..585 m (its tip ten
-/// metres out over the hole, its root on the lid's own rim), top 191 m and
-/// underside 186 m. Its root is in the lid's solid where the rim is at 584.
-const LIP: ([i32; 3], [i32; 3]) = ([-400, 18600, 57400], [400, 19100, 58500]);
+/// A slab of turned rock: middle `(x, z)`, its foot and top, half its length
+/// along `yaw`, half its width across, `yaw` in thousandths of a turn from
+/// `+x`. Centimetres.
+#[derive(Clone, Copy, Debug)]
+pub struct Slab {
+    pub x: i32,
+    pub z: i32,
+    pub foot: i32,
+    pub top: i32,
+    pub half: i32,
+    pub wide: i32,
+    pub yaw: i32,
+}
 
-/// The ledge at the course's exit: `x` -33..-26 m, `z` 574..584 m, top 191.5 m.
-/// It stands on the lid's top, to the west of the hole (the hole's west edge
-/// is at `x` -21 at `z` 574 and -17 at 581), and a hop from the exit stone,
-/// which is 190 m high, reaches it.
-const LEDGE: ([i32; 3], [i32; 3]) = ([-3300, 19000, 57400], [-2600, 19150, 58400]);
+/// A boulder: middle `(x, z)`, its foot and top, its radius at each.
+/// Centimetres.
+#[derive(Clone, Copy, Debug)]
+pub struct Boulder {
+    pub x: i32,
+    pub z: i32,
+    pub foot: i32,
+    pub top: i32,
+    pub low: i32,
+    pub high: i32,
+}
 
-/// The cairn on the ledge, three boxes stepped down: a 2.6 m foot, a 1.8 m
-/// middle and a 1 m cap, reaching 197.5 m. Centred at `x` -30, `z` 579.
-const CAIRN: [([i32; 3], [i32; 3]); 3] = [
-    ([-3130, 19150, 57770], [-2870, 19350, 58030]),
-    ([-3090, 19350, 57810], [-2910, 19550, 57990]),
-    ([-3050, 19550, 57850], [-2950, 19750, 57950]),
+#[allow(clippy::too_many_arguments)]
+const fn slab(x: i32, z: i32, foot: i32, top: i32, half: i32, wide: i32, yaw: i32) -> Slab {
+    Slab {
+        x,
+        z,
+        foot,
+        top,
+        half,
+        wide,
+        yaw,
+    }
+}
+
+const fn rock(x: i32, z: i32, foot: i32, top: i32, low: i32, high: i32) -> Boulder {
+    Boulder {
+        x,
+        z,
+        foot,
+        top,
+        low,
+        high,
+    }
+}
+
+/// **The spur**, from its root on the lid's rim out to its tip over the hole:
+/// narrower as it goes, each a little higher than the last (no step over
+/// 40 cm, a walk).
+pub const SPUR: [Slab; 6] = [
+    slab(-3300, 54000, 18700, 19035, 260, 230, 0),
+    slab(-2870, 53900, 18780, 19070, 260, 190, -40),
+    slab(-2430, 53680, 18800, 19100, 260, 170, -90),
+    slab(-2000, 53420, 18820, 19125, 260, 150, -60),
+    slab(-1590, 53320, 18860, 19140, 230, 120, 20),
+    slab(-1240, 53470, 18910, 19155, 220, 80, 140),
 ];
 
-/// The two standing stones at the ledge's back, `z` 582.5..583.2 m: a
-/// 7.5 m stone at `x` -33..-32.3 and an 8.5 m one at `x` -27..-26.3, so the
-/// cairn stands between them and the crystal's shoulder (`x` -24.5 and east)
-/// is off the ledge.
-const STONES: [([i32; 3], [i32; 3]); 2] = [
-    ([-3300, 19150, 58250], [-3230, 19900, 58320]),
-    ([-2700, 19150, 58250], [-2630, 20000, 58320]),
+/// **The broken rim** on the way to the spur: tumbled rocks along the hole's
+/// edge, no two the same size, each one walked round.
+pub const BROKEN: [Boulder; 3] = [
+    rock(-2680, 56500, 18850, 19120, 210, 140),
+    rock(-2920, 55550, 18850, 19070, 250, 200),
+    rock(-3140, 54800, 18850, 19210, 180, 80),
 ];
 
-/// The tower on the plateau out to the north-west: the shaft 3 m square from
-/// 190 m to 250 m, centred at (`x` -200, `z` 1150), and a 4 m cap on it to
-/// 253 m. About 600 m from the stop (950 m was not drawn from the stop, and at
-/// 32 m it read as a hut on the horizon); its top stands 63 m over the lid.
-const TOWER: [([i32; 3], [i32; 3]); 2] = [
-    ([-21500, TOP, 113500], [-18500, 25000, 116500]),
-    ([-22000, 25000, 113000], [-18000, 25300, 117000]),
+/// **The rising ground** to the north-west of where the climb comes out.
+pub const RISE: [Boulder; 4] = [
+    rock(-3150, 58150, TOP - 60, 19260, 340, 250),
+    rock(-3750, 58000, TOP - 90, 19430, 480, 310),
+    rock(-4600, 58550, TOP - 120, 19700, 720, 420),
+    rock(-3900, 56150, TOP - 70, 19190, 280, 210),
 ];
+
+/// **The mountain**: a tall horn leaning south in eight worn courses, and a
+/// short one north of it in four, with sky between their heads. About 360 m
+/// west of where the climb comes out; it stands on the lid.
+pub const PEAK: [Boulder; 12] = [
+    rock(-38000, 54300, TOP - 100, 20090, 4800, 4100),
+    rock(-38350, 53900, 19940, 21130, 4100, 3200),
+    rock(-37900, 53300, 20980, 22170, 3000, 2700),
+    rock(-38200, 52750, 22020, 23210, 2750, 2000),
+    rock(-38000, 52050, 23060, 24250, 1950, 1700),
+    rock(-38250, 51500, 24100, 25290, 1750, 1050),
+    rock(-38100, 50900, 25140, 26330, 1100, 850),
+    rock(-38200, 50400, 26180, 27370, 800, 150),
+    rock(-37600, 60300, TOP - 100, 20090, 3500, 2700),
+    rock(-37450, 60550, 19940, 21130, 2450, 2000),
+    rock(-37700, 60850, 20980, 22170, 1900, 1100),
+    rock(-37600, 61200, 22020, 23000, 1000, 150),
+];
+
+fn c(v: i32) -> Fx {
+    crate::arena::cm(v)
+}
+
+/// A slab as a solid.
+pub fn slab_solid(s: &Slab) -> Solid {
+    Solid::turned(
+        c(s.x),
+        c(s.z),
+        c(s.foot),
+        c(s.top),
+        c(s.half),
+        c(s.wide),
+        Fx::ratio(s.yaw, 1000),
+        Material::Rock,
+    )
+}
+
+/// A boulder as a solid.
+pub fn boulder_solid(b: &Boulder) -> Solid {
+    Solid::round(
+        c(b.x),
+        c(b.z),
+        c(b.foot),
+        c(b.top),
+        c(b.low),
+        c(b.high),
+        Material::Rock,
+    )
+}
 
 /// Every solid of the top, in map centimetres.
 pub fn solids() -> Vec<Solid> {
-    let mut out = Vec::new();
-    let mut put = |(lo, hi): ([i32; 3], [i32; 3]), material: Material| {
-        out.push(Solid::cm(lo, hi, material));
-    };
-    put(LIP, Material::Rock);
-    put(LEDGE, Material::Stone);
-    for b in CAIRN {
-        put(b, Material::Rock);
-    }
-    for b in STONES {
-        put(b, Material::Rock);
-    }
-    for b in TOWER {
-        put(b, Material::Rock);
-    }
+    let mut out: Vec<Solid> = SPUR.iter().map(slab_solid).collect();
+    out.extend(BROKEN.iter().chain(&RISE).chain(&PEAK).map(boulder_solid));
     out
 }
 
-/// **The stop's standing height**, centimetres: the ledge's top.
-pub const STOP_TOP: i32 = LEDGE.1[1];
+/// **The way from the last stone to the rim point**, `(x, z)` in centimetres,
+/// in the order walked: from the exit, south along the rim, on to the spur and
+/// out to its tip.
+pub const WAY: [(i32, i32); 9] = [
+    (-2400, 57400),
+    (-3000, 56400),
+    (-3450, 55000),
+    (-3430, 54020),
+    (-2870, 53900),
+    (-2430, 53690),
+    (-2000, 53430),
+    (-1590, 53325),
+    (-1140, 53560),
+];
 
-/// **The stop's ledge**, as the box the course's exit is hopped on to.
-pub fn ledge() -> Solid {
-    Solid::cm(LEDGE.0, LEDGE.1, Material::Stone)
-}
+/// **The open ground** beyond: a point to walk on to, west of the rim.
+pub const OPEN: (i32, i32) = (-6000, 55500);
 
-/// **The stop's eye**, centimetres: on the ledge's south-west corner, clear of
-/// the cairn, held as `stops::EYE` (160 cm) over a standing body's feet.
-pub const STOP_EYE: (i32, i32, i32) = (-3200, LEDGE.1[1] + 160, 57600);
+/// **The eye at the rim point**: a standing body's on the spur's tip
+/// (`stops::EYE`, 160 cm over its feet), out at the tip's very end.
+pub const VIEW_EYE: (i32, i32, i32) = (-1090, SPUR[5].top + 160, 53650);
 
-/// **The tower's cap**, centimetres: a point 5 m in front of its south face
-/// (`z` 1130) at its top (250 m), where the stop sees it first. A point inside
-/// the cap, or a line to its middle, enters the cap or grazes the shaft's top
-/// before it gets there.
-pub const TOWER_CAP: (i32, i32, i32) = (-20000, 25000, 112500);
-
-/// **The view's eye**, centimetres: the lip's top (191 m) and the eye over a
-/// standing body's feet (`stops::EYE`), on the lip's tip over the hole.
-pub const VIEW_EYE: (i32, i32, i32) = (0, LIP.1[1] + 160, 57500);
-
-/// **Is this point (map metres, a body's feet) at the stop**: on the ledge,
-/// and no further than `reach` from the cairn's middle on the flat. Where a
-/// Novice takes its first class (`World::may_step_up`).
-pub fn at_the_stop(feet: V3, reach: Fx) -> bool {
-    let ledge = ledge();
-    let (lo, hi) = (ledge.min, ledge.max);
-    let over = |v: Fx, a: Fx, b: Fx| v.raw() >= a.raw() && v.raw() <= b.raw();
-    // A hair under the top is still standing on it.
-    let flat = V3::new(feet.x.sub(cairn().x), Fx::ZERO, feet.z.sub(cairn().z));
-    over(feet.x, lo.x, hi.x)
-        && over(feet.z, lo.z, hi.z)
-        && feet.y.raw() >= hi.y.raw() - Fx::ONE.raw() / 8
-        && flat.len().raw() <= reach.raw()
-}
-
-/// **The middle of the cairn's foot**, on the ledge's top, map metres.
-pub fn cairn() -> V3 {
-    let (lo, hi) = CAIRN[0];
-    let c = Solid::cm(lo, hi, Material::Rock);
-    V3::new(
-        Fx::from_raw((c.min.x.raw() + c.max.x.raw()) / 2),
-        c.min.y,
-        Fx::from_raw((c.min.z.raw() + c.max.z.raw()) / 2),
-    )
-}
+/// **The head of the tall horn**, a point just short of its east face: what a
+/// sight to the mountain is asked for.
+pub const PEAK_HEAD: (i32, i32, i32) = (-37400, 26800, 50400);
 
 /// **Put the top on the plan**: one call from `super::plan`.
 pub fn put(plan: &mut Plan) {

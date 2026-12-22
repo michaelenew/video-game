@@ -525,8 +525,9 @@ impl World {
     }
 
     /// **Whether seat `i` may take its first class here**: a Novice, on its
-    /// feet and alive, on the stop's ledge at the top of the Underfall's climb
-    /// (`underfall::summit`), within [`t::salvage_top_reach`] of the cairn.
+    /// feet and alive, at the top of the Underfall's climb, on the lid or on
+    /// the broken rock, within [`t::salvage_top_reach`] of that rock
+    /// (`underfall::step_up`).
     pub fn may_step_up(&self, i: usize) -> bool {
         let Some(p) = self.players.get(i) else {
             return false;
@@ -535,7 +536,7 @@ impl World {
             return false;
         }
         crate::underfall::is(self.arena)
-            && crate::underfall::summit::at_the_stop(
+            && crate::underfall::step_up::at_the_stop(
                 p.pos.add(self.map_origin()),
                 t::salvage_top_reach(),
             )
