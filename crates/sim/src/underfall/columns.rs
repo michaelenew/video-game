@@ -225,7 +225,7 @@ type Cuboid = (i32, i32, i32, i32, i32, i32);
 
 fn terraces() -> &'static [Top] {
     static T: OnceLock<Vec<Top>> = OnceLock::new();
-    T.get_or_init(|| {
+    crate::lazy::table(&T, || {
         ROCKS
             .iter()
             .flat_map(ledge::slices)
@@ -493,7 +493,7 @@ fn fits(c: &Column) -> bool {
 /// turned off it by [`VIEW_TURNS`], and the first that fits kept.
 pub fn columns() -> &'static [Column] {
     static C: OnceLock<Vec<Column>> = OnceLock::new();
-    C.get_or_init(|| {
+    crate::lazy::table(&C, || {
         let mut out: Vec<Column> = Vec::new();
         for c in candidates() {
             if out.len() >= MAX_COLUMNS {

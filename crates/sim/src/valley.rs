@@ -418,7 +418,7 @@ pub fn cairn_at(atlas: &crate::atlas::Atlas, feet: V3) -> Option<usize> {
 /// first time it is asked, like the map itself.
 pub fn cairns() -> &'static [u32] {
     static CAIRNS: std::sync::OnceLock<Vec<u32>> = std::sync::OnceLock::new();
-    CAIRNS.get_or_init(|| {
+    crate::lazy::table(&CAIRNS, || {
         let atlas = crate::atlas::valley();
         (0..atlas.solids.len())
             .filter(|&i| {
