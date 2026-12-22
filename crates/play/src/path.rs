@@ -600,6 +600,7 @@ fn candidates(w: &World, goal: V3, o: &Opts) -> Vec<(V3, bool)> {
                 }
             }
             for y in ys {
+                let y = height_at(&ground, V3::new(p.x, y, p.z), swimming);
                 let dy = m(y.sub(me.pos.y));
                 if !(-FALL_LIMIT..=rise_cap).contains(&dy) {
                     continue;
@@ -620,7 +621,14 @@ fn candidates(w: &World, goal: V3, o: &Opts) -> Vec<(V3, bool)> {
                 // Is there a void between? Samples along the way under both ends.
                 let floor = me.pos.y.min(y).sub(Fx::ratio(1, 2));
                 let mut gap = false;
-                let steps = (r * 2.0) as u32;
+                // A swimmer strokes across: no void under water to leap.
+                let steps = if sim::water::afloat(me, &ground)
+                    || (swimming && over_a_head(&ground, there))
+                {
+                    0
+                } else {
+                    (r * 2.0) as u32
+                };
                 for i in 1..steps {
                     let s = along(me.pos, toward(me.pos, there), i as f32 * 0.5);
                     if ground.ground_under(up(s, 2.0)).raw() < floor.raw() {
@@ -671,7 +679,16 @@ fn legs_to(w: &World, there: V3, gap: bool, edge_first: bool) -> Vec<Leg> {
         if m(there.y.sub(me.pos.y)) > 0.6 {
             return vec![Leg::walk(to), Leg::hop(to, false, None)];
         }
-        return vec![Leg::walk(to)];
+        // A stroke across water is slower than a run: given its time.
+        let cap = if over_a_head(&ground, there) {
+            330
+        } else {
+            140
+        };
+        return vec![Leg {
+            cap,
+            ..Leg::walk(to)
+        }];
     }
     // **A run-up**: a place on the same top (a stand's whole width, if it has
     // it) from which the run to the target is longest before the edge, found
@@ -765,6 +782,23 @@ pub(crate) fn footed(w: &World) -> bool {
     me.grounded || sim::water::afloat(me, &w.terrain())
 }
 
+/// The height a body at `p`'s ground stands at: the ground, or for one swimming over
+/// deep water the line it floats at (a swimmer never reaches the bed).
+fn height_at(ground: &sim::arena::Terrain, p: V3, swimming: bool) -> Fx {
+    if swimming
+        && deep_water(ground, p)
+        && let Some(w) = sim::water::wet(ground, p)
+    {
+        return w.surface.sub(sim::tuning::water_float()).max(w.floor);
+    }
+    p.y
+}
+
+/// Is the water here over a head from its bed, however high `p` is in it?
+fn over_a_head(ground: &sim::arena::Terrain, p: V3) -> bool {
+    sim::water::wet(ground, p).is_some_and(|w| w.depth >= sim::tuning::water_swim_from())
+}
+
 /// Is there water over a head at this point (`sim::water`)? A goto's way
 /// does not run through it: a body there swims, slowly, at the surface.
 fn deep_water(ground: &sim::arena::Terrain, p: V3) -> bool {
@@ -787,6 +821,7 @@ fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
         let next = reach + 1.0;
         let p = along(me.pos, dir, next);
         let g = ground.ground_under(up(p, 0.6));
+        let g = height_at(&ground, V3::new(p.x, g, p.z), swimming);
         if m(g.sub(last)).abs() > 0.7 {
             break;
         }
@@ -810,7 +845,9 @@ fn straight(w: &World, goal: V3, o: &Opts) -> Option<V3> {
     };
     (reach >= 1.5).then(|| {
         let p = along(me.pos, dir, reach);
-        V3::new(p.x, ground.ground_under(up(p, 0.6)), p.z).add(w.map_origin())
+        let g = ground.ground_under(up(p, 0.6));
+        let g = height_at(&ground, V3::new(p.x, g, p.z), swimming);
+        V3::new(p.x, g, p.z).add(w.map_origin())
     })
 }
 

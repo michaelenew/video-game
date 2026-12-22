@@ -51,6 +51,8 @@ const WAIST_DEEP: f32 = 0.9;
 const WAIST_OUT: f32 = 0.5;
 /// The longest a swim out of deep water is given (frames).
 const SWIM_OUT_FRAMES: u32 = 900;
+/// Ground this near (metres) a spot a climb was given up from is that spot.
+const SPENT: f32 = 4.0;
 /// Frames between looks at what is on the screen for a landmark not seen before.
 const LOOK_EVERY: u32 = 20;
 /// A landmark this far over anything under it is up in the roof: not walked to.
@@ -282,19 +284,35 @@ impl Session {
     /// **Where to swim to when the body is already in deep water**: the nearest dry ground
     /// that has been on the tester's screen and that a swimmer can climb out onto (no higher
     /// over the surface than `water_climb_out`), with nothing taller between. The world's frame.
-    fn swim_out_goal(&self) -> Option<V3> {
+    ///
+    /// `off` is for a climb with nothing higher to take from water level (a stone at the
+    /// surface in the lake, a boulder's foot): the body may be on its feet, and the ground
+    /// swum to is one from which seen ground stands higher, within a held jump.
+    fn swim_out_goal(&self, off: bool) -> Option<V3> {
         let me = self.w.players[0];
         let ground = self.w.terrain();
         let o = self.w.map_origin();
         let wet = sim::water::wet(&ground, me.pos)?;
-        if !(sim::water::afloat(&me, &ground)
+        if off {
+            if me.pos.y.raw() > wet.surface.add(fx(0.1)).raw() || !self.deep_round(me.pos) {
+                return None;
+            }
+        } else if !(sim::water::afloat(&me, &ground)
             || crate::path::feet_water(&ground, me.pos) >= WAIST_DEEP)
         {
             return None;
         }
         let reach = wet.surface.add(sim::tuning::water_climb_out());
         let top_at = |p: V3| ground.ground_under(V3::new(p.x, reach, p.z));
-        let mut r = 2.0f32;
+        // A round rock's flank stands in the way well outside its top: asked of the body's
+        // own push, at the height a swimmer climbs out to.
+        let shut = |q: V3| {
+            let at = V3::new(q.x, reach.add(fx(0.05)), q.z);
+            let pushed = ground.resolve(at, V3::ZERO, false).pos;
+            flat_gap(pushed, at) > 0.05
+        };
+        let jump = crate::jump::rise(me.class);
+        let mut r = if off { 4.0f32 } else { 2.0 };
         while r <= 60.0 {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
@@ -304,13 +322,15 @@ impl Session {
                 if y.raw() > reach.raw()
                     || crate::path::feet_water(&ground, there) >= crate::path::WADE
                     || !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)))
+                    || self.spent(there.add(o))
+                    || (off && !self.higher_from(there, jump))
                 {
                     continue;
                 }
                 // Nothing taller than a swimmer climbs out onto in the way.
-                let clear = (1..r as i32).all(|i| {
-                    let q = me.pos.add(dir.scale(fx(i as f32)));
-                    top_at(q).raw() <= reach.raw()
+                let clear = (1..(r * 2.0) as i32).all(|i| {
+                    let q = me.pos.add(dir.scale(fx(i as f32 * 0.5)));
+                    top_at(q).raw() <= reach.raw() && !shut(q)
                 });
                 if clear {
                     return Some(there);
@@ -319,6 +339,42 @@ impl Session {
             r += 2.0;
         }
         None
+    }
+
+    /// Is there water over a head within a few metres?
+    fn deep_round(&self, p: V3) -> bool {
+        let ground = self.w.terrain();
+        let deep = m(sim::tuning::water_swim_from());
+        (0..12).any(|k| {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 12));
+            [2.0f32, 4.0].iter().any(|r| {
+                let q = p.add(dir.scale(fx(*r)));
+                let q = V3::new(q.x, ground.ground_under(q), q.z);
+                crate::path::feet_water(&ground, q) >= deep
+            })
+        })
+    }
+
+    /// Does seen ground stand a step or a held jump over `at` (the world's frame)?
+    fn higher_from(&self, at: V3, jump: f32) -> bool {
+        let ground = self.w.terrain();
+        let o = self.w.map_origin();
+        (0..16).any(|k| {
+            let dir = V3::from_turns(Fx::from_raw(65536 * k / 16));
+            [1.5f32, 3.0, 4.5, 6.0].iter().any(|r| {
+                let q = at.add(dir.scale(fx(*r)));
+                let y = ground.ground_under(V3::new(q.x, at.y.add(fx(jump)), q.z));
+                let up = m(y.sub(at.y));
+                up > 0.6 && up <= jump && self.mem.ground(m(q.x.add(o.x)), m(q.z.add(o.z)))
+            })
+        })
+    }
+
+    /// Was a climb given up from here (map coordinates)?
+    fn spent(&self, at: V3) -> bool {
+        self.bot_spent
+            .iter()
+            .any(|s| flat_gap(*s, at) < SPENT && m(s.y.sub(at.y)).abs() < 1.5)
     }
 
     /// The creature a bot gets away from: the one named, else the nearest
@@ -346,8 +402,12 @@ impl Session {
             .and_then(|t| t.said.as_deref())
             .map(|s| format!("going to {s}\n"))
             .unwrap_or_default();
-        let mut swim_out = if swim { None } else { self.swim_out_goal() };
-        if let Some(g) = swim_out {
+        let mut swim_out = if swim {
+            None
+        } else {
+            self.swim_out_goal(false).map(|g| (g, false))
+        };
+        if let Some((g, _)) = swim_out {
             note.push_str(&format!(
                 "note: you are in water too deep to walk; swimming out to dry ground first ({})\n",
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
@@ -527,9 +587,12 @@ impl Session {
                     }
                 }
             }
-            if let Some(g) = swim_out {
-                let in_water =
-                    !me.grounded || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT;
+            if let Some((g, off)) = swim_out {
+                // Swum off a stone at the surface: done on the ground swum to, not on the
+                // one being left (which is as dry).
+                let in_water = !me.grounded
+                    || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT
+                    || (off && flat_gap(me.pos, g) > 1.5);
                 swum_out += 1;
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
@@ -625,6 +688,26 @@ impl Session {
                     why: self.onward_words(label, *top, start_y, highest, steps),
                 };
                 break;
+            }
+            // **Nothing higher to take, and in the water**: not the end of the climb while
+            // other seen ground with steps over it is a swim away.
+            if verb == Verb::Climb
+                && onward.is_none()
+                && !swim
+                && matches!(step, Err(Stop::Top(_) | Stop::Stuck(_)))
+                && crate::path::footed(&self.w)
+                && let Some(g) = self.swim_out_goal(true)
+            {
+                self.bot_spent.push(me.pos.add(o));
+                note.push_str(&format!(
+                    "note: nothing higher to take from here; swimming to other ground you have seen ({})\n",
+                    self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
+                ));
+                swim_out = Some((g, true));
+                swum_out = 0;
+                path = Path::default();
+                mark = (self.w.frame, me.pos);
+                continue;
             }
             let input = match step {
                 Ok(i) => i,
