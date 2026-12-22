@@ -1,0 +1,67 @@
+//! `do goto` judges a goal however far off it is. The reach grid was at most
+//! 220 cells a side (550 m), and past that it waved the goal through
+//! ("could not judge: carry on"), so a goal 600 m off behind a face was
+//! walked at for minutes before `stuck`. A far goal gets coarser cells instead.
+
+use play::Session;
+use sim::fixed::Fx;
+use sim::math::V3;
+
+fn stand(s: &mut Session, x: i32, z: i32) {
+    let o = s.world().map_origin();
+    let p = V3::new(
+        Fx::from_int(x).sub(o.x),
+        Fx::from_int(12),
+        Fx::from_int(z).sub(o.z),
+    );
+    let y = s.world().terrain().ground_under(p);
+    s.stand_at(x as f32, y.to_f32_for_render(), z as f32);
+    s.run("step 2");
+}
+
+#[test]
+fn a_goal_580_m_off_behind_a_face_is_refused_at_once() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    stand(&mut s, 294, 530);
+    let r = s.run("do goto 300 -50 60s");
+    assert!(r.contains("error not_walkable"), "{r}");
+    assert!(r.contains("a face"), "{r}");
+    assert!(!r.contains("woke:"), "no time spent: {r}");
+}
+
+#[test]
+fn a_far_goal_that_can_be_walked_to_is_still_walked() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    stand(&mut s, 294, 530);
+    s.run("wake -new -seen -heard");
+    let r = s.run("do goto -100 0 1s");
+    assert!(!r.contains("error"), "{r}");
+}
+
+#[test]
+fn a_goto_that_ends_stuck_says_what_shuts_it_from_there() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    stand(&mut s, -81, 52);
+    s.run("wake -new -seen -heard -windup -hit");
+    let r = s.run("do goto -21 24 150s");
+    let why = r
+        .lines()
+        .find(|l| l.starts_with("woke: stuck"))
+        .unwrap_or_else(|| panic!("not stuck: {}", r.lines().last().unwrap_or("")));
+    assert!(why.contains("no nearer the goal"), "{why}");
+    // **Round 11**: the walker now climbs the terraces' stairs (`goto` counts
+    // the climb to a goal above it, `path::PER_CLIMB`) and ends this walk on
+    // the first terrace, from where the grid sees the way on: the stuck line
+    // then says no more than that it is stuck. What it must not do is say
+    // nothing when the grid says the goal is shut from where the walker is.
+    if !why.contains("-- from here walking stops") {
+        let again = s.run("do goto -21 24 1s");
+        assert!(
+            !again.contains("error not_walkable"),
+            "the grid says shut from here, and the stuck line did not: {why} / {again}"
+        );
+    }
+}

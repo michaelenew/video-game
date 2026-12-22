@@ -1,6 +1,7 @@
 //! One `take <name>` of a wreck piece walks there and takes it, even when the
-//! walk is woken on the way by a part picked up (it used to take a second
-//! `take`).
+//! walk is woken on the way (it used to take a second `take`). Since round
+//! eight the wagon lies on the landing and the parts on the plain below, so no
+//! part lies on this walk any more: what woke it is not asserted.
 
 use play::Session;
 use sim::fixed::Fx;
@@ -27,8 +28,8 @@ fn stand(s: &mut Session, x: i32, z: i32) {
 fn one_take_of_a_piece_walks_and_takes_it_though_a_part_wakes_the_walk() {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
-    // Placed, not walked to: 28 m from the maul, with a tooth on the way.
-    stand(&mut s, -30, 66);
+    // Placed, not walked to: on the landing, 7 m from the maul.
+    stand(&mut s, -24, 31);
     let said = s.run("take maul");
     assert!(said.contains("going for the wheelwright's maul"), "{said}");
     let gear = s.run("gear");

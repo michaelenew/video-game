@@ -10667,3 +10667,155 @@ now `Walk` or `Wall` against the live limit. The rim is held as it was
 (`docs/world/pictures/slope_look_*`); 0.25 and 0.2 were tried and left the
 boots on the edge. The eye is `eye_under` for the drawing and the aim alike, so
 the aim moves with it by construction.
+
+## 2026-12-17: a chase has an end
+
+Two blind walks had the Brackenmaw on a Novice for about four minutes, re-finding
+them at two to six metres after every escape. It saw through walls (its
+perception filter was "awake") and it only calmed when nobody was within 120 m.
+One rule now (`sim::pursuit`, the same for the Brackenmaw and every bred
+creature): out past the leash from home, a chase that has run its stamina with
+no blow landed, or the quarry out of its senses for its memory, and it gives up
+and cannot begin another for a cool-down. Brackenmaw defaults: leash 120 m,
+stamina 2400 f, memory 480 f, cool-down 3600 f, sight 90 m, feel 4 m. Bred:
+60 m, 1800 f, 150 f, 1800 f. A stamina of 600 f was not tried; 2400 f is long
+enough to be frightening and short enough to end before a second take.
+Tried and not done: the clock refreshed by seeing the quarry (a fighter who
+stays in view would never be let go). The leash is from home, not from where the
+chase began, so the rule keeps no position (nothing to shift, six bytes a
+creature).
+
+## 2026-12-18: a level look hits what is in front of the swing
+
+22 of 40 blind replies looked below -50 degrees to fight a gnawer. The cause is
+the boom camera: at 1-2.5 m its ray passes through a knee-high body only at about
+-57 to -75 degrees, and from level to -45 it goes over the back, so `stands_at`
+said "a fighter" and the swing flew over the gnawer (`play/tests/close_aim.rs`).
+A standing swing now stoops to `aim::swing_stands`: the body the crosshair names
+if it is in the swing's reach, else the nearest body in reach along the facing
+within `SwingBand` (0.6 m past its half-width), fighters included. Only fighters
+standing: unchanged. Considered, not built: a camera-ray-by-angle pick (ray code
+beside the ability, and it picks the wrong body when two are close).
+
+## 2026-12-20: water has a depth, and over a head it is swum (`sim::water`)
+
+The owner: "This isn't a game about swimming... It is very clearly unfinished to
+simply walk into the water with no resistance, and keep walking along the bed
+with normal land traversal movement." Four of four blind walkers crossed the
+Underfall's lake by its bed (`docs/world/playtests/round9`). The smallest honest
+water, from one question, `Terrain::water_depth_at(x, z)` (the land's water
+level minus its height; none on dry ground and in a fight arena, which holds no
+depth):
+
+- **To the knee (0.45 m): land speed.** Marsh edges and the 0.7 m shallows
+  (knee deep, ankle at their rims) are as they were.
+- **Knee to waist: slowed, eased in.** Full pace at the knee, 0.6 of a walk at
+  the waist (0.9 m), then down to the swim's pace at 1.6 m. A wader at 0.7-0.8 m
+  walks at about 0.8 of land speed.
+- **Over its head (1.6 m): it swims.** No state: derived from where it is
+  (`water::afloat`). The feet hang 1.3 m under the surface, the head above;
+  the body comes to that line at 5 m/s from the bed or from a fall (a fall into
+  deep water is soft: never footed, so the fall rule never meets it, and
+  `water::buoy` restarts the fall at the surface). It moves at 0.3 of a walk
+  (2.1 m/s), no sprint (there is none). **It cannot attack, dodge, guard, use an
+  ability or jump**: a swimmer's step (`state::swim_the_water`) returns before
+  any of them is read, so no click or key does anything. A move already under
+  way when the water closes over it runs out; the body is held at the surface
+  through it. **Climbing out**: onto ground within 0.8 m over the surface at the
+  edge (a bank, a stone), lifted in one step, looked for a body's width ahead; the
+  shallows need no lift (the bed rises into the wading depth and it walks out).
+- **Creatures on foot** refuse a step into water over 1.6 m, unless it is
+  no deeper than where they stand (`valley::roam::ground_step`, the one rule of
+  their roam and steering), so what is in water can always walk out. Bred
+  creatures keep their own medium rules (`breed::place`); water creatures are
+  not this change.
+- **The rig's goto does not path along a bed**: the reach grid will not step into
+  deep water (and says "deep water (N m, over a head: it is swum, not walked,
+  and goto does not swim)" when that is what shuts the goal), and the planner's
+  straight run and landing tops stop at it, unless the body is already in it.
+
+Knobs, group Water: `WaterKnee` 0.45, `WaterWaist` 0.9, `WaterWaistSlow` 0.6,
+`WaterSwimFrom` 1.6, `WaterSwimSpeed` 0.3, `WaterFloat` 1.3, `WaterBuoy` 5,
+`WaterClimbOut` 0.8, `WaterClimbReach` 0.2, `WaterRoamDeep` 1.6.
+
+Tried and left: swimming with a dead stop in the stick's absence (a drift
+would be a second velocity to snapshot); a jump out of deep water (none: the
+climb at an edge is the way out, and a swimmer cannot hop the bank); `grounded`
+held true while afloat (the land's step-down snapped a non-free body to the bed
+and the buoy lifted it again each frame: a jitter; a swimmer is never
+`grounded`, so the drawn body takes the airborne pose until the Look lead gives
+it a swim, which wants `water::afloat` and the terrain, not the snapshot alone).
+
+Pictures (the fighter's own camera, `--underfall --novice`, `SHOT_YAW=1.57`;
+`SHOT_NOWATER=1` is the build before): `docs/world/pictures/water_wade_*`
+((0, 330), 0.8 m: the same still before and after, since wading is a slowing)
+and `water_swim_*` ((0, 420), the lake's 2.9 m channel: before, the whole body
+standing on the bed under the surface; after, head and shoulders out at the
+surface). Cost: the Underfall Lip step is about 21 microseconds a frame and a
+swimmer in the lake about 20, alternating base and this tree five runs each,
+and the same within the machine's noise (`tests/water_cost.rs`, ignored); the
+budget's worst frame 130-210 microseconds either way.
+
+Look, 2026-12-20: a body over its head in water is now drawn swimming (`view::play::swim`, from
+`PlayerView::afloat`, which asks `sim::water::afloat` of the terrain), so the airborne pose noted above
+is gone; and a tile of water whose surface is not level is drawn at the simulation's surface
+(`land::sloped_water`), so the wading line on a body is where the step holds it.
+
+## 2026-12-21: a swimmer gets out wherever a wader could step (`water::hoist`)
+
+Round 10 and 12 left four faults against the water, written down in
+`docs/world/water10/README.md` "For the Engine lead". All four reproduced
+first (`tests/water_exits.rs`; each failed on the base).
+
+- **A stone with its top under the surface was a wall, and one that flares was
+  not found.** The old rule lifted her *before* the move, to a probe a body's
+  width and 0.2 m ahead of where she *would be*, and `buoy` then put her back
+  at the float line because her middle was not yet over the stone. Now she
+  moves and is resolved as before, and **if the resolve says a wall stopped
+  her** (the arena's `wall`) she is hoisted from where she *is stopped*:
+  `water::hoist` asks the ground at eight points out along the way she
+  pushed (and, failing that, along the way into the face that stopped her), to
+  a body's width and `WaterClimbReach` (0.2) past her middle. The first top
+  over her feet and within `WaterClimbOut` of the surface is where her feet
+  *and her middle* go, standing; a face higher than that on the way is a wall
+  and nothing past it is looked at. Tops no more than a step over her feet
+  count now (a swimmer's step has no stepping up, so the band from the float
+  line to 0.5 over it was a wall: the box at x -39.4..-35.4 with its top at
+  -1.19). The flared boulders' tops were 5 cm beyond the old probe; the new
+  one is measured from the waist that stopped her, so no number was nudged.
+- **The band between a wader and a swimmer.** At 1.38 m over its bed a body is
+  wading (a swim is from 1.6) and walks the bed; against the cap of a stone
+  0.69 over the surface it is 2.07 m under the top, past a step, and no part
+  of the water rules got it out: five of forty pockets round the first pillar
+  at map (4..8, 558..559) held a body for ever. `step_aloft`'s resolve now
+  asks the same of a body past its waist (`water::wading` over `WaterWaist`) that a wall stopped (past its knees first: the bot walking to the brackenmaw was hoisted onto stones in 0.9 m of shallows and stopped; `intents`):
+  `water::climb_out`, the same hoist.
+- **The waterfall does not hold.** The Underfall's table has no sheet of
+  falling water (`arena::waterfall::sheets` is the Pinewood's and the climb's);
+  what a walker "swam on under the fall" against is the cliff, a face 190 m
+  high between z 586 and 598, which is a wall. A grid of swimmers on 2 m over
+  x -16..18, z 560..612, in eight directions, found none that cannot swim off
+  (the only places with fewer than five free ways are beside stones). Pinned
+  by a test, nothing changed.
+- **A ledge hold with no way up lets go** (`state::hang_on`). Into the wall
+  for `LedgeNowhere` (30) frames, with no room on top (`room_on_top`) and
+  **open sky over where she would stand** (`Terrain::roofed` finds
+  nothing), she lets go as pressing away does. A shelf under a roof is a hang
+  meant to be gone along, and keeps it. No new state: the hang's own `clock`
+  (nothing else reads it there) counts the frames pressed in and is cleared by
+  any other stick. Tried and not kept: refusing the catch (a fall past a
+  strip a hand wide is a new fall in the same place, and the lip-catch tests
+  look at who is caught), and letting go after any frames pressed in (it
+  takes a roofed shelf off the people who hung there on purpose).
+  `LedgeNowhere` 0 is the old behaviour.
+
+What the sweeps said (`tests/water_exits.rs`): every stone of the lake with a
+top between the float under the surface and the climb over it (128 stones, 261
+approaches from three rings and eight sides): **before 60 failed, on 3 stones**
+(-37.4,574.6; -20.6,573.9; 14.3,494.2); after, none, for every mover. A faller
+dropped from 6 m on the 40 places round the first pillar's flared foot, walking
+the way out: **before 5 stayed in the water** (every mover), after none. Bodies
+that are *inside* a pocket's crevice (the slot between the pillar's south flare
+and the rock beside it, (6.95, 559.4)) are not trapped: they walk out east.
+
+Knobs: `LedgeNowhere` 30 frames (group Ledge). Nothing in the snapshot changed.

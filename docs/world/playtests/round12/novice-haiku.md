@@ -1,0 +1,23 @@
+### Novice, Haiku (slot 3)
+- **Sight mode**: both
+- **Tester model**: haiku
+- **Played**: 36174 frames = 603 s of game time (10:02), 188 commands; began 20:27:23, ended 21:56:29 (log time).
+- **Started**: `start underfall novice`
+- **First looked**: f0 `obs`; f0 `look +64`; f860 `look round`; f983 `obs`
+- **First went**: f389 `do goto -34 34 60s`; f403 `do goto -34 30 30s`; f526 `do goto -37 30 20s`; f716 `do goto -45 29 30s`; f983 `do goto -34 36 40s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f1202 @-29,28 y36; f4713 @-51,68 y1; f6946 @-72,68 y1; f9367 @-53,132 y1; f12634 @-62,212 y18; f20557 @-75,254 y79; f36174 @-59,212 y17
+- **Farthest from the start**: 262 m at f17037; ended 192 m from the start at f36174.
+- **Lures reached** (marker `cue[: ]`): none
+- **Stuck / refused**: f120 `goto -34 34` -> error unknown_command: no command `goto` -- `help`; f389 `take boiled jerkin` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f10545 `get away from b7 20s` -> woke: cannot t=10545 ran=0f hp=589/1000 foes=2 nearest=b7@6.1m why="nowhere further from b7 on ground you have; f13421 `go lid hole 60s` -> woke: slow t=13421 ran=787f hp=583/1000 why="no nearer for 10s (best 217 m off, now 240 m) -- the nearest high; f15978 `go lid hole 60s` -> woke: slow t=15978 ran=1230f hp=583/1000 foes=10 nearest=c3@138.0m why="no nearer for 10s (best 226 m off, now; f17013 `go lid hole 120s` -> woke: slow t=17013 ran=645f hp=786/1000 foes=17 nearest=c18@310.0m why="no nearer for 10s (best 213 m off, now; f17638 `go waterfall 60s` -> woke: slow t=17638 ran=601f hp=786/1000 why="no nearer for 10s (best 295 m off, now 321 m) -- the nearest high; f20557 `go c18 swim 90s` -> woke: slow t=20557 ran=929f hp=786/1000 why="no nearer for 10s (best 331 m off, now 345 m) -- the nearest high ... +2 more
+- **Stalls** (within 4 m for 15 s or more): f1698-f2742 (17 s) at -34,45; f9500-f10410 (15 s) at -65,127; f22712-f36174 (224 s) at -59,211
+- **Deaths / put back**: none
+- **Last reply** f36174 after `do dodge l 3s`: woke: done t=36174 ran=28f hp=100/1000 why="dodge over"
+- **What it said it wanted** (its words):
+  - - Rest or heal safely: I was at hp 100 with no salve; I found no rest command.
+  - - See the route before walking it: `go` and `climb` stopped at "steps end here" many times.
+  - - Keep the look level while fighting: `do attack` pitched the look up or down.
+  - - Tell whether a loot pot was still on the ground after I walked past it.
+- **Why it said it stopped** (section 3b):
+  - frame 36174: standing on a stone ledge near (-58.9, 211.7), y 16.7, hp 100/1000, no salve left, no armour, spear with 7 blows left.
+  - Reason: session time reached 10:00 and I had no safe move with 100 hp. Not dead; the game did not end. Choice to stop: I decided to stop here.
+  - What I still wanted: reach the lid hole (about 220 m away, up the stone), look at the lakestilt herd, see the waterfall tower up close. What stopped me: no safe route down (falls cost 45 to 524 hp) and the Brackenmaw roaming 130 to 180 m away.

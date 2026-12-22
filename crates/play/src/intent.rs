@@ -11,7 +11,7 @@ use sim::fixed::Fx;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
-use crate::path::{FALL_LIMIT, Path, Stop, walks_off};
+use crate::path::{FALL_LIMIT, Opts, Path, Stop, walks_off};
 use crate::{Session, err, m};
 
 /// Who an intent is about.
@@ -46,6 +46,10 @@ pub(crate) struct Intent {
     pub what: What,
     /// A frame and a place to judge "going nowhere" against.
     mark: (u32, V3),
+    /// The pitch wanted before the intent began: what a close melee target is
+    /// looked at with (`Session::close_look`), and what the look returns to
+    /// when it ends.
+    pub(crate) rest: i16,
 }
 
 impl Intent {
@@ -176,11 +180,34 @@ impl Intent {
         Ok(Intent {
             what,
             mark: (s.w.frame, s.w.players[0].pos),
+            rest: s.want.1,
         })
     }
 }
 
+/// A body this far (flat, metres) or nearer is in a melee swing's reach.
+const CLOSE: f32 = 4.0;
+/// A body whose middle is lower than this above the feet is shorter than a
+/// fighter; `aim::swing_stands` stoops a level swing to it.
+const SHORT: f32 = 1.2;
+
 impl Session {
+    /// Where to look at a target during an intent. The yaw is always onto it.
+    /// The pitch is `aim::look_onto`'s full answer, except for a short body
+    /// within a melee reach: its middle is far below the camera's ray, so the
+    /// crosshair would have to point at the floor (-60 to -75 degrees), and
+    /// the swing already stoops to it (`aim::swing_stands`). Those keep the
+    /// pitch the player had before the intent.
+    pub(crate) fn close_look(&self, v: &View, rest: i16) -> (u16, i16) {
+        let (a, p) = self.look_onto(v.point);
+        let low = m(v.point.y.sub(self.w.players[0].pos.y)) < SHORT;
+        if v.gap <= CLOSE && low {
+            (a, rest)
+        } else {
+            (a, p)
+        }
+    }
+
     /// Why a walk at a target is going nowhere, from where the body stands.
     fn why_not(&self, v: Option<&View>) -> String {
         let Some(v) = v else {
@@ -193,6 +220,15 @@ impl Session {
             format!("no way down within reach (target {:.0} m below)", -dy)
         } else {
             "no way on from here".into()
+        }
+    }
+
+    /// Why a target is not there to be fought: it died (the intent is done,
+    /// not stuck), or it is out of sight.
+    fn gone_why(&self, t: Tgt) -> String {
+        match t {
+            Tgt::Id(e) if self.has_fallen(e) => format!("{} is dead", e.label()),
+            _ => "stuck: target gone: lost sight of it".into(),
         }
     }
 
@@ -218,7 +254,7 @@ impl Session {
     /// click. The class plans behind `attack`
     /// and `auto` press the whole Champion kit; a press of a button the Novice
     /// has not got is a press of the left click instead, never a dead button.
-    fn novice_buttons(&self, mut input: Input) -> Input {
+    pub(crate) fn novice_buttons(&self, mut input: Input) -> Input {
         if !self.is_novice() {
             return input;
         }
@@ -267,8 +303,9 @@ impl Session {
             }
             intent.mark = (self.w.frame, me.pos);
         }
+        let rest = intent.rest;
         let facing = |s: &Session, v: &View, bits: u16| {
-            let (a, p) = s.look_onto(v.point);
+            let (a, p) = s.close_look(v, rest);
             Input::looking_at(bits, a, p)
         };
         match &mut intent.what {
@@ -301,7 +338,7 @@ impl Session {
                     };
                     let o = self.w.map_origin();
                     let place = format!("{:.1},{:.1}", m(at.x.add(o.x)), m(at.z.add(o.z)));
-                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE) {
+                    return match path.frame(&self.w, &self.gov[0], at, ARRIVE, &Opts::OLD) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             idle,
@@ -315,6 +352,7 @@ impl Session {
                                 "stuck: lost sight -- going to last seen at {place}: {why}"
                             )),
                         ),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 };
                 *last = Some(v.point);
@@ -327,43 +365,56 @@ impl Session {
                 }
                 // From far, the way there is a path; near, a walk at it, unless
                 // the walk goes off a drop the planner would not take.
-                let straight = level_or_onto(self, &v, Input::W, reach);
+                let straight = level_or_onto(self, &v, Input::W, reach, rest);
                 if v.gap > 25.0
                     || (path.active() && v.gap > 20.0)
                     || walks_off(&self.w, &self.gov[0], straight)
                 {
                     let arrive = reach * 0.8;
-                    return match path.frame(&self.w, &self.gov[0], v.point, arrive) {
+                    return match path.frame(&self.w, &self.gov[0], v.point, arrive, &Opts::OLD) {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (
                             facing(self, &v, 0),
                             Some(format!("in reach of {}", v.ent.label())),
                         ),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 *path = Path::default();
                 (straight, None)
             }
-            What::Goto(goal, path) => match path.frame(&self.w, &self.gov[0], *goal, ARRIVE) {
-                Ok(input) => (input, None),
-                Err(Stop::Arrived(d)) => {
-                    let at = *goal;
-                    let o = self.w.map_origin();
-                    (
-                        idle,
-                        Some(format!(
-                            "arrived at {:.1},{:.1} ({d:.1} m off)",
-                            m(at.x.sub(o.x)),
-                            m(at.z.sub(o.z))
-                        )),
-                    )
+            What::Goto(goal, path) => {
+                match path.frame(&self.w, &self.gov[0], *goal, ARRIVE, &Opts::OLD) {
+                    Ok(input) => (input, None),
+                    Err(Stop::Arrived(d)) => {
+                        let at = *goal;
+                        let o = self.w.map_origin();
+                        (
+                            idle,
+                            Some(format!(
+                                "arrived at {:.1},{:.1} ({d:.1} m off)",
+                                m(at.x.sub(o.x)),
+                                m(at.z.sub(o.z))
+                            )),
+                        )
+                    }
+                    Err(Stop::Stuck(why)) => {
+                        // Asked again from where the walk ended: a goal that looked
+                        // open from far away can be plainly shut from here.
+                        let o = self.w.map_origin();
+                        let from_here = match crate::reach::can_walk(&self.w, goal.sub(o)) {
+                            crate::reach::Verdict::Shut(shut) => format!(" -- from here {shut}"),
+                            crate::reach::Verdict::Open => String::new(),
+                        };
+                        (idle, Some(format!("stuck: {why}{from_here}")))
+                    }
+                    Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                 }
-                Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
-            },
+            }
             What::Attack(t, hands, path) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("stuck: target gone: lost sight of it".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
                 let reach = m(hands.reach(&me));
                 let bits = if v.gap > reach * 0.85 {
@@ -375,10 +426,12 @@ impl Session {
                 // The walk to it goes the planner's way where the straight
                 // one is off a drop.
                 if bits == Input::W && walks_off(&self.w, &self.gov[0], plan) {
-                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8) {
+                    return match path.frame(&self.w, &self.gov[0], v.point, reach * 0.8, &Opts::OLD)
+                    {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (idle, None),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 let out = hands.hit(&self.w, &me, v.point, plan, None);
@@ -394,7 +447,7 @@ impl Session {
             }
             What::Retreat(t, from) => {
                 let Some(v) = self.target(*t) else {
-                    return (idle, Some("stuck: target gone: lost sight of it".into()));
+                    return (idle, Some(self.gone_why(*t)));
                 };
                 // Clear at 14 m -- but only after it has backed for a second.
                 // Checked on the first frame it ended at once, having moved
@@ -455,9 +508,9 @@ const RETREAT_MIN: u32 = 60;
 /// Walking at something: the crosshair on it if it is in reach, otherwise
 /// along the way there with the look level (a target far below is not looked
 /// down at: the tester's -31 degrees).
-fn level_or_onto(s: &Session, v: &View, bits: u16, reach: f32) -> Input {
+fn level_or_onto(s: &Session, v: &View, bits: u16, reach: f32, rest: i16) -> Input {
     if v.gap <= reach * 1.5 {
-        let (a, p) = s.look_onto(v.point);
+        let (a, p) = s.close_look(v, rest);
         return Input::looking_at(bits, a, p);
     }
     let to = v.point.sub(s.w.players[0].pos);

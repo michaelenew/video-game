@@ -199,7 +199,7 @@ pub(super) fn build(g: &Genome, d: &Drive, p: &Proportions) -> Body {
                 ),
             );
         }
-        Crown::Feelers | Crown::None => {}
+        Crown::Feelers | Crown::Frill | Crown::None => {}
     }
     if g.minors.jaw != Jaw::Grinder {
         let gape = d.jaw.mul(fx(1, 8));

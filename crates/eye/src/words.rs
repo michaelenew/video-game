@@ -44,6 +44,44 @@ pub struct Depth {
     pub range: f32,
 }
 
+impl Depth {
+    /// **The world point a pixel shows**, and what it is (`LAND`, a solid's
+    /// tag, `FALLING`, `BODY`): `None` where nothing was drawn (the sky). The
+    /// way a picture is read back into the world, for a bot that may only
+    /// route over what the picture showed (`play::seen`). The world's frame
+    /// (the fighter's), metres.
+    pub fn point_at(&self, w: usize, h: usize, x: usize, y: usize) -> Option<([f32; 3], u8)> {
+        let i = y * w + x;
+        let inv = *self.inv.get(i)?;
+        if inv <= 0.0 || self.focal <= 0.0 {
+            return None;
+        }
+        let z = 1.0 / inv;
+        let fwd = self.fwd;
+        // The canvas's basis: right from the fwd and straight up, up from both.
+        let mut right = [-fwd[2], 0.0, fwd[0]];
+        let len = (right[0] * right[0] + right[2] * right[2]).sqrt();
+        if len < 1e-3 {
+            right = [0.0, 0.0, 1.0];
+        } else {
+            right = [right[0] / len, 0.0, right[2] / len];
+        }
+        // cross(right, fwd)
+        let up = [
+            right[1] * fwd[2] - right[2] * fwd[1],
+            right[2] * fwd[0] - right[0] * fwd[2],
+            right[0] * fwd[1] - right[1] * fwd[0],
+        ];
+        let cx = (x as f32 + 0.5 - w as f32 * 0.5) / self.focal;
+        let cy = (h as f32 * 0.5 - (y as f32 + 0.5)) / self.focal;
+        let mut p = [0.0; 3];
+        for k in 0..3 {
+            p[k] = self.eye[k] + z * (fwd[k] + cx * right[k] + cy * up[k]);
+        }
+        Some((p, *self.tag.get(i)?))
+    }
+}
+
 const BLOCK: usize = 4;
 
 struct Part {

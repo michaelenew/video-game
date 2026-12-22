@@ -58,9 +58,19 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // **The Underfall's jump course up the fall** (`underfall/course.rs`,
+    // `docs/world/course8/README.md`): where each stone stands, how far a
+    // gap is, how high a bobbing one travels -- the plan's knobs in level
+    // units, sized against the real jumps measured by
+    // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
+    "course.rs",
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
+    // **The top of the climb** (`underfall/summit.rs`, round 13): where the
+    // lip, the ledge, the cairn, the stones and the tower stand on the lid --
+    // level data in map centimetres, judged by `tests/underfall_summit.rs`.
+    "summit.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -116,6 +126,15 @@ const LEVEL_DATA: &[&str] = &[
     // proportions of the slab, judged by `tests/generate.rs` and the sheets.
     "shape.rs",
     "bred.rs",
+    // **The ecology run** (`ecology*.rs`, the `ecology` bin,
+    // `docs/world/creatures/generator/ecology.md`): the food web's rules, the
+    // population model's rates and the baked placement are creature and place
+    // data of an offline tool, judged by `tests/ecology.rs` and by the report.
+    // Nothing in a frame reads them but `homes`, which reads the baked homes.
+    "ecology.rs",
+    "ecology_place.rs",
+    "ecology_bake.rs",
+    "ecology_baked.rs",
     "generate.rs",
     "trunk.rs",
     "locomotion.rs",
@@ -159,10 +178,28 @@ const LEVEL_DATA: &[&str] = &[
     // The Underfall's tree columns (`columns.rs`: which trees, how far apart
     // the branches, sized to a Novice's jump; judged by `tests/underfall_columns.rs`).
     "columns.rs",
+    // The Underfall's stops (`stops.rs`: where the sign stands go, the
+    // cluster rule and its reach, in centimetres; level data of a place and
+    // not a feel number; judged by `tests/underfall_stops.rs`).
+    "stops.rs",
     // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
     // how high its steps are and where its pieces lie, level data sized to a
     // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
     "wreck.rs",
+    // The cart's trail (`underfall/cart_trail.rs`: where its pieces stand, in
+    // centimetres, and what each is sized to; level data sized to a Novice's
+    // sight and not a feel number; judged by `tests/underfall_trail.rs`).
+    "cart_trail.rs",
+    // What stands on the Underfall's crossing besides land (`underfall/crossing.rs`,
+    // round 9: the floating islands' reach and bob, the overhangs' headroom;
+    // level data sized to a Novice's jump and not a feel number; judged by
+    // `tests/underfall_land.rs`).
+    "crossing.rs",
+    // The way back up to the wreck from the plain (`underfall/scramble.rs`,
+    // round 10): where each boulder stands and how high, sized to a Novice's
+    // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
+    // `tests/underfall_scramble.rs`.
+    "scramble.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -240,6 +277,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
         "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
+        "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",
+        "Arithmetic margin, not a feel number: how far past a line's ends its box is grown for the coarse test of the solids beside it (`aim::solids_clear`), so the normalised direction's rounding can never let a solid the full test would stop slip by. `tests/sight_box.rs` holds it.",
+    ),
+    (
+        "const SIGHT_LENGTH: Fx = Fx::from_int(64)",
+        "A cost knob, not a feel number: how much of a long sight line is asked of the atlas at a time (`aim::solids_clear`), short enough that the query walks tiles rather than handing back every box. Changing it changes no answer.",
     ),
     (
         "pub const NONE: i32 = 0",

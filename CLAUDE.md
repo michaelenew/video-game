@@ -52,7 +52,7 @@ every one of them is a function in `aim.rs`:**
 | --- | --- | --- |
 | Grounded | `aim::grounded_path` | Ground: cast exactly there. Max range: max range on the ground in the mouse's direction. If it travels, it travels from the character to that point. **No structure is ground**: the ray goes through the Elementalist's stones to the floor, for every placement including Raise. A stone under the crosshair must never move where something lands. **The Elementalist's own placements use `aim::grounded_kept`**: where she did not point down (max range, a wall), a floor a drop below her is not where the stone goes -- it comes back to her level (`aim::kept_up`). |
 | Skillshot | `aim::skillshot_path` | Ground: that spot raised to the **middle of whatever stands on it** (`aim::standing_middle`, with the height from `aim::stands_at` — a fighter's, unless the crosshair passed through something shorter), because the floor is never the target — bodies are not on the ray, so a ground hit means "there". Anything else — wall, a planted shield (its top too: `aim::sight_for_attack`), monster, range sphere — the point of intersection exactly. **No structure is on the ray here either** (2026-11-03): a crosshair through a stone goes to the place behind it. Straight line from the caster, and that line is its whole reach. |
-| Swing | `aim::swing_path` | A body moving: no raycast, reach off the body. Yaw is `facing`; pitch follows the camera, **with a dead zone while standing** — level through the first 45° below the horizon, exact above it, and the leftover past it. The camera sits above the shoulder, so looking at somebody at your own height is looking slightly down at them. In the air there is no shared floor to read that way, so the pitch is followed exactly. Standing, pointed at something **shorter than a fighter** (`aim::stands_at`), it dips to meet it at the same share of its height a level swing meets a fighter at (`aim::stoop`); zero where only fighters stand. A **one-armed** move leaves from that shoulder rather than the chest: `Move::hand`, declared in the table beside the shape, and `aim::across` is the only thing that turns it into a direction. |
+| Swing | `aim::swing_path` | A body moving: no raycast, reach off the body. Yaw is `facing`; pitch follows the camera, **with a dead zone while standing** — level through the first 45° below the horizon, exact above it, and the leftover past it. The camera sits above the shoulder, so looking at somebody at your own height is looking slightly down at them. In the air there is no shared floor to read that way, so the pitch is followed exactly. Standing, swung at something **shorter than a fighter**, it dips to meet it at the same share of its height a level swing meets a fighter at (`aim::stoop`); the body is `aim::swing_stands` -- the one the crosshair's ray passes through if it is in reach (`aim::stands_at`), else the **nearest body in reach along the facing**, so a level look at a gnawer one or two metres off hits it; zero where only fighters stand. A **one-armed** move leaves from that shoulder rather than the chest: `Move::hand`, declared in the table beside the shape, and `aim::across` is the only thing that turns it into a direction. |
 | Behind | `aim::behind_path` | The skillshot's target exactly, but leaving from `aim::behind` -- a point `behind_back` behind her middle on the line from the target through her, `behind_rise` over it, and `behind_side` over the shoulder of the being whose force it is (light her right, dark her left, both dead behind) -- rather than her hand: the Dual mage's lance and chain (2026-11-04). Her magic is aimed at her and she dodges it, so it comes from behind her, narrowly over her shoulder, through where she stood. Only the end it leaves from differs; the crosshair picks the point the way it does for a skillshot. It was Overhead, a blast out of a disk over her head, from 2026-10-12. |
 | At the mechanic | `aim::mechanic_path` | Where the class mechanic is standing. The player aimed when they placed it. Guillotine lotus only. |
 | Racing | `aim::racing_path` | From the stone the Elementalist is holding churning (her own feet if there is none), **flat toward the crosshair's spot on the ground** (the point `grounded_path` would land on), as far as the hold bought. The ray chooses the direction only: the place was aimed when the stone was raised, and the hold is the distance. Fissure, and the Air ball, which rolls the same way from where she raised it (its hold buys size, so only the direction is read). The Champion's Rush reads the same direction from his own feet (2026-10-13): a body is not an ability, so it is not a sixth. |
@@ -332,7 +332,7 @@ a player's settings are kept (a file, or local storage) and where a panic can be
 read are `crates/game/src/platform.rs`. How the peer is reached (UDP, or a
 public broker and WebRTC) is `online.rs`.
 Whether there is a checkout to commit a bake to is `bake.rs` and `hub.rs`.
-Enforced by `crates/game/tests/one_platform.rs`, which fails on `std::env`,
+Enforced by `crates/game/tests/one_platform.rs` (built and run with `-p manual`, so that it does not build the game), which fails on `std::env`,
 `std::fs`, `std::net`, `std::process`, `std::thread` or `web_sys` anywhere else
 in the crate.
 
@@ -502,13 +502,38 @@ and loads the page in headless Chromium, fails on any console error, failed
 request or missing controls entry, and leaves a screenshot. Look at the
 screenshot; a page that loads clean and draws nothing has still failed.
 
+## Building: warm, small, and one at a time
+
+A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every
+session on the machine. So:
+
+- **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
+  worktree it first takes the main checkout's compiled dependencies
+  (`scripts/seed-target.sh`); only our own crates compile.
+- **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
+  judges our crates by mtime, so it takes the other checkout's build for
+  yours, and replaces its libraries under a running test.
+- **`-p` the crate you touched.** No `game` build unless pictures are needed,
+  and then through `./scripts/game-bin.sh`, which reuses a binary built from
+  the same source; its header lists what needs no rebuild (the models,
+  flags, `SHOT_*`). The screenshot, reel and profile scripts use it.
+- **One cargo at a time.** Two share the cores and both look slow.
+- **A build over 10 minutes is reported.** `cargo.sh` ends with a `BUILD
+  ALERT` line: send it on the same turn. `./scripts/cargo.sh --report` gives
+  today's build time for a report.
+
 ## Checks before you push
 
 ```
-cargo fmt --all
-cargo clippy --workspace --all-targets
-cargo test --workspace
+./scripts/cargo.sh fmt --all
+./scripts/gate.sh
 ```
+
+`gate.sh` is format, every test, lint, the browser build's type-check and the
+frame budgets, once each; its last line is PASS or FAIL. While working, run the
+tests of what you touched: `./scripts/test-all.py -p sim --only combat,feel`.
+**A test that takes a minute is a cost every session pays**: the runner prints
+the ten slowest programs; look at them when yours is new there.
 
 These are the only checks there are: they run on your machine, and nothing
 runs them for you. The two workflows in `.github/` publish things and test

@@ -90,7 +90,7 @@ fn shrink(shape: &mut sim::beast::Shape, kx: f32, kz: f32) {
 
 /// The anatomy of the Brackenmaw: its species table's boxes made into flesh,
 /// less the plates and the fan, which are drawn as pieces of their own.
-fn anatomy() -> grown::Anatomy {
+pub(crate) fn anatomy() -> grown::Anatomy {
     let mut a = grown::Anatomy::of_species(&species::SPECIES);
     for part in a.parts.iter_mut() {
         part.weak = false;

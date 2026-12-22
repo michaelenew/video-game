@@ -2113,6 +2113,20 @@ impl Terrain {
     /// that overlaps it and possibly some that do not, in order. On a table,
     /// all of them.
     pub fn near(&self, lo: V3, hi: V3) -> Solids<'_> {
+        self.near_in(lo, hi, (None, None), false)
+    }
+
+    /// [`Terrain::near`], and **only the solids that overlap the heights
+    /// too**: `lo.y` to `hi.y` (a place's own, as every height here is).
+    /// What a line or a body asks where it knows how high it goes -- the
+    /// foot of a great tree stacks a trunk of boxes in a few tiles, and a
+    /// query a few metres up wants none of the rest. On a table, all of
+    /// them, as `near`.
+    pub fn near_between(&self, lo: V3, hi: V3) -> Solids<'_> {
+        self.near_in(lo, hi, (Some(lo.y), Some(hi.y)), false)
+    }
+
+    fn near_in(&self, lo: V3, hi: V3, y: (Option<Fx>, Option<Fx>), seen: bool) -> Solids<'_> {
         let own = match self.atlas {
             None => Own::Table {
                 solids: self.arena.solids().iter().enumerate(),
@@ -2120,10 +2134,17 @@ impl Terrain {
             },
             Some(atlas) => Own::Map {
                 atlas,
-                near: atlas.near(
-                    (lo.x.add(self.origin.x), lo.z.add(self.origin.z)),
-                    (hi.x.add(self.origin.x), hi.z.add(self.origin.z)),
-                ),
+                near: {
+                    let near = atlas.near_between(
+                        (lo.x.add(self.origin.x), lo.z.add(self.origin.z)),
+                        (hi.x.add(self.origin.x), hi.z.add(self.origin.z)),
+                        (
+                            y.0.map_or(Fx::from_raw(i32::MIN), |v| v.add(self.origin.y)),
+                            y.1.map_or(Fx::from_raw(i32::MAX), |v| v.add(self.origin.y)),
+                        ),
+                    );
+                    if seen { near.held() } else { near }
+                },
                 origin: self.origin,
                 _ground: std::marker::PhantomData,
             },
@@ -2131,7 +2152,7 @@ impl Terrain {
         Solids {
             own,
             raised: self.raised().iter(),
-            seen: false,
+            seen,
         }
     }
 
@@ -2144,9 +2165,20 @@ impl Terrain {
     /// branch and platform it passes jerks. The raised solids are all here,
     /// as they always were.
     pub fn seen_around(&self, at: V3, reach: Fx) -> Solids<'_> {
-        let mut s = self.around(at, reach);
-        s.seen = true;
-        s
+        let r = V3::new(reach, Fx::ZERO, reach);
+        self.near_in(at.sub(r), at.add(r), (None, None), true)
+    }
+
+    /// [`Terrain::seen_around`], and only the solids whose top is above
+    /// `above`: what a ceiling is looked for among, so the boxes at and
+    /// below a fighter's head are not read.
+    pub fn seen_above(&self, at: V3, reach: Fx, above: Fx) -> Solids<'_> {
+        self.near_in(
+            V3::new(at.x.sub(reach), above, at.z.sub(reach)),
+            V3::new(at.x.add(reach), above, at.z.add(reach)),
+            (Some(above), None),
+            true,
+        )
     }
 
     /// The solids within `reach` of a point, sideways.
@@ -2159,10 +2191,13 @@ impl Terrain {
     /// (a unit vector), grown by `pad`.
     pub fn along(&self, from: V3, dir: V3, length: Fx, pad: Fx) -> Solids<'_> {
         let to = from.add(dir.scale(length));
-        let p = V3::new(pad, Fx::ZERO, pad);
-        let lo = V3::new(from.x.min(to.x), Fx::ZERO, from.z.min(to.z)).sub(p);
-        let hi = V3::new(from.x.max(to.x), Fx::ZERO, from.z.max(to.z)).add(p);
-        self.near(lo, hi)
+        // Its heights too: the line is no taller than it climbs, grown by the
+        // same pad every way, so a box above or below all of it is not near.
+        let lo = V3::new(from.x.min(to.x), from.y.min(to.y), from.z.min(to.z))
+            .sub(V3::new(pad, pad, pad));
+        let hi = V3::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z))
+            .add(V3::new(pad, pad, pad));
+        self.near_between(lo, hi)
     }
 
     /// **Every solid of this place**: the arena's own table and the raised
@@ -2321,6 +2356,14 @@ impl Terrain {
         }
     }
 
+    /// **How deep the water is over the ground here** (`Atlas::water_depth_at`),
+    /// in this place's coordinates: `None` on dry ground and in an arena
+    /// fought on alone, whose water is a box to stand on and not a depth.
+    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        self.atlas
+            .and_then(|a| a.water_depth_at(x.add(self.origin.x), z.add(self.origin.z)))
+    }
+
     /// [`Arena::inside`]: is a point still in the world at all? On a map,
     /// anywhere over the map and above its void.
     pub fn inside(&self, pos: V3) -> bool {
@@ -2473,7 +2516,7 @@ impl Terrain {
         // overhead, which in the Wood shoved it down at each one it passed
         // under (2026-10-16, from play); the tree is cut away round the eye's
         // line instead (`game::grove`).
-        for s in self.without_raised(self.seen_around(at, CEILING_REACH)) {
+        for s in self.without_raised(self.seen_above(at, CEILING_REACH, above)) {
             if s.min.y.raw() <= above.raw() || !self.hangs(&s) {
                 continue;
             }
@@ -2491,7 +2534,7 @@ impl Terrain {
     pub fn ceiling_over(&self, x: Fx, z: Fx, above: Fx) -> Option<Fx> {
         let mut best: Option<Fx> = None;
         let at = V3::new(x, Fx::ZERO, z);
-        for s in self.without_raised(self.seen_around(at, Fx::ZERO)) {
+        for s in self.without_raised(self.seen_above(at, Fx::ZERO, above)) {
             if s.min.y.raw() <= above.raw() || !s.under(x, z, Fx::ZERO) || !self.hangs(&s) {
                 continue;
             }
@@ -2565,6 +2608,32 @@ impl Terrain {
         let stand = edge.stand();
         let radius = t::body_radius();
         supported_among(self, stand, radius) && headroom(self, stand, radius, t::body_height())
+    }
+
+    /// **Is something hung over where a body would stand** on this edge's
+    /// top: a ceiling over it, or a solid that starts at the top or above it, in the way of its head? A shelf under
+    /// a vault is hung from on purpose and gone along; a wall standing on the
+    /// floor beside a rim (the next tread of a heap) is not a roof, and a hold
+    /// with no room under open sky has nowhere to go (`state::hang_on`).
+    pub fn roofed(&self, edge: Edge) -> bool {
+        let stand = edge.stand();
+        let radius = t::body_radius();
+        let feet = stand.y.add(SKIN);
+        let head = stand.y.add(t::body_height());
+        if self.ceiling_over(stand.x, stand.z, stand.y).is_some() {
+            return true;
+        }
+        self.around(stand, radius).any(|s| {
+            s.min.y.raw() < head.raw()
+                && s.max.y.raw() > feet.raw()
+                && match s.shape {
+                    Shape::Box => s.over(stand.x, stand.z, radius),
+                    _ => s.side_push(stand.x, stand.z, radius, feet, head).is_some(),
+                }
+                // Over the top, not standing up through it: a wall beside a
+                // rim runs down past it.
+                && s.min.y.raw() >= stand.y.sub(SKIN).raw()
+        })
     }
 
     /// **A creature against the solids** (for a species that `collides`): an

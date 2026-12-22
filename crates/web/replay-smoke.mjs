@@ -35,7 +35,9 @@ page.on('console', (m) => logs.push(m.text()));
 await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
 // Let it fight for a while: a tape of nothing proves little.
 await page.waitForTimeout(20_000);
-await page.locator('canvas').focus();
+// A software renderer compiles its shaders on the page's own thread, and the
+// page answers nothing until it has: 47 s on four cores (2026-12-22).
+await page.locator('canvas').focus({ timeout: 180_000 });
 const download = page.waitForEvent('download', { timeout: 30_000 });
 await page.keyboard.press('KeyY');
 const file = `${prefix}.replay`;

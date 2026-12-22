@@ -349,6 +349,25 @@ pub struct Scrape {
     pub seed: u8,
 }
 
+/// **A waterfall's roar, as a loop** -- the first sound here that is a bed
+/// rather than a one-shot. A deep rumble (the plunge pool), a broad hiss and
+/// a soft spray, each swelling slowly on its own cycle, rendered as
+/// [`ROAR_SECONDS`] that join their own start without a step.
+/// `far` is the same roar heard through distance: the hiss and the spray
+/// taken off it, nothing else changed, so the game can cross-fade between
+/// the two (they are the same noise, so the fade is of one sound growing
+/// brighter, not of two).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Roar {
+    /// How wide the fall is, metres: a wider one pours lower.
+    pub width: f32,
+    pub far: bool,
+}
+
+/// How long the roar's loop is, seconds. Long enough that the swells do not
+/// read as a pattern; every swell's cycle divides it.
+pub const ROAR_SECONDS: f32 = 12.0;
+
 /// Every instrument the game has.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Patch {
@@ -362,6 +381,7 @@ pub enum Patch {
     Wet(Wet),
     Gust(Gust),
     Scrape(Scrape),
+    Roar(Roar),
 }
 
 /// The reference body: a fighter's height, in metres.
@@ -381,6 +401,7 @@ impl Patch {
             Patch::Wet(w) => wet(w),
             Patch::Gust(g) => gust(g),
             Patch::Scrape(s) => scrape(s),
+            Patch::Roar(r) => roar(r),
         }
     }
 
@@ -412,6 +433,11 @@ impl Patch {
                 s.material.name(),
                 s.speed,
                 s.frames
+            ),
+            Patch::Roar(r) => format!(
+                "roar {:.0}m {}",
+                r.width,
+                if r.far { "far" } else { "near" }
             ),
         }
     }
@@ -699,6 +725,130 @@ fn rumble(r: &Rumble) -> Vec<f32> {
     out
 }
 
+/// How fast the far roar's low-pass takes the hiss off: a fall heard from
+/// half a kilometre is what is left under 250 Hz.
+const ROAR_FAR_CUTOFF: f32 = 220.0;
+
+/// A slow swell: one plus a few sines whose cycles all divide the loop, so
+/// it is exactly periodic. `j` is the sample's place in the loop.
+fn swell(j: usize, n: usize, band: u32, cycles: &[(f32, f32)]) -> f32 {
+    let mut v = 1.0;
+    for (k, (cycle, depth)) in cycles.iter().enumerate() {
+        // A phase from the band and the cycle, so no two bands swell
+        // together.
+        let h = (band.wrapping_mul(0x9E37_79B1) ^ (k as u32).wrapping_mul(0x85EB_CA6B)) >> 8;
+        let phase = (h % 1000) as f32 / 1000.0 * std::f32::consts::TAU;
+        v += depth * (std::f32::consts::TAU * cycle * j as f32 / n as f32 + phase).sin();
+    }
+    v.max(0.1)
+}
+
+/// Fold the tail of a rendering over its head: `raw` is `n + seam` samples
+/// of one continuous signal, and the result is `n` that end where they
+/// begin. The fade is equal-power, since the head and the tail are
+/// different noise.
+fn fold_loop(raw: &[f32], n: usize, seam: usize) -> Vec<f32> {
+    let mut out = raw[..n].to_vec();
+    for i in 0..seam {
+        let u = std::f32::consts::FRAC_PI_2 * i as f32 / seam as f32;
+        out[i] = raw[i] * u.sin() + raw[n + i] * u.cos();
+    }
+    out
+}
+
+fn roar(r: &Roar) -> Vec<f32> {
+    let [near, far] = roar_loops(r.width);
+    if r.far { far } else { near }
+}
+
+/// **Both renderings of a fall's roar from one render**: the near loop and
+/// the far one, which is the near with the top taken off. What the game
+/// calls, once: rendering them one at a time would make the noise twice.
+pub fn roar_loops(width: f32) -> [Vec<f32>; 2] {
+    let n = samples(ROAR_SECONDS);
+    let seam = samples(1.5);
+    let warm = samples(0.5);
+    let total = warm + n + seam;
+    // A wider fall pours lower.
+    let pour = (36.0 / width.max(2.0)).powf(0.25);
+    // Three bands of noise, each with its own swells.
+    let mut bands = [
+        vec![0.0f32; total],
+        vec![0.0f32; total],
+        vec![0.0f32; total],
+    ];
+    let mut noise = [
+        Noise::new(0x0FA1_0001),
+        Noise::new(0x0FA1_0002),
+        Noise::new(0x0FA1_0003),
+    ];
+    let mut rumble = (LowPass::new(60.0 * pour), LowPass::new(60.0 * pour));
+    let mut sub = LowPass::new(25.0 * pour);
+    let mut hiss = (
+        HighPass::new(300.0),
+        LowPass::new(2600.0),
+        LowPass::new(2600.0),
+    );
+    let mut spray = (HighPass::new(3500.0), LowPass::new(9000.0));
+    for i in 0..total {
+        // The deep body: the plunge pool, and a lower thump under it.
+        let x = noise[0].sample();
+        bands[0][i] = rumble.1.tick(rumble.0.tick(x)) + 0.6 * sub.tick(x);
+        // The broad hiss of sheeting water.
+        let y = noise[1].sample();
+        bands[1][i] = hiss.2.tick(hiss.1.tick(hiss.0.tick(y)));
+        // Spray, high and soft.
+        let z = noise[2].sample();
+        bands[2][i] = spray.1.tick(spray.0.tick(z));
+    }
+    // Each band to the same loudness before they are weighed against each
+    // other, so the weights below are the mix and nothing else.
+    for b in bands.iter_mut() {
+        let rms = (b[warm..].iter().map(|s| s * s).sum::<f32>() / (total - warm) as f32).sqrt();
+        for s in b.iter_mut() {
+            *s /= rms.max(1e-9);
+        }
+    }
+    let slow: [(f32, f32); 4] = [(1.0, 0.18), (2.0, 0.12), (3.0, 0.10), (5.0, 0.06)];
+    let busy: [(f32, f32); 6] = [
+        (2.0, 0.14),
+        (3.0, 0.12),
+        (5.0, 0.10),
+        (8.0, 0.08),
+        (13.0, 0.06),
+        (19.0, 0.04),
+    ];
+    let mut near = vec![0.0f32; total];
+    for (i, o) in near.iter_mut().enumerate().skip(warm) {
+        // Where in the loop this sample sits: the tail past `n` is the
+        // loop's head again.
+        let j = (i - warm) % n;
+        *o = 1.0 * bands[0][i] * swell(j, n, 1, &slow)
+            + 0.7 * bands[1][i] * swell(j, n, 2, &busy)
+            + 0.25 * bands[2][i] * swell(j, n, 3, &busy);
+    }
+    // Distance: a two-pole low-pass over the whole signal, before the loop
+    // is folded, so its state is continuous across the seam.
+    let mut far = near.clone();
+    let mut lp = (LowPass::new(ROAR_FAR_CUTOFF), LowPass::new(ROAR_FAR_CUTOFF));
+    for s in far.iter_mut() {
+        *s = lp.1.tick(lp.0.tick(*s));
+    }
+    let near = fold_loop(&near[warm..], n, seam);
+    let far = fold_loop(&far[warm..], n, seam);
+    // One scale for both, from the near one, so the far is the near with
+    // the top taken off and not the near made louder. No `finish`: its fade
+    // would cut the loop.
+    let peak = near.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
+    let g = 0.7 / peak;
+    [near, far].map(|mut v| {
+        for s in v.iter_mut() {
+            *s *= g;
+        }
+        v
+    })
+}
+
 fn crackle(c: &Crackle) -> Vec<f32> {
     let n = samples(c.seconds.max(0.1));
     let mut out = vec![0.0f32; n];
@@ -817,6 +967,68 @@ mod tests {
     }
 
     use crate::spectrum::centroid;
+
+    #[test]
+    fn the_roar_loops_without_a_step() {
+        for far in [false, true] {
+            let v = Patch::Roar(Roar { width: 36.0, far }).render();
+            assert_eq!(v.len(), samples(ROAR_SECONDS));
+            // The join is one more step of the signal: no bigger than the
+            // biggest the signal makes anywhere else.
+            let join = (v[0] - v[v.len() - 1]).abs();
+            let biggest = v.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
+            assert!(join <= biggest, "far {far}: join {join} against {biggest}");
+            assert!(peak(&v) > 0.05 && peak(&v) <= 0.71);
+        }
+    }
+
+    #[test]
+    fn the_far_roar_is_the_near_one_with_the_top_off() {
+        let near = Patch::Roar(Roar {
+            width: 36.0,
+            far: false,
+        })
+        .render();
+        let far = Patch::Roar(Roar {
+            width: 36.0,
+            far: true,
+        })
+        .render();
+        let (cn, cf) = (centroid(&near), centroid(&far));
+        assert!(cf < cn * 0.5, "far {cf} Hz against near {cn} Hz");
+        assert!(cf < 250.0, "far is mostly rumble: {cf} Hz");
+        assert!(cn > 200.0, "near has its hiss: {cn} Hz");
+    }
+
+    #[test]
+    fn the_roar_swells_and_a_wider_fall_pours_lower() {
+        let v = Patch::Roar(Roar {
+            width: 36.0,
+            far: false,
+        })
+        .render();
+        // Half-second loudnesses differ: it is alive, not static.
+        let seg = samples(0.5);
+        let rms: Vec<f32> = v
+            .chunks(seg)
+            .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
+            .collect();
+        let (lo, hi) = rms
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(a, b), r| (a.min(*r), b.max(*r)));
+        assert!(hi > lo * 1.3, "flat: {lo}..{hi}");
+        let narrow = Patch::Roar(Roar {
+            width: 6.0,
+            far: true,
+        })
+        .render();
+        let wide = Patch::Roar(Roar {
+            width: 36.0,
+            far: true,
+        })
+        .render();
+        assert!(centroid(&wide) < centroid(&narrow));
+    }
 
     #[test]
     fn every_patch_renders_something_finite_at_its_peak() {

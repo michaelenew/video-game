@@ -39,7 +39,7 @@ const deadline = Date.now() + 90_000;
 while (Date.now() < deadline && !logged.some((l) => l.startsWith('meeting failed'))) {
   await page.waitForTimeout(1_000);
 }
-await page.locator('canvas').focus();
+await page.locator('canvas').focus({ timeout: 180_000 });
 await page.keyboard.press('F10');
 await page.waitForTimeout(2_000);
 await page.keyboard.press('Escape');

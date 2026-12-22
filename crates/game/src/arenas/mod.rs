@@ -313,6 +313,7 @@ pub fn dress(
     mut meshes: ResMut<Assets<Mesh>>,
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut paints: ResMut<Assets<Paint>>,
+    mut lights: ResMut<Assets<crate::lightwell::Light>>,
     mut clear: ResMut<ClearColor>,
     mut suns: Query<&mut Transform, With<Sun>>,
     mut fill: Query<&mut DirectionalLight, With<Skylight>>,
@@ -392,6 +393,7 @@ pub fn dress(
     let mut materials = Materials {
         standard: &mut standard,
         paint: &mut paints,
+        lights: &mut lights,
     };
     let white = materials.paint.add(Paint::white());
     let see = windows.white(materials.paint);
@@ -945,6 +947,26 @@ pub fn solid_mesh(
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {
                 return None;
             }
+            // **A stone of the jump course, or of the rubble**
+            // (`forms::stone`): a step, a plate, a hung stone, a broken
+            // boulder, each as what it is, inside this solid.
+            if look.id == ArenaId::UNDERFALL
+                && solid.material == Material::Rock
+                && let Some(kind) = crate::forms::stone::kind_of(solid)
+            {
+                let seed =
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
+                let mesh = crate::forms::stone::round(
+                    kind,
+                    solid,
+                    (fx(bottom), fx(top)),
+                    size.y,
+                    seed,
+                    palette,
+                    near,
+                );
+                return Some((mesh, None, at));
+            }
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Rock && size.y < 12.0 {
                 // **A layer of a shore boulder** (`sim::underfall::cover`),
                 // not a stem: lumpy, worn, its lumps those of its height.
@@ -992,6 +1014,22 @@ pub fn solid_mesh(
                 material: solid.material,
                 ..local
             };
+            // **A slab or a root of the jump course** (`forms::stone`).
+            if look.id == ArenaId::UNDERFALL
+                && let Some(kind) = crate::forms::stone::kind_of(solid)
+            {
+                let seed =
+                    crate::forms::seed_of(Vec3::new(at.x.round(), 0.0, at.z.round()), Vec3::ZERO);
+                let base = fx(solid.min.y);
+                let mut mesh = match kind {
+                    crate::forms::stone::Kind::Root => {
+                        crate::forms::stone::root(own, base, seed, palette, near)
+                    }
+                    _ => crate::forms::stone::slab(own, base, seed, palette, near),
+                };
+                crate::forms::turn(&mut mesh, fx(cos), fx(sin));
+                return Some((mesh, None, at));
+            }
             // **A board or a perch of a giant** (`sim::underfall::columns`):
             // a shelf of fungus out of the bark, not a log.
             if look.id == ArenaId::UNDERFALL && solid.material == Material::Wood {

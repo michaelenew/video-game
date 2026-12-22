@@ -36,6 +36,7 @@ mod lid;
 pub mod limb;
 pub mod rubble;
 pub mod shore;
+pub mod stone;
 pub mod throat;
 pub mod trail;
 
@@ -2310,14 +2311,17 @@ fn skyfall(kit: &mut Kit, size: Vec3, seed: u32, p: &Palette) {
     }
     // **The Underfall's fall is lit by its own hole**: the ambient term's
     // gain, in the vertex alpha, as the rock's bounce is carried.
+    // The gain rises from the foot to the lip (`FALL_TOP_GAIN`): the day comes
+    // down the hole and strikes the top of the sheet first.
     if p.height_tone > 0.0 {
-        for c in &mut kit.c {
+        for (c, at) in kit.c.iter_mut().zip(kit.p.iter()) {
             let tint = look::cave::FALL_TINT;
+            let up = ((at[1] + half) / size.y).clamp(0.0, 1.0);
             *c = [
                 c[0] * tint[0],
                 c[1] * tint[1],
                 c[2] * tint[2],
-                look::cave::FALL_GAIN,
+                look::cave::FALL_GAIN * (1.0 + look::cave::FALL_TOP_GAIN * up),
             ];
         }
     }

@@ -49,6 +49,7 @@ pub mod objective;
 pub mod oven;
 pub mod pack;
 pub mod perception;
+pub mod pursuit;
 pub mod reachcheck;
 pub mod region;
 pub mod replay;
@@ -66,6 +67,7 @@ pub mod tutorial;
 pub mod underfall;
 pub mod valley;
 pub mod versus;
+pub mod water;
 pub mod wreck;
 
 pub use class::{Class, Mechanic};

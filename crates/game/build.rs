@@ -11,34 +11,39 @@ use std::process::Command;
 fn main() {
     bake_strokes();
     println!("cargo:rerun-if-env-changed=ARENA_BUILD");
-    let stamp = std::env::var("ARENA_BUILD").ok().unwrap_or_else(|| {
-        Command::new("git")
-            .args(["rev-parse", "--short=7", "HEAD"])
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .and_then(|out| String::from_utf8(out.stdout).ok())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "dev".into())
-    });
-    // A new commit is a new build. HEAD names the branch; the branch's ref
-    // file, or packed-refs, holds the commit.
-    if let Ok(git) = Command::new("git")
-        .args(["rev-parse", "--git-dir"])
-        .output()
-        && let Ok(dir) = String::from_utf8(git.stdout)
-    {
-        let dir = dir.trim();
-        println!("cargo:rerun-if-changed={dir}/HEAD");
-        println!("cargo:rerun-if-changed={dir}/packed-refs");
-        if let Ok(head) = std::fs::read_to_string(format!("{dir}/HEAD"))
-            && let Some(branch) = head.trim().strip_prefix("ref: ")
-        {
-            println!("cargo:rerun-if-changed={dir}/{branch}");
-        }
+    let stamp = std::env::var("ARENA_BUILD")
+        .ok()
+        .or_else(|| git(&["rev-parse", "--short=7", "HEAD"]))
+        .unwrap_or_else(|| "dev".into());
+    // A new commit is a new build. HEAD names the branch and its log gains a
+    // line at every commit and checkout; the branch's ref file, or
+    // packed-refs, holds the commit. A worktree keeps HEAD in its own git
+    // directory and the refs in the main one's, so ask git where each is --
+    // and only watch a file that is there: cargo takes a missing one as
+    // changed, and then every build compiles the game again.
+    for name in ["HEAD", "logs/HEAD", "packed-refs"] {
+        watch(name);
+    }
+    if let Some(branch) = git(&["symbolic-ref", "-q", "HEAD"]) {
+        watch(&branch);
     }
     println!("cargo:rustc-env=ARENA_BUILD={stamp}");
+}
+
+/// What git answers, if there is a git and a checkout to ask.
+fn git(args: &[&str]) -> Option<String> {
+    let out = Command::new("git").args(args).output().ok()?;
+    let text = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (out.status.success() && !text.is_empty()).then_some(text)
+}
+
+/// Run again when this file of the git directory changes, if it exists.
+fn watch(name: &str) {
+    if let Some(path) = git(&["rev-parse", "--git-path", name])
+        && std::path::Path::new(&path).exists()
+    {
+        println!("cargo:rerun-if-changed={path}");
+    }
 }
 
 /// **The brush strokes, baked at compile time**: `look::strokes::stack`, the

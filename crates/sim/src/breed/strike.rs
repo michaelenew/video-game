@@ -1356,6 +1356,13 @@ impl Cry {
 /// length, for the whole body to be the tell: a sixteenth.
 pub const BODY_TELL: Fx = fx(1, 16);
 
+/// **A school's indicator** (`organ::indicators`): a part that shows what a
+/// body is and weighs nothing, stands on nothing and is never what strikes, so
+/// no measure of the body's mass, clearance or kit counts it.
+pub(super) fn decoration(name: &str) -> bool {
+    name.starts_with("look.")
+}
+
 /// The middle of the striking parts.
 fn centre_of(body: &Body, strikers: &Strikers) -> Option<V3> {
     let mut sum = V3::ZERO;
@@ -1489,6 +1496,7 @@ fn settle(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
             for (i, part) in body.parts().iter().enumerate() {
                 let bone = body.bones[part.shape.bone].name;
                 if part.shape.hollow
+                    || decoration(part.name)
                     || struck_by(part.name, &m.strikers)
                     || bone.ends_with(".foot")
                     || bone.ends_with(".lower")
@@ -1615,27 +1623,28 @@ fn makeable(g: &Genome, q: &Posture, spec: &MoveSpec, m: &Motion) -> bool {
         let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
         let (mut zlo, mut zhi) = (Fx::from_int(1000), Fx::from_int(-1000));
         for (i, part) in body.parts().iter().enumerate() {
-            if part.shape.hollow {
+            if part.shape.hollow || decoration(part.name) {
                 continue;
             }
             let bone = body.bones[part.shape.bone].name;
             let foot_end = bone.ends_with(".foot") || bone.ends_with(".lower");
+            let placed = body.placed(i);
             if !struck_by(part.name, &m.strikers)
                 && !foot_end
                 && !part.name.starts_with("tail")
-                && body.lowest(i) < floor
+                && placed.lowest() < floor
             {
                 return false;
             }
             let h = part.shape.max.sub(part.shape.min);
             let v = h.x.mul(h.y).mul(h.z).abs();
-            let c = body.centre(i);
+            let c = placed.centre;
             mass = mass.add(v);
             cx = cx.add(c.x.mul(v));
             cz = cz.add(c.z.mul(v));
             let dragged = q.drags && matches!(part.name, "rump" | "haunch" | "abdomen");
-            if (foot_end || dragged) && body.lowest(i) < fx(3, 20) {
-                for k in body.corners(i) {
+            if (foot_end || dragged) && placed.lowest() < fx(3, 20) {
+                for k in placed.corners() {
                     if k.y < fx(3, 10) {
                         lo = lo.min(k.x);
                         hi = hi.max(k.x);
@@ -1753,20 +1762,21 @@ fn weight_and_feet(body: &Body, drags: bool) -> Option<(Fx, Fx, Fx, Fx)> {
     let (mut mass, mut cx) = (Fx::ZERO, Fx::ZERO);
     let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
     for (i, part) in body.parts().iter().enumerate() {
-        if part.shape.hollow {
+        if part.shape.hollow || decoration(part.name) {
             continue;
         }
         let h = part.shape.max.sub(part.shape.min);
         let v = h.x.mul(h.y).mul(h.z).abs();
-        cx = cx.add(body.centre(i).x.mul(v));
+        let placed = body.placed(i);
+        cx = cx.add(placed.centre.x.mul(v));
         mass = mass.add(v);
         let bone = body.bones[part.shape.bone].name;
         // A rear that drags is stood on as a foot is.
         let dragged = drags && matches!(part.name, "rump" | "haunch" | "abdomen");
         if (bone.ends_with(".foot") || bone.ends_with(".lower") || dragged)
-            && body.lowest(i) < fx(3, 20)
+            && placed.lowest() < fx(3, 20)
         {
-            for c in body.corners(i) {
+            for c in placed.corners() {
                 if c.y < fx(3, 10) {
                     lo = lo.min(c.x);
                     hi = hi.max(c.x);

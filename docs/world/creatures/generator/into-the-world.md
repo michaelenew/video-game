@@ -89,7 +89,8 @@ generator's side is `first-proof.md`, round 4; the fights are `fights.md`, "Roun
 - **Still not real**: the swarm's members do not collide with fighters or each other and cannot be hit one by one; the
   dormant ones do not wander; a creature evicted by a nearer one in the middle of a fight goes back to rest whole, so a
   fighter who walks through the Underfall's floor meets creatures that were awake and leave, and a half-killed one is
-  healed; the homes are a lattice, not an ecology; the Great Wood's table (31) has no homes and is not in the world.
+  healed (**round five: no longer**); the homes are a lattice, not an ecology; the Great Wood's table (31) has no homes and
+  is not in the world (**round five: it is**).
 
 **Stubbed or not real** (2026-12-17 round two, [`fights.md`](fights.md#round-two-every-class-a-flinch-hunters-that-fight-clingers-on-the-face):
 the ranged classes now hurt them -- a path meets them (`aim::Contact::Bred`) and every effect's reach goes through `gore_critters_by`;
@@ -99,6 +100,55 @@ do not reach them; the swarms are one body; a fighter's scent is the one point i
 (the lid is out of the roof query's reach; the holes and the crystals are not modelled); light-shy and light-drawn genes
 therefore see no lamp but a lit fighter's; the clingers hang five metres up the last terrace's face (`homes::perch`) and drop; dormant creatures do not wander, and a rested one is whole; the cache is per thread, so a web build with one
 thread is fine and a native build with several builds each thread's own.
+
+## Round five (2026-12-17): wounds that stay, the abilities that missed them, the Great Wood
+
+(`crates/sim/src/breed/world.rs`, `homes.rs`, `state/bred.rs`, `state.rs`, `aim.rs`, `class.rs`; tests
+`tests/bred_world.rs`, `tests/bred_abilities.rs`, `tests/bred_wood.rs`; the fights are `fights.md`, "Round five".)
+
+- **Bytes.** `Live` 108 B (unchanged), **`Pool` 464 B** (four `Live`, `slain` a `u64`, **`wounds` two `u64`**, `on`), under the
+  512 B ceiling; **World 25,456 B** (26,624 cap). Fields were added to the pool, none to a `Live`, no slot.
+- **A wound outlasts a rest** (`Pool::wounds`): two bits a row of the table, 62 rows' worth, how many **quarters** of its
+  health a creature lost when it went back to rest, **rounded to the nearest and never past three** (so a creature that
+  was one blow from dead wakes at a quarter, not dying). Both ways to rest keep it -- every fighter left, or a nearer
+  sleeper took its slot -- through the one `Pool::rest`; it wakes with that much gone (`born`). **It does not mend while
+  it sleeps**: a sleeper has no clock, and a clock a kind is bytes the pool has not got; a rule keyed to the frame number
+  would heal at an arbitrary moment. A new match (a restart, a new world) is what heals them, and a kind that is slain
+  needs none. Hashed only when non-zero, and `stirring()` counts it, so a pool nobody has hurt and sent to rest hashes as
+  it did (no pin moved). `tests/bred_world.rs::a_wound_outlasts_a_rest`: half-killed, taken off by a nearer one waking, back
+  at half; and by every fighter leaving.
+- **The abilities** each reach through `Pool::hurt` (`fights.md`, "Round five"; `tests/bred_abilities.rs`). Nothing was added
+  to the aim model: `aim::chain_next` takes the dozen's bodies the way it takes the critters' (its `spent` mask is a `u64`;
+  the critters' bits were already past a `u32`); the rest are volumes tested against `world::balls` by the two helpers
+  `World::bred_swung_at` (a swing's volume) and `bred_reached` (a column, line or slab).
+  **One finding on the way**: the Bulwark's thrown shield (`shields_strike_the_quarry`) was gated on `creatures_here()`, so in a
+  place with no monster no shield had ever reached a creature of any sort, bred or not (`tests/bred_abilities.rs`).
+- **The Great Wood is in the world, in the same pool.** The Wood is a place of the valley map (`arena::wood`, a reach, origin
+  `(0, 0)`, the clearing 400 m across 160 to 400 m south of the town's gate) and a fighter walks into it over the Needle's road
+  (`tests/wood.rs::the_road_to_the_wood_can_be_walked`). **One pool serves whichever place the fighters are in**
+  (`world::kinds_of(arena)`: rows `0..29` in the Underfall, `29..60` in the Wood, none anywhere else), not a second pool:
+  a second would be 464 B more against a 512 B ceiling, and the place is a function of the arena, so no byte of the
+  snapshot says which. Only that place's rows are candidates to wake; the creatures already up when a fighter walks out
+  rest as every fighter passes `bred_far`. `World::keep_the_wood` turns the pool on and builds the Wood's 31 bodies
+  (`warm_wood`, about 150 ms the first time on a thread) as **any world of the valley** is built -- it can walk into the
+  Wood on any frame -- and `warm_for` does the same for a world off the wire.
+- **The Wood's homes** (`homes::wood_haunt`, by the same kind of rule off the genes): **what flies or clings** keeps to the
+  trees (**4**, the grove: nine metres off a trunk's surface at the foot of four of the giants round the Great Tree);
+  **what burrows** to open soft ground (**6**: level ground at the clearing's flanks, 45 m or more from a trunk);
+  **a grazer** to the clearing (**11**, the same, away from the trees); **the rest** spread over it (**10**, 14 m off a
+  trunk or more). A six-metre lattice of the level clearing (z 236 to 440 m south, x within 170 m) was thinned by
+  farthest-point sampling, a haunt at a time, so **no two homes are nearer than 14 m** (`MIN_SPACING` is 10) and the
+  nearest is 85 m from the Needle's seam (`bred_near` is 45): nobody wakes at the gate. Homes are in the **valley map's
+  metres**, as the Underfall's are in its own; the dormant ones are rows, with no position to shift, and the awake ones
+  are in `Pool::shift`, which `World::shift` already calls (`tests/bred_wood.rs::a_live_wood_creature_is_carried_across_a_change_of_frame`,
+  with `tests/valley.rs::a_change_of_frame_changes_nothing`). **No clinger was bred for the Wood**, so there are no perches
+  and none were built; one bred later would sleep at the foot of a tree until somebody gives it a face.
+- **The derived table is boxed** (`BUILT`: `[Option<Box<Kind>>; 60]`): sixty kinds of 33 KB laid inline are two megabytes
+  of a thread's own storage, which a test thread's 2 MB stack could not build; boxed when built (never in a frame), it is
+  sixty pointers. `derived_bytes()` is still the Underfall's.
+- **Not done**: no clinger perches in the Wood; the Wood has no hunter fights (`bred_hunt` is the Underfall's rows, and says
+  so); rows 60 and 61 of the table are place 0 but trail the Wood's, so `KINDS` (the leading run) does not count them and
+  nothing wakes them; the Grasp does not anchor on a bred creature.
 
 ## Summary
 

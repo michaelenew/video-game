@@ -337,6 +337,7 @@ fn main() {
         .init_resource::<bag::Keeping>()
         .init_resource::<heel::Heels>()
         .init_resource::<sound::Soundscape>()
+        .init_resource::<sound::Roaring>()
         .init_resource::<Joints>()
         .init_resource::<tutorial::Coach>()
         .add_plugins(bevy_egui::EguiPlugin {
@@ -358,6 +359,7 @@ fn main() {
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
+        .add_plugins(lightwell::LightPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(opening::OpeningPlugin)
@@ -430,6 +432,7 @@ fn main() {
                     falls::update,
                     sky::follow,
                     sound::play,
+                    sound::roar,
                     sound::setup,
                 )
                     .chain(),
@@ -511,8 +514,10 @@ fn main() {
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
         .add_systems(Startup, wild::setup)
+        .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
         .add_systems(Update, wild::place_mites.after(wild::place))
+        .add_systems(Update, wild::place_slabs.after(wild::place))
         .add_systems(Update, brackenmaw::place.after(sighted::update))
         // The Meadow's far herds, one shape each (`far_waders`).
         .add_systems(Startup, far_waders::setup)
@@ -1989,6 +1994,64 @@ fn shot_bracken(w: &mut World) {
         m.pos = sim::V3::new(fx(x), y, fx(z));
         m.yaw = fx(deg / 360.0);
         m.brain.seen = m.pos;
+    }
+}
+
+/// `SHOT_STONE=stamp|crack|hurl[,from]` makes the first awake stone creature
+/// that has that attack **begin it, toward player one**, on frame `from`
+/// (default 40) and every 300 frames after, aimed the way the brain aims one
+/// (`stone::pick`: a stamp up close, the others at the end of its reach).
+/// Pair it with `SHOT_AT` to stand a fighter by the creature's home (it wakes
+/// when somebody is near), `DEMO=0` and a `SHOT_FRAME` partway into the
+/// windup: a picture of a stone attack's tell. **A picture's hook only**, as
+/// `SHOT_AT` is: it writes a creature's record the way the brain would, and
+/// nothing in the simulation reads the variable.
+fn shot_stone(w: &mut World) {
+    use sim::breed::stone::{self, Attack};
+    let Some(spec) = platform::env("SHOT_STONE") else {
+        return;
+    };
+    let mut it = spec.split(',');
+    let attack = match it.next().map(str::trim) {
+        Some("stamp") => Attack::Stamp,
+        Some("crack") => Attack::Crack,
+        Some("hurl") => Attack::Hurl,
+        _ => return,
+    };
+    let from: u32 = it.next().and_then(|v| v.trim().parse().ok()).unwrap_or(40);
+    if w.frame < from || (w.frame - from) % 300 != 0 {
+        return;
+    }
+    let target = w.players[0].pos;
+    for l in w.bred.live.iter_mut().filter(|l| l.alive()) {
+        let kind = l.kind as usize;
+        let g = sim::breed::world::genome_of(kind);
+        let (moves, n) = sim::breed::world::moves_of(kind);
+        let Some((index, spec)) = moves[..n].iter().enumerate().find_map(|(i, s)| {
+            s.filter(|s| s.kind == sim::breed::build::MoveKind::Conjure)
+                .map(|s| (i, s))
+        }) else {
+            continue;
+        };
+        let aimed = match attack {
+            Attack::Stamp => spec.reach.mul(sim::Fx::ratio(1, 4)),
+            _ => spec.reach,
+        };
+        if g.organ.magic != sim::breed::Magic::Stone || stone::pick(g, aimed, spec.reach) != attack
+        {
+            continue;
+        }
+        let at = l.pos();
+        let turns = sim::math::atan2_turns(target.z.sub(at.z), target.x.sub(at.x));
+        l.facing = turns.raw().clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+        l.act = 3;
+        l.index = index as u8;
+        l.act_a = 0;
+        l.act_b = 0;
+        l.dist = aimed.raw();
+        l.struck = 0;
+        l.brain.rest = u16::MAX;
+        return;
     }
 }
 
@@ -8381,6 +8444,7 @@ fn tick_sim(
                 ledger,
                 ..
             } = &mut *sim;
+            shot_stone(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);

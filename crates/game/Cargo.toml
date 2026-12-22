@@ -4,6 +4,13 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+# `tests/*.rs` here read the sources and the models and nothing else, and are
+# built as `manual`'s and `view`'s (their Cargo.toml): a package with integration tests has
+# its binary built for them, and the game's is the longest step in the
+# workspace's test build (194 s of it, 2026-12-22). A test that needs the
+# crate goes inside it, as `#[cfg(test)]`. The names do not move:
+# `cargo test -p manual --test one_platform`.
+autotests = false
 
 [dependencies]
 # The hub re-runs the animation solver on every edit, so a change can be seen
@@ -71,4 +78,6 @@ png = "0.18"
 # the version wgpu already pulls in, so a module that imports nothing can be
 # validated in a test instead of vanishing silently from the picture.
 [dev-dependencies]
+# The mixer's own panning, asked which side a source on the left comes out of.
+rodio = { version = "0.20", default-features = false }
 naga = { version = "24", features = ["wgsl-in"] }

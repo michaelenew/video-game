@@ -988,3 +988,392 @@ hunters that pick a fight; a pool of ~40 per place, nearest four awake.
   dropped on Hunt/Arena/Versus trips; untaken wreck pieces gone after Restart (owner's
   call, asked); dev-world replay fails its start check.
 - Leads working: Creature. Systems holds. Underfall is next for the free slot.
+
+## 2026-12-18 03:25 UTC — Underfall round 6 merged (crag still wrong); Creature offer sent back
+
+- Creature offer 2e04c9bc NOT merged: with it, `budget.rs` a_frame_of_simulation fails 5 of 5
+  here (about 382,000 ns against 347,222; ShadowReaver at the great tree's foot) and the line
+  alone passes. The lead's own machine: 109,000 ns on the line, 280,000 with the offer. Sent
+  back: find the cost, cut it, no budget change. All else in that offer passed.
+- Underfall `claude/world-underfall` bac7350b merged whole. Full check on the merge: fmt
+  clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame 148,112 ns.
+- Merged with these faults stated: the crag is a stepped pyramid with stairs (reads as a
+  temple, not rock); lake stops stand on square plinths; stops read as built stacks. The
+  fall's striping is gone in the new close-up.
+- Round 6 blind walks: neither tester named the waterfall or noticed a stop. Nothing yet
+  makes the fall a goal a newcomer heads for. This is now the Underfall's first problem.
+
+## 2026-12-18 04:10 UTC — Creature re-offer merged
+
+- `claude/world-creatures` a9c69cda merged whole. Full check on the merge (with Underfall
+  round 6): fmt clean, clippy 0, browser type-check, 51 pins, timing OK, workspace tests
+  pass. Worst sim frame three runs: 151,442 / 150,451 / 155,043 ns (the valley's cliffs),
+  level with the line's 148,112; the wood is no longer the worst place.
+- Cause of the earlier failure: every attack posed every awake bred body with no coarse
+  test first; now a bounding sphere is tested first.
+- In it: chases end (leash, stamina, memory); the play tool names who struck; rest no
+  longer heals; remaining abilities reach bred creatures; the wood's 31 have homes; the
+  ecology run (16 of 29 and 16 of 31 survive, 7 mutants each). Pool 496 B of 512.
+- Owed by the lead: a chase ceiling landed blows cannot lift; score tape's "landed";
+  ecology balance (top-heavy); mutants not in the game; body variety (three additions).
+- Underfall ruling 03:20: the text walker may read what a human there would see or hear
+  (a general landmarks-in-view line; the roar only if the game plays it at that range).
+
+## 2026-12-18 07:10 UTC — Underfall round 7 merged
+
+- `claude/world-underfall` 4016a0de merged whole. Full check on the merge (with the Creature
+  re-offer): fmt clean, clippy 0, 51 pins, timing OK, workspace tests pass; worst sim frame
+  150,074 / 150,438 ns, unchanged.
+- In it: the crag as four mounds of raised land with three ways up (107 boxes, was 194);
+  stops as boulders and slabs on shoals, no plinths; a cart's trail of wreckage; a general
+  `landmarks:` line in play/observe.rs (for the Rig lead's review; gated off when a reply
+  carries a picture, so no walker saw it).
+- The line_clear alarm (05:20) was false and retracted; the engine lead confirmed no hole.
+- Fall as a goal: 0 of 4 walks headed for it, trail or no trail, though the first look's
+  text already describes it. Seeing it is not wanting it. The game plays no waterfall sound.
+- Still wrong: the way up reads as a laid stair of slabs; the hill's wall is smooth; the den
+  is a grey gatehouse; a north-way dive survives on 1 hp of 1000; Lip cost +3% unexplained;
+  picture 5_lake_shelf still shows the old stepped crag behind (stale shot).
+
+## 2026-12-18 08:20 UTC — Rig offer merged
+
+- `claude/world-rig` 963e7026 merged whole. Light check on the merge: nothing outside the
+  rig, play, eye, manual and docs; fmt clean; clippy 0; play, eye and manual tests pass;
+  rig python tests OK.
+- In it: walkers now get the `landmarks:` line; kills, hp and blows are announced; a far or
+  shut `goto` is refused at once with a reason.
+- Finding for the engine lead: the camera-to-the-floor on attacking small creatures is the
+  aim model's, not the rig's. `aim::stands_at` only passes through a gnawer at -57 to -75
+  degrees at 1-2 m, so `stoop` needs a floor-pointing camera. Proposed: stoop takes the body
+  being swung at. Pinned by crates/play/tests/close_aim.rs. Engine lead woken for it —
+  22 of 40 replies in round 8 had the camera below -50 degrees; a human would have the
+  same trouble.
+
+## 2026-12-18 10:35 UTC — Engine's swing fix merged; Creature variety round held
+
+- `claude/world-engine` 7427d206 merged whole. Full check on the merge: fmt clean, clippy 0,
+  browser type-check, 51 pins unmoved, timing OK, workspace tests pass; worst sim frame
+  155,758 / 156,265 / 149,973 ns (level with the line).
+- In it: `aim::swing_stands` — a standing swing stoops to the nearest body in reach along
+  its own facing (band knob SwingBand 0.6 m) unless the crosshair names a body in reach.
+  Movers' standing swings at a knee-high body, level looks: 268 -> 300 of 392 land.
+- Engine's caveat: the Novice's bare hands already landed 10 of 10 level, so this does not
+  explain the walkers' floor-staring. Suspects for the Rig lead: the spear's Skewer running
+  through a gnawer at 1 m; how `play` points the look on attack.
+- Creature 6771ab8a (three new body genes, 33+31 kinds, chase ceiling) NOT merged yet: all
+  tests pass but worst frame is about +33% here (six of six runs above every line run;
+  median ~200,000 vs ~150,000 ns), spiky, also in the valley's cliffs. Sent back to find it.
+- Stray: a play test from the line writes crates/play/shots/eye-*.png into the tree.
+- Leads working: Look (fall daylight, a fall sound), Creature (the frame cost).
+
+## 2026-12-19 01:10 UTC — Restart at half rate; four rulings recorded
+
+- Creature and Look leads both stopped on the usage limit at about 10:20 UTC on the 18th
+  with nothing offered; the fleet has been still since.
+- The owner's rulings of today are in the plan's §2g, the lead brief and the new
+  `docs/world/backlog.md`: half rate (one lead, two Sonnet, two Haiku); magic in the body
+  plan; up and just out of reach; a play-through backlog not to pivot to.
+- Order of leads, one at a time: Creature (the frame cost on its held round, then the
+  magic design pass), then Look (fall daylight, fall sound), then Underfall.
+
+## 2026-12-19 03:05 UTC — Creature variety round merged; magic design with the owner
+
+- `claude/world-creatures` 90cc66ac merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing left
+  untracked. Worst sim frame, interleaved, line / head: 126,975 / 124,126; 130,025 /
+  124,441; 127,406 / 129,414 ns. Level.
+- The cost found: two wood creatures at the great tree's foot tested sight against ~233
+  tree solids with the exact test each frame; now a box test first (`aim::solids_clear`).
+  The cliffs rise I measured on the 18th was not reproduced by the lead or by me today;
+  put down to this machine's noise that day.
+- In it: long neck, sail, frill, lean; 33 + 31 kinds (the 64 cap); a chase ceiling; the
+  score counts blows on bred creatures; the magic design document and sheet
+  (docs/world/creatures/magic/), which carry no gene.
+- Magic design sent to the owner with four questions (water a school; shape part-only or
+  whole body; lightning for animals; violet shared by three schools). Creature lead holds
+  for the owner's read.
+- Half rate: next and only lead working is Look (fall daylight, a fall sound).
+
+## 2026-12-19 07:00 UTC — Look's fall daylight and roar merged
+
+- `claude/world-picture` 605a5111 merged whole. Check on the merge: nothing in sim, play,
+  net, tend or hunt; fmt clean; clippy 0; browser type-check; game, view, look, manual and
+  sound tests pass.
+- In it: the fall's hole lit warm and doubled, the other hole's spot cut to a fifth and
+  softened, a glint on the lake, and a waterfall roar (crates/sound, reach 700 m, gain
+  0.089 at the wake spot, 1.0 at the foot) — measured, not yet heard by ear.
+- Seen by the coordinator, still wrong: the light shaft draws as a flat beige rectangle
+  round the fall from the wake spot and as grey slabs up close; the glint is straight
+  spokes; the fall is still small in the first look (about 70 px at 450 m).
+- Owner accepted the magic design at 04:30 and added: magic is clustered by place. In the
+  plan's §2g and the brief.
+- Half rate: Look holds; the Creature lead goes next (clustering, then the magic genes).
+
+## 2026-12-19 10:35 UTC — Magic genes with clustering merged
+
+- `claude/world-creatures` 34c590e8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame, interleaved line / head: 156,982 / 165,343; 195,187 /
+  199,556 ns (a noisy hour here; level).
+- In it: a primary school, an optional accent and a look per school in the genome;
+  indicator parts as decoration only (no magic attacks yet); place themes with three Oven
+  knobs. Underfall: 13 of 33 magical — stone 9, light 2, dark 1, air 1. Wood: 12 of 31 —
+  air 8, shape 3, stone 1.
+- Fault sent back: 7 of the Underfall's 9 stone kinds carry the same pair (crusted
+  forelimb + dorsal ridge); the owner asked that indicators vary within a school.
+- Go given for order 3: stone end to end in the Underfall, after the look spread is fixed.
+
+## 2026-12-19 14:35 UTC — Stone magic end to end merged
+
+- `claude/world-creatures` 6e721ae8 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame: line 139,470 / 143,464 / 146,173; head nine runs 107,473 to
+  207,103 ns, median about 133,000 — level, but two of the nine head runs peaked at the
+  great tree's foot (173,133 and 207,103). Watch that scene; ask for its histogram.
+- In it: a spread rule and a body pull so a school's looks vary (Underfall stone now wears
+  all five looks); stamp, crack and hurl, each told on body and floor for the whole
+  windup; drawn plainly in the game; the play tool counts a bred creature's windup down.
+- Not answered: do walkers read the warning and find the answer — neither blind walker was
+  shown a stone attack. Next: the stone move's appetite at range, then the same two walks.
+- Seen in the pictures, still wrong: the creature is a dark featureless mass; the lit parts
+  are flat orange slabs; the ground marks are the same amber as every creature's.
+
+## 2026-12-19 16:00 UTC — Creature follow-up merged; the slot goes to Underfall
+
+- `claude/world-creatures` ae47b463 merged whole. Full check on the merge: fmt clean,
+  clippy 0, browser type-check, 51 pins, timing OK, workspace tests pass, nothing
+  untracked. Worst sim frame 108,386 / 108,161 / 107,371 ns.
+- In it: stone creatures open with their stone (9 of 27 scripted fights, was 3) and do not
+  rush from past it; a bred creature's windup wakes a walker's command; stamp and hurl are
+  named in the play tool's words.
+- The walk question's answer: the warning reaches the walker 45 frames ahead, and neither
+  walker showed it read it. Logged in the backlog with the slow single frames at the great
+  tree's foot (the engine lead's).
+
+## 2026-12-19 21:40 UTC — Underfall round 8 merged (the course up the fall), unfinished
+
+Offer 1df79e66 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS with timing OK, full release workspace no failures, worst sim frame
+139k / 148k / 108k ns of 347k, no strays. Merged whole. Known and not done: 0 of 2 blind
+walkers found the first step (they wade in between the spires); drawing +18% at the wake
+spot (round stones at full detail from 550 m) so the course is not complete by the
+performant rule; spiral still by the fall (moves in round 9). Owner the same day: signs
+of intent are a tool not a quota; animals leaving marks is backlog 9. Underfall goes on to
+round 9 (land, first step on dry land, spiral moved, fall mound to rubble).
+
+## 2026-12-20 02:20 UTC — Underfall round 9 merged (land, first step, spiral moved), test failed
+
+Offer 42adc1eb on the merge: no conflicts, fmt clean, clippy 0 errors, wasm check clean,
+versus-check PASS timing OK, full release workspace no failures, worst sim frame 108-110k
+ns of 347k, no strays. Merged whole, unfinished: 0 of 2 blind walkers climbed; both waded
+the lake bed straight to the foot (goto walks straight, the bed is walkable). Spiral now
+at (-75,240), 350 m from the fall; course9's approach picture predates that move. The
+lead's drawing figure (+3.6% vertices at the wake spot) is its own, not re-measured here.
+Next: the engine lead gets a short turn for the smallest honest water (deep water slows,
+the bed is not a road; owner's backlog 7), then Underfall round 10. Owner also added
+backlog 10 (day and night in the genomes).
+
+## 2026-12-20 05:25 UTC — Engine's water merged (wade, swim, no walking the bed)
+
+First offer f43fc595 sent back: manual test failed (SHOT_NOWATER undocumented; the lead
+had run part of the suite). Re-offer 5265aaf9 on the merge: no conflicts, clippy 0
+errors, wasm clean, versus-check PASS timing OK, full release workspace no failures; worst
+frame on the first offer 122-150k ns of 347k (code unchanged since). One rustfmt miss on
+the new manual line, fixed here in this commit rather than a third round. Merged whole.
+For Look: swimmer draws airborne; water drawn higher on a wading body than the sim's
+surface. For Rig: goto "stuck" from the shallows when the east strip exists. Underfall
+round 10 goes next.
+
+## 2026-12-20 09:30 UTC — Underfall round 10 merged (foot as a stair, land checked against water), test failed again
+
+Offer 7b4b8750 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, no strays. Worst frame
+on a restarted (slower) machine: head 148-224k ns, line alone 150-240k ns of 347k — level.
+Merged whole, unfinished: 0 of 2 climbed. One walker went straight for the fall up the
+west bank (the dry way starts 80-90 m east), swam 200 m and met the foot as a wall from
+the north-west; the other spent its ten minutes "stuck" going back to the wreck. Seen by
+the coordinator and not flagged in the offer: the mound by the fall draws as a smooth
+cone, not rubble. Round 11: dry land under the walker's line to the fall, the foot's
+north and west brought down to steps out of the water, the mound made a real pile. For
+Engine later: four small water faults (docs/world/water10/README.md).
+
+## 2026-12-20 14:50 UTC — Underfall round 11 merged (dry west way, step-out stones), still nobody climbs; the slot goes to Look
+
+Offer 9b9fafd2 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, worst frame 150-184k ns of
+347k (same restarted machine as round 10: level), no strays. Merged whole, unfinished:
+1 of 3 walkers stood on the apron, 0 of 3 stepped onto the course. The one who arrived
+saw boulders taller than itself and a gap, and walked into the gap. Coordinator's
+correction: the "smooth cone" called out in round 10 is a Shelf stem 291 m behind the
+rubble, not the mound. Seen in the pictures: every stone is the same sloped drum, so
+neither a first step nor rubble reads; step-out plates read as lily pads; the lit view is
+washed out. Drawing at the wake spot +4.7% on the pre-course baseline (the lead's figure).
+Look goes next; Underfall round 12 (a first step in front of the gap) follows.
+
+## 2026-12-20 21:00 UTC — Look's foot-of-the-course work merged; the slot goes to Rig
+
+Offer 25675f7f on the merge (drawing gate): no conflicts, no diff in sim/play/net/tend/hunt,
+fmt clean, clippy 0 errors, wasm clean, release tests for game/view/look/manual/sound no
+failures, no strays. Merged whole. Stones drawn by kind, a far form (-3% triangles at the
+wake spot, the lead's figure), the fall's light as light, a swim pose, river waterline at
+the sim's surface. Still wrong: from the apron the eye goes to the pillar and the first
+step is edge-on (placement, Underfall's); the roof's lit throat is a pale zigzag panel;
+from the wake spot the spiral hill lines up beside the fall; bred creatures untouched;
+judged on stills only. Owner's rig idea (backlog 11) goes to the Rig lead now, ahead of
+Underfall round 12, because half of the last four rounds' failures were the harness.
+
+## 2026-12-20 21:55 UTC — Rig: intents over a bot, part 1 merged (go, climb, get away, fight; blindness; kick-outs)
+
+Offer e58908de on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual no failures, rig python 30 OK,
+no strays. Merged whole. The lead's evidence (not re-run here): `go waterfall` from the
+wake spot arrives on the apron by land; `climb course` reaches the lookout. Weak: swimming
+away from the apron, planner slow, a bot frame ~4 ms. Not done yet: review strip, fork,
+skill knob, the three acceptance walks. The lead carries on with those.
+
+## 2026-12-20 22:30 UTC — Rig: round 12 walks, review strip and fork merged
+
+b58235d8 (docs only: three intent walks) and 5d4682dc on the merge (rig gate): no
+conflicts, no diff in sim/net/game/view, fmt clean, clippy 0 errors, release tests for
+play/eye/manual/tend no failures, rig python 32 OK, no strays. Merged whole. Walks: both
+Sonnets headed for the fall and asked to climb it (y 142 and y 89); Haiku never arrived.
+The bot never misses, so execution and on-screen legibility are no longer tested by the
+walks (the lead's own caveat). The Rig lead carries on: four bot faults, then the skill
+knob with a course success rate.
+
+## 2026-12-21 00:15 UTC — Rig: bot faults and the skill knob merged; backlog 11 built; Underfall round 12 goes
+
+Offer e71f2b5d on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 32
+OK, no strays. Merged whole. Skill knob, Novice, apron to the lookout, 20 seeds each (the
+lead's run, not repeated here): skill 100 20/20, 75 12/20, 50 6/20, 25 3/20. The knob's
+constants are guesses, not measured from people. Tester A's stop at y 142 was the climb
+reaching the height it was asked for, not a break in the course.
+
+## 2026-12-21 12:40 UTC — Underfall round 12 merged (eased upper line, hill moved); first escape; the slot goes to Engine
+
+Offer 6075201c on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, worst frame 135-146k ns
+of 347k, no strays. Merged whole, unfinished. One of three walkers got out the top (by
+the lid-hole route, not the course). Apron to lookout after a bot fix (pull up from a
+lip): skill 75 19/20, skill 50 11/20 (the lead's runs). Above the lookout a fall of 15 m
+costs 150-580 hp and skill 75 reached the lid 0 of 4: too punishing for an intro. Front
+step pulled (traps a faller in pockets at the pillar's flared foot — the same thing as
+Engine's water faults 1-2). The top is empty. First-look picture much darker than Look's
+of the day before: asked. One worker ran ~16 h on skill runs: cap such runs in future
+briefs. Engine next: water exits, camera to the floor on attack, slow frames.
+
+## 2026-12-21 17:10 UTC — Engine merged: water exits, the great tree's slow frames; the attack camera is the rig's
+
+Offer 02c0e679 on the merge: no conflicts, fmt clean, clippy 0 errors, wasm clean,
+versus-check PASS timing OK, full release workspace no failures, no strays. Worst frame:
+two early head readings of 247k ns, then seven interleaved pairs level (head 144-173k,
+line 147-195k) — noise, under 347k either way. Merged whole. Water: a swimmer is lifted
+onto what stops her up to 0.8 m over the surface; pillar-foot pockets strand 0 of 40
+(were 5). Great tree: Atlas::near skips boxes that cannot overlap; the lead's figure on
+the reproducing test is 285 -> 111 us worst frame. Camera-to-floor on attack is the
+rig's facing (docs/world/status/attack-look.md): Rig lead gets it as a short job, then
+Underfall round 13.
+
+## 2026-12-21 17:55 UTC — Rig's short job merged (look on attack, go down, names say what they took)
+
+Offer 981a4be3 on the merge (rig gate): no conflicts, no diff in sim/net/game/view, fmt
+clean, clippy 0 errors, release tests for play/eye/manual/tend no failures, rig python 33
+OK, no strays. Merged whole. One thing sent back: the landmark reply names a nearer
+landmark the tester has NOT seen ("a nearer one, 11 m to your right, has not been on your
+screen") and how many are on the map — that tells a blind tester what it has not seen.
+Underfall round 13 goes now.
+
+## 2026-12-22 00:35 UTC — Underfall round 13 merged, with Engine's test repoint
+
+- Merged whole: `claude/world-underfall` f177716c (the climb ends in a coil over
+  the deep pool so a slip costs time; a summit at y 190; front step NOT in,
+  held on `wt/foot13`) and `claude/world-engine` 14988531 (water_exits a1
+  repointed at the kept stone).
+- Gate on the merge of both: fmt, clippy, wasm clean; versus 51 pins PASS,
+  timing OK; full workspace tests no failures; worst frame 144-147k ns of
+  347k; no strays.
+- BUILD ALERT (coordinator): the merge gate itself, 67 min, warm target, a
+  sim change. The gate is over the owner's ten minutes by itself.
+- Known faults sent to the owner with the pictures: the summit is placeholder
+  boxes on flat chequered ground and its view down shows nothing; the coil is
+  a regular spiral stair by the fall; falls from the coil onto the foot's rock
+  still kill (67 of 584); nobody has reached the top.
+- Underfall cleared 19 clean old worktrees; 6 with unpushed candidates and one
+  dirty one left as they are for the owner.
+- Engine has the slot: build time (backlog 12), then the wader question.
+
+## 2026-12-22 05:50 UTC — Engine's build-time work merged
+
+- Merged whole: `claude/world-engine` 4781ec96 (scripts/gate.sh, cargo.sh with
+  the BUILD ALERT, game-bin.sh, seed-target.sh, test-all.py; faster tests;
+  sim speed-ups said to be answer-identical).
+- Gate, now `./scripts/gate.sh`, on the merge in my scratch copy: PASS in
+  918 s (15.3 min; 305 s of it building, first run in this target). 3054
+  passed, 0 failed, 34 ignored in 315 programs. Old versus-check run beside
+  it: 51 pins PASS. Worst frame 129-190k ns of 347k. No strays.
+- Test changes read: two no_traps tests joined on one shared walk, results
+  kept instead of recomputed in breed/schools, paths in game tests; nothing
+  dropped that I could find.
+- Before: 67 min for the same gate. Still over the owner's ten.
+- Wader bay: not a trap (jump gets out 79 of 80); the bot does not jump
+  there: Rig's, on its turn.
+- From here the gate is `./scripts/gate.sh` once, not the old list.
+
+## 2026-12-22 08:00 UTC — Engine's second build-time turn merged
+
+- Merged whole: `claude/world-engine` dc32951c (mesh field skips proven-clear
+  points, 154 bodies bit-identical; World::checksum keeps its tuning sum;
+  lto off for test builds, accepted).
+- gate.sh on the merge: PASS in 1420 s, of which 736 s was the one-off cold
+  rebuild the lto change costs each checkout (BUILD ALERT printed by the
+  wrapper: 12.2 min, cold, expected once). Tests ran in 568 s. 3057 passed,
+  0 failed. Old versus-check: 51 pins PASS.
+- Gate is not under ten warm: Engine's own 711 s. ~2,000 CPU-seconds of tests
+  on four cores. Left to do: play `seen` walks the same thing 14 times for 6
+  (Rig's); more cores (owner's/environment's).
+- Process change from here: where my merge of an offer is exactly the tree
+  the lead's gate passed on (line not moved since), that PASS stands and I do
+  not run it again; otherwise I run gate.sh once.
+- For Look: `Contour::frayed` (keel) is not a number at its far end.
+
+## 2026-12-22 09:55 UTC — Rig's short job merged
+
+- Merged whole: `claude/world-rig` aa312f53. Only crates/play and docs; sits
+  on the line as it stood, so the lead's own `gate: PASS in 2031 s at
+  77d2a5f3` (3062 passed) stands and I did not run it again (first use of
+  that rule). Its gate's timing line missed once beside two cold builds and
+  passed three times alone.
+- BUILD ALERTS from Rig: workspace tests 19.6 min cold, browser check 12.8 min
+  cold, run beside each other in a fresh checkout.
+- `seen` 164 s -> 31 s. Wading bot holds jump when stopped. `climb waterfall`
+  goes on to y 191. `go lid hole` is refused (it is in the roof).
+- Skill table unchanged on the line's course (lookout 9/10 at 75 and 50; lid
+  1/5 at 75, 0/5 at 50). Not tested on foot13's bay: Underfall to rerun.
+- Asked Rig for one small follow-up: the `unseen` stop must not give bearing
+  and distance of a way the tester has not seen.
+
+## 2026-12-22 10:00 UTC — Rig's wording fix merged; Look has the slot
+
+- Merged whole: `claude/world-rig` 37db5ac3 (play only: the `unseen` stop no
+  longer gives bearing or distance). Rig's check: play tests 142 passed,
+  fmt, clippy; play-only wording, so not the whole gate.
+- Look lead given the slot.
+
+## 2026-12-22 19:45 UTC — Owner doubles the rate; round 14 seen, not merged
+
+- Owner: "The promo means we can double the worker and lead parallelism."
+  In force: two leads at a time, two Sonnet + two Haiku under each.
+- Owner: standing permission to delete whatever is needed in the cloud
+  containers; "both fine" on Underfall's change to Look's stone test and on
+  reconnecting GitHub for Look.
+- Underfall round 14 (642ff15f) NOT merged: one test fails (Look's stone
+  count; approved by the owner, commit refused in Underfall's session so far)
+  and the foot is worse for a poor hand (skill 50 to lookout 7/10 -> 0/10,
+  partly the bot stuck waist-deep at a boulder). Two walkers climbed out to
+  y 197, first ever. Round 15 (foot) running.
+- Slots: Underfall (round 15) and Rig (stuck-at-boulder, time cap; on top of
+  Underfall's head). Next: Engine short (seed misses game's deps; first gate
+  in a checkout cold), Look when it can push, Creature.
+- My call, owner told: the second roof hole keeps its ledges and gets a small
+  find at their end, later round.

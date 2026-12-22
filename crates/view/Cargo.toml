@@ -10,3 +10,10 @@ license.workspace = true
 # The Bevy layer in `game` should be thin enough to read in one sitting.
 [dependencies]
 sim = { path = "../sim" }
+
+# The characters' models hold the joints this crate names: the game crate's
+# test, built here so that running it does not build the game
+# (`crates/game/Cargo.toml`, `autotests`).
+[[test]]
+name = "model"
+path = "../game/tests/model.rs"

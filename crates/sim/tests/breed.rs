@@ -22,6 +22,7 @@ use sim::breed::{
     Role, STATIONS, Segments, Slider, Sliders, Stance, Tail, TailTip, Tip,
 };
 use sim::fixed::Fx;
+use std::collections::HashMap;
 
 fn fx(n: i32, d: i32) -> Fx {
     Fx::ratio(n, d)
@@ -1442,6 +1443,7 @@ fn every_form_at_its_extremes_fits_its_caps() {
                                     burrow,
                                     medium,
                                     ball,
+                                    ..Form::NONE
                                 };
                                 g.sliders.size = size;
                                 if let Some(t) = tip {
@@ -3108,6 +3110,9 @@ fn every_organ_at_its_extremes_fits_its_caps() {
         .chain(EXAMPLES.iter().map(|(n, g)| (*n, **g)))
         .collect();
     let mut checked = 0;
+    // The same creature without its organ comes round once for every organ
+    // that repairs to it; what it builds to is counted once.
+    let mut counted: HashMap<Genome, build::Budget> = HashMap::new();
     for (name, base) in &bases {
         for trunk in [0u8, MAX_TRUNK as u8] {
             for size in [Fx::ZERO, Fx::ONE] {
@@ -3117,7 +3122,12 @@ fn every_organ_at_its_extremes_fits_its_caps() {
                             let mut g = *base;
                             g.form.trunk = trunk;
                             g.sliders.size = size;
-                            g.organ = Organ { glow, spit, magic };
+                            g.organ = Organ {
+                                glow,
+                                spit,
+                                magic,
+                                ..Organ::NONE
+                            };
                             plan::repair(&mut g);
                             let b = build::budget(&g);
                             assert!(
@@ -3127,7 +3137,8 @@ fn every_organ_at_its_extremes_fits_its_caps() {
                             );
                             let mut bare = g;
                             bare.organ = Organ::NONE;
-                            let plain = build::budget(&bare);
+                            let plain =
+                                *counted.entry(bare).or_insert_with(|| build::budget(&bare));
                             assert!(
                                 b.bones == plain.bones && b.legs == plain.legs,
                                 "{name} trunk {trunk} size {size:?} {:?}: {b:?} {plain:?}",

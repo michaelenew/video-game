@@ -136,14 +136,26 @@ pub fn unit(a: V3) -> V3 {
 /// axis along `+x` the frame is (`-z`, `+y`): a box's (along, across, up)
 /// extents are its (x, z, y) ones. The sheet derives the same frame.
 pub fn frame(axis: V3) -> (V3, V3) {
-    let u = unit(axis);
     let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
-    let mut w = up.sub(u.scale(dot(u, up)));
-    if vlen(w) < fx(1, 100) {
-        let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-        w = x.sub(u.scale(dot(u, x)));
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    // Most boxes lie along `+x`, and their frame is worked out exactly: the
+    // general road below comes to the same, three square roots later.
+    if axis == x {
+        return (V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()), up);
     }
-    let w = unit(w);
+    let u = unit(axis);
+    let mut w = up.sub(u.scale(dot(u, up)));
+    let mut l = vlen(w);
+    if l < fx(1, 100) {
+        w = x.sub(u.scale(dot(u, x)));
+        l = vlen(w);
+    }
+    // `unit`, from the length already taken.
+    let w = if l < fx(1, 1000) {
+        x
+    } else {
+        w.scale(Fx::ONE.div(l))
+    };
     let v = cross(w, u);
     (v, w)
 }
@@ -175,51 +187,94 @@ impl Body {
     }
     /// A part's centre in the body's frame, metres.
     pub fn centre(&self, i: usize) -> V3 {
+        self.placed(i).centre
+    }
+
+    /// A part stood where it is: its [`frame`] and centre worked out once,
+    /// for a caller that asks the same part more than one thing.
+    pub fn placed(&self, i: usize) -> Placed {
         let p = &self.parts[i];
         let u = self.axes[i];
         let (v, w) = frame(u);
         let c = p.shape.min.add(p.shape.max).scale(fx(1, 2));
-        self.at(p.shape.bone)
-            .add(u.scale(c.x))
-            .add(v.scale(c.y))
-            .add(w.scale(c.z))
+        Placed {
+            centre: self
+                .at(p.shape.bone)
+                .add(u.scale(c.x))
+                .add(v.scale(c.y))
+                .add(w.scale(c.z)),
+            u,
+            v,
+            w,
+            half: p.shape.max.sub(p.shape.min).scale(fx(1, 2)),
+        }
     }
 
     /// A part's eight corners in the body's frame, metres.
     pub fn corners(&self, i: usize) -> [V3; 8] {
-        let p = &self.parts[i];
-        let u = self.axes[i];
-        let (v, w) = frame(u);
-        let h = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-        let c = self.centre(i);
-        let mut out = [c; 8];
-        for (k, corner) in out.iter_mut().enumerate() {
-            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
-            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
-            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
-            *corner = c.add(u.scale(sa)).add(v.scale(sv)).add(w.scale(sw));
-        }
-        out
+        self.placed(i).corners()
     }
 
     /// The highest point of any part, metres.
     pub fn top(&self) -> Fx {
         let mut top = Fx::ZERO;
         for i in 0..self.part_count {
-            for c in self.corners(i) {
-                top = top.max(c.y);
-            }
+            top = top.max(self.placed(i).heights().1);
         }
         top
     }
 
     /// The lowest point of one part, metres.
     pub fn lowest(&self, i: usize) -> Fx {
-        let mut low = Fx::from_int(1_000);
-        for c in self.corners(i) {
-            low = low.min(c.y);
+        self.placed(i).lowest()
+    }
+}
+
+/// One part's box in the body's frame ([`Body::placed`]).
+#[derive(Clone, Copy)]
+pub struct Placed {
+    pub centre: V3,
+    u: V3,
+    v: V3,
+    w: V3,
+    half: V3,
+}
+
+impl Placed {
+    pub fn corners(&self) -> [V3; 8] {
+        let h = self.half;
+        let mut out = [self.centre; 8];
+        for (k, corner) in out.iter_mut().enumerate() {
+            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
+            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
+            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
+            *corner = self
+                .centre
+                .add(self.u.scale(sa))
+                .add(self.v.scale(sv))
+                .add(self.w.scale(sw));
         }
-        low
+        out
+    }
+
+    /// The least and the most height of its corners. Each corner's height is
+    /// the centre's plus one of two steps on each of three axes, and a
+    /// saturating add never turns an order round, so the extremes are the
+    /// steps' own extremes and the eight corners are not built.
+    fn heights(&self) -> (Fx, Fx) {
+        let h = self.half;
+        let (mut low, mut high) = (self.centre.y, self.centre.y);
+        for (axis, half) in [(self.u.y, h.x), (self.v.y, h.y), (self.w.y, h.z)] {
+            let (a, b) = (axis.mul(half), axis.mul(half.neg()));
+            low = low.add(a.min(b));
+            high = high.add(a.max(b));
+        }
+        (low, high)
+    }
+
+    /// Its lowest point, metres.
+    pub fn lowest(&self) -> Fx {
+        self.heights().0.min(Fx::from_int(1_000))
     }
 }
 
@@ -469,6 +524,11 @@ pub fn proportions(g: &Genome) -> Proportions {
     };
     let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
     let neck_len = match g.head {
+        // A long neck (vocabulary round): 0.30, 0.45 or 0.60 of the length,
+        // whatever the head kind, which only says how it is carried.
+        _ if g.form.neck > 0 && g.head != HeadKind::Merged => {
+            len.mul(fx(3, 20).mul(Fx::from_int(1 + g.form.neck.min(super::MAX_NECK) as i32)))
+        }
         HeadKind::Forward => len.mul(fx(3, 20)),
         HeadKind::Raised => len.mul(fx(1, 5)),
         HeadKind::Low => len.mul(fx(3, 20)),
@@ -886,6 +946,22 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if g.minors.back == Back::Sail {
+        // A fin: a thin plate standing over the spine two and a half
+        // half-depths over it, a third of the torso long: tall and
+        // narrow from the side.
+        r.along(
+            "sail",
+            root,
+            v3(torso.mul(fx(1, 4)), half_h.mul(fx(11, 5)), Fx::ZERO),
+            along,
+            v3(
+                torso.mul(fx(3, 20)),
+                half_h.mul(fx(13, 10)),
+                half_w.mul(fx(1, 8)).max(fx(1, 100)),
+            ),
+        );
+    }
     if p.shell {
         r.along(
             "shell",
@@ -923,33 +999,57 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         let h = r.bone("head", n2, neck_dir.scale(head_half), 0);
         // The neck runs the whole way from the body to the head, in two
         // overlapping pieces: a stalk on a body stood up.
-        let stalk = if g.stance == Stance::Upright {
+        let stalk = if g.form.neck > 0 {
+            // A long neck is a column, nearly as thick as the head is deep
+            // (vocabulary round): a stalk read as a flagpole.
+            fx(9, 10)
+        } else if g.stance == Stance::Upright {
             fx(1, 3)
         } else {
             fx(3, 5)
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        // The bones are the joints: `n` is half a neck out from the thorax,
+        // `n2` a whole one, so a box a quarter of the neck ahead of its bone
+        // floats off the body (the long neck's bug). A long neck is drawn
+        // from the thorax to the head's centre instead -- one piece the first
+        // half and a second to the head -- and the necks of every body
+        // without the gene are as they were.
+        if g.form.neck > 0 {
+            let lap = head_half.mul(fx(1, 2));
+            let half = neck_len.mul(fx(1, 4));
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(half.neg()),
+                neck_dir,
+                v3(half.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+            // From half a neck out to the head's centre, hung on the second
+            // bone; `n2` is `far` less the half neck from its own start.
+            let far = neck_len.mul(fx(1, 2)).add(head_half);
+            let mid = far.mul(fx(1, 2));
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(mid.sub(neck_len.mul(fx(1, 2)))),
+                neck_dir,
+                v3(mid.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+        } else {
+            for bone in [n, n2] {
+                r.along(
+                    "neck",
+                    bone,
+                    neck_dir.scale(neck_len.mul(fx(1, 4))),
+                    neck_dir,
+                    v3(
+                        neck_len.mul(fx(3, 10)),
+                        head_half.mul(stalk),
+                        head_half.mul(stalk),
+                    ),
+                );
+            }
+        }
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level
@@ -992,6 +1092,25 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     head_half.mul(fx(3, 5)),
                     head_half.mul(fx(1, 2)),
                     head_half.mul(fx(1, 5)),
+                ),
+            );
+        }
+        Crown::Frill => {
+            // One flat plate behind the skull, standing across the neck's
+            // line and as wide as the torso: wide at the top from the front.
+            r.along(
+                "frill",
+                head,
+                neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
+                    Fx::ZERO,
+                    head_half.mul(fx(5, 4)),
+                    Fx::ZERO,
+                )),
+                neck_dir,
+                v3(
+                    head_half.mul(fx(1, 3)),
+                    head_half.mul(fx(5, 2)),
+                    half_w.mul(fx(7, 5)).max(head_half.mul(fx(5, 2))),
                 ),
             );
         }
@@ -2631,7 +2750,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain => {}
+        Back::Plain | Back::Sail => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));

@@ -7,7 +7,7 @@ How you work (plan §7, decided by the owner):
 - Evidence before a call (§7b): never choose between options on taste. Design choices: at least two options written out by different workers, and something that tells them apart. Engineering choices: a measurement or a spike. Write each call in docs/world/decisions/NNNN_<what>.md in a few lines (options, evidence, call, what would change it).
 - Your branch is given below: develop and push only there. The integration line is origin/claude/world-engagement-plan-x5amk6; merge it into your branch at least daily (git fetch origin claude/world-engagement-plan-x5amk6 && git merge FETCH_HEAD). Never push to main, never open a pull request.
 - Keep docs/world/status/<your seat>.md short and current: built, next, blocked.
-- Offering work: when a slice passes its checks (cargo fmt --all, cargo clippy --workspace --all-targets, cargo test --workspace, plus the standards' play check where it applies) and a reviewer subagent has read it, send the coordinator a SHORT message with the mcp__claude-code-remote__send_message tool to session_018Vt8Z1enrWyNG8YaapFwir: the commit, what it is, what was checked, what was not. Also message the coordinator when you are blocked on another seat, or need a call that cuts across seats. Keep messages to a few lines; details live in your status file.
+- Offering work: when a slice passes its checks (./scripts/gate.sh, which is all of them, plus the standards' play check where it applies) and a reviewer subagent has read it, send the coordinator a SHORT message with the mcp__claude-code-remote__send_message tool to session_018Vt8Z1enrWyNG8YaapFwir: the commit, what it is, what was checked, what was not. Also message the coordinator when you are blocked on another seat, or need a call that cuts across seats. Keep messages to a few lines; details live in your status file.
 - Shared ground (World and the snapshot, aim.rs, arena::Terrain, the Oven) belongs to the engine lead. If you need a change there, ask through the coordinator; do not make it. No versus behaviour may change.
 - Nothing waits on the owner. A question for the owner goes in docs/world/for-the-owner.md with the call you will make without an answer, and you go on with that call.
 - The existing valley and the eleven existing creatures are proof the mechanics work, NOT the content of this world. Do not reuse them as content.
@@ -38,9 +38,10 @@ The owner found the day slow and left conservative calls to the coordinator.
 - **A wake delivers a playable slice**, not a tweak: something a tester can
   walk or fight end to end. Leads still only steer; workers build.
 - **Up to three seats** when their work does not overlap.
-- **The merge gate** is: format, lint, `scripts/versus-check.sh`, and the
-  tests of what changed, on every merge; the full suite once per batch of
-  merges (and by the lead before offering, as now).
+- **The merge gate** is `./scripts/gate.sh` on every merge, and by the lead
+  before offering (2026-12-22): format, every test, the versus pins among
+  them, lint, the browser check and the frame budgets, once each, in about
+  11 minutes. Nothing is run beside it or again after it.
 - **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
   another still picture.
 
@@ -293,3 +294,36 @@ Reading: the result is a baked table (settled), and widening the genome's
 vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
 behaving -- is the first job, ahead of the ecology run: a generator can only
 vary what the genome can say.
+
+## 2026-12-19: half rate, magic in the body plan, up and out of reach (the owner)
+
+- **Half rate.** One lead works at a time. Under it, at most two Sonnet and two Haiku
+  workers. A lead that offers holds until told to go.
+- **Magic is part of a creature's body plan** — blood, light, dark, elemental, shadow,
+  shape changing; shown by visible structure that varies; used alone or combined. A
+  design and consistency pass first. The plan's §2g has the owner's words.
+- **Up, and just out of reach.** The first levels reward going up, show climbs the
+  player cannot make yet, show at least one that looks absurd, and put something visible
+  at the top of each. Say in every place's plan which section is which.
+- **The backlog** is `docs/world/backlog.md`, in the owner's words. Take an item when
+  your work reaches it; do not pivot to it.
+- **Magic is clustered, not scattered** (the owner, 2026-12-19, accepting the magic
+  design): "An earth place tends to have more earth and less other magic. This helps a
+  place to have a theme and the world feel larger and less monotonous". Every place names
+  its dominant school; its animals and its magicked nature mostly share it.
+- **The Underfall is the intro: one objective, one way out** (the owner, 2026-12-19). Fall
+  in at one end with the caravan, cross the pit, climb the waterfall, escape. The Novice
+  can make that whole line. "Out of reach" is bonus branches only. The collapse and the
+  wreck are at the far end from the fall. The plan's §2g has the words.
+- **Signs of intent are a tool in the box, not a rule per place** (the owner,
+  2026-12-19): something ordered against the randomness round it, clearly some creature's
+  recent work and unexplained -- for when a place should announce a thing that is not
+  there, or feel threatening and mysterious. "2-3 of these in every place will feel flat
+  quickly." The Underfall keeps one. Keep unrelated interests apart: nearness suggests
+  they relate.
+- **Build alert** (the owner, 2026-12-21): "there needs to be a recurring alert for build
+  optimization when builds get over 10 minutes." Build through `./scripts/cargo.sh`, which
+  times you and prints the alert line (`--report` gives the round's total). Any single build or
+  test-build that takes over 10 minutes of wall time is reported to the coordinator the
+  same turn as `BUILD ALERT: <command>, <minutes>, <what changed>, cold or warm`, and every
+  offer's TIME line says how much of the round was spent building. Do not quietly wait.

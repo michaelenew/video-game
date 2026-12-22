@@ -12,3 +12,13 @@ name = "manual"
 path = "src/main.rs"
 
 [dependencies]
+
+# The game crate's tests that only read files, built here so that running them
+# does not build the game (`crates/game/Cargo.toml`, `autotests`).
+[[test]]
+name = "one_platform"
+path = "../game/tests/one_platform.rs"
+
+[[test]]
+name = "warm"
+path = "../game/tests/warm.rs"

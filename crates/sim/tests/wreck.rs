@@ -24,6 +24,12 @@ use sim::{Class, Fx, Input, V3, World, valley};
 /// the held jump plus a hand's width. A wall kick would add two more.
 const MOST_RISE: f32 = 4.2;
 
+/// Where the hulk's foot is, from its middle, metres: off the whole metres,
+/// because the rock the hulk lies on is tiled in slices a metre or two wide
+/// and a point on a seam has no floor under it (`ground_under` reads the
+/// plain 35 m down).
+const FOOT: (f32, f32) = (1.3, 4.3);
+
 fn world() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
@@ -142,7 +148,19 @@ impl Walker {
             let hanging = w.players[0].ledge != sim::state::Ledge::NONE;
             self.hang = if hanging { self.hang + 1 } else { 0 };
             let keys = if hanging {
-                if self.hang % 40 < 4 { 0 } else { Input::W }
+                if self.hang > 120 {
+                    // **Hung under a roof, where there is no top to climb
+                    // on to** (`Terrain::room_on_top`): pressing in does
+                    // nothing, for ever. It let go of the lip only when the
+                    // Brackenmaw came and hit it off (the hunter saw through
+                    // walls, and arrived); a body that only walks lets go
+                    // itself (2026-12-17: the hunter no longer does).
+                    Input::CROUCH
+                } else if self.hang % 40 < 4 {
+                    0
+                } else {
+                    Input::W
+                }
             } else if self.hold > 0 {
                 self.hold -= 1;
                 Input::W | Input::SPACE
@@ -268,7 +286,7 @@ fn reached(w: &World, name: &str) {
 fn the_hulk_is_climbed_and_left() {
     let mut w = world();
     let (hx, hz) = (s::HULK.0 as f32, s::HULK.1 as f32);
-    stand(&mut w, hx - 1.0, hz - 4.0);
+    stand(&mut w, hx - FOOT.0, hz - FOOT.1);
     let mut k = Walker::new(&w);
     k.tol2 = 0.16;
     k.tour(
@@ -277,15 +295,16 @@ fn the_hulk_is_climbed_and_left() {
         &[(hx + 0.5, hz - 0.5), (hx + 0.5, hz + 1.8)],
     );
     let (_, y, _) = at(&w);
-    assert!(y > 3.0, "on the planked wall: {y}");
+    let floor = s::HULK_FLOOR as f32;
+    assert!(y > floor + 3.0, "on the planked wall: {y}");
     reached(&w, "the hulk's roof");
     k.tol2 = 2.25;
     k.tour(
         &mut w,
         "hulk out",
-        &[(hx + 0.5, hz - 0.5), (hx - 1.0, hz - 4.0)],
+        &[(hx + 0.5, hz - 0.5), (hx - FOOT.0, hz - FOOT.1)],
     );
-    assert!(at(&w).1 < 1.5);
+    assert!(at(&w).1 < floor + 1.5);
 }
 
 #[test]
@@ -306,16 +325,23 @@ fn the_wreck_is_on_the_map() {
 }
 
 #[test]
-fn the_cue_is_named_and_the_only_one() {
+fn the_cues_are_named_and_reach() {
+    // The wreck's own cue, and the cart's trail's first piece (`underfall_trail.rs`).
     let names: Vec<&str> = lures::cues().iter().map(|c| c.name).collect();
-    assert_eq!(names, ["the hulk's roof"]);
+    assert_eq!(names, ["the hulk's roof", "the cart's trail"]);
     for c in lures::cues() {
         assert!(c.reach.raw() > 0);
     }
 }
 
 /// **Every piece lies on the floor, clear of every box, and is a walk from
-/// the hulk** by a body that only walks and holds one jump.
+/// the hulk** by a body that only walks and holds one jump. The four that
+/// matter lie on the hulk's own floor, round it; the four salves were thrown
+/// down the terraces and onto the plain, so they are walked *down* to: each
+/// tier is nine metres under the last, which costs nothing to drop and a
+/// Novice cannot climb back (the ramps are the way up, and
+/// `no_traps.rs` asks that every place a Novice reaches can get back to the
+/// hulk by them).
 #[test]
 fn the_pieces_lie_on_walkable_floor_and_are_a_walk_from_the_hulk() {
     let land = layout::land();
@@ -323,16 +349,27 @@ fn the_pieces_lie_on_walkable_floor_and_are_a_walk_from_the_hulk() {
     let spots = s::pieces();
     let (hx, hz) = (s::HULK.0 as f32, s::HULK.1 as f32);
     assert_eq!(spots.len(), s::PIECES.len());
+    // The floor each piece lies on: the landing's, a terrace's, the plain's.
+    let tiers = [36.0, 36.0, 36.0, 36.0, 27.0, 18.0, 9.0];
     for (k, (&(px, pz), p)) in s::PIECES.iter().zip(spots.iter()).enumerate() {
-        // Within about 12 m of the hulk.
         let d = ((px as f32 - hx).powi(2) + (pz as f32 - hz).powi(2)).sqrt();
-        assert!(d <= 12.5, "piece {k} is {d} m from the hulk");
-        // On the floor: the land's own height there, not the top of a box.
+        if k < 4 {
+            // The armour and the weapons: on the hulk's floor, within 12 m.
+            assert!(d <= 12.5, "piece {k} is {d} m from the hulk");
+        } else {
+            // The salves: down the terraces, within 50 m of it.
+            assert!(d <= 50.0, "piece {k} is {d} m from the hulk");
+        }
+        // On a floor: a tier's flat top, or the plain's own height, never a
+        // ramp's middle or the top of a box.
         let y = f(p.y);
-        let land_y = f(land.height(Fx::from_int(px), Fx::from_int(pz)));
+        let want = tiers
+            .get(k)
+            .copied()
+            .unwrap_or_else(|| f(land.height(Fx::from_int(px), Fx::from_int(pz))));
         assert!(
-            (y - land_y).abs() < 0.3,
-            "piece {k} at {:?} stands at {y}, the floor is {land_y}",
+            (y - want).abs() < 0.3,
+            "piece {k} at {:?} stands at {y}, its floor is {want}",
             (px, pz)
         );
         // Outside every solid on the map, a body's height up.
@@ -345,9 +382,10 @@ fn the_pieces_lie_on_walkable_floor_and_are_a_walk_from_the_hulk() {
                 && f(b.max.y) > y + 0.05;
             assert!(!inside, "piece {k} at {:?} is inside a box", (px, pz));
         }
-        // Reachable on foot from the hulk's foot, there and back.
+        // Reachable on foot from the hulk's foot; and back, from the pieces
+        // on its own floor.
         let mut w = world();
-        stand(&mut w, hx - 1.0, hz - 4.0);
+        stand(&mut w, hx - FOOT.0, hz - FOOT.1);
         let mut walker = Walker::new(&w);
         walker.tol2 = 1.0;
         let r = walker.walk(&mut w, (px as f32, pz as f32), 2000);
@@ -357,7 +395,39 @@ fn the_pieces_lie_on_walkable_floor_and_are_a_walk_from_the_hulk() {
             "piece {k}: a jump rose {:.2} m",
             walker.worst
         );
-        let r = walker.walk(&mut w, (hx - 1.0, hz - 4.0), 2000);
-        assert!(r.is_ok(), "piece {k} back to the hulk: {r:?}");
+        if k < 4 {
+            let r = walker.walk(&mut w, (hx - FOOT.0, hz - FOOT.1), 2000);
+            assert!(r.is_ok(), "piece {k} back to the hulk: {r:?}");
+        }
+    }
+}
+
+/// **Every piece is within reach of the way down**: no more than 12 m off the
+/// walking line, so a Novice going down passes each, and the first is a few
+/// steps from where it woke.
+#[test]
+fn the_pieces_are_by_the_way_down() {
+    let line: Vec<(i32, i32)> = sim::underfall::growth::walking_line()
+        .into_iter()
+        .map(|(x, z)| (x / 100, z / 100))
+        .collect();
+    let spawn = line[0];
+    for (k, &(px, pz)) in s::PIECES.iter().enumerate() {
+        let mut best = f32::MAX;
+        for seg in line.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            let (ax, az, bx, bz) = (a.0 as f32, a.1 as f32, b.0 as f32, b.1 as f32);
+            let (dx, dz) = (bx - ax, bz - az);
+            let t = (((px as f32 - ax) * dx + (pz as f32 - az) * dz) / (dx * dx + dz * dz))
+                .clamp(0.0, 1.0);
+            let (cx, cz) = (ax + t * dx, az + t * dz);
+            best = best.min(((px as f32 - cx).powi(2) + (pz as f32 - cz).powi(2)).sqrt());
+        }
+        let most = if k < 4 { 22.0 } else { 16.0 };
+        assert!(best <= most, "piece {k} is {best} m off the way down");
+        if k < 4 {
+            let d = (((px - spawn.0) as f32).powi(2) + ((pz - spawn.1) as f32).powi(2)).sqrt();
+            assert!(d <= 30.0, "piece {k} is {d} m from where you wake");
+        }
     }
 }

@@ -41,6 +41,7 @@ use crate::shadow;
 use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
+use crate::water;
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -2066,6 +2067,9 @@ impl World {
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
             crate::atlas::of(w.arena);
+            // **And the Wood's creatures** are kept (their pool wakes only
+            // the place's own rows).
+            w.keep_the_wood();
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2124,6 +2128,8 @@ impl World {
             came: at.map_or(crate::valley::NONE, |k| k + 1),
             ..crate::valley::Journey::default()
         };
+        // A room's hunt, then the next place on, is still the valley.
+        w.keep_the_wood();
         if let Some(seam) = at.and_then(|k| place.and_then(|p| p.seam(k))) {
             // On the map, the ground under a mark is the land's.
             let here = w.terrain();
@@ -3977,6 +3983,7 @@ impl World {
                 arena: here,
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
+            water::buoy(p, here);
             advance_clocks(p);
             step_aloft(p, &field, here, Some(input));
             fade_grey(p, frame);
@@ -4810,8 +4817,10 @@ impl World {
             }
         }
 
-        if self.creatures_here() {
+        if self.creatures_here() || self.bred_here() {
             self.shields_strike_the_quarry();
+        }
+        if self.creatures_here() {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
@@ -6012,6 +6021,15 @@ fn strike_bonus(p: &Player, kind: u8) -> i32 {
         .max(0)
 }
 
+/// Where the dozen's creatures are in a shadow's record of whom its return
+/// has cut ([`Fighters`] is a word of thirty-two): above the fighters' bits
+/// and the creatures'.
+const BRED_VICTIM: usize = 16;
+
+/// A thrall's `who` for the dozen's first slot: after the fighters, the
+/// creatures and every critter of a pack.
+const BRED_FIRST: usize = MAX_PLAYERS + crate::monster::MAX_MONSTERS + critter::MAX_CRITTERS;
+
 fn preying(class: Class, victim_disabled: bool) -> Fx {
     if victim_disabled && class.preys_on_the_disabled() {
         t::disabled_damage_mul()
@@ -6964,6 +6982,22 @@ impl World {
                 break;
             }
         }
+        // **And the dozen's** (`Pool::hurt`, the door every ability uses): the
+        // first creature the shoulder's column reaches, in slot order.
+        if !struck && self.bred_here() {
+            let at = p.pos.add(ahead.scale(t::body_radius()));
+            let column = EffectReach::Column(at, reach.sub(t::body_radius()));
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_reached(s, column))
+            {
+                let worth = Fx::from_int(t::shoulder_damage())
+                    .mul(preying(p.class, false))
+                    .to_int();
+                self.bred.hurt(slot, worth);
+                freeze(&mut self.players[i], t::shoulder_freeze());
+                struck = true;
+            }
+        }
         if !struck {
             return;
         }
@@ -7852,6 +7886,18 @@ fn step_player(
     // only while you are otherwise free to move.
     p.crouching = input.has(Input::CROUCH) && p.grounded && p.action.actionable();
 
+    // **Water** (`crate::water`). Over her head a body swims: it moves at the
+    // swim's pace, held at the surface, and takes no jump, dodge, guard or
+    // click -- the step returns before any of them is read. Wading, it walks
+    // slower the deeper it goes.
+    if p.action.actionable() && water::afloat(p, scene.arena) {
+        swim_the_water(p, input, (ax, az), field, scene);
+        return;
+    }
+    if let Some(feet) = water::wading(p, scene.arena) {
+        p.slow(2, water::pace(feet));
+    }
+
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the
     // wrong move -- and, more often, what turns two moves into a combo. One
@@ -8639,10 +8685,27 @@ fn step_player(
     let was_grounded = p.grounded;
     let r = scene.arena.resolve(p.pos, p.vel, was_grounded);
     let wall_normal = r.wall_normal;
+    let hit_a_wall = r.wall;
+    let pushing = p.vel;
     let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
+    // **Past the waist in water, pressed against a bank she cannot step onto,
+    // she climbs out** as a swimmer does (`water::climb_out`): the band of
+    // water between a wader's and a swimmer's was a place a body could stand
+    // against a stone it could reach and not get out.
+    if hit_a_wall
+        && water::wading(p, scene.arena).is_some_and(|feet| feet.raw() > t::water_waist().raw())
+    {
+        let dir = V3::new(pushing.x, Fx::ZERO, pushing.z);
+        let dir = if dir.flat_len().raw() > 0 {
+            dir.normalized()
+        } else {
+            dir
+        };
+        water::climb_out(p, scene.arena, dir, wall_normal);
+    }
     cling_to_the_wall(p, wall_normal, scene.arena);
     // Every creature there is, in slot order, until one of them has you --
     // unless she is slipping past them (`dual::slips_past`).
@@ -9011,6 +9074,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
             if input.has(Input::CROUCH) {
                 return let_go_of_the_ledge(p, true, ground);
             }
+            // In the hang the clock counts the frames pressed into the wall
+            // (nothing else reads it here).
+            if lean != Lean::Into {
+                p.ledge.clock = 0;
+            }
             match lean {
                 // Only where there is a top to stand on, with room: under a
                 // roof, into the wall is as nothing.
@@ -9020,6 +9088,21 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 {
                     p.ledge.grip = Grip::Climb;
                     p.ledge.clock = 0;
+                }
+                // **A hold with no way up lets go** (2026-12-21,
+                // `docs/world/water10/README.md` item 3): an edge whose top
+                // has no room, with open sky over it -- a rim a hand wide
+                // beside the next tread's wall -- is a hang a walker
+                // pressing into the wall for ever is never let out of, and
+                // nothing shuffles it along. A roof over it is a hang that
+                // was meant (a shelf to go along hand over hand), and stays.
+                Lean::Into
+                    if t::ledge_nowhere() > 0
+                        && p.ledge.clock >= t::ledge_nowhere()
+                        && p.ledge.since >= t::ledge_hold_on()
+                        && nothing_over_the_top(ground, p.ledge.edge) =>
+                {
+                    return let_go_of_the_ledge(p, false, ground);
                 }
                 Lean::Away => return let_go_of_the_ledge(p, false, ground),
                 Lean::Along(dir) => {
@@ -9074,6 +9157,12 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
         }
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
+}
+
+/// Is the top a hold's edge leads to open to the sky: no roof over where a
+/// body would stand?
+fn nothing_over_the_top(ground: &Terrain, edge: crate::arena::Edge) -> bool {
+    !ground.roofed(edge)
 }
 
 /// `clock` frames of `total` of the way from `from` to `to`, in a straight
@@ -12037,7 +12126,7 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             // only in a fight with small bodies in it -- everywhere else the
             // answer is a fighter's height and the swing is what it was.
             let stands = if p.grounded && scene.critters.any() {
-                aim::stands_at(who, input, scene)
+                aim::swing_stands(who, input, p.pos, p.facing, reach, scene)
             } else {
                 aim::Stand::fighter()
             };
@@ -12645,6 +12734,35 @@ fn dives_in(p: &Player, input: Input) -> bool {
         && p.grounded
         && p.on_blood
         && p.swim == SWIM_NONE
+}
+
+/// **A swimmer's step** (`crate::water`): the stick moves her at the swim's
+/// pace, facing where she looks; she is held at the surface by
+/// [`water::buoy`] after it; a bank within reach of the surface is climbed
+/// onto. Nothing else is read: no jump, no dodge, no guard, no click.
+fn swim_the_water(
+    p: &mut Player,
+    input: Input,
+    (ax, az): (i32, i32),
+    field: &Field,
+    scene: &Scene,
+) {
+    p.crouching = false;
+    let dir = move_dir(input.aim_turns(), ax, az);
+    let speed = dragged(p, t::move_speed().mul(t::water_swim_speed()));
+    p.vel.x = dir.x.mul(speed);
+    p.vel.z = dir.z.mul(speed);
+    p.pos = p.pos.add(p.vel.scale(DT));
+    let hit = scene.arena.resolve(p.pos, p.vel, false);
+    let r = stones::resolve_body(field, hit.pos, hit.vel, hit.grounded, false);
+    p.pos = r.pos;
+    p.vel = r.vel;
+    p.grounded = r.grounded;
+    // **A bank she is pressed against is climbed**, where she was stopped
+    // (`water::climb_out`).
+    if hit.wall && !p.grounded {
+        water::climb_out(p, scene.arena, dir, hit.wall_normal);
+    }
 }
 
 /// **Swimming, one frame** (2026-10-18). Under, she stays under while `shift`
@@ -13408,6 +13526,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
             h.write_i32(w);
         }
     }
+    if m.pursuit != crate::pursuit::Pursuit::NONE {
+        h.write_u32(0x9A5E | (m.pursuit.cool as u32) << 16);
+        h.write_u32(m.pursuit.chase as u32 | (m.pursuit.unseen as u32) << 16);
+    }
 }
 
 fn hash_phase(h: &mut Fnv, phase: Phase) {
@@ -14061,7 +14183,7 @@ impl World {
         } else {
             t::shadow_echo_attending()
         };
-        let landed = if self.creatures_here() {
+        let landed = if self.creatures_here() || self.bred_here() {
             self.echo_gores_the_creature(owner, &ghost, share, out)
         } else if self.pvp() {
             self.echo_cuts_the_other_fighter(owner, &ghost, share, out)
@@ -14149,6 +14271,21 @@ impl World {
             }
             return true;
         }
+        // **And the dozen's**: the copy's volume against each body as balls,
+        // the first one it reaches, hurt through `Pool::hurt`.
+        if self.bred_here() {
+            let m = moves::get(ghost.class, kind);
+            let raw = Fx::from_int(m.damage)
+                .mul(preying(ghost.class, false))
+                .mul(share)
+                .to_int();
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
+            {
+                self.bred.hurt(slot, raw);
+                return true;
+            }
+        }
         false
     }
 
@@ -14205,6 +14342,24 @@ impl World {
                     }
                 }
             }
+        }
+        // **The dozen's**, each cut once the way the creature is: a bit apiece
+        // after the creatures' in the shadow's own record of whom it has cut.
+        if self.bred_here() {
+            let column = EffectReach::Column(ghost.pos, reach);
+            for slot in 0..crate::breed::world::LIVE {
+                let victim = BRED_VICTIM + slot;
+                if shadow::already_cut(ghost, victim) || !self.bred_reached(slot, column) {
+                    continue;
+                }
+                let raw = Fx::from_int(m.damage)
+                    .mul(preying(Class::ShadowReaver, false))
+                    .to_int();
+                self.bred.hurt(slot, raw);
+                shadow::mark_cut(&mut self.players[owner], victim);
+            }
+        }
+        if self.creatures_here() {
             return;
         }
 
@@ -19514,6 +19669,27 @@ impl World {
             }
             return dealt.max(x);
         }
+        if who >= BRED_FIRST {
+            // A creature of the dozen: reached where the thrall stands, by the
+            // same column its bite is offered in, and hurt through the one door.
+            let slot = who - BRED_FIRST;
+            let column = EffectReach::Column(th.pos, t::thrall_reach().add(th.thrall_radius()));
+            if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
+                return 0;
+            }
+            let dealt = self.bred.hurt(slot, x);
+            if dealt > 0 {
+                let at = self.bred.live[slot].pos();
+                self.spill(
+                    th.owner,
+                    th.class,
+                    th.slot,
+                    floor_under(self.arena(), at),
+                    dealt.max(x),
+                );
+            }
+            return dealt;
+        }
         let c = who - MAX_PLAYERS - crate::monster::MAX_MONSTERS;
         if !self.critters[c].alive() {
             return 0;
@@ -19577,6 +19753,14 @@ impl World {
                 let body = self.critters[c];
                 if body.alive() {
                     offer(MAX_PLAYERS + crate::monster::MAX_MONSTERS + c, body.pos);
+                }
+            }
+        }
+        // **The dozen's** come after the critters: `BRED_FIRST` and a slot.
+        if self.bred_here() {
+            for (slot, l) in self.bred.live.iter().enumerate() {
+                if l.alive() {
+                    offer(BRED_FIRST + slot, l.pos());
                 }
             }
         }
@@ -19977,7 +20161,7 @@ impl World {
             let first = near;
             let (mut from, mut near, mut reach) = (cloud, near, t::chain_first());
             // Never somebody it may not hurt.
-            let mut spent = self.allies(i) as u32;
+            let mut spent = self.allies(i) as u64;
             for link in links.iter_mut().take(t::chain_links()) {
                 let Some((bit, at)) = aim::chain_next(from, near, reach, i, spent, versus, &scene)
                 else {
@@ -20950,6 +21134,23 @@ impl World {
                 self.monsters[slot] = Some(beast);
             }
 
+            // And the dozen's: the same volume against each body as balls,
+            // each once a flight (`Met`), through `Pool::hurt`.
+            if self.bred_here() {
+                for slot in 0..crate::breed::world::LIVE {
+                    if hit && outbound {
+                        break;
+                    }
+                    if met.creatures.has(Met::BRED_AT + slot) || !self.bred_swung_at(slot, &volume)
+                    {
+                        continue;
+                    }
+                    met.creatures.set(Met::BRED_AT + slot);
+                    hit = true;
+                    self.bred.hurt(slot, damage);
+                }
+            }
+
             if !hit {
                 continue;
             }
@@ -21338,6 +21539,9 @@ impl World {
             }
             if landed {
                 beast.hit_used = true;
+                // A blow that lands is the one thing that gives a chase more
+                // time (`crate::pursuit`).
+                beast.pursuit.landed();
             }
         }
         // And the defended things in its reach (P7), once a move.

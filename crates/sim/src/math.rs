@@ -255,6 +255,30 @@ pub fn ray_hits_solid(from: V3, dir: V3, s: &crate::arena::Solid, fat: Fx) -> Op
     }
 }
 
+/// **The box that holds a segment**, grown by `skin` all round: the coarse
+/// test a line makes before it asks a solid anything. A solid whose own box
+/// stands clear of it ([`solid_in_box`]) cannot be on the line, whatever its
+/// shape, since a round or turned shape stands inside its box.
+pub fn segment_box(a: V3, b: V3, skin: Fx) -> (V3, V3) {
+    let s = V3::new(skin, skin, skin);
+    (
+        V3::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)).sub(s),
+        V3::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)).add(s),
+    )
+}
+
+/// Whether a solid's box overlaps `lo..hi` ([`segment_box`]): six compares,
+/// asked before [`ray_hits_solid`]'s own arithmetic, which for a trunk or a
+/// branch is a conic or a turn and is the dearest thing a long line does.
+pub fn solid_in_box(s: &crate::arena::Solid, lo: V3, hi: V3) -> bool {
+    s.max.x.raw() >= lo.x.raw()
+        && s.min.x.raw() <= hi.x.raw()
+        && s.max.z.raw() >= lo.z.raw()
+        && s.min.z.raw() <= hi.z.raw()
+        && s.max.y.raw() >= lo.y.raw()
+        && s.min.y.raw() <= hi.y.raw()
+}
+
 /// **Distance along a ray to an upright round solid** -- a cone's frustum
 /// standing on the floor plane, centred on `at` (x, z), between heights
 /// `span`, `radii.0` across at the bottom and `radii.1` at the top; a
@@ -436,6 +460,11 @@ pub fn ray_hits_ring(
 /// The integer square root of a 128-bit number, digit by digit: exact, and a
 /// fixed amount of work whatever the number.
 pub fn isqrt_wide(n: u128) -> u128 {
+    // What fits in a word is rooted in one: the same floor of the root, a
+    // division or three where the bits below are sixty rounds of 128.
+    if let Ok(n) = u64::try_from(n) {
+        return crate::fixed::floor_sqrt(n) as u128;
+    }
     let mut rem = n;
     let mut root: u128 = 0;
     let mut bit: u128 = 1 << 126;

@@ -12,9 +12,7 @@ impl World {
     /// pool stepped on them. Returns the blows the creatures have out.
     pub(super) fn step_the_bred(&mut self, here: &Terrain) -> Stepped {
         if !self.bred.on {
-            return Stepped {
-                blows: [None; world::LIVE],
-            };
+            return Stepped::NONE;
         }
         let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
         let mut n = 0;
@@ -35,8 +33,27 @@ impl World {
             n += 1;
         }
         let origin = self.map_origin();
-        self.bred
-            .step(self.frame as i32, &fighters[..n], here, origin)
+        // **The place's own creatures** wake: the Underfall's rows in the
+        // Underfall, the Wood's in the Wood (`world::kinds_of`); anywhere
+        // else none do, and the ones already up rest as the fighters leave.
+        self.bred.step(
+            self.frame as i32,
+            &fighters[..n],
+            here,
+            origin,
+            world::kinds_of(self.arena),
+        )
+    }
+
+    /// **Keep the Wood's creatures in a world of the valley**: the pool is on
+    /// and their bodies are built now, because a fighter may walk into the
+    /// Wood on any frame and no frame builds one. Called as a world of the
+    /// valley is built, and costs nothing once a thread is warm.
+    pub(super) fn keep_the_wood(&mut self) {
+        if !crate::underfall::is(self.arena) {
+            self.bred.on = true;
+            world::warm_wood();
+        }
     }
 
     /// **Both directions of the exchange with the dozen**, once everybody has
@@ -48,8 +65,6 @@ impl World {
         if !self.bred.on || !self.bred.stirring() {
             return;
         }
-        let origin = self.map_origin();
-        let now = self.frame as i32;
 
         // An effect that cuts once a pass has been through them once: that
         // lasts while its fighter has one out.
@@ -63,6 +78,44 @@ impl World {
                 for l in self.bred.live.iter_mut() {
                     l.seared &= !(1 << i);
                 }
+            }
+        }
+
+        // **A stamp's shiver** (`breed::stone`): the Elementalist's Quake in an
+        // animal's body. Anybody *moving* on the ground it is shivering is
+        // staggered, once, and does no harm; standing still is the answer.
+        // The slab comes up at the centre alone, below.
+        for shiver in blows.shivers.iter().flatten() {
+            let slot = shiver.slot;
+            for i in 0..MAX_PLAYERS {
+                let victim = self.players[i];
+                if self.bred.live[slot].struck >> i & 1 != 0
+                    || victim.health <= 0
+                    || victim.untouchable()
+                    || !victim.grounded
+                    || crate::math::wide_flat_dist(victim.pos, shiver.at).raw()
+                        > shiver.radius.add(t::body_radius()).raw()
+                    || victim.vel.flat_len().raw() <= t::quake_still_speed().raw()
+                {
+                    continue;
+                }
+                apply_hit(
+                    &mut self.players[i],
+                    Hit {
+                        damage: 0,
+                        hitstun: t::quake_stagger(),
+                        blockstun: t::quake_stagger(),
+                        knockback: Fx::ZERO,
+                        launch: Fx::ZERO,
+                        grabs: 0,
+                        by: QUARRY,
+                        dir: V3::ZERO,
+                        blocked: false,
+                        parried: false,
+                        interrupts: true,
+                    },
+                );
+                self.bred.live[slot].struck |= 1 << i;
             }
         }
 
@@ -153,17 +206,7 @@ impl World {
                 if !l.alive() || l.swung >> i & 1 != 0 {
                     continue;
                 }
-                let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-                let n = world::balls(&l, now, origin, &mut balls);
-                let touched = balls[..n].iter().any(|(c, r)| {
-                    if box_out.flat {
-                        let near = box_out.flat_nearest(*c);
-                        crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
-                    } else {
-                        crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
-                            <= box_out.radius.add(*r).raw()
-                    }
-                });
+                let touched = self.bred_swung_at(slot, &box_out);
                 if !touched {
                     continue;
                 }
@@ -194,6 +237,95 @@ impl World {
 }
 
 impl World {
+    /// Whether any of the dozen is out of its bed: the one question every
+    /// ability asks before it looks for a body that is not a monster's.
+    pub(super) fn bred_here(&self) -> bool {
+        self.bred.on && self.bred.stirring()
+    }
+
+    /// **Whether a fighter's swing volume touches the creature in `slot`**:
+    /// the volume `hitbox` describes, against the body as balls -- the one
+    /// rule a blow, a shadow's copy and a stone shield's strike all use.
+    pub(super) fn bred_swung_at(&self, slot: usize, box_out: &Hitbox) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        // The coarse sphere first: a creature's balls all lie inside it, so
+        // a volume that misses it misses every ball and the body is not posed.
+        let bound = world::bound_of(l.kind as usize);
+        let at = l.pos();
+        let reach = box_out.radius.add(bound);
+        let near = if box_out.flat {
+            crate::math::wide_flat_dist(box_out.flat_nearest(at), at)
+        } else {
+            crate::math::segment_gap(box_out.from, box_out.to, at, at)
+        };
+        if near.raw() > reach.raw() {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| {
+            if box_out.flat {
+                let near = box_out.flat_nearest(*c);
+                crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
+            } else {
+                crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
+                    <= box_out.radius.add(*r).raw()
+            }
+        })
+    }
+
+    /// **Whether a shape an effect (or a body) reaches with touches the
+    /// creature in `slot`**, against its balls at the pose it has.
+    pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        // The coarse sphere first (see `bred_swung_at`).
+        let bound = world::bound_of(l.kind as usize);
+        let at = l.pos();
+        let near = match reach {
+            EffectReach::Column(a, radius) => {
+                let flat = crate::math::wide_flat_dist(a, at).raw() <= radius.add(bound).raw();
+                let high = a.y.add(t::body_height()).raw() >= at.y.sub(bound).raw()
+                    && a.y.raw() <= at.y.add(bound).raw();
+                flat && high
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, at, at).raw() <= radius.add(bound).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, at.y, v.z);
+                crate::math::segment_gap(level(a), level(b), at, at).raw()
+                    <= radius.add(bound).raw()
+                    && at.y.sub(b.y).abs().raw() <= half.add(bound).raw()
+            }
+        };
+        if !near {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| match reach {
+            EffectReach::Column(at, radius) => {
+                crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
+                    && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
+                    && at.y.raw() <= c.y.add(*r).raw()
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, c.y, v.z);
+                crate::math::segment_gap(level(a), level(b), *c, *c).raw() <= radius.add(*r).raw()
+                    && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
+            }
+        })
+    }
+
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with
     /// the Brackenmaw and the herd taken out of it, fighter one standing
     /// `standoff` metres from where creature `kind` sleeps (on the open side of
@@ -202,6 +334,10 @@ impl World {
     /// tool does not start one: it starts the Underfall, and a creature wakes
     /// when a fighter comes within reach of its home.
     pub fn bred_hunt<const N: usize>(classes: [Class; N], kind: usize, standoff: i32) -> World {
+        assert!(
+            kind < world::KINDS,
+            "bred_hunt fights the Underfall's rows; row {kind} is the Wood's"
+        );
         let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::UNDERFALL);
         w.monsters = [None; MAX_MONSTERS];
         w.meadow = crate::meadow::Link::OFF;
@@ -286,32 +422,13 @@ impl World {
             .mul(share)
             .mul(preying(effect.class, false))
             .to_int();
-        let origin = self.map_origin();
-        let now = self.frame as i32;
         let mut total = 0;
         for slot in 0..world::LIVE {
             let l = self.bred.live[slot];
             if !l.alive() || (once && l.seared >> owner & 1 != 0) {
                 continue;
             }
-            let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-            let n = world::balls(&l, now, origin, &mut balls);
-            let inside = balls[..n].iter().any(|(c, r)| match reach {
-                EffectReach::Column(at, radius) => {
-                    crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
-                        && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
-                        && at.y.raw() <= c.y.add(*r).raw()
-                }
-                EffectReach::Line(a, b, radius) => {
-                    crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
-                }
-                EffectReach::Slab(a, b, radius, half) => {
-                    let level = |v: V3| V3::new(v.x, c.y, v.z);
-                    crate::math::segment_gap(level(a), level(b), *c, *c).raw()
-                        <= radius.add(*r).raw()
-                        && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
-                }
-            });
+            let inside = self.bred_reached(slot, reach);
             if !inside {
                 continue;
             }

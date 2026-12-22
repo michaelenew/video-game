@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 353] = [
+pub const KNOBS: [i32; 359] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -137,6 +137,12 @@ pub const KNOBS: [i32; 353] = [
           262144, // brackenmaw_·_thread.going_home_it_leaves_a_mark_every = 4
            39322, // brackenmaw_·_thread....a_blood_mark_this_wide_(a_drag_mark_twice) = 0.6
             4500, // brackenmaw_·_after.a_fallen_hunter_lies_for,_then_is_gone_(0:_for_ever) = 4500
+         7864320, // brackenmaw_·_pursuit.a_chase_goes_no_further_than_this_from_its_den = 120
+            2400, // brackenmaw_·_pursuit.a_chase_lasts_this_long_unless_it_lands_a_blow = 2400
+             480, // brackenmaw_·_pursuit.out_of_its_senses_this_long,_it_has_lost_the_fighter = 480
+            3600, // brackenmaw_·_pursuit.after_giving_up,_it_starts_no_new_chase_for = 3600
+         5898240, // brackenmaw_·_pursuit.it_sees_a_fighter_in_the_open_to = 90
+            7200, // brackenmaw_·_pursuit.no_chase_lasts_longer_than_this,_blows_landed_or_not = 7200
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12
@@ -341,8 +347,8 @@ pub const KNOBS: [i32; 353] = [
            22938, // brackenmaw_·_senses.steps_over_solids_under = 0.35
            32768, // brackenmaw_·_senses.sight,_half-angle_(turns) = 0.5
                0, // brackenmaw_·_senses.blind_arc,_half-width_(turns) = 0
-               0, // brackenmaw_·_senses.feels_a_body_within = 0
-               0, // brackenmaw_·_senses.feels_a_body_no_higher_than = 0
+          262144, // brackenmaw_·_senses.feels_a_body_within = 4
+          196608, // brackenmaw_·_senses.feels_a_body_no_higher_than = 3
                0, // brackenmaw_·_senses.hears_a_footfall_at = 0
                0, // brackenmaw_·_senses.hears_a_footfall_on_rock_at = 0
                0, // brackenmaw_·_senses.hears_a_landing_at = 0

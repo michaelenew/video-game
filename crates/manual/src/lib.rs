@@ -989,8 +989,28 @@ pub const SECTIONS: &[Section] = &[
                 "The creature generator: searches genomes for each place (a place is a few numbers -- light, water, cover, height, food, footing, magic) over a grid of size, diet and how it fights, scores each on fitting the place, plausibility and how it reads, keeps a varied dozen, and bakes them to crates/sim/src/breed/bred.rs. The same seed gives the same file; `--dry` prints without writing, `--rounds N` searches less. docs/world/creatures/generator/first-proof.md.",
             ),
             e(
+                "cargo run --release -p sim --bin ecology",
+                "The creature generator's ecology run: for each place, who eats whom (a web derived from the genes by rules with reasons: size, medium, reach, senses against hiding, armour, and the place's own food), how many of each kind there are once many seasons of births, hunting and starving have settled, which kinds die out and why, the mutants (crossed and mutated survivors that still pass the generator's gates) that take their place, and where each surviving kind dens and feeds on the real ground. Writes crates/sim/src/breed/ecology_baked.rs, which `homes` reads in place of the lattice, and the data and tables in docs/world/creatures/generator/ecology/. --dry runs and prints without writing. tests/ecology.rs fails if the committed table is not what it writes (the full check is #[ignore]d: it runs both places, about ten seconds in release). The report is docs/world/creatures/generator/ecology.md.",
+            ),
+            e(
+                "python3 scripts/ecology-sheet.py [datadir]",
+                "Draw the ecology run's pictures from its data (docs/world/creatures/generator/ecology/): for each place a food web (a node a kind, an arrow from eater to eaten, grey where it died out) and a top-down map with each kind's den and feeding ground. Needs Pillow.",
+            ),
+            e(
                 "python3 scripts/bred-sheet.py <dumps> <outdir>",
                 "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/bred-silhouettes.py <dumps> <outdir> [prefix]",
+                "Draw one sheet a place of every baked creature's side silhouette, small, in a grid (docs/world/creatures/generator/sheets/silhouettes_underfall.png and silhouettes_wood.png; the optional prefix, `before_`, names the sheet of an earlier table): flat ink so only the outline reads, the plates a vocabulary round added (a sail, a frill) in teal, a letter under each for the new genes it carries (N long neck, L lean, S sail, F frill). Reads the same `breedcheck bred` dumps as bred-sheet.py. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-sheet.py <dumps> <outdir>",
+                "Draw the creature-magic sheet (docs/world/creatures/magic/sheet.png) from a `breedcheck bred underfall` dump in <dumps>: a row a school (stone, fire, air, light, dark, blood, shadow, shape), its colour down the left, and the look the design's choosing rule picks drawn on three real bodies (a four-legged walker, a long-necked browser, a many-legged trunk) as grey side-view boxes, with the fall to the next look where a body lacks the part, and a column of the school's other looks. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-places.py <dumps> <outdir>",
+                "Draw one magic sheet a place (docs/world/creatures/magic/sheet_underfall.png and sheet_wood.png) from the `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: every kind of the baked table that has a school, its built body in side view with the indicator parts its genes chose (the real `look.*` parts of the body) in its school's colour, grouped by school -- the place's own, then its neighbours, then the rare -- under the place's dominant, neighbour and rare shares counted off the table. Reuses bred-silhouettes.py's parse. Needs Pillow.",
             ),
             e(
                 "python3 scripts/sleeper/pose.py [out.png]",
@@ -1052,8 +1072,20 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/cargo.sh <cargo args>",
+                "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
+            ),
+            e(
+                "./scripts/seed-target.sh",
+                "Give a git worktree the main checkout's compiled dependencies. cargo.sh runs it.",
+            ),
+            e(
+                "./scripts/game-bin.sh",
+                "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
-                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands. Build the game first.",
+                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
                 "./scripts/p2p-localhost.sh",
@@ -1074,6 +1106,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/room-desktop.sh [prefix]",
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
+            ),
+            e(
+                "./scripts/gate.sh",
+                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
+                "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
             ),
             e(
                 "./scripts/versus-check.sh",
@@ -1109,6 +1149,10 @@ pub const SECTIONS: &[Section] = &[
                 "Drive player one from a script instead of the keyboard.",
             ),
             e("DEBUG_OVERLAY=1", "Start with the F1 overlay on."),
+            e(
+                "ARENA_CHECKOUT=<dir>",
+                "Read the models from, and bake into, this checkout rather than the one the program was built in. scripts/game-bin.sh sets it.",
+            ),
             e(
                 "SHOT_FRAME=<n>",
                 "Run to exactly frame n and stop. Makes two captures comparable.",
@@ -1206,6 +1250,10 @@ pub const SECTIONS: &[Section] = &[
                 "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
             ),
             e(
+                "SHOT_STONE=stamp|crack|hurl[,from]",
+                "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
                 "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
@@ -1232,6 +1280,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_PORTRAIT=seat,angle,distance,height",
                 "Take the camera off the fight and put it distance metres from that seat's fighter (0 is player one), angle degrees round from straight in front of them, looking at height metres above their feet -- how a character is looked at as a piece of art: SHOT_PORTRAIT=0,25,2.4,1.0 is the Shadow Reaver head to foot, 0,20,0.9,1.62 her face. Pair it with DEMO=0 and SHOT_FRAME, and --look brushed for the painted picture.",
+            ),
+            e(
+                "BODIES=0/4 cargo test --release -p game --bin game bodies_digest -- --ignored --nocapture",
+                "A line for every grown body: how many vertices, and one number for the whole of it at the detail the game draws. Run before and after a change to how a body is grown, and compare. BODIES=<share>/<shares> does one share of them, to run several side by side; left out, it does them all.",
             ),
             e(
                 "GROWN_OBJ=1 cargo test -p game --bin game grown_obj",
@@ -1263,6 +1315,10 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("SHOT_PITCH=<radians>", "Start the camera at a known pitch."),
             e("SHOT_YAW=<radians>", "Start the camera at a known bearing."),
+            e(
+                "SHOT_NOWATER=1",
+                "Turn off wading and swimming (every water depth walks as dry land), for a before picture of the water from the same build. A capture hook only.",
+            ),
             e(
                 "SHOT_DIST=<metres>",
                 "Pull the camera in for a capture. The arena default of eleven metres makes a pose unreadable.",

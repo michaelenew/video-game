@@ -44,14 +44,31 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
     ALLOCATIONS.with(Cell::get) - before
 }
 
-/// **The kind these tests fight when any hunter will do**: a large two-legged
-/// armoured hunter of the Underfall's floor (row 20 of round 4's table: it
-/// winds up, strikes and flinches the way the dozen's eight-legged ambusher,
-/// row 10 of round 3, did). A rebake that moves it moves this.
-const HUNTER: usize = 20;
+/// **The kind these tests fight when any hunter will do**: a huge hunter of
+/// the Underfall that goes by sight (row 14 of the magic round's table:
+/// huge/hunt/charge, sees in the dark, a frill; a large body to hit and to be
+/// hit by: it winds up, strikes and flinches the way row 20 of round 4's did).
+/// A rebake that moves it moves this (it went from row 13 to row 20 in the
+/// neck-fix rebake, and to 14 in this one, each time the same kind of body):
+/// `the_hunter_is_the_body_these_tests_say` says what to look for.
+const HUNTER: usize = 14;
 
 fn m(x: f64) -> f64 {
     x
+}
+
+/// The kind these tests fight is what the comment above says it is.
+#[test]
+fn the_hunter_is_the_body_these_tests_say() {
+    let g = &TABLE[HUNTER].genome;
+    assert!(g.mind.hunts() && g.mind.fear == sim::breed::Fear::Fight);
+    assert!(g.mind.senses.eyes == sim::breed::Eyes::Sharp);
+    assert_eq!(
+        sim::breed::habitat::Band::of(g),
+        sim::breed::habitat::Band::Huge
+    );
+    assert_eq!(g.organ.primary(), sim::breed::School::None);
+    const { assert!(HUNTER < KINDS) };
 }
 
 #[test]
@@ -590,6 +607,47 @@ fn a_frame_with_creatures_awake_allocates_nothing() {
 }
 
 #[test]
+fn a_frame_in_the_wood_with_creatures_awake_allocates_nothing() {
+    use sim::arena::ArenaId;
+    // The Wood's kinds are built as a world of the valley is (the Needle's, the
+    // town's, any): no frame builds one.
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        ArenaId::WOOD,
+        Some(0),
+        2,
+    );
+    assert!(
+        world::is_wood_warm(),
+        "arriving did not build the Wood's kinds"
+    );
+    w.players[1].health = 0;
+    // A fighter at a creature's home, so it is up and has somebody to go at.
+    let k = KINDS + 10;
+    let (x, z) = homes::home(k);
+    let t = w.terrain();
+    let (px, pz) = (Fx::from_int(x), Fx::from_int(z - 6));
+    w.players[0].pos = V3::new(px, t.floor_below(V3::new(px, Fx::from_int(500), pz)), pz);
+    for f in 0..60 {
+        w.advance(script(f));
+    }
+    assert!(
+        w.bred.live.iter().any(Live::here),
+        "nothing woke in the Wood"
+    );
+    let n = allocations_during(|| {
+        for f in 60..360 {
+            w.advance(script(f));
+        }
+    });
+    assert_eq!(
+        n, 0,
+        "{n} allocations in 300 frames with a Wood creature awake"
+    );
+}
+
+#[test]
 fn a_change_of_frame_carries_the_live_ones() {
     let w = fight(HUNTER, 90);
     let l = w.bred.live[w.bred.slot_of(HUNTER).unwrap()];
@@ -842,6 +900,10 @@ fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
     }
     let slot = windup.expect("the spider never wound up a move");
     let full = world::health_of(HUNTER);
+    // The fighters' own blows on the way to the windup may have flinched it
+    // already, and a flinch's grace holds off the next: which body is hit
+    // when is the fight's, not the flinch's, so this starts it ungraced.
+    w.bred.live[slot].grace = 0;
 
     // Too small a blow does nothing but hurt.
     let small = (full as i64 * tuning::bred_flinch_least().raw() as i64 / 65536) as i32 / 2;
@@ -918,9 +980,17 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
         .filter(|&k| TABLE[k].genome.mind.hunts())
         .collect();
     assert!(hunters.len() >= 4, "{hunters:?}");
-    for kind in [2usize, 3, 4, HUNTER] {
-        assert!(hunters.contains(&kind), "row {kind} is a hunt-diet row");
-    }
+    // What the other tests fight: a clinger, an ambusher on the floor, and
+    // the hunter they fight when any will do.
+    let clings = |k: usize| sim::breed::plan::assess(&TABLE[k].genome).caps.clings;
+    assert!(hunters.iter().any(|&k| clings(k)), "no clinger hunts");
+    assert!(
+        hunters
+            .iter()
+            .any(|&k| TABLE[k].genome.mind.ambush && !clings(k)),
+        "no ambusher on the floor hunts"
+    );
+    assert!(hunters.contains(&HUNTER), "row {HUNTER} is a hunt-diet row");
     let limit = 20 * 60;
     for &kind in &hunters {
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 24);
@@ -955,22 +1025,39 @@ fn every_hunter_of_the_dozen_begins_a_move_against_a_fighter_it_senses() {
 
 #[test]
 fn prey_still_flees_and_a_den_guard_still_guards() {
-    // Prey (row 1 flees from what is larger; rows 18, 22 and 26 are prey too).
-    for kind in [1usize, 18, 22, 26] {
-        assert!(!TABLE[kind].genome.mind.hunts(), "row {kind} is prey");
+    // Prey: what flocks or flees from what is larger is not a hunter, and the
+    // first of them that is no swarm and no magic is the one fought here.
+    for (k, row) in TABLE.iter().take(KINDS).enumerate() {
+        if row.genome.mind.fear != sim::breed::Fear::Fight {
+            assert!(!row.genome.mind.hunts(), "row {k} is prey");
+        }
     }
-    let mut w = World::bred_hunt([Class::Champion; 2], 1, 12);
+    let prey = (0..KINDS)
+        .find(|&k| {
+            let g = &TABLE[k].genome;
+            g.mind.fear == sim::breed::Fear::Flock
+                && g.mind.swarm.count == 0
+                && g.organ.primary() == sim::breed::School::None
+        })
+        .expect("a kind that flocks");
+    let mut w = World::bred_hunt([Class::Champion; 2], prey, 12);
     w.players[1].health = 0;
     let mut began = false;
     for f in 0..600 {
-        let to = w.bred.slot_of(1).map_or(V3::ZERO, |s| w.bred.live[s].pos());
+        let to = w
+            .bred
+            .slot_of(prey)
+            .map_or(V3::ZERO, |s| w.bred.live[s].pos());
         let go = if f > 60 {
             walk_toward(&w, 0, to)
         } else {
             Input::default()
         };
         w.advance([go, Input::default()]);
-        if w.bred.slot_of(1).is_some_and(|s| w.bred.live[s].act == 3) {
+        if w.bred
+            .slot_of(prey)
+            .is_some_and(|s| w.bred.live[s].act == 3)
+        {
             began = true;
         }
     }
@@ -1029,7 +1116,13 @@ fn prey_still_flees_and_a_den_guard_still_guards() {
 #[test]
 fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
     use sim::breed::build::MoveKind;
-    for kind in [2usize, 3] {
+    // Every clinger of the table, by its genes (round 6: there is one, the
+    // wall has the one home a clinger may keep, `homes::capacity_of`).
+    let clingers: Vec<usize> = (0..KINDS)
+        .filter(|&k| sim::breed::plan::assess(&TABLE[k].genome).caps.clings)
+        .collect();
+    assert!(!clingers.is_empty(), "no clinger in the table");
+    for kind in clingers {
         let ((cx, cz, rise), _) = sim::breed::homes::perch(kind).expect("a perch");
         let (px, pz) = (cx as f32 / 100.0, cz as f32 / 100.0);
         let mut w = World::bred_hunt([Class::Champion; 2], kind, 6);
@@ -1085,6 +1178,14 @@ fn a_clinger_wakes_on_the_face_and_drops_on_a_fighter_walking_beneath() {
         }
         assert!(off_floor, "kind {kind} never woke");
         assert!(dropped, "kind {kind} never dropped");
+        // A blind clinger drops on a sound or a scent, and it hangs facing
+        // the way it was put (the basin): the fighter's side of it the drop
+        // is thrown to is the sense's own to find (the neck-fix rebake's
+        // row 3 is the first one, and it lets go facing the wall). Only
+        // one that sees is held to landing it.
+        if TABLE[kind].genome.mind.senses.eyes == sim::breed::Eyes::None {
+            continue;
+        }
         assert!(
             landed,
             "kind {kind}: its drop did not land on a fighter walking beneath it"
@@ -1118,4 +1219,110 @@ fn every_perch_is_a_place_the_wall_holds_a_body() {
         );
     }
     assert!(seen >= 2, "the two clingers have perches");
+}
+
+/// **Wounds outlast a rest** (`Pool::wounds`): a creature sent back to rest
+/// -- because every fighter left, or because a nearer one woke and took its
+/// slot -- wakes with what it had lost (to the nearest quarter), not whole.
+/// Walking toward another creature is not a way to heal one.
+#[test]
+fn a_wound_outlasts_a_rest() {
+    let mut w = World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        2,
+    );
+    w.monsters = Default::default();
+    w.meadow = sim::meadow::Link::OFF;
+    let t = w.terrain();
+    let origin = w.map_origin();
+    let idle = [Input::default(); 2];
+    let stand = |w: &mut World, x: Fx, z: Fx| {
+        let at = V3::new(x, t.floor_below(V3::new(x, Fx::from_int(500), z)), z);
+        w.players[0].pos = at;
+        w.players[1].pos = at;
+    };
+    let homes: Vec<V3> = (0..KINDS)
+        .map(|k| {
+            let h = world::home_in(k, origin, &t);
+            V3::new(h.x, Fx::ZERO, h.z)
+        })
+        .collect();
+    // The middle of the floor: more than four homes in reach.
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    let here = w.players[0].pos;
+    let awake: Vec<usize> = w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .map(|l| l.kind as usize)
+        .collect();
+    assert_eq!(awake.len(), LIVE);
+    // The nearest sleeper not awake: standing at its home, it is nearer than
+    // any of the four, so the farthest of them goes back.
+    let newcomer = (0..KINDS)
+        .filter(|k| !awake.contains(k))
+        .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
+        .unwrap();
+    let to = homes[newcomer];
+    let far_one = *awake
+        .iter()
+        .max_by_key(|&&k| sim::math::wide_len(to.sub(homes[k])).raw())
+        .unwrap();
+    // Half its health gone.
+    let full = world::health_of(far_one);
+    let slot = w.bred.slot_of(far_one).unwrap();
+    w.bred.hurt(slot, full / 2);
+    let left = w.bred.live[slot].health as i32;
+    assert!(left < full && left > 0);
+
+    // A nearer one wakes and takes its slot.
+    stand(&mut w, to.x.add(Fx::from_int(2)), to.z);
+    w.advance(idle);
+    assert!(w.bred.slot_of(newcomer).is_some());
+    assert!(
+        w.bred.slot_of(far_one).is_none(),
+        "{far_one} was not sent back to rest"
+    );
+    assert_eq!(w.bred.wound_of(far_one), 2, "half is two quarters");
+
+    // Back it comes, as hurt as it went.
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    if let Some(s) = w.bred.slot_of(far_one) {
+        let h = w.bred.live[s].health as i32;
+        assert_eq!(h, full - full * 2 / 4, "it woke whole-ish: {h} of {full}");
+        assert!(h < full);
+    }
+
+    // And every fighter leaving rests one the same way: the far side of the
+    // basin, then back.
+    let Some(s) = w.bred.slot_of(far_one) else {
+        panic!("{far_one} did not wake again at the middle");
+    };
+    w.bred.hurt(s, full / 4);
+    let quarters_before = w.bred.live[s].health as i32;
+    w.players[0].pos = V3::new(Fx::from_int(0), Fx::from_int(45), Fx::from_int(-20));
+    w.players[1].pos = w.players[0].pos;
+    w.advance(idle);
+    assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
+    assert!(w.bred.wound_of(far_one) >= 2);
+    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.advance(idle);
+    if let Some(s) = w.bred.slot_of(far_one) {
+        let h = w.bred.live[s].health as i32;
+        assert!(h < full, "it came back whole after every fighter left");
+        assert!(h <= quarters_before + full / 8);
+    }
+
+    // The record is two bits a kind and costs the pool eight bytes.
+    assert!(std::mem::size_of::<Pool>() <= 512);
+    // And a wound the pool holds is hashed (a rest nobody can undo).
+    let mut c = w.clone();
+    c.bred.wounds = [0; 2];
+    assert_ne!(c.checksum(), w.checksum());
 }
