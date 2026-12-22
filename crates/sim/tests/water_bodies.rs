@@ -11,11 +11,13 @@
 use sim::arena::{ArenaId, Terrain};
 use sim::breed::actor::{Act, Actor, wrap_half};
 use sim::breed::archetypes::PADDLER;
+use sim::breed::brain::Brain;
 use sim::breed::bred::TABLE;
 use sim::breed::homes;
 use sim::breed::locomotion::GaitKind;
 use sim::breed::place::Place;
-use sim::breed::world::{self, KINDS};
+use sim::breed::senses::{Subject, Surroundings};
+use sim::breed::world::{self, ALL, KINDS};
 use sim::breed::{Genome, Medium};
 use sim::fixed::{Fx, cos_turns, sin_turns};
 use sim::{Class, Input, V3, World, tuning, water};
@@ -439,4 +441,254 @@ fn a_shot_goes_through_the_surface_to_what_is_under_it() {
         let after = w.bred.live[w.bred.slot_of(kind).unwrap_or(slot)].health;
         assert!(after < before, "kind {kind}: {before} -> {after}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Land bodies wade by their height
+// ---------------------------------------------------------------------------
+
+/// Every land kind of both places (the Underfall's and the Great Wood's; the
+/// Wood has no water, so its kinds are walked into the Underfall's).
+fn land_bodies() -> Vec<(usize, Genome)> {
+    let out: Vec<(usize, Genome)> = (0..ALL)
+        .filter(|&k| TABLE[k].genome.form.medium == Medium::Land)
+        .map(|k| (k, TABLE[k].genome))
+        .collect();
+    assert!(out.len() > 40, "{}", out.len());
+    out
+}
+
+/// Dry points a few metres back from the lake's edge, each with the way in:
+/// round the shallows, and round the deep water under the fall.
+fn shores(t: &Terrain) -> Vec<((Fx, Fx), Fx)> {
+    let (x, z) = deep_spot(t);
+    let shallow = homes::SHALLOWS[0];
+    let middles = [(m(shallow.0), m(shallow.1)), (m(0), m(120)), (x, z)];
+    let mut out = Vec::new();
+    for (x, z) in middles {
+        for k in 0..8 {
+            let turn = Fx::ratio(k, 8);
+            let (dx, dz) = (cos_turns(turn), sin_turns(turn));
+            let along = |d: i32| (x.add(dx.mul(m(d))), z.add(dz.mul(m(d))));
+            let edge = (1..90).find(|&d| {
+                let (x, z) = along(d);
+                t.water_depth_at(x, z).is_none()
+            });
+            if let Some(edge) = edge {
+                out.push((along(edge + 3), wrap_half(turn.add(Fx::ratio(1, 2)))));
+            }
+        }
+    }
+    assert!(out.len() >= 8, "{} shores", out.len());
+    out
+}
+
+/// **A land body goes no deeper than it wades**, walked at the lake from
+/// every side; it is not held fast at the edge, and it does not jitter there:
+/// turned about, it walks out.
+#[test]
+fn a_land_body_wades_no_deeper_than_its_share_of_its_height() {
+    let t = underfall();
+    let shores = shores(&t);
+    for (kind, g) in land_bodies() {
+        let mut deepest = Fx::ZERO;
+        let mut stopped = 0;
+        for &((x, z), heading) in &shores {
+            let mut a = placed(&g, &t, x, z, heading);
+            let most = a.wade_depth();
+            let (mut last, mut still) = ((Fx::ZERO, Fx::ZERO), 0);
+            for _ in 0..900 {
+                let (was, facing) = (a.at, a.facing);
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+                // Held at the edge, it is not seen to be moving.
+                if a.at == was {
+                    assert_eq!((a.velocity.x, a.velocity.z), (Fx::ZERO, Fx::ZERO), "{kind}");
+                }
+                if a.on_wall() || a.on_roof() {
+                    break;
+                }
+                let d = depth(&t, a.at.x, a.at.z);
+                assert!(
+                    d <= most || d <= depth(&t, was.x, was.z),
+                    "kind {kind}: {} m deep, wades {}",
+                    f(d),
+                    f(most)
+                );
+                deepest = deepest.max(d);
+                let moved = (a.at.x.sub(was.x), a.at.z.sub(was.z));
+                // Never a step and back again.
+                let back = moved.0.mul(last.0).add(moved.1.mul(last.1));
+                assert!(
+                    back >= Fx::ZERO,
+                    "kind {kind}: jitters at {:?}",
+                    (f(a.at.x), f(a.at.z))
+                );
+                assert_eq!(a.facing, facing, "kind {kind}: turned by the water");
+                last = moved;
+                still += i32::from(moved == (Fx::ZERO, Fx::ZERO));
+            }
+            if still > 60 && !a.on_wall() {
+                stopped += 1;
+                let from = a.at;
+                a.facing = wrap_half(a.facing.add(Fx::ratio(1, 2)));
+                for _ in 0..300 {
+                    a.go(Fx::ONE, Fx::ZERO);
+                    a.step_in(&t);
+                }
+                let out = f(a.at.x.sub(from.x)).hypot(f(a.at.z.sub(from.z)));
+                assert!(
+                    out > 1.0,
+                    "kind {kind}: held fast at {:?}",
+                    (f(from.x), f(from.z))
+                );
+            }
+        }
+        let a = Actor::new(&g, V3::ZERO, Fx::ZERO);
+        println!(
+            "kind {kind}: {:.2} m tall, wades {:.2} m, got {:.2} m deep, stopped on {stopped} of {} ways",
+            f(a.height()),
+            f(a.wade_depth()),
+            f(deepest),
+            shores.len()
+        );
+    }
+}
+
+/// **Knocked into deep water, or woken there, it is not held fast**: a step to
+/// somewhere no deeper is always open.
+#[test]
+fn a_land_body_in_water_too_deep_for_it_can_still_walk() {
+    let t = underfall();
+    let (x, z) = deep_spot(&t);
+    for (kind, g) in land_bodies() {
+        let mut far = 0.0f32;
+        for k in 0..8 {
+            let mut a = placed(&g, &t, x, z, Fx::ratio(k, 8));
+            assert!(depth(&t, x, z) > a.wade_depth() || a.wade_depth() > m(2));
+            for _ in 0..600 {
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+            }
+            far = far.max(f(a.at.x.sub(x)).hypot(f(a.at.z.sub(z))));
+        }
+        assert!(far > 2.0, "kind {kind}: held, {far} m at the most");
+    }
+}
+
+/// **A tall walker fords what a short one cannot.**
+#[test]
+fn a_tall_walker_fords_what_a_short_one_cannot() {
+    let t = underfall();
+    let by_height = |g: &Genome| Actor::new(g, V3::ZERO, Fx::ZERO).height().raw();
+    let bodies = land_bodies();
+    let tall = bodies.iter().max_by_key(|(_, g)| by_height(g)).unwrap();
+    let short = bodies.iter().min_by_key(|(_, g)| by_height(g)).unwrap();
+    let (mut tall_wet, mut short_wet) = (Fx::ZERO, Fx::ZERO);
+    for ((x, z), heading) in shores(&t) {
+        for (g, deepest) in [(&tall.1, &mut tall_wet), (&short.1, &mut short_wet)] {
+            let mut a = placed(g, &t, x, z, heading);
+            for _ in 0..900 {
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+                *deepest = (*deepest).max(depth(&t, a.at.x, a.at.z));
+            }
+        }
+    }
+    let most = Actor::new(&short.1, V3::ZERO, Fx::ZERO).wade_depth();
+    assert!(
+        short_wet <= most,
+        "the short one got {} m deep",
+        f(short_wet)
+    );
+    assert!(
+        tall_wet > most.add(Fx::ratio(1, 4)),
+        "the tall one {} m",
+        f(tall_wet)
+    );
+}
+
+/// A creature hunting a fighter standing at `quarry` from `from` for 30
+/// seconds: how near it came, flat, and the frames on which its blow reached.
+fn hunted(g: &Genome, t: &Terrain, from: (Fx, Fx), quarry: V3) -> (f32, u32) {
+    let mut a = placed(g, t, from.0, from.1, Fx::ZERO);
+    a.facing = sim::math::atan2_turns(quarry.z.sub(from.1), quarry.x.sub(from.0));
+    let mut brain = Brain::new(&a, 7);
+    let (mut near, mut hits) = (f32::MAX, 0);
+    for now in 0..1800 {
+        let mut subject = Subject::standing(quarry, V3::ZERO);
+        // Lit for eyes of the day, dark for eyes the light blinds.
+        subject.lit = !g.mind.senses.dark;
+        let around = Surroundings {
+            place: t,
+            mates: &[],
+        };
+        brain.notice(now, &a, &[subject], &around);
+        let choice = brain.think_in(&a, now, &around);
+        Brain::act(choice, &mut a);
+        a.step_in(t);
+        near = near.min(f(a.at.x.sub(quarry.x)).hypot(f(a.at.z.sub(quarry.z))));
+        let hit = a.hit_in(t);
+        hits += u32::from(
+            hit.spheres[..hit.count]
+                .iter()
+                .any(|s| world::reaches(s, quarry, Fx::ratio(9, 5), Fx::ratio(2, 5))),
+        );
+    }
+    (near, hits)
+}
+
+/// **A hunter still closes on a fighter across the shallows**: whoever lands a
+/// blow on one standing ten metres off with no water in the way comes as near
+/// to one standing the same way off in water it fords. (Whether its blow lands
+/// there is its brain's, and printed.)
+#[test]
+fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
+    let t = underfall();
+    let (mut fords, mut hunters, mut struck) = (0, 0, 0);
+    for (kind, g) in land_bodies() {
+        let most = Actor::new(&g, V3::ZERO, Fx::ZERO).wade_depth();
+        // A shore whose water, ten metres in from its dry point, it wades.
+        let found = shores(&t).into_iter().find_map(|((x, z), heading)| {
+            let (qx, qz) = (
+                x.add(cos_turns(heading).mul(m(10))),
+                z.add(sin_turns(heading).mul(m(10))),
+            );
+            let wet = depth(&t, qx, qz);
+            let way = (0..=10).all(|i| {
+                let s = Fx::ratio(i, 10);
+                depth(&t, x.add(qx.sub(x).mul(s)), z.add(qz.sub(z).mul(s))) <= most
+            });
+            (wet > Fx::ZERO && way).then_some(((x, z), (qx, qz)))
+        });
+        let Some(((x, z), (qx, qz))) = found else {
+            continue;
+        };
+        fords += 1;
+        let quarry = V3::new(qx, t.ground_under(V3::new(qx, m(1), qz)), qz);
+        // The control: the same ten metres with no water in the way, the
+        // fighter at the dry point and the creature behind it.
+        let back = (x.sub(qx.sub(x)), z.sub(qz.sub(z)));
+        let dry = V3::new(x, t.relief_at(x, z), z);
+        let (near_dry, hits_dry) = hunted(&g, &t, back, dry);
+        if hits_dry == 0 {
+            continue;
+        }
+        hunters += 1;
+        let (near, hits) = hunted(&g, &t, (x, z), quarry);
+        assert!(
+            near <= near_dry + 1.5,
+            "kind {kind}: came {near:.1} m, {near_dry:.1} m on the dry, {} m deep",
+            f(depth(&t, qx, qz))
+        );
+        if hits > 0 {
+            struck += 1;
+        } else {
+            println!("kind {kind}: came to {near:.1} m in the water and did not strike");
+        }
+    }
+    println!(
+        "{fords} kinds ford a way ten metres in; {hunters} strike on the dry, {struck} of them in the water too"
+    );
+    assert!(fords > 10 && hunters > 3, "{fords} ford, {hunters} hunt");
 }

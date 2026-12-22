@@ -55,6 +55,9 @@ pub struct SwarmRecord {
     /// How wide it spreads, metres.
     pub spread: Fx,
     pub count: u8,
+    /// Its members swim: in water they are at the swarm's depth. A land
+    /// swarm's stand on whatever is under them, the bed of the lake too.
+    pub swims: bool,
 }
 
 /// How far each sector is open, as a share of the spread: `1` is clear all
@@ -74,6 +77,7 @@ impl SwarmRecord {
             heading: a.facing,
             spread: s.spread,
             count: s.count,
+            swims: a.caps.swims,
         })
     }
 
@@ -200,8 +204,10 @@ impl SwarmRecord {
                 let mut ground = place.top(x, z, self.at.y.add(STEP));
                 // In water they swim at the depth the swarm is at, not on
                 // the bed under it.
-                if place.water(x, z).is_some() {
-                    ground = ground.max(self.at.y);
+                if self.swims
+                    && let Some((surface, _)) = place.water_column(x, z)
+                {
+                    ground = ground.max(self.at.y.min(surface));
                 }
                 at = V3::new(x, ground.add(m.y), z);
                 if !place.buried(at) {

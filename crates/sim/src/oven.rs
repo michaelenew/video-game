@@ -1642,6 +1642,8 @@ scalars! {
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
+    // **A land creature wades by its height** (`breed::actor`): appended.
+    BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
 }
 
 // ---------------------------------------------------------------------------
