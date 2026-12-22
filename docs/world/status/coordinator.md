@@ -1319,3 +1319,20 @@ Underfall round 13 goes now.
 - Wader bay: not a trap (jump gets out 79 of 80); the bot does not jump
   there: Rig's, on its turn.
 - From here the gate is `./scripts/gate.sh` once, not the old list.
+
+## 2026-12-22 08:00 UTC — Engine's second build-time turn merged
+
+- Merged whole: `claude/world-engine` dc32951c (mesh field skips proven-clear
+  points, 154 bodies bit-identical; World::checksum keeps its tuning sum;
+  lto off for test builds, accepted).
+- gate.sh on the merge: PASS in 1420 s, of which 736 s was the one-off cold
+  rebuild the lto change costs each checkout (BUILD ALERT printed by the
+  wrapper: 12.2 min, cold, expected once). Tests ran in 568 s. 3057 passed,
+  0 failed. Old versus-check: 51 pins PASS.
+- Gate is not under ten warm: Engine's own 711 s. ~2,000 CPU-seconds of tests
+  on four cores. Left to do: play `seen` walks the same thing 14 times for 6
+  (Rig's); more cores (owner's/environment's).
+- Process change from here: where my merge of an offer is exactly the tree
+  the lead's gate passed on (line not moved since), that PASS stands and I do
+  not run it again; otherwise I run gate.sh once.
+- For Look: `Contour::frayed` (keel) is not a number at its far end.
