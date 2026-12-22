@@ -941,6 +941,10 @@ pub const SECTIONS: &[Section] = &[
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
             ),
             e(
+                "cargo run --release -p hunt --bin waterfight",
+                "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. docs/world/water-bodies/fighting-in-water.md has what it found.",
+            ),
+            e(
                 "cargo run -p sim --bin goad",
                 "The Dual mage's two bars, driven by named input scripts -- alternate, one-sided, finisher, idle, ascend -- in an empty arena and against a dummy. Prints when each tier is reached, when the band is left, how long the lower bar lasts outside it, what the burn cost, and whether she ascended. Name one script for it frame by frame.",
             ),

@@ -7919,7 +7919,8 @@ fn step_player(
     // moves at the swim's pace and nothing else: the step returns before any
     // jump, dodge, guard or click is read. Wading, it walks slower the deeper
     // it goes.
-    if !fighting && p.action.actionable() && water::afloat(p, scene.arena) {
+    // With the knob on, a swimmer is `fighting` and this is nobody.
+    if !t::water_fight() && p.action.actionable() && water::afloat(p, scene.arena) {
         swim_the_water(p, input, (ax, az), field, scene);
         return;
     }
