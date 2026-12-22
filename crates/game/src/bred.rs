@@ -509,6 +509,85 @@ mod tests {
         }
     }
 
+    /// Everything about a grown body but what it was grown from.
+    fn digest(g: &crate::grown::Grown) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        for (a, v) in g.mesh.attributes() {
+            a.name.hash(&mut h);
+            v.get_bytes().hash(&mut h);
+        }
+        g.mesh
+            .indices()
+            .map(|i| i.iter().collect::<Vec<_>>())
+            .hash(&mut h);
+        format!("{:?}", (&g.paints, &g.shade, &g.rest, &g.region, &g.stone)).hash(&mut h);
+        g.dropped.hash(&mut h);
+        h.finish()
+    }
+
+    /// Every body the game grows out of parts: the lines' stages, the
+    /// archetypes and the species that have one.
+    fn every_body() -> Vec<(String, Anatomy)> {
+        let mut all: Vec<(String, Anatomy)> = Vec::new();
+        for l in lines() {
+            for (k, st) in l.stages.iter().enumerate() {
+                all.push((format!("{} {k}", l.name), anatomy(&st.genome)));
+            }
+        }
+        for (name, g) in sim::breed::archetypes::EXAMPLES {
+            all.push((name.to_string(), anatomy(g)));
+        }
+        for kind in 0..sim::breed::world::ALL {
+            let g = sim::breed::world::genome_of(kind);
+            all.push((format!("home {kind}"), anatomy(g)));
+        }
+        all.push(("brackenmaw".into(), crate::brackenmaw::anatomy()));
+        for young in [false, true] {
+            all.push((
+                format!("wader, young {young}"),
+                crate::waders::anatomy(young),
+            ));
+        }
+        for sp in sim::species::all() {
+            all.push((sp.name.to_string(), Anatomy::of_species(sp)));
+        }
+        all
+    }
+
+    /// The whole of what a body is, at the detail the game draws, a line a
+    /// body: run before and after a change to how one is grown, and compare.
+    /// `cargo test --release -p game --bin game bodies_digest -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a report, to be compared with another build's"]
+    fn bodies_digest() {
+        // `BODIES=1/4`: the second of four shares, to run them side by side.
+        let share = crate::platform::env("BODIES");
+        let (k, n) = share
+            .as_deref()
+            .and_then(|s| s.split_once('/'))
+            .and_then(|(k, n)| Some((k.parse().ok()?, n.parse().ok()?)))
+            .unwrap_or((0usize, 1usize));
+        for (name, a) in every_body().into_iter().skip(k).step_by(n) {
+            let g = crate::grown::grow(&a);
+            eprintln!(
+                "BODY {name}: {:?}",
+                g.map(|g| (g.mesh.count_vertices(), digest(&g)))
+            );
+        }
+    }
+
+    /// **Not working out the field where the surface cannot be changes no
+    /// body**: every one, grown both ways on a coarse grid, is the same.
+    #[test]
+    fn a_body_grown_without_the_empty_points_is_the_same_body() {
+        for (name, a) in every_body() {
+            let both = [true, false]
+                .map(|skip| crate::grown::grow_with(&a, 48.0, skip).map(|g| digest(&g)));
+            assert_eq!(both[0], both[1], "{name}");
+        }
+    }
+
     /// `GROWN_LINES=1 cargo test -p game --bin game grown_lines` (or a part
     /// of a line's name for that line alone): every stage of every line as `target/lines/<line>_<stage>.obj`, coloured,
     /// and `target/lines/lines.tsv` saying what each is.

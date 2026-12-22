@@ -25,7 +25,8 @@ fn world() -> World {
 /// Player one at a point on the lake, settled: where the water is over its head.
 fn in_the_lake(x: f32, z: f32) -> World {
     let mut w = world();
-    let y = w.terrain().ground_under(V3::new(fx(x), fx(60.0), fx(z)));
+    // From 3 m, not 60: a stone of the course's line hung over the lake is not the lake (round 12).
+    let y = w.terrain().ground_under(V3::new(fx(x), fx(3.0), fx(z)));
     w.players[0].pos = V3::new(fx(x), y, fx(z));
     w.players[0].vel = V3::ZERO;
     for _ in 0..90 {

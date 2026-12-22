@@ -1,0 +1,23 @@
+### Novice, Sonnet A (slot 1)
+- **Sight mode**: both
+- **Tester model**: sonnet
+- **Played**: 36455 frames = 608 s of game time (10:07), 119 commands; began 20:27:23, ended 21:53:49 (log time).
+- **Started**: `start underfall novice`
+- **First looked**: f0 `obs`; f20 `look +64; step 20`; f444 `look round`; f766 `look -60; step 15; look -60; step 15; obs`
+- **First went**: f886 `raw w 120`; f1269 `do approach m0 10s`; f3220 `raw w+lmb 60`; f3250 `raw w+lmb 30`; f3991 `raw w+jump 20; raw crouch 20; look round`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f766 @-31,44 y27; f2389 @19,82 y1; f3479 @17,86 y1; f4748 @-38,104 y1; f6130 @-89,179 y1; f6563 @-89,180 y1; f36455 @108,660 y-1
+- **Farthest from the start**: 649 m at f34655; ended 649 m from the start at f36455.
+- **Lures reached** (marker `cue[: ]`): none
+- **Stuck / refused**: f289 `take boiled jerkin; take spear; gear` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f289 `take boiled jerkin; take spear; gear` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f347 `take mail coat; step 20; gear` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f667 `go -33 46; take salve; step 3; obs` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f736 `go c9 30s` -> woke: unseen t=736 ran=0f hp=1000/1000 why="the way goes past ground you have not seen (to your left, 20 m); l; f766 `go -10 90 40s` -> woke: unseen t=766 ran=0f hp=1000/1000 foes=10 nearest=c29@690.6m why="-10,90 has not been on your screen (ahe; f4210 `get away from m0 10s` -> woke: cannot t=4210 ran=0f hp=773/1000 foes=10 nearest=m0@4.3m why="nowhere further from m0 on ground you have; f23545 `go c29 swim 150s` -> woke: cannot t=23545 ran=0f hp=823/1000 foes=3 nearest=c29@191.7m why="a jump from here lands nowhere nearer:  ... +1 more
+- **Stalls** (within 4 m for 15 s or more): f23545-f30745 (120 s) at 3,584; f34655-f36455 (30 s) at 108,660
+- **Deaths / put back**: none
+- **Last reply** f36455 after `watch 30s every 15s`: woke: time t=36455 ran=1800f hp=823/1000
+- **What it said it wanted** (its words):
+  - - Fight small fast creatures without the view looking at the ground (frame 2389).
+  - - See my own health and the enemy's attack range on screen without reading text (frame 4210).
+  - - Find out what the blue cylinder in every picture is. I never found out. It might be me.
+  - - Know where more salves and armour are, or whether the brackenmaw can be hurt with this spear (frame 4440: 36 of 7000).
+  - - Leave water on a `go` command without it saying "cannot" (frame 23545).
+- **Why it said it stopped** (section 3b):
+  - frame 36455: swimming in water about 42 m from the lakestilt leader (c20), after 1800 frames of watching the herd. I stopped because I had passed 10 minutes of game time (t=36455) and more than 100 commands. I was not dead and the game had not ended.
+  - What I still wanted: to fight a lakestilt, loot the dead young one, and find where the brackenmaw's den is. What stopped me: `approach` could not path to the herd from the water, and I decided to stop.

@@ -15,7 +15,7 @@ use std::path::Path;
 
 /// The JSON chunk of a binary glTF.
 fn contents(file: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../game"))
         .join("assets")
         .join(file);
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));

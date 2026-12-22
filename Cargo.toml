@@ -23,7 +23,13 @@ opt-level = 1
 # time, on one core, after any change (2026-12-17: the owner, "agents are
 # going to be waiting 20+ minutes for a compile"). What is shipped to a
 # player is `ship`, below.
+#
+# `lto = "off"` leaves out the pass that optimises each crate again across its
+# own pieces, which cargo runs unless told not to. Measured 2026-12-22 on `sim`
+# and its tests: 318 processor-seconds to build with it, 225 without, and four
+# of the slowest test programs ran in 299 and 298.
 [profile.release]
+lto = "off"
 
 # What a player runs: the launchers and the browser build. Slow to build,
 # on purpose, and built rarely.

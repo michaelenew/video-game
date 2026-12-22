@@ -127,7 +127,7 @@ impl Waders {
 }
 
 /// The anatomy of a kind: the family's species table, boxes made into flesh.
-fn anatomy(young: bool) -> grown::Anatomy {
+pub(crate) fn anatomy(young: bool) -> grown::Anatomy {
     let (sp, _) = view::waders::of(young);
     let mut a = grown::Anatomy::of_species(sp);
     // Nothing here breaks, and no part is a weak point drawn as itself: the

@@ -9,5 +9,5 @@
 # See docs/world/playbook/tools/play.md.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-(cd "$root" && nice -n 10 cargo build --release -p play >&2)
+(cd "$root" && nice -n 10 ./scripts/cargo.sh build --release -p play >&2)
 exec "$root/target/release/play" "$@"

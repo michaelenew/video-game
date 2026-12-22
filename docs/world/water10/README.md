@@ -147,7 +147,7 @@ the body is the blue cylinder and the water is flat cyan.
 | the way back: the plain, 20 slabs, the footing, the landing (24 stops) | 4,795 | 0.3% | 0.0% | PASS |
 | (for comparison) the heaps at x -21, third terrace to the Lip's foot | 1,729 | 7.5% | 1.2% | not run before |
 
-## For the Engine lead (written down, not fixed)
+## For the Engine lead (fixed 2026-12-21 on `water-exits`: see `docs/design/feel-log.md`; the text below is as it was found)
 
 1. **A swimmer cannot climb onto a stone whose top is under the surface** (top between 0.8 m under
    it and level). `water::bank_at` raises her to the top (it is above `from.y + step_over`), then

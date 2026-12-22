@@ -111,6 +111,21 @@ def main(argv):
         print("  %5d  %s" % (c, n))
     if not used:
         warns.append("the tester made no tool calls at all")
+    # 1b. the review strip and forks are the tester's own (backlog item 11: revise an
+    # intent from a picture). They leak nothing, so they are noted, never failed; a
+    # fork rewinds the walk, which walk-report counts as play, not as time passed.
+    for d in lines:
+        if d.get("type") != "assistant":
+            continue
+        for b in blocks(d.get("message")):
+            if not (isinstance(b, dict) and b.get("type") == "tool_use"):
+                continue
+            line = str((b.get("input") or {}).get("line", "")).strip()
+            word = line.split()[0] if line.split() else ""
+            if word == "fork":
+                warns.append("the tester forked the walk (`%s`): a fork rewinds it" % line)
+            elif word in ("strip", "note", "shot", "runs"):
+                warns.append("the tester used the review strip (`%s`)" % line)
     for n in used:
         if n == HANDBACK:
             warns.append("the tester called %s (harness hand-back, harmless)" % HANDBACK)

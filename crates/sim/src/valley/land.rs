@@ -342,15 +342,7 @@ fn isqrt(n: u128) -> u128 {
         return n;
     }
     if let Ok(n) = u64::try_from(n) {
-        let bits = 64 - n.leading_zeros();
-        let mut x = 1u64 << bits.div_ceil(2);
-        loop {
-            let y = (x + n / x) / 2;
-            if y >= x {
-                return x as u128;
-            }
-            x = y;
-        }
+        return crate::fixed::floor_sqrt(n) as u128;
     }
     let bits = 128 - n.leading_zeros();
     let mut x = 1u128 << bits.div_ceil(2);

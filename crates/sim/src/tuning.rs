@@ -898,6 +898,12 @@ pub fn ledge_hold_on() -> u8 {
     oven::scalar(Scalar::LedgeHoldOn).clamp(0, 250) as u8
 }
 
+/// Frames pressed into a wall that cannot be climbed -- no room on its top
+/// and no roof over it -- before the hold lets go (`state::hang_on`).
+pub fn ledge_nowhere() -> u8 {
+    oven::scalar(Scalar::LedgeNowhere).clamp(0, 250) as u8
+}
+
 /// A falling body catches a ledge whose top is between this ...
 pub fn ledge_reach_low() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LedgeReachLow))

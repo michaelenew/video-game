@@ -156,7 +156,7 @@ way from fabric to flame.*
 2. **Turn it on**: add the class to `painted()` in
    `crates/game/src/brushwork.rs`, and to the `--painted-cast` line in the
    manual (`crates/manual/src/lib.rs`).
-3. **Film it** (`cargo build -p game`, then §5): a front and back
+3. **Film it** (§5): a front and back
    portrait; a close-up of its busiest colour boundary (P7); a close-up of
    its longest hem (P8); a turntable; a walk from the side. Always beside the
    unpainted model at the same moment, so what the strokes did is visible.
@@ -174,7 +174,6 @@ way from fabric to flame.*
 ## 5. The judging kit
 
 ```text
-cargo build -p game
 # a portrait: seat, degrees round from the front, metres away, height looked at
 ./scripts/reel.sh bm_front 91 1 1 DEMO=0 SHOT_PORTRAIT=0,0,2.6,1.0 -- --p1 blood --painted-cast
 # a close-up: 0.8 m, at the shoulder

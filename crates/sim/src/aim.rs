@@ -1947,18 +1947,33 @@ fn solids_clear(a: V3, b: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
     // Coarse first: the tiles along a line hold every tree beside it, and a
     // conic or a turn is asked only of those whose box the line's box meets.
     let (lo, hi) = crate::math::segment_box(a, b, SIGHT_SKIN);
-    for solid in terrain.along(a, dir, reach, Fx::ONE) {
-        if !crate::math::solid_in_box(&solid, lo, hi) {
-            continue;
+    // A long line is asked for a length at a time. One query round the whole
+    // of it covers more tiles than the atlas will walk, and it hands back
+    // every box on the map. Which lengths a box turns up in does not matter:
+    // the answer is only whether any stops the line.
+    let mut start = Fx::ZERO;
+    loop {
+        let length = reach.sub(start).min(SIGHT_LENGTH);
+        let from = a.add(dir.scale(start));
+        for solid in terrain.along(from, dir, length, Fx::ONE) {
+            if !crate::math::solid_in_box(&solid, lo, hi) {
+                continue;
+            }
+            if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
+                .is_some_and(|d| d.raw() < reach.raw())
+            {
+                return false;
+            }
         }
-        if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
-            .is_some_and(|d| d.raw() < reach.raw())
-        {
-            return false;
+        start = start.add(length);
+        if start.raw() >= reach.raw() {
+            return true;
         }
     }
-    true
 }
+
+/// How much of a sight line [`solids_clear`] asks the ground about at once.
+const SIGHT_LENGTH: Fx = Fx::from_int(64);
 
 /// **[`sight_clear`] on the terrain alone**: nothing solid between them, the
 /// land does not rise between them, no floor hazard that blocks sight. The

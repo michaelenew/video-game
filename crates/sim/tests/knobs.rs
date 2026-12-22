@@ -67,6 +67,10 @@ const LEVEL_DATA: &[&str] = &[
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
+    // **The top of the climb** (`underfall/summit.rs`, round 13): where the
+    // lip, the ledge, the cairn, the stones and the tower stand on the lid --
+    // level data in map centimetres, judged by `tests/underfall_summit.rs`.
+    "summit.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -277,6 +281,10 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",
         "Arithmetic margin, not a feel number: how far past a line's ends its box is grown for the coarse test of the solids beside it (`aim::solids_clear`), so the normalised direction's rounding can never let a solid the full test would stop slip by. `tests/sight_box.rs` holds it.",
+    ),
+    (
+        "const SIGHT_LENGTH: Fx = Fx::from_int(64)",
+        "A cost knob, not a feel number: how much of a long sight line is asked of the atlas at a time (`aim::solids_clear`), short enough that the query walks tiles rather than handing back every box. Changing it changes no answer.",
     ),
     (
         "pub const NONE: i32 = 0",

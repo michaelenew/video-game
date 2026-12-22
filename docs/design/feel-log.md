@@ -10760,3 +10760,62 @@ Look, 2026-12-20: a body over its head in water is now drawn swimming (`view::pl
 `PlayerView::afloat`, which asks `sim::water::afloat` of the terrain), so the airborne pose noted above
 is gone; and a tile of water whose surface is not level is drawn at the simulation's surface
 (`land::sloped_water`), so the wading line on a body is where the step holds it.
+
+## 2026-12-21: a swimmer gets out wherever a wader could step (`water::hoist`)
+
+Round 10 and 12 left four faults against the water, written down in
+`docs/world/water10/README.md` "For the Engine lead". All four reproduced
+first (`tests/water_exits.rs`; each failed on the base).
+
+- **A stone with its top under the surface was a wall, and one that flares was
+  not found.** The old rule lifted her *before* the move, to a probe a body's
+  width and 0.2 m ahead of where she *would be*, and `buoy` then put her back
+  at the float line because her middle was not yet over the stone. Now she
+  moves and is resolved as before, and **if the resolve says a wall stopped
+  her** (the arena's `wall`) she is hoisted from where she *is stopped*:
+  `water::hoist` asks the ground at eight points out along the way she
+  pushed (and, failing that, along the way into the face that stopped her), to
+  a body's width and `WaterClimbReach` (0.2) past her middle. The first top
+  over her feet and within `WaterClimbOut` of the surface is where her feet
+  *and her middle* go, standing; a face higher than that on the way is a wall
+  and nothing past it is looked at. Tops no more than a step over her feet
+  count now (a swimmer's step has no stepping up, so the band from the float
+  line to 0.5 over it was a wall: the box at x -39.4..-35.4 with its top at
+  -1.19). The flared boulders' tops were 5 cm beyond the old probe; the new
+  one is measured from the waist that stopped her, so no number was nudged.
+- **The band between a wader and a swimmer.** At 1.38 m over its bed a body is
+  wading (a swim is from 1.6) and walks the bed; against the cap of a stone
+  0.69 over the surface it is 2.07 m under the top, past a step, and no part
+  of the water rules got it out: five of forty pockets round the first pillar
+  at map (4..8, 558..559) held a body for ever. `step_aloft`'s resolve now
+  asks the same of a body past its waist (`water::wading` over `WaterWaist`) that a wall stopped (past its knees first: the bot walking to the brackenmaw was hoisted onto stones in 0.9 m of shallows and stopped; `intents`):
+  `water::climb_out`, the same hoist.
+- **The waterfall does not hold.** The Underfall's table has no sheet of
+  falling water (`arena::waterfall::sheets` is the Pinewood's and the climb's);
+  what a walker "swam on under the fall" against is the cliff, a face 190 m
+  high between z 586 and 598, which is a wall. A grid of swimmers on 2 m over
+  x -16..18, z 560..612, in eight directions, found none that cannot swim off
+  (the only places with fewer than five free ways are beside stones). Pinned
+  by a test, nothing changed.
+- **A ledge hold with no way up lets go** (`state::hang_on`). Into the wall
+  for `LedgeNowhere` (30) frames, with no room on top (`room_on_top`) and
+  **open sky over where she would stand** (`Terrain::roofed` finds
+  nothing), she lets go as pressing away does. A shelf under a roof is a hang
+  meant to be gone along, and keeps it. No new state: the hang's own `clock`
+  (nothing else reads it there) counts the frames pressed in and is cleared by
+  any other stick. Tried and not kept: refusing the catch (a fall past a
+  strip a hand wide is a new fall in the same place, and the lip-catch tests
+  look at who is caught), and letting go after any frames pressed in (it
+  takes a roofed shelf off the people who hung there on purpose).
+  `LedgeNowhere` 0 is the old behaviour.
+
+What the sweeps said (`tests/water_exits.rs`): every stone of the lake with a
+top between the float under the surface and the climb over it (128 stones, 261
+approaches from three rings and eight sides): **before 60 failed, on 3 stones**
+(-37.4,574.6; -20.6,573.9; 14.3,494.2); after, none, for every mover. A faller
+dropped from 6 m on the 40 places round the first pillar's flared foot, walking
+the way out: **before 5 stayed in the water** (every mover), after none. Bodies
+that are *inside* a pocket's crevice (the slot between the pillar's south flare
+and the rock beside it, (6.95, 559.4)) are not trapped: they walk out east.
+
+Knobs: `LedgeNowhere` 30 frames (group Ledge). Nothing in the snapshot changed.

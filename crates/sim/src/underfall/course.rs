@@ -127,10 +127,36 @@ pub const PAIR_PHASE: u16 = BOB_WAIT + BOB_GO;
 /// stones (a slab this much to a side, half), the share of roots, where it
 /// begins to head for the exit, and the exit itself: the lid's top, a pad
 /// this far to a side, in the lid's rock past the notch's west shoulder.
-pub const AXIS: (i32, i32) = (350, 56200);
-pub const LINE_R: i32 = 1000;
-pub const LINE_RISE: (i32, i32) = (225, 66);
-pub const REST_EVERY: usize = 12;
+pub const AXIS: (i32, i32) = (-1150, 57350);
+pub const LINE_R: i32 = 450;
+/// Round 13: how many tries at the line, and the most stones it may have (round 12's 75).
+pub const LINE_TRIES: u32 = 400;
+/// The coil: stones to a pattern (two laps), the shares of boards and slabs in it (in a hundred),
+/// a round stone's radius (least and spread) and the gap it may be put at (least, most).
+pub const COIL_SLOTS: usize = 7;
+pub const COIL_ROOT_PCT: i32 = 0;
+pub const COIL_SHELF_PCT: i32 = 0;
+pub const COIL_DISC: (i32, i32) = (230, 80);
+/// How far (from [`AXIS`]) the lead-in's last stone stands, least, and from where the coil begins;
+/// how near the exit the line may head for it.
+pub const LEAD_KEEP: i32 = 850;
+pub const LEAD_UNTIL: i32 = 950;
+pub const NEAR_EXIT: i32 = 1450;
+/// A fall is free (costs no health) to this height, centimetres (about 9 m: `docs/world/line13`),
+/// and a line stone keeps this far, in the plan, from a foot stone it would fall onto from higher.
+pub const FALL_FREE: i32 = 1450;
+/// The coil's lowest stone's top, for judging its place.
+pub const COIL_LOW: i32 = 2600;
+pub const FOOT_ROOM: i32 = 60;
+pub const COIL_GAP: (i32, i32) = (200, 400);
+pub const LINE_STONES: usize = 75;
+/// How far in and out of [`LINE_R`] the line's stones may stand (round 13: a tight coil, so a
+/// fall off it lands on the lap below or in the water, never on the lookout or the foot).
+pub const LINE_BAND: (i32, i32) = (100, 100);
+pub const LINE_RISE: (i32, i32) = (200, 50);
+pub const REST_EVERY: usize = 8;
+/// No resting slab, board or long slab above this: the notch is too narrow for one (round 12).
+pub const REST_UNTIL: i32 = 15500;
 pub const REST_HALF: i32 = 300;
 pub const ROOT_PCT: i32 = 25;
 /// A long slab of the line is this thick: a flagstone, not a block (it blocks
@@ -142,7 +168,7 @@ pub const PLATE: (i32, i32) = (84, 14);
 /// How many of the line's stones, in a hundred, are a long flat slab of rock
 /// rather than a round boulder (a slab is the cheaper to draw).
 pub const SHELF_PCT: i32 = 55;
-pub const FINISH_FROM: i32 = 17300;
+pub const FINISH_FROM: i32 = 16300;
 pub const EXIT_AT: (i32, i32) = (-2400, 57400);
 pub const EXIT_HALF: i32 = 220;
 /// The branches' stones: how many of each kind in a branch (roots, then the
@@ -151,7 +177,7 @@ pub const EXIT_HALF: i32 = 220;
 pub const BRANCH_ROOTS: usize = 4;
 pub const BRANCH_FLOATS: [bool; 4] = [false, true, false, true];
 pub const BRANCH_BARE: usize = 3;
-pub const BRANCH_FROM: [i32; 3] = [3600, 7400, 12200];
+pub const BRANCH_FROM: [i32; 3] = [3600, 7200, 12200];
 /// How far a branch's heading turns each level (thousandths of a turn).
 pub const HELIX_TURN: i32 = 130;
 
@@ -178,6 +204,11 @@ pub const R_SPREAD: i32 = 225;
 /// [`TIER_RUN`].
 pub const GAP_LEAST: i32 = 230;
 pub const GAP_SPREAD: i32 = 190;
+/// **Round 12, ease** (`docs/world/ease12/README.md`): the line's stones, easier for a clumsy
+/// hand: a gap's least and spread, a boulder's radius (least and spread), a root's width.
+pub const LINE_GAP: (i32, i32) = (180, 100);
+pub const LINE_DISC: (i32, i32) = (250, 150);
+pub const LINE_ROOT_WIDE: (i32, i32) = (200, 70);
 /// How many tall spires stand about the foot: behind it, north and east of
 /// the lookout (round 10: one; there were three, and west of the lookout).
 pub const LOOSE: usize = 1;
@@ -558,7 +589,7 @@ fn slab(at: (i32, i32), half: i32, wide: i32, yaw: i32) -> Vec<P> {
         .collect()
 }
 
-/// The squared distance from `p` to the segment `a b`.
+/// The squared distance from `p` to the segment `a b`, rounded down.
 fn point_seg2(p: P, a: P, b: P) -> i128 {
     let (abx, abz) = ((b.0 - a.0) as i128, (b.1 - a.1) as i128);
     let (apx, apz) = ((p.0 - a.0) as i128, (p.1 - a.1) as i128);
@@ -598,6 +629,82 @@ pub fn gap(a: &[P], b: &[P]) -> i32 {
     if inside(a, b[0]) || inside(b, a[0]) {
         return -1;
     }
+    let near = |v: i64| (-NEAR..=NEAR).contains(&v);
+    let o = a[0];
+    if !a
+        .iter()
+        .chain(b)
+        .all(|p| near(p.0 - o.0) && near(p.1 - o.1))
+    {
+        return gap_far(a, b);
+    }
+    let mut best = i64::MAX;
+    for (p, q) in [(a, b), (b, a)] {
+        // A circle round `q`: a corner of `p` further from it than the best so
+        // far is not looked at.
+        let n = q.len() as i64;
+        let sum = q.iter().fold((0, 0), |s, v| (s.0 + v.0, s.1 + v.1));
+        let mid = (sum.0 / n, sum.1 / n);
+        let from_mid = |v: P| {
+            let (x, z) = (v.0 - mid.0, v.1 - mid.1);
+            x * x + z * z
+        };
+        let round = q.iter().map(|&v| from_mid(v)).max().unwrap_or(0).isqrt() + 1;
+        let first = (0..p.len()).min_by_key(|&i| from_mid(p[i])).unwrap_or(0);
+        // The best so far as `far` was last worked out from it, and `far` squared.
+        let (mut was, mut far2) = (i64::MAX, i64::MAX);
+        for i in 0..p.len() {
+            let v = p[(first + i) % p.len()];
+            if i > 0 {
+                if best != was {
+                    let far = best.isqrt() + 1 + round;
+                    (was, far2) = (best, far * far);
+                }
+                if from_mid(v) >= far2 {
+                    continue;
+                }
+            }
+            for j in 0..q.len() {
+                best = nearer(best, v, q[j], q[(j + 1) % q.len()]);
+            }
+        }
+    }
+    best.isqrt() as i32
+}
+
+/// How far apart, along an axis, [`gap`]'s outlines may be to be worked in 64
+/// bits, centimetres: half of it either way of one corner, so no two corners
+/// are more than 30000 apart, two square sums are at most 1.8e9 each, and
+/// their product 3.3e18.
+const NEAR: i64 = 15_000;
+
+/// The less of `best` and the squared distance, rounded down, from `p` to the
+/// segment `a b`; divides only where it is less.
+fn nearer(best: i64, p: P, a: P, b: P) -> i64 {
+    let (abx, abz) = (b.0 - a.0, b.1 - a.1);
+    let (apx, apz) = (p.0 - a.0, p.1 - a.1);
+    let len2 = abx * abx + abz * abz;
+    let dot = apx * abx + apz * abz;
+    let ap2 = apx * apx + apz * apz;
+    if len2 == 0 || dot <= 0 {
+        best.min(ap2)
+    } else if dot >= len2 {
+        let (bpx, bpz) = (p.0 - b.0, p.1 - b.1);
+        best.min(bpx * bpx + bpz * bpz)
+    } else {
+        let over = ap2 * len2 - dot * dot;
+        // `best` is a distance found already, or no less than `ap2`.
+        if over < best.min(ap2 + 1) * len2 {
+            over / len2
+        } else {
+            best
+        }
+    }
+}
+
+/// [`gap`] of two outlines apart, at any distance and in the plainest words:
+/// what the quick one is held to.
+fn gap_far(a: &[P], b: &[P]) -> i32 {
     let mut best = i128::MAX;
     for (p, q) in [(a, b), (b, a)] {
         for &v in p {
@@ -635,8 +742,23 @@ fn clear_of(c: &Stand, made: &[Stand], skip: &[usize]) -> bool {
             return true;
         }
         let y = c.top.min(o.top);
-        gap(&grow(c, y), &grow(o, y)) >= CLEAR
+        apart_by(c, o, y, CLEAR) || gap(&grow(c, y), &grow(o, y)) >= CLEAR
     })
+}
+
+/// Are two stands `room` apart at height `y` by their middles and their
+/// widest alone? Only ever true where the outlines would say so too: it saves
+/// drawing them for the many stones nowhere near each other.
+fn apart_by(a: &Stand, b: &Stand, y: i32, room: i32) -> bool {
+    // The furthest any point of the outline is from the middle, and a little
+    // for the rounding of its corners.
+    let out = |s: &Stand| match s.form {
+        Form::Disc { .. } => s.radius_at(y) as i64 + 4,
+        Form::Slab { half, wide, .. } => (half + wide) as i64 + 4,
+    };
+    let (dx, dz) = ((a.at.0 - b.at.0) as i64, (a.at.1 - b.at.1) as i64);
+    let need = out(a) + out(b) + room as i64;
+    dx * dx + dz * dz >= need * need
 }
 
 /// A stand's outline as it is at height `y` (a flared stone is wider down).
@@ -654,16 +776,40 @@ fn place(from: &Stand, bearing: i32, form: Form, target: i32) -> (i32, i32) {
         let (x, z) = along(bearing, d);
         (from.at.0 + x, from.at.1 + z)
     };
-    let shape = |c: (i32, i32)| match form {
-        Form::Disc { r } => ring(c, r),
-        Form::Slab { half, wide, yaw } => slab(c, half, wide, yaw),
+    // Its outline round nothing, carried to each place tried.
+    let base = match form {
+        Form::Disc { r } => ring((0, 0), r),
+        Form::Slab { half, wide, yaw } => slab((0, 0), half, wide, yaw),
+    };
+    let shape = |c: (i32, i32)| -> Vec<P> {
+        base.iter()
+            .map(|p| (p.0 + c.0 as i64, p.1 + c.1 as i64))
+            .collect()
     };
     let fp = from.poly();
+    // Two discs: how near and how far their outlines (of 32 corners) can be
+    // with their middles this far apart settles most of the tries by itself.
+    let discs = match (from.form, form) {
+        (Form::Disc { r: a }, Form::Disc { r: b }) => Some((a + b) as i64),
+        _ => None,
+    };
     let (mut lo, mut hi) = (0, 4000);
     for _ in 0..16 {
         let mid = (lo + hi) / 2;
-        let g = gap(&fp, &shape(at(mid)));
-        if g < target {
+        let nearer = discs.and_then(|both| {
+            let to = at(mid);
+            let (x, z) = ((to.0 - from.at.0) as i64, (to.1 - from.at.1) as i64);
+            let (d2, want) = (x * x + z * z, target as i64 + both);
+            // The corners' circle is 0.5% wider than the flats'.
+            if d2 >= (want + 4) * (want + 4) {
+                Some(false)
+            } else if d2 < (want - both / 100 - 4).max(0).pow(2) {
+                Some(true)
+            } else {
+                None
+            }
+        });
+        if nearer.unwrap_or_else(|| gap(&fp, &shape(at(mid))) < target) {
             lo = mid;
         } else {
             hi = mid;
@@ -1117,13 +1263,139 @@ fn hung(at: (i32, i32), top: i32, form: Form, tier: Tier, sort: Sort, depth: i32
     }
 }
 
-/// **The main line**: from the lookout a winding climb round an upright axis in
-/// the pit, every hop Novice tier, to the lid. Boulders hung in the air,
-/// boards of root laid along the turn, and every [`REST_EVERY`] stones a wide
-/// slab to rest on; each its own size, its own rise and its own way off the
-/// ring, so the turn is a path and not a stair. Near the top it heads for the
-/// exit and ends with one hop onto the lid.
-fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
+/// Does a stone of the line stand over a stone of the foot, with room to fall past the free
+/// height onto it? The foot is what `stands[..base]` holds: its plan, a hand wider, against the
+/// line's stone's, whatever the foot stone's height under `top` less the height a fall is free.
+fn over_foot(c: &Stand, foot: &[Stand], top: i32) -> bool {
+    foot.iter().any(|o| {
+        o.top + FALL_FREE < top
+            && !apart_by(c, o, o.top, FOOT_ROOM)
+            && gap(&grow(c, o.top), &grow(o, o.top)) < FOOT_ROOM
+    })
+}
+
+/// One stone of the coil's pattern: the same stone every [`COIL_SLOTS`] stones, at the same place
+/// in the plan, so a body that falls off one comes down on the one under it.
+#[derive(Clone, Copy)]
+struct Slot {
+    at: (i32, i32),
+    form: Form,
+    sort: Sort,
+    depth: i32,
+}
+
+/// **The coil's pattern** (round 13): [`COIL_SLOTS`] stones round `axis`, two laps of them, each at
+/// its own angle (a lap is `COIL_SLOTS / 2` stones and a half, so the stone under a gap is the
+/// one that catches what falls through it), every hop of the pattern (and the last back to the
+/// first) a Novice hop. The first is the resting slab. `None` where `attempt`'s shapes do not fit.
+fn coil_pattern(
+    axis: (i32, i32),
+    radius: i32,
+    phase: i32,
+    attempt: u32,
+    foot: &[Stand],
+) -> Option<Vec<Slot>> {
+    let slots = COIL_SLOTS;
+    let mut out: Vec<Slot> = Vec::new();
+    for i in 0..slots {
+        let seed = 0xE100 + i as u32 * 13 + attempt * 977;
+        let angle = (phase + i as i32 * 1000 * 2 / slots as i32).rem_euclid(1000);
+        let (form, sort, depth) = if i == 0 {
+            (
+                Form::Slab {
+                    half: REST_HALF + pick(seed, 2, 60),
+                    wide: REST_HALF + pick(seed, 4, 60),
+                    yaw: pick(seed, 5, 1000),
+                },
+                Sort::Rest,
+                300,
+            )
+        } else if pick(seed, 3, 100) < COIL_ROOT_PCT {
+            (
+                Form::Slab {
+                    half: 360 + pick(seed, 2, 120),
+                    wide: LINE_ROOT_WIDE.0 + pick(seed, 4, LINE_ROOT_WIDE.1),
+                    yaw: angle + 250,
+                },
+                Sort::Root,
+                ROOT_THICK,
+            )
+        } else if pick(seed, 10, 100) < COIL_SHELF_PCT {
+            (
+                Form::Slab {
+                    half: 380 + pick(seed, 2, 140),
+                    wide: 230 + pick(seed, 4, 90),
+                    yaw: angle + 250,
+                },
+                Sort::Shelf,
+                300,
+            )
+        } else {
+            (
+                Form::Disc {
+                    r: COIL_DISC.0 + pick(seed, 2, COIL_DISC.1),
+                },
+                Sort::Float,
+                PLATE.0 + pick(seed, 6, PLATE.1),
+            )
+        };
+        let shape = |at: (i32, i32)| hung(at, 0, form, Tier::Line, sort, depth);
+        let start = radius + pick(seed, 8, 120) - 60;
+        let mut placed = None;
+        for off in [0, 50, -50, 100, -100, 150, -150, 200, -200, 250, -250] {
+            let (x, z) = along(angle, start + off);
+            let at = (axis.0 + x, axis.1 + z);
+            let ok = match out.last() {
+                None => true,
+                Some(last) => {
+                    let gp = gap(
+                        &hung(last.at, 0, last.form, Tier::Line, last.sort, last.depth).poly(),
+                        &shape(at).poly(),
+                    );
+                    (COIL_GAP.0..=COIL_GAP.1).contains(&gp)
+                }
+            };
+            if ok {
+                placed = Some(at);
+                break;
+            }
+        }
+        let at = placed?;
+        // Not over the foot: a coil stone is a catch for what is under it, and a high one over
+        // a boulder is a death, not a fall.
+        if over_foot(
+            &hung(at, COIL_LOW, form, Tier::Line, sort, depth),
+            foot,
+            LID_TOP,
+        ) {
+            return None;
+        }
+        out.push(Slot {
+            at,
+            form,
+            sort,
+            depth,
+        });
+    }
+    // The last to the first, which is the next lap's.
+    let (a, b) = (out.last().unwrap(), out[0]);
+    let gp = gap(
+        &hung(a.at, 0, a.form, Tier::Line, a.sort, a.depth).poly(),
+        &hung(b.at, 0, b.form, Tier::Line, b.sort, b.depth).poly(),
+    );
+    (COIL_GAP.0..=COIL_GAP.1).contains(&gp).then_some(out)
+}
+
+/// **The main line** (round 13): from the lookout a lead-in of a few stones to a coil, a tight
+/// spiral of [`COIL_SLOTS`] round stones repeated lap on lap (so a fall off one comes down on
+/// the one a lap under, never further than 9 m, which is free), near the exit; at the top it
+/// ends with one hop onto the lid.
+///
+/// One try at the line (round 13): the same line from the same lookout, its stones' hashes
+/// shifted by `variant`. `None` where it does not end at the exit in [`LINE_STONES`] stones (the
+/// stones it made are taken back).
+fn try_line(stands: &mut Vec<Stand>, look: usize, variant: u32) -> Option<(Vec<usize>, Stand)> {
+    let base = stands.len();
     let exit = Stand {
         at: EXIT_AT,
         top: LID_TOP,
@@ -1140,27 +1412,45 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
     let mut line: Vec<usize> = Vec::new();
     let mut prev = look;
     let mut top = LOOKOUT_TOP;
-    let mut theta = bearing_of(CENTRE.0 - AXIS.0, CENTRE.1 - AXIS.1);
-    let mut rho = LINE_R;
+    let ax = AXIS;
+    let line_r = LINE_R;
+    let phase = variant as i32 * 137 % 1000;
+    let mut pattern = None;
+    for attempt in 0..40 {
+        pattern = coil_pattern(ax, line_r, phase, attempt + variant * 40, &stands[..base]);
+        if pattern.is_some() {
+            break;
+        }
+    }
+    let pattern = pattern?;
+    let mut slot: Option<usize> = None;
     let mut k = 0u32;
     loop {
         k += 1;
-        assert!(k < 200, "the main line does not end");
-        let seed = 0xD100 + k * 7;
+        if k as usize > LINE_STONES {
+            stands.truncate(base);
+            return None;
+        }
+        let seed = 0xD100 + k * 7 + variant * 977;
         // It heads for the exit once the rise left can be had on the way
         // there (a plan advance of about seven metres a hop), and rounds the
         // notch again if it cannot.
         let hops_left = (dist(stands[prev].at, EXIT_AT) - 300).max(0) / 700 + 1;
-        let finishing = top >= FINISH_FROM && LID_TOP - top <= hops_left * 270;
-        let rest = k as usize % REST_EVERY == 0 && !finishing;
+        let finishing = top >= FINISH_FROM
+            && LID_TOP - top <= hops_left * (LINE_RISE.0 + LINE_RISE.1)
+            && dist(stands[prev].at, EXIT_AT) <= NEAR_EXIT;
+        // The lead-in: from the lookout, to the coil.
+        let leading = !finishing && dist(stands[prev].at, ax) > line_r + LEAD_UNTIL;
+        let rest = k as usize % REST_EVERY == 0 && !finishing && top < REST_UNTIL;
         let rise = if rest {
             150 + pick(seed, 1, 100)
         } else {
             LINE_RISE.0 + pick(seed, 1, LINE_RISE.1)
         };
         let ntop = (top + rise).min(LID_TOP - 150);
-        let root = !rest && pick(seed, 3, 100) < ROOT_PCT;
-        let shelf = !rest && !root && !finishing && pick(seed, 10, 100) < SHELF_PCT;
+        let root = !rest && top < REST_UNTIL && pick(seed, 3, 100) < ROOT_PCT;
+        let shelf =
+            !rest && !root && !finishing && top < REST_UNTIL && pick(seed, 10, 100) < SHELF_PCT;
         let (form, sort, depth) = if rest {
             (
                 Form::Slab {
@@ -1175,7 +1465,7 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
             (
                 Form::Slab {
                     half: 380 + pick(seed, 2, 160),
-                    wide: 170 + pick(seed, 4, 60),
+                    wide: LINE_ROOT_WIDE.0 + pick(seed, 4, LINE_ROOT_WIDE.1),
                     yaw: 0,
                 },
                 Sort::Root,
@@ -1197,18 +1487,66 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                 // it and the next.
                 if finishing {
                     Form::Disc {
-                        r: R_LEAST + pick(seed, 2, 90),
+                        r: LINE_DISC.0 + pick(seed, 2, 90),
                     }
                 } else {
-                    disc(seed, 2)
+                    Form::Disc {
+                        r: LINE_DISC.0 + pick(seed, 2, LINE_DISC.1),
+                    }
                 },
                 Sort::Float,
                 PLATE.0 + pick(seed, 6, PLATE.1),
             )
         };
-        let g = GAP_LEAST + pick(seed, 7, 110);
-        let mut found: Option<(Stand, i32)> = None;
-        if finishing {
+        let g = LINE_GAP.0 + pick(seed, 7, LINE_GAP.1);
+        let mut found: Option<Stand> = None;
+        if leading {
+            // The lead-in: toward the coil, as near as it can get without standing in its plan
+            // (a stone there would catch what falls from every lap above).
+            let from = stands[prev].at;
+            let heading = bearing_of(ax.0 - from.0, ax.1 - from.1);
+            let keep = line_r + LEAD_KEEP;
+            let mut best: Option<(i32, Stand)> = None;
+            // Round stones only: a long slab of the lead-in would reach into the coil's plan.
+            let (form, sort, depth) = match form {
+                Form::Slab { .. } => (
+                    Form::Disc {
+                        r: LINE_DISC.0 + pick(seed, 2, LINE_DISC.1),
+                    },
+                    Sort::Float,
+                    PLATE.0 + pick(seed, 6, PLATE.1),
+                ),
+                f => (f, sort, depth),
+            };
+            for gg in [g, g + 60, g + 120, g + 180, 400] {
+                for off in (0..=24).flat_map(|n| [n * 15, -n * 15]) {
+                    let form = match form {
+                        Form::Slab { half, wide, .. }
+                            if matches!(sort, Sort::Root | Sort::Shelf) =>
+                        {
+                            Form::Slab {
+                                half,
+                                wide,
+                                yaw: heading + off,
+                            }
+                        }
+                        f => f,
+                    };
+                    let at = place(&stands[prev], heading + off, form, gg);
+                    let cand = hung(at, ntop, form, Tier::Line, sort, depth);
+                    let r = cand.radius_at(ntop);
+                    let d = dist(at, ax);
+                    if d >= keep
+                        && at.1 + r < WATER_Z - 300
+                        && best.as_ref().is_none_or(|b| d < b.0)
+                        && clear_of(&cand, stands, &[prev])
+                    {
+                        best = Some((d, cand));
+                    }
+                }
+            }
+            found = best.map(|(_, c)| c);
+        } else if finishing {
             // Toward the exit: the way the line has left to go.
             let from = stands[prev].at;
             let heading = bearing_of(EXIT_AT.0 - from.0, EXIT_AT.1 - from.1);
@@ -1230,61 +1568,46 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
                     && at.1 + r < WATER_Z - 300
                     && clear_of(&cand, stands, &[prev])
                 {
-                    found = Some((cand, theta));
+                    found = Some(cand);
                     break 'near;
                 }
             }
         } else {
-            let jitter = pick(seed, 8, 300) - 150;
-            'ring: for adv in 0..180 {
-                for off in [jitter, 0, 150, -150, 300, -300] {
-                    let th = theta + 3 * adv;
-                    let rho_c = (rho + off).clamp(LINE_R - 350, LINE_R + 450);
-                    let (x, z) = along(th, rho_c);
-                    let at = (AXIS.0 + x, AXIS.1 + z);
-                    let form = match form {
-                        Form::Slab { half, wide, .. }
-                            if matches!(sort, Sort::Root | Sort::Shelf) =>
-                        {
-                            Form::Slab {
-                                half,
-                                wide,
-                                yaw: th + 250 + pick(seed, 9, 80) - 40,
-                            }
-                        }
-                        f => f,
-                    };
-                    let cand = hung(at, ntop, form, Tier::Line, sort, depth);
-                    let gp = gap(&stands[prev].poly(), &cand.poly());
-                    if gp < g {
-                        continue;
-                    }
-                    if gp > TIER_RUN - 30 {
-                        continue;
-                    }
-                    let r = cand.radius_at(ntop);
-                    if (ntop < 13500 || in_notch(at.0, at.1, r + 60))
-                        && at.1 + r < WATER_Z - 300
-                        && clear_of(&cand, stands, &[prev])
-                    {
-                        found = Some((cand, th));
-                        rho = rho_c;
-                        break 'ring;
-                    }
+            // The coil: the pattern's next stone, at the height this stone rises to.
+            let next: Vec<usize> = match slot {
+                Some(i) => vec![(i + 1) % COIL_SLOTS],
+                None => (0..COIL_SLOTS).collect(),
+            };
+            for i in next {
+                let sl = pattern[i];
+                let rise = if sl.sort == Sort::Rest {
+                    150 + pick(seed, 1, 100)
+                } else {
+                    LINE_RISE.0 + pick(seed, 1, LINE_RISE.1)
+                };
+                let ntop = (top + rise).min(LID_TOP - 150);
+                let cand = hung(sl.at, ntop, sl.form, Tier::Line, sl.sort, sl.depth);
+                let gp = gap(&stands[prev].poly(), &cand.poly());
+                let r = cand.radius_at(ntop);
+                if (COIL_GAP.0..=COIL_GAP.1).contains(&gp)
+                    && (ntop < 13500 || in_notch(sl.at.0, sl.at.1, r + 60))
+                    && sl.at.1 + r < WATER_Z - 300
+                    && clear_of(&cand, stands, &[prev])
+                {
+                    found = Some(cand);
+                    slot = Some(i);
+                    break;
                 }
             }
         }
-        let (cand, th) = found.unwrap_or_else(|| {
-            panic!(
-                "no room for the main line at stone {k} (top {top}, ntop {ntop}, after {:?}, finishing {finishing}, {sort:?})",
-                stands[prev].at
-            )
-        });
+        let Some(cand) = found else {
+            stands.truncate(base);
+            return None;
+        };
         stands.push(cand);
         prev = stands.len() - 1;
         line.push(prev);
-        top = ntop;
-        theta = th;
+        top = cand.top;
         if finishing {
             let g = gap(&cand.poly(), &exit.poly());
             if (100..=TIER_RUN - 30).contains(&g) && LID_TOP - top <= TIER_RISE - 20 {
@@ -1292,7 +1615,7 @@ fn main_line(stands: &mut Vec<Stand>, look: usize) -> (Vec<usize>, Stand) {
             }
         }
     }
-    (line, exit)
+    Some((line, exit))
 }
 
 /// **A bonus branch**, off the main line at `from`: a side climb at the
@@ -1451,23 +1774,23 @@ fn branch_somewhere(
     steps: &[Option<bool>],
     roots: bool,
     seed0: u32,
-) -> Branch {
+) -> Result<Branch, String> {
     let mark = stands.len();
     let mut why = String::new();
     for attempt in 0..16 {
         match branch(stands, name, from, steps, roots, seed0 + attempt * 0x1100) {
-            Ok(b) => return b,
+            Ok(b) => return Ok(b),
             Err(e) => {
                 why = e;
                 stands.truncate(mark);
             }
         }
     }
-    panic!("{why}");
+    Err(why)
 }
 
 /// The branches off the line, and what is at each one's top.
-fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
+fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Result<Vec<Branch>, String> {
     let leave = |stands: &[Stand], above: i32| {
         *line
             .iter()
@@ -1483,7 +1806,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         &[Some(false); BRANCH_ROOTS],
         true,
         0xE100,
-    ));
+    )?);
     let from = leave(stands, BRANCH_FROM[1]);
     let steps: Vec<Option<bool>> = BRANCH_FLOATS.iter().map(|&p| Some(p)).collect();
     out.push(branch_somewhere(
@@ -1493,7 +1816,7 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         &steps,
         false,
         0xE300,
-    ));
+    )?);
     let from = leave(stands, BRANCH_FROM[2]);
     out.push(branch_somewhere(
         stands,
@@ -1502,8 +1825,8 @@ fn branches(stands: &mut Vec<Stand>, line: &[usize]) -> Vec<Branch> {
         &[None; BRANCH_BARE],
         false,
         0xE500,
-    ));
-    out
+    )?);
+    Ok(out)
 }
 
 /// A plate of the shore or a ramp: hung at `top`, [`SHORE_PLATE`] thick.
@@ -1688,8 +2011,21 @@ pub fn course() -> &'static Course {
         let mut stands = Vec::new();
         let (arms, lookout) = foot(&mut stands);
         loose(&mut stands);
-        let (line, exit) = main_line(&mut stands, lookout);
-        let branches = branches(&mut stands, &line);
+        // The line and its branches: the first try at the line that the branches have room
+        // beside (round 13: the line is a coil, tried by its hashes).
+        let (line, exit, branches) = (0..LINE_TRIES)
+            .find_map(|variant| {
+                let mark = stands.len();
+                let (line, exit) = try_line(&mut stands, lookout, variant)?;
+                match branches(&mut stands, &line) {
+                    Ok(b) => Some((line, exit, b)),
+                    Err(_) => {
+                        stands.truncate(mark);
+                        None
+                    }
+                }
+            })
+            .unwrap_or_else(|| panic!("no main line and branches in {LINE_TRIES} tries"));
         let (shore, ramps) = shore(&mut stands);
         let mut marks = Vec::new();
         let mut ledge = |at: (i32, i32), top: i32, cache: bool| {
@@ -1918,8 +2254,16 @@ pub fn solids() -> Vec<Solid> {
         ));
     }
     out.extend(lip_crystals());
+    let (lo, hi) = SUNK;
+    out.push(Solid::cm(lo, hi, Material::Rock));
     out
 }
+
+/// **A stone whose top is just under the surface**, in the fall's pool west
+/// of the coil, clear of where a fall off it comes down: the Engine lead's
+/// `water_exits` a1 looks for one (a swimmer pushed at it is lifted onto it
+/// and stays), so the lake keeps one whatever the line does.
+pub const SUNK: ([i32; 3], [i32; 3]) = ([-3000, BED, 57000], [-2700, -10, 57300]);
 
 /// **The bobbing stones**, as drifts, in map coordinates.
 pub fn drifts() -> Vec<Drift> {
@@ -1930,4 +2274,40 @@ pub fn drifts() -> Vec<Drift> {
 pub fn put(plan: &mut crate::atlas::Plan) {
     plan.extras.extend(solids());
     plan.drifts.extend(drifts());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The quick [`gap`] is the plain one, for discs and slabs of every size
+    /// the course uses at every distance from touching to across the bay.
+    #[test]
+    fn the_quick_gap_is_the_plain_one() {
+        let outline = |seed: u32, at: (i32, i32)| {
+            if pick(seed, 1, 2) == 0 {
+                ring(at, 100 + pick(seed, 2, 1500))
+            } else {
+                slab(
+                    at,
+                    60 + pick(seed, 3, 700),
+                    60 + pick(seed, 4, 700),
+                    pick(seed, 5, 1000),
+                )
+            }
+        };
+        let mut apart = 0;
+        for seed in 0..20_000u32 {
+            let spread = [800, 3000, 12_000][seed as usize % 3];
+            let to = |k: u32| pick(seed, k, 2 * spread) - spread;
+            let a = outline(seed * 2, (0, 55_000));
+            let b = outline(seed * 2 + 1, (to(6), 55_000 + to(7)));
+            let quick = gap(&a, &b);
+            if quick >= 0 {
+                apart += 1;
+                assert_eq!(quick, gap_far(&a, &b), "seed {seed}");
+            }
+        }
+        assert!(apart > 10_000, "only {apart} pairs were apart");
+    }
 }

@@ -19,7 +19,7 @@ mkdir -p target
 # not wait on a build: detached, low priority, never waited for. A failure
 # only shows in target/play-build.log; the server rebuilds on demand.
 if ! pgrep -f "cargo build --release -p play" > /dev/null 2>&1; then
-  nohup setsid nice -n 10 cargo build --release -p play \
+  nohup setsid nice -n 10 ./scripts/cargo.sh build --release -p play \
     > target/play-build.log 2>&1 < /dev/null &
 fi
 exit 0
