@@ -1072,8 +1072,20 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/cargo.sh <cargo args>",
+                "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
+            ),
+            e(
+                "./scripts/seed-target.sh",
+                "Give a git worktree the main checkout's compiled dependencies. cargo.sh runs it.",
+            ),
+            e(
+                "./scripts/game-bin.sh",
+                "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
-                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands. Build the game first.",
+                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
                 "./scripts/p2p-localhost.sh",
@@ -1137,6 +1149,10 @@ pub const SECTIONS: &[Section] = &[
                 "Drive player one from a script instead of the keyboard.",
             ),
             e("DEBUG_OVERLAY=1", "Start with the F1 overlay on."),
+            e(
+                "ARENA_CHECKOUT=<dir>",
+                "Read the models from, and bake into, this checkout rather than the one the program was built in. scripts/game-bin.sh sets it.",
+            ),
             e(
                 "SHOT_FRAME=<n>",
                 "Run to exactly frame n and stop. Makes two captures comparable.",

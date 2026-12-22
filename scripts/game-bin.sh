@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# game-bin: print the path of a game built from exactly this source, building
+# one only if nobody has yet. What the picture scripts run.
+#
+#   "$(./scripts/game-bin.sh)" --hunt ridgeback
+#
+# Release, unless GAME_BIN_PROFILE says otherwise; GAME_BIN_FEATURES for
+# cargo features. Binaries are kept for all checkouts in the main one's
+# target/game-bins/<key>/, the newest four. The key is a hash of what the
+# binary is compiled from: every file, committed or not, of `game` and the
+# workspace crates it depends on (their tests/, examples/, benches/ and the
+# game's assets/ apart), Cargo.toml, Cargo.lock, rust-toolchain.toml, the
+# compiler, RUSTFLAGS, profile and features. The path printed is a two-line
+# script in this checkout's target/ that points the binary at this checkout.
+#
+# NEEDS NO REBUILD (read as the game runs):
+#   crates/game/assets/*.glb   the characters and creatures (art/ builds them)
+#   flags         --p1 --hunt --arena --range --dev --look ... (the manual)
+#   environment   SHOT_* DEMO DEBUG_OVERLAY OVEN OVEN_SEARCH BIND_POSE
+#                 BRED_* GROWN_* ARENA_SETTINGS ARENA_TROPHIES ARENA_CHECKOUT
+#   files         a --replay file; ~/.config/arena/
+# Everything else needs one: Rust, every .wgsl shader, paper.jpg, tuned.rs (a
+# tuning number changed by hand), and the simulation's data files.
+#
+# The commit the binary calls itself (ARENA_BUILD, used to match two players
+# online) is that of its first build, so do not play online with one.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd -P)
+cd "$here"
+if common=$(git rev-parse --git-common-dir 2>/dev/null); then
+  main=$(dirname "$(cd "$common" && pwd -P)")
+else
+  main=$here
+fi
+profile="${GAME_BIN_PROFILE:-release}"
+features="${GAME_BIN_FEATURES:-}"
+bins="$main/target/game-bins"
+
+key() {
+  local dirs files
+  # The workspace crates in game's dependency graph, build dependencies too.
+  dirs=$(cargo tree -p game -e normal,build --prefix none |
+    awk -v root="(${here}/" '{ i = index($0, root); if (i) { s = substr($0, i + length(root)); sub(/\).*/, "", s); print s } }' |
+    sort -u)
+  [ -n "$dirs" ] || { echo "game-bin: cargo tree named no crates" >&2; return 1; }
+  files=$(git -c core.quotepath=off ls-files --cached --others --exclude-standard -- \
+    $dirs Cargo.toml Cargo.lock rust-toolchain.toml |
+    awk -v dirs="$dirs" '
+      BEGIN { n = split(dirs, d, "\n") }
+      { for (i = 1; i <= n; i++) {
+          p = d[i] "/"
+          if (index($0, p) == 1) {
+            r = substr($0, length(p) + 1)
+            if (r ~ /^(tests|examples|benches)\// || (d[i] == "crates/game" && r ~ /^assets\//)) next
+          }
+        }
+        print }' |
+    sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done)
+  {
+    printf '%s\n' "$files"
+    printf '%s\n' "$files" | git hash-object --stdin-paths
+    echo "profile=$profile features=$features rustflags=${RUSTFLAGS:-}"
+    rustc -vV
+  } | git hash-object --stdin | cut -c1-16
+}
+
+# Print the wrapper that runs $1 against this checkout.
+hand_out() {
+  local wrapper="$here/target/game-bin"
+  mkdir -p "$here/target"
+  {
+    echo '#!/usr/bin/env bash'
+    printf 'export ARENA_CHECKOUT="${ARENA_CHECKOUT:-}"\n'
+    printf '[ -n "$ARENA_CHECKOUT" ] || ARENA_CHECKOUT=%q\n' "$here"
+    printf 'exec %q "$@"\n' "$1"
+  } >"$wrapper.$$"
+  chmod +x "$wrapper.$$"
+  mv -f "$wrapper.$$" "$wrapper"
+  echo "$wrapper"
+}
+
+k=$(key)
+if [ -x "$bins/$k/game" ]; then
+  touch "$bins/$k"
+  hand_out "$bins/$k/game"
+  exit 0
+fi
+
+flags=(-p game --bin game)
+case "$profile" in
+  release) flags+=(--release); out=release ;;
+  dev) out=debug ;;
+  *) flags+=(--profile "$profile"); out=$profile ;;
+esac
+[ -z "$features" ] || flags+=(--features "$features")
+echo "game-bin: no game for this source ($k); building" >&2
+./scripts/cargo.sh build "${flags[@]}" >&2
+if [ "$(key)" != "$k" ]; then
+  echo "game-bin: the source changed while it was building; run it again" >&2
+  exit 1
+fi
+mkdir -p "$bins"
+tmp=$(mktemp -d "$bins/.new.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+cp -p "${CARGO_TARGET_DIR:-$here/target}/$out/game" "$tmp/game"
+if [ -e "$bins/$k" ]; then rm -rf "$tmp"; else mv "$tmp" "$bins/$k"; fi
+touch "$bins/$k"
+trap - EXIT
+# Keep the newest four.
+ls -1dt "$bins"/*/ 2>/dev/null | tail -n +5 | while IFS= read -r old; do rm -rf "$old"; done
+hand_out "$bins/$k/game"

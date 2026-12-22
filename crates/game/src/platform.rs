@@ -725,17 +725,31 @@ pub fn bakes_shadows() -> bool {
 /// characters' models (`crate::models`), which were compiled into the
 /// program and are now read when a seat first plays the class.
 ///
-/// A desktop build reads the checkout's `crates/game/assets`, by the path
-/// it was compiled from: the launchers build from a checkout and run there,
-/// and a run started from anywhere (`./target/debug/game`, a screenshot)
-/// still finds them. A page reads `assets/` beside itself, which
-/// `crates/web/build-game.sh` fills.
+/// A desktop build reads [`checkout`]'s `crates/game/assets`: the launchers
+/// build from a checkout and run there, and a run started from anywhere
+/// (`./target/debug/game`, a screenshot) still finds them. A page reads
+/// `assets/` beside itself, which `crates/web/build-game.sh` fills.
 pub fn asset_root() -> String {
     if cfg!(target_arch = "wasm32") {
         "assets".to_string()
     } else {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/assets").to_string()
+        checkout()
+            .join("crates/game/assets")
+            .to_string_lossy()
+            .into_owned()
     }
+}
+
+/// **The checkout this run belongs to**: the one the program was compiled
+/// in, unless `ARENA_CHECKOUT` names another. `scripts/game-bin.sh` reuses
+/// one binary across checkouts and sets it, so each reads its own assets.
+pub fn checkout() -> std::path::PathBuf {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(named) = std::env::var("ARENA_CHECKOUT") {
+        return named.into();
+    }
+    let game = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    game.ancestors().nth(2).unwrap_or(game).to_path_buf()
 }
 
 /// **How much memory the game holds**, for `--profile`'s census. On Linux,

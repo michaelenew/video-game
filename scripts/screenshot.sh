@@ -7,6 +7,9 @@
 # same moment. BAKED_ANIM=0 captures the procedural poses instead of the baked
 # ones. DEBUG_OVERLAY=1 draws the frame-data readout.
 #
+# Runs the release game scripts/game-bin.sh hands out (its header says what
+# needs no rebuild).
+#
 # Useful in a container with no display, and as a way to see what a change did
 # without launching the game. Needs Xvfb, ImageMagick and a Vulkan driver,
 # which `./scripts/setup-tools.sh shot` installs. lavapipe
@@ -19,7 +22,7 @@ OUT="${1:-target/shot.png}"
 WAIT="${2:-20}"
 DISPLAY_NUM="${DISPLAY_NUM:-99}"
 
-cargo build -p game
+BIN=$(./scripts/game-bin.sh)
 mkdir -p "$(dirname "$OUT")"
 
 export WGPU_BACKEND=vulkan
@@ -28,7 +31,7 @@ XVFB=$!
 trap 'kill $XVFB 2>/dev/null || true' EXIT
 sleep 2
 
-DISPLAY=":$DISPLAY_NUM" DEMO="${DEMO:-1}" ./target/debug/game ${GAME_ARGS:-} >/tmp/game-shot.log 2>&1 &
+DISPLAY=":$DISPLAY_NUM" DEMO="${DEMO:-1}" "$BIN" ${GAME_ARGS:-} >/tmp/game-shot.log 2>&1 &
 GAME=$!
 trap 'kill $GAME 2>/dev/null || true; kill $XVFB 2>/dev/null || true' EXIT
 sleep "$WAIT"

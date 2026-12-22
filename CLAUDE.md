@@ -502,12 +502,32 @@ and loads the page in headless Chromium, fails on any console error, failed
 request or missing controls entry, and leaves a screenshot. Look at the
 screenshot; a page that loads clean and draws nothing has still failed.
 
+## Building: warm, small, and one at a time
+
+A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every
+session on the machine. So:
+
+- **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
+  worktree it first takes the main checkout's compiled dependencies
+  (`scripts/seed-target.sh`); only our own crates compile.
+- **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
+  judges our crates by mtime, so it takes the other checkout's build for
+  yours, and replaces its libraries under a running test.
+- **`-p` the crate you touched.** No `game` build unless pictures are needed,
+  and then through `./scripts/game-bin.sh`, which reuses a binary built from
+  the same source; its header lists what needs no rebuild (the models,
+  flags, `SHOT_*`). The screenshot, reel and profile scripts use it.
+- **One cargo at a time.** Two share the cores and both look slow.
+- **A build over 10 minutes is reported.** `cargo.sh` ends with a `BUILD
+  ALERT` line: send it on the same turn. `./scripts/cargo.sh --report` gives
+  today's build time for a report.
+
 ## Checks before you push
 
 ```
-cargo fmt --all
-cargo clippy --workspace --all-targets
-cargo test --workspace
+./scripts/cargo.sh fmt --all
+./scripts/cargo.sh clippy --workspace --all-targets
+./scripts/cargo.sh test --workspace
 ```
 
 These are the only checks there are: they run on your machine, and nothing
