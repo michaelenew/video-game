@@ -105,6 +105,12 @@ stones, his marks, a pool), as long as it fires easily and lands big. With that
 calibration the borderline picks (the Hungry Dark, Tithe) pass, and the
 fill-up steps of the Conjunction and the Red Harvest are fine.
 
+**And the range:** "the range for abilities is between 0 interaction (meteors)
+and roughly the henge proposal I made. Not all abilities need to be integrated
+(e.g. meteors arent and they rock)." Henge in circles is the *ceiling* of
+interplay with the clicks, not a requirement: an ability with no tie at all is
+fine.
+
 ## The lead's review of the art
 
 Round 2: the strongest pictures were The Conjunction, Falling Heaven, The Red

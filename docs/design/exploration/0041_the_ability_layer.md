@@ -157,7 +157,10 @@ What these settle:
   monster cooldown window for more damage." The skill in an ability is **when
   and where**, not how: the intricacy lives in the clicks. The calibration: "something like
   henge, but in a decent circle around each structure. Easier to execute,
-  bigger, but still a bit of interplay with the clicks."
+  bigger, but still a bit of interplay with the clicks." And the range: "between
+  0 interaction (meteors) and roughly the henge proposal I made. Not all
+  abilities need to be integrated (e.g. meteors arent and they rock)." So a tie
+  to the clicks (§3b) is allowed up to that ceiling, never required.
 
 ## 3 · The theory crafting
 
