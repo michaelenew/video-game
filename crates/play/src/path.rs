@@ -124,6 +124,49 @@ impl Opts<'_> {
     };
 }
 
+/// Frames a wading body makes no way before it jumps.
+const HELD_AFTER: u16 = 10;
+/// Frames the jump is held, then let go, so a second try is a fresh press.
+const HOLD: u16 = 45;
+
+/// **A wader held by a low step jumps.** Walking never takes a body with its
+/// feet in the water up a step that walking does not (`movement.step`); a
+/// held jump does. So: wading, pushing and getting no further along the way it
+/// pushes, the jump is held. Kept with whatever is walking (a leg, the swim
+/// out), so a rehearsal plays what is played live.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Wade {
+    /// Where the body was last frame, map coordinates.
+    last: V3,
+    held: u16,
+}
+
+impl Wade {
+    /// Is the jump held this frame, pushing toward `aim`?
+    pub(crate) fn hop(&mut self, w: &World, aim: u16) -> bool {
+        let me = &w.players[0];
+        let at = me.pos.add(w.map_origin());
+        let way = V3::from_turns(Fx::from_raw(i32::from(aim)));
+        let gone = at.sub(self.last);
+        self.last = at;
+        if self.held >= HELD_AFTER {
+            self.held += 1;
+            if self.held >= HELD_AFTER + HOLD {
+                self.held = 0;
+                return false;
+            }
+        } else if me.grounded
+            && feet_water(&w.terrain(), me.pos) > 0.02
+            && m(gone.x) * m(way.x) + m(gone.z) * m(way.z) < 0.02
+        {
+            self.held += 1;
+        } else {
+            self.held = 0;
+        }
+        self.held >= HELD_AFTER
+    }
+}
+
 /// One stretch of the way: a walk to a point, or a hop to a top.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Leg {
@@ -147,6 +190,10 @@ pub(crate) struct Leg {
     age: u16,
     /// Frames after which the leg is given up.
     cap: u16,
+    /// The jump out from against a step, wading.
+    wade: Wade,
+    /// It was taken: coming down short of the point does not void the leg.
+    hopped: bool,
 }
 
 impl Leg {
@@ -162,6 +209,8 @@ impl Leg {
             face: None,
             age: 0,
             cap: 140,
+            wade: Wade::default(),
+            hopped: false,
         }
     }
 
@@ -234,6 +283,10 @@ impl Leg {
                 }
             }
         }
+        if !hanging && self.wade.hop(w, aim) {
+            bits |= Input::SPACE;
+            self.hopped = true;
+        }
         Input::looking_at(bits, aim, 0)
     }
 
@@ -253,7 +306,7 @@ impl Leg {
         if dy < 0.7 && near < radius && (self.aloft || near < 1.0) {
             return Some(true);
         }
-        if self.aloft && self.age > 6 {
+        if self.aloft && self.age > 6 && !self.hopped {
             // Down, and not on it.
             return Some(false);
         }
@@ -1090,6 +1143,42 @@ pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A walk into a low step out of the water (0.2 to 0.9 m deep over the
+    /// feet, the step 0.8 to 1.4 m over them): walking alone never gets up it,
+    /// so the leg jumps. Places on the Underfall's lake shore.
+    #[test]
+    fn a_wading_walk_stopped_by_a_low_step_jumps_it() {
+        let mut s = crate::Session::new();
+        s.run("start underfall novice");
+        s.world_mut().bred.on = false;
+        let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        for (x, y, z, tx, tz) in [
+            (13.0, -0.23, 548.0, 13.0, 541.0),
+            (16.0, -0.68, 548.0, 16.0, 541.0),
+            (18.5, -0.77, 542.0, 11.5, 542.0),
+        ] {
+            s.stand_at(x, y + 0.02, z);
+            s.run("step 5");
+            let w = s.world().clone();
+            let o = w.map_origin();
+            let me = w.players[0].pos;
+            let ground = w.terrain();
+            assert!(feet_water(&ground, me) > 0.1, "wading at {x},{z}");
+            let dir = toward(me, V3::new(fx(tx).sub(o.x), me.y, fx(tz).sub(o.z)));
+            let top = |p: V3| ground.ground_under(V3::new(p.x, me.y.add(Fx::from_int(2)), p.z));
+            // The step's face on the way, and a point a metre onto it.
+            let face = (1..=12)
+                .map(|i| i as f32 * 0.1)
+                .find(|d| m(top(along(me, dir, *d)).sub(me.y)) > 0.5)
+                .expect("a step on the way");
+            let p = along(me, dir, face + 1.0);
+            let to = V3::new(p.x, top(along(me, dir, face)), p.z).add(o);
+            let mut budget = 1000;
+            let t = rehearse(&w, &Governor::default(), Leg::walk(to), &mut budget, false);
+            assert!(t.ok, "a walk from {x},{z} gets up the step");
+        }
+    }
 
     /// The legs of a plan toward the herd's shore never land within the
     /// margin of a live creature the fighter is clear of (the blind walks

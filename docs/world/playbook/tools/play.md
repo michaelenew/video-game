@@ -276,6 +276,10 @@ have passed says `as high as asked: waterfall tops out at y 135 m and this is y 
 landmark is its own `top`, the fall's is the lid's underside, 135 m; `climb course` goes on to the lid, y 190); `get away`
 counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
 
+**A wader held by a low step jumps** (`path::Wade`, `tests/wading.rs`): walking never takes a body with its feet in the
+water up a step taller than `movement.step`, so a bot that is wading, pushing and getting no further for a sixth of a
+second holds the jump, on a planned leg and on the swim out alike (`go`, `climb`, `get away`, and `do goto`).
+
 ### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
 
 How clumsy the bot's hand is, **100 = the bot as it always was** (the default; the generator is never touched), lower

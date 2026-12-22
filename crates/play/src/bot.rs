@@ -421,6 +421,7 @@ impl Session {
         let (mut wet_frames, mut frames_walked) = (0u32, 0u32);
         let mut swim_noted = !note.is_empty();
         let mut swum_out = 0u32;
+        let mut wade = crate::path::Wade::default();
         // **Never arrived at without a step**: inside a landmark's arrival radius at the start,
         // but not on it, the walk goes at least half the way in before it says so.
         let tight = target
@@ -501,7 +502,13 @@ impl Session {
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
                     let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
-                    let input = self.novice_buttons(Input::looking_at(Input::W, yaw, 0));
+                    // Held by a low step on the way out: jumped, not walked into.
+                    let jump = if wade.hop(&self.w, yaw) {
+                        Input::SPACE
+                    } else {
+                        0
+                    };
+                    let input = self.novice_buttons(Input::looking_at(Input::W | jump, yaw, 0));
                     let evs = self.frame(input);
                     ran += 1;
                     frames_walked += 1;
