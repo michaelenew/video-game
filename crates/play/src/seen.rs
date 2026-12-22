@@ -151,6 +151,7 @@ impl Session {
         });
         opts.names = false;
         opts.overlay = false;
+        opts.survey = true;
         let img = eye::draw_with(&self.w, 0, &opts);
         let (iw, ih) = (img.w, img.h);
         for y in (0..ih).step_by(2) {
