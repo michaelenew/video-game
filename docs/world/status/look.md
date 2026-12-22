@@ -1,6 +1,12 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **HOLDING (2026-12-22): Underfall has the working slot; no workers.** The disk is free again (23 GB on /).
+- **ROUND 15 UNDER WAY (2026-12-22, full rate until Friday 2026-12-25).** On the line 86e4b7ca. Four Sonnet workers, worktrees in .claude/worktrees/, one build queue (target/look-queue.sh), brief in target/look15-brief.md. Branches are local until merged here.
+  - look15/beam: the fall's beam outline (the pale zigzag panel), try throat-beds.patch, then the rubble's harsh breaks.
+  - look15/stones (on Underfall's 33581f9c): the climb's hung stones no longer mushrooms.
+  - look15/summit (on Underfall's 33581f9c): the lid's drawn edge to match the solid, its ground, rim trees, mountain.
+  - look15/bodies: Contour::frayed's cause, then the bred creatures' skin.
+  - Waiting: the swim pose's blend. Stones and summit can merge into the line only after Underfall's rounds 14 and 15.
+- **Found before it (2026-12-22):**
   - Job 1, the dark first look: closed as "capture, not light" (coordinator). Six runs (four at HEAD, one of them on a loaded machine, two at 6075201c) give mean brightness 0.214, like light12's picture (0.2137); the round-12 picture is 0.186. No code changed.
   - Job 2, the pale zigzag panel: not the throat. Removing the throat changes no pixel there; zeroing `lightwell::shaft` removes the panel, so it is the fall's beam shell, outlined by the hole's jagged edge. A pale-blue zigzag region left of it is not identified. Next: the beam's outline, with before and after of the fall.
   - `docs/world/look14/throat-beds.patch`: the throat redrawn as stepped beds. Never tested or judged, and not the panel's cause. Rebuilt from the developer's log after a restart cleared /dev/shm.
