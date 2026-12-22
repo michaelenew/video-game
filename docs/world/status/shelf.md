@@ -5,6 +5,8 @@
 - Round 1, step 1 (running): a Haiku researcher reports what exists at the climb-out -> shelf-s0/wip/facts-2026-12-22.md.
 - Round 1, next: two Sonnet ideators in worktrees build 6+ throwaway lures on top; blind walks (Haiku and Sonnet) from the climb-out; cut by the lures table; offer.
 
+- Agreed with the Underfall lead (12-22): arrival is the waterfall exit at (-24, 574), feet y 190.2, facing ~west. Theirs: x > -36 (exit stone, hole, rim, spur, three broken rocks). Mine: everything else on top, incl. RISE (NW boulders) and PEAK (the two-horned mountain ~360 m west, top y 273) from summit.rs, moved to my own file; they delete theirs in the same step. Keep: a pull visible from the exit, walkable ground from it, a clear sight from the spur tip into the pit. Evidence: both blind walkers who got out went straight to the mountain, found it unclimbable, called the top "flat and empty".
+
 ## Needs from other seats
-- Underfall lead: the exact climb-out point and what the top is (from the facts report).
+- Engine lead: land (a height field) on top of the roof -- today the roof's top is one flat plate at y 190 and only rock solids can go on it (land is one height per point, and that point is the cave floor). Until then, natural shapes are built from solids.
 - Creature lead: the top's animals from the generator once the place is described (light, water, cover, height, food, magic).
