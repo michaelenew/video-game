@@ -26,7 +26,7 @@ fn a_sheer_place_is_refused_before_a_step_with_its_size() {
         "it names what stops the walk, with a size: {r}"
     );
     assert!(r.contains("limit of walking"), "{r}");
-    assert!(r.contains("not of your class"), "{r}");
+    assert!(r.contains("by hand, a held jump clears"), "{r}");
     let l = r.to_lowercase();
     for bad in ["no way", "no path", "unreachable", "lure"] {
         assert!(!l.contains(bad), "{bad}: {r}");
