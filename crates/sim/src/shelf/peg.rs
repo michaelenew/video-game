@@ -56,6 +56,8 @@ pub const ROOT_WIDE: i32 = 90;
 pub const ROOT_THICK: i32 = 100;
 pub const ROOT_GAP: i32 = 90;
 pub const ROOT_GO: u16 = 180;
+/// How far outside the ledges' own radius it hangs, clear of the trunk's lumps.
+pub const ROOT_OUT: i32 = 210;
 
 /// The trunk's radius at a height over the lid.
 pub fn radius_at(h: i32) -> i32 {
@@ -137,22 +139,14 @@ pub fn part() -> Part {
             Material::Rock,
         ));
     }
-    // The hanging root across the gap after ledge `ROOT_AFTER`.
-    let (a, b) = (places[ROOT_AFTER].0, places[ROOT_AFTER + 1].0);
-    let len = dist(a, b);
-    let u = (
-        (b.0 - a.0) as i64 * 1000 / len as i64,
-        (b.1 - a.1) as i64 * 1000 / len as i64,
-    );
-    let at = |d: i32| {
-        (
-            a.0 + (u.0 * d as i64 / 1000) as i32,
-            a.1 + (u.1 * d as i64 / 1000) as i32,
-        )
-    };
-    let from = HALF + ROOT_GAP + ROOT_HALF;
-    let to = len - from;
-    let (p, q) = (at(from), at(to));
+    // The hanging root across the gap after ledge `ROOT_AFTER`: it swings
+    // round the trunk's flank, on the ledges' own radius, from just past one
+    // ledge's end toward the next.
+    let (t0, t1) = (places[ROOT_AFTER].1, places[ROOT_AFTER + 1].1);
+    let ledge_at = radius_at(TOPS[ROOT_AFTER]) + OUT;
+    let rad = ledge_at + ROOT_OUT;
+    let lead = (HALF + ROOT_GAP + ROOT_HALF) * 159 / ledge_at;
+    let (p, q) = (polar(PEG, t0 + lead, rad), polar(PEG, t1 - lead, rad));
     let top = TOP + (TOPS[ROOT_AFTER] + TOPS[ROOT_AFTER + 1]) / 2;
     let root = slab(
         p.0,
@@ -161,7 +155,7 @@ pub fn part() -> Part {
         top,
         ROOT_HALF,
         ROOT_WIDE,
-        heading(b.0 - a.0, b.1 - a.1),
+        (t0 + t1) / 2 + 250,
         Material::Wood,
     );
     part.drifts.push(drift(

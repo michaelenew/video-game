@@ -51,6 +51,8 @@ pub const SWAY_TOP: i32 = 200;
 pub const SWAY_BY: i32 = 80;
 pub const SWAY_GO: u16 = 150;
 pub const SWAY_LAG: u16 = 30;
+/// How much of the cord is left out each side of the swaying stretch.
+pub const SWAY_ROOM: i32 = 300;
 /// A heap of shed plates every this many metres, beside the cord.
 pub const HEAP_EVERY: i32 = 40;
 pub const HEAP_OFF: i32 = 330;
@@ -64,7 +66,7 @@ pub fn part() -> Part {
     let mut s = 0;
     while s < total - PITCH {
         let in_gap = GAPS.iter().any(|g| s >= g.0 * 100 && s < g.1 * 100);
-        let swaying = s >= sway.0 - PITCH && s < sway.1 + PITCH;
+        let swaying = s >= sway.0 - SWAY_ROOM && s < sway.1 + SWAY_ROOM;
         if let Some((at, _)) = along(&line, s) {
             if !in_gap && !swaying {
                 let h = LOW + (HIGH - LOW) * wave(0xa4, s, KNOT) / 1000;
