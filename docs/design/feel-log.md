@@ -10872,3 +10872,17 @@ won on both); against the Brackenmaw 26 of 60 won over a head against 30 dry,
 92 s against 70 s a kill (`docs/world/water-bodies/fighting-in-water.md`).
 Watch: whether 3.9 m/s reads as water; the Elementalist and the Dual mage
 against the Brackenmaw over a head.
+
+## Animals dive
+
+**Changed** a swimming creature dives by what it is about
+(`docs/world/water-bodies/README.md`): `breed_swim_hold` 0.5 to 0.7 of the
+real column (the 3 m cap is gone, its knob now `breed_dive_cover`, 0.2 m);
+new `breed_dive_hurt` 0.5, `breed_up_every` 360 frames, `breed_up_for` 90.
+Its legs stop when its step is refused.
+**Why** the owner: "Animals can dive", and water fights should be fun more
+than real: a little slow, never painful.
+**Verdict** kept on the measures (never more than 3.4 s out of reach of the
+bank while hunting somebody there, 4.4 s hurt or fleeing; every windup held at
+one depth); not yet seen or fought. A hunter of a swimmer stays at the
+swimmer's depth and cannot be touched from the shore meanwhile.
