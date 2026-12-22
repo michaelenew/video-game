@@ -1,5 +1,8 @@
 # Round 12 follow-up: the skill knob, and what it does to the Underfall's course (2026-12-20)
 
+**Correction (2026-12-22):** deaths may be counted here as reaching the lookout, so the figures at skill 75 and below may be too
+high; see `../round14/skill.md`.
+
 Backlog item 6. The blind walks of round 12 could not say whether a person can *make* the hops of the course, only
 whether it can be found: the bot makes every jump it rehearsed. `skill <0-100> [seed <n>]` puts back what a person gets
 wrong (`crates/play/src/hand.rs`, `docs/world/playbook/tools/play.md`). **100 is the bot as it was; lower is clumsier.**

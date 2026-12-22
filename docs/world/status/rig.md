@@ -10,6 +10,27 @@ unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it
 docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
 Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
 have seen; look round first". Parked.
+**Now (2026-12-22 night; up to four workers until 2026-12-25).** For the offer, merged here:
+- **Bot**: out of the water at the boulder and off the sunk stone; round the great fall by water; never let go in mid-jump
+  (time cap, "no nearer"). Lake-edge starts out of the lake in 60 s: 85 -> 99 of 99.
+- **`go on`**, and `fork` says and keeps the intent in hand (no test of it on swim, climb, get away).
+- **`rig/walks.py`**: `ready`, three testers in one message, `status` or `collect`; it finds, audits and reports them.
+  Agent-file stop hooks were tried and do not fire in cloud sessions. A tester sent back has not been seen live.
+- **Climb table** (docs/world/playtests/round14/skill.md): lid at skill 100 0 -> 10 of 10; 75 and 50 still 0, mostly dead of
+  falls. **The tool had counted deaths as reaching the lookout**; rounds 12 and 13 are marked.
+- `intents` and `meadow` not faster: two thirds to four fifths of their time is `World::advance` in the planner's
+  rehearsals (about 91 frames at 47 us for each bot frame). Engine's to find.
+**Offered at 0fa064ea (gate PASS in 874 s)**, then rig/ python fixes found by the first live round: the walk tool missed a
+tester, and misjudged ones that started again or forked at the end; the audit now fails a walk to which the harness
+copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
+**Merged since, for the next offer** (`test-all -p play` 167 passed; gate owed): the look stays level in fights (hits as
+before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the hands catch, not only the jump (Novice
+4.0 / 6.2 m; the bot itself still climbs a jump at most: with the catch it did worse); `take <name>` steps to the piece;
+`wake new=off` holds on a walk; `look at` a landmark or place.
+Working: rig/down (asked for lower ground on the crag, `go` climbed; `go down` in one ask; "free air" when afloat);
+rig/wants2 (morph `take` told of unseen parts; far, known, standing creatures no longer stop a walk).
+Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
+is read as a thing in pictures.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
