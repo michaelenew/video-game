@@ -8,6 +8,8 @@
 
 - From Systems (12-22): the Novice takes their first class at the first broken rock by the exit, `underfall::summit::BROKEN[0]` (~(-26.8, 565), y 190; the Underfall's ground). It is where the player stops first on top, so what is seen from there is the Shelf's next pull. Lands on the line after the Underfall's rounds 14-15.
 
+- Line merged at 0886386c (12-22; the Underfall's new climb and summit). Both theirs (summit::RISE/PEAK) and the Shelf's copy (shelf::peak) now stand on this branch: before the offer, check for a doubled mountain/landmark and tell the Underfall lead when ours is in so they delete theirs. Keep BROKEN[0] (-26.8, 565; the Novice's first class) in clear sight of the exit.
+
 ## Needs from other seats
 - Engine lead: land (a height field) on top of the roof -- today the roof's top is one flat plate at y 190 and only rock solids can go on it (land is one height per point, and that point is the cave floor). Until then, natural shapes are built from solids.
 - Creature lead: the top's animals from the generator once the place is described (light, water, cover, height, food, magic).
