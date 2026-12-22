@@ -1,7 +1,10 @@
-# Shelf lead -- status (PARKED 2026-12-06)
+# Shelf lead -- status (ACTIVE from 2026-12-22, on line head 86e4b7ca)
 
-- Done: S0 premise chosen, "the Moorings" (decisions/0002), accepted by the coordinator WITH 7 CONDITIONS; evidence in docs/world/shelf-s0/; step-off options (shelf-s0/stepoff.md, "the Whorl" a working assumption only).
-- Half-done (workers stopped by the usage limit): docs/design/plans/shelf.md (writer, conditions a-f sent; check whether a draft exists); three arrival designs (brief in shelf-s0/wip/arrival_brief.md; outputs, if any, in shelf-s0/wip/); the climb as a movement section through the Stem's colony (shelf-s0/climb.md, if any).
-- Conditions still open: 1 (arrival image, tested on fresh readers), 2 (reveal on the main way in the first hour), 7 (exit test: player's-eye walkthrough, fresh readers, X3b head to head, a critic new to the rounds).
-- Next small step: finish shelf.md with conditions a-f; push it.
-- Needs from other seats: coordinator's choice of the step-off; Underfall lead's sign-off on the island's lap/drink; creature lead on the Vane ("shapes against the light").
+- Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
+- Done earlier: S0 premise "the Moorings" (decisions/0002), accepted on 7 conditions, written for the old Underfall; evidence in docs/world/shelf-s0/. Now a source of lures, not a spec, until play says otherwise.
+- Round 1, step 1 (running): a Haiku researcher reports what exists at the climb-out -> shelf-s0/wip/facts-2026-12-22.md.
+- Round 1, next: two Sonnet ideators in worktrees build 6+ throwaway lures on top; blind walks (Haiku and Sonnet) from the climb-out; cut by the lures table; offer.
+
+## Needs from other seats
+- Underfall lead: the exact climb-out point and what the top is (from the facts report).
+- Creature lead: the top's animals from the generator once the place is described (light, water, cover, height, food, magic).
