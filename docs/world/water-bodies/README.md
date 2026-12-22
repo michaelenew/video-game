@@ -50,9 +50,7 @@ nothing about "near" changes.
    surface as air. A fighter cannot attack while swimming, so in deep water a
    creature is only reached from the shore, a stone, or above. Should water
    slow or stop a shot?
-2. **Land creatures walk the bed of deep water.** The wild species stop at
-   `water_roam_deep`; bred land kinds do not. Should they?
-3. **What shows above the surface.** `height` is the trunk's, so a long crest
+2. **What shows above the surface.** `height` is the trunk's, so a long crest
    or neck can stand out of deep water (up to 1.7 m on row 4).
 
 ## Left, and whose
@@ -68,4 +66,41 @@ nothing about "near" changes.
   wobbles by a few degrees there.
 - Rocks on dry land are still walked through (row 5, 4% of frames at the
   shore): not water, and as before.
+- The pool's snapshot is as it was: nothing added to `Live`.
 - Arenas fought on alone hold no depth of water, so no creature swims in one.
+
+## Land bodies wade by their height
+
+A `Medium::Land` body steps only where the water (over a stone's top, where
+one is under it) is no deeper than `breed_wade_share` (0.6) of
+`Actor::height()`; `Actor::wade_depth()` is the number. A step to somewhere no
+deeper than where it stands is always open, so one woken or knocked in walks
+about and out. Clingers on a wall or roof are not asked. A body under the
+floor, and a curled ball rolling, are held to it too. A stone in the lake it
+can climb onto it stands on; one higher stops it.
+
+**What the step does, for the brain:** nothing but refuse. The body keeps its
+`Act::Go` and its gait plays; its position slides along whichever of x or z is
+open, or does not change; a whole move's travel (a charge's end) is cut short
+along its own line, in eighths. Its facing is left alone, and `velocity` is
+what it really moved. Turning away, walking the bank or giving up is
+`brain.rs`'s: a hunter after a fighter in water too deep for it stands at the
+edge facing them (554 of 594 such hunts stood still in the last 10 s of 30;
+none reversed more than once).
+
+**Swarms:** the swarm's middle is what wades. Its members are not asked: each
+stands on whatever is under it, the bed too, so a land swarm at the edge has
+members in water deeper than the middle may go. Only a swimming swarm's
+members float.
+
+| | |
+| --- | --- |
+| Land kinds (both places), walked at the lake 14 ways each | 60, none deeper than its share, none held fast, none reversing |
+| Deepest, shortest to tallest | 0.04 m (0.07 m tall) to 2.39 m (3.98 m tall) |
+| Kinds that ford a way ten metres in | 25 |
+| Of them, strike on the dry from ten metres; also in the water | 12; 11 (row 49 comes to 2.1 m, curls and stands) |
+| Dry ground, 64 kinds, 900 frames each, before and after | 62 identical; rows 22 and 24 differ, both having gone into the lake before |
+| Cost of a land body's step, before and after | dry 0.8 us, 0.9 us; in the shallows 0.9 us, 1.5 us (a loaded machine) |
+
+The lake round the homes is 0.72 to 0.85 m: kinds under about 1.2 m tall now
+stop at its edge.
