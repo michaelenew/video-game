@@ -9,6 +9,7 @@ use play::Session;
 use sim::V3;
 use sim::breed::world;
 use sim::fixed::Fx;
+use sim::salvage::{Piece, Weapon};
 
 /// The wanted pitch in degrees, from the `look` reply (`look 97/-12`).
 fn pitch(s: &mut Session) -> f32 {
@@ -73,9 +74,9 @@ fn the_pitch_the_player_had_comes_back_when_the_intent_ends() {
 
 /// An Underfall champion `d` metres from the home of bred creature `kind`,
 /// facing it, the creature awake and on the screen.
-fn beside_bred(kind: usize, d: i32) -> Session {
+fn beside_bred(who: &str, kind: usize, d: i32) -> Session {
     let mut s = Session::new();
-    s.run("start underfall champion");
+    s.run(&format!("start underfall {who}"));
     let at = {
         let w = s.world();
         let home = world::home_in(kind, w.map_origin(), &w.terrain());
@@ -113,7 +114,15 @@ fn screen_pitch(reply: &str) -> f32 {
 /// down past near level (up is the blow's own, a body overhead), the body
 /// stays on it, blows land, and the look the player had is back.
 fn fights_level(kind: usize, d: i32) {
-    let mut s = beside_bred(kind, d);
+    fights_level_as("champion", None, kind, d);
+}
+
+fn fights_level_as(who: &str, weapon: Option<Weapon>, kind: usize, d: i32) {
+    let mut s = beside_bred(who, kind, d);
+    if let Some(w) = weapon {
+        let kit = &mut s.world_mut().players[0].kit;
+        kit.take(Piece::Weapon(w)).expect("a Novice takes a weapon");
+    }
     let health = world::health_of(kind);
     for i in 0..6 {
         let full = s.world().players[0].full_health();
@@ -154,4 +163,9 @@ fn a_middling_bred_creature_is_fought_with_a_level_look() {
 fn a_big_bred_creature_is_fought_with_a_level_look() {
     // b8: its middle is 1.6 m up, and the crosshair on it close by is -60.
     fights_level(8, 5);
+}
+
+#[test]
+fn a_novice_with_the_spear_fights_a_big_creature_with_a_level_look() {
+    fights_level_as("novice", Some(Weapon::Spear), 8, 5);
 }

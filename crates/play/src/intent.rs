@@ -9,6 +9,8 @@
 use hunt::Hands;
 use sim::aim::Kind;
 use sim::fixed::Fx;
+use sim::moves::champion;
+use sim::salvage::Weapon;
 use sim::{Input, V3};
 
 use crate::observe::{Ent, View};
@@ -226,7 +228,14 @@ impl Session {
         let (a, p) = self.look_onto(v.point);
         let me = &self.w.players[0];
         let dy = m(v.point.y.sub(me.pos.y));
-        let swings = sim::moves::get(me.class, sim::state::SLOT_POKE).aim() == Kind::Swing;
+        // The move the click throws: a Novice's is the weapon it holds
+        // (`salvage::Carry::press` sends another button for it).
+        let click = match me.kit.weapon() {
+            Some(Weapon::Spear) => champion::SPEAR_GROUND,
+            Some(Weapon::Maul) => champion::HAMMER_GROUND,
+            None => sim::state::SLOT_POKE,
+        };
+        let swings = sim::moves::get(me.class, click).aim() == Kind::Swing;
         if !swings || !me.grounded {
             let low = v.gap <= CLOSE && dy < SHORT;
             return (a, if low { rest } else { p });
