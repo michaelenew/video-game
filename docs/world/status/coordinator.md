@@ -1440,3 +1440,15 @@ Underfall round 13 goes now.
   small for its treads. Home set by hand pending the re-bake.
 - Opening: relict fix not in this head; `living` worker running.
 - Owner's water rulings recorded in lead-brief (2cf14fc3).
+
+## 2026-12-22 23:10 UTC — Underfall rounds 14+15 merged
+
+- Merged whole: `claude/world-underfall` 440b7418. gate.sh on the merge with
+  the line (e20cacea): PASS in 904 s, 3086 passed, 0 failed, TIMING OK.
+- Known fault taken on purpose: a medium hand (bot skill 75) no longer
+  reaches the top (5/10 -> 0/10); skill 100 10/10; two blind walkers climbed
+  out. The earlier "foot is worse" was a tool fault (deaths counted as
+  arrivals): lookout 75 10/10 both, 50 2/10 -> 3/10.
+- Owner rulings today: swimmers fight (ON, swim 0.55, wade 0.75); water is
+  for fun fights; animals dive; fire on water burns less.
+- Queue: Rig 0fa064ea+1, Systems 161e9121 — gated together next.

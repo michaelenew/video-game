@@ -102,6 +102,12 @@ pub const THICK: i32 = 45;
 pub const EMBED: i32 = 30;
 /// How far a perch's platform laps back over the neck to it, centimetres.
 pub const PERCH_LAP: i32 = 80;
+/// **How much wider the made trunk is than the tree's own top**, centimetres.
+/// Flush with it, the tree's top was a rim a falling body caught and could not
+/// climb (the trunk stood on it), and under a board it hung there for good
+/// (map (89.2, 7.7, 69.9), `tests/underfall_hang.rs`). Proud of it, a body
+/// has no room to hang from the rim.
+pub const COLLAR: i32 = 8;
 /// A sample of the ring this much over the tree's own ground is a terrace's
 /// top or a cliff, not ground, centimetres.
 pub const TERRACE_OVER: i32 = 400;
@@ -578,11 +584,11 @@ pub fn column_solids(c: &Column) -> Vec<Solid> {
     let base_top = p.y + bole(p);
     let top = c.boards.last().map_or(base_top, |b| b.top - THICK / 2);
     if top > base_top {
-        let r = cm(c.radius);
+        let r = cm(c.radius + COLLAR);
         out.push(Solid::round(
             cm(p.x),
             cm(p.z),
-            cm(base_top - 10),
+            cm(p.y - 30),
             cm(top),
             r,
             r,
@@ -601,6 +607,50 @@ pub fn column_solids(c: &Column) -> Vec<Solid> {
             out.push(board_solid(c, &neck));
         }
         out.push(board_solid(c, b));
+    }
+    out.extend(props(c));
+    out
+}
+
+/// **A neighbour's trunk that ends just under a board is carried up into
+/// it**: its top was a rim with no room on it and a roof over it, where a
+/// falling body hung for good (map (91.5, 7.4, 68.5), under the perch by the
+/// tree at (89.1, 69.7)).
+fn props(c: &Column) -> Vec<Solid> {
+    let mut out = Vec::new();
+    for q in growth::table() {
+        if !q.hard || q.kind != Kind::Tree || (q.x, q.z) == (c.tree.x, c.tree.z) {
+            continue;
+        }
+        let qtop = q.y + bole(q);
+        let r = trunk_radius(q, qtop);
+        // The lowest board over its top that leaves no room to stand there.
+        let over = c
+            .boards
+            .iter()
+            .filter(|b| {
+                let under = b.top - THICK;
+                under > qtop
+                    && under - qtop < HEADROOM
+                    && board_solid(c, b)
+                        .outside_at(cm(q.x), cm(q.z), cm(b.top))
+                        .raw()
+                        < cm(r).raw()
+            })
+            .map(|b| b.top - THICK)
+            .min();
+        if let Some(under) = over {
+            let r = cm(r + COLLAR);
+            out.push(Solid::round(
+                cm(q.x),
+                cm(q.z),
+                cm(q.y - 30),
+                cm(under + THICK),
+                r,
+                r,
+                Material::Wood,
+            ));
+        }
     }
     out
 }
