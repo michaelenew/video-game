@@ -1,0 +1,233 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>shadow_reaver_mid</title><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c" width="1600" height="900"></canvas><script>
+const W=1600,H=900;
+const cv=document.getElementById('c');let ctx=cv.getContext('2d');
+function RNG(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=RNG(7);
+const R=(a,b)=>a+(b-a)*rnd();
+const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const CRIM=[235,25,60],HOT=[255,150,120],VIO=[120,60,255],PALE=[255,235,235],PLUM=[40,16,48];
+function vgrad(y0,y1,stops){const g=ctx.createLinearGradient(0,y0,0,y1);stops.forEach(s=>g.addColorStop(s[0],s[1]));return g}
+function glow(x,y,r,c,a,sx=1,sy=1){ctx.save();ctx.globalCompositeOperation='lighter';ctx.translate(x,y);ctx.scale(sx,sy);const g=ctx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,rgba(c,a));g.addColorStop(.3,rgba(c,a*.4));g.addColorStop(.7,rgba(c,a*.08));g.addColorStop(1,rgba(c,0));ctx.fillStyle=g;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore()}
+function blur(px,fn){ctx.save();ctx.filter=`blur(${px}px)`;fn();ctx.restore()}
+function add(fn){ctx.save();ctx.globalCompositeOperation='lighter';fn();ctx.restore()}
+// a light stroke: wide faint to thin hot, additive
+function lightStroke(path,col,w,a){add(()=>{ctx.lineCap='round';ctx.lineJoin='round';
+ [[4,.10],[2.2,.2],[1.2,.45]].forEach(([m,k])=>{ctx.lineWidth=w*m;ctx.strokeStyle=rgba(col,a*k);ctx.beginPath();path();ctx.stroke()});
+ ctx.lineWidth=Math.max(.8,w*.5);ctx.strokeStyle=rgba(PALE,a*.9);ctx.beginPath();path();ctx.stroke();})}
+function haze(y,h,col,a,seed){const r=RNG(seed);blur(30,()=>{for(let i=0;i<40;i++){ctx.fillStyle=rgba(col,a*(.4+r()*.6));ctx.beginPath();ctx.ellipse(r()*W,y+(r()-.5)*h,120+r()*260,10+r()*40,0,0,7);ctx.fill()}})}
+function clouds(y0,y1,cols,n,seed,a){const r=RNG(seed);blur(22,()=>{for(let i=0;i<n;i++){const c=cols[(r()*cols.length)|0];ctx.fillStyle=rgba(c,a*(.3+r()*.7));ctx.beginPath();ctx.ellipse(r()*W,y0+r()*(y1-y0),90+r()*320,18+r()*55,(r()-.5)*.3,0,7);ctx.fill()}})}
+function grain(amount=.05){const id=ctx.getImageData(0,0,W,H),d=id.data,r=RNG(99);
+ for(let i=0;i<d.length;i+=4){const n=(r()-.5)*255*amount;d[i]+=n;d[i+1]+=n*.9;d[i+2]+=n}
+ ctx.putImageData(id,0,0);
+ const g=ctx.createRadialGradient(W/2,H*.52,H*.35,W/2,H*.5,H*.95);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(4,0,10,.62)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+// ---- The Reaver, seen from behind. ox,oy = feet; s = pixels per unit (hood peak ~ 192 units up).
+// angles: 0 = down, 90 = toward screen-right, 180 = up. Cloth is curved: tails stream with `sway` and `flow`.
+function reaver(ox,oy,s,p){
+ p=Object.assign({lean:0,sway:0,flow:1,stance:14,aL:[200,170],aR:[160,190],blades:[1,1],dark:[10,5,18],rim:[235,40,70],light:[-1,-.2],rimw:2.2,alpha:1,bladeLen:34,bladeCol:CRIM,t:0},p);
+ const P=(x,y)=>[ox+(x+p.lean*(-y)/175)*s,oy+y*s];
+ const limb=(a1,a2,sx,sy,l1,l2)=>{const A=a1*Math.PI/180,x1=sx+Math.sin(A)*l1,y1=sy+Math.cos(A)*l1;const C=(a1+a2)*Math.PI/180;return [[sx,sy],[x1,y1],[x1+Math.sin(C)*l2,y1+Math.cos(C)*l2],C]};
+ const armL=limb(p.aL[0],p.aL[1],-23,-140,27,25),armR=limb(p.aR[0],p.aR[1],23,-140,27,25);
+ const sw=p.sway;
+ const parts=(col,dx,dy)=>{
+  ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
+  // smooth closed shape through points (midpoint quadratics)
+  const sm=(pts)=>{const Q=pts.map(pt=>{const [x,y]=P(pt[0],pt[1]);return [x+dx,y+dy]});const n=Q.length;ctx.beginPath();
+    let m0=[(Q[n-1][0]+Q[0][0])/2,(Q[n-1][1]+Q[0][1])/2];ctx.moveTo(...m0);
+    for(let i=0;i<n;i++){const c=Q[i],nx=Q[(i+1)%n],m=[(c[0]+nx[0])/2,(c[1]+nx[1])/2];ctx.quadraticCurveTo(c[0],c[1],m[0],m[1])}ctx.closePath();ctx.fill()};
+  // sharp-pointed shape: cloth tails ending in a point
+  const tail=(x0,y0,x1,y1,w,bend,k)=>{const A=P(x0-w,y0),B=P(x0+w,y0),T=P(x1,y1),C1=P(x0-w*1.1+bend*.5,(y0+y1)/2),C2=P(x0+w*1.1+bend*.5,(y0+y1)/2);
+    ctx.beginPath();ctx.moveTo(A[0]+dx,A[1]+dy);ctx.quadraticCurveTo(C1[0]+dx,C1[1]+dy,T[0]+dx,T[1]+dy);ctx.quadraticCurveTo(C2[0]+dx,C2[1]+dy,B[0]+dx,B[1]+dy);ctx.closePath();ctx.fill()};
+  const st=p.stance;
+  [-1,1].forEach(sg=>{const a=P(sg*9,-84),b=P(sg*(8+st*.35),-44),c=P(sg*(10+st),-4);
+    ctx.lineWidth=13.5*s;ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,c[0]+dx,c[1]+dy);ctx.stroke();
+    // wrapped boot, tapering
+    ctx.beginPath();ctx.ellipse(c[0]+dx+sg*3*s,c[1]+dy,9.5*s,4.2*s,0,0,7);ctx.fill()});
+  // long split coat tails: curved, streaming
+  tail(-9,-92,-14+sw*1.2,-4+Math.abs(sw)*.15,13,sw*.8);
+  tail(9,-92,14+sw*1.2,-2+Math.abs(sw)*.15,13,sw*.8);
+  tail(-1,-95,-2+sw*1.5,-30,9,sw*.8);
+  // jerkin, waist cinched
+  sm([[-18,-90],[-12,-104],[-17,-124],[-25,-141],[0,-147],[25,-141],[17,-124],[12,-104],[18,-90],[0,-86]]);
+  // cowl over the shoulders, pointed at the back
+  sm([[-31,-136],[-22,-149],[-9,-156],[0,-148],[9,-156],[22,-149],[31,-136],[16,-128],[0,-124],[-16,-128]]);
+  // hood: tall and soft, peak curling away on the wind
+  sm([[0+sw*.12,-196],[-8,-186],[-14,-170],[-14,-158],[-8,-150],[0,-149],[8,-150],[14,-158],[14,-170],[8,-184]]);
+  tail(0,-186,24*p.flow+sw*.5,-192+Math.abs(sw)*.3,5,10); // the hood's trailing point
+  // layered pauldron (her left), edge over edge
+  sm([[-36,-140],[-26,-150],[-14,-146],[-16,-134],[-30,-126]]);
+  // sash end, whipping
+  tail(11,-88,16+sw*1.1,-56,2.6,sw*.5);
+  [armL,armR].forEach(a=>{
+    const [x0,y0]=P(a[0][0],a[0][1]),[x1,y1]=P(a[1][0],a[1][1]),[x2,y2]=P(a[2][0],a[2][1]);
+    ctx.lineWidth=9*s;ctx.beginPath();ctx.moveTo(x0+dx,y0+dy);ctx.quadraticCurveTo(x1+dx,y1+dy,x2+dx,y2+dy);ctx.stroke();
+    // a sleeve trailing off the forearm
+    ctx.beginPath();ctx.moveTo(x1+dx,y1+dy);ctx.quadraticCurveTo((x1+x2)/2+dx-sw*.1*s,(y1+y2)/2+8*s+dy,x2+dx,y2+dy+5*s);ctx.lineWidth=5*s;ctx.stroke();});
+ };
+ const [lx,ly]=p.light,n=Math.hypot(lx,ly),rx=lx/n*p.rimw*s,ry=ly/n*p.rimw*s;
+ const main=ctx;const off=document.createElement('canvas');off.width=W;off.height=H;ctx=off.getContext('2d');
+ parts(rgba(p.rim,1),rx,ry);
+ parts(rgba(p.dark,1),0,0);
+ ctx.globalCompositeOperation='source-atop';
+ // value: violet sheen high on her, haze sinking into the cloth at the feet
+ let gg=ctx.createLinearGradient(0,oy-195*s,0,oy);gg.addColorStop(0,'rgba(90,55,150,.30)');gg.addColorStop(.55,'rgba(40,20,70,.05)');gg.addColorStop(1,'rgba(150,70,100,.38)');ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);
+ ctx.lineCap='round';ctx.strokeStyle='rgba(120,80,170,.42)';ctx.lineWidth=Math.max(.7,.8*s);
+ const fold=(x0,y0,x1,y1,bend)=>{const a=P(x0,y0),b=P(x1,y1),m=P((x0+x1)/2+bend,(y0+y1)/2);ctx.beginPath();ctx.moveTo(...a);ctx.quadraticCurveTo(m[0],m[1],b[0],b[1]);ctx.stroke()};
+ const sw2=p.sway;
+ fold(-12,-92,-18+sw2*1.1,-10,sw2*.4);fold(-6,-92,-10+sw2*1.1,-14,sw2*.4);fold(12,-92,18+sw2*1.1,-8,sw2*.4);fold(6,-92,10+sw2*1.1,-12,sw2*.4);
+ fold(0,-146,0,-90,0);fold(-14,-124,-10,-92,2);fold(14,-124,10,-92,-2);fold(-9,-188,-12,-152,1);fold(9,-188,12,-152,-1);
+ ctx.strokeStyle='rgba(200,170,230,.18)';fold(-18,-128,-18,-96,0);
+ ctx.globalCompositeOperation='source-over';
+ ctx=main;ctx.save();ctx.globalAlpha=p.alpha;ctx.drawImage(off,0,0);ctx.restore();
+ const out=[];
+ [armL,armR].forEach((a,i)=>{if(!p.blades[i])return;const [hx,hy]=P(a[2][0],a[2][1]);const C=a[3]+(i?-0.3:0.3);
+   const L=p.bladeLen*s,tx=hx+Math.sin(C)*L,ty=hy+Math.cos(C)*L;out.push([hx,hy,tx,ty]);
+   ctx.save();ctx.globalAlpha=p.alpha;ctx.lineCap='round';
+   // curved single-edged blade, steel with a light edge
+   const nx=-Math.cos(C),ny=Math.sin(C);
+   ctx.fillStyle='rgb(170,170,200)';ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo((hx+tx)/2+nx*3*s,(hy+ty)/2+ny*3*s,tx,ty);ctx.quadraticCurveTo((hx+tx)/2-nx*.5*s,(hy+ty)/2-ny*.5*s,hx,hy);ctx.fill();
+   ctx.strokeStyle='rgba(255,240,240,.95)';ctx.lineWidth=Math.max(.8,.6*s);ctx.beginPath();ctx.moveTo(hx,hy);ctx.quadraticCurveTo((hx+tx)/2+nx*3*s,(hy+ty)/2+ny*3*s,tx,ty);ctx.stroke();ctx.restore();
+   glow(tx,ty,16*s,p.bladeCol,.5*p.alpha);glow(hx,hy,7*s,p.bladeCol,.2*p.alpha);});
+ return {hands:out,P};
+}
+// ---- An armoured, horned warrior, seen from behind (feet at ox,oy; s px/unit; horns reach ~210 units).
+function warrior(ox,oy,s,p){
+ p=Object.assign({lean:0,sway:0,stance:18,aL:[60,30],aR:[300,-30],dark:[22,12,30],rim:[255,150,120],light:[.9,-.4],rimw:2.2,alpha:1,weapon:0},p);
+ const P=(x,y)=>[ox+(x+p.lean*(-y)/175)*s,oy+y*s];
+ const limb=(a1,a2,sx,sy,l1,l2)=>{const A=a1*Math.PI/180,x1=sx+Math.sin(A)*l1,y1=sy+Math.cos(A)*l1;const C=(a1+a2)*Math.PI/180;return [[sx,sy],[x1,y1],[x1+Math.sin(C)*l2,y1+Math.cos(C)*l2],C]};
+ const armL=limb(p.aL[0],p.aL[1],-36,-140,28,26),armR=limb(p.aR[0],p.aR[1],36,-140,28,26);
+ const sw=p.sway;
+ const parts=(col,dx,dy)=>{
+  ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
+  const sm=(pts)=>{const Q=pts.map(pt=>{const [x,y]=P(pt[0],pt[1]);return [x+dx,y+dy]});const n=Q.length;ctx.beginPath();
+    ctx.moveTo((Q[n-1][0]+Q[0][0])/2,(Q[n-1][1]+Q[0][1])/2);
+    for(let i=0;i<n;i++){const c=Q[i],nx=Q[(i+1)%n];ctx.quadraticCurveTo(c[0],c[1],(c[0]+nx[0])/2,(c[1]+nx[1])/2)}ctx.closePath();ctx.fill()};
+  const spike=(x0,y0,x1,y1,w)=>{const a=P(x0-w,y0),b=P(x0+w,y0),t=P(x1,y1);ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.lineTo(t[0]+dx,t[1]+dy);ctx.lineTo(b[0]+dx,b[1]+dy);ctx.closePath();ctx.fill()};
+  const st=p.stance;
+  [-1,1].forEach(sg=>{const a=P(sg*14,-88),b=P(sg*(12+st*.35),-46),c=P(sg*(14+st),-4);ctx.lineWidth=19*s;ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,c[0]+dx,c[1]+dy);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(c[0]+dx+sg*3*s,c[1]+dy,13*s,5*s,0,0,7);ctx.fill()});
+  // cloak streaming in the wind, tattered hem
+  const c0=P(-30,-146),c1=P(30,-146),c2=P(34+sw*1.3,-16),c3=P(sw*1.5,-4),c4=P(-34+sw*1.2,-20);
+  ctx.beginPath();ctx.moveTo(c0[0]+dx,c0[1]+dy);ctx.lineTo(c1[0]+dx,c1[1]+dy);ctx.quadraticCurveTo(c2[0]+dx+sw*s*.4,(c1[1]+c2[1])/2+dy,c2[0]+dx,c2[1]+dy);ctx.lineTo(c3[0]+dx,c3[1]+dy+6*s);ctx.lineTo(c4[0]+dx+10*s,c4[1]+dy+14*s);ctx.quadraticCurveTo(c4[0]+dx+sw*s*.4,(c0[1]+c4[1])/2+dy,c0[0]+dx,c0[1]+dy);ctx.fill();
+  // broad plated torso, narrow waist
+  sm([[-24,-92],[-30,-116],[-40,-140],[-18,-153],[0,-150],[18,-153],[40,-140],[30,-116],[24,-92],[0,-88]]);
+  // great layered pauldrons with spikes
+  [-1,1].forEach(sg=>{sm([[sg*26,-150],[sg*44,-152],[sg*54,-140],[sg*48,-124],[sg*30,-128]]);spike(sg*48,-150,sg*60,-170,6)});
+  // helm, and horns that curve out and up
+  sm([[-14,-150],[-17,-166],[-9,-182],[9,-182],[17,-166],[14,-150],[0,-146]]);
+  [-1,1].forEach(sg=>{const a=P(sg*12,-172),b=P(sg*46,-176),t=P(sg*40,-214),d=P(sg*30,-186),e=P(sg*11,-160);
+    ctx.beginPath();ctx.moveTo(a[0]+dx,a[1]+dy);ctx.quadraticCurveTo(b[0]+dx,b[1]+dy,t[0]+dx,t[1]+dy);ctx.quadraticCurveTo(d[0]+dx,d[1]+dy,e[0]+dx,e[1]+dy);ctx.closePath();ctx.fill()});
+  [armL,armR].forEach(a=>{const [x0,y0]=P(a[0][0],a[0][1]),[x1,y1]=P(a[1][0],a[1][1]),[x2,y2]=P(a[2][0],a[2][1]);ctx.lineWidth=13*s;ctx.beginPath();ctx.moveTo(x0+dx,y0+dy);ctx.quadraticCurveTo(x1+dx,y1+dy,x2+dx,y2+dy);ctx.stroke()});
+  if(p.weapon){const [hx,hy]=P(armR[2][0],armR[2][1]);const C=armR[3]+.15;const L=95*s;ctx.lineWidth=5*s;ctx.beginPath();ctx.moveTo(hx+dx-Math.sin(C)*20*s,hy+dy-Math.cos(C)*20*s);ctx.lineTo(hx+dx+Math.sin(C)*L,hy+dy+Math.cos(C)*L);ctx.stroke();
+    const tx=hx+Math.sin(C)*L,ty=hy+Math.cos(C)*L;ctx.beginPath();ctx.ellipse(tx+dx,ty+dy,16*s,12*s,C,0,7);ctx.fill()}
+ };
+ const [lx,ly]=p.light,n=Math.hypot(lx,ly),rx=lx/n*p.rimw*s,ry=ly/n*p.rimw*s;
+ const main=ctx;const off=document.createElement('canvas');off.width=W;off.height=H;ctx=off.getContext('2d');
+ parts(rgba(p.rim,1),rx,ry);parts(rgba(p.dark,1),0,0);
+ ctx.globalCompositeOperation='source-atop';
+ let gg=ctx.createLinearGradient(0,oy-215*s,0,oy);gg.addColorStop(0,'rgba(120,80,110,.28)');gg.addColorStop(.6,'rgba(30,14,40,.05)');gg.addColorStop(1,'rgba(150,70,100,.4)');ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(170,150,190,.35)';ctx.lineWidth=Math.max(.7,.9*s);ctx.lineCap='round';
+ const ln=(x0,y0,x1,y1)=>{const a=P(x0,y0),b=P(x1,y1);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()};
+ ln(-22,-142,-18,-96);ln(22,-142,18,-96);ln(-30,-120,30,-120);ln(0,-150,0,-92);ln(-12,-176,12,-176);
+ ctx.globalCompositeOperation='source-over';ctx=main;ctx.save();ctx.globalAlpha=p.alpha;ctx.drawImage(off,0,0);ctx.restore();
+ return {P};
+}
+// ---- The painterly finishing pass. Reads the canvas, lays semi-transparent elongated dabs coloured from the pixel
+// under them, turned along local edges, big far from the focal point, small near it; bright cores are left alone.
+function painterly(fx,fy,opts={}){
+ const o=Object.assign({n:34000,min:2.2,max:15,alpha:.34,jit:10,seed:5,coreCut:.78},opts);
+ const id=ctx.getImageData(0,0,W,H),d=id.data;const lum=new Float32Array(W*H);
+ for(let i=0,j=0;i<d.length;i+=4,j++)lum[j]=(d[i]*.3+d[i+1]*.55+d[i+2]*.15)/255;
+ const L=(x,y)=>lum[Math.max(0,Math.min(H-1,y|0))*W+Math.max(0,Math.min(W-1,x|0))];
+ const r=RNG(o.seed);ctx.save();
+ for(let k=0;k<o.n;k++){
+  const x=r()*W,y=r()*H;const dist=Math.hypot((x-fx)/W,(y-fy)/H*1.2);
+  const size=o.min+(o.max-o.min)*Math.min(1,dist*1.5)*(.55+r()*.9);
+  const i=((y|0)*W+(x|0))*4;let R_=d[i],G=d[i+1],B=d[i+2];
+  const lu=lum[(y|0)*W+(x|0)];if(lu>o.coreCut&&r()<.9)continue;
+  const gx=L(x+2,y)-L(x-2,y),gy=L(x,y+2)-L(x,y-2);const gm=Math.hypot(gx,gy);
+  let ang=gm>.01?Math.atan2(gy,gx)+Math.PI/2:(r()-.5)*1.2+.15;ang+=(r()-.5)*.5;
+  const j=(r()-.5)*o.jit,v=1+(r()-.5)*.12;
+  ctx.fillStyle=`rgba(${Math.max(0,Math.min(255,R_*v+j))|0},${Math.max(0,Math.min(255,G*v+j*.5))|0},${Math.max(0,Math.min(255,B*v+j*1.2))|0},${o.alpha*(.5+r()*.8)})`;
+  ctx.beginPath();ctx.ellipse(x,y,size*(1.1+r()*1.2),size*.38,ang,0,7);ctx.fill();}
+ ctx.restore();
+}
+// vertical sparks / embers
+function embers(n,box,cols,seed,life=1){const r=RNG(seed);add(()=>{for(let i=0;i<n;i++){const x=box[0]+r()*(box[2]-box[0]),y=box[1]+r()*(box[3]-box[1]);const c=cols[(r()*cols.length)|0];const z=r();const rr=.6+z*2.4;
+ ctx.fillStyle=rgba(c,.4+z*.6);ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fill();
+ if(z>.55){const g=ctx.createRadialGradient(x,y,0,x,y,rr*5);g.addColorStop(0,rgba(c,.5));g.addColorStop(1,rgba(c,0));ctx.fillStyle=g;ctx.fillRect(x-rr*5,y-rr*5,rr*10,rr*10)}}})}
+
+// Thread: a black ribbon pulled taut between her and her shadow, swept through two enemies as the shadow dashes.
+const HZ=400;
+function ridge(base,amp,col,seed,freq,a=1){const r=RNG(seed);const ph=[r()*9,r()*9,r()*9];ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+ for(let x=0;x<=W;x+=8){const y=base-amp*(.5+.28*Math.sin(x*freq+ph[0])+.2*Math.sin(x*freq*2.3+ph[1])+.12*Math.sin(x*freq*5.1+ph[2])+(r()-.5)*.04);ctx.lineTo(x,y)}ctx.lineTo(W,H);ctx.fill()}
+function crag(x,base,w,h,col,seed){const r=RNG(seed);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-w/2,base);let n=7;for(let i=0;i<=n;i++){ctx.lineTo(x-w/2+w*i/n+r()*8,base-h*(i==0||i==n?0:(.45+.55*Math.sin(Math.PI*i/n))*(.8+r()*.4)))}ctx.lineTo(x+w/2,base);ctx.fill()}
+function tree(x,base,h,col,seed){const r=RNG(seed);ctx.strokeStyle=col;ctx.lineCap='round';function br(x0,y0,a,l,w,dep){if(dep>5||l<3)return;const x1=x0+Math.cos(a)*l,y1=y0+Math.sin(a)*l;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();br(x1,y1,a-.35-r()*.3,l*.74,w*.68,dep+1);br(x1,y1,a+.35+r()*.3,l*.74,w*.68,dep+1);if(r()<.4)br(x1,y1,a+(r()-.5)*.2,l*.6,w*.6,dep+1)}br(x,base,-Math.PI/2+(r()-.5)*.3,h*.3,h*.05,0)}
+function stone(x,base,w,h,col,seed){const r=RNG(seed);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-w/2,base);ctx.lineTo(x-w*.46+r()*4,base-h*.7);ctx.lineTo(x-w*.18,base-h);ctx.lineTo(x+w*.3,base-h*.94);ctx.lineTo(x+w*.5,base-h*.3);ctx.lineTo(x+w/2,base);ctx.fill()}
+
+ctx.fillStyle=vgrad(0,HZ,[[0,'#150a28'],[.35,'#4a2060'],[.7,'#b04c6a'],[.92,'#f0946e'],[1,'#ffc08a']]);ctx.fillRect(0,0,W,HZ+2);
+clouds(30,HZ-40,[[120,50,120],[200,90,120],[230,120,120],[80,30,90]],55,31,.45);
+// low sun behind the cliffs
+glow(1180,372,520,[255,170,120],.55,1.2,.9);glow(1180,372,150,[255,235,200],.7);ctx.fillStyle='rgba(255,246,225,.95)';ctx.beginPath();ctx.arc(1180,372,46,0,7);ctx.fill();
+ridge(HZ-60,170,'rgba(150,70,104,.9)',32,.004);haze(HZ-70,70,[255,170,130],.4,33);
+ridge(HZ-20,120,'rgba(96,40,84,.95)',34,.007);haze(HZ-20,60,[250,140,120],.38,35);
+crag(150,HZ+14,420,360,'rgba(42,16,52,1)',36);crag(1470,HZ+14,360,330,'rgba(42,16,52,1)',37);
+for(let i=0;i<10;i++)tree(R(0,1600),HZ+R(4,22),R(70,150),'rgba(26,10,34,.95)',70+i);
+for(let i=0;i<6;i++)stone(R(300,1300),HZ+R(14,40),R(24,40),R(70,130),'rgba(28,12,38,1)',90+i);
+haze(HZ+20,60,[255,170,130],.3,38);
+// ground with a shallow stream reflecting the sun
+ctx.fillStyle=vgrad(HZ,H,[[0,'#a0506a'],[.1,'#6a3050'],[.5,'#2a1634'],[1,'#0c0614']]);ctx.fillRect(0,HZ,W,H-HZ);
+glow(1000,HZ+60,700,[255,170,130],.28,1.6,.35);
+for(let i=0;i<70;i++){const x=R(0,1600),y=R(HZ+14,H),k=(y-HZ)/(H-HZ);stone(x,y,6+k*40*R(.5,1.4),4+k*26*R(.5,1.3),`rgba(${24+k*6|0},10,${34+k*6|0},.95)`,i)}
+ctx.strokeStyle='rgba(28,10,34,.85)';for(let i=0;i<450;i++){const x=R(0,1600),y=R(HZ+30,H),k=(y-HZ)/(H-HZ),h=6+k*36;ctx.lineWidth=.6+k*1.6;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+R(-4,4)*k,y-h*.6,x+R(-14,14)*k,y-h);ctx.stroke()}
+// speed: dust along the shadow's run
+blur(16,()=>{for(let i=0;i<26;i++){ctx.fillStyle=`rgba(255,${R(150,200)|0},150,${R(.08,.2)})`;ctx.beginPath();ctx.ellipse(R(700,1250),R(620,700),R(40,150),R(8,22),0,0,7);ctx.fill()}});
+// ===== ribbon geometry
+const A=[485,563],B=[1065,470];
+const lineY=x=>A[1]+(x-A[0])*(B[1]-A[1])/(B[0]-A[0]);
+function sheet(E,top0,bot0,top1,bot1,fill,edge,ea,wave=0){
+ const N=40,topP=[],botP=[];for(let i=0;i<=N;i++){const t=i/N;const x=A[0]+(E[0]-A[0])*t,yc=A[1]+(E[1]-A[1])*t;const th=top0+(top1-top0)*t,bh=bot0+(bot1-bot0)*t;const pinch=.35+.65*Math.sin(t*Math.PI)**.6;const w=Math.sin(t*9+wave)*13*Math.sin(t*Math.PI)+Math.sin(t*23+wave*2)*3;topP.push([x,yc-th*pinch+w]);botP.push([x,yc+bh*pinch+w*.8])}
+ ctx.beginPath();topP.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));for(let i=N;i>=0;i--)ctx.lineTo(...botP[i]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+ if(ea>0){lightStroke(()=>topP.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p)),edge,3,ea);lightStroke(()=>botP.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p)),edge,3,ea*.7)}
+}
+// the sweep: earlier positions of the ribbon fan back and down
+for(let i=7;i>=1;i--){const E=[B[0]-i*85,B[1]+i*48];const k=1-i/8;add(()=>{const g=ctx.createLinearGradient(...A,...E);g.addColorStop(0,'rgba(255,60,90,0)');g.addColorStop(1,`rgba(255,60,90,${.03+k*.05})`);ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...E);ctx.lineTo(E[0],E[1]+40);ctx.lineTo(A[0],A[1]+40);ctx.fill()});lightStroke(()=>{ctx.moveTo(...A);ctx.lineTo(...E)},[255,70,100],2.2,.15+k*.45)}
+lightStroke(()=>{ctx.moveTo(B[0],B[1]);for(let i=1;i<=7;i++)ctx.lineTo(B[0]-i*85*.0-i*85,B[1]+i*48)},[255,120,140],1.5,.35);
+// ===== enemies and the cut (drawn before the ribbon so it passes in front)
+function foe(x,y,s,cut,seed,cutAng){
+ const pose={aL:[65,35],aR:[295,-25],dark:[26,12,34],rim:[255,160,120],light:[.9,-.4],stance:24,lean:-8,sway:-16,rimw:2.2,weapon:seed==1};
+ if(!cut){warrior(x,y,s,pose);return}
+ const ly=lineY(x)+8;
+ ctx.save();ctx.beginPath();ctx.rect(0,ly,W,H);ctx.clip();warrior(x,y,s,pose);ctx.restore();
+ // the cut: a hot gap, and the upper half sliding off along the wire and tipping
+ lightStroke(()=>{ctx.moveTo(x-70*s/1.4,ly+10*s/1.4);ctx.lineTo(x+78*s/1.4,ly-12*s/1.4)},[255,90,110],5,1);
+ glow(x,ly,110,[255,90,110],.55);
+ ctx.save();ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,lineY(W)+8-6);ctx.lineTo(0,lineY(0)+8-6);ctx.closePath();ctx.clip();
+ ctx.translate(x,ly);ctx.rotate(cutAng);ctx.translate(70,-48);ctx.translate(-x,-ly);warrior(x,y,s,Object.assign({},pose,{lean:-30,aL:[120,60],aR:[250,-50],weapon:0}));ctx.restore();
+}
+foe(700,735,1.5,true,1,.16);
+foe(890,708,1.32,true,2,.2);
+// ===== the ribbon itself, taut and black, rimmed in crimson
+// the taut wire: thin, hot, glowing, with a faint curl of shadow either side
+add(()=>{[[16,.10],[8,.2],[3.5,.5]].forEach(([w,a])=>{ctx.strokeStyle=rgba([255,50,90],a);ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke()});ctx.strokeStyle='rgba(255,235,235,.95)';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.stroke()});
+ctx.strokeStyle='rgba(5,1,10,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(A[0],A[1]+4);ctx.lineTo(B[0],B[1]+4);ctx.stroke();
+// a pale violet fold-light down the middle
+
+// cuts trailing: hot slash arcs
+for(let i=0;i<9;i++){const cx=R(620,1000),cy=lineY(cx)+R(-10,70),r=R(60,150),a0=R(2.2,3.4);lightStroke(()=>ctx.arc(cx,cy+r*.4,r,a0,a0+R(.5,1.1)),[255,80,100],R(2,4),.9)}
+// slivers of cloth and spray
+add(()=>{for(let i=0;i<120;i++){const x=R(560,1000),y=lineY(x)+R(-70,90);ctx.strokeStyle=`rgba(255,${R(90,190)|0},130,${R(.2,.8)})`;ctx.lineWidth=R(.8,2.2);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+R(10,50),y-R(8,30));ctx.stroke()}});
+for(let i=0;i<14;i++){const x=R(600,980),y=lineY(x)+R(-60,90);ctx.save();ctx.translate(x,y);ctx.rotate(R(0,6));ctx.fillStyle=`rgba(${R(10,30)|0},4,${R(20,40)|0},.95)`;ctx.beginPath();ctx.moveTo(-9,0);ctx.quadraticCurveTo(0,-7,11,2);ctx.quadraticCurveTo(0,5,-9,0);ctx.fill();ctx.restore()}
+// ===== the shadow, dashing: afterimages and streaks
+for(let i=4;i>=1;i--)reaver(1130-i*70,660+i*14,1.25,{aL:[250,12],aR:[60,10],blades:[0,0],alpha:.14+(4-i)*.03,dark:[110,106,150],rim:[170,130,255],light:[0,-1],lean:24,sway:-30,flow:-1.6,stance:30});
+add(()=>{for(let i=0;i<50;i++){const y=R(480,690),x=R(780,1180);ctx.strokeStyle=`rgba(190,160,255,${R(.08,.35)})`;ctx.lineWidth=R(.8,2);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-R(60,240),y+R(0,10));ctx.stroke()}});
+reaver(1130,660,1.25,{aL:[250,12],aR:[135,25],blades:[0,1],alpha:.72,dark:[118,112,160],rim:[190,150,255],light:[-.3,-1],lean:24,sway:-30,flow:-1.6,stance:30,bladeCol:[170,110,255]});
+glow(B[0],B[1],70,[255,70,100],.6);
+// painterly pass, then her over it, crisp, plus cores
+painterly(820,520,{n:36000,alpha:.27});
+reaver(330,850,1.9,{aL:[35,12],aR:[100,5],blades:[0,0],lean:9,sway:-34,flow:-1.6,stance:30,rim:[255,170,130],light:[.9,-.4],rimw:2.4,dark:[9,4,16]});
+glow(A[0],A[1],60,[255,70,100],.6);
+lightStroke(()=>{ctx.moveTo(...A);ctx.lineTo(...B)},[255,90,110],2.5,.8);
+embers(100,[300,100,1500,800],[[255,100,100],[255,170,120],[170,110,255]],51);
+grain(.04);
+
+</script></body></html>

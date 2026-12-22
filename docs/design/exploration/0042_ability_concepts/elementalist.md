@@ -1,0 +1,292 @@
+# 0042 -- Elementalist: three abilities (Round 1, ideas)
+
+Written 2026-12-22. No art yet. The class's law is *what she builds is a verb*: three stones
+at most, fire lights them, wind moves them, and her magic acts **through** them. Her pushes
+today (`Q` Bolt, `E` Cataclysm) are lines that act on every stone and fire along them and
+pass through bodies. Her look is a narrow figure in rust and slate, a long split robe,
+bare hands, a stole in her team's colour the wind takes.
+
+Words used below: a **stone** is one of her structures (cap three). **Lit** means a stone
+has fire on it: it burns whoever stands on it and bursts when shoved. **Aloft** means a
+stone in the air (an earth jump or an Updraft puts one there). The currency names are
+0041 §3a's: hits, time survived, things in the world, a bar.
+
+A thread through all nine: the owner wants more, bigger abilities and is fine with her
+kiting while they are away. Every one of these starts a fight **empty** and leaves the
+three clicks as the way to earn or survive back to it.
+
+---
+
+## Early -- the first ability, learned in one fight
+
+The job: teach the tie to the clicks. A player who uses it well has learned *arrange your
+stones*, which is the whole class.
+
+### E1 · Cascade (the beefed-up Bolt)
+
+*Fantasy: she flicks one stone and the whole row goes down like dominoes.*
+
+- **Does.** An opt-in `Q`. Her push line kicks the first stone it meets as the Bolt does,
+  but the stone then **carries on**: when a kicked stone strikes another stone, that one is
+  kicked too, at 85% of the speed, up to all three. Each stone's hit is its ordinary kick
+  damage plus 50%. Whole chain resolves in about 1 second. A lit stone in the chain bursts
+  as it is struck, so a chain through a lit stone is a chain of fire.
+- **Tie.** *Anchored*: it only has meaning on stones she built, and it rewards putting them
+  in a row or a bend.
+- **Currency.** Time survived: roughly 14 s. It is cheap, the ability layer's first taste.
+- **Aim.** Skillshot, along the existing push line (`aim::through`, `aim::every_along`).
+  No new line of effect; the chain between stones is a rule of the stones, not of aiming.
+- **Picture.** Three stones in a staggered line, the first one punched away trailing
+  a streak of dust, each impact throwing a ring of grit and the next stone rising off
+  the floor in turn, the stole snapping forward.
+- **Facing it.** The stones move in a fixed order you can read once the first is struck, so
+  you stand where the line is not. Standing *behind* a stone is the bad place. A creature
+  version: a rock-hide beast that kicks one boulder, which rolls on and sets off the others
+  it has scattered.
+- **Readiness on the body.** Her right hand stays loose and faintly gritty; when ready, a
+  pebble orbits her wrist. Spent, it falls.
+
+### E2 · Hearth (the lit-stone opener)
+
+*Fantasy: she kneels, and every stone she owns wakes.*
+
+- **Does.** She kneels for about 0.6 s (a real telegraph) and lights **all** her stones for
+  8 s, each also pulsing a small burst every 2 s that staggers anybody standing on or
+  beside it. Lit stones burst on any shove as usual.
+- **Tie.** *Shaped*: for 8 s her stones are active terrain, so her clicks go from placing
+  to *tending*. **Currency.** Hits: charged by landing eruptions or stone kicks on a body
+  (about four). **Aim.** None. A self-cast; none of the six fits, and it needs none.
+- **Picture.** Three seams of orange running up grey stone, heat shimmer, embers rising.
+- **Facing it.** You see the kneel and leave the stones' neighbourhood. A creature version:
+  an armoured beast that kneels and cracks along its plates.
+- Weaker as a *first* ability: it does the Strike's job of lighting stones and teaches no new
+  arrangement.
+
+### E3 · Rampart (the first wall)
+
+*Fantasy: she drives her palms down and a wall climbs along the line she drags.*
+
+- **Does.** Holds `Q`-slot: a chain of up to three stones raised in a straight line one after
+  the other over 0.9 s, counting as her cap. Each is lower than a standard stone and joined
+  into one wall. Used on a cooldown, about 18 s.
+- **Tie.** *Opened*: gives cover and a line for Cascade-type pushes later. **Currency.** Time
+  survived. **Aim.** Grounded (cast to a spot, like Raise).
+- **Picture.** A low rampart rising out of the dust in sequence, a ripple.
+- **Facing it.** It is cover for the enemy as well (the standing complaint about her stones).
+  Creature: a burrowing thing raising a ridge.
+- It is a better *Raise* than an ability: it does not change what her clicks are for.
+
+**Pick: Cascade.** It is the template the owner named (a beefed Bolt) and it teaches the
+single most useful habit in her kit: put your stones where one kick can reach all of them.
+Hearth is a bigger power spike for nothing learned; Rampart is Raise with a long cooldown.
+
+---
+
+## Mid -- the subclass plateau: a different way to play
+
+The job: change what the clicks are *for*, for a while.
+
+### M1 · Reckoning (Cataclysm made large)
+
+*Fantasy: the owner's "bigger, higher cooldown" Cataclysm. A long breath, then everything
+on the line is torn up.*
+
+- **Does.** Four times Cataclysm's reach and a cone three times as wide. Every stone caught
+  bursts into debris at once, and every lit stone also throws a fire tornado along the line.
+  Wind-up about 1.5 s with the aim live; she is slow while she holds. Cooldown 40 s.
+- **Tie.** *Anchored* (needs stones). **Currency.** Time survived. **Aim.** Skillshot
+  (the push line).
+- **Picture.** A sweeping fan of shards and three tornadoes running out together.
+- **Facing it.** Huge but readable: the cone is drawn on the floor as she winds up. The
+  danger is being near *her own* stones, so the counterplay is to stand beside her, not
+  in the line. Creature: a boss-scale roar that shatters the rocks it has thrown.
+- It changes her kiting rhythm, but not what her clicks are for. It is the same
+  verb at a bigger size.
+
+### M2 · Henge (the stones become a shape)
+
+*Fantasy: she raises a stone circle and the space inside it belongs to her.*
+
+- **Does.** When three stones stand, she calls the Henge: the triangle between them becomes
+  a **ward** for 15 s. Inside it, her fire does double damage, wind is not blocked by her own
+  stones, and anybody who is not her moves at 70% speed. She can add a stone's worth of
+  repair: her stones inside the ward do not collapse when she raises a fourth. Dissolves if
+  any stone is destroyed or leaves the triangle.
+- **Tie.** *Shaped and Anchored*: her clicks become *geometry*. Instead of circling at range
+  she places three stones to enclose a fight. **Currency.** Things in the world: it costs
+  three standing stones and they are *held* rather than spent, so using it means not using
+  them. **Aim.** None needed; the triangle is made by where the stones already are, which
+  the player aimed when they raised them. A new aim kind is not needed.
+- **Picture.** Three weathered standing stones, each with a thread of fire to the next,
+  a glowing triangle on the floor.
+- **Facing it.** You can break a stone (the ward dies) or stay out. A trap for people who
+  chase her into her own ground. Creature: a pack animal that circles and marks a space.
+
+### M3 · Fan the Flame (wind as the engine)
+
+*Fantasy: she stops building and starts feeding. The wind itself is the weapon.*
+
+- **Does.** For 12 s her Air ball and Gale are a sustained gust at her hand: held, they
+  blow a continuous cone that spreads every fire and lit stone along it to every body and
+  stone near it, and carries embers. Charge: **fed** by hits.
+- **Tie.** *Fed and Shaped*. **Currency.** Hits (about six). **Aim.** Skillshot.
+- **Picture.** A long sheet of flame bending away from her, embers streaming.
+- **Facing it.** A cone she must hold; you can get out by approaching from the side.
+  Creature: a bird beating its wings over a fire.
+- Fed ties are the weakest kind; this is mostly more fuel for the clicks.
+
+### M4 · Stonewalk (the kiting ability)
+
+*Fantasy: the ground carries her.*
+
+- **Does.** For 10 s every stone she stands on or touches carries her along the line it was
+  raised on; she skates across a rolling carpet of her own stones.
+- **Tie.** *Shaped*. **Currency.** Time survived. **Aim.** Racing.
+- **Facing it.** Hard to catch, but she cannot also fight.
+- An escape tool rather than a way to play; the owner is happy for kiting but not for it to be
+  the plateau.
+
+**Pick: Henge.** It is the only one of the four that changes the clicks' *objective*: she
+stops placing stones to be kicked and starts placing them to enclose, which is a different game
+from a different range. It uses the cap as the cost, so there is nothing to spend or save, and
+it is the one whose danger is in the *picture*: three threads of fire to the next.
+Reckoning is the likeliest eventual Cataclysm ability, but it is a bigger version of the same
+verb; Fan the Flame is fuel.
+
+---
+
+## Late -- spectacle; the Avatar shape
+
+The job: enormous, the screen a late-game magic boss fills; it is late because it is big, and any condition must earn its place. It is never front-loaded: it needs her stones standing.
+
+### L1 · Falling Heaven (stones thrown high become a meteor storm)
+
+*Fantasy: she throws her mountain at the sky and it comes back down.*
+
+- **Size.** Any of her stones can be called down; **height only adds size.** A stone
+  called from the floor is a heavy slam, and one lifted high first falls as a meteor the size of
+  a house. Three high stones fill the screen. No gate: a late ability is late because it is big.
+  *Correction, 2026-12-22 (owner via lead): conditions are not what makes the late tier; this
+  ability was loosened from "needs two stones aloft above 8 m".*
+- **Does.** The call is made on the ability's own key (an ability owns its key; the clicks and `F`, the Downdraft, stay as they are). It drives
+  every stone she has out at once, each landing on its own marked place near the crosshair
+  with a ring of rubble and debris. A stone from the floor hits for about as much as a full Strike; one
+  at 14 m is three times that with a 6 m crater ring. Shadows on the ground mark each landing
+  over the last 1.2 s. She is airborne at the call, so she is landing too.
+- **Tie.** *Anchored and Opened*. The clicks' new job is **loft and hold**: Updraft, earth jump
+  and the Gale are the way stones are put up and kept up, and the call is the ability's own key. **Currency.** Things in the world. The stones are spent in the call; no cooldown beyond
+  the time it takes to build the sky again. **Aim.** Grounded (`aim::grounded_kept`), a spot on
+  the floor the crosshair points to; the stones fall in a ring around it.
+- **Picture.** The sky full of her stones, hanging in the light with long shadows creeping across
+  the ground, the small figure lifting a hand.
+- **Facing it.** The stones hang in the sky for seconds before the call, which is the sign of
+  intent: anybody can see she is building one, and a stone can be struck down early. The
+  shadows give the last second to move, and a body *under* a stone aloft is the loudest alarm.
+  Creature version: a giant that heaves boulders into the air before hurling them down.
+- **Readiness on the body.** The stole and robe lift as if in updraft, and the stones themselves are
+  the display: the number she has aloft *is* her charge.
+
+### L2 · Genius Loci (the place answers)
+
+*Fantasy: the world's magic is clustered by place; she asks the ground she stands on.*
+
+- **The condition.** She stands in a place of a school (an earth place, a fire place, a wind
+  place) with all three stones up. The ability's size is the place's strength: in an earth
+  place a mountain rises, in a fire place the floor runs with magma, in a windy place a funnel
+  forms. In a neutral place it is a small fraction.
+- **Does.** The whole fight floor, at the place's pitch, answers over 4 s in a way that
+  follows her kit's three: earth, a ridge that hits everything in a band; fire, lit seams
+  under every stone; wind, a column that drags bodies in.
+- **Tie.** *Anchored and Opened*. **Currency.** Time survived (about 60 s). **Aim.** None;
+  the place is the aim. This conflicts with versus, where a fixed stage means one
+  place, so the ability is much stronger on some stages than others.
+- **Picture.** The whole ground standing up around her, the horizon torn.
+- **Facing it.** You cannot dodge a floor, so the answer is to be off it: a jump, an updraft,
+  higher ground. A boss version: the place itself is the creature.
+- The most striking of the group, with a real problem: it is as good as the stage, and cannot
+  be tuned without knowing the stage.
+
+### L3 · Cinder Moon (the world is in a state)
+
+*Fantasy: the sky turns, and her fire is the moon's.*
+
+- **The condition.** A world state: there is a `Cinder Moon` window that arrives on a fixed
+  schedule in a fight (say a minute in). While it holds, her stones, fire and wind all
+  take on its colour and every ability of hers gains 50%. She cannot call it. Instead it is a
+  *clock* in the fight, and her ability is to **pull** it nearer by lighting stones.
+- **Tie.** *Fed*. **Currency.** Time survived, and hits. **Aim.** None.
+- **Picture.** A copper moon filling the sky behind her, every stone burning.
+- **Facing it.** You know when it comes, which is the weakness: it makes versus a timer and
+  needs the world to have a calendar it does not have.
+
+### L4 · Skyfire Pillar (a wall of fire from the sky)
+
+*Fantasy: a column of fire the width of an arena, called down.*
+
+- **The condition.** All three of her stones are lit at once (see Hearth) and *the same
+  Gale* has passed through each. The column that falls is as wide as the triangle of the three.
+- **Does.** About 2 s after the call, a column of fire falls on the triangle's area. Damage is
+  large, uniform, unavoidable except by leaving the triangle.
+- **Tie.** *Anchored*. **Currency.** Things in the world. **Aim.** None needed (the stones are
+  the aim).
+- **Facing it.** The lit stones are the tell; hit the stones and the area shrinks.
+- Strong, but it is Henge with a bigger payoff; a late version of M2 rather than its own thing.
+
+**Pick: Falling Heaven.** It is the Avatar shape in its cleanest form: the size is exactly how
+high she has built, so it is never front-loaded and can be seen coming from across the stage.
+It uses only things she already has (the Updraft, the Gale, a stone aloft, the meteor rule,
+and the meteor rule) so it is buildable, and it makes the class's three clicks the way to reach it.
+It is also the screen a magic boss fills: shadows crossing the floor.
+
+**Strongest not picked: Genius Loci.** It answers the brief's "clustered by place" avenue
+directly and is the best picture. It is held back because its power depends on the stage, which
+versus does not choose, and because it is the sort of capstone best made after the world's
+schools are real.
+
+---
+
+## Summary table
+
+| Tier | Pick | Tie | Currency | Aim |
+| --- | --- | --- | --- | --- |
+| Early | **Cascade** | Anchored | Time survived (~14 s) | Skillshot (push line) |
+| Mid | **Henge** | Shaped / Anchored | Things in the world (three held stones) | None needed |
+| Late | **Falling Heaven** | Anchored / Opened | Things in the world (stones aloft) | Grounded |
+
+**Versus.** All three start empty or need stones to exist, so the opening seconds are the clicks
+alone. Cascade and Henge are readable from the stones; Falling Heaven is the most visible thing
+in the arena and can be stopped by striking stones down early. For the open loadout: Henge
+is strong against someone who stays inside her range; a Champion who closes still breaks a
+stone and ends it.
+
+---
+
+## Round 2 -- concept art (2026-12-22)
+
+Each is 1600 x 900, painted on a canvas by `elementalist_<tier>.html` (self-contained;
+rendered with Playwright) and given a painterly finishing pass. Her palette is `outfit.py`'s:
+rust robe, slate tunic, linen-bound forearms, river stones on the belt, and a teal stole the wind takes.
+
+### Early -- Cascade
+![Cascade](elementalist_early.jpg)
+
+The chain mid-flight at dusk: four stones kicked down a line across a dry valley, the second
+airborne with ghosted motion, the third bursting in fire and thrown chunks, the fourth just waking
+in its seams. Dust rings mark each impact; she stands at the near end, hand out along the line.
+
+### Mid -- Henge
+![Henge](elementalist_mid.jpg)
+
+Twilight among ruins. Three standing stones joined by threads of fire, a molten ward floor
+between them and curtains of light rising from its edges. A horned, glaive-bearing warrior is caught
+inside, trailing faint after-images, rings spreading on the floor round his feet to show him slowed.
+
+### Late -- Falling Heaven
+![Falling Heaven](elementalist_late.jpg)
+
+Stones the size of houses fall out of a churning storm, all tilted along one fall direction,
+white-hot on their leading faces and molten underneath, each trailing a comet wake of fire, smoke
+and heat shimmer. The first has already landed on the left: a blinding flash, a dome of dust and
+debris, and a shockwave ring racing across the ground toward her. She stands clear of the landing
+circles, braced and leaning into it with one hand raised, while a single enemy stands small inside
+the middle circle. The picture is about sheer scale.

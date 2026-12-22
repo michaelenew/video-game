@@ -1,0 +1,222 @@
+---
+status: round 1 ideas, 2026-12-22. No art yet. Nothing built.
+class: Dual mage
+depends: BRIEF.md, ../0041_the_ability_layer.md, ../0037_dual_mage_the_razor_edge.md, ../0039_class_advancement.md
+---
+
+# 0042 · Dual mage: three abilities, early, mid, late
+
+## What the class is, in one breath
+
+Two beings, light on her right and dark on her left, are trying to kill her. Every strike
+comes from behind her, through where she stands, at what the crosshair is on; she steps off
+the line and it lands on them. Left click is dark, right is light, middle is the chain. Both
+clicks together annihilate where she was standing. `Q` (Abyss) and `E` (Judgement) each spend a
+full bar. Her whole look is halves: ivory and gold on the right, obsidian and violet on the left,
+hair white and black, a bracer on each wrist, wings that are really the two presences over her
+shoulders.
+
+**Her contract** (what every branch keeps, 0041 §3e): the strike passes through her, and she is
+never where it lands. An ability for her should make that sentence stranger, bigger or harder,
+never stop being true. Her currency is natural in a bar (her `Q`/`E` already spend one), but
+0041 §3a lets each ability choose its own, and she has things in the world too: the sigil, the
+black sun, the chain.
+
+## Early: the first class, "you are standing where your own spell is about to be"
+
+Small enough to learn in one fight. The lesson to teach: *the strike goes through where you are,
+so where you stand is half of the aim.*
+
+### E1 · Afterimage (candidate)
+*She leaves a copy of her last step standing in the air; her spells pass through it too.*
+Press: the spot she is standing on keeps a pale, half-light half-dark outline of her for 5 s.
+Every strike she throws in that time passes through her **and** the outline, so each is thrown
+twice: a second line from behind the outline, about 60% as strong, at a slight angle. Cooldown
+14 s, started on a fight empty (it comes up after 14 s of surviving, which is the opening of
+every fight and the lesson that the first seconds are the clicks alone).
+- **Tie:** anchored (it acts on a thing in the world she made, and she places it by choosing
+  where to stand when she presses). It teaches the class: strikes want a place.
+- **Currency:** time survived (a cooldown). **Aim:** behind (a second start point).
+- **Picture:** a ghost of her stands hanging at the edge of a swing, and the dark and light
+  lashes come out of the air behind both of her, the two lines crossing on the enemy.
+- **Facing it:** the outline is visible and is hit by being struck (a hit pops it, so a
+  creature that lashes at it spends its blow on an echo). A creature version: a Veilstalker-like
+  thing leaves a still ghost of itself that its second claw follows.
+
+### E2 · Graze (candidate)
+*Leave it to the last frame and the strike is worth more.*
+A dodge button pressed as a strike crosses her, within 6 frames, marks a graze: the strike hits
+at +50% and the cooldown of this ability shortens. It is the timed dodge 0037 left open. Fed by
+hits (each graze is a refund).
+- **Tie:** refund and opened. **Currency:** hits. **Aim:** behind (the strike's own).
+- **Picture:** the line of light scrapes her sleeve; sparks of both colours peel off her cuff.
+- **Facing it:** hard to read from outside; weakest on screen. Its value is skill, and a
+  mistimed press must cost something or it is free power. Rejected as a pick because it needs
+  an unbuilt rule and does not look like an ability.
+
+### E3 · Bloom (candidate)
+*A seed of light on one side, dark on the other, that opens when she crosses between them.*
+Two small sigils are laid 6 m apart, one dark, one light; each time she passes through the line
+between them (a hop is enough) they flare for a small burst on anything near. Three flares, 12 s.
+- **Tie:** shaped (the hop now has a reason to cross a line). **Currency:** things in the world.
+- **Aim:** grounded. **Picture:** two glowing pools and a thin bridge of light between them
+  that she stitches through.
+- **Facing it:** step in and out of the pools; a creature version is a pair of totems.
+  Rejected: it is a trap class's idea, and the lesson is about her own body, not a field.
+
+**Pick: E1 Afterimage.** It is the only one of the three that is the class's sentence in
+miniature: she is where the spell is, so now there are two such places. It is short, learnable,
+shows readiness on the body (the outline's glow fills at the shoulder as the cooldown returns,
+a faint third presence in her wings), and stays out of the way of the clicks, which it doubles
+rather than replaces.
+
+## Mid: the subclass plateau, a temperament
+
+0039 says her branches are temperaments (flowing or dashing, wild or controlled, processing or
+returning), not shapes. A mid ability should change *what the clicks are for*.
+
+### M1 · Wake (candidate, flowing)
+*Where she has been is dangerous.*
+While she moves, she leaves a ribbon of dark and light on the air behind her, half a second
+of path per metre, lasting 6 s and at most 20 m long. A strike thrown through a stretch of the
+ribbon lights that stretch: a bar of damage along it, which is what a lash does to a body in
+the ribbon. So she wants to *circle*: run an arc round the enemy, drawing it, then strike so
+the ribbons ignite.
+- **Tie:** anchored and shaped (the clicks become "draw, then fire"). **Currency:** things in
+  the world (the ribbon) plus a short cooldown (20 s) after it ignites. Starts empty: no ribbon
+  until she has moved.
+- **Aim:** behind (the strike) and the ribbon is laid by movement. **Picture:** a spiral of
+  ivory and violet light wound round an enemy like a tied ribbon, a figure in the middle of the
+  loop, every stroke lighting up.
+- **Facing it:** the ribbon is visible and long-lived; stepping outside the loop avoids it, and
+  a creature can cut it with a sweep. A creature version: a moth that paints a pattern in
+  scales and then bursts it.
+
+### M2 · Metronome (candidate, dashing, controlled)
+*A count of four, and the fourth is the blow.*
+For 8 s a visible beat sounds round her: a ring on the floor pulses every 0.75 s. Strikes on the
+beat (a press landing within 4 frames of a pulse) build; four on-beat in a row and the next is
+an annihilation at her lower bar's worth. Off-beat strikes work normally and just break the
+count.
+- **Tie:** shaped (it asks for rhythm in the clicks). **Currency:** time survived (a 25 s
+  cooldown). **Aim:** behind. **Picture:** a ring of light pulsing round a figure and a column
+  falling on the fourth.
+- **Facing it:** the beat is readable by the enemy, which is the counterplay; they can wait for
+  the fourth. It rewards the player's own rhythm, an MMO's "rotation" in the lightest sense.
+  Rejected as a pick because it adds a game inside the game (timing against a clock) and is the
+  most menu-like of the three.
+
+### M3 · Homecoming (candidate, returning)
+*She sets a place, and everything she throws comes back to it.*
+She plants a sigil where she stands. For 6 s, a strike that passes through her **and then
+misses** curves back and strikes the sigil's point again (a boomerang of the same weight, 70%).
+At 6 s, or on a press, she is carried back along the straight line to the sigil: a ride, not a
+teleport, untouchable, like the chain ride, and anything on the line is struck.
+- **Tie:** anchored. **Currency:** time survived (a 22 s cooldown) and things in the world.
+- **Aim:** at the mechanic (the sigil is aimed at; it is the sixth kind, and the class has no
+  mechanic of its own yet; this would be the first), and behind for the strikes.
+- **Picture:** a gold-black seal on the floor and curved lines looping out and back in on it.
+- **Facing it:** destroy the sigil, or stand away from it; the ride has a visible line. A
+  creature version: a beast that plants a burrow marker and returns to it.
+
+**Pick: M1 Wake.** Wake changes the objective of the clicks the most: the question stops being
+"which click" and becomes "what shape am I drawing round them". It needs only her own movement
+and a thing in the world (no new rule beyond a ribbon), it is flowing, which suits the class's
+"never stops moving" law, and it makes a distinct picture. Metronome adds a clock; Homecoming
+needs the sixth aim kind and a new mechanic, a larger change than this round should ask for.
+
+## Late: the Avatar shape, enormous because a condition is met
+
+The brief: a power that is enormous *because a condition is met*, never front-loaded.
+
+### L1 · Syzygy (candidate, the fighter has built to a state)
+*The two beings stand up.*
+Condition: both bars full, both held inside the band, and she has taken no hit in the last 6
+s: the state she could already reach in Ascension. Press and the two beings step out from behind
+her as colossal figures, one at either edge of the arena, and their strikes cross at her. She
+leaps clear; the crossing is an annihilation sized by how long the state was held (8 m at 3 s,
+up to 40 m at 12 s, the width of a fight space). Spends both bars.
+- **Tie:** opened (it needs the loop earned) and shaped. **Currency:** a bar, both. **Aim:** behind.
+- **Picture:** a white giant and a black giant, each a hundred metres tall in outline, hands
+  meeting over a tiny figure in a leap.
+- **Facing it:** the enemy sees the state (her wings split into two flames) and can hit her to
+  break it. It is the Avatar State, and the closest to Ascension.
+
+### L2 · Totality (candidate, the world is in a state)
+*The place decides.*
+The world's magic is clustered by place (an earth place is mostly earth). She draws on the
+school of where she stands: in an open sunlit place, her light grows; in a cave or at night,
+her dark. The big spell is the lean's size: a pillar of the strong force, 10 to 30 m, with the
+weak force a thin shadow at its edge.
+- **Tie:** anchored to the place. **Currency:** a cooldown, 60 s. **Aim:** grounded.
+- **Picture:** a noon sun falling like a spear, or a black moon opening over a cave.
+- **Facing it:** change the ground (fight in her weak place). Interesting for versus stage
+  choice, but it is a set of unrelated effects and tells the story of the place, not of her.
+
+### L3 · The Conjunction (candidate, an event)
+*Two suns cross the sky and she is where they meet.*
+Press with both bars full (spends both). The sky divides: a white sun rises on one horizon and
+a black one on the other, taking 12 s to cross toward each other over the fight. They gather
+**mass** while she fights: every hit she lands adds to them, visibly (they swell and brighten),
+and every hit she takes **withers** them (they stagger and shrink). When they meet, over
+whatever place she is standing in at the last half second, she springs clear and the meeting
+is the largest annihilation in the game: 10 m with no hits to 45 m with many, hurting and
+throwing everything in it except her.
+- **Tie:** opened and fed. The ability is almost all clicks: it does nothing unless she fights
+  for 12 s, and it is smaller if she fights badly. **Currency:** time survived and hits (both).
+  It begins only on full bars, which cost five strikes each, so it can never open a fight.
+- **Aim:** behind (the grand annihilation is her own rule scaled up; the place of the meeting
+  is the point under her at the end, so the player aims it by standing).
+- **Picture:** a split sky, noon at one side and midnight at the other, a figure no taller than
+  a thumb on the ground between them, a ring of broken light spreading from where the two
+  discs touch.
+- **Facing it:** the suns are in the sky for 12 s, which is a long, readable telegraph, a boss's
+  "enrage"; the enemy's job is to hurt her, since each hit shrinks them, or to leave. In versus,
+  the other fighter *wants* her to take the hit and she wants to be unhittable, which is the
+  class's whole dance at a larger scale. A creature version: the late boss, a Warden of two
+  suns, whose players must break its guard to shrink them.
+
+**Pick: L3 The Conjunction.** Of the three it is the one whose size is entirely a function of
+a condition (how well she fought for twelve seconds), it cannot open a fight (full bars), it
+rewards the core loop rather than replacing it (every hit she lands makes it larger), and it
+has the longest telegraph, which makes it fair to face. It is the screen a late magic boss
+fills: two suns, a split sky, a whole arena. It stays inside her law: the blast is where she
+stood, and she is gone.
+
+## Strongest candidate not picked
+
+**L1 Syzygy**, the two beings as titans. It is the cleaner Avatar State and a better thing to
+animate; it lost because Ascension already is "full bars, held level", so it is a second answer
+to the same question, and the Conjunction asks a new one (what did you do while the sky was
+coming?). It would suit a branch (the controlled one) later.
+
+## Notes for round 2
+
+- The Afterimage is a pale, half-ivory, half-obsidian outline, a still figure caught mid-step.
+- Wake is a spiral, best seen from above and behind: a small figure in a coil of ribbon.
+- The Conjunction is the big picture: split sky, tiny figure, the two discs about to touch.
+- All three read in her halves palette: ivory and gold on one side, obsidian and violet on the
+  other. No shared colour between the two forces except where they annihilate, which is white.
+
+## Correction (2026-12-22)
+
+The owner clarified that the late tier is late because it is *big*, not because it is conditional: conditions are a separate tool, used at any power level where they are thematic, engaging and fun. The Conjunction's swelling and withering suns stay because they are thematic and are what make it fun to face; the picture sells size and power first.
+
+## Round 2: concept art
+
+Each picture is painted on a canvas by `dual_mage_<tier>.html` (rendered at 1600 x 900), with a painterly dab pass over the whole scene.
+
+### Early: Afterimage
+![Afterimage](dual_mage_early.jpg)
+
+Both lashes in the air at once: the dark one rises from behind her, the light one from behind the pale ghost of her last step, and they cross on the horned brute in a flash of white.
+
+### Mid: Wake
+![Wake](dual_mage_mid.jpg)
+
+Seen from behind and above: the coil of two-stranded ribbon she has run round the brute, one stretch igniting in pillars of light as her strike passes through it.
+
+### Late: The Conjunction
+![The Conjunction](dual_mage_late.jpg)
+
+A midnight sky with a black sun on one side and a noon sky with a white sun on the other, a breath from touching, over a standing-stone valley coming apart; she is a thumb-sized figure springing clear of the ring where she stood.
