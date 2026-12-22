@@ -618,7 +618,7 @@ impl Session {
             // higher step or one over ground not looked at: which it is, is not the walker's
             // to know.
             if let (Some((label, top)), Some(_)) = (&asked, onward)
-                && matches!(step, Err(Stop::Top(_) | Stop::Unseen(_) | Stop::Stuck(_)))
+                && matches!(step, Err(Stop::Top(_) | Stop::Unseen | Stop::Stuck(_)))
             {
                 out = Out {
                     reason: "done",
@@ -716,20 +716,13 @@ impl Session {
                     };
                     break;
                 }
-                Err(Stop::Unseen(p)) => {
-                    let (x, z) = (m(p.x), m(p.z));
-                    let to = p.sub(o).sub(self.w.players[0].pos);
-                    let near = self.where_from_me(x, z);
+                Err(Stop::Unseen) => {
+                    // Never where the unseen ground is, nor how far: that would tell the
+                    // tester a way is there, and where (the coordinator, 2026-12-22).
                     out = Out {
                         reason: "unseen",
-                        why: format!(
-                            "the way{} goes past ground you have not seen ({near}); look there first, or go to what you can see",
-                            if flat_gap(to, V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO)) < 8.0 {
-                                " from here"
-                            } else {
-                                ""
-                            }
-                        ),
+                        why: "the way there is not all on ground you have seen; look round first"
+                            .into(),
                     };
                     break;
                 }

@@ -352,7 +352,7 @@ impl Session {
                                 "stuck: lost sight -- going to last seen at {place}: {why}"
                             )),
                         ),
-                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 };
                 *last = Some(v.point);
@@ -378,7 +378,7 @@ impl Session {
                             Some(format!("in reach of {}", v.ent.label())),
                         ),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
-                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 *path = Path::default();
@@ -409,7 +409,7 @@ impl Session {
                         };
                         (idle, Some(format!("stuck: {why}{from_here}")))
                     }
-                    Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
+                    Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                 }
             }
             What::Attack(t, hands, path) => {
@@ -431,7 +431,7 @@ impl Session {
                         Ok(input) => (input, None),
                         Err(Stop::Arrived(_)) => (idle, None),
                         Err(Stop::Stuck(why)) => (idle, Some(format!("stuck: {why}"))),
-                        Err(Stop::Unseen(_) | Stop::Top(_)) => (idle, Some("done".into())),
+                        Err(Stop::Unseen | Stop::Top(_)) => (idle, Some("done".into())),
                     };
                 }
                 let out = hands.hit(&self.w, &me, v.point, plan, None);

@@ -201,7 +201,8 @@ fn go_to_a_seen_landmark_arrives_dry() {
 }
 
 /// **Blindness kept**: a way over ground that has not been on the screen is
-/// not found for the tester; it is told where, and to look.
+/// not found for the tester, who is told to look round -- and never where the
+/// unseen ground is or how far, which would say that a way is there.
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     // A landmark has been on the screen (the start reply shows it) but the way
@@ -212,13 +213,10 @@ fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     assert_eq!(reason(&r), "unseen", "{r}");
     let w = why(&r);
     println!("{w}");
-    assert!(w.contains("ground you have not seen"), "{w}");
-    assert!(w.contains(" m"), "it says how far: {w}");
-    assert!(
-        w.contains("left") || w.contains("right") || w.contains("ahead") || w.contains("behind"),
-        "it says which way: {w}"
+    assert_eq!(
+        w, "the way there is not all on ground you have seen; look round first",
+        "no bearing, no distance, nothing else"
     );
-    assert!(w.contains("look there first"), "{w}");
     assert_eq!(
         woke(&r)
             .split("ran=")

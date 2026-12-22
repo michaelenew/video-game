@@ -384,9 +384,8 @@ pub(crate) struct Path {
 pub(crate) enum Stop {
     Arrived(f32),
     Stuck(String),
-    /// The way would run over ground that has not been on the screen: the
-    /// first such place, in map coordinates.
-    Unseen(V3),
+    /// The way would run over ground that has not been on the screen.
+    Unseen,
     /// A climb that goes no higher: the height it stands at (the world's).
     Top(f32),
 }
@@ -497,7 +496,7 @@ impl Path {
                 for i in 1..=n {
                     let p = from.add(to.sub(from).scale(Fx::ratio(i as i32, n as i32)));
                     if !seen(p.add(mo)) {
-                        return Err(Stop::Unseen(p.add(mo)));
+                        return Err(Stop::Unseen);
                     }
                 }
                 from = *to;

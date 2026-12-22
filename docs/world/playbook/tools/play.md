@@ -234,8 +234,8 @@ routes only over ground that has. The ground memory is the quick eye read back i
 a 240x135 picture from the same camera as the reply's, 6 m cells, written at the end of every reply that ends time,
 every `obs`, `eye`, `watch` and `look round`, and from the feet). Landmarks seen, creatures seen (`last_seen`).
 A route is checked a sample every 4 m before a step: where it begins at, or passes through, ground never on the
-screen, it says so and does not go: `the way goes past ground you have not seen (ahead to your left, 39 m); look there
-first, or go to what you can see` (`woke: unseen`, no time spent). A place by its numbers that was never on the
+screen, it says so and does not go: `the way there is not all on ground you have seen; look round
+first` (`woke: unseen`, no time spent) -- never where that ground is, which would say a way is there. A place by its numbers that was never on the
 screen: `3,600 has not been on your screen (behind you to the right, 63 m); look at it first ...`. It learns nothing
 while it walks: the kick-out's picture is what the tester gets and what the bot then knows, so the next `go` carries on.
 

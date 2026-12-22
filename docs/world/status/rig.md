@@ -7,8 +7,9 @@
 picture after every reply with the view unchanged). `intents` and `meadow` not faster: the time is the bot's planner and one
 long walk. Bot: a wader stopped by a low step holds jump (lake-edge starts still stuck after 15 s: 20 -> 13 of 150, cause
 unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it is in the roof). Skill table:
-docs/world/playtests/round13-underfall/skill.md. Open, the coordinator's call: `unseen` replies give the bearing and
-distance of the unseen ground a route crosses. Holding.
+docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
+Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
+have seen; look round first". Parked.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
