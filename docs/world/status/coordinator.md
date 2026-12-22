@@ -1394,3 +1394,11 @@ Underfall round 13 goes now.
 - Gate stays serial: offers in order of arrival.
 - Underfall's change to Look's stone test is committed by Underfall
   (33581f9c) after the owner approved it in that session; Look to review.
+
+## 2026-12-22 21:05 UTC — Creature's day-and-night page merged (doc only)
+
+- Merged whole: `claude/world-creatures` 4d6ba47b,
+  docs/world/creatures/day-and-night.md only; no code, no gate.
+- Four questions in it for the owner: does the Underfall have a night; is a
+  day minutes or hours; is a sleeper a third state; are eggs ever in the
+  bred creatures.
