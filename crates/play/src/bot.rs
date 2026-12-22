@@ -53,6 +53,8 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// Frames between looks at what is on the screen for a landmark not seen before.
 const LOOK_EVERY: u32 = 20;
+/// A landmark this far over anything under it is up in the roof: not walked to.
+const OVERHEAD: f32 = 20.0;
 /// The height a climb past its landmark's top asks for, metres: over anything there is.
 const NO_TOP: f32 = 1000.0;
 
@@ -350,6 +352,26 @@ impl Session {
                 "note: you are in water too deep to walk; swimming out to dry ground first ({})\n",
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
             ));
+        }
+        // **Up in the roof**: a landmark with nothing under it anywhere near its height (the
+        // hole in the cave's lid) is not walked to. Without this the walk set off for the
+        // ground under it, went round for ever, or called itself arrived far below it.
+        if let (Some(t), Verb::Go, None) = (&target, verb, target.as_ref().and_then(|t| t.ent))
+            && !t.plain
+        {
+            let at = t.at.sub(o);
+            let under = self.w.terrain().ground_under(at);
+            if m(at.y.sub(under)) > OVERHEAD {
+                let me = self.w.players[0].pos;
+                return self.refuse(
+                    "cannot",
+                    format!(
+                        "{} is up in the roof, about {:.0} m above your feet: `go` walks over ground and does not get up there; go to a place on the ground (`go <x> <z>`)",
+                        t.label,
+                        (m(at.y.sub(me.y)) / 5.0).round() * 5.0
+                    ),
+                );
+            }
         }
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {

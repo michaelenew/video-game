@@ -190,6 +190,34 @@ fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
     assert!(w.contains(" m higher"), "{w}");
 }
 
+/// **Round 13**: `go lid hole` took walkers south for hundreds of metres and left them under a
+/// ledge, round and round, or said `arrived` ninety metres under it. The hole is in the roof:
+/// it is said at once, and no step is taken.
+#[test]
+fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
+    for (x, z, from) in [(-34.0, 34.0, 60.0), (0.0, 200.0, 20.0), (3.0, 537.0, 3.0)] {
+        let mut s = underfall();
+        let o = s.world().map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        let p = V3::new(f(x).sub(o.x), f(from).sub(o.y), f(z).sub(o.z));
+        let y = m(s.world().terrain().ground_under(p).add(o.y));
+        s.stand_at(x, y + 0.05, z);
+        s.run("step 5");
+        for pitch in [80, 65, 50, 40, 30, 20, 10, 0] {
+            for k in 0..12 {
+                s.run(&format!("look {} {pitch}", k * 30));
+                s.run("step 20");
+                s.run("obs");
+            }
+        }
+        let r = s.run("go lid hole 90s");
+        println!("({x},{z}): {r}");
+        assert_eq!(reason(&r), "cannot", "({x},{z}): {r}");
+        assert_eq!(ran(&r), 0, "({x},{z}): {r}");
+        assert!(why(&r).starts_with("lid hole is up in the roof, about "), "{r}");
+    }
+}
+
 /// **Round 12, tester A's stop at y 142**: the line of stones goes on over the waterfall's own
 /// height (the lid's underside, 135 m), and `climb waterfall` goes on with it, to the top of
 /// the line. Where it runs out it says so, and says no more than that.

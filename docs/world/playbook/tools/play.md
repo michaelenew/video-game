@@ -275,6 +275,9 @@ the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top
 whose height has passed says `as high as asked`; toward a landmark it goes on, see above); `get away`
 counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
 
+**A landmark up in the roof is not walked to** (`lid hole`): `go` says at once `lid hole is up in the roof, about 135 m
+above your feet: go walks over ground and does not get up there; go to a place on the ground (go <x> <z>)`.
+
 **A wader held by a low step jumps** (`path::Wade`, `tests/wading.rs`): walking never takes a body with its feet in the
 water up a step taller than `movement.step`, so a bot that is wading, pushing and getting no further for a sixth of a
 second holds the jump, on a planned leg and on the swim out alike (`go`, `climb`, `get away`, and `do goto`).
