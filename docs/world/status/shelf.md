@@ -3,7 +3,8 @@
 - Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
 - Done earlier: S0 premise "the Moorings" (decisions/0002), accepted on 7 conditions, written for the old Underfall; evidence in docs/world/shelf-s0/. Now a source of lures, not a spec, until play says otherwise.
 - Round 1 DONE (12-22): eight lures built, four blind walks (shelf-r1/results.md, walks/). No lure paid; the mountain is the pull; peg and stair need a visible first step. Cut: drover, hawser, bobbers, welling.
-- Round 2 running: "the mountain pays" (shelf-r2/brief.md), one Sonnet builder. First step: whether the planned pair's falls at 2-4 s were the `start shelf` scenario's fault after the line merge.
+- WINDING DOWN (owner, 12-22: "Aim for 2 leads and 2 workers now"): no new workers. The one builder running finishes round 1 only: check `start shelf`, delete the four cut lures, one mountain, gate, pictures. Then offer and PARK.
+- Left for when woken: round 2, "the mountain pays" (shelf-r2/brief.md, items 2, 3, 4, 6 not started).
 
 - Agreed with the Underfall lead (12-22): arrival is the waterfall exit at (-24, 574), feet y 190.2, facing ~west. Theirs: x > -36 (exit stone, hole, rim, spur, three broken rocks). Mine: everything else on top, incl. RISE (NW boulders) and PEAK (the two-horned mountain ~360 m west, top y 273) from summit.rs, moved to my own file; they delete theirs in the same step. Keep: a pull visible from the exit, walkable ground from it, a clear sight from the spur tip into the pit. Evidence: both blind walkers who got out went straight to the mountain, found it unclimbable, called the top "flat and empty".
 
