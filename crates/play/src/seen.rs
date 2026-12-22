@@ -42,7 +42,15 @@ pub(crate) struct Memory {
     /// Where the body has stood on its feet, oldest first, in map metres
     /// `[x, y, z]`: the way back down (`go down`, and the stone words).
     trail: Vec<[f32; 3]>,
+    /// The view the ground was last read from -- feet on the map, aim, pitch -- and the frame.
+    drawn: Option<(View, u32)>,
 }
+
+/// Where a picture was taken from: feet on the map, aim, pitch.
+type View = ([Fx; 3], u16, i16);
+
+/// Frames an unchanged view is not drawn again for.
+const REDRAW: u32 = 60;
 
 /// A place stood on is kept when it is this far (flat) or this high from the last one.
 const TRAIL_FLAT: f32 = 3.0;
@@ -140,6 +148,19 @@ impl Session {
         for (_, _, lm) in self.landmarks_on_screen() {
             mem.note_landmark(&lm);
         }
+        // The same eye within the same second shows the same ground: not drawn again. (Only
+        // ever remembers less, never more; the landmarks, which the reply names, are above.)
+        let feet = [me.x.add(o.x), me.y.add(o.y), me.z.add(o.z)];
+        let view = (feet, self.aim, self.pitch);
+        let now = self.w.frame;
+        if let Some((v, at)) = mem.drawn
+            && v == view
+            && (at..at + REDRAW).contains(&now)
+        {
+            self.mem = mem;
+            return;
+        }
+        mem.drawn = Some((view, now));
         // The ground: the picture itself. What the tester was shown is what the
         // quick eye draws from the game's camera (`eye::draw_with`, the same
         // look the picture is drawn from); every pixel that is land or a

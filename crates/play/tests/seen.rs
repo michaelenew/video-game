@@ -295,3 +295,23 @@ fn a_stalk_is_said_from_the_body_not_the_brains_state() {
         "{still}"
     );
 }
+
+/// The ground on the screen is read back from a picture; an unchanged view is not drawn
+/// again within the second. A turn is drawn at once, and standing still teaches nothing new.
+#[test]
+fn a_turn_is_remembered_at_once_and_a_still_view_is_not_read_twice() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    s.run("look 0 0; step 60");
+    s.run("step 1");
+    let before = s.seen_cells();
+    for _ in 0..10 {
+        s.run("step 1");
+    }
+    assert_eq!(s.seen_cells(), before, "the same view, ten frames on");
+    s.run("look 180 0; step 60");
+    assert!(
+        s.seen_cells() > before,
+        "the ground behind is known as soon as it is looked at"
+    );
+}
