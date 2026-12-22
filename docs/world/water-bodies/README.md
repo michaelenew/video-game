@@ -19,7 +19,7 @@ is baked; the Paddler stands for one.
 | Water-only body at the edge | turned a quarter round on every refused step | cut short or slid, turned at its own rate |
 | A stone standing out of the lake | swum through | stops a swimmer if higher than a climb (`water_climb_out`) |
 | A swarm's members in the lake | on the bed | at the depth the swarm is at |
-| Cost of a step | 0.6 to 0.9 us (a land copy) | 1.0 to 1.3 us |
+| Cost of a step, after (land copy of the same body, then in water) | 0.6 to 0.9 us | 1.0 to 1.3 us |
 
 No snapshot bytes: everything is worked out from where the body is.
 
@@ -61,8 +61,9 @@ nothing about "near" changes.
   (seen at x 30.7, z 115: 0.87 m deep on one side, dry on the other), a
   swimmer drops the height it was held at, about 0.4 m. It is the map's water
   that ends there, and a fighter's ends there too.
-- In deep water, rows 4 and 5 and 20 reach a swimmer with their blows. Row 15
-  did not strike in 30 seconds: its brain, not the water.
+- In deep water, with ambush and scavenging switched off for the measure, rows
+  4, 5 and 20 reach a swimmer with their blows. Row 15 did not move or strike
+  in 30 seconds; why was not looked into (its brain was left alone).
 - A body steering at somebody on land waits at the edge facing them, and
   wobbles by a few degrees there.
 - Rocks on dry land are still walked through (row 5, 4% of frames at the
