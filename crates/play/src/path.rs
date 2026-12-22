@@ -1144,7 +1144,8 @@ mod tests {
         s.run("start underfall novice");
         s.world_mut().bred.on = false;
         let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
-        for (x, y, z, tx, tz) in [(16.0, -0.68, 548.0, 16.0, 541.0)] {
+        {
+            let (x, y, z, tx, tz) = (16.0, -0.68, 548.0, 16.0, 541.0);
             s.stand_at(x, y + 0.02, z);
             s.run("step 5");
             let gains = |jumps: bool| {
