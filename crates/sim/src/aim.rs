@@ -373,24 +373,50 @@ fn farthest_body(who: usize, eye: V3, dir: V3, near: Fx, scene: &Scene) -> Optio
 }
 
 /// The limit [`stands_along`] is given: how far to the first terrain, if that
-/// is within `past`, and no limit if it is not. Asked over short lines first,
-/// each a whole number of metres so the floor's walk takes the same steps as
-/// a longer one, and a hit within a line is the nearest there is at any
-/// length.
+/// is within `past`, and no limit if it is not. Only the distance of
+/// [`nearest_terrain`], asked a stretch of the line at a time: one query of a
+/// long slanting line covers so many tiles that it walks every box on the
+/// map. Everything is still measured from the eye, the floor's walk is cut at
+/// a whole metre so it takes the same steps as a longer one, and a box met
+/// within a stretch is found by that stretch's query.
 fn nearest_within(eye: V3, dir: V3, near: Fx, past: Fx, scene: &Scene) -> Fx {
     let past = Fx::from_int(past.raw().saturating_add(Fx::ONE.raw() - 1) >> 16);
-    let mut reach = Fx::from_int(8);
+    let mut best = Fx::MAX;
+    let mut keep = |hit: Option<Fx>| {
+        if let Some(d) = hit
+            && d.raw() >= near.raw()
+            && d.raw() <= past.raw()
+        {
+            best = best.min(d);
+        }
+        best
+    };
+    keep(floor_hit(eye, dir, scene.arena, past));
+    for (index, slot) in scene.stones.iter().enumerate() {
+        if let Some(stone) = slot
+            && !is_structure(scene, index)
+        {
+            keep(stone_hit(eye, dir, stone));
+        }
+    }
+    let mut from = Fx::ZERO;
     loop {
-        let line = reach.min(past);
-        if let Some((d, _)) = nearest_terrain(eye, dir, near, line, scene, false) {
-            return d;
+        let to = from.add(Fx::from_int(STRETCH)).min(past);
+        let start = eye.add(dir.scale(from));
+        for solid in scene.arena.along(start, dir, to.sub(from), Fx::ONE) {
+            keep(crate::math::ray_hits_solid(eye, dir, &solid, Fx::ZERO));
         }
-        if line.raw() >= past.raw() {
-            return Fx::MAX;
+        let found = keep(None);
+        if found.raw() <= to.raw() || to.raw() >= past.raw() {
+            return found;
         }
-        reach = reach.mul(Fx::from_int(4));
+        from = to;
     }
 }
+
+/// How many metres of a line [`nearest_within`] asks for at once: a couple of
+/// the map's tiles.
+const STRETCH: i32 = 32;
 
 /// **What a standing swing is swung at**, for [`stoop`]: [`stands_at`], unless
 /// the crosshair's ray went over everything the swing can reach.

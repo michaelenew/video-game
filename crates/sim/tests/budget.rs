@@ -1101,6 +1101,42 @@ fn sweep_cases() -> Vec<Case> {
             });
         }
     }
+    // A swing with the other fighter far off along the crosshair, on the
+    // map's diagonal: the longest line a swing asks about.
+    for (i, class) in MOVERS.into_iter().enumerate() {
+        for far in [60, 150] {
+            let mut world = stood_at(class, ArenaId::UNDERFALL, -3000, 10000, None);
+            let mut both = World::arrive(
+                [class; 2],
+                sim::valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                2,
+            );
+            std::mem::swap(&mut world, &mut both);
+            world.players[0].pos = both.players[0].pos;
+            let d = sim::Fx::from_int(far * 7 / 10);
+            let at = both.players[0].pos;
+            let to = sim::V3::new(at.x.add(d), at.y.add(sim::Fx::from_int(40)), at.z.add(d));
+            let floor = world.terrain().floor_below(to);
+            world.players[1].pos = sim::V3::new(to.x, floor, to.z);
+            let aim = Input::QUARTER_TURN / 2 + i as u16;
+            let script = (0..FRAMES)
+                .map(|f| {
+                    let bits = if f % 50 < 6 { Input::LEFT } else { 0 };
+                    [
+                        Input::looking_at(bits, aim, -300),
+                        Input::looking_at(0, 0, 0),
+                    ]
+                })
+                .collect();
+            out.push(Case {
+                name: format!("swing with a body {far} m off / {class:?}"),
+                world,
+                script,
+            });
+        }
+    }
     // Every place on the map, and out of every one of its seams.
     for (i, place) in sim::valley::all().enumerate() {
         let class = MOVERS[i % MOVERS.len()];
