@@ -114,6 +114,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
         opts.range.min(sky.reach.max(60.0))
     };
 
+    cv.skip_rows = opts.survey as usize;
     cv.cur = crate::words::LAND;
     land(&mut cv, &ground, &style, range, id);
     solids(&mut cv, &ground, &style, range);
@@ -133,7 +134,11 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
 
     let (tag, inv) = (cv.tag.clone(), cv.inv.clone());
     let (focal, eye, fwd) = (cv.focal, cv.eye, cv.fwd);
-    let mut px = cv.finish(&sky, range);
+    let mut px = if opts.survey {
+        vec![[0; 3]; opts.w * opts.h]
+    } else {
+        cv.finish(&sky, range)
+    };
     if opts.overlay {
         overlay(&mut px, opts, &mut labels);
     }

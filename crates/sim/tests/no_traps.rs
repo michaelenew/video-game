@@ -694,23 +694,13 @@ fn novice_traps(
     (traps, n, g, pockets)
 }
 
-fn all_traps() -> (Graph, Vec<Trap>) {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    let spawn = w.players[0].pos;
-    let movers: Vec<Mover> = MOVERS.iter().map(|&c| measure(c)).collect();
-    let slowest = movers.iter().map(|m| m.speed.raw()).min().unwrap();
-    let t0 = std::time::Instant::now();
-    let walked = flood_walk(&terr, spawn, Fx::from_raw(slowest));
-    eprintln!(
-        "walked: {} nodes in {:.1}s",
-        walked.at.len(),
-        t0.elapsed().as_secs_f32()
-    );
+/// Every mover's traps, on the flood `walked` (made at `speed`, the slowest
+/// mover's walk).
+fn all_traps(terr: &Terrain, spawn: V3, walked: &Graph, movers: &[Mover]) -> Vec<Trap> {
     let mut all = Vec::new();
-    for mover in &movers {
+    for mover in movers {
         let t = std::time::Instant::now();
-        let (traps, n) = traps_for(&terr, spawn, &walked, mover);
+        let (traps, n) = traps_for(terr, spawn, walked, mover);
         eprintln!(
             "{:?}: {} nodes, {} traps, {:.1}s",
             mover.class,
@@ -720,7 +710,7 @@ fn all_traps() -> (Graph, Vec<Trap>) {
         );
         all.extend(traps);
     }
-    (walked, all)
+    all
 }
 
 /// What the flood is held to have seen, so that a flood that went nowhere
@@ -756,11 +746,27 @@ fn assert_it_went_where_players_go(g: &Graph) {
     );
 }
 
+/// `nothing_traps` and `nothing_traps_the_novice` in one: both ask their
+/// question of the same flood on foot, which is most of what either costs
+/// (each test is its own process, so nothing else would share it).
 #[test]
-fn nothing_traps() {
-    let (walked, traps) = all_traps();
+fn nothing_traps_the_movers_or_the_novice() {
+    let w = world(Class::Champion);
+    let terr = w.terrain();
+    let spawn = w.players[0].pos;
+    let movers: Vec<Mover> = MOVERS.iter().map(|&c| measure(c)).collect();
+    let slowest = Fx::from_raw(movers.iter().map(|m| m.speed.raw()).min().unwrap());
+    let t0 = std::time::Instant::now();
+    let walked = flood_walk(&terr, spawn, slowest);
+    eprintln!(
+        "walked: {} nodes in {:.1}s",
+        walked.at.len(),
+        t0.elapsed().as_secs_f32()
+    );
     assert_it_went_where_players_go(&walked);
-    let report: Vec<String> = traps
+
+    // nothing_traps: every mover.
+    let report: Vec<String> = all_traps(&terr, spawn, &walked, &movers)
         .iter()
         .map(|t| {
             format!(
@@ -769,9 +775,20 @@ fn nothing_traps() {
             )
         })
         .collect();
+
+    // nothing_traps_the_novice. The walk is the movers' own (a walk is a
+    // walk: 7 m/s for the Novice too).
+    assert_eq!(
+        novice().speed,
+        slowest,
+        "nothing_traps_the_novice: the Novice walks as the slowest mover does, so the flood is its own"
+    );
+    let pockets = novice_pockets(&terr, spawn, &walked);
+
     assert!(
-        traps.is_empty(),
-        "places a walk gets a mover into and a walk and a jump do not get it out of:\n{}",
+        report.is_empty() && pockets == 0,
+        "nothing_traps: places a walk gets a mover into and a walk and a jump do not get it out of:\n{}\n\
+         nothing_traps_the_novice: {pockets} pockets the Novice walks into and cannot get out of",
         report.join("\n")
     );
 }
@@ -1124,11 +1141,7 @@ fn rim_of(terr: &Terrain, g: &Graph, clump: &[u32]) -> (i32, i32) {
 /// is never consulted and any jump limit passes. This test cannot see a pocket
 /// that is only a pocket to a body of the Novice's size or that is entered
 /// below the lattice's grain, nor fall damage from a 6-9 m drop.
-#[test]
-fn nothing_traps_the_novice() {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    let spawn = w.players[0].pos;
+fn novice_pockets(terr: &Terrain, spawn: V3, walked: &Graph) -> usize {
     let mover = novice();
     let top = mover
         .jumps
@@ -1144,12 +1157,9 @@ fn nothing_traps_the_novice() {
         "the Novice's full hold rises {} raw, 4.0 m",
         top
     );
-    // The walk is the movers' own (a walk is a walk: 7 m/s for the Novice too).
-    let walked = flood_walk(&terr, spawn, mover.speed);
-    assert_it_went_where_players_go(&walked);
-    let (traps, _n, g, bad_clumps) = novice_traps(&terr, spawn, &walked, &mover);
+    let (traps, _n, g, bad_clumps) = novice_traps(terr, spawn, walked, &mover);
     for (t, c) in traps.iter().zip(&bad_clumps) {
-        let (rim_lo, rim_hi) = rim_of(&terr, &g, c);
+        let (rim_lo, rim_hi) = rim_of(terr, &g, c);
         // How far down the way in drops: the highest node outside the pocket
         // with an edge into it, over the pocket's own highest floor.
         let set: std::collections::HashSet<u32> = c.iter().copied().collect();
@@ -1170,11 +1180,7 @@ fn nothing_traps_the_novice() {
         );
     }
     eprintln!("NOVICE: {} pockets", traps.len());
-    assert!(
-        traps.is_empty(),
-        "{} pockets the Novice walks into and cannot get out of",
-        traps.len()
-    );
+    traps.len()
 }
 
 // ---------------------------------------------------------------------------
@@ -1301,17 +1307,14 @@ fn grow(b: &mut Option<Boxed>, p: V3) {
 /// being there). The drops that strand it are the edges that leave a
 /// component for a stranded one that cannot return, grouped by the two
 /// components.
-fn way_back(terr: &Terrain, walked: &Graph, mover: &Mover, goal: &dyn Fn(V3) -> bool) -> Way {
-    let mut g = walked.clone();
-    let all: Vec<u32> = (0..g.at.len() as u32).collect();
-    add_jumps_from(terr, &mut g, mover, all);
+fn way_back(g: &Graph, goal: &dyn Fn(V3) -> bool) -> Way {
     let goals: Vec<u32> = (0..g.at.len() as u32)
         .filter(|&i| goal(g.at[i as usize]))
         .collect();
-    let ok = reach_any(&g, &goals);
+    let ok = reach_any(g, &goals);
     let n = g.at.len();
     let bad: Vec<bool> = ok.iter().map(|&o| !o).collect();
-    let comp = components(&g);
+    let comp = components(g);
     let mut size: HashMap<u32, usize> = HashMap::new();
     for &c in &comp {
         *size.entry(c).or_default() += 1;
@@ -1410,13 +1413,17 @@ fn the_novice_can_get_back_to_where_it_came_to() {
         ("height", novice(), true),
         ("length", novice_length(), false),
     ] {
-        let walked = flood_walk(&terr, spawn, mover.speed);
+        // Every node jumped from, once: the graph is the same whichever
+        // goal is asked of it.
+        let mut graph = flood_walk(&terr, spawn, mover.speed);
+        let all: Vec<u32> = (0..graph.at.len() as u32).collect();
+        add_jumps_from(&terr, &mut graph, &mover, all);
         for (goal_name, goal) in [
             ("spawn", &at_spawn as &dyn Fn(V3) -> bool),
             ("hulk", &at_hulk as &dyn Fn(V3) -> bool),
         ] {
             let t = std::time::Instant::now();
-            let way = way_back(&terr, &walked, &mover, goal);
+            let way = way_back(&graph, goal);
             print_way(&format!("{reading} -> {goal_name}"), &way);
             eprintln!("  ({:.0}s)", t.elapsed().as_secs_f32());
             assert!(

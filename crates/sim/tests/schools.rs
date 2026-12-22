@@ -402,6 +402,9 @@ fn repair_settles_a_school_the_body_cannot_wear() {
 #[test]
 fn every_school_with_an_accent_at_its_extremes_fits_its_caps() {
     let mut checked = 0;
+    // The creature with its schools taken off comes round again for every
+    // accent and every school of the same magic; it is counted once.
+    let mut counted: std::collections::HashMap<Genome, build::Budget> = Default::default();
     for (name, base) in bases() {
         for trunk in [0u8, MAX_TRUNK as u8] {
             for size in [Fx::ZERO, Fx::ONE] {
@@ -423,7 +426,9 @@ fn every_school_with_an_accent_at_its_extremes_fits_its_caps() {
                         let got = build::budget(&g);
                         let mut legacy = g;
                         legacy.organ.schools = Schools::NONE;
-                        let was = build::budget(&legacy);
+                        let was = *counted
+                            .entry(legacy)
+                            .or_insert_with(|| build::budget(&legacy));
                         assert!(
                             !got.overflow,
                             "{name} trunk {trunk} size {size:?} {:?}: {got:?}",

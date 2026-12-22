@@ -63,6 +63,9 @@ pub struct Canvas {
     pub tag: Vec<u8>,
     /// The tag the next triangles are drawn with.
     pub cur: u8,
+    /// Rows with any of these bits set are not filled: 1 leaves the odd rows
+    /// blank. Each row is worked out on its own, so the others are unchanged.
+    pub skip_rows: usize,
 }
 
 impl Canvas {
@@ -90,6 +93,7 @@ impl Canvas {
             marks: Vec::new(),
             tag: vec![0; w * h],
             cur: 0,
+            skip_rows: 0,
         }
     }
 
@@ -192,6 +196,9 @@ impl Canvas {
         let edge =
             |p: V, q: V, x: f32, y: f32| (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
         for y in min_y..=max_y {
+            if y as usize & self.skip_rows != 0 {
+                continue;
+            }
             let (px, py) = (min_x as f32 + 0.5, y as f32 + 0.5);
             let mut w0 = edge(b, c, px, py) * inv_area;
             let mut w1 = edge(c, a, px, py) * inv_area;
