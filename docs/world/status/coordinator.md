@@ -1283,3 +1283,22 @@ OK, no strays. Merged whole. One thing sent back: the landmark reply names a nea
 landmark the tester has NOT seen ("a nearer one, 11 m to your right, has not been on your
 screen") and how many are on the map — that tells a blind tester what it has not seen.
 Underfall round 13 goes now.
+
+## 2026-12-22 00:35 UTC — Underfall round 13 merged, with Engine's test repoint
+
+- Merged whole: `claude/world-underfall` f177716c (the climb ends in a coil over
+  the deep pool so a slip costs time; a summit at y 190; front step NOT in,
+  held on `wt/foot13`) and `claude/world-engine` 14988531 (water_exits a1
+  repointed at the kept stone).
+- Gate on the merge of both: fmt, clippy, wasm clean; versus 51 pins PASS,
+  timing OK; full workspace tests no failures; worst frame 144-147k ns of
+  347k; no strays.
+- BUILD ALERT (coordinator): the merge gate itself, 67 min, warm target, a
+  sim change. The gate is over the owner's ten minutes by itself.
+- Known faults sent to the owner with the pictures: the summit is placeholder
+  boxes on flat chequered ground and its view down shows nothing; the coil is
+  a regular spiral stair by the fall; falls from the coil onto the foot's rock
+  still kill (67 of 584); nobody has reached the top.
+- Underfall cleared 19 clean old worktrees; 6 with unpushed candidates and one
+  dirty one left as they are for the owner.
+- Engine has the slot: build time (backlog 12), then the wader question.
