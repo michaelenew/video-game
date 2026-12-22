@@ -1534,8 +1534,8 @@ scalars! {
     // **The forms the generator learned in round 1** (`breed::place`,
     // `breed::actor`): water as a medium, a foot that holds a roof, a body
     // rolled into a ball. Appended, as every knob above is.
-    BreedWaterDepth,      "Breeding", "A swimmer's depth is reckoned on no more water than (m)", Fixed, fx(1,2), fx(20,1);
-    BreedSwimHold,        "Breeding", "A swimmer holds this share of the depth below the surface", Fixed, 0, fx(1,1);
+    BreedDiveCover,       "Breeding", "A swimmer lurking has its back this far under the surface, up has it this far out, and keeps this off the bed (m)", Fixed, 0, fx(2,1);
+    BreedSwimHold,        "Breeding", "A swimmer at rest, hurt or fleeing dives this share of the depth below the surface", Fixed, 0, fx(1,1);
     BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
     BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
     BreedRollSpeed,       "Breeding", "A ball rolls downhill at (m/s per share of slope)",  Fixed, fx(1,1), fx(40,1);
@@ -1644,6 +1644,10 @@ scalars! {
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
     // **A land creature wades by its height** (`breed::actor`): appended.
     BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
+    // **A diver comes up** (`breed::actor`, `water::Depths`): appended.
+    BreedDiveHurt,    "Breeding", "A swimmer with less than this share of its health is hurt: it stays deep and comes up in turns", Fixed, 0, fx(1,1);
+    BreedUpEvery,     "Breeding", "A hurt or fleeing swimmer comes up once in", Frames, 60, 3600;
+    BreedUpFor,       "Breeding", "and stays up (a reaction and a swing at the least: 15 and 24)", Frames, 39, 1200;
 }
 
 // ---------------------------------------------------------------------------

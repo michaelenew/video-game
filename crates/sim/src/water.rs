@@ -93,16 +93,33 @@ pub fn draught(height: Fx) -> Fx {
     height.min(t::water_knee())
 }
 
-/// **Where a swimming creature's feet are** in a column of water:
-/// `breed_swim_hold`'s share of the depth under the surface (the depth
-/// reckoned at no more than `breed_water_depth`, so a deep lake does not put
-/// it out of everybody's reach), far enough under that its back is not over
-/// the surface, and never below the bed: in water shallower than itself it
-/// stands on the bed and its back shows.
-pub fn held(surface: Fx, bed: Fx, height: Fx) -> Fx {
-    let deep = surface.sub(bed).max(Fx::ZERO).min(t::breed_water_depth());
-    let below = deep.mul(t::breed_swim_hold()).max(height);
-    surface.sub(below).max(bed)
+/// **The depths a swimming creature may be at** in a column of water, as
+/// where its feet are (`breed::actor` says which it wants).
+#[derive(Clone, Copy, Debug)]
+pub struct Depths {
+    /// Up: its back `breed_dive_cover` out of the water (a body thinner than
+    /// that has its feet at the surface).
+    pub top: Fx,
+    /// Lurking: its back that far under.
+    pub under: Fx,
+    /// Dived: `breed_swim_hold`'s share of the depth under the surface,
+    /// whatever the depth, its back under and clear of the bed.
+    pub deep: Fx,
+}
+
+/// The depths of a body this tall here; `None` in water too shallow to cover
+/// it, where it cannot dive and stands on the bed.
+pub fn depths(surface: Fx, bed: Fx, height: Fx) -> Option<Depths> {
+    let cover = t::breed_dive_cover();
+    let column = surface.sub(bed);
+    if column < height.add(cover) {
+        return None;
+    }
+    let top = surface.sub(height.sub(cover).max(Fx::ZERO)).max(bed);
+    let under = surface.sub(height).sub(cover).max(bed);
+    let below = column.mul(t::breed_swim_hold()).max(height.add(cover));
+    let deep = surface.sub(below).max(bed.add(cover)).min(under).max(bed);
+    Some(Depths { top, under, deep })
 }
 
 /// How fast a body walks in water this deep over its feet, as a share of its

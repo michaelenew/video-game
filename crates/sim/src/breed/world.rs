@@ -698,6 +698,10 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
     };
     let den = (a.genome.mind.den > Fx::ZERO).then_some(origin);
     k.brain.resume(&l.brain, now, origin, den);
+    // What it is about, from what is kept, for how deep it swims.
+    let full = k.health.max(1);
+    let hurt = Fx::ratio(l.health.max(0) as i32, full) < tuning::breed_dive_hurt();
+    a.attend(k.brain.believes(now), l.brain.pursuit.chase > 0, hurt);
 }
 
 fn store(k: &Kind, l: &mut Live, share: u16, now: i32, origin: V3) {
@@ -1109,6 +1113,19 @@ pub struct PartBox {
     /// Half its length along each.
     pub half: V3,
     pub name: &'static str,
+}
+
+/// **How far under the surface a creature's back is**, metres (less than
+/// nought showing): for the picture, the play tool and the tests. `None` out
+/// of water, or for a slot with nobody alive.
+pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
+    if !l.alive() {
+        return None;
+    }
+    let at = l.pos();
+    let (surface, bed) = place.water_column(at.x, at.z)?;
+    let height = with_kind(l.kind as usize, |k| k.actor.height());
+    (bed < surface).then(|| surface.sub(at.y.add(height)))
 }
 
 /// **A creature's boxes as it stands this frame**, posed by its own drive: the
