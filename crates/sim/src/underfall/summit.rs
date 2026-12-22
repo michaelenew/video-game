@@ -26,6 +26,8 @@
 
 use crate::arena::{Material, Solid};
 use crate::atlas::Plan;
+use crate::fixed::Fx;
+use crate::math::V3;
 
 /// The lid's top, in centimetres (`layout::SHELF_TOP`, 190 m).
 const TOP: i32 = 19000;
@@ -108,6 +110,32 @@ pub const TOWER_CAP: (i32, i32, i32) = (-20000, 25000, 112500);
 /// **The view's eye**, centimetres: the lip's top (191 m) and the eye over a
 /// standing body's feet (`stops::EYE`), on the lip's tip over the hole.
 pub const VIEW_EYE: (i32, i32, i32) = (0, LIP.1[1] + 160, 57500);
+
+/// **Is this point (map metres, a body's feet) at the stop**: on the ledge,
+/// and no further than `reach` from the cairn's middle on the flat. Where a
+/// Novice takes its first class (`World::may_step_up`).
+pub fn at_the_stop(feet: V3, reach: Fx) -> bool {
+    let ledge = ledge();
+    let (lo, hi) = (ledge.min, ledge.max);
+    let over = |v: Fx, a: Fx, b: Fx| v.raw() >= a.raw() && v.raw() <= b.raw();
+    // A hair under the top is still standing on it.
+    let flat = V3::new(feet.x.sub(cairn().x), Fx::ZERO, feet.z.sub(cairn().z));
+    over(feet.x, lo.x, hi.x)
+        && over(feet.z, lo.z, hi.z)
+        && feet.y.raw() >= hi.y.raw() - Fx::ONE.raw() / 8
+        && flat.len().raw() <= reach.raw()
+}
+
+/// **The middle of the cairn's foot**, on the ledge's top, map metres.
+pub fn cairn() -> V3 {
+    let (lo, hi) = CAIRN[0];
+    let c = Solid::cm(lo, hi, Material::Rock);
+    V3::new(
+        Fx::from_raw((c.min.x.raw() + c.max.x.raw()) / 2),
+        c.min.y,
+        Fx::from_raw((c.min.z.raw() + c.max.z.raw()) / 2),
+    )
+}
 
 /// **Put the top on the plan**: one call from `super::plan`.
 pub fn put(plan: &mut Plan) {

@@ -1642,6 +1642,10 @@ scalars! {
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
+    // **The first class** (`World::may_step_up`): how near the cairn at the
+    // top of the Underfall's climb a Novice stands to take it. Appended, as
+    // every knob above is.
+    SalvageTopReach,      "Salvage",  "A Novice takes a class from within this of the top's cairn (m)", Fixed, fx(1,1), fx(10,1);
 }
 
 // ---------------------------------------------------------------------------

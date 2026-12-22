@@ -37,7 +37,9 @@
 use crate::arena::{self, ArenaId};
 use crate::class::ALL_CLASSES;
 use crate::crowd::{Aggregate, MAX_STREAMS};
+use crate::fixed::Fx;
 use crate::input::{Input, Tune};
+use crate::math::V3;
 use crate::species::{self, SpeciesId};
 use crate::state::MAX_PLAYERS;
 use crate::{Class, World};
@@ -239,6 +241,43 @@ pub enum Event {
     /// The number of played seats changed (the game's dummy keys), which
     /// takes effect at the next fresh fight.
     Seats(u8),
+    /// **A seat is stood somewhere**, facing a way: how a harness starts a
+    /// fight part of the way through a place (`play`'s `start underfall top`),
+    /// on the tape so that the tape replays. Raw fixed point, the world's own
+    /// frame: the feet, and the facing's `x` and `z`.
+    Stand {
+        seat: u8,
+        at: [i32; 3],
+        facing: [i32; 2],
+    },
+}
+
+impl Event {
+    /// Make the change.
+    pub fn apply(self, w: &mut World) {
+        match self {
+            Event::Seats(n) => w.seats = n,
+            Event::Stand { seat, at, facing } => {
+                if let Some(p) = w.players.get_mut(seat as usize) {
+                    let [x, y, z] = at.map(Fx::from_raw);
+                    p.pos = V3::new(x, y, z);
+                    p.vel = V3::ZERO;
+                    p.facing = V3::new(Fx::from_raw(facing[0]), Fx::ZERO, Fx::from_raw(facing[1]));
+                }
+            }
+        }
+    }
+
+    /// The event's words on its tape line.
+    fn to_words(self) -> String {
+        match self {
+            Event::Seats(n) => format!("seats {n}"),
+            Event::Stand { seat, at, facing } => format!(
+                "stand {seat} {} {} {} {} {}",
+                at[0], at[1], at[2], facing[0], facing[1]
+            ),
+        }
+    }
 }
 
 /// **One second of a match against a person, as this machine saw it.** The
@@ -539,9 +578,7 @@ impl Tape {
                 if *at as usize > i {
                     break;
                 }
-                match event {
-                    Event::Seats(n) => w.seats = *n,
-                }
+                event.apply(&mut w);
                 events.next();
             }
             let before = w.clone();
@@ -598,9 +635,7 @@ impl Tape {
                 if *at as usize > i {
                     break;
                 }
-                match event {
-                    Event::Seats(n) => out.push_str(&format!("@{at} seats {n}\n")),
-                }
+                out.push_str(&format!("@{at} {}\n", event.to_words()));
                 events.next();
             }
             // A knob moved on this frame, by whichever seats moved one: said
@@ -634,9 +669,7 @@ impl Tape {
             i += n;
         }
         for (at, event) in events {
-            match event {
-                Event::Seats(n) => out.push_str(&format!("@{at} seats {n}\n")),
-            }
+            out.push_str(&format!("@{at} {}\n", event.to_words()));
         }
         if !self.link.is_empty() {
             out.push_str(
@@ -693,6 +726,24 @@ impl Tape {
                     };
                     let seat = (seat.clamp(1, MAX_PLAYERS as i64) - 1) as usize;
                     tunes.push((frame, seat, Tune::set(cell as u16, raw as i32)));
+                    continue;
+                }
+                if kind == Some("stand") {
+                    let n: Vec<i32> = words.filter_map(|w| w.parse().ok()).collect();
+                    let [seat, x, y, z, fx, fz] = n[..] else {
+                        return Err(format!(
+                            "{}: a stand wants a seat, a place and a facing",
+                            at()
+                        ));
+                    };
+                    tape.events.push((
+                        frame,
+                        Event::Stand {
+                            seat: seat.clamp(0, MAX_PLAYERS as i32 - 1) as u8,
+                            at: [x, y, z],
+                            facing: [fx, fz],
+                        },
+                    ));
                     continue;
                 }
                 match (kind, words.next().and_then(|w| w.parse::<u8>().ok())) {

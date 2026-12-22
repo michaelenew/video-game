@@ -267,6 +267,37 @@ pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
     }
 }
 
+/// The keys that pick a class off the cairn's list, in the order of
+/// `sim::class::MOVERS`.
+pub(crate) const OFFER_KEYS: [KeyCode; 5] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+];
+
+/// What the cairn at the top of the climb offers, a line a class.
+fn offer_lines(pick: Option<sim::Class>) -> Vec<String> {
+    let mut out = vec![
+        "The cairn offers a first class. Your weapon, armour and salves stay here.".to_string(),
+    ];
+    for (n, class) in sim::class::MOVERS.into_iter().enumerate() {
+        out.push(format!(
+            "{} {}. {}: {}",
+            if pick == Some(class) { ">" } else { " " },
+            n + 1,
+            class.name(),
+            sim::wreck::offer_line(class)
+        ));
+    }
+    out.push(match pick {
+        Some(class) => format!("[X] become the {} -- or walk away", class.name()),
+        None => "[1-5] choose -- or walk away and stay a Novice".to_string(),
+    });
+    out
+}
+
 /// The kit line, the wagon's cue and the last thing that happened.
 pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText>>) {
     let Ok(mut t) = text.single_mut() else {
@@ -276,6 +307,21 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
         return;
     };
     let kit = sim.cur.players[0].kit;
+    // A class taken: the Novice's lines are over, and one says who you are.
+    if kit.is_graduated() {
+        let class = sim.cur.players[0].class;
+        let mut lines = vec![format!(
+            "You are the {}: {}.",
+            class.name(),
+            sim::wreck::offer_line(class)
+        )];
+        lines.extend(crate::tended::lines(&sim, ""));
+        let s = lines.join("\n");
+        if t.0 != s {
+            *t = Text::new(s);
+        }
+        return;
+    }
     let (w, a) = kit.left();
     let weapon = match (kit.weapon(), w) {
         (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
@@ -313,6 +359,9 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<KitText
     }
     if both {
         lines.push(KEYS_BOTH.to_string());
+    }
+    if sim.cur.may_step_up(0) {
+        lines.extend(offer_lines(sim.offer_pick));
     }
     let s = lines.join("\n");
     if t.0 != s {
