@@ -5,7 +5,10 @@
   - look15/stones (on Underfall's 33581f9c): the climb's hung stones no longer mushrooms.
   - look15/summit (on Underfall's 33581f9c): the lid's drawn edge to match the solid, its ground, rim trees, mountain.
   - look15/bodies: Contour::frayed's cause, then the bred creatures' skin.
-  - Waiting: the swim pose's blend. Stones and summit can merge into the line only after Underfall's rounds 14 and 15.
+  - Waiting: the swim pose's blend.
+  - 23:05Z: Underfall's rounds 14 and 15 are on the line (0886386c), so stones and summit may now go to it. Beam has its first commit (aedad2a3, not yet judged) and is on the rubble; bodies has two (38606d6d the keel's number, c18dfd59 SHOT_BRED) and is on the skin; stones and summit uncommitted, in work.
+  - Overlaps: `fn broken` in forms/stone.rs is the beam worker's, the rest of that file the stones worker's. The mountain's table moves to `sim::shelf::peak::PEAK` (same rows) when the Shelf's branch lands, and `PEAK`/`RISE` go from underfall/summit.rs: repoint forms/summit.rs then (both leads told).
+  - After: forms/shore.rs throws long blades from rocks much taller than wide (place to come from Underfall); the Shelf's own pieces when it sends a list.
 - **Found before it (2026-12-22):**
   - Job 1, the dark first look: closed as "capture, not light" (coordinator). Six runs (four at HEAD, one of them on a loaded machine, two at 6075201c) give mean brightness 0.214, like light12's picture (0.2137); the round-12 picture is 0.186. No code changed.
   - Job 2, the pale zigzag panel: not the throat. Removing the throat changes no pixel there; zeroing `lightwell::shaft` removes the panel, so it is the fall's beam shell, outlined by the hole's jagged edge. A pale-blue zigzag region left of it is not identified. Next: the beam's outline, with before and after of the fall.
