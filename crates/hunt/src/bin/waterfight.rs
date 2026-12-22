@@ -217,6 +217,8 @@ fn reach(class: Class, novice: bool) -> f32 {
     }
 }
 
+// One on the stack a fight: the size of the larger is nothing.
+#[allow(clippy::large_enum_variant)]
 enum Bot {
     Bred(BredPlan),
     Maw(MawBot),
@@ -228,7 +230,9 @@ enum Bot {
 /// walks away from it on this one.
 struct MawBot {
     cooldown: u16,
-    strike: u32,
+    /// The round of presses it goes through, the same on every ground.
+    strikes: &'static [u32],
+    next: usize,
 }
 
 impl MawBot {
@@ -264,7 +268,9 @@ impl MawBot {
         if near <= reach.min(12.0) && self.cooldown == 0 && me.action.actionable() {
             self.cooldown = 24;
             let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, aimed);
-            return Input::looking_at(self.strike as _, wire, pitch);
+            self.next += 1;
+            let strike = self.strikes[self.next % self.strikes.len()];
+            return Input::looking_at(strike as _, wire, pitch);
         }
         let walk = if near > reach * 0.6 {
             steer(aim, d.normalized())
@@ -296,18 +302,15 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
             for beast in w.monsters.iter_mut().flatten() {
                 beast.brain.rng = seed | 1;
             }
-            // Her press on land.
-            let strike = match class {
-                _ if novice => Input::LEFT as u32,
-                Class::ShadowReaver => Input::MIDDLE as u32,
-                Class::Elementalist => Input::SPECIAL as u32,
-                _ => Input::LEFT as u32,
-            };
+            // The same round of presses on every ground, so dry and deep
+            // differ in what the buttons do and not in which are pressed.
+            let strikes = water_presses(class, novice);
             (
                 w,
                 Bot::Maw(MawBot {
                     cooldown: 0,
-                    strike,
+                    strikes,
+                    next: 0,
                 }),
             )
         }
@@ -383,8 +386,49 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
             input.bits = (input.bits as u32 & !buttons | mine[next % mine.len()]) as _;
         }
         was_asking = asking;
+        let before_me = w.players[0];
+        let before_hp = health(&w);
+        let before_maw = w.monsters[0];
         w.advance([input, Input::default()]);
         let me = w.players[0];
+        if let Ok(path) = std::env::var("WF_TRACE") {
+            use std::io::Write;
+            let mut out = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .unwrap();
+            let name = |a: &Action| {
+                a.attack_kind()
+                    .map_or("", |k| sim::moves::get(class, k).name)
+            };
+            let started = (matches!(me.action, Action::Startup { .. } | Action::Channel { .. })
+                && name(&before_me.action) != name(&me.action))
+            .then(|| name(&me.action));
+            let m = w.monsters[0];
+            writeln!(
+                out,
+                "{} start={} act={} hurt={} marks={} hp={} me=({:.1},{:.2},{:.1}) gr={} stalls={} dodged={} maw=({:.1},{:.2},{:.1}) mawdoing={} mawhurt={}",
+                w.frame - from,
+                started.unwrap_or(""),
+                name(&me.action),
+                before_hp.unwrap_or(0) - health(&w).unwrap_or(0),
+                me.marks,
+                me.health,
+                f(me.pos.x),
+                f(me.pos.y),
+                f(me.pos.z),
+                me.grounded as u8,
+                me.air_stalls,
+                me.air_dodged as u8,
+                m.map_or(0.0, |m| f(m.pos.x)),
+                m.map_or(0.0, |m| f(m.pos.y)),
+                m.map_or(0.0, |m| f(m.pos.z)),
+                m.map_or(0, |m| m.doing.tag()),
+                before_maw.map_or(0, |_| before_me.health - me.health),
+            )
+            .unwrap();
+        }
         let ground_now = w.terrain();
         let swimming = water::afloat(&me, &ground_now);
         let deaf = swimming && !sim::tuning::water_fight();
@@ -475,6 +519,88 @@ fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[(C
     }
 }
 
+/// **Can the Brackenmaw answer a fighter who stays out over the deep?** It is
+/// put 4 m on the shallow side of where the water passes what it will step
+/// into (`water_roam_deep`), she `off` metres on the deep side, and she does
+/// not move: she presses her round at it for thirty seconds. It is left to do
+/// what it does.
+fn edge(fighters: &[(Class, bool)]) {
+    // The same stand, on dry ground: what it does to a fighter it can walk to.
+    for (off, dry) in [(3, false), (6, false), (3, true), (6, true)] {
+        for &(class, novice) in fighters {
+            let classes = [class; 2];
+            let mut w = World::arrive(
+                classes,
+                sim::valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                1,
+            );
+            let deep_at = |w: &World, z: i32| {
+                w.terrain()
+                    .water_depth_at(Fx::ZERO, Fx::from_int(z))
+                    .map_or(0.0, f)
+            };
+            let line = f(sim::tuning::water_roam_deep());
+            let z = (340..420)
+                .find(|z| (0..16).all(|d| deep_at(&w, z + d) > line))
+                .expect("an edge");
+            let z = if dry { 254 } else { z };
+            if novice {
+                w.players[0].kit = sim::salvage::Carry::novice();
+            }
+            w.players[1].health = 0;
+            let (mx, mz) = (Fx::ZERO, Fx::from_int(z - 4));
+            let y = w.terrain().ground_under(V3::new(mx, Fx::from_int(60), mz));
+            let m = w.monsters[0].as_mut().expect("the maw");
+            m.pos = V3::new(mx, y, mz);
+            let began = (m.health, w.players[0].health);
+            let start = on_ground(&w, Fx::ZERO, Fx::from_int(z + off));
+            w.players[0].pos = start;
+            w.players[0].grounded = false;
+            let strikes = water_presses(class, novice);
+            let mut next = 0;
+            let (mut attacks, mut deepest, mut last_tag) = (0u32, 0.0f32, 0);
+            for frame in 0..1800u32 {
+                let me = w.players[0];
+                let Some(m) = w.monsters[0] else { break };
+                if m.health <= 0 || me.health <= 0 {
+                    break;
+                }
+                let at = m.world_of(0, V3::ZERO);
+                let d = at.sub(me.pos);
+                let wire = turns_to_aim(atan2_turns(d.z, d.x).sub(me.carry_yaw));
+                let input = if frame % 24 == 0 {
+                    next += 1;
+                    let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+                    Input::looking_at(strikes[next % strikes.len()] as _, wire, pitch)
+                } else {
+                    Input::aimed(0, wire)
+                };
+                w.advance([input, Input::default()]);
+                if let Some(m) = w.monsters[0] {
+                    let tag = m.doing.tag();
+                    attacks += u32::from(tag == 1 && last_tag != 1);
+                    last_tag = tag;
+                    deepest =
+                        deepest.max(w.terrain().water_depth_at(m.pos.x, m.pos.z).map_or(0.0, f));
+                }
+            }
+            let m = w.monsters[0].expect("the maw");
+            let who = if novice { "Novice" } else { class.name() };
+            println!(
+                "{} she {off:2} m out  {who:14} maw lost {:4} of {}  she lost {:4} of {}  maw attacks {attacks:2}  deepest it stood {deepest:.2} m  ends {:.1} m from her",
+                if dry { "dry " } else { "edge" },
+                began.0 - m.health,
+                began.0,
+                began.1 - w.players[0].health.max(0),
+                began.1,
+                flat(m.pos, w.players[0].pos),
+            );
+        }
+    }
+}
+
 fn main() {
     let seeds: u32 = arg("--seeds").and_then(|n| n.parse().ok()).unwrap_or(3);
     let rows = std::env::args().any(|a| a == "--rows");
@@ -507,6 +633,27 @@ fn main() {
         .map(|c| (*c, false))
         .chain([(Class::Champion, true)])
         .collect();
+    // One Brackenmaw fight, a line a frame into `$WF_TRACE`.
+    if let Some(name) = arg("--trace") {
+        let class = *MOVERS
+            .iter()
+            .find(|c| c.name().to_lowercase().contains(&name.to_lowercase()))
+            .expect("a mover");
+        let at = if arg("--ground").as_deref() == Some("dry") {
+            dry
+        } else {
+            deep.0
+        };
+        let seed = arg("--seed").and_then(|n| n.parse().ok()).unwrap_or(0);
+        println!("{}", play(Foe::Maw, class, false, at, seed).line());
+        return;
+    }
+    // The Brackenmaw at the edge of the deep and a fighter who holds her
+    // place out over it.
+    if std::env::args().any(|a| a == "--edge") {
+        edge(&fighters);
+        return;
+    }
     if std::env::args().any(|a| a == "--shipped") {
         shipped(seeds, &grounds, &fighters);
         return;

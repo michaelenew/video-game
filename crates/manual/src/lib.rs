@@ -942,7 +942,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run --release -p hunt --bin waterfight",
-                "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. docs/world/water-bodies/fighting-in-water.md has what it found.",
+                "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. --edge puts the Brackenmaw at the edge of the deep and holds each fighter out over it, beside the same stand on dry ground; --trace <class> (--ground dry or deep, --seed) plays one Brackenmaw fight and writes a line a frame to the file $WF_TRACE names. docs/world/water-bodies/fighting-in-water.md has what it found.",
             ),
             e(
                 "cargo run -p sim --bin goad",

@@ -66,20 +66,67 @@ dry or deep, so they say nothing about safety.
 
 ### The Brackenmaw
 
+The bot goes through the same round of presses on every ground. (The first
+table pressed one button on dry ground -- the Reaver's shuriken, the Blood
+mage's Rend -- and the whole round in the water, which made the Reaver look
+eight times as fast there.)
+
 | Fighter | Won / lost dry | Won / lost deep | Kill dry | Kill deep | Health lost dry / deep |
 | --- | --- | --- | --- | --- | --- |
-| Champion | 10 / 0 | 5 / 5 | 25 s | 62 s | 24% / 82% |
-| Shadow Reaver | 9 / 1 | 10 / 0 | 77 s | 9 s | 47% / 6% |
-| Elementalist | 0 / 10 | 0 / 10 | never | 135 s | 100% / 100% |
-| Blood mage | 10 / 0 | 7 / 0 | 17 s | 150 s | 0% / 2% |
-| Dual mage | 0 / 10 | 0 / 10 | 190 s | 271 s | 100% / 100% |
+| Champion | 10 / 0 | 4 / 6 | 35 s | 63 s | 35% / 84% |
+| Shadow Reaver | 10 / 0 | 10 / 0 | 14 s | 9 s | 0% / 6% |
+| Elementalist | 0 / 10 | 0 / 10 | 345 s | 138 s | 100% / 100% |
+| Blood mage | 10 / 0 | 10 / 0 | 12 s | 33 s | 0% / 6% |
+| Dual mage | 0 / 10 | 0 / 10 | 101 s | 271 s | 100% / 100% |
 | Novice | 1 / 9 | 4 / 6 | 99 s | 137 s | 100% / 87% |
-| all, of 60 | 30 / 30 | 26 / 31 | 70 s | 92 s | 62% / 63% |
+| all, of 60 | 31 / 29 | 28 / 32 | 40 s | 60 s | 56% / 64% |
 
-Over all of them the water costs about what "a bit of slowness" should. By
-class it does not: the Champion and the Blood mage are much worse off in it
-against this creature, and the Reaver much better. The bot is too crude to say
-why, or whether a person would find the same.
+Why the classes differ, from single fights read frame by frame (`--trace`):
+
+- **Reaver, quicker in the water: her kit.** The same five presses are Reave,
+  Shuriken, Reave, Send shadow, Executioner on land and Reave, Fan, Reave,
+  Whirl, Executioner there. Sending the shadow strikes nothing; Whirl strikes
+  and marks.
+- **Champion, slower: his kit.** The string (Sword, Backcut, Upcut and the
+  rest) is the floor's. In the water he has the three aerials.
+- **Blood mage, slower: her kit.** Her blood falls to the bed. Nothing in the
+  water drinks a pool, so the Rend and the Black spike do not grow.
+
+**No loophole was found.** A swimmer's free frames reset the counts that wait
+for a landing (`air_dodged`, `air_stalls`, `carpets`, `leap_used`, the Dual
+mage's hop and springs), and none buys anything there: there is no hang, the
+dodge is the ground's frames at 0.6 of its length, and jumps and the hop are
+refused. Lockouts are the same. Over ten seconds no button begins more moves in
+deep water than it does on land (`tests/water_fight.rs`), but for the Air bolt,
+which is held to the Bolt's count. One thing water does spare: an air move can
+be thrown again without a landing between, so single air moves come more often
+than jumping gets them (Air sword 20 against 15, Fan 19 against 13, Fire carpet
+19 against 12), though never more often than the button's ground move and air
+move allow.
+
+### The Brackenmaw cannot follow (for the Creature lead)
+
+It will not step into water over 1.6 m (`water_roam_deep`), so **the deep
+fights above could not happen in play**: they put it on the bed of the lake.
+What happens in play, `waterfight --edge`: the Brackenmaw 4 m on the shallow
+side of that line, the fighter holding still out past it (and the same stand on
+dry ground), thirty seconds.
+
+| Stand | Where | Maw lost, of 7000 | She lost |
+| --- | --- | --- | --- |
+| Reaver, 6 m | over the edge | 7000 (dead) | 0 of 750 |
+| Reaver, 6 m | dry | 5289 | 300 |
+| Elementalist, 3 m | over the edge | 2633 | 600 of 1000 |
+| Elementalist, 3 m | dry | 494 | 1000 (dead) |
+| Elementalist, 6 m | over the edge | 3161 | 0 |
+| Elementalist, 6 m | dry | 523 | 1000 (dead) |
+| Blood mage, 3 m | over the edge | 4650 | 0 of 1000 |
+| Dual mage, 3 m | over the edge | 1540 | 791 |
+
+Struck from out there it stands at the line throwing what it has; when nothing
+of hers reaches it, it walks home (at 6 m the Champion, the Dual mage and the
+Novice; at 12 m everybody). A fighter with reach can kill it from the water for
+nothing. Not changed here.
 
 ## What was tried before it was turned on
 

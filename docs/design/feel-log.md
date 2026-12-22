@@ -10832,7 +10832,7 @@ walked on the air, about 0.7 m over the surface.
 3600 for the small swarm); not yet seen in the game or met by a walker. Whether
 water should stop a shot is not decided: `docs/world/water-bodies/README.md`.
 
-## A land creature wades by its height
+## 2026-12-22: a land creature wades by its height
 
 **Changed** `breed_wade_share`, new, 0.6: a bred land body steps into water no
 deeper than that share of its height.
@@ -10868,12 +10868,14 @@ floor.
 **Why** the owner: "Yes, turn it on with swimming at 55% and wading at 75%".
 **Verdict** kept on bot measures, not yet played. Against the three bred kinds
 that swim, a kill over a head takes 17 s against 16 s on dry ground (170 of 180
-won on both); against the Brackenmaw 26 of 60 won over a head against 30 dry,
-92 s against 70 s a kill (`docs/world/water-bodies/fighting-in-water.md`).
-Watch: whether 3.9 m/s reads as water; the Elementalist and the Dual mage
-against the Brackenmaw over a head.
+won on both); against the Brackenmaw put on the lake bed, 28 of 60 won over a head
+against 31 dry, 60 s against 40 s a kill
+(`docs/world/water-bodies/fighting-in-water.md`). No loophole found in what a
+swimmer can throw. **The Brackenmaw cannot follow into water over 1.6 m**, so a
+fighter with reach kills it from there for nothing: the Creature lead's.
+Watch: whether 3.9 m/s reads as water.
 
-## Animals dive
+## 2026-12-22: animals dive, and come up
 
 **Changed** a swimming creature dives by what it is about
 (`docs/world/water-bodies/README.md`): `breed_swim_hold` 0.5 to 0.7 of the
