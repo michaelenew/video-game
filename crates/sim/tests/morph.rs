@@ -152,6 +152,11 @@ fn fed_the_same_thing_its_size_only_closes_on_the_donors() {
             for feed in 1..=8 {
                 let gap = target.sub(m.genome.sliders.size).abs();
                 m.eat(kind, dg);
+                // A stage (cut H) is size added on purpose, once it is the
+                // donor in every part there is: past the donor's, by design.
+                if m.tier > 0 {
+                    break;
+                }
                 let now = target.sub(m.genome.sliders.size).abs();
                 assert!(
                     now <= gap,
@@ -198,4 +203,42 @@ fn a_new_stance_comes_over_a_third_a_feeding() {
         &[Some(Fx::ratio(1, 3)), Some(Fx::ratio(2, 3)), None],
         "{shares:?}"
     );
+}
+
+/// Systems morph cut H: a morph that has grown and become what it eats is
+/// not done; each meal after passes a stage, until the Oven's last.
+#[test]
+fn a_grown_morph_that_has_nowhere_left_to_go_passes_stages() {
+    let gnawer = cast("Gnawers");
+    let mut m = Morph::hatch(&gnawer, 2);
+    // Fed its own kind: nothing to graft, so growth, then stages.
+    let mut stages = Vec::new();
+    for _ in 0..16 {
+        let fed = m.eat(TrophyKind::Tooth, &gnawer);
+        if m.grown() {
+            stages.push((m.tier, m.stage(), fed.iter().next().is_some()));
+        }
+    }
+    assert_eq!(m.stage(), "ancient", "stages: {stages:?}");
+    assert_eq!(m.tier as i32, sim::tuning::morph_stages());
+    // Every meal that passed a stage said so: a size line.
+    assert!(
+        stages
+            .iter()
+            .filter(|s| s.0 > 0)
+            .all(|s| s.2 || s.0 as i32 == sim::tuning::morph_stages()),
+        "{stages:?}"
+    );
+    // An egg starts it over, young again.
+    m.eat_egg(&gnawer, 1);
+    assert_eq!((m.tier, m.stage()), (0, "young"));
+}
+
+#[test]
+fn a_young_morph_is_not_staged() {
+    let mut m = Morph::hatch(&cast("Gnawers"), 2);
+    m.eat(TrophyKind::Tooth, &cast("Gnawers"));
+    assert!(!m.grown());
+    assert_eq!(m.tier, 0);
+    assert_eq!(m.stage(), "young");
 }

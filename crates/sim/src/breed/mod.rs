@@ -64,17 +64,36 @@
 pub mod actor;
 pub mod archetypes;
 pub mod brain;
+pub mod bred;
 pub mod build;
 pub mod climb;
 pub mod cross;
 pub mod drive;
+pub mod ecology;
+pub mod ecology_bake;
+pub mod ecology_baked;
+pub mod ecology_place;
+pub mod habitat;
+pub mod homes;
 pub mod locomotion;
+pub mod mind;
 pub mod morph;
+pub mod organ;
+pub mod place;
 pub mod plan;
 pub mod posture;
 pub mod rear;
+pub mod search;
+pub mod senses;
+pub mod shape;
+pub mod stone;
 pub mod strike;
+pub mod swarm;
 pub mod verdict;
+pub mod world;
+
+pub use mind::{Eyes, Fear, Mind, Senses, Swarm};
+pub use organ::{Magic, Organ, School, Schools};
 
 use crate::fixed::Fx;
 
@@ -256,17 +275,36 @@ pub enum Tip {
     Blade,
     /// Feathers, for a wing.
     Feather,
+    /// **A fin or a paddle** (generator A3): the limb ends in a broad blade
+    /// that pushes water. On land it is a flipper, and the body that has
+    /// them walks badly. What makes a swimmer's limbs read as a swimmer's.
+    Fin,
+    /// **A sucker** (A4): the foot holds a wall or a roof by suction, as a
+    /// gecko's or a tree frog's does. Any grounded pair with it clings.
+    Sucker,
+    /// **A hook** (A4): the foot holds by a hooked claw, as a bat's or a
+    /// sloth's does. Clings the way a sucker does; a hooked foot lets go
+    /// the instant it is lifted, a sucker's lingers.
+    Hook,
 }
 
 impl Tip {
-    pub const ALL: [Tip; 6] = [
+    pub const ALL: [Tip; 9] = [
         Tip::Pad,
         Tip::Hoof,
         Tip::Claw,
         Tip::Talon,
         Tip::Blade,
         Tip::Feather,
+        Tip::Fin,
+        Tip::Sucker,
+        Tip::Hook,
     ];
+
+    /// Does a foot with this tip hold to a wall or a roof?
+    pub const fn clings(self) -> bool {
+        matches!(self, Tip::Sucker | Tip::Hook)
+    }
 }
 
 /// One pair of limbs.
@@ -336,10 +374,23 @@ pub enum Crown {
     Crest,
     /// Eyes on stalks, or feelers: a creature that senses more than it sees.
     Feelers,
+    /// **A frill** (vocabulary round): one flat plate standing behind the
+    /// skull, as wide as the torso -- wide at the top in the front view.
+    /// Not in [`Crown::ALL`], which the cast's lineages roll from: a frill
+    /// is bred only where the forms' rate is on ([`Crown::EVERY`]).
+    Frill,
 }
 
 impl Crown {
     pub const ALL: [Crown; 4] = [Crown::None, Crown::Horns, Crown::Crest, Crown::Feelers];
+    /// [`Crown::ALL`] and the frill: what the generator's search draws from.
+    pub const EVERY: [Crown; 5] = [
+        Crown::None,
+        Crown::Horns,
+        Crown::Crest,
+        Crown::Feelers,
+        Crown::Frill,
+    ];
 }
 
 /// What the tail ends in.
@@ -397,10 +448,130 @@ pub enum Back {
     Sacs,
     /// A load carried: the Siegeshell's siege works.
     Burden,
+    /// **A sail** (vocabulary round): one thin plate standing tall over the
+    /// spine -- tall and narrow in the side view. Not in [`Back::ALL`], as
+    /// [`Crown::Frill`] is not ([`Back::EVERY`] has it).
+    Sail,
 }
 
 impl Back {
     pub const ALL: [Back; 4] = [Back::Plain, Back::Ridge, Back::Sacs, Back::Burden];
+    /// [`Back::ALL`] and the sail: what the generator's search draws from.
+    pub const EVERY: [Back; 5] = [
+        Back::Plain,
+        Back::Ridge,
+        Back::Sacs,
+        Back::Burden,
+        Back::Sail,
+    ];
+}
+
+// ---------------------------------------------------------------------------
+// Forms: the ways a body is built and moves that the stations cannot say
+// ---------------------------------------------------------------------------
+
+/// The most leg-bearing segments a trunk has ([`Form::trunk`]). What the
+/// bone budget allows: one bone a segment and one a leg is
+/// `13 + 26 + head = 40`. With two-boned legs (a knee) it is seven.
+pub const MAX_TRUNK: usize = 13;
+
+/// The most segments a trunk has with a knee in every leg (two bones a
+/// leg, five a segment, `7 * 5 + head = 36`).
+pub const KNEED_TRUNK: usize = 7;
+
+/// Whether a body goes under the ground, as a choice (generator A2, A5).
+/// Today's rule -- a limbless body burrows, and a legged one that stands on
+/// spades -- is [`Burrow::Auto`], which is every creature in the cast.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Burrow {
+    /// Whatever the plan implies: limbless or spades.
+    Auto,
+    /// Never: a limbless body keeps to the surface and undulates over it, a
+    /// snake's way (A2); a body on spades only digs claws in.
+    Never,
+    /// It goes under whatever it stands on: it travels beneath the floor,
+    /// the ground swelling over it, and surfaces to bite (A5).
+    Always,
+}
+
+impl Burrow {
+    pub const ALL: [Burrow; 3] = [Burrow::Auto, Burrow::Never, Burrow::Always];
+}
+
+/// What a body lives in (generator A3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Medium {
+    /// On the ground. Water is a place it wades or avoids.
+    Land,
+    /// In water and out of it: an otter's, a crocodile's.
+    Both,
+    /// **In water only**: it holds a depth, and a place with no water under
+    /// it is a place it never goes ([`place::Place`]).
+    Water,
+}
+
+impl Medium {
+    pub const ALL: [Medium; 3] = [Medium::Land, Medium::Both, Medium::Water];
+}
+
+/// The genes that say a body is built or moves in a way the four stations
+/// and the minors cannot (generator round 1, Pass A,
+/// `docs/world/creatures/generator/cut-round-1.md`). Every one is free to
+/// combine with every other gene; [`plan::repair`] settles the ones that
+/// cannot stand together. [`Form::NONE`] is the cast: all of them off.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct Form {
+    /// **A1, the many-legged trunk.** Leg-bearing segments in a chain, one
+    /// pair each, walking in a metachronal wave down the body; `0` is off.
+    /// Their legs are built like the first walking pair the stations hold
+    /// (the template: length, girth, tip). Up to [`MAX_TRUNK`].
+    pub trunk: u8,
+    /// **A2 and A5**: surface or under.
+    pub burrow: Burrow,
+    /// **A3**: where it lives.
+    pub medium: Medium,
+    /// **A6, the ball defence.** It rolls up, armoured on the outside, and
+    /// rolls downhill.
+    pub ball: bool,
+    /// **A long neck, the head carried high** (vocabulary round): `0` is
+    /// off, the head kind's own neck; `1` to [`MAX_NECK`] a neck of 0.30,
+    /// 0.45 or 0.60 of the body's length, held up at 56, 68 or 79 degrees.
+    /// Tall and narrow in the side view: a heron's, a giraffe's.
+    pub neck: u8,
+    /// **A lean** (vocabulary round): [`Lean::Off`] is the cast's, whose
+    /// pitch the posture holds to a hyena's back; a lean releases the cap
+    /// for this body alone.
+    pub lean: Lean,
+}
+
+/// The most a long neck steps up ([`Form::neck`]).
+pub const MAX_NECK: u8 = 3;
+
+/// Which way a level body leans, when it is let to ([`Form::lean`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Lean {
+    /// The cast's: the pitch slider moves the torso a hyena's back at most.
+    Off,
+    /// Front high: the pitch slider tips the nose up, a sixth of a turn
+    /// at the most on two legs and a tenth on four.
+    Up,
+    /// Rear high: the pitch slider tips the nose down, a hunch.
+    Down,
+}
+
+impl Lean {
+    pub const ALL: [Lean; 3] = [Lean::Off, Lean::Up, Lean::Down];
+}
+
+impl Form {
+    pub const NONE: Form = Form {
+        trunk: 0,
+        burrow: Burrow::Auto,
+        medium: Medium::Land,
+        ball: false,
+        neck: 0,
+        lean: Lean::Off,
+    };
 }
 
 /// The minors together.
@@ -523,6 +694,13 @@ pub struct Genome {
     pub limbs: [Option<LimbPair>; STATIONS],
     pub minors: Minors,
     pub sliders: Sliders,
+    /// The forms (generator Pass A): [`Form::NONE`] for the cast.
+    pub form: Form,
+    /// How it senses and decides (generator Pass B): [`Mind::NONE`] for
+    /// the cast.
+    pub mind: Mind,
+    /// What it shows (generator Pass C): [`Organ::NONE`] for the cast.
+    pub organ: Organ,
 }
 
 impl Genome {
@@ -557,8 +735,35 @@ impl Genome {
     }
 
     /// A number that changes with any gene: for a quick "is it the same
-    /// creature" and for seeding anything derived from it.
+    /// creature" and for seeding anything that is its *doing* (its brain's
+    /// rolls). A body's own idle and its posture are seeded by
+    /// [`Genome::body_fingerprint`], which a mind does not move: what a
+    /// creature knows and decides is not what it looks like.
     pub fn fingerprint(&self) -> u64 {
+        let mut h = self.frame_hasher();
+        self.hash_organ(&mut h);
+        self.hash_mind(&mut h);
+        h.finish()
+    }
+
+    /// [`Genome::fingerprint`] of the body alone: every gene but the mind.
+    pub fn body_fingerprint(&self) -> u64 {
+        let mut h = self.frame_hasher();
+        self.hash_organ(&mut h);
+        h.finish()
+    }
+
+    /// **What a body's own stance and idle are seeded by**: every gene of
+    /// its frame -- the plan, the limbs, the minors, the sliders, the forms
+    /// -- and none of what is added to it. A lit part, a gland and a spit
+    /// are parts and a move on a body that stands as it stood
+    /// ([`Genome::body_fingerprint`] has them; this does not), so giving a
+    /// creature an organ never changes how it holds itself.
+    pub fn frame_fingerprint(&self) -> u64 {
+        self.frame_hasher().finish()
+    }
+
+    fn frame_hasher(&self) -> Hasher {
         let mut h = Hasher::new();
         h.word(self.stance as u32);
         h.word(self.head as u32);
@@ -585,7 +790,77 @@ impl Genome {
         for s in Slider::ALL {
             h.word(self.sliders.get(s).raw() as u32);
         }
-        h.finish()
+        // A form that is off hashes to nothing, so the cast's fingerprints
+        // (which seed each body's own idle) are what they always were.
+        if self.form != Form::NONE {
+            h.word(self.form.trunk as u32);
+            h.word(self.form.burrow as u32);
+            h.word(self.form.medium as u32);
+            h.word(self.form.ball as u32);
+        }
+        // The vocabulary round's two form genes hash only when on, so a row
+        // that has neither is the row it was.
+        if self.form.neck != 0 || self.form.lean != Lean::Off {
+            h.word(0x0c00_0010);
+            h.word(self.form.neck as u32);
+            h.word(self.form.lean as u32);
+        }
+        h
+    }
+
+    fn hash_organ(&self, h: &mut Hasher) {
+        // So is an organ: a lit part, a spit and a gland are a body and a
+        // kit, not a decision, so they are in the body's fingerprint.
+        if self.organ != Organ::NONE {
+            h.word(0x0c00_0001);
+            h.word(self.organ.glow.raw() as u32);
+            h.word(self.organ.spit as u32);
+            h.word(self.organ.magic as u32);
+            // The schools hash only when on, so an organ from before them
+            // is the organ it was.
+            let s = &self.organ.schools;
+            if *s != Schools::NONE {
+                h.word(0x0c00_0020);
+                h.word(s.primary as u32);
+                h.word(s.accent as u32);
+                h.word(s.look_of(s.primary) as u32);
+                h.word(s.look_of(s.accent) as u32);
+                // A second look the search chose; the derived one adds
+                // nothing, so a table from before it is what it was.
+                if s.second != organ::SECOND_DERIVED {
+                    h.word(0x0c00_0021);
+                    h.word(s.second as u32);
+                }
+            }
+        }
+    }
+
+    fn hash_mind(&self, h: &mut Hasher) {
+        // So is a mind: off, it adds nothing.
+        if self.mind != Mind::NONE {
+            let m = &self.mind;
+            h.word(m.senses.eyes as u32);
+            h.word(m.senses.dark as u32);
+            h.word(m.senses.motion as u32);
+            h.word(m.senses.hearing as u32);
+            h.word(m.senses.vibration as u32);
+            h.word(m.senses.smell as u32);
+            h.word(m.ambush as u32);
+            h.word(m.fear as u32);
+            h.word(m.den.raw() as u32);
+            h.word(m.scavenger as u32);
+            h.word(m.shy as u32);
+            h.word(m.swarm.count as u32);
+            h.word(m.swarm.spread.raw() as u32);
+            // Pass C's behaviours hash only when on, so a mind from before
+            // them is the mind it was.
+            if m.curious {
+                h.word(0x0c00_0002);
+            }
+            if m.lure {
+                h.word(0x0c00_0003);
+            }
+        }
     }
 }
 

@@ -130,8 +130,7 @@ pub fn handle_requests_kept(
     advance_each(world, requests, None, |world, inputs| {
         let before = world.clone();
         ledger.record(&before, inputs);
-        let (fed, n) = ledger.due(world.frame.wrapping_add(1));
-        world.advance_with(inputs, &fed[..n]);
+        ledger.advance(world, inputs);
         watch(&before, inputs, world);
     });
 }
@@ -151,8 +150,7 @@ pub fn handle_requests_seated(
     advance_each(world, requests, Some(seats), |world, inputs| {
         let before = world.clone();
         ledger.record(&before, inputs);
-        let (fed, n) = ledger.due(world.frame.wrapping_add(1));
-        world.advance_with(inputs, &fed[..n]);
+        ledger.advance(world, inputs);
         watch(&before, inputs, world);
     });
 }
@@ -181,6 +179,7 @@ fn advance_each(
             }
             GgrsRequest::LoadGameState { cell, .. } => {
                 *world = cell.load().expect("ggrs asked to load an empty cell");
+                sim::breed::world::warm_for(world);
             }
             GgrsRequest::AdvanceFrame { inputs } => {
                 let mut frame_inputs = [Input::default(); MAX_PLAYERS];

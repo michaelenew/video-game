@@ -111,14 +111,22 @@ impl Fx {
     /// distances the simulation measures, and the long way was a sixth of
     /// a crowded frame.
     pub const fn sqrt(self) -> Fx {
-        if self.0 <= 0 {
+        Fx::sqrt_raw(self.0 as i64)
+    }
+
+    /// [`Fx::sqrt`] of a 16.16 value held in 64 bits, so a sum of squares
+    /// that is past `Fx::MAX` (a distance over 181 m squared) is not clipped
+    /// before the root is taken. For anything an `Fx` could hold it is
+    /// exactly [`Fx::sqrt`]; above that it is the plain floor root.
+    pub const fn sqrt_raw(raw: i64) -> Fx {
+        if raw <= 0 {
             return Fx::ZERO;
         }
         // sqrt(x * 2^16) * 2^8 == sqrt(x) in 16.16 terms.
-        let n = (self.0 as i64) << FRAC_BITS;
+        let n = raw << FRAC_BITS;
         let s = floor_sqrt(n as u64) as i64;
-        if (s + 1) * (s + 1) == n + 1 {
-            return self.sqrt_by_steps();
+        if raw <= i32::MAX as i64 && (s + 1) * (s + 1) == n + 1 {
+            return Fx(raw as i32).sqrt_by_steps();
         }
         Fx(saturate(s))
     }
@@ -140,14 +148,24 @@ impl Fx {
     }
 }
 
-/// The square root of `n`, rounded down: Newton's steps from a power of two
-/// at or above the root, until they stop falling.
+/// The square root of `n`, rounded down: Newton's steps from just above the
+/// root, until they stop falling. The start is read off [`ROOTS`] by the
+/// number's top eight bits, within a part in a hundred of the root, so it
+/// takes two or three divisions where a start at a power of two took six.
 pub const fn floor_sqrt(n: u64) -> u64 {
     if n < 2 {
         return n;
     }
     let bits = 64 - n.leading_zeros();
-    let mut x = 1u64 << bits.div_ceil(2);
+    let mut x = if bits < 7 {
+        1u64 << bits.div_ceil(2)
+    } else {
+        // `n >> 2 * half` is in 64..256, and the root of one more than it,
+        // shifted back up, is above the root of `n`.
+        let half = (bits - 7) / 2;
+        let top = (n >> (2 * half)) as usize;
+        (((ROOTS[top - 64] as u64) << half) + 15) >> 4
+    };
     loop {
         let y = (x + n / x) >> 1;
         if y >= x {
@@ -156,6 +174,22 @@ pub const fn floor_sqrt(n: u64) -> u64 {
         x = y;
     }
 }
+
+/// Sixteen times the square root of 65, 66 ... 256, rounded up.
+static ROOTS: [u16; 192] = {
+    let mut table = [0u16; 192];
+    let mut k = 0;
+    while k < 192 {
+        let square = (k as u32 + 65) * 256;
+        let mut root = 0u32;
+        while root * root < square {
+            root += 1;
+        }
+        table[k] = root as u16;
+        k += 1;
+    }
+    table
+};
 
 const fn saturate(v: i64) -> i32 {
     if v > i32::MAX as i64 {

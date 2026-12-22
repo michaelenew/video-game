@@ -41,11 +41,19 @@ use crate::shadow;
 use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
+use crate::water;
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
 /// fight). Four until then, the match it was built as.
 pub const MAX_PLAYERS: usize = 8;
+
+/// How many effect slots the checksum still writes. The hash writes 128 slots,
+/// as it did when the hunt pins were recorded before the table was cut to
+/// `MAX_EFFECTS`; slots 96-127 were always empty, because the measured peak
+/// (`hunt/tests/effects_headroom.rs`) is 44. Changing this moves every pin.
+pub const PINNED_EFFECT_SLOTS: usize = 128;
+const _: () = assert!(PINNED_EFFECT_SLOTS >= MAX_EFFECTS);
 
 /// What the pools of things fighters leave in the world -- effects, bolts,
 /// gusts, shards -- were measured against: four fighters' worth of
@@ -110,6 +118,7 @@ pub const SLOT_HEAVY: u8 = 3;
 pub use crate::tuning::max_health;
 
 mod bleeds;
+mod bred;
 
 // The Bulwark's shield and the Reaver's shadow used to keep their numbers here,
 // as `const`s beside the code that read them. They are in the Oven now: a
@@ -669,6 +678,9 @@ pub struct Player {
     /// on the same frame. In the snapshot for the same reason every edge is:
     /// a frame re-simulated must consume the same pool.
     pub blinked: u16,
+    /// **What a Novice carries** (`crate::salvage`): six bytes, all zero on
+    /// every seat that is not one, and then nothing here is touched.
+    pub kit: crate::salvage::Carry,
     /// Frames of **bleed** left, from a Blood mage's Haemorrhage. Every
     /// `tuning::bleed_tick` frames it takes `tuning::bleed_damage` and spills
     /// that under you wherever you are standing, so a bleeding fighter walks
@@ -1354,6 +1366,11 @@ impl Player {
         // The Dual mage standing in her own sigil is warded: every wound is
         // cut on its way in, whoever dealt it. See `dual::through_the_ward`.
         let damage = dual::through_the_ward(self, damage);
+        // **A Novice's armour** (`crate::salvage`): its share turned, after
+        // the ward, in whole numbers, and counted from what it turned. A seat
+        // with no kit meets `damage` exactly as it was. Not here: what a
+        // fighter pays itself (`spend_health`) never comes through `wound`.
+        let damage = self.kit.turn(damage).0;
         let dealt = damage.min(self.health).max(0);
         self.health -= dealt;
         if self.class.wounds_go_grey() {
@@ -1654,6 +1671,7 @@ impl Default for Player {
             space_ago: u8::MAX,
             leap_used: false,
             blinked: NO_POOL,
+            kit: crate::salvage::Carry::NONE,
             bleeding: 0,
             bled_by: u8::MAX,
             hauled_in: false,
@@ -1768,6 +1786,10 @@ pub struct World {
     /// is. See [`crate::lore`]. Blank, and not hashed, in a fight that uses
     /// none of it.
     pub lore: Lore,
+    /// **What a hurt hunter has left on the ground** (the Brackenmaw's thread,
+    /// [`crate::underfall::trail`]): a ring of marks. Blank, and not hashed,
+    /// until it has bled.
+    pub trail: crate::underfall::trail::Trail,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -1842,11 +1864,29 @@ pub struct World {
     /// something: a fight that has not hashes as it did before there was a
     /// field.
     pub crowd: crate::crowd::Field,
+    /// **What the snapshot holds of the Meadow** (`crate::meadow`): that the
+    /// place keeps animals outside it, and a fold of every report taken from
+    /// it. Sixteen bytes, hashed only when on: a place with no Meadow hashes
+    /// exactly as it did before there was one.
+    pub meadow: crate::meadow::Link,
+    /// **The Underfall's bred creatures** (`crate::breed::world`): up to four
+    /// of the dozen awake, and which are dead. 420 bytes; hashed only once
+    /// one has woken or fallen, so a place without them hashes as it did.
+    pub bred: crate::breed::world::Pool,
     /// Eggs and trophies on the floor of this place (`crate::keep`).
     pub loose: crate::keep::Loose,
+    /// Which creatures were alive at the end of the last valley frame, a bit
+    /// a slot (`crate::keep::World::mourn`): what a death is read against.
+    /// Derived from the bodies; not hashed.
+    pub living: u64,
     /// What each seat picked up this frame, or was given (`crate::keep`):
     /// how a game hears of a trophy for its bag. Emptied every frame.
     pub picked: [Option<crate::keep::Item>; MAX_PLAYERS],
+    /// **Each seat's morph** (`crate::morph_seat`): its body, hunger, what it
+    /// has eaten, what a meal lent and the bag its parts are carried in.
+    /// Plain, 168 bytes a seat. Hashed only for a seat that has one: a world
+    /// with no morph hashes exactly as it did before there was one.
+    pub morphs: [crate::morph_seat::MorphSeat; MAX_PLAYERS],
     /// **King of the Hill** (`crate::versus`): the capture point, both
     /// sides' clocks, and who is waiting to stand back up. Off, and not
     /// hashed, on every arena that has no hill.
@@ -1862,6 +1902,14 @@ pub struct World {
     /// fights it on the first frame. Only a versus fight drafts: a hunt, a
     /// course and the valley change class whenever anybody asks.
     pub draft: bool,
+    /// **A developer's world** (`--dev`, and the test harnesses that grant
+    /// items): the one kind of world a `Destination::Grant` is heard in
+    /// ([`World::granted`]). Set only as a world is made
+    /// ([`World::developer`]), carried through every rebuild, and never
+    /// changed by a travel word or a frame -- so a play world cannot be handed
+    /// an item by a peer's word. Hashed only while set, so every pinned
+    /// checksum stays pinned.
+    pub dev: bool,
 }
 
 impl World {
@@ -1904,6 +1952,7 @@ impl World {
             critters: Critters::NONE,
             pack: None,
             lore: Lore::NONE,
+            trail: crate::underfall::trail::Trail::NONE,
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -1914,11 +1963,16 @@ impl World {
             away: Fighters::EMPTY,
             starting: Fighters::EMPTY,
             crowd: crate::crowd::Field::NONE,
+            meadow: crate::meadow::Link::OFF,
+            bred: crate::breed::world::Pool::NONE,
             loose: [None; crate::keep::LOOSE],
+            living: 0,
             picked: [None; MAX_PLAYERS],
+            morphs: [crate::morph_seat::MorphSeat::NONE; MAX_PLAYERS],
             hill: crate::versus::Koth::NONE,
             front: crate::versus::Front::NONE,
             draft: false,
+            dev: false,
         };
         for (p, class) in w.players.iter_mut().zip(classes.iter()) {
             *p = Player::new(*class);
@@ -2012,7 +2066,10 @@ impl World {
             w.valley.on = true;
             // The map is composed here, as the world is built, so no frame
             // ever builds it: a frame does not allocate.
-            crate::atlas::valley();
+            crate::atlas::of(w.arena);
+            // **And the Wood's creatures** are kept (their pool wakes only
+            // the place's own rows).
+            w.keep_the_wood();
             // The marks were stood on the place's own floor; on the map the
             // floor is the land, metres up in a reach.
             let ground = w.terrain();
@@ -2022,6 +2079,11 @@ impl World {
                 if let Mechanic::Shadow(_) = p.mechanic {
                     p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
                 }
+            }
+            // **The Underfall's herd lives on its lake's rim**, wherever the
+            // world was built from (`crate::underfall::stock`).
+            if crate::underfall::is(w.arena) {
+                crate::underfall::stock(&mut w);
             }
         }
         w
@@ -2058,7 +2120,7 @@ impl World {
             }
             _ => World::hunt_all(classes, [None; MAX_MONSTERS], to),
         };
-        crate::atlas::valley();
+        crate::atlas::of(to);
         w.valley = crate::valley::Journey {
             on: true,
             beaten: journey.beaten,
@@ -2066,6 +2128,8 @@ impl World {
             came: at.map_or(crate::valley::NONE, |k| k + 1),
             ..crate::valley::Journey::default()
         };
+        // A room's hunt, then the next place on, is still the valley.
+        w.keep_the_wood();
         if let Some(seam) = at.and_then(|k| place.and_then(|p| p.seam(k))) {
             // On the map, the ground under a mark is the land's.
             let here = w.terrain();
@@ -2109,17 +2173,36 @@ impl World {
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
             // came in by, with the journey kept.
-            return World::arrive_all(
-                classes,
-                self.valley,
-                self.arena,
-                self.valley.came.checked_sub(1),
-                self.seats,
-            );
+            // The morph is the seat's own progress, like the journey: kept,
+            // and so is a Novice's kit (`crate::salvage`).
+            return World {
+                morphs: self.morphs,
+                ..World::arrive_all(
+                    classes,
+                    self.valley,
+                    self.arena,
+                    self.valley.came.checked_sub(1),
+                    self.seats,
+                )
+            }
+            .developer(self.dev)
+            .with_kit_of(self);
         }
         World::hunt_all(classes, self.hunted(), self.arena)
             .tempered(self.temper())
             .seated(self.seats)
+            .developer(self.dev)
+    }
+
+    /// **A Novice's kit across a rebuilt world** (`crate::salvage`): every
+    /// seat's kit from `from`, kept as a death keeps it -- the weapon, the
+    /// armour and the salves, the fight's moments started again. What a
+    /// restart and a trip carry, as the morph is carried.
+    fn with_kit_of(mut self, from: &World) -> World {
+        for (p, q) in self.players.iter_mut().zip(from.players.iter()) {
+            p.kit = q.kit.kept_through_death();
+        }
+        self
     }
 
     /// The same fight with every creature in it at temper `n` -- its bodies
@@ -2159,7 +2242,7 @@ impl World {
     /// ([`World::park_absent`]) and plays no part in anything.
     pub fn present(&self) -> usize {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
-        let played = if self.hunting() || self.valley.on && self.peaceful() {
+        let played = if self.creatures_here() || self.valley.on && self.peaceful() {
             seats
         } else {
             seats.max(2)
@@ -2193,7 +2276,7 @@ impl World {
             return Some((self.arena, pos));
         }
         let feet = pos.add(self.map_origin());
-        let p = crate::atlas::valley().place_for(feet)?;
+        let p = crate::atlas::of(self.arena).place_for(feet)?;
         Some((p.arena, feet.sub(p.at)))
     }
 
@@ -2245,6 +2328,7 @@ impl World {
             paused: self.paused,
             ..World::versus_in(classes, place).seated(self.seats)
         }
+        .developer(self.dev)
     }
 
     /// **Which seat a newcomer takes**: a free one on the smaller side
@@ -2423,14 +2507,21 @@ impl World {
             | Destination::Step
             | Destination::Left
             | Destination::Start
+            | Destination::Mend
+            | Destination::Take
+            | Destination::Novice
+            | Destination::Morph
             | Destination::Admit { .. }
             | Destination::Credit(_)
             | Destination::Feed(_)
+            | Destination::SetDown(_)
             | Destination::Grant(_)
             | Destination::Cairn(_) => return None,
-            Destination::Valley => {
-                World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
+            Destination::Valley => World {
+                morphs: self.morphs,
+                ..World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
             }
+            .with_kit_of(self),
             Destination::Restart => self.restarted(classes),
             Destination::Versus => World::with_classes(classes),
             Destination::Hunt(species, temper) => {
@@ -2450,7 +2541,8 @@ impl World {
                 paused: self.paused,
                 ..world.seated(self.seats)
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         )
     }
 
@@ -2630,7 +2722,7 @@ impl World {
         // onto the ruins wakes the Galewing: kept to peace, it never counted,
         // and a fall off the dome stood you back up a hundred metres down the
         // stair (2026-10-20, from play).
-        let atlas = crate::atlas::valley();
+        let atlas = crate::atlas::of(self.arena);
         let origin = self.map_origin();
         for i in 0..seats {
             let feet = self.players[i].pos.add(origin);
@@ -2655,15 +2747,26 @@ impl World {
         World {
             frame: self.frame,
             paused: self.paused,
+            morphs: self.morphs,
             ..World::arrive_all(classes, self.valley, seam.to, Some(seam.at), self.seats)
         }
         .drafting(self.draft)
+        .developer(self.dev)
     }
 
     /// **A hunt in the valley, lost**: you wake outside, at the seam you went
     /// in by -- or in Hearth, for a room the world started in.
     fn woke_outside(&self) -> World {
         let mut w = self.woke_outside_as_was();
+        // **A Novice wakes a Novice** (`crate::salvage`): the kit goes across
+        // the rebuilt world, worn pieces and salves kept.
+        for (p, kit) in w
+            .players
+            .iter_mut()
+            .zip(self.players.iter().map(|p| p.kit.kept_through_death()))
+        {
+            p.kit = kit;
+        }
         // The creature took its egg back.
         for s in self.hunted().into_iter().flatten() {
             for i in 0..MAX_PLAYERS {
@@ -2681,6 +2784,7 @@ impl World {
             None => World {
                 frame: self.frame,
                 paused: self.paused,
+                morphs: self.morphs,
                 ..World::arrive(
                     self.players.map(|p| p.class),
                     self.valley,
@@ -2689,7 +2793,8 @@ impl World {
                     self.seats,
                 )
             }
-            .drafting(self.draft),
+            .drafting(self.draft)
+            .developer(self.dev),
         }
     }
 
@@ -2733,7 +2838,7 @@ impl World {
     /// fighter on their feet next frame (`reframe`). Nothing at all for a
     /// place that is not on the map.
     pub(crate) fn go_alone(&mut self, i: usize, to: ArenaId) {
-        let Some(there) = crate::atlas::valley().placed(to) else {
+        let Some(there) = crate::atlas::of(self.arena).placed(to) else {
             return;
         };
         let mark = Mark::seat(&to.get().spawns.versus, i);
@@ -2742,10 +2847,14 @@ impl World {
         let floor = self.terrain().floor_below(up);
         let p = &mut self.players[i];
         let (wins, class) = (p.rounds_won, p.class);
+        // A walk to another hall is not a death, but a Novice keeps its kit
+        // through it the same way (`crate::salvage`).
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos: V3::new(at.x, floor, at.z),
             facing: mark.facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -2764,7 +2873,7 @@ impl World {
         let origin = self.map_origin();
         let cairn = self.valley.cairn[i]
             .checked_sub(1)
-            .and_then(|k| crate::atlas::valley().solids.get(k as usize))
+            .and_then(|k| crate::atlas::of(self.arena).solids.get(k as usize))
             .map(|s| Solid {
                 min: s.min.sub(origin),
                 max: s.max.sub(origin),
@@ -2787,10 +2896,12 @@ impl World {
             },
         };
         let (wins, class) = (p.rounds_won, p.class);
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos,
             facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -2798,10 +2909,43 @@ impl World {
         }
     }
 
-    /// Is there anything to hunt? The one condition friendly fire, targets and
-    /// the round's end all read: a creature's presence rather than a flag.
-    pub fn hunting(&self) -> bool {
+    /// **Is a creature here to strike or be struck?** A monster or a pack,
+    /// resident or hunted: what friendly fire, targets, shadows' facing and
+    /// the blows that land on a creature read. Not whether a hunt is on
+    /// ([`World::hunting`]).
+    pub fn creatures_here(&self) -> bool {
         self.monsters.iter().any(Option::is_some) || self.pack.is_some()
+    }
+
+    /// **A pack that lives here and is not a hunt**: the Underfall's herd of
+    /// waders (or the Meadow's records of them), and its hunter while it is
+    /// on its loop and nobody has woken it.
+    /// Nothing is stored: it is read off the arena. The one place that says
+    /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
+    pub fn resident(&self) -> bool {
+        // **The herd is the place's at every tier**: a pack in the world, or
+        // its animals out in the Meadow (`crate::meadow`).
+        (self.pack.is_some() || self.meadow.on)
+            && self.monsters.iter().flatten().all(|m| {
+                // The Brackenmaw working its loop is the place's too; woken,
+                // it is a hunt until it settles back onto it.
+                m.species == crate::species::SpeciesId::BRACKENMAW
+                    && crate::species::brackenmaw::at_its_loop(m)
+            })
+            && self.place_keeps_a_herd()
+    }
+
+    /// Does the place the world is in keep a herd of its own?
+    fn place_keeps_a_herd(&self) -> bool {
+        crate::underfall::is(self.arena)
+    }
+
+    /// **Is a hunt on?** A creature is here ([`World::creatures_here`]) and it
+    /// is not a resident herd ([`World::resident`]): what the round's end, a
+    /// hunt won, trophies, eggs, the den, the cairn's rest and travel
+    /// ([`World::peaceful`]) and the class pick read.
+    pub fn hunting(&self) -> bool {
+        self.creatures_here() && !self.resident()
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -2838,6 +2982,15 @@ impl World {
             self.open_pick();
             self.park_absent();
         }
+        self
+    }
+
+    /// **The world as a developer's or not** ([`World::dev`]): set as the
+    /// world is built, by the game's `--dev` start and by test harnesses,
+    /// and carried through every rebuild. Part of a fight's initial state,
+    /// like [`World::drafting`].
+    pub fn developer(mut self, on: bool) -> World {
+        self.dev = on;
         self
     }
 
@@ -3093,10 +3246,12 @@ impl World {
         let here = self.terrain();
         let p = &mut self.players[i];
         let (wins, class) = (p.rounds_won, p.class);
+        let kit = p.kit.kept_through_death();
         *p = Player {
             pos: V3::new(mark.at.x, here.ground_under(mark.at), mark.at.z),
             facing: mark.facing,
             rounds_won: wins,
+            kit,
             ..Player::new(class)
         };
         if let Mechanic::Shadow(_) = p.mechanic {
@@ -3129,6 +3284,7 @@ impl World {
         for (i, p) in self.players.iter_mut().enumerate() {
             let wins = p.rounds_won;
             let class = p.class;
+            let kit = p.kit.kept_through_death();
             let mark = Mark::seat(&here.spawns.versus, i);
             *p = Player {
                 // **On the ground under the mark**: the floor everywhere a
@@ -3136,6 +3292,7 @@ impl World {
                 pos: V3::new(mark.at.x, here.ground_under(mark.at), mark.at.z),
                 facing: mark.facing,
                 rounds_won: wins,
+                kit,
                 ..Player::new(class)
             };
             // The second body starts where it lives: at her shoulder. Built
@@ -3303,7 +3460,12 @@ impl World {
         }
         crate::oven::adopt(&self.edits);
         let edits = self.edits;
+        // What the morphs will read of the frame, if any seat has one.
+        let seen = self.morph_seen();
         self.step(all);
+        if let Some(seen) = seen {
+            self.morph_after(&seen);
+        }
         self.edits = edits;
         self.away = away;
         self.park_absent();
@@ -3345,6 +3507,19 @@ impl World {
         self.frame = self.frame.wrapping_add(1);
         self.picked = [None; MAX_PLAYERS];
 
+        // The Novice's words (`crate::salvage`), seat by seat, in or out of
+        // the valley, on the frame they arrive: a waking, a piece taken, a
+        // salve taken (which the world refuses unless it is held and wanted).
+        for (i, input) in wire.iter().enumerate() {
+            match input.travel.destination() {
+                Some(Destination::Novice) => self.woken(i),
+                Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
+                Some(Destination::Take) => self.taken(i),
+                Some(Destination::Mend) => self.mended(i),
+                _ => {}
+            }
+        }
+
         // A creature credited to the valley's journey from somebody's
         // trophies (`Destination::Credit`): a bit, on the frame it arrives,
         // before anything this frame reads the waystones.
@@ -3359,6 +3534,7 @@ impl World {
             for (i, input) in wire.iter().enumerate() {
                 match input.travel.destination() {
                     Some(Destination::Feed(item)) => self.fed(i, item),
+                    Some(Destination::SetDown(item)) => self.morph_set_down(i, item),
                     Some(Destination::Grant(item)) => self.granted(i, item),
                     _ => {}
                 }
@@ -3470,7 +3646,15 @@ impl World {
             return;
         }
 
-        let wire = self.steer_the_balls(wire);
+        let mut wire = self.steer_the_balls(wire);
+        // **A Novice's hands** (`crate::salvage`): the buttons it has, the
+        // click as the weapon, the bare hands' rest and the mail's lock. A
+        // seat with no kit is not touched.
+        for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
+            if p.kit.is_novice() {
+                input.bits = p.kit.press(input.bits);
+            }
+        }
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -3488,7 +3672,7 @@ impl World {
                 for p in self.players.iter_mut().take(present) {
                     settle(p, here);
                     advance_clocks(p);
-                    step_aloft(p, &field, here);
+                    step_aloft(p, &field, here, None);
                 }
                 return;
             }
@@ -3506,6 +3690,20 @@ impl World {
                     if let Some(k) = range {
                         self.valley.rested[k] = self.frame.max(1);
                     }
+                } else if crate::underfall::is(self.arena) {
+                    // **Down on the Underfall** (a fall off the Lip, a kick
+                    // in the shallows): its herd is not a hunt you lost, it
+                    // lives there, and there is no outside to wake in. Stand
+                    // back up on the cairn as a reach does; the herd stays.
+                    if let Some(place) = crate::valley::place(self.arena) {
+                        let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
+                        for i in 0..seats {
+                            self.stand_back(i, place);
+                        }
+                    }
+                    // And out of the round's end, or every frame after
+                    // stands her up again and nothing else runs.
+                    self.phase = Phase::Fighting;
                 } else if range.is_some() || den != self.arena {
                     // **Lost on a range**, or far from the room it began in:
                     // nothing to wake outside of. The creature goes back to
@@ -3633,12 +3831,14 @@ impl World {
             let beasts = self.monsters;
             let effects = self.effects;
             let nobody = Critters::NONE;
+            let (bred_pool, bred_now, bred_origin) = self.bred_copy();
             let scene = Scene {
                 stones: &field,
                 players: &seen,
                 effects: &effects,
                 quarry: &beasts,
                 critters: &nobody,
+                bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
             // The crowd next door, by the field: what a calm pack hears.
@@ -3659,12 +3859,27 @@ impl World {
             self.pack = Some(brain);
         }
 
+        // **The Underfall's dozen**: woken and put to rest by where the
+        // fighters stand, each sensing, deciding and moving through the breed
+        // actor and brain; what they have out is landed with the creature's
+        // exchange below.
+        let bred_blows = self.step_the_bred(here);
+
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then
         // the ground is placed again -- a vent rides the plate that just moved,
         // and anything the species put down this frame is on the floor for the
         // fighters' step below -- and the floor does what it does to whoever
         // is standing in it.
+        // The Underfall's hunter is stepped here, not by the herd's hook: the
+        // herd may be out in the Meadow while the hunter works its loop.
+        if crate::underfall::is(self.arena) {
+            // Where each fighter is looking, as the frame will have it.
+            let looks: [Input; MAX_PLAYERS] =
+                std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+            crate::species::brackenmaw::witness(self, &looks);
+            crate::species::brackenmaw::frame(self);
+        }
         if let Some(hook) = self.lore.owner.and_then(|s| s.get().fight.frame) {
             hook(self);
         }
@@ -3750,6 +3965,7 @@ impl World {
                 .any(|v| matches!(v.action, Action::Held { .. }) && v.held_by == i as u8)
         });
         let frame = self.frame;
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         for (i, (p, input)) in self.players.iter_mut().zip(inputs).enumerate() {
             // Held still: no step, no clocks, not a centimetre of travel. The
             // knockback waiting in `vel` is spent when it ends.
@@ -3763,11 +3979,13 @@ impl World {
                 effects: &effects,
                 quarry: &beast,
                 critters: &crowd,
+                bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
             step_player(p, i, input, &field, &beast, &scene, carrying[i]);
+            water::buoy(p, here);
             advance_clocks(p);
-            step_aloft(p, &field, here);
+            step_aloft(p, &field, here, Some(input));
             fade_grey(p, frame);
         }
         // And a body that let go of one keeps its speed.
@@ -4599,11 +4817,14 @@ impl World {
             }
         }
 
-        if self.hunting() {
+        if self.creatures_here() || self.bred_here() {
             self.shields_strike_the_quarry();
+        }
+        if self.creatures_here() {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
+        self.trade_with_the_bred(&bred_blows);
         self.settle_the_clashes();
 
         self.step_shadows();
@@ -4612,6 +4833,7 @@ impl World {
         self.fire_lights_the_stones();
         let standing = self.effects;
         let versus = self.pvp();
+        let bred_origin = self.map_origin();
         let allies: [u8; MAX_PLAYERS] = std::array::from_fn(|i| self.allies(i));
         bolt::step(
             &mut self.bolts,
@@ -4623,6 +4845,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
         );
@@ -4636,6 +4863,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
         );
@@ -4650,6 +4882,11 @@ impl World {
                 herd: &mut self.monsters,
                 critters: &mut self.critters,
                 pack: &mut self.pack,
+                bred: pack::BredPrey {
+                    pool: &mut self.bred,
+                    now: self.frame as i32,
+                    origin: bred_origin,
+                },
             },
             here,
             &mut bursts,
@@ -4707,6 +4944,7 @@ impl World {
                 effects: &self.effects,
                 quarry: &self.monsters,
                 critters: &self.critters,
+                bred: self.bred_view(),
                 arena: &ground,
             };
             pack::watch(&mut brain, &self.critters, &inputs, &scene, &signs);
@@ -4932,6 +5170,9 @@ impl World {
             }
             h.write_u32(self.critters.species.0 as u32);
             hash_lore(&mut h, &self.lore);
+            if !self.trail.is_blank() {
+                hash_trail(&mut h, &self.trail);
+            }
             if self.valley.on {
                 let v = &self.valley;
                 h.write_u32(v.beaten);
@@ -5030,6 +5271,11 @@ impl World {
                 None => h.write_u32(0),
             }
         }
+        // The table was 128 slots when the checksums were pinned; the 32
+        // it lost were always empty, and say so, so no pin moves.
+        for _ in MAX_EFFECTS..PINNED_EFFECT_SLOTS {
+            h.write_u32(0);
+        }
         // Her ground, only while there is any: every fight without a Blood
         // mage in it hashes as it did before there was ground.
         if self.ground.iter().any(|g| g.live()) {
@@ -5065,6 +5311,11 @@ impl World {
         // Drafting, only while set: every world built bare hashes as it did.
         if self.draft {
             h.write_u32(0xD4AF);
+        }
+        // A developer's world, only while set: every play world hashes as it
+        // did before there was a dev flag.
+        if self.dev {
+            h.write_u32(0xDE5);
         }
         // The hill, only where there is one: every other fight hashes as it
         // did before there were hills.
@@ -5139,6 +5390,8 @@ impl World {
                 self.hash_keep(&mut h);
             }
         }
+        // Each seat's morph, only for a seat that has one.
+        self.hash_morphs(&mut h);
         // Who has left, only when somebody has: every match with everybody
         // still in it hashes exactly as it did before anybody could leave.
         if self.away.any() {
@@ -5182,6 +5435,11 @@ impl World {
                 h.write_u32(r.time);
             }
         }
+        // The Meadow's link, only when the place keeps one.
+        if self.meadow.on {
+            h.write_u32(0x4d45_4144);
+            h.write_u64(self.meadow.fed);
+        }
         // The pack and its bodies, last, and only when there is one: a fight
         // without small bodies hashes exactly as it did before there were any.
         if let Some(p) = &self.pack {
@@ -5193,11 +5451,19 @@ impl World {
                 hash_critter(&mut h, c);
             }
         }
+        // The Underfall's dozen, only once one has woken or fallen.
+        if self.bred.stirring() {
+            h.write_u32(0x4252_4544);
+            self.bred.fold(|v| h.write_u64(v));
+        }
         // The hunt's lore, last, and only when something is in it: a fight
         // with nothing on the floor, nothing heard and nothing to defend
         // hashes exactly as it did before there was any.
         if !self.lore.is_blank() {
             hash_lore(&mut h, &self.lore);
+        }
+        if !self.trail.is_blank() {
+            hash_trail(&mut h, &self.trail);
         }
         h.finish()
     }
@@ -5755,6 +6021,15 @@ fn strike_bonus(p: &Player, kind: u8) -> i32 {
         .max(0)
 }
 
+/// Where the dozen's creatures are in a shadow's record of whom its return
+/// has cut ([`Fighters`] is a word of thirty-two): above the fighters' bits
+/// and the creatures'.
+const BRED_VICTIM: usize = 16;
+
+/// A thrall's `who` for the dozen's first slot: after the fighters, the
+/// creatures and every critter of a pack.
+const BRED_FIRST: usize = MAX_PLAYERS + crate::monster::MAX_MONSTERS + critter::MAX_CRITTERS;
+
 fn preying(class: Class, victim_disabled: bool) -> Fx {
     if victim_disabled && class.preys_on_the_disabled() {
         t::disabled_damage_mul()
@@ -6040,7 +6315,9 @@ fn purge_the_creature(beast: &mut monster::Monster, by: &mut Player, power: Fx) 
     }
     beast.curse = dual::NO_CURSE;
     beast.curse_clock = 0;
-    let dealt = dual::purge_damage(n, power).min(beast.health).max(0);
+    let dealt = t::creature_worth(by.class, dual::purge_damage(n, power))
+        .min(beast.health)
+        .max(0);
     beast.health -= dealt;
     if dealt > 0 {
         dual::landed_a_hit(by);
@@ -6703,6 +6980,22 @@ impl World {
                 struck = true;
                 blocked = guarded.turned();
                 break;
+            }
+        }
+        // **And the dozen's** (`Pool::hurt`, the door every ability uses): the
+        // first creature the shoulder's column reaches, in slot order.
+        if !struck && self.bred_here() {
+            let at = p.pos.add(ahead.scale(t::body_radius()));
+            let column = EffectReach::Column(at, reach.sub(t::body_radius()));
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_reached(s, column))
+            {
+                let worth = Fx::from_int(t::shoulder_damage())
+                    .mul(preying(p.class, false))
+                    .to_int();
+                self.bred.hurt(slot, worth);
+                freeze(&mut self.players[i], t::shoulder_freeze());
+                struck = true;
             }
         }
         if !struck {
@@ -7593,6 +7886,18 @@ fn step_player(
     // only while you are otherwise free to move.
     p.crouching = input.has(Input::CROUCH) && p.grounded && p.action.actionable();
 
+    // **Water** (`crate::water`). Over her head a body swims: it moves at the
+    // swim's pace, held at the surface, and takes no jump, dodge, guard or
+    // click -- the step returns before any of them is read. Wading, it walks
+    // slower the deeper it goes.
+    if p.action.actionable() && water::afloat(p, scene.arena) {
+        swim_the_water(p, input, (ax, az), field, scene);
+        return;
+    }
+    if let Some(feet) = water::wading(p, scene.arena) {
+        p.slow(2, water::pace(feet));
+    }
+
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the
     // wrong move -- and, more often, what turns two moves into a combo. One
@@ -8380,10 +8685,27 @@ fn step_player(
     let was_grounded = p.grounded;
     let r = scene.arena.resolve(p.pos, p.vel, was_grounded);
     let wall_normal = r.wall_normal;
+    let hit_a_wall = r.wall;
+    let pushing = p.vel;
     let r = stones::resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
     p.pos = r.pos;
     p.vel = r.vel;
     p.grounded = r.grounded;
+    // **Past the waist in water, pressed against a bank she cannot step onto,
+    // she climbs out** as a swimmer does (`water::climb_out`): the band of
+    // water between a wader's and a swimmer's was a place a body could stand
+    // against a stone it could reach and not get out.
+    if hit_a_wall
+        && water::wading(p, scene.arena).is_some_and(|feet| feet.raw() > t::water_waist().raw())
+    {
+        let dir = V3::new(pushing.x, Fx::ZERO, pushing.z);
+        let dir = if dir.flat_len().raw() > 0 {
+            dir.normalized()
+        } else {
+            dir
+        };
+        water::climb_out(p, scene.arena, dir, wall_normal);
+    }
     cling_to_the_wall(p, wall_normal, scene.arena);
     // Every creature there is, in slot order, until one of them has you --
     // unless she is slipping past them (`dual::slips_past`).
@@ -8752,6 +9074,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
             if input.has(Input::CROUCH) {
                 return let_go_of_the_ledge(p, true, ground);
             }
+            // In the hang the clock counts the frames pressed into the wall
+            // (nothing else reads it here).
+            if lean != Lean::Into {
+                p.ledge.clock = 0;
+            }
             match lean {
                 // Only where there is a top to stand on, with room: under a
                 // roof, into the wall is as nothing.
@@ -8761,6 +9088,21 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 {
                     p.ledge.grip = Grip::Climb;
                     p.ledge.clock = 0;
+                }
+                // **A hold with no way up lets go** (2026-12-21,
+                // `docs/world/water10/README.md` item 3): an edge whose top
+                // has no room, with open sky over it -- a rim a hand wide
+                // beside the next tread's wall -- is a hang a walker
+                // pressing into the wall for ever is never let out of, and
+                // nothing shuffles it along. A roof over it is a hang that
+                // was meant (a shelf to go along hand over hand), and stays.
+                Lean::Into
+                    if t::ledge_nowhere() > 0
+                        && p.ledge.clock >= t::ledge_nowhere()
+                        && p.ledge.since >= t::ledge_hold_on()
+                        && nothing_over_the_top(ground, p.ledge.edge) =>
+                {
+                    return let_go_of_the_ledge(p, false, ground);
                 }
                 Lean::Away => return let_go_of_the_ledge(p, false, ground),
                 Lean::Along(dir) => {
@@ -8815,6 +9157,12 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
         }
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
+}
+
+/// Is the top a hold's edge leads to open to the sky: no roof over where a
+/// body would stand?
+fn nothing_over_the_top(ground: &Terrain, edge: crate::arena::Edge) -> bool {
+    !ground.roofed(edge)
 }
 
 /// `clock` frames of `total` of the way from `from` to `to`, in a straight
@@ -11778,7 +12126,7 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             // only in a fight with small bodies in it -- everywhere else the
             // answer is a fighter's height and the swing is what it was.
             let stands = if p.grounded && scene.critters.any() {
-                aim::stands_at(who, input, scene)
+                aim::swing_stands(who, input, p.pos, p.facing, reach, scene)
             } else {
                 aim::Stand::fighter()
             };
@@ -12388,6 +12736,35 @@ fn dives_in(p: &Player, input: Input) -> bool {
         && p.swim == SWIM_NONE
 }
 
+/// **A swimmer's step** (`crate::water`): the stick moves her at the swim's
+/// pace, facing where she looks; she is held at the surface by
+/// [`water::buoy`] after it; a bank within reach of the surface is climbed
+/// onto. Nothing else is read: no jump, no dodge, no guard, no click.
+fn swim_the_water(
+    p: &mut Player,
+    input: Input,
+    (ax, az): (i32, i32),
+    field: &Field,
+    scene: &Scene,
+) {
+    p.crouching = false;
+    let dir = move_dir(input.aim_turns(), ax, az);
+    let speed = dragged(p, t::move_speed().mul(t::water_swim_speed()));
+    p.vel.x = dir.x.mul(speed);
+    p.vel.z = dir.z.mul(speed);
+    p.pos = p.pos.add(p.vel.scale(DT));
+    let hit = scene.arena.resolve(p.pos, p.vel, false);
+    let r = stones::resolve_body(field, hit.pos, hit.vel, hit.grounded, false);
+    p.pos = r.pos;
+    p.vel = r.vel;
+    p.grounded = r.grounded;
+    // **A bank she is pressed against is climbed**, where she was stopped
+    // (`water::climb_out`).
+    if hit.wall && !p.grounded {
+        water::climb_out(p, scene.arena, dir, hit.wall_normal);
+    }
+}
+
 /// **Swimming, one frame** (2026-10-18). Under, she stays under while `shift`
 /// is held and she is free and on the floor; let go, a jump, a hit or a move
 /// brings her up. **Off the edge of her ground she pops out**, along the way
@@ -12942,6 +13319,18 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     } else {
         p.blinked as u32
     });
+    // Only a Novice's: every other seat hashes as it always did.
+    if p.kit != crate::salvage::Carry::NONE {
+        let k = p.kit;
+        h.write_u32(
+            k.weapon().map_or(1, |w| 2 + w as u32)
+                | k.armour().map_or(0, |a| 1 + a as u32) << 4
+                | (k.salves() as u32) << 8
+                | (k.landed() as u32) << 16,
+        );
+        h.write_u32(k.turned() as u32);
+        h.write_u32(k.rest_and_wait());
+    }
     h.write_u32(p.bleeding as u32);
     h.write_u32(p.bled_by as u32);
     h.write_u32(p.hauled_in as u32);
@@ -13137,6 +13526,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
             h.write_i32(w);
         }
     }
+    if m.pursuit != crate::pursuit::Pursuit::NONE {
+        h.write_u32(0x9A5E | (m.pursuit.cool as u32) << 16);
+        h.write_u32(m.pursuit.chase as u32 | (m.pursuit.unseen as u32) << 16);
+    }
 }
 
 fn hash_phase(h: &mut Fnv, phase: Phase) {
@@ -13216,6 +13609,15 @@ fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
     }
 }
 
+fn hash_trail(h: &mut Fnv, trail: &crate::underfall::trail::Trail) {
+    h.write_u32(0x7A11);
+    for m in trail.each() {
+        h.write_i32(m.x);
+        h.write_i32(m.z);
+        h.write_u32(m.yaw as u32 | (m.size as u32) << 16 | (m.kind as u32) << 31);
+    }
+}
+
 fn hash_lore(h: &mut Fnv, lore: &Lore) {
     h.write_u32(0x10E | (lore.owner.map_or(0xFF, |s| s.0) as u32) << 16);
     for cell in lore.cells() {
@@ -13243,7 +13645,7 @@ pub const PARRY_FLOURISH: u16 = 14;
 /// was actually looking at when they pressed the button -- the renderer draws
 /// frame *n-1*'s snapshot while frame *n*'s input is being made. Stepping this
 /// first would aim against a framing nobody had seen yet.
-fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
+fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input>) {
     // How far the feet are above whatever they would land on. **Not `pos.y`**:
     // standing on a platform, on a stone or on the creature's back is
     // standing, and a framing that measured height from the world's origin
@@ -13255,7 +13657,14 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain) {
         p.pos.y.sub(aim::settle(p.pos, field, arena).y)
     };
     p.aloft = camera::aloft_step(p.aloft, camera::aloft_target(height));
-    p.clear = camera::clear_step(p.clear, height);
+    // What the camera may know of the floor: under the feet in the air, and
+    // on the land the floor behind them too (`camera::room_behind`).
+    let room = if p.grounded {
+        camera::room_behind(p.pos, look, arena)
+    } else {
+        height
+    };
+    p.clear = camera::clear_step(p.clear, room);
 }
 
 /// Advance the clocks the renderer needs and combat does not.
@@ -13468,6 +13877,7 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         let footing = aim::walk_toward(self.players[who].pos, to, &scene);
@@ -13553,6 +13963,7 @@ impl World {
                         effects: &self.effects,
                         quarry: &self.monsters,
                         critters: &self.critters,
+                        bred: self.bred_view(),
                         arena: &self.terrain(),
                     };
                     let path = aim::Path {
@@ -13733,9 +14144,10 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
-        let facing = aim::shadow_faces(at, owner, reach, !self.hunting(), &scene)
+        let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
             .unwrap_or(self.players[owner].facing);
         shadow::turn_to(&mut self.players[owner], facing);
     }
@@ -13771,7 +14183,7 @@ impl World {
         } else {
             t::shadow_echo_attending()
         };
-        let landed = if self.hunting() {
+        let landed = if self.creatures_here() || self.bred_here() {
             self.echo_gores_the_creature(owner, &ghost, share, out)
         } else if self.pvp() {
             self.echo_cuts_the_other_fighter(owner, &ghost, share, out)
@@ -13859,6 +14271,21 @@ impl World {
             }
             return true;
         }
+        // **And the dozen's**: the copy's volume against each body as balls,
+        // the first one it reaches, hurt through `Pool::hurt`.
+        if self.bred_here() {
+            let m = moves::get(ghost.class, kind);
+            let raw = Fx::from_int(m.damage)
+                .mul(preying(ghost.class, false))
+                .mul(share)
+                .to_int();
+            if let Some(slot) =
+                (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
+            {
+                self.bred.hurt(slot, raw);
+                return true;
+            }
+        }
         false
     }
 
@@ -13878,7 +14305,7 @@ impl World {
         // The creature, in a hunt. `QUARRY_VICTIM` is the slot the effects
         // already use for "the thing that is not a fighter", and the return
         // cuts it once for the same reason it cuts a fighter once.
-        if self.hunting() {
+        if self.creatures_here() {
             for slot in 0..MAX_MONSTERS {
                 let Some(mut beast) = self.monsters[slot] else {
                     continue;
@@ -13915,6 +14342,24 @@ impl World {
                     }
                 }
             }
+        }
+        // **The dozen's**, each cut once the way the creature is: a bit apiece
+        // after the creatures' in the shadow's own record of whom it has cut.
+        if self.bred_here() {
+            let column = EffectReach::Column(ghost.pos, reach);
+            for slot in 0..crate::breed::world::LIVE {
+                let victim = BRED_VICTIM + slot;
+                if shadow::already_cut(ghost, victim) || !self.bred_reached(slot, column) {
+                    continue;
+                }
+                let raw = Fx::from_int(m.damage)
+                    .mul(preying(Class::ShadowReaver, false))
+                    .to_int();
+                self.bred.hurt(slot, raw);
+                shadow::mark_cut(&mut self.players[owner], victim);
+            }
+        }
+        if self.creatures_here() {
             return;
         }
 
@@ -14404,6 +14849,7 @@ impl World {
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // **Is there anything to pull on?** Asked along the arms' own path with
@@ -14423,7 +14869,7 @@ impl World {
             aim::Targets::none()
                 .terrain()
                 .stones()
-                .quarry(self.hunting()),
+                .quarry(self.creatures_here()),
         );
         let Some(anchor) = found.filter(|c| c.is_an_anchor()) else {
             return;
@@ -16170,6 +16616,14 @@ impl World {
 
     /// [`Self::gore_critters`] for any of the shapes an effect reaches with.
     fn gore_critters_by(&mut self, effect: &mut Effect, reach: EffectReach, share: Fx) -> i32 {
+        // The Underfall's bred creatures are small bodies of the same kind to
+        // an effect: the one door every reach goes through.
+        let bred = self.gore_bred_by(effect, reach, share);
+        bred + self.gore_the_pack_by(effect, reach, share)
+    }
+
+    /// [`Self::gore_critters_by`], on the pack's critters alone.
+    fn gore_the_pack_by(&mut self, effect: &mut Effect, reach: EffectReach, share: Fx) -> i32 {
         if !self.critters.any() || self.pack.is_none() {
             return 0;
         }
@@ -17709,6 +18163,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // **Everything on the line, at once** (2026-10-18): every stone and
@@ -17754,6 +18209,7 @@ impl World {
                 Contact::Terrain { .. }
                 | Contact::Fighter { .. }
                 | Contact::Quarry { .. }
+                | Contact::Bred { .. }
                 | Contact::Critter { .. } => {}
             }
         }
@@ -17795,6 +18251,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // Every stone and every fire on the line, as the beam's (2026-10-18).
@@ -17861,6 +18318,7 @@ impl World {
                 Contact::Terrain { .. }
                 | Contact::Fighter { .. }
                 | Contact::Quarry { .. }
+                | Contact::Bred { .. }
                 | Contact::Critter { .. } => {}
             }
         }
@@ -17920,6 +18378,7 @@ impl World {
             effects: &effects,
             quarry: &beast,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         // Along the floor it was raised on: stopped at an edge rather than
@@ -19210,6 +19669,27 @@ impl World {
             }
             return dealt.max(x);
         }
+        if who >= BRED_FIRST {
+            // A creature of the dozen: reached where the thrall stands, by the
+            // same column its bite is offered in, and hurt through the one door.
+            let slot = who - BRED_FIRST;
+            let column = EffectReach::Column(th.pos, t::thrall_reach().add(th.thrall_radius()));
+            if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
+                return 0;
+            }
+            let dealt = self.bred.hurt(slot, x);
+            if dealt > 0 {
+                let at = self.bred.live[slot].pos();
+                self.spill(
+                    th.owner,
+                    th.class,
+                    th.slot,
+                    floor_under(self.arena(), at),
+                    dealt.max(x),
+                );
+            }
+            return dealt;
+        }
         let c = who - MAX_PLAYERS - crate::monster::MAX_MONSTERS;
         if !self.critters[c].alive() {
             return 0;
@@ -19273,6 +19753,14 @@ impl World {
                 let body = self.critters[c];
                 if body.alive() {
                     offer(MAX_PLAYERS + crate::monster::MAX_MONSTERS + c, body.pos);
+                }
+            }
+        }
+        // **The dozen's** come after the critters: `BRED_FIRST` and a slot.
+        if self.bred_here() {
+            for (slot, l) in self.bred.live.iter().enumerate() {
+                if l.alive() {
+                    offer(BRED_FIRST + slot, l.pos());
                 }
             }
         }
@@ -19478,12 +19966,14 @@ impl World {
         let seen = self.players;
         let effects = self.effects;
         let terrain = self.terrain();
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         let scene = aim::Scene {
             stones: &stones,
             players: &seen,
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
             arena: &terrain,
         };
         let frames;
@@ -19664,13 +20154,14 @@ impl World {
                 effects: &effects,
                 quarry: &self.monsters,
                 critters: &self.critters,
+                bred: self.bred_view(),
                 arena: &self.terrain(),
             };
             let cloud = aim::overhead(near);
             let first = near;
             let (mut from, mut near, mut reach) = (cloud, near, t::chain_first());
             // Never somebody it may not hurt.
-            let mut spent = self.allies(i) as u32;
+            let mut spent = self.allies(i) as u64;
             for link in links.iter_mut().take(t::chain_links()) {
                 let Some((bit, at)) = aim::chain_next(from, near, reach, i, spent, versus, &scene)
                 else {
@@ -19717,6 +20208,7 @@ impl World {
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: self.bred_view(),
             arena: &self.terrain(),
         };
         let mut targets = aim::Targets::none()
@@ -19852,9 +20344,12 @@ impl World {
             let n = dual::stacks(beast.curse);
             if n > 0 && ticks && beast.alive() {
                 let by = dual::cursed_by(beast.curse).min(MAX_PLAYERS - 1);
-                let hurt = dual::curse_tick_damage(n, dual::curse_power(&self.players[by]))
-                    .min(beast.health)
-                    .max(0);
+                let hurt = t::creature_worth(
+                    self.players[by].class,
+                    dual::curse_tick_damage(n, dual::curse_power(&self.players[by])),
+                )
+                .min(beast.health)
+                .max(0);
                 beast.health -= hurt;
                 self.players[by].heal(hurt * t::curse_drains() / 100);
             }
@@ -19898,7 +20393,7 @@ impl World {
             }
             beast.bleeding -= 1;
             let ticks = beast.bleeding % t::bleed_tick() == 0;
-            let tick = self.bleed_tick_of(owner);
+            let tick = t::creature_worth(self.players[owner].class, self.bleed_tick_of(owner));
             let dealt = if ticks {
                 let dealt = tick.min(beast.health).max(0);
                 beast.health -= dealt;
@@ -20271,7 +20766,10 @@ impl World {
         }
         for beast in self.monsters.iter_mut().flatten() {
             if beast.alive() && beast.part_struck(foot, radius, height).is_some() {
-                beast.scorch(damage);
+                beast.scorch(t::creature_worth(
+                    self.players[owner as usize % MAX_PLAYERS].class,
+                    damage,
+                ));
             }
         }
         for i in 0..crate::critter::MAX_CRITTERS {
@@ -20319,7 +20817,10 @@ impl World {
             effect.take_hit(2, effect.owner as usize);
             for beast in self.monsters.iter_mut().flatten() {
                 if beast.alive() && beast.part_struck(foot, slab.radius, tall).is_some() {
-                    beast.scorch(t::draft_fire_burn());
+                    beast.scorch(t::creature_worth(
+                        self.players[effect.owner as usize % MAX_PLAYERS].class,
+                        t::draft_fire_burn(),
+                    ));
                 }
             }
         }
@@ -20464,12 +20965,14 @@ impl World {
         let effects = self.effects;
         let beasts = self.monsters;
         let crowd = self.critters;
+        let (bred_pool, bred_now, bred_origin) = self.bred_copy();
         let scene = Scene {
             stones: &field,
             players: &seen,
             effects: &effects,
             quarry: &beasts,
             critters: &crowd,
+            bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
             arena: &self.terrain(),
         };
         let p = &mut self.players[who.min(MAX_PLAYERS - 1)];
@@ -20629,6 +21132,23 @@ impl World {
                     },
                 );
                 self.monsters[slot] = Some(beast);
+            }
+
+            // And the dozen's: the same volume against each body as balls,
+            // each once a flight (`Met`), through `Pool::hurt`.
+            if self.bred_here() {
+                for slot in 0..crate::breed::world::LIVE {
+                    if hit && outbound {
+                        break;
+                    }
+                    if met.creatures.has(Met::BRED_AT + slot) || !self.bred_swung_at(slot, &volume)
+                    {
+                        continue;
+                    }
+                    met.creatures.set(Met::BRED_AT + slot);
+                    hit = true;
+                    self.bred.hurt(slot, damage);
+                }
             }
 
             if !hit {
@@ -20886,6 +21406,8 @@ impl World {
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
+                    // A Novice's weapon wears by the blows that land.
+                    self.players[i].kit.landed_blow();
                 }
                 if dealt > 0 {
                     self.drink_over(i, &m, box_out.from, box_out.to, None, 0);
@@ -21017,6 +21539,9 @@ impl World {
             }
             if landed {
                 beast.hit_used = true;
+                // A blow that lands is the one thing that gives a chase more
+                // time (`crate::pursuit`).
+                beast.pursuit.landed();
             }
         }
         // And the defended things in its reach (P7), once a move.
@@ -21142,6 +21667,8 @@ impl World {
             self.players[i].heal(m.leeched(dealt));
             self.players[i].hit_used = true;
             if dealt > 0 {
+                // A Novice's weapon wears by the blows that land.
+                self.players[i].kit.landed_blow();
                 dual::landed_a_hit(&mut self.players[i]);
                 spell_lands_on_creature(&mut beast, &mut self.players, i, kind);
             }
@@ -21206,6 +21733,7 @@ impl World {
             effects: &effects,
             quarry: &herd,
             critters: &crowd,
+            bred: self.bred_view(),
             arena: ground,
         };
         for (slot, beast) in self.monsters.iter().enumerate() {

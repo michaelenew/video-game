@@ -1,0 +1,138 @@
+//! `start underfall novice morph`: the Novice and the morph in one session.
+//! The kit and the wreck are the Novice's, the cage and the parts the
+//! morph's; `take`, `use`, `feed`, `bag`, `gear` and `morph` all work
+//! together, and `take <name>` finds the nearest thing, piece or part.
+
+use play::Session;
+
+fn walk(s: &mut Session, to: &[(f32, f32)]) {
+    for (x, z) in to {
+        for _ in 0..3 {
+            s.run(&format!("do goto {x} {z}"));
+        }
+    }
+}
+
+#[test]
+fn it_wakes_a_novice_with_the_morphs_cage_and_parts() {
+    let mut s = Session::new();
+    let said = s.run("start underfall novice morph");
+    assert!(said.contains("Novice"), "{said}");
+    assert!(said.contains("cage at the hulk"), "{said}");
+    s.run("look 116; step 10");
+    let obs = s.run("obs");
+    assert!(
+        obs.contains("loot ") || obs.contains("wreck "),
+        "the wreck: {obs}"
+    );
+    assert!(obs.contains("part ") || obs.contains("cage "), "{obs}");
+    let help = s.run("help");
+    assert!(help.contains("gear") && help.contains("feed"), "{help}");
+    assert!(help.contains("BOTH"), "{help}");
+    // Each alone is as it was.
+    let mut n = Session::new();
+    n.run("start underfall novice");
+    assert!(!n.run("help").contains("feed"));
+    let mut m = Session::new();
+    let said = m.run("start underfall morph champion");
+    assert!(!said.contains("Novice"), "{said}");
+    assert!(!m.run("help").contains("gear"));
+}
+
+#[test]
+fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    // A test of taking and feeding, not of the bred creatures (round four:
+    // twenty-nine homes on this floor, one of which wakes and fights a Novice
+    // walking to the hulk's pieces): they are put to sleep for it.
+    s.world_mut().bred.on = false;
+    // A piece, by name, first: the wagon lies on the landing, 16 m from where
+    // you wake (round eight), so the spear is in reach from the start.
+    let went = s.run("take spear");
+    assert!(
+        went.contains("going for the guard's spear") || went.contains("taking the"),
+        "{went}"
+    );
+    for _ in 0..4 {
+        let g = s.run("gear");
+        if g.contains("spear") {
+            break;
+        }
+        // A walk to the spear stops short of it (its arrival radius is wider
+        // than the reach): a point just past it, and the take from there.
+        walk(&mut s, &[(-38.0, 31.0)]);
+        s.run("take spear");
+        s.run("step 5");
+    }
+    assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
+    // Down the terraces to the cage on the plain (`take` goes for what is
+    // within 30 m). A part, by name: it is gone for and put in the bag.
+    walk(&mut s, &[(-30.0, 66.0)]);
+    let went = s.run("take tooth");
+    assert!(went.contains("going for the gnawers tooth"), "{went}");
+    walk(&mut s, &[(-34.0, 82.0)]);
+    assert!(s.run("bag").contains("tooth"), "{}", s.run("bag"));
+    // The salve: not hurt, so it keeps (the Novice's rule, still).
+    let no = s.run("use");
+    assert!(no.contains("no_salve") || no.contains("not hurt"), "{no}");
+    // The morph: fed from the same session.
+    walk(&mut s, &[(-36.0, 82.0)]);
+    let fed = s.run("feed tooth");
+    assert!(fed.contains("The bars give way"), "{fed}");
+    assert!(s.run("morph").contains("1 meals"));
+    assert!(s.run("gear").contains("spear"), "the kit is still held");
+}
+
+#[test]
+fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    walk(&mut s, &[(-30.0, 66.0)]);
+    let mut got = false;
+    for _ in 0..6 {
+        s.run("take salve");
+        s.run("step 5");
+        if s.run("gear").contains("salve pots 1/") {
+            got = true;
+            break;
+        }
+    }
+    assert!(got, "a pot of salve is taken: {}", s.run("gear"));
+    let no = s.run("use");
+    assert!(no.contains("not hurt"), "unhurt keeps it: {no}");
+    // Wounded, the same pot mends -- and the morph is still in the session.
+    s.world_mut().players[0].health = 300;
+    let said = s.run("use");
+    assert!(said.contains("rub the salve"), "{said}");
+    s.run("step 5");
+    assert!(s.world().players[0].health > 300, "mended");
+    assert!(s.run("gear").contains("salve pots 0/"), "the pot is spent");
+    assert!(s.run("morph").contains("no morph with you"), "still caged");
+    assert!(s.run("bag").starts_with("bag:"));
+}
+
+#[test]
+fn one_take_by_name_walks_to_a_piece_and_takes_it() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    // The guard's spear lies on the landing by the wagon, 17 m from where you
+    // wake (round eight): one `take` walks there and takes it, with no second
+    // `take` once it is in reach.
+    // A bred creature coming into view can stop the walk short of the spear
+    // (the reply then says `take` again once you are there). Its arrival
+    // radius is wider than the reach, so a walk to the spear itself stops
+    // short of it: a point just past it is walked to instead, and the take
+    // asked from there.
+    let mut went = s.run("take spear");
+    assert!(went.contains("going for the guard's spear"), "{went}");
+    if went.contains("took the guard's spear") {
+        // Nothing came into view: one take, no second one asked for.
+        assert!(!went.contains("on the next frame"), "{went}");
+    } else {
+        walk(&mut s, &[(-38.0, 31.0)]);
+        went = s.run("take spear");
+    }
+    assert!(went.contains("took the guard's spear"), "{went}");
+    assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
+}

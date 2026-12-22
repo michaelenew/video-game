@@ -1,0 +1,19 @@
+### slot 1: underfall_walk bloodmage
+- **Played**: 3171 frames = 53 s of game time (0:52), 48 commands; began 21:47:08, ended 21:50:44 (log time).
+- **Started**: `start underfall_walk bloodmage`
+- **First looked**: f9074 `watch 3s`; f9094 `look 90; step 20`; f9679 `look at m0; raw lmb 20`; f9796 `look at m0; step 15; raw lmb 14`
+- **First went**: f9611 `do approach m0 10s`; f11672 `do goto -10 116 30s`; f11880 `do goto -10 116 30s`; f11955 `do approach c6 8s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9659 @-39,78 y1; f9796 @-40,80 y1; f9949 @-42,84 y1; f10330 @-43,76 y1; f10855 @-36,70 y1; f11467 @-33,75 y1; f12065 @-13,123 y-1
+- **Farthest from the start**: 99 m at f12005; ended 99 m from the start at f12065.
+- **Lures reached** (marker `^lure (reached|seen): `): f9074 `lure seen: B1`; f9074 `lure seen: B1.top`; f9074 `lure seen: B3.1`; f9094 `lure seen: B3.2`; f9733 `lure seen: B3.3`; f11672 `lure seen: B3.4`; f11672 `lure seen: B3.5 ...`; f11880 `lure seen: B2.foot`; f11880 `lure seen: B2.top`; f11880 `lure seen: a blue shard`
+- **Stuck / refused**: none
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: none
+- **Last reply** f12065 after `step 30`: woke: time t=12065 ran=30f hp=958/1000 foes=19 nearest=c6@7.6m
+- **What it said it wanted** (its words):
+  - - Know why black spike costs me hp. I fired it at frames 9631, 9924 and 12035. It showed "hit -50 from nowhere you can place" and the hp came back within about 30 frames.
+  - - See how much damage each of my attacks actually does to a target.
+  - - Queue a dodge during recovery, so I do not lose it (frame 9639).
+  - - Know what the lure cues mean. I never learned whether I was meant to follow them.
+- **Why it said it stopped** (section 3b):
+  - frame 12065: standing near the fleeing lakestilt herd, at 958 hp. This was "nothing left I wanted to do", more precisely that I judged the rest repetitive. I had not tried Coagulate (q) or the "lure" cues (B1, B2.foot, "a blue shard"). I did not pick them up, so I do not know what they do. I also wanted to chase the herd and kill the brackenmaw. No game limit stopped me. I decided to stop.

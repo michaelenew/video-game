@@ -123,7 +123,7 @@ pub fn follow(
             }
         };
         // **Out of the way in a fight**: the creature nearest you.
-        let near = w.hunting().then(|| {
+        let near = w.creatures_here().then(|| {
             w.monsters
                 .iter()
                 .flatten()

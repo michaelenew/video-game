@@ -1,0 +1,19 @@
+### slot 3: underfall dualmage
+- **Played**: 3646 frames = 61 s of game time (1:00), 24 commands; began 21:47:08, ended 21:51:56 (log time).
+- **Started**: `start underfall dualmage`
+- **First looked**: f300 `watch 5s`
+- **First went**: f447 `do approach m0 20s`; f618 `do approach m0 30s`; f688 `do approach m0 30s`; f807 `do approach m0 30s`; f1040 `do approach m0 10s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f447 @-15,38 y36; f807 @-10,80 y1; f1058 @-6,103 y-1; f1182 @-7,102 y-1; f1453 @-0,106 y-1; f2055 @1,109 y0; f3646 @-5,124 y-0
+- **Farthest from the start**: 102 m at f3646; ended 102 m from the start at f3646.
+- **Lures reached** (marker `^lure (reached|seen): `): f300 `lure seen: B1`; f300 `lure seen: B1.top`; f300 `lure seen: B3.1`; f300 `lure seen: B3.2`; f447 `lure seen: B3.3`; f807 `lure seen: B3.4`; f807 `lure seen: B3.5`; f1040 `lure seen: B2.foot`; f1040 `lure seen: B2.top`; f1040 `lure seen: a blue shard`
+- **Stuck / refused**: none
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: f3646 died (`do attack m0 15s`); f3646 ended at 0 hp
+- **Last reply** f3646 after `do attack m0 15s`: woke: dead t=3646 ran=898f hp=0/1000 foes=1 nearest=m0@0.0m ev="you died"
+- **What it said it wanted** (its words):
+  - - See my own damage numbers per move, to know what works (the Judgement 52 versus 200 mismatch at f1103).
+  - - Know what causes the silent -1 hits (f1453 onward).
+  - - Restart or respawn in the same run after dying.
+  - - Step the `do attack` loop in shorter pieces without it running 600+ frames.
+- **Why it said it stopped** (section 3b):
+  - frame 3646: dead, about 1 minute of game time and about 25 commands. I wanted to try again with manual raw keys and Lance from range instead of `do attack`. I also wanted to try Flurry dash, Abyss and the herd, and to look around the level. Nothing in the game stopped me except death.

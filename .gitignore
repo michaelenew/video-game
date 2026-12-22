@@ -1,4 +1,8 @@
 /target
+/target-*/
 **/*.rs.bk
 .claude/worktrees/
 __pycache__/
+# play tool run-time output: test pictures, per-walk slot pins
+crates/play/shots/
+rig/slot-start/

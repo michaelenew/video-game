@@ -1029,6 +1029,7 @@ impl Tally for GaleTally {
             effects: &after.effects,
             quarry: &after.monsters,
             critters: &after.critters,
+            bred: after.bred_view(),
             arena: &ground,
         };
         // Out of reach: nothing the first hunter has touches it from where

@@ -10475,3 +10475,347 @@ Her movement-search lines re-recorded. Whole kit, by lane, against 11-07's: 34.7
 39.0/51.4, 34.9/61.2, 65.6/39.1, 30.7/42.1, 29.2/23.5, 42.4/34.6, 35.5/31.9, 36.5/31.8,
 14.8/19.8, 44.8/25.0, 18.2/51.0, 29.3/13.2, 27.2/24.1, 31.2/33.2 -- as much search noise as
 anything (the search is random and a lower bound), so read nothing into one lane.
+
+## 2026-12-08 — The creature band: what a fighter's damage is worth on a creature
+
+**Why** Blind testers fighting the Brackenmaw (7000 health) called the Dual mage
+hopeless: 38 of 7000 a hit. The governed hunter agreed (24 seeds a class,
+`cargo test --release -p hunt --test brackenmaw every_mover -- --nocapture`):
+
+| class | won | won fight s | mean a hit | dealt/s | taken/s |
+| --- | --- | --- | --- | --- | --- |
+| Champion | 92% | 214 | 112 | 32.3 | 2.6 |
+| Shadow Reaver | 8% | 211 | 90 | 32.9 | 5.9 |
+| Elementalist | 100% | 76 | 58 | 92.3 | 4.4 |
+| Blood mage | 21% | 126 | 53 | 18.6 | 9.7 |
+| Dual mage | 0% | - | 37 | 1.7 | 4.5 |
+
+The page's target is "wins about two in three, a won fight of two to four
+minutes" (`docs/world/creatures/brackenmaw.md`).
+
+**The Dual mage's number was mostly an instrument fault.** Traced frame by
+frame: she landed her first autos, both bars climbed to 100/100, and from then
+on she stood in reach and threw nothing for the rest of the fight (9 hits in
+170 s). With both bars full no auto "keeps her level" (`keeps`), so
+`Hands::hands_level` stripped the attack; the Judgement or Abyss `punch` had
+asked for instead (it lets the pair through on "both majors affordable") was
+stripped by the same function, which only let through a cast that `keeps`. 43
+finishers were counted and not one started. Fixed in the hand
+(`pair_open`, `crates/hunt/src/class.rs`): the level hand lets the pair
+through on the condition `punch` presses it on. Dual mage alone, no other
+change: 0% -> 29% won, 1.7 -> 40 dealt/s (Champion's 32). Her autos at 19 a
+hit are still a third of the sword's 64; it is the majors (200) that carry her.
+
+**Changed** One mechanism: `tuning::creature_worth(class, damage)`, six Oven
+knobs `Creature worth / <class>, damage on a creature (%)` (default 100),
+applied where a fighter's damage reaches a *creature*: `Monster::take_blow`
+(every blow, bolt, shard, gust; not for a blow with no fighter behind it), the
+bleed tick, the curse tick, the purge, and the Elementalist's fire scorch.
+Never between fighters (versus does not pass through it: `versus-check`
+holds). **Not applied to critters** (nine separate call sites through
+`pack::hurt` / `pack::struck`, not touched: a pack's small bodies are as they
+were).
+
+**Tried** (Brackenmaw, 24 seeds; Champion 100 throughout; Reaver / Elementalist
+/ Blood / Dual):
+
+| try | Reaver | Elementalist | Blood | Dual | read |
+| --- | --- | --- | --- | --- | --- |
+| 150 / 40 / 150 / 100 | 25% | 29% | 29% | 29% | Elementalist too low (31/s, 214 s); the rest limited by what they take, not by what they deal |
+| 150 / 55 / 280 / 130 | 25% | 75% | 79% | 46% | **reverted**: Blood 280 is 109/s -- her bleeds and pools feed on a faster fight, so her share is far from linear (a won fight 40 s) |
+| 150 / 55 / 170 / 130 | 25% | 75% | 62% | 46% | |
+| 180 / 55 / 140 / 150 | 50% | 75% | 29% | 88% | **reverted**: Reaver 76/s (2.4x) is outside the band; Dual 57/s overshoots |
+| **160 / 55 / 160 / 140** | 42% | 75% | 50% | 75% | kept |
+
+**Kept** Champion 100, Reaver 160, Elementalist 55, Blood mage 160, Dual mage
+140 (Bulwark 100, not a mover). Against the Brackenmaw, 24 seeds:
+
+| class | won | died | won fight s | mean a hit | dealt/s | taken/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Champion | 92% | 2 | 214 | 112 | 32.3 | 2.6 |
+| Shadow Reaver | 42% | 14 | 90 | 144 | 65.2 | 7.5 |
+| Elementalist | 75% | 6 | 147 | 31 | 46.7 | 4.5 |
+| Blood mage | 50% | 12 | 80 | 120 | 38.7 | 9.6 |
+| Dual mage | 75% | 6 | 123 | 57 | 54.4 | 7.2 |
+
+Four of five sit in 0.6x-1.6x of the Champion's dealt/s; the Reaver is 2.0x
+(65/s) -- taking it to 150 puts her at 52/s and 25% won, so the choice was
+between the band and the win rate, and the win rate was taken. Mean a hit is
+a per-frame figure (a bleed or a held ability counts every frame it hurts), so
+the Elementalist's 31 and the Dual's 57 are not comparable with a sword's.
+Win rates are not 2/3 for the Reaver and Blood mage because they are limited by
+what they *take* (7.5 and 9.6 a second against 1000 health: 100-130 s to live),
+which a damage share only trades against: it is the hunter's hand and the
+kits' defence to look at, not this knob. Won fights run 80-215 s: the page's
+two to four minutes holds for the Champion and Elementalist only.
+
+**Ridgeback** (12 seeds, the same hand; before = hand fixed, knobs 100;
+the lead's original hand lost 12/12 for all three mages, and the Dual mage's
+hand fix does not change that there):
+
+| class | before won | after won | before dealt/s | after dealt/s |
+| --- | --- | --- | --- | --- |
+| Champion | 33% | 33% | 57.1 | 57.1 |
+| Shadow Reaver | 50% | 67% | 102.6 | 138.6 |
+| Elementalist | 0% | 0% (2 fights unresolved in 10 min) | 9.3 | 8.2 |
+| Blood mage | 0% | 50% | 11.7 | 82.2 |
+| Dual mage | 0% | 0% | 11.4 | 19.8 |
+
+The Ridgeback is a different shape of fight (a small beast the Champion kills
+in 65 s) and the classes' relative strength there is not the Brackenmaw's: the
+Elementalist gets worse (the 55% that brings her down to 75% against the
+Brackenmaw leaves her with nothing against the Ridgeback), the Dual mage
+better and still losing. **A per-class share on every creature is a blunt
+tool: it fits one beast and moves the others.** If the band is to hold across
+the bestiary the next step is a share per species (a species' own row) or
+the kits' damage, not a bigger knob here.
+
+**Verdict** kept, open. The Dual mage's complaint was the hand first and
+the damage second; the knobs bring the five movers inside one band on the
+Brackenmaw, not onto one win rate.
+
+## 2026-12-12: going up steep ground (answer A: the camera rises, the limit is a band)
+
+The owner, playing `--underfall`: "you can progress part of the way up a steep
+slope then just stop, the camera gets all tight up to the character and it's
+hard to see, and it just feels off." Reproduced with `cargo run --release -p
+view --example slopewalk -- walk underfall X Z` (and `scan`, `probe`, `cost`).
+
+**What the body does.** Straight up land it walks at 7 m/s to the foot of the
+slope, climbs 2 to 3 m, and stops dead where the gradient's larger component
+reaches `terrain_steepest` (1.05, 46 degrees): the next step is on footing
+that is too steep, so `too_steep_to_climb` takes it back and zeroes the
+velocity. Standing there it neither slides back nor jitters (the slide only
+acts on ground already past the edge, and the body is a hair short of it).
+Every mover does the same on foot: the stop is on the land, not in a kit.
+
+**What the camera does.** Looking along the slope is looking up 45 degrees,
+which the zones read as the sky: the sphere shrinks onto the head, and the
+bubble that lets the eye back out of it measures the floor *under the
+fighter* -- nothing, standing. So the eye sits 0.64 to 0.77 m from the
+fighter's middle and the body is faded away entirely. The arm's pull-in is
+not involved (its fraction stays 1.0): the land is never one of its solids.
+
+**What was built.** Two things, each behind one knob:
+- *The camera.* `Eye bubble, floor read this far behind on land` (6 m; 0 is
+  off) reads the floor behind and downhill of a fighter on the land, so the
+  bubble has room; `Eye bubble, may rise this far instead of coming in`
+  (3 m; 0 is off) raises the eye off a close floor rather than shortening
+  the arm. At rest on the three slopes the eye is 4.8 to 5.2 m out (4.5 m of rise: 6.3 m, but the fighter is pushed off the bottom of the frame) and the
+  fighter fills a third of the frame (it was hidden at 0.77 m).
+- *The limit as a band.* `Slope band, width under the steepest` (0.35; 0
+  switches the whole band off): slower from 0.70 up, a scramble at 25% of a
+  walk from 60% of the band, and `Slope band, slide back past the edge`
+  (**shipped at 0**: at 2.5 m/s it moved the Ridgeback pin for the Shadow
+  Reaver, and was left for the owner to decide).
+
+## 2026-12-12: going up steep ground, the pick (slope-final)
+
+The lead picked A's camera and band, C's scramble and B's mantle and footing
+query, and one more thing: the slope limit is the same in every direction.
+
+**Shipped on.** The camera that rises (A, `EyeBubbleBehind` 6 m, `EyeRise`
+3 m); the slope band (A, `SlopeBand` 0.35, slide-back 0); and **one limit in
+every direction** (`SlopeRound`, a flag, on). `Terrain::downhill` and
+`Terrain::grade` read the slope per axis, so ground whose fall line runs
+diagonally was climbable up to about 1.4 times `terrain_steepest` and the way
+you faced decided whether you moved. They now compare the gradient's whole
+length (`Terrain::steep_by`), and the band reads the same measure (the ground's
+gradient where it was the step's rise over run). Measured over the Underfall
+and its surroundings on a 2 m grid, 25,749 of 765,000 land points (3.4 % of
+the land, 4.4 % of what was walkable, 12 % of the steep ground) were open on
+the diagonal only, none steeper than 1.48. No test and no versus pin moves
+(`scripts/versus-check.sh` PASS); the one test that did, `mantle.rs`, picked a
+lip by a footing read that changed, and now takes the first lip a straight
+walk is carried over. Off, the flag is the per-axis reading as it was.
+
+**Shipped off.** The scramble (C, `TerrainScramble` 0, `TerrainScrambleSlow`
+30 %): ground to a slope of 2.0 is climbed at a pace that falls with the
+steepness; the rim of a place fought on alone is held at the old limit. It
+leads on from the band: with the band on the scramble starts from the
+band's scramble pace (25 % of a walk) rather than from a whole walk, and never
+ends faster than it, so the edge of the walkable ground is one taper into the
+scramble, not a wall at 1.05. The mantle (B, `MantleHeight` 0, reach 2.5 m):
+up to 2 m in one frame, needs a feel pass. `Terrain::footing_at` says Walk,
+Mantle or Wall for the Look lead; it reads the same limit the walk does
+(wall above `terrain_hold` when the scramble is on, the whole-length
+measure when the flag is on).
+
+**Scramble on, what fails** (nothing else): `stations::a_station_is_jumped_to_not_walked_to`
+(Ashwood is walked up from the foot of its way), `underfall::a_fighter_starts_on_the_lip_and_walks_it`
+(the Lip is walked off its back), `underfall_catch::every_fall_off_the_way_down_is_free`
+(5 falls of 10 m: the Lip's edge from (89.8, 19.8) is now walked back up
+and over), `valley::a_mountainside_is_a_wall` (88 m jumped up a mountainside).
+The world needs the Lip's back and the map's mountains held by real walls or
+steeper land (rims) before it is on; this is the owner's decision.
+
+## 2026-12-15: the scramble and the mantle are taken out; a rise is capped
+
+The owner: "Slow climb like with vines is not an option ... Climbing means
+jumping and dashing." Out entirely, not off: `TerrainScramble`,
+`TerrainScrambleSlow`, `terrain_hold`, `scramble_speed`, the scramble branch of
+`too_steep_to_climb`, `Terrain::holds`, `MantleHeight`, `MantleReach`,
+`Terrain::mantle_ahead`, `tests/mantle.rs` and `SHOT_SCRAMBLE`. Kept: the
+camera's rise, the band (`SlopeBand`), `SlopeRound`, and `Terrain::footing_at`,
+now `Walk` or `Wall` against the live limit. The rim is held as it was
+(`tests/rim.rs` as before the slope work).
+
+**The camera's rise is held to a share of the eye's distance** (`EyeRiseShare`,
+0.15). A rise drops the fighter down the screen by rise over distance, so at
+3 m the head sat a fifth up and the feet off the bottom on steep ground. At
+0.15 the head is about a third up and the body is in the frame
+(`docs/world/pictures/slope_look_*`); 0.25 and 0.2 were tried and left the
+boots on the edge. The eye is `eye_under` for the drawing and the aim alike, so
+the aim moves with it by construction.
+
+## 2026-12-17: a chase has an end
+
+Two blind walks had the Brackenmaw on a Novice for about four minutes, re-finding
+them at two to six metres after every escape. It saw through walls (its
+perception filter was "awake") and it only calmed when nobody was within 120 m.
+One rule now (`sim::pursuit`, the same for the Brackenmaw and every bred
+creature): out past the leash from home, a chase that has run its stamina with
+no blow landed, or the quarry out of its senses for its memory, and it gives up
+and cannot begin another for a cool-down. Brackenmaw defaults: leash 120 m,
+stamina 2400 f, memory 480 f, cool-down 3600 f, sight 90 m, feel 4 m. Bred:
+60 m, 1800 f, 150 f, 1800 f. A stamina of 600 f was not tried; 2400 f is long
+enough to be frightening and short enough to end before a second take.
+Tried and not done: the clock refreshed by seeing the quarry (a fighter who
+stays in view would never be let go). The leash is from home, not from where the
+chase began, so the rule keeps no position (nothing to shift, six bytes a
+creature).
+
+## 2026-12-18: a level look hits what is in front of the swing
+
+22 of 40 blind replies looked below -50 degrees to fight a gnawer. The cause is
+the boom camera: at 1-2.5 m its ray passes through a knee-high body only at about
+-57 to -75 degrees, and from level to -45 it goes over the back, so `stands_at`
+said "a fighter" and the swing flew over the gnawer (`play/tests/close_aim.rs`).
+A standing swing now stoops to `aim::swing_stands`: the body the crosshair names
+if it is in the swing's reach, else the nearest body in reach along the facing
+within `SwingBand` (0.6 m past its half-width), fighters included. Only fighters
+standing: unchanged. Considered, not built: a camera-ray-by-angle pick (ray code
+beside the ability, and it picks the wrong body when two are close).
+
+## 2026-12-20: water has a depth, and over a head it is swum (`sim::water`)
+
+The owner: "This isn't a game about swimming... It is very clearly unfinished to
+simply walk into the water with no resistance, and keep walking along the bed
+with normal land traversal movement." Four of four blind walkers crossed the
+Underfall's lake by its bed (`docs/world/playtests/round9`). The smallest honest
+water, from one question, `Terrain::water_depth_at(x, z)` (the land's water
+level minus its height; none on dry ground and in a fight arena, which holds no
+depth):
+
+- **To the knee (0.45 m): land speed.** Marsh edges and the 0.7 m shallows
+  (knee deep, ankle at their rims) are as they were.
+- **Knee to waist: slowed, eased in.** Full pace at the knee, 0.6 of a walk at
+  the waist (0.9 m), then down to the swim's pace at 1.6 m. A wader at 0.7-0.8 m
+  walks at about 0.8 of land speed.
+- **Over its head (1.6 m): it swims.** No state: derived from where it is
+  (`water::afloat`). The feet hang 1.3 m under the surface, the head above;
+  the body comes to that line at 5 m/s from the bed or from a fall (a fall into
+  deep water is soft: never footed, so the fall rule never meets it, and
+  `water::buoy` restarts the fall at the surface). It moves at 0.3 of a walk
+  (2.1 m/s), no sprint (there is none). **It cannot attack, dodge, guard, use an
+  ability or jump**: a swimmer's step (`state::swim_the_water`) returns before
+  any of them is read, so no click or key does anything. A move already under
+  way when the water closes over it runs out; the body is held at the surface
+  through it. **Climbing out**: onto ground within 0.8 m over the surface at the
+  edge (a bank, a stone), lifted in one step, looked for a body's width ahead; the
+  shallows need no lift (the bed rises into the wading depth and it walks out).
+- **Creatures on foot** refuse a step into water over 1.6 m, unless it is
+  no deeper than where they stand (`valley::roam::ground_step`, the one rule of
+  their roam and steering), so what is in water can always walk out. Bred
+  creatures keep their own medium rules (`breed::place`); water creatures are
+  not this change.
+- **The rig's goto does not path along a bed**: the reach grid will not step into
+  deep water (and says "deep water (N m, over a head: it is swum, not walked,
+  and goto does not swim)" when that is what shuts the goal), and the planner's
+  straight run and landing tops stop at it, unless the body is already in it.
+
+Knobs, group Water: `WaterKnee` 0.45, `WaterWaist` 0.9, `WaterWaistSlow` 0.6,
+`WaterSwimFrom` 1.6, `WaterSwimSpeed` 0.3, `WaterFloat` 1.3, `WaterBuoy` 5,
+`WaterClimbOut` 0.8, `WaterClimbReach` 0.2, `WaterRoamDeep` 1.6.
+
+Tried and left: swimming with a dead stop in the stick's absence (a drift
+would be a second velocity to snapshot); a jump out of deep water (none: the
+climb at an edge is the way out, and a swimmer cannot hop the bank); `grounded`
+held true while afloat (the land's step-down snapped a non-free body to the bed
+and the buoy lifted it again each frame: a jitter; a swimmer is never
+`grounded`, so the drawn body takes the airborne pose until the Look lead gives
+it a swim, which wants `water::afloat` and the terrain, not the snapshot alone).
+
+Pictures (the fighter's own camera, `--underfall --novice`, `SHOT_YAW=1.57`;
+`SHOT_NOWATER=1` is the build before): `docs/world/pictures/water_wade_*`
+((0, 330), 0.8 m: the same still before and after, since wading is a slowing)
+and `water_swim_*` ((0, 420), the lake's 2.9 m channel: before, the whole body
+standing on the bed under the surface; after, head and shoulders out at the
+surface). Cost: the Underfall Lip step is about 21 microseconds a frame and a
+swimmer in the lake about 20, alternating base and this tree five runs each,
+and the same within the machine's noise (`tests/water_cost.rs`, ignored); the
+budget's worst frame 130-210 microseconds either way.
+
+Look, 2026-12-20: a body over its head in water is now drawn swimming (`view::play::swim`, from
+`PlayerView::afloat`, which asks `sim::water::afloat` of the terrain), so the airborne pose noted above
+is gone; and a tile of water whose surface is not level is drawn at the simulation's surface
+(`land::sloped_water`), so the wading line on a body is where the step holds it.
+
+## 2026-12-21: a swimmer gets out wherever a wader could step (`water::hoist`)
+
+Round 10 and 12 left four faults against the water, written down in
+`docs/world/water10/README.md` "For the Engine lead". All four reproduced
+first (`tests/water_exits.rs`; each failed on the base).
+
+- **A stone with its top under the surface was a wall, and one that flares was
+  not found.** The old rule lifted her *before* the move, to a probe a body's
+  width and 0.2 m ahead of where she *would be*, and `buoy` then put her back
+  at the float line because her middle was not yet over the stone. Now she
+  moves and is resolved as before, and **if the resolve says a wall stopped
+  her** (the arena's `wall`) she is hoisted from where she *is stopped*:
+  `water::hoist` asks the ground at eight points out along the way she
+  pushed (and, failing that, along the way into the face that stopped her), to
+  a body's width and `WaterClimbReach` (0.2) past her middle. The first top
+  over her feet and within `WaterClimbOut` of the surface is where her feet
+  *and her middle* go, standing; a face higher than that on the way is a wall
+  and nothing past it is looked at. Tops no more than a step over her feet
+  count now (a swimmer's step has no stepping up, so the band from the float
+  line to 0.5 over it was a wall: the box at x -39.4..-35.4 with its top at
+  -1.19). The flared boulders' tops were 5 cm beyond the old probe; the new
+  one is measured from the waist that stopped her, so no number was nudged.
+- **The band between a wader and a swimmer.** At 1.38 m over its bed a body is
+  wading (a swim is from 1.6) and walks the bed; against the cap of a stone
+  0.69 over the surface it is 2.07 m under the top, past a step, and no part
+  of the water rules got it out: five of forty pockets round the first pillar
+  at map (4..8, 558..559) held a body for ever. `step_aloft`'s resolve now
+  asks the same of a body past its waist (`water::wading` over `WaterWaist`) that a wall stopped (past its knees first: the bot walking to the brackenmaw was hoisted onto stones in 0.9 m of shallows and stopped; `intents`):
+  `water::climb_out`, the same hoist.
+- **The waterfall does not hold.** The Underfall's table has no sheet of
+  falling water (`arena::waterfall::sheets` is the Pinewood's and the climb's);
+  what a walker "swam on under the fall" against is the cliff, a face 190 m
+  high between z 586 and 598, which is a wall. A grid of swimmers on 2 m over
+  x -16..18, z 560..612, in eight directions, found none that cannot swim off
+  (the only places with fewer than five free ways are beside stones). Pinned
+  by a test, nothing changed.
+- **A ledge hold with no way up lets go** (`state::hang_on`). Into the wall
+  for `LedgeNowhere` (30) frames, with no room on top (`room_on_top`) and
+  **open sky over where she would stand** (`Terrain::roofed` finds
+  nothing), she lets go as pressing away does. A shelf under a roof is a hang
+  meant to be gone along, and keeps it. No new state: the hang's own `clock`
+  (nothing else reads it there) counts the frames pressed in and is cleared by
+  any other stick. Tried and not kept: refusing the catch (a fall past a
+  strip a hand wide is a new fall in the same place, and the lip-catch tests
+  look at who is caught), and letting go after any frames pressed in (it
+  takes a roofed shelf off the people who hung there on purpose).
+  `LedgeNowhere` 0 is the old behaviour.
+
+What the sweeps said (`tests/water_exits.rs`): every stone of the lake with a
+top between the float under the surface and the climb over it (128 stones, 261
+approaches from three rings and eight sides): **before 60 failed, on 3 stones**
+(-37.4,574.6; -20.6,573.9; 14.3,494.2); after, none, for every mover. A faller
+dropped from 6 m on the 40 places round the first pillar's flared foot, walking
+the way out: **before 5 stayed in the water** (every mover), after none. Bodies
+that are *inside* a pocket's crevice (the slot between the pillar's south flare
+and the rock beside it, (6.95, 559.4)) are not trapped: they walk out east.
+
+Knobs: `LedgeNowhere` 30 frames (group Ledge). Nothing in the snapshot changed.

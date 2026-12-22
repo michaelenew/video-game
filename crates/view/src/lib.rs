@@ -9,6 +9,7 @@
 
 pub mod arms;
 pub mod baked;
+pub mod brackenmaw;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;
@@ -22,6 +23,8 @@ pub mod pose;
 pub mod scythe;
 pub mod skeleton;
 pub mod trail;
+pub mod waders;
+pub mod wild;
 pub mod wings;
 
 pub use camera::{CameraRig, Framing, Surroundings};

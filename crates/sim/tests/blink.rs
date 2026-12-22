@@ -49,6 +49,7 @@ fn pitch_onto(w: &World, at: V3) -> i16 {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     (-40..=80)

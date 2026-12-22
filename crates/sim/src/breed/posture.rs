@@ -32,7 +32,7 @@
 //! function of the genome; nothing is kept.
 
 use super::build::{Proportions, proportions};
-use super::{Build, Genome, HeadKind, Rng, Role, STATIONS, Stance, Station, fx};
+use super::{Build, Genome, HeadKind, Lean, Rng, Role, STATIONS, Stance, Station, fx};
 use crate::fixed::{Fx, cos_turns, sin_turns};
 
 /// How one limb pair stands.
@@ -155,6 +155,13 @@ impl Masses {
     }
 }
 
+/// The angle a long neck stands at, in turns above level: 56, 68 or 79
+/// degrees for the three steps of [`super::Form::neck`].
+fn long_neck_angle(g: &Genome) -> Fx {
+    let steps = g.form.neck.min(super::MAX_NECK) as i32;
+    fx(1, 8).add(fx(1, 32).mul(Fx::from_int(steps)))
+}
+
 fn masses(g: &Genome, p: &Proportions) -> Masses {
     let mut out = Masses {
         items: [Mass {
@@ -200,16 +207,33 @@ fn masses(g: &Genome, p: &Proportions) -> Masses {
     } else {
         hh.mul(hh).mul(hh).mul(Fx::from_int(6)).mul(rho)
     };
-    out.push(
-        p.front.add(p.neck_len).add(hh),
-        p.neck_len.mul(fx(1, 4)),
-        head_m,
-    );
-    out.push(
-        p.front.add(p.neck_len.mul(fx(1, 2))),
-        p.neck_len.mul(fx(1, 8)),
-        head_m.mul(fx(1, 3)),
-    );
+    if g.form.neck > 0 && g.head != HeadKind::Merged {
+        // A long neck stands up (see `Solver::head`): its head hangs over
+        // the shoulders, not out in front of them.
+        let a = long_neck_angle(g);
+        let (c, s) = (cos_turns(a), sin_turns(a));
+        out.push(
+            p.front.add(p.neck_len.add(hh).mul(c)),
+            p.neck_len.add(hh).mul(s),
+            head_m,
+        );
+        out.push(
+            p.front.add(p.neck_len.mul(fx(1, 2)).mul(c)),
+            p.neck_len.mul(fx(1, 2)).mul(s),
+            head_m.mul(fx(1, 3)).mul(Fx::from_int(2)),
+        );
+    } else {
+        out.push(
+            p.front.add(p.neck_len).add(hh),
+            p.neck_len.mul(fx(1, 4)),
+            head_m,
+        );
+        out.push(
+            p.front.add(p.neck_len.mul(fx(1, 2))),
+            p.neck_len.mul(fx(1, 8)),
+            head_m.mul(fx(1, 3)),
+        );
+    }
     // The tail, trailing level.
     if p.tail_len > Fx::ZERO {
         let th = p.tail_th;
@@ -854,6 +878,9 @@ impl Solver<'_> {
             for (i, part) in body.parts().iter().enumerate() {
                 let bone = body.bones[part.shape.bone].name;
                 if part.shape.hollow
+                    // A school's indicator weighs nothing and stands on
+                    // nothing (`strike::decoration`).
+                    || super::strike::decoration(part.name)
                     || bone.ends_with(".foot")
                     || bone.ends_with(".lower")
                     || part.name.starts_with("tail")
@@ -1237,6 +1264,16 @@ impl Solver<'_> {
             HeadKind::Forward | HeadKind::Merged => Fx::ZERO,
         };
         let mut rise = base;
+        if self.g.form.neck > 0 && self.g.head != HeadKind::Merged {
+            // **A long neck holds its head high** (vocabulary round): the
+            // neck stands at an angle of its own, whatever the back's
+            // pitch -- 56, 68 or 79 degrees for the three steps -- and the
+            // head is wherever that puts it. Never through the floor:
+            // it is above the back.
+            let stand = long_neck_angle(self.g);
+            self.pose.neck_rise = stand.sub(self.pose.pitch);
+            return;
+        }
         if matches!(self.g.head, HeadKind::Forward | HeadKind::Raised) {
             // A little above the spine, not clear of the back: on a body as
             // deep as it is wide that drove every neck up to vertical
@@ -1284,13 +1321,51 @@ impl Solver<'_> {
     }
 }
 
-/// The most a level body is pitched nose up, in turns: a bird stands
-/// tilted on its two legs; on more, a hyena's back at most. A pitch slider
-/// bred in from an upright body stood a four-legged one at sixty degrees
-/// (exploration 0034).
-fn level_pitch_most(g: &Genome) -> Fx {
+/// How far a level body is pitched, in turns, as `(nose down, nose up)`: a
+/// bird stands tilted on its two legs; on more, a hyena's back at most. A
+/// pitch slider bred in from an upright body stood a four-legged one at
+/// sixty degrees (exploration 0034). **A [`Lean`] releases the cap for the
+/// body that asks** (vocabulary round): front high a tenth of a turn on
+/// four legs and a sixth on two; rear high a fourteenth and an eighth. The
+/// side it does not lean keeps the cast's, and with no lean every body is
+/// exactly what it was.
+pub fn level_pitch_range(g: &Genome) -> (Fx, Fx) {
     let standing = g.pairs().filter(|(_, p)| p.role.grounded()).count();
-    if standing <= 1 { fx(1, 9) } else { fx(1, 20) }
+    let two = standing <= 1;
+    let base = if two { fx(1, 9) } else { fx(1, 20) };
+    match g.form.lean {
+        Lean::Off => (base, base),
+        Lean::Up => (base, if two { fx(1, 6) } else { fx(1, 10) }),
+        Lean::Down => (if two { fx(1, 8) } else { fx(1, 14) }, base),
+    }
+}
+
+/// The most a level body is pitched either way, in turns.
+fn level_pitch_most(g: &Genome) -> Fx {
+    let (down, up) = level_pitch_range(g);
+    down.max(up)
+}
+
+/// **The torso's pitch before the balance moves it**, in turns, nose up
+/// positive: the slider's quarter turn, held to the stance's cap -- and
+/// signed by the lean. [`super::shape`] reads it too, so a lean is in the
+/// shape distance without a body being solved.
+pub fn start_pitch(g: &Genome) -> Fx {
+    // The slider's pitch, a quarter turn at one -- but a low-slung
+    // body lies flat whatever its slider says: its belly is on
+    // the floor and its legs are short.
+    let slid = g.sliders.pitch.mul(fx(1, 4));
+    if g.stance == Stance::Lowslung {
+        slid.min(fx(1, 50))
+    } else if g.stance == Stance::Level {
+        let (down, up) = level_pitch_range(g);
+        match g.form.lean {
+            Lean::Down => slid.min(down).neg(),
+            _ => slid.min(up),
+        }
+    } else {
+        slid
+    }
 }
 
 /// How the genome stands. Deterministic: the same genome always gets the
@@ -1335,18 +1410,9 @@ pub fn posture(g: &Genome) -> Posture {
         g,
         p,
         masses,
-        rng: Rng::new(g.fingerprint()),
+        rng: Rng::new(g.frame_fingerprint()),
         pose: Posture {
-            // The slider's pitch, a quarter turn at one -- but a low-slung
-            // body lies flat whatever its slider says: its belly is on
-            // the floor and its legs are short.
-            pitch: if g.stance == Stance::Lowslung {
-                g.sliders.pitch.mul(fx(1, 4)).min(fx(1, 50))
-            } else if g.stance == Stance::Level {
-                g.sliders.pitch.mul(fx(1, 4)).min(level_pitch_most(g))
-            } else {
-                g.sliders.pitch.mul(fx(1, 4))
-            },
+            pitch: start_pitch(g),
             root: Fx::ZERO,
             stations,
             drags: false,
@@ -1367,8 +1433,8 @@ pub fn posture(g: &Genome) -> Posture {
     if g.stance == Stance::Level {
         // Either way: nose down on short forelegs too, a hyena's back
         // the other way round at most (exploration 0035).
-        let most = level_pitch_most(g);
-        solver.pose.pitch = solver.pose.pitch.clamp(most.neg(), most);
+        let (down, up) = level_pitch_range(g);
+        solver.pose.pitch = solver.pose.pitch.clamp(down.neg(), up);
     }
     // The vertical may have pitched it to get every foot down; the feet
     // follow the weight once more.

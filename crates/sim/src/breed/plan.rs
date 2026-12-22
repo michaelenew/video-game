@@ -74,6 +74,16 @@ impl Wants {
         }
     }
 
+    /// The pitch asked to sit where a lean puts it, in place of every
+    /// say that it be level.
+    fn leaning(&mut self) {
+        for w in self.items[..self.count].iter_mut().flatten() {
+            if w.slider == Slider::Pitch {
+                w.target = fx(1, 2);
+            }
+        }
+    }
+
     /// The weighted mean target for a slider, if anything wants it.
     pub fn mean(&self, slider: Slider) -> Option<Fx> {
         let mut sum = Fx::ZERO;
@@ -335,6 +345,11 @@ pub fn wants(g: &Genome) -> Wants {
     if g.minors.jaw == Jaw::Grinder {
         out.push(Slider::Aggression, fx(1, 4), MINOR_SAY);
     }
+    // A body that leans says so with the pitch slider: the torso and the
+    // head's own wish for it level is not held against it.
+    if g.form.lean != super::Lean::Off {
+        out.leaning();
+    }
     out
 }
 
@@ -456,6 +471,42 @@ pub enum Fix {
     MiddleOutgrown,
     /// A merged head on a body that walks upright.
     MergedUpright,
+    /// A trunk of one segment, or past the bone budget.
+    TrunkCount,
+    /// A trunk's body is a chain: one pair's legs, no wings, no neck, no
+    /// tail.
+    TrunkBody,
+    /// A ball with wings does not curl up.
+    BallWinged,
+    /// A ball wants armour on the outside.
+    BallArmour,
+    /// Senses on a creature that has the glance of none: it has eyes now.
+    EyesForSenses,
+    /// Sight in the dark, or of motion only, with no eyes to have it.
+    SightlessSight,
+    /// A den's leash outside what a guard can keep.
+    DenLeash,
+    /// A swarm of one, of nothing, too wide or too narrow, or of a body too
+    /// big to be drawn many times over.
+    SwarmSettled,
+    /// A glow too faint to see, or past full.
+    GlowSettled,
+    /// A lure with no light to dangle.
+    LureWithoutGlow,
+    /// A lure lies still, as an ambusher does.
+    LureLiesStill,
+    /// A creature drawn to light that is also shy of it: curious wins.
+    CuriousNotShy,
+    /// A long neck on a head with no neck to lengthen, or past its steps.
+    NeckSettled,
+    /// A lean on a body that does not stand level, or one that leans
+    /// nowhere: it leans a third of the slider at the least.
+    LeanSettled,
+    /// A sail or a frill on a chain of rings: it has neither.
+    PlatesOffTrunk,
+    /// A school the body has no room to show, an accent that repeats the
+    /// primary or sits where it does, or a magic that is not the primary's.
+    SchoolsSettled,
 }
 
 /// The most fixes one repair records.
@@ -615,6 +666,248 @@ fn pass(g: &mut Genome, fixes: &mut Fixes) {
         g.head = HeadKind::Forward;
         fixes.push(Fix::MergedUpright);
     }
+
+    forms(g, fixes);
+    minds(g, fixes);
+    organs(g, fixes);
+}
+
+/// The organs settle (generator Pass C): a glow is bright enough to be seen
+/// and no brighter than full, a lure has a light to dangle and lies still
+/// to dangle it, and what is drawn to light is not also shy of it.
+fn organs(g: &mut Genome, fixes: &mut Fixes) {
+    use super::organ::GLOW_LEAST;
+    let glow = g.organ.glow;
+    if glow > Fx::ZERO && (glow < GLOW_LEAST || glow > Fx::ONE) {
+        g.organ.glow = glow.clamp(GLOW_LEAST, Fx::ONE);
+        fixes.push(Fix::GlowSettled);
+    }
+    if g.mind.lure && !g.organ.glows() {
+        g.mind.lure = false;
+        fixes.push(Fix::LureWithoutGlow);
+    }
+    if g.mind.lure && !g.mind.ambush {
+        g.mind.ambush = true;
+        fixes.push(Fix::LureLiesStill);
+    }
+    if g.mind.curious && g.mind.shy {
+        g.mind.shy = false;
+        fixes.push(Fix::CuriousNotShy);
+    }
+    schools(g, fixes);
+}
+
+/// The schools settle (`docs/world/creatures/magic/design.md`): a primary the
+/// body has no room to show is dropped, and so is an accent that is the
+/// primary or would sit where its look does; a look the body cannot wear is
+/// chosen again by the one rule ([`super::organ::choose_look`]); and the
+/// kind of magic it conjures with is the primary's. Schools that are off
+/// are left alone, so the cast and its examples are what they were.
+fn schools(g: &mut Genome, fixes: &mut Fixes) {
+    use super::School;
+    use super::organ::{Parts, Regions, Schools, choose_look, look_fits};
+    let before = g.organ;
+    let s = g.organ.schools;
+    if s == Schools::NONE {
+        return;
+    }
+    let parts = Parts::of(g);
+    let mut primary = s.primary;
+    let mut look = s.look_of(primary);
+    if primary != School::None && !look_fits(primary, look, &parts) {
+        match choose_look(primary, &parts, Regions::NONE, false) {
+            Some(l) => look = l,
+            None => primary = School::None,
+        }
+    }
+    let mut accent = s.accent;
+    let mut accent_look = s.look_of(accent);
+    if primary == School::None || accent == primary {
+        accent = School::None;
+    }
+    if accent != School::None {
+        let taken = Regions::NONE.with(primary.looks()[look as usize].region);
+        if !look_fits(accent, accent_look, &parts)
+            || taken.has(accent.looks()[accent_look as usize].region)
+        {
+            match choose_look(accent, &parts, taken, false) {
+                Some(l) => accent_look = l,
+                None => accent = School::None,
+            }
+        }
+    }
+    g.organ.schools = Schools::new(primary, accent, look, accent_look).with_second(s.second);
+    if primary == School::None {
+        g.organ.magic = super::Magic::None;
+    } else {
+        g.organ.magic = primary.magic();
+    }
+    if g.organ != before {
+        fixes.push(Fix::SchoolsSettled);
+    }
+}
+
+/// The minds settle (generator Pass B): a creature that senses has eyes or
+/// the lack of them, a leash is one a guard can keep, a swarm is a few
+/// small things drawn many times. Each changes the least it can.
+fn minds(g: &mut Genome, fixes: &mut Fixes) {
+    use super::mind::{
+        Eyes, LEASH_LEAST, LEASH_MOST, MAX_SWARM, SWARM_BIGGEST, SWARM_NARROWEST, SWARM_WIDEST,
+    };
+    let s = &mut g.mind.senses;
+    // The old glance is the absence of senses: with any other on, it is
+    // sharp eyes it was missing.
+    if s.eyes == Eyes::Perfect && *s != super::mind::Senses::NONE {
+        s.eyes = Eyes::Sharp;
+        fixes.push(Fix::EyesForSenses);
+    }
+    // Sight of any kind needs eyes.
+    if s.eyes == Eyes::None && (s.dark || s.motion) {
+        s.dark = false;
+        s.motion = false;
+        fixes.push(Fix::SightlessSight);
+    }
+    if g.mind.den != Fx::ZERO && (g.mind.den < LEASH_LEAST || g.mind.den > LEASH_MOST) {
+        g.mind.den = g.mind.den.clamp(LEASH_LEAST, LEASH_MOST);
+        fixes.push(Fix::DenLeash);
+    }
+    let w = g.mind.swarm;
+    let want = if w.count < 2 || g.sliders.size > SWARM_BIGGEST {
+        super::Swarm::NONE
+    } else {
+        super::Swarm {
+            count: w.count.min(MAX_SWARM as u8),
+            spread: w.spread.clamp(SWARM_NARROWEST, SWARM_WIDEST),
+        }
+    };
+    if want != w {
+        g.mind.swarm = want;
+        fixes.push(Fix::SwarmSettled);
+    }
+}
+
+/// The least pitch slider a body that leans has: a lean the slider does not
+/// show is no lean.
+pub const LEAN_LEAST: Fx = fx(3, 10);
+
+/// The forms settle (generator Pass A): the rules that let a many-legged
+/// trunk, a ball and a swimmer be what they say. Each changes the least it
+/// can.
+fn forms(g: &mut Genome, fixes: &mut Fixes) {
+    // A trunk is none or two to thirteen segments; no more than the bone
+    // budget carries.
+    let most = super::MAX_TRUNK as u8;
+    if g.form.trunk == 1 || g.form.trunk > most {
+        g.form.trunk = g.form.trunk.clamp(2, most);
+        fixes.push(Fix::TrunkCount);
+    }
+    if g.form.trunk > 0 {
+        // The legs are one pair's, repeated: keep the first that walks and
+        // let the rest go -- no wings on a chain of rings, no blades.
+        let keep = (0..STATIONS).find(|&i| g.limbs[i].is_some_and(|l| l.role.grounded()));
+        let keep = keep.or((0..STATIONS).find(|&i| g.limbs[i].is_some()));
+        let mut changed = false;
+        // A body with no legs that grows a trunk grows the pair it is built
+        // from: short, squat, clawed.
+        let keep = match keep {
+            Some(i) => i,
+            None => {
+                g.limbs[Station::Hind.index()] = Some(super::LimbPair {
+                    role: Role::Walk,
+                    build: Build::Stub,
+                    tip: super::Tip::Claw,
+                    length: fx(1, 8),
+                    girth: fx(1, 2),
+                });
+                changed = true;
+                Station::Hind.index()
+            }
+        };
+        let keep = Some(keep);
+        for (i, limb) in g.limbs.iter_mut().enumerate() {
+            if Some(i) != keep && limb.is_some() {
+                *limb = None;
+                changed = true;
+            }
+        }
+        if let Some(l) = keep.and_then(|i| g.limbs[i].as_mut()) {
+            if l.role != Role::Walk {
+                l.role = Role::Walk;
+                changed = true;
+            }
+            if matches!(l.build, Build::Wing | Build::Raptorial) {
+                l.build = Build::Stub;
+                changed = true;
+            }
+            if l.tip == super::Tip::Feather {
+                l.tip = super::Tip::Claw;
+                changed = true;
+            }
+        }
+        if g.stance != Stance::Lowslung {
+            g.stance = Stance::Lowslung;
+            changed = true;
+        }
+        if g.head != HeadKind::Merged {
+            g.head = HeadKind::Merged;
+            changed = true;
+        }
+        let seg = g.segments;
+        if seg.thorax || seg.abdomen || seg.tail != Tail::None {
+            g.segments = super::Segments {
+                thorax: false,
+                abdomen: false,
+                tail: Tail::None,
+            };
+            changed = true;
+        }
+        if g.minors.tail_tip != TailTip::Plain {
+            g.minors.tail_tip = TailTip::Plain;
+            changed = true;
+        }
+        if matches!(g.minors.back, Back::Sacs | Back::Burden) {
+            g.minors.back = Back::Plain;
+            changed = true;
+        }
+        if changed {
+            fixes.push(Fix::TrunkBody);
+        }
+    }
+    // The vocabulary round's genes settle (a long neck, a lean, a sail and
+    // a frill); each changes the least it can.
+    let neckless = g.head == HeadKind::Merged || g.stance == Stance::Limbless;
+    if g.form.neck > 0 && (g.form.neck > super::MAX_NECK || neckless) {
+        g.form.neck = if neckless { 0 } else { super::MAX_NECK };
+        fixes.push(Fix::NeckSettled);
+    }
+    if g.form.lean != super::Lean::Off {
+        if g.stance != Stance::Level {
+            g.form.lean = super::Lean::Off;
+            fixes.push(Fix::LeanSettled);
+        } else if g.sliders.pitch < LEAN_LEAST {
+            g.sliders.pitch = LEAN_LEAST;
+            fixes.push(Fix::LeanSettled);
+        }
+    }
+    if g.form.trunk > 0 && (g.minors.back == Back::Sail || g.minors.crown == Crown::Frill) {
+        if g.minors.back == Back::Sail {
+            g.minors.back = Back::Plain;
+        }
+        if g.minors.crown == Crown::Frill {
+            g.minors.crown = Crown::None;
+        }
+        fixes.push(Fix::PlatesOffTrunk);
+    }
+    // A ball is armoured on the outside, and has no wings to fold in.
+    if g.form.ball {
+        if g.has_wings() {
+            g.form.ball = false;
+            fixes.push(Fix::BallWinged);
+        } else if !matches!(g.minors.hide, Hide::Plates | Hide::Shell | Hide::Chitin) {
+            g.minors.hide = Hide::Plates;
+            fixes.push(Fix::BallArmour);
+        }
+    }
 }
 
 fn hindmost(g: &mut Genome) -> Option<&mut LimbPair> {
@@ -648,6 +941,14 @@ pub struct Caps {
     /// Its legs cannot lift it ([`leg_strength`] under a half): it rests
     /// on its belly and nothing it does is quick.
     pub weak_legs: bool,
+    /// **A foot that holds** (generator A4): a sucker or a hook on a walking
+    /// pair. It goes up a wall and hangs from a roof, and can drop.
+    pub clings: bool,
+    /// **In water** (generator A3): it lives in it or can; a body with
+    /// [`super::Medium::Water`] lives nowhere else.
+    pub swims: bool,
+    /// **A ball** (generator A6): it can curl up armoured and roll.
+    pub rolls: bool,
 }
 
 /// The verdict on a genome.
@@ -720,7 +1021,16 @@ pub fn assess(g: &Genome) -> Assessment {
         guards: s.guard >= fx(1, 2)
             || g.pairs()
                 .any(|(_, p)| p.build == Build::Raptorial && p.role != Role::Walk),
-        burrows: g.stance == Stance::Limbless || digs(g, weak),
+        // Whether it burrows is a gene's choice when the gene is set, the
+        // plan's own rule (limbless, or on spades) when it is not.
+        burrows: match g.form.burrow {
+            super::Burrow::Auto => g.stance == Stance::Limbless || digs(g, weak),
+            super::Burrow::Never => false,
+            super::Burrow::Always => true,
+        },
+        clings: g.pairs().any(|(_, p)| p.role.grounded() && p.tip.clings()),
+        swims: g.form.medium != super::Medium::Land,
+        rolls: g.form.ball,
         mountable: s.size >= fx(2, 5) && g.stance != Stance::Upright,
         swallows: g.minors.jaw == Jaw::Maw && s.size >= fx(1, 2),
     };
@@ -749,13 +1059,22 @@ pub fn assess(g: &Genome) -> Assessment {
     if caps.vestigial_wings {
         p = p.sub(fx(3, 20));
     }
-    if strength < Fx::ONE {
-        p = p.sub(Fx::ONE.sub(strength).mul(fx(3, 10)));
+    // A trunk's one pair is every segment's: its legs carry the body once
+    // for each segment, so the strain is the pair's strength times the chain
+    // (generator round 3: the Centipede scored 0.21 for "weak legs" and "one
+    // pair where a level body wants two", which no chain of twenty-six legs is).
+    let carried = if g.form.trunk > 0 {
+        strength.mul(Fx::from_int(g.form.trunk as i32)).min(Fx::ONE)
+    } else {
+        strength
+    };
+    if carried < Fx::ONE {
+        p = p.sub(Fx::ONE.sub(carried).mul(fx(3, 10)));
     }
     if g.stance == Stance::Upright && s.mass > fx(7, 10) {
         p = p.sub(fx(1, 5));
     }
-    if g.grounded_pairs() < g.stance.grounded_pairs_wanted() {
+    if g.form.trunk == 0 && g.grounded_pairs() < g.stance.grounded_pairs_wanted() {
         p = p.sub(fx(1, 5));
     }
     if g.minors.back == Back::Burden && s.size < fx(3, 5) {

@@ -678,6 +678,7 @@ pub fn frame(w: &mut World) {
             effects: &effects,
             quarry: &[None; crate::monster::MAX_MONSTERS],
             critters: &critters,
+            bred: Default::default(),
             arena: &ground,
         };
         body_moves(&mut m, &mut lore, t, &scene);

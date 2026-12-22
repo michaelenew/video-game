@@ -810,6 +810,7 @@ pub fn plough_lane(w: &World, m: &Monster) -> Option<(V3, V3, Fx, [Fx; 5])> {
         effects: &effects,
         quarry: &[None; crate::monster::MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let mut stops = [length; 5];

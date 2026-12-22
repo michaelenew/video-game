@@ -28,6 +28,7 @@ use crate::arena::{Solid, Terrain};
 use crate::atlas::{self, Atlas, Placed};
 use crate::class::{Mechanic, Shield};
 use crate::critter::Critters;
+use crate::fixed::Fx;
 use crate::lore::Lore;
 use crate::math::V3;
 use crate::monster::MAX_MONSTERS;
@@ -44,7 +45,7 @@ impl World {
         if !self.valley.on {
             return V3::ZERO;
         }
-        atlas::valley()
+        atlas::of(self.arena)
             .placed(self.arena)
             .map_or(V3::ZERO, |p| p.at)
     }
@@ -58,7 +59,7 @@ impl World {
     /// The ground this frame, in the valley: the map around the place, and
     /// every waystone door that is shut raised across its doorway.
     pub(crate) fn valley_ground(&self) -> Terrain {
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let mut ground = Terrain::placed(atlas, self.arena.get());
         let origin = ground.origin();
         for door in &atlas.doors {
@@ -93,7 +94,13 @@ impl World {
     /// somebody has walked into, or the place the first fighter on their
     /// feet is in. A hunt keeps the world in its room while anybody is in it.
     pub(crate) fn reframe(&mut self) {
-        let atlas = atlas::valley();
+        // The Underfall is one place with no door: nothing to move into, and
+        // its herd lives on the rim, which is not a hunt to be held or given
+        // up (`crate::underfall::stock`).
+        if crate::underfall::is(self.arena) {
+            return;
+        }
+        let atlas = atlas::of(self.arena);
         let Some(here) = atlas.placed(self.arena).copied() else {
             return;
         };
@@ -101,7 +108,8 @@ impl World {
         // **A roaming herd wakes when somebody comes near it** (2026-10-22),
         // wherever on its loop it is: the world moves into its territory's
         // coordinates and its hunt starts where it was seen.
-        if !self.hunting() {
+        // (The valley's herds are on the valley's map, not the Underfall's.)
+        if !self.hunting() && !crate::underfall::is(self.arena) {
             if let Some(r) = self.approached(&here) {
                 self.valley.wake = false;
                 if let Some(to) = atlas.placed(r.arena).copied() {
@@ -249,6 +257,14 @@ impl World {
             if !r.roams() || self.resting(r.arena) {
                 return false;
             }
+            // Its herd is somewhere on its loop. Nobody near the box round
+            // the loop is near the herd, and where on it is not worked out.
+            if !self
+                .standing()
+                .any(|i| near_the_loop(r, self.players[i].pos.add(here.at)))
+            {
+                return false;
+            }
             let mid = super::sight::herd_middle(r, self.frame);
             // Its floor where it is: a herd climbs with the road.
             let floor = atlas::valley().relief_at(mid.x, mid.z);
@@ -296,7 +312,7 @@ impl World {
     /// pack in its calm, until it is roused -- by being hurt, or by somebody
     /// coming too close to a territorial one. Roused, a skittish pack runs.
     pub(crate) fn tend_range(&mut self) {
-        if !self.hunting() {
+        if !self.creatures_here() {
             return;
         }
         let Some(range) = super::ranges::of(self.den_id()) else {
@@ -459,6 +475,12 @@ impl World {
     fn rebase(&mut self, atlas: &Atlas, from: &Placed, to: &Placed) {
         let d = from.at.sub(to.at);
         self.shift(d);
+        // **The thread is the Underfall's**: marks laid on its shore are not
+        // carried into another place when the world leaves it. (A change of
+        // frame between two other places is `shift`, which moves them.)
+        if crate::underfall::is(self.arena) && !crate::underfall::is(to.arena) {
+            self.trail.clear();
+        }
         self.arena = to.arena;
         // The seam you came in by: the one of this place that leads back to
         // the last, if there is one -- what a death with no cairn, and a lost
@@ -518,12 +540,14 @@ impl World {
         for c in self.critters.iter_mut() {
             c.pos = c.pos.add(d);
         }
+        self.bred.shift(d);
         if let Some(pack) = self.pack.as_mut() {
             pack.home = pack.home.add(d);
             for s in pack.seen.iter_mut() {
                 s.pos = s.pos.add(d);
             }
         }
+        self.trail.shift(d);
         crate::hazard::shift(&mut self.lore, d);
         crate::noise::shift(&mut self.lore, d);
         // And what only the species knows is a point.
@@ -723,5 +747,67 @@ fn shift_player(p: &mut Player, d: V3) {
             *strike_at = strike_at.add(d);
         }
         Mechanic::Forms { .. } => {}
+    }
+}
+
+/// Is the map point `at` within `ranges::WAKE`, and a metre, of the box round
+/// the loop `r`'s herd walks (`super::sight::herd_middle`), on both axes?
+fn near_the_loop(r: &super::ranges::Range, at: V3) -> bool {
+    let cm = crate::arena::cm;
+    let reach = super::ranges::WAKE + 100;
+    let span = |of: fn(&(i32, i32)) -> i32, past: i32, v: Fx| {
+        let lo = r.walk.iter().map(of).min().unwrap_or(0) + past;
+        let hi = r.walk.iter().map(of).max().unwrap_or(0) + past;
+        v.raw() >= cm(lo - reach).raw() && v.raw() <= cm(hi + reach).raw()
+    };
+    span(|p| p.0, 0, at.x) && span(|p| p.1, r.half / 3, at.z)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::ArenaId;
+    use crate::class::Class;
+    use crate::fixed::Fx;
+    use crate::math::V3;
+    use crate::state::World;
+    use crate::underfall::trail::Kind as Mark;
+
+    /// **The thread is left behind**: a world that changes place out of the
+    /// Underfall comes away with no marks, and a change of frame within a
+    /// place keeps them.
+    #[test]
+    fn leaving_the_underfall_clears_the_thread_and_a_change_of_frame_keeps_it() {
+        let atlas = atlas::valley();
+        let mut w = World::arrive(
+            [Class::Champion; 2],
+            super::super::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        let at = V3::ZERO;
+        w.trail.lay(Mark::Blood, at, Fx::ZERO, Fx::ONE);
+        w.trail.lay(Mark::Drag, at, Fx::ZERO, Fx::ONE);
+        // The Underfall is on no map, so it stands where the first place does.
+        let first = atlas.places[0];
+        let home = Placed {
+            arena: ArenaId::UNDERFALL,
+            ..first
+        };
+        // Into its own frame: nothing leaves, nothing is lost.
+        let mut same = w.clone();
+        same.rebase(atlas, &home, &home);
+        assert_eq!(same.trail.count(), 2);
+        // Into another place's: the thread stays behind.
+        let other = atlas
+            .places
+            .iter()
+            .find(|p| p.arena != first.arena && !crate::underfall::is(p.arena))
+            .copied()
+            .unwrap();
+        w.rebase(atlas, &home, &other);
+        assert!(w.trail.is_blank(), "the thread went with the world");
+        assert_eq!(w.arena, other.arena);
     }
 }

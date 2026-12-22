@@ -45,7 +45,7 @@ impl World {
     /// place the world is in.
     pub fn den_id(&self) -> crate::arena::ArenaId {
         match self.valley.den {
-            Some(d) if self.valley.on && self.hunting() => d,
+            Some(d) if self.valley.on && self.creatures_here() => d,
             _ => self.arena,
         }
     }
@@ -56,11 +56,11 @@ impl World {
     /// everywhere but a valley hunt.
     pub fn den(&self) -> Den {
         let here = self.arena();
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return Den::of(here);
         }
         let id = self.den_id();
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let (Some(home), Some(now)) = (atlas.placed(id), atlas.placed(self.arena)) else {
             return Den::of(here);
         };
@@ -115,7 +115,7 @@ impl World {
     /// them? Always, while somebody carries its egg. Otherwise a creature
     /// that hunts, or has been roused; never a skittish one, which runs.
     pub fn pursuing(&self) -> bool {
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return false;
         }
         if self.egg_carrier().is_some() {
@@ -154,7 +154,8 @@ impl World {
     /// **Once a frame, in a valley hunt**: count the time far from home,
     /// give up, walk home, settle.
     pub(crate) fn step_roam(&mut self) {
-        if !self.valley.on || !self.hunting() {
+        // The Underfall's herd lives where it stands: no den to give up for.
+        if !self.valley.on || !self.creatures_here() || crate::underfall::is(self.arena) {
             return;
         }
         // Its egg is being carried off: it never gives up.
@@ -361,6 +362,19 @@ pub fn ground_step(ground: &Terrain, from: V3, to: V3) -> Option<Fx> {
     if rise.raw() > t::roam_step().raw() || rise.neg().raw() > t::roam_drop().raw() {
         return None;
     }
+    // **Deep water is a wall to a body on foot**, going in: a step into
+    // water over `water_roam_deep` is refused unless it is no deeper than
+    // where the body stands, so what is in it can always walk out
+    // (`crate::water`; the lake is a place to wade, not a road).
+    if let Some(deep) = ground.water_depth_at(to.x, to.z) {
+        if deep.raw() > t::water_roam_deep().raw()
+            && ground
+                .water_depth_at(from.x, from.z)
+                .is_none_or(|here| here.raw() < deep.raw())
+        {
+            return None;
+        }
+    }
     // Up land steeper than a body can climb: the step's own slope, rise
     // over run, so walking along a steep bank or out of a dip is never a
     // climb it is refused.
@@ -387,7 +401,13 @@ pub fn step_onto(ground: &Terrain, from: V3, to: V3, radius: Fx) -> Option<Fx> {
     let at = V3::new(to.x, y, to.z);
     let step = t::roam_step();
     for s in ground.around(at, radius) {
-        if s.max.y.raw() <= y.add(step).raw() || ground.hangs(&s) {
+        // **A layer resting on another is not a ceiling**: a boulder is
+        // stacked, and its upper layers begin a step off the floor -- a gap
+        // no body goes under. Only what hangs higher than that is walked
+        // beneath (a vault, a bridge). Skipping every hanging solid let the
+        // stalk walk straight at a boulder and climb it layer by layer.
+        let ceiling = ground.hangs(&s) && s.min.y.raw() > y.add(step).raw();
+        if s.max.y.raw() <= y.add(step).raw() || ceiling {
             continue;
         }
         if s.side_push(to.x, to.z, radius, y, s.max.y).is_some() {

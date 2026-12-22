@@ -72,11 +72,19 @@ the level, with a map position (§4d).
 
 *Names here are placeholders. The geography is the proposal.*
 
+> **Two rules from the owner after the first build (2026-12-08), which
+> override any distance or shape written below.** *Start dense:* "330 m is
+> far too many, there's no reason the world should start so sparse. Start
+> dense, give space when things are too on top of each other." *Natural
+> terrain has a natural shape:* no box edges, straight lines or perfect
+> discs in anything meant to be natural. Both are in
+> `docs/world/lead-brief.md`.
+
 ### 2a · The premise: everything falls here
 
 The world is stacked, and the base level is the bottom of the stack that has
-a sky -- half a sky. The level above is a shelf of land carried on stone
-stems a third of a kilometre overhead. Its edge is always in view. Rivers run
+a sky -- half a sky. The level above is a shelf of land on stone
+stems, a third of a kilometre overhead. Its edge is always in view. Rivers run
 off it and fall the whole height; where they land is where the base level's
 life is.
 
@@ -160,7 +168,12 @@ district entered and its fold-back found; the Strider walking through; a
 skyfall seen from far off. By the end the player should be able to name three
 places they have not been and two animals they are not ready for.
 
-### 2e · The second tier: the Shelf (to be designed; this is its brief)
+### 2e · The second tier: the Shelf (its brief; premise chosen 2026-12-06)
+
+**Chosen, on conditions** (`docs/world/decisions/0002_the_shelfs_premise.md`): *the
+Moorings* -- the Shelf is itself an island that has not let go; the stems hold
+it down; what falls is ballast. Its design is `docs/design/plans/shelf.md`, the
+Shelf lead's. What follows is the brief it was chosen against.
 
 **The owner, 2026-12-06:** *"the first pass must have 2 levels so that the
 far-off and high-up teases early on can have adequate payoff."* A promise
@@ -209,6 +222,346 @@ given eggs found only here -- and what gets built comes off the wish board
 (§4e), from players who wanted it.
 
 ---
+
+### 2g · The opening: the caravan (the owner, 2026-12-15)
+
+The owner, after the first rounds of blind play, in their words throughout.
+This replaces any opening the sections above imply; "I think we can keep
+most of the current under thing you're working on" -- adapt, do not restart.
+
+- **A captivity escape.** "A caravan carrying you and some other prisoners
+  was attacked by some large monster, killing all but you. Your objective is
+  escape and survival. They were taking you down (remember the world is
+  leveled) to some unspecified location." "It's the Skyrim intro but adapted
+  here."
+- **One way ahead.** "You were approaching a narrow pass when the creature
+  attacked, and the creature was big enough to collapse the pass (or raise a
+  barrier, elemental magic) which is why you only have one way ahead of you
+  when you come to."
+- **What it teaches.** "Big monsters will get you, but you can exploit the
+  dangers of the world to your advantage." "You can also find the morph in
+  the wreckage."
+- **The direction it gives.** "Acquire what you need to survive, make your
+  way away from whatever that thing was. And by happenstance, we have
+  created a beautiful world for you to play around in."
+- **Urgency, and a world alive with magic.** "Rumblings, different kinds of
+  magic hostile to the player, hills that pop up and move then subside, etc
+  to give that feeling of an alive, magical world and a place where there is
+  urgency to leave. Could also be a cool reward to give to someone who climbs
+  to see that from above."
+- **Barren walking** "is partially solved by more intrigue in the landscape.
+  It's more solved by having something to achieve, overcome, or acquire on
+  your way to some mid sized goal."
+- **Later, the human part of the world.** It "has rewards for hunting these
+  monsters. Think sea beast: they block commerce and whatnot. So you can
+  eventually get to a town and, in need of money, take contracts to hunt,
+  fight in a colosseum against people or monsters, etc."
+
+Rulings the same day, on the ideas then on the table:
+
+- **Going up is jumping and dashing.** "Slow climb like with vines is not an
+  option. We tried it, it sucked. Climbing means jumping and dashing, and the
+  course can react with things like swaying or swinging elements, or just
+  magical nonphysical motion (earth magic is part of this world)."
+- **There is a way back to the start.** "The fact the agents can't find it
+  means they are bad at the characters. They need to be able to use class
+  abilities to make up extra height." A rig fault, not a world fault.
+- **The waterfall** is not an updraft beside it. "The waterfall having
+  suspended stones, water obstacles or jets, and more shape and interest is.
+  It can be its own jump course, just think through what a waterfall in this
+  world with elemental magic would be then make that happen. And it can have
+  updrafts, but that's not the only thing."
+- **The columns let you get around faster.** "Maybe there is some kind of
+  elemental magic shuttle system, maybe you can push a rock off that glides a
+  bit, or there are giant seed pods that you can sail down on. Seed pods
+  would be cool actually, and the pillars would be part of giant trees up
+  top."
+- **The play tool's goto** "needs to be considerate that not everywhere may
+  be reachable by just walking."
+
+Added by the owner later the same day (2026-12-15):
+
+- **The columns are trees, top to bottom.** "For the columns as trees, there
+  should be smaller branches that come off near the top, some of which canopy
+  in the underfall, some of which punch through to the next floor as smaller
+  trees. And when the player gets up to the next level they need to be able
+  to see the big trees."
+- **Canopies need light: crystals.** "The underfall supporting canopies means
+  it needs light. Make crystals grow from the ceiling to that end, and make
+  sure it isn't totally regular and that leafy things tend to cluster under
+  the lights where they get closer to the ground, stalactite style."
+- **This is an extension of what stands, not a new place.** "I meant this as
+  almost a direct extension to the current state. The stepped terraces would
+  become rubble, there would be the broken and dead remnants of the caravan
+  to go scavenge armor and basic weapons, and then the acquire part of the
+  draw into the expanse is to help survive. We might need a basic survival
+  subsystem. Unclear yet."
+- **"And we need an opening cutscene."**
+
+A proposal from the owner (2026-12-15), not yet a ruling:
+
+- **Why there are other players.** "The multi-player system is because the
+  world is changing. Portals are opening, monsters getting bigger and more
+  strange. That makes multi-player an item you can acquire in game and gives
+  a reason for the small party sizes."
+
+A ruling from the owner (2026-12-15, with exploration
+[0039 · class advancement](../exploration/0039_class_advancement.md) merged
+from main):
+
+- **The Novice plays this section.** "The novice is what will eventually play
+  this section. Advancing from this section will quickly let them advance
+  from novice." 0039's tiers are one shared Novice, a fast first class, then
+  subclasses. Nothing of the Novice is built yet, so until it is, the opening
+  is built and walked with today's movers -- but nothing in it may be sized
+  so that only a full class's mobility gets through, and what it pays (the
+  wreck, the morph, the way out) is where leaving the Novice behind begins.
+
+A seat made by the owner (2026-12-16):
+
+- **The Systems lead.** "Make a systems lead and have it first cut the novice
+  and the looting systems. It will ultimately decide if the survival
+  subsystem is necessary, and it also owns the evolution component of the
+  morph. I think the morph should only be able to 'eat' every so often to
+  prevent people spam feeding it a bunch of easy monster parts, and it needs
+  a discoverable way in the underfall for the player to know to feed it."
+
+The owner's revision of the premise and three level rulings (2026-12-16).
+Where this differs from the caravan-at-a-pass text above, **this is the
+later word and it wins**:
+
+- **A pillar near the start.** "Since the pillars are a way to move around,
+  we should put one closer to the player and off the straight path to the
+  waterfall. A player choosing to go there will learn quickly that you get
+  rewarded for going up."
+- **The length.** "I want a naive playthrough of the underfall to breaching
+  the waterfall to total 10 to 15 minutes for most reasonably straight paths
+  to the waterfall. The objective is to get up."
+- **The Underfall is a pit.** "I am also wondering if the underfall ought
+  not be a pit, like a large hollow whose surface collapsed, and that's why
+  there is no 'back', only 'up'. I need the world to make sense."
+- **What made it.** "I still like the idea that the underfall is actually
+  connected to other parts under the ground and something enormous is
+  changing the underground, or perhaps the underfall is just part of an old
+  burrow or tunnel system left by this thing that's now active again. All
+  unbeknownst to the player at the outset of course."
+- **The waterfall's hole, and yours.** "Maybe the waterfall was a creek or
+  stream that leaked a bit down here, so there are stalagmites of various
+  sizes around it, and the hole widened over time. You were attacked on the
+  surface by this thing moving through the ground, causing a second hole that
+  everyone fell through while fighting but you cannot get out of (simply no
+  path up). That's a decent story for why the underfall has no meaningful
+  place to go but up, and some cool vibes to set up some blind and semi blind
+  cave dwellers in this section."
+- **Room left for later.** "We can leave room visually for rubble to later
+  get cleared so the player can explore more of the tunnel system (looping
+  back on itself). As in, the collapse does cave in a narrow part of the
+  tunnel and you happen to get stuck on the side with the waterfall."
+
+**The owner, 2026-12-16 (later the same day), verbatim:**
+
+> Roofed pit with two holes is right
+>
+> I think the waterfall is now the draw of this section. It's been the thing
+> that pulls people from the start and now it's the objective of the section.
+> The focus is now making many paths to the waterfall interesting and
+> rewarding. You can also remove some of the large empty space behind the
+> waterfall, I would rather the space be interesting than big, so density is
+> better than size
+>
+> What I need besides what we've talked about is the underfall to feel
+> teeming and alive. I want it to tickle the player's brain with the question
+> of why that would be. Besides that, it's the start to a game that needs to
+> feel teeming with life
+
+Also the owner, the same day: the job of teaching blind testers class
+movement is parked with the engine lead, "because it isn't necessary for the
+opening scene in the underfall because it will now be played by the novice".
+
+What follows (the coordinator's reading): the roofed pit with two holes is
+now a ruling. The waterfall is the one objective; the work is many
+paths to it, each interesting and rewarding, not one tuned path. The space
+behind the fall shrinks: the pit is as big as it is interesting. "Teeming" is
+a bar for the creature and Look leads as much as the Underfall lead, and the
+life should itself pose a question (why is a sealed hollow so alive?) whose
+answer the world holds.
+
+**The owner, 2026-12-16, correcting "paths to the waterfall", verbatim:**
+
+> I wouldn't frame it as "a few paths to the waterfall", but "several
+> interesting stops that the player can traverse, some of which come find
+> them (fights)". Those stops can tell a story if there's something to tell,
+> but the player can traverse however they want
+
+So: the unit of design is the **stop**, not the path. Stops stand between the
+start and the fall in no fixed order; some are places, some are fights that
+come to the player. Nothing is a corridor.
+
+**The owner, 2026-12-16, on building by algorithm and on the roof, verbatim:**
+
+> Something that was really useful when we built other sections was
+> algorithmic environment building. We did it for the great wood and it made
+> it much easier to tweak things like tree spacing and kinds and it offers a
+> reasonable way to achieve "teeming" without hand authoring every detail.
+> Some details are worth hand authoring, some we should write an algorithm
+> that does it for us then tweak until it has the right feel
+>
+> By the way, I still see the sky from the underfall. I am surprised by this
+> after so much time has passed
+
+So: "teeming" is reached by rules with knobs (spacing, kinds, where things
+cluster), tuned by looking, with hand-placing kept for the few details worth
+it -- for animals and small life as much as for plants. And the roof is
+overdue: it is the first job of the Underfall's next round, ahead of new
+stops.
+
+### 2026-12-17: the creature generator -- build the thing that builds the thing (the owner)
+
+> "On the subject of "teeming", we're going to need an algorithmic creature generator that can help us populating this area and others. We have the evolution system that can offer most of this system, but we need to flesh it out more so that it can capture environments like "cave" and others so that it can produce a range of creatures (large, small, predators, prey) that belong in a specific area. Probably it is reasonable to build something that sims out the evolution, predation, prey, survival mechanics of an area and uses that to construct the creatures that live, then we place those according to what makes sense.
+>
+> I want to stop attacking this with thought about how each thing should be built. We should build the thing that builds the thing."
+
+The coordinator's reading: creatures for a place are no longer designed one
+at a time. A place is described by a few numbers (light, water, cover, how
+tall it is, what food arrives and where, which magic is in the ground); a
+generator run offline over the genome in `sim::breed` simulates who eats
+whom there and keeps a spread of survivors -- large and small, hunters and
+hunted -- and where each lives falls out of where its food is. The output
+is a baked table, like the Oven's, so nothing is simulated in a frame. The
+Creature lead owns it; the Underfall is its first place. Hand-authoring is
+kept for the few creatures worth it (the hunter, the caravan's monster).
+
+The owner, the same day, on the shape above: "Baked, and we need much more
+variety in the types of body, limb, behavior, etc to prevent staleness".
+Reading: the result is a baked table (settled), and widening the genome's
+vocabulary -- new body plans, limb kinds, senses, ways of moving and ways of
+behaving -- is the first job, ahead of the ecology run: a generator can only
+vary what the genome can say.
+
+### 2026-12-19: four rulings from the owner
+
+**Half the rate.** "Pick this up at half the rate of consumption. Last week hit my
+usage limit in about 3 days." Read as: one lead working at a time (was two), at most
+two Sonnet and two Haiku workers under it (was four and four), check-ins no more often
+than before. Supersedes the 2026-12-16 limit.
+
+**Magic is part of the body plan.** "I need the creatures magic system incorporated
+into the body planning. Blood, light, dark, elemental, shadow, and shape changing. In
+monsters these would manifest in attacks and behaviors. Attacks need some visible
+structure (limbs, effects, etc) to indicate what kinds of magical strikes they have,
+and the indicator components themselves need some variety (it shouldn't be exactly the
+same indicator for earth magic everywhere). This probably requires a design and
+consistency pass. I think it's best to split class magic along their natural boundaries
+then give monsters a system for using each individually or in combination, not unlike
+how they can mix and match attack patterns based on the other parts of their body
+composition." Read as: a design document first (the schools split along the classes'
+own lines, what each does as an attack and as a behaviour, what organ or effect shows
+it, several looks per school, how schools combine), checked against the class kits for
+consistency, then genes in the generator. The Creature lead's.
+
+**Up, and just out of reach.** "since mobility increases are part of what a class
+advancement offers, we should structure the levels to suggest to them something more or
+bigger later. The goal needs to be incentivize them to go _up_, certainly in this first
+section, so we should make some sections that reward them for going up. Then we should
+show them sections that go up but that they cannot (yet) traverse. Giving them the hint
+of "just out of reach", but also giving them something almost absurd (a lot of the more
+challenging full-advancement courses look at first glance totally unachievable even
+with full characters). Putting something visible at the top of those out of reach
+sections makes it clear "you'll get here eventually" and gives them something to be
+excited for in the future even in their first moments. This is a decent template to
+incentivize or require "looping back" through the world, which is a pattern we want to
+follow anyway." Read as a standing principle for the first levels: (1) climbs the Novice
+can make, with a reward at the top; (2) climbs it visibly cannot make yet; (3) at least
+one that looks absurd; (4) something visible at the top of each. Every place's plan says
+which of its sections is which.
+
+**Backlog from a play-through** ("none of my last message is me trying to deviate the
+course. Just put these on the backlog and address them when it makes sense"). Kept in
+full, in the owner's words, in [`docs/world/backlog.md`](../../world/backlog.md).
+
+### 2026-12-19: the magic design is accepted; magic is clustered by place
+
+The owner, on reading `docs/world/creatures/magic/design.md` and its sheet: "Design looks
+good. Importantly, magic should be clustered, not scattered. An earth place tends to have
+more earth and less other magic. This helps a place to have a theme and the world feel
+larger and less monotonous". Read as: each place has a dominant school (or a kit-defined
+pair, light with dark) that most of its magical animals and its magicked nature share, a
+minority of neighbours' schools at its edges, and the rest rare or absent. A place's
+school is one of the numbers that describe it to the generator, and the place's own look
+(what floats, glows, burns) follows the same school. The four questions the design asked
+were not answered one by one; until the owner says otherwise the design's own proposals
+stand (water is not a school; shape is a changing part, not the whole body; the three
+violet schools are told apart by form) and animals do not get lightning.
+
+### 2026-12-19: the Underfall is the intro — one objective, one way out
+
+The owner, correcting the Underfall lead's round-8 plan (and the coordinator's brief,
+which wrongly said the Novice's reach ends partway up the fall): "This first section is an
+intro. It's a pit with one clear objective - get to the waterfall, ascend, escape the pit.
+This gives us a straightforward way to keep the player from wandering off while we walk
+them through the basic mechanics and showcase what the game is about. To make this happen
+in a way that feels natural, the player falls into it at one end with their caravan and
+must traverse the pit to the one escape route. It's restricted free roaming. ...
+unachievable doesn't necessarily mean there's no path to the top, just that there are
+bonuses ... the mound near the waterfall cannot be the caravan collapse mound".
+
+Read as: (1) the Novice can climb the fall's course from foot to lip and leave the pit —
+that is the section's one objective and only exit, walked by a test; (2) "just out of
+reach" is bonus branches with something visible on top, never a gate on the way out;
+(3) the caravan's collapse, the wreck and the wake spot are at the end of the pit far from
+the fall, and nothing by the fall is the collapse; (4) the section teaches the basic
+mechanics on the way across.
+
+### 2026-12-19 (later): the spiral stays, more land, and swimming is owed
+
+The owner, on the hill beside the fall: "I like the ordered spiral up the mound near the
+waterfall. It makes me wonder what kind of creature built it because it contrasts with the
+randomness of the rest of the underfall." Read as: keep the ordered spiral; give it a
+maker (a planned reason, as the owner asked of anything creature-made), and let its order
+against the pit's randomness be the hook.
+
+On the crossing: "I also want the way to the waterfall to have more land. This isn't a
+game about swimming. I would make it a little more intricate than a true natural marsh- or
+lake-scape, with some natural land bridges, a floating island or two, stone ledge
+overhangs, etc, since the underfall seems to be an earth-primary light/dark-secondary
+place in its magic". Read as: the way from the wake end to the fall is mostly land; the
+lake becomes pools and channels; the Novice's line stays dry.
+
+On water: "Eventually we do need to flesh out swimming and water creatures too, especially
+if this first place is meant to have a substantial presence of water. It is very clearly
+unfinished to simply walk into the water with no resistance, and keep walking along the
+bed with normal land traversal movement". Owed, not now; in the backlog.
+
+### 2026-12-19 (later still): signs of intent — a principle, not an object
+
+The owner, clarifying the spiral: "It's okay if the spiral moves. I think it would make an
+excellent point of interest far from the waterfall. I was sharing feedback that to me the
+spiral indicated something animal and intentional having a presence there, and that gave
+the place a sense of being alive. Kind of like environmental storytelling. It is a broad
+note, meant to help here and in future designs. This kind of thing gives a suggestion that
+something with intent lives and works here. That waterfall mound is probably better off as
+a random pile of rubble, otherwise it's concentrating different interests too close and
+suggesting they relate when they don't. And I'm okay if the spiral moves or morphs, splits
+or stays or goes, but the spiral struck me as the first thing I've seen that made me think
+'something with intent has recently interacted with this specific place, I wonder what
+that thing is. And I should probably be wary.'"
+
+**Corrected by the owner the same day** (the coordinator had turned this into a rule for
+every place): "This is more mechanical than I meant. 2-3 of these in every place will feel
+flat quickly. This is a tool in the tool box. Worth keeping in mind for when we want to
+announce the presence of a thing without its being there and create more interest in the
+landscape, or make a place feel more threatening and mysterious. Mechanically, yes let's
+keep it somewhere in the underfall specifically. Also worth looking into how we fold this
+into the procedural animals as a behavior and artifact. Digging dens or making mounds,
+webs, nests, scratch marks, etc are all marks that can make a place feel inhabited and
+alive."
+
+So: **signs of intent are a tool, not a quota.** Used where a place wants to announce
+something that is not there, or to feel threatening and mysterious; not counted out per
+place. The Underfall keeps one, somewhere away from the fall; the mound by the fall
+becomes random rubble (unrelated interests close together suggest they relate). And a
+line of work for the creature generator (backlog item 9): animals leave marks -- dens,
+mounds, webs, nests, scratch marks -- as a behaviour and an artifact.
 
 ## 3 · The animals
 
@@ -266,6 +619,14 @@ match the page. A walker is 4-8 Sonnet-hours and a page's own shape 15-30,
 while a page is minutes. **Bodies are the bottleneck**, so how a body is made
 -- the builder extended, families of skeletons, or by hand -- is being chosen
 on evidence as a problem of its own.
+
+**Chosen the same day (creature decision 0106):** families. Three routes were
+measured on one wader; blind viewers scored how well the body matched its page
+at 2-3 of 10 for the extended builder, 5 by hand and 8 for a family. A new
+family takes 12-20 minutes of clock, each further species cut from it about 3,
+as one data table; about seven families cover sixty species. The cost of a
+species moves to its moves, moods, fight and hunter plan, timed next. How a
+family's body is skinned is the Picture lead's.
 
 The first three creatures through this line measure how long it takes. The
 whole schedule in §8 depends on that number and nobody knows it yet.
@@ -503,7 +864,7 @@ game; its workers do. The coordinator is held to the same.
 | **Underfall lead** | Opus | §2: the base level as a place, to Q1-Q6 and L1-L13 |
 | **Shelf lead** | Opus | §2f: the second tier, designed from scratch, then built |
 | **Creature lead** | Opus | §3: both tiers' food webs, the detail standard, the creature line |
-| **Picture lead** (added 2026-12-06) | Opus | How the tiers are drawn: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof, how the animals look |
+| **Look lead** (added 2026-12-06 as the Picture lead; widened the same day on the owner's word: "Make sure there is a lead responsible for aesthetics and animations too. It should look and feel good.") | Opus | **How the world looks and moves**: the art direction of both tiers and their animals, and every animation -- how a creature walks, feeds, turns, winds up and dies, and how the place itself moves. It starts from the references the game already has (the painted look in `painting.md`, `cast-look.md`, `forms.md`, the creature gallery, the `anim` crate's clips and rigs, `crates/look`) and holds everything drawn to one standard. Also the renderer work under it: the far view (the game draws 600-700 m today and the Lip's view is 1.5 km), the shade, the fall, light under a roof. No animal or place passes its gate until this seat says it looks and moves right |
 
 Workers, all Sonnet, started by a lead for one job and let go when it is
 done: **designers** (several, apart, when options are wanted), **developers**,
@@ -567,6 +928,38 @@ whole; the three standards and their report (L1-L13, M1-M6, D1-D7), with
 this plan's Q1-Q6 and C1-C8 beside them; the one aiming model; ask the
 terrain; every magnitude a knob; no floats, no allocation in a frame; the
 Bulwark is not a mover; and no versus pin moves.
+
+### 7g · Pace: one lead at a time, and leads only steer
+
+**The owner, 2026-12-06**, after the first day ran six leads at once and spent
+the usage allowance: *"At most one lead should ever be executing heavily at a
+time ... you need the foundation built before you can put walls and a roof up."*
+This overrides anything above that reads otherwise.
+
+- **Two leads are active at a time, since 2026-12-07** (the owner, after a day
+  at one: *"We can probably accelerate by 2x. I am seeing roughly 30% each 5
+  hour window."*). The two must not be building on each other's unmerged
+  work. What follows was written for one and holds for each of the two.
+- **One lead is active at a time** (2026-12-06 to 2026-12-07; now two, above). The coordinator wakes a lead, the lead gets
+  its workers set and running, and only then does the coordinator move to the
+  next. Every other lead is parked: it does nothing until the coordinator
+  messages it.
+- **Foundation first.** The order is the rig, then the engine's base (the
+  versus check, the second map, species ids), then one slice of the Underfall
+  with its three animals and its picture. The Shelf waits for the ground floor.
+- **A lead sets direction and that is all.** It runs rarely: once to set the
+  next small step, and again when its workers report, to verify and adjust.
+  It does not set the whole direction up front: **direct, check, adjust, fill
+  in the plan a little more, add the next direction, repeat.**
+- **Workers do the work, on the cheapest model that can.** Haiku for reading,
+  searching, running checks and summarising; Sonnet for designing, building
+  and playing. No more than three workers at once under a lead.
+- **Quiet by default.** A lead writes to its status file. It messages the
+  coordinator only to offer finished work or when it is truly blocked. What
+  one seat needs from another goes in a `## Needs from other seats` list in
+  its status file, which the coordinator reads at its own check-ins.
+- **Slow is fine.** Stretching the work to stay inside the usage limit is
+  intended. Nothing here has a deadline that justifies running out.
 
 ### 7f · No part is complete until it is performant
 

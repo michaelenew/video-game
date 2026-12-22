@@ -35,6 +35,7 @@ use bevy::render::view::NoFrustumCulling;
 use crate::beast::MarkMaterial;
 use crate::brushwork::Brushwork;
 use crate::ink::InkMaterial;
+use crate::lightwell::Light;
 use crate::paint::Paint;
 use crate::still::SkinMaterial;
 use crate::swing::SwingMaterial;
@@ -60,6 +61,7 @@ impl Plugin for WarmPlugin {
                 prime::<InkMaterial>,
                 prime::<SwingMaterial>,
                 prime::<Brushwork>,
+                prime::<Light>,
                 retire,
             )
                 .before(bevy::render::view::VisibilitySystems::CheckVisibility),
@@ -132,6 +134,7 @@ impl Warm for Paint {
         self.two_sided.hash(h);
         self.windowed.hash(h);
         self.ghost.hash(h);
+        self.sway.hash(h);
     }
 
     fn still() -> bool {
@@ -167,6 +170,14 @@ impl Warm for InkMaterial {
 /// One form: blended, both sides, nothing else to choose.
 impl Warm for SwingMaterial {
     fn key(&self, _h: &mut DefaultHasher) {}
+}
+
+/// Added, one side: a beam and a glint share a pipeline, and are told apart
+/// by `look.x` so that each is primed once for its own mesh.
+impl Warm for Light {
+    fn key(&self, h: &mut DefaultHasher) {
+        (self.look.x as u32).hash(h);
+    }
 }
 
 /// One form: cut out, both sides.

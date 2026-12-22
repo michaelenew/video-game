@@ -5,6 +5,12 @@
 //! frame, a pure function of the frame number, and drawn with the same
 //! parts and coats as the live hunt's (`beast`, `critters`).
 //!
+//! **The Meadow's herds are drawn here too** (`sim::meadow`): a herd that is
+//! records and not bodies -- the Underfall's, from the Lip -- is a sighting,
+//! stood at the record's place carried to this frame, so it is seen across
+//! the basin before it is anywhere near coming in. A body comes in at the
+//! place the record would have been, so nothing jumps (`tests/meadow.rs`).
+//!
 //! Only the nearest few are drawn -- [`BODIES`] bodies and [`PACKS`] packs --
 //! nearest the first fighter first: a herd past the fog is not seen anyway.
 
@@ -60,7 +66,9 @@ pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
     sighted.at = Some((world.frame, world.arena));
     sighted.bodies = [None; BODIES];
     sighted.packs = [None; PACKS];
-    let atlas = sim::atlas::valley();
+    let mut k = 0;
+    meadow_herds(&sim, &mut sighted, &mut k);
+    let atlas = sim::atlas::of(world.arena);
     let origin = world.map_origin();
     let me = world.players[0].pos.add(origin);
     // The live hunt is the world's; a range beaten not long ago is empty.
@@ -83,7 +91,7 @@ pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
         .collect();
     places.sort_by_key(|p| p.0);
     let ground = world.terrain();
-    let (mut b, mut k) = (0, 0);
+    let mut b = 0;
     for (_, id, at) in places {
         if b >= BODIES && k >= PACKS {
             break;
@@ -106,6 +114,38 @@ pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
         if pack {
             sighted.packs[k] = Some(seen.critters);
             k += 1;
+        }
+    }
+}
+
+/// **The records of the Meadow as sighted herds**: one pool a herd, each
+/// animal where `Meadow::records` has it (the one read), walking if it is
+/// moving.
+fn meadow_herds(sim: &crate::Sim, sighted: &mut Sighted, k: &mut usize) {
+    use sim::meadow::{MAX_HERDS, herds_of};
+    let (world, m) = (&sim.cur, sim.ledger.meadow());
+    let herds = herds_of(world.arena);
+    for (hi, herd) in herds.iter().enumerate().take(MAX_HERDS) {
+        if *k >= PACKS {
+            break;
+        }
+        let species = herd.species;
+        let sp = species.get();
+        let mut pool = Critters {
+            species,
+            all: [sim::critter::Critter::EMPTY; sim::critter::MAX_CRITTERS],
+        };
+        let mut any = false;
+        for s in m.records(world).filter(|s| s.herd as usize == hi) {
+            let mut c = sim::critter::Critter::new(sp, s.kind, s.pos, s.yaw);
+            c.vel = s.vel;
+            c.clock = world.frame as u16;
+            pool.all[s.slot as usize] = c;
+            any = true;
+        }
+        if any {
+            sighted.packs[*k] = Some(pool);
+            *k += 1;
         }
     }
 }

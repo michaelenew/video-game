@@ -56,8 +56,12 @@ impl V3 {
         self.dot(self)
     }
 
+    /// The length, worked out in 64 bits so that it is right past 181 m,
+    /// where the squares no longer fit an `Fx`. Each square is rounded
+    /// exactly as `Fx::mul` rounds it, so under 181 m it is the same number
+    /// as `len_sq().sqrt()` always gave.
     pub const fn len(self) -> Fx {
-        self.len_sq().sqrt()
+        Fx::sqrt_raw(sq_raw(self.x) + sq_raw(self.y) + sq_raw(self.z))
     }
 
     /// Zero-length input returns zero rather than NaN-equivalent nonsense.
@@ -81,9 +85,18 @@ impl V3 {
     }
 
     /// Horizontal plane only. Most gameplay distance checks want this.
+    ///
+    /// Right at any distance the map has (the valley is 1.5 km across): the
+    /// squares are summed in 64 bits, each rounded as `Fx::mul` rounds it,
+    /// so under 181 m it is the number it always was.
     pub const fn flat_len(self) -> Fx {
-        self.x.mul(self.x).add(self.z.mul(self.z)).sqrt()
+        Fx::sqrt_raw(sq_raw(self.x) + sq_raw(self.z))
     }
+}
+
+/// `x * x` in 16.16, as `Fx::mul` makes it, but not clipped to `Fx::MAX`.
+const fn sq_raw(x: Fx) -> i64 {
+    (x.raw() as i64 * x.raw() as i64) >> 16
 }
 
 /// Distance along a ray to an upright cylinder standing on its base, or
@@ -240,6 +253,30 @@ pub fn ray_hits_solid(from: V3, dir: V3, s: &crate::arena::Solid, fat: Fx) -> Op
             )
         }
     }
+}
+
+/// **The box that holds a segment**, grown by `skin` all round: the coarse
+/// test a line makes before it asks a solid anything. A solid whose own box
+/// stands clear of it ([`solid_in_box`]) cannot be on the line, whatever its
+/// shape, since a round or turned shape stands inside its box.
+pub fn segment_box(a: V3, b: V3, skin: Fx) -> (V3, V3) {
+    let s = V3::new(skin, skin, skin);
+    (
+        V3::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)).sub(s),
+        V3::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)).add(s),
+    )
+}
+
+/// Whether a solid's box overlaps `lo..hi` ([`segment_box`]): six compares,
+/// asked before [`ray_hits_solid`]'s own arithmetic, which for a trunk or a
+/// branch is a conic or a turn and is the dearest thing a long line does.
+pub fn solid_in_box(s: &crate::arena::Solid, lo: V3, hi: V3) -> bool {
+    s.max.x.raw() >= lo.x.raw()
+        && s.min.x.raw() <= hi.x.raw()
+        && s.max.z.raw() >= lo.z.raw()
+        && s.min.z.raw() <= hi.z.raw()
+        && s.max.y.raw() >= lo.y.raw()
+        && s.min.y.raw() <= hi.y.raw()
 }
 
 /// **Distance along a ray to an upright round solid** -- a cone's frustum
@@ -423,6 +460,11 @@ pub fn ray_hits_ring(
 /// The integer square root of a 128-bit number, digit by digit: exact, and a
 /// fixed amount of work whatever the number.
 pub fn isqrt_wide(n: u128) -> u128 {
+    // What fits in a word is rooted in one: the same floor of the root, a
+    // division or three where the bits below are sixty rounds of 128.
+    if let Ok(n) = u64::try_from(n) {
+        return crate::fixed::floor_sqrt(n) as u128;
+    }
     let mut rem = n;
     let mut root: u128 = 0;
     let mut bit: u128 = 1 << 126;
@@ -1315,6 +1357,35 @@ pub const fn hex_neighbours(q: i32, r: i32) -> [(i32, i32); 6] {
 
 fn sat(v: i64) -> i32 {
     v.clamp(i32::MIN as i64, i32::MAX as i64) as i32
+}
+
+#[cfg(test)]
+mod long_length_tests {
+    use super::V3;
+    use crate::Fx;
+
+    /// The valley is 1.5 km across: `flat_len` and `len` must not saturate at
+    /// 181 m (the square of it no longer fits 16.16).
+    #[test]
+    fn lengths_are_right_past_181_metres() {
+        for metres in [100i64, 181, 182, 400, 1_500, 3_000] {
+            let m = Fx::from_int(metres as i32);
+            let raw = metres << 16;
+            // The exact roots, in raw 16.16.
+            let want2 = super::isqrt_wide((2 * raw * raw) as u128) as i64;
+            let want3 = super::isqrt_wide((3 * raw * raw) as u128) as i64;
+            let flat = V3::new(m, Fx::ZERO, m).flat_len().raw() as i64;
+            let all = V3::new(m, m, m).len().raw() as i64;
+            assert!(
+                (flat - want2).abs() <= want2 / 65536 + 1,
+                "flat_len {metres}"
+            );
+            assert!((all - want3).abs() <= want3 / 65536 + 1, "len {metres}");
+        }
+        let along = V3::new(Fx::from_int(1_500), Fx::ZERO, Fx::ZERO);
+        assert_eq!(along.flat_len(), Fx::from_int(1_500));
+        assert_eq!(along.len(), Fx::from_int(1_500));
+    }
 }
 
 #[cfg(test)]

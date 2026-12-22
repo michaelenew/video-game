@@ -34,6 +34,16 @@ fn mid(a: Fx, b: Fx) -> Fx {
 /// How far a body at `p` can go along the flat direction `d` before leaving
 /// the top of `s`.
 fn to_the_edge(s: &Solid, p: V3, d: (Fx, Fx)) -> Fx {
+    // A round or turned top: walked out along `d` until it ends.
+    if s.shape != sim::arena::Shape::Box {
+        let (mut t, step) = (Fx::ZERO, Fx::ratio(5, 100));
+        while t.raw() < Fx::from_int(30).raw()
+            && s.over(p.x.add(d.0.mul(t)), p.z.add(d.1.mul(t)), Fx::ZERO)
+        {
+            t = t.add(step);
+        }
+        return t;
+    }
     let mut t = Fx::from_int(1000);
     for (pos, dir, lo, hi) in [(p.x, d.0, s.min.x, s.max.x), (p.z, d.1, s.min.z, s.max.z)] {
         if dir.raw() > 0 {
@@ -47,6 +57,18 @@ fn to_the_edge(s: &Solid, p: V3, d: (Fx, Fx)) -> Fx {
 
 /// The point of `s`'s top nearest `to`, kept `inset` inside its edges.
 fn nearest_on(s: &Solid, to: V3, inset: Fx) -> (Fx, Fx) {
+    // A round or turned top: the nearest point of it, drawn in by `inset`.
+    if s.shape != sim::arena::Shape::Box {
+        let (x, z) = s.nearest_on_top(to.x, to.z);
+        let (mx, mz) = s.middle();
+        let (vx, vz) = (mx.sub(x), mz.sub(z));
+        let len = sim::math::wide_len(V3::new(vx, Fx::ZERO, vz));
+        return if len.raw() <= inset.raw() {
+            (mx, mz)
+        } else {
+            (x.add(vx.mul(inset).div(len)), z.add(vz.mul(inset).div(len)))
+        };
+    }
     let clamp = |v: Fx, lo: Fx, hi: Fx| {
         let (lo, hi) = (lo.add(inset), hi.sub(inset));
         if lo.raw() > hi.raw() {
@@ -104,14 +126,21 @@ fn on_top(w: &World, o: V3, to: &Solid) -> bool {
 /// not at all, until one stands on the top -- landed, or caught at the hands
 /// and climbed. `Ok` if any does; the last miss if none.
 pub fn jump(w: &mut World, from: Solid, to: Solid) -> Result<(), String> {
+    jump_accepting(w, from, to, to)
+}
+
+/// [`jump`], aimed at `to`'s middle but counted as arrived on `accept`'s top:
+/// for a tread whose best stand is part of its box, and the rest of the
+/// box a place to land on as well.
+pub fn jump_accepting(w: &mut World, from: Solid, to: Solid, accept: Solid) -> Result<(), String> {
     let o = w.map_origin();
     let mut last = String::new();
     for run in [0, 50, 100, 150, 250] {
         for coast in [None, Some(0), Some(100), Some(200)] {
             // A try can move the world into another place's frame: the
             // next is set up in the frame the boxes were given in.
-            let (from, to) = (moved(w, o, from), moved(w, o, to));
-            match try_jump(w, from, to, Fx::ratio(run, 100), coast) {
+            let (from, to, accept) = (moved(w, o, from), moved(w, o, to), moved(w, o, accept));
+            match try_jump(w, from, to, accept, Fx::ratio(run, 100), coast) {
                 Ok(()) => return Ok(()),
                 Err(e) => last = e,
             }
@@ -129,6 +158,7 @@ fn try_jump(
     w: &mut World,
     from: Solid,
     to: Solid,
+    accept: Solid,
     run: Fx,
     coast: Option<i32>,
 ) -> Result<(), String> {
@@ -177,7 +207,7 @@ fn try_jump(
         if jumped && f > 20 && w.players[0].grounded {
             // On it -- or on something higher still, which is further up.
             let higher = feet(w, o).y.raw() > to.max.y.add(Fx::ratio(1, 2)).raw();
-            return if on_top(w, o, &to) || higher {
+            return if on_top(w, o, &accept) || higher {
                 Ok(())
             } else {
                 Err(format!(
@@ -1112,4 +1142,106 @@ fn try_spring(w: &mut World, d: &Drift, to: Solid, delay: u32) -> Result<(), Str
         }
     }
     Err(format!("never jumped (delay {delay})"))
+}
+
+// ---------------------------------------------------------------------------
+// The Dual mage's spring: a hop only she makes
+// ---------------------------------------------------------------------------
+
+/// **A hop jumped with the Dual mage's spring** (the second jump out of the
+/// air, both clicks): [`jump_accepting`]'s tries, each with the spring
+/// pressed `k` frames after the takeoff for every `k` the lab's paths use.
+/// `Ok` if any stands on `accept`; the last miss if none.
+pub fn jump_sprung(w: &mut World, from: Solid, to: Solid, accept: Solid) -> Result<(), String> {
+    let o = w.map_origin();
+    let mut last = String::new();
+    for run in [0, 100, 250] {
+        for coast in [None, Some(0), Some(150)] {
+            for k in (19..64u32).step_by(3) {
+                let (from, to, accept) = (moved(w, o, from), moved(w, o, to), moved(w, o, accept));
+                match try_sprung(w, from, to, accept, Fx::ratio(run, 100), coast, k) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => last = e,
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+fn try_sprung(
+    w: &mut World,
+    from: Solid,
+    to: Solid,
+    accept: Solid,
+    run: Fx,
+    coast: Option<i32>,
+    spring_at: u32,
+) -> Result<(), String> {
+    let target = V3::new(mid(to.min.x, to.max.x), to.max.y, mid(to.min.z, to.max.z));
+    let inset = Fx::ratio(35, 100);
+    let near = nearest_on(&from, target, inset);
+    let flat = V3::new(target.x.sub(near.0), Fx::ZERO, target.z.sub(near.1));
+    let d = if flat.flat_len().raw() == 0 {
+        V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)
+    } else {
+        flat.normalized()
+    };
+    let back = V3::new(near.0, from.max.y, near.1).sub(d.scale(run));
+    let start = nearest_on(&from, back, inset);
+    stand(w, V3::new(start.0, from.max.y, start.1), d);
+    let o = w.map_origin();
+    let sustain = sim::tuning::jump_hold_frames() as u32;
+    let mut jumped: Option<u32> = None;
+    for f in 0..420u32 {
+        sim::envelope::set_bars(w, Fx::from_int(80));
+        let p = &w.players[0];
+        let at = feet(w, o);
+        let (dx, dz) = (target.x.sub(at.x), target.z.sub(at.z));
+        let aim = sim::math::atan2_turns(dz, dx).raw() as u16;
+        let edge = to_the_edge(&from, at, (d.x, d.z));
+        if jumped.is_none() && p.grounded && (edge.raw() <= Fx::ratio(3, 10).raw() || f > 90) {
+            jumped = Some(f);
+        }
+        let off = sim::math::wide_len(V3::new(dx, Fx::ZERO, dz));
+        let hanging = p.ledge.is_some();
+        let brake = !hanging
+            && coast
+                .is_some_and(|near| to.over(at.x, at.z, Fx::ZERO) || off.raw() < cm(near).raw());
+        let walk = if jumped.is_some() && brake {
+            Input::S
+        } else {
+            Input::W
+        };
+        let air = match jumped {
+            Some(j) if !hanging => {
+                let after = f - j;
+                if after <= sustain {
+                    Input::SPACE
+                } else if after == spring_at {
+                    Input::LEFT | Input::RIGHT
+                } else {
+                    0
+                }
+            }
+            _ => 0,
+        };
+        w.advance([Input::looking_at(walk | air, aim, 0), Input::new(0)]);
+        if w.players[0].health <= 0 {
+            return Err("died".into());
+        }
+        if jumped.is_some() && f > 20 && w.players[0].grounded {
+            let higher = feet(w, o).y.raw() > to.max.y.add(Fx::ratio(1, 2)).raw();
+            return if on_top(w, o, &accept) || higher {
+                Ok(())
+            } else {
+                Err(format!(
+                    "came down at {:?}, not on the top at {} m",
+                    feet(w, o),
+                    to.max.y.to_f32_for_render()
+                ))
+            };
+        }
+    }
+    Err(format!("never came down: at {:?}", feet(w, o)))
 }

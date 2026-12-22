@@ -263,7 +263,7 @@ fn follow(
     let size = TILE_M as f32;
     built.levels.retain(|t, _| st.tiles().contains_key(t));
     built.sizes.retain(|t, _| st.tiles().contains_key(t));
-    let atlas = atlas::valley();
+    let atlas = atlas::of(w.arena);
     // What wants placing, nearest first.
     struct Want {
         near: f32,

@@ -8,7 +8,7 @@
 #   - Rust (rustup, cargo), which builds the game. Into your home folder; no
 #     password needed.
 # Then clones the game into ~/video-game (or pulls the latest if it is already
-# there) and runs it with `cargo run --release -p game`. Arguments are passed
+# there) and runs it with `cargo run --profile ship -p game`. Arguments are passed
 # to the game.
 #
 # Run it again any time: what is installed is skipped, and only what changed
@@ -106,4 +106,4 @@ say 'Building and starting the game'
 echo '    The first build takes a long while - often 10 to 30 minutes, and several GB of disk.'
 echo '    Later runs only rebuild what changed. The game opens in its own window when it is ready.'
 cd "$CHECKOUT" || fail "cannot open $CHECKOUT"
-cargo run --release -p game -- "$@" || fail 'the game did not build or stopped with an error. The messages above say what.'
+cargo run --profile ship -p game -- "$@" || fail 'the game did not build or stopped with an error. The messages above say what.'

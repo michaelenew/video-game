@@ -1,0 +1,19 @@
+[package]
+name = "eye"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The quick eye: a small plain picture from a fighter's own camera, drawn on
+# the processor from the boxes and land the simulation stands on. No GPU, no
+# engine. Outside the simulation, so floats are allowed here.
+#
+# `view` is the game's own camera rig (pure maths, no engine): using it rather
+# than `sim::camera` alone gives the arm's pull-in against walls as well, so the
+# eye is exactly where the game puts it.
+[dependencies]
+sim = { path = "../sim" }
+look = { path = "../look" }
+view = { path = "../view" }
+png = "0.18"

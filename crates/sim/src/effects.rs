@@ -55,7 +55,13 @@ use crate::tuning as t;
 /// out at. It grew with the seats until they went to eight (2026-10-26),
 /// when it would have been half the snapshot for slots mostly empty. A slot
 /// is named in sixteen bits wherever it is kept (`state::Player::blinked`).
-pub const MAX_EFFECTS: usize = 32 * crate::state::POOLED_FOR;
+///
+/// **Twenty-four a fighter, ninety-six** (2026-12-16, the Systems fleet): the
+/// measured peak across every class and creature is 44
+/// (`hunt/tests/effects_headroom.rs`, `-- --ignored --nocapture`), so 96 leaves
+/// 52 and frees 2,816 B of `World` for the Novice's kit. `POOLED_FOR` is left
+/// alone: it also sizes debris, gusts and bolts.
+pub const MAX_EFFECTS: usize = 24 * crate::state::POOLED_FOR;
 
 /// The slot a [`EffectKind::Burst`] carries when it is **Apotheosis** -- the
 /// nova that bursts from the Dual mage the frame she ascends, which no move

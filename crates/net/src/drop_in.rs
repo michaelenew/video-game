@@ -98,6 +98,7 @@ impl DropIn {
     }
 
     fn start(&mut self, world: &World, ledger: &mut regions::Ledger) -> bool {
+        sim::breed::world::warm_for(world);
         let epoch = self.lobby.lineup().map_or(0, |l| l.epoch);
         let (seat, seats) = self.lobby.session();
         let handle = seat.handle;
@@ -140,9 +141,14 @@ impl DropIn {
             if lineup.newcomer == me {
                 // Let into a match already running: from the world the host
                 // sends, once it is all here.
-                if let Some(w) = self.lobby.take_world() {
-                    *world = w;
+                if let Some(carried) = self.lobby.take_world() {
+                    *world = carried.world;
                     if self.start(world, ledger) {
+                        // The Meadow of that frame, after the books began at
+                        // it: they open one of their own from the world.
+                        if let Some(m) = carried.meadow {
+                            ledger.install_meadow(m);
+                        }
                         return Change::Started;
                     }
                 }
@@ -236,8 +242,11 @@ impl DropIn {
                 None => return Change::None,
             }
         };
-        if self.lobby.hosting() {
-            self.lobby.send_world(&seated);
+        if self.lobby.hosting() && !self.lobby.send_world(&seated, ledger.meadow_at(f)) {
+            // The Meadow of that frame is not kept any more: asked again
+            // next frame, like a tape that has lost it.
+            self.scanned = f.wrapping_sub(1);
+            return Change::None;
         }
         *world = seated;
         self.session = None;

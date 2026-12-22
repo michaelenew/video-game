@@ -107,6 +107,102 @@ fn patches(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
     top + (bottom - top) * sv
 }
 
+/// **The walls of the Underfall's pit as cave rock** (`look::cave::wall`):
+/// ground too steep to stand on, or high above the floor, is beds of stone,
+/// cool and damp at the foot, where `rgb` is the ground's own colour for
+/// everything else. A soft blend, so the foot of a wall has no line.
+#[allow(clippy::too_many_arguments)]
+fn cave_wall(
+    atlas: &Atlas,
+    rgb: [f32; 3],
+    m: Material,
+    slope: f32,
+    steepest: f32,
+    rise: f32,
+    x: f32,
+    z: f32,
+) -> [f32; 3] {
+    if m == Material::Water {
+        return rgb;
+    }
+    let smooth = |v: f32| {
+        let v = v.clamp(0.0, 1.0);
+        v * v * (3.0 - 2.0 * v)
+    };
+    let steep = smooth((slope - steepest * 0.5) / (steepest * 0.5));
+    let high = smooth((rise - 30.0) / 20.0);
+    let y = f(atlas.relief_at(fx(x), fx(z)));
+    // Only what is under the roof: the land above the lid, seen through a
+    // hole, is the day's, and is not rock of the cave.
+    let under = 1.0 - smooth((y - (sim::underfall::layout::SHELF_UNDER as f32 - 12.0)) / 10.0);
+    let w = steep.max(high) * under;
+    if w <= 0.0 {
+        return rgb;
+    }
+    let rock = look::cave::wall(y, patches(x, z, 19.0, 41), patches(x, z, 5.0, 43));
+    look::tint::mix(rgb, rock, w)
+}
+
+/// **The water over a tile whose surface is not level** (a river running
+/// down a slope, the foot of a fall): a grid two metres to a cell, each vertex
+/// at the surface the simulation says is there (`Sample::water`, the answer
+/// `sim::water` reads for how deep a body is wading), so the line the water
+/// draws on a wading body is the one it is held at and not the tile's highest
+/// point. Where the ground is dry at a vertex the surface is a hand under the
+/// ground, out of sight, so no water lies on a bank lower than the river's
+/// upper reach. Local to the tile's corner. `None` for a tile whose water is
+/// level (every lake): that is one shared plane.
+pub fn sloped_water(atlas: &Atlas, t: (i32, i32)) -> Option<Mesh> {
+    const CELLS: usize = 8;
+    /// How much of a spread, in metres, is a slope.
+    const SLOPE: f32 = 0.05;
+    let land = atlas.land.as_ref()?;
+    let size = TILE_M as f32;
+    let step = size / CELLS as f32;
+    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    let mut at = Vec::with_capacity((CELLS + 1) * (CELLS + 1));
+    for r in 0..=CELLS {
+        for c in 0..=CELLS {
+            let (x, z) = (x0 + c as f32 * step, z0 + r as f32 * step);
+            let s = land.sample(fx(x), fx(z));
+            // A pad (the town, a room) holds no depth of water: dry, as the
+            // simulation says, and the ground there is the atlas's relief.
+            let wet = s.water.filter(|_| atlas.pad_at(fx(x), fx(z)).is_none());
+            let y = match wet {
+                Some(w) => {
+                    lo = lo.min(f(w));
+                    hi = hi.max(f(w));
+                    f(w)
+                }
+                None => f(atlas.relief_at(fx(x), fx(z))) - 0.15,
+            };
+            at.push([c as f32 * step, y, r as f32 * step]);
+        }
+    }
+    if hi - lo < SLOPE {
+        return None;
+    }
+    let w = CELLS as u32 + 1;
+    let mut indices = Vec::with_capacity(CELLS * CELLS * 6);
+    for r in 0..CELLS as u32 {
+        for c in 0..CELLS as u32 {
+            let a = r * w + c;
+            indices.extend_from_slice(&[a, a + w, a + 1, a + 1, a + w, a + w + 1]);
+        }
+    }
+    let n = at.len();
+    Some(
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; n])
+        .with_inserted_indices(Indices::U32(indices)),
+    )
+}
+
 /// **One tile of land**, `cells` to a side, its vertices relative to the
 /// tile's corner at (`tx`, `tz`) tiles: the mesh, and the water's surface over
 /// it if any of it is under water.
@@ -138,6 +234,10 @@ pub fn area_mesh(
     let (x0, z0) = (corner.0 as f32 * size, corner.1 as f32 * size);
     let steepest = f(sim::tuning::terrain_steepest());
     let land = atlas.land.as_ref().expect("a map with land");
+    // The Underfall's ground carries what grows on it, in its colour, so the
+    // distance has the drifts and the worn ground without a blade of cover
+    // (`crate::cover`).
+    let underfall = crate::cover::is_underfall(atlas);
     let mut water: HashMap<(i32, i32), f32> = HashMap::new();
     let last = (corner.0 + span - 1, corner.1 + span - 1);
     let mesh = grid_mesh(
@@ -175,7 +275,27 @@ pub fn area_mesh(
                     }
                 }
             }
-            ground_colour(&palette, m, slope, steepest, rise, path, x, z)
+            // **Under the roof there is no snow** (the sides of the pit read as
+            // mountainsides): the land is coloured without it, and what is
+            // steep, or high enough to be a wall of the pit, is cave rock.
+            let rgb = ground_colour(
+                &palette,
+                m,
+                slope,
+                steepest,
+                if underfall { 0.0 } else { rise },
+                path,
+                x,
+                z,
+            );
+            if underfall {
+                // The cover's tint first, then the rock over it: the cover is
+                // what grows on ground, and a wall has none.
+                let ground = crate::cover::far_ground(atlas, &palette, rgb, m, x, z);
+                cave_wall(atlas, ground, m, slope, steepest, rise, x, z)
+            } else {
+                rgb
+            }
         },
     );
     let mut mesh = mesh;

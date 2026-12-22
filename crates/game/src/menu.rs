@@ -551,7 +551,7 @@ fn dummy(ui: &mut egui::Ui, sim: &mut crate::Sim) {
                 }
             });
     });
-    if matches!(mode, crate::Dummy::Bot(_)) && sim.cur.hunting() {
+    if matches!(mode, crate::Dummy::Bot(_)) && sim.cur.creatures_here() {
         ui.label(
             egui::RichText::new("The sparring bot fights only in a duel; here it stands.").weak(),
         );

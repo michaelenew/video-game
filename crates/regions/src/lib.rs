@@ -31,6 +31,7 @@ pub use watch::{Finding, Issue, Watch};
 use sim::World;
 use sim::crowd::{Aggregate, MAX_STREAMS};
 use sim::input::{Input, Travel};
+use sim::meadow::{Meadow, PER_DUE, Report};
 use sim::region::{Grid, RegionId};
 use sim::state::MAX_PLAYERS;
 use sim::tuning as t;
@@ -205,13 +206,28 @@ pub struct Ledger {
     /// with a length, not one per tick.
     held_since: Option<u32>,
     watch: Option<Box<Watch>>,
+    /// **The Meadow** (`sim::meadow`): the animals the world keeps outside the
+    /// snapshot, stepped here for every confirmed frame, in order, from the
+    /// world as it stood. Idle (and never written) in a place with none.
+    meadow: Box<Meadow>,
+    /// The Meadow at each of the last [`SNAPS`] confirmed frames, by frame:
+    /// what a lineup that restarts at a frame earlier than this machine's
+    /// newest confirmed one begins from (`Ledger::begin`), and what is sent a
+    /// newcomer seated at that frame (`Ledger::meadow_at`).
+    snaps: Box<[Meadow]>,
+    /// The newest frame this machine has made, as of the last
+    /// `confirm_through`: a report due at or before the next would be late.
+    head: u32,
 }
+
+/// How many confirmed frames' Meadows are kept: a tape's worth.
+pub const SNAPS: usize = TAPE + 1;
 
 impl Ledger {
     /// Books starting at `world`, kept for the fighter in seat `me`.
     /// `watch` turns the watchdog on: dev mode.
     pub fn new(world: &World, me: usize, watch: bool) -> Ledger {
-        Ledger {
+        let mut ledger = Ledger {
             grid: Grid::tuned(),
             tape: Box::new(Tape::new()),
             confirmed: None,
@@ -244,7 +260,68 @@ impl Ledger {
             peers_len: 0,
             summed: [Aggregate::NONE; MAX_LIVE],
             summed_len: 0,
+            meadow: Box::new(Meadow::blank()),
+            snaps: (0..SNAPS).map(|_| Meadow::blank()).collect(),
+            head: world.frame,
+        };
+        ledger.open_meadow(world);
+        ledger
+    }
+
+    /// **Open the Meadow at `world`'s own frame**, if the place has one, so
+    /// every reader sees the herd from the start rather than from the first
+    /// frame confirmed after it.
+    fn open_meadow(&mut self, world: &World) {
+        let m = Meadow::open(world);
+        if m.live {
+            self.snaps[world.frame as usize % SNAPS].clone_from(&m);
+            *self.meadow = m;
         }
+    }
+
+    /// **The Meadow**, as of the newest confirmed frame.
+    pub fn meadow(&self) -> &Meadow {
+        &self.meadow
+    }
+
+    /// **The Meadow at `frame`**, if it was kept: what a newcomer seated at
+    /// that frame is sent beside the world (`net::raw::carry_bytes`).
+    pub fn meadow_at(&self, frame: u32) -> Option<&Meadow> {
+        let m = &self.snaps[frame as usize % SNAPS];
+        (m.live && m.through == frame).then_some(m)
+    }
+
+    /// **Take a Meadow sent with a world**: this machine begins from it. For
+    /// a newcomer, straight after [`Ledger::begin`] on the world it came
+    /// with; it has to be the Meadow of that world's frame, and is refused
+    /// (and counted as a violation of the fresh one) if it is not.
+    pub fn install_meadow(&mut self, m: Meadow) -> bool {
+        if self.confirmed.is_some_and(|c| c != m.through) {
+            self.meadow.violations += 1;
+            return false;
+        }
+        self.snaps.iter_mut().for_each(|s| s.live = false);
+        if m.live {
+            self.snaps[m.through as usize % SNAPS].clone_from(&m);
+        }
+        *self.meadow = m;
+        true
+    }
+
+    /// **The Meadow's reports due at `frame`**, the frame about to be made:
+    /// what `World::advance_fed` takes, beside the crowd's aggregates.
+    pub fn reports(&self, frame: u32) -> ([Report; PER_DUE], usize) {
+        self.meadow.due(frame)
+    }
+
+    /// **Make a frame**: the world advanced by `inputs`, fed everything the
+    /// ledger holds due at it -- the crowd's aggregates and the Meadow's
+    /// reports. What every driver calls instead of `advance_with`.
+    pub fn advance<const N: usize>(&self, world: &mut World, inputs: [Input; N]) {
+        let next = world.frame.wrapping_add(1);
+        let (fed, n) = self.due(next);
+        let (reports, m) = self.reports(next);
+        world.advance_fed(inputs, &fed[..n], &reports[..m]);
     }
 
     /// The live regions' aggregates as summed at the last epoch's frame.
@@ -517,7 +594,15 @@ impl Ledger {
     /// different frame on each machine, and the first aggregate the worlds
     /// read parted them (2026-10-22).
     pub fn begin(&mut self, start: &World) {
+        // A lineup that restarts at a frame this machine has confirmed goes
+        // on with the Meadow it had at that frame; a match's first frame has
+        // none, and opens it.
+        let kept = self.meadow_at(start.frame).cloned();
         self.restart(start);
+        if let Some(m) = kept {
+            self.snaps[m.through as usize % SNAPS].clone_from(&m);
+            *self.meadow = m;
+        }
         self.confirm(start);
     }
 
@@ -541,6 +626,7 @@ impl Ledger {
     /// the world as it stands -- at `frame` itself for the local driver; ahead
     /// of it online, where the frames between come off the tape.
     pub fn confirm_through(&mut self, frame: u32, now: &World) {
+        self.head = now.frame;
         if self.confirmed.is_some_and(|c| c > now.frame) {
             // The world went backwards: a fresh fight. New books.
             self.restart(now);
@@ -568,6 +654,9 @@ impl Ledger {
         self.heard_len = 0;
         self.clock = now.frame;
         self.held_since = None;
+        *self.meadow = Meadow::blank();
+        self.snaps.iter_mut().for_each(|s| s.live = false);
+        self.open_meadow(now);
         if let Some(w) = self.watch.as_deref_mut() {
             w.forget();
         }
@@ -585,6 +674,12 @@ impl Ledger {
             }
         }
         self.confirmed = Some(world.frame);
+
+        // The Meadow's step over this confirmed frame, and its state kept.
+        self.meadow.keep(world, self.head);
+        if self.meadow.live {
+            self.snaps[world.frame as usize % SNAPS].clone_from(&self.meadow);
+        }
 
         // Live: every region a fighter is a member of. No checksum: these
         // are for the aggregates, which every peer of a match feeds alike.
@@ -778,6 +873,10 @@ impl sim::replay::Feed for Ledger {
     ) -> ([Aggregate; MAX_STREAMS], usize) {
         self.record(before, inputs);
         Ledger::due(self, before.frame.wrapping_add(1))
+    }
+
+    fn reports(&mut self, before: &World) -> ([Report; PER_DUE], usize) {
+        Ledger::reports(self, before.frame.wrapping_add(1))
     }
 
     fn kept(&mut self, after: &World) {

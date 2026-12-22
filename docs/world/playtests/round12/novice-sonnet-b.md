@@ -1,0 +1,23 @@
+### Novice, Sonnet B (slot 2)
+- **Sight mode**: both
+- **Tester model**: sonnet
+- **Played**: 36131 frames = 602 s of game time (10:02), 157 commands; began 20:27:23, ended 21:55:23 (log time).
+- **Started**: `start underfall novice`
+- **First looked**: f0 `obs`; f22 `look round`; f309 `look round`; f422 `look round`
+- **First went**: f482 `raw w 60`; f522 `raw w 40`; f607 `raw w 60`; f926 `do goto -25 50`; f1296 `do approach m0 15s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f547 @-31,34 y38; f2234 @-60,71 y1; f3738 @-14,115 y-1; f4704 @-18,112 y-1; f9729 @-31,24 y45; f15614 @-59,23 y36; f36131 @14,568 y67
+- **Farthest from the start**: 553 m at f26291; ended 546 m from the start at f36131.
+- **Lures reached** (marker `cue[: ]`): none
+- **Stuck / refused**: f169 `take boiled jerkin` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f1140 `take` -> error nothing_near: nothing within reach -- walk to a `loot` line from `obs` (within 3 m) and `take`; f4115 `get away from m0 10s` -> woke: cannot t=4115 ran=0f hp=935/1000 foes=1 nearest=m0@0.7m why="nowhere further from m0 on ground you have ; f8289 `take boiled jerkin; step 3; gear` -> error no_such_piece: no piece like `boiled jerkin` is the nearest; the nearest is the wheelwright's maul -- `t; f9183 `go crag 90s` -> woke: slow t=9183 ran=859f hp=1000/1000 why="no nearer for 10s (best 280 m off, now 295 m) -- the nearest high; f10570 `get away from m0 20s` -> woke: cannot t=10570 ran=0f hp=740/1000 foes=1 nearest=m0@1.2m why="nowhere further from m0 on ground you have; f11982 `raw a+dodge 6; wake -windup -new; go -34 40 30s` -> woke: slow t=11982 ran=858f hp=740/1000 foes=3 nearest=b0@14.5m why="no nearer for 10s (best 101 m off, now 13; f12470 `wake -new; get away 20s` -> woke: cannot t=12470 ran=91f hp=687/1000 foes=3 nearest=b32@4.8m why="nowhere further from b32 on ground you h ... +5 more
+- **Stalls** (within 4 m for 15 s or more): f4041-f4947 (15 s) at -17,112; f30096-f31296 (20 s) at 16,552; f31897-f36131 (71 s) at 12,571
+- **Deaths / put back**: none
+- **Last reply** f36131 after `raw dodge 10; step 600`: woke: time t=36131 ran=600f hp=437/1000 foes=9 nearest=c2@430.7m
+- **What it said it wanted** (its words):
+  - - Keep the look level automatically during `do attack`. The pitch went to -70 or more and I could not tell if swings were landing.
+  - - See my own armour and weapon durability in each reply. It only showed up in event lines.
+  - - Know when the brackenmaw would flee or retreat. It "limps away" at frames 6647 and 12532 and I did not see why.
+  - - Walk around the wagon without getting stuck.
+  - - Pick up a specific piece of loot by name when two are within reach.
+- **Why it said it stopped** (section 3b):
+  - frame 36131: Standing on a ledge at about 14,568, y66.7. hp 437/1000, 19 spear blows left, no armour, no salves. I stopped because the 10:00 minimum had passed and I was stuck. This was "something else": the timer was up and I was cornered by drops.
+  - What I still wanted to do: reach the second herd at about 430 m, and find the real hole to the sky. What stopped me was the ledge and drop geometry, plus my own choice not to take a fatal fall.

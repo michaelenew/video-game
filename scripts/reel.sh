@@ -11,19 +11,20 @@
 # Writes target/reel/<name>/fNN.png, target/reel/<name>.gif and
 # target/reel/<name>_sheet.png. WARM (seconds before the first picture,
 # default 60: lavapipe is slow to draw the first frames) and DELAY (GIF
-# hundredths a frame, default 25) are read from the environment. Builds
-# nothing: run `cargo build -p game` first. Needs `./scripts/setup-tools.sh
-# shot`. Use a different display number for each run going at once.
+# hundredths a frame, default 25) are read from the environment. Runs the
+# release game scripts/game-bin.sh hands out, building it only if no checkout
+# has yet. Needs `./scripts/setup-tools.sh shot`. Use a different display number for each run going at once.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=$1; disp=$2; frames=$3; gap=$4; shift 4
 envs=(); while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done
 [ "$#" -gt 0 ] && shift
+BIN=$(./scripts/game-bin.sh)
 mkdir -p "target/reel/$name"; rm -f "target/reel/$name"/*.png
 Xvfb ":$disp" -screen 0 1280x760x24 >/dev/null 2>&1 & X=$!
 trap 'kill $X 2>/dev/null || true' EXIT
 sleep 2
-env DISPLAY=":$disp" WGPU_BACKEND=vulkan "${envs[@]}" ./target/debug/game "$@" \
+env DISPLAY=":$disp" WGPU_BACKEND=vulkan "${envs[@]}" "$BIN" "$@" \
     >"target/reel/$name.log" 2>&1 & G=$!
 trap 'kill $G $X 2>/dev/null || true' EXIT
 sleep "${WARM:-60}"
