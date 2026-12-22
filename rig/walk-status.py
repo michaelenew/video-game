@@ -25,6 +25,12 @@ def mmss(frames):
     return "%d:%02d" % (s // 60, s % 60)
 
 
+def neutral_message(played):
+    """The only words a tester is ever sent for stopping short."""
+    return ("The session is not over: you have played %s of at least 10:00. "
+            "Keep playing; try something you have not tried yet." % mmss(played))
+
+
 def status(path):
     """-> (frames since start, ended, why)"""
     kind, lines, recs = None, [], []
@@ -83,8 +89,7 @@ def main(argv):
         print("met: ended (%s) at %s" % (ended, mmss(played)))
         return 0
     print("not met: played %s of at least 10:00. Send this to the same tester:" % mmss(played))
-    print("The session is not over: you have played %s of at least 10:00. "
-          "Keep playing; try something you have not tried yet." % mmss(played))
+    print(neutral_message(played))
     return 1
 
 
