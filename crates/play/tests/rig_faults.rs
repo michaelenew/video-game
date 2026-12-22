@@ -214,7 +214,10 @@ fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
         println!("({x},{z}): {r}");
         assert_eq!(reason(&r), "cannot", "({x},{z}): {r}");
         assert_eq!(ran(&r), 0, "({x},{z}): {r}");
-        assert!(why(&r).starts_with("lid hole is up in the roof, about "), "{r}");
+        assert!(
+            why(&r).starts_with("lid hole is up in the roof, about "),
+            "{r}"
+        );
     }
 }
 

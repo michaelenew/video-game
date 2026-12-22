@@ -32,7 +32,11 @@ fn waist_deep(x: f32, z: f32) -> Session {
             s.run("obs");
         }
     }
-    assert!(wet_to(&s) >= 0.9, "over the waist at {x},{z}: {}", wet_to(&s));
+    assert!(
+        wet_to(&s) >= 0.9,
+        "over the waist at {x},{z}: {}",
+        wet_to(&s)
+    );
     s
 }
 
@@ -72,7 +76,11 @@ fn a_flight_from_the_water_jumps_out_too() {
     let o = s.world().map_origin();
     let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
     // A threat seen ahead, then gone: what is remembered is where it was.
-    let p = V3::new(f(34.0).sub(o.x), Fx::from_int(60).sub(o.y), f(548.0).sub(o.z));
+    let p = V3::new(
+        f(34.0).sub(o.x),
+        Fx::from_int(60).sub(o.y),
+        f(548.0).sub(o.z),
+    );
     let y = s.world().terrain().ground_under(p);
     if let Some(mon) = s.world_mut().monsters[0].as_mut() {
         mon.pos = V3::new(p.x, y, p.z);

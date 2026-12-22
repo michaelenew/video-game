@@ -1144,9 +1144,7 @@ mod tests {
         s.run("start underfall novice");
         s.world_mut().bred.on = false;
         let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
-        for (x, y, z, tx, tz) in [
-            (16.0, -0.68, 548.0, 16.0, 541.0),
-        ] {
+        for (x, y, z, tx, tz) in [(16.0, -0.68, 548.0, 16.0, 541.0)] {
             s.stand_at(x, y + 0.02, z);
             s.run("step 5");
             let gains = |jumps: bool| {
@@ -1175,7 +1173,11 @@ mod tests {
                 high
             };
             assert!(gains(false) < 0.5, "walking is held at {x},{z}");
-            assert!(gains(true) > 0.7, "the jump gets out at {x},{z}: {}", gains(true));
+            assert!(
+                gains(true) > 0.7,
+                "the jump gets out at {x},{z}: {}",
+                gains(true)
+            );
         }
     }
 
