@@ -101,6 +101,10 @@ returned tester to account for it; or `ready` reserved the slot in the last 10 m
 (a server's startup lines) is not a walk. **Never two testers on one slot at once** (they would share the game
 and the log). `ready --force` takes a slot you know to be dead.
 
+**Your own words can reach a tester.** Claude Code copies the starting session's last message into an agent it
+spawns. In a lead driven by other sessions that is an empty sentence; if a person has just written to you, it can be
+their words, and the audit then fails the walk. Start testers from a turn no person's message opened.
+
 **By hand**: `python3 rig/walks.py finish N <agent-<id>.jsonl>` audits and reports one walk; its parts are
 `rig/walk-status.py <run log>`, `rig/audit-transcript.py <transcript>` and `rig/walk-report.py <run log>`.
 
