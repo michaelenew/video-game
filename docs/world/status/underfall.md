@@ -448,5 +448,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
   - shore15 (`wt/shore15`): the shore and the climb's line, `course.rs`.
   - find15 (`wt/find15`): a small find where the second hole's ledges end, a new file.
   - steps15 (`wt/steps15`): the eight 4.0-4.5 m steps, and the hold under the overhang at (89.2, 7.7, 69.9).
-- Told the Shelf lead where the climb comes out and what is seen. Proposed: the exit, the hole's rim and the spur stay ours (x > -36); the rest of the top, the mountain included, is the Shelf's. Waiting on its answer; `RISE` and `PEAK` are left alone until then.
+- Told the Shelf lead where the climb comes out and what is seen. Proposed: the exit, the hole's rim and the spur stay ours (x > -36); the rest of the top, the mountain included, is the Shelf's. **Agreed by the Shelf lead** (`RISE` and `PEAK` are its, in its own file). When it says its file is in, delete `RISE` and `PEAK` from `summit.rs` and mend their three tests in the same step; until then leave them. The Shelf's arrival is at this hole; no way up a stem is planned in the first pass.
 - Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
