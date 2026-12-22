@@ -1302,3 +1302,20 @@ Underfall round 13 goes now.
 - Underfall cleared 19 clean old worktrees; 6 with unpushed candidates and one
   dirty one left as they are for the owner.
 - Engine has the slot: build time (backlog 12), then the wader question.
+
+## 2026-12-22 05:50 UTC — Engine's build-time work merged
+
+- Merged whole: `claude/world-engine` 4781ec96 (scripts/gate.sh, cargo.sh with
+  the BUILD ALERT, game-bin.sh, seed-target.sh, test-all.py; faster tests;
+  sim speed-ups said to be answer-identical).
+- Gate, now `./scripts/gate.sh`, on the merge in my scratch copy: PASS in
+  918 s (15.3 min; 305 s of it building, first run in this target). 3054
+  passed, 0 failed, 34 ignored in 315 programs. Old versus-check run beside
+  it: 51 pins PASS. Worst frame 129-190k ns of 347k. No strays.
+- Test changes read: two no_traps tests joined on one shared walk, results
+  kept instead of recomputed in breed/schools, paths in game tests; nothing
+  dropped that I could find.
+- Before: 67 min for the same gate. Still over the owner's ten.
+- Wader bay: not a trap (jump gets out 79 of 80); the bot does not jump
+  there: Rig's, on its turn.
+- From here the gate is `./scripts/gate.sh` once, not the old list.
