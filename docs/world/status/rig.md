@@ -10,6 +10,9 @@ unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it
 docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
 Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
 have seen; look round first". Parked.
+**Now (2026-12-22 evening, second working slot): on Underfall's head 642ff15f (merged as 10a19864), play-only.** Sonnet
+(rig/water2): the bot stuck waist-deep at a boulder; the cap mid-jump; lake-edge starts. Haiku (rig/roof): every verb on the
+lid hole refuses at once. Then the skill table, 10 seeds to the lid (the lookout read on the way), before/after. Below, why.
 Reviewed for the Underfall lead (2026-12-22, f845d6fd): "came into view" waits for a landing; agreed. Open, mine, next slot
 unless they take it: the time cap also ends a run mid-jump (`run_bot`, `if ran >= cap`), so repeated 15 s asks in the skill
 table may count falls that are the cap's (Underfall tried `ran >= cap && (footed || ran >= cap + 180)` and took it out:
