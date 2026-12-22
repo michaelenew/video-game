@@ -10842,3 +10842,22 @@ small ones wholly under it.
 places; hunters still close across the shallows); 0.6 not yet judged by eye.
 The knee-deep lake at the homes now stops every kind under about 1.2 m, which
 a walker may find too safe a shore.
+
+## 2026-12-22 — a shot through water
+
+**Changed** four knobs, new, "Water": `water_shot_pace` 0.75, `water_shot_least`
+0.6, `water_shot_fade` 10 m, `water_fire_share` 0.5. A shot under water travels
+at the pace; a line delivered at once spends its reach as much faster; damage
+fades evenly to the least over 10 m of water along its path, with no hard stop;
+a strike from above fades by the water over what it hits; fire over water deeper
+than the knee burns at half.
+**Why** the owner: "water realism less important than fun water fights. A bit of
+slowness but don't make it painful" and "fire on water burns less, not 0". The
+proposal it replaces (40% speed, gone at 2 m) would have made a shot at
+something in plain sight do nothing.
+**Verdict** kept on the measures (`tests/water_shots.rs`); not played. Of
+crosshair aims that end on something in the Underfall's lake with water on the
+line, 15% (9 m reach), 25% (16 m) and 17% (25 m) fall short by 1, 2 and 3 m on
+average: the far quarter of a move's range, wholly under water, is out of
+reach. If that reads as a miss in play, raise the pace toward 0.85 before
+touching anything else.
