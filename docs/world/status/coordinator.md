@@ -1352,3 +1352,10 @@ Underfall round 13 goes now.
   1/5 at 75, 0/5 at 50). Not tested on foot13's bay: Underfall to rerun.
 - Asked Rig for one small follow-up: the `unseen` stop must not give bearing
   and distance of a way the tester has not seen.
+
+## 2026-12-22 10:00 UTC — Rig's wording fix merged; Look has the slot
+
+- Merged whole: `claude/world-rig` 37db5ac3 (play only: the `unseen` stop no
+  longer gives bearing or distance). Rig's check: play tests 142 passed,
+  fmt, clippy; play-only wording, so not the whole gate.
+- Look lead given the slot.
