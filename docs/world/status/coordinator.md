@@ -1427,3 +1427,16 @@ Underfall round 13 goes now.
 - A swing in the open ray-tested every box (885 us frame); worst of 239,400
   frames now 228 us.
 - Open for the owner: should water slow a shot and stop it past a depth.
+
+## 2026-12-22 22:50 UTC — Creature merged: marks, the opening study, the builder
+
+- Merged whole (fast-forward): `claude/world-creatures` 18b4a00f. It sat on
+  the line as it stood; its `gate: PASS in 1042 s` (3083 passed) is on this
+  tree; not rerun. Full file list read; two knob exemptions read (level data
+  for mark placement), reasonable.
+- Marks: den mouths from an existing gene, no bytes; three in the Underfall
+  (one fresh, two cold). Reads at 3 m, lost in grass by 8 m (Look's).
+- Builder: kind U24 homed by the spiral; reads as "something lives here",
+  small for its treads. Home set by hand pending the re-bake.
+- Opening: relict fix not in this head; `living` worker running.
+- Owner's water rulings recorded in lead-brief (2cf14fc3).
