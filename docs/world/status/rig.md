@@ -20,6 +20,11 @@ have seen; look round first". Parked.
   falls. **The tool had counted deaths as reaching the lookout**; rounds 12 and 13 are marked.
 - `intents` and `meadow` not faster: two thirds to four fifths of their time is `World::advance` in the planner's
   rehearsals (about 91 frames at 47 us for each bot frame). Engine's to find.
+**Offered at 0fa064ea (gate PASS in 874 s)**, then rig/ python fixes found by the first live round: the walk tool missed a
+tester, and misjudged ones that started again or forked at the end; the audit now fails a walk to which the harness
+copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
+Next after rig/hands (same file): `go` over the ground must not climb a stone stair and be stranded; "free air" when afloat;
+`look at near`; the walker's own body read as a thing. rig/wants: take by name, `wake new=off`, look at a place.
 Working: rig/hands (a jump's reach with the hands: the tool says 4.0 m, Underfall measured steps to 4.5 m made); rig/look2 (the
 look drops to -30..-76 in fights with bred bodies). Next: a round of three walks. Open: `go 0 575` says "a face 9 m high"
 where the only way is a swim; `go` leads past the brackenmaw; `go course swim` can take a 100 hp fall.
