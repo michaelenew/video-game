@@ -693,6 +693,21 @@ impl Atlas {
         sample.water.map(|surface| surface.sub(sample.height))
     }
 
+    /// **The water's surface over a map point**, or `None` where it is dry:
+    /// what a shot's path asks of every metre of itself (`crate::water`).
+    /// Asked at the point snapped to a quarter metre of the map, so that a
+    /// line marched from nearly the same place asks the same points and the
+    /// land answers from what it remembers.
+    pub fn water_surface_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let land = self.land.as_ref()?;
+        let snap = |v: Fx| Fx::from_raw(v.raw() & !0x3FFF);
+        let (x, z) = (snap(x), snap(z));
+        if self.pad_at(x, z).is_some() {
+            return None;
+        }
+        land.sample(x, z).water
+    }
+
     /// What the floor is made of at a map point, ignoring every box.
     pub fn floor_at(&self, x: Fx, z: Fx) -> Material {
         if let Some(land) = &self.land {

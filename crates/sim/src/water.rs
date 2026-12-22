@@ -44,7 +44,9 @@
 //! stand on), so this changes nothing in a versus stage.
 
 use crate::arena::Terrain;
+use crate::class::Class;
 use crate::fixed::Fx;
+use crate::species::SpeciesId;
 use crate::state::Player;
 use crate::{V3, tuning as t};
 
@@ -272,4 +274,332 @@ pub fn buoy(p: &mut Player, ground: &Terrain) {
     }
     p.grounded = false;
     p.fall_over = p.pos.y.sub(t::fall_free());
+}
+
+// ---------------------------------------------------------------------------
+// A shot through water
+// ---------------------------------------------------------------------------
+//
+// The owner: "water realism less important than fun water fights. A bit of
+// slowness but don't make it painful" and "fire on water burns less, not 0".
+//
+// ```text
+//   speed      a shot under water travels at `water_shot_pace` of its speed.
+//   reach      what is delivered along a line at once spends its reach as
+//              much faster there, so slow and instant shots lose the same.
+//   damage     fades evenly from all of it at the surface to
+//              `water_shot_least` after `water_shot_fade` metres of water
+//              along its own path. No hard stop.
+//   fire       over water deeper than the knee burns at `water_fire_share`.
+// ```
+//
+// One question underneath all of it: **how much of a straight line is under
+// water** ([`under`]). On dry ground, and in an arena fought on alone, it is
+// nought and every answer here is the one there was before, to the bit.
+// Nothing is kept: where a shot is and where it came from say it all.
+
+/// **What water does to a thing that hurts**, one answer for everything in
+/// the game that does: every move of every class ([`of_move`]), every effect
+/// (`effects::Effect::water`), every creature's ranged move
+/// ([`of_creature`]). `tests/water_shots.rs` walks all three.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Soak {
+    /// A blow in hand, a place on the bed, what rises out of the ground:
+    /// untouched.
+    No,
+    /// A shot: slower, shorter, fading along its own path.
+    Shot,
+    /// A strike from above: fading by the water standing over what it hits.
+    Strike,
+    /// Fire: less over water deeper than the knee.
+    Fire,
+}
+
+/// What water does to a fighter's move, for the volume the move itself puts
+/// out. What a move leaves in the world is the effect's to answer.
+pub fn of_move(class: Class, kind: u8) -> Soak {
+    use crate::moves::{champion, dual, elementalist};
+    match (class, kind) {
+        (Class::Champion, champion::METEOR)
+        | (Class::DualMage, dual::JUDGEMENT | dual::SMITE | dual::STORM) => Soak::Strike,
+        (Class::Elementalist, crate::state::SLOT_SPECIAL | elementalist::FIRE_FOUNTAIN) => {
+            Soak::Fire
+        }
+        _ => match crate::moves::get(class, kind).aim() {
+            crate::aim::Kind::Skillshot | crate::aim::Kind::Behind => Soak::Shot,
+            _ => Soak::No,
+        },
+    }
+}
+
+/// What water does to a creature's move that leaves its body. Bites, swings,
+/// pounces, charges and the reach of a tongue or a tail are the body and are
+/// not listed; nor are sounds, winds and waves along the floor.
+pub fn of_creature(species: SpeciesId, kind: u8) -> Soak {
+    use crate::species::{broodmother, galewing, mireback, ridgeback, sandmaw, veilstalker};
+    match (species, kind) {
+        // The kin share the Ridgeback's spray.
+        (SpeciesId::RIDGEBACK | SpeciesId::SENTINEL | SpeciesId::WARDEN, ridgeback::SPRAY)
+        | (SpeciesId::SANDMAW, sandmaw::SPIT)
+        | (SpeciesId::VEILSTALKER, veilstalker::QUILLS) => Soak::Shot,
+        // Lobbed and rained: they come down on somebody.
+        (SpeciesId::BROODMOTHER, broodmother::WEB_SHOT)
+        | (SpeciesId::MIREBACK, mireback::SPEW)
+        | (SpeciesId::GALEWING, galewing::VOLLEY) => Soak::Strike,
+        _ => Soak::No,
+    }
+}
+
+/// Where a creature's shot leaves it, for measuring its path: a fighter's
+/// height over where it stands, whatever it is.
+pub fn mouth_of(beast: &crate::monster::Monster) -> V3 {
+    let up = t::body_height();
+    V3::new(beast.pos.x, beast.pos.y.add(up), beast.pos.z)
+}
+
+/// How finely a line is asked for water: a resolution, not a feel number.
+/// Within a stretch where the surface is crossed the share under is read off
+/// the two ends, so a level surface is found exactly.
+const MARCH: Fx = Fx::ONE;
+
+/// The most stretches one line is cut into: the longest reach in the game
+/// several times over.
+const MARCHES: i32 = 128;
+
+/// How far a point is under the water's surface: nought or less is above it,
+/// `None` where the land holds no water.
+fn below(ground: &Terrain, at: V3) -> Option<Fx> {
+    ground
+        .water_surface_at(at.x, at.z)
+        .map(|surface| surface.sub(at.y))
+}
+
+/// The metres of one stretch, `len` long, that are under water, from how far
+/// under each end is.
+fn stretch_under(a: Option<Fx>, b: Option<Fx>, len: Fx) -> Fx {
+    let wet = |d: Option<Fx>| d.is_some_and(|d| d.raw() > 0);
+    match (wet(a), wet(b)) {
+        (true, true) => len,
+        (false, false) => Fx::ZERO,
+        _ => {
+            let (deep, dry) = if wet(a) { (a, b) } else { (b, a) };
+            let deep = deep.unwrap_or(Fx::ZERO);
+            // Over dry land the other end has no surface to measure from:
+            // the edge is taken to be half way.
+            let part = match dry {
+                Some(out) => share(deep, deep.sub(out)),
+                None => Fx::ratio(1, 2),
+            };
+            len.mul(part)
+        }
+    }
+}
+
+/// **What a march of a line finds**: how far it got, and how much of that was
+/// under water.
+#[derive(Clone, Copy, Debug)]
+pub struct Run {
+    /// Metres along the line.
+    pub dist: Fx,
+    /// Metres of those that were under water.
+    pub wet: Fx,
+}
+
+/// The reach a metre of water costs over a metre of air.
+fn water_extra() -> Fx {
+    Fx::ONE.div(t::water_shot_pace()).sub(Fx::ONE).max(Fx::ZERO)
+}
+
+/// March from `from` along the unit `dir` for at most `len`, stopping when
+/// `budget` of reach is spent: a metre of air costs one, a metre of water
+/// `1 / water_shot_pace`.
+fn march(ground: &Terrain, from: V3, dir: V3, len: Fx, budget: Fx) -> Run {
+    let mut run = Run {
+        dist: Fx::ZERO,
+        wet: Fx::ZERO,
+    };
+    if len.raw() <= 0 {
+        return run;
+    }
+    let n = (len.div(MARCH).to_int() + 1).min(MARCHES);
+    let step = len.div(Fx::from_int(n));
+    let extra = water_extra();
+    let mut spent = Fx::ZERO;
+    let mut was = below(ground, from);
+    for i in 1..=n {
+        let end = if i == n {
+            len
+        } else {
+            step.mul(Fx::from_int(i))
+        };
+        let piece = end.sub(run.dist);
+        let now = below(ground, from.add(dir.scale(end)));
+        let wet = stretch_under(was, now, piece);
+        let cost = piece.add(wet.mul(extra));
+        let left = budget.sub(spent);
+        if cost.raw() > left.raw() {
+            let part = share(left.max(Fx::ZERO), cost);
+            run.dist = run.dist.add(piece.mul(part));
+            run.wet = run.wet.add(wet.mul(part));
+            return run;
+        }
+        spent = spent.add(cost);
+        run.dist = end;
+        run.wet = run.wet.add(wet);
+        was = now;
+    }
+    run
+}
+
+/// **How much of the straight line from `a` to `b` is under water**, metres.
+/// The one question everything about a shot and water is worked out from.
+pub fn under(ground: &Terrain, a: V3, b: V3) -> Fx {
+    let span = b.sub(a);
+    let len = span.len();
+    if len.raw() <= 0 {
+        return Fx::ZERO;
+    }
+    let dir = span.scale(Fx::ONE.div(len));
+    march(ground, a, dir, len, Fx::from_raw(i32::MAX)).wet
+}
+
+/// **How far along the unit `dir` a shot gets on `budget` of reach** -- the
+/// distance it would fly in air. On dry ground the answer is `budget`,
+/// exactly. Read it for one frame's step and it is a speed; read it for a
+/// whole line and it is a reach; read it backward from where a shot is, with
+/// what it has spent, and it is where the shot came from.
+pub fn run(ground: &Terrain, from: V3, dir: V3, budget: Fx) -> Run {
+    let found = march(ground, from, dir, budget, budget);
+    if found.wet.raw() <= 0 {
+        Run {
+            dist: budget,
+            wet: Fx::ZERO,
+        }
+    } else {
+        found
+    }
+}
+
+/// **Where a flying thing gets to in one frame** that would have carried it
+/// by `step` in air. On dry ground `at + step`, to the bit.
+pub fn leg(ground: &Terrain, at: V3, step: V3) -> V3 {
+    let to = at.add(step);
+    let len = step.len();
+    if len.raw() <= 0 || under(ground, at, to).raw() <= 0 {
+        return to;
+    }
+    let got = run(ground, at, step.scale(Fx::ONE.div(len)), len).dist;
+    at.add(step.scale(share(got, len)))
+}
+
+/// **The share of its air speed** a flying thing has over one frame's step:
+/// all of it, exactly, on dry ground. For a thing with a fall of its own,
+/// whose clock runs slow under water rather than its path bending.
+pub fn pace_over(ground: &Terrain, at: V3, step: V3) -> Fx {
+    let len = step.len();
+    if len.raw() <= 0 || under(ground, at, at.add(step)).raw() <= 0 {
+        return Fx::ONE;
+    }
+    share(run(ground, at, step.scale(Fx::ONE.div(len)), len).dist, len)
+}
+
+/// **The water a flying thing has crossed**, from where it is, the unit way it
+/// flies and the reach it has spent: walked back along its own line. Nothing
+/// is kept for it.
+pub fn crossed(ground: &Terrain, at: V3, dir: V3, spent: Fx) -> Fx {
+    run(ground, at, dir.scale(Fx::ONE.neg()), spent).wet
+}
+
+/// The reach the line from `a` to `b` costs: its length, and more for what of
+/// it is under water.
+pub fn spent(ground: &Terrain, a: V3, b: V3) -> Fx {
+    b.sub(a).len().add(under(ground, a, b).mul(water_extra()))
+}
+
+/// The reach the first `far` metres from `from` along the unit `dir` cost:
+/// `far` itself, exactly, where there is no water on them.
+pub fn spent_along(ground: &Terrain, from: V3, dir: V3, far: Fx) -> Fx {
+    far.add(under(ground, from, from.add(dir.scale(far))).mul(water_extra()))
+}
+
+/// **What share of its damage a shot carries** after `wet` metres of water.
+pub fn shot_share(wet: Fx) -> Fx {
+    if wet.raw() <= 0 {
+        return Fx::ONE;
+    }
+    crate::math::lerp(
+        Fx::ONE,
+        t::water_shot_least(),
+        share(wet, t::water_shot_fade()),
+    )
+}
+
+/// `damage` at a share of it: itself, exactly, when the share is all of it.
+pub fn worth(damage: i32, share: Fx) -> i32 {
+    if share.raw() >= Fx::ONE.raw() {
+        damage
+    } else {
+        Fx::from_int(damage).mul(share).to_int()
+    }
+}
+
+/// The share of a shot that flew from `from` to `at`.
+pub fn shot_from(ground: &Terrain, from: V3, at: V3) -> Fx {
+    shot_share(under(ground, from, at))
+}
+
+/// The share of a strike that came down on `at` from above: what of the water
+/// stands over it.
+pub fn from_above(ground: &Terrain, at: V3) -> Fx {
+    shot_share(below(ground, at).unwrap_or(Fx::ZERO))
+}
+
+/// The share fire burns at, at `at`: less over water deeper than the knee.
+pub fn fire_at(ground: &Terrain, at: V3) -> Fx {
+    match ground.water_depth_at(at.x, at.z) {
+        Some(deep) if deep.raw() > t::water_knee().raw() => t::water_fire_share(),
+        _ => Fx::ONE,
+    }
+}
+
+/// **How far a thing in flight along `dir` from `from` has got** when in air
+/// it would have gone `air`, never past `reach`.
+pub fn flown(ground: &Terrain, from: V3, dir: V3, air: Fx, reach: Fx) -> Fx {
+    // Past a few reaches it has long since arrived however deep it is.
+    let air = air.min(reach.add(reach).add(reach.mul(water_extra())));
+    run(ground, from, dir, air).dist.min(reach)
+}
+
+/// **Where the leg from `a` to `b` crosses the water's surface**, if it does,
+/// either way: where a splash belongs. A query for the picture and the sound;
+/// nothing in the simulation reads it. Asked along the whole leg, so a line
+/// that dips and comes out again answers with the first crossing.
+pub fn crossing(ground: &Terrain, a: V3, b: V3) -> Option<V3> {
+    let span = b.sub(a);
+    let len = span.len();
+    if len.raw() <= 0 {
+        return None;
+    }
+    let dir = span.scale(Fx::ONE.div(len));
+    let n = (len.div(MARCH).to_int() + 1).min(MARCHES);
+    let step = len.div(Fx::from_int(n));
+    let mut was = below(ground, a);
+    let mut at = a;
+    for i in 1..=n {
+        let next = if i == n {
+            b
+        } else {
+            a.add(dir.scale(step.mul(Fx::from_int(i))))
+        };
+        let now = below(ground, next);
+        if let (Some(p), Some(q)) = (was, now)
+            && (p.raw() > 0) != (q.raw() > 0)
+        {
+            let part = share(p.abs(), p.abs().add(q.abs()));
+            return Some(crate::math::lerp3(at, next, part));
+        }
+        was = now;
+        at = next;
+    }
+    None
 }

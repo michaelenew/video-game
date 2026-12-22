@@ -1644,6 +1644,13 @@ scalars! {
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
     // **A land creature wades by its height** (`breed::actor`): appended.
     BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
+    // **A shot through water** (`crate::water`, the owner: "water realism
+    // less important than fun water fights. A bit of slowness but don't make
+    // it painful", and "fire on water burns less, not 0"): appended.
+    WaterShotPace,    "Water", "A shot under water travels at (x speed); a line spends its reach as much faster", Fixed, fx(1,4), fx(1,1);
+    WaterShotLeast,   "Water", "A shot's damage fades under water to no less than (x damage)", Fixed, 0, fx(1,1);
+    WaterShotFade,    "Water", "A shot's damage is at its least after this much water along its path (m)", Fixed, fx(1,1), fx(60,1);
+    WaterFireShare,   "Water", "Fire over water deeper than the knee burns at (x damage)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

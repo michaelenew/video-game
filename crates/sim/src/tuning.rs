@@ -6318,3 +6318,23 @@ pub fn water_roam_deep() -> Fx {
 pub fn water_climb_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterClimbReach))
 }
+
+/// A shot under water, how fast it travels, as a share of its speed in air.
+pub fn water_shot_pace() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotPace))
+}
+
+/// The least of its damage a shot fades to under water.
+pub fn water_shot_least() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotLeast))
+}
+
+/// Metres of water along its path after which a shot's damage is at its least.
+pub fn water_shot_fade() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterShotFade))
+}
+
+/// What share of its damage fire burns at over water deeper than the knee.
+pub fn water_fire_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterFireShare))
+}
