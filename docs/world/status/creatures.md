@@ -130,3 +130,4 @@ Holding, no workers.
 - 12-22: OFFER sent: marks + opening + builder, head 18b4a00f on line 2cf14fc3; gate PASS 1042 s (3083/0/36, timing OK alone); Pool 496, World 25600; 37.4 build min here today. Running: `living` (relicts sleep, homes re-stocked, both tables re-baked by their bins).
 - 12-22: line 05910612 (Underfall 14+15, Rig). opening.rs changes on the next line merge (Systems' Start::dev). Blind-walk rule from Rig: start testers only through `rig/walks.py ready <scenario>`, from a turn no person's message opened.
 - 12-22: WIND DOWN (the owner: 'Aim for 2 leads and 2 workers now'). No new workers; `living` finishes, is offered gated with before/after in sight and what is left undone, then PARK.
+- 12-22: Engine's diving built (claude/world-engine, ungated): Actor::depth_wanted, world::back_under, breed_up_every/for; players fight while swimming. Mine when unparked: brain asks depth_wanted before a blow; play tool and ripple from back_under; row 15; waders.
