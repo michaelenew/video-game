@@ -365,6 +365,9 @@ struct Graph {
     out: Vec<Vec<u32>>,
     /// Which nodes' jumps have been tried.
     jumped: Vec<bool>,
+    /// The speed each node has been walked from at, and how many of its eight
+    /// ways went nowhere: its walks are in `out` and are not walked twice.
+    walked: Vec<Option<(Fx, usize)>>,
 }
 
 impl Graph {
@@ -383,6 +386,7 @@ impl Graph {
         self.cells.entry(c).or_default().push(id);
         self.out.push(Vec::new());
         self.jumped.push(false);
+        self.walked.push(None);
         (id, true)
     }
 }
@@ -466,11 +470,10 @@ fn flood_walk(terr: &Terrain, spawn: V3, speed: Fx) -> Graph {
     let (s, _) = g.node(spawn);
     let mut frontier = vec![s];
     while !frontier.is_empty() {
-        let ends = par(&frontier, |&id| {
-            walks_from(terr, g.at[id as usize], speed).0
-        });
+        let ends = par(&frontier, |&id| walks_from(terr, g.at[id as usize], speed));
         let mut next = Vec::new();
-        for (&id, ends) in frontier.iter().zip(ends) {
+        for (&id, (ends, failed)) in frontier.iter().zip(ends) {
+            g.walked[id as usize] = Some((speed, failed));
             for p in ends {
                 let (to, fresh) = g.node(p);
                 if to != id {
@@ -488,6 +491,15 @@ fn flood_walk(terr: &Terrain, spawn: V3, speed: Fx) -> Graph {
         );
         frontier = next;
     }
+    g
+}
+
+/// [`flood_walk`] from the Underfall's spawn, made once for the tests here
+/// that ask it: they start in one place and walk at one speed.
+fn the_walk(terr: &Terrain, spawn: V3, speed: Fx) -> &'static Graph {
+    static WALK: std::sync::OnceLock<(V3, Fx, Graph)> = std::sync::OnceLock::new();
+    let (at, pace, g) = WALK.get_or_init(|| (spawn, speed, flood_walk(terr, spawn, speed)));
+    assert!(*at == spawn && *pace == speed, "one walk, from one place");
     g
 }
 
@@ -534,7 +546,10 @@ fn add_jumps_from(terr: &Terrain, g: &mut Graph, mover: &Mover, mut frontier: Ve
     while !frontier.is_empty() {
         let ends = par(&frontier, |&id| {
             let from = g.at[id as usize];
-            let (mut out, failed) = walks_from(terr, from, mover.speed);
+            let (mut out, failed) = match g.walked[id as usize] {
+                Some((speed, failed)) if speed == mover.speed => (Vec::new(), failed),
+                _ => walks_from(terr, from, mover.speed),
+            };
             // A jump from the middle of open ground lands on open ground:
             // only from where the footing runs out.
             if failed > 0 {
@@ -756,16 +771,16 @@ fn nothing_traps_the_movers_or_the_novice() {
     let movers: Vec<Mover> = MOVERS.iter().map(|&c| measure(c)).collect();
     let slowest = Fx::from_raw(movers.iter().map(|m| m.speed.raw()).min().unwrap());
     let t0 = std::time::Instant::now();
-    let walked = flood_walk(&terr, spawn, slowest);
+    let walked = the_walk(&terr, spawn, slowest);
     eprintln!(
         "walked: {} nodes in {:.1}s",
         walked.at.len(),
         t0.elapsed().as_secs_f32()
     );
-    assert_it_went_where_players_go(&walked);
+    assert_it_went_where_players_go(walked);
 
     // nothing_traps: every mover.
-    let report: Vec<String> = all_traps(&terr, spawn, &walked, &movers)
+    let report: Vec<String> = all_traps(&terr, spawn, walked, &movers)
         .iter()
         .map(|t| {
             format!(
@@ -782,7 +797,7 @@ fn nothing_traps_the_movers_or_the_novice() {
         slowest,
         "nothing_traps_the_novice: the Novice walks as the slowest mover does, so the flood is its own"
     );
-    let pockets = novice_pockets(&terr, spawn, &walked);
+    let pockets = novice_pockets(&terr, spawn, walked);
 
     assert!(
         report.is_empty() && pockets == 0,
@@ -1414,7 +1429,7 @@ fn the_novice_can_get_back_to_where_it_came_to() {
     ] {
         // Every node jumped from, once: the graph is the same whichever
         // goal is asked of it.
-        let mut graph = flood_walk(&terr, spawn, mover.speed);
+        let mut graph = the_walk(&terr, spawn, mover.speed).clone();
         let all: Vec<u32> = (0..graph.at.len() as u32).collect();
         add_jumps_from(&terr, &mut graph, &mover, all);
         for (goal_name, goal) in [
