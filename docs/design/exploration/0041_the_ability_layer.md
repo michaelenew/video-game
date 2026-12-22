@@ -155,7 +155,9 @@ What these settle:
   will generally dodge." And of the meteors: "area denial at high levels or
   capitalizing on a stunned opponent. Timing it well to maximize damage on a
   monster cooldown window for more damage." The skill in an ability is **when
-  and where**, not how: the intricacy lives in the clicks.
+  and where**, not how: the intricacy lives in the clicks. The calibration: "something like
+  henge, but in a decent circle around each structure. Easier to execute,
+  bigger, but still a bit of interplay with the clicks."
 
 ## 3 · The theory crafting
 

@@ -90,6 +90,14 @@ when and where**. The lead's read of the current picks against it:
 
 The ones marked No are candidates for another round under this rule.
 
+**The owner's calibration, the same day:** "More the level I'd go for is
+something like henge, but in a decent circle around each structure. Easier to
+execute, bigger, but still a bit of interplay with the clicks." So the floor is
+low, not zero: an ability may lean on what the clicks put in the world (her
+stones, his marks, a pool), as long as it fires easily and lands big. With that
+calibration the borderline picks (the Hungry Dark, Tithe) pass, and the
+fill-up steps of the Conjunction and the Red Harvest are fine.
+
 ## The lead's review of the art
 
 Round 2: the strongest pictures were The Conjunction, Falling Heaven, The Red
