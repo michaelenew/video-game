@@ -1,15 +1,16 @@
-//! **The crystal hollow on the builder's hill** (round 15,
+//! **The great crystal on the builder's hill** (round 15,
 //! `underfall/perch.rs`): where the climb up the hill ends. What it promises:
 //!
 //! - every mover climbs from the ground up the front way, walks to the
-//!   crystals and out to the tongue's tip, and climbs back down;
-//! - the crystal on the horn is in sight from where the climb begins;
-//! - it is rounded and turned rock, no box, and no way to the roof.
+//!   crystal and climbs back down;
+//! - the crystal is in sight from where the climb begins, with metres of it
+//!   showing and not only its tip;
+//! - it is round, no box, and no way to the roof.
 
 mod pilot;
 
 use sim::aim;
-use sim::arena::{ArenaId, Shape, Solid};
+use sim::arena::{ArenaId, Shape};
 use sim::class::MOVERS;
 use sim::underfall::spray::{self, Hop, Ledge};
 use sim::underfall::{layout, perch};
@@ -79,10 +80,10 @@ fn hop(w: &mut World, from: &Ledge, to: &Ledge, how: Hop) -> Result<(), String> 
     pilot::jump_accepting(w, a, b, c)
 }
 
-/// **Every mover climbs from the ground to the hollow, goes round it and
-/// climbs back down** to the ground.
+/// **Every mover climbs from the ground to the crystal and back
+/// down** to the ground.
 #[test]
-fn every_mover_climbs_to_the_hollow_and_back() {
+fn every_mover_climbs_to_the_crystal_and_back() {
     let route = &spray::routes()[0];
     let mut failed = Vec::new();
     for class in MOVERS {
@@ -92,15 +93,10 @@ fn every_mover_climbs_to_the_hollow_and_back() {
                 hop(&mut w, &p[0], &p[1], route.hops[i]).map_err(|e| format!("up {i}: {e}"))?;
             }
             for &to in perch::WAY.iter() {
-                walk(&mut w, to, 8000).map_err(|e| format!("round: {e}"))?;
-            }
-            // On the tongue's tip, over air.
-            let y = w.players[0].pos.add(w.map_origin()).y;
-            if y.raw() < cm(perch::TONGUE[1].top - 10).raw() {
-                return Err(format!("not on the tongue: {y:?}"));
+                walk(&mut w, to, 7700).map_err(|e| format!("to it: {e}"))?;
             }
             for &to in perch::WAY.iter().rev().skip(1) {
-                walk(&mut w, to, 8000).map_err(|e| format!("back: {e}"))?;
+                walk(&mut w, to, 7700).map_err(|e| format!("back: {e}"))?;
             }
             for (i, p) in route.stands.windows(2).enumerate().rev() {
                 hop(&mut w, &p[1], &p[0], route.hops[i]).map_err(|e| format!("down {i}: {e}"))?;
@@ -114,12 +110,12 @@ fn every_mover_climbs_to_the_hollow_and_back() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// **Seen on the way to the climb**: a standing eye on the ground south of the
-/// hill sees the crystal on the horn, from ten metres short of the front way's
-/// first tread and from out on the flat. At the first tread itself the treads
-/// overhead hide it.
+/// **Seen from the climb's foot**: a standing eye on the first tread of the
+/// front way (where a tester looked up, -152 353), and on the ground south of
+/// the hill, sees the crystal's shaft ten metres under its shoulder, where it is
+/// still two metres broad: that much of it shows.
 #[test]
-fn the_crystal_is_seen_from_the_ground() {
+fn the_crystal_is_seen_from_the_climbs_foot() {
     std::thread::spawn(|| {
         let w = world(Class::Champion);
         let stones = sim::stones::gather(&w.players);
@@ -137,19 +133,26 @@ fn the_crystal_is_seen_from_the_ground() {
             arena: &ground,
         };
         let land = layout::land();
-        let tip = &perch::GLINT[0];
-        // Just short of the point of the tallest crystal, on its south side.
-        let head = V3::new(cm(tip.x), cm(tip.top - 40), cm(tip.z - 50)).sub(o);
-        for (x, z) in [(-14800, 34600), (-15200, 34000), (-16000, 32000)] {
-            let y = land.height(cm(x), cm(z)).add(cm(160));
+        let tall = &perch::SPIRE[0];
+        // On its south face, ten metres under the shoulder.
+        let y = tall.top - 1000;
+        let r = tall.low + (tall.high - tall.low) * (y - tall.foot) / (tall.top - tall.foot);
+        let mark = V3::new(cm(tall.x), cm(y), cm(tall.z - r - 20)).sub(o);
+        let tread = spray::WAYS[0].treads[0].top;
+        let on = |x: i32, z: i32| land.height(cm(x), cm(z)).add(cm(160));
+        for (x, z, y) in [
+            (-15200, 35450, cm(tread + 160)),
+            (-14800, 34600, on(-14800, 34600)),
+            (-15500, 35000, on(-15500, 35000)),
+        ] {
             let eye = V3::new(cm(x), y, cm(z)).sub(o);
             assert!(
-                aim::line_clear(eye, head, &scene),
+                aim::line_clear(eye, mark, &scene),
                 "not seen from ({x}, {z})"
             );
             // The land itself, which a line of solids does not ask.
             for i in 1..100 {
-                let p = eye.add(head.sub(eye).scale(Fx::ratio(i, 100))).add(o);
+                let p = eye.add(mark.sub(eye).scale(Fx::ratio(i, 100))).add(o);
                 assert!(
                     p.y.raw() > land.height(p.x, p.z).raw(),
                     "the hill hides it from ({x}, {z})"
@@ -161,49 +164,30 @@ fn the_crystal_is_seen_from_the_ground() {
     .unwrap();
 }
 
-/// Round or turned, a third of a metre thick at the least, and in the land or
-/// in another of its own: no box, nothing floating. The tongue's end alone
-/// reaches out over air, from the slab before it.
+/// Round, a third of a metre thick at the least, and sunk into the land: no
+/// box, nothing floating. The rocks are squat.
 #[test]
-fn it_is_natural_rock_sunk_in_the_hill() {
+fn it_is_round_and_sunk_in_the_hill() {
     let land = layout::land();
-    let solids = perch::solids();
-    for s in &solids {
-        assert!(s.shape != Shape::Box, "a box: {s:?}");
+    for s in &perch::solids() {
+        assert!(matches!(s.shape, Shape::Round { .. }), "{s:?}");
         assert!(s.max.y.sub(s.min.y).raw() >= cm(30).raw(), "thin: {s:?}");
-        assert!(matches!(
-            s.shape,
-            Shape::Round { .. } | Shape::Turned { .. }
-        ));
-    }
-    let sunk = |s: &Solid| {
         let (x, z) = s.middle();
-        s.min.y.raw() < land.height(x, z).raw()
-    };
-    let touches = |a: &Solid, b: &Solid| {
-        let (x, z) = a.middle();
-        b.over(x, z, cm(100)) && a.min.y.raw() <= b.max.y.raw() && b.min.y.raw() < a.min.y.raw()
-    };
-    for s in &solids {
-        let held = sunk(s) || solids.iter().any(|b| touches(s, b));
-        let end = perch::TONGUE[1];
-        let is_end = s.max.y == cm(end.top) && s.min.y == cm(end.foot);
-        assert!(held || is_end, "floating: {s:?}");
+        let on_another = perch::solids()
+            .iter()
+            .any(|b| b.max.y == s.min.y && b.over(x, z, Fx::ZERO));
+        assert!(
+            s.min.y.raw() < land.height(x, z).raw() || on_another,
+            "floating: {s:?}"
+        );
+    }
+    for b in &perch::SEAT {
+        assert!(b.top - b.foot <= 2 * b.low, "tall: {b:?}");
     }
 }
 
-/// Every boulder is squat: taller than twice its radius and the renderer's
-/// worn stone (`game::forms::shore::boulder`) throws long blades out of it.
-#[test]
-fn every_boulder_is_squat() {
-    for b in perch::boulders() {
-        assert!(b.top - b.foot <= 2 * b.low.max(b.high), "tall: {b:?}");
-    }
-}
-
-/// **The hole stays out of reach**: the highest thing here is thirty metres
-/// under the roof, seven held jumps of it, and the tongue drops no further than
-/// a fall that costs nothing.
+/// **The hole stays out of reach**: the crystal's tip is thirty-five metres
+/// under the roof, nine held jumps of it.
 #[test]
 fn it_is_no_way_to_the_roof() {
     let top = perch::solids()
@@ -211,10 +195,5 @@ fn it_is_no_way_to_the_roof() {
         .map(|s| s.max.y.raw())
         .max()
         .expect("solids");
-    assert!(top <= Fx::from_int(layout::SHELF_UNDER - 30).raw());
-    let land = layout::land();
-    let tip = perch::WAY[perch::WAY.len() - 1];
-    let under = land.height(cm(tip.0), cm(tip.1));
-    let drop = cm(perch::TONGUE[1].top).sub(under);
-    assert!(drop.raw() <= Fx::from_int(9).raw(), "a drop of {drop:?}");
+    assert!(top <= Fx::from_int(layout::SHELF_UNDER - 35).raw());
 }
