@@ -1359,3 +1359,21 @@ Underfall round 13 goes now.
   longer gives bearing or distance). Rig's check: play tests 142 passed,
   fmt, clippy; play-only wording, so not the whole gate.
 - Look lead given the slot.
+
+## 2026-12-22 19:45 UTC — Owner doubles the rate; round 14 seen, not merged
+
+- Owner: "The promo means we can double the worker and lead parallelism."
+  In force: two leads at a time, two Sonnet + two Haiku under each.
+- Owner: standing permission to delete whatever is needed in the cloud
+  containers; "both fine" on Underfall's change to Look's stone test and on
+  reconnecting GitHub for Look.
+- Underfall round 14 (642ff15f) NOT merged: one test fails (Look's stone
+  count; approved by the owner, commit refused in Underfall's session so far)
+  and the foot is worse for a poor hand (skill 50 to lookout 7/10 -> 0/10,
+  partly the bot stuck waist-deep at a boulder). Two walkers climbed out to
+  y 197, first ever. Round 15 (foot) running.
+- Slots: Underfall (round 15) and Rig (stuck-at-boulder, time cap; on top of
+  Underfall's head). Next: Engine short (seed misses game's deps; first gate
+  in a checkout cold), Look when it can push, Creature.
+- My call, owner told: the second roof hole keeps its ledges and gets a small
+  find at their end, later round.
