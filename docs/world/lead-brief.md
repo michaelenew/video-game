@@ -327,3 +327,10 @@ vary what the genome can say.
   test-build that takes over 10 minutes of wall time is reported to the coordinator the
   same turn as `BUILD ALERT: <command>, <minutes>, <what changed>, cold or warm`, and every
   offer's TIME line says how much of the round was spent building. Do not quietly wait.
+
+- **Water is for fun fights, not realism** (the owner, 2026-12-22): "Water
+  realism less important than fun water fights. A bit of slowness but don't
+  make it painful." "Animals can dive. Classes will eventually dive too.
+  Unclear yet how exactly this works, and we don't need to know yet." "Fire
+  on water burns less, not 0." So: mild slows, no hard stops; a diving animal
+  stays fightable; nothing built may rule out fighters diving later.
