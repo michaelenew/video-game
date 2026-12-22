@@ -589,7 +589,7 @@ fn slab(at: (i32, i32), half: i32, wide: i32, yaw: i32) -> Vec<P> {
         .collect()
 }
 
-/// The squared distance from `p` to the segment `a b`.
+/// The squared distance from `p` to the segment `a b`, rounded down.
 fn point_seg2(p: P, a: P, b: P) -> i128 {
     let (abx, abz) = ((b.0 - a.0) as i128, (b.1 - a.1) as i128);
     let (apx, apz) = ((p.0 - a.0) as i128, (p.1 - a.1) as i128);
@@ -629,6 +629,77 @@ pub fn gap(a: &[P], b: &[P]) -> i32 {
     if inside(a, b[0]) || inside(b, a[0]) {
         return -1;
     }
+    let near = |v: i64| (-NEAR..=NEAR).contains(&v);
+    let o = a[0];
+    if !a
+        .iter()
+        .chain(b)
+        .all(|p| near(p.0 - o.0) && near(p.1 - o.1))
+    {
+        return gap_far(a, b);
+    }
+    let mut best = i64::MAX;
+    for (p, q) in [(a, b), (b, a)] {
+        // A circle round `q`: a corner of `p` further from it than the best so
+        // far is not looked at.
+        let n = q.len() as i64;
+        let sum = q.iter().fold((0, 0), |s, v| (s.0 + v.0, s.1 + v.1));
+        let mid = (sum.0 / n, sum.1 / n);
+        let from_mid = |v: P| {
+            let (x, z) = (v.0 - mid.0, v.1 - mid.1);
+            x * x + z * z
+        };
+        let round = q.iter().map(|&v| from_mid(v)).max().unwrap_or(0).isqrt() + 1;
+        let first = (0..p.len()).min_by_key(|&i| from_mid(p[i])).unwrap_or(0);
+        for i in 0..p.len() {
+            let v = p[(first + i) % p.len()];
+            if i > 0 {
+                let far = best.isqrt() + 1 + round;
+                if from_mid(v) >= far * far {
+                    continue;
+                }
+            }
+            for j in 0..q.len() {
+                best = nearer(best, v, q[j], q[(j + 1) % q.len()]);
+            }
+        }
+    }
+    best.isqrt() as i32
+}
+
+/// How far apart, along an axis, [`gap`]'s outlines may be to be worked in 64
+/// bits, centimetres: half of it either way of one corner, so no two corners
+/// are more than 30000 apart, two square sums are at most 1.8e9 each, and
+/// their product 3.3e18.
+const NEAR: i64 = 15_000;
+
+/// The less of `best` and the squared distance, rounded down, from `p` to the
+/// segment `a b`; divides only where it is less.
+fn nearer(best: i64, p: P, a: P, b: P) -> i64 {
+    let (abx, abz) = (b.0 - a.0, b.1 - a.1);
+    let (apx, apz) = (p.0 - a.0, p.1 - a.1);
+    let len2 = abx * abx + abz * abz;
+    let dot = apx * abx + apz * abz;
+    let ap2 = apx * apx + apz * apz;
+    if len2 == 0 || dot <= 0 {
+        best.min(ap2)
+    } else if dot >= len2 {
+        let (bpx, bpz) = (p.0 - b.0, p.1 - b.1);
+        best.min(bpx * bpx + bpz * bpz)
+    } else {
+        let over = ap2 * len2 - dot * dot;
+        // `best` is a distance found already, or no less than `ap2`.
+        if over < best.min(ap2 + 1) * len2 {
+            over / len2
+        } else {
+            best
+        }
+    }
+}
+
+/// [`gap`] of two outlines apart, at any distance and in the plainest words:
+/// what the quick one is held to.
+fn gap_far(a: &[P], b: &[P]) -> i32 {
     let mut best = i128::MAX;
     for (p, q) in [(a, b), (b, a)] {
         for &v in p {
@@ -666,8 +737,23 @@ fn clear_of(c: &Stand, made: &[Stand], skip: &[usize]) -> bool {
             return true;
         }
         let y = c.top.min(o.top);
-        gap(&grow(c, y), &grow(o, y)) >= CLEAR
+        apart_by(c, o, y, CLEAR) || gap(&grow(c, y), &grow(o, y)) >= CLEAR
     })
+}
+
+/// Are two stands `room` apart at height `y` by their middles and their
+/// widest alone? Only ever true where the outlines would say so too: it saves
+/// drawing them for the many stones nowhere near each other.
+fn apart_by(a: &Stand, b: &Stand, y: i32, room: i32) -> bool {
+    // The furthest any point of the outline is from the middle, and a little
+    // for the rounding of its corners.
+    let out = |s: &Stand| match s.form {
+        Form::Disc { .. } => s.radius_at(y) as i64 + 4,
+        Form::Slab { half, wide, .. } => (half + wide) as i64 + 4,
+    };
+    let (dx, dz) = ((a.at.0 - b.at.0) as i64, (a.at.1 - b.at.1) as i64);
+    let need = out(a) + out(b) + room as i64;
+    dx * dx + dz * dz >= need * need
 }
 
 /// A stand's outline as it is at height `y` (a flared stone is wider down).
@@ -685,9 +771,15 @@ fn place(from: &Stand, bearing: i32, form: Form, target: i32) -> (i32, i32) {
         let (x, z) = along(bearing, d);
         (from.at.0 + x, from.at.1 + z)
     };
-    let shape = |c: (i32, i32)| match form {
-        Form::Disc { r } => ring(c, r),
-        Form::Slab { half, wide, yaw } => slab(c, half, wide, yaw),
+    // Its outline round nothing, carried to each place tried.
+    let base = match form {
+        Form::Disc { r } => ring((0, 0), r),
+        Form::Slab { half, wide, yaw } => slab((0, 0), half, wide, yaw),
+    };
+    let shape = |c: (i32, i32)| -> Vec<P> {
+        base.iter()
+            .map(|p| (p.0 + c.0 as i64, p.1 + c.1 as i64))
+            .collect()
     };
     let fp = from.poly();
     let (mut lo, mut hi) = (0, 4000);
@@ -1152,8 +1244,11 @@ fn hung(at: (i32, i32), top: i32, form: Form, tier: Tier, sort: Sort, depth: i32
 /// height onto it? The foot is what `stands[..base]` holds: its plan, a hand wider, against the
 /// line's stone's, whatever the foot stone's height under `top` less the height a fall is free.
 fn over_foot(c: &Stand, foot: &[Stand], top: i32) -> bool {
-    foot.iter()
-        .any(|o| o.top + FALL_FREE < top && gap(&grow(c, o.top), &grow(o, o.top)) < FOOT_ROOM)
+    foot.iter().any(|o| {
+        o.top + FALL_FREE < top
+            && !apart_by(c, o, o.top, FOOT_ROOM)
+            && gap(&grow(c, o.top), &grow(o, o.top)) < FOOT_ROOM
+    })
 }
 
 /// One stone of the coil's pattern: the same stone every [`COIL_SLOTS`] stones, at the same place
@@ -1420,8 +1515,8 @@ fn try_line(stands: &mut Vec<Stand>, look: usize, variant: u32) -> Option<(Vec<u
                     let d = dist(at, ax);
                     if d >= keep
                         && at.1 + r < WATER_Z - 300
-                        && clear_of(&cand, stands, &[prev])
                         && best.as_ref().is_none_or(|b| d < b.0)
+                        && clear_of(&cand, stands, &[prev])
                     {
                         best = Some((d, cand));
                     }
@@ -2156,4 +2251,40 @@ pub fn drifts() -> Vec<Drift> {
 pub fn put(plan: &mut crate::atlas::Plan) {
     plan.extras.extend(solids());
     plan.drifts.extend(drifts());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The quick [`gap`] is the plain one, for discs and slabs of every size
+    /// the course uses at every distance from touching to across the bay.
+    #[test]
+    fn the_quick_gap_is_the_plain_one() {
+        let outline = |seed: u32, at: (i32, i32)| {
+            if pick(seed, 1, 2) == 0 {
+                ring(at, 100 + pick(seed, 2, 1500))
+            } else {
+                slab(
+                    at,
+                    60 + pick(seed, 3, 700),
+                    60 + pick(seed, 4, 700),
+                    pick(seed, 5, 1000),
+                )
+            }
+        };
+        let mut apart = 0;
+        for seed in 0..20_000u32 {
+            let spread = [800, 3000, 12_000][seed as usize % 3];
+            let to = |k: u32| pick(seed, k, 2 * spread) - spread;
+            let a = outline(seed * 2, (0, 55_000));
+            let b = outline(seed * 2 + 1, (to(6), 55_000 + to(7)));
+            let quick = gap(&a, &b);
+            if quick >= 0 {
+                apart += 1;
+                assert_eq!(quick, gap_far(&a, &b), "seed {seed}");
+            }
+        }
+        assert!(apart > 10_000, "only {apart} pairs were apart");
+    }
 }
