@@ -509,7 +509,12 @@ session on the machine. So:
 
 - **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
   worktree it first takes the main checkout's compiled dependencies
-  (`scripts/seed-target.sh`); only our own crates compile.
+  (`scripts/seed-target.sh`); only our own crates compile. What a worktree
+  does have to compile it gives back, so a cold build is paid for once.
+- **A new container is cold.** The session hook starts `./scripts/warm.sh`,
+  which compiles every outside library in the background, 20 to 30 minutes
+  once. `./scripts/warm.sh --state` first; until it says `warm`, only `-p sim`
+  is worth building. `./scripts/clean-targets.sh` when the disk is low.
 - **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
   judges our crates by mtime, so it takes the other checkout's build for
   yours, and replaces its libraries under a running test.

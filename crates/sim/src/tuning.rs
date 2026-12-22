@@ -5064,6 +5064,11 @@ pub fn breed_swim_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwimSpeed))
 }
 
+/// How deep a land creature wades, as a share of its height.
+pub fn breed_wade_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedWadeShare))
+}
+
 /// A clinger's pace on a wall or a roof, as a share of its top speed.
 pub fn breed_cling_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedClingSpeed))

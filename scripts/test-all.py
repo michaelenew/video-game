@@ -34,6 +34,7 @@ TIMED = ("a_frame_of_simulation_fits_its_budget",
 
 def main():
     args, only, slowest, jobs = sys.argv[1:], None, 10, os.cpu_count() or 4
+    args_given = list(args)
     crowd_too, timed_too = True, True
     cargo = []
     while args:
@@ -55,7 +56,10 @@ def main():
             cargo.append(a)
     if not any(a in ("-p", "--package", "--workspace") for a in cargo):
         cargo.append("--workspace")
-    if only:
+    # `--workspace` with names builds everything and runs those: which crates
+    # are named decides which features their libraries are built with, so
+    # after a whole build, asking for a few programs would compile more.
+    if only and "--workspace" not in args_given:
         for name in sorted(only):
             cargo += ["--test", name]
 
@@ -78,6 +82,8 @@ def main():
     if p.wait() != 0:
         print("test-all: FAIL: the tests do not build", file=sys.stderr)
         return 1
+    if only:
+        programs = [q for q in programs if q[0].split(" ")[-1] in only]
     built = time.time() - t0
     print("test-all: %d test programs built in %.0f s" % (len(programs), built), flush=True)
 

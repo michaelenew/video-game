@@ -247,6 +247,14 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "pub const FAR_FROM_INTENT: i32 = 100",
+        "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
+    ),
+    (
+        "const SET_BACK: i32 = 2",
+        "Level data, in `breed::marks`: how far behind its home, in metres, a den's mouth is placed, so a woken creature stands at the mouth rather than in its heap. A static placement on the map, read by the renderer and the marks test only, like the homes' own coordinates.",
+    ),
+    (
         "pub const MIN_SPACING: i32 = 10",
         "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
     ),
@@ -277,6 +285,10 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
         "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
+        "const STRETCH: i32 = 32",
+        "A cost constant, not a tuning value: how many metres of the crosshair's line `aim::nearest_within` asks the map for at once. Every length gives the same answer; it only sets how many tiles one query covers.",
     ),
     (
         "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",

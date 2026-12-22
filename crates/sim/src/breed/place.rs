@@ -10,7 +10,7 @@
 //!
 //! Every answer is in the place's coordinates, metres.
 
-use crate::arena::{Material, Terrain};
+use crate::arena::Terrain;
 use crate::fixed::Fx;
 use crate::math::V3;
 
@@ -39,6 +39,39 @@ pub trait Place {
     /// The depth of the water over the floor there, or `None` where it is
     /// dry.
     fn water(&self, x: Fx, z: Fx) -> Option<Fx>;
+
+    /// **The column of water at a point**: its surface and the top of what is
+    /// under it (`crate::water::column`). A top at or over the surface is
+    /// something standing out of the water. `None` where there is no water at
+    /// all. A place of a test's three lines is its `water` over its floor.
+    fn water_column(&self, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
+        let floor = self.floor(x, z);
+        self.water(x, z).map(|d| (floor.add(d), floor))
+    }
+
+    /// **Is there water enough here for a body this tall to swim in**
+    /// (`crate::water::draught`)? What a home for a creature of the water is
+    /// asked, with [`super::actor::Actor::height`].
+    fn deep_enough(&self, x: Fx, z: Fx, height: Fx) -> bool {
+        let need = crate::water::draught(height);
+        self.water(x, z).is_some_and(|d| d >= need)
+    }
+
+    /// **How far from `from` along the flat direction `dir` the water stays
+    /// at least `need` deep**, up to `reach`: asked every metre or less (at
+    /// most thirty-two times), so a post narrower than that is missed.
+    fn deep_room(&self, from: V3, dir: V3, reach: Fx, need: Fx) -> Fx {
+        let n = (reach.to_int() + 1).clamp(1, 32);
+        let step = reach.div(Fx::from_int(n));
+        for i in 1..=n {
+            let d = step.mul(Fx::from_int(i));
+            let (x, z) = (from.x.add(dir.x.mul(d)), from.z.add(dir.z.mul(d)));
+            if !self.water(x, z).is_some_and(|deep| deep >= need) {
+                return step.mul(Fx::from_int(i - 1));
+            }
+        }
+        reach
+    }
 
     /// The underside of the roof over a point, if there is one to hang
     /// from.
@@ -97,9 +130,16 @@ impl Place for Terrain {
     }
 
     fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
-        // The map says that the floor there is water, not how deep: a place
-        // is a ford, a pool, a shallow, and its depth is one number.
-        (Terrain::floor_at(self, x, z) == Material::Water).then(crate::tuning::breed_water_depth)
+        // The land's own surface over its bed or a stone in it, as a fighter
+        // is told it. An arena fought on alone holds no depth of water (its
+        // pool is a box to stand on), so no creature swims there either.
+        crate::water::column(self, x, z)
+            .map(|(surface, bed)| surface.sub(bed))
+            .filter(|d| *d > Fx::ZERO)
+    }
+
+    fn water_column(&self, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
+        crate::water::column(self, x, z)
     }
 
     fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {
