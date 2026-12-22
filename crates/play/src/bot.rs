@@ -1226,6 +1226,9 @@ impl Session {
         // Higher ground a held jump does reach: told first, so a stop is never
         // read as the end of the steps when a step is in reach (round 12, stone 65).
         let mut in_reach = 0.0f32;
+        // And the top of something solid over that, within the hands' catch.
+        let mut caught = 0.0f32;
+        let catch = crate::jump::catch_rise(me.class);
         for r in [2.5f32, 4.0, 5.5, 7.0, 9.0] {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
@@ -1236,7 +1239,11 @@ impl Session {
                 }
                 let y = m(ground.ground_under(up(p, 30.0)));
                 let dy = y - m(me.pos.y);
-                if dy > jump && dy < 30.0 {
+                // Land too steep to walk is a slope: no edge for the hands.
+                let edge = y - m(ground.relief_at(p.x, p.z)) > 0.1;
+                if dy > jump && dy <= catch && edge {
+                    caught = caught.max(dy);
+                } else if dy > jump && dy < 30.0 {
                     lowest_up = lowest_up.min(dy);
                 } else if dy > 0.5 && dy <= jump {
                     in_reach = in_reach.max(dy);
@@ -1250,18 +1257,27 @@ impl Session {
         let mut parts = Vec::new();
         if in_reach > 0.0 {
             parts.push(format!(
-                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
+                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach"
+            ));
+        }
+        if caught > 0.0 {
+            parts.push(format!(
+                "seen ground {caught:.1} m up within 9 m is over a jump and no higher than the hands catch (a walk does not use the catch)"
             ));
         }
         if lowest_up < f32::MAX {
-            let what = if in_reach > 0.0 {
-                "the nearest seen ground above a jump"
-            } else {
+            // Land between the two heights is over a jump and no edge.
+            let what = if lowest_up <= catch {
+                "the nearest seen slope above a jump"
+            } else if parts.is_empty() {
                 "the nearest higher ground you have seen"
+            } else {
+                "the nearest seen ground higher than that"
             };
-            parts.push(format!(
-                "{what} within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
-            ));
+            parts.push(format!("{what} within 9 m is {lowest_up:.1} m up"));
+        }
+        if in_reach > 0.0 || caught > 0.0 || lowest_up < f32::MAX {
+            parts.push(crate::jump::words(me.class));
         }
         if deepest > 13.0 {
             parts.push(format!("a drop of {deepest:.0} m beside it"));
