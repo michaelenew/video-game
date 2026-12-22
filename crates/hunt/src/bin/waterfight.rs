@@ -217,6 +217,8 @@ fn reach(class: Class, novice: bool) -> f32 {
     }
 }
 
+// One on the stack a fight: the size of the larger is nothing.
+#[allow(clippy::large_enum_variant)]
 enum Bot {
     Bred(BredPlan),
     Maw(MawBot),
