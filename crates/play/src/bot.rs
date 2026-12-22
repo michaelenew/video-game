@@ -370,9 +370,10 @@ impl Session {
                 return self.refuse(
                     "cannot",
                     format!(
-                        "{} is up in the roof, about {:.0} m above your feet; choose a place you can see on the ground or on a stone",
+                        "{} is up in the roof, about {:.0} m {} your feet; choose a place you can see on the ground or on a stone",
                         t.label,
-                        (above / 5.0).round() * 5.0
+                        (above.abs() / 5.0).round() * 5.0,
+                        if above < 0.0 { "below" } else { "above" }
                     ),
                 );
             }
