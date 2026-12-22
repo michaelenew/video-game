@@ -59,4 +59,15 @@ fn floor_sqrt_is_the_floor_of_the_root() {
             same((1u64 << bit).saturating_sub(d));
         }
     }
+    // And the 128-bit root, either side of where it takes the short way.
+    for d in 0..1000u128 {
+        for n in [
+            d,
+            u128::from(u64::MAX) - d,
+            u128::from(u64::MAX) + d,
+            u128::MAX - d,
+        ] {
+            assert_eq!(sim::math::isqrt_wide(n), n.isqrt(), "root of {n}");
+        }
+    }
 }
