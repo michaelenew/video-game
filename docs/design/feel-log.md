@@ -10858,3 +10858,17 @@ on, won, but at 0.3 twice as long as dry; at swim 0.55 and wade 0.75 about the
 dry time, which is what is recommended
 (`docs/world/water-bodies/fighting-in-water.md`). Not yet played by a person.
 The Reaver's and the Elementalist's left click give nothing in the water.
+
+## 2026-12-22: water fights are on (swim 0.55, waist 0.75)
+
+**Changed** `water_fight` on; `water_swim_speed` 0.3 -> 0.55; `water_waist_slow`
+0.6 -> 0.75. Over deep water the Reaver's left click is Reave, its step at the
+swim's pace, and the Elementalist's is the Air bolt, where their own wanted a
+floor.
+**Why** the owner: "Yes, turn it on with swimming at 55% and wading at 75%".
+**Verdict** kept on bot measures, not yet played. Against the three bred kinds
+that swim, a kill over a head takes 17 s against 16 s on dry ground (170 of 180
+won on both); against the Brackenmaw 26 of 60 won over a head against 30 dry,
+92 s against 70 s a kill (`docs/world/water-bodies/fighting-in-water.md`).
+Watch: whether 3.9 m/s reads as water; the Elementalist and the Dual mage
+against the Brackenmaw over a head.

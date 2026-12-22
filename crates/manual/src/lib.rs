@@ -226,6 +226,10 @@ pub const SECTIONS: &[Section] = &[
                 "Jump. Hold it to go higher; releasing is final. On the Champion, pressing a weapon inside the first few frames of a jump throws that weapon's takeoff instead of an aerial.",
             ),
             e(
+                "In water",
+                "Waist deep you wade at three quarters of a walk. Over your head you swim, a little over half a walk, and you still fight: clicks, abilities and a short dodge along the surface, as your class throws them in the air. No jump, no guard, and nothing that drives you up or needs a floor under it. Where your left click needs one -- the Reaver's and the Elementalist's -- it throws the Reaver's ground slash or the Air bolt instead. Swim at a bank or a low stone to climb out.",
+            ),
+            e(
                 "Shift + direction",
                 "Dodge, and shift's only job. Airborne, an airdodge — once per jump. It used to also be the attack modifier, and a modifier whose meaning depends on what else your hand is doing is one you cannot trust.",
             ),

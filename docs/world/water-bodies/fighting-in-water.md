@@ -1,10 +1,11 @@
 # Fighting in water
 
-A trial, **off as built** (`water_fight`, Water group). Today a swimmer moves
-at 0.3 of a walk and does nothing else. The owner: "A bit of slowness but don't
-make it painful."
+**On since 2026-12-22**: the owner, "Yes, turn it on with swimming at 55% and
+wading at 75%" (`water_fight` on, `water_swim_speed` 0.55, `water_waist_slow`
+0.75). Before it a swimmer moved at 0.3 of a walk and did nothing else; before
+that the owner had asked: "A bit of slowness but don't make it painful."
 
-## With the knob on
+## The rules
 
 A swimmer takes the ordinary step as a body that is not grounded: she throws
 what the class throws in the air, at the slower of the swim's pace and the
@@ -21,8 +22,8 @@ she falls in is called off.
 | Class | Has in deep water | Has not |
 | --- | --- | --- |
 | Champion | Air sword, hammer, spear; held, the Crescent and Repel; Rush, Rush slash and sweep | takeoffs, pole vault, Shockwave and Meteor (a held hammer stays the hammer) |
-| Shadow Reaver | Fan, Whirl, Guillotine, Executioner | **left click** (Plunge), Gallows, Tumble, Rising whirl |
-| Elementalist | Bolt, Gale, Cataclysm, Fire carpet, Downdraft, Quake | **left click** (Landfall, Raise, Fissure), Updraft, fountain, earth jump, Tremor |
+| Shadow Reaver | **left click: Reave**; Fan, Whirl, Guillotine, Executioner | Plunge, Gallows, Tumble, Rising whirl |
+| Elementalist | **left click: the Air bolt**; Bolt, Gale, Cataclysm, Fire carpet, Downdraft, Quake | Landfall, Raise, Fissure, Updraft, fountain, earth jump, Tremor |
 | Blood mage | Rend, Red claw, Black spike, Sweep, Cast, Coagulate (Heart not seen: it wants what it wants on land) | Rising rend and reap, her swim under the ground |
 | Dual mage | Both autos, Chain, Storm, Lance, Flurry dash; the majors with their bars | the hop after an auto; the majors' dash out is slowed to a swim |
 | Bulwark (not a mover) | Rebound, Grapple | Slam, Ram, Unload, guard, Shield step |
@@ -31,99 +32,113 @@ Two changes that come with it: a swimmer now **meets a creature's body** (today
 she passes through while free), and a haul (the zip, the Flurry dash) can take
 her out of the water but not under the line.
 
-## Fights
+**Left click where the class's own wants a floor** is chosen where the kits
+choose every move by where the feet are (`clicked_move`): the Reaver's is
+Reave, its step along the surface at the swim's pace (`steps_afloat`), and the
+Elementalist's is the Air bolt. Held, each comes again as its lockout allows. A
+stone the Elementalist was holding churning as she went over her head erupts
+where it is; a Fissure already charging is still thrown on release.
 
-`cargo run --release -p hunt --bin waterfight` (`--rows` for each class and
-creature). Five seeds; the five movers and the Novice; creatures put on dry
-ground, in 0.7-0.9 m (map (0, 330)) and in water over a head (map (0, 420)).
-`bred` is kinds 4, 5 and 20, which swim; the Brackenmaw is the valley's own.
-While a fighter swims with the knob on, the bot's attack press is replaced by
-the next press of its class that does something there.
+## Fights at what is built
 
-Settings: **a** today (wade 0.6, swim 0.3, off); **b** on; **c** on, 0.75 and
-0.55; **d** on, 0.85 and 0.7. "Wade" is `water_waist_slow`, the pace at the
-waist; "swim" is `water_swim_speed`.
+`cargo run --release -p hunt --bin waterfight -- --shipped --seeds 10`: no
+knob touched; the five movers and the Novice; creatures put on dry ground and
+in water over a head (map (0, 420)). `bred` is kinds 4, 5 and 20, which swim
+(30 fights a class); the Brackenmaw is the valley's own (10 a class).
 
-"Kill" is the time to take all its health at the rate the fights went (so an
-unfinished fight has one too). "Free" is frames she was not stunned, held or
-deaf in the water. "Out" is frames the creature was beyond her class's reach.
+"Kill" is the time to take all its health at the rate the fights went, so an
+unfinished fight has one too. "Health lost" is the fighter's, a fight.
 
-### Against the bred three
+### The bred three
 
-| Ground | Setting | Won of 90 | Kill | Free | Out |
+| Fighter | Won dry | Won deep | Kill dry | Kill deep | Out of reach dry / deep |
 | --- | --- | --- | --- | --- | --- |
-| dry | any | 85 | 17 s | 100% | 19% |
-| shallows | a, b | 85 | 17 s | 100% | 49% |
-| shallows | c | 85 | 17 s | 100% | 38% |
-| shallows | d | 85 | 17 s | 100% | 50% |
-| deep | a | **30** | 318 s | **20%** | 27% |
-| deep | b | 85 | 32 s | 100% | 53% |
-| deep | c | 85 | 18 s | 100% | 18% |
-| deep | d | 85 | 18 s | 100% | 16% |
+| Champion | 30 | 30 | 6 s | 7 s | 19% / 23% |
+| Shadow Reaver | 30 | 30 | 8 s | 5 s | 2% / 4% |
+| Elementalist | 30 | 30 | 3 s | 12 s | 1% / 0% |
+| Blood mage | 30 | 30 | 6 s | 11 s | 16% / 26% |
+| Dual mage | 20 | 20 | 86 s | 73 s | 21% / 23% |
+| Novice | 30 | 30 | 13 s | 14 s | 27% / 21% |
+| all, of 180 | 170 | 170 | 16 s | 17 s | 19% / 19% |
 
-No fight was lost, and these three took almost nothing off anybody on any
-ground (0 to 3 percent of a health bar a minute), so **they say nothing about
-safety**. Today's 30 wins in the deep are all kind 4, which comes into the
-shallows; 5 and 20 cannot be touched.
+Free to act 98 to 100 percent everywhere. They took almost nothing off anybody,
+dry or deep, so they say nothing about safety.
 
-### Against the Brackenmaw
+### The Brackenmaw
 
-| Ground | Setting | Won / lost of 30 | Kill | Health lost, mean | Free | Out |
-| --- | --- | --- | --- | --- | --- | --- |
-| dry | any | 15 / 15 | 74 s | 64% | 94% | 5% |
-| shallows | a, b | 15 / 15 | 78 s | 64% | 95% | 17% |
-| shallows | c | 15 / 15 | 74 s | 55% | 95% | 14% |
-| shallows | d | 16 / 14 | 74 s | 52% | 96% | 11% |
-| deep | a | **0 / 0** | never | 0% | **0%** | 0% |
-| deep | b | 11 / 16 | 114 s | 67% | 96% | 1% |
-| deep | c | 12 / 16 | 96 s | 66% | 95% | 1% |
-| deep | d | 15 / 14 | 101 s | 62% | 96% | 1% |
+| Fighter | Won / lost dry | Won / lost deep | Kill dry | Kill deep | Health lost dry / deep |
+| --- | --- | --- | --- | --- | --- |
+| Champion | 10 / 0 | 5 / 5 | 25 s | 62 s | 24% / 82% |
+| Shadow Reaver | 9 / 1 | 10 / 0 | 77 s | 9 s | 47% / 6% |
+| Elementalist | 0 / 10 | 0 / 10 | never | 135 s | 100% / 100% |
+| Blood mage | 10 / 0 | 7 / 0 | 17 s | 150 s | 0% / 2% |
+| Dual mage | 0 / 10 | 0 / 10 | 190 s | 271 s | 100% / 100% |
+| Novice | 1 / 9 | 4 / 6 | 99 s | 137 s | 100% / 87% |
+| all, of 60 | 30 / 30 | 26 / 31 | 70 s | 92 s | 62% / 63% |
 
-Today, in the deep, neither side does anything: it cannot reach a swimmer and
-she cannot act. With the knob on the Brackenmaw is a real fight there, at any
-of the speeds.
+Over all of them the water costs about what "a bit of slowness" should. By
+class it does not: the Champion and the Blood mage are much worse off in it
+against this creature, and the Reaver much better. The bot is too crude to say
+why, or whether a person would find the same.
 
-### By class, the bred three over a head (kill time)
+## What was tried before it was turned on
 
-| Class | dry | b | c | d |
-| --- | --- | --- | --- | --- |
-| Champion | 6 s | 27 s | 7 s | 7 s |
-| Shadow Reaver | 8 s | 25 s | 5 s | 5 s |
-| Elementalist | 3 s | 37 s | 18 s | 18 s |
-| Blood mage | 6 s | 10 s | 11 s | 10 s |
-| Dual mage | 87 s | 73 s | 73 s | 73 s |
-| Novice | 13 s | 33 s | 14 s | 14 s |
-
-## Recommendation
-
-**Turn it on, with wade 0.75 and swim 0.55.** The knob is what changes the
-fight: off, deep water is a place where nothing can be done. At today's 0.3 the
-fight is possible but slow (twice as long, out of reach half of it), which is
-the painful part. At 0.55 it takes about as long as on dry ground; 0.7 buys
-nothing more on these measures and leaves less of a difference between water
-and land. 0.55 is 3.9 m/s against a walk of 7.
-
-Turning 0.55 and 0.75 on as defaults also needs `tests/water.rs` changed: it
-asserts a swim is under 0.7 of the waist's pace, and that a swimmer cannot
-attack.
+Five seeds, the knobs set by the harness (`waterfight` with no `--shipped`),
+left click still empty for the Reaver and the Elementalist; swim 0.3 took a
+bred kill over a head 32 s against 17 s dry and left the creature out of reach
+half the time; 0.55 took 18 s; 0.7 took 18 s again. Off, 5 and 20 of the bred
+kinds could not be touched and the Brackenmaw fight was a stalemate.
 
 ## What a number cannot tell
 
-- Whether 3.9 m/s feels like water or like slow ground. Play it.
+- Whether 3.9 m/s feels like water or like slow ground.
 - Whether the fight reads: where the surface hides the creature's tells, and
-  what the drawing shows (below).
+  what the drawing shows ([what the pose needs](swim-attack-pose.md)).
 - How a person plays it. The bot does not use the slower water, does not flee
-  to a bank, presses a fixed round in the water, and is a poor Dual mage and
-  Elementalist on any ground. The dry and water columns are not the same
-  buttons for the Reaver and the Elementalist.
-- Whether the classes without a left click feel broken. The numbers do not
-  show it; a player will.
+  to a bank, presses a fixed round in the water, and is poor on any ground with
+  some classes. Dry and deep are not the same buttons for every class.
 - Fighter against fighter: nothing here measured it.
+
+## Proposed, not built: the Elementalist raises a foothold
+
+**What.** Raise over deep water brings a stone up from the bed until its top
+stands about 0.3 m over the surface, inside a swimmer's climb
+(`water_climb_out`, 0.8 m). She climbs on and has her floor, and so her left
+click, Landfall, jumps and Fissure's stone, back.
+
+**What it takes.**
+- *Height.* A stone is 1.8 m tall and 0.7 m in radius, one `scale` for both.
+  This one needs its own height (bed to surface and a step) at the ordinary
+  radius: a new field in `Structure`, about 4 bytes a slot, so 12 to a fighter
+  holding three and the same again wherever the plants' array carries it; and
+  in the hash. Its base rests on the bed, so the stones' gravity and resolve
+  need no water rule. (The other way, a short stone hung under the surface,
+  needs no byte but has to be held against gravity, and is hollow to a diver.)
+- *Slots.* One of her three; a fourth replaces the oldest, as on land.
+- *Depth.* A knob for the most it comes from, about 6 m. The pool under the
+  great fall is 30 m: refused there, not a 30 m column.
+- *Who stands on it.* Anyone: it is a solid. An enemy swimmer climbs it too.
+  A creature on foot will not step into the water to reach it.
+- *The rise.* The eruption's hit and throw reach a swimmer over it; the same
+  telegraph, but the churn has to be drawn on the surface, not the bed.
+- *The button and the aim.* Left click over deep water is now the Air bolt, so
+  Raise needs another way to be asked for, to be decided. And the crosshair's
+  ray goes through the surface to the bed, so the spot she points at is not the
+  spot she sees: `aim.rs` needs to meet the surface for this cast.
+
+**What could go wrong.**
+- A perch no walking creature can reach, to kill it from at leisure.
+- Three stones are stepping stones across a channel, or a ladder out of the
+  deep: the lake and its courses stop being obstacles to her.
+- A tall column pushed by Gale or Cataclysm into the shallows stands up as a
+  tower or a wall. It should perhaps not move, or crumble when it does.
+- The fourth raise takes the stone from under her, or from an ally.
+- A swimmer between the bed and a rising stone, or pinned against a bank by
+  one; and, once classes dive, a column where nothing expects a solid.
+- Raise is instant on land. Instant footing over water may be too cheap.
 
 ## The drawing (not changed)
 
-`view::play` draws swimming only while free. An attack in deep water plays the
-standing body's air attack, a dodge the air dodge and a blow the launched clip:
-upright, about a third of a metre lower than the swim, so the body should be
-seen to stand up and settle into the water at each press and lie forward again
-after it. Not looked at in the game.
+An attack, a dodge or a hit in deep water is drawn with the pose a body in the
+air takes, upright, so a swimmer should be seen to stand up at each press:
+[what the pose needs](swim-attack-pose.md).

@@ -194,8 +194,9 @@ fn water_presses(class: Class, novice: bool) -> &'static [u32] {
     }
     match class {
         Class::Champion => &[L, L, M, L, R],
-        Class::ShadowReaver => &[M, R, E],
-        Class::Elementalist => &[Q, R, E],
+        // Left click there is Reave, and the Elementalist's the Air bolt.
+        Class::ShadowReaver => &[L, M, L, R, E],
+        Class::Elementalist => &[L, Q, L, R, E],
         Class::BloodMage => &[L, R, L, M],
         Class::DualMage => &[L, R],
         Class::Bulwark => &[L, Q],
@@ -295,10 +296,12 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
             for beast in w.monsters.iter_mut().flatten() {
                 beast.brain.rng = seed | 1;
             }
-            let strike = if novice {
-                Input::LEFT as u32
-            } else {
-                water_presses(class, false)[0]
+            // Her press on land.
+            let strike = match class {
+                _ if novice => Input::LEFT as u32,
+                Class::ShadowReaver => Input::MIDDLE as u32,
+                Class::Elementalist => Input::SPECIAL as u32,
+                _ => Input::LEFT as u32,
             };
             (
                 w,
@@ -438,6 +441,40 @@ fn arg(flag: &str) -> Option<String> {
     None
 }
 
+/// **The game as it is built**, dry against over a head, a row a fighter:
+/// no knob is touched.
+fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[(Class, bool)]) {
+    println!(
+        "water_fight {}, swim {:.2}, waist {:.2}",
+        sim::tuning::water_fight(),
+        f(sim::tuning::water_swim_speed()),
+        f(sim::tuning::water_waist_slow())
+    );
+    for (name, foes) in [
+        ("bred", &[Foe::Bred(4), Foe::Bred(5), Foe::Bred(20)][..]),
+        ("maw", &[Foe::Maw][..]),
+    ] {
+        for &(g, gname, at) in grounds {
+            if g == Ground::Shallows {
+                continue;
+            }
+            let mut all = Tally::default();
+            for &(class, novice) in fighters {
+                let mut one = Tally::default();
+                for &foe in foes {
+                    for seed in 0..seeds {
+                        one.add(&play(foe, class, novice, at, seed));
+                    }
+                }
+                all.add(&one);
+                let who = if novice { "Novice" } else { class.name() };
+                println!("{name:5} {gname:5} {who:14} {}", one.line());
+            }
+            println!("{name:5} {gname:5} {:14} {}", "all", all.line());
+        }
+    }
+}
+
 fn main() {
     let seeds: u32 = arg("--seeds").and_then(|n| n.parse().ok()).unwrap_or(3);
     let rows = std::env::args().any(|a| a == "--rows");
@@ -470,6 +507,10 @@ fn main() {
         .map(|c| (*c, false))
         .chain([(Class::Champion, true)])
         .collect();
+    if std::env::args().any(|a| a == "--shipped") {
+        shipped(seeds, &grounds, &fighters);
+        return;
+    }
     for s in SETTINGS {
         oven::set_scalar(Scalar::WaterFight, s.fight as i32);
         oven::set_scalar(Scalar::WaterWaistSlow, Fx::ratio(s.wade, 100).raw());

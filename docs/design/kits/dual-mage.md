@@ -890,3 +890,18 @@ pressing, and you can read your own commitment off your own animation.
 - **Should a tether hold the creature?** It catches a Ridgeback with its first pass and then
   parts, because nothing holds a ten-metre animal on a leash. In a hunt that makes the dark
   form strictly the worse of the two, which may or may not be the right answer.
+
+## In deep water
+
+Over your head in water (`water::afloat`; the owner, 2026-12-22: "turn it on
+with swimming at 55% and wading at 75%") she swims at 0.55 of a walk, fights as
+a body with nothing under its feet, and dodges a short burst along the surface
+(0.6 of the dodge's length). No guard, no jump, and no move that drives her up
+or waits for a floor. Waist deep she walks at 0.75. The rules and the numbers:
+[fighting in water](../../world/water-bodies/fighting-in-water.md).
+
+- **Works:** both autos, Chain, Storm, Lance, Flurry dash, and the majors with
+  their bars.
+- **Refused:** the hop after an auto. A major's dash out of its cast goes at the
+  swim's pace.
+- **Left click:** the Dark auto, held the Storm, as on land.
