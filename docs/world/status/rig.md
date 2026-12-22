@@ -15,7 +15,9 @@ unless they take it: the time cap also ends a run mid-jump (`run_bot`, `if ran >
 table may count falls that are the cap's (Underfall tried `ran >= cap && (footed || ran >= cap + 180)` and took it out:
 `tests/wading.rs` a_bot_held_by_a_low_step... then fails from (-88,592), "still wet to 0.66 m"; it asks in 1 s bites).
 **First next slot**: on their round 14 climb skill 50 is 0/10, the bot stuck for good against a boulder at (5.1,560.7) and
-(-1.7,556.6), feet 1.0-1.6 m under, open water behind it: the wade jump does not get it out there. And `go 0 575` says "a face 9 m high" where the only way is a swim.
+(-1.7,556.6), feet 1.0-1.6 m under, open water behind it: the wade jump does not get it out there. Then **lid hole** (coordinator via Underfall): `go lid hole swim` and `climb lid hole` still go; every verb should refuse as `go`
+does. Not hidden from `landmarks:` without a word from the coordinator: a hole players can see and cannot reach is a finding
+about the place, and hiding it would hide that. And `go 0 575` says "a face 9 m high" where the only way is a swim.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
