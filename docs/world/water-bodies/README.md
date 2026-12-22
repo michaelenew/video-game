@@ -104,3 +104,90 @@ members float.
 
 The lake round the homes is 0.72 to 0.85 m: kinds under about 1.2 m tall now
 stop at its edge.
+
+## Looked at
+
+Pictures from the game's renderer (software, `--underfall`, the fighter's own
+camera, set up with `SHOT_AT`, `SHOT_PRESS`, `SHOT_FRAME`). The Underfall is
+dark there; the zoomed strip is brightened.
+
+- [Row 20 swimming](swimmer-row20.jpg). It sits **in** the water: the hind half
+  under the surface and tinted, the front reared out with the head clear, and
+  it undulates between frames. It reads as swimming. Faults: the body's
+  segments are visibly apart, so it reads as a string of blocks, and a brown
+  post stands up out of its middle. No wake or ripple.
+- [Row 4, left, with row 20](swimmer-row4.jpg). Row 4 (1.46 m) in 0.72 m of
+  water stands on the bed with most of itself out. It is in its swim gait by
+  the rule, and looks like a walker standing in a pond.
+- [A land kind stopped, row 17](stopped-row17.jpg) (small, middle distance;
+  zoomed below at frames 426 and 433). **It runs on the spot**: it has not
+  moved since frame 362 and its legs are still cycling. It is also **wholly
+  under the drawn water**: it stopped where the simulation's water column
+  begins (x 26 to 27, z 111.7), and east of that the floor is 0.8 m down with
+  no column, though water is drawn there. The simulation calls it dry ground.
+  The same strip is at x -40.5, z 132.
+- [A land kind stopped at a true edge, row 30](stopped-row30.jpg) (dark, among
+  the reeds, centre). Frame 480. It stands at the waterline; in the simulation
+  its gait also plays in place from frame 453 to the end of the run at 900. It
+  is very hard to see.
+
+## Is the lake a refuge
+
+`crates/sim/tests/water_refuge.rs` (ignored; prints one line a case). The 29
+land kinds of the Underfall, a Novice and a Champion, sixty seconds each, at
+the nearest water the kind will not wade (**edge**), with 4 m of that all
+round (**4 m**) and with 10 m (**10 m**). Twice: **from home** on the shipped
+pursuit, and **from the shore** with leash and stamina lifted, which leaves
+only the water. The fighter stands still, or swings at whatever comes near; it
+never dodges. "Hurts" is at least once in the minute.
+
+**No, not at the edge or a few metres in.** It is some shelter ten metres out,
+where the fighter struck nothing either.
+
+From the shore, share 0.6 unless said (3.0 is "walks in"):
+
+| | edge | 4 m | 10 m |
+| --- | --- | --- | --- |
+| Kinds that hurt the fighter, 3.0 | 10 | 12 | 9 |
+| 0.6 | 15 | 13 | 6 |
+| 0.8 | 15 | 12 | 6 |
+| 1.0 | 12 | 12 | 7 |
+| Kinds the fighter struck, 0.6 | 12 | 7 | 0 |
+
+Kind by kind at 0.6 (edge / 4 m / 10 m; "s" the fighter also struck it):
+
+| Row, height | From the shore | From home |
+| --- | --- | --- |
+| 19 0.29, 21 0.48, 30 0.86 | hurts / hurts / hurts (s near the edge) | reaches all three |
+| 2 0.34, 3 0.44 | hurts / hurts s / hurts (2 struck at the edge too) | gives up before the lake |
+| 14 2.31 | hurts s / hurts / hurts | falls behind and rests (the deep water is 300 m from home) |
+| 17 0.33 | hurts s / hurts / **no** | reaches all three |
+| 22 0.56 (only when struck) | hurts s / hurts s / **no** | reaches edge and 4 m; gives up at 10 m |
+| 23 1.00, 31 0.94 (31 only when struck) | hurts s / hurts s / **no** | gives up |
+| 24 1.30 | hurts s / hurts / no | gives up or falls behind |
+| 27 0.19 | hurts s / hurts / no | gives up |
+| 26 0.31 | hurts s / **no** / no | reaches edge and 4 m; gives up at 10 m |
+| 29 2.68, 32 3.62 | 29: hurts, no, no. 32: hurts, hurts, no | falls behind and rests (250 to 500 m) |
+| 8 1.88, 11 2.90, 13 0.38 | never reached it, at 3.0 either: **not measured** | gives up or falls behind |
+| 0, 1, 6, 7, 9, 10, 12, 16, 18, 25, 28 | never struck anybody here, wet or dry | the same |
+
+- **Which can no longer hurt somebody in the water:** none at the edge or 4 m.
+  At 10 m, rows 17, 22, 23 and 31 hurt at 3.0 and not at 0.6.
+- **Is standing in the shallows the best answer:** no. A creature that fights
+  stands at the edge and goes on striking; most reach 4 m. Wading far out
+  stops more of them and also ends the fighter's own chance to hit back.
+  (Waist water also slows a fighter; a still fighter does not measure that.)
+- **Stops, gives up:** from home, the chase ends by its own rules (stamina,
+  memory, leash), mostly before the water matters. With those lifted, it stays.
+- **Running on the spot:** with the fighter out of reach, rows 17, 21, 23 and
+  27 play their walk without moving for most of the minute (3200 to 3400 of
+  3600 frames), rows 22, 24 and 30 for about half.
+- **Share to keep: 0.6.** The refuge is set by how far a kind's blows reach,
+  and hardly by the share: 0.6, 0.8 and 1.0 give nearly the same table. A
+  higher share only walks the middle kinds in deeper, up to their own height
+  and so under the surface. What is worth fixing is the two faults under
+  "Looked at".
+
+Limits: the fighter is carried to its spot along a straight line; spots for
+the tall kinds are in other water than the homes', and past 327 m from home a
+creature's glances are clipped (rows 7 and 32); one run a case.
