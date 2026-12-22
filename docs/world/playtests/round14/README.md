@@ -21,8 +21,8 @@ fork at its very end, so "ended at f326" there is the fork, not the walk.
 - Nobody named anything to do at the lake.
 
 **The rig** (not evidence about the place)
-- `go -34 34` from the lake shore led slot 3 up the crag's steps to y 57-79 and left it there, four times. The bot takes
-  a stone stair because it is nearer on the flat. This is the worst bot fault left.
+- Slot 3 had walked up to y 26 on the crag; `go -34 34` (the wreck, 330 m back) then took it UP, to y 57, 65 and 79
+  over three asks, not down, and `go down` brought it back only 2 to 14 m at a time. The worst bot fault left.
 - "New" stops for lakestilts 350 m off, even with `wake new=off`; `take <name>` took the nearer piece. Being fixed.
 - Two testers took their own body, seen from above, for a thing ("a blue cylinder").
 - `go waterfall swim` wanders among the step stones. The status line says "free air" when afloat.
