@@ -1272,7 +1272,7 @@ fn every_frame_everywhere() {
     if let Ok(path) = std::env::var("SWEEP_SUMS") {
         std::fs::write(path, sums).unwrap();
     }
-    rows.sort_by(|a, b| b.0.cmp(&a.0));
+    rows.sort_by_key(|r| std::cmp::Reverse(r.0));
     println!("worst_us mean_us p99_us frame cold_us case");
     for (worst, mean, p99, at, cold, name) in &rows {
         println!(
