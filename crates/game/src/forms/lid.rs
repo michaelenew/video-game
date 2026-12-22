@@ -20,10 +20,14 @@
 //!   canopy, roots, vines and hanging turf along it;
 //! - the same goes for the lid's near rim over the Lip.
 //!
+//! The top is not the grid's: it is drawn from the solid boxes themselves
+//! (`super::summit::Top`), so that what looks like ground holds a body.
+//!
 //! It is built in the frame of the box it hangs from (the lid beyond the
 //! rent, the last of `layout::lid`'s boxes), and stays inside the whole lid's
 //! volume but for the turf's lip and what grows.
 
+use super::summit;
 use super::*;
 use look::lightwell::depth_in;
 use sim::underfall::layout::{SHELF_EDGE_Z, SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
@@ -292,9 +296,10 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
     for n in &mut vnormal {
         *n = unit(*n);
     }
-    let on_edge = |k: usize| vnormal[k] != [0.0, 0.0];
 
     // ---- Heights ------------------------------------------------------------
+    // Where the top is solid: the ground is drawn there and nowhere else.
+    let ground = summit::Top::new();
     // The underside's relief: flat along the edge, up to nine metres of rock
     // standing proud of the ceiling further in.
     let lift = |x: f32, z: f32, edge: f32| {
@@ -306,26 +311,11 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
         -h + lift(v.at[0], v.at[1], v.edge)
     };
     let top_y = |x: f32, z: f32| h - 3.0 * vnoise(s, x / 9.0, z / 9.0, 31);
-    // Where a vertex of the top is: the grid's, but at the edge out where
-    // the face's top leans to.
-    let top = |k: usize| {
-        let v = grid[k];
-        if on_edge(k) {
-            let n = vnormal[k];
-            let r = LEAN + LIP;
-            let (x, z) = (v.at[0] + n[0] * r, v.at[1] + n[1] * r);
-            local(x, top_y(v.at[0], v.at[1]), z)
-        } else {
-            local(v.at[0], h, v.at[1])
-        }
-    };
-
-    let turf = p.of(Material::Grass);
     let turf_lip = p.rent_turf();
     let horizon = look::skies::of(ArenaId::UNDERFALL).resolved().horizon;
     let eye = Vec3::from(look::lightwell::EYE);
 
-    // ---- The underside and the top ----------------------------------------
+    // ---- The underside ------------------------------------------------------
     for j in 0..nz - 1 {
         for i in 0..nx - 1 {
             if !is_drawn[j * (nx - 1) + i] {
@@ -360,25 +350,6 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
         }
     }
     let under_end = kit.len();
-    for j in 0..nz - 1 {
-        for i in 0..nx - 1 {
-            if !is_drawn[j * (nx - 1) + i] {
-                continue;
-            }
-            let ks = [
-                j * nx + i,
-                j * nx + i + 1,
-                (j + 1) * nx + i + 1,
-                (j + 1) * nx + i,
-            ];
-            let quad = ks.map(top);
-            let c = grid[ks[0]].at;
-            // Turf in drifts a hundred metres across, not a tile a cell.
-            let k = vnoise(s, c[0] / 80.0, c[1] / 80.0, 15);
-            kit.poly(&quad, Vec3::Y, ceil1(vary(turf, k, 0.1)));
-        }
-    }
-
     // ---- The torn face ------------------------------------------------------
     let fr = face_bands(s, (SHELF_TOP - SHELF_UNDER) as f32);
     let last = fr.len() - 1;
@@ -389,7 +360,8 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
         let v = grid[k];
         let n = vnormal[k];
         let (x, z) = (v.at[0], v.at[1]);
-        let top = top_y(x, z);
+        // A hair under the ground, which is drawn flat over it.
+        let top = top_y(x, z).min(h - 0.06);
         let bottom = under(k);
         let drop = top - bottom;
         let across = x + 0.57 * z;
@@ -410,7 +382,18 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
                     0.0
                 };
                 let lip = if j == 0 { LIP } else { 0.0 };
-                let r = LEAN * (1.0 - fr[j] * fr[j].sqrt()) + rough + lip;
+                let mut r = LEAN * (1.0 - fr[j] * fr[j].sqrt()) + rough + lip;
+                // **Nothing near the top stands out over air**: by a hole it
+                // is drawn back under the solid ground, and leans out again
+                // only further down.
+                let free = smooth((h - y - 2.0) / 10.0);
+                if free < 1.0 {
+                    let mut held = r;
+                    while held > -8.0 && !ground.solid(x + n[0] * held, z + n[1] * held) {
+                        held -= 0.25;
+                    }
+                    r = held + (r - held) * free;
+                }
                 local(x + n[0] * r, y, z + n[1] * r)
             })
             .collect()
@@ -447,9 +430,15 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
     // water fall well below the ceiling. All of it along the rent's edge;
     // the torn line decides where it stands.
     let bark = p.rent_bark();
-    let broad = p.rim_leaf(false);
-    let needle = p.rim_leaf(true);
     let green = p.rim_leaf(false);
+    // A far stand of the same pines, with the air over it.
+    let far_leaf = |up: f32, k: f32| {
+        p.hazed(
+            look::summit::needle(p, up, k),
+            look::skies::of(ArenaId::UNDERFALL).resolved().horizon,
+            0.3,
+        )
+    };
     let root = look::growth::root(p.soil());
     let vine = p.vine();
     let drip = p.drip();
@@ -486,26 +475,36 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
                 let sapling = |kit: &mut Kit, w: f32, du: f32, salt: u32, lean_k: f32| {
                     let j = |n: u32| hash01(s ^ salt, d, 130 + n);
                     let (bx, bz) = back(w);
-                    if j(0) < 0.14 || !on_lid(bx + du, bz) {
+                    let (tx, tz) = (bx + du, bz);
+                    // By the walk the rim's trees are stood next to: smaller,
+                    // fewer, made to be looked at, and clear of the view.
+                    let from = (tx - summit::SUMMIT[0]).hypot(tz - summit::SUMMIT[1]);
+                    if from < summit::NEAR_TREES {
+                        if let Some(tall) = summit::near_tree(&ground, tx, tz, j(0)) {
+                            summit::pine(
+                                kit,
+                                local(tx, h, tz),
+                                tall,
+                                toward * tall * lean_k * j(5),
+                                s ^ salt ^ d.wrapping_mul(97),
+                                p,
+                            );
+                        }
+                        return;
+                    }
+                    if j(0) < 0.14 || !on_lid(tx, tz) || !ground.solid(tx, tz) {
                         return;
                     }
                     let height = (10.0 + 10.0 * j(1)) * clump;
-                    let conifer = j(2) < 0.55;
-                    let tone = j(3);
-                    let leaf = if conifer { needle } else { broad };
-                    let leaf = look::growth::canopy_tone(
-                        vary(leaf, j(4), look::growth::SPREAD_CANOPY),
-                        tone,
-                    );
                     sapling_tree(
                         kit,
                         local(bx + du, h - 1.0, bz),
                         height,
-                        conifer,
+                        true,
                         toward * height * lean_k * j(5),
                         s ^ salt ^ d.wrapping_mul(97),
                         bark,
-                        leaf,
+                        far_leaf(j(3), j(4)),
                     );
                 };
                 // The rim itself, leaning out over the rent.
@@ -522,15 +521,20 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
                         );
                     }
                 }
-                // Scrub on the lip, and leaves over it.
+                // Scrub on the lip, and leaves over it, away from the walk.
                 let rad = 0.8 + 1.2 * k(9);
-                crown_lo(
-                    growth,
-                    at(0.6, h + rad * 0.3),
-                    Vec3::new(rad * 1.5, rad, rad * 1.5),
-                    s ^ d,
-                    vary(green, k(10), 0.2),
-                );
+                let (bx, bz) = back(0.6);
+                if (bx - summit::SUMMIT[0]).hypot(bz - summit::SUMMIT[1]) >= summit::NEAR_TREES
+                    && ground.solid(bx, bz)
+                {
+                    crown_lo(
+                        growth,
+                        at(0.6, h + rad * 0.3),
+                        Vec3::new(rad * 1.5, rad, rad * 1.5),
+                        s ^ d,
+                        far_leaf(0.7, k(10)),
+                    );
+                }
                 // A long vine over the lip, hanging past the face and the ceiling.
                 if k(14 + 20) < 0.035 {
                     let l = 55.0 + 60.0 * k(35);
@@ -614,13 +618,34 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
         }
     }
 
+    let horizon_rgb = horizon;
+    for (at, n, id) in summit::fringe(&ground) {
+        let k = |salt: u32| hash01(s, id, 300 + salt);
+        let rad = 0.5 + 0.9 * k(0);
+        let out = Vec3::new(n[0], 0.0, n[1]);
+        let c = local(at[0], h - rad * 1.2 - 0.3 - 1.2 * k(1), at[1]) + out * rad * 0.4;
+        crown_lo(
+            growth,
+            c,
+            Vec3::new(rad * 1.3, rad, rad * 1.3),
+            s ^ id,
+            p.hazed(vary(green, k(2), 0.2), horizon_rgb, 0.3),
+        );
+    }
+
+    // The air between the first look and what it sees of the lid: its face
+    // and what hangs under it. What stands on top is seen from the top, and
+    // takes only the scene's own fog.
     let horizon = look::tint::linear(horizon);
     growth.lift_normals(0, 0.4);
     for (k, from, take) in [
         (&mut *kit, under_end, 1.0),
-        (growth, 0, look::growth::GROWTH_HAZE),
+        (&mut *growth, 0, look::growth::GROWTH_HAZE),
     ] {
         k.recolour(from, |at, _, c| {
+            if at.y > h - 2.0 {
+                return c;
+            }
             let d = (o + at - eye).length();
             let a = look::lightwell::haze(d) * take;
             let mix = |v: f32, h: f32| v + (h - v) * a;
@@ -632,4 +657,6 @@ pub(super) fn lid(kit: &mut Kit, growth: &mut Kit, size: Vec3, seed: u32, p: &Pa
             ]
         });
     }
+    summit::ground(kit, &ground, o, p);
+    summit::scatter(growth, &ground, o, p);
 }

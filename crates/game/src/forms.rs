@@ -37,6 +37,7 @@ pub mod limb;
 pub mod rubble;
 pub mod shore;
 pub mod stone;
+pub mod summit;
 pub mod throat;
 pub mod trail;
 
@@ -2693,6 +2694,7 @@ mod tests {
             .map(|&(x, z)| [x as f32, z as f32])
             .collect();
         let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
+        let ground = summit::Top::new();
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
@@ -2700,10 +2702,23 @@ mod tests {
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
                 "a vertex at {v} is outside the lid's thickness"
             );
-            // Over the rent: only by the lean and the lip.
+            // Near the top, nothing of the body is over air.
+            let (x, z) = (v.x + o.x, v.z + o.z);
+            if v.y > hi - 1.5 {
+                assert!(
+                    [-0.35f32, 0.0, 0.35].iter().any(|dx| {
+                        [-0.35f32, 0.0, 0.35]
+                            .iter()
+                            .any(|dz| ground.solid(x + dx, z + dz))
+                    }),
+                    "a vertex at {v} is over air"
+                );
+            }
+            // Over the rent: only by the lean and the lip, or on the roof
+            // that fills it.
             let d = look::lightwell::depth_in(&outline, v.x, v.z + o.z);
             deepest = deepest.max(-d.min(0.0)).max(0.0);
-            if d > 0.0 {
+            if d > 0.0 && v.y < hi - 7.0 {
                 assert!(d < 9.5, "a vertex at {v} is {d} m into the rent");
             }
         }
