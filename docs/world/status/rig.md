@@ -10,6 +10,11 @@ unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it
 docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
 Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
 have seen; look round first". Parked.
+**Now (2026-12-22 night; the coordinator: up to four workers until 2026-12-25).** Four Sonnet: rig/water2 (below; three
+commits, still working), rig/fork (`fork` carries the intent in hand; the several-seen test), rig/alone (a stop hook on the
+testers and `rig/walks.py`, so three walks run and are audited with no lead between), rig/quick (`intents`, `meadow`, the
+planner's cost). rig/roof merged. Skill table, before (10a19864, 10 seeds, 8 min): lookout 100 10/10, 75 9/10, 50 0/10;
+lid 0/10 at all three. Skill 100 fails the same way each time: let go mid-jump at y 62, then stands on the sunk stone.
 **Now (2026-12-22 evening, second working slot): on Underfall's head 642ff15f (merged as 10a19864), play-only.** Sonnet
 (rig/water2): the bot stuck waist-deep at a boulder; the cap mid-jump; lake-edge starts. Haiku (rig/roof): every verb on the
 lid hole refuses at once. Then the skill table, 10 seeds to the lid (the lookout read on the way), before/after. Below, why.
