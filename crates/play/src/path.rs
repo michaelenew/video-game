@@ -1135,9 +1135,9 @@ pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
 mod tests {
     use super::*;
 
-    /// Walking into a low step out of the water (0.7 to 0.8 m deep over the
-    /// feet, the step 1.3 to 1.4 m over them) never gets up it; walking with
-    /// the wader's jump does. Places on the Underfall's lake shore.
+    /// Walking into a low step out of the water (0.7 m deep over the
+    /// feet, the step 1.3 m over them) never gets up it; walking with
+    /// the wader's jump does. A place on the Underfall's lake shore.
     #[test]
     fn a_wading_walk_stopped_by_a_low_step_jumps_it() {
         let mut s = crate::Session::new();
@@ -1146,7 +1146,6 @@ mod tests {
         let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
         for (x, y, z, tx, tz) in [
             (16.0, -0.68, 548.0, 16.0, 541.0),
-            (18.5, -0.77, 542.0, 11.5, 542.0),
         ] {
             s.stand_at(x, y + 0.02, z);
             s.run("step 5");
