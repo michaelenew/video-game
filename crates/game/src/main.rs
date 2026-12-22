@@ -2055,6 +2055,60 @@ fn shot_stone(w: &mut World) {
     }
 }
 
+/// `SHOT_BRED=metres,apart,kind,...` stands up to four of the Underfall's (or
+/// the Wood's) bred creatures, named by their row, in a rank `metres` ahead
+/// of player one and `apart` from each other, turned three quarters to them,
+/// and holds them there: a sheet of them from the fighter's own camera. Every
+/// other kind counts as slain, so no sleeper takes a slot. **A picture's hook
+/// only**, as `SHOT_STONE` is.
+fn shot_bred(w: &mut World) {
+    use sim::breed::world as bred;
+    let Some(spec) = platform::env("SHOT_BRED") else {
+        return;
+    };
+    let v: Vec<f32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    if !w.bred.on || v.len() < 3 {
+        return;
+    }
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let (metres, apart) = (v[0], v[1]);
+    let kinds: Vec<usize> = v[2..]
+        .iter()
+        .map(|&k| k as usize)
+        .filter(|&k| k < bred::ALL)
+        .take(w.bred.live.len())
+        .collect();
+    let at = w.players[0].pos;
+    let ahead = w.players[0].facing;
+    let side = sim::V3::new(ahead.z.neg(), sim::Fx::ZERO, ahead.x);
+    w.bred.slain = kinds.iter().fold(u64::MAX, |m, &k| m & !(1 << k));
+    let ground = w.terrain();
+    let mut posed = w.bred.live;
+    for (i, l) in posed.iter_mut().enumerate() {
+        let Some(&kind) = kinds.get(i) else {
+            *l = bred::Live::EMPTY;
+            continue;
+        };
+        let across = (i as f32 - (kinds.len() - 1) as f32 * 0.5) * apart;
+        let mut p = at.add(ahead.scale(fx(metres))).add(side.scale(fx(across)));
+        p.y = ground.floor_below(sim::V3::new(p.x, at.y.add(fx(4.0)), p.z));
+        // Broadside, and a third of the way round to face the fighter.
+        let look = side.sub(ahead.scale(fx(0.6)));
+        let turns = sim::math::atan2_turns(look.z, look.x);
+        *l = bred::Live::EMPTY;
+        l.kind = kind as u8;
+        l.health = bred::health_of(kind) as i16;
+        (l.x, l.y, l.z) = (p.x.raw(), p.y.raw(), p.z.raw());
+        l.facing = turns.raw() as i16;
+        l.age = 60;
+        l.brain.rest = u16::MAX;
+    }
+    w.bred.live = posed;
+}
+
 /// One fighter of [`shot_at`].
 fn shot_at_seat(w: &mut World, seat: usize, spec: &str) {
     let metres = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
@@ -8445,6 +8499,7 @@ fn tick_sim(
                 ..
             } = &mut *sim;
             shot_stone(cur);
+            shot_bred(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);
