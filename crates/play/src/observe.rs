@@ -156,10 +156,10 @@ fn fx_m(v: f32) -> Fx {
 }
 
 /// **The Underfall's large things**, from what `sim` says of them: the great
-/// fall (its foot to the lid's hole it pours from), the crag beside it, the
-/// hole in the lid, and the trees that stand on the way down.
+/// fall (its foot to the lid's hole it pours from), the builder's crag on the
+/// crossing, the hole in the lid, and the trees that stand on the way down.
 fn underfall_landmarks() -> Vec<Landmark> {
-    use sim::underfall::{columns, layout, rent, spray};
+    use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
@@ -170,10 +170,11 @@ fn underfall_landmarks() -> Vec<Landmark> {
         half: (fall[1] - fall[0]) as f32 / 2.0,
         top: layout::SHELF_UNDER as f32 - floor,
     }];
-    // The crag: the hill raised beside the fall (`layout::mounds`), named at
-    // the crag mound's middle, as wide as its radius, as high as the land
-    // stands there.
-    let crag = layout::mounds()[1];
+    // The crag: the builder's hill, on the neck's west bank since round 9
+    // (`layout::hill`), named at the crag mound's middle, as wide as its
+    // radius, as high as the land stands there over the hill's floor.
+    let hill_floor = cm(spray::HILL_FLOOR);
+    let crag = layout::hill()[1];
     let summit = layout::land()
         .height(
             sim::Fx::from_int(crag.x / 100),
@@ -182,9 +183,20 @@ fn underfall_landmarks() -> Vec<Landmark> {
         .to_f32_for_render();
     out.push(Landmark {
         name: "crag",
-        foot: [cm(crag.x), floor, cm(crag.z)],
+        foot: [cm(crag.x), hill_floor, cm(crag.z)],
         half: cm(crag.radius) / 2.0,
-        top: summit - floor,
+        top: summit - hill_floor,
+    });
+    // The fall's course (`sim::underfall::course`): the stones that climb the
+    // fall, named at the lookout, as wide as the foot's cluster, as high as the
+    // lid.
+    let course = course::course();
+    let look = course.stands[course.lookout].at;
+    out.push(Landmark {
+        name: "course",
+        foot: [cm(look.0), floor, cm(look.1)],
+        half: cm(course::FOOT_REACH) / 2.0,
+        top: cm(course::LID_TOP) - floor,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;
@@ -924,15 +936,48 @@ impl Session {
     /// too (`--sight both`): a person recognises a waterfall in the picture, and
     /// the line says in words what the picture shows.
     fn landmarks_text(&self) -> String {
-        let w = &self.w;
-        let table = match TEST_LANDMARKS.with(|c| c.borrow().clone()) {
+        let seen = self.landmarks_on_screen();
+        if seen.is_empty() {
+            return String::new();
+        }
+        let parts: Vec<String> = seen
+            .iter()
+            .take(LANDMARK_LIMIT)
+            .map(|(gap, off, lm)| {
+                format!(
+                    "{} d{:.0} {}",
+                    lm.name,
+                    (gap / 10.0).round() * 10.0,
+                    bearing_text(*off)
+                )
+            })
+            .collect();
+        let more = seen.len().saturating_sub(LANDMARK_LIMIT);
+        let tail = if more > 0 {
+            format!(" (+{more} more)")
+        } else {
+            String::new()
+        };
+        format!("\nlandmarks: {}{tail}", parts.join(" | "))
+    }
+
+    /// The landmark table in force: the Underfall's, or a test's.
+    pub(crate) fn landmark_table(&self) -> Vec<Landmark> {
+        match TEST_LANDMARKS.with(|c| c.borrow().clone()) {
             Some(t) => t,
-            None if sim::underfall::is(w.arena) => {
+            None if sim::underfall::is(self.w.arena) => {
                 static TABLE: std::sync::OnceLock<Vec<Landmark>> = std::sync::OnceLock::new();
                 TABLE.get_or_init(underfall_landmarks).clone()
             }
-            None => return String::new(),
-        };
+            None => Vec::new(),
+        }
+    }
+
+    /// **The large things on the screen now**: (gap, bearing off the look,
+    /// the landmark), biggest and nearest first (the gap over the height).
+    pub(crate) fn landmarks_on_screen(&self) -> Vec<(f32, f32, Landmark)> {
+        let w = &self.w;
+        let table = self.landmark_table();
         let me = w.players[0].pos;
         let o = w.map_origin();
         let stones = sim::stones::gather(&w.players);
@@ -947,8 +992,7 @@ impl Session {
             arena: &ground,
         };
         let look = Input::looking_at(0, self.aim, self.pitch);
-        // (gap, bearing, name, height) of each one on the screen.
-        let mut seen: Vec<(f32, f32, &'static str, f32)> = Vec::new();
+        let mut seen: Vec<(f32, f32, Landmark)> = Vec::new();
         for lm in &table {
             let foot = V3::new(fx_m(lm.foot[0]), fx_m(lm.foot[1]), fx_m(lm.foot[2])).sub(o);
             let gap = flat_gap(foot, me);
@@ -965,32 +1009,11 @@ impl Session {
                 })
             });
             if on {
-                seen.push((gap, self.off_look(foot.sub(me)), lm.name, lm.top));
+                seen.push((gap, self.off_look(foot.sub(me)), lm.clone()));
             }
         }
-        // Biggest and nearest first: the gap over the height.
-        seen.sort_by(|a, b| (a.0 / a.3.max(1.0)).total_cmp(&(b.0 / b.3.max(1.0))));
-        if seen.is_empty() {
-            return String::new();
-        }
-        let parts: Vec<String> = seen
-            .iter()
-            .take(LANDMARK_LIMIT)
-            .map(|(gap, off, name, _)| {
-                format!(
-                    "{name} d{:.0} {}",
-                    (gap / 10.0).round() * 10.0,
-                    bearing_text(*off)
-                )
-            })
-            .collect();
-        let more = seen.len().saturating_sub(LANDMARK_LIMIT);
-        let tail = if more > 0 {
-            format!(" (+{more} more)")
-        } else {
-            String::new()
-        };
-        format!("\nlandmarks: {}{tail}", parts.join(" | "))
+        seen.sort_by(|a, b| (a.0 / a.2.top.max(1.0)).total_cmp(&(b.0 / b.2.top.max(1.0))));
+        seen
     }
 
     /// What was heard since the last look, nearest and loudest first.

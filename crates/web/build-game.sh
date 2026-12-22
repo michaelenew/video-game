@@ -48,7 +48,7 @@ rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
 # a desktop built from the deployed commit can join a page's room.
 ARENA_BUILD="$(git rev-parse --short=7 HEAD 2>/dev/null || echo dev)"
 export ARENA_BUILD
-cargo build -p game --target wasm32-unknown-unknown --profile wasm-release
+./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release
 
 rm -rf "$OUT"
 mkdir -p "$OUT"

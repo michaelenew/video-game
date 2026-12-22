@@ -49,9 +49,22 @@ fn the_growth_table_is_the_table_it_was() {
     assert_eq!(solids_hash(), SOLIDS_HASH, "the solids' hash");
 }
 
-const TABLE_LEN: usize = 29662;
-const TABLE_HASH: u64 = 0x17763eeb4ca6e700;
-const SOLIDS_HASH: u64 = 0x69b1b8f5b24f9117;
+const TABLE_LEN: usize = 32722;
+const TABLE_HASH: u64 = 0x04198efde16578c1;
+const SOLIDS_HASH: u64 = 0xa2f3aeb3e29ac733;
+// Re-pinned 2026-12-21, round 12 SIDES (`docs/world/sides12`): the builder's hill moved
+// 85 m west and 140 m on, to the west shore (`layout::HILL`); where it stood is the
+// plain again (`layout::bank`, flat at 1 m) and grows plants (+952: grass and sedge, the
+// way and den's keep-outs gone from it), and the new site is the shore's shallows.
+// Re-pinned 2026-12-20, round 11 (`docs/world/line11`): the west way's land
+// is new ground for the plants (+680: the sedge on its banks, the reeds at
+// its edge); the crossing sedge's seed stays 229 (three in a row: none).
+// Re-pinned 2026-12-20, round 9 merged: the course's fewer, lower foot stones
+// beside the land's crossing (-33 plants; the crossing sedge's seed 229).
+// Re-pinned 2026-12-19, round 9 (`docs/world/land9`): the lake is land bridges
+// and the hill stands on the neck's west bank (+1461 plants: the sedge on the
+// crossing thinned to one try in three, `growth::on_the_crossing`), and the
+// growth keeps off the hill's ways and den where they now stand and off the cart trail's lines of sight.
 // Re-pinned 2026-12-17 for the crag's talus (`spray::talus`): the footprint
 // the growth keeps clear is wider (z to 700) and the pool's chute moved.
 // Re-pinned 2026-12-18 for the crag as a hill (`layout::mounds`,

@@ -360,6 +360,24 @@ struct Kind {
     /// and up: what one member of a swarm is drawn as ([`member_half`]).
     member: V3,
     edits: u32,
+    /// **The last body [`balls`] posed**, with what it was posed from: a
+    /// record, a frame and a map origin, which are the whole of what the
+    /// balls are a function of (the kind is the cell, the Oven's edits the
+    /// build). Kept because a frame asks the same pose of the same creature
+    /// again for every effect that might touch it -- a flurry's blows are
+    /// dozens of them, each posing the whole body afresh (the great tree's
+    /// foot, `tests/budget.rs`). Scratch like the rest of this half: it is
+    /// never read except to give the answer working it out would, and a
+    /// rollback that finds it stale, cold or from another world misses and
+    /// works it out.
+    posed: Option<Posed>,
+}
+
+#[derive(Clone, Copy)]
+struct Posed {
+    from: (Live, i32, V3),
+    n: usize,
+    balls: [(V3, Fx); MAX_BALLS],
 }
 
 impl Kind {
@@ -410,6 +428,7 @@ impl Kind {
             bound,
             member,
             edits,
+            posed: None,
         }
     }
 }
@@ -1162,6 +1181,12 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
     }
     let origin = origin_of(l.kind as usize, map_origin);
     with_kind(l.kind as usize, |k| {
+        if let Some(p) = &k.posed
+            && p.from == (*l, now, origin)
+        {
+            *out = p.balls;
+            return p.n;
+        }
         load(k, l, now, origin);
         let a = &mut k.actor;
         let body = a.body();
@@ -1189,6 +1214,11 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
                 n += 1;
             }
         }
+        k.posed = Some(Posed {
+            from: (*l, now, origin),
+            n,
+            balls: *out,
+        });
         n
     })
 }

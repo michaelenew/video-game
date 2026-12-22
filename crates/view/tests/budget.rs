@@ -105,10 +105,15 @@ fn a_rendered_frame_of_view_work_fits_its_budget() {
     let mut worst: Option<(String, u128)> = None;
 
     for class in [Class::Bulwark, Class::ShadowReaver, Class::Elementalist] {
-        for (scenario, with_beast) in [("versus", false), ("hunt", true)] {
+        for (scenario, kind) in [
+            ("versus", Kind::Versus),
+            ("hunt", Kind::Hunt),
+            ("underfall", Kind::Underfall),
+            ("underfall hunt", Kind::UnderfallHunt),
+        ] {
             let mut best = u128::MAX;
             for _ in 0..REPEATS {
-                let (prev, cur) = pair(class, with_beast);
+                let (prev, cur) = pair(class, kind);
                 let mut rig = CameraRig::new(RigConfig::default());
                 let started = Instant::now();
                 for n in 0..FRAMES {
@@ -141,8 +146,13 @@ fn a_rendered_frame_of_view_work_fits_its_budget() {
 #[test]
 fn a_rendered_frame_of_view_work_allocates_nothing() {
     for class in [Class::Bulwark, Class::ShadowReaver, Class::Elementalist] {
-        for (scenario, with_beast) in [("versus", false), ("hunt", true)] {
-            let (prev, cur) = pair(class, with_beast);
+        for (scenario, kind) in [
+            ("versus", Kind::Versus),
+            ("hunt", Kind::Hunt),
+            ("underfall", Kind::Underfall),
+            ("underfall hunt", Kind::UnderfallHunt),
+        ] {
+            let (prev, cur) = pair(class, kind);
             let mut rig = CameraRig::new(RigConfig::default());
             // Once outside the count: the first frame settles the rig, and any
             // one-off setup it does is not what this is about.
@@ -199,14 +209,44 @@ fn draw_one(rig: &mut CameraRig, prev: &World, cur: &World, n: u32) {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Kind {
+    Versus,
+    Hunt,
+    Underfall,
+    UnderfallHunt,
+}
+
+fn underfall(class: Class) -> World {
+    World::arrive(
+        [class; MAX_PLAYERS],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+
 /// Two consecutive snapshots of a match already in progress, which is what the
 /// renderer is always handed: fighters mid-move, with whatever they have put on
 /// the field still there.
-fn pair(class: Class, with_beast: bool) -> (World, World) {
-    let mut world = if with_beast {
-        World::hunt([class; MAX_PLAYERS])
-    } else {
-        World::with_classes([class; MAX_PLAYERS])
+fn pair(class: Class, kind: Kind) -> (World, World) {
+    let mut world = match kind {
+        Kind::Hunt => World::hunt([class; MAX_PLAYERS]),
+        Kind::Versus => World::with_classes([class; MAX_PLAYERS]),
+        // On the map, where `interpolate` builds the terrain to ask who swims.
+        Kind::Underfall => underfall(class),
+        Kind::UnderfallHunt => {
+            // A creature's room on the map: lore laid, so the terrain builds
+            // its hazard floor as well.
+            World::arrive(
+                [class; MAX_PLAYERS],
+                sim::valley::Journey::default(),
+                sim::arena::for_species(sim::species::SpeciesId::RIDGEBACK).id,
+                None,
+                1,
+            )
+        }
     };
     let script = input_script(240);
     for inputs in &script {

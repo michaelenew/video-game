@@ -63,6 +63,7 @@ fn declined(code: &'static str, said: impl Into<String>, hint: impl Into<String>
 
 /// What a morph session keeps outside the world: the level's setup and what
 /// is only told.
+#[derive(Clone)]
 pub struct Kept {
     /// The seat whose morph this is (the fighter).
     pub seat: usize,

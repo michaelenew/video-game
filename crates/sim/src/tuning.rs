@@ -898,6 +898,12 @@ pub fn ledge_hold_on() -> u8 {
     oven::scalar(Scalar::LedgeHoldOn).clamp(0, 250) as u8
 }
 
+/// Frames pressed into a wall that cannot be climbed -- no room on its top
+/// and no roof over it -- before the hold lets go (`state::hang_on`).
+pub fn ledge_nowhere() -> u8 {
+    oven::scalar(Scalar::LedgeNowhere).clamp(0, 250) as u8
+}
+
 /// A falling body catches a ledge whose top is between this ...
 pub fn ledge_reach_low() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LedgeReachLow))
@@ -6252,4 +6258,58 @@ pub fn morph_reach() -> Fx {
 /// How near a part must come for a caged morph to strain at it.
 pub fn morph_sense() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MorphSense))
+}
+
+// ---------------------------------------------------------------------------
+// Water (`crate::water`)
+// ---------------------------------------------------------------------------
+
+/// Wading, no slowing in water shallower than this (the knee).
+pub fn water_knee() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterKnee))
+}
+
+/// Wading, the slowing is full at this depth (the waist).
+pub fn water_waist() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterWaist))
+}
+
+/// Wading, how fast a body walks at the waist, as a share of its walk.
+pub fn water_waist_slow() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterWaistSlow))
+}
+
+/// Water this deep is over a body's head: it swims, and does not walk the bed.
+pub fn water_swim_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterSwimFrom))
+}
+
+/// Swimming, how fast, as a share of the walk.
+pub fn water_swim_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterSwimSpeed))
+}
+
+/// Swimming, how far under the surface the feet hang.
+pub fn water_float() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterFloat))
+}
+
+/// Swimming, the fastest the body comes to its line at the surface (m/s).
+pub fn water_buoy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterBuoy))
+}
+
+/// Swimming, a bank this high over the surface can be climbed onto.
+pub fn water_climb_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterClimbOut))
+}
+
+/// A creature on foot refuses a step into water deeper than this.
+pub fn water_roam_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterRoamDeep))
+}
+
+/// Swimming, how far past the body's width a bank is looked for.
+pub fn water_climb_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterClimbReach))
 }

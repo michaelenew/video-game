@@ -332,7 +332,7 @@ a player's settings are kept (a file, or local storage) and where a panic can be
 read are `crates/game/src/platform.rs`. How the peer is reached (UDP, or a
 public broker and WebRTC) is `online.rs`.
 Whether there is a checkout to commit a bake to is `bake.rs` and `hub.rs`.
-Enforced by `crates/game/tests/one_platform.rs`, which fails on `std::env`,
+Enforced by `crates/game/tests/one_platform.rs` (built and run with `-p manual`, so that it does not build the game), which fails on `std::env`,
 `std::fs`, `std::net`, `std::process`, `std::thread` or `web_sys` anywhere else
 in the crate.
 
@@ -502,13 +502,38 @@ and loads the page in headless Chromium, fails on any console error, failed
 request or missing controls entry, and leaves a screenshot. Look at the
 screenshot; a page that loads clean and draws nothing has still failed.
 
+## Building: warm, small, and one at a time
+
+A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every
+session on the machine. So:
+
+- **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
+  worktree it first takes the main checkout's compiled dependencies
+  (`scripts/seed-target.sh`); only our own crates compile.
+- **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
+  judges our crates by mtime, so it takes the other checkout's build for
+  yours, and replaces its libraries under a running test.
+- **`-p` the crate you touched.** No `game` build unless pictures are needed,
+  and then through `./scripts/game-bin.sh`, which reuses a binary built from
+  the same source; its header lists what needs no rebuild (the models,
+  flags, `SHOT_*`). The screenshot, reel and profile scripts use it.
+- **One cargo at a time.** Two share the cores and both look slow.
+- **A build over 10 minutes is reported.** `cargo.sh` ends with a `BUILD
+  ALERT` line: send it on the same turn. `./scripts/cargo.sh --report` gives
+  today's build time for a report.
+
 ## Checks before you push
 
 ```
-cargo fmt --all
-cargo clippy --workspace --all-targets
-cargo test --workspace
+./scripts/cargo.sh fmt --all
+./scripts/gate.sh
 ```
+
+`gate.sh` is format, every test, lint, the browser build's type-check and the
+frame budgets, once each; its last line is PASS or FAIL. While working, run the
+tests of what you touched: `./scripts/test-all.py -p sim --only combat,feel`.
+**A test that takes a minute is a cost every session pays**: the runner prints
+the ten slowest programs; look at them when yours is new there.
 
 These are the only checks there are: they run on your machine, and nothing
 runs them for you. The two workflows in `.github/` publish things and test

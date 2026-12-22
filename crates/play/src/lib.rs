@@ -15,7 +15,10 @@
 //! (`regions::Ledger::for_tape`), so `save` writes a file the hunter's judge
 //! (`cargo run -p hunt --bin replay`) reproduces bit for bit.
 
+mod bot;
+mod hand;
 mod intent;
+mod jump;
 mod loot_c;
 mod lures;
 mod morph;
@@ -25,6 +28,9 @@ mod observe;
 mod path;
 mod reach;
 mod round;
+mod seen;
+mod strip;
+pub use strip::KEEP as STRIP_KEEP;
 
 use std::path::PathBuf;
 
@@ -36,7 +42,9 @@ use sim::state::{MAX_PLAYERS, Phase, QUARRY};
 use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
+pub use hand::Skill;
 pub use observe::{Ent, Landmark, View, set_test_landmarks};
+pub use path::{HOP_REACH, rehearsed_frames};
 
 /// The text of `help`: the whole protocol.
 pub const HELP: &str = "\
@@ -46,6 +54,8 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
         start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
+        skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
+        mistimes jumps and drifts; the same seed plays the same. Also `start <scn> skill 50 seed 3`.
 §n       gear | take [name] | use    (the Novice)
 §z       bag | feed <n|name> | take [name] | morph   (the morph)
 SEE     obs (o) | eye [WxH] | task (hall only)
@@ -79,6 +89,17 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         they say why (`stuck: ...`). A body come back into view wakes an intent only
         if it is the one named; a creature never seen before still wakes; the rest
         are listed in the reply.
+BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
+        You say what; a bot plays the stick. target: a creature id (c3), a name from the `landmarks:`
+        line, `down` (the last lower place you stood), or <x> <z> (the numbers after @). It routes over land (dry ground first), hops what your
+        class can hop, and goes only over ground that has been on your screen (a picture, `obs`): where
+        the way would cross ground you have not looked at, it stops and says where (look there first).
+        `climb` takes the stones and steps up toward the target as far as they go. `get away` runs from
+        the nearest creature (or `from <id>`), keeping to ground you have seen, out of its sight where it can.
+        It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
+        and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
+        fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
+        unseen (ground not looked at). `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
         with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
@@ -92,6 +113,7 @@ REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at 
         `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
         (foes/nearest count only what is on the screen)
         reasons: time cap done arrived hit windup new kill fell dead won task stuck
+        (the BOT verbs add hurt dropped slow cannot unseen)
         errors: `error <code>: <message> -- <hint>`
 OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
         (R/L degrees, 180=behind) hp doing. Only what is on screen and not behind
@@ -123,6 +145,11 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
 §bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
 §bBOTH   `bag`/`feed <n|name> [yes]`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
+STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived  why`
+        note <n> <text>: your words on picture n.  shot <n>: picture n again, from its moment
+        fork <n> [then <command>]: a new run (r1.1) from picture n, the game as it was there,
+        and what the screen had shown; then carries on with the command. runs: each run and
+        where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
 /// The help text. `cut` is `Some('n')` for a Novice session, so a
@@ -223,6 +250,8 @@ pub struct Ev {
 struct Chain {
     woke: Option<String>,
     need_obs: bool,
+    /// The last stretch's kick-out: its reason, and what it said of it.
+    settled: Option<(String, String)>,
 }
 
 /// An error line, the one shape every refusal takes.
@@ -270,6 +299,14 @@ const DEFAULT_CAP: u32 = 8 * 60;
 /// A `goto` crosses a level: a minute unless told.
 const GOTO_CAP: u32 = 60 * 60;
 
+/// One fall, in map metres: left from, aimed at, landed at.
+#[derive(Clone, Copy, Debug)]
+pub struct Fall {
+    pub from: [f32; 3],
+    pub aim: Option<[f32; 3]>,
+    pub landed: [f32; 3],
+}
+
 /// A session: the world, the tape of it, and everything the agent has set.
 pub struct Session {
     pub(crate) w: World,
@@ -301,6 +338,9 @@ pub struct Session {
     /// (`eye::words`), and the cost of the last one, in milliseconds.
     scene_words: bool,
     pub scene_ms: f32,
+    /// Every fall a walk ended on (round 12, ease): where the feet left the ground, where the leg in
+    /// hand was going (map metres, `x y z`), and where they came down.
+    pub fall_log: Vec<Fall>,
     /// What the line being run has done so far.
     chain: Chain,
     progress: Progress,
@@ -329,6 +369,15 @@ pub struct Session {
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
+    /// What has been on the tester's screen (`seen.rs`): the bot's whole world.
+    pub(crate) mem: seen::Memory,
+    /// The last bot run ended in the air (a cap caught it mid-jump).
+    pub(crate) bot_air: bool,
+    /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
+    pub(crate) skill: hand::Skill,
+    pub(crate) clumsy: hand::Clumsy,
+    /// Frames the bot has walked in water over the ankles, and frames walked.
+    pub(crate) bot_wet: (u32, u32),
     /// A `goto` a wake cut short: the frame it stopped on, and the walk in
     /// hand (`intent::Intent::park`). The same `goto` on that very frame
     /// carries on with it, rather than replanning from wherever a wake caught
@@ -344,6 +393,10 @@ pub struct Session {
     pub(crate) morph: Option<morph::Play>,
     /// Frames this command has run, for event offsets.
     ran: u32,
+    /// The review strip: every run's pictures (`strip.rs`).
+    pub(crate) strip: strip::Strip,
+    /// Frames stepped since the session began, for knowing whether a line ran time.
+    pub(crate) stepped: u64,
 }
 
 impl Default for Session {
@@ -386,6 +439,7 @@ impl Session {
             replaying: false,
             scene_words: false,
             scene_ms: 0.0,
+            fall_log: Vec::new(),
             chain: Chain::default(),
             progress: Progress::default(),
             hp0: 0,
@@ -415,12 +469,19 @@ impl Session {
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
+            mem: Default::default(),
+            bot_air: false,
+            skill: hand::Skill::default(),
+            clumsy: hand::Clumsy::default(),
+            bot_wet: (0, 0),
             parked: None,
             hunter: None,
             over: None,
             camp: None,
             morph: None,
             ran: 0,
+            strip: Default::default(),
+            stepped: 0,
         }
     }
 
@@ -541,7 +602,64 @@ impl Session {
         out
     }
 
+    /// `skill [<0-100>] [seed <n>]`: how clumsy the bot's hand is (`hand.rs`); alone, what it is.
+    fn skill_cmd(&mut self, args: &[&str]) -> String {
+        match hand::Skill::parse(args) {
+            Ok((level, seed)) => {
+                if let Some(l) = level {
+                    self.skill.level = l;
+                }
+                if let Some(s) = seed {
+                    self.skill.seed = s;
+                }
+                format!(
+                    "skill {} seed {}: the bot's hand ({})",
+                    self.skill.level,
+                    self.skill.seed,
+                    if self.skill.level >= 100 {
+                        "perfect"
+                    } else {
+                        "it mistimes jumps, drifts, loses a run-up, as a person does; the same seed plays the same"
+                    }
+                )
+            }
+            Err(e) => err("usage", e, "skill <0-100> [seed <n>]"),
+        }
+    }
+
     fn start(&mut self, args: &[&str]) -> String {
+        // `skill <n>` and `seed <n>` among a start's words are the setting, not the scenario.
+        let mut rest: Vec<&str> = Vec::new();
+        let mut set: Vec<&str> = Vec::new();
+        let mut i = 0;
+        while i < args.len() {
+            if matches!(args[i], "skill" | "seed") && i + 1 < args.len() {
+                set.extend(&args[i..i + 2]);
+                i += 2;
+            } else {
+                rest.push(args[i]);
+                i += 1;
+            }
+        }
+        if !set.is_empty() {
+            let mut words: Vec<&str> = Vec::new();
+            for w in &set {
+                if *w != "skill" {
+                    words.push(w);
+                }
+            }
+            if let Err(e) = hand::Skill::parse(&words).map(|(l, s)| {
+                if let Some(l) = l {
+                    self.skill.level = l;
+                }
+                if let Some(s) = s {
+                    self.skill.seed = s;
+                }
+            }) {
+                return err("usage", e, "start <scn> [class] [skill <0-100>] [seed <n>]");
+            }
+        }
+        let args = &rest[..];
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
         // `start underfall novice` (`novice-c` is the name it had as a cut);
         // `start underfall morph` (`morph-y` the name of the cut it came from).
@@ -693,15 +811,16 @@ impl Session {
         self.heard.clear();
         self.bolted = false;
         self.last_seen.clear();
+        self.mem = Default::default();
+        self.bot_air = false;
+        self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
         self.intent = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
-        self.hunter = self.w.hunted().into_iter().flatten().next().and_then(|sp| {
-            hunt::plans::card(sp)
-                .map(|card| hunt::Hunter::of(card, 0, 0x2545_F491, hunt::jump_apex(class)))
-        });
+        self.hunter = self.fresh_hunter();
+        self.begin_strip();
         self.over = None;
         self.ran = 0;
         // The opening look is the game's: along the fighter's facing, level
@@ -822,6 +941,7 @@ impl Session {
     /// and what it sends is what is recorded on the tape and fed the way the
     /// game feeds it. Returns what happened in it.
     pub(crate) fn frame(&mut self, want: Input) -> Vec<Ev> {
+        self.stepped += 1;
         let before = self.w.clone();
         if let Some(h) = self.hunter.as_mut() {
             h.watch(&self.w);
@@ -844,6 +964,12 @@ impl Session {
         self.camp_after(&before, hp_before, &mut pre);
         self.aim = input.aim;
         self.pitch = input.pitch;
+        if self.started && self.w.players[0].grounded {
+            let o = self.w.map_origin();
+            let p = self.w.players[0].pos;
+            self.mem
+                .stood([m(p.x.add(o.x)), m(p.y.add(o.y)), m(p.z.add(o.z))]);
+        }
         if self.ran == 0 {
             self.hp0 = hp_before;
         }
@@ -1080,6 +1206,16 @@ impl Session {
         if let Some(e) = ev {
             s.push_str(&format!(" ev={}", quoted(&e.text)));
         }
+        // What the strip says of it: the reason, else the event, else what was nearest.
+        let near = match foes.first() {
+            Some(n) => format!("nearest {}@{:.1}m", n.ent.label(), n.gap),
+            None => "nothing on the screen".to_string(),
+        };
+        let said = why
+            .map(str::to_string)
+            .or_else(|| ev.map(|e| e.text.clone()))
+            .unwrap_or(near);
+        self.chain.settled = Some((reason.to_string(), said));
         self.chain.woke = Some(s);
         self.chain.need_obs = true;
     }
@@ -1093,6 +1229,7 @@ impl Session {
     /// closed the line -- the observation, then the `woke:` line.
     pub fn run(&mut self, line: &str) -> String {
         self.chain = Chain::default();
+        let stepped0 = self.stepped;
         let mut out = Vec::new();
         for part in line.split(';') {
             let part = part.trim();
@@ -1110,6 +1247,34 @@ impl Session {
                 Some("start" | "obs" | "o" | "look?")
             )
         });
+        // What the tester was shown: a picture, an observation, a look round.
+        let shown = line.split(';').any(|p| {
+            let mut w = p.split_whitespace();
+            match w.next() {
+                Some("eye" | "watch") => true,
+                Some("look") => w.next() == Some("round"),
+                _ => false,
+            }
+        });
+        // A line that ended game time keeps its picture (`strip.rs`). A `start`
+        // is a new walk, not a reply within one.
+        let begins = line
+            .split(';')
+            .any(|p| p.split_whitespace().next() == Some("start"));
+        let mut picture = None;
+        if self.started && !begins && self.stepped > stepped0 {
+            let (kind, reason) = match self.chain.settled.clone() {
+                Some(k) => k,
+                None => (
+                    line.split_whitespace().next().unwrap_or("").to_string(),
+                    String::new(),
+                ),
+            };
+            picture = Some(self.record_picture(kind, reason));
+        }
+        if self.started && (self.chain.need_obs || asked || shown) {
+            self.remember_screen();
+        }
         let pic = self.picture && self.started && !self.replaying && (self.chain.need_obs || asked);
         if self.chain.need_obs && self.started {
             out.push(self.observe());
@@ -1126,7 +1291,10 @@ impl Session {
             });
         }
         if let Some(w) = self.chain.woke.take() {
-            out.push(w);
+            out.push(match picture {
+                Some(n) => format!("{w} run={} pic={n}", self.run_id()),
+                None => w,
+            });
         }
         out.join("\n")
     }
@@ -1200,6 +1368,7 @@ impl Session {
                 self.camp.is_some().then_some('n')
             }),
             "list" | "ls" => self.list(),
+            "skill" => self.skill_cmd(args),
             "start" => self.start(args),
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
@@ -1262,7 +1431,17 @@ impl Session {
                 self.timed(ran, &evs)
             }
             "do" | "d" => self.do_intent(args),
+            "fight" => self.do_intent(&bot::fight_args(args)),
+            "go" | "climb" | "flee" | "get" if bot::verb_of(cmd, args).is_some() => {
+                let (verb, skip) = bot::verb_of(cmd, args).expect("checked");
+                self.bot_command(verb, &args[skip..])
+            }
             "watch" => self.watch_cmd(args),
+            "strip" => self.strip_cmd(args),
+            "note" => self.note_cmd(args),
+            "shot" => self.shot_cmd(args),
+            "fork" => self.fork_cmd(args),
+            "runs" => self.runs_cmd(),
             "save" => match args.first() {
                 None => err("usage", "save wants a path", "save <path>"),
                 Some(path) => {
@@ -1316,6 +1495,15 @@ impl Session {
             "quit" | "exit" => "bye".into(),
             _ => err("unknown_command", format!("no command `{cmd}`"), "`help`"),
         }
+    }
+
+    /// The scripted hunter for this world, as `start` makes it.
+    pub(crate) fn fresh_hunter(&self) -> Option<hunt::Hunter> {
+        let class = self.class;
+        self.w.hunted().into_iter().flatten().next().and_then(|sp| {
+            hunt::plans::card(sp)
+                .map(|card| hunt::Hunter::of(card, 0, 0x2545_F491, hunt::jump_apex(class)))
+        })
     }
 
     fn can_see(&self) -> Result<(), String> {
@@ -1755,16 +1943,17 @@ impl Session {
                 break;
             }
         }
+        let rest = self.intent.as_ref().map(|i| i.rest);
         if reason != "arrived" && reason != "stuck" {
             if let Some(i) = self.intent.take() {
                 self.parked = i.park(self.w.frame);
             }
         }
         self.intent = None;
-        // Leave the look level unless something is on the screen in reach: a
-        // far target below is not looked down at.
-        if !self.views().iter().any(|v| v.seen && v.gap <= 15.0) {
-            self.want.1 = 0;
+        // The pitch the player had before the intent comes back: what was
+        // looked down at to fight stays where the fight was.
+        if let Some(rest) = rest {
+            self.want.1 = rest;
         }
         self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
         self.timed(ran, &all)
@@ -1793,6 +1982,12 @@ fn state_key(doing: &str) -> String {
 
 /// `30` frames, or `2s` / `1.5s` seconds.
 /// One command runs at most [`MAX_FRAMES`].
+/// Game time in the strip's words: `mm:ss`.
+pub(crate) fn mmss_of(frame: u32) -> String {
+    let s = frame / 60;
+    format!("{:02}:{:02}", s / 60, s % 60)
+}
+
 pub fn frames_of(s: &str) -> Option<u32> {
     uncapped(s).filter(|n| *n <= MAX_FRAMES)
 }

@@ -52,5 +52,16 @@ fn a_goto_that_ends_stuck_says_what_shuts_it_from_there() {
         .find(|l| l.starts_with("woke: stuck"))
         .unwrap_or_else(|| panic!("not stuck: {}", r.lines().last().unwrap_or("")));
     assert!(why.contains("no nearer the goal"), "{why}");
-    assert!(why.contains("-- from here walking stops"), "{why}");
+    // **Round 11**: the walker now climbs the terraces' stairs (`goto` counts
+    // the climb to a goal above it, `path::PER_CLIMB`) and ends this walk on
+    // the first terrace, from where the grid sees the way on: the stuck line
+    // then says no more than that it is stuck. What it must not do is say
+    // nothing when the grid says the goal is shut from where the walker is.
+    if !why.contains("-- from here walking stops") {
+        let again = s.run("do goto -21 24 1s");
+        assert!(
+            !again.contains("error not_walkable"),
+            "the grid says shut from here, and the stuck line did not: {why} / {again}"
+        );
+    }
 }

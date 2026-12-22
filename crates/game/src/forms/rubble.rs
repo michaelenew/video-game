@@ -28,14 +28,14 @@ pub fn heap_seed(s: &Solid) -> Option<u32> {
 }
 
 /// How far a spray stand's box goes below the ground under it, metres: its
-/// foot is the sim's `-10 m`, its floor `-3 m`, and the part under the floor
+/// foot is the sim's `-10 m`, its floor `+1 m` (the hill's plateau), and the part under the floor
 /// is never seen, so the form leaves it out (see [`lift_mesh`]). Zero for any
 /// other box.
 pub fn buried(s: &Solid) -> f32 {
     if spray::which_heap(s).is_none() {
         return 0.0;
     }
-    let floor = spray::FLOOR as f32 / 100.0;
+    let floor = spray::HILL_FLOOR as f32 / 100.0;
     (floor - s.min.y.to_f32_for_render()).max(0.0)
 }
 
@@ -273,12 +273,12 @@ mod tests {
     }
 
     /// The buried part of a spray stand is left out: a stand's foot is the
-    /// sim's ten metres down and its floor three, so seven metres are under the
+    /// sim's ten metres down and its floor one up, so eleven metres are under the
     /// ground and never seen. A box that is no heap has none.
     #[test]
     fn a_buried_stand_is_not_built_under_the_floor() {
         let stand = spray::heaps()[0].stands[0].solid();
-        assert!((buried(&stand) - 7.0).abs() < 0.01, "{}", buried(&stand));
+        assert!((buried(&stand) - 11.0).abs() < 0.01, "{}", buried(&stand));
         let other =
             sim::arena::Solid::cm([0, -1000, 0], [100, 3110, 100], sim::arena::Material::Rock);
         assert_eq!(buried(&other), 0.0);

@@ -260,6 +260,17 @@ struct Grid {
     h: i32,
     starts: Vec<u32>,
     entries: Vec<u32>,
+    /// **Each entry's box** (min x, max x, min z, max z, min y, max y, raw), run for run
+    /// beside `entries`: what [`Atlas::near`] turns a tile's boxes away on
+    /// without reading the box -- a tile under a great tree holds hundreds
+    /// of them, and a body's query overlaps a handful. Dense on purpose: a
+    /// query walks a tile's run of these, not the scattered boxes.
+    reach: Vec<[i32; 6]>,
+    /// Whether each entry's box holds the camera off
+    /// ([`Atlas::holds_the_camera`]), run for run beside `entries`: a tile
+    /// under a great tree is nearly all wood the camera passes through, and
+    /// a query for the boxes that hold it should not read it.
+    held: Vec<bool>,
     place_starts: Vec<u32>,
     place_entries: Vec<u16>,
 }
@@ -530,11 +541,20 @@ impl Atlas {
         let starts = prefix(&counts);
         let place_starts = prefix(&place_counts);
         let mut entries = vec![0u32; *starts.last().unwrap_or(&0) as usize];
+        let mut reach = vec![[0i32; 6]; entries.len()];
         let mut place_entries = vec![0u16; *place_starts.last().unwrap_or(&0) as usize];
         let mut fill = starts.clone();
         for (i, s) in solids.iter().enumerate() {
             each(span((s.min.x, s.min.z), (s.max.x, s.max.z)), &mut |t| {
                 entries[fill[t] as usize] = i as u32;
+                reach[fill[t] as usize] = [
+                    s.min.x.raw(),
+                    s.max.x.raw(),
+                    s.min.z.raw(),
+                    s.max.z.raw(),
+                    s.min.y.raw(),
+                    s.max.y.raw(),
+                ];
                 fill[t] += 1;
             });
         }
@@ -546,7 +566,7 @@ impl Atlas {
             });
         }
 
-        Atlas {
+        let mut atlas = Atlas {
             places,
             solids,
             sources,
@@ -567,10 +587,19 @@ impl Atlas {
                 h,
                 starts,
                 entries,
+                reach,
+                held: Vec::new(),
                 place_starts,
                 place_entries,
             },
-        }
+        };
+        atlas.grid.held = atlas
+            .grid
+            .entries
+            .iter()
+            .map(|&i| atlas.holds_the_camera(i as usize))
+            .collect();
+        atlas
     }
 
     /// The place an arena is on this map, by its index, if it is on it.
@@ -649,6 +678,21 @@ impl Atlas {
             .is_none_or(|p| arena::relief::is_flat(p.arena))
     }
 
+    /// **How deep the water is over the ground at a map point**: the land's
+    /// surface minus its height, or `None` where it is dry (and in a place
+    /// with its own floor -- a room, the town -- which holds none). The one
+    /// answer to *how deep is it here*, for a body (`crate::water`), a
+    /// creature's roam and the rig's reach alike; `floor_at` says only that
+    /// it is water.
+    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
+        let land = self.land.as_ref()?;
+        if self.pad_at(x, z).is_some() {
+            return None;
+        }
+        let sample = land.sample(x, z);
+        sample.water.map(|surface| surface.sub(sample.height))
+    }
+
     /// What the floor is made of at a map point, ignoring every box.
     pub fn floor_at(&self, x: Fx, z: Fx) -> Material {
         if let Some(land) = &self.land {
@@ -678,12 +722,23 @@ impl Atlas {
     /// box in a tile the query box touches. A superset of the boxes that
     /// overlap it, never a subset.
     pub fn near(&self, lo: (Fx, Fx), hi: (Fx, Fx)) -> Near<'_> {
+        self.near_between(lo, hi, (Fx::from_raw(i32::MIN), Fx::from_raw(i32::MAX)))
+    }
+
+    /// [`Atlas::near`], and only boxes that overlap the heights `y` (low,
+    /// high) too: what a line high over a tree's foot asks, so it is not
+    /// handed the trunk's whole stack.
+    pub fn near_between(&self, lo: (Fx, Fx), hi: (Fx, Fx), y: (Fx, Fx)) -> Near<'_> {
         let mut near = Near {
             atlas: self,
             cursors: [(0, 0); MAX_TILES],
             n: 0,
             last: None,
             all: None,
+            lo: (lo.0.raw(), lo.1.raw()),
+            hi: (hi.0.raw(), hi.1.raw()),
+            y: (y.0.raw(), y.1.raw()),
+            held: false,
         };
         let Some((ax, az, bx, bz)) = self.grid.span(lo, hi) else {
             return near;
@@ -700,6 +755,7 @@ impl Atlas {
                 if s < e {
                     near.cursors[near.n as usize] = (s, e);
                     near.n += 1;
+                    near.pass_over(near.n as usize - 1);
                 }
             }
         }
@@ -755,6 +811,51 @@ pub struct Near<'a> {
     last: Option<u32>,
     /// Too many tiles: every box in order, from here.
     all: Option<u32>,
+    /// The query box (x, z, raw): a box outside it, or outside `y`, is never
+    /// yielded.
+    lo: (i32, i32),
+    hi: (i32, i32),
+    /// The heights it is within (raw): everything, unless asked.
+    y: (i32, i32),
+    /// Only the boxes that hold the camera off.
+    held: bool,
+}
+
+impl Near<'_> {
+    /// **Only the boxes that hold the camera off**
+    /// ([`Atlas::holds_the_camera`]): what [`Terrain::seen_around`] reads,
+    /// turned away here rather than after each is read.
+    ///
+    /// [`Terrain::seen_around`]: crate::arena::Terrain::seen_around
+    pub fn held(mut self) -> Self {
+        self.held = true;
+        for k in 0..self.n as usize {
+            self.pass_over(k);
+        }
+        self
+    }
+
+    /// Move cursor `k` on to the next box that overlaps the query box
+    /// (touching counts), leaving it where it is if it is on one.
+    fn pass_over(&mut self, k: usize) {
+        let (mut pos, end) = self.cursors[k];
+        let reach = &self.atlas.grid.reach;
+        while pos < end {
+            let r = &reach[pos as usize];
+            if r[1] >= self.lo.0
+                && r[0] <= self.hi.0
+                && r[3] >= self.lo.1
+                && r[2] <= self.hi.1
+                && r[5] >= self.y.0
+                && r[4] <= self.y.1
+                && (!self.held || self.atlas.grid.held[pos as usize])
+            {
+                break;
+            }
+            pos += 1;
+        }
+        self.cursors[k].0 = pos;
+    }
 }
 
 impl Iterator for Near<'_> {
@@ -781,6 +882,7 @@ impl Iterator for Near<'_> {
             }
             let (k, v) = best?;
             self.cursors[k].0 += 1;
+            self.pass_over(k);
             if self.last != Some(v) {
                 self.last = Some(v);
                 return Some(v);

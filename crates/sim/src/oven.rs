@@ -1624,6 +1624,24 @@ scalars! {
     StoneHurlSize,    "Stone creatures", "A hurled slab's radius, as a share of the eruption's radius", Fixed, fx(1,10), fx(2,1);
     StoneOpenFrom,    "Stone creatures", "A stone creature reaches for its stone first when its target is past this share of the stone's reach", Fixed, 0, fx(1,1);
     StoneOpenChance,  "Stone creatures", "At range, the chance a stone creature's choice is its stone attack", Fixed, 0, fx(1,1);
+    // **Water a body wades and swims in** (`crate::water`, 2026-12-20, the
+    // owner: "it is very clearly unfinished to simply walk into the water
+    // with no resistance, and keep walking along the bed"). Appended, as
+    // every knob above is. Depths are the water's own, over the ground.
+    WaterKnee,        "Water", "Wading: no slowing in water shallower than (m)",             Fixed, 0, fx(3,1);
+    WaterWaist,       "Water", "Wading: the slowing is full at this depth, the waist (m)",    Fixed, fx(1,10), fx(3,1);
+    WaterWaistSlow,   "Water", "Wading: walks at (x walk) at the waist",                      Fixed, fx(1,10), fx(1,1);
+    WaterSwimFrom,    "Water", "Over its head: swims, and does not walk the bed, from (m)",   Fixed, fx(1,2), fx(6,1);
+    WaterSwimSpeed,   "Water", "Swimming: moves at (x walk)",                                 Fixed, fx(1,20), fx(1,1);
+    WaterFloat,       "Water", "Swimming: the feet hang this far under the surface (m)",      Fixed, 0, fx(4,1);
+    WaterBuoy,        "Water", "Swimming: rises or sinks to the surface line at most (m/s)",  Fixed, fx(1,1), fx(20,1);
+    WaterClimbOut,    "Water", "Swimming: climbs out onto a bank no higher over the surface than (m)", Fixed, 0, fx(3,1);
+    WaterRoamDeep,    "Water", "A creature on foot will not step into water deeper than (m)", Fixed, fx(1,2), fx(30,1);
+    WaterClimbReach,  "Water", "Swimming: a bank is looked for this far past the body's width (m)", Fixed, 0, fx(2,1);
+    // **A hold with no way up lets go** (2026-12-21, `state::hang_on`): a
+    // ledge with no room on top and nothing over it, pressed into, is let go
+    // of after this long.
+    LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
 }
 
 // ---------------------------------------------------------------------------
@@ -2785,7 +2803,28 @@ impl Knob {
 /// machines of a match agreed on to start it and keep agreeing on however
 /// many knobs it moves, the edits themselves being in the world's own hash.
 /// What `World::checksum` folds in.
+///
+/// Kept until the Oven's next edit ([`EDITS`], counted after every write): it
+/// reads every knob there is, which was more work than the frame whose
+/// checksum it goes into, and online play takes one a frame.
 pub fn base_hash() -> u64 {
+    thread_local! {
+        static KEPT: std::cell::Cell<Option<(u32, u64)>> = const { std::cell::Cell::new(None) };
+    }
+    let now = edits();
+    if let Some((at, hash)) = KEPT.get()
+        && at == now
+    {
+        return hash;
+    }
+    let hash = base_hash_now();
+    KEPT.set((edits() == now).then_some((now, hash)));
+    hash
+}
+
+/// [`base_hash`], worked out from every knob.
+#[doc(hidden)]
+pub fn base_hash_now() -> u64 {
     if !ANY_ADOPTED.load(Ordering::Relaxed) {
         return hash();
     }

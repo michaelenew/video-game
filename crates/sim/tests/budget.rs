@@ -934,3 +934,78 @@ fn input_script(frames: u32) -> Vec<[Input; 2]> {
         })
         .collect()
 }
+
+/// **Every frame at the great tree's foot, one by one** (ignored: a reading,
+/// not a guard). [`a_frame_of_simulation_fits_its_budget`] keeps the best of
+/// three 600-frame *averages*, so a single frame several times the mean is
+/// invisible to it -- and at the foot of the Great Tree single frames reach
+/// 300-630 us on the line itself, past [`ADVANCE_BUDGET_NS`] (the creature
+/// lead's round-3 report, 2026-12-19; docs/world/backlog.md). This prints the
+/// mean, the quantiles and a histogram of every frame, every class, three
+/// passes: run it on two checkouts, interleaved, to compare them.
+///
+/// `cargo test --release -p sim --test budget every_frame_at_the_great_tree -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn every_frame_at_the_great_tree() {
+    let script = input_script(FRAMES);
+    let mut all: Vec<u128> = Vec::new();
+    // Each frame is the same work every pass, so the quickest of its passes
+    // is the frame without the machine's noise: the worst of those is the
+    // worst frame that is the simulation's own.
+    let mut quickest = vec![u128::MAX; script.len()];
+    let mut worst_quickest = (0u128, 0usize, 0usize);
+    for class in ALL_CLASSES {
+        quickest.fill(u128::MAX);
+        for _ in 0..REPEATS {
+            let mut w = standing_at(class, sim::arena::ArenaId::WOOD, (0, -33500));
+            for (frame, inputs) in script.iter().enumerate() {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                let ns = t.elapsed_ns();
+                all.push(ns);
+                quickest[frame] = quickest[frame].min(ns);
+            }
+            std::hint::black_box(w.checksum());
+        }
+        for (frame, ns) in quickest.iter().enumerate() {
+            if *ns > worst_quickest.0 {
+                worst_quickest = (*ns, class as usize, frame);
+            }
+        }
+    }
+    println!(
+        "worst frame by its quickest pass: {}us (class {}, frame {})",
+        worst_quickest.0 / 1000,
+        worst_quickest.1,
+        worst_quickest.2
+    );
+    all.sort_unstable();
+    let n = all.len();
+    let at = |num: usize, den: usize| all[(n - 1) * num / den] / 1000;
+    println!(
+        "every frame at the great tree's foot: n={n} mean={}us p50={} p90={} p99={} p99.9={} max={}; budget {}us",
+        all.iter().sum::<u128>() / n as u128 / 1000,
+        at(1, 2),
+        at(9, 10),
+        at(99, 100),
+        at(999, 1000),
+        at(1, 1),
+        ADVANCE_BUDGET_NS / 1000,
+    );
+    let mut line = String::from("bins (us):");
+    let mut lo = 0;
+    for hi in [50u128, 100, 150, 200, 300, 500, 1000, u128::MAX] {
+        let count = all
+            .iter()
+            .filter(|&&x| x / 1000 >= lo && x / 1000 < hi)
+            .count();
+        if hi == u128::MAX {
+            line += &format!(" [{lo},inf):{count}");
+        } else {
+            line += &format!(" [{lo},{hi}):{count}");
+        }
+        lo = hi;
+    }
+    println!("{line}");
+}

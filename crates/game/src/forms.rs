@@ -36,6 +36,7 @@ mod lid;
 pub mod limb;
 pub mod rubble;
 pub mod shore;
+pub mod stone;
 pub mod throat;
 pub mod trail;
 

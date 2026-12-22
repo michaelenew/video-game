@@ -1072,8 +1072,20 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/cargo.sh <cargo args>",
+                "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
+            ),
+            e(
+                "./scripts/seed-target.sh",
+                "Give a git worktree the main checkout's compiled dependencies. cargo.sh runs it.",
+            ),
+            e(
+                "./scripts/game-bin.sh",
+                "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
-                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands. Build the game first.",
+                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
                 "./scripts/p2p-localhost.sh",
@@ -1094,6 +1106,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/room-desktop.sh [prefix]",
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
+            ),
+            e(
+                "./scripts/gate.sh",
+                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
+                "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
             ),
             e(
                 "./scripts/versus-check.sh",
@@ -1129,6 +1149,10 @@ pub const SECTIONS: &[Section] = &[
                 "Drive player one from a script instead of the keyboard.",
             ),
             e("DEBUG_OVERLAY=1", "Start with the F1 overlay on."),
+            e(
+                "ARENA_CHECKOUT=<dir>",
+                "Read the models from, and bake into, this checkout rather than the one the program was built in. scripts/game-bin.sh sets it.",
+            ),
             e(
                 "SHOT_FRAME=<n>",
                 "Run to exactly frame n and stop. Makes two captures comparable.",
@@ -1258,6 +1282,10 @@ pub const SECTIONS: &[Section] = &[
                 "Take the camera off the fight and put it distance metres from that seat's fighter (0 is player one), angle degrees round from straight in front of them, looking at height metres above their feet -- how a character is looked at as a piece of art: SHOT_PORTRAIT=0,25,2.4,1.0 is the Shadow Reaver head to foot, 0,20,0.9,1.62 her face. Pair it with DEMO=0 and SHOT_FRAME, and --look brushed for the painted picture.",
             ),
             e(
+                "BODIES=0/4 cargo test --release -p game --bin game bodies_digest -- --ignored --nocapture",
+                "A line for every grown body: how many vertices, and one number for the whole of it at the detail the game draws. Run before and after a change to how a body is grown, and compare. BODIES=<share>/<shares> does one share of them, to run several side by side; left out, it does them all.",
+            ),
+            e(
                 "GROWN_OBJ=1 cargo test -p game --bin game grown_obj",
                 "Write the grown Ridgeback's mesh to target/grown.obj, to look at outside the game: what --grown-creatures draws, before the skin's detail. GROWN_OBJ=<species> (galewing, mantis, ...) writes that species' to target/grown_<species>.obj.",
             ),
@@ -1287,6 +1315,10 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("SHOT_PITCH=<radians>", "Start the camera at a known pitch."),
             e("SHOT_YAW=<radians>", "Start the camera at a known bearing."),
+            e(
+                "SHOT_NOWATER=1",
+                "Turn off wading and swimming (every water depth walks as dry land), for a before picture of the water from the same build. A capture hook only.",
+            ),
             e(
                 "SHOT_DIST=<metres>",
                 "Pull the camera in for a capture. The arena default of eleven metres makes a pose unreadable.",

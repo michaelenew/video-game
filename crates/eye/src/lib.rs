@@ -99,6 +99,11 @@ pub struct Options {
     pub range: f32,
     /// The Meadow's records, drawn as the herd they are (`eye::distant`).
     pub distant: Vec<Distant>,
+    /// **Read back, not looked at**: only the depth and tags of the even rows
+    /// are drawn, and no colour is finished ([`Image::px`] is black). What
+    /// `play::seen` reads to know which ground was on the screen, at half the
+    /// cost, and the same value for every pixel it reads.
+    pub survey: bool,
 }
 
 impl Options {
@@ -112,6 +117,7 @@ impl Options {
             names: true,
             range: 300.0,
             distant: Vec::new(),
+            survey: false,
         }
     }
 }
