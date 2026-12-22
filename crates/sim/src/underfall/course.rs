@@ -651,11 +651,16 @@ pub fn gap(a: &[P], b: &[P]) -> i32 {
         };
         let round = q.iter().map(|&v| from_mid(v)).max().unwrap_or(0).isqrt() + 1;
         let first = (0..p.len()).min_by_key(|&i| from_mid(p[i])).unwrap_or(0);
+        // The best so far as `far` was last worked out from it, and `far` squared.
+        let (mut was, mut far2) = (i64::MAX, i64::MAX);
         for i in 0..p.len() {
             let v = p[(first + i) % p.len()];
             if i > 0 {
-                let far = best.isqrt() + 1 + round;
-                if from_mid(v) >= far * far {
+                if best != was {
+                    let far = best.isqrt() + 1 + round;
+                    (was, far2) = (best, far * far);
+                }
+                if from_mid(v) >= far2 {
                     continue;
                 }
             }
@@ -782,11 +787,29 @@ fn place(from: &Stand, bearing: i32, form: Form, target: i32) -> (i32, i32) {
             .collect()
     };
     let fp = from.poly();
+    // Two discs: how near and how far their outlines (of 32 corners) can be
+    // with their middles this far apart settles most of the tries by itself.
+    let discs = match (from.form, form) {
+        (Form::Disc { r: a }, Form::Disc { r: b }) => Some((a + b) as i64),
+        _ => None,
+    };
     let (mut lo, mut hi) = (0, 4000);
     for _ in 0..16 {
         let mid = (lo + hi) / 2;
-        let g = gap(&fp, &shape(at(mid)));
-        if g < target {
+        let nearer = discs.and_then(|both| {
+            let to = at(mid);
+            let (x, z) = ((to.0 - from.at.0) as i64, (to.1 - from.at.1) as i64);
+            let (d2, want) = (x * x + z * z, target as i64 + both);
+            // The corners' circle is 0.5% wider than the flats'.
+            if d2 >= (want + 4) * (want + 4) {
+                Some(false)
+            } else if d2 < (want - both / 100 - 4).max(0).pow(2) {
+                Some(true)
+            } else {
+                None
+            }
+        });
+        if nearer.unwrap_or_else(|| gap(&fp, &shape(at(mid))) < target) {
             lo = mid;
         } else {
             hi = mid;
