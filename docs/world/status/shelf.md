@@ -6,6 +6,8 @@
 
 - Agreed with the Underfall lead (12-22): arrival is the waterfall exit at (-24, 574), feet y 190.2, facing ~west. Theirs: x > -36 (exit stone, hole, rim, spur, three broken rocks). Mine: everything else on top, incl. RISE (NW boulders) and PEAK (the two-horned mountain ~360 m west, top y 273) from summit.rs, moved to my own file; they delete theirs in the same step. Keep: a pull visible from the exit, walkable ground from it, a clear sight from the spur tip into the pit. Evidence: both blind walkers who got out went straight to the mountain, found it unclimbable, called the top "flat and empty".
 
+- From Systems (12-22): the Novice takes their first class at the first broken rock by the exit, `underfall::summit::BROKEN[0]` (~(-26.8, 565), y 190; the Underfall's ground). It is where the player stops first on top, so what is seen from there is the Shelf's next pull. Lands on the line after the Underfall's rounds 14-15.
+
 ## Needs from other seats
 - Engine lead: land (a height field) on top of the roof -- today the roof's top is one flat plate at y 190 and only rock solids can go on it (land is one height per point, and that point is the cave floor). Until then, natural shapes are built from solids.
 - Creature lead: the top's animals from the generator once the place is described (light, water, cover, height, food, magic).
