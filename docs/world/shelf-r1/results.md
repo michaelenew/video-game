@@ -42,6 +42,50 @@ lure and every node it reaches on the lid gets back (flood on a 1 m grid, ~30 s)
 over its cycle (real shapes); nothing east of x -36, over the hole or below the lid; cost ceiling. Findings fixed on the way:
 pits between lumps (pit filler `kit::fill_pits`, denser ridge), peg root clipped the trunk, hawser sway touched its neighbour.
 
+## Blind walks, the planned pair (2026-12-22, built at e4f277e6, after the line merge)
+
+`walks/novice.md`, `walks/champion.md`. Both audits passed (only the game tool), both past 10:00, neither died.
+
+| | slot 1 | slot 2 |
+| --- | --- | --- |
+| model, class | Haiku, Novice | Sonnet, Champion |
+| played | 10:00, 198 commands | 10:05, 97 commands |
+| left the roof | f232 (4 s), walked off a ledge | f117 (2 s), walked off a ledge |
+| back on the roof | by f25501 | f29872 |
+| time on the roof | about 3:00 | about 1:50 |
+| hp at the end | 11 (the cavern's creatures) | 135 (one fall took it from 970 to 225) |
+
+## What the four walks say
+
+- **The pit wins the first seconds.** Three of the four were off the roof within 13 s of game time, and the
+  fourth went down later. The Novice and Champion walked over the edge without meaning to. The hole is in the
+  Underfall's ground (x > -36): for that lead as much as ours.
+- **No lure paid anybody.** No report names anything reached or received on top.
+- **One lure read as a pull: the Hanging Stair.** The Champion saw the slabs up the mountain and the frame on
+  the summit, wanted to reach it, and could not find where the stair starts (f33741-34318).
+- **The tower has no way on** (Champion f31151-31697, first-pair Elementalist). Both asked for a first step.
+- Both walkers on the planned pair ended near the mountain or tower; the Novice spent the last 125 s of the run
+  in a gap at (-326, 580) and only watched. It walked in, and did not try walking back: not shown to be a trap.
+- The drover, mat, hawser, bobbers, peg and welling drew no remark from anyone.
+
+The Shelf has no lure cues (`sim::underfall::lures`), so the logs cannot say which lures were on screen; the
+distances below are logged positions only. Closest on the roof: Novice: mountain 10 m, Tumble 23 m (y 201).
+Champion: Peg 11 m, mountain 26 m, mat 36 m.
+
+## For the cut
+1. Something between the exit and the lip that stops an accidental walk into the pit, or makes the roof's pull
+   louder than the drop (with the Underfall lead).
+2. A first step, visible from the ground, at the Peg and at the Hanging Stair.
+3. Lure cues for the eight, so the next walks can tell "not seen" from "seen and passed".
+
+## Play-tool and rig faults (for whoever owns `play`)
+- The walker's own figure is a plain blue cylinder and their own footsteps print `snd: step stone`; walkers read
+  them as an object.
+- `score` printed DOES NOT REPRODUCE in both planned walks. Not investigated.
+- `play` has a `save <path>` command that writes a file: the Novice walker used it at the end. `rig/README.md`
+  says `play` must not expose a file command.
+- The Novice's opening text points to the wagon 540 m off, down in the pit: a pull away from the roof.
+
 ## Blind walks, first pair (2026-12-22, built at f09e1107: before the line merge at 0886386c)
 
 Two walkers, both audits passed (only the game tool), both past 10:00, neither died. Full reports: `walks/first-pair.md`.
@@ -68,13 +112,3 @@ What they did and said:
   whose first ledge is 6 m and reached only off the drover; the walker never mentions the drover.)
 - Both found the pit a stronger pull than anything on top once they looked down.
 - Neither remarked on the drover, the mat's hollows, the slabs or the gate.
-
-Play-tool faults that muddy the walk (for whoever owns `play`):
-- The walker's own figure is a plain blue cylinder in the pictures and their own footsteps print as
-  `snd: step stone`; both walkers read the two together as some "step stone" object. Slot 2 wished to be told
-  what it does.
-- `do attack` pitched the view to the ground at small targets (slot 1). Deep water left `get away` and `go`
-  refusing (slot 1, f32219).
-
-To add before another round: lure cues for the eight, so the logs say what was seen; a first step at the Peg
-that does not need the drover.
