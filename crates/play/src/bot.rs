@@ -472,7 +472,8 @@ impl Session {
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
         loop {
-            if ran >= cap {
+            // A jump in hand is let land first (three seconds at most), as a new sight is.
+            if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + 180) {
                 break;
             }
             // ---- what the bot does this frame
