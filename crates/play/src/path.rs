@@ -446,10 +446,14 @@ impl Path {
         if flat <= arrive && footed(w) && high_enough && level_ok {
             return Err(Stop::Arrived(flat));
         }
+        let late = w.frame.saturating_sub(self.mark);
         if d < self.best - 2.0 {
             self.best = d;
             self.mark = w.frame;
-        } else if w.frame.saturating_sub(self.mark) > o.patience {
+        } else if late > o.patience
+            // Not mid-leap: letting go there drops the body short (a blind walker, 106 hp).
+            && (footed(w) || late > o.patience + LAND_FRAMES)
+        {
             return Err(Stop::Stuck(format!(
                 "no nearer the goal for {}s (best {:.0} m off, now {:.0} m)",
                 o.patience / 60,
@@ -774,6 +778,9 @@ fn near_any(keep: &[V3], p: V3) -> bool {
 pub(crate) fn feet_water(ground: &sim::arena::Terrain, p: V3) -> f32 {
     sim::water::wet(ground, p).map_or(0.0, |w| m(w.surface.sub(p.y).clamp(Fx::ZERO, w.depth)))
 }
+
+/// The longest a walk that is giving up goes on to come down from a jump (frames).
+pub(crate) const LAND_FRAMES: u32 = 180;
 
 /// On its feet, or afloat: a swimmer is never footed (`sim::water::buoy`) and
 /// is as much on its way as one who is.
@@ -1170,6 +1177,37 @@ pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A walk that has come no nearer for its patience says so standing, never mid-leap (the
+    /// stick let go there drops the body short of the stone it was jumping for).
+    #[test]
+    fn a_walk_never_gives_up_in_the_air() {
+        let mut s = crate::Session::new();
+        s.run("start underfall novice");
+        s.run("step 60");
+        let mut w = Box::new(s.world().clone());
+        let me = w.players[0].pos;
+        let goal = me.add(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
+        let gov = Governor::new();
+        let gives_up = |w: &World, late: u32| {
+            let mut path = Path {
+                started: true,
+                mark: w.frame.wrapping_sub(late),
+                ..Path::default()
+            };
+            matches!(
+                path.frame(w, &gov, goal.add(w.map_origin()), 1.0, &Opts::OLD),
+                Err(Stop::Stuck(why)) if why.starts_with("no nearer the goal")
+            )
+        };
+        w.frame += 10_000;
+        assert!(footed(&w) && gives_up(&w, PATIENCE + 1));
+        w.players[0].pos.y = me.y.add(Fx::from_int(3));
+        w.players[0].grounded = false;
+        assert!(!gives_up(&w, PATIENCE + 1), "gave up in the air");
+        // Not for ever: a body that never comes down is let go of.
+        assert!(gives_up(&w, PATIENCE + LAND_FRAMES + 1));
+    }
 
     /// Walking into a low step out of the water (0.7 m deep over the
     /// feet, the step 1.3 m over them) never gets up it; walking with

@@ -51,8 +51,6 @@ const WAIST_DEEP: f32 = 0.9;
 const WAIST_OUT: f32 = 0.5;
 /// The longest a swim out of deep water is given (frames).
 const SWIM_OUT_FRAMES: u32 = 900;
-/// The longest a run goes on past its time to come down from a jump (frames).
-const LAND_FRAMES: u32 = 180;
 /// A swim out that has come no nearer for this long (frames) is given up.
 const SWIM_STALL: u32 = 240;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
@@ -637,7 +635,8 @@ impl Session {
         loop {
             // **Never let go in the air**: the stick and the jump let go mid-leap drop the
             // body short, so a run out of time comes down first.
-            if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + LAND_FRAMES) {
+            if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + crate::path::LAND_FRAMES)
+            {
                 break;
             }
             // ---- what the bot does this frame
