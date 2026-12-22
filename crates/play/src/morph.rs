@@ -320,6 +320,10 @@ impl Session {
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
+        // A part is taken into the bag, and a full bag leaves it where it lies
+        // (`take` refuses it for that): say so in its line, while it holds.
+        let room = seat.has_room();
+        let full = if room { "" } else { " (bag full)" };
         // What a kill left on the floor (`World::loose`, the sim's own).
         let fallen = self
             .w
@@ -338,7 +342,7 @@ impl Session {
             seen.push((
                 gap,
                 format!(
-                    "\npart {} d{gap:.0} {} @{:.1},{:.1}",
+                    "\npart {} d{gap:.0} {} @{:.1},{:.1}{full}",
                     item_name(*item),
                     bearing_text(self.off_look(at.sub(me))),
                     m(at.x),
