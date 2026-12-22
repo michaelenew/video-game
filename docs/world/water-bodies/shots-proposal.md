@@ -25,12 +25,12 @@ stone, or from above.
    puts a small swimmer's back about 2.7 m down in 6 m of water, out of reach.
 
 Because the 2 metres are along the path, the angle matters: from a stone
-straight overhead a shot reaches 2 m down; skimming in flat from the shore it
-reaches only a few centimetres down before it stops. **So the way to a deep
+straight overhead a shot reaches 2 m down; sent flat from ten
+metres back on the shore it is only about 30 cm down when it stops. **So the way to a deep
 animal is to get above it, or to bring it up into the shallows.**
 
 Where it would matter in the Underfall's lake, by area: about half is under a
-metre deep, where bodies stand mostly out of the water and little changes; a
+metre deep, where bodies stand mostly out of the water and little changes; over a
 third is 2 to 4 m; about a seventh is deeper than that, and is where an animal
 could truly be out of reach.
 
@@ -42,7 +42,7 @@ could truly be out of reach.
 | Shadow Reaver | Shuriken, Fan, both Whirls, Tumble: all her thrown blades. **The most affected:** she fights deep animals by plunging from above | Reave, Plunge, Gallows, Executioner |
 | Elementalist | Bolt, Cataclysm, Air bolt, Gale, Cinder spray | raised stone, Quake, Tremor, Fissure along the bed |
 | Blood mage | Cast; the thorns her plants throw | Rend, Sweep, Red claw, Black spike (they rise from the bed) |
-| Dual mage | Lance, Chain, Yank; Judgement, Smite and Storm, coming down, reach 2 m | her autos, Abyss, Devour |
+| Dual mage | Lance and Chain; Judgement, Smite and Storm, coming down, reach 2 m | her autos, Abyss, Devour; the Yank, on somebody already chained |
 | Bulwark | nothing | everything it has is a blow in hand |
 | Novice | nothing | spear and hands |
 
