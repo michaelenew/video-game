@@ -510,8 +510,9 @@ session on the machine. So:
 - **Build through `./scripts/cargo.sh`**, used exactly like `cargo`. In a
   worktree it first takes the main checkout's compiled dependencies
   (`scripts/seed-target.sh`); only our own crates compile.
-- **Never share a target directory** between checkouts (`CARGO_TARGET_DIR`):
-  cargo judges our crates by mtime and will call another checkout's fresh.
+- **Never point `CARGO_TARGET_DIR` at another checkout's target:** cargo
+  judges our crates by mtime, so it takes the other checkout's build for
+  yours, and replaces its libraries under a running test.
 - **`-p` the crate you touched.** No `game` build unless pictures are needed,
   and then through `./scripts/game-bin.sh`, which reuses a binary built from
   the same source; its header lists what needs no rebuild (the models,

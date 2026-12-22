@@ -75,6 +75,20 @@ for a in ${after[@]+"${after[@]}"}; do
   prev=$a
 done
 
+# Another checkout's target: cargo would take its build of our crates for ours.
+case "$target" in /*) full=$target ;; *) full="$PWD/$target" ;; esac
+full=$(cd "$full" 2>/dev/null && pwd -P || printf '%s' "$full")
+others=$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+while IFS= read -r other; do
+  [ -n "$other" ] && [ "$other" != "$root" ] || continue
+  case "$full/" in
+    "$other/target/"*)
+      echo "cargo.sh: WARNING: building into another checkout's target ($full)." >&2
+      echo "cargo.sh: unset CARGO_TARGET_DIR; cargo will mistake its crates for yours." >&2
+      ;;
+  esac
+done <<<"$others"
+
 if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
   echo "cargo.sh: another cargo or rustc is already running on this machine; starting anyway" >&2
 fi
