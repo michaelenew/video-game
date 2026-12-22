@@ -66,8 +66,8 @@ fighters' positions (section 1 of `breed/world.rs`'s comment).
 **Is "asleep" a third state, or dormant-by-time?** The honest answer is **dormant-by-time**, which is cheaper.
 A sleeping animal is a dormant one whose wake distance is shorter by day (or longer by night, for a nocturnal
 kind). That needs no fourth state and no new bytes. A true third state, "awake but lying still at home, senses
-dulled", would be a `Live` with `act = standing` and a flag, which costs bits in a record that is already 108 B
-(the `Live` has no spare room); the owner should decide whether that is worth a slot.
+dulled", would be a `Live` with `act = standing` and a flag, which costs bits in a record that is already 116 B
+(the `Live` has no spare room: the Pool is 496 of its 512 B); the owner should decide whether that is worth a slot.
 
 **What a sleeping awake-slot would do**, if one is wanted: it lies at home, senses dulled (for example, `dark`
 creatures blinded further, or the hearing radius halved), and it wakes on a hit (the blow goes through
@@ -119,8 +119,8 @@ No clock in the World, and no change to any `Live` or `Pool` byte:
 1. Add the gene to the table as a `Clock` enum (`Day`, `Night`, `Dusk`, `Any`) in `breed/mind.rs`, default
    `Any`. Zero bytes in the pool; its effect is nothing yet, because nothing reads it.
 2. Add a test (`crates/sim/tests/`, a new file) that counts the share of each `Clock` value per place from the
-   table, and asserts that each place the Underfall or the Wood keeps has at least one creature of each
-   value once the genes are set. This is the question the owner will ask first ("will a night expedition meet
+   table and prints it -- a reading, not a quota (the owner: tools, not "N per place"); once the genes are set
+   it can hold the shares a place's theme asks for, as the magic shares are held. This is the question the owner will ask first ("will a night expedition meet
    different animals?"), and it can be answered with no clock.
 3. Leave the gene inert until a clock exists: `tests/knobs.rs` and `tests/feel.rs` must not change.
 
