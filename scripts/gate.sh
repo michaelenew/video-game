@@ -48,7 +48,7 @@ beside=$!
 step tests target/gate-tests.log ./scripts/test-all.py --not-timed || fails+=(tests)
 tail -n 14 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
 wait "$beside" || fails+=("lint or browser check")
-if step "frame budgets" target/gate-timing.log ./scripts/test-all.py --timed; then
+if step "frame budgets" target/gate-timing.log ./scripts/test-all.py --timed --workspace; then
   echo "TIMING: OK"
 else
   echo "TIMING: MISS (reported, not a failure)"

@@ -1152,6 +1152,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         heading: l.facing(),
         spread: s.spread,
         count: s.count,
+        swims: TABLE[l.kind as usize].genome.form.medium != super::Medium::Land,
     })
 }
 

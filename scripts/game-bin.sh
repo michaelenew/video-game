@@ -6,7 +6,7 @@
 #
 # Release, unless GAME_BIN_PROFILE says otherwise; GAME_BIN_FEATURES for
 # cargo features. Binaries are kept for all checkouts in the main one's
-# target/game-bins/<key>/, the newest four. The key is a hash of what the
+# target/game-bins/<key>/, the newest three (170 MB each). The key is a hash of what the
 # binary is compiled from: every file, committed or not, of `game` and the
 # workspace crates it depends on (their tests/, examples/, benches/ and the
 # game's assets/ apart), Cargo.toml, Cargo.lock, rust-toolchain.toml, the
@@ -106,6 +106,7 @@ cp -p "${CARGO_TARGET_DIR:-$here/target}/$out/game" "$tmp/game"
 if [ -e "$bins/$k" ]; then rm -rf "$tmp"; else mv "$tmp" "$bins/$k"; fi
 touch "$bins/$k"
 trap - EXIT
-# Keep the newest four.
-ls -1dt "$bins"/*/ 2>/dev/null | tail -n +5 | while IFS= read -r old; do rm -rf "$old"; done
+# Keep the newest three, and nothing a killed copy left behind.
+find "$bins" -maxdepth 1 -name '.new.*' -mmin +10 -exec rm -rf {} + 2>/dev/null || true
+ls -1dt "$bins"/*/ 2>/dev/null | tail -n +4 | while IFS= read -r old; do rm -rf "$old"; done
 hand_out "$bins/$k/game"
