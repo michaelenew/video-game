@@ -15,7 +15,7 @@
 # shares between passes are what to read. The CPU side of a frame is best read
 # off a chrome trace instead:
 #
-#   cargo build --release -p game --features bevy/trace_chrome,bevy/bevy_log --target-dir target/trace
+#   ./scripts/cargo.sh build --release -p game --features bevy/trace_chrome,bevy/bevy_log --target-dir target/trace
 #
 # which writes trace-<time>.json in the working directory when the game exits.
 # DEMO=1 (the default here) has the scripted hunter play, so a fight happens
@@ -29,7 +29,7 @@ WAIT="${2:-40}"
 shift 2 2>/dev/null || shift $#
 DISPLAY_NUM="${DISPLAY_NUM:-99}"
 
-cargo build --release -p game --bin game
+BIN=$(./scripts/game-bin.sh) || exit 1
 mkdir -p "$(dirname "$LOG")"
 
 export WGPU_BACKEND=vulkan
@@ -38,6 +38,6 @@ XVFB=$!
 trap 'kill $XVFB 2>/dev/null || true' EXIT
 sleep 2
 
-DISPLAY=":$DISPLAY_NUM" DEMO="${DEMO:-1}" timeout "$WAIT" ./target/release/game --profile "$@" >"$LOG" 2>&1
+DISPLAY=":$DISPLAY_NUM" DEMO="${DEMO:-1}" timeout "$WAIT" "$BIN" --profile "$@" >"$LOG" 2>&1
 echo "$LOG: $(grep -c '^frame_time' "$LOG") readings"
 tail -n 60 "$LOG"

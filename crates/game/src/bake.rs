@@ -30,18 +30,14 @@ pub enum Outcome {
     Failed(String),
 }
 
-/// The repository root, found from where this crate was compiled.
+/// The repository root: [`crate::platform::checkout`].
 ///
 /// The Oven is a development tool run from a source checkout, so this is sound
 /// in the only situation it is ever used in. In a browser there is no checkout
 /// and nothing asks: the callers that would write a file are the ones below.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn repo_root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|p| p.parent())
-        .unwrap_or(std::path::Path::new("."))
-        .to_path_buf()
+    crate::platform::checkout()
 }
 
 /// What a browser can say when asked to commit something.
