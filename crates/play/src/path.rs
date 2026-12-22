@@ -124,6 +124,50 @@ impl Opts<'_> {
     };
 }
 
+/// Frames a wading body makes no way before it jumps.
+const HELD_AFTER: u16 = 10;
+/// Frames the jump is held, then let go, so a second try is a fresh press.
+const HOLD: u16 = 45;
+
+/// **A wader held by a low step jumps.** Walking never takes a body with its
+/// feet in the water up a step that walking does not (`movement.step`); a
+/// held jump does. So: wading, pushing and getting no further along the way it
+/// pushes, the bot holds the jump. Asked of the live frames only; the planner's
+/// own hops are rehearsed as they were.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Wade {
+    /// Where the body was last frame, map coordinates.
+    last: V3,
+    held: u16,
+}
+
+impl Wade {
+    /// Is the jump held this frame, pushing toward `aim`?
+    pub(crate) fn hop(&mut self, w: &World, aim: u16) -> bool {
+        let me = &w.players[0];
+        let at = me.pos.add(w.map_origin());
+        let way = V3::from_turns(Fx::from_raw(i32::from(aim)));
+        let gone = at.sub(self.last);
+        self.last = at;
+        if self.held >= HELD_AFTER {
+            self.held += 1;
+            if self.held >= HELD_AFTER + HOLD {
+                self.held = 0;
+                return false;
+            }
+        } else if me.grounded
+            && !me.ledge.is_some()
+            && feet_water(&w.terrain(), me.pos) > 0.02
+            && m(gone.x) * m(way.x) + m(gone.z) * m(way.z) < 0.02
+        {
+            self.held += 1;
+        } else {
+            self.held = 0;
+        }
+        self.held >= HELD_AFTER
+    }
+}
+
 /// One stretch of the way: a walk to a point, or a hop to a top.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Leg {
@@ -1090,6 +1134,53 @@ pub(crate) fn walks_off(w: &World, gov: &Governor, input: Input) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Walking into a low step out of the water (0.7 m deep over the
+    /// feet, the step 1.3 m over them) never gets up it; walking with
+    /// the wader's jump does. A place on the Underfall's lake shore.
+    #[test]
+    fn a_wading_walk_stopped_by_a_low_step_jumps_it() {
+        let mut s = crate::Session::new();
+        s.run("start underfall novice");
+        s.world_mut().bred.on = false;
+        let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        {
+            let (x, y, z, tx, tz) = (16.0, -0.68, 548.0, 16.0, 541.0);
+            s.stand_at(x, y + 0.02, z);
+            s.run("step 5");
+            let gains = |jumps: bool| {
+                let mut w = Box::new(s.world().clone());
+                let o = w.map_origin();
+                let me = w.players[0].pos;
+                assert!(feet_water(&w.terrain(), me) > 0.1, "wading at {x},{z}");
+                let to = V3::new(fx(tx).sub(o.x), me.y, fx(tz).sub(o.z));
+                let mut wade = Wade::default();
+                let mut gov = Governor::new();
+                let mut high = 0.0f32;
+                for _ in 0..180 {
+                    let aim = Leg::yaw(to.sub(w.players[0].pos));
+                    let jump = if wade.hop(&w, aim) && jumps {
+                        Input::SPACE
+                    } else {
+                        0
+                    };
+                    let want = Input::looking_at(Input::W | jump, aim, 0);
+                    let sent = gov.step(&w.players[0], want);
+                    w.advance([sent, Input::default()]);
+                    if w.players[0].grounded {
+                        high = high.max(m(w.players[0].pos.y.sub(me.y)));
+                    }
+                }
+                high
+            };
+            assert!(gains(false) < 0.5, "walking is held at {x},{z}");
+            assert!(
+                gains(true) > 0.7,
+                "the jump gets out at {x},{z}: {}",
+                gains(true)
+            );
+        }
+    }
 
     /// The legs of a plan toward the herd's shore never land within the
     /// margin of a live creature the fighter is clear of (the blind walks

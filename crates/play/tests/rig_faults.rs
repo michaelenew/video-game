@@ -190,11 +190,42 @@ fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
     assert!(w.contains(" m higher"), "{w}");
 }
 
-/// **Round 12, tester A's stop at y 142**: `climb waterfall` is asked for the fall's own height
-/// (the lid's underside, 135 m), so on the line's 65th stone (y 142) it is done -- and says
-/// so -- while `climb course` goes on, over the next hop, to the lid.
+/// **Round 13**: `go lid hole` took walkers south for hundreds of metres and left them under a
+/// ledge, round and round, or said `arrived` ninety metres under it. The hole is in the roof:
+/// it is said at once, and no step is taken.
 #[test]
-fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
+fn go_to_a_hole_in_the_roof_is_refused_before_a_step() {
+    for (x, z, from) in [(-34.0, 34.0, 60.0), (0.0, 200.0, 20.0), (3.0, 537.0, 3.0)] {
+        let mut s = underfall();
+        let o = s.world().map_origin();
+        let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+        let p = V3::new(f(x).sub(o.x), f(from).sub(o.y), f(z).sub(o.z));
+        let y = m(s.world().terrain().ground_under(p).add(o.y));
+        s.stand_at(x, y + 0.05, z);
+        s.run("step 5");
+        for pitch in [80, 65, 50, 40, 30, 20, 10, 0] {
+            for k in 0..12 {
+                s.run(&format!("look {} {pitch}", k * 30));
+                s.run("step 20");
+                s.run("obs");
+            }
+        }
+        let r = s.run("go lid hole 90s");
+        println!("({x},{z}): {r}");
+        assert_eq!(reason(&r), "cannot", "({x},{z}): {r}");
+        assert_eq!(ran(&r), 0, "({x},{z}): {r}");
+        assert!(
+            why(&r).starts_with("lid hole is up in the roof, about "),
+            "{r}"
+        );
+    }
+}
+
+/// **Round 12, tester A's stop at y 142**: the line of stones goes on over the waterfall's own
+/// height (the lid's underside, 135 m), and `climb waterfall` goes on with it, to the top of
+/// the line. Where it runs out it says so, and says no more than that.
+#[test]
+fn a_climb_goes_on_past_its_landmarks_height_to_the_top_of_the_steps() {
     let c = sim::underfall::course::course();
     // The first stone of the line over the waterfall's top (the 65th, y 142, until round 12's
     // line was eased: it has more, lower stones; the stone is found, not numbered).
@@ -204,38 +235,29 @@ fn a_climb_stops_at_the_height_asked_and_the_course_goes_on() {
         .find(|&&i| c.stands[i].top >= 13800)
         .expect("the line goes over the fall's top");
     let st = &c.stands[first_over];
-    let stand = |s: &mut Session| {
-        s.stand_at(
-            st.at.0 as f32 / 100.0,
-            st.top as f32 / 100.0 + 0.05,
-            st.at.1 as f32 / 100.0,
-        );
-        s.run("step 5");
-        look_round(s);
-    };
     let mut s = underfall();
-    stand(&mut s);
-    let r = s.run("climb waterfall 30s");
-    assert_eq!(reason(&r), "done", "{r}");
-    assert!(
-        why(&r).starts_with("as high as asked: waterfall tops out at y 135 m"),
-        "{}",
-        why(&r)
+    s.stand_at(
+        st.at.0 as f32 / 100.0,
+        st.top as f32 / 100.0 + 0.05,
+        st.at.1 as f32 / 100.0,
     );
-    // The next stone (66) is 2.4 m up across a 2.4 m gap: a passed height never says the
-    // steps end (round 12: "17.7 m up" was a stone beside it, not the next step).
-    assert!(!why(&r).contains("the steps end here"), "{}", why(&r));
-    assert!(!why(&r).contains("higher ground"), "{}", why(&r));
-    let mut s = underfall();
-    stand(&mut s);
+    s.run("step 5");
+    look_round(&mut s);
+    let mut r = String::new();
     for _ in 0..8 {
-        let r = s.run("climb course 30s");
+        r = s.run("climb waterfall 30s");
+        println!("{}", woke(&r));
         if !matches!(reason(&r), "new" | "time") {
             break;
         }
     }
     let y = m(s.world().players[0].pos.y.add(s.world().map_origin().y));
-    assert!(y > 180.0, "the course goes on from stone 65: y {y}");
+    assert!(y > 180.0, "the line goes on from over the fall: y {y}");
+    assert_eq!(reason(&r), "done", "{r}");
+    let w = why(&r);
+    assert!(w.contains("past the top of waterfall (y 135 m)"), "{w}");
+    assert!(w.contains("no higher step to take from here"), "{w}");
+    assert!(!w.contains("higher ground"), "{w}");
 }
 
 /// A threat seen 16 m off on `bearing`, then gone (what is remembered is where it was), and a

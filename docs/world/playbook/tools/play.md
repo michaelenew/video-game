@@ -220,7 +220,7 @@ can express intent but not moment to moment control"). **Top-level verbs** (not 
 | Verb | Does |
 | --- | --- |
 | `go <target> [swim] [90s]` | Walks there over land, dry ground first (a frame wading costs three frames in the search, so the lake bed is not a road), hops the stones and steps a body of the class can make. **Swims only if told, or when water is the only way, and then the reply opens with `note: the only way to <t> is through deep water, over a head; swimming it`.** A landmark is gone to by the dry place walking reaches within its arrival (`reach::can_walk_to`), a creature to 3 m. |
-| `climb <target> [60s]` | Takes the stones and steps upward from here toward what it points at, as far as they go: the planner's search with the goal up (`Opts.top`), landings looked for a class's jump high (11.5 m out), a hop over a gap to a higher stone jumped **at the edge** and with a run-up found by looking round the body (a stand's long way, not straight back from the target). Ends `arrived` over the place, or `done` where nothing higher is reached, with how many steps, how high and what is above in sizes. |
+| `climb <target> [60s]` | Takes the stones and steps upward from here toward what it points at, as far as they go: the planner's search with the goal up (`Opts.top`), landings looked for a class's jump high (11.5 m out), a hop over a gap to a higher stone jumped **at the edge** and with a run-up found by looking round the body (a stand's long way, not straight back from the target). Ends `arrived` over the place, or `done` where nothing higher is reached, with how many steps, how high and what is above in sizes (only of ground that has been on the screen). **Toward a landmark it does not stop at the landmark's height**: once that high it takes whatever higher step there is, and ends `done: climbed 1.0 m in 1 step, to y 191.0 m, past the top of waterfall (y 135 m); no higher step to take from here over ground you have seen (look up and round, then climb again)` -- the same words whether there is no step or one over ground not looked at. |
 | `get away [from <id>] [20s]` | Runs from the nearest creature (seen or remembered, or the one named) on ground that has been on the screen, never through it, breaking its line of sight (`aim::sight_clear`) where it can; done at 40 m out of its sight or 70 m. |
 | `fight <id\|near> [8s]` | `do attack`, with the words a fight has. |
 
@@ -271,10 +271,17 @@ swimming out to dry ground first (to your left, 8 m)`; a `go` to a **landmark is
 its radius at the start but not on it, the walk goes at least half the way in; standing on the nearest dry ground to a
 place in the water is `done: already on the nearest dry ground to course (7.0 m off); the rest is water: go course swim`)
 and not from more than 6 m above or below its foot; a `climb` **to something far over the stones** is `done: as high as
-the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top", and one whose target height the stones
-have passed says `as high as asked: waterfall tops out at y 135 m and this is y 142.1 m` (the climb's height for a
-landmark is its own `top`, the fall's is the lid's underside, 135 m; `climb course` goes on to the lid, y 190); `get away`
+the steps go toward lid hole: y 45.0 m, the target is 145 m higher`, not "on top" (a `climb` to a creature or `<x> <z>`
+whose height has passed says `as high as asked`; toward a landmark it goes on, see above); `get away`
 counts water short of a swim as ground to run over (3 of the 4 refusals that could be rebuilt are runs now).
+
+**A landmark up in the roof is not walked to** (`lid hole`): `go` says at once `lid hole is up in the roof, about 135 m
+above your feet: go walks over ground and does not get up there; go to a place on the ground (go <x> <z>)`.
+
+**A wader held by a low step jumps** (`path::Wade`, `tests/wading.rs`): walking never takes a body with its feet in the
+water up a step taller than `movement.step`, so a bot that is wading, pushing and getting no further for a sixth of a
+second holds the jump, on the swim out and on a planned leg alike (`go`, `climb`, `get away`; not `do goto`). It is
+asked of the live frames only: the planner rehearses its own hops as before.
 
 ### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
 

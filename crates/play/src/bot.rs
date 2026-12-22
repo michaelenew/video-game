@@ -53,6 +53,10 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// Frames between looks at what is on the screen for a landmark not seen before.
 const LOOK_EVERY: u32 = 20;
+/// A landmark this far over anything under it is up in the roof: not walked to.
+const OVERHEAD: f32 = 20.0;
+/// The height a climb past its landmark's top asks for, metres: over anything there is.
+const NO_TOP: f32 = 1000.0;
 
 /// Which verb.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -349,6 +353,26 @@ impl Session {
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
             ));
         }
+        // **Up in the roof**: a landmark with nothing under it anywhere near its height (the
+        // hole in the cave's lid) is not walked to. Without this the walk set off for the
+        // ground under it, went round for ever, or called itself arrived far below it.
+        if let (Some(t), Verb::Go, None) = (&target, verb, target.as_ref().and_then(|t| t.ent))
+            && !t.plain
+        {
+            let at = t.at.sub(o);
+            let under = self.w.terrain().ground_under(at);
+            if m(at.y.sub(under)) > OVERHEAD {
+                let me = self.w.players[0].pos;
+                return self.refuse(
+                    "cannot",
+                    format!(
+                        "{} is up in the roof, about {:.0} m above your feet: `go` walks over ground and does not get up there; go to a place on the ground (`go <x> <z>`)",
+                        t.label,
+                        (m(at.y.sub(me.y)) / 5.0).round() * 5.0
+                    ),
+                );
+            }
+        }
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
             if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
@@ -421,6 +445,15 @@ impl Session {
         let (mut wet_frames, mut frames_walked) = (0u32, 0u32);
         let mut swim_noted = !note.is_empty();
         let mut swum_out = 0u32;
+        let mut wade = crate::path::Wade::default();
+        // **A climb toward a landmark does not stop at the landmark's height**: the steps may go
+        // on. Once it is as high as that, it takes whatever higher step there is until there is
+        // none. Holds the landmark's name and top, and where the body stood when it got there.
+        let asked = target
+            .as_ref()
+            .filter(|t| verb == Verb::Climb && !t.plain && t.ent.is_none())
+            .and_then(|t| t.top.map(|top| (t.label.clone(), top)));
+        let mut onward: Option<f32> = None;
         // **Never arrived at without a step**: inside a landmark's arrival radius at the start,
         // but not on it, the walk goes at least half the way in before it says so.
         let tight = target
@@ -501,7 +534,13 @@ impl Session {
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
                     let yaw = (sim::math::atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
-                    let input = self.novice_buttons(Input::looking_at(Input::W, yaw, 0));
+                    // Held by a low step on the way out: jumped, not walked into.
+                    let jump = if wade.hop(&self.w, yaw) {
+                        Input::SPACE
+                    } else {
+                        0
+                    };
+                    let input = self.novice_buttons(Input::looking_at(Input::W | jump, yaw, 0));
                     let evs = self.frame(input);
                     ran += 1;
                     frames_walked += 1;
@@ -525,8 +564,18 @@ impl Session {
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let arrive = tight.map_or(arrive, |t| arrive.min(t));
+            if let Some((_, top)) = &asked
+                && onward.is_none()
+                && crate::path::footed(&self.w)
+                && m(me.pos.y) + m(o.y) >= *top - 0.5
+            {
+                onward = Some(m(me.pos.y));
+                path = Path::default();
+            }
             let top_world = match (&target, verb) {
-                (Some(t), Verb::Climb) => t.top.map(|y| y - m(o.y)),
+                (Some(t), Verb::Climb) => t
+                    .top
+                    .map(|y| if onward.is_some() { NO_TOP } else { y - m(o.y) }),
                 _ => None,
             };
             let step = {
@@ -555,6 +604,28 @@ impl Session {
                 };
                 path.frame(&self.w, &self.gov[0], goal, arrive, &opts)
             };
+            // Short of the landmark's height by no more than a stride's worth, and nothing
+            // left to do toward it: the climb goes on past it the same way.
+            if let (Some((_, top)), None) = (&asked, onward)
+                && matches!(step, Err(Stop::Arrived(_) | Stop::Top(_)))
+                && *top - (m(me.pos.y) + m(o.y)) <= crate::path::TOP_NEAR
+            {
+                onward = Some(m(me.pos.y));
+                path = Path::default();
+                continue;
+            }
+            // **Past it, every end of the way up is told the same**, whether there is no
+            // higher step or one over ground not looked at: which it is, is not the walker's
+            // to know.
+            if let (Some((label, top)), Some(_)) = (&asked, onward)
+                && matches!(step, Err(Stop::Top(_) | Stop::Unseen(_) | Stop::Stuck(_)))
+            {
+                out = Out {
+                    reason: "done",
+                    why: self.onward_words(label, *top, start_y, highest, steps),
+                };
+                break;
+            }
             let input = match step {
                 Ok(i) => i,
                 Err(Stop::Arrived(d)) => {
@@ -685,6 +756,10 @@ impl Session {
                     break;
                 }
                 mark = (self.w.frame, me.pos);
+            }
+            let mut input = input;
+            if input.bits & Input::W != 0 && wade.hop(&self.w, input.aim) {
+                input.bits |= Input::SPACE;
             }
             let input = self.novice_buttons(input);
             let input = self.clumsy.apply(self.skill.level, input);
@@ -920,6 +995,7 @@ impl Session {
     fn hemmed_in(&self) -> String {
         let me = self.w.players[0];
         let ground = self.w.terrain();
+        let o = self.w.map_origin();
         let jump = crate::jump::rise(me.class);
         let up = |p: V3, h: f32| V3::new(p.x, me.pos.y.add(fx(h)), p.z);
         let (mut lowest_up, mut deepest, mut water) = (f32::MAX, 0.0f32, 0.0f32);
@@ -930,6 +1006,10 @@ impl Session {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
                 let p = me.pos.add(dir.scale(fx(r)));
+                // Only of ground that has been on the screen.
+                if !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z))) {
+                    continue;
+                }
                 let y = m(ground.ground_under(up(p, 30.0)));
                 let dy = y - m(me.pos.y);
                 if dy > jump && dy < 30.0 {
@@ -970,6 +1050,19 @@ impl Session {
         } else {
             parts.join("; ")
         }
+    }
+
+    /// The end of a climb that went on past its landmark's height, in words.
+    fn onward_words(&self, label: &str, top: f32, from_y: f32, y: f32, steps: u32) -> String {
+        let o = self.w.map_origin();
+        let now = m(self.w.players[0].pos.y);
+        format!(
+            "climbed {:.1} m in {steps} step{}, to y {:.1} m, past the top of {label} (y {top:.0} m); \
+             no higher step to take from here over ground you have seen (look up and round, then `climb` again)",
+            y.max(now) - from_y,
+            if steps == 1 { "" } else { "s" },
+            now + m(o.y),
+        )
     }
 
     /// The end of a climb, in words: how high and how many steps, and what

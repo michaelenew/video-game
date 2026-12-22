@@ -2,7 +2,10 @@
 //! asks `climb course` as a tester would, over and over, on a hand of a given skill and seed, and
 //! this records whether it got to the lookout and how high it got.
 //!
-//! `cargo run --release -p play --example skill_course -- <skill>[,<skill>..] [seeds=20] [minutes=8]`
+//! `cargo run --release -p play --example skill_course -- <skill>[,<skill>..] [seeds=20] [minutes=8] [lookout|lid]`
+//!
+//! `lid` goes on to the lid (y 190) after the lookout; the lookout column is then when it was
+//! first reached on the way. `SKILL_FIRST=<seed>` starts the seeds there.
 //!
 //! One run is a fresh Underfall as a Novice (the bred creatures off, as the intents tests have
 //! them), stood at the apron's foot with a look all the way round (what a tester does first); then
@@ -44,6 +47,7 @@ fn y_of(s: &Session) -> f32 {
 
 struct Out {
     lookout_at: Option<u32>,
+    lid_at: Option<u32>,
     highest: f32,
     falls: u32,
     asks: u32,
@@ -51,7 +55,7 @@ struct Out {
     why: &'static str,
 }
 
-fn run(skill: u8, seed: u32, minutes: u32) -> Out {
+fn run(skill: u8, seed: u32, minutes: u32, lid: bool) -> Out {
     let (ax, az) = sim::underfall::course::APRON.0;
     let (ax, az) = (ax as f32 / 100.0, az as f32 / 100.0 - 3.0);
     let mut s = Session::new();
@@ -69,9 +73,11 @@ fn run(skill: u8, seed: u32, minutes: u32) -> Out {
         let c = sim::underfall::course::course();
         c.stands[c.lookout].top as f32 / 100.0 - 1.5
     };
+    let lid_top = sim::underfall::course::LID_TOP as f32 / 100.0 - 1.5;
     let t0 = s.world().frame;
     let mut out = Out {
         lookout_at: None,
+        lid_at: None,
         highest: y_of(&s),
         falls: 0,
         asks: 0,
@@ -97,9 +103,16 @@ fn run(skill: u8, seed: u32, minutes: u32) -> Out {
             );
         }
         out.highest = out.highest.max(now);
-        if now >= top {
+        if now >= top && out.lookout_at.is_none() {
             out.lookout_at = Some(s.world().frame - t0);
-            out.why = "lookout";
+            if !lid {
+                out.why = "lookout";
+                break;
+            }
+        }
+        if lid && now >= lid_top {
+            out.lid_at = Some(s.world().frame - t0);
+            out.why = "lid";
             break;
         }
         match reason(&r) {
@@ -139,9 +152,11 @@ fn main() {
         .collect();
     let seeds: u32 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(20);
     let minutes: u32 = args.get(2).and_then(|a| a.parse().ok()).unwrap_or(8);
-    println!("skill seed result lookout_s highest_y falls asks game_s wall_s");
+    let lid = args.get(3).is_some_and(|a| a == "lid");
+    println!("skill seed result lookout_s lid_s highest_y falls asks game_s wall_s");
     for skill in skills {
         let (mut won, mut hs, mut times) = (0u32, Vec::new(), Vec::new());
+        let mut lids: Vec<f32> = Vec::new();
         let start = Instant::now();
         let first: u32 = std::env::var("SKILL_FIRST")
             .ok()
@@ -149,11 +164,13 @@ fn main() {
             .unwrap_or(0);
         for seed in first..first + seeds {
             let t = Instant::now();
-            let o = run(skill, seed, minutes);
+            let o = run(skill, seed, minutes, lid);
             println!(
-                "{skill} {seed} {} {} {:.1} {} {} {:.0} {:.1}",
-                o.why,
+                "{skill} {seed} {} {} {} {:.1} {} {} {:.0} {:.1}",
+                o.why.replace(' ', "-"),
                 o.lookout_at
+                    .map_or("-".to_string(), |f| format!("{:.0}", f as f32 / 60.0)),
+                o.lid_at
                     .map_or("-".to_string(), |f| format!("{:.0}", f as f32 / 60.0)),
                 o.highest,
                 o.falls,
@@ -165,6 +182,9 @@ fn main() {
             hs.push(o.highest);
             if let Some(f) = o.lookout_at {
                 times.push(f as f32 / 60.0);
+            }
+            if let Some(f) = o.lid_at {
+                lids.push(f as f32 / 60.0);
             }
         }
         hs.sort_by(f32::total_cmp);
@@ -179,5 +199,14 @@ fn main() {
                 .map_or("-".to_string(), |t| format!("{t:.0}")),
             start.elapsed().as_secs_f32()
         );
+        if lid {
+            lids.sort_by(f32::total_cmp);
+            println!(
+                "LID skill {skill}: {}/{seeds}; median time {} s",
+                lids.len(),
+                lids.get(lids.len() / 2)
+                    .map_or("-".to_string(), |t| format!("{t:.0}"))
+            );
+        }
     }
 }
