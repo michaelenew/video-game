@@ -136,7 +136,12 @@ pub fn part() -> Part {
     let (x0, z0, x1, z1) = bounds(&outline);
     fill_pits(
         &mut solids,
-        (x0 - SCATTER_NEAR, z0 - SCATTER_NEAR, x1 + SCATTER_NEAR, z1 + SCATTER_NEAR),
+        (
+            x0 - SCATTER_NEAR,
+            z0 - SCATTER_NEAR,
+            x1 + SCATTER_NEAR,
+            z1 + SCATTER_NEAR,
+        ),
         LANE,
     );
     Part {

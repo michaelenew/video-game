@@ -119,11 +119,18 @@ pub fn part() -> Part {
     fill_pits(&mut solids, (x0, z0, x1, z1), LANE);
     // The root over the seep, swinging in toward the rim.
     let mut r = 0;
-    while inside(&outlines[2], polar(AT, ROOT_TURN, r).0, polar(AT, ROOT_TURN, r).1) {
+    while inside(
+        &outlines[2],
+        polar(AT, ROOT_TURN, r).0,
+        polar(AT, ROOT_TURN, r).1,
+    ) {
         r += 50;
     }
     let inner = r + ROOT_OFF;
-    let (p, q) = (polar(AT, ROOT_TURN, inner + ROOT_SWING), polar(AT, ROOT_TURN, inner));
+    let (p, q) = (
+        polar(AT, ROOT_TURN, inner + ROOT_SWING),
+        polar(AT, ROOT_TURN, inner),
+    );
     let root = slab(
         p.0,
         p.1,

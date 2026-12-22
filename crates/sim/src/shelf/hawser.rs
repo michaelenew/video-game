@@ -104,7 +104,9 @@ pub fn part() -> Part {
     let mut m = HEAP_EVERY;
     while m * 100 < total - 600 {
         let at_s = m * 100;
-        if GAPS.iter().all(|g| (at_s - g.0 * 100).abs() > 400) && !(sway.0 - 500..sway.1 + 500).contains(&at_s) {
+        if GAPS.iter().all(|g| (at_s - g.0 * 100).abs() > 400)
+            && !(sway.0 - 500..sway.1 + 500).contains(&at_s)
+        {
             if let Some((at, turn)) = along(&line, at_s) {
                 let side = dir(turn + 250);
                 for j in 0..3 {

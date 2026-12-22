@@ -77,8 +77,9 @@ pub const LEE_GAP: i32 = 80;
 pub const HOLLOW_CLEAR: i32 = 180;
 
 fn blob(c: ((i32, i32), i32)) -> Vec<(i32, i32)> {
+    let ((cx, cz), scale) = c;
     BLOB.iter()
-        .map(|&(x, z)| (c.0.0 + x * c.1 / 100, c.0.1 + z * c.1 / 100))
+        .map(|&(x, z)| (cx + x * scale / 100, cz + z * scale / 100))
         .collect()
 }
 

@@ -315,7 +315,10 @@ pub fn fill_pits(solids: &mut Vec<Solid>, region: (i32, i32, i32, i32), lane: i3
         region.2 + lane * 3,
         region.3 + lane * 3,
     );
-    let (w, h) = (((x1 - x0) / CELL + 1) as usize, ((z1 - z0) / CELL + 1) as usize);
+    let (w, h) = (
+        ((x1 - x0) / CELL + 1) as usize,
+        ((z1 - z0) / CELL + 1) as usize,
+    );
     let centre = |i: usize, j: usize| (x0 + i as i32 * CELL, z0 + j as i32 * CELL);
     // Where a whole body fits, and where any of one could be at all.
     let fits = |x: i32, z: i32, pad: i32| {
@@ -359,7 +362,15 @@ pub fn fill_pits(solids: &mut Vec<Solid>, region: (i32, i32, i32, i32), lane: i3
     // What is left of the body-sized ground is shut in: a pit.
     let free = body.clone();
     if std::env::var("SHELF_PITS").is_ok() {
-        eprintln!("pits: {} lumps, grid {}x{}, free {}, body {}, open {}", lumps.len(), w, h, free.iter().filter(|&&b| b).count(), body.iter().filter(|&&b| b).count(), open.iter().filter(|&&b| b).count());
+        eprintln!(
+            "pits: {} lumps, grid {}x{}, free {}, body {}, open {}",
+            lumps.len(),
+            w,
+            h,
+            free.iter().filter(|&&b| b).count(),
+            body.iter().filter(|&&b| b).count(),
+            open.iter().filter(|&&b| b).count()
+        );
     }
     // Each pocket still left.
     let mut seen = vec![false; w * h];

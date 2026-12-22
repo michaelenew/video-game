@@ -578,7 +578,6 @@ fn add_jumps_from(terr: &Terrain, g: &mut Graph, mover: &Mover, mut frontier: Ve
     }
 }
 
-
 /// Group a set of nodes into clumps of neighbouring cells on one level.
 fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
     let mut seen: HashMap<u32, ()> = HashMap::new();
@@ -614,9 +613,8 @@ fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
     out
 }
 
-
 use sim::shelf;
-use sim::shelf::kit::{polar, TOP};
+use sim::shelf::kit::{TOP, polar};
 
 /// The feet of the lures, map centimetres: a place on the lid beside each.
 fn feet() -> Vec<(&'static str, (i32, i32))> {
@@ -624,15 +622,31 @@ fn feet() -> Vec<(&'static str, (i32, i32))> {
     vec![
         ("A1 tumble, east end", (-5000, 55000)),
         ("A1 tumble, crow rock", (-10400, 58900)),
-        ("A2 bobbers, first slab", polar(bobbers::TOOTH, bobbers::BEARINGS[0], bobbers::RING + 700)),
-        ("A2 bobbers, ramp foot", polar(bobbers::TOOTH, bobbers::RAMP_TURN, bobbers::RAMP_FROM + 1500)),
+        (
+            "A2 bobbers, first slab",
+            polar(bobbers::TOOTH, bobbers::BEARINGS[0], bobbers::RING + 700),
+        ),
+        (
+            "A2 bobbers, ramp foot",
+            polar(
+                bobbers::TOOTH,
+                bobbers::RAMP_TURN,
+                bobbers::RAMP_FROM + 1500,
+            ),
+        ),
         ("A3 stair, plaque", (-32000, 54800)),
         ("A4 hawser, start", (-15200, 58200)),
         ("A4 hawser, cut end", (-32700, 56000)),
-        ("S1 drover, near stop", (shelf::drover::NEAR.0 + 400, shelf::drover::NEAR.1)),
+        (
+            "S1 drover, near stop",
+            (shelf::drover::NEAR.0 + 400, shelf::drover::NEAR.1),
+        ),
         ("S2 mat, middle", (-7200, 60500)),
         ("S3 peg, foot", polar(peg::PEG, 600, peg::R_FOOT + 700)),
-        ("S4 welling, foot", polar(welling::AT, welling::LEE_TURN, 2300)),
+        (
+            "S4 welling, foot",
+            polar(welling::AT, welling::LEE_TURN, 2300),
+        ),
     ]
 }
 
@@ -652,7 +666,11 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
     let slowest = Fx::from_raw(movers.iter().map(|m| m.speed.raw()).min().unwrap());
     let t0 = std::time::Instant::now();
     let walked = flood_walk(&terr, spawn, slowest);
-    eprintln!("walked {} nodes in {:.1}s", walked.at.len(), t0.elapsed().as_secs_f32());
+    eprintln!(
+        "walked {} nodes in {:.1}s",
+        walked.at.len(),
+        t0.elapsed().as_secs_f32()
+    );
     let mut bad_all = Vec::new();
     for mover in &movers {
         let mut g = walked.clone();
@@ -673,25 +691,49 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
                 }
             }
         }
-        let high = (0..g.at.len()).filter(|&i| fwd[i] && g.at[i].y.raw() >> 16 >= 195).count();
-        let max_y = (0..g.at.len()).filter(|&i| fwd[i]).map(|i| g.at[i].y.raw() >> 16).max().unwrap_or(0);
+        let high = (0..g.at.len())
+            .filter(|&i| fwd[i] && g.at[i].y.raw() >> 16 >= 195)
+            .count();
+        let max_y = (0..g.at.len())
+            .filter(|&i| fwd[i])
+            .map(|i| g.at[i].y.raw() >> 16)
+            .max()
+            .unwrap_or(0);
         eprintln!(
             "{:?}: {} nodes, {} reached above 195 m (top {} m), {:.1}s",
-            mover.class, g.at.len(), high, max_y, t1.elapsed().as_secs_f32()
+            mover.class,
+            g.at.len(),
+            high,
+            max_y,
+            t1.elapsed().as_secs_f32()
         );
         for (name, (fx, fz)) in feet() {
             let found = (0..g.at.len()).find(|&i| {
-                let (x, y, z) = (g.at[i].x.raw() >> 16, g.at[i].y.raw() >> 16, g.at[i].z.raw() >> 16);
+                let (x, y, z) = (
+                    g.at[i].x.raw() >> 16,
+                    g.at[i].y.raw() >> 16,
+                    g.at[i].z.raw() >> 16,
+                );
                 (x * 100 - fx).abs() < 300 && (z * 100 - fz).abs() < 300 && (y - 190).abs() <= 1
             });
             match found {
-                None => bad_all.push(format!("{:?}: no footing near the foot of {name} {:?}", mover.class, (fx, fz))),
+                None => bad_all.push(format!(
+                    "{:?}: no footing near the foot of {name} {:?}",
+                    mover.class,
+                    (fx, fz)
+                )),
                 Some(i) => {
                     if !fwd[i] {
-                        bad_all.push(format!("{:?}: the foot of {name} is not walked to", mover.class));
+                        bad_all.push(format!(
+                            "{:?}: the foot of {name} is not walked to",
+                            mover.class
+                        ));
                     }
                     if !back[i] {
-                        bad_all.push(format!("{:?}: the foot of {name} cannot get back to the exit", mover.class));
+                        bad_all.push(format!(
+                            "{:?}: the foot of {name} cannot get back to the exit",
+                            mover.class
+                        ));
                     }
                 }
             }
@@ -702,7 +744,27 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
         if std::env::var("SHELF_DEBUG").is_ok() {
             for &i in bad.iter().take(12) {
                 let p = g.at[i as usize];
-                eprintln!("{:?} bad node {:?} out {:?} walked {:?}", mover.class, (p.x.to_f32_for_render(), p.y.to_f32_for_render(), p.z.to_f32_for_render()), g.out[i as usize].iter().map(|&o| { let q = g.at[o as usize]; (q.x.to_f32_for_render(), q.y.to_f32_for_render(), q.z.to_f32_for_render()) }).collect::<Vec<_>>(), g.walked[i as usize].map(|w| w.1));
+                eprintln!(
+                    "{:?} bad node {:?} out {:?} walked {:?}",
+                    mover.class,
+                    (
+                        p.x.to_f32_for_render(),
+                        p.y.to_f32_for_render(),
+                        p.z.to_f32_for_render()
+                    ),
+                    g.out[i as usize]
+                        .iter()
+                        .map(|&o| {
+                            let q = g.at[o as usize];
+                            (
+                                q.x.to_f32_for_render(),
+                                q.y.to_f32_for_render(),
+                                q.z.to_f32_for_render(),
+                            )
+                        })
+                        .collect::<Vec<_>>(),
+                    g.walked[i as usize].map(|w| w.1)
+                );
             }
         }
         for c in clumps(&g, &bad) {
@@ -740,7 +802,13 @@ fn the_shelf_keeps_off_the_undefalls_ground() {
             let (x1, x0) = (b.max.x.raw() >> 16, b.min.x.raw() >> 16);
             let (z0, z1) = (b.min.z.raw() >> 16, b.max.z.raw() >> 16);
             assert!(x1 <= -36, "{what} reaches x {x1} m");
-            for (x, z) in [(x0, z0), (x0, z1), (x1, z0), (x1, z1), ((x0 + x1) / 2, (z0 + z1) / 2)] {
+            for (x, z) in [
+                (x0, z0),
+                (x0, z1),
+                (x1, z0),
+                (x1, z1),
+                ((x0 + x1) / 2, (z0 + z1) / 2),
+            ] {
                 assert!(
                     !sim::underfall::rent::open_to_sky(x, z),
                     "{what} stands over the hole at ({x}, {z})"
@@ -821,7 +889,11 @@ fn the_cost_is_counted() {
     let mut solids = 0;
     let mut drifts = 0;
     for (name, part) in shelf::parts() {
-        eprintln!("{name}: {} solids, {} drifts", part.solids.len(), part.drifts.len());
+        eprintln!(
+            "{name}: {} solids, {} drifts",
+            part.solids.len(),
+            part.drifts.len()
+        );
         solids += part.solids.len();
         drifts += part.drifts.len();
     }
@@ -833,12 +905,28 @@ fn the_cost_is_counted() {
 fn zz_dump_near() {
     let at = std::env::var("DUMP").unwrap_or_default();
     let v: Vec<i32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
-    if v.len() < 2 { return; }
+    if v.len() < 2 {
+        return;
+    }
     for (name, part) in shelf::parts() {
         for s in &part.solids {
-            let (x0, x1, z0, z1) = (s.min.x.raw() >> 16, s.max.x.raw() >> 16, s.min.z.raw() >> 16, s.max.z.raw() >> 16);
-            if (x0 + x1) / 2 - v[0] > -9 && (x0 + x1) / 2 - v[0] < 9 && (z0 + z1) / 2 - v[1] > -9 && (z0 + z1) / 2 - v[1] < 9 {
-                eprintln!("{name}: x {x0}..{x1} z {z0}..{z1} y {:.1}..{:.1} {:?}", s.min.y.to_f32_for_render(), s.max.y.to_f32_for_render(), s.shape);
+            let (x0, x1, z0, z1) = (
+                s.min.x.raw() >> 16,
+                s.max.x.raw() >> 16,
+                s.min.z.raw() >> 16,
+                s.max.z.raw() >> 16,
+            );
+            if (x0 + x1) / 2 - v[0] > -9
+                && (x0 + x1) / 2 - v[0] < 9
+                && (z0 + z1) / 2 - v[1] > -9
+                && (z0 + z1) / 2 - v[1] < 9
+            {
+                eprintln!(
+                    "{name}: x {x0}..{x1} z {z0}..{z1} y {:.1}..{:.1} {:?}",
+                    s.min.y.to_f32_for_render(),
+                    s.max.y.to_f32_for_render(),
+                    s.shape
+                );
             }
         }
     }
@@ -848,7 +936,9 @@ fn zz_dump_near() {
 fn zz_map() {
     let at = std::env::var("MAP").unwrap_or_default();
     let v: Vec<i32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
-    if v.len() < 2 { return; }
+    if v.len() < 2 {
+        return;
+    }
     let w = world(Class::Champion);
     let terr = w.terrain();
     for dz in (-12..=12).rev() {
@@ -856,8 +946,20 @@ fn zz_map() {
         for dx in -16..=16 {
             let x = Fx::ratio(v[0] * 4 + dx, 4);
             let z = Fx::ratio(v[1] * 4 + dz, 4);
-            let y = terr.ground_under(V3::new(x, Fx::from_int(1000), z)).to_f32_for_render();
-            let c = if y < 190.3 { '.' } else if y < 192.0 { '-' } else if y < 194.0 { '+' } else if y < 197.0 { '#' } else { '@' };
+            let y = terr
+                .ground_under(V3::new(x, Fx::from_int(1000), z))
+                .to_f32_for_render();
+            let c = if y < 190.3 {
+                '.'
+            } else if y < 192.0 {
+                '-'
+            } else if y < 194.0 {
+                '+'
+            } else if y < 197.0 {
+                '#'
+            } else {
+                '@'
+            };
             line.push(c);
         }
         eprintln!("{line}");
@@ -868,78 +970,33 @@ fn zz_map() {
 fn zz_probe() {
     let at = std::env::var("PROBE").unwrap_or_default();
     let v: Vec<f32> = at.split(',').filter_map(|t| t.parse().ok()).collect();
-    if v.len() < 2 { return; }
+    if v.len() < 2 {
+        return;
+    }
     let w = world(Class::Champion);
     let terr = w.terrain();
-    let from = V3::new(Fx::from_raw((v[0] * 65536.0) as i32), Fx::from_int(190), Fx::from_raw((v[1] * 65536.0) as i32));
+    let from = V3::new(
+        Fx::from_raw((v[0] * 65536.0) as i32),
+        Fx::from_int(190),
+        Fx::from_raw((v[1] * 65536.0) as i32),
+    );
     let speed = measure(Class::Champion).speed;
     let c = cell_of(from);
     for &(dx, dz) in WALKS.iter() {
         let to = middle((c.0 + dx, c.1 + dz));
         let end = walk_to(&terr, from, to, speed);
-        eprintln!("walk {:?} -> to ({:.2},{:.2}) end {:?} climbable {:?} steady {:?}", (dx, dz), to.0.to_f32_for_render(), to.1.to_f32_for_render(), end.map(|e| (e.x.to_f32_for_render(), e.y.to_f32_for_render(), e.z.to_f32_for_render())), end.map(|e| climbable(from, e)), end.map(|e| steady_ground(&terr, e)));
-    }
-}
-
-#[test]
-fn zz_lid() {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    for z in (500..=640).step_by(10) {
-        let mut line = format!("z{z} ");
-        for x in (-140..=-30).step_by(5) {
-            let y = terr.ground_under(V3::new(m(x), Fx::from_int(1000), m(z))).to_f32_for_render();
-            line.push(if y < 100.0 { 'O' } else if y < 190.3 { '.' } else { '#' });
-        }
-        eprintln!("{line}");
-    }
-}
-
-#[test]
-fn zz_lid2() {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    for (x, z) in [(-100, 570), (-100, 600), (-40, 576), (-40, 580), (-40, 590), (-60, 560), (-130, 570), (-100, 500), (0, 600)] {
-        for yy in [1000, 200, 195] {
-            let y = terr.ground_under(V3::new(m(x), Fx::from_int(yy), m(z))).to_f32_for_render();
-            eprintln!("lid ({x},{z}) from {yy}: {y}");
-        }
-    }
-}
-
-#[test]
-fn zz_lid3() {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    for z in (480..=760).rev().step_by(8) {
-        let mut line = format!("z{z} ");
-        for x in (-450..=-10).step_by(8) {
-            let y = terr.ground_under(V3::new(m(x), Fx::from_int(1000), m(z))).to_f32_for_render();
-            let sky = sim::underfall::rent::open_to_sky(x, z);
-            line.push(if y < 100.0 { if sky { 'S' } else { 'O' } } else if y < 190.3 { '.' } else { '#' });
-        }
-        eprintln!("{line}");
-    }
-}
-
-#[test]
-fn zz_probe2() {
-    let w = world(Class::Champion);
-    let terr = w.terrain();
-    let from = V3::new(Fx::from_raw((-105.09047f32 * 65536.0) as i32), Fx::from_int(190), Fx::from_raw((570.96387f32 * 65536.0) as i32));
-    let mut b = Body { terr: &terr, pos: from, vel: V3::ZERO, grounded: true };
-    for i in 0..40 {
-        let ok = b.step((Fx::ratio(-7, 1), Fx::ZERO), None);
-        if i % 4 == 0 {
-            eprintln!("f{i}: ok {ok} pos ({:.2},{:.2},{:.2}) grounded {}", b.pos.x.to_f32_for_render(), b.pos.y.to_f32_for_render(), b.pos.z.to_f32_for_render(), b.grounded);
-        }
-    }
-    for dx in -3..=3 {
-        let mut line = String::new();
-        for dz in -3..=3 {
-            let y = terr.ground_under(V3::new(from.x.add(Fx::ratio(dx, 2)), Fx::from_int(1000), from.z.add(Fx::ratio(dz, 2)))).to_f32_for_render();
-            line.push_str(&format!("{y:7.1}"));
-        }
-        eprintln!("{line}");
+        eprintln!(
+            "walk {:?} -> to ({:.2},{:.2}) end {:?} climbable {:?} steady {:?}",
+            (dx, dz),
+            to.0.to_f32_for_render(),
+            to.1.to_f32_for_render(),
+            end.map(|e| (
+                e.x.to_f32_for_render(),
+                e.y.to_f32_for_render(),
+                e.z.to_f32_for_render()
+            )),
+            end.map(|e| climbable(from, e)),
+            end.map(|e| steady_ground(&terr, e))
+        );
     }
 }
