@@ -101,9 +101,11 @@ if [ "$(key)" != "$k" ]; then
 fi
 mkdir -p "$bins"
 tmp=$(mktemp -d "$bins/.new.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
 cp -p "${CARGO_TARGET_DIR:-$here/target}/$out/game" "$tmp/game"
 if [ -e "$bins/$k" ]; then rm -rf "$tmp"; else mv "$tmp" "$bins/$k"; fi
 touch "$bins/$k"
+trap - EXIT
 # Keep the newest four.
 ls -1dt "$bins"/*/ 2>/dev/null | tail -n +5 | while IFS= read -r old; do rm -rf "$old"; done
 hand_out "$bins/$k/game"

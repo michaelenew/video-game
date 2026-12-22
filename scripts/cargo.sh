@@ -89,7 +89,7 @@ marker=$(mktemp "${TMPDIR:-/tmp}/cargo-sh.XXXXXX")
 trap 'rm -f "$marker"' EXIT
 alert=""
 limit="${BUILD_ALERT_SECONDS:-600}"
-command_line="cargo $(printf '%s ' "$@" | tr '\t\n' '  ')"
+command_line=$(printf 'cargo %s' "$*" | tr '\t\n' '  ')
 
 changed() {
   local head stat dirs
