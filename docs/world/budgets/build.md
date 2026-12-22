@@ -1,5 +1,21 @@
 # Build budget
 
+## 2026-12-22, evening: a cold build is paid for once
+
+First gates in new worktrees were cold (12 to 32 minutes) because the main
+checkout, which they are seeded from, only ever built the play tool. Now a
+worktree gives back what it compiles (`seed-target.sh --give`), the browser's
+target is covered, and a new container compiles everything once in the
+background (`warm.sh`). Outside libraries compiled in a brand-new worktree, by
+the game's build, the tests, lint and the browser check: 0, 0, 0, 0. Three
+checkouts, one losing two libraries: it compiled 22, the others none.
+
+Two traps, both met: a library file is shared, its date with it, so every
+checkout must date its libraries alike or the odd one out goes cold; and
+naming some packages rather than the workspace asks for other features
+(`test-all.py --timed` compiled 79 libraries for that until it said
+`--workspace`).
+
 ## 2026-12-22: the round that took 2.3 hours
 
 Four cores, nothing else running.

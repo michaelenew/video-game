@@ -1377,3 +1377,53 @@ Underfall round 13 goes now.
   in a checkout cold), Look when it can push, Creature.
 - My call, owner told: the second roof hole keeps its ledges and gets a small
   find at their end, later round.
+
+## 2026-12-22 20:45 UTC — Owner opens the fleet fully until Friday
+
+- Owner: "Actually, crank it all the way up. I have a reset that expires on
+  Friday. All leads, 4 workers per lead". In force until 2026-12-25: all
+  seven leads working, up to four workers each. After Friday: ask, else half
+  rate.
+- Woken with jobs: Engine (cold first gate, seed misses game deps, bounded
+  game binaries, own queue), Look (beam outline, the new climb and top,
+  frayed, creature skin), Creature (animals leave marks, day/night look-into,
+  stone builder, opening density), Systems (queue; a first reward at the
+  top), Shelf (state and plan; the minutes after climbing out), Underfall
+  (round 15 plus the second-hole find, tall steps, overhang hold), Rig
+  (boulder, time cap, then fork/unattended walks).
+- Gate stays serial: offers in order of arrival.
+- Underfall's change to Look's stone test is committed by Underfall
+  (33581f9c) after the owner approved it in that session; Look to review.
+
+## 2026-12-22 21:05 UTC — Creature's day-and-night page merged (doc only)
+
+- Merged whole: `claude/world-creatures` 4d6ba47b,
+  docs/world/creatures/day-and-night.md only; no code, no gate.
+- Four questions in it for the owner: does the Underfall have a night; is a
+  day minutes or hours; is a sleeper a third state; are eggs ever in the
+  bred creatures.
+
+## 2026-12-22 21:50 UTC — My fault: the line did not compile its tests
+
+- The "doc only" Creature head 4d6ba47b also carried a second copy of
+  `every_frame_at_the_great_tree` in crates/sim/tests/budget.rs (the
+  creature branch's older copy beside the one already on the line). I merged
+  it without a gate because the offer said no code, and my own look at the
+  diff cut the file list short. Engine caught it within 40 minutes.
+- Fixed here: budget.rs restored to the line's copy at 4ad17b22; sim's tests
+  compile again.
+- Rule from now: "doc only" is checked by me with the full file list
+  (`git diff --name-only`), and anything outside docs/ gets the gate.
+
+## 2026-12-22 22:20 UTC — Engine merged: warm first builds, water for creatures, worst frames
+
+- Merged whole (fast-forward): `claude/world-engine` 748eb79d. It sat on the
+  line as it stood, so its `gate: PASS in 478 s` (3074 passed, 0 failed,
+  TIMING OK) is on exactly this tree; not rerun.
+- A fresh worktree compiles no outside libraries; `scripts/warm.sh --state`
+  for a restarted container; game-bin keeps three; clean-targets.sh.
+- Creatures get the fighters' water; land kinds stop at 0.6 of their height.
+  Not seen in the game by anyone yet.
+- A swing in the open ray-tested every box (885 us frame); worst of 239,400
+  frames now 228 us.
+- Open for the owner: should water slow a shot and stop it past a depth.
