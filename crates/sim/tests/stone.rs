@@ -98,12 +98,18 @@ fn wearing(attack: Attack) -> Genome {
         Attack::Crack => 3,
         Attack::Stamp => 1,
     };
+    // A body that stands tall enough to hold a slab at its chest (two metres
+    // long; the first one with legs was a metre long once the table was
+    // re-stocked, 2026-12-22, and carries it at the knee) and has the crusted
+    // limb the first look is worn on.
     let mut g = (0..KINDS)
         .map(|k| TABLE[k].genome)
         .find(|g| {
             g.organ.magic == Magic::Stone
                 && g.limbs.iter().flatten().any(|p| p.role.grounded())
                 && g.mind.swarm.count == 0
+                && sim::breed::build::length_m(g.sliders.size) >= m(2)
+                && stone::attacks(g).contains(&Some(Attack::Hurl))
         })
         .expect("a stone kind with legs");
     // Only the part this attack's look needs: a body given the other one
@@ -829,18 +835,32 @@ fn leaving_the_crack_is_not_hit_and_standing_on_it_is() {
 }
 
 /// **The crack in the world's frame**, on whichever baked kind wears the
-/// spades (the Wood has one; the Underfall's table has none today). Skipped,
-/// loudly, if the table has none at all.
+/// spades (the Underfall's has three since it was re-stocked, the Wood one).
+/// Skipped, loudly, if the table has none at all.
 #[test]
 fn in_the_world_the_crack_hits_one_standing_on_its_line_and_not_one_who_leaves_it() {
-    let Some(kind) = kinds_with(Attack::Crack).into_iter().find(|&k| {
-        let (_, spec) = conjure_of(k);
-        stone::pick(&TABLE[k].genome, spec.reach, spec.reach) == Attack::Crack
-    }) else {
+    // Of those, the first whose line runs on its own floor: where a ledge is
+    // over the half-way mark (the west wall's, a stone kind's home since the
+    // table was re-stocked, 2026-12-22) the fighter `put` there stands above
+    // the line and the crack, low, goes under him.
+    let Some((kind, mut w, slot)) = kinds_with(Attack::Crack)
+        .into_iter()
+        .filter(|&k| {
+            let (_, spec) = conjure_of(k);
+            stone::pick(&TABLE[k].genome, spec.reach, spec.reach) == Attack::Crack
+        })
+        .find_map(|k| {
+            let (w, slot) = stage_any(k);
+            let (_, spec) = conjure_of(k);
+            let from = w.bred.live[slot].pos();
+            let x = from.x.add(spec.reach.mul(Fx::ratio(1, 2)));
+            let floor = w.terrain().floor_below(V3::new(x, m(1000), from.z));
+            (floor.sub(from.y).abs() < Fx::ratio(1, 4)).then_some((k, w, slot))
+        })
+    else {
         println!("no baked kind wears spades: the crack is checked at the actor only");
         return;
     };
-    let (mut w, slot) = stage_any(kind);
     let (_, spec) = conjure_of(kind);
     let from = w.bred.live[slot].pos();
     let target = V3::new(from.x.add(spec.reach.mul(Fx::ratio(9, 10))), from.y, from.z);
