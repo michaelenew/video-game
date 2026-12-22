@@ -7198,6 +7198,13 @@ fn finish_with(p: &mut Player, who: usize, kind: u8, input: Input, scene: &Scene
         };
     };
     let big = c::finisher(c::weapon(kind), place);
+    // Over deep water a finisher that waits for a floor is the link instead.
+    if water::fighting(p, scene.arena) && water_refuses(p.class, big) {
+        return Action::Active {
+            kind,
+            left: moves::get(p.class, kind).active,
+        };
+    }
     lock_aim(p, who, big, input, scene);
     begin_full_charge(p, big, place);
     Action::Startup {
@@ -7839,6 +7846,26 @@ fn step_player(
         p.ledge_regrab = t::ledge_regrab();
     }
 
+    // **A swimmer who may fight** (`tuning::water_fight`): she
+    // takes this step, as a body with nothing under her, instead of
+    // `swim_the_water`. **Jumping stays out**: the button is taken off the
+    // frame here, after its edge was kept, so a held one is not a fresh press
+    // on the bank.
+    let fighting = water::fighting(p, scene.arena);
+    let pressed_space = pressed_space && !fighting;
+    let input = if fighting {
+        p.grounded = false;
+        // Nothing is under her for a move that was waiting to land, so it is
+        // called off, as an updraft calls one off.
+        lifted_out_of_a_slam(p);
+        Input {
+            bits: input.bits & !Input::SPACE,
+            ..input
+        }
+    } else {
+        input
+    };
+
     // **The Blood mage under her ground, and her Sweep strung** (2026-10-18).
     swim_or_surface(p, input);
     let was_banked = matches!(p.mechanic, Mechanic::Blood(g) if g.strung_early);
@@ -7880,23 +7907,29 @@ fn step_player(
     step_mechanic(p, scene.arena);
     hold_the_churn(p, input);
 
-    let want_guard = input.has(Input::RIGHT) && p.shield().is_some_and(|sh| sh.in_hand());
+    let want_guard =
+        input.has(Input::RIGHT) && p.shield().is_some_and(|sh| sh.in_hand()) && !fighting;
     let (ax, az) = input.move_axis();
     // Crouch is a stance, not an action: it holds while the key is down and
     // only while you are otherwise free to move.
     p.crouching = input.has(Input::CROUCH) && p.grounded && p.action.actionable();
 
-    // **Water** (`crate::water`). Over her head a body swims: it moves at the
-    // swim's pace, held at the surface, and takes no jump, dodge, guard or
-    // click -- the step returns before any of them is read. Wading, it walks
-    // slower the deeper it goes.
-    if p.action.actionable() && water::afloat(p, scene.arena) {
+    // **Water** (`crate::water`). Over her head a body swims, and fights from
+    // there as `fighting` above has it. With `tuning::water_fight` off it
+    // moves at the swim's pace and nothing else: the step returns before any
+    // jump, dodge, guard or click is read. Wading, it walks slower the deeper
+    // it goes.
+    // With the knob on, a swimmer is `fighting` and this is nobody.
+    if !t::water_fight() && p.action.actionable() && water::afloat(p, scene.arena) {
         swim_the_water(p, input, (ax, az), field, scene);
         return;
     }
-    if let Some(feet) = water::wading(p, scene.arena) {
+    if !fighting && let Some(feet) = water::wading(p, scene.arena) {
         p.slow(2, water::pace(feet));
     }
+    // **What may come out**: in the water, nothing that needs footing
+    // ([`water_refuses`]).
+    let may = |p: &Player, k: u8| p.can_throw(k, &out) && !(fighting && water_refuses(p.class, k));
 
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the
@@ -7932,6 +7965,7 @@ fn step_player(
         input,
         &out,
         [pressed_mechanic, pressed_f, pressed_r, pressed_side_b],
+        fighting,
     );
     cancel_into_a_push(p, input, &out, pressed_mechanic);
     jump_off_the_crack(p, input, scene);
@@ -7946,7 +7980,10 @@ fn step_player(
     shadow::swing_out_of_the_carry(p, input);
     // The Dual mage's hop out of a finished auto, before the countdown so the
     // recovery it shortens is the one counted down this frame.
-    hop_after_the_auto(p, input);
+    // Not in the water: the hop is a push off nothing, upward.
+    if !fighting {
+        hop_after_the_auto(p, input);
+    }
     dash_down_the_flurry(p, scene);
 
     // A channel resolves **instead of** the countdown, because it is the one
@@ -7973,7 +8010,7 @@ fn step_player(
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 } else if pressed_mechanic {
@@ -7986,7 +8023,7 @@ fn step_player(
                     // aimed -- it is thrown like any other move, with a startup
                     // you can be punished during and a cost you pay on the
                     // press. See `moves::on_e` and `keyed_move`.
-                    match keyed_move(p).filter(|slot| p.can_throw(*slot, &out)) {
+                    match keyed_move(p).filter(|slot| may(p, *slot)) {
                         Some(slot) => begin_move(p, who, slot, input, scene, true),
                         None => {
                             mechanic_action(p, who, input, scene);
@@ -7999,7 +8036,7 @@ fn step_player(
                 else if let Some(kind) = pressed_f
                     .then(|| keyed_f(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 }
@@ -8008,13 +8045,13 @@ fn step_player(
                 else if let Some(kind) = pressed_r
                     .then(|| keyed_r(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 } else if let Some(kind) = pressed_side_b
                     .then(|| keyed_side_b(p))
                     .flatten()
-                    .filter(|k| p.can_throw(*k, &out))
+                    .filter(|k| may(p, *k))
                 {
                     begin_move(p, who, kind, input, scene, true)
                 }
@@ -8025,8 +8062,8 @@ fn step_player(
                 // 2026-11-06): its size is how long it takes to rise -- the
                 // startup -- and it pays toward the price; on bare ground she
                 // pays it all, in her own blood.
-                else if let Some((kind, rise)) = clicked_move(p, input)
-                    .filter(|k| p.can_throw(*k, &out))
+                else if let Some((kind, rise)) = clicked_move(p, input, fighting)
+                    .filter(|k| may(p, *k))
                     .and_then(|k| bleeds::spike_rise(p, who, k, input, scene).map(|r| (k, r)))
                 {
                     // A no-op for anybody who is not the Champion; the weapon in
@@ -8093,7 +8130,17 @@ fn step_player(
                     // airdodge; what it does not do is take the airdodge's shorter
                     // frames, because the dash has somewhere to *be* and a tail cut
                     // short would strand her halfway there.
-                    if !dual::may_dodge(p) {
+                    if fighting {
+                        // **A swimmer's dodge is a short burst along the
+                        // surface** (`tuning::water_dodge` of the dodge's
+                        // length), whatever the class dodges with on land.
+                        let burst = t::dodge_speed().mul(foot.dodge).mul(t::water_dodge());
+                        p.vel.x = dir.x.mul(burst);
+                        p.vel.z = dir.z.mul(burst);
+                        Action::Dodge {
+                            left: t::dodge_frames(),
+                        }
+                    } else if !dual::may_dodge(p) {
                         // Ascending, the Dual mage has no dodge: she flies
                         // instead, and loss of control is loss of the option
                         // to decline. See `docs/design/dual-mage.md`.
@@ -8344,6 +8391,33 @@ fn step_player(
         // to be the move it is meant to be.
         p.vel.x = drive.x;
         p.vel.z = drive.z;
+    } else if fighting {
+        // **A swimmer goes where the stick says at the swim's pace**, and a
+        // move slows her no further than it would on land: the slower of the
+        // two, never one times the other.
+        let swim = t::move_speed().mul(t::water_swim_speed());
+        let speed = if p.action.attack_kind().is_some() {
+            attack_speed.map_or(Fx::ZERO, |a| a.min(swim))
+        } else if p.action.actionable() {
+            swim
+        } else {
+            Fx::ZERO
+        };
+        let dir = move_dir(input.aim_turns(), ax, az);
+        p.vel.x = dir.x.mul(dragged(p, speed));
+        p.vel.z = dir.z.mul(dragged(p, speed));
+        // **A ground move's step, taken on the water** ([`steps_afloat`]):
+        // along her facing, for the step's frames, at the swim's pace and no
+        // faster.
+        if p.action
+            .attack_kind()
+            .is_some_and(|k| steps_afloat(p.class, k))
+            && attack_step(p).is_some()
+        {
+            let along = V3::new(p.facing.x, Fx::ZERO, p.facing.z).normalized();
+            p.vel.x = along.x.mul(dragged(p, swim));
+            p.vel.z = along.z.mul(dragged(p, swim));
+        }
     } else if !p.grounded {
         // In the air, input *accelerates* rather than assigns. Momentum is
         // conserved when you let go, which is the whole difference between a
@@ -8427,7 +8501,7 @@ fn step_player(
     // spiked past one is being thrown, and a throw is not slowed by the wall
     // it goes past. Held to it, unless steering away from it.
     let held = p.sliding;
-    let sliding = keep_sliding(p, on_wall, input);
+    let sliding = keep_sliding(p, on_wall && !fighting, input);
     if sliding {
         hold_to_the_wall(p, input, held);
     }
@@ -8564,7 +8638,29 @@ fn step_player(
     if nailed {
         p.vel = V3::ZERO;
     }
-    if !p.grounded && dashing.is_none() && rising.is_none() && !hauling && !nailed {
+    // **Held on the line** while she fights there: no fall and no rise of her
+    // own, and every count that waits for a landing starts again when she is
+    // free. A blow still throws her; [`water::buoy`] brings her back.
+    let afloat_and_held = fighting && !p.action.stunned() && !nailed;
+    if afloat_and_held {
+        p.vel.y = Fx::ZERO;
+        p.jump_hold = 0;
+        p.air_stall = 0;
+        if p.action.actionable() {
+            p.air_dodged = false;
+            p.air_stalls = 0;
+            p.carpets = 0;
+            p.leap_used = false;
+            dual::feet_down(p);
+        }
+    }
+    if !p.grounded
+        && !afloat_and_held
+        && dashing.is_none()
+        && rising.is_none()
+        && !hauling
+        && !nailed
+    {
         if plunging(p) {
             // **The descent.** Driven rather than fallen: gravity would make
             // the plunge take longer the lower she started, which is backwards
@@ -8676,6 +8772,11 @@ fn step_player(
     // her against the geometry halfway along would catch her feet on the thing
     // she is being pulled on to.
     if dashing.is_some() || hauling {
+        // A drive aimed at something under the water takes a swimmer no
+        // lower than the line.
+        if fighting && let Some(w) = water::wet(scene.arena, p.pos) {
+            p.pos.y = p.pos.y.max(water::swim_line(&w));
+        }
         return;
     }
 
@@ -8724,7 +8825,8 @@ fn step_player(
     if !p.aboard() {
         meet_the_critters(p, scene.critters);
     }
-    if !p.aboard() {
+    // A swimmer climbs out (`water::climb_out`) and catches no ledge.
+    if !p.aboard() && !fighting {
         catch_a_ledge(p, input, scene.arena);
     }
     if p.grounded {
@@ -9307,7 +9409,12 @@ fn jump_off_the_wall(p: &mut Player, jump: Fx, input: Input, moves: bool) {
 ///
 /// Right click means **guard** on every class that has a shield, and that is
 /// handled by the caller: `want_guard` asks the mechanic, not the button.
-fn clicked_move(p: &Player, input: Input) -> Option<u8> {
+///
+/// `afloat` is a swimmer who may fight, over deep water (`water::fighting`):
+/// where her feet are is what picks a row, and over a head is one more place
+/// for them to be. The two classes whose left click needs footing answer it
+/// with a move that does not.
+fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     match p.class {
         Class::Champion => champion_move(p, input),
         Class::DualMage => dual_move(p, input),
@@ -9321,7 +9428,7 @@ fn clicked_move(p: &Player, input: Input) -> Option<u8> {
         // mechanic on a click, so it needs an edge of its own, and it is the
         // one input that outlives the frame it was pressed on. See
         // `crate::shadow` for both arguments.
-        Class::ShadowReaver => reaver_move(p, input),
+        Class::ShadowReaver => reaver_move(p, input, afloat),
         // The Elementalist breaks it a fourth way, and then a fifth. Right
         // click is Cataclysm, for the reason the Reaver's is the mechanic --
         // no shield, so the button is otherwise dead, and Cataclysm is aimed
@@ -9334,6 +9441,7 @@ fn clicked_move(p: &Player, input: Input) -> Option<u8> {
                 bits: input.bits & !p.spent_clicks,
                 ..input
             },
+            afloat,
         ),
         // **Shift is only ever a dodge now**, so on the five classes that kept
         // the shared grammar a click is a poke and nothing modifies it. That
@@ -9438,7 +9546,7 @@ fn blood_move(p: &Player, input: Input) -> Option<u8> {
     Some(plain)
 }
 
-fn elementalist_move(p: &Player, input: Input) -> Option<u8> {
+fn elementalist_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     use moves::elementalist as e;
     use moves::elementalist::keys;
     // Left before middle before right, so a hand that presses two gets an
@@ -9488,6 +9596,10 @@ fn elementalist_move(p: &Player, input: Input) -> Option<u8> {
         return Some(e::UPDRAFT);
     }
     Some(match click {
+        // **Over deep water the earth click is the Air bolt**: Landfall wants
+        // a floor, and so do Raise and Fissure, which are the floor's. Held,
+        // it is the bolt again as often as its lockout lets it.
+        keys::EARTH if afloat => e::AIR_BOLT,
         keys::EARTH => e::LANDFALL,
         keys::FIRE => e::FIRE_CARPET,
         _ => e::GALE,
@@ -9703,6 +9815,21 @@ fn plunging(p: &Player) -> bool {
             || (p.class == Class::DualMage && kind == moves::dual::DESCENT))
 }
 
+/// **What a swimmer cannot throw** (`tuning::water_fight`), by what the move
+/// needs rather than by its name: a drive up off the ground (`Move::self_lift`),
+/// or a floor for its blow to land on ([`lands_on_the_floor`]), which over deep
+/// water would never come.
+pub fn water_refuses(class: Class, kind: u8) -> bool {
+    moves::get(class, kind).self_lift.raw() > 0 || lands_on_the_floor(class, kind)
+}
+
+/// **The ground moves a swimmer's click throws keep their step**: Reave, the
+/// Reaver's left click over deep water. Every other move there is one a body
+/// in the air throws, which takes no step.
+fn steps_afloat(class: Class, kind: u8) -> bool {
+    class == Class::ShadowReaver && kind == moves::reaver::REAVE
+}
+
 /// Is this startup one that waits for the floor rather than for its own clock?
 ///
 /// Two do. Landfall, and the Bulwark's **Slam thrown in the air**: he drives
@@ -9787,7 +9914,7 @@ fn bulwark_move(p: &Player, input: Input) -> Option<u8> {
 /// Right click is still the remembered press (`shadow::order_queued`), so the
 /// mechanic cannot be eaten by her own frames; what it throws is the row's.
 /// See `docs/design/exploration/0013_shadow_reaver_dual_blades.md`.
-fn reaver_move(p: &Player, input: Input) -> Option<u8> {
+fn reaver_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     use moves::reaver as r;
     use moves::reaver::keys;
     let window =
@@ -9820,6 +9947,9 @@ fn reaver_move(p: &Player, input: Input) -> Option<u8> {
     }
     Some(match (click, p.grounded) {
         (keys::FINISHER, true) => r::REAVE,
+        // Over deep water there is nothing to plunge onto: the ground slash,
+        // its step taken along the surface (`steps_afloat`).
+        (keys::FINISHER, false) if afloat => r::REAVE,
         (keys::FINISHER, false) => r::PLUNGE,
         (_, true) => r::SHURIKEN,
         (_, false) => r::FAN,
@@ -10490,6 +10620,7 @@ fn cancel_the_carpet(
     input: Input,
     out: &[bool; moves::MAX_SLOTS],
     pressed: [bool; 4],
+    afloat: bool,
 ) {
     if p.class != Class::Elementalist {
         return;
@@ -10507,7 +10638,7 @@ fn cancel_the_carpet(
     }
     let [mechanic, f, r, side_b] = pressed;
     let asked = [
-        clicked_move(p, input),
+        clicked_move(p, input, afloat),
         input.has(Input::SPECIAL).then(|| keyed_q(p)).flatten(),
         mechanic.then(|| keyed_move(p)).flatten(),
         f.then(|| keyed_f(p)).flatten(),
@@ -17728,7 +17859,9 @@ fn rider_acts(
                 // nowhere useful -- there is no ground under it to dash along --
                 // but nothing needs to say so: `grounded` is true aboard, so the
                 // standing row is what `clicked_move` picks anyway.
-                else if let Some(kind) = clicked_move(p, input).filter(|k| p.can_throw(*k, out)) {
+                else if let Some(kind) =
+                    clicked_move(p, input, false).filter(|k| p.can_throw(*k, out))
+                {
                     begin_champion(p, kind);
                     begin_move(p, who, kind, input, scene, false)
                 } else if want_guard {

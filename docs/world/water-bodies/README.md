@@ -47,9 +47,9 @@ nothing about "near" changes.
 ## To decide (nothing was decided here)
 
 1. **Under the surface there is no rule.** A blow or a shot goes through the
-   surface as air. A fighter cannot attack while swimming, so in deep water a
-   creature is only reached from the shore, a stone, or above. Should water
-   slow or stop a shot?
+   surface as air. A fighter fights while swimming (`fighting-in-water.md`), so
+   creatures and fighters now trade blows across it. Should water slow or stop
+   a shot?
 2. **What shows above the surface.** `height` is the trunk's, so a long crest
    or neck can stand out of deep water (up to 1.7 m on row 4).
 

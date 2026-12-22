@@ -226,6 +226,10 @@ pub const SECTIONS: &[Section] = &[
                 "Jump. Hold it to go higher; releasing is final. On the Champion, pressing a weapon inside the first few frames of a jump throws that weapon's takeoff instead of an aerial.",
             ),
             e(
+                "In water",
+                "Waist deep you wade at three quarters of a walk. Over your head you swim, a little over half a walk, and you still fight: clicks, abilities and a short dodge along the surface, as your class throws them in the air. No jump, no guard, and nothing that drives you up or needs a floor under it. Where your left click needs one -- the Reaver's and the Elementalist's -- it throws the Reaver's ground slash or the Air bolt instead. Swim at a bank or a low stone to climb out.",
+            ),
+            e(
                 "Shift + direction",
                 "Dodge, and shift's only job. Airborne, an airdodge — once per jump. It used to also be the attack modifier, and a modifier whose meaning depends on what else your hand is doing is one you cannot trust.",
             ),
@@ -935,6 +939,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run --release -p hunt --bin bredfight",
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
+                "cargo run --release -p hunt --bin waterfight",
+                "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. docs/world/water-bodies/fighting-in-water.md has what it found.",
             ),
             e(
                 "cargo run -p sim --bin goad",

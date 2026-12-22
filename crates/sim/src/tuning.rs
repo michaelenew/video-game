@@ -6289,6 +6289,16 @@ pub fn water_swim_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterSwimFrom))
 }
 
+/// May a swimmer attack, cast and dodge?
+pub fn water_fight() -> bool {
+    oven::scalar(Scalar::WaterFight) != 0
+}
+
+/// A swimmer's dodge, as a share of the dodge's length.
+pub fn water_dodge() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterDodge))
+}
+
 /// Swimming, how fast, as a share of the walk.
 pub fn water_swim_speed() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterSwimSpeed))
