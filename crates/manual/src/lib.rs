@@ -929,6 +929,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every fight measured in the game's own units -- a reach (the movers' second-longest pointed reach) and a jump (their shortest full held jump): its size, its starts' distance from the point, how much of it is out of reach of the middle, its levels, where its structure is, and what in it moves you. With `-- --plan <arena>` it prints that place's plan from above as SVG. docs/design/fight-spaces.md.",
             ),
             e(
+                "cargo run --release -p hunt --bin opening",
+                "The Underfall's opening as a Novice meets it: map lists every bred kind's home by its distance from the wreck and the main way (with its mind, size and whether the ecology says it lives); density counts the kinds awake round a spot; stand keeps a bare-handed Novice still at the wreck (or --at x,z) for --wait seconds; walk takes it from the wake spot to the fall's apron along the main way (--via-wreck to call at the wreck). --no-maw leaves the Brackenmaw out, --no-relicts keeps the kinds the ecology says died out from waking, --near/--far set the wake and rest distances. docs/world/creatures/opening.md has what it found.",
+            ),
+            e(
                 "cargo run --release -p hunt --bin bredfight",
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
             ),
