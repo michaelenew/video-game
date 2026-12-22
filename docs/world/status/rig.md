@@ -15,6 +15,10 @@ commits, still working), rig/fork (`fork` carries the intent in hand; the severa
 testers and `rig/walks.py`, so three walks run and are audited with no lead between), rig/quick (`intents`, `meadow`, the
 planner's cost). rig/roof merged. Skill table, before (10a19864, 10 seeds, 8 min): lookout 100 10/10, 75 9/10, 50 0/10;
 lid 0/10 at all three. Skill 100 fails the same way each time: let go mid-jump at y 62, then stands on the sunk stone.
+Since: rig/fork merged (`go on`, "in hand:" on a fork; not tested on swim, climb, get away). rig/alone merged; its stop hook
+is proven on made-up input only, a live walk is owed. rig/quick closed with no change: `intents` 133 s CPU, `meadow` 31 s;
+two thirds to four fifths is `World::advance` in the planner's rehearsals (about 91 rehearsed frames at 47 us for each bot frame), so the
+saving is Engine's to find. `meadow` cannot start nearer and prove as much.
 **Now (2026-12-22 evening, second working slot): on Underfall's head 642ff15f (merged as 10a19864), play-only.** Sonnet
 (rig/water2): the bot stuck waist-deep at a boulder; the cap mid-jump; lake-edge starts. Haiku (rig/roof): every verb on the
 lid hole refuses at once. Then the skill table, 10 seeds to the lid (the lookout read on the way), before/after. Below, why.
