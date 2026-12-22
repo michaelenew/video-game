@@ -315,8 +315,81 @@ pub fn stands_at(who: usize, look: Input, scene: &Scene) -> Stand {
     let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
-    let limit = nearest_terrain(eye, dir, near, Fx::MAX, scene, false).map_or(Fx::MAX, |(d, _)| d);
+    // Terrain only ever takes bodies off the ray, so it is asked no further
+    // than the farthest one: with none on it, not at all. A line of no end is
+    // a query of every box on the map.
+    let Some(past) = farthest_body(who, eye, dir, near, scene) else {
+        return Stand::fighter();
+    };
+    let limit = nearest_within(eye, dir, near, past, scene);
     stands_along(who, eye, dir, near, limit, scene)
+}
+
+/// How far along the ray the farthest thing [`stands_along`] could count may
+/// be, whatever stands in the way. `None` if the ray meets none.
+fn farthest_body(who: usize, eye: V3, dir: V3, near: Fx, scene: &Scene) -> Option<Fx> {
+    let mut far: Option<Fx> = None;
+    let mut keep = |hit: Option<Fx>| {
+        if let Some(d) = hit
+            && d.raw() >= near.raw()
+            && far.is_none_or(|b| d.raw() > b.raw())
+        {
+            far = Some(d);
+        }
+    };
+    for (i, p) in scene.players.iter().enumerate() {
+        if i != who && p.health > 0 {
+            keep(crate::math::ray_hits_cylinder(
+                eye,
+                dir,
+                p.pos,
+                t::body_radius(),
+                t::body_height(),
+            ));
+        }
+    }
+    if scene.critters.any() {
+        let sp = scene.critters.sp();
+        for c in scene.critters.iter().filter(|c| c.alive()) {
+            let body = c.body(sp);
+            keep(crate::math::ray_hits_box(
+                body.to_local(eye),
+                body.dir_to_local(dir),
+                body.min(),
+                body.max(),
+            ));
+        }
+    }
+    // A bred body is met within a distance that depends a hair on how long
+    // the line is, so it is asked for with a metre to spare and, if the ray
+    // passes that close, counted as anywhere in its range.
+    let reach = t::bred_far();
+    for slot in 0..crate::breed::world::LIVE {
+        if bred_along(scene, slot, eye, dir, reach, Fx::ONE).is_some() {
+            keep(Some(reach.max(near)));
+        }
+    }
+    far
+}
+
+/// The limit [`stands_along`] is given: how far to the first terrain, if that
+/// is within `past`, and no limit if it is not. Asked over short lines first,
+/// each a whole number of metres so the floor's walk takes the same steps as
+/// a longer one, and a hit within a line is the nearest there is at any
+/// length.
+fn nearest_within(eye: V3, dir: V3, near: Fx, past: Fx, scene: &Scene) -> Fx {
+    let past = Fx::from_int(past.raw().saturating_add(Fx::ONE.raw() - 1) >> 16);
+    let mut reach = Fx::from_int(8);
+    loop {
+        let line = reach.min(past);
+        if let Some((d, _)) = nearest_terrain(eye, dir, near, line, scene, false) {
+            return d;
+        }
+        if line.raw() >= past.raw() {
+            return Fx::MAX;
+        }
+        reach = reach.mul(Fx::from_int(4));
+    }
 }
 
 /// **What a standing swing is swung at**, for [`stoop`]: [`stands_at`], unless
