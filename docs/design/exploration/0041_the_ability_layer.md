@@ -146,6 +146,16 @@ What these settle:
 - **"Nothing big from nothing" is a rule of the core loop only.** Abilities may
   be unconditional, but **front-loaded, unconditional power is rare, absent, or
   costly**, because being first to fire it decides fights and is unfun to face.
+- **Abilities are big moves with a low execution floor** (2026-12-22, after the
+  first concept round, [0042](0042_ability_concepts/README.md)): "Henge is cool
+  but too intricate. Abilities need to be lower execution floor, big moves. At
+  low levels and against monsters they're stronger because they are big and do
+  more damage. At high levels the abilities become a strategic investment to
+  remove options or capitalize on poor positioning because high level opponents
+  will generally dodge." And of the meteors: "area denial at high levels or
+  capitalizing on a stunned opponent. Timing it well to maximize damage on a
+  monster cooldown window for more damage." The skill in an ability is **when
+  and where**, not how: the intricacy lives in the clicks.
 
 ## 3 · The theory crafting
 

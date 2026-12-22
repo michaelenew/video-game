@@ -56,6 +56,40 @@ The owner reviewed rounds 1 and 2 and sent four classes back:
 New aim needs: the Tornado (a sustained steer) and Seeking Motes (a curving
 path) each need an addition to `aim.rs`; the Hungry Dark's run may too.
 
+## The owner's rule: big moves, low execution floor (2026-12-22)
+
+"Henge is cool but too intricate. Abilities need to be lower execution floor,
+big moves. At low levels and against monsters they're stronger because they are
+big and do more damage. At high levels the abilities become a strategic
+investment to remove options or capitalize on poor positioning because high
+level opponents will generally dodge." Falling Heaven is the model: area denial
+against a good player, the follow-up on a stunned one, and timed to a
+creature's open window for the most damage. (Also recorded in
+[0041 §2](../0041_the_ability_layer.md).)
+
+The test for a pick, then: **one press, one obvious big effect; the skill is
+when and where**. The lead's read of the current picks against it:
+
+| Pick | Fits? | Why |
+| --- | --- | --- |
+| Falling Heaven | Yes | The model. |
+| Firestorm | Yes | A zone: denial at high level, damage against a creature. |
+| Rockslide | Yes | One press, a wall of rock down a line. |
+| Seeking Motes | Yes | Homing: easy to land on a creature, dodgeable by a good player. |
+| Already Done | Yes | One press; the 1.2 s glow is the dodge window, so at high level it punishes standing still. |
+| The Conjunction | Mostly | Big and readable; the swelling with hits is extra bookkeeping. |
+| The Red Harvest | Mostly | Big; filling the moon first is a gate. |
+| Quicksilver | Mostly | Distance picks the weapon for you; but it is a changed core, not a big move. |
+| Tornado | No, as written | Live steering is execution. Fix: cast it at a spot and let it wander toward the nearest body, or drift along the cast line. |
+| The Hungry Dark | Borderline | One press on a marked foe is fine; the eat-then-recall is a second decision. |
+| Tithe | Borderline | Banking seals is bookkeeping before the big effect. |
+| Remembrance | No, as written | 50 landed blows to open, and it ends at a Count under 10: a skill gate. Fix: a cooldown, with the Count only making the echo bigger. |
+| Lists | No | Three timed blows inside a ring: execution. |
+| Wake | No | A ribbon her strikes must ignite: intricate. |
+| Gather, Strings | No | Pool and cord management: intricate. |
+
+The ones marked No are candidates for another round under this rule.
+
 ## The lead's review of the art
 
 Round 2: the strongest pictures were The Conjunction, Falling Heaven, The Red
