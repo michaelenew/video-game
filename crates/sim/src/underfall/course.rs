@@ -197,6 +197,24 @@ pub const WEST_BEARING: (i32, i32) = (500, 640);
 /// outside it, and how many of its last stones have none (the lookout's own).
 pub const BRAID_PCT: i32 = 45;
 pub const BRAID_SKIP: usize = 2;
+/// **The front step** (round 13): searched from this bearing round the lookout (thousandths of
+/// a turn from `+x`; 750 is due south, toward the apron), how far round each way, how far from
+/// the lookout, and its radius at the top.
+pub const FRONT_BEARING: i32 = 750;
+pub const FRONT_ROUND: i32 = 140;
+pub const FRONT_FAR: (i32, i32) = (600, 1000);
+pub const FRONT_R: (i32, i32) = (350, 70);
+/// **The slot's stone** (round 13): where the bar of shallows between the arm's first stone and
+/// the pillar's foot begins to close, how far round it a stone is looked for, and its radius at
+/// the top.
+pub const SLOT: (i32, i32) = (-270, 55090);
+pub const SLOT_R: (i32, i32) = (190, 50);
+pub const SLOT_ROUND: i32 = 250;
+/// The pit behind it, (-3.7, 557.5): where it is, and its stone's radius at the top and top over
+/// the lake's surface (the most a wader is lifted onto is 0.8 m).
+pub const PIT: (i32, i32) = (-190, 55700);
+pub const PIT_R: (i32, i32) = (300, 60);
+pub const PIT_TOP: i32 = 55;
 /// A stand's top radius, the least and the spread (a 4 m to 8.5 m stand).
 pub const R_LEAST: i32 = 200;
 pub const R_SPREAD: i32 = 225;
@@ -916,6 +934,12 @@ pub const PILLAR_BED: i32 = {
     bottom - (bottom - top) * (BED - lo) / (PILLAR[0].1 - lo)
 };
 
+/// How far a stand's foot at the bed is from the pillar's, centimetres (negative where they
+/// overlap).
+pub fn dist_to_pillar(s: &Stand) -> i32 {
+    dist(s.at, CENTRE) - s.radius_at(BED) - PILLAR_BED
+}
+
 /// Does a stand's foot stand on the bed (and so have a foot to be near)?
 fn on_the_bed(s: &Stand) -> bool {
     matches!(s.sort, Sort::Boulder | Sort::Spire)
@@ -1163,6 +1187,67 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
         stands.push(west);
         let mut by_west = vec![stands.len() - 1];
         by_west.extend(route.iter().copied());
+        // **The front step** (round 13, `docs/world/foot13/README.md`): the first step is where
+        // the eye goes. A walker on the apron facing the fall sees the pillar in the middle;
+        // the arm's first stone stands off to its west, edge-on. So a broad boulder stands
+        // against the pillar's foot on the apron's north side, a hand over the apron (level
+        // with the arm's first stone, a hop from it): searched from due south of the lookout
+        // round each way for the nearest to it that is clear of everything and no lane.
+        let mut front = None;
+        'front: for off in (0..=FRONT_ROUND).step_by(10) {
+            for sd in if off == 0 { vec![1] } else { vec![1, -1] } {
+                for far in (FRONT_FAR.0..=FRONT_FAR.1).step_by(20) {
+                    let (x, z) = along(FRONT_BEARING + sd * off, far);
+                    let at = (CENTRE.0 + x, CENTRE.1 + z);
+                    let form = Form::Disc {
+                        r: FRONT_R.0 + pick(seed, 460, FRONT_R.1),
+                    };
+                    let cand = foot_stone(seed, 70, at, APRON.2 + FIRST_RISE, form);
+                    let g = gap(&cand.poly(), &stands[route[0]].poly());
+                    if apron_gap(&cand) <= TIER_RUN - 120
+                        && (CLEAR..=TIER_RUN - 30).contains(&g)
+                        && clear_of(&cand, stands, &[look - 1, route[0]])
+                        && lane_free(&cand, stands)
+                    {
+                        front = Some(cand);
+                        break 'front;
+                    }
+                }
+            }
+        }
+        let front = front.expect("the foot has no room for a front step");
+        stands.push(front);
+        route.insert(0, stands.len() - 1);
+        // **The slot** (round 13): between the arm's first stone and the pillar's foot a bar of
+        // shallows runs north from the apron into a pocket of water the pillar's and the third
+        // step's flares close, (-3.7, 557.5): a walker wading north off the apron went up it
+        // and wedged there (two rounds' playtests). A low boulder, a hand over the apron like
+        // the front step, plugs its mouth: searched round [`SLOT`] for the nearest place that
+        // is no lane, so the bar ends in a step, not in a pit.
+        // And the pit itself, [`PIT`], is filled to a hand over the water by a second, so a
+        // body that falls from the arm onto it stands on rock (a swimmer is lifted onto what
+        // is no more than [`PIT_TOP`] over the surface) and hops up to the first: nobody lands
+        // in water walled in on every side.
+        for (spot, top, r, k) in [
+            (SLOT, APRON.2 + FIRST_RISE, SLOT_R, 71),
+            (PIT, PIT_TOP, PIT_R, 72),
+        ] {
+            let mut made = None;
+            'find: for d in (0..=SLOT_ROUND).step_by(10) {
+                for ang in (0..1000).step_by(50) {
+                    let (x, z) = along(ang, d);
+                    let form = Form::Disc {
+                        r: r.0 + pick(seed, 470 + k, r.1),
+                    };
+                    let cand = foot_stone(seed, k, (spot.0 + x, spot.1 + z), top, form);
+                    if lane_free(&cand, stands) {
+                        made = Some(cand);
+                        break 'find;
+                    }
+                }
+            }
+            stands.push(made.expect("the foot has no room for a stone in the slot"));
+        }
         route.push(look);
         by_west.push(look);
         arms.push(Route {
@@ -2083,7 +2168,8 @@ impl Course {
                     first.top - APRON.2
                 ));
             }
-            if !(0..=TIER_RUN).contains(&apron_gap(first)) {
+            // (It may stand on the apron's own rim, the front step of round 13.)
+            if apron_gap(first) > TIER_RUN {
                 out.push(format!(
                     "the first step is {} from the apron",
                     apron_gap(first)

@@ -339,13 +339,21 @@ fn every_novice_tier_hop_is_made_up_and_down_by_the_novice_and_every_mover() {
                 failed.push(format!("{name}: {j} -> {i}: {e}"));
             }
         }
+        // The slot's stone is a plug, not a step: the front step stands between it and the apron.
+        let plug = (0..c.stands.len())
+            .min_by_key(|&i| {
+                let at = c.stands[i].at;
+                (at.0 - course::SLOT.0).abs() + (at.1 - course::SLOT.1).abs()
+            })
+            .unwrap();
         for (j, s) in c.stands.iter().enumerate() {
             // The stones a hop from the apron's rim (the shore's plates, a
             // lake away from it, are walked from the water: below).
-            if s.tier == Tier::Foot
+            if j != plug
+                && s.tier == Tier::Foot
                 && s.top - course::APRON.2 <= course::TIER_RISE
                 && s.sort != Sort::Pillar
-                && course::apron_gap(s) <= course::TIER_RUN
+                && (0..=course::TIER_RUN).contains(&course::apron_gap(s))
             {
                 let (pad, b) = (pilot::local(&w, apron_pad(s)), pilot::local(&w, lowest(s)));
                 let pad = on_apron(&w, pad);
@@ -374,10 +382,19 @@ fn every_arm_is_walked_to_the_lookout_and_back() {
     for (name, mut w) in bodies() {
         for arm in &c.arms {
             let first = &c.stands[arm.stands[0]];
-            let mut chain: Vec<Solid> = vec![apron_pad(first)];
+            // A first step that stands on the apron's own rim (the front step, round 13) is
+            // stepped onto from the apron itself: the arm's chain starts on it.
+            let off_the_rim = course::apron_gap(first) >= 0;
+            let mut chain: Vec<Solid> = if off_the_rim {
+                vec![apron_pad(first)]
+            } else {
+                Vec::new()
+            };
             chain.extend(arm.stands.iter().map(|&i| lowest(&c.stands[i])));
             let mut local: Vec<Solid> = chain.iter().map(|&s| pilot::local(&w, s)).collect();
-            local[0] = on_apron(&w, local[0]);
+            if off_the_rim {
+                local[0] = on_apron(&w, local[0]);
+            }
             for (k, pair) in local.windows(2).enumerate() {
                 if let Err(e) = pilot::jump(&mut w, pair[0], pair[1]) {
                     failed.push(format!("{name}: {}: up {k}: {e}", arm.name));
@@ -584,7 +601,20 @@ fn the_foot_has_many_ways_to_the_lookout() {
 fn the_first_step_is_low_and_plain_and_no_spire_stands_in_front_of_it() {
     let c = course::course();
     let arm = &c.arms[0];
-    let (first, second) = (&c.stands[arm.stands[0]], &c.stands[arm.stands[1]]);
+    // The arm starts at the front step (round 13: a broad step against the pillar's foot, where
+    // the eye goes), a hop from the arm's own first stone, which is the second stand.
+    let front = &c.stands[arm.stands[0]];
+    assert_eq!(front.top - course::APRON.2, course::FIRST_RISE);
+    let Form::Disc { r: fr } = front.form else {
+        panic!("the front step is a boulder")
+    };
+    assert!(2 * fr >= 600, "the front step is {} across", 2 * fr);
+    assert!(
+        course::dist_to_pillar(front) <= course::LANE.0,
+        "the front step stands {} from the pillar's foot",
+        course::dist_to_pillar(front)
+    );
+    let (first, second) = (&c.stands[arm.stands[1]], &c.stands[arm.stands[2]]);
     assert_eq!(first.top - course::APRON.2, course::FIRST_RISE);
     let Form::Disc { r } = first.form else {
         panic!("the first step is a boulder")
@@ -710,6 +740,12 @@ fn a_walker_30_m_west_or_south_sees_the_first_steps_and_the_ones_behind() {
     let firsts: Vec<usize> = c.arms.iter().map(|a| a.stands[0]).collect();
     let mut blocked = Vec::new();
     for (name, (x, z)) in approaches() {
+        // The front step stands before the pillar, behind the arm's first stone from the west.
+        let firsts: Vec<usize> = firsts
+            .iter()
+            .copied()
+            .filter(|&i| name != "west" || i != c.arms[0].stands[0])
+            .collect();
         for eye in [course::APRON.2 + 170, course::APRON.2 + 520] {
             let mut seen_tops = Vec::new();
             for (i, s) in c.stands.iter().enumerate() {
@@ -756,6 +792,11 @@ fn no_tall_rock_stands_in_the_cone_to_the_first_steps() {
             let axis = dz.atan2(dx);
             for (i, s) in c.stands.iter().enumerate() {
                 if !matches!(s.sort, Sort::Spire | Sort::Pillar) {
+                    continue;
+                }
+                // The front step stands against the pillar's foot, on purpose: the pillar is
+                // behind it, not in front.
+                if s.sort == Sort::Pillar && course::dist_to_pillar(step) <= course::LANE.0 {
                     continue;
                 }
                 let r = if s.sort == Sort::Pillar {
@@ -1591,6 +1632,72 @@ fn a_swimmer_4_m_off_the_foot_climbs_out_and_walks_up_to_the_lookout() {
     assert!(
         failed.is_empty(),
         "{} failed:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
+}
+
+/// **Nobody walking north off the apron wedges in the water** (round 13, foot): the slot
+/// between the foot's boulders at about (-3.7, 557.5) held a blind walker two rounds running
+/// (`docs/world/playtests/round12-underfall/5_*`): a bar of shallows runs north between the arm's
+/// first stone and the pillar and ends in a pit of water, waist-deep, that the walk cannot climb
+/// out of. The real Novice, from the apron's south, holds forward (and taps jump now and then)
+/// along lines every 2 m of `x` from -8 to 8, and is never found standing about in water over
+/// her knees (inside a box 1.5 m across for six seconds). Where a line ends at the fall's own
+/// water, the pool's, it is not the foot's.
+#[test]
+fn a_blind_walk_north_off_the_apron_never_stands_wedged_in_water() {
+    const FRAMES: usize = 60 * 60;
+    const STILL: usize = 6 * 60;
+    let mut failed = Vec::new();
+    for x in (-8..=8).step_by(2) {
+        let mut w = novice();
+        let at = mp(&w, x * 100, 150, 53500);
+        {
+            let p = &mut w.players[0];
+            p.pos = at;
+            p.vel = V3::ZERO;
+            p.health = 1000;
+        }
+        let mut ring: Vec<V3> = Vec::new();
+        for f in 0..FRAMES {
+            let keys = if f % 90 == 0 {
+                Input::W | Input::SPACE
+            } else {
+                Input::W
+            };
+            w.advance([Input::looking_at(keys, 0x4000, 0), Input::new(0)]);
+            let p = &w.players[0];
+            if p.health <= 0 {
+                break;
+            }
+            ring.push(p.pos);
+            if ring.len() < STILL {
+                continue;
+            }
+            let last = &ring[ring.len() - STILL..];
+            let span = |g: fn(&V3) -> Fx| {
+                let lo = last.iter().map(|v| g(v).raw()).min().unwrap();
+                let hi = last.iter().map(|v| g(v).raw()).max().unwrap();
+                cm(Fx::from_raw(hi - lo))
+            };
+            let ground = w.terrain();
+            let wet = sim::water::afloat(p, &ground) || sim::water::wading(p, &ground).is_some();
+            let (px, pz) = (
+                cm(p.pos.x) + cm(w.map_origin().x),
+                cm(p.pos.z) + cm(w.map_origin().z),
+            );
+            if wet && pz < 57000 && span(|v| v.x) < 150 && span(|v| v.z) < 150 {
+                failed.push(format!(
+                    "from x {x}: stood about in water at frame {f}, ({px}, {pz}) cm"
+                ));
+                break;
+            }
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "{} wedged:\n{}",
         failed.len(),
         failed.join("\n")
     );
