@@ -25,6 +25,19 @@ point of a 260-cell grid, near the surface or not: the next thing to fix, and
 it is the game's own loading time too), `sim no_traps` 168, `play seen` 123,
 `sim underfall_course` 118, `play intents` 108.
 
+**The same day, second turn: still not under ten.** The gate after a
+simulation change took 711 s and 800 s (78 of the 800 a rebuild that happens
+once). The machine is the reason no better can be claimed: one fixed sum timed
+either side of a run took 3.0 to 4.1 s, so runs an hour apart differ by more
+than anything saved here. What was saved, in processor-seconds: growing every
+stage of every line 200 to 124, with all 154 bodies the same bit for bit at
+full detail; the simulation and its tests 318 to 225 to compile, with
+`lto = "off"`, the slowest tests running no slower; and a checksum no longer
+reads every knob again (72 to 37 us a frame with one taken), which is the
+game's own time online. The rest is about 2,000 processor-seconds of tests,
+each of them play: on four cores that is over eight minutes before anything
+is compiled.
+
 **Seeded, never shared.** Cargo names our crates by their path in the
 workspace and judges them by mtime, so two checkouts on one target directory
 take each other's builds. A worktree gets hard links to the outside crates and
