@@ -1377,3 +1377,20 @@ Underfall round 13 goes now.
   in a checkout cold), Look when it can push, Creature.
 - My call, owner told: the second roof hole keeps its ledges and gets a small
   find at their end, later round.
+
+## 2026-12-22 20:45 UTC — Owner opens the fleet fully until Friday
+
+- Owner: "Actually, crank it all the way up. I have a reset that expires on
+  Friday. All leads, 4 workers per lead". In force until 2026-12-25: all
+  seven leads working, up to four workers each. After Friday: ask, else half
+  rate.
+- Woken with jobs: Engine (cold first gate, seed misses game deps, bounded
+  game binaries, own queue), Look (beam outline, the new climb and top,
+  frayed, creature skin), Creature (animals leave marks, day/night look-into,
+  stone builder, opening density), Systems (queue; a first reward at the
+  top), Shelf (state and plan; the minutes after climbing out), Underfall
+  (round 15 plus the second-hole find, tall steps, overhang hold), Rig
+  (boulder, time cap, then fork/unattended walks).
+- Gate stays serial: offers in order of arrival.
+- Underfall's change to Look's stone test is committed by Underfall
+  (33581f9c) after the owner approved it in that session; Look to review.

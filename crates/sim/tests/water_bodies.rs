@@ -1,0 +1,442 @@
+//! **The lake's water holds up for creatures** (`sim::water`,
+//! `sim::breed::place`, `breed::actor`; `docs/world/water-bodies/README.md`).
+//!
+//! Every water-going kind there is -- the kinds of the table that are not land
+//! animals, each as baked and as a body of the water only, and the Paddler --
+//! on the real Underfall: its water is the water a fighter is told of, it
+//! stays between the bed and the surface, one of the water only does not leave
+//! it or stick at its edge, one of both goes in and out without a pop, and
+//! what a fighter throws goes through the surface to it.
+
+use sim::arena::{ArenaId, Terrain};
+use sim::breed::actor::{Act, Actor, wrap_half};
+use sim::breed::archetypes::PADDLER;
+use sim::breed::bred::TABLE;
+use sim::breed::homes;
+use sim::breed::locomotion::GaitKind;
+use sim::breed::place::Place;
+use sim::breed::world::{self, KINDS};
+use sim::breed::{Genome, Medium};
+use sim::fixed::{Fx, cos_turns, sin_turns};
+use sim::{Class, Input, V3, World, tuning, water};
+
+fn f(v: Fx) -> f32 {
+    v.to_f32_for_render()
+}
+
+fn m(v: i32) -> Fx {
+    Fx::from_int(v)
+}
+
+fn underfall() -> Terrain {
+    World::arrive(
+        [Class::Champion; 2],
+        sim::valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+    .terrain()
+}
+
+/// The kinds of the table that are not land animals.
+fn water_going_kinds() -> Vec<usize> {
+    let kinds: Vec<usize> = (0..KINDS)
+        .filter(|&k| TABLE[k].genome.form.medium != Medium::Land)
+        .collect();
+    assert!(!kinds.is_empty(), "nothing in the Underfall takes to water");
+    kinds
+}
+
+/// Every water-going body there is to try.
+fn bodies() -> Vec<(String, Genome)> {
+    let mut out = vec![("Paddler".to_string(), PADDLER)];
+    for k in water_going_kinds() {
+        for medium in [Medium::Both, Medium::Water] {
+            let mut g = TABLE[k].genome;
+            g.form.medium = medium;
+            out.push((format!("kind {k} {medium:?}"), g));
+        }
+    }
+    out
+}
+
+/// The depth a swimmer is told there is at a point.
+fn depth(t: &Terrain, x: Fx, z: Fx) -> Fx {
+    let Some(over) = t.water_depth_at(x, z) else {
+        return Fx::ZERO;
+    };
+    let line = t.relief_at(x, z).add(over).sub(tuning::water_float());
+    water::wet(t, V3::new(x, line, z)).map_or(Fx::ZERO, |w| w.depth)
+}
+
+/// Somewhere under the fall with water over 2.5 m for eight metres all round,
+/// nothing standing in it.
+fn deep_spot(t: &Terrain) -> (Fx, Fx) {
+    for z in (420..640).rev() {
+        for x in -30..30 {
+            let open = (-8..=8).step_by(2).all(|dx| {
+                (-8..=8).step_by(2).all(|dz| {
+                    water::column(t, m(x + dx), m(z + dz))
+                        .is_some_and(|(s, b)| s.sub(b) > Fx::ratio(5, 2))
+                })
+            });
+            if open {
+                return (m(x), m(z));
+            }
+        }
+    }
+    panic!("no deep open water under the fall")
+}
+
+/// A point of the lake with a stone standing higher out of it than anything
+/// can climb.
+fn tall_stone(t: &Terrain) -> (Fx, Fx) {
+    for z in 420..660 {
+        for x in -90..90 {
+            let tall = |x: i32, z: i32| {
+                water::column(t, m(x), m(z))
+                    .is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()))
+            };
+            let open = water::column(t, m(x - 6), m(z)).is_some_and(|(s, b)| b < s.sub(Fx::ONE));
+            if tall(x, z) && open {
+                return (m(x), m(z));
+            }
+        }
+    }
+    panic!("no tall stone in the lake")
+}
+
+/// Somewhere to start a drive: each home in the shallows, eight ways off it.
+fn drives() -> impl Iterator<Item = ((i32, i32), Fx)> {
+    homes::SHALLOWS
+        .iter()
+        .take(6)
+        .flat_map(|&h| (0..8).map(move |k| (h, Fx::ratio(k, 8))))
+}
+
+fn placed(g: &Genome, t: &Terrain, x: Fx, z: Fx, facing: Fx) -> Actor {
+    Actor::new(g, V3::new(x, t.relief_at(x, z), z), facing)
+}
+
+/// **One answer**: a creature is told of the water a fighter is, everywhere in
+/// the lake and round it, stones and all.
+#[test]
+fn a_creature_is_told_of_the_water_a_fighter_is() {
+    let t = underfall();
+    let (mut wet, mut under_stones) = (0, 0);
+    for z in (80..660).step_by(3) {
+        for x in (-99..100).step_by(3) {
+            let (x, z) = (m(x), m(z));
+            let told = Place::water(&t, x, z).unwrap_or(Fx::ZERO);
+            assert_eq!(told, depth(&t, x, z), "at {},{}", f(x), f(z));
+            if told > Fx::ZERO {
+                wet += 1;
+                let (s, _) = Place::water_column(&t, x, z).unwrap();
+                under_stones += i32::from(told < s.sub(t.relief_at(x, z)));
+            }
+        }
+    }
+    assert!(wet > 500 && under_stones > 0, "{wet} wet, {under_stones}");
+}
+
+/// **Between the bed and the surface**, in the shallows and in deep water:
+/// never under the bed, never with its feet over the surface, on the bed
+/// where the water is shallower than it is tall, and its back not over the
+/// surface where it is deeper.
+#[test]
+fn a_water_body_keeps_between_the_bed_and_the_surface() {
+    let t = underfall();
+    let deep = deep_spot(&t);
+    let shallow = homes::SHALLOWS[0];
+    for (name, g) in bodies() {
+        for (x, z) in [deep, (m(shallow.0), m(shallow.1))] {
+            let mut a = placed(&g, &t, x, z, Fx::ZERO);
+            for frame in 0..600 {
+                a.go(Fx::ratio(1, 4), Fx::ONE);
+                a.step_in(&t);
+                let Some((s, b)) = water::column(&t, a.at.x, a.at.z) else {
+                    continue;
+                };
+                if b >= s {
+                    continue;
+                }
+                let at = format!(
+                    "{name} frame {frame} at {:?}",
+                    (f(a.at.x), f(a.at.y), f(a.at.z))
+                );
+                // A stone it has not yet risen onto aside: a step a frame.
+                let slack = tuning::water_buoy().mul(sim::DT).mul(m(4));
+                assert!(a.at.y >= b.sub(slack), "under the bed: {at}");
+                assert!(a.at.y <= s, "over the water: {at}");
+                if frame > 60 && s.sub(b) > a.height().add(Fx::ONE) && a.height() < Fx::ONE {
+                    assert!(a.at.y.add(a.height()) <= s.add(slack), "back out: {at}");
+                }
+                assert!(a.in_water || s.sub(b) < water::draught(a.height()), "{at}");
+            }
+        }
+    }
+}
+
+/// **A body of the water only never goes where it cannot swim**, is not held
+/// fast at the edge, and is never snapped round by it.
+#[test]
+fn a_body_of_the_water_only_stays_in_it_and_keeps_moving() {
+    let t = underfall();
+    for (name, g) in bodies() {
+        if g.form.medium != Medium::Water {
+            continue;
+        }
+        for (home, heading) in drives() {
+            let mut a = placed(&g, &t, m(home.0), m(home.1), heading);
+            let need = water::draught(a.height());
+            assert!(Place::deep_enough(&t, a.at.x, a.at.z, a.height()));
+            let rate = a.turn_rate().add(Fx::from_raw(64));
+            let mut travelled = 0.0;
+            for frame in 0..900 {
+                let (was, facing) = (a.at, a.facing);
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+                assert!(
+                    depth(&t, a.at.x, a.at.z) >= need,
+                    "{name} from {home:?}: left the water at {:?}, frame {frame}",
+                    (f(a.at.x), f(a.at.z))
+                );
+                assert!(
+                    wrap_half(a.facing.sub(facing)).abs() <= rate,
+                    "{name}: snapped"
+                );
+                travelled += f(a.at.x.sub(was.x)).hypot(f(a.at.z.sub(was.z)));
+            }
+            assert!(
+                travelled > 8.0,
+                "{name} from {home:?}: stuck, {travelled:.1} m in 15 s"
+            );
+        }
+    }
+}
+
+/// **A body of both goes out of the lake and back**: its gait changes at the
+/// edge, and it never pops more than a step up or down on the way.
+#[test]
+fn a_body_of_both_changes_its_gait_at_the_edge() {
+    let t = underfall();
+    for (name, g) in bodies() {
+        if g.form.medium != Medium::Both {
+            continue;
+        }
+        let (mut swam, mut walked, mut cuts) = (0, 0, 0);
+        for (home, heading) in drives() {
+            // Start a couple of metres inside the edge that way, and go out
+            // and back.
+            let (dx, dz) = (cos_turns(heading), sin_turns(heading));
+            let along = |d: i32| (m(home.0).add(dx.mul(m(d))), m(home.1).add(dz.mul(m(d))));
+            let Some(edge) = (1..60).find(|&d| {
+                let (x, z) = along(d);
+                depth(&t, x, z) == Fx::ZERO
+            }) else {
+                continue;
+            };
+            let (x, z) = along(edge - 2);
+            let mut a = placed(&g, &t, x, z, heading);
+            a.step_in(&t);
+            for frame in 0..900 {
+                if frame == 450 {
+                    a.facing = wrap_half(a.facing.add(Fx::ratio(1, 2)));
+                }
+                let was = a.at;
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+                if let Act::Go { gait, .. } = a.act {
+                    let wet = depth(&t, a.at.x, a.at.z);
+                    swam += i32::from(gait.kind == GaitKind::Swim && wet > Fx::ZERO);
+                    walked += i32::from(gait.kind != GaitKind::Swim && wet == Fx::ZERO);
+                }
+                let step = f(a.at.y.sub(was.y)).abs();
+                let ground = f(t.relief_at(a.at.x, a.at.z).sub(t.relief_at(was.x, was.z))).abs();
+                // Where the land's water stops short over ground that is
+                // still under its surface (`docs/world/water-bodies`), there
+                // is nothing to hold it up on the far side: not the
+                // creature's edge to smooth.
+                let cut = [(was, a.at), (a.at, was)].iter().any(|(p, q)| {
+                    water::column(&t, p.x, p.z).is_some_and(|(s, b)| b < s)
+                        && water::column(&t, q.x, q.z).is_none()
+                        && t.relief_at(q.x, q.z) < m(0).sub(Fx::ratio(1, 4))
+                });
+                if cut {
+                    cuts += 1;
+                    continue;
+                }
+                assert!(
+                    step <= ground + 0.1,
+                    "{name}: popped {step} m at {:?}",
+                    (f(a.at.x), f(a.at.z))
+                );
+            }
+        }
+        println!("{name}: swam {swam}, walked {walked}, {cuts} frames at a cut edge");
+        assert!(
+            swam > 100 && walked > 100,
+            "{name}: swam {swam}, walked {walked}"
+        );
+        assert!(cuts < 100, "{name}: {cuts}");
+    }
+}
+
+/// **A stone standing high out of the lake stops a swimmer**, of both kinds of
+/// water body: driven at it from every side, it is never inside it.
+#[test]
+fn a_swimmer_does_not_go_through_a_stone_in_the_lake() {
+    let t = underfall();
+    let (x, z) = tall_stone(&t);
+    for (name, g) in bodies() {
+        for k in 0..8 {
+            let turn = Fx::ratio(k, 8);
+            let (sx, sz) = (
+                x.sub(cos_turns(turn).mul(m(6))),
+                z.sub(sin_turns(turn).mul(m(6))),
+            );
+            let open = |x: Fx, z: Fx| {
+                water::column(&t, x, z).is_some_and(|(s, b)| b < s.sub(water::draught(m(3))))
+            };
+            if !open(sx, sz) {
+                continue;
+            }
+            let mut a = placed(&g, &t, sx, sz, turn);
+            for _ in 0..600 {
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+                let high = water::column(&t, a.at.x, a.at.z)
+                    .is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
+                assert!(
+                    !high,
+                    "{name}: into a stone at {:?}",
+                    (f(a.at.x), f(a.at.z))
+                );
+            }
+        }
+    }
+}
+
+/// How far the water stays deep enough along a way: as far as it says and no
+/// further.
+#[test]
+fn the_deep_room_along_a_way_is_where_the_water_runs_out() {
+    let t = underfall();
+    let (x, z) = homes::SHALLOWS[0];
+    let from = V3::new(m(x), Fx::ZERO, m(z));
+    let need = water::draught(Fx::ONE);
+    let mut ran_out = 0;
+    for k in 0..16 {
+        let turn = Fx::ratio(k, 16);
+        let dir = V3::new(cos_turns(turn), Fx::ZERO, sin_turns(turn));
+        let room = Place::deep_room(&t, from, dir, m(31), need);
+        let at = from.add(dir.scale(room));
+        assert!(depth(&t, at.x, at.z) >= need, "way {k}: dry at its own end");
+        if room < m(31) {
+            ran_out += 1;
+            // It asks every 31/32 of a metre: one asking on is dry.
+            let past = from.add(dir.scale(room.add(Fx::ratio(31, 32))));
+            assert!(
+                depth(&t, past.x, past.z) < need,
+                "way {k}: room left at {}",
+                f(room)
+            );
+        }
+    }
+    assert!(ran_out > 8);
+}
+
+/// **The kinds of the world, in the world**: woken in the lake with a fighter
+/// swimming or wading by them, their feet stay between the bed and the
+/// surface, and a swarm's members swim with it.
+#[test]
+fn the_kinds_of_the_world_stay_in_their_water() {
+    for kind in water_going_kinds() {
+        let mut w = World::bred_hunt([Class::Champion; 2], kind, 12);
+        for frame in 0..1200 {
+            w.advance([Input::default(); 2]);
+            for p in w.players.iter_mut() {
+                p.health = p.health.max(500);
+            }
+            let t = w.terrain();
+            let Some(slot) = w.bred.slot_of(kind) else {
+                continue;
+            };
+            let l = w.bred.live[slot];
+            let at = l.pos();
+            let Some((s, b)) = water::column(&t, at.x, at.z) else {
+                continue;
+            };
+            if b < s && l.surface & 3 == 0 {
+                assert!(at.y <= s, "kind {kind} frame {frame}: over the water");
+                assert!(
+                    at.y >= b.sub(Fx::ratio(1, 4)),
+                    "kind {kind} frame {frame}: under"
+                );
+            }
+            let mut members = [V3::ZERO; world::SWARM_TOTAL];
+            let n = world::swarm_members(&l, w.frame as i32, &t, &mut members);
+            for p in &members[..n] {
+                if depth(&t, p.x, p.z) > Fx::ZERO && b < s {
+                    let low = at.y.sub(Fx::ratio(1, 2));
+                    assert!(p.y >= low, "kind {kind}: a member left on the bed");
+                }
+            }
+        }
+    }
+}
+
+/// **The surface stops nothing**: a shot down into the lake hurts a creature
+/// that is wholly under it.
+#[test]
+fn a_shot_goes_through_the_surface_to_what_is_under_it() {
+    for kind in water_going_kinds() {
+        let mut w = World::bred_hunt([Class::Elementalist; 2], kind, 12);
+        for _ in 0..90 {
+            w.advance([Input::default(); 2]);
+        }
+        let slot = w.bred.slot_of(kind).expect("awake");
+        let t = w.terrain();
+        let (x, z) = deep_spot(&t);
+        let (surface, _) = water::column(&t, x, z).unwrap();
+        // The fighters too, so it is not sent back to rest.
+        for (i, p) in w.players.iter_mut().enumerate().take(2) {
+            p.pos = V3::new(
+                x.add(m(10 + 2 * i as i32)),
+                surface.sub(tuning::water_float()),
+                z,
+            );
+            p.fall_over = p.pos.y.sub(tuning::fall_free());
+        }
+        let under = surface.sub(Fx::from_int(2));
+        w.bred.live[slot].x = x.raw();
+        w.bred.live[slot].y = under.raw();
+        w.bred.live[slot].z = z.raw();
+        let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+        let n = world::balls(
+            &w.bred.live[slot],
+            w.frame as i32,
+            w.map_origin(),
+            &mut balls,
+        );
+        let target = balls[..n]
+            .iter()
+            .map(|b| b.0)
+            .find(|b| b.y < surface)
+            .expect("something of it under the water");
+        let from = V3::new(target.x, surface.add(Fx::from_int(3)), target.z);
+        let before = w.bred.live[slot].health;
+        sim::bolt::light(
+            &mut w.bolts,
+            0,
+            from,
+            V3::new(Fx::ZERO, Fx::ONE.neg(), Fx::ZERO),
+        );
+        for _ in 0..30 {
+            w.advance([Input::default(); 2]);
+        }
+        let after = w.bred.live[w.bred.slot_of(kind).unwrap_or(slot)].health;
+        assert!(after < before, "kind {kind}: {before} -> {after}");
+    }
+}

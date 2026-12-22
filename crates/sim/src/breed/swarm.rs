@@ -197,7 +197,12 @@ impl SwarmRecord {
             for _ in 0..=4 {
                 let x = self.at.x.add(m.x);
                 let z = self.at.z.add(m.z);
-                let ground = place.top(x, z, self.at.y.add(STEP));
+                let mut ground = place.top(x, z, self.at.y.add(STEP));
+                // In water they swim at the depth the swarm is at, not on
+                // the bed under it.
+                if place.water(x, z).is_some() {
+                    ground = ground.max(self.at.y);
+                }
                 at = V3::new(x, ground.add(m.y), z);
                 if !place.buried(at) {
                     break;
