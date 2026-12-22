@@ -504,3 +504,51 @@ air. One ring is mid-pulse, shockwave ripples spreading out with a horned warrio
 knee inside it. A second warrior wades slowly through another ring, dragged, with faint ghost trails
 behind him. One stone is lit and its ring shimmers with heat and small flames. She stands outside
 the rings with one palm to the earth, a line of power running along the ground from her hand.
+
+---
+
+## 2026-12-22 (fourth round) -- Falling Heaven, as the owner ruled
+
+The owner: *"Plain meteors, or she can kick up many new stones as part of it (that's cooler)."* And the range
+for abilities is **from no tie to the clicks at all (the meteors) up to roughly Henge-in-circles**: not
+every ability needs to be woven into the clicks. This section **replaces** the Falling Heaven entry
+above (kept as the record), including its "stones aloft" idea.
+
+**Falling Heaven, as built from one press.** *She stamps and the ground comes up with her.*
+
+- **Press.** One press, aimed (grounded, `aim::grounded_kept`, the same spot rule as Quake) at a
+  patch up to 22 m away. She stamps (about 1.0 s of wind-up, the ground round her churning,
+  which is the telegraph), and the earth erupts in a ring round her feet.
+- **The stones.** **8 new stones** tear out of the floor in a ring 6 m round her and hurl skyward,
+  fresh and rough, trailing dirt. They need **none** of her standing stones. They climb for about
+  1.5 s, are lost in the sky, and come back down 1.6 s later as **burning meteors** on the patch she
+  aimed, spread over a circle **14 m** in radius, each landing at its own marked spot; shadows
+  appear on the floor from the moment they leave, so the warning is the whole flight, about 3 s.
+- **Numbers.**
+  - **Count:** 8 meteors (6 on a short cooldown tier, 10 on a high one).
+  - **Radius of the patch:** 14 m; each blast 3.5 m across, so a still target usually takes 2 or 3.
+  - **Damage per meteor:** about 170, a third of a full Strike; a target standing still, or stunned,
+    in the middle takes about 5 (about 850, roughly one and a half full Strikes); one who walks out takes none.
+  - **Eruption:** the burst round her staggers and shoves anybody within 6 m, a guard against being
+    rushed in the wind-up. She is rooted for the 1.0 s stamp and 0.6 s after.
+  - **Cooldown:** 50 s (time survived). Starts the fight on cooldown.
+- **What's left of "higher-hung stones are bigger".** **None.** The one carry-over: any standing
+  stones she already has **also go up** with the eight (up to three more), and fall as meteors a
+  third heavier. It is a bonus for having built, never a requirement.
+- **Tie.** None needed (the level of interaction is **zero**, like the owner's meteor). The optional
+  stones-go-up rule is the only link to her clicks. **Aim.** Grounded. **Readiness on the body.** Her
+  hands glow and the ground at her feet is faintly warm.
+- **The rule.** One press, big, readable. Against a monster standing in the patch it is huge, and
+  against a good player it denies a patch for 3 s and punishes a stunned or cornered one.
+- **Facing it.** The shadows are the warning: walk out. A creature version: a giant stamping and
+  hurling a ring of boulders.
+
+**Art for the new Falling Heaven** (`elementalist_late.jpg`, overwritten):
+
+![Falling Heaven](elementalist_late.jpg)
+
+Mid-stamp: she is in the centre of a ring of cracked, glowing earth with her arms thrown out and down,
+her robe and stole blown wide. A ring of fresh, rough stones is tearing up out of the ground round
+her and hurling skyward, trailing dirt and clods. The storm sky above is already full of the first
+ones falling back down as burning meteors on one fall direction, and the landing shadows are drawn on
+the floor behind her, with one enemy small under a circle.

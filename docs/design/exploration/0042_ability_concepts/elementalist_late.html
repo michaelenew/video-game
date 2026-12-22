@@ -183,8 +183,8 @@ vgrad(0,HZ,[[0,'#07070d'],[.35,'#17121b'],[.7,'#33191b'],[.93,'#93461f'],[1,'#e0
 for(let i=0;i<420;i++){const a=rr(0,6.28),rad=Math.pow(R(),.8)*1300,x=900+Math.cos(a+rad*.0035)*rad*1.45,y=200+Math.sin(a+rad*.0035)*rad*.42;soft(x,y,rr(70,240),i%4?'12,9,16':'74,34,28',rr(.1,.35),1.7,.5)}
 for(let i=0;i<140;i++){const a=rr(0,6.28),rad=Math.pow(R(),.7)*1200,x=900+Math.cos(a+rad*.0035)*rad*1.45,y=200+Math.sin(a+rad*.0035)*rad*.42;g.strokeStyle=`rgba(255,${120+R()*60|0},60,${rr(.03,.1)})`;g.lineWidth=rr(3,12);g.lineCap='round';g.beginPath();g.arc(900,200,rad*1.2,a,a+rr(.1,.5));g.save();g.scale(1,.3);g.restore();g.stroke()}
 // meteors light the cloud base orange
-[[900,230,700],[1300,330,520],[360,600,500]].forEach(([x,y,r])=>glow(x,y-80,r,'255,110,40',.4,1.4,.8));
-glow(900,HZ,900,'255,140,60',.3,1,.3);
+[[900,230,700],[1300,330,520],[360,600,500]].forEach(([x,y,r])=>glow(x,y-80,r,'255,110,40',.16,1.4,.8));
+glow(900,HZ,900,'255,140,60',.18,1,.3);
 g.save();g.globalCompositeOperation='lighter';for(let k=0;k<5;k++){let x=rr(100,1500),y=rr(20,140);g.strokeStyle='rgba(255,180,100,.5)';g.lineWidth=1.8;g.beginPath();g.moveTo(x,y);for(let i=0;i<14;i++){x+=rr(-30,30);y+=rr(10,30);g.lineTo(x,y)}g.stroke()}g.restore();
 mesa(240,HZ-20,360,170,[22,14,20],[190,90,50],.45,61);mesa(1440,HZ-20,400,190,[22,14,20],[190,90,50],.45,63);ruin(1040,HZ-2,120,[24,15,19],'255,150,80');
 for(let i=0;i<8;i++)tree(rr(0,W),HZ+rr(-4,8),rr(50,90),[20,13,16],40+i);
@@ -194,46 +194,47 @@ g.save();g.beginPath();g.rect(0,HZ,W,H-HZ);g.clip();
 for(let i=0;i<5200;i++){const t=Math.pow(R(),1.7),y=HZ+t*(H-HZ),x=rr(-50,W+50);strokes(x,y,x+1,y+1,1,t<.3?[150,76,44]:[64,40,34],.3-t*.12,4+t*60,rr(-.1,.1),1+t*2.5)}
 for(let k=0;k<26;k++){let x=rr(0,W),t=rr(0,1),y=HZ+10+t*(H-HZ-20);g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.8+t*2.5;g.beginPath();g.moveTo(x,y);for(let i=0;i<9;i++){x+=rr(-40,40)*(.3+t);y+=rr(2,14)*(.3+t);g.lineTo(x,y)}g.stroke()}
 g.restore();
-// telegraph circles for the two still falling; enemy stands in the middle one
-const T=[[930,650,250,.16],[1400,690,150,.16]];
-T.forEach(([x,y,r,sy])=>{g.save();g.translate(x,y);g.scale(1,sy);let gr=g.createRadialGradient(0,0,r*.2,0,0,r);gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(.85,'rgba(0,0,0,.55)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,r*1.05,0,7);g.fill();
+
+// landing shadows (the warning): the patch she aimed, ahead of her
+const T=[[420,640,210,.17],[860,610,260,.17],[1290,650,210,.17],[620,700,190,.17],[1080,690,190,.17]];
+T.forEach(([x,y,r,sy])=>{g.save();g.translate(x,y);g.scale(1,sy);let gr=g.createRadialGradient(0,0,r*.2,0,0,r);gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(.85,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,r*1.05,0,7);g.fill();
  g.globalCompositeOperation='lighter';for(let k=0;k<3;k++){g.strokeStyle=`rgba(255,${120+k*30},60,${.85-k*.25})`;g.lineWidth=5-k*1.5;g.beginPath();g.arc(0,0,r*(1.06+k*.07),0,7);g.stroke()}
- for(let a=0;a<28;a++){const t=a/28*6.283;g.strokeStyle='rgba(255,150,60,.6)';g.lineWidth=2;g.beginPath();g.moveTo(Math.cos(t)*r*1.02,Math.sin(t)*r*1.02);g.lineTo(Math.cos(t)*r*1.2,Math.sin(t)*r*1.2);g.stroke()}g.restore()});
-// ---- the first meteor has landed (left) ----
-const IX=330,IY=640;
-// shockwave racing across the ground toward her
-g.save();g.translate(IX,IY);g.scale(1,.2);for(let k=0;k<3;k++){g.strokeStyle=`rgba(255,${190-k*30},${120-k*30},${.7-k*.2})`;g.lineWidth=14-k*4;g.beginPath();g.arc(0,0,560-k*40,0,7);g.stroke()}
-g.restore();
-for(let i=0;i<70;i++){const a=rr(-.5,.5)+(R()>.5?0:Math.PI)*0;const ang=rr(0,6.28),rr0=560+rr(-30,20);soft(IX+Math.cos(ang)*rr0,IY+Math.sin(ang)*rr0*.2-rr(0,14),rr(30,70),'200,140,100',.22,1.5,.55)}
-// dome of dust and debris
-for(let i=0;i<120;i++){const a=rr(Math.PI,2*Math.PI),d=rr(.2,1)*300;soft(IX+Math.cos(a)*d*1.1,IY+Math.sin(a)*d*1.0-rr(0,60),rr(40,110),i%3?'110,70,50':'40,26,22',rr(.15,.4),1.2,1)}
-for(let i=0;i<50;i++){const a=rr(Math.PI*1.05,Math.PI*1.95),d=rr(120,330);soft(IX+Math.cos(a)*d*1.1,IY+Math.sin(a)*d-40,rr(50,100),'255,170,100',rr(.08,.2),1.2,1)}
-// blinding flash
-glow(IX,IY-60,520,'255,200,130',.9);glow(IX,IY-50,260,'255,240,210',1);glow(IX,IY-50,110,'255,255,255',1);
-g.save();g.globalCompositeOperation='lighter';for(let k=0;k<26;k++){const a=rr(Math.PI*1.02,Math.PI*1.98);g.strokeStyle='rgba(255,230,190,.55)';g.lineWidth=rr(1.5,5);g.beginPath();g.moveTo(IX,IY-50);g.lineTo(IX+Math.cos(a)*rr(200,520),IY-50+Math.sin(a)*rr(150,420));g.stroke()}g.restore();
-// the last of the boulder, sunk in the crater and flung debris
-boulder(IX+10,IY-18,70,{seed:9,heat:1,lead:[0,-.2],base:[96,82,76]});
-for(let k=0;k<34;k++){const a=rr(Math.PI*1.05,Math.PI*1.95),d=rr(120,430),cx=IX+Math.cos(a)*d*1.1,cy=IY-60+Math.sin(a)*d*.9,cr=rr(4,20);streak(cx,cy,-Math.cos(a)*rr(40,100),-Math.sin(a)*rr(30,80)*.6,rr(2,4),'255,160,70',.6);boulder(cx,cy,cr,{seed:100+k,rot:rr(0,6),heat:.7,lead:[Math.cos(a),Math.sin(a)],base:[96,82,76]})}
-// ---- the falling ones, tilted along one fall direction ----
+ for(let a=0;a<24;a++){const t=a/24*6.283;g.strokeStyle='rgba(255,150,60,.6)';g.lineWidth=2;g.beginPath();g.moveTo(Math.cos(t)*r*1.02,Math.sin(t)*r*1.02);g.lineTo(Math.cos(t)*r*1.2,Math.sin(t)*r*1.2);g.stroke()}g.restore()});
+// an enemy under one circle
+warrior(1290,640,84,1,0,'#120f15','255,150,90');
+// the sky already full of them, falling along one direction
 function meteor(x,y,r,sd,tl,tailLen,ta=.95){const dx=-FD[0],dy=-FD[1];
- smoke(x,y,dx,dy,tailLen*1.3,r*.9,.45);
- tail(x,y,r*.95,dx,dy,tailLen,['255,90,30','255,150,50','210,50,20'],ta);shimmer(x,y,dx,dy,tailLen*1.1,r*1.3);
- glow(x,y,r*1.9,'255,110,30',.4);
- // flung chips
- for(let k=0;k<(r>100?10:3);k++){const a=rr(0,6.28),d=rr(r*1.05,r*2),cx=x+Math.cos(a)*d,cy=y+Math.sin(a)*d*.85,cr=rr(4,r*.17);tail(cx,cy,cr*.5,dx,dy,rr(60,200),['255,120,40'],.6);boulder(cx,cy,cr,{seed:sd*20+k,rot:rr(0,6),heat:.8,lead:FD,base:[96,82,76]})}
+ smoke(x,y,dx,dy,tailLen*1.3,r*.9,.4);tail(x,y,r*.95,dx,dy,tailLen,['255,90,30','255,150,50','210,50,20'],ta);shimmer(x,y,dx,dy,tailLen*1.1,r*1.3);
+ glow(x,y,r*1.6,'255,110,30',.2);
  boulder(x,y,r,{seed:sd,rot:tl,heat:1,lead:[FD[0]*.7,FD[1]*.9],sq:1.05,base:[104,90,84],ld:[-.6,-.8]});
- glow(x+FD[0]*r*.6,y+FD[1]*r*.6,r*.8,'255,230,170',.55)}
-meteor(1290,330,150,5,.4,640,.8);
-meteor(900,215,215,8,.2,820);
-[[600,330,60,31],[1120,470,50,32],[1500,520,38,33],[170,300,44,34]].forEach(([x,y,r,sd])=>meteor(x,y,r,sd,rr(-.5,.5),300,.4));
-// the enemy under the circle, small, lit from behind by the meteors
-warrior(930,652,84,1,0,'#120f15','255,150,90');
-// she is clear of the circles, braced against the wave from the left
-figureL(1130,H-28,215,{light:-1,wind:1.6,lean:-.06,a:[[30,-122],[-12,-96]],rim:'255,150,80'});
+ glow(x+FD[0]*r*.6,y+FD[1]*r*.6,r*.8,'255,230,170',.5)}
+[[1300,250,92,5,.4,.8],[880,170,120,8,.2,.9],[430,230,84,3,-.3,.8],[1100,330,58,41,.1,.55],[640,380,52,42,-.2,.55],[1000,70,60,45,0,.6],[560,90,50,46,.3,.55],[1420,120,54,47,-.2,.6],[1240,470,34,49,.1,.4]].forEach(([x,y,r,sd,tl,ta])=>meteor(x,y,r,sd,tl,r*7,ta));
+// ----- the stamp: she is mid-stamp, the earth erupting round her -----
+const PX=800,PY=H-70,RX=360,RY=88;
+// churned ring on the ground, glowing cracks, shock rings, dirt fountain
+g.save();g.translate(PX,PY);g.scale(1,RY/RX);let rg=g.createRadialGradient(0,0,RX*.2,0,0,RX*1.1);rg.addColorStop(0,'rgba(0,0,0,.6)');rg.addColorStop(.8,'rgba(14,8,6,.5)');rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.beginPath();g.arc(0,0,RX*1.15,0,7);g.fill();g.restore();
+g.save();g.globalCompositeOperation='lighter';g.lineCap='round';S(333);for(let k=0;k<46;k++){const a=rr(0,6.28);let d=rr(.1,1.05)*RX;g.strokeStyle=`rgba(255,${130+rr(0,60)|0},50,${rr(.4,.9)})`;g.lineWidth=rr(1.5,4);g.beginPath();g.moveTo(PX+Math.cos(a)*d,PY+Math.sin(a)*d*RY/RX);let aa=a;for(let q=0;q<7;q++){aa+=rr(-.3,.3);d+=rr(.0,.12)*RX;g.lineTo(PX+Math.cos(aa)*d,PY+Math.sin(aa)*d*RY/RX)}g.stroke()}
+[[26,'255,100,30',.25],[9,'255,170,70',.6],[3,'255,240,190',.95]].forEach(([w,c,a])=>{g.strokeStyle=`rgba(${c},${a})`;g.lineWidth=w;g.beginPath();g.ellipse(PX,PY,RX,RY,0,0,7);g.stroke()});
+g.strokeStyle='rgba(255,200,140,.5)';g.lineWidth=6;g.beginPath();g.ellipse(PX,PY,RX*1.35,RY*1.35,0,0,7);g.stroke();g.restore();
+glow(PX,PY-20,420,'255,130,50',.4,1.5,.5);
+// fresh stones torn up and thrown skyward, back half first
+const AN=[3.45,3.9,4.3,4.75,5.2,5.6,6.0,.1,3.05];const es=[];for(let i=0;i<9;i++){es.push({a:AN[i],lift:[200,360,120,420,260,340,160,230,300][i],sd:60+i,w:rr(70,110)})}
+function launched(o,front){const x=PX+Math.cos(o.a)*RX,y=PY+Math.sin(o.a)*RY;if((Math.sin(o.a)>0)!==front)return;const s=front?1.15:.8;const hy=y-o.lift;
+ // dirt trail: a column of soil and clods torn up behind each stone
+ for(let k=0;k<12;k++){const t=k/12;soft(x+rr(-12,12)+(x-PX)*.05*t,y-o.lift*t,rr(18,46)*s*(1-t*.4),R()>.5?'96,70,50':'42,30,24',.34*(1-t*.5),1,1)}
+ streak(x,hy+20,0,o.lift*.8,12*s,'200,150,100',.2);
+ for(let k=0;k<8;k++)boulder(x+rr(-40,40),y-rr(0,o.lift),rr(4,12)*s,{seed:o.sd*9+k,rot:rr(0,6),base:[100,84,72]});
+ stone(x+(x-PX)*.05,hy,o.w*s,o.w*1.6*s,{seed:o.sd,rot:(x-PX)/RX*.5,base:[108,94,86],light:-1,rim:'rgba(255,190,120,.75)'});glow(x,hy,o.w*s,'255,150,60',.12)}
+es.forEach(o=>launched(o,false));
+// dust boil round her feet
+for(let i=0;i<70;i++){const a=rr(0,6.28),d=rr(0,RX*1.1);soft(PX+Math.cos(a)*d,PY+Math.sin(a)*d*RY/RX-rr(0,90),rr(50,130),R()>.5?'150,112,84':'50,36,30',rr(.14,.32),1.3,.9)}
+// her, mid-stamp, arms thrown out and down, robe and stole flared by the blast
+figureL(PX,PY+14,330,{light:-1,wind:1.5,lean:-.02,a:[[44,-34],[-44,-40]],rim:'255,160,90'});
+glow(PX,PY-170,160,'255,170,90',.15);
+es.forEach(o=>launched(o,true));
+for(let i=0;i<60;i++){const a=rr(0,6.28),d=rr(0,RX);boulder(PX+Math.cos(a)*d,PY+Math.sin(a)*d*RY/RX-rr(30,260),rr(3,14),{seed:2000+i,rot:rr(0,6),base:[104,88,76],heat:.2})}
 embers(0,0,W,H,260,2.2,'255,160,70',.9);
-for(let i=0;i<150;i++)strokes(0,0,W,H,1,[230,200,170],.18,rr(14,40),1.2,1.7,.05);
-paint([900,420],6000,40000);
-glow(IX,IY-50,160,'255,250,235',.95);glow(IX,IY-50,60,'255,255,255',1);
-vignette(.6);grain(.05);
+for(let i=0;i<140;i++)strokes(0,0,W,H,1,[230,200,170],.18,rr(14,40),1.2,1.7,.05);
+paint([PX,PY-150],6000,40000);vignette(.6);grain(.05);
 
 </script></body></html>

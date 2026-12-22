@@ -300,3 +300,28 @@ It is the cleanest fit to the Henge calibration (a big circle, one press, the cl
 ![Penumbra](dual_mage_mid.jpg)
 
 Seen from behind and above at night in the valley: a 12 m disc split cleanly down the middle, pale gold on her right and violet-black on her left, a bright seam between the halves and a sharp glowing ring as the edge you step out of. She stands at the seam mid-strike; her lash lands on a brute inside the disc and bursts into a 3 m flower of light and dark petals; a second brute at the rim is stepping out.
+
+## The owner's dark-hands ability: The Reaching Dark (2026-12-22)
+
+The owner (2026-12-22): "Dual mage can also have just light or just dark as well. I was thinking one cool thing would be she runs in a line, and dark hands appear from the ground to try to grab her down, damaging and holding whatever they hit." So an ability may use **one being only**. This is that ability. Ideas and a picture; nothing built.
+
+### The Reaching Dark
+*Her dark being tries to drag her down, and she is gone from every place it grabs.*
+
+**One press.** She sprints in a straight line along her facing (flat, toward where the crosshair meets the ground) for **18 m at 24 m/s**, 0.75 s, and is **untouchable while running** (the same rule as the chain ride and the lunges). In her wake, **a pair of black hands bursts from the ground every 1.2 m** (15 hands over the run, 7 to 8 pairs of one on each side of the line, up to 1 m off it). Each hand is **delayed 12 frames (0.2 s) behind her heel**: it comes up where she was and claws at the air she has left, so it misses her by a beat, which is her law (every strike is aimed at her and lands where she was) shown on the ground instead of from behind her.
+
+**What the hands do.** A hand is up for 20 frames (a third of a second) and reaches about 2.5 m high, wide enough to take a body 1 m either side of her line. Each hand that catches a body deals **12 damage**, roughly two thirds of an auto, and **holds it**: the body is rooted (the same root as the chain's bind) for **1.2 s** against a creature and **0.8 s** against a fighter in versus, refreshed to the longest hold, not stacked. A body that is caught by three or four hands (a creature standing in the line, or a fighter who ran after her) takes about 40 to 50 damage and is held about as long as a full auto string takes. Against a stationary monster it is a very large hit; against a fighter it is a short hold that opens a follow-up.
+
+**Limiter.** A **cooldown of 20 s** that starts the fight running, so it cannot open one. Currency: time survived (0041 §3a), with no bar spent.
+
+**Tier.** Mid, a one-being (dark only) alternative that **sits beside Penumbra**: Penumbra is a place she controls, this is a line she drives. Nothing here replaces Penumbra or Seeking Motes. It also covers the owner's range (between no tie to the clicks, like the meteors, and Henge in circles): its tie is light.
+
+**Tie to the clicks: opened.** A held body is the best moment to land a **light lance**: while a body is held by the hands, her light strikes on it deal +25%. So the sprint is the decision of where to make her opponent stand still, and the lance is the follow-up. This is the weak-but-real tie, with nothing to execute but "run, then click".
+
+**Aim.** The run is not an ability line of effect; it is a body moving, like the Champion's Rush (CLAUDE.md says a body is not an ability and so not a seventh kind). Its direction is the one `aim::racing_path` already reads (flat toward the crosshair's ground spot from her own feet), with the length fixed. The hands are different: each is placed at a point on **her own recent path**, a fixed number of frames after she passed it. That is a new question for `aim.rs` ("where was she N frames ago, on the floor"), best written as `aim::trail_point` fed by the same step the dash uses, with the floor found by `aim::settle`, rather than a number kept beside the move. The hand positions are then a function of the frame number and the dash's start and direction, so they need not be in the snapshot beyond those. `one_aim.rs` would need to list it.
+
+**Facing it.** The ground cracks and glows violet about 6 frames before each hand rises, so a fighter who follows her line gets a read; the plain counter is **not to follow her line**: run beside it, or jump (hands reach about 2.5 m, a full jump is 3.9 m). A creature is held because it chases; a creature version is a gravewarden that drags its prey to a stop with a corridor of hands.
+
+**The picture.** She is a small, fast figure sprinting away down a corridor of cracked, violet-lit ground. Behind her, hand after hand rises, clawing at the air where she was, and the brute that chased her is seized at the waist and dragged down into a crater by several hands.
+
+![The Reaching Dark](dual_mage_hands.jpg)
