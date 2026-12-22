@@ -66,3 +66,42 @@ fn a_climb_on_a_sunk_stone_swims_off_to_the_steps() {
     let mut s = stood(-30.0, 1.0, 570.8);
     climbs_out(&mut s, "climb course 3s", 2.0, 12);
 }
+
+/// Behind the great fall there is no straight way to any dry ground: the swim goes round.
+#[test]
+fn a_swimmer_behind_the_great_fall_swims_round_it() {
+    let mut s = stood(2.0, -0.5, 599.0);
+    for _ in 0..6 {
+        s.run("climb course 15s");
+        let w = s.world();
+        if w.players[0].grounded && y_of(&s) > 0.0 {
+            return;
+        }
+    }
+    panic!("not out of the lake, at y {:.1}", y_of(&s));
+}
+
+/// A swim that comes no nearer (a rock awash that the straight line did not show) is left for
+/// other ground.
+#[test]
+fn a_swim_that_comes_no_nearer_is_given_up() {
+    let mut s = stood(-112.0, -0.5, 599.0);
+    s.run("climb course 15s");
+    let w = s.world();
+    let me = w.players[0];
+    let wet = sim::water::wet(&w.terrain(), me.pos)
+        .map_or(0.0, |x| m(x.surface.sub(me.pos.y).min(x.depth)));
+    assert!(
+        me.grounded && wet < 0.5,
+        "still wet to {wet:.2} m at y {:.1}",
+        y_of(&s)
+    );
+}
+
+/// In a cleft between two round rocks every line brushes one: the body still swims for dry
+/// ground.
+#[test]
+fn a_swimmer_in_a_cleft_between_rocks_still_gets_out() {
+    let mut s = stood(-1.9, -0.5, 556.9);
+    climbs_out(&mut s, "climb course 15s", 1.0, 3);
+}

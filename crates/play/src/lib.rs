@@ -376,6 +376,8 @@ pub struct Session {
     /// Places in or beside water the bot gave a climb up from (map metres):
     /// it does not swim back to one.
     pub(crate) bot_spent: Vec<V3>,
+    /// The swim out in hand: its goal (map metres), the nearest it has come and when.
+    pub(crate) bot_swim: Option<(V3, f32, u32)>,
     /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
     pub(crate) skill: hand::Skill,
     pub(crate) clumsy: hand::Clumsy,
@@ -475,6 +477,7 @@ impl Session {
             mem: Default::default(),
             bot_air: false,
             bot_spent: Vec::new(),
+            bot_swim: None,
             skill: hand::Skill::default(),
             clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
@@ -818,6 +821,7 @@ impl Session {
         self.mem = Default::default();
         self.bot_air = false;
         self.bot_spent.clear();
+        self.bot_swim = None;
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();

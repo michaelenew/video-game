@@ -53,6 +53,8 @@ const WAIST_OUT: f32 = 0.5;
 const SWIM_OUT_FRAMES: u32 = 900;
 /// The longest a run goes on past its time to come down from a jump (frames).
 const LAND_FRAMES: u32 = 180;
+/// A swim out that has come no nearer for this long (frames) is given up.
+const SWIM_STALL: u32 = 240;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
 const SPENT: f32 = 4.0;
 /// Frames between looks at what is on the screen for a landmark not seen before.
@@ -313,34 +315,95 @@ impl Session {
             let pushed = ground.resolve(at, V3::ZERO, false).pos;
             flat_gap(pushed, at) > 0.05
         };
+        // Nothing taller than a swimmer climbs out onto from `a` to `b`. The first stride
+        // is not asked: the body may be against the face it is leaving.
+        let open = |a: V3, b: V3| {
+            let n = (flat_gap(a, b) * 2.0).ceil().max(1.0) as i32;
+            (2..n).all(|i| {
+                let q = a.add(b.sub(a).scale(Fx::ratio(i, n)));
+                top_at(q).raw() <= reach.raw() && !shut(q)
+            })
+        };
+        let seen = |p: V3| self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)));
         let jump = crate::jump::rise(me.class);
-        let mut r = if off { 4.0f32 } else { 2.0 };
-        while r <= 60.0 {
-            for k in 0..24 {
-                let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
-                let p = me.pos.add(dir.scale(fx(r)));
-                let y = top_at(p);
-                let there = V3::new(p.x, y, p.z);
-                if y.raw() > reach.raw()
-                    || crate::path::feet_water(&ground, there) >= crate::path::WADE
-                    || !self.mem.ground(m(p.x.add(o.x)), m(p.z.add(o.z)))
-                    || self.spent(there.add(o))
-                    || (off && !self.higher_from(there, jump))
-                {
+        // The dry ground at `p`, if it is what is swum for.
+        let landing = |p: V3| {
+            let y = top_at(p);
+            let there = V3::new(p.x, y, p.z);
+            (y.raw() <= reach.raw()
+                && crate::path::feet_water(&ground, there) < crate::path::WADE
+                && seen(p)
+                && !self.spent(there.add(o))
+                && (!off || self.higher_from(there, jump)))
+            .then_some(there)
+        };
+        // The nearest landing, ring by ring, that `way` leads straight to.
+        let nearest = |way: &dyn Fn(V3) -> bool| {
+            let first = if off { 2 } else { 1 };
+            (first..=30).find_map(|ring| {
+                (0..24).find_map(|k| {
+                    let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
+                    landing(me.pos.add(dir.scale(fx(ring as f32 * 2.0))))
+                        .filter(|there| way(*there))
+                })
+            })
+        };
+        if let Some(there) = nearest(&|there| open(me.pos, there)) {
+            return Some(there);
+        }
+        // **No straight way**: round, over water and ground that have been seen, breadth
+        // first on a coarse grid. What is swum for is the furthest point of the shortest
+        // way that is straight from here; from there it is asked again.
+        const CELL: f32 = 4.0;
+        const HALF: i32 = 16;
+        let at = |i: i32, j: i32| {
+            me.pos
+                .add(V3::new(fx(i as f32 * CELL), Fx::ZERO, fx(j as f32 * CELL)))
+        };
+        let mut from = std::collections::BTreeMap::from([((0, 0), (0, 0))]);
+        let mut queue = std::collections::VecDeque::from([(0i32, 0i32)]);
+        while let Some((i, j)) = queue.pop_front() {
+            let here = at(i, j);
+            for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let next = (i + di, j + dj);
+                if next.0.abs() > HALF || next.1.abs() > HALF || from.contains_key(&next) {
                     continue;
                 }
-                // Nothing taller than a swimmer climbs out onto in the way.
-                let clear = (1..(r * 2.0) as i32).all(|i| {
-                    let q = me.pos.add(dir.scale(fx(i as f32 * 0.5)));
-                    top_at(q).raw() <= reach.raw() && !shut(q)
-                });
-                if clear {
-                    return Some(there);
+                let p = at(next.0, next.1);
+                if !seen(p) || !open(here, p) || top_at(p).raw() > reach.raw() || shut(p) {
+                    continue;
                 }
+                from.insert(next, (i, j));
+                if landing(p).is_some() {
+                    let mut c = next;
+                    while c != (0, 0) {
+                        let q = at(c.0, c.1);
+                        if open(me.pos, q) && flat_gap(me.pos, q) > 2.0 {
+                            return Some(V3::new(q.x, top_at(q), q.z));
+                        }
+                        c = from[&c];
+                    }
+                    queue.clear();
+                    break;
+                }
+                queue.push_back(next);
             }
-            r += 2.0;
         }
-        None
+        // **In a cleft every line brushes rock**: then the nearest with nothing over the
+        // climb-out on the line, and the stall rule leaves it if the body cannot get there.
+        nearest(&|there| {
+            let n = flat_gap(me.pos, there) as i32;
+            let step = there.sub(me.pos);
+            (1..n).all(|i| {
+                let q = me.pos.add(step.scale(Fx::ratio(i, n)));
+                top_at(q).raw() <= reach.raw()
+            })
+        })
+    }
+
+    /// Is a swim's goal a turn of a way round, in the water, not the ground swum for?
+    fn turn_of_a_swim(&self, g: V3) -> bool {
+        crate::path::feet_water(&self.w.terrain(), g) >= crate::path::WADE
     }
 
     /// Is there water over a head within a few metres?
@@ -411,7 +474,12 @@ impl Session {
         };
         if let Some((g, _)) = swim_out {
             note.push_str(&format!(
-                "note: you are in water too deep to walk; swimming out to dry ground first ({})\n",
+                "note: you are in water too deep to walk; swimming {} to dry ground first ({})\n",
+                if self.turn_of_a_swim(g) {
+                    "round"
+                } else {
+                    "out"
+                },
                 self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
             ));
         }
@@ -592,11 +660,37 @@ impl Session {
                 }
             }
             if let Some((g, off)) = swim_out {
+                // **No nearer for three seconds**: something the line did not show is in the
+                // way. That ground is left alone and another swum for. Kept between runs,
+                // since a tester asks in short ones.
+                let (goal, gap) = (g.add(o), flat_gap(me.pos, g));
+                let (best, since) = match self.bot_swim {
+                    Some((at, best, since))
+                        if flat_gap(at, goal) < 1.0 && self.w.frame < since + STALL =>
+                    {
+                        (best, since)
+                    }
+                    _ => (f32::MAX, self.w.frame),
+                };
+                self.bot_swim = Some(if gap < best - 0.5 {
+                    (goal, gap, self.w.frame)
+                } else {
+                    (goal, best, since)
+                });
+                if self.w.frame.saturating_sub(since) >= SWIM_STALL && gap >= best - 0.5 {
+                    self.bot_spent.push(goal);
+                    self.bot_swim = None;
+                    swim_out = self.swim_out_goal(off).map(|g| (g, off));
+                    continue;
+                }
                 // Swum off a stone at the surface: done on the ground swum to, not on the
                 // one being left (which is as dry).
-                let in_water = !me.grounded
-                    || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT
-                    || (off && flat_gap(me.pos, g) > 1.5);
+                // ... or, at a turn of a way round, afloat where it was swum to.
+                let turn = self.turn_of_a_swim(g) && gap < 1.5;
+                let in_water = !turn
+                    && (!me.grounded
+                        || crate::path::feet_water(&self.w.terrain(), me.pos) >= WAIST_OUT
+                        || (off && gap > 1.5));
                 swum_out += 1;
                 if in_water && swum_out < SWIM_OUT_FRAMES {
                     let to = g.sub(me.pos);
@@ -624,6 +718,15 @@ impl Session {
                         };
                         break;
                     }
+                    continue;
+                }
+                // Come to a turn of a way round: the next leg of it.
+                if swum_out < SWIM_OUT_FRAMES
+                    && self.turn_of_a_swim(g)
+                    && let Some(next) = self.swim_out_goal(off)
+                    && flat_gap(next, g) > 1.0
+                {
+                    swim_out = Some((next, off));
                     continue;
                 }
                 swim_out = None;
@@ -704,7 +807,8 @@ impl Session {
             {
                 self.bot_spent.push(me.pos.add(o));
                 note.push_str(&format!(
-                    "note: nothing higher to take from here; swimming to other ground you have seen ({})\n",
+                    "note: nothing higher to take from here; swimming {}to other ground you have seen ({})\n",
+                    if self.turn_of_a_swim(g) { "round " } else { "" },
                     self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
                 ));
                 swim_out = Some((g, true));
