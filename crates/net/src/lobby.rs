@@ -1185,6 +1185,9 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                 crate::meet::seconds(self.now.saturating_sub(p.last_heard))
             ));
         }
+        if self.partners.is_empty() {
+            out.push("friend: not heard from".into());
+        }
         for link in &self.links {
             let stage = match &link.stage {
                 Stage::Looking => "waiting for their offer".to_string(),
