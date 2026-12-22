@@ -10842,3 +10842,19 @@ small ones wholly under it.
 places; hunters still close across the shallows); 0.6 not yet judged by eye.
 The knee-deep lake at the homes now stops every kind under about 1.2 m, which
 a walker may find too safe a shore.
+
+## 2026-12-22: a swimmer who fights, to try (`water_fight`, off)
+
+**Changed** Nothing as built. New knob `water_fight` (Water, off): a swimmer
+throws what her class throws in the air, and dodges a burst of `water_dodge`
+(0.6) of its length, held on the surface's line; no guard, no jump, no move
+that drives her up or waits for a floor. Speeds as they were (wade 0.6, swim
+0.3).
+**Why** the owner: "Water realism less important than fun water fights. A bit
+of slowness but don't make it painful."
+**Verdict** to try. Bots against the lake's creatures over a head: off, the
+Brackenmaw fight is a stalemate and two of three bred kinds cannot be touched;
+on, won, but at 0.3 twice as long as dry; at swim 0.55 and wade 0.75 about the
+dry time, which is what is recommended
+(`docs/world/water-bodies/fighting-in-water.md`). Not yet played by a person.
+The Reaver's and the Elementalist's left click give nothing in the water.

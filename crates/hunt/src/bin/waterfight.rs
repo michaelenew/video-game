@@ -10,7 +10,8 @@
 //! that while the fighter is swimming with the knob on, an attack button
 //! becomes the next of her class's presses that do something in water. The
 //! fight is started by putting the creature and the fighter on the ground
-//! asked for. It is a measuring instrument, not a player: see the document
+//! asked for. A `bred` line is the three kinds that swim (4, 5, 20), `walk`
+//! the one that does not (3). It is a measuring instrument, not a player: see the document
 //! for what it cannot say.
 
 use hunt::bred::BredPlan;
@@ -480,6 +481,9 @@ fn main() {
             }
             let mut all = Tally::default();
             let mut maw = Tally::default();
+            // The walker is kept apart: it cannot follow over a head, so the
+            // `bred` line is the same three creatures on all three grounds.
+            let mut walker = Tally::default();
             let mut by_class = Vec::new();
             for &(class, novice) in &fighters {
                 let mut one = Tally::default();
@@ -506,10 +510,10 @@ fn main() {
                             each.line()
                         );
                     }
-                    if foe == Foe::Maw {
-                        maw.add(&each);
-                    } else {
-                        one.add(&each);
+                    match foe {
+                        Foe::Maw => maw.add(&each),
+                        Foe::Bred(3) => walker.add(&each),
+                        Foe::Bred(_) => one.add(&each),
                     }
                 }
                 all.add(&one);
@@ -517,6 +521,9 @@ fn main() {
             }
             println!("{:15} {gname:8} bred  {}", s.name, all.line());
             println!("{:15} {gname:8} maw   {}", s.name, maw.line());
+            if g != Ground::Deep {
+                println!("{:15} {gname:8} walk  {}", s.name, walker.line());
+            }
             for (name, t) in by_class {
                 println!("    {name:14} {}", t.line());
             }
