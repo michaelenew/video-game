@@ -136,14 +136,26 @@ pub fn unit(a: V3) -> V3 {
 /// axis along `+x` the frame is (`-z`, `+y`): a box's (along, across, up)
 /// extents are its (x, z, y) ones. The sheet derives the same frame.
 pub fn frame(axis: V3) -> (V3, V3) {
-    let u = unit(axis);
     let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
-    let mut w = up.sub(u.scale(dot(u, up)));
-    if vlen(w) < fx(1, 100) {
-        let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-        w = x.sub(u.scale(dot(u, x)));
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    // Most boxes lie along `+x`, and their frame is worked out exactly: the
+    // general road below comes to the same, three square roots later.
+    if axis == x {
+        return (V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()), up);
     }
-    let w = unit(w);
+    let u = unit(axis);
+    let mut w = up.sub(u.scale(dot(u, up)));
+    let mut l = vlen(w);
+    if l < fx(1, 100) {
+        w = x.sub(u.scale(dot(u, x)));
+        l = vlen(w);
+    }
+    // `unit`, from the length already taken.
+    let w = if l < fx(1, 1000) {
+        x
+    } else {
+        w.scale(Fx::ONE.div(l))
+    };
     let v = cross(w, u);
     (v, w)
 }
@@ -175,51 +187,94 @@ impl Body {
     }
     /// A part's centre in the body's frame, metres.
     pub fn centre(&self, i: usize) -> V3 {
+        self.placed(i).centre
+    }
+
+    /// A part stood where it is: its [`frame`] and centre worked out once,
+    /// for a caller that asks the same part more than one thing.
+    pub fn placed(&self, i: usize) -> Placed {
         let p = &self.parts[i];
         let u = self.axes[i];
         let (v, w) = frame(u);
         let c = p.shape.min.add(p.shape.max).scale(fx(1, 2));
-        self.at(p.shape.bone)
-            .add(u.scale(c.x))
-            .add(v.scale(c.y))
-            .add(w.scale(c.z))
+        Placed {
+            centre: self
+                .at(p.shape.bone)
+                .add(u.scale(c.x))
+                .add(v.scale(c.y))
+                .add(w.scale(c.z)),
+            u,
+            v,
+            w,
+            half: p.shape.max.sub(p.shape.min).scale(fx(1, 2)),
+        }
     }
 
     /// A part's eight corners in the body's frame, metres.
     pub fn corners(&self, i: usize) -> [V3; 8] {
-        let p = &self.parts[i];
-        let u = self.axes[i];
-        let (v, w) = frame(u);
-        let h = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-        let c = self.centre(i);
-        let mut out = [c; 8];
-        for (k, corner) in out.iter_mut().enumerate() {
-            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
-            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
-            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
-            *corner = c.add(u.scale(sa)).add(v.scale(sv)).add(w.scale(sw));
-        }
-        out
+        self.placed(i).corners()
     }
 
     /// The highest point of any part, metres.
     pub fn top(&self) -> Fx {
         let mut top = Fx::ZERO;
         for i in 0..self.part_count {
-            for c in self.corners(i) {
-                top = top.max(c.y);
-            }
+            top = top.max(self.placed(i).heights().1);
         }
         top
     }
 
     /// The lowest point of one part, metres.
     pub fn lowest(&self, i: usize) -> Fx {
-        let mut low = Fx::from_int(1_000);
-        for c in self.corners(i) {
-            low = low.min(c.y);
+        self.placed(i).lowest()
+    }
+}
+
+/// One part's box in the body's frame ([`Body::placed`]).
+#[derive(Clone, Copy)]
+pub struct Placed {
+    pub centre: V3,
+    u: V3,
+    v: V3,
+    w: V3,
+    half: V3,
+}
+
+impl Placed {
+    pub fn corners(&self) -> [V3; 8] {
+        let h = self.half;
+        let mut out = [self.centre; 8];
+        for (k, corner) in out.iter_mut().enumerate() {
+            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
+            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
+            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
+            *corner = self
+                .centre
+                .add(self.u.scale(sa))
+                .add(self.v.scale(sv))
+                .add(self.w.scale(sw));
         }
-        low
+        out
+    }
+
+    /// The least and the most height of its corners. Each corner's height is
+    /// the centre's plus one of two steps on each of three axes, and a
+    /// saturating add never turns an order round, so the extremes are the
+    /// steps' own extremes and the eight corners are not built.
+    fn heights(&self) -> (Fx, Fx) {
+        let h = self.half;
+        let (mut low, mut high) = (self.centre.y, self.centre.y);
+        for (axis, half) in [(self.u.y, h.x), (self.v.y, h.y), (self.w.y, h.z)] {
+            let (a, b) = (axis.mul(half), axis.mul(half.neg()));
+            low = low.add(a.min(b));
+            high = high.add(a.max(b));
+        }
+        (low, high)
+    }
+
+    /// Its lowest point, metres.
+    pub fn lowest(&self) -> Fx {
+        self.heights().0.min(Fx::from_int(1_000))
     }
 }
 

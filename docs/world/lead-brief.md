@@ -7,7 +7,7 @@ How you work (plan §7, decided by the owner):
 - Evidence before a call (§7b): never choose between options on taste. Design choices: at least two options written out by different workers, and something that tells them apart. Engineering choices: a measurement or a spike. Write each call in docs/world/decisions/NNNN_<what>.md in a few lines (options, evidence, call, what would change it).
 - Your branch is given below: develop and push only there. The integration line is origin/claude/world-engagement-plan-x5amk6; merge it into your branch at least daily (git fetch origin claude/world-engagement-plan-x5amk6 && git merge FETCH_HEAD). Never push to main, never open a pull request.
 - Keep docs/world/status/<your seat>.md short and current: built, next, blocked.
-- Offering work: when a slice passes its checks (cargo fmt --all, cargo clippy --workspace --all-targets, cargo test --workspace, plus the standards' play check where it applies) and a reviewer subagent has read it, send the coordinator a SHORT message with the mcp__claude-code-remote__send_message tool to session_018Vt8Z1enrWyNG8YaapFwir: the commit, what it is, what was checked, what was not. Also message the coordinator when you are blocked on another seat, or need a call that cuts across seats. Keep messages to a few lines; details live in your status file.
+- Offering work: when a slice passes its checks (./scripts/gate.sh, which is all of them, plus the standards' play check where it applies) and a reviewer subagent has read it, send the coordinator a SHORT message with the mcp__claude-code-remote__send_message tool to session_018Vt8Z1enrWyNG8YaapFwir: the commit, what it is, what was checked, what was not. Also message the coordinator when you are blocked on another seat, or need a call that cuts across seats. Keep messages to a few lines; details live in your status file.
 - Shared ground (World and the snapshot, aim.rs, arena::Terrain, the Oven) belongs to the engine lead. If you need a change there, ask through the coordinator; do not make it. No versus behaviour may change.
 - Nothing waits on the owner. A question for the owner goes in docs/world/for-the-owner.md with the call you will make without an answer, and you go on with that call.
 - The existing valley and the eleven existing creatures are proof the mechanics work, NOT the content of this world. Do not reuse them as content.
@@ -38,9 +38,10 @@ The owner found the day slow and left conservative calls to the coordinator.
 - **A wake delivers a playable slice**, not a tweak: something a tester can
   walk or fight end to end. Leads still only steer; workers build.
 - **Up to three seats** when their work does not overlap.
-- **The merge gate** is: format, lint, `scripts/versus-check.sh`, and the
-  tests of what changed, on every merge; the full suite once per batch of
-  merges (and by the lead before offering, as now).
+- **The merge gate** is `./scripts/gate.sh` on every merge, and by the lead
+  before offering (2026-12-22): format, every test, the versus pins among
+  them, lint, the browser check and the frame budgets, once each, in about
+  11 minutes. Nothing is run beside it or again after it.
 - **Evidence is play**: a blind tester's walk and its wishes, verbatim, over
   another still picture.
 
@@ -321,7 +322,8 @@ vary what the genome can say.
   quickly." The Underfall keeps one. Keep unrelated interests apart: nearness suggests
   they relate.
 - **Build alert** (the owner, 2026-12-21): "there needs to be a recurring alert for build
-  optimization when builds get over 10 minutes." Time your builds. Any single build or
+  optimization when builds get over 10 minutes." Build through `./scripts/cargo.sh`, which
+  times you and prints the alert line (`--report` gives the round's total). Any single build or
   test-build that takes over 10 minutes of wall time is reported to the coordinator the
   same turn as `BUILD ALERT: <command>, <minutes>, <what changed>, cold or warm`, and every
   offer's TIME line says how much of the round was spent building. Do not quietly wait.

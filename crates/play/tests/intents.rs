@@ -201,7 +201,8 @@ fn go_to_a_seen_landmark_arrives_dry() {
 }
 
 /// **Blindness kept**: a way over ground that has not been on the screen is
-/// not found for the tester; it is told where, and to look.
+/// not found for the tester, who is told to look round -- and never where the
+/// unseen ground is or how far, which would say that a way is there.
 #[test]
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     // A landmark has been on the screen (the start reply shows it) but the way
@@ -212,13 +213,10 @@ fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     assert_eq!(reason(&r), "unseen", "{r}");
     let w = why(&r);
     println!("{w}");
-    assert!(w.contains("ground you have not seen"), "{w}");
-    assert!(w.contains(" m"), "it says how far: {w}");
-    assert!(
-        w.contains("left") || w.contains("right") || w.contains("ahead") || w.contains("behind"),
-        "it says which way: {w}"
+    assert_eq!(
+        w, "the way there is not all on ground you have seen; look round first",
+        "no bearing, no distance, nothing else"
     );
-    assert!(w.contains("look there first"), "{w}");
     assert_eq!(
         woke(&r)
             .split("ran=")
@@ -270,7 +268,7 @@ fn climb_from_the_apron_gets_the_novice_up_the_course() {
     assert!(
         reason(&r) == "arrived"
             || w.contains("the steps end here")
-            || w.starts_with("as high as asked"),
+            || w.contains("no higher step to take from here"),
         "{w}"
     );
     // The whole course: the lookout, a long way over the apron.
@@ -307,15 +305,10 @@ fn a_climb_that_ends_says_how_high_the_next_ground_is() {
     println!("climbed from y {y0:.2} to y {y1:.2}");
     assert_eq!(reason(&r), "done", "{r}");
     let w = why(&r);
-    // Either the stones end (and the reply gives the next height against the jump),
-    // or the climb passed the height it was asked for and says so -- never a ring's
-    // "higher ground" for a passed height (round 12, stone 65).
-    if w.starts_with("as high as asked") {
-        assert!(!w.contains("higher ground"), "{w}");
-    } else {
-        assert!(w.contains("the steps end here"), "{w}");
-        assert!(w.contains(" m up (a held jump makes"), "{w}");
-    }
+    // Past the fall's own height the climb goes on to the top of the line, and says how it
+    // ended without a word of ground it has not seen.
+    assert!(w.contains("past the top of waterfall"), "{w}");
+    assert!(!w.contains("higher ground"), "{w}");
     assert!(y1 - y0 > 100.0, "only {:.1} m up the fall", y1 - y0);
 }
 

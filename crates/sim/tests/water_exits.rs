@@ -51,12 +51,49 @@ fn push(class: Class, at: (f32, f32, f32), dir: (f32, f32), frames: u32) -> f32 
     best
 }
 
+/// **A stone whose top is just under the surface**, wherever the level keeps
+/// one (`course::SUNK` is kept for this): its top, a clear point in deep
+/// water a metre off the middle of one of its faces, and the way in. Looked
+/// for rather than named, so moving the course does not break the test.
+fn sunk_stone(w: &World) -> (f32, (f32, f32, f32), (f32, f32)) {
+    let t = w.terrain();
+    for s in t.solids() {
+        let top = f(s.max.y);
+        let (hx, hz) = (
+            (f(s.max.x) - f(s.min.x)) / 2.0,
+            (f(s.max.z) - f(s.min.z)) / 2.0,
+        );
+        if !(-0.8..=-0.05).contains(&top) || hx.min(hz) < 0.5 || hx.max(hz) > 12.0 {
+            continue;
+        }
+        let (cx, cz) = (f(s.min.x) + hx, f(s.min.z) + hz);
+        for (dx, dz) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            let (x, z) = (cx - dx * (hx + 1.0), cz - dz * (hz + 1.0));
+            let deep = t.water_depth_at(fx(x), fx(z)).is_some_and(|d| f(d) >= 1.6);
+            let at = V3::new(fx(x), fx(-1.3), fx(z));
+            let r = t.resolve(at, V3::ZERO, false);
+            // Nothing else stands on it: what is under a body there is its top.
+            let bare = (f(t.ground_under(V3::new(fx(cx), fx(5.0), fx(cz)))) - top).abs() < 0.02;
+            if deep && bare && flat(at, r.pos) < 0.02 {
+                return (top, (x, -1.3, z), (dx, dz));
+            }
+        }
+    }
+    panic!(
+        "no stone with a top just under the surface is left in the lake: keep one (water_exits a1)"
+    );
+}
+
 #[test]
 fn a_swimmer_climbs_a_stone_whose_top_is_under_the_surface() {
     for class in MOVERS {
-        let top = push(class, (-22.79, -0.69, 572.0), (1.0, 0.0), 120);
-        eprintln!("{class:?} a1: stood at {top:.2}");
-        assert!(top > -0.15, "{class:?} never stood on the stone: {top}");
+        let (cap, at, dir) = sunk_stone(&world(class));
+        let top = push(class, at, dir, 120);
+        eprintln!("{class:?} a1: from {at:?} at a top of {cap:.2}, stood at {top:.2}");
+        assert!(
+            (top - cap).abs() < 0.05,
+            "{class:?} never stood on the stone: {top}, its top {cap}"
+        );
         let top = push(class, (-40.4, -1.3, 574.5), (1.0, 0.0), 120);
         eprintln!("{class:?} a2: stood at {top:.2}");
         assert!(

@@ -17,12 +17,14 @@
 use std::path::Path;
 
 fn source(file: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(file);
+    let path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../game"))
+        .join("src")
+        .join(file);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {file}: {e}"))
 }
 
 fn game_sources() -> Vec<(String, String)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../game")).join("src");
     let mut out = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {

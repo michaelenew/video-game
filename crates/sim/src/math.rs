@@ -460,6 +460,11 @@ pub fn ray_hits_ring(
 /// The integer square root of a 128-bit number, digit by digit: exact, and a
 /// fixed amount of work whatever the number.
 pub fn isqrt_wide(n: u128) -> u128 {
+    // What fits in a word is rooted in one: the same floor of the root, a
+    // division or three where the bits below are sixty rounds of 128.
+    if let Ok(n) = u64::try_from(n) {
+        return crate::fixed::floor_sqrt(n) as u128;
+    }
     let mut rem = n;
     let mut root: u128 = 0;
     let mut bit: u128 = 1 << 126;

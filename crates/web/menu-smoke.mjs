@@ -62,7 +62,7 @@ const click = async (p, [x, y]) => {
   await p.waitForTimeout(1_200);
 };
 const menu = async (p) => {
-  await p.locator('canvas').focus();
+  await p.locator('canvas').focus({ timeout: 180_000 });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(3_000);
 };

@@ -28,6 +28,7 @@ use crate::arena::{Solid, Terrain};
 use crate::atlas::{self, Atlas, Placed};
 use crate::class::{Mechanic, Shield};
 use crate::critter::Critters;
+use crate::fixed::Fx;
 use crate::lore::Lore;
 use crate::math::V3;
 use crate::monster::MAX_MONSTERS;
@@ -254,6 +255,14 @@ impl World {
         let high = crate::arena::cm(super::ranges::WAKE_HIGH);
         super::ranges::RANGES.iter().find(|r| {
             if !r.roams() || self.resting(r.arena) {
+                return false;
+            }
+            // Its herd is somewhere on its loop. Nobody near the box round
+            // the loop is near the herd, and where on it is not worked out.
+            if !self
+                .standing()
+                .any(|i| near_the_loop(r, self.players[i].pos.add(here.at)))
+            {
                 return false;
             }
             let mid = super::sight::herd_middle(r, self.frame);
@@ -739,6 +748,19 @@ fn shift_player(p: &mut Player, d: V3) {
         }
         Mechanic::Forms { .. } => {}
     }
+}
+
+/// Is the map point `at` within `ranges::WAKE`, and a metre, of the box round
+/// the loop `r`'s herd walks (`super::sight::herd_middle`), on both axes?
+fn near_the_loop(r: &super::ranges::Range, at: V3) -> bool {
+    let cm = crate::arena::cm;
+    let reach = super::ranges::WAKE + 100;
+    let span = |of: fn(&(i32, i32)) -> i32, past: i32, v: Fx| {
+        let lo = r.walk.iter().map(of).min().unwrap_or(0) + past;
+        let hi = r.walk.iter().map(of).max().unwrap_or(0) + past;
+        v.raw() >= cm(lo - reach).raw() && v.raw() <= cm(hi + reach).raw()
+    };
+    span(|p| p.0, 0, at.x) && span(|p| p.1, r.half / 3, at.z)
 }
 
 #[cfg(test)]
