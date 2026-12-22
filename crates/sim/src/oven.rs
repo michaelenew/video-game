@@ -1534,7 +1534,7 @@ scalars! {
     // **The forms the generator learned in round 1** (`breed::place`,
     // `breed::actor`): water as a medium, a foot that holds a roof, a body
     // rolled into a ball. Appended, as every knob above is.
-    BreedWaterDepth,      "Breeding", "Water is this deep where a place says only that it is water (m)", Fixed, fx(1,2), fx(20,1);
+    BreedWaterDepth,      "Breeding", "A swimmer's depth is reckoned on no more water than (m)", Fixed, fx(1,2), fx(20,1);
     BreedSwimHold,        "Breeding", "A swimmer holds this share of the depth below the surface", Fixed, 0, fx(1,1);
     BreedSwimSpeed,       "Breeding", "Swims at (x its walking top speed)",                 Fixed, fx(1,10), fx(4,1);
     BreedClingSpeed,      "Breeding", "Moves on a wall or a roof at (x its top speed)",     Fixed, fx(1,10), fx(2,1);
@@ -1642,6 +1642,8 @@ scalars! {
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
     LedgeNowhere,     "Ledge",    "Pressed into a wall with no room on top and no roof, lets go after", Frames, 0, 240;
+    // **A land creature wades by its height** (`breed::actor`): appended.
+    BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
 }
 
 // ---------------------------------------------------------------------------
