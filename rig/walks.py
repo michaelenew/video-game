@@ -2,28 +2,301 @@
 """walks.py: a lead's one command for a round of blind walks (see rig/README.md).
 
   walks.py ready <scenario> [class [class class]]   slots free? game built? pin, print prompts
-  walks.py status                                   one line a slot
-  walks.py collect <dir>                            copy finished reports and words, unpin
-  walks.py finish <slot> <transcript.jsonl>         by hand, what the hook does on letting go
+  walks.py status                                   one line a slot; audits and reports returned walks
+  walks.py collect <dir>                            the same, then copy reports and words, unpin
+  walks.py finish <slot> <transcript.jsonl>         by hand, audit and report one walk
+
+`status` and `collect` find each slot's tester transcript themselves: the newest
+`blind-playtester-N` under ~/.claude/projects (BLIND_PROJECTS overrides) that began after
+`ready`. A walk short of walk-status's minimum prints the neutral message and the agent
+id to resume, at most MAX_RESUMES times. Reports are written beside the run logs
+(/tmp/blind-logs; BLIND_LOGS overrides).
 
 `ready` takes --force (take a slot that looks busy) and --stale-ok (run an older build).
-A slot is BUSY when its newest run log was written to in the last IDLE seconds, has no
-SERVER END and belongs to no finished walk; or when `ready` reserved it in the last IDLE
-seconds and no tester has started. --root names the checkout the play servers run from
-(found from the running servers otherwise). Python 3 standard library only.
+--root names the checkout the play servers run from (found from the running servers
+otherwise). Python 3 standard library only.
 """
-import glob, os, shutil, subprocess, sys, time
+import calendar, glob, importlib.util, json, os, re, shutil, subprocess, sys, time
 
 sys.dont_write_bytecode = True
-import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("walk_stop", os.path.join(HERE, "walk-stop.py"))
-ws = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ws)
-
 SLOTS = (1, 2, 3)
-IDLE = 600
+IDLE = 600          # seconds of silence after which a walk is not in progress
+MAX_RESUMES = 5
+SLACK = 5.0         # seconds of clock slack between a transcript and a log
+MARKER = r"^lure (reached|seen): "
+NOT_OVER = "The session is not over: you have played"
+
+
+def logdir():
+    return os.environ.get("BLIND_LOGS") or "/tmp/blind-logs"
+
+
+def load_module(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ---- the slot's state file and logs ---------------------------------------
+
+def state_path(slot):
+    return os.path.join(logdir(), "slot%d-state.json" % slot)
+
+
+def load_state(slot):
+    try:
+        with open(state_path(slot), encoding="utf-8") as f:
+            state = json.load(f)
+    except FileNotFoundError:
+        state = {}
+    except ValueError:
+        os.replace(state_path(slot), state_path(slot) + ".bad")  # the next walk starts clean
+        raise
+    state.setdefault("walks", {})
+    return state
+
+
+def save_state(slot, state):
+    os.makedirs(logdir(), exist_ok=True)
+    tmp = "%s.%d.tmp" % (state_path(slot), os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1)
+    os.replace(tmp, state_path(slot))
+
+
+def has_call(path):
+    """A log with no CALL in it (a server's own startup lines) is not a walk."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return any(l.rstrip("\n").endswith("Z CALL") for l in f)
+    except OSError:
+        return False
+
+
+LOGNAME = re.compile(r"^slot\d+-(\d{8}T\d{6})-(?:run)?(\d+)\.log$")
+
+
+def slot_logs(slot):
+    """The slot's run logs, oldest first, as (start epoch, run number, path)."""
+    out = []
+    for p in glob.glob(os.path.join(logdir(), "slot%d-*.log" % slot)):
+        m = LOGNAME.match(os.path.basename(p))
+        if m and has_call(p):
+            out.append((calendar.timegm(time.strptime(m.group(1), "%Y%m%dT%H%M%S")), int(m.group(2)), p))
+    return sorted(out)
+
+
+def find_log(slot, since=None, until=None):
+    """The last run log written to after `since` and begun before `until` (epochs)."""
+    found = [p for t, _, p in slot_logs(slot)
+             if (since is None or os.path.getmtime(p) >= since - SLACK)
+             and (until is None or t <= until + SLACK)]
+    return found[-1] if found else None
+
+
+def run_name(slot, log):
+    if not log:
+        return "slot%d-nolog-%s" % (slot, time.strftime("%Y%m%dT%H%M%S", time.gmtime()))
+    return os.path.basename(log)[:-len(".log")]
+
+
+# ---- the transcript --------------------------------------------------------
+
+def records(transcript):
+    out = []
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    out.append(d)
+    except (OSError, TypeError):
+        pass
+    return out
+
+
+def epoch(stamp):
+    try:
+        return calendar.timegm(time.strptime(stamp[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (TypeError, ValueError):
+        return None
+
+
+def span(transcript):
+    """(first, last) epoch the transcript records, or (None, None)."""
+    ts = [t for t in (epoch(d.get("timestamp")) for d in records(transcript)) if t is not None]
+    return (min(ts), max(ts)) if ts else (None, None)
+
+
+def message_text(d):
+    """The text of a message sent to the agent (not a tool's result), else ""."""
+    a = d.get("attachment") or {}
+    if d.get("type") == "attachment" and a.get("type") == "queued_command":
+        return str(a.get("prompt") or "")
+    if d.get("type") != "user":
+        return ""
+    c = (d.get("message") or {}).get("content")
+    if isinstance(c, list):
+        return "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    return c if isinstance(c, str) else ""
+
+
+def blocks(d):
+    c = (d.get("message") or {}).get("content")
+    return [b for b in c if isinstance(b, dict)] if isinstance(c, list) else []
+
+
+def final_message(transcript):
+    """The report the tester last handed back, else its last text. A resume starts over."""
+    handed, said = None, None
+    for d in records(transcript):
+        if NOT_OVER in message_text(d):
+            handed, said = None, None
+        if d.get("type") != "assistant":
+            continue
+        for b in blocks(d):
+            if b.get("type") == "tool_use" and b.get("name") == "SubagentHandback":
+                handed = (b.get("input") or {}).get("message") or handed
+            elif b.get("type") == "text" and b.get("text", "").strip():
+                said = b["text"]
+    return handed or said
+
+
+def resumes_in(transcript):
+    """How often the lead resumed this tester (one message may be recorded twice)."""
+    return len({(message_text(d).strip(), str(d.get("timestamp"))[:16])
+                for d in records(transcript) if NOT_OVER in message_text(d)})
+
+
+def returned(transcript):
+    """Has the tester handed back or ended, rather than still playing? Judged by the
+    last thing said on either side; a resume after a hand-back counts as playing."""
+    handbacks, back = set(), False
+    for d in records(transcript):
+        kind = d.get("type")
+        if kind == "assistant":
+            for b in blocks(d):
+                if b.get("type") == "tool_use" and b.get("name") == "SubagentHandback":
+                    handbacks.add(b.get("id"))
+            stop = (d.get("message") or {}).get("stop_reason")
+            back = stop in ("end_turn", "stop_sequence") and not any(b.get("type") == "tool_use" for b in blocks(d))
+        elif kind == "user":
+            results = {b.get("tool_use_id") for b in blocks(d) if b.get("type") == "tool_result"}
+            back = bool(results & handbacks) or "[Request interrupted" in message_text(d)
+        elif message_text(d):
+            back = False
+    return back
+
+
+def testers(slot):
+    """The slot's tester transcripts as (began, path), oldest first."""
+    root = os.environ.get("BLIND_PROJECTS") or os.path.expanduser("~/.claude/projects")
+    out = []
+    for meta in glob.glob(os.path.join(root, "*", "*", "subagents", "agent-*.meta.json")):
+        try:
+            with open(meta, encoding="utf-8") as f:
+                kind = json.load(f).get("agentType")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if kind == "blind-playtester-%d" % slot:
+            path = meta[:-len(".meta.json")] + ".jsonl"
+            began = span(path)[0]
+            if began is not None:
+                out.append((began, path))
+    return sorted(out)
+
+
+def agent_id(transcript):
+    return os.path.basename(transcript)[len("agent-"):-len(".jsonl")]
+
+
+# ---- a walk that has ended -------------------------------------------------
+
+def measure(log):
+    """-> (played frames, ended, met). Raises on a log it cannot make sense of."""
+    ws = load_module("walk-status")
+    with open(log, encoding="utf-8", errors="replace") as f:
+        if not any(ws.HEAD.match(l.rstrip("\n")) for l in f):
+            raise ValueError("no records in %s: not a play log" % log)
+    played, ended = ws.status(log)
+    return played, ended, bool(ended) or played >= ws.MIN_FRAMES
+
+
+def scenario_of(log):
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            found = re.findall(r"^    \s*start\s+(\S+)[ \t]*(\S*)", f.read(), re.M)
+        return "-".join(x for x in found[-1] if x) if found else "unstarted"
+    except (OSError, TypeError):
+        return "unstarted"
+
+
+def finalize(slot, log, transcript, resumes, errors=()):
+    """Audit, report, write both files. -> dict for the state file. Records its own
+    failures in the report rather than raising (only a report it cannot write raises)."""
+    errors = list(errors)
+    name = run_name(slot, log)
+    os.makedirs(logdir(), exist_ok=True)
+    words = os.path.join(logdir(), name + "-tester.txt")
+    report = os.path.join(logdir(), name + "-report.md")
+    message = final_message(transcript)
+    if not message:
+        errors.append("no final message from the tester was found")
+    with open(words, "w", encoding="utf-8") as f:
+        f.write((message or "") + "\n")
+
+    verdict, audit_out = "UNKNOWN", "(not run)"
+    if transcript and os.path.exists(transcript):
+        try:
+            r = subprocess.run([sys.executable, os.path.join(HERE, "audit-transcript.py"), transcript],
+                               capture_output=True, text=True, timeout=60)
+            verdict = {0: "PASS", 1: "FAIL"}.get(r.returncode, "UNKNOWN")
+            audit_out = r.stdout + r.stderr
+        except Exception as e:
+            errors.append("audit: %r" % e)
+    else:
+        errors.append("audit: no transcript at %s" % transcript)
+
+    scenario = scenario_of(log)
+    met, played_text, body = False, "no play log", "(no walk report)"
+    if log:
+        try:
+            played, ended, met = measure(log)
+            ws = load_module("walk-status")
+            played_text = "played %s of at least 10:00%s" % (ws.mmss(played),
+                                                             "; ended (%s)" % ended if ended else "")
+        except Exception as e:
+            played_text = "log unreadable"
+            errors.append("status: %r" % e)
+        try:
+            argv = [sys.executable, os.path.join(HERE, "walk-report.py"), log, "--report", words,
+                    "--marker", MARKER, "--title", "slot %d: %s" % (slot, scenario)]
+            if transcript and os.path.exists(transcript):
+                argv += ["--transcript", transcript]
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+            if r.returncode:
+                errors.append("walk-report exit %d: %s" % (r.returncode, r.stderr.strip()[-800:]))
+            body = r.stdout or body
+        except Exception as e:
+            errors.append("walk-report: %r" % e)
+
+    head = ["# slot %d: %s (%s)" % (slot, scenario, name), "",
+            "- **Audit**: %s" % verdict,
+            "- **Resumes**: %d" % resumes,
+            "- **Minimum**: %s (%s)" % ("MET" if met else "NOT MET", played_text)]
+    head += ["- **Rig error**: %s" % e.strip().replace("\n", " | ") for e in errors]
+    head += ["- Log: `%s`" % log, "- Transcript: `%s`" % transcript, ""]
+    with open(report, "w", encoding="utf-8") as f:
+        f.write("\n".join(head) + "\n" + body.rstrip() + "\n\n## Audit output\n\n```\n"
+                + audit_out.rstrip() + "\n```\n")
+    return {"at": time.time(), "met": met, "audit": verdict, "report": report, "words": words,
+            "transcript": transcript, "scenario": scenario}
 
 
 def server_root(given=None):
@@ -71,26 +344,51 @@ def stale_sources(root):
     return None
 
 
+def finish_walk(slot, state, transcript):
+    """Audit and report a returned tester's walk, once per return. -> the walk's entry."""
+    first, last = span(transcript)
+    agent = agent_id(transcript)
+    walk = state["walks"].get(agent)
+    if walk and walk.get("mark") == last and os.path.exists(walk["done"]["report"]):
+        return walk
+    log = find_log(slot, since=first, until=last)
+    resumes = resumes_in(transcript)
+    errors = [] if log else ["no run log from this walk for slot %d" % slot]
+    done = finalize(slot, log, transcript, resumes, errors)
+    walk = state["walks"][agent] = {"agent": agent, "log": log, "resumes": resumes, "mark": last, "done": done}
+    save_state(slot, state)
+    return walk
+
+
 def look(slot):
-    """-> (state, word, log): word is playing | reserved | finished | stopped | idle."""
-    state = ws.load_state(slot)
-    ready = state.get("ready") or {}
-    logs = ws.slot_logs(slot)
+    """-> (state, word, log, transcript). word: playing | returned | reserved | stopped |
+    idle. A tester that began after `ready` and has returned is audited and reported here."""
+    state = load_state(slot)
+    ready_at = (state.get("ready") or {}).get("at")
+    all_testers = testers(slot)
+    mine = [p for began, p in all_testers if ready_at is not None and began >= ready_at - SLACK]
+    logs = slot_logs(slot)
     log = max((p for _, _, p in logs), key=os.path.getmtime, default=None)
     wrote = os.path.getmtime(log) if log else 0
-    done = [w for w in state["walks"].values() if w.get("done")]
-    done.sort(key=lambda w: w["done"]["at"])
-    last_done = done[-1]["done"]["at"] if done else 0
     now = time.time()
-    if ready and ready["at"] > max(wrote, last_done):
-        return state, ("reserved" if now - ready["at"] < IDLE else "idle"), None
-    if log and wrote > last_done + 2:
+    if mine:
+        t = mine[-1]
+        if returned(t):
+            finish_walk(slot, state, t)
+            return state, "returned", log, t
+        quiet = now - max(wrote, os.path.getmtime(t))
+        return state, ("playing" if quiet < IDLE else "stopped"), log, t
+    # no tester of this round: go by the log, unless the newest tester ever has accounted for it
+    covered = bool(all_testers) and returned(all_testers[-1][1]) and wrote <= span(all_testers[-1][1])[1] + SLACK
+    covered = covered or any(w.get("done") and wrote <= w["done"]["at"] for w in state["walks"].values())
+    if log and not covered and now - wrote < IDLE:
         with open(log, encoding="utf-8", errors="replace") as f:
-            ended = f.read().rstrip().rsplit("\n", 2)[-2:]
-        if any(l.endswith(" SERVER END") for l in ended):
-            return state, "stopped", log
-        return state, ("playing" if now - wrote < IDLE else "stopped"), log
-    return state, ("finished" if done else "idle"), log
+            tail = f.read().rstrip().split("\n")[-2:]
+        if not any(l.endswith(" SERVER END") for l in tail):
+            return state, "playing", log, None
+    if ready_at and ready_at > wrote and now - ready_at < IDLE:
+        return state, "reserved", log, None
+    return state, "idle", log, None
 
 
 def latest_done(state):
@@ -102,28 +400,43 @@ def latest_done(state):
 
 def played_of(log):
     try:
-        st = ws.load_module("walk-status")
+        st = load_module("walk-status")
         return st.mmss(st.status(log)[0])
-    except (OSError, ValueError):
-        return "?"
+    except (OSError, ValueError, TypeError):
+        return "0:00"
+
+
+def resume_lines(walk):
+    """What to send, and to whom, when a returned tester stopped short."""
+    d = walk["done"]
+    if d["met"] or not walk.get("log") or walk["resumes"] >= MAX_RESUMES:
+        return []
+    st = load_module("walk-status")
+    try:
+        text = st.neutral_message(st.status(walk["log"])[0])
+    except OSError:
+        return []
+    return ["  resume agent %s with exactly this, then run status again:" % walk["agent"], "  " + text]
 
 
 def status():
     for slot in SLOTS:
-        state, word, log = look(slot)
+        state, word, log, _ = look(slot)
         walk = latest_done(state)
+        more = []
         if word == "playing":
             line = "playing %s" % played_of(log)
-        elif word == "finished" and walk:
+        elif word == "stopped":
+            line = "stopped at %s and never returned (walks.py finish %d <transcript>)" % (played_of(log), slot)
+        elif walk:
             d = walk["done"]
             line = "finished %s, audit %s, %s" % ("MET" if d["met"] else "NOT MET", d["audit"], d["report"])
-        elif word == "stopped":
-            line = "stopped at %s with no report (walks.py finish %d <transcript>): %s" % (played_of(log), slot, log)
+            more = resume_lines(walk)
         elif word == "reserved":
             line = "ready, no tester yet"
         else:
             line = "idle"
-        print("slot %d: %s" % (slot, line))
+        print("\n".join(["slot %d: %s" % (slot, line)] + more))
     return 0
 
 
@@ -134,7 +447,7 @@ def ready(args, root, force, stale_ok):
     scenario, classes = args[0], args[1:] or ["champion"]
     classes = (classes * 3)[:3]
     busy = ["slot %d is %s%s" % (s, w, " (%s)" % log if log else "")
-            for s in SLOTS for _, w, log in [look(s)] if w in ("playing", "reserved")]
+            for s in SLOTS for _, w, log, _ in [look(s)] if w in ("playing", "reserved")]
     if busy and not force:
         print("not ready: " + "; ".join(busy))
         return 1
@@ -146,9 +459,9 @@ def ready(args, root, force, stale_ok):
     for slot in SLOTS:
         with open(pin_path(root, slot), "w", encoding="utf-8") as f:
             f.write(scenario + "\n")
-        state = ws.load_state(slot)
+        state = load_state(slot)
         state["ready"] = {"at": time.time(), "scenario": scenario}
-        ws.save_state(slot, state)
+        save_state(slot, state)
     print("ready (%s). Send these three Agent calls in ONE message:" % root)
     for slot, cls in zip(SLOTS, classes):
         print('  subagent_type="blind-playtester-%d" prompt="start %s %s"' % (slot, scenario, cls))
@@ -158,54 +471,41 @@ def ready(args, root, force, stale_ok):
 def collect(dest, root):
     os.makedirs(dest, exist_ok=True)
     for slot in SLOTS:
-        state, word, _ = look(slot)
+        state, word, _, _ = look(slot)
         if word in ("playing", "reserved", "stopped"):
             print("slot %d: not collected (%s); left pinned" % (slot, word))
             continue
         walk = latest_done(state)
+        more = []
         if walk:
             d = walk["done"]
-            # again, from the whole transcript: a report written at hand-back may be a line short
-            if d.get("transcript") and os.path.exists(d["transcript"]):
-                errors = []
-                if "**Rig error**" in open(d["report"], encoding="utf-8").read():
-                    errors = ["the hook recorded an error at the time: see %s" % d["report"]]
-                if not errors:
-                    d = ws.finalize(slot, walk.get("log"), d["transcript"], d.get("message"), walk["resumes"])
-                    walk["done"] = d
-                    ws.save_state(slot, state)
             base = os.path.join(dest, "slot%d-%s-%s" % (slot, d["scenario"],
-                                                         ws.run_name(slot, walk.get("log")).split("-", 1)[1]))
+                                                         run_name(slot, walk.get("log")).split("-", 1)[1]))
             shutil.copyfile(d["report"], base + "-report.md")
             shutil.copyfile(d["words"], base + "-tester.txt")
             print("slot %d: %s, audit %s -> %s-report.md" % (slot, "MET" if d["met"] else "NOT MET", d["audit"], base))
+            more = resume_lines(walk)
         else:
             print("slot %d: no finished walk" % slot)
-        if os.path.isfile(pin_path(root, slot)):
+        if more:
+            print("\n".join(more))  # stays pinned for the resume
+        elif os.path.isfile(pin_path(root, slot)):
             os.remove(pin_path(root, slot))
     return 0
 
 
 def finish(slot, transcript):
     transcript = os.path.abspath(os.path.expanduser(transcript))
-    first, last = ws.span(transcript)
-    if first is None:
+    if span(transcript)[0] is None:
         print("finish: cannot read %s" % transcript)
         return 2
-    agent = os.path.basename(transcript)[len("agent-"):-len(".jsonl")]
-    log = ws.find_log(slot, since=first, until=last)
-    state = ws.load_state(slot)
-    key = "%s|%s" % (os.path.basename(log) if log else "nolog", agent)
-    walk = state["walks"].setdefault(key, {"agent": agent, "log": log, "resumes": 0})
-    walk["resumes"] = walk["resumes"] or ws.resumes_in(transcript)
-    errors = [] if log else ["no run log from this walk for slot %d" % slot]
-    d = walk["done"] = ws.finalize(slot, log, transcript, None, walk["resumes"], errors)
-    ws.save_state(slot, state)
+    state = load_state(slot)
+    state["walks"].pop(agent_id(transcript), None)  # by hand always writes afresh
+    walk = finish_walk(slot, state, transcript)
+    d = walk["done"]
     print("slot %d: %s, audit %s, %s" % (slot, "MET" if d["met"] else "NOT MET", d["audit"], d["report"]))
-    if not d["met"] and log and walk["resumes"] < ws.MAX_RESUMES:
-        st = ws.load_module("walk-status")
-        print("To carry on, send the same tester this and nothing else, then finish again:")
-        print(st.neutral_message(st.status(log)[0]))
+    for line in resume_lines(walk):
+        print(line)
     return 0
 
 

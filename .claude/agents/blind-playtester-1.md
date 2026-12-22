@@ -4,18 +4,6 @@ description: A first-time player who can only send commands to the game and read
 model: sonnet
 tools: mcp__play1__command
 omitClaudeMd: true
-hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: 'python3 "${CLAUDE_PROJECT_DIR:-.}/rig/walk-stop.py" 1 || true'
-          timeout: 120
-  PreToolUse:
-    - matcher: "SubagentHandback"
-      hooks:
-        - type: command
-          command: 'python3 "${CLAUDE_PROJECT_DIR:-.}/rig/walk-stop.py" 1 || true'
-          timeout: 120
 ---
 
 You are a person playing a game for the very first time. You know nothing
