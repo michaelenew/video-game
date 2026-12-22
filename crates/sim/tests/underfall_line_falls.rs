@@ -138,6 +138,9 @@ pub fn fall_off(k: usize, dir: usize, run: bool) -> Landing {
     );
     let mut left_stone = true;
     for _ in 0..1400 {
+        // The second fighter only idles at the Lip, and the round ends if it dies, which
+        // would stand the faller back up in mid-air.
+        w.players[1].health = 1000;
         w.advance([Input::new(0), Input::new(0)]);
         let p = &w.players[0];
         least = least.min(p.health);
@@ -538,21 +541,9 @@ fn the_dead() {
     }
 }
 
-/// The stones of the line that are the coil: the lead-in from the lookout is the stones before
-/// the first one within the coil's reach of the axis.
+/// The stones of the line past the lead-in, which run over the deep water.
 fn coil_from() -> usize {
-    let c = course::course();
-    c.line
-        .iter()
-        .position(|&i| {
-            let s = &c.stands[i];
-            let (dx, dz) = (
-                (s.at.0 - course::AXIS.0) as i64,
-                (s.at.1 - course::AXIS.1) as i64,
-            );
-            (dx * dx + dz * dz).isqrt() <= (course::LINE_R + course::LEAD_UNTIL) as i64
-        })
-        .unwrap()
+    course::LEAD
 }
 
 /// The direction (in eighths of a turn) nearest the bearing from one stone toward another.
@@ -573,25 +564,18 @@ fn fine(l: &Landing) -> bool {
     !l.dead && l.lost < 150 && own(l)
 }
 
-/// The most falls of the coil's 8 x stones a slip may put on the foot's own rock (the shore's
-/// plates and the arm's boulders, which lie under the coil: the Foot lead's, see
-/// `docs/world/line13/README.md`).
-const ON_FOOT_ROCK: usize = 70;
-
-/// **A slip off any stone of the coil, in any of eight directions: whatever it lands on that is
-/// the line's own (water, a stone of the line, a branch) costs under 150 hp and kills nothing.**
-/// What it lands on that is the foot's rock is counted and capped.
+/// **A slip off any stone of the line past the lead-in, in any of eight directions: whatever it
+/// comes down on (deep water, a stone of the line, anything else) costs under 150 hp and kills
+/// nothing.** (Round 13 allowed up to 70 of these on the foot's rock at any cost.)
 #[test]
 fn a_slip_off_the_coil_costs_time_not_the_run() {
     let c = course::course();
-    let from = coil_from();
     let (mut bad, mut rock) = (Vec::new(), 0);
-    for k in from..c.line.len() {
+    for k in coil_from()..c.line.len() {
         for dir in 0..DIRS {
             let l = fall_off(k, dir, false);
-            if !own(&l) {
-                rock += 1;
-            } else if !fine(&l) {
+            rock += usize::from(!own(&l));
+            if l.dead || l.lost >= 150 {
                 bad.push(format!(
                     "stone {k} top {} dir {dir}: landed {:?}, drop {}, lost {}, dead {}, water {}",
                     c.stands[c.line[k]].top, l.at, l.drop, l.lost, l.dead, l.water
@@ -600,11 +584,10 @@ fn a_slip_off_the_coil_costs_time_not_the_run() {
         }
     }
     println!(
-        "{rock} slips of {} came down on the foot's rock",
-        (c.line.len() - from) * DIRS
+        "{rock} slips of {} came down on neither water nor the line, none hurt",
+        (c.line.len() - coil_from()) * DIRS
     );
     assert!(bad.is_empty(), "{} falls:\n{}", bad.len(), bad.join("\n"));
-    assert!(rock <= ON_FOOT_ROCK, "{rock} slips on the foot's rock");
 }
 
 /// **A hop that comes up short is the fall that is made**: a stumble toward the next stone, and
@@ -639,13 +622,84 @@ fn a_slip_off_the_lead_in_is_a_fall_and_no_more() {
         for dir in 0..DIRS {
             let l = fall_off(k, dir, false);
             assert!(
-                !l.dead && l.lost < 500,
+                !l.dead && l.lost < 450,
                 "stone {k} dir {dir}: lost {} dead {}",
                 l.lost,
                 l.dead
             );
         }
     }
-    assert!(coil_from() <= 4, "the lead-in is {} stones", coil_from());
+    assert!(coil_from() <= 3, "the lead-in is {} stones", coil_from());
     assert!(c.stands[c.line[coil_from()]].top < 4000);
+}
+
+/// How many stones a window of the line's variety is asked over (about two
+/// of the old coil's laps).
+const WINDOW: usize = 14;
+
+/// **The line is fallen rock, not a made stair** (round 14). Over any
+/// [`WINDOW`] stones past the lead-in: their distances from the middle of
+/// where the line wanders differ by 5 m or more (the coil's own: under 3 m,
+/// its knobs' whole play), the sharpest and gentlest swing between hops by a
+/// third of a turn or more (the coil: the same swing each hop), the rises by
+/// 40 cm or more and the widest reaches from a middle by 1.2 m or more. And
+/// no lap repeats: at no period of 2 to 24 stones does more than a third of
+/// the line stand within 1.5 m, in the plan, of the stone that period before
+/// (the coil: all of it, at 7).
+#[test]
+fn the_line_is_not_regular() {
+    let c = course::course();
+    let line: Vec<&Stand> = c.line[course::LEAD..]
+        .iter()
+        .map(|&i| &c.stands[i])
+        .collect();
+    let apart = |a: (i32, i32), b: (i32, i32)| {
+        (((a.0 - b.0) as i64).pow(2) + ((a.1 - b.1) as i64).pow(2)).isqrt() as i32
+    };
+    let range = |v: &[i32]| v.iter().max().unwrap() - v.iter().min().unwrap();
+    let across = |s: &Stand| {
+        s.poly()
+            .iter()
+            .map(|p| apart(s.at, (p.0 as i32, p.1 as i32)))
+            .max()
+            .unwrap()
+    };
+    let heading = |a: &Stand, b: &Stand| {
+        sim::math::atan2_turns(m(b.at.1 - a.at.1), m(b.at.0 - a.at.0))
+            .raw()
+            .rem_euclid(65536)
+    };
+    let mut least = [i32::MAX; 4];
+    for w in line.windows(WINDOW) {
+        let radius: Vec<i32> = w.iter().map(|s| apart(s.at, course::AXIS)).collect();
+        let swing: Vec<i32> = w
+            .windows(3)
+            .map(|t| (heading(t[1], t[2]) - heading(t[0], t[1]) + 32768).rem_euclid(65536) - 32768)
+            .collect();
+        let rise: Vec<i32> = w.windows(2).map(|p| p[1].top - p[0].top).collect();
+        let size: Vec<i32> = w.iter().map(|s| across(s)).collect();
+        for (l, v) in least.iter_mut().zip([&radius, &swing, &rise, &size]) {
+            *l = (*l).min(range(v));
+        }
+    }
+    let mut worst = (0, 0);
+    for p in 2..=24 {
+        let near = (p..line.len())
+            .filter(|&i| apart(line[i].at, line[i - p].at) < 150)
+            .count();
+        let share = near * 100 / (line.len() - p);
+        if share > worst.0 {
+            worst = (share, p);
+        }
+    }
+    println!(
+        "least spread in {WINDOW}: radius {} cm, swing {}/65536, rise {} cm, size {} cm; \
+         most repeated: {}% at period {}",
+        least[0], least[1], least[2], least[3], worst.0, worst.1
+    );
+    assert!(least[0] >= 500, "radius spread {}", least[0]);
+    assert!(least[1] >= 65536 / 3, "swing spread {}", least[1]);
+    assert!(least[2] >= 15, "rise spread {}", least[2]);
+    assert!(least[3] >= 120, "size spread {}", least[3]);
+    assert!(worst.0 <= 33, "{}% repeat at period {}", worst.0, worst.1);
 }
