@@ -7928,9 +7928,7 @@ fn step_player(
     }
     // **What may come out**: in the water, nothing that needs footing
     // ([`water_refuses`]).
-    let may = |p: &Player, k: u8| {
-        p.can_throw(k, &out) && !(fighting && water_refuses(p.class, k))
-    };
+    let may = |p: &Player, k: u8| p.can_throw(k, &out) && !(fighting && water_refuses(p.class, k));
 
     // **Rush is the universal cancel.** Spent from a recovery it ends the
     // recovery, which is the Champion's whole answer to having committed to the

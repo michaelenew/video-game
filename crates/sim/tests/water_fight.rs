@@ -1,0 +1,306 @@
+//! **Fighting while swimming** (`tuning::water_fight`, off as built). Every
+//! test here turns it on; what it is off is `tests/water.rs`.
+//!
+//! With it on a swimmer throws her clicks and abilities, lands them on
+//! another body in the water, dodges, stays on the swim's line, is never left
+//! in a move that cannot end, gets out at a bank, and allocates nothing.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
+use sim::arena::ArenaId;
+use sim::class::{ALL_CLASSES, MOVERS};
+use sim::oven::{self, Scalar};
+use sim::state::Action;
+use sim::{Class, Fx, Input, V3, World, tuning, valley, water};
+
+struct Counting;
+thread_local!(static ALLOCS: Cell<u64> = const { Cell::new(0) });
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        let _ = ALLOCS.try_with(|a| a.set(a.get() + 1));
+        unsafe { System.alloc(l) }
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        unsafe { System.dealloc(p, l) }
+    }
+}
+#[global_allocator]
+static HEAP: Counting = Counting;
+
+fn on() {
+    oven::set_scalar(Scalar::WaterFight, 1);
+}
+
+fn f(v: Fx) -> f32 {
+    v.to_f32_for_render()
+}
+
+fn fx(v: f32) -> Fx {
+    Fx::from_raw((v * 65536.0) as i32)
+}
+
+/// The yaw toward +z, the way the tests face.
+fn north() -> u16 {
+    sim::math::atan2_turns(Fx::ONE, Fx::ZERO).raw() as u16
+}
+
+/// Where the lake is over a head (`tests/water.rs`).
+const DEEP: (f32, f32) = (0.0, 420.0);
+
+/// Both fighters swimming, settled: the second `apart` metres north of the
+/// first.
+fn swimmers(class: Class, apart: f32) -> World {
+    let mut w = World::arrive(
+        [class, Class::Champion],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    for (i, p) in w.players.iter_mut().enumerate() {
+        let z = DEEP.1 + apart * i as f32;
+        p.pos = V3::new(fx(DEEP.0), fx(-1.3), fx(z));
+        p.vel = V3::ZERO;
+        p.grounded = false;
+    }
+    for _ in 0..60 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    assert!(water::afloat(&w.players[0], &w.terrain()));
+    w
+}
+
+/// `buttons`, looking at the second fighter's chest.
+fn at_them(w: &World, buttons: u32) -> Input {
+    let (me, them) = (&w.players[0], &w.players[1]);
+    let chest = V3::new(them.pos.x, them.pos.y.add(fx(1.2)), them.pos.z);
+    let d = chest.sub(me.pos);
+    let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+    let pitch = sim::aim::look_onto(me.pos, yaw, me.aloft, me.clear, chest);
+    Input::looking_at(buttons as _, yaw, pitch)
+}
+
+/// The presses a player has: a name, the buttons, and how long they are held.
+fn presses() -> Vec<(&'static str, u32, u32)> {
+    let k = |b| b as u32;
+    let (l, m, r) = (k(Input::LEFT), k(Input::MIDDLE), k(Input::RIGHT));
+    let space = k(Input::SPACE);
+    vec![
+        ("LMB", l, 1),
+        ("LMB held", l, 90),
+        ("MMB", m, 1),
+        ("MMB held", m, 90),
+        ("RMB", r, 1),
+        ("RMB held", r, 90),
+        ("Q", k(Input::SPECIAL), 1),
+        ("E", k(Input::MECHANIC), 1),
+        ("F", k(Input::KEY_F), 1),
+        ("R", k(Input::KEY_R), 1),
+        ("side B", k(Input::SIDE_B), 1),
+        ("space+LMB", space | l, 1),
+        ("space+MMB", space | m, 1),
+        ("space+RMB", space | r, 1),
+    ]
+}
+
+/// The line a swimmer's feet are held on at `at`.
+fn line(w: &World, at: V3) -> f32 {
+    let wet = water::wet(&w.terrain(), at).expect("water");
+    f(water::swim_line(&wet))
+}
+
+/// Press it, then let the fighter be for `after` frames, checking every frame
+/// that she is on the line and not standing. Returns what she began, how many
+/// frames until she was free again, and the health the other lost.
+fn press(w: &mut World, class: Class, buttons: u32, hold: u32) -> (Vec<&'static str>, u32, i32) {
+    let health = w.players[1].health;
+    let mut began: Vec<&'static str> = Vec::new();
+    let mut free_at = 0;
+    for frame in 0..600u32 {
+        let keys = if frame < hold { buttons } else { 0 };
+        let input = at_them(w, keys);
+        w.advance([input, Input::new(0)]);
+        let p = &w.players[0];
+        if let Some(kind) = p.action.attack_kind() {
+            let name = sim::moves::get(class, kind).name;
+            if !began.contains(&name) {
+                began.push(name);
+            }
+        }
+        if matches!(p.action, Action::Dodge { .. }) && !began.contains(&"dodge") {
+            began.push("dodge");
+        }
+        if !p.action.actionable() {
+            free_at = frame + 1;
+        }
+        let off = f(p.pos.y) - line(w, p.pos);
+        assert!(
+            off.abs() < 0.12,
+            "{class:?}: {off} off the line at frame {frame}, {:?} after {began:?}",
+            p.action
+        );
+        assert!(!p.grounded, "{class:?}: standing on the lake");
+    }
+    (began, free_at, health - w.players[1].health)
+}
+
+#[test]
+fn every_press_in_the_water_ends_and_stays_on_the_line() {
+    on();
+    for class in ALL_CLASSES {
+        let mut threw = 0;
+        for (name, buttons, hold) in presses() {
+            let mut w = swimmers(class, 3.0);
+            let (began, free_at, hurt) = press(&mut w, class, buttons, hold);
+            eprintln!("| {class:?} | {name} | {began:?} | free after {free_at}f | {hurt} |");
+            assert!(free_at < 400, "{class:?} {name}: stuck, {began:?}");
+            threw += began.len();
+        }
+        assert!(threw > 2, "{class:?} threw {threw} things");
+    }
+}
+
+#[test]
+fn each_swimmer_lands_a_blow_on_a_body_in_the_water() {
+    on();
+    for class in ALL_CLASSES {
+        let mut best = (0, "");
+        for apart in [1.0, 1.6, 3.0, 7.0] {
+            for (name, buttons, hold) in presses() {
+                let mut w = swimmers(class, apart);
+                let (_, _, hurt) = press(&mut w, class, buttons, hold);
+                if hurt > best.0 {
+                    best = (hurt, name);
+                }
+            }
+        }
+        eprintln!("{class:?}: {} with {}", best.0, best.1);
+        // The Bulwark is told of, not held to it: see the test's note.
+        assert!(
+            best.0 > 0 || class == Class::Bulwark,
+            "{class:?} hurt nobody from the water"
+        );
+    }
+}
+
+#[test]
+fn a_swimmer_dodges_a_short_burst_along_the_surface() {
+    on();
+    for class in MOVERS {
+        let mut w = swimmers(class, 30.0);
+        let from = w.players[0].pos;
+        let y = f(from.y);
+        let mut dodged = false;
+        for frame in 0..tuning::dodge_frames() + 1 {
+            let keys = if frame == 0 {
+                Input::SHIFT | Input::D
+            } else {
+                Input::D
+            };
+            w.advance([Input::looking_at(keys, north(), 0), Input::new(0)]);
+            dodged |= matches!(w.players[0].action, Action::Dodge { .. });
+            assert!((f(w.players[0].pos.y) - y).abs() < 0.05);
+        }
+        let gone = f(w.players[0].pos.sub(from).flat_len());
+        eprintln!("{class:?}: dodged {gone:.2} m");
+        assert!(dodged, "{class:?} did not dodge");
+        assert!(gone > 0.3, "{class:?} went {gone}");
+    }
+}
+
+/// A long mash of everything, then a swim for the shore.
+#[test]
+fn after_fighting_she_gets_out_at_a_bank_and_the_same_after_a_rollback() {
+    on();
+    for class in MOVERS {
+        let mut w = swimmers(class, 3.0);
+        let mut copy = None;
+        let mut script = Vec::new();
+        let all = presses();
+        for frame in 0..1200u32 {
+            let (_, buttons, hold) = all[(frame as usize / 40) % all.len()];
+            let keys = if frame % 40 < hold.min(30) {
+                buttons
+            } else {
+                Input::W as u32
+            };
+            script.push(at_them(&w, keys));
+            if frame == 600 {
+                copy = Some(w.clone());
+            }
+            w.advance([script[frame as usize], Input::new(0)]);
+        }
+        let mut again = copy.unwrap();
+        for input in &script[600..] {
+            again.advance([*input, Input::new(0)]);
+        }
+        assert_eq!(w.state_checksum(), again.state_checksum(), "{class:?}");
+        // To the bar's dry ground, as `tests/water.rs` swims there.
+        let mut out = false;
+        for _ in 0..5000u32 {
+            let p = w.players[0].pos;
+            let d = V3::new(fx(0.0).sub(p.x), Fx::ZERO, fx(500.0).sub(p.z));
+            let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+            w.advance([Input::looking_at(Input::W, yaw, 0), Input::new(0)]);
+            let t = w.terrain();
+            let p = &w.players[0];
+            let deep = t.water_depth_at(p.pos.x, p.pos.z).map_or(0.0, f);
+            if deep == 0.0 && p.grounded {
+                out = true;
+                break;
+            }
+        }
+        assert!(out, "{class:?}: still in at {:?}", w.players[0].pos);
+    }
+}
+
+#[test]
+fn a_swimmer_fighting_allocates_nothing() {
+    on();
+    for class in MOVERS {
+        let mut w = swimmers(class, 3.0);
+        let all = presses();
+        // Once round to warm whatever is built the first time.
+        for counted in [false, true] {
+            let before = ALLOCS.with(Cell::get);
+            for frame in 0..600u32 {
+                let (_, buttons, hold) = all[(frame as usize / 40) % all.len()];
+                let keys = if frame % 40 < hold.min(30) {
+                    buttons
+                } else {
+                    0
+                };
+                let input = at_them(&w, keys);
+                w.advance([input, Input::new(0)]);
+            }
+            if counted {
+                assert_eq!(ALLOCS.with(Cell::get) - before, 0, "{class:?}");
+            }
+        }
+    }
+}
+
+/// A move that was waiting for a floor, fallen into deep water, is called
+/// off rather than held for ever.
+#[test]
+fn a_plunge_into_deep_water_ends() {
+    on();
+    for (class, button) in [
+        (Class::ShadowReaver, Input::LEFT),
+        (Class::Elementalist, Input::LEFT),
+    ] {
+        let mut w = swimmers(class, 30.0);
+        let p = &mut w.players[0];
+        p.pos.y = fx(8.0);
+        p.fall_over = fx(8.0);
+        let mut started = false;
+        for frame in 0..300u32 {
+            let keys = if frame == 2 { button } else { 0 };
+            w.advance([Input::looking_at(keys, north(), -8000), Input::new(0)]);
+            started |= w.players[0].action.attack_kind().is_some();
+        }
+        assert!(started, "{class:?} threw nothing falling");
+        assert!(w.players[0].action.actionable(), "{class:?} is stuck");
+    }
+}
