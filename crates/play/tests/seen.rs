@@ -2,8 +2,20 @@
 //! Underfall's first take (the Brackenmaw stalks, rushes, kills, and the herd
 //! bolts), told to a player who is walking, and not told to one who cannot see.
 
+use std::sync::OnceLock;
+
 use play::Session;
 use sim::V3;
+
+/// The cases the take is told for: each is walked on its own (see `taken`).
+const CASES: [(&str, u32); 6] = [
+    ("dualmage", 300),
+    ("dualmage", 400),
+    ("elementalist", 300),
+    ("elementalist", 400),
+    ("champion", 300),
+    ("champion", 400),
+];
 
 fn herd_at(s: &Session) -> (f32, f32) {
     let me = s.world().players[0].pos;
@@ -60,7 +72,7 @@ fn a_kill_in_view_is_told_in_a_long_walk_and_listed_in_the_reply() {
         .unwrap_or_else(|| panic!("the kill is told: {text:?}"));
     assert!(
         kill.1
-            .starts_with(&format!("ev f{} ", the_take("dualmage", 400).kill.0)),
+            .starts_with(&format!("ev f{} ", taken("dualmage", 400).kill.0)),
         "it carries the frame the world's kill happened on: {kill:?}"
     );
     assert!(
@@ -95,12 +107,27 @@ fn watching_from(class: &str, until: u32) -> Session {
 
 /// What the take did on one fighter's screen, read from the world frame by
 /// frame (the simulation's own `aim::in_view`) beside what the reply said.
+#[derive(Clone, Copy, Debug)]
 struct Take {
     /// The frame the rush began, whether the hunter was on the screen then,
     /// and whether that frame's reply named the lunge.
     rush: (u32, bool, bool),
     /// The same for the kill: the frame the young fell.
     kill: (u32, bool, bool),
+}
+
+/// The take of each of [`CASES`], walked once per test run: the tests that
+/// look at the same case read the same result. It is a value, not a session --
+/// a session holds a scripted hunter, which is not cloneable -- so this is
+/// exact because the walk is deterministic and every test starts it afresh.
+static TAKES: [OnceLock<Take>; 6] = [const { OnceLock::new() }; 6];
+
+fn taken(class: &str, until: u32) -> Take {
+    let i = CASES
+        .iter()
+        .position(|&c| c == (class, until))
+        .expect("a case the table names");
+    *TAKES[i].get_or_init(|| the_take(class, until))
 }
 
 /// Walk a fighter to the shore, turn it to the Brackenmaw and step a frame at
@@ -152,53 +179,69 @@ fn one_long_walk(class: &str, from: u32, until: u32) -> String {
 
 #[test]
 fn a_kill_is_named_when_it_was_in_view_and_a_long_walk_lists_it() {
+    // Each case is its own fighter in its own session, so the six run on six
+    // threads (they share nothing: the walk is deterministic and a thread
+    // starts with no state of its own). Their results are checked below in
+    // the order the cases are written, with the same assertions as before.
+    let runs: Vec<(Take, String)> = std::thread::scope(|sc| {
+        let handles: Vec<_> = CASES
+            .iter()
+            .map(|&(class, until)| {
+                sc.spawn(move || {
+                    let take = taken(class, until);
+                    let long = one_long_walk(class, until, take.kill.0 + 20);
+                    (take, long)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
     let (mut rushes_seen, mut kills_seen) = (0, 0);
-    for class in ["dualmage", "elementalist", "champion"] {
-        for until in [300, 400] {
-            let take = the_take(class, until);
-            let ((rf, rush_on, rush_said), (kf, kill_on, kill_said)) = (take.rush, take.kill);
-            eprintln!("{class} {until}: rush {:?} kill {:?}", take.rush, take.kill);
-            assert_eq!(
-                rush_on, rush_said,
-                "{class}: the lunge (f{rf}) on the screen: {rush_on}, the reply said it: {rush_said}"
+    for (&(class, until), (take, long)) in CASES.iter().zip(runs) {
+        let ((rf, rush_on, rush_said), (kf, kill_on, kill_said)) = (take.rush, take.kill);
+        eprintln!("{class} {until}: rush {:?} kill {:?}", take.rush, take.kill);
+        assert_eq!(
+            rush_on, rush_said,
+            "{class}: the lunge (f{rf}) on the screen: {rush_on}, the reply said it: {rush_said}"
+        );
+        assert_eq!(
+            kill_on, kill_said,
+            "{class}: the kill (f{kf}) on the screen: {kill_on}, the reply said it: {kill_said}"
+        );
+        // A whole run in one reply lists what was in view, and only that.
+        assert_eq!(
+            long.contains("lunges at"),
+            rush_on,
+            "{class}: one long reply lists the lunge if it was in view:\n{long}"
+        );
+        assert_eq!(
+            long.contains("goes down under the brackenmaw"),
+            kill_on,
+            "{class}: one long reply lists the kill if it was in view, and not if it was not:\n{long}"
+        );
+        if kill_on {
+            // The run was not woken by it (the wake is off), and still says when.
+            let line = long
+                .lines()
+                .find(|l| l.contains("goes down under"))
+                .unwrap();
+            assert!(
+                line.trim().starts_with(&format!("ev f{kf} ")),
+                "{class}: the kill landed on f{kf}: {line}"
             );
-            assert_eq!(
-                kill_on, kill_said,
-                "{class}: the kill (f{kf}) on the screen: {kill_on}, the reply said it: {kill_said}"
-            );
-            // A whole run in one reply lists what was in view, and only that.
-            let long = one_long_walk(class, until, kf + 20);
-            assert_eq!(
-                long.contains("lunges at"),
-                rush_on,
-                "{class}: one long reply lists the lunge if it was in view:\n{long}"
-            );
-            assert_eq!(
-                long.contains("goes down under the brackenmaw"),
-                kill_on,
-                "{class}: one long reply lists the kill if it was in view, and not if it was not:\n{long}"
-            );
-            if kill_on {
-                // The run was not woken by it (the wake is off), and still says when.
-                let line = long
-                    .lines()
-                    .find(|l| l.contains("goes down under"))
-                    .unwrap();
-                assert!(
-                    line.trim().starts_with(&format!("ev f{kf} ")),
-                    "{class}: the kill landed on f{kf}: {line}"
-                );
-            }
-            if rush_on {
-                let line = long.lines().find(|l| l.contains("lunges at")).unwrap();
-                assert!(
-                    line.trim().starts_with(&format!("ev f{rf} ")),
-                    "{class}: the rush began on f{rf}: {line}"
-                );
-            }
-            rushes_seen += rush_on as u32;
-            kills_seen += kill_on as u32;
         }
+        if rush_on {
+            let line = long.lines().find(|l| l.contains("lunges at")).unwrap();
+            assert!(
+                line.trim().starts_with(&format!("ev f{rf} ")),
+                "{class}: the rush began on f{rf}: {line}"
+            );
+        }
+        rushes_seen += rush_on as u32;
+        kills_seen += kill_on as u32;
     }
     assert!(
         rushes_seen > 0 && kills_seen > 0,
