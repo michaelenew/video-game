@@ -332,7 +332,7 @@ a player's settings are kept (a file, or local storage) and where a panic can be
 read are `crates/game/src/platform.rs`. How the peer is reached (UDP, or a
 public broker and WebRTC) is `online.rs`.
 Whether there is a checkout to commit a bake to is `bake.rs` and `hub.rs`.
-Enforced by `crates/game/tests/one_platform.rs`, which fails on `std::env`,
+Enforced by `crates/game/tests/one_platform.rs` (built and run with `-p manual`, so that it does not build the game), which fails on `std::env`,
 `std::fs`, `std::net`, `std::process`, `std::thread` or `web_sys` anywhere else
 in the crate.
 

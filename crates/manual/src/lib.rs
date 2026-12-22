@@ -1096,6 +1096,14 @@ pub const SECTIONS: &[Section] = &[
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
             ),
             e(
+                "./scripts/gate.sh",
+                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
+                "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
+            ),
+            e(
                 "./scripts/versus-check.sh",
                 "Build versus and run exactly the tests that pin it bit for bit: class kits, combat, versus stages, determinism, the budgets and the sizes. One PASS or FAIL line; the first thing run on every merge of world work.",
             ),
