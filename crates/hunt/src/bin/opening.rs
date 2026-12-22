@@ -507,6 +507,28 @@ impl Run {
         println!(
             "kinds that woke {woke}; began a move with the Novice within 20 m: {engaged}; landed a blow: {hit} (the pool holds {LIVE} at once)"
         );
+        // **What a walker had to look at**: the kinds that came within sight
+        // range of the Novice (SIGHT m, flat; walls are not asked), split by
+        // whether the ecology says they live, and the bodies they are (a swarm
+        // is its count): the coordinator's "do not leave the place empty".
+        const SIGHT: f32 = 40.0;
+        let (mut kinds, mut bodies, mut relict_kinds, mut relict_bodies) = (0, 0, 0, 0);
+        for (k, s) in self.seen.iter().enumerate() {
+            if s.woke.is_none() || s.nearest > SIGHT {
+                continue;
+            }
+            let n = TABLE[k].genome.mind.swarm.count.max(1) as u32;
+            if sim::breed::ecology_baked::PLACED[k].lives {
+                kinds += 1;
+                bodies += n;
+            } else {
+                relict_kinds += 1;
+                relict_bodies += n;
+            }
+        }
+        println!(
+            "within {SIGHT} m of the Novice: {kinds} living kinds ({bodies} bodies), {relict_kinds} relict kinds ({relict_bodies} bodies)"
+        );
     }
 }
 
