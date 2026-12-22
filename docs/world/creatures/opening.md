@@ -74,3 +74,85 @@ at least 43% of the damage; they are why a walker dies to bred creatures where t
 
 Tool: `crates/hunt/src/bin/opening.rs` (opt-in bin, no test). `hunts()` also marks browsers and filter feeders with Fear::Fight and no
 scavenging (U05, U15, U24, U31, U32), so "open hunter" in the counts above is what attacks, not what eats meat.
+
+## Re-stocked (2026-12-22, branch `living`)
+
+The proposal's first line is done, and the part of it that mattered more: **the Underfall's table no longer has a kind the
+ecology lets die.** 33 kinds, 33 living, 0 relicts; the Wood is untouched (still 12 of 31, 19 relicts: held, as asked).
+
+**Why 16 died.** Read off the old run (`ecology/tables.md`, the committed one): the search chose its 33 kinds from an archive by
+cell, score and variety and never asked whether the place could feed them. Five were *crowded off their food* in the first
+seasons (the carcass and the spill are small, and a tiny swarm scavenger takes them: U07, U08, U09, U27, U30), seven were *eaten
+out by one huge charging hunter* (U14 takes anything up to its own length, 1542 hp: U04, U11, U16, U18, U23, U29, U31) and four by
+the small hunting swarm and the medium ambusher beside it (U10, U12, U21, U22). The table had 13 scavengers on a carrion supply
+that is one carcass and a trickle, and 13 hunting rows to 7 kinds that eat the ground, the spill or the water. It is not the
+bodies and not a home rule: a different 33 lives.
+
+**The rule** (`search::underfall_that_lives`, run inside `choose`, so `generate` and `tests/generate.rs` do it):
+choose the table as before; run the ecology on it with no replacements; every kind that dies out is replaced, in its own row,
+by a kind the web *as the survivors make it* would carry -- the mutants' own trial (`ecology::Web::admits`: holds above twice its
+minimum and ends no kind that would have lived without it), but over 300 seasons rather than 120 (the first try, at 120, put in kinds that
+ended others later and did not converge in 12 rounds; at 300 it converged in 3). Candidates come from the archive, then from
+children of the search's own breeding (`Breeding::offspring`), under every cap the dozen is chosen under (plan, haunt, swarm,
+armour, mode, size, feeding, near-copy distance); a wanted cell's dead kind is replaced from that cell's candidates, a magical
+one from the same school (the same Kin if none), so the magic shares and the look spread of `tests/generate.rs` hold. Run again until
+nobody dies (it took 3 rounds, 21 kinds put back). A kind no replacement can be found for leaves a row short; none did.
+**Peaceful kinds count**: what the web carries is 13 scavengers, 11 hunters, 4 grazers, 3 browsers, 2 filter feeders (it was 13, 13, 1, 4, 2):
+two hunters fewer, three grazers more. The rule does not favour prey; the web does, because a hunter needs something to eat.
+The relict mask is there too (`world::RELICTS`, a const from `PLACED`, skipped by `Pool::tend`; empty now, no Pool bytes, no pin
+moved): the rule for the day a re-bake lets one die.
+
+**Rows.** 14 rows keep their index and genome (0-6, 14, 15, 19, 20, 24, 25, 30), among them the five wanted cells and the builder
+(row 24, large/browse/charge, builds, lives, by the spiral). 19 are new, among them four of the old *living* ones (13, 17, 26, 28), which
+the new web does not carry; the old U32 (huge browse) is row 31. The Wood's 31 rows are byte for byte what they were.
+
+### Before and after (a Novice, bare hands; `opening`)
+
+| | before (relicts wake) | after |
+| --- | --- | --- |
+| relict kinds, Underfall | 16 | **0** |
+| `walk`, main way, within 40 m of the Novice | 8 living (101 bodies) + 4 relict (71) | **14 living (107 bodies)** + 0 |
+| `walk --via-wreck` | 9 living (102) + 4 relict (71) | **15 living (164)** + 0 |
+| `walk` damage to the apron | 79 (one blow of U14), 921 of 1000 | 155 (two blows of U32), 845 of 1000; via the wreck 41 |
+| kinds that woke on the run / began a move within 20 m | 13 / 4 | 14 / 6 |
+| homes within 45 / 60 / 120 m of the wreck | 7 / 15 / 32 (4 relicts in the 60) | 4 / 12 / 28 (all living) |
+| stand 60 s at the wreck (no Brackenmaw) | untouched | untouched |
+| stand at (-90,110), the west wall | dead at 12 s (985: U08, U29, U23, U32) | **untouched** |
+| stand at (-60,120) | dead at 21 s (991) | alive, 436 of 1000 (564: U07, a den guard, 6 blows of 18 begun) |
+| stand at (-90,150) | dead at 24 s (807) | **untouched** |
+| stand at (42,100), the east bank | dead at 24 s (899, U14 711) | dead at 31 s (990: U32 558, U27 336, U19 96) |
+
+`bredfight --novice` on the new hunters near the start (rows 2, 3, 9, 11, 13, 14, 17, 19, 23, 32), two seeds each: all won, the
+Novice taking 0 to 52 damage (U14 52, U3 43, U17 20, U11 12); row 27, the tiny stone spitter at (36,90), is **unresolved after 120 s**
+(it rolls into a ball; it took 256 off the Novice and lost 64).
+
+**Does it match the sentence "at least as many living kinds and bodies within sight as the before's living plus relict"?**
+Kinds: yes, 14 against 12 on the main way and 15 against 13 via the wreck. Bodies: via the wreck 164 against 173 (a swarm
+short: 5 per cent); **the main way 107 against 172, short by 65, and the whole of it is one swarm**: the old relict at row 27 was
+a swarm of tiny browsers (71 bodies at (78,84), 12 m from the way); the new table has four swarms too (the pool's cap: rows 0, 5,
+8, 19) but the one that replaced it, row 8 (small scavengers, 57), dens at (-66,150), 83 m off the way, where the ecology's den rule
+put it. The lever is the swarm's den (`ecology_place`), not the table, and it is not pulled here; the other
+three swarms are where they were (U19, 94 bodies and a hunter, sits at the way).
+
+### What got worse, said plainly
+
+- **The east bank is more dangerous than it was**, not less: the living hunters have the east dens the relicts did not take.
+  Row 32, huge/hunt/ranged (6 m, 248 a blow, 24 m reach), dens at (54,99), **1 m from the main way**; row 19, the hunting swarm
+  (94), 2 m; rows 14 (huge, 8 m), 27 (the spitter, 11 m), 11, 9, 23, 17, 13 within 20 m. A runner who never swings paid 155 (was 79);
+  a stander at (42,100) dies in 31 s (was 24). The old relict kinds were the west's problem; these are the east's. The intro's
+  "learn on the east bank" rule stands, but its teacher is now two huge hunters and a swarm, not one. A fix is a den rule
+  (no huge hunter within N m of a way) in `ecology_place`, or the way's detour at (42,84); neither is done here.
+- The wreck has fewer homes round it (4 within 45 m, was 7): the hulk keeps who slept there (rows 0-3, kept) and nobody else
+  dens within 50 m; the others of the old seven were rows 6, 16 and 28, and their replacements have other homes.
+- The builder is unchanged (row 24, at (-98,349)); nothing else about it moved.
+
+### Checks
+
+`generate` and `ecology` write exactly what is committed: `tests/generate.rs::the_committed_table_is_what_the_search_writes` and
+`tests/ecology.rs::the_committed_table_is_what_the_bin_writes` (both `#[ignore]`) pass. New: `the_underfall_has_no_relicts`.
+Pins that moved by trait: `tests/stone.rs` (`wearing` takes a stone kind with legs, two metres long, that wears a hurl; the
+world crack test takes the first spade-wearer whose line runs on its own floor, the first now dens by a ledge) and
+`play/tests/stone_words.rs` (the first kind with the attack that `obs` lists). No assertion changed.
+The Underfall's magic sheet (`magic/sheet_underfall.png`) is redrawn: 13 magical kinds of 33 as before (stone 9, light 2, dark 1, fire 1);
+six stone bodies, the light hunter and the dark one are new; the stone now wears the spades three times (a crack, which the
+Underfall had none of) as well as hurls and stamps, and the Wood's sheet is unchanged.
