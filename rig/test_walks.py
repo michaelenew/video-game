@@ -125,6 +125,15 @@ class Walks(unittest.TestCase):
         self.transcript([note] + start() + handback("h", "REPORT"))
         self.assertIn("finished MET, audit PASS", self.walks("status"))
 
+    def test_a_tester_who_starts_again_at_the_end_is_judged_by_its_long_run(self):
+        self.walks("ready", "underfall")
+        self.log(log_text(36100))
+        self.log(log_text(60))
+        self.transcript(start() + handback("h", "REPORT"))
+        out = self.walks("status")
+        self.assertIn("finished MET", out)
+        self.assertIn("run1-report.md", out)
+
     def test_a_leads_own_words_copied_in_void_the_walk(self):
         self.walks("ready", "underfall")
         self.log(log_text(36000))

@@ -90,11 +90,20 @@ def slot_logs(slot):
 
 
 def find_log(slot, since=None, until=None):
-    """The last run log written to after `since` and begun before `until` (epochs)."""
+    """The run log played longest, of those written to after `since` and begun before `until` (epochs)."""
     found = [p for t, _, p in slot_logs(slot)
              if (since is None or os.path.getmtime(p) >= since - SLACK)
              and (until is None or t <= until + SLACK)]
-    return found[-1] if found else None
+    # A tester may start again (a last look at another start, say): the walk is the run it
+    # played longest, and of equals the last.
+    return max(reversed(found), key=frames_of, default=None)
+
+
+def frames_of(log):
+    try:
+        return load_module("walk-status").status(log)[0]
+    except (OSError, ValueError):
+        return 0
 
 
 def run_name(slot, log):
