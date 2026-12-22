@@ -28,11 +28,13 @@
 # A unit arrives whole, by a rename, and never over one that is there, so
 # either checkout may be building meanwhile.
 #
-# **Every library carries one date** once it has been handed over, on both
-# sides. Cargo rebuilds what is older than something it depends on, and units
+# **Every library carries one date, in every checkout.** Cargo rebuilds what is older than something it depends on, and units
 # from two checkouts' builds are of any age; the unit's name is already a hash
 # of what is in it. The date is after any the registry gives a source file and
-# before any build.
+# before any build. A file is shared between checkouts, its date too, so a
+# checkout that has not dated its own records yet does it before it builds
+# anything (`target/.dated` says it has), and again whenever it has compiled a
+# library itself (2026-12-22: one that had not was cold again, 21 minutes).
 #
 # Quiet and quick when there is nothing to do; does nothing in the main
 # checkout, outside git, or with CARGO_TARGET_DIR set.
@@ -100,7 +102,7 @@ for profile in "${profiles[@]}"; do
   [ ${#pkgs[@]} -gt 0 ] || continue
   mkdir -p "$to"
   [ -n "$stage" ] || stage=$(mktemp -d "$taker/target/.seed.XXXXXX") || exit 0
-  touch -t 202601010000 "$stage/date"
+
   s="$stage/$profile"
   mkdir -p "$s"
   if [ "$gnu" = 1 ]; then
@@ -138,18 +140,29 @@ for profile in "${profiles[@]}"; do
   done
 done
 
-if [ "$seeded" -gt 0 ]; then
-  for tree in "$giver" "$taker"; do
-    for profile in "${profiles[@]}"; do
-      dir="$tree/target/$profile/build"
-      [ -d "$dir" ] || continue
-      for pkg in "$dir"/*/; do
-        pkg=${pkg%/}
-        case "$names" in *" ${pkg##*/} "*) printf '%s\0' "$pkg" ;; esac
-      done
+# Date the libraries of one checkout alike.
+date_all() {
+  local tree="$1" profile dir pkg mark="$1/target/.dated"
+  touch -t 202601010000 "$mark.new"
+  for profile in "${profiles[@]}"; do
+    dir="$tree/target/$profile/build"
+    [ -d "$dir" ] || continue
+    for pkg in "$dir"/*/; do
+      pkg=${pkg%/}
+      case "$names" in *" ${pkg##*/} "*) printf '%s\0' "$pkg" ;; esac
     done
-  done | xargs -0 sh -c 'find "$@" -type f -newer "$0" -print0' "$stage/date" |
-    xargs -0 touch -r "$stage/date" 2>/dev/null
+  done | xargs -0 sh -c '[ $# = 0 ] || find "$@" -type f -newer "$0" -print0' "$mark.new" |
+    xargs -0 sh -c '[ $# = 0 ] || touch -r "$0" "$@"' "$mark.new" 2>/dev/null
+  mv -f "$mark.new" "$mark"
+}
+for tree in "$giver" "$taker"; do
+  [ -d "$tree/target" ] || continue
+  if [ "$seeded" -gt 0 ] || [ "${1:-}" = --give ] || [ ! -e "$tree/target/.dated" ]; then
+    date_all "$tree"
+  fi
+done
+
+if [ "$seeded" -gt 0 ]; then
   echo "seed-target: $seeded dependency units from $giver/target in $((SECONDS - start))s" >&2
 fi
 exit 0
