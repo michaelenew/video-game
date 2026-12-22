@@ -1,5 +1,6 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
+- **WINDING DOWN (coordinator 2026-12-22 23:23Z, passing on the owner: 2 leads, 2 workers).** No new workers. The four running finish their present task; each head is judged, reviewed, merged on the line (05910612 or later), gated and offered; then this seat parks until woken. Left for then: the swim blend and swim attack pose, den mouths, the spiral's builder, shore.rs blades, the Shelf's pieces.
 - **ROUND 15 UNDER WAY (2026-12-22, full rate until Friday 2026-12-25).** On the line 86e4b7ca. Four Sonnet workers, worktrees in .claude/worktrees/, one build queue (target/look-queue.sh), brief in target/look15-brief.md. Branches are local until merged here.
   - look15/beam: the fall's beam outline (the pale zigzag panel), try throat-beds.patch, then the rubble's harsh breaks.
   - look15/stones (on Underfall's 33581f9c): the climb's hung stones no longer mushrooms.
