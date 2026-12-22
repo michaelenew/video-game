@@ -64,6 +64,7 @@ pub mod temper;
 pub mod tuned;
 pub mod tuning;
 pub mod tutorial;
+pub mod shelf;
 pub mod underfall;
 pub mod valley;
 pub mod versus;

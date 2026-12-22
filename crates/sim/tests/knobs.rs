@@ -71,6 +71,19 @@ const LEVEL_DATA: &[&str] = &[
     // lip, the ledge, the cairn, the stones and the tower stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
+    // **The Shelf's top, round 1** (`src/shelf/`, `docs/world/shelf-r1/`):
+    // where the mountain, the ridge, the slabs, the cord, the mat, the peg and
+    // the welling stand on the lid, in map centimetres; level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
+    "kit.rs",
+    "peak.rs",
+    "tumble.rs",
+    "bobbers.rs",
+    "hawser.rs",
+    "drover.rs",
+    "mat.rs",
+    "peg.rs",
+    "welling.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from

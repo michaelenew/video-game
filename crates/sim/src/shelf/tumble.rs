@@ -1,0 +1,140 @@
+//! **A1 Tumble**: a ridge of tumbled grey rock rising away to the west of the
+//! climb-out, dark against the pale plate, from the near ground's lumps (3 m)
+//! to the crow rock (11 m) at its far end, whose top gives the mountain's
+//! whole west face. Scree steps no higher than 2.7 m, free drops, and a way
+//! round at lid level the whole length.
+//!
+//! One outline, as data (metres, long axis west-north-west); the rock follows
+//! it by [`Fill`]: lumps on a jittered grid as wide as the edge allows, tall
+//! by a ramp along the axis that falls toward the edge. A second pass drops
+//! small rocks round it in clusters. The ridge was drawn to start at the
+//! exit's shoulder, 20 m from the climb-out, and ends at the crow rock.
+
+use super::{Part, kit::*};
+use crate::arena::Material;
+
+/// The outline, metres.
+pub const OUTLINE: &[(i32, i32)] = &[
+    (-46, 556),
+    (-50, 548),
+    (-58, 542),
+    (-68, 544),
+    (-76, 538),
+    (-88, 540),
+    (-98, 548),
+    (-108, 553),
+    (-119, 560),
+    (-126, 570),
+    (-122, 580),
+    (-112, 584),
+    (-104, 581),
+    (-94, 579),
+    (-86, 583),
+    (-76, 580),
+    (-70, 572),
+    (-60, 574),
+    (-52, 570),
+    (-47, 564),
+];
+
+/// Where the ridge starts and ends along x (cm) for its ramp.
+pub const FROM_X: i32 = -4600;
+pub const TO_X: i32 = -12600;
+/// Lump pitch, how far one strays, radius range and share of the edge taken.
+pub const SPACING: i32 = 340;
+pub const JITTER: i32 = 110;
+pub const R_MIN: i32 = 130;
+pub const R_MAX: i32 = 290;
+pub const SHARE: i32 = 700;
+pub const CLEAR: i32 = 90;
+/// Height at the near end and at the crow rock; the least at the edge; how
+/// far from the edge a lump is full height; the lumpiness (+- cm).
+pub const NEAR_TOP: i32 = 300;
+pub const FAR_TOP: i32 = 1100;
+pub const EDGE_TOP: i32 = 140;
+pub const FULL_AT: i32 = 1500;
+pub const LUMPY: i32 = 50;
+/// The crow rock: middle, radius and top.
+pub const CROW: (i32, i32) = (-11000, 57400);
+pub const CROW_R: i32 = 420;
+pub const CROW_TOP: i32 = 1100;
+/// The scatter: grid pitch, how near the ridge it falls, the share of
+/// clusters kept (per mille), radius range, height range.
+pub const SCATTER: i32 = 620;
+pub const SCATTER_NEAR: i32 = 1500;
+pub const CLUSTER: i32 = 420;
+pub const ROCK_R: (i32, i32) = (40, 120);
+pub const ROCK_H: (i32, i32) = (35, 90);
+
+/// The ridge and its rocks.
+pub fn part() -> Part {
+    let outline = metres(OUTLINE);
+    let height = |x: i32, z: i32, e: i32, n: i32| {
+        if dist((x, z), CROW) < CROW_R + 300 {
+            return 0;
+        }
+        let along = ((FROM_X - x) * 1000 / (FROM_X - TO_X)).clamp(0, 1000);
+        let spine = NEAR_TOP + (FAR_TOP - NEAR_TOP) * along / 1000;
+        let share = e.min(FULL_AT) * 1000 / FULL_AT;
+        let h = EDGE_TOP + (spine - EDGE_TOP) * share / 1000;
+        h + (n - 500) * LUMPY / 500
+    };
+    let mut solids = Fill {
+        outline: &outline,
+        seed: 0xa1,
+        spacing: SPACING,
+        jitter: JITTER,
+        r_min: R_MIN,
+        r_max: R_MAX,
+        share: SHARE,
+        clear: CLEAR,
+        height: &height,
+        keep: &|_, _, _| true,
+        material: Material::Rock,
+    }
+    .solids();
+    solids.push(lump_from(
+        CROW.0,
+        CROW.1,
+        TOP - SINK,
+        TOP + CROW_TOP,
+        CROW_R,
+        Material::Rock,
+    ));
+    // The crow rock is flat on top: a wide top, not a dome.
+    if let Some(last) = solids.last_mut() {
+        *last = crate::arena::Solid::round(
+            crate::arena::cm(CROW.0),
+            crate::arena::cm(CROW.1),
+            crate::arena::cm(TOP - SINK),
+            crate::arena::cm(TOP + CROW_TOP),
+            crate::arena::cm(CROW_R + 60),
+            crate::arena::cm(CROW_R - 40),
+            Material::Rock,
+        );
+    }
+    // The scatter round it.
+    let (x0, z0, x1, z1) = bounds(&outline);
+    let mut z = z0 - SCATTER_NEAR;
+    while z <= z1 + SCATTER_NEAR {
+        let mut x = x0 - SCATTER_NEAR;
+        while x <= x1 + SCATTER_NEAR {
+            let (px, pz) = (x + jit(0xa2, x, z, 220), z + jit(0xa3, x, z, 220));
+            // A cluster is a coarse cell kept or not.
+            let cluster = noise(0xa4, px.div_euclid(2200), pz.div_euclid(2200)) < CLUSTER;
+            let near = edge(&outline, px, pz);
+            if cluster && !inside(&outline, px, pz) && near <= SCATTER_NEAR && pz > 53800 {
+                let n = noise(0xa5, x, z);
+                let r = ROCK_R.0 + (ROCK_R.1 - ROCK_R.0) * n / 1000;
+                let h = ROCK_H.0 + (ROCK_H.1 - ROCK_H.0) * noise(0xa6, x, z) / 1000;
+                solids.push(lump(px, pz, h, r, Material::Rock));
+            }
+            x += SCATTER;
+        }
+        z += SCATTER;
+    }
+    Part {
+        solids,
+        drifts: Vec::new(),
+    }
+}

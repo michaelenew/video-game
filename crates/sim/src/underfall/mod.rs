@@ -159,6 +159,7 @@ pub fn plan() -> Plan {
     cart_trail::put(&mut plan, &land);
     roof::put(&mut plan);
     summit::put(&mut plan);
+    crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
     plan.land = Some(land);
     plan
