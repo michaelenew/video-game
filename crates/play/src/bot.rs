@@ -51,6 +51,8 @@ const WAIST_DEEP: f32 = 0.9;
 const WAIST_OUT: f32 = 0.5;
 /// The longest a swim out of deep water is given (frames).
 const SWIM_OUT_FRAMES: u32 = 900;
+/// The longest a run goes on past its time to come down from a jump (frames).
+const LAND_FRAMES: u32 = 180;
 /// Ground this near (metres) a spot a climb was given up from is that spot.
 const SPENT: f32 = 4.0;
 /// Frames between looks at what is on the screen for a landmark not seen before.
@@ -532,7 +534,9 @@ impl Session {
         let mut last_plan: Option<f32> = (!me0.grounded && self.bot_air).then_some(f32::MIN);
         self.ran = 0;
         loop {
-            if ran >= cap {
+            // **Never let go in the air**: the stick and the jump let go mid-leap drop the
+            // body short, so a run out of time comes down first.
+            if ran >= cap && (crate::path::footed(&self.w) || ran >= cap + LAND_FRAMES) {
                 break;
             }
             // ---- what the bot does this frame

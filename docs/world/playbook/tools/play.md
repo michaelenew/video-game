@@ -283,6 +283,9 @@ water up a step taller than `movement.step`, so a bot that is wading, pushing an
 second holds the jump, on the swim out and on a planned leg alike (`go`, `climb`, `get away`; not `do goto`). It is
 asked of the live frames only: the planner rehearses its own hops as before.
 
+**A run out of time comes down first** (`tests/time_cap.rs`): a cap that falls mid-leap goes on until the body is on
+its feet or afloat (3 s at most), so `15s are up` can report a few frames more.
+
 **No way out of the lake is not the end** (`tests/water_stuck.rs`): a swimmer's legs are planned to the line it floats
 at, not the lake's bed, and a stroke is given its time; the dry ground swum to first is one whose straight way there the
 body's own push leaves open (a round rock stands out well past its top). A `climb` on its feet or afloat at the surface,
