@@ -463,3 +463,5 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - For Look, with find15's report: `game/src/forms/shore.rs` throws long blades from rocks much taller than wide.
 - **Rounds 14 + 15 are on the line** (0886386c; the coordinator's gate on the merge passed, 3086 tests). Systems, Look and Shelf told. The number to bring back is skill 75 to the top (was 5/10, now 0/10), with no stair. Skill 50 reaches the top 0/10 on both climbs.
 - **Before `RISE` and `PEAK` leave `summit.rs`: the Shelf's file AND Look's summit work must both be on the line**, and Look is told first (its drawing reads both; it will not compile without them). Look is on the lid's edge, the top's ground and the climb's stones now.
+- Two workers at most from now (the owner, by the coordinator). Order: upper16, then find15; an offer each.
+- find15 seen and sent back once: the summit's view of the whole fall is the find; the crystal spire drew as a flat blue post and comes out. A rock pillar as the mark from below, a low rock to stand on at the view.
