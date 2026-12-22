@@ -22,6 +22,12 @@
 //!                    them is read. A move already under way when the water
 //!                    closes over her runs out; she is held at the surface
 //!                    through it all the same ([`buoy`]).
+//!                    **With `water_fight` on** (off as built) she takes the
+//!                    ordinary step instead, as a body that is not grounded:
+//!                    clicks, abilities, and a dodge of `water_dodge` of its
+//!                    length, at the swim's pace and held on [`swim_line`].
+//!                    No guard, no jump, and no move that drives her up or
+//!                    waits for a floor (`state::water_refuses`).
 //!   a bank           climbs out onto ground within `water_climb_out` over
 //!                    the surface (a bank, a stone at the edge, or one whose
 //!                    top is under it) in one step, which is all a hoist is:
@@ -151,6 +157,19 @@ pub fn afloat(p: &Player, ground: &Terrain) -> bool {
         })
 }
 
+/// **Where a swimmer's feet are held** in this water: the one place a
+/// swimmer's depth is decided. Today it is the surface's line for everybody;
+/// whatever lets a body go under changes this and nothing that asks it.
+pub fn swim_line(w: &Wet) -> Fx {
+    w.surface.sub(t::water_float()).max(w.floor)
+}
+
+/// **A swimmer who may fight** (`tuning::water_fight`): over its head, and
+/// the knob on. Off, nothing that asks this asks the ground at all.
+pub fn fighting(p: &Player, ground: &Terrain) -> bool {
+    t::water_fight() && afloat(p, ground)
+}
+
 /// How wet a wader's feet are, for the slowing: the water over the ground
 /// it stands on, and no more than what reaches up from its feet.
 pub fn wading(p: &Player, ground: &Terrain) -> Option<Fx> {
@@ -257,7 +276,7 @@ pub fn buoy(p: &mut Player, ground: &Terrain) {
     if w.depth.raw() < t::water_swim_from().raw() || p.pos.y.raw() > w.surface.raw() {
         return;
     }
-    let line = w.surface.sub(t::water_float()).max(w.floor);
+    let line = swim_line(&w);
     let step = t::water_buoy().mul(crate::DT);
     let gap = line.sub(p.pos.y);
     if gap.abs().raw() <= step.raw() {
