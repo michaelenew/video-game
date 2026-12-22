@@ -2803,7 +2803,28 @@ impl Knob {
 /// machines of a match agreed on to start it and keep agreeing on however
 /// many knobs it moves, the edits themselves being in the world's own hash.
 /// What `World::checksum` folds in.
+///
+/// Kept until the Oven's next edit ([`EDITS`], counted after every write): it
+/// reads every knob there is, which was more work than the frame whose
+/// checksum it goes into, and online play takes one a frame.
 pub fn base_hash() -> u64 {
+    thread_local! {
+        static KEPT: std::cell::Cell<Option<(u32, u64)>> = const { std::cell::Cell::new(None) };
+    }
+    let now = edits();
+    if let Some((at, hash)) = KEPT.get()
+        && at == now
+    {
+        return hash;
+    }
+    let hash = base_hash_now();
+    KEPT.set((edits() == now).then_some((now, hash)));
+    hash
+}
+
+/// [`base_hash`], worked out from every knob.
+#[doc(hidden)]
+pub fn base_hash_now() -> u64 {
     if !ANY_ADOPTED.load(Ordering::Relaxed) {
         return hash();
     }
