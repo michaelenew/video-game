@@ -18,10 +18,9 @@ pictures. There is no slot-less `play` server and no `blind-playtester` agent an
 | --- | --- |
 | `.mcp.json` | servers `play1`, `play2`, `play3` (same script, `PLAY_SLOT=N`, `--shots /tmp/blind-shots/slotN`, `PLAY_SIGHT`) |
 | `rig/blind-playtester.body.md` | the ONE source of the tester's brief and report form |
-| `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it, with the stop hooks (`--check` = in sync?) |
-| `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true`, hooks |
+| `rig/make-testers.py` | writes `.claude/agents/blind-playtester-{1,2,3}.md` from it, (`--check` = in sync?) |
+| `.claude/agents/blind-playtester-N.md` | generated, do not edit: `tools: mcp__playN__command`, `omitClaudeMd: true` |
 | `rig/walks.py` | the lead's command: `ready`, `status`, `collect`, `finish` |
-| `rig/walk-stop.py` | the testers' stop hook: holds a tester to the minimum, then audits and writes its report |
 | `rig/play-mcp.py` | the MCP stdio server (Python stdlib only); spawns `play` lazily on the first call from a pinned copy of the binary (`slotN-play.bin`, picked up again only at `start` or `restart`) (with `--sight $PLAY_SIGHT` when set), logs every call; each run log opens with a `SIGHT` record naming the mode |
 | `rig/report-form.md` | the report form (also in the body; keep both the same) |
 | `rig/audit-transcript.py` | proves from the transcript what the tester did and was given |
@@ -83,33 +82,31 @@ scenario and the classes. Any class is allowed. Set it before each tester's firs
    pins the scenario on all three slots and prints three Agent calls.
 2. Send the three calls in **one** message (`subagent_type="blind-playtester-N"`, prompt
    `start <scenario> <class>`). Nothing else: no hints, and nothing to do while they play.
-3. `python3 rig/walks.py status`, one line a slot: `playing m:ss`, or `finished MET|NOT MET, audit PASS|FAIL`
-   and the report's path.
-4. `python3 rig/walks.py collect <round dir>` copies the reports and the testers' own words there and unpins.
+3. When testers return, `python3 rig/walks.py status`. It finds each slot's transcript itself (the newest
+   `blind-playtester-N` under `~/.claude/projects` begun after `ready`), and for each tester that has returned
+   runs the audit and `walk-report.py` (lure marker `^lure (reached|seen): `) and writes
+   `/tmp/blind-logs/slotN-<run>-report.md` and `slotN-<run>-tester.txt`. One line a slot: `playing m:ss`, or
+   `finished MET|NOT MET, audit PASS|FAIL` and the report.
+4. A `NOT MET` walk (under 10:00 from its `start`, not died or ended; death and ending do not count on the
+   Underfall maps) also prints the agent id and a message. SendMessage exactly that, nothing else, to that
+   agent, and run `status` again when it returns (at most 5 times).
+5. `python3 rig/walks.py collect <round dir>` does the same, then copies the reports and the testers' own words
+   there and unpins (a slot still to be resumed stays pinned).
 
-**How the minimum is enforced.** Each tester's agent file carries hooks, scoped to that agent, running
-`rig/walk-stop.py N` when it stops and when it hands its report back (`SubagentHandback`, which is how a
-subagent reports in auto mode and ends its run). While the run is short of 10:00 from its `start` (and has not
-died or ended; death and ending do not count on the Underfall maps) the hook blocks with `walk-status.py`'s
-message and no other words, at most 5 times per run log and agent (10 per tester in all). Then it runs the
-audit and `walk-report.py` (lure marker `^lure (reached|seen): `) and writes
-`/tmp/blind-logs/slotN-<run>-report.md` (audit, resumes, MET or NOT MET, any rig error on top) and
-`slotN-<run>-tester.txt`. Any error in the hook lets the tester stop and is named in the report. **Do not put
-this hook in `.claude/settings.json`**: there it would act on every session in the repository.
+Agent-file hooks were tried and did not fire in cloud sessions (2026-12-22); do not try them again.
 
-**Busy slot.** A walk is in progress when the slot's newest run log was written to in the last 10 minutes,
-does not end with `SERVER END` and no report has been written since; or `ready` reserved the slot in the last
-10 minutes and no tester has started. **Never two testers on one slot at once** (they would share the game and
-the log). `ready --force` takes a slot you know to be dead. Slot state is in `/tmp/blind-logs/slotN-state.json`.
+**Busy slot.** A walk is in progress when its tester has not returned, or (no tester of this round) the
+slot's newest run log holding a `CALL` was written to in the last 10 minutes, without `SERVER END` or a
+returned tester to account for it; or `ready` reserved the slot in the last 10 minutes. A log with no `CALL`
+(a server's startup lines) is not a walk. **Never two testers on one slot at once** (they would share the game
+and the log). `ready --force` takes a slot you know to be dead.
 
-**If no hook fired** (no report appears after a tester returns): agent files are read when a session starts,
-and project agents' hooks run only in a trusted folder. Run
-`python3 rig/walks.py finish N ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`: it writes
-the same report. If it says NOT MET it prints the message; SendMessage that, and nothing else, to the same
-tester, and run `finish` again (up to 5 times).
+**Your own words can reach a tester.** Claude Code copies the starting session's last message into an agent it
+spawns. In a lead driven by other sessions that is an empty sentence; if a person has just written to you, it can be
+their words, and the audit then fails the walk. Start testers from a turn no person's message opened.
 
-**By hand**, the parts are `rig/walk-status.py <run log>`, `rig/audit-transcript.py <transcript>` and
-`rig/walk-report.py <run log> --report <file> --marker '^lure (reached|seen): '`.
+**By hand**: `python3 rig/walks.py finish N <agent-<id>.jsonl>` audits and reports one walk; its parts are
+`rig/walk-status.py <run log>`, `rig/audit-transcript.py <transcript>` and `rig/walk-report.py <run log>`.
 
 **Lures are not in what the tester reads**: the game writes `lure reached/seen` lines to a side file
 (`--lure-log`), `play-mcp.py` puts them in the run log only, and strips any such line from a reply. Frames in

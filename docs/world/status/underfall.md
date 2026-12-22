@@ -453,3 +453,16 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
 - **The skill tables before Rig's 808fd86a counted a death as reaching the lookout** (a dead body wakes at y 45, over the 22.5 line). Round 13's and 14's lookout figures at 75 and 50, and so round 15's target, are suspect. Being re-measured on the line's climb (`d45d90e3`) with Rig's 8418372f; the foot is judged old against new with that tool only. Rig's fixed figures for round 14's climb: lookout 100 10/10, 75 10/10, 50 3/10; lid 100 10/10, 75 0/10, 50 0/10, 7 of 10 dying of falls at both 75 and 50.
 - Systems has a first reward for getting out (a Novice may take a first class at the top; claude/world-systems-top). It holds until rounds 14 and 15 are on the line. Place given: the first broken rock by the exit, `summit::BROKEN[0]` (-26.8, 565.0), not the spur's narrow tip. **Tell Systems when we offer; do not move or remove that rock without telling it.**
+
+## Rounds 14 + 15 OFFERED (2026-12-22, head 440b7418)
+
+- `gate: PASS in 972 s at 440b7418` (3077 passed, timing OK), on the line at 2cf14fc3.
+- Fixed tool, 10 seeds. Lookout: 75 old 10/10, new 10/10; 50 old 2/10, new 3/10. **Top: 75 old 5/10 (4 died), new 0/10 (7 died): worse above the lookout**, said in the offer.
+- shore15 dropped: worse on standing slips (2 deadly) and on hops (4.78 m). Kept on the local branch `wt/shore15` (1486a98f).
+- Next, running: upper16 (`wt/upper16`, the upper climb for a medium hand); find15 (`wt/find15`, the find on the builder's hill, y 84), both for small heads after this one.
+- For Look, with find15's report: `game/src/forms/shore.rs` throws long blades from rocks much taller than wide.
+- **Rounds 14 + 15 are on the line** (0886386c; the coordinator's gate on the merge passed, 3086 tests). Systems, Look and Shelf told. The number to bring back is skill 75 to the top (was 5/10, now 0/10), with no stair. Skill 50 reaches the top 0/10 on both climbs.
+- **Before `RISE` and `PEAK` leave `summit.rs`: the Shelf's file AND Look's summit work must both be on the line**, and Look is told first (its drawing reads both; it will not compile without them). Look is on the lid's edge, the top's ground and the climb's stones now.
+- Two workers at most from now (the owner, by the coordinator). Order: upper16, then find15; an offer each.
+- find15 seen and sent back once: the summit's view of the whole fall is the find; the crystal spire drew as a flat blue post and comes out. A rock pillar as the mark from below, a low rock to stand on at the view.
+- **upper16, why a medium hand no longer gets out** (skill 75, 10 seeds): on the old coil 65 of 79 falls off the line landed about 9 m down on the lap below and kept their height; on the new line 16 of 58 do, and the rest go back to the water. Also wider gaps (3-4 m, was 2-2.8) and smaller tops (radius down to 1.65 m, was 2.3+), and falls at the foot add up (217 falls, was 156). Moving six low stones did not help (top 0/10). **Decided: six to ten broad, irregular catching ledges under the line, and the worst hops shorter.** Two layouts at most, then the best is reported.

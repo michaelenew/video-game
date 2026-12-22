@@ -66,6 +66,8 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
+        look at <landmark> | look at <x> <z>: a name from the `landmarks:` line, or a place
+        (level if you have not seen its ground)
         look round (any sight mode): turn all the way round, eight bearings, and
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
@@ -99,7 +101,8 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
         and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
         fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
-        unseen (ground not looked at). `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
+        unseen (ground not looked at). With `wake new=off` new does not stop a walk; the reply lists
+        what came into view. `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
         `go on [30s]`: carry on with the last go, climb, get away, do or fight that was cut short
         before it finished, with the time it had left.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
@@ -136,8 +139,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
         session across calls (the log is replayed silently; the game is deterministic).
 §nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
-§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
-§n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
+§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
+§n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
@@ -1606,21 +1609,26 @@ impl Session {
         if let Err(e) = self.can_see() {
             return e;
         }
-        let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
+        let usage = "look <yaw> [pitch] | look +20 | look at <id|near|landmark|x z>";
         match args {
             [] => {}
             ["round"] => return self.look_round(),
             ["at", rest @ ..] => {
-                let name = rest.first().copied().unwrap_or("near");
-                match self.resolve(name) {
-                    Some(v) => self.want = self.look_onto(v.point),
-                    None => {
-                        return err(
-                            "no_target",
-                            format!("no `{name}` to look at"),
-                            "`obs` lists ids",
-                        );
-                    }
+                let name = if rest.is_empty() {
+                    "near".to_string()
+                } else {
+                    rest.join(" ")
+                };
+                if let Some(v) = self.resolve(&name) {
+                    self.want = self.look_onto(v.point);
+                } else if let Some(look) = self.look_at_place(&name) {
+                    self.want = look;
+                } else {
+                    return err(
+                        "no_target",
+                        format!("no `{name}` to look at"),
+                        "a creature id from `obs`, a name from the `landmarks:` line, or <x> <z>",
+                    );
                 }
             }
             [yaw, rest @ ..] => {
@@ -1662,6 +1670,32 @@ impl Session {
                 show((self.aim, self.pitch))
             )
         }
+    }
+
+    /// The look onto a landmark that has been on the screen, or onto a place
+    /// by its numbers. The foot of it, or its middle if it is tall. **Level**
+    /// toward a place whose ground has not been on the screen: the pitch would
+    /// tell its height.
+    fn look_at_place(&self, name: &str) -> Option<(u16, i16)> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        if let Some([x, z]) = bot::place_of(name) {
+            let mut at = V3::new(f(x).sub(o.x), me.y.add(Fx::from_int(3)), f(z).sub(o.z));
+            at.y = self.w.terrain().ground_under(at);
+            let (aim, pitch) = self.look_onto(at);
+            return Some((aim, if self.mem.ground(x, z) { pitch } else { 0 }));
+        }
+        let want = name.to_lowercase();
+        let gap = |l: &Landmark| flat_gap(V3::new(f(l.foot[0]), Fx::ZERO, f(l.foot[2])).sub(o), me);
+        let lm = self
+            .landmark_table()
+            .into_iter()
+            .filter(|l| l.name == want && self.mem.landmark_seen(l))
+            .min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
+        let lift = if lm.top > TALL { lm.top * 0.5 } else { 0.0 };
+        let at = V3::new(f(lm.foot[0]), f(lm.foot[1] + lift), f(lm.foot[2])).sub(o);
+        Some(self.look_onto(at))
     }
 
     /// Put the crosshair on a point: the simulation's own model (`aim`).
@@ -2019,6 +2053,9 @@ impl Session {
         self.timed(ran, &all)
     }
 }
+
+/// A landmark taller than this (metres) is looked at in its middle.
+const TALL: f32 = 4.0;
 
 /// A value for a `key=value` pair: bare, or in quotes if it has spaces.
 fn quoted(s: &str) -> String {

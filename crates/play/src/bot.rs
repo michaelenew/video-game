@@ -111,6 +111,19 @@ impl Target {
     }
 }
 
+/// `x z`, `x,z` or `@x,z`: the numbers of a place.
+pub(crate) fn place_of(spec: &str) -> Option<[f32; 2]> {
+    let nums: Vec<f32> = spec
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.trim_start_matches('@').parse::<f32>().ok())
+        .collect::<Option<_>>()?;
+    match nums[..] {
+        [x, z] if x.is_finite() && z.is_finite() => Some([x, z]),
+        _ => None,
+    }
+}
+
 /// How a bot's run ended.
 struct Out {
     /// The `woke:` reason.
@@ -195,13 +208,7 @@ impl Session {
             });
         }
         // A place: `x z`, `x,z` or `@x,z` (the numbers `obs` prints).
-        let nums: Vec<f32> = spec
-            .trim_start_matches('@')
-            .split(|c: char| c == ',' || c.is_whitespace())
-            .filter(|t| !t.is_empty())
-            .filter_map(|t| t.trim_start_matches('@').parse::<f32>().ok())
-            .collect();
-        if nums.len() == 2 && nums.iter().all(|v| v.is_finite()) {
+        if let Some(nums) = place_of(spec) {
             let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
             let ground = self.w.terrain().ground_under(V3::new(
                 f(nums[0]).sub(o.x),
@@ -246,13 +253,6 @@ impl Session {
         let want = spec.to_lowercase();
         let table = self.landmark_table();
         let named: Vec<&Landmark> = table.iter().filter(|l| l.name == want).collect();
-        if named.is_empty() {
-            return Err(err(
-                "no_target",
-                format!("`{spec}` is not a creature, a landmark you have seen, or a place"),
-                "a creature id from `obs` (c3), a name from the `landmarks:` line, or <x> <z>",
-            ));
-        }
         let best = named
             .iter()
             .filter(|l| self.mem.landmark_seen(l))
@@ -262,11 +262,12 @@ impl Session {
                 };
                 g(a).total_cmp(&g(b))
             });
+        // One answer for a name never seen and a name that is nothing.
         let Some(lm) = best else {
             return Err(err(
                 "no_target",
-                format!("no {spec} has been on your screen yet"),
-                seen_hint,
+                format!("`{spec}` is not a creature, a landmark you have seen, or a place"),
+                "a creature id from `obs` (c3), a name from the `landmarks:` line, or <x> <z>",
             ));
         };
         // Which one: the name is shared, so the walker is told which it came to. Only
@@ -627,6 +628,8 @@ impl Session {
             });
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<String>)> = None;
+        // What came into view while `new` was off: listed, not stopped for.
+        let mut passed_by: Vec<String> = Vec::new();
         // Begun in the air by a cap that caught the last run mid-jump: the landing is that leg's.
         let mut leaving = [0.0f32; 3];
         let mut last_to: Option<[f32; 3]> = None;
@@ -1095,11 +1098,18 @@ impl Session {
             }
             // Newcomers that arrive together are told together: the herd coming
             // over a rise is one thing seen, not twelve kick-outs.
+            // With `wake new=off` nothing that comes into view stops the walk;
+            // the reply says what did.
+            let news = self.wake & Kind::New.bit() != 0;
             if let Some(e) = newcomer {
-                crowd
-                    .get_or_insert((self.w.frame + CROWD, Vec::new()))
-                    .1
-                    .push(e.text);
+                if news {
+                    crowd
+                        .get_or_insert((self.w.frame + CROWD, Vec::new()))
+                        .1
+                        .push(e.text);
+                } else {
+                    passed_by.push(e.text);
+                }
             }
             // Told on landing, never mid-jump: a leg that stops in the air lets go of
             // the jump and the stick, and the body comes down short of the stone.
@@ -1128,16 +1138,16 @@ impl Session {
                     .into_iter()
                     .find(|(_, _, lm)| !self.mem.landmark_seen(lm));
                 if let Some((gap, off, lm)) = fresh {
-                    out = Out {
-                        reason: "new",
-                        why: format!(
-                            "a {} came into view, {} m {}",
-                            lm.name,
-                            (gap / 10.0).round() * 10.0,
-                            side_words(off)
-                        ),
-                    };
-                    break;
+                    let at = format!("{} m {}", (gap / 10.0).round() * 10.0, side_words(off));
+                    if news {
+                        out = Out {
+                            reason: "new",
+                            why: format!("a {} came into view, {at}", lm.name),
+                        };
+                        break;
+                    }
+                    passed_by.push(format!("a {}, {at}", lm.name));
+                    self.mem.note_landmark(&lm);
                 }
             }
             if self.over.is_some() {
@@ -1169,7 +1179,19 @@ impl Session {
             "arrived" | "done" | "cannot" | "dead" | "won" | "over"
         );
         self.did = Some((!finished).then(|| crate::strip::Held::bot(verb, target, swim, cap, ran)));
-        format!("{note}{said}{}", self.timed(ran, &all))
+        let mut reply = format!("{note}{said}{}", self.timed(ran, &all));
+        if !passed_by.is_empty() {
+            let more = passed_by.len().saturating_sub(6);
+            passed_by.truncate(6);
+            if more > 0 {
+                passed_by.push(format!("and {more} more"));
+            }
+            reply.push_str(&format!(
+                "\n  came into view on the way: {}",
+                passed_by.join("; ")
+            ));
+        }
+        reply
     }
 
     /// A refusal that costs no time: still the shape of a wake, with the
@@ -1226,6 +1248,9 @@ impl Session {
         // Higher ground a held jump does reach: told first, so a stop is never
         // read as the end of the steps when a step is in reach (round 12, stone 65).
         let mut in_reach = 0.0f32;
+        // And the top of something solid over that, within the hands' catch.
+        let mut caught = 0.0f32;
+        let catch = crate::jump::catch_rise(me.class);
         for r in [2.5f32, 4.0, 5.5, 7.0, 9.0] {
             for k in 0..24 {
                 let dir = V3::from_turns(Fx::from_raw(65536 * k / 24));
@@ -1236,7 +1261,11 @@ impl Session {
                 }
                 let y = m(ground.ground_under(up(p, 30.0)));
                 let dy = y - m(me.pos.y);
-                if dy > jump && dy < 30.0 {
+                // Land too steep to walk is a slope: no edge for the hands.
+                let edge = y - m(ground.relief_at(p.x, p.z)) > 0.1;
+                if dy > jump && dy <= catch && edge {
+                    caught = caught.max(dy);
+                } else if dy > jump && dy < 30.0 {
                     lowest_up = lowest_up.min(dy);
                 } else if dy > 0.5 && dy <= jump {
                     in_reach = in_reach.max(dy);
@@ -1250,18 +1279,27 @@ impl Session {
         let mut parts = Vec::new();
         if in_reach > 0.0 {
             parts.push(format!(
-                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
+                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach"
+            ));
+        }
+        if caught > 0.0 {
+            parts.push(format!(
+                "seen ground {caught:.1} m up within 9 m is over a jump and no higher than the hands catch (a walk does not use the catch)"
             ));
         }
         if lowest_up < f32::MAX {
-            let what = if in_reach > 0.0 {
-                "the nearest seen ground above a jump"
-            } else {
+            // Land between the two heights is over a jump and no edge.
+            let what = if lowest_up <= catch {
+                "the nearest seen slope above a jump"
+            } else if parts.is_empty() {
                 "the nearest higher ground you have seen"
+            } else {
+                "the nearest seen ground higher than that"
             };
-            parts.push(format!(
-                "{what} within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
-            ));
+            parts.push(format!("{what} within 9 m is {lowest_up:.1} m up"));
+        }
+        if in_reach > 0.0 || caught > 0.0 || lowest_up < f32::MAX {
+            parts.push(crate::jump::words(me.class));
         }
         if deepest > 13.0 {
             parts.push(format!("a drop of {deepest:.0} m beside it"));

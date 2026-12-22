@@ -47,6 +47,7 @@ def status(path):
     if kind:
         recs.append((kind, "\n".join(lines)))
     base = last = None
+    total = 0
     ended = None
     awaiting_start = False
     goes_on = False   # the run is on an Underfall map: a death is a waking
@@ -59,9 +60,12 @@ def status(path):
         elif kind == "REPLY":
             frames = [int(m.group(1)) for m in FRAME.finditer(text)]
             if frames:
-                last = frames[-1]
                 if awaiting_start and base is None:
-                    base = frames[0]
+                    base = last = frames[0]
+                # Summed forward: a `fork` rewinds the clock, not the session.
+                if base is not None:
+                    total += max(0, frames[-1] - last)
+                    last = frames[-1]
             awaiting_start = False
             m = None if goes_on else OVER.search(text)
             if m:
@@ -69,8 +73,7 @@ def status(path):
             for m in STATE.finditer(text):
                 if int(m.group(2)) <= 0 and not goes_on:
                     ended = "hp 0"
-    played = (last - base) if base is not None and last is not None else 0
-    return played, ended
+    return total, ended
 
 
 def main(argv):

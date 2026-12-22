@@ -1427,3 +1427,42 @@ Underfall round 13 goes now.
 - A swing in the open ray-tested every box (885 us frame); worst of 239,400
   frames now 228 us.
 - Open for the owner: should water slow a shot and stop it past a depth.
+
+## 2026-12-22 22:50 UTC — Creature merged: marks, the opening study, the builder
+
+- Merged whole (fast-forward): `claude/world-creatures` 18b4a00f. It sat on
+  the line as it stood; its `gate: PASS in 1042 s` (3083 passed) is on this
+  tree; not rerun. Full file list read; two knob exemptions read (level data
+  for mark placement), reasonable.
+- Marks: den mouths from an existing gene, no bytes; three in the Underfall
+  (one fresh, two cold). Reads at 3 m, lost in grass by 8 m (Look's).
+- Builder: kind U24 homed by the spiral; reads as "something lives here",
+  small for its treads. Home set by hand pending the re-bake.
+- Opening: relict fix not in this head; `living` worker running.
+- Owner's water rulings recorded in lead-brief (2cf14fc3).
+
+## 2026-12-22 23:10 UTC — Underfall rounds 14+15 merged
+
+- Merged whole: `claude/world-underfall` 440b7418. gate.sh on the merge with
+  the line (e20cacea): PASS in 904 s, 3086 passed, 0 failed, TIMING OK.
+- Known fault taken on purpose: a medium hand (bot skill 75) no longer
+  reaches the top (5/10 -> 0/10); skill 100 10/10; two blind walkers climbed
+  out. The earlier "foot is worse" was a tool fault (deaths counted as
+  arrivals): lookout 75 10/10 both, 50 2/10 -> 3/10.
+- Owner rulings today: swimmers fight (ON, swim 0.55, wade 0.75); water is
+  for fun fights; animals dive; fire on water burns less.
+- Queue: Rig 0fa064ea+1, Systems 161e9121 — gated together next.
+
+## 2026-12-22 23:35 UTC — Rig merged; Systems 06 sent back
+
+- Merged whole: `claude/world-rig` 258dae58 (bot out of the water 85 -> 99 of
+  99; never lets go mid-jump; fork keeps the intent; walks.py runs three
+  walks unattended; the audit fails a walk whose tester was handed a
+  person's message). gate.sh on the merge: PASS in 821 s, 3101 passed.
+- Systems 161e9121 NOT merged: with the line it did not build (its new
+  `dev` field in replay::Start against Creature's opening.rs). Sent back;
+  it is re-gating on 0886386c.
+- Blindness: Claude Code copies the starting session's last message into a
+  spawned agent. Testers are started only from a turn no person's message
+  opened; leads the owner typed to today (Look, Underfall) re-audit walks
+  run since.

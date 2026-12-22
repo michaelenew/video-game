@@ -10,26 +10,27 @@ unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it
 docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
 Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
 have seen; look round first". Parked.
-**Now (2026-12-22 night; the coordinator: up to four workers until 2026-12-25).** Four Sonnet: rig/water2 (below; three
-commits, still working), rig/fork (`fork` carries the intent in hand; the several-seen test), rig/alone (a stop hook on the
-testers and `rig/walks.py`, so three walks run and are audited with no lead between), rig/quick (`intents`, `meadow`, the
-planner's cost). rig/roof merged. Skill table, before (10a19864, 10 seeds, 8 min): lookout 100 10/10, 75 9/10, 50 0/10;
-lid 0/10 at all three. Skill 100 fails the same way each time: let go mid-jump at y 62, then stands on the sunk stone.
-Since: rig/fork merged (`go on`, "in hand:" on a fork; not tested on swim, climb, get away). rig/alone merged; its stop hook
-is proven on made-up input only, a live walk is owed. rig/quick closed with no change: `intents` 133 s CPU, `meadow` 31 s;
-two thirds to four fifths is `World::advance` in the planner's rehearsals (about 91 rehearsed frames at 47 us for each bot frame), so the
-saving is Engine's to find. `meadow` cannot start nearer and prove as much.
-**Now (2026-12-22 evening, second working slot): on Underfall's head 642ff15f (merged as 10a19864), play-only.** Sonnet
-(rig/water2): the bot stuck waist-deep at a boulder; the cap mid-jump; lake-edge starts. Haiku (rig/roof): every verb on the
-lid hole refuses at once. Then the skill table, 10 seeds to the lid (the lookout read on the way), before/after. Below, why.
-Reviewed for the Underfall lead (2026-12-22, f845d6fd): "came into view" waits for a landing; agreed. Open, mine, next slot
-unless they take it: the time cap also ends a run mid-jump (`run_bot`, `if ran >= cap`), so repeated 15 s asks in the skill
-table may count falls that are the cap's (Underfall tried `ran >= cap && (footed || ran >= cap + 180)` and took it out:
-`tests/wading.rs` a_bot_held_by_a_low_step... then fails from (-88,592), "still wet to 0.66 m"; it asks in 1 s bites).
-**First next slot**: on their round 14 climb skill 50 is 0/10, the bot stuck for good against a boulder at (5.1,560.7) and
-(-1.7,556.6), feet 1.0-1.6 m under, open water behind it: the wade jump does not get it out there. Then **lid hole** (coordinator via Underfall): `go lid hole swim` and `climb lid hole` still go; every verb should refuse as `go`
-does. Not hidden from `landmarks:` without a word from the coordinator: a hole players can see and cannot reach is a finding
-about the place, and hiding it would hide that. And `go 0 575` says "a face 9 m high" where the only way is a swim.
+**Now (2026-12-22 night; up to four workers until 2026-12-25).** For the offer, merged here:
+- **Bot**: out of the water at the boulder and off the sunk stone; round the great fall by water; never let go in mid-jump
+  (time cap, "no nearer"). Lake-edge starts out of the lake in 60 s: 85 -> 99 of 99.
+- **`go on`**, and `fork` says and keeps the intent in hand (no test of it on swim, climb, get away).
+- **`rig/walks.py`**: `ready`, three testers in one message, `status` or `collect`; it finds, audits and reports them.
+  Agent-file stop hooks were tried and do not fire in cloud sessions. A tester sent back has not been seen live.
+- **Climb table** (docs/world/playtests/round14/skill.md): lid at skill 100 0 -> 10 of 10; 75 and 50 still 0, mostly dead of
+  falls. **The tool had counted deaths as reaching the lookout**; rounds 12 and 13 are marked.
+- `intents` and `meadow` not faster: two thirds to four fifths of their time is `World::advance` in the planner's
+  rehearsals (about 91 frames at 47 us for each bot frame). Engine's to find.
+**Offered at 0fa064ea (gate PASS in 874 s)**, then rig/ python fixes found by the first live round: the walk tool missed a
+tester, and misjudged ones that started again or forked at the end; the audit now fails a walk to which the harness
+copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
+**Merged since, for the next offer** (`test-all -p play` 167 passed; gate owed): the look stays level in fights (hits as
+before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the hands catch, not only the jump (Novice
+4.0 / 6.2 m; the bot itself still climbs a jump at most: with the catch it did worse); `take <name>` steps to the piece;
+`wake new=off` holds on a walk; `look at` a landmark or place.
+Working: rig/down (asked for lower ground on the crag, `go` climbed; `go down` in one ask; "free air" when afloat);
+rig/wants2 (morph `take` told of unseen parts; far, known, standing creatures no longer stop a walk).
+Open: `go 0 575` says "a face 9 m high" where the only way is a swim; `go` leads past the brackenmaw; the walker's own body
+is read as a thing in pictures.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
