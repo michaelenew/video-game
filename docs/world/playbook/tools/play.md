@@ -243,9 +243,9 @@ while it walks: the kick-out's picture is what the tester gets and what the bot 
 `hurt` (health lost: how much, from what; a fall that cost health says both), `new` (a creature not seen before, or a
 landmark: several that come into view together are one kick-out, 30 frames' worth), `dropped` (an unplanned fall: how
 far, to what height), `slow` (no nearer for 10 s, or standing within 1 m for 5 s: `no nearer for 10s (best 45 m off,
-now 48 m) -- the nearest higher ground within 9 m is 11.4 m up (a held jump makes 4.0 m)`), `arrived` / `done`
+now 48 m) -- the nearest higher ground you have seen within 9 m is 11.4 m up (a held jump makes 4.0 m)`), `arrived` / `done`
 (finished), `cannot` (the reason in sizes: `walking stops 6 m short of that place: a face 8 m high lies across the
-way`, `a drop of 30 m`, `deep water (3.0 m, over a head)`, `the nearest higher ground within 9 m is 6.4 m up (a held
+way`, `a drop of 30 m`, `deep water (3.0 m, over a head)`, `the nearest higher ground you have seen within 9 m is 6.4 m up (a held
 jump makes 4.0 m)`), `unseen`. `dead`, `won` and the game's own `fell` (put back) always stop it. The words "stuck",
 "no way", "no path" and "unreachable" are never a verdict in these replies (`tests/intents.rs`); the old `do goto`
 keeps its `stuck`.

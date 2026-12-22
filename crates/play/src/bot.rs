@@ -1026,14 +1026,14 @@ impl Session {
         let mut parts = Vec::new();
         if in_reach > 0.0 {
             parts.push(format!(
-                "ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
+                "seen ground {in_reach:.1} m up within 9 m is in a held jump's reach ({jump:.1} m)"
             ));
         }
         if lowest_up < f32::MAX {
             let what = if in_reach > 0.0 {
-                "the nearest ground above a jump"
+                "the nearest seen ground above a jump"
             } else {
-                "the nearest higher ground"
+                "the nearest higher ground you have seen"
             };
             parts.push(format!(
                 "{what} within 9 m is {lowest_up:.1} m up (a held jump makes {jump:.1} m)"
@@ -1046,7 +1046,7 @@ impl Session {
             parts.push(format!("water up to {water:.1} m deep round it"));
         }
         if parts.is_empty() {
-            "nothing higher or lower within 9 m that a jump lands on".into()
+            "you have seen no ground within 9 m, higher or lower, that a jump lands on".into()
         } else {
             parts.join("; ")
         }
@@ -1075,7 +1075,7 @@ impl Session {
             y - from_y,
             if steps == 1 { "" } else { "s" },
             y + m(o.y),
-            if hemmed.starts_with("ground ") {
+            if hemmed.starts_with("seen ground ") {
                 "the climb stops here"
             } else {
                 "the steps end here"
