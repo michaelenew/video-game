@@ -105,6 +105,10 @@ often; the Underfall shows the player it is fed). Branch `claude/world-systems`.
 
 ## Next
 
+- **Winding down** (2026-12-22, the owner: "Aim for 2 leads and 2 workers now"): no new workers,
+  blind walkers among them. The three running finish. Then: 06 again (gated on line 0886386c),
+  one more offer of what is done and gated, a list of what is left, and park.
+
 - **Offer 06 sent** (2026-12-22; [offer-06](../systems/offer-06.md)): the leftovers of 05; gate
   PASS at d357415a.
 - **The first class at the top** (branch `claude/world-systems-top`, held): a Novice takes a first
