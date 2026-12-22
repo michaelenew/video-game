@@ -67,8 +67,8 @@ const LEVEL_DATA: &[&str] = &[
     // Where the caravan's wreck lies in the Underfall, and the metres a
     // blow is counted within: level data, walked to by `play`.
     "wreck.rs",
-    // **The top of the climb** (`underfall/summit.rs`, round 13): where the
-    // lip, the ledge, the cairn, the stones and the tower stand on the lid --
+    // **The top of the climb** (`underfall/summit.rs`, round 14): where the
+    // spur, the rim rocks and the mountain stand on the lid --
     // level data in map centimetres, judged by `tests/underfall_summit.rs`.
     "summit.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
