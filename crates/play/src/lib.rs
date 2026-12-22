@@ -67,6 +67,8 @@ TIME    step <n|2s> [wake]        wait, no buttons
                                   a log of what each visible creature did
 LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 = down)
         look +20 (turn right 20) | look -20 | look at <id|near>
+        look at <landmark> | look at <x> <z>: a name from the `landmarks:` line, or a place
+        (level if you have not seen its ground)
         look round (any sight mode): turn all the way round, eight bearings, and
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
@@ -100,7 +102,10 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         It swims only if told (`swim`) or when water is the only way, and then it says so first. It stops
         and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
         fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
-        unseen (ground not looked at). `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
+        unseen (ground not looked at). With `wake new=off` new does not stop a walk; the reply lists
+        what came into view. `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
+        `go on [30s]`: carry on with the last go, climb, get away, do or fight that was cut short
+        before it finished, with the time it had left.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
         with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
@@ -135,8 +140,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
         session across calls (the log is replayed silently; the game is deterministic).
 §nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a caravan wreck behind you; the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
-§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose; a full slot is
-§n        set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
+§n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
+§n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
 §zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
@@ -149,7 +154,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived  why`
         note <n> <text>: your words on picture n.  shot <n>: picture n again, from its moment
         fork <n> [then <command>]: a new run (r1.1) from picture n, the game as it was there,
-        and what the screen had shown; then carries on with the command. runs: each run and
+        and what the screen had shown; then carries on with the command. It says what was in hand
+        then (`go on` carries it on; `fork 7 then go on`). runs: each run and
         where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
@@ -370,10 +376,21 @@ pub struct Session {
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
+    /// The intent in hand (`strip::Held`): cut short and not finished.
+    pub(crate) held: Option<strip::Held>,
+    /// What the intent just run leaves in hand; a refused one says nothing.
+    /// Taken only by the tester's own `go`, `do` and the like, so a walk a
+    /// verb makes for itself (`feed`, `take`) is never in hand.
+    pub(crate) did: Option<Option<strip::Held>>,
     /// What has been on the tester's screen (`seen.rs`): the bot's whole world.
     pub(crate) mem: seen::Memory,
     /// The last bot run ended in the air (a cap caught it mid-jump).
     pub(crate) bot_air: bool,
+    /// Places in or beside water the bot gave a climb up from (map metres):
+    /// it does not swim back to one.
+    pub(crate) bot_spent: Vec<V3>,
+    /// The swim out in hand: its goal (map metres), the nearest it has come and when.
+    pub(crate) bot_swim: Option<(V3, f32, u32)>,
     /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
     pub(crate) skill: hand::Skill,
     pub(crate) clumsy: hand::Clumsy,
@@ -422,6 +439,7 @@ impl Session {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         };
         let w = start.world();
         let tape = Tape::begin(&w, BUILD);
@@ -473,8 +491,12 @@ impl Session {
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
+            held: None,
+            did: None,
             mem: Default::default(),
             bot_air: false,
+            bot_spent: Vec::new(),
+            bot_swim: None,
             skill: hand::Skill::default(),
             clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
@@ -692,6 +714,7 @@ impl Session {
             temper: 0,
             seats: 1,
             draft: false,
+            dev: false,
         };
         let class;
         let mut walk = false;
@@ -841,10 +864,14 @@ impl Session {
         self.last_seen.clear();
         self.mem = Default::default();
         self.bot_air = false;
+        self.bot_spent.clear();
+        self.bot_swim = None;
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
         self.intent = None;
+        self.held = None;
+        self.did = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
         self.hunter = self.fresh_hunter();
@@ -1211,6 +1238,9 @@ impl Session {
     /// Record how the stretch just run ended: the line `run` ends the reply
     /// with. `woke: <reason> <key=value ...>`.
     fn settle(&mut self, reason: &str, ran: u32, ev: Option<&Ev>, why: Option<&str>) {
+        if matches!(reason, "dead" | "won" | "over") {
+            self.held = None;
+        }
         let me = self.w.players[0];
         let mut s = format!(
             "woke: {reason} t={} ran={ran}f hp={}/{}",
@@ -1458,11 +1488,12 @@ impl Session {
                 self.settle(reason, ran, ev, None);
                 self.timed(ran, &evs)
             }
-            "do" | "d" => self.do_intent(args),
-            "fight" => self.do_intent(&bot::fight_args(args)),
+            "do" | "d" => self.asked(|s| s.do_intent(args)),
+            "fight" => self.asked(|s| s.do_intent(&bot::fight_args(args))),
+            "go" if args.first() == Some(&"on") => self.asked(|s| s.go_on(&args[1..])),
             "go" | "climb" | "flee" | "get" if bot::verb_of(cmd, args).is_some() => {
                 let (verb, skip) = bot::verb_of(cmd, args).expect("checked");
-                self.bot_command(verb, &args[skip..])
+                self.asked(|s| s.bot_command(verb, &args[skip..]))
             }
             "watch" => self.watch_cmd(args),
             "strip" => self.strip_cmd(args),
@@ -1608,21 +1639,26 @@ impl Session {
         if let Err(e) = self.can_see() {
             return e;
         }
-        let usage = "look <yaw> [pitch] | look +20 | look at <id|near>";
+        let usage = "look <yaw> [pitch] | look +20 | look at <id|near|landmark|x z>";
         match args {
             [] => {}
             ["round"] => return self.look_round(),
             ["at", rest @ ..] => {
-                let name = rest.first().copied().unwrap_or("near");
-                match self.resolve(name) {
-                    Some(v) => self.want = self.look_onto(v.point),
-                    None => {
-                        return err(
-                            "no_target",
-                            format!("no `{name}` to look at"),
-                            "`obs` lists ids",
-                        );
-                    }
+                let name = if rest.is_empty() {
+                    "near".to_string()
+                } else {
+                    rest.join(" ")
+                };
+                if let Some(v) = self.resolve(&name) {
+                    self.want = self.look_onto(v.point);
+                } else if let Some(look) = self.look_at_place(&name) {
+                    self.want = look;
+                } else {
+                    return err(
+                        "no_target",
+                        format!("no `{name}` to look at"),
+                        "a creature id from `obs`, a name from the `landmarks:` line, or <x> <z>",
+                    );
                 }
             }
             [yaw, rest @ ..] => {
@@ -1664,6 +1700,32 @@ impl Session {
                 show((self.aim, self.pitch))
             )
         }
+    }
+
+    /// The look onto a landmark that has been on the screen, or onto a place
+    /// by its numbers. The foot of it, or its middle if it is tall. **Level**
+    /// toward a place whose ground has not been on the screen: the pitch would
+    /// tell its height.
+    fn look_at_place(&self, name: &str) -> Option<(u16, i16)> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos;
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        if let Some([x, z]) = bot::place_of(name) {
+            let mut at = V3::new(f(x).sub(o.x), me.y.add(Fx::from_int(3)), f(z).sub(o.z));
+            at.y = self.w.terrain().ground_under(at);
+            let (aim, pitch) = self.look_onto(at);
+            return Some((aim, if self.mem.ground(x, z) { pitch } else { 0 }));
+        }
+        let want = name.to_lowercase();
+        let gap = |l: &Landmark| flat_gap(V3::new(f(l.foot[0]), Fx::ZERO, f(l.foot[2])).sub(o), me);
+        let lm = self
+            .landmark_table()
+            .into_iter()
+            .filter(|l| l.name == want && self.mem.landmark_seen(l))
+            .min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
+        let lift = if lm.top > TALL { lm.top * 0.5 } else { 0.0 };
+        let at = V3::new(f(lm.foot[0]), f(lm.foot[1] + lift), f(lm.foot[2])).sub(o);
+        Some(self.look_onto(at))
     }
 
     /// Put the crosshair on a point: the simulation's own model (`aim`).
@@ -1881,6 +1943,16 @@ impl Session {
         out
     }
 
+    /// An intent the tester asked for: what it leaves unfinished is in hand.
+    fn asked(&mut self, run: impl FnOnce(&mut Session) -> String) -> String {
+        self.did = None;
+        let out = run(self);
+        if let Some(held) = self.did.take() {
+            self.held = held;
+        }
+        out
+    }
+
     fn do_intent(&mut self, args: &[&str]) -> String {
         if let Err(e) = self.can_run() {
             return e;
@@ -1928,7 +2000,24 @@ impl Session {
             }
         }
         let goal = (goal.len() == 2).then(|| (goal[0], goal[1]));
-        let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref(), goal) {
+        let doing = strip::Doing {
+            name: name.to_string(),
+            target,
+            extra,
+            goal,
+        };
+        self.run_intent(doing, cap)
+    }
+
+    /// A `do` intent, its words read, for up to `cap` frames.
+    pub(crate) fn run_intent(&mut self, doing: strip::Doing, cap: u32) -> String {
+        let intent = match Intent::make(
+            self,
+            &doing.name,
+            doing.target.as_deref(),
+            doing.extra.as_deref(),
+            doing.goal,
+        ) {
             Ok(i) => i,
             Err(e) => return e,
         };
@@ -1984,9 +2073,19 @@ impl Session {
             self.want.1 = rest;
         }
         self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
+        // A dodge is over in a moment: nothing of it to carry on.
+        let finished = doing.name == "dodge"
+            || matches!(
+                reason.as_str(),
+                "arrived" | "done" | "stuck" | "dead" | "won" | "over"
+            );
+        self.did = Some((!finished).then(|| strip::Held::doing(doing, cap, ran)));
         self.timed(ran, &all)
     }
 }
+
+/// A landmark taller than this (metres) is looked at in its middle.
+const TALL: f32 = 4.0;
 
 /// A value for a `key=value` pair: bare, or in quotes if it has spaces.
 fn quoted(s: &str) -> String {
