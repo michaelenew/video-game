@@ -422,3 +422,90 @@ fn a_held_raise_carried_into_deep_water_is_let_go() {
     }
     assert_ne!(w.players[0].charging_stone, 0);
 }
+
+/// Ten seconds of one button pressed as often as a hand can: how many times
+/// each move began. `space` jumps again whenever it can as well.
+fn thrown_in_ten_seconds(
+    class: Class,
+    button: u32,
+    wet: bool,
+    space: bool,
+) -> Vec<(&'static str, u32)> {
+    let mut w = if wet {
+        swimmers(class, 6.0)
+    } else {
+        let mut w = World::arrive(
+            [class, Class::Champion],
+            valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        for (i, p) in w.players.iter_mut().enumerate() {
+            p.pos = V3::new(fx(0.0), fx(0.0), fx(250.0 + 6.0 * i as f32));
+            p.vel = V3::ZERO;
+            p.grounded = true;
+        }
+        for _ in 0..60 {
+            w.advance([Input::new(0), Input::new(0)]);
+        }
+        w
+    };
+    let mut out: Vec<(&'static str, u32)> = Vec::new();
+    let mut before = None;
+    for frame in 0..600u32 {
+        w.players[0].health = 750;
+        let mut keys = if frame % 4 < 2 { button } else { 0 };
+        if space && frame % 8 < 6 {
+            keys |= Input::SPACE as u32;
+        }
+        let input = at_them(&w, keys);
+        w.advance([input, Input::new(0)]);
+        let p = &w.players[0];
+        let now = p.action.attack_kind();
+        if let Some(kind) = now
+            && (before != now
+                || matches!(p.action, Action::Startup { left, .. } if left == sim::moves::get(class, kind).startup)
+                || matches!(p.action, Action::Channel { held: 0, .. }))
+        {
+            let name = sim::moves::get(class, kind).name;
+            match out.iter_mut().find(|e| e.0 == name) {
+                Some(e) => e.1 += 1,
+                None => out.push((name, 1)),
+            }
+        }
+        before = now;
+    }
+    out
+}
+
+/// **Water gives nobody more than dry land does** (2026-12-22): for every
+/// class and every button, no more moves begin in ten seconds over deep water
+/// than the same button gives on land, standing or jumping, whichever gives
+/// more. One exception, the owner's: the Elementalist's left click is the Air
+/// bolt there, held to what her Bolt on `Q` gives on land.
+#[test]
+fn ten_seconds_in_deep_water_throws_no_more_than_on_land() {
+    on();
+    let total = |v: &[(&'static str, u32)]| v.iter().map(|e| e.1).sum::<u32>();
+    for class in ALL_CLASSES {
+        let q = thrown_in_ten_seconds(class, Input::SPECIAL as u32, false, false);
+        for (name, b, hold) in presses() {
+            if hold > 1 || b & Input::SPACE as u32 != 0 {
+                continue;
+            }
+            let wet = thrown_in_ten_seconds(class, b, true, false);
+            let stand = thrown_in_ten_seconds(class, b, false, false);
+            let jump = thrown_in_ten_seconds(class, b, false, true);
+            eprintln!("{class:?} {name}: water {wet:?} | stand {stand:?} | jumping {jump:?}");
+            let mut land = total(&stand).max(total(&jump));
+            if class == Class::Elementalist && b == Input::LEFT as u32 {
+                land = land.max(total(&q));
+            }
+            assert!(
+                total(&wet) <= land,
+                "{class:?} {name}: {wet:?} in the water, {land} on land"
+            );
+        }
+    }
+}

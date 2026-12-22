@@ -10868,7 +10868,9 @@ floor.
 **Why** the owner: "Yes, turn it on with swimming at 55% and wading at 75%".
 **Verdict** kept on bot measures, not yet played. Against the three bred kinds
 that swim, a kill over a head takes 17 s against 16 s on dry ground (170 of 180
-won on both); against the Brackenmaw 26 of 60 won over a head against 30 dry,
-92 s against 70 s a kill (`docs/world/water-bodies/fighting-in-water.md`).
-Watch: whether 3.9 m/s reads as water; the Elementalist and the Dual mage
-against the Brackenmaw over a head.
+won on both); against the Brackenmaw put on the lake bed, 28 of 60 won over a head
+against 31 dry, 60 s against 40 s a kill
+(`docs/world/water-bodies/fighting-in-water.md`). No loophole found in what a
+swimmer can throw. **The Brackenmaw cannot follow into water over 1.6 m**, so a
+fighter with reach kills it from there for nothing: the Creature lead's.
+Watch: whether 3.9 m/s reads as water.
