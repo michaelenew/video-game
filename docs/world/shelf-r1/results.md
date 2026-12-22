@@ -42,9 +42,9 @@ lure and every node it reaches on the lid gets back (flood on a 1 m grid, ~30 s)
 over its cycle (real shapes); nothing east of x -36, over the hole or below the lid; cost ceiling. Findings fixed on the way:
 pits between lumps (pit filler `kit::fill_pits`, denser ridge), peg root clipped the trunk, hawser sway touched its neighbour.
 
-## Blind walks (run 2026-12-22, `start shelf <class>`)
+## Blind walks, first pair (2026-12-22, built at f09e1107: before the line merge at 0886386c)
 
-Two walkers, both audits passed (only the game tool), both past 10:00, neither died. Full reports: `walks.md`.
+Two walkers, both audits passed (only the game tool), both past 10:00, neither died. Full reports: `walks/first-pair.md`.
 
 | | slot 1 | slot 2 |
 | --- | --- | --- |
