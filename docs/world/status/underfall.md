@@ -428,3 +428,15 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - **Open: skill 50 no longer reaches the lookout (0/10)**; three cures tried, none kept.
 - **Open: Look's `the_table_names_the_courses_stones` fails** (one solid a stone assumed). A two-line fix is ready; the permission check refused my commit of it and the user has been asked.
 - Frame at the wake spot: 1,186k vertex runs (r13 1,183k), 128.3 MB of meshes (128.1).
+
+## Round 15 (coordinator: round 14 not merged; the climb and top wanted on the line with the foot mended)
+
+- Worker shore15 (one Sonnet, `wt/shore15`): broad shore plates back, the line's stones moved off them. Targets: apron to lookout 75 10/10 and 50 7/10; standing slips 0 deadly; stumble slips at most 53 of 600.
+- "Lid hole" is a name in the play tool only, over a real second hole no one can reach. Asked Rig to change it.
+- Left for a later round, by the coordinator: nothing to do at the top, and the mountain that cannot be climbed.
+- Look's stone test: still waits on the user's answer, or on Look.
+
+## For a later round: the second hole's ledges (coordinator's decision, 2026-12-22)
+
+- Keep the ledges; put a small find where they end, as a bonus branch. The hole stays visibly out of reach above it, and it must not read as the way out.
+- Measured from round 14's slot 2 log: from the ground at about (-152, 353) y 24 up 59.3 m in 20 steps to **(-152.4, 397.4) y 83.7**, where the steps end. Seen on the way or after: (-129, 395) y 52, (-133, 408) y 60, (-143, 412) y 65, (-159, 407) y 76. One tester climbed it. Round 13's slot 3 headed for the same hole and was stopped at a ledge low down.
