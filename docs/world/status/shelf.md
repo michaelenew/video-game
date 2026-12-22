@@ -11,5 +11,6 @@
 - Line merged at 0886386c (12-22; the Underfall's new climb and summit). Both theirs (summit::RISE/PEAK) and the Shelf's copy (shelf::peak) now stand on this branch: before the offer, check for a doubled mountain/landmark and tell the Underfall lead when ours is in so they delete theirs. Keep BROKEN[0] (-26.8, 565; the Novice's first class) in clear sight of the exit.
 
 ## Needs from other seats
+- Look lead (12-22): draws the mountain and the top's ground from underfall::summit::PEAK/RISE; swaps to shelf::peak::PEAK (same 12 rows, TALL = 8) once ours is on the line -- whoever of Look/Underfall reaches the line second makes the swap; tell Look the head. When the round is ready for looks, send Look the pieces in the order players notice them, with a picture of each.
 - Engine lead: land (a height field) on top of the roof -- today the roof's top is one flat plate at y 190 and only rock solids can go on it (land is one height per point, and that point is the cave floor). Until then, natural shapes are built from solids.
 - Creature lead: the top's animals from the generator once the place is described (light, water, cover, height, food, magic).
