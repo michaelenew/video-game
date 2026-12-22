@@ -10,6 +10,9 @@ unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it
 docs/world/playtests/round13-underfall/skill.md. Merged (aa312f53).
 Then, on the coordinator's word: `unseen` stops give no bearing or distance, only "the way there is not all on ground you
 have seen; look round first". Parked.
+Reviewed for the Underfall lead (2026-12-22, f845d6fd): "came into view" waits for a landing; agreed. Open, mine, next slot
+unless they take it: the time cap also ends a run mid-jump (`run_bot`, `if ran >= cap`), so repeated 15 s asks in the skill
+table may count falls that are the cap's; `go 0 575` says "a face 9 m high" where the only way is a swim.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
