@@ -1399,6 +1399,39 @@ impl Session {
         Some(format!("{what}, {side}, {d:.1} m{screen}"))
     }
 
+    /// Keep the kinds whose blow landed on the walker this frame.
+    fn note_strikers(&mut self, before: &World, bred: Option<usize>) {
+        let mut names: Vec<String> = bred.map(bred_name).into_iter().collect();
+        for (b, a) in before.monsters.iter().zip(self.w.monsters.iter()) {
+            if let (Some(b), Some(a)) = (b, a)
+                && !b.hit_used
+                && a.hit_used
+            {
+                names.push(lower(a.sp().name));
+            }
+        }
+        let sp = self.w.critters.sp();
+        for (b, a) in before.critters.iter().zip(self.w.critters.iter()) {
+            let used = |c: &sim::critter::Critter| c.has(sim::critter::flag::HIT_USED);
+            if a.alive() && !used(b) && used(a) {
+                names.push(if a.has(sim::critter::flag::LEADER) {
+                    "LEADER".to_string()
+                } else {
+                    lower(sp.name).trim_end_matches('s').to_string()
+                });
+            }
+        }
+        for n in names {
+            self.note_hostile(n);
+        }
+    }
+
+    fn note_hostile(&mut self, name: String) {
+        if !self.hostile_kinds.contains(&name) {
+            self.hostile_kinds.push(name);
+        }
+    }
+
     /// Has this body died (not merely gone out of sight)?
     pub(crate) fn has_fallen(&self, e: Ent) -> bool {
         let w = &self.w;
@@ -1577,6 +1610,8 @@ impl Session {
         let at = self.ran;
         let after = &self.w;
         let (was, now) = (before.players[0], after.players[0]);
+        // Whose blows landed, noted at the end (`note_strikers`).
+        let mut struck = None;
         if now.health < was.health {
             // The bred creature whose blow landed on the fighter this frame: its
             // `struck` bit is new, and no creature of its kind had it before.
@@ -1625,6 +1660,7 @@ impl Session {
                 at,
                 text: self.hit_text(&was, &now, cues, bred, striker),
             });
+            struck = Some(bred);
         }
         // **Your own blow landing**: what it struck and what is left of it.
         let slain = if !was.hit_used && now.hit_used {
@@ -2010,6 +2046,15 @@ impl Session {
                 });
             }
             self.bolted = bolted;
+            // What the screen shows attacking is not harmless (`bot::quiet`).
+            for v in views.iter().filter(|v| v.seen) {
+                if v.windup.is_some()
+                    || v.doing.starts_with("WINDUP")
+                    || v.doing.starts_with("STRIKING")
+                {
+                    self.note_hostile(v.name.clone());
+                }
+            }
             let seen: Vec<(Ent, V3, bool)> = views
                 .iter()
                 .filter(|v| v.seen)
@@ -2040,6 +2085,9 @@ impl Session {
                 }
                 self.mark_seen(ent, point);
             }
+        }
+        if let Some(bred) = struck {
+            self.note_strikers(before, bred);
         }
         evs
     }

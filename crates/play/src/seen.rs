@@ -39,6 +39,9 @@ pub(crate) type LandKey = (&'static str, i32, i32);
 pub(crate) struct Memory {
     cells: HashSet<(i32, i32)>,
     landmarks: Vec<LandKey>,
+    /// Parts, pieces and the cage that have been listed or seen: name and
+    /// place, whole metres.
+    things: Vec<(String, i32, i32)>,
     /// Where the body has stood on its feet, oldest first, in map metres
     /// `[x, y, z]`: the way back down (`go down`, and the stone words).
     trail: Vec<[f32; 3]>,
@@ -84,6 +87,19 @@ impl Memory {
 
     pub(crate) fn landmark_seen(&self, lm: &Landmark) -> bool {
         self.landmarks.contains(&Memory::land_key(lm))
+    }
+
+    pub(crate) fn thing_seen(&self, name: &str, x: f32, z: f32) -> bool {
+        self.things
+            .iter()
+            .any(|(n, a, b)| n == name && *a == x.round() as i32 && *b == z.round() as i32)
+    }
+
+    pub(crate) fn note_thing(&mut self, name: &str, x: f32, z: f32) {
+        if !self.thing_seen(name, x, z) {
+            self.things
+                .push((name.to_string(), x.round() as i32, z.round() as i32));
+        }
     }
 
     fn land_key(lm: &Landmark) -> LandKey {
@@ -147,6 +163,9 @@ impl Session {
         }
         for (_, _, lm) in self.landmarks_on_screen() {
             mem.note_landmark(&lm);
+        }
+        for (name, at) in self.things_listed() {
+            mem.note_thing(&name, m(at.x.add(o.x)), m(at.z.add(o.z)));
         }
         // The same eye within the same second shows the same ground: not drawn again. (Only
         // ever remembers less, never more; the landmarks, which the reply names, are above.)
