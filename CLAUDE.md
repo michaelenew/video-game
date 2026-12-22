@@ -526,9 +526,14 @@ session on the machine. So:
 
 ```
 ./scripts/cargo.sh fmt --all
-./scripts/cargo.sh clippy --workspace --all-targets
-./scripts/cargo.sh test --workspace
+./scripts/gate.sh
 ```
+
+`gate.sh` is format, every test, lint, the browser build's type-check and the
+frame budgets, once each; its last line is PASS or FAIL. While working, run the
+tests of what you touched: `./scripts/test-all.py -p sim --only combat,feel`.
+**A test that takes a minute is a cost every session pays**: the runner prints
+the ten slowest programs; look at them when yours is new there.
 
 These are the only checks there are: they run on your machine, and nothing
 runs them for you. The two workflows in `.github/` publish things and test
