@@ -1402,3 +1402,15 @@ Underfall round 13 goes now.
 - Four questions in it for the owner: does the Underfall have a night; is a
   day minutes or hours; is a sleeper a third state; are eggs ever in the
   bred creatures.
+
+## 2026-12-22 21:50 UTC — My fault: the line did not compile its tests
+
+- The "doc only" Creature head 4d6ba47b also carried a second copy of
+  `every_frame_at_the_great_tree` in crates/sim/tests/budget.rs (the
+  creature branch's older copy beside the one already on the line). I merged
+  it without a gate because the offer said no code, and my own look at the
+  diff cut the file list short. Engine caught it within 40 minutes.
+- Fixed here: budget.rs restored to the line's copy at 4ad17b22; sim's tests
+  compile again.
+- Rule from now: "doc only" is checked by me with the full file list
+  (`git diff --name-only`), and anything outside docs/ gets the gate.
