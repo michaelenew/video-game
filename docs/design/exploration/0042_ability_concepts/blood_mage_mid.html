@@ -161,51 +161,57 @@ function knight2(x,y,s,rot,rim){const u=s/200;g.save();g.translate(x,y);g.rotate
  g.save();g.globalCompositeOperation='lighter';g.strokeStyle=RM;g.lineWidth=2.2;g.beginPath();g.ellipse(14,-140,16,19,.9,Math.PI*1.0,Math.PI*1.7);g.stroke();g.restore();
  g.restore()}
 
-seed(5);const HZ=500;
-let sk=g.createLinearGradient(0,0,0,HZ);sk.addColorStop(0,'#09060f');sk.addColorStop(.6,'#2c1530');sk.addColorStop(1,'#84454d');g.fillStyle=sk;g.fillRect(0,0,W,HZ+4);
-for(let i=0;i<220;i++){g.fillStyle=`rgba(255,220,225,${R()*.4})`;g.fillRect(R()*W,R()*HZ*.7,1.3,1.3)}
-glow(280,170,340,'190,150,220',.4);g.fillStyle='#e0d6ea';g.beginPath();g.arc(280,170,34,0,7);g.fill();
-for(let i=0;i<12;i++){g.fillStyle=`rgba(90,50,80,${rr(.12,.3)})`;g.beginPath();g.ellipse(rr(0,W),rr(80,420),rr(150,420),rr(6,16),0,0,7);g.fill()}
-hills(400,90,'#2b1832','rgba(130,65,85,.65)',11);hills(450,70,'#201026','rgba(120,60,75,.55)',17);
-for(let i=0;i<50;i++)pine(rr(0,W),HZ-rr(0,40),rr(60,150),'#170c1b');
-menhir(1450,HZ+10,70,210,'#1b0f1f','rgba(200,120,140,.5)');menhir(1530,HZ+10,46,140,'#1b0f1f','rgba(200,120,140,.5)');menhir(200,HZ+4,50,150,'#1b0f1f','rgba(200,120,140,.5)');
-let hz=g.createLinearGradient(0,HZ-90,0,HZ+30);hz.addColorStop(0,'rgba(150,70,85,0)');hz.addColorStop(1,'rgba(150,70,85,.45)');g.fillStyle=hz;g.fillRect(0,HZ-90,W,120);
-let gr=g.createLinearGradient(0,HZ,0,H);gr.addColorStop(0,'#2f1c28');gr.addColorStop(1,'#07040a');g.fillStyle=gr;g.fillRect(0,HZ,W,H-HZ);
-for(let i=0;i<500;i++){const t=Math.pow(R(),1.3),y=HZ+t*(H-HZ);g.fillStyle=`rgba(${R()<.5?'50,80,35':'8,4,9'},${rr(.15,.4)})`;g.beginPath();g.ellipse(R()*W,y,rr(6,40)*(.3+t),rr(1,6)*(.3+t),0,0,7);g.fill()}
-for(let i=0;i<60;i++){const t=R(),y=HZ+10+t*(H-HZ-10),x=R()*W;g.strokeStyle='rgba(30,50,25,.7)';g.lineWidth=1.5;for(let k=0;k<4;k++){g.beginPath();g.moveTo(x+k*3,y);g.lineTo(x+k*3+rr(-6,6),y-rr(8,26)*(.3+t));g.stroke()}}
-// blood plant (midground), thorn arms reaching up-right toward him
-const PX=840,PY=800;
-glow(PX,PY,440,'255,40,40',.4);pool(PX,PY+6,250,40,'#7a0a14','#a8202a');
-seed(91);for(let i=0;i<8;i++){const dx=(i-3.5)*24;briar(PX+dx,PY+rr(-4,8),-Math.PI/2+(i-3.5)*.16+.22,rr(260,400),22-Math.abs(i-3.5)*1.5,0,'255,140,90')}
-for(let i=0;i<3;i++)briar(PX+30+i*18,PY,-.55-i*.1,320,14,0,'255,140,90');
-glow(PX,PY-250,260,'255,60,50',.25);
-// enemy hauled over, mid-tug
-const EX=1110,EY=430,ER=-1.3,ES=330;
-glow(EX,EY,300,'255,60,60',.22);
-knight2(EX,EY,ES,ER,'255,150,100');
-const u=ES/200,lx=-22,ly=-86;const HX=EX+(lx*Math.cos(ER)-ly*Math.sin(ER))*u,HY=EY+(lx*Math.sin(ER)+ly*Math.cos(ER))*u;
-// scythe blade bitten into his shoulder
-g.save();g.translate(HX,HY);g.rotate(-2.9);g.fillStyle='#1c0e12';g.beginPath();g.moveTo(0,0);g.bezierCurveTo(30,-10,60,-6,80,30);g.bezierCurveTo(56,8,30,6,0,10);g.fill();g.save();g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,70,60,.95)';g.lineWidth=3;g.beginPath();g.moveTo(80,30);g.bezierCurveTo(56,8,30,6,0,10);g.stroke();g.restore();g.restore();
-glow(HX,HY,70,'255,60,50',.9);
-// blood streaming from the bite toward the plant
-for(let i=0;i<150;i++){const t=R(),x=HX-t*(HX-PX-150)+rr(-9,9),y=HY+t*t*300+rr(-9,9);glow(x,y,rr(2,6),'255,50,50',.8)}
-g.save();g.globalCompositeOperation='lighter';for(let i=0;i<50;i++){const y=EY+rr(-140,140),x=EX+rr(60,260);g.strokeStyle=`rgba(255,120,100,${rr(.1,.4)})`;g.lineWidth=rr(1,3);g.beginPath();g.moveTo(x,y);g.lineTo(x+rr(40,160),y-rr(0,25));g.stroke()}g.restore();
-// the cord: raised hand to hook, taut
-const GX=520,GY=330;
-const ctrl=[(GX+HX)/2,(GY+HY)/2+26];
-function cp(t){const q=1-t;return[q*q*GX+2*q*t*ctrl[0]+t*t*HX,q*q*GY+2*q*t*ctrl[1]+t*t*HY]}
-glow((GX+HX)/2,(GY+HY)/2,300,'255,50,50',.22);
-for(const [c,w] of [['50,3,10',13],['205,24,34',7],['255,130,110',2.4]]){g.strokeStyle=`rgba(${c},1)`;g.lineWidth=w;g.lineCap='round';g.beginPath();for(let i=0;i<=60;i++){const p=cp(i/60);i?g.lineTo(...p):g.moveTo(...p)}g.stroke()}
-for(let i=1;i<28;i++){const p=cp(i/28);g.fillStyle='rgba(255,180,160,.9)';g.beginPath();g.arc(p[0],p[1],3,0,7);g.fill()}
-g.save();g.globalCompositeOperation='lighter';for(let i=0;i<36;i++){const p=cp(R());glow(p[0],p[1],rr(8,18),'255,60,50',.5)}g.restore();
-// her, hand raised to the cord, other hand on the haft
-glow(340,640,260,'255,80,70',.18);
-mage2(330,H-30,360,1,'255,120,110',[GX,GY],[300,H-330]);
-scythe2(300,H-330,400,-1.7,1);
-glow(GX,GY,70,'255,70,60',.95);glow(GX,GY,20,'255,230,210',.9);
-g.save();g.globalCompositeOperation='lighter';for(let i=0;i<240;i++){g.fillStyle=`rgba(255,${80+R()*100|0},60,${rr(.2,.8)})`;g.fillRect(R()*W,R()*H,rr(1,3),rr(1,3))}g.restore();
-paint(900,500,150000,-.25);
-glow(GX,GY,18,'255,235,220',.9);glow(HX,HY,26,'255,170,140',.7);
-vignette(.75);grain(20000,.05);
+seed(44);const HZ=420;
+let sk=g.createLinearGradient(0,0,0,HZ+10);sk.addColorStop(0,'#14091c');sk.addColorStop(.55,'#4a1a2c');sk.addColorStop(1,'#b0483a');g.fillStyle=sk;g.fillRect(0,0,W,HZ+10);
+glow(800,HZ,700,'255,90,60',.4);
+for(let i=0;i<100;i++){g.fillStyle=`rgba(255,230,230,${R()*.3})`;g.fillRect(R()*W,R()*HZ*.4,1.2,1.2)}
+for(let i=0;i<14;i++){g.fillStyle=`rgba(${R()<.5?'100,40,60':'230,110,90'},${rr(.1,.26)})`;g.beginPath();g.ellipse(rr(0,W),rr(100,HZ-20),rr(150,430),rr(6,18),0,0,7);g.fill()}
+hills(370,60,'#331a30','rgba(190,90,70,.6)',5);hills(400,35,'#27142a','rgba(180,80,65,.5)',13);
+for(let i=0;i<46;i++)pine(rr(0,W),HZ+4,rr(40,120),'#180c1a');
+menhir(300,HZ+6,60,170,'#1d0f1e','rgba(255,150,110,.5)');menhir(1330,HZ+6,70,200,'#1d0f1e','rgba(255,150,110,.5)');
+let hz=g.createLinearGradient(0,HZ-50,0,HZ+25);hz.addColorStop(0,'rgba(220,100,80,0)');hz.addColorStop(1,'rgba(220,100,80,.4)');g.fillStyle=hz;g.fillRect(0,HZ-50,W,75);
+let gr=g.createLinearGradient(0,HZ,0,H);gr.addColorStop(0,'#35261f');gr.addColorStop(1,'#0c0709');g.fillStyle=gr;g.fillRect(0,HZ,W,H-HZ);
+for(let i=0;i<800;i++){const t=Math.pow(R(),1.2),y=HZ+2+t*(H-HZ),x=R()*W;g.fillStyle=`rgba(${R()<.5?'60,60,28':'18,10,10'},${rr(.2,.5)})`;g.beginPath();g.ellipse(x,y,rr(8,50)*(.3+t),rr(1.5,5)*(.3+t),0,0,7);g.fill()}
+for(let i=0;i<1500;i++){const t=Math.pow(R(),1.1),y=HZ+3+t*(H-HZ),x=R()*W,l=rr(6,22)*(.25+t*1.4);g.strokeStyle=`rgba(${70+R()*40|0},${90+R()*40|0},40,${rr(.5,.9)})`;g.lineWidth=1+l/30;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+rr(-4,4),y-l*.6,x+rr(-9,9),y-l);g.stroke()}
+const CX=800,CY=690,RX=640,RY=92; // ground ellipse under the ring
+// glow on ground from ring
+glow(CX,CY,760,'255,50,40',.3);
+g.save();g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,70,50,.22)';g.lineWidth=40;g.beginPath();g.ellipse(CX,CY+8,RX,RY,0,0,7);g.stroke();g.restore();
+function ringHalf(a0,a1,k){ // k: brightness; blade ring at knee height drawn as trailing arcs
+ g.save();g.globalCompositeOperation='lighter';
+ for(let i=0;i<14;i++){const t=i/14;g.strokeStyle=`rgba(255,${50+t*40|0},${40+t*20|0},${(1-t)*.5*k})`;g.lineWidth=34*(1-t)+3;g.beginPath();g.ellipse(CX,CY-46,RX,RY,0,a0,a1-t*.7);g.stroke()}
+ g.strokeStyle=`rgba(255,235,215,${.95*k})`;g.lineWidth=4;g.beginPath();g.ellipse(CX,CY-46,RX,RY,0,a0,a1);g.stroke();
+ g.restore()}
+// plants around the ring: bursting
+const P=[];for(let i=0;i<12;i++){const a=i/12*6.283+.2;P.push({a,x:CX+Math.cos(a)*(RX*1.02),y:CY+Math.sin(a)*(RY*1.02)})}
+P.sort((p,q)=>p.y-q.y);
+function burst(p){const s=.55+.7*(p.y-HZ)/(H-HZ);const dirx=Math.cos(p.a),diry=Math.sin(p.a);
+ g.fillStyle='#1c0a0c';for(let i=0;i<5;i++){g.beginPath();g.ellipse(p.x+rr(-30,30)*s,p.y+rr(-6,6),rr(6,16)*s,rr(3,6)*s,0,0,7);g.fill()}
+ // stump left standing
+ stalk2(p.x,p.y,rr(110,190)*s,rr(-.3,.3),20*s,'#1d0b0d','rgba(255,150,100,.9)',p.a*5,.5);
+ // thorn spray outward along the blade's line
+ for(let i=0;i<150;i++){const sp=rr(30,380)*s,ang=Math.atan2(diry*2.4,dirx)+rr(-.6,.6),lift=rr(20,200)*s;const x=p.x+Math.cos(ang)*sp,y=p.y+Math.sin(ang)*sp*.28-lift*(1-sp/360)*.9;const tl=rr(16,40)*s;g.strokeStyle=`rgba(255,${100+R()*90|0},70,${rr(.4,.95)})`;g.lineWidth=2*s+.8;g.beginPath();g.moveTo(x-Math.cos(ang)*tl,y-Math.sin(ang)*tl*.3);g.lineTo(x,y);g.stroke();
+  g.fillStyle='#240c0e';g.beginPath();g.moveTo(x,y);g.lineTo(x-Math.cos(ang)*tl*.5-3*s,y-Math.sin(ang)*tl*.15-3*s);g.lineTo(x-Math.cos(ang)*tl*.5+3*s,y-Math.sin(ang)*tl*.15+3*s);g.fill()}
+ // stalk fragments tumbling
+ for(let i=0;i<16;i++){const sp=rr(30,260)*s,ang=Math.atan2(diry*2.4,dirx)+rr(-.7,.7);g.save();g.translate(p.x+Math.cos(ang)*sp,p.y+Math.sin(ang)*sp*.28-rr(30,140)*s);g.rotate(rr(0,6));g.strokeStyle='#1d0b0d';g.lineWidth=9*s;g.beginPath();g.moveTo(-26*s,0);g.lineTo(26*s,0);g.stroke();g.strokeStyle='rgba(255,150,100,.8)';g.lineWidth=1;g.beginPath();g.moveTo(-26*s,-3);g.lineTo(26*s,-3);g.stroke();g.restore()}
+ glow(p.x,p.y-30*s,90*s,'255,70,50',.6)}
+// back half of ring and back plants
+ringHalf(Math.PI,Math.PI*2,.75);
+for(const p of P)if(p.y<CY)burst(p);
+// her, mid-spin at the centre
+glow(CX,CY-120,260,'255,70,50',.3);
+mage2(CX,CY+30,290,1,'255,150,110',[CX+60,CY-150],[CX-40,CY-110]);
+scythe2(CX+60,CY-150,330,.62,1);
+// front half of ring + front plants
+ringHalf(0,Math.PI,1);
+for(const p of P)if(p.y>=CY)burst(p);
+// enemy leaping over the blade (front right)
+const EX=1200,EY=560;glow(EX,EY+60,200,'255,80,50',.4);
+knight2(EX,EY,230,-.45,'255,150,100');
+// dust and embers
+g.save();g.globalCompositeOperation='lighter';for(let i=0;i<260;i++){g.fillStyle=`rgba(255,${80+R()*100|0},60,${rr(.2,.8)})`;g.fillRect(R()*W,rr(HZ,H),rr(1,3),rr(1,3))}g.restore();
+paint(800,600,150000,-.1);
+ringHalf(0,Math.PI,.6);glow(CX+60,CY-150,12,'255,235,220',.9);
+vignette(.7);grain(20000,.05);
 
 </script></body></html>

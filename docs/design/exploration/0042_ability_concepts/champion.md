@@ -446,6 +446,87 @@ says go.
 
 ---
 
+## Round 1c -- under the owner's rule: big moves, low execution floor (2026-12-22)
+
+The rule ([README](README.md), [0041 §2](../0041_the_ability_layer.md)): one press,
+one obvious big effect, the skill is **when and where**, never how; the floor is
+low, not zero, so an ability may lean on what the clicks put in the world. Against
+monsters it is strong because it is big; against a good player it is area denial
+or the follow-up on a stunned or mispositioned one. Re-read against that, two of
+the Champion's three fail, as the lead said.
+
+### Remembrance, redone: a cooldown ability, always there when ready
+
+- **Does:** one press calls the **Echo**, the 12 m ghost of an old champion (as
+  pictured), behind him for **8 s**. For those 8 s **every link he throws is
+  repeated 10 frames later at giant scale**, aimed where he swung (a copied swing):
+  a sword link a half-circle sweep, a hammer link a crater, a spear link a long
+  lunge; his third link makes it turn a full circle and shake the arena. Each echo
+  blow does about half what his own would and knocks the struck down. There is
+  nothing to earn and nothing to keep: no gate to open it and nothing that ends it
+  early. He just fights, and every blow he throws is doubled.
+- **The Count (or momentum) only makes it bigger:** the Echo is sized by the Count
+  *when it is called*: under 12 a **6 m** Echo with the sweep a little under half
+  as wide; 12 to 29 a **9 m** one; 30 and over the full **12 m** one with the
+  full-circle third blow. It is never gated and never lost: a low Count means a
+  smaller giant, not no giant. (If the owner folds the Count into momentum, the
+  same three sizes read off the momentum meter's three glows instead; nothing
+  here needs the Count to exist.)
+- **Tie:** *shaped* (every click is two blows). **Currency:** time survived, a
+  **60 s cooldown, starting spent** at the start of a fight, which also keeps it
+  from being a first move. **Aim:** a copied swing; no new aiming.
+- **Why it keeps the Aran feel:** the heavy sweeping arc that hits everything round
+  him, the old champion beside him, and the Count's three sizes as the memory
+  coming back piece by piece.
+- **Counter, and how it plays at each level.** Against a monster it is the biggest
+  damage he has: timed to a creature's open window, eight seconds of doubled blows
+  and knock-downs. Against a good opponent every echo blow is **a telegraphed
+  second hit, 10 frames behind the first**, with a long recovery (about 25 frames)
+  in which he is open; they leave the arc and punish the recovery. What it does at
+  high level is **remove options**: for 8 s a 9 m to 12 m ring round him is
+  somewhere they cannot stand still in, and a mispositioned or stunned opponent
+  eats the full set. A blow taken does not end it. No loss condition, so no
+  execution test.
+
+### Lists, redone: one press, a ring that makes his clicks big
+
+- **Does:** one press drives the stake at the crosshair's spot (up to 14 m) and
+  claims an **8 m radius** ring for **10 s**. Inside the ring **his ordinary clicks
+  are bigger**: each link has about a third more reach and throws a shockwave
+  through the ground that hits everything standing in the ring within 4 m of where
+  it landed. And **every third blow he lands in the ring, whenever it is, rings the
+  stake**: a ring-wide shockwave from the stake that throws up everyone in it. There
+  is no sweet spot and no timing: any blow counts, and a blow anywhere in the ring
+  counts.
+- **Tie:** *anchored* (he fights *in* the ring, and the clicks do the rest).
+  **Currency:** time survived, a **25 s cooldown, starting spent**. **Aim:** grounded.
+- **Picture:** a wide ring of gold light on the floor, the stake ringing at its
+  middle, and each of his swings throwing a pulse of cracked ground outward.
+- **Counter:** it is **area denial** against a good player (they stay out of a
+  large, plainly lit circle, or break the stake: three blows) and, against a
+  creature, either luring or fighting it in the ring and eating the ring-waves.
+  At the start of a fight it is spent, so nobody opens with it.
+- **Early-tier check:** one press; works with one weapon and no momentum (first class
+  stage); the clicks inside it get something big; no test of anything.
+
+### Quicksilver against the rule, in a line
+
+**Passes the floor** (one press, no timing: the distance picks the weapon for him),
+**but is a changed core rather than a big move**: I would keep it and make it big by
+having each link throw a silver wave of its weapon's shape past its own reach (a
+hammer ring, a sword crescent, a spear lance), which also gives it a monster use.
+
+### What changes in the set
+
+| | Early: Lists | Mid: Quicksilver | Late: Remembrance |
+| --- | --- | --- | --- |
+| Press | one, at a spot | one | one |
+| Limiter | 25 s cooldown | charge (a Count crossing, or a cooldown) | 60 s cooldown |
+| Skill | where to plant it | where to fight it | when to call it |
+| Big because | ring-waves on every click | silver waves past reach | a giant doubles every blow |
+
+---
+
 ## Round 2: concept art
 
 Each is a painted 1600 x 900 illustration, made in a self-contained canvas page

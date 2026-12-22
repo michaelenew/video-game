@@ -20,15 +20,15 @@ painting with a brush-dab pass, rendered headless.
 
 | Class | Early | Mid | Late |
 | --- | --- | --- | --- |
-| [Champion](champion.md) | **Lists**: a stake claims a ring that widens his timing; three timed blows ring it and split the ground | **Quicksilver**: the three weapons melt into one; distance to the target picks hammer, sword or spear | **Remembrance**: at a Count of 50 landed blows, a 12 m ghost of an old champion repeats each blow at five times the size |
+| [Champion](champion.md) | **Lists**: one press stakes an 8 m ring; inside it his blows reach further, and every third ring the stake into a ring-wide shockwave | **Quicksilver**: the three weapons melt into one; distance to the target picks hammer, sword or spear, and each link throws a silver wave past its reach | **Remembrance**: on a 60 s cooldown, a ghost of an old champion repeats every blow for 8 s at giant scale; the Count only sets its size |
 | | ![](champion_early.jpg) | ![](champion_mid.jpg) | ![](champion_late.jpg) |
-| [Elementalist](elementalist.md) | **Rockslide** (earth): her standing stones rear up at the head of a rubble wave; more stones, bigger slide | **Tornado** (wind): a steered funnel that swallows her stones as weapons; a lit stone makes it a fire tornado | **Falling Heaven**: her stones come down as meteors, bigger the higher they hung. Second late: **Firestorm** (fire), fire rains on a 20 m patch and lit stones spit it back up |
-| | ![](elementalist_early.jpg) | ![](elementalist_mid.jpg) | ![](elementalist_late.jpg) ![](elementalist_late2.jpg) |
-| [Dual mage](dual_mage.md) | **Seeking Motes**: each landed strike spawns a mote of its colour; the key looses them one at a time, curving into the target | **Wake**: a ribbon left on her path that her strikes ignite | **The Conjunction**: two suns cross the sky, swelling with her hits and shrinking with theirs, and meet where she stood |
+| [Elementalist](elementalist.md) | **Rockslide** (earth): her standing stones rear up at the head of a rubble wave; more stones, bigger slide | **Tornado** (wind): cast at a spot, it walks toward the nearest body and swallows her stones as weapons. Beside it: **Ringstones** (earth), one press rings every stone with 5.5 m of slow and pulsing stagger | **Falling Heaven**: her stones come down as meteors, bigger the higher they hung. Second late: **Firestorm** (fire) |
+| | ![](elementalist_early.jpg) | ![](elementalist_mid.jpg) ![](elementalist_mid2.jpg) | ![](elementalist_late.jpg) ![](elementalist_late2.jpg) |
+| [Dual mage](dual_mage.md) | **Seeking Motes**: landed strikes spawn motes; the key looses them one at a time, curving into the target; a light and a dark landing together burst | **Penumbra**: a 12 m disc, half light, half dark, where every strike she lands bursts 3 m | **The Conjunction**: two suns cross the sky and meet where she stood |
 | | ![](dual_mage_early.jpg) | ![](dual_mage_mid.jpg) | ![](dual_mage_late.jpg) |
 | [Shadow Reaver](shadow_reaver.md) | **Tithe**: the lotus made bigger, paid in *seals* banked from cashed marks | **The Hungry Dark**: her shadow pours out as a living stain, eats a marked foe's marks bite by bite, and comes home fat | **Already Done**: she sinks into her shadow; every marked body on the field is struck at once by a storm of cuts while she walks away |
 | | ![](shadow_reaver_early.jpg) | ![](shadow_reaver_mid.jpg) | ![](shadow_reaver_late.jpg) |
-| [Blood mage](blood_mage.md) | **Gather**: Coagulate made bigger; every pool slides into one | **Strings**: a red cord ties a hooked foe to her movement | **The Red Harvest**: a blood moon fills from spilled blood, then her ground erupts into thorn forest |
+| [Blood mage](blood_mage.md) | **The Spreading Sickness**: one press blooms every pool into a 5 m rotting circle that bleeds and slows | **The Great Reap**: one scythe spin cuts a 12 m ring; every plant of hers in it bursts into thorns | **The Red Harvest**: a blood moon fills from spilled blood, then her ground erupts into thorn forest |
 | | ![](blood_mage_early.jpg) | ![](blood_mage_mid.jpg) | ![](blood_mage_late.jpg) |
 
 ## Round 3: the owner's notes (2026-12-22)
@@ -89,6 +89,13 @@ when and where**. The lead's read of the current picks against it:
 | Gather, Strings | No | Pool and cord management: intricate. |
 
 The ones marked No are candidates for another round under this rule.
+
+**Round 4 (the same day)** answered the No column: Lists and Remembrance were
+reworked to one press each (no timing, no gate); the Tornado walks on its own;
+Henge came back as Ringstones; Wake became Penumbra; Gather and Strings became
+the Spreading Sickness and the Great Reap. Every pick in the table above now
+passes. The Lists and Remembrance pictures still fit; Quicksilver's does not
+show its new silver wave.
 
 **The owner's calibration, the same day:** "More the level I'd go for is
 something like henge, but in a decent circle around each structure. Easier to

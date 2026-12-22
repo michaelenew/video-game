@@ -211,8 +211,8 @@ Each picture is painted on a canvas by `dual_mage_<tier>.html` (rendered at 1600
 
 Both lashes in the air at once: the dark one rises from behind her, the light one from behind the pale ghost of her last step, and they cross on the horned brute in a flash of white.
 
-### Mid: Wake
-![Wake](dual_mage_mid.jpg)
+### Mid: Wake (superseded by Penumbra, see the end of this document)
+(Wake image replaced by Penumbra below.)
 
 Seen from behind and above: the coil of two-stranded ribbon she has run round the brute, one stretch igniting in pillars of light as her strike passes through it.
 
@@ -250,3 +250,53 @@ Compared with the other two early candidates: Afterimage was about *where she st
 ![Seeking Motes](dual_mage_early.jpg)
 
 Motes hang behind her shoulders, dark on her left and light on her right; one light mote has just been loosed and bends away from behind her, another light and a dark one are mid-arc, and a trail arcs into the beast where the first has burst on its chest.
+
+## The owner's new rule, and a mid ability to replace Wake (2026-12-22)
+
+**The rule** (the owner, 2026-12-22): abilities need a **low execution floor** and are **big moves**. At low levels and against monsters they are strong because they are big and do more damage. At high levels they become a strategic investment to remove options or to capitalise on poor positioning, because high-level opponents will generally dodge. The calibration is Henge redone as "a decent circle around each structure. Easier to execute, bigger, but still a bit of interplay with the clicks." Meteor works: area denial at high levels, or a hit on a stunned opponent. Ideas only; no art.
+
+**Wake fails it.** A ribbon that her strikes must then ignite is a drawing exercise with a second step. The floor is high and the payoff is small. Wake stays in this document as a record only.
+
+### Three one-press replacements for the mid tier
+
+**M4 · Penumbra** (candidate, a field)
+*The ground round her becomes a half-light, half-dark disc, and her blows inside it burst.*
+One press puts a disc of about 12 m radius on the ground round her feet (it stays where she cast it) for 6 s: half ivory and gold, half obsidian and violet, with a slow seam between. Anyone inside takes a light steady tick (about one auto per second). **Every strike of hers that lands on a body inside the disc erupts into a 3 m burst of its own colour**, so the clicks gain area for free: no new timing, just bigger hits. Dark and light bursts that overlap annihilate, as ever.
+- **Tie:** shaped (the clicks become area strikes while it lasts). **Currency:** time survived: a 24 s cooldown that starts the fight running, so it cannot open one. **Aim:** grounded (centred on her; she can aim it up to 8 m away to catch a retreating opponent).
+- **Picture:** a huge round seal of two colours burning into a clearing, a girl in the middle, bursts of light and dark going off on the beast.
+- **Facing it:** low level, it is a big, obvious damage zone that makes every blow count more. At high level it is area denial: a 12 m disc over a 6 s window removes the safe ground, so the opponent must leave it, leave it badly, or fight in it. The rim is plainly visible and the opponent can simply step out; that is the counter, and her counter-counter is to follow them to the edge while the disc stays where it was. A creature version: a boss that sets a ring of two-coloured fire round its own feet.
+
+**M5 · Collision** (candidate, a meteor)
+*Her two beings come in from either side along the ground and meet where she stood.*
+One press: after a 1 s wind-up (a visible glowing line along the ground on both sides, 20 m each way), the beings sweep in and meet at her; she springs clear upward as the existing annihilation does, and they annihilate where she was: **a 10 m blast, worth about six autos**, scaled by her lower bar (so landing strikes beforehand makes it bigger). It is her chord, beefed up, as the owner's rule says of today's `Q`/`E`.
+- **Tie:** fed (the clicks build the bars it spends) and opened (a stunned or cornered opponent is a free hit). **Currency:** a bar, half the lower one, plus a 16 s cooldown. **Aim:** behind (the strikes), grounded for the blast point.
+- **Picture:** two walls of light and dark racing across a plain and crashing into a white burst, her figure rising out of it.
+- **Facing it:** the wind-up is a long readable telegraph, so high-level opponents dodge it by leaving the point; its value is as area denial and for punishing a stun. Against a monster in a recovery window it is a huge hit.
+
+**M6 · Tide** (candidate, a stance)
+*For a while one of her forces runs strong, and its strikes are wider and slower to avoid.*
+One press while holding either click chooses the side: for 10 s every strike of that colour is **50% wider and 30% heavier**, and the other colour is unavailable. A window of easy, big, one-colour pressure.
+- **Tie:** shaped. **Currency:** time survived (a 28 s cooldown, empty at fight start). **Aim:** behind, unchanged.
+- **Picture:** one colour of her wings flaring huge while the other folds.
+- **Facing it:** the colour is readable, but the move gives only a bigger version of what she already does, and removing a colour is a nerf more than a spectacle. Not picked: lowest floor, least memorable.
+
+### Pick: M4 Penumbra
+It is the cleanest fit to the Henge calibration (a big circle, one press, the clicks still do the work and are better inside it), it reads at a glance, and it gives a high-level player a clear decision (where do I put the disc?) rather than an execution test. Wake's idea (her path matters) is dropped, not delayed.
+**Limiter:** a 24 s cooldown, started at the beginning of every fight; a hit she takes does not break it. **Counter:** step out of a visible rim; it expires in 6 s; it can be placed only where she can see.
+**Strongest not picked:** M5 Collision, which is the Meteor shape and would be a fine late-mid ability or a subclass option.
+
+### The other two against the rule
+
+- **Seeking Motes (early):** passes the floor (one key, the curve homes for her, no timing), but is the least big of the three: each mote is a third of an auto. Suggested fix if it feels thin: let a dark and a light mote that land together burst for a whole auto each, so loosed pairs are the big hit.
+- **The Conjunction (late):** passes (one press, twelve seconds of play she is already doing, and a gigantic result with a very long, readable telegraph); at low levels or against monsters it is simply enormous, and at high levels it is the area-denial and punish-the-stun tool the owner described, since the opponent either dodges the blast point or hurts her to shrink it.
+
+## Decisions and Round 2 for Penumbra (2026-12-22)
+
+**Approved by the owner's side:** Penumbra is the mid pick, replacing Wake. Seeking Motes keeps its place as the early pick, with one change.
+
+**Seeking Motes fix, now part of the ability.** A dark mote and a light mote that land on the same target within a few frames of each other **burst for a full auto each** (instead of the smaller annihilation burst written above). Released in alternating colours, the string therefore deals pair damage, and loosed pairs are the big hit. The release order is the player's choice through which colour they landed last, so the click they chose to land becomes the pairing they throw later. Everything else (cap 6, 10 frames apart, one key, hits as the only currency) is unchanged.
+
+### Mid: Penumbra
+![Penumbra](dual_mage_mid.jpg)
+
+Seen from behind and above at night in the valley: a 12 m disc split cleanly down the middle, pale gold on her right and violet-black on her left, a bright seam between the halves and a sharp glowing ring as the edge you step out of. She stands at the seam mid-strike; her lash lands on a brute inside the disc and bursts into a 3 m flower of light and dark petals; a second brute at the rim is stepping out.

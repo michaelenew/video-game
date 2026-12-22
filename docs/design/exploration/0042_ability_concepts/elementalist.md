@@ -422,3 +422,85 @@ Fire falls from a smoke-black sky onto a wide patch, drawn on the floor as a rin
 are chimneys, each spitting a column of flame back up; between them the ground is dark and broken
 with clusters of sheets, tongues and embers of fire and glowing seams. An enemy runs through it, and
 she stands as a dark silhouette with rim light at the edge, the heat bending the air.
+
+---
+
+## 2026-12-22 (third round) -- lower execution floor, big moves
+
+The owner's rule: *"Abilities need to be lower execution floor, big moves. At low levels and
+against monsters they're stronger because they are big and do more damage. At high levels the
+abilities become a strategic investment to remove options or capitalize on poor positioning,
+because high level opponents will generally dodge."* On Henge: *"something like henge, but in a decent
+circle around each structure. Easier to execute, bigger, but still a bit of interplay with the clicks."*
+Falling Heaven is the model: one press, big, readable, and for a good player a way to deny space
+or punish a stun rather than a hit that lands by itself.
+
+**The test used below.** One press, no live steering or multi-part setup; big and readable; strong
+against monsters; against a good player it removes options or punishes a stagger rather than hitting.
+
+### 1 · Henge, redone as Ringstones (earth)
+
+*She presses once and every stone she has made claims the ground round it.*
+
+- **Does.** One press, no aim, no triangle, no minimum number of stones: **every standing stone
+  gets a ring 5.5 m in radius** (a body-height stone is about 1 m wide, so a ring is as wide as a
+  small room) for 10 s. Ground in a ring is **heavy**: anyone but her moves at 65%, their dodge goes
+  60% as far, and every 2 s the stone pulses, staggering whoever stands in the ring and dealing
+  moderate damage (about a quarter of a full Strike). Rings do not stack where they overlap, so
+  a player never has to do geometry. **Sizing.** 5.5 m is a little under half her pushes' reach
+  and about one and a half dodges wide: too small to ignore, small enough that a player standing
+  at 8 m is not in it. A ring is drawn on the floor in earth (one element), so it can be read at a glance.
+- **Clicks.** A stone's ring makes the clicks the way her stones already do, only bigger:
+  Raise inside a ring has **no churn telegraph** (the ground is already hers), a Bolt or Cataclysm
+  through the stone breaks it as now and **throws its ring's pulse outward as one shock**, and a lit
+  stone's ring is hot as well as heavy. So she is rewarded for placing stones where she wants the fight
+  and for standing near them. **Tie:** *anchored and shaped*.
+- **Limiter.** Time survived (~30 s) and the stones themselves: no stones, nothing; a stone broken
+  by her push, or by an enemy, loses its ring. **Aim.** None (a self-cast); a new aim kind is not needed.
+- **Counter.** In versus the rings are huge and readable: walk out, or break the stone (a stone is
+  a short, committed target). For a strong player the use is to take **the dodge away** in a room
+  so a following Cataclysm or Rockslide lands, or to make a corner unusable. Creature version: a
+  beast that stamps and the ground around its totems goes heavy.
+- **Verdict.** It passes the rule: one press, bigger than Henge, strong on a monster that stands
+  among her stones, and a space-denial investment against a good player. **It sits *beside* the
+  Tornado as a second mid option, not instead of it:** the Tornado is a moving threat that herds
+  a fight, Ringstones a fixed one that holds a ground, and the open loadout is the place to choose one.
+
+### 2 · Tornado, fixed: one press, then it walks
+
+Live steering is execution, so it is gone. **One press at a spot** (grounded, aimed like Quake),
+and then the funnel **wanders by itself**: it drifts at 4 m/s toward the **nearest body that is not
+hers** within 25 m, and with nobody near it drifts straight along the line from her through the spot.
+Twelve seconds, big (4 m base, 12 m tall), lifts her stones into orbit as before, makes a fire tornado
+if a lit one is swallowed, and does not hurt her. It keeps its tie (*anchored*: stones near its
+path are armed) and its limiter (time survived, ~35 s).
+
+- **Against a good player.** It walks toward you slowly, so it herds: you leave its path, and it
+  removes the space it covers and the dodges you spend getting out. Capitalising on poor
+  positioning is *placing it on a corner or on a stunned opponent*. Against a monster it is simply big.
+- **`aim.rs`.** The note about a continuous-steer function is **withdrawn**: the placement is
+  grounded and the wander is a walk the funnel makes, exactly as a creature's chase is. Nothing new is needed.
+- **Verdict.** Passes. If one mid has to be picked, the Tornado is the better *picture*; Ringstones the
+  easier *tool*. I would keep the Tornado as the pick and offer Ringstones as the second.
+
+### 3 · The others against the rule
+
+- **Rockslide (early).** Passes: one press along the line she pointed (the same racing line as
+  Fissure), strong against a monster standing in a lane, and a good player simply steps off its line,
+  where its job is to take the lane and leave rough ground.
+- **Firestorm (late).** Passes: one press at a spot for 8 s of big rain, area denial for a good player,
+  and the best punish for a stagger or a monster cooldown window. Its only extra is the lit stones,
+  which feed it but are not required for it to fall.
+
+### Art for Ringstones (2026-12-22)
+
+**Ringstones** (second mid ability, `elementalist_mid2.jpg`):
+
+![Ringstones](elementalist_mid2.jpg)
+
+Five of her standing stones across a dusk valley field, each with a wide ring of earth-power round it:
+cracked ground glowing amber at the rim, the turf inside pressed flat and dark, grit hanging in the
+air. One ring is mid-pulse, shockwave ripples spreading out with a horned warrior staggered to one
+knee inside it. A second warrior wades slowly through another ring, dragged, with faint ghost trails
+behind him. One stone is lit and its ring shimmers with heat and small flames. She stands outside
+the rings with one palm to the earth, a line of power running along the ground from her hand.

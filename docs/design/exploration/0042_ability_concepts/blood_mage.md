@@ -309,3 +309,127 @@ thorns toward him: the tug at its peak.
 The blood moon sits low over a reddened field. From the point she aimed, ring
 after ring of thorn plants has risen, tall and dark near the centre, small and
 still erupting at the glowing front. She is a speck at the wave's rim.
+
+---
+
+## Round 3 (2026-12-22): big, easy, one press -- replacing Gather and Strings
+
+The owner's rule ([README](README.md), [0041 §2](../0041_the_ability_layer.md)):
+abilities are **big moves with a low execution floor**. Against monsters and
+newer players they are strong because they are big. At high level a good
+opponent dodges, so the ability becomes **area denial, or the follow-up on a
+stunned or badly placed target**. The calibration is Falling Heaven and "Henge
+as a decent circle round each structure". Gather (a pool-herding move) and
+Strings (cord upkeep) both failed it: they are about *managing* something. The
+Red Harvest stands; the check is at the end. The art for Gather and Strings is
+now out of date and will be redone only when the lead says go.
+
+The pattern for her staircase is **sow, reap, harvest**: early works on her
+pools, mid on her plants, late on the whole ground.
+
+### Early -- three candidates
+
+**E-A · The Spreading Sickness.** One press, nothing to aim. Every pool and
+stain of hers within about 20 m blooms into a wide circle, about 5 m across its
+radius, of rotting ground for 5 seconds. A body in a circle bleeds
+(a steady tick, large against a creature) and is slowed; she is faster and
+hits harder in them (her ground, as today). Circles from near pools overlap
+into one big stain. *Tie:* anchored; the Sweep, Cast and Rend leave the pools,
+so every cut is a seed for it. *Currency:* things in the world (no pools, no
+circles) plus a cooldown of about 14 s. *Aim:* none (self-centred; if one is
+wanted, grounded for a single circle at the crosshair). *Picture:* red discs
+spread like ink across the floor and join, wet and steaming.
+
+**E-B · The Ring of Thorns.** One press. Every pool pushes out a ring of spikes
+at about 4 m radius, rising after a 0.9 s glow. The middle of each ring is safe.
+Heavy damage and a launch on a creature. *Tie:* anchored and opened (the
+Seize or a stun puts someone on the ring). *Currency:* things in the world,
+no cooldown but it spends the pools it uses. *Aim:* none. *Picture:* rings of
+crimson spikes standing like ruined crowns round each pool.
+
+**E-C · The Great Heart.** One press at the crosshair: a heart the size of a
+cart rises and beats for 6 s, each beat a 10 m shockwave that pushes and bleeds;
+her hearts nearby beat with it. *Tie:* fed (the heart meter). *Currency:* hits
+(the meter). *Aim:* grounded. *Picture:* a colossal heart in roots, pulsing
+rings.
+
+**Pick: E-A The Spreading Sickness.** The lowest floor (no aim, no timing to
+read), the biggest immediate effect, and a clean two-sided life. Against a
+monster it is a large, long tick on a target that cannot leave a huge circle;
+against a good player it is **denial**: five seconds of floor he cannot stand
+on, after which he has had his options cut (she herded him by where her pools
+are). The Ring of Thorns is a better cash-in on a stunned foe and is kept as
+a later pick; the Great Heart is E-A with a single spot.
+- **Limiter:** pools she has made (no cut, no circle) and a 14 s cooldown.
+- **Counter:** the circles are drawn on the floor the moment she presses, they
+  last 5 s, and none follows him. Step out, stay in the air, or kill the pools
+  before the press. The slow is the only trap; the tick is small per second.
+- **Creature:** a bog beast whose wounds seep, and its footprints become
+  rotting circles it fights from.
+
+### Mid -- three candidates
+
+**M-A · The Great Reap.** One press. She spins the scythe once, a wide
+half-second wind-up, cutting a ring about 12 m round her. Every plant of hers in
+the ring bursts, throwing its thorns *outward* as a cone as big as the plant
+was grown; anything in the ring takes the blade. *Tie:* anchored (the spikes
+she raised are the ammunition) and opened (a stun is its follow-up).
+*Currency:* things in the world (plants), plus a 18 s cooldown. *Aim:* swing
+(a body moving) -- plain reach round her. *Picture:* a red scythe-arc ring and
+a field of stalks bursting outward at once.
+
+**M-B · The Crimson Bloom.** One press. Every plant of hers becomes a 6 m
+circle of lashing thorns for 4 s. Same geometry as E-A, but on plants: denial
+that is also damage. *Tie:* anchored. *Currency:* things in the world; 20 s
+cooldown. *Aim:* none.
+
+**M-C · The Red Tide.** One press along the crosshair: a wave of blood,
+6 m wide, rushes 25 m across her ground, washing bodies along, pooling as it
+passes (seeding the next Sickness). *Tie:* shaped (it makes pools). *Currency:*
+time survived (a 22 s cooldown). *Aim:* racing.
+
+**Pick: M-A The Great Reap.** It is the cash-in end of the staircase: sow with
+the Sickness, grow with the spike, reap with this. It rewards a player who has a
+garden and punishes one who has not, with a visibly bigger effect when the
+garden is bigger. Low floor: one press, no aim. High level: the ring is a hard
+no-go zone while it spins and the burst throws thorns on *predictable lines*, so
+it removes positions after the fact and is the capitalise-on-a-stun move.
+- **Limiter:** plants (things in the world) and 18 s.
+- **Counter:** a half-second wind-up with the ring drawn on the floor; get out
+  of 12 m or over it (the blade is low). The thorns fly where the plants *were*,
+  so move toward the plants, not away from her. Cut the plants first.
+- **Creature:** a briar-bound beast that sheds its own thorns in a ring.
+
+### The Red Harvest against the rule
+
+It passes. One press; its only aim is where the wave starts; it is huge on its
+own terms; against a monster it is a vast burst on a target that cannot leave;
+against a good player it is a rank-by-rank wave on pools they can *read*, so it
+removes the ground they may stand on. The Tithe is a visible moon, not a
+number to manage, and was kept by the lead on that basis. One caution: it asks
+for pools, so its floor is "have bled the field", which the Sickness and the
+Reap already teach in order.
+
+Strongest leftover: **E-B The Ring of Thorns**, the best follow-up on a stunned
+opponent.
+
+### Round 3 art (2026-12-22)
+
+**Early -- The Spreading Sickness: `blood_mage_early.jpg`**
+
+![The Spreading Sickness](blood_mage_early.jpg)
+
+A valley field at dusk. Six of her pools have bloomed into wide, flat circles of
+dark crimson, with green-black veins creeping through them, mist rising and the
+grass yellowing in rings round their edges. Two enemies wade bent through them,
+bleeding and slowed. She stands at the near edge, scythe low, on her own ground.
+(This replaces the Gather and Strings images, whose abilities were dropped.)
+
+**Mid -- The Great Reap: `blood_mage_mid.jpg`**
+
+![The Great Reap](blood_mage_mid.jpg)
+
+Mid-spin, her blade draws a full crimson ring round her at knee height. Her
+plants round the ring burst outward in sprays of thorns and tumbling stalk, and
+an enemy is caught leaping over the blade. A low, wide camera makes the ring the
+dominant shape.
