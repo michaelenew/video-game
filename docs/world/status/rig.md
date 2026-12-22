@@ -3,10 +3,12 @@
 - Calibration 1 (docs/world/playtests/2026-12-12_calibration_sight_1.md): not passed; picture moved a tester to the pillars, scene words named the falls. Calibration 2 (docs/world/playtests/2026-12-15_calibration_sight_2.md): waterfall wanted 5/6, going up 6/6, columns 0/6; accepted by the coordinator for lure trials on the falls, going up and near the start.
 
 ## Now (2026-12-20): intents over a bot (backlog item 11, the owner) -- the working slot
-**Now (2026-12-22, short job, the working slot): line 11dffea7 merged.** 1. slow play tests (`seen` 167 s, `intents`,
-`meadow`): walk once, copy the session (Haiku, rig/fast-tests). 2-4 (Sonnet, rig/bot-water): jump out of shallow water at
-a low step; `climb waterfall`/`climb course` go on to the top of the line (y 190); why `go lid hole` loops south.
-Offer with gate.sh's last line, a TIME line, and the skill table to the lookout and the lid before/after.
+**Short job (2026-12-22) done, offered; gate.sh PASS at 77d2a5f3.** `seen` 164 s -> 31 s (the ground memory redrew a
+picture after every reply with the view unchanged). `intents` and `meadow` not faster: the time is the bot's planner and one
+long walk. Bot: a wader stopped by a low step holds jump (lake-edge starts still stuck after 15 s: 20 -> 13 of 150, cause
+unknown); `climb <landmark>` goes on to y 191; `go lid hole` refused at once (it is in the roof). Skill table:
+docs/world/playtests/round13-underfall/skill.md. Open, the coordinator's call: `unseen` replies give the bearing and
+distance of the unseen ground a route crosses. Holding.
 
 Line 481afbac merged (e924cbce). Why: in rounds 8-11 about half of what stopped walkers was the harness, so the walks
 could not tell "does not see the way" from "cannot do it". Build, in order, offer after each if big:
