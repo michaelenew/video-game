@@ -10,9 +10,17 @@
 //!
 //! `fork <n>` starts a new run from picture `n` (`r1.1`, a fork of `r1`; a
 //! fork of `r1.1` is `r1.1.1`). The original runs are kept and can still be
-//! reached as `r1:7`. What a fork does not carry is the intent in hand and the
-//! scripted hunter's plan: the hunter is set up fresh at the fork's frame, and
-//! an intent that was running at the picture is not resumed.
+//! reached as `r1:7`.
+//!
+//! **The intent in hand** ([`Held`]) is kept with each picture: the last `go`,
+//! `climb`, `get away`, `do` or `fight` that was cut short (a wake, its time
+//! running out) and has not finished -- arrived, done, cannot and a `do`'s
+//! stuck are finished, and so is one ended by a death or a won hunt. `step`,
+//! `raw`, `look` and `watch` leave it in hand. A fork says it in one line and
+//! `go on` carries it on: the same target as it was resolved, with the time it
+//! had left (all of it again if it had run out). The way there is planned
+//! afresh. What a fork does not carry is the scripted hunter's plan: the
+//! hunter is set up fresh at the fork's frame.
 
 use std::path::PathBuf;
 
@@ -22,11 +30,93 @@ use sim::replay::Tape;
 use sim::tutorial::Progress;
 use sim::{Class, V3};
 
+use crate::bot::{Target, Verb};
 use crate::observe::Ent;
 use crate::{BUILD, Session, err, mmss_of};
 
 /// The pictures kept per run.
 pub const KEEP: usize = 200;
+
+/// An intent cut short before it finished: what `go on` carries on.
+#[derive(Clone)]
+pub(crate) struct Held {
+    /// The frames it had left.
+    cap: u32,
+    what: Resume,
+}
+
+#[derive(Clone)]
+enum Resume {
+    Bot {
+        verb: Verb,
+        target: Option<Box<Target>>,
+        swim: bool,
+    },
+    Do(Doing),
+}
+
+/// A `do` intent's words, read.
+#[derive(Clone)]
+pub(crate) struct Doing {
+    pub name: String,
+    pub target: Option<String>,
+    pub extra: Option<String>,
+    pub goal: Option<(f32, f32)>,
+}
+
+/// The time an intent cut after `ran` of `cap` frames has left.
+fn left(cap: u32, ran: u32) -> u32 {
+    if ran < cap { cap - ran } else { cap }
+}
+
+impl Held {
+    pub(crate) fn bot(verb: Verb, target: Option<Target>, swim: bool, cap: u32, ran: u32) -> Held {
+        Held {
+            cap: left(cap, ran),
+            what: Resume::Bot {
+                verb,
+                target: target.map(Box::new),
+                swim,
+            },
+        }
+    }
+
+    pub(crate) fn doing(what: Doing, cap: u32, ran: u32) -> Held {
+        Held {
+            cap: left(cap, ran),
+            what: Resume::Do(what),
+        }
+    }
+
+    /// The command it was, in the tester's own words.
+    fn words(&self) -> String {
+        match &self.what {
+            Resume::Bot { verb, target, swim } => {
+                let name = target.as_ref().map(|t| t.words());
+                let mut s = match (verb, name) {
+                    (Verb::Go, Some(n)) => format!("go {n}"),
+                    (Verb::Climb, Some(n)) => format!("climb {n}"),
+                    (Verb::Away, Some(n)) => format!("get away from {n}"),
+                    (_, None) => "get away".to_string(),
+                };
+                if *swim {
+                    s.push_str(" swim");
+                }
+                s
+            }
+            Resume::Do(d) => {
+                let mut s = format!("do {}", d.name);
+                if let Some((x, z)) = d.goal {
+                    s.push_str(&format!(" {x} {z}"));
+                }
+                for w in [&d.target, &d.extra].into_iter().flatten() {
+                    s.push_str(&format!(" {w}"));
+                }
+                s
+            }
+        }
+    }
+}
 
 /// Everything a fork needs to be the game as it was at the picture.
 #[derive(Clone)]
@@ -45,6 +135,8 @@ pub(crate) struct Snap {
     pub hp0: i32,
     pub bot_air: bool,
     pub bot_wet: (u32, u32),
+    pub bot_spent: Vec<V3>,
+    pub bot_swim: Option<(V3, f32, u32)>,
     pub camp: Option<crate::loot_c::Camp>,
     pub morph: Option<crate::morph::Play>,
     pub max_hp: Vec<(Ent, i32)>,
@@ -59,6 +151,7 @@ pub(crate) struct Snap {
     pub heard: Vec<crate::Heard>,
     pub parked: Option<(u32, V3, crate::path::Path)>,
     pub over: Option<String>,
+    pub held: Option<Held>,
 }
 
 /// One picture: what the reply said, and the game it was said of.
@@ -117,6 +210,8 @@ impl Session {
             hp0: self.hp0,
             bot_air: self.bot_air,
             bot_wet: self.bot_wet,
+            bot_spent: self.bot_spent.clone(),
+            bot_swim: self.bot_swim,
             camp: self.camp.clone(),
             morph: self.morph.clone(),
             max_hp: self.max_hp.clone(),
@@ -131,6 +226,7 @@ impl Session {
             heard: self.heard.clone(),
             parked: self.parked.clone(),
             over: self.over.clone(),
+            held: self.held.clone(),
         }
     }
 
@@ -371,10 +467,13 @@ impl Session {
             entries: Vec::new(),
         });
         self.strip.cur = self.strip.runs.len() - 1;
-        let head = format!(
+        let mut head = format!(
             "fork: run {id} from {parent}:{n} (t={})",
             mmss_of(self.w.frame)
         );
+        if let Some(h) = self.in_hand() {
+            head.push_str(&format!("\nin hand: {} (`go on` carries on)", h.words()));
+        }
         match then {
             None => {
                 // The screen as it was at the picture, with the observation.
@@ -382,6 +481,52 @@ impl Session {
                 head
             }
             Some(cmd) => format!("{head}\n{}", self.command(&cmd)),
+        }
+    }
+
+    /// The intent in hand, unless the body a `do` was about has since died.
+    fn in_hand(&self) -> Option<&Held> {
+        self.held.as_ref().filter(|h| match &h.what {
+            Resume::Do(d) => !d
+                .target
+                .as_deref()
+                .and_then(Ent::parse)
+                .is_some_and(|e| self.has_fallen(e)),
+            Resume::Bot { .. } => true,
+        })
+    }
+
+    /// `go on [30s]`: carry on with the intent in hand.
+    pub(crate) fn go_on(&mut self, args: &[&str]) -> String {
+        let usage = "go on [30s]";
+        if let Err(e) = self.can_run() {
+            return e;
+        }
+        let Some(held) = self.in_hand().cloned() else {
+            return err(
+                "nothing_in_hand",
+                "there is nothing to go on with",
+                "say it: `go <target>`, `climb <target>`, `do <intent>`",
+            );
+        };
+        let cap = match args {
+            [] => held.cap,
+            [t] if t.ends_with('s') => match crate::frames_of(t) {
+                Some(n) => n,
+                None => return err("usage", format!("`{t}` is not a time"), usage),
+            },
+            _ => return err("usage", "go on takes only a time", usage),
+        };
+        match held.what {
+            Resume::Bot { verb, target, swim } => {
+                let target = target.map(|mut t| {
+                    // Which one a name came to was said when it was asked.
+                    t.forget_said();
+                    *t
+                });
+                self.run_bot(verb, target, swim, cap)
+            }
+            Resume::Do(d) => self.run_intent(d, cap),
         }
     }
 
@@ -404,6 +549,8 @@ impl Session {
         self.hp0 = s.hp0;
         self.bot_air = s.bot_air;
         self.bot_wet = s.bot_wet;
+        self.bot_spent = s.bot_spent;
+        self.bot_swim = s.bot_swim;
         self.camp = s.camp;
         self.morph = s.morph;
         self.max_hp = s.max_hp;
@@ -418,6 +565,7 @@ impl Session {
         self.heard = s.heard;
         self.parked = s.parked;
         self.over = s.over;
+        self.held = s.held;
         self.intent = None;
         self.newcomers.clear();
         self.ran = 0;
