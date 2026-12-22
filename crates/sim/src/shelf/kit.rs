@@ -276,15 +276,6 @@ pub fn length(line: &[(i32, i32)]) -> i32 {
     line.windows(2).map(|w| dist(w[0], w[1])).sum()
 }
 
-/// Smooth value noise along a line of knots `pitch` apart, `0..1000`.
-pub fn wave(seed: u32, s: i32, pitch: i32) -> i32 {
-    let k = s.div_euclid(pitch);
-    let f = (s.rem_euclid(pitch) * 1000 / pitch) as i64;
-    let f = f * f * (3000 - 2 * f) / 1_000_000;
-    let (a, b) = (noise(seed, k, 0) as i64, noise(seed, k + 1, 0) as i64);
-    (a + (b - a) * f / 1000) as i32
-}
-
 /// **Fill the pits**: a hollow at lid level that the lumps close in on every
 /// side is a place a body walks into and cannot leave (nothing traps). Find
 /// every pocket of open lid round which the rock stands, on a grid of `CELL`,

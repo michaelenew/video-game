@@ -1,8 +1,8 @@
 //! **S3 the peg**: the absurd one. A grey stem-stump the width of a house,
 //! 44 m, cut across the top, breaking through the lid 140 m from the climb-out
 //! (the Moorings: a stem's cap, standing clear). A spiral of ledges winds up
-//! it, the first 6 m up, too high to read as a way until the drover carries
-//! you to it; each is 3 to 4.5 m above the last. Across one 5 m gap a
+//! it from a rock on the ground, its top 3 m up (the visible first step), to
+//! the first ledge at 6 m; each ledge is 1 to 4.5 m above the last. Across one 5 m gap a
 //! hanging root swings (a drift, Earth/root) toward the next ledge. From the
 //! top, both horns of the mountain level, the roof flat to the horizon.
 //!
@@ -48,6 +48,12 @@ pub const OUT: i32 = 90;
 pub const HALF: i32 = 320;
 pub const WIDE: i32 = 200;
 pub const THICK: i32 = 130;
+/// The first step: a rock on the ground, one spiral step before the first
+/// ledge, its height, the radius of its foot, and how far out from the
+/// trunk's middle it stands.
+pub const STEP_TOP: i32 = 300;
+pub const STEP_R: i32 = 280;
+pub const STEP_AT: i32 = 1100;
 /// The hanging root: which ledge it follows, half its length and width, how far
 /// from each end it stops, and its swing's frames (a 6 s period).
 pub const ROOT_AFTER: usize = 5;
@@ -77,10 +83,9 @@ pub fn ledges() -> Vec<((i32, i32), i32)> {
     out
 }
 
-/// Where the lowest ledge's outer edge is, along its bearing: where the
-/// drover stops short of.
-pub fn first_edge() -> i32 {
-    radius_at(TOPS[0]) + OUT + WIDE
+/// The middle of the first step, on the ground.
+pub fn first_step() -> (i32, i32) {
+    polar(PEG, FIRST_TURN - STEPS[0], STEP_AT)
 }
 
 /// The peg.
@@ -139,6 +144,9 @@ pub fn part() -> Part {
             Material::Rock,
         ));
     }
+    let (x, z) = first_step();
+    part.solids
+        .push(lump(x, z, STEP_TOP, STEP_R, Material::Rock));
     // The hanging root across the gap after ledge `ROOT_AFTER`: it swings
     // round the trunk's flank, on the ledges' own radius, from just past one
     // ledge's end toward the next.

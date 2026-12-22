@@ -66,6 +66,11 @@ pub const CLUSTER: i32 = 420;
 pub const ROCK_R: (i32, i32) = (40, 120);
 pub const ROCK_H: (i32, i32) = (35, 90);
 
+/// The Underfall's walk on from the rim to the open ground passes the ridge's
+/// east end (`underfall::summit`, the last leg of its way to `OPEN`): no rock
+/// comes within this of that line, centimetres, past its own radius.
+pub const PASS: i32 = 120;
+
 /// The ridge and its rocks.
 pub fn part() -> Part {
     let outline = metres(OUTLINE);
@@ -133,6 +138,16 @@ pub fn part() -> Part {
         }
         z += SCATTER;
     }
+    let pass = [
+        crate::underfall::summit::WAY[3],
+        crate::underfall::summit::OPEN,
+    ];
+    let cm_of = |v: crate::fixed::Fx| (v.raw() as i64 * 100 >> 16) as i32;
+    solids.retain(|s| {
+        let (x0, x1) = (cm_of(s.min.x), cm_of(s.max.x));
+        let (z0, z1) = (cm_of(s.min.z), cm_of(s.max.z));
+        edge(&pass, (x0 + x1) / 2, (z0 + z1) / 2) > (x1 - x0).max(z1 - z0) / 2 + PASS
+    });
     let (x0, z0, x1, z1) = bounds(&outline);
     fill_pits(
         &mut solids,

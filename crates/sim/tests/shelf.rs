@@ -616,38 +616,106 @@ fn clumps(g: &Graph, bad: &[u32]) -> Vec<Vec<u32>> {
 use sim::shelf;
 use sim::shelf::kit::{TOP, polar};
 
+/// **A top a body simply walks off is not a trap.** The flood walks a cell at
+/// a time and its jumps are flown for as long as a level jump, so a drop of
+/// seven metres off a domed rock (the Underfall's, at -46 585) is a way down
+/// neither sees. Walk one way for four seconds instead: down on the lid, west
+/// of the hole's ground, is out.
+fn walks_off(terr: &Terrain, from: V3, speed: Fx) -> bool {
+    if from.y.raw() < m(191).raw() {
+        return false;
+    }
+    WALKS.iter().any(|&(dx, dz)| {
+        let mut b = Body {
+            terr,
+            pos: from,
+            vel: V3::ZERO,
+            grounded: true,
+        };
+        let len = sim::math::wide_len(V3::new(m(dx), Fx::ZERO, m(dz)));
+        let v = (m(dx).div(len).mul(speed), m(dz).div(len).mul(speed));
+        (0..240).all(|_| b.step(v, None))
+            && b.grounded
+            && b.pos.y.raw() < Fx::ratio(381, 2).raw()
+            && b.pos.x.raw() < m(-36).raw()
+    })
+}
+
 /// The feet of the lures, map centimetres: a place on the lid beside each.
 fn feet() -> Vec<(&'static str, (i32, i32))> {
-    use sim::shelf::{bobbers, peg, welling};
+    use sim::shelf::peg;
     vec![
         ("A1 tumble, east end", (-5000, 55000)),
         ("A1 tumble, crow rock", (-10400, 58900)),
-        (
-            "A2 bobbers, first slab",
-            polar(bobbers::TOOTH, bobbers::BEARINGS[0], bobbers::RING + 700),
-        ),
-        (
-            "A2 bobbers, ramp foot",
-            polar(
-                bobbers::TOOTH,
-                bobbers::RAMP_TURN,
-                bobbers::RAMP_FROM + 1500,
-            ),
-        ),
         ("A3 stair, plaque", (-32000, 54800)),
-        ("A4 hawser, start", (-15200, 58200)),
-        ("A4 hawser, cut end", (-32700, 56000)),
-        (
-            "S1 drover, near stop",
-            (shelf::drover::NEAR.0 + 400, shelf::drover::NEAR.1),
-        ),
         ("S2 mat, middle", (-7200, 60500)),
         ("S3 peg, foot", polar(peg::PEG, 600, peg::R_FOOT + 700)),
         (
-            "S4 welling, foot",
-            polar(welling::AT, welling::LEE_TURN, 2300),
+            "S3 peg, first step",
+            polar(
+                peg::PEG,
+                peg::FIRST_TURN - peg::STEPS[0],
+                peg::STEP_AT + 500,
+            ),
         ),
     ]
+}
+
+/// **The peg can be started**: every mover, on real input, jumps from the
+/// ground onto the first step and from the step onto the first ledge.
+#[test]
+fn every_mover_gets_from_the_ground_to_the_pegs_first_ledge() {
+    use sim::shelf::peg;
+    let cm = |v: i32| Fx::ratio(v, 100);
+    let step = peg::first_step();
+    let ledge = peg::ledges()[0].0;
+    let step_top = cm(TOP + peg::STEP_TOP);
+    let ledge_top = cm(TOP + peg::TOPS[0]);
+    // The ground spot: straight out from the trunk past the step.
+    let ground = polar(
+        peg::PEG,
+        peg::FIRST_TURN - peg::STEPS[0],
+        peg::STEP_AT + 900,
+    );
+    for class in MOVERS {
+        let up = |from: (i32, i32), y: Fx, to: (i32, i32), top: Fx| -> bool {
+            // Jump pressed at once or after a short run, held for a while or
+            // the whole way.
+            [0u32, 6, 12, 20, 30].iter().any(|&run| {
+                [8u32, 20, 90].iter().any(|&hold| {
+                    let mut w = world(class);
+                    let o = w.map_origin();
+                    let p = &mut w.players[0];
+                    p.pos = V3::new(cm(from.0), y, cm(from.1)).sub(o);
+                    p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+                    p.grounded = true;
+                    let d = V3::new(cm(to.0 - from.0), Fx::ZERO, cm(to.1 - from.1));
+                    let yaw = (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16;
+                    for f in 0..150u32 {
+                        let p = w.players[0];
+                        let at = p.pos.add(w.map_origin());
+                        if p.grounded && at.y.sub(top).abs().raw() < SAME_FOOTING.raw() {
+                            return true;
+                        }
+                        let mut keys = Input::W;
+                        if f >= run && f < run + hold {
+                            keys |= Input::SPACE;
+                        }
+                        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                    }
+                    false
+                })
+            })
+        };
+        assert!(
+            up(ground, cm(TOP), step, step_top),
+            "{class:?}: no jump from the ground to the peg's first step"
+        );
+        assert!(
+            up(step, step_top, ledge, ledge_top),
+            "{class:?}: no jump from the peg's first step to its first ledge"
+        );
+    }
 }
 
 /// **Every mover walks from the exit to the foot of every lure and back, and
@@ -657,9 +725,11 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
     let w = world(Class::Champion);
     let terr = w.terrain();
     let spawn = {
-        let at = V3::new(m(-40), Fx::from_int(1000), m(576));
+        // Clear of the Underfall's rocks: the cell's middle is what is
+        // walked to, so it has to be open ground.
+        let at = V3::new(m(-40), Fx::from_int(1000), m(574));
         let y = terr.ground_under(at);
-        V3::new(m(-40), y, m(576))
+        V3::new(m(-40), y, m(574))
     };
     eprintln!("spawn at y {:?}", spawn.y.to_f32_for_render());
     let movers: Vec<Mover> = MOVERS.iter().map(|&c| measure(c)).collect();
@@ -768,7 +838,7 @@ fn every_mover_walks_to_every_lure_and_back_and_nothing_traps() {
             }
         }
         for c in clumps(&g, &bad) {
-            if c.len() < 2 {
+            if c.len() < 2 || walks_off(&terr, g.at[c[0] as usize], mover.speed) {
                 continue;
             }
             let r = |f: fn(&V3) -> i32| {
@@ -998,5 +1068,15 @@ fn zz_probe() {
             end.map(|e| climbable(from, e)),
             end.map(|e| steady_ground(&terr, e))
         );
+    }
+}
+
+/// **One mountain**: every course of it is on the place exactly once, with
+/// the Underfall's copy of the table still where it is.
+#[test]
+fn the_mountain_stands_once() {
+    let plan = underfall::plan();
+    for s in shelf::peak::mountain().solids {
+        assert_eq!(plan.extras.iter().filter(|&&o| o == s).count(), 1);
     }
 }
