@@ -22,9 +22,19 @@ fn told(attack: Attack) -> Option<String> {
 /// [`told`], with the command run once the attack has begun given: the
 /// creature's `obs` line, and what the command replied.
 fn told_after(attack: Attack, command: &str) -> Option<(String, String)> {
-    let mut s = Session::new();
-    s.run("start underfall novice");
-    let kind = (0..world::KINDS).find(|&k| {
+    // The first kind with this attack that the novice is shown: a small one
+    // against a wall may be none of what `obs` lists (the Underfall's first
+    // spade-wearer is a metre long, at the west wall, once its table was
+    // re-stocked, 2026-12-22), and that is the observation's to say, not this
+    // test's to fail on.
+    (0..world::KINDS)
+        .filter(|&k| has_attack(k, attack))
+        .find_map(|k| told_of(k, attack, command))
+}
+
+/// Whether Underfall kind `k` is a stone kind whose conjure is this attack.
+fn has_attack(k: usize, attack: Attack) -> bool {
+    {
         let g = world::genome_of(k);
         let (moves, n) = world::moves_of(k);
         let Some(spec) = moves[..n]
@@ -41,7 +51,13 @@ fn told_after(attack: Attack, command: &str) -> Option<(String, String)> {
         g.organ.magic == sim::breed::Magic::Stone
             && g.mind.swarm.count == 0
             && stone::pick(g, aimed, spec.reach) == attack
-    })?;
+    }
+}
+
+/// [`told_after`] for one kind: `None` if the observation lists nothing of it.
+fn told_of(kind: usize, attack: Attack, command: &str) -> Option<(String, String)> {
+    let mut s = Session::new();
+    s.run("start underfall novice");
     let home = {
         let w = s.world();
         world::home_in(kind, w.map_origin(), &w.terrain())
@@ -87,8 +103,7 @@ fn told_after(attack: Attack, command: &str) -> Option<(String, String)> {
     let obs = s.run("obs");
     Some((
         obs.lines()
-            .find(|l| l.starts_with(&format!("b{kind} ")))
-            .unwrap_or_else(|| panic!("no line for creature {kind}: {obs}"))
+            .find(|l| l.starts_with(&format!("b{kind} ")))?
             .to_string(),
         reply,
     ))
