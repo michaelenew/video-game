@@ -68,7 +68,7 @@ pub(crate) enum Verb {
 
 /// What an intent is about.
 #[derive(Clone, Debug)]
-struct Target {
+pub(crate) struct Target {
     /// What the tester called it.
     label: String,
     /// Map coordinates, flat (the `y` is the ground's, when known).
@@ -84,6 +84,27 @@ struct Target {
     plain: bool,
     /// Which one a landmark's name came to, and how far: said before the walk.
     said: Option<String>,
+}
+
+impl Target {
+    /// What the tester would type for it (`strip.rs`, the intent in hand).
+    pub(crate) fn words(&self) -> String {
+        match self.ent {
+            Some(e) => e.label(),
+            // `down` is the one place with words of its own to say.
+            None if self.plain && self.said.is_some() => "down".into(),
+            None => self.label.clone(),
+        }
+    }
+
+    pub(crate) fn forget_said(&mut self) {
+        // `down` keeps its mark in `words` by an empty one.
+        self.said = self
+            .said
+            .take()
+            .filter(|_| self.plain)
+            .map(|_| String::new());
+    }
 }
 
 /// How a bot's run ended.
@@ -334,7 +355,13 @@ impl Session {
             .min_by(|a, b| a.gap.total_cmp(&b.gap))
     }
 
-    fn run_bot(&mut self, verb: Verb, target: Option<Target>, mut swim: bool, cap: u32) -> String {
+    pub(crate) fn run_bot(
+        &mut self,
+        verb: Verb,
+        target: Option<Target>,
+        mut swim: bool,
+        cap: u32,
+    ) -> String {
         let o = self.w.map_origin();
         let mut note = String::new();
         // Where the walk is planned to, if not at the target itself: a dry place and how near is there.
@@ -344,6 +371,7 @@ impl Session {
         let said = target
             .as_ref()
             .and_then(|t| t.said.as_deref())
+            .filter(|s| !s.is_empty())
             .map(|s| format!("going to {s}\n"))
             .unwrap_or_default();
         let mut swim_out = if swim { None } else { self.swim_out_goal() };
@@ -946,6 +974,11 @@ impl Session {
             out.why = format!("{}; {back}", out.why);
         }
         self.settle(out.reason, ran, ev.as_ref(), Some(&out.why));
+        let finished = matches!(
+            out.reason,
+            "arrived" | "done" | "cannot" | "dead" | "won" | "over"
+        );
+        self.did = Some((!finished).then(|| crate::strip::Held::bot(verb, target, swim, cap, ran)));
         format!("{note}{said}{}", self.timed(ran, &all))
     }
 
