@@ -106,6 +106,9 @@ pub struct Actor {
     /// ([`crate::water::draught`]), kept down to half of that so the gait
     /// does not flicker at the edge.
     pub in_water: bool,
+    /// What it is about, for how deep it swims. **Scratch**: set from the
+    /// brain's stored state each frame ([`Actor::attend`]), never state.
+    pub about: About,
     /// A ball's roll, metres a frame: where the slope is carrying it.
     pub roll: V3,
     /// Frames it has been stepped: the clock a lure's glow dangles on, kept
@@ -114,6 +117,17 @@ pub struct Actor {
     cache: Option<(Drive, Body)>,
     /// How many times the body has been built, for the cache's test.
     pub builds: u32,
+}
+
+/// What a swimmer's depth follows.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct About {
+    /// Where it believes what it is after, or wary of, is.
+    pub quarry: Option<V3>,
+    /// A chase is on.
+    pub chasing: bool,
+    /// It is hurt.
+    pub hurt: bool,
 }
 
 /// `v` turned by `yaw` turns about the vertical, toward `+z`.
@@ -184,6 +198,7 @@ impl Actor {
             caps: super::plan::assess(genome).caps,
             surface: Surface::Floor,
             in_water: false,
+            about: About::default(),
             roll: V3::ZERO,
             age: 0,
             cache: None,
@@ -206,6 +221,108 @@ impl Actor {
     /// it, and what the water is measured against.
     pub fn height(&self) -> Fx {
         self.posture.root.add(proportions(&self.genome).half_h)
+    }
+
+    /// Tell it what it is about, before it steps: where its brain believes
+    /// its quarry is, whether a chase is on, and whether it is hurt.
+    pub fn attend(&mut self, quarry: Option<V3>, chasing: bool, hurt: bool) {
+        self.about = About {
+            quarry,
+            chasing,
+            hurt,
+        };
+    }
+
+    /// Is its quarry close enough to be struck at: within its longest move
+    /// and two of its lengths, on the flat.
+    fn near_quarry(&self) -> Option<V3> {
+        let q = self.about.quarry.filter(|_| self.about.chasing)?;
+        let longest = self.kit[..self.kit_len]
+            .iter()
+            .flatten()
+            .filter(|(spec, _)| spec.damage > 0)
+            .fold(Fx::ZERO, |far, (spec, _)| far.max(spec.reach));
+        let len = proportions(&self.genome).len;
+        let within = longest.add(len).add(len);
+        (crate::math::wide_flat_dist(self.at, q) <= within).then_some(q)
+    }
+
+    /// The height of its feet for a blow at `quarry`, or at nobody: its
+    /// prey's, no higher than breaking the surface and no lower than the bed.
+    fn strike_height(&self, to: &crate::water::Depths, bed: Fx, quarry: Option<V3>) -> Fx {
+        quarry.map_or(to.top, |q| q.y.min(to.top).max(bed))
+    }
+
+    /// **How deep it wants to be**, as the height of its feet, in water with
+    /// this surface and bed. Resting and roaming, dived; chasing, lurking just
+    /// under the surface; with its quarry near, at the quarry's depth; hurt, or
+    /// wary of somebody and not chasing, dived and up once every
+    /// `breed_up_every` frames for `breed_up_for` (the rise not counted). In
+    /// water too shallow to cover it, on the bed.
+    pub fn depth_wanted(&self, surface: Fx, bed: Fx) -> Fx {
+        let Some(to) = crate::water::depths(surface, bed, self.height()) else {
+            return bed;
+        };
+        if let Some(q) = self.near_quarry() {
+            return self.strike_height(&to, bed, Some(q));
+        }
+        let wary = self.about.quarry.is_some()
+            && !self.about.chasing
+            && self.genome.mind.fear != super::Fear::Fight;
+        if self.about.hurt || wary {
+            let pace = crate::tuning::water_buoy().mul(crate::DT).max(fx(1, 256));
+            let rise = to.top.sub(to.deep).div(pace).to_int() + 1;
+            let every = crate::tuning::breed_up_every().max(1);
+            let up = self.age.rem_euclid(every) < rise + crate::tuning::breed_up_for();
+            return if up { to.top } else { to.deep };
+        }
+        if self.about.chasing {
+            to.under
+        } else {
+            to.deep
+        }
+    }
+
+    /// Is it in the middle of a blow, or of the windup to one? Its depth is
+    /// held: the tell is seen where the blow comes from.
+    fn holding_depth(&self) -> bool {
+        matches!(self.striking(), Some((spec, frame, _))
+            if spec.damage > 0 && frame < spec.startup + spec.active)
+    }
+
+    /// **May the blow it has just been told to throw begin here?** A swimmer
+    /// in water deep enough to dive comes up (or goes down) to the blow's
+    /// depth first, and never during the windup. What comes up from under the
+    /// floor or drops from a roof, and what hurts nobody, is not asked.
+    fn at_strike_depth(&self, place: &dyn Place) -> bool {
+        let Some((spec, _, _)) = self.striking() else {
+            return true;
+        };
+        if !self.caps.swims
+            || self.surface != Surface::Floor
+            || spec.damage <= 0
+            || matches!(spec.kind, MoveKind::Erupt | MoveKind::Drop)
+        {
+            return true;
+        }
+        let Some((surface, bed)) = place.water_column(self.at.x, self.at.z) else {
+            return true;
+        };
+        let Some(to) = crate::water::depths(surface, bed, self.height()) else {
+            return true;
+        };
+        if bed > surface.add(crate::tuning::water_climb_out()) {
+            return true;
+        }
+        let want = self.strike_height(&to, bed, self.about.quarry);
+        self.at.y.sub(want).abs() <= crate::tuning::breed_dive_cover().mul(fx(1, 2))
+    }
+
+    /// How far under the surface its back is here, metres (less than nought
+    /// showing); `None` out of water.
+    pub fn back_under(&self, place: &dyn Place) -> Option<Fx> {
+        let (surface, bed) = place.water_column(self.at.x, self.at.z)?;
+        (bed < surface).then(|| surface.sub(self.at.y.add(self.height())))
     }
 
     /// Whether it is free to be told something new.
@@ -655,6 +772,15 @@ impl Actor {
         let before = self.at;
         let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
             && self.genome.organ.magic == super::Magic::Shadow;
+        // A blow asked for at the wrong depth is not begun: it goes there
+        // first (`Actor::depth_wanted` is already taking it).
+        if matches!(self.act, Act::Strike { frame: 0, .. }) && !self.at_strike_depth(place) {
+            self.act = Act::Stand;
+        }
+        let phase = match self.act {
+            Act::Go { phase, .. } => Some(phase),
+            _ => None,
+        };
         self.step();
         // A blink carried it where it was aimed: short of the first solid
         // thing on the way (generator C3).
@@ -670,7 +796,35 @@ impl Actor {
                 }
             }
         }
+        let stepped = self.at;
         self.settle(place, before);
+        if let Some(phase) = phase {
+            self.pace_legs(before, stepped, phase);
+        }
+    }
+
+    /// **Its legs keep to what it really moved.** A step the place refused,
+    /// wholly or in part, carries the walk's phase on by only that share of
+    /// a frame's: stopped, it stands mid-stride with its legs still; sliding
+    /// along an edge it walks slower; and it goes on from the same pose. A
+    /// step nothing touched is as `step` left it.
+    fn pace_legs(&mut self, before: V3, stepped: V3, from: Fx) {
+        if self.at.x == stepped.x && self.at.z == stepped.z {
+            return;
+        }
+        let moved = crate::math::wide_flat_dist(self.at, before);
+        let meant = crate::math::wide_flat_dist(stepped, before);
+        if let Act::Go { gait, phase, .. } = &mut self.act
+            && meant > Fx::ZERO
+        {
+            let share = moved.div(meant).min(Fx::ONE);
+            let next = from.add(Fx::ONE.div(Fx::from_int(gait.cycle.max(1))).mul(share));
+            *phase = if next >= Fx::ONE {
+                next.sub(Fx::ONE)
+            } else {
+                next
+            };
+        }
     }
 
     fn settle(&mut self, place: &dyn Place, before: V3) {
@@ -732,7 +886,11 @@ impl Actor {
                         if bed <= surface.add(crate::tuning::water_climb_out()) =>
                     {
                         let want = if self.caps.swims && deep > Fx::ZERO {
-                            crate::water::held(surface, bed, self.height())
+                            if self.holding_depth() && self.age > 1 {
+                                self.at.y.max(bed)
+                            } else {
+                                self.depth_wanted(surface, bed)
+                            }
                         } else {
                             bed.max(floor)
                         };
@@ -748,6 +906,18 @@ impl Actor {
                         } else {
                             self.at.y.sub(step).max(floor.min(want))
                         }
+                    }
+                    // A swimmer left well above dry ground -- the water
+                    // stopped short over ground under its surface -- sinks
+                    // to it at the water's pace, not in one frame.
+                    None if self.caps.swims
+                        && self.age > 1
+                        && self.at.y.sub(floor) > crate::tuning::water_climb_out() =>
+                    {
+                        self.at
+                            .y
+                            .sub(crate::tuning::water_buoy().mul(crate::DT))
+                            .max(floor)
                     }
                     _ => floor,
                 };
@@ -769,7 +939,13 @@ impl Actor {
                 } else if held < reach.mul(fx(1, 4)) || self.at.y <= floor {
                     // Out of wall, or back down to the floor.
                     self.surface = Surface::Floor;
-                    self.at.y = floor;
+                    // A swimmer coming off a wall in the water lets go
+                    // where it is, and swims from there.
+                    let afloat = self.caps.swims
+                        && column.is_some_and(|(s, _)| self.at.y < s && self.at.y > floor);
+                    if !afloat {
+                        self.at.y = floor;
+                    }
                 }
             }
             Surface::Roof => match place.roof(self.at.x, self.at.z) {

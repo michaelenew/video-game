@@ -14,14 +14,16 @@
 //!   waist to over    slowed further, down to the swim's speed at the depth
 //!   its head         the head goes under (`water_swim_from`).
 //!   over its head    swims. The body is held with its feet `water_float`
-//!                    under the surface, whatever is under it, and never
-//!                    touches the bed. It moves at `water_swim_speed` of a
-//!                    walk. It cannot jump, dodge, guard or use an ability,
-//!                    and takes no click: a swimmer's step is
-//!                    `state::swim_the_water`, which returns before any of
-//!                    them is read. A move already under way when the water
-//!                    closes over her runs out; she is held at the surface
-//!                    through it all the same ([`buoy`]).
+//!                    under the surface ([`swim_line`]), whatever is under
+//!                    it, and never touches the bed. It moves at
+//!                    `water_swim_speed` of a walk. **She fights**
+//!                    (`water_fight`, on): the ordinary step as a body that is
+//!                    not grounded -- clicks, abilities, and a dodge of
+//!                    `water_dodge` of its length. No guard, no jump, and no
+//!                    move that drives her up or waits for a floor
+//!                    (`state::water_refuses`). With the knob off a swimmer's
+//!                    step is `state::swim_the_water`, which reads none of
+//!                    them. Either way [`buoy`] holds her at the surface.
 //!   a bank           climbs out onto ground within `water_climb_out` over
 //!                    the surface (a bank, a stone at the edge, or one whose
 //!                    top is under it) in one step, which is all a hoist is:
@@ -95,16 +97,33 @@ pub fn draught(height: Fx) -> Fx {
     height.min(t::water_knee())
 }
 
-/// **Where a swimming creature's feet are** in a column of water:
-/// `breed_swim_hold`'s share of the depth under the surface (the depth
-/// reckoned at no more than `breed_water_depth`, so a deep lake does not put
-/// it out of everybody's reach), far enough under that its back is not over
-/// the surface, and never below the bed: in water shallower than itself it
-/// stands on the bed and its back shows.
-pub fn held(surface: Fx, bed: Fx, height: Fx) -> Fx {
-    let deep = surface.sub(bed).max(Fx::ZERO).min(t::breed_water_depth());
-    let below = deep.mul(t::breed_swim_hold()).max(height);
-    surface.sub(below).max(bed)
+/// **The depths a swimming creature may be at** in a column of water, as
+/// where its feet are (`breed::actor` says which it wants).
+#[derive(Clone, Copy, Debug)]
+pub struct Depths {
+    /// Up: its back `breed_dive_cover` out of the water (a body thinner than
+    /// that has its feet at the surface).
+    pub top: Fx,
+    /// Lurking: its back that far under.
+    pub under: Fx,
+    /// Dived: `breed_swim_hold`'s share of the depth under the surface,
+    /// whatever the depth, its back under and clear of the bed.
+    pub deep: Fx,
+}
+
+/// The depths of a body this tall here; `None` in water too shallow to cover
+/// it, where it cannot dive and stands on the bed.
+pub fn depths(surface: Fx, bed: Fx, height: Fx) -> Option<Depths> {
+    let cover = t::breed_dive_cover();
+    let column = surface.sub(bed);
+    if column < height.add(cover) {
+        return None;
+    }
+    let top = surface.sub(height.sub(cover).max(Fx::ZERO)).max(bed);
+    let under = surface.sub(height).sub(cover).max(bed);
+    let below = column.mul(t::breed_swim_hold()).max(height.add(cover));
+    let deep = surface.sub(below).max(bed.add(cover)).min(under).max(bed);
+    Some(Depths { top, under, deep })
 }
 
 /// How fast a body walks in water this deep over its feet, as a share of its
@@ -151,6 +170,19 @@ pub fn afloat(p: &Player, ground: &Terrain) -> bool {
         && wet(ground, p.pos).is_some_and(|w| {
             w.depth.raw() >= t::water_swim_from().raw() && p.pos.y.raw() <= w.surface.raw()
         })
+}
+
+/// **Where a swimmer's feet are held** in this water: the one place a
+/// swimmer's depth is decided. Today it is the surface's line for everybody;
+/// whatever lets a body go under changes this and nothing that asks it.
+pub fn swim_line(w: &Wet) -> Fx {
+    w.surface.sub(t::water_float()).max(w.floor)
+}
+
+/// **A swimmer who may fight** (`tuning::water_fight`): over its head, and
+/// the knob on. Off, nothing that asks this asks the ground at all.
+pub fn fighting(p: &Player, ground: &Terrain) -> bool {
+    t::water_fight() && afloat(p, ground)
 }
 
 /// How wet a wader's feet are, for the slowing: the water over the ground
@@ -259,7 +291,7 @@ pub fn buoy(p: &mut Player, ground: &Terrain) {
     if w.depth.raw() < t::water_swim_from().raw() || p.pos.y.raw() > w.surface.raw() {
         return;
     }
-    let line = w.surface.sub(t::water_float()).max(w.floor);
+    let line = swim_line(&w);
     let step = t::water_buoy().mul(crate::DT);
     let gap = line.sub(p.pos.y);
     if gap.abs().raw() <= step.raw() {

@@ -1,12 +1,13 @@
-//! **The top of the climb** (round 13, `underfall/summit.rs`): the end of the
-//! line up the fall, on the lid by the fall's hole. What it promises, held:
+//! **The top of the climb** (round 14, `underfall/summit.rs`): where the line
+//! up the fall comes out, on the lid by the fall's hole. What it promises:
 //!
-//! - the stop is standable and reached from the course's last stone by a
-//!   Novice hop (a rise under three metres is safe; this one is 1.5 m);
-//! - from the view on the lip's tip, the line down the hole reaches the lake;
-//! - the far tower is in sight from the stop;
-//! - it is nine plain boxes, not a round rock, and nothing more than the
-//!   drawing budget allows.
+//! - every mover walks from the course's exit to the rim point on the spur's
+//!   tip, and back off it on to the open ground, never dropping and never
+//!   stuck;
+//! - from the rim point the look down the hole reaches the lake and the fall;
+//! - the mountain is on screen as the climber comes out, without turning, and
+//!   in sight from the rim point;
+//! - it is rounded and turned rock, no box, 25 solids.
 
 mod pilot;
 
@@ -15,7 +16,7 @@ use sim::arena::{ArenaId, Shape};
 use sim::class::MOVERS;
 use sim::underfall::course;
 use sim::underfall::summit;
-use sim::{Class, Fx, V3, World, valley};
+use sim::{Class, Fx, Input, V3, World, valley};
 
 fn world(class: Class) -> World {
     World::arrive(
@@ -27,28 +28,100 @@ fn world(class: Class) -> World {
     )
 }
 
-fn novice() -> World {
-    let mut w = world(Class::Champion);
-    w.players[0].kit = sim::salvage::Carry::novice();
-    w
-}
-
 fn cm(v: i32) -> Fx {
     Fx::ratio(v, 100)
 }
 
-/// Map centimetres, as the world's frame (the origin is zero, but asked).
+/// Map centimetres, as the world's frame.
 fn at_cm(w: &World, x: i32, y: i32, z: i32) -> V3 {
     V3::new(cm(x), cm(y), cm(z)).sub(w.map_origin())
 }
 
-/// Is the straight line between two map points clear of everything solid,
-/// asked of the world's own ground in a world of its own (the caches are per
-/// thread: `tests/underfall_trail.rs`).
-fn cold_clear(a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
+/// The turn (as `Input` has it) from where a body is to a map point.
+fn heading(w: &World, to: (i32, i32)) -> (u16, Fx) {
+    let at = w.players[0].pos.add(w.map_origin());
+    let (dx, dz) = (cm(to.0).sub(at.x), cm(to.1).sub(at.z));
+    let turn = sim::math::atan2_turns(dz, dx).raw() as u16;
+    (turn, sim::math::wide_len(V3::new(dx, Fx::ZERO, dz)))
+}
+
+/// **Walk a way**, holding forward at each point in turn. `Err` if the body
+/// ever drops under the lid (`floor`, centimetres) or does not get to a point.
+fn walk(w: &mut World, way: &[(i32, i32)], floor: i32) -> Result<(), String> {
+    for &to in way {
+        let mut arrived = false;
+        for _ in 0..1200 {
+            let (aim, left) = heading(w, to);
+            if left.raw() < cm(60).raw() {
+                arrived = true;
+                break;
+            }
+            w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+            let at = w.players[0].pos.add(w.map_origin());
+            if at.y.raw() < cm(floor).raw() {
+                return Err(format!("dropped to {at:?} on the way to {to:?}"));
+            }
+        }
+        if !arrived {
+            let at = w.players[0].pos.add(w.map_origin());
+            return Err(format!("stopped at {at:?} short of {to:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// Stand fighter one on the exit, still.
+fn on_the_exit(w: &mut World) {
+    let exit = course::course().exit;
+    let at = at_cm(w, exit.at.0, exit.top, exit.at.1);
+    let p = &mut w.players[0];
+    p.pos = at;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = at.y;
+}
+
+/// **Every mover walks from the exit to the rim point**, back off the spur
+/// and on to the open ground: no jump asked, no fall forced, no trap.
+#[test]
+fn every_mover_walks_to_the_rim_point_and_on() {
+    let mut failed = Vec::new();
+    for k in MOVERS {
+        let mut w = world(k);
+        on_the_exit(&mut w);
+        let mut out: Vec<(i32, i32)> = summit::WAY[1..].to_vec();
+        out.extend(summit::WAY[1..summit::WAY.len() - 1].iter().rev().take(5));
+        out.push(summit::OPEN);
+        if let Err(e) = walk(&mut w, &out, 18900) {
+            failed.push(format!("{}: {e}", k.name()));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// The course's last hop, from its last stone to the exit, is still clear.
+#[test]
+fn every_mover_makes_the_last_hop() {
+    let c = course::course();
+    let last = c.stands[*c.line.last().expect("a line")].solid();
+    let exit = c.exit.solid();
+    let mut failed = Vec::new();
+    for k in MOVERS {
+        let mut w = world(k);
+        let from = pilot::local(&w, last);
+        let to = pilot::local(&w, exit);
+        if let Err(e) = pilot::jump(&mut w, from, to) {
+            failed.push(format!("{}: {e}", k.name()));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Run a question of the world's own ground in a thread of its own (the
+/// caches are per thread: `tests/underfall_trail.rs`).
+fn cold<T: Send + 'static>(f: impl FnOnce(&World, &aim::Scene) -> T + Send + 'static) -> T {
     std::thread::spawn(move || {
         let w = world(Class::Champion);
-        let (pa, pb) = (at_cm(&w, a.0, a.1, a.2), at_cm(&w, b.0, b.1, b.2));
         let stones = sim::stones::gather(&w.players);
         let players = w.players;
         let effects = w.effects;
@@ -62,89 +135,91 @@ fn cold_clear(a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
             bred: Default::default(),
             arena: &ground,
         };
-        aim::line_clear(pa, pb, &scene)
+        f(&w, &scene)
     })
     .join()
     .expect("the sight thread")
 }
 
-/// **The stop is reached from the course's last stone**: the Novice hops
-/// from the exit (the lid's own top by the notch) on to the ledge, 1.5 m up.
-#[test]
-fn the_stop_is_reached_from_the_exit_by_a_novice_hop() {
-    let c = course::course();
-    let exit = c.exit.solid();
-    let stop = summit::ledge();
-    let mut w = novice();
-    let from = pilot::local(&w, exit);
-    let to = pilot::local(&w, stop);
-    let rise = summit::STOP_TOP - (c.exit.top);
-    assert!(rise < 300, "the stop is {rise} cm over the exit");
-    pilot::jump(&mut w, from, to).expect("the Novice hops from the exit to the stop");
+fn clear(a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
+    cold(move |w, scene| aim::line_clear(at_cm(w, a.0, a.1, a.2), at_cm(w, b.0, b.1, b.2), scene))
 }
 
-/// Every mover that climbs makes the same hop.
-#[test]
-fn every_mover_makes_the_hop_to_the_stop() {
-    let c = course::course();
-    let exit = c.exit.solid();
-    let stop = summit::ledge();
-    let mut failed = Vec::new();
-    for k in MOVERS {
-        let mut w = world(k);
-        let from = pilot::local(&w, exit);
-        let to = pilot::local(&w, stop);
-        if let Err(e) = pilot::jump(&mut w, from, to) {
-            failed.push(format!("{}: {e}", k.name()));
+/// Of a grid of points `apart` centimetres apart across a box, how many in a
+/// hundred the rim point has a clear line to.
+fn seen_pct(x: (i32, i32), y: (i32, i32), z: (i32, i32), apart: usize) -> i32 {
+    cold(move |w, scene| {
+        let (ex, ey, ez) = summit::VIEW_EYE;
+        let eye = at_cm(w, ex, ey, ez);
+        let (mut seen, mut all) = (0, 0);
+        for px in (x.0..=x.1).step_by(apart) {
+            for py in (y.0..=y.1).step_by(apart) {
+                for pz in (z.0..=z.1).step_by(apart) {
+                    all += 1;
+                    seen += i32::from(aim::line_clear(eye, at_cm(w, px, py, pz), scene));
+                }
+            }
         }
-    }
-    assert!(failed.is_empty(), "{}", failed.join("\n"));
+        seen * 100 / all
+    })
 }
 
-/// **From the view, the line down the hole reaches the lake**: a sight from
-/// the lip's tip, standing, to a point on the lake's surface south of the
-/// fall, is clear of everything (the lid's underside is 135 m; the hole is
-/// open to the sky over the lake).
+/// **The look down**: from the rim point a third of the lake under the hole
+/// is in sight past the stones of the climb, and three quarters of the great
+/// fall's water under the far rim (measured 38 and 85; round 13's coil hid
+/// more: 29 and 73). (A share of the view, not one line: any one line is
+/// some stone's to stand in.)
 #[test]
-fn the_view_down_the_hole_reaches_the_lake() {
-    let (x, y, z) = summit::VIEW_EYE;
-    assert!(
-        cold_clear((x, y, z), (0, 0, 40000)),
-        "the line from the lip's tip to the lake at z 400 m is blocked"
-    );
+fn the_look_down_from_the_rim_point_is_clear() {
+    let lake = seen_pct((-2500, 2500), (0, 0), (54500, 58500), 250);
+    let fall = seen_pct((-1000, 1500), (2000, 14000), (58300, 58300), 250);
+    println!("in sight from the rim point: {lake}% of the lake, {fall}% of the fall");
+    assert!(lake >= 33, "only {lake}% of the lake");
+    assert!(fall >= 75, "only {fall}% of the fall");
 }
 
-/// **The far tower is in sight from the stop**: a straight line from a
-/// standing eye on the ledge to the tower's cap, clear.
+/// The rim point is out over the open hole, with nothing under it.
 #[test]
-fn the_far_tower_is_in_sight_from_the_stop() {
-    assert!(
-        cold_clear(summit::STOP_EYE, summit::TOWER_CAP),
-        "the tower at {:?} is not in sight from the stop at {:?}",
-        summit::TOWER_CAP,
-        summit::STOP_EYE
-    );
-}
-
-/// **The top is small**: nine boxes, every one a box (no round rock), and
-/// none of them a solid the drawing budget has not counted (under twelve).
-#[test]
-fn the_top_is_nine_plain_boxes() {
-    let s = summit::solids();
-    assert!(s.len() <= 12, "{} solids", s.len());
-    assert_eq!(s.len(), 9);
-    for b in &s {
-        assert!(matches!(b.shape, Shape::Box), "a round solid on the top");
-    }
-}
-
-/// The lip's tip is over the open hole, not on the lid: the view is out over
-/// the hole and not a roof.
-#[test]
-fn the_lip_juts_over_the_hole() {
+fn the_rim_point_is_over_the_hole() {
     let (x, _, z) = summit::VIEW_EYE;
+    assert!(sim::underfall::rent::open_to_sky(x / 100, z / 100));
+}
+
+/// **The mountain is on screen as the climber comes out**: stood on the exit
+/// facing as the last hop leaves them (west), its head is inside the view and
+/// nothing hides it. And the line to it from the rim point is clear of
+/// everything solid (the lid's drawn trees, which are not solids, hide it
+/// there on screen: `docs/world/top14`).
+#[test]
+fn the_mountain_is_in_sight() {
+    let from_the_exit = cold(|w, scene| {
+        let exit = course::course().exit;
+        let mut players = *scene.players;
+        players[0].pos = at_cm(w, exit.at.0, exit.top, exit.at.1);
+        let scene = aim::Scene {
+            players: &players,
+            ..*scene
+        };
+        let (x, y, z) = summit::PEAK_HEAD;
+        // West: half a turn from +x. A 45 degree cone.
+        let look = Input::looking_at(0, 0x8000, 0);
+        let head = at_cm(w, x, y, z);
+        aim::on_screen(0, look, head, Fx::ratio(125, 1000), &scene)
+            && aim::line_clear(at_cm(w, exit.at.0, exit.top + 160, exit.at.1), head, &scene)
+    });
+    assert!(from_the_exit, "not seen from the exit");
     assert!(
-        sim::underfall::rent::open_to_sky(x / 100, z / 100),
-        "the lip's tip is not over the open hole"
+        clear(summit::VIEW_EYE, summit::PEAK_HEAD),
+        "not in sight from the rim point"
     );
+}
+
+/// **The top is rock**: twenty-five solids, none of them a box.
+#[test]
+fn the_top_is_twenty_five_rocks() {
+    let s = summit::solids();
+    assert_eq!(s.len(), 25);
+    for b in &s {
+        assert!(!matches!(b.shape, Shape::Box), "a box on the top");
+    }
 }

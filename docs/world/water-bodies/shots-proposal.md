@@ -38,5 +38,3 @@ and the Siege beam at its wall.
 **A splash** is not drawn or sounded yet. `World::splashes(before, ...)` says
 where this frame's shots crossed the surface (`water::crossing`); creatures'
 sprays, quills and throws are not in it.
-
-**Still open:** whether animals may dive further, which is the diving work's.

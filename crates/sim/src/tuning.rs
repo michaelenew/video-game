@@ -5049,12 +5049,28 @@ pub fn breed_burrow_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedBurrowFrom))
 }
 
-/// How deep water is where a place says only that there is water.
-pub fn breed_water_depth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::BreedWaterDepth))
+/// How far under the surface a lurking swimmer's back is, how far out of it
+/// when it is up, and how far off the bed it keeps.
+pub fn breed_dive_cover() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDiveCover))
 }
 
-/// The share of the depth a swimmer holds below the surface.
+/// The share of its health under which a swimmer is hurt.
+pub fn breed_dive_hurt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BreedDiveHurt))
+}
+
+/// A diver comes up once in this many frames.
+pub fn breed_up_every() -> i32 {
+    oven::scalar(Scalar::BreedUpEvery)
+}
+
+/// And stays up for this many.
+pub fn breed_up_for() -> i32 {
+    oven::scalar(Scalar::BreedUpFor)
+}
+
+/// The share of the depth a swimmer dives below the surface.
 pub fn breed_swim_hold() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BreedSwimHold))
 }
@@ -6287,6 +6303,16 @@ pub fn water_waist_slow() -> Fx {
 /// Water this deep is over a body's head: it swims, and does not walk the bed.
 pub fn water_swim_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterSwimFrom))
+}
+
+/// May a swimmer attack, cast and dodge?
+pub fn water_fight() -> bool {
+    oven::scalar(Scalar::WaterFight) != 0
+}
+
+/// A swimmer's dodge, as a share of the dodge's length.
+pub fn water_dodge() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterDodge))
 }
 
 /// Swimming, how fast, as a share of the walk.

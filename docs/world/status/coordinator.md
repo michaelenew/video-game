@@ -1414,3 +1414,41 @@ Underfall round 13 goes now.
   compile again.
 - Rule from now: "doc only" is checked by me with the full file list
   (`git diff --name-only`), and anything outside docs/ gets the gate.
+
+## 2026-12-22 22:20 UTC — Engine merged: warm first builds, water for creatures, worst frames
+
+- Merged whole (fast-forward): `claude/world-engine` 748eb79d. It sat on the
+  line as it stood, so its `gate: PASS in 478 s` (3074 passed, 0 failed,
+  TIMING OK) is on exactly this tree; not rerun.
+- A fresh worktree compiles no outside libraries; `scripts/warm.sh --state`
+  for a restarted container; game-bin keeps three; clean-targets.sh.
+- Creatures get the fighters' water; land kinds stop at 0.6 of their height.
+  Not seen in the game by anyone yet.
+- A swing in the open ray-tested every box (885 us frame); worst of 239,400
+  frames now 228 us.
+- Open for the owner: should water slow a shot and stop it past a depth.
+
+## 2026-12-22 22:50 UTC — Creature merged: marks, the opening study, the builder
+
+- Merged whole (fast-forward): `claude/world-creatures` 18b4a00f. It sat on
+  the line as it stood; its `gate: PASS in 1042 s` (3083 passed) is on this
+  tree; not rerun. Full file list read; two knob exemptions read (level data
+  for mark placement), reasonable.
+- Marks: den mouths from an existing gene, no bytes; three in the Underfall
+  (one fresh, two cold). Reads at 3 m, lost in grass by 8 m (Look's).
+- Builder: kind U24 homed by the spiral; reads as "something lives here",
+  small for its treads. Home set by hand pending the re-bake.
+- Opening: relict fix not in this head; `living` worker running.
+- Owner's water rulings recorded in lead-brief (2cf14fc3).
+
+## 2026-12-22 23:10 UTC — Underfall rounds 14+15 merged
+
+- Merged whole: `claude/world-underfall` 440b7418. gate.sh on the merge with
+  the line (e20cacea): PASS in 904 s, 3086 passed, 0 failed, TIMING OK.
+- Known fault taken on purpose: a medium hand (bot skill 75) no longer
+  reaches the top (5/10 -> 0/10); skill 100 10/10; two blind walkers climbed
+  out. The earlier "foot is worse" was a tool fault (deaths counted as
+  arrivals): lookout 75 10/10 both, 50 2/10 -> 3/10.
+- Owner rulings today: swimmers fight (ON, swim 0.55, wade 0.75); water is
+  for fun fights; animals dive; fire on water burns less.
+- Queue: Rig 0fa064ea+1, Systems 161e9121 — gated together next.

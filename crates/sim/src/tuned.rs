@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 979] = [
+pub const SCALARS: [i32; 984] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -898,8 +898,8 @@ pub const SCALARS: [i32; 979] = [
           196608, // keep.a_dropped_part_is_taken_up_from_within_(m) = 3
             8192, // morph.a_grown_morph's_next_stage_adds_to_its_size_(share) = 0.125
                3, // morph.stages_a_grown_morph_passes_beyond_its_growth = 3
-          196608, // breeding.a_swimmer's_depth_is_reckoned_on_no_more_water_than_(m) = 3
-           32768, // breeding.a_swimmer_holds_this_share_of_the_depth_below_the_surface = 0.5
+           13107, // breeding.a_swimmer_lurking_has_its_back_this_far_under_the_surface,_up_has_it_this_far_out,_and_keeps_this_off_the_bed_(m) = 0.2
+           45875, // breeding.a_swimmer_at_rest,_hurt_or_fleeing_dives_this_share_of_the_depth_below_the_surface = 0.7
            39322, // breeding.swims_at_(x_its_walking_top_speed) = 0.6
            32768, // breeding.moves_on_a_wall_or_a_roof_at_(x_its_top_speed) = 0.5
           786432, // breeding.a_ball_rolls_downhill_at_(m/s_per_share_of_slope) = 12
@@ -973,9 +973,9 @@ pub const SCALARS: [i32; 979] = [
            32768, // stone_creatures.at_range,_the_chance_a_stone_creature's_choice_is_its_stone_attack = 0.5
            29491, // water.wading:_no_slowing_in_water_shallower_than_(m) = 0.45
            58982, // water.wading:_the_slowing_is_full_at_this_depth,_the_waist_(m) = 0.9
-           39322, // water.wading:_walks_at_(x_walk)_at_the_waist = 0.6
+           49152, // water.wading:_walks_at_(x_walk)_at_the_waist = 0.75
           104858, // water.over_its_head:_swims,_and_does_not_walk_the_bed,_from_(m) = 1.6
-           19661, // water.swimming:_moves_at_(x_walk) = 0.3
+           36044, // water.swimming:_moves_at_(x_walk) = 0.55
            85197, // water.swimming:_the_feet_hang_this_far_under_the_surface_(m) = 1.3
           327680, // water.swimming:_rises_or_sinks_to_the_surface_line_at_most_(m/s) = 5
            52429, // water.swimming:_climbs_out_onto_a_bank_no_higher_over_the_surface_than_(m) = 0.8
@@ -983,6 +983,11 @@ pub const SCALARS: [i32; 979] = [
            13107, // water.swimming:_a_bank_is_looked_for_this_far_past_the_body's_width_(m) = 0.2
               30, // ledge.pressed_into_a_wall_with_no_room_on_top_and_no_roof,_lets_go_after = 30
            39322, // breeding.a_land_body_wades_no_deeper_than_this_share_of_its_height:_a_tall_walker_fords_what_a_short_one_cannot = 0.6
+               1, // water.swimming:_may_attack,_cast_and_dodge_(no_guard,_no_jump) = on
+           39322, // water.swimming:_a_dodge_is_this_share_of_its_length_(x_dodge) = 0.6
+           32768, // breeding.a_swimmer_with_less_than_this_share_of_its_health_is_hurt:_it_stays_deep_and_comes_up_in_turns = 0.5
+             360, // breeding.a_hurt_or_fleeing_swimmer_comes_up_once_in = 360
+              90, // breeding.and_stays_up_(a_reaction_and_a_swing_at_the_least:_15_and_24) = 90
            49152, // water.a_shot_under_water_travels_at_(x_speed);_a_line_spends_its_reach_as_much_faster = 0.75
            39322, // water.a_shot's_damage_fades_under_water_to_no_less_than_(x_damage) = 0.6
           655360, // water.a_shot's_damage_is_at_its_least_after_this_much_water_along_its_path_(m) = 10
