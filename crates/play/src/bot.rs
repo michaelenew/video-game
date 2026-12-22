@@ -878,8 +878,11 @@ impl Session {
                     .1
                     .push(e.text);
             }
+            // Told on landing, never mid-jump: a leg that stops in the air lets go of
+            // the jump and the stick, and the body comes down short of the stone.
             if let Some((until, names)) = &crowd
                 && self.w.frame >= *until
+                && footed
             {
                 let more = names.len().saturating_sub(3);
                 out = Out {
@@ -896,7 +899,7 @@ impl Session {
                 };
                 break;
             }
-            if ran % LOOK_EVERY == 0 {
+            if ran % LOOK_EVERY == 0 && footed {
                 let fresh = self
                     .landmarks_on_screen()
                     .into_iter()
