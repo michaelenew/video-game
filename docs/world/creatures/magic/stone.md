@@ -143,6 +143,51 @@ No new material type: `tests/warm.rs` is unchanged and passes.
 `stone.hurl_damage` 0.75, `stone.hurl_flight` 20 frames, `stone.hurl_size` 0.5. The stamp's
 stagger and still-speed are the Quake's.
 
+## 7. The builder (backlog 8)
+
+The Underfall has one sign of intent: the ordered spiral of rock treads up the hill at
+(-160, 380), and the den at its east foot, unexplained. The owner asked what built it. **The
+maker is a baked kind, found by its traits, not by its row** (`habitat::builds`): a stone animal
+whose first look is the crusted forelimb (the Hurl's), Large (three metres and more of body),
+that fights what it meets rather than running, on land, no scavenger, no swarm. Today that is
+one kind and one only, the Large browsing stone animal (`large/browse/charge`, 3.2 m, blind,
+feels the floor, a sail, hooves, shell, hurl then stamp): a slow herbivore that sets stones, not a
+hunter, which is what keeps the sign a mystery and not a threat.
+
+- **By rule.** The search gives that kind the den gene (`search::give_the_builder_its_den`, after
+  everything is chosen, so no other row moves: the diff of `bred.rs` is that one row and its
+  description, "guards a den"), at the leash that reaches the farthest tread of the way beside the
+  den (`habitat::builder_leash`, `spray::work_reach`). The ecology places it by the same trait
+  (`ecology_place`, "the builder dens by its work") at the good ground nearest the foot of the
+  den's way (`spray::BUILDER_DEN`, home (-98, 349)). The place is a named point on the hill, the
+  kind is not named. A re-bake that moves the rows finds it again; if no kind is a builder the
+  rules do nothing.
+- **Behaviour is the existing genes**: `den` (it dens there, chases to its leash, goes home),
+  `fear: Fight`, a low aggression (0.26), blind with `vibration` (it feels a body moving on the
+  floor to 20 m, nothing else). So a passer-by on the west way, or anyone who keeps 20 m off it,
+  is not noticed (`tests/builder.rs`: a walker thirty metres off wakes it and nothing follows),
+  and a fighter at its door is met. No new code in the brain.
+- **Is it big enough?** The treads are 6 to 7 m across and rise 2.7 to 3 m over the one before: the
+  maker's body is about a tread's rise. It is the largest hurler the table has (none is Huge); a
+  Huge hurler would read better and is a want for the next search.
+- **Picture**: `stone/builder-by-its-spiral.jpg`, from a fighter's height 12 m off its home, facing the den and
+  the first treads (`SHOT_AT=-90,338,3 SHOT_FACE=118 SHOT_FRAME=120 --underfall --no-growth`). Honest read: the
+  box-drawn creature stands at the foot of the den's way with the stepped treads climbing behind it, but it is a
+  dark purple figure at the edge of the frame, lost against the grass, and nothing in the picture ties it to the
+  stones. It reads as "something lives here", not yet as "the thing that made this": that wants the creature's
+  art and a few more signs of its work (backlog 8).
+- **What a player sees**: a big blind beast with a crusted forelimb at the foot of the way to the
+  den, standing among the stones; nothing says it built them.
+
+Principles followed for this: the standards' D1-D7 only in part (a creature, not a place); M1-M3
+unchanged (it is an existing stone kind with the same told attacks); the sign stays unexplained
+(`underfall-sections.md`). **Not done**: its leash covers the den's way and the front way, not the
+north way (a test holds that); its feeding ground in the ecology report is still the spill, far
+from the hill; the ecology table was edited by hand for this one row (`ecology_baked.rs`), because
+`cargo run -p sim --bin ecology` at the head this was built on panics (no den for a wall mutant,
+U39m) and, with a fallback added so it runs, moves every other home in the basin; that fallback is
+in `ecology_place.rs` and the full re-bake is a decision for the lead.
+
 ## Principles followed for this
 
 M1 (every attack told on the body and the ground for 46 frames, three times a reaction), M2 (the

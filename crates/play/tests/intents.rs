@@ -432,17 +432,17 @@ fn swimming_is_said_before_it_is_done() {
     let mut s = underfall();
     stand(&mut s, ax, az - 3.0);
     look_round(&mut s);
-    let r = s.run("go 0 575 40s");
+    let r = s.run("go 8 575 40s");
     plain(&r);
     let first = r.lines().next().unwrap_or("");
     assert!(
-        first.starts_with("note: the only way to 0,575 is through deep water"),
+        first.starts_with("note: the only way to 8,575 is through deep water"),
         "the reply opens by saying so: {r}"
     );
     assert_eq!(reason(&r), "arrived", "{r}");
     // And with it said, no note: the tester knew.
     stand(&mut s, ax, az - 3.0);
-    let r = s.run("go 0 575 swim 40s");
+    let r = s.run("go 8 575 swim 40s");
     assert!(!r.starts_with("note:"), "{r}");
 }
 

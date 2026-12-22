@@ -730,7 +730,40 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
         entries.extend(out);
     }
     entries.extend(stand_ins());
+    give_the_builder_its_den(&mut entries);
     Output { entries, stats }
+}
+
+/// **The builder holds a den** (`docs/world/creatures/magic/stone.md`, "The
+/// builder"): the Underfall has one sign of intent, an ordered spiral of stones
+/// by a den, and the creature that made it keeps it. Of the Underfall's kept
+/// kinds, the one that [`habitat::builds`] (the best of them, by total, if there
+/// are several) is given the den gene at the leash that reaches its work
+/// ([`habitat::builder_leash`]) and is scored again; nothing else about it, and
+/// no other kind, changes. Where `ecology_place` dens it is the same trait's rule.
+fn give_the_builder_its_den(entries: &mut [Entry]) {
+    let Some(i) = (0..entries.len())
+        .filter(|&i| {
+            entries[i].place == 0
+                && entries[i].name.is_empty()
+                && habitat::builds(&entries[i].genome)
+        })
+        .max_by_key(|&i| {
+            (
+                entries[i].score.total,
+                std::cmp::Reverse(entries[i].genome.fingerprint()),
+            )
+        })
+    else {
+        return;
+    };
+    let mut g = entries[i].genome;
+    g.mind.den = habitat::builder_leash(&g);
+    if let Some(score) = habitat::score(&g, &PLACES[0]) {
+        entries[i].genome = g;
+        entries[i].score = score;
+        entries[i].description = describe(&g);
+    }
 }
 
 /// How much a candidate's total is raised by being unlike what the dozen
