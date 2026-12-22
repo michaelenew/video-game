@@ -287,6 +287,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
     ),
     (
+        "const STRETCH: i32 = 32",
+        "A cost constant, not a tuning value: how many metres of the crosshair's line `aim::nearest_within` asks the map for at once. Every length gives the same answer; it only sets how many tiles one query covers.",
+    ),
+    (
         "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",
         "Arithmetic margin, not a feel number: how far past a line's ends its box is grown for the coarse test of the solids beside it (`aim::solids_clear`), so the normalised direction's rounding can never let a solid the full test would stop slip by. `tests/sight_box.rs` holds it.",
     ),

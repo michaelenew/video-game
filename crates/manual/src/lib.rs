@@ -1081,7 +1081,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "./scripts/seed-target.sh",
-                "Give a git worktree the main checkout's compiled dependencies. cargo.sh runs it.",
+                "Give a git worktree the main checkout's compiled dependencies, or with --give the main checkout this worktree's. cargo.sh runs both.",
+            ),
+            e(
+                "./scripts/warm.sh",
+                "Compile, once and in the background, every outside library a gate, a picture or the play tool needs: what a new container does first. --state says how far it is; --wait waits for one already running.",
+            ),
+            e(
+                "./scripts/clean-targets.sh",
+                "List the build output that can go when the disk is low: idle worktrees' targets, incremental caches, old kept games. --go deletes them. CLEAN_IDLE_HOURS says how long is idle (24).",
             ),
             e(
                 "./scripts/game-bin.sh",
