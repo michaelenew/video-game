@@ -419,3 +419,12 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - Slips past the lead-in at rest: none costs 150 hp (was 56 of 592, 37 fatal). A running stumble still can: 53 of 600 fatal (was 58).
 - Skill 75 to the lid: 0/5 (was 2/5); to the lookout 5/5. Skill 100: 5/5, 103 s.
 - The look down from the summit's spur: 38% of the lake and 85% of the fall in sight (old coil 29% and 73%). The summit test asked one sight line, which a new stone stands in; it now asks for the share.
+
+## Round 14: walks, and what is open
+
+- Second stone made wider and nearer (the hop past it was 5.4 m, over the 4.5 m tier). Slips at rest: still none fatal past the lead-in.
+- Play bot (Rig has read the first, suggested the second): sightings and the time cap wait for a jump to land.
+- Three walks: two Sonnets climbed out to y 197 (first ever), Haiku stopped at y 84 at the lid hole's dead end. `docs/world/playtests/round14-underfall`.
+- **Open: skill 50 no longer reaches the lookout (0/10)**; three cures tried, none kept.
+- **Open: Look's `the_table_names_the_courses_stones` fails** (one solid a stone assumed). A two-line fix is ready; the permission check refused my commit of it and the user has been asked.
+- Frame at the wake spot: 1,186k vertex runs (r13 1,183k), 128.3 MB of meshes (128.1).
