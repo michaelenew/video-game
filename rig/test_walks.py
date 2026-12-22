@@ -116,6 +116,23 @@ class Walks(unittest.TestCase):
             "stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}}])
         self.assertIn("finished MET", self.walks("status"))
 
+    def test_a_note_copied_in_with_an_older_time_does_not_hide_a_tester(self):
+        self.walks("ready", "underfall")
+        self.log(log_text(36000))
+        note = {"type": "attachment", "timestamp": "2026-01-01T00:00:00Z", "attachment": {
+            "type": "queued_command", "prompt": "At this point Claude was answered or interrupted "
+            "in a way not shown here; that may have refused or stopped something Claude proposed."}}
+        self.transcript([note] + start() + handback("h", "REPORT"))
+        self.assertIn("finished MET, audit PASS", self.walks("status"))
+
+    def test_a_leads_own_words_copied_in_void_the_walk(self):
+        self.walks("ready", "underfall")
+        self.log(log_text(36000))
+        note = {"type": "attachment", "attachment": {
+            "type": "queued_command", "prompt": "see whether they find the way up"}}
+        self.transcript([note] + start() + handback("h", "REPORT"))
+        self.assertIn("audit FAIL", self.walks("status"))
+
     def test_a_tester_from_before_ready_is_not_this_rounds(self):
         self.transcript([dict(r, timestamp="2026-01-01T00:00:00Z") for r in start() + handback("h", "old")])
         self.walks("ready", "underfall")

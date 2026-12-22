@@ -129,8 +129,11 @@ def epoch(stamp):
 
 
 def span(transcript):
-    """(first, last) epoch the transcript records, or (None, None)."""
-    ts = [t for t in (epoch(d.get("timestamp")) for d in records(transcript)) if t is not None]
+    """(first, last) epoch the transcript records from its prompt on, or (None, None).
+    What the harness copies in ahead of the prompt keeps an older time of its own."""
+    recs = records(transcript)
+    first = next((i for i, d in enumerate(recs) if d.get("type") == "user"), 0)
+    ts = [t for t in (epoch(d.get("timestamp")) for d in recs[first:]) if t is not None]
     return (min(ts), max(ts)) if ts else (None, None)
 
 
