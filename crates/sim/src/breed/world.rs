@@ -39,6 +39,7 @@
 //! hit it, and its other abilities (effects, bolts, gusts) do not yet.
 
 use std::cell::RefCell;
+use std::sync::Mutex;
 
 use super::actor::{Act, Actor, Surface};
 use super::brain::{Brain, Choice, Lean};
@@ -348,6 +349,7 @@ impl Default for Pool {
 
 /// What a kind is, built once: the body and kit, the brain's measure of it, and
 /// what a fresh one starts as.
+#[derive(Clone)]
 struct Kind {
     actor: Actor,
     brain: Brain,
@@ -382,6 +384,7 @@ struct Posed {
 
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
+        crate::lazy::note();
         let genome = &TABLE[kind].genome;
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
@@ -445,14 +448,36 @@ thread_local! {
         const { RefCell::new([const { None }; ALL]) };
 }
 
-/// Run `f` on a kind's derived half, built first if it is not there or the
+/// **Each kind as it was first built**, never played on: what a second
+/// thread copies (a microsecond) rather than builds again (4 ms). The game
+/// steps and draws the world on whichever thread of its pool is free, so a
+/// kind built on the one that loaded was built again, in a frame, by each of
+/// the others (`docs/world/budgets/frame.md`, the first frame). The same
+/// genome under the same edit count is the same kind, so which thread built
+/// it changes nothing.
+static MASTER: [Mutex<Option<Box<Kind>>>; ALL] = [const { Mutex::new(None) }; ALL];
+
+/// A thread's own copy of a kind under `edits`, built if nobody has.
+fn take(kind: usize, edits: u32) -> Box<Kind> {
+    let mut master = MASTER[kind].lock().unwrap_or_else(|e| e.into_inner());
+    match &*master {
+        Some(k) if k.edits == edits => k.clone(),
+        _ => {
+            let k = Box::new(Kind::build(kind, edits));
+            *master = Some(k.clone());
+            k
+        }
+    }
+}
+
+/// Run `f` on a kind's derived half, taken first if it is not there or the
 /// Oven has moved since.
 fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
     BUILT.with_borrow_mut(|all| {
         let slot = &mut all[kind];
         let edits = crate::oven::edits();
         if slot.as_ref().map(|k| k.edits) != Some(edits) {
-            *slot = Some(Box::new(Kind::build(kind, edits)));
+            *slot = Some(take(kind, edits));
         }
         match slot {
             Some(k) => f(k),
@@ -462,7 +487,8 @@ fn with_kind<R>(kind: usize, f: impl FnOnce(&mut Kind) -> R) -> R {
 }
 
 /// **Build the Underfall's kinds now**, so no frame does: what stocking the
-/// Underfall calls. About 4 ms each, once a thread, again only if a knob moves.
+/// Underfall calls. About 4 ms each, once a process (a copy after, a thread),
+/// again only if a knob moves.
 pub fn warm() {
     warm_rows(0..KINDS);
 }
@@ -474,6 +500,8 @@ pub fn warm_wood() {
 }
 
 fn warm_rows(rows: std::ops::Range<usize>) {
+    // Which of them hangs, asked as one wakes.
+    homes::warm();
     for kind in rows {
         with_kind(kind, |_| ());
     }

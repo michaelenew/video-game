@@ -765,6 +765,43 @@ pub const WAYS: [WaySpec; 3] = [
     },
 ];
 
+/// **The builder's den**, metres (`x`, `z`): where the den's own way meets
+/// the plateau, the foot of [`FOOT_BLOCK`]. The maker's home is the nearest
+/// good ground to it (`breed::ecology_place`), and its leash is the reach of
+/// its work from it ([`work_reach`]).
+pub const BUILDER_DEN: (i32, i32) = (-97, 350);
+
+/// **How far the builder's work reaches from a point**, whole metres: the way
+/// whose entry is nearest the point, and how far its farthest tread is from
+/// it, at the tread's far corner (a body stands anywhere on it). The den's own
+/// way is the east way; the front way is within it too and the north way,
+/// which starts on the far side of the hill, is not.
+pub fn work_reach(from: (i32, i32)) -> i32 {
+    let dist = |x: i32, z: i32| -> i64 {
+        let (dx, dz) = (
+            x as i64 - from.0 as i64 * 100,
+            z as i64 - from.1 as i64 * 100,
+        );
+        ((dx * dx + dz * dz) as u64).isqrt() as i64
+    };
+    let way = WAYS
+        .iter()
+        .min_by_key(|w| dist(w.entry.0, w.entry.1))
+        .expect("the hill has ways");
+    let far = way
+        .treads
+        .iter()
+        .map(|t| {
+            dist(t.x.0, t.z.0)
+                .max(dist(t.x.0, t.z.1))
+                .max(dist(t.x.1, t.z.0))
+                .max(dist(t.x.1, t.z.1))
+        })
+        .max()
+        .unwrap_or(0);
+    ((far + 99) / 100) as i32
+}
+
 /// How far a pad (the ground a way is entered from or left onto) is across,
 /// as a stand a test can put a body on: a point and a little.
 pub const PAD: i32 = 40;
@@ -826,25 +863,24 @@ pub fn heaps() -> Vec<Heap> {
 /// a tread as a heap of fallen rock rather than as the block its box is.
 pub fn which_heap(s: &Solid) -> Option<usize> {
     static BLOCKS: std::sync::OnceLock<Vec<(Solid, usize)>> = std::sync::OnceLock::new();
-    BLOCKS
-        .get_or_init(|| {
-            let mut out = Vec::new();
-            for (i, h) in heaps().iter().enumerate() {
-                for b in &h.boxes {
-                    out.push((*b, i));
-                }
-                // And a stand's own pillar ([`Ledge::solid`]), which is on no
-                // plan but is what the renderer's tests build a heap block
-                // from (`game::forms::rubble`).
-                for l in &h.stands {
-                    out.push((l.solid(), i));
-                }
+    crate::lazy::table(&BLOCKS, || {
+        let mut out = Vec::new();
+        for (i, h) in heaps().iter().enumerate() {
+            for b in &h.boxes {
+                out.push((*b, i));
             }
-            out
-        })
-        .iter()
-        .find(|(b, _)| b == s)
-        .map(|&(_, i)| i)
+            // And a stand's own pillar ([`Ledge::solid`]), which is on no
+            // plan but is what the renderer's tests build a heap block
+            // from (`game::forms::rubble`).
+            for l in &h.stands {
+                out.push((l.solid(), i));
+            }
+        }
+        out
+    })
+    .iter()
+    .find(|(b, _)| b == s)
+    .map(|&(_, i)| i)
 }
 
 // ---------------------------------------------------------------------------

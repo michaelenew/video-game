@@ -2007,7 +2007,7 @@ fn shore(stands: &mut Vec<Stand>) -> (Vec<usize>, Vec<Route>) {
 /// **The course**, made once.
 pub fn course() -> &'static Course {
     static COURSE: std::sync::OnceLock<Course> = std::sync::OnceLock::new();
-    COURSE.get_or_init(|| {
+    crate::lazy::table(&COURSE, || {
         let mut stands = Vec::new();
         let (arms, lookout) = foot(&mut stands);
         loose(&mut stands);

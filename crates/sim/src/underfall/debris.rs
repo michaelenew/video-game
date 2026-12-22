@@ -249,19 +249,18 @@ pub fn put(plan: &mut crate::atlas::Plan) {
 /// the renderer to draw it as fallen rock and vary one heap from the next.
 pub fn heap(s: &Solid) -> Option<usize> {
     static HEAPS: std::sync::OnceLock<Vec<(Solid, usize)>> = std::sync::OnceLock::new();
-    HEAPS
-        .get_or_init(|| {
-            let mut out = Vec::new();
-            for (c, &x) in FLIGHTS.iter().enumerate() {
-                for level in 0..4 {
-                    for b in flight_at(level, x) {
-                        out.push((b, c * 4 + level));
-                    }
+    crate::lazy::table(&HEAPS, || {
+        let mut out = Vec::new();
+        for (c, &x) in FLIGHTS.iter().enumerate() {
+            for level in 0..4 {
+                for b in flight_at(level, x) {
+                    out.push((b, c * 4 + level));
                 }
             }
-            out
-        })
-        .iter()
-        .find(|(b, _)| b == s)
-        .map(|&(_, i)| i)
+        }
+        out
+    })
+    .iter()
+    .find(|(b, _)| b == s)
+    .map(|&(_, i)| i)
 }
