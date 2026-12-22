@@ -161,26 +161,59 @@ fn every_press_in_the_water_ends_and_stays_on_the_line() {
     }
 }
 
+/// A bred creature that swims (row 4 of the table), woken at home and held
+/// over a head `apart` metres north of a settled swimmer.
+fn with_a_creature(class: Class, apart: f32) -> (World, usize, V3) {
+    let mut w = World::bred_hunt([class; 2], SWIMMING_KIND, 16);
+    w.players[1].health = 0;
+    for _ in 0..30 {
+        w.advance([Input::new(0), Input::new(0)]);
+    }
+    let slot = w.bred.slot_of(SWIMMING_KIND).expect("woken");
+    let at = V3::new(fx(DEEP.0), fx(-1.0), fx(DEEP.1 + apart));
+    let p = &mut w.players[0];
+    p.pos = V3::new(fx(DEEP.0), fx(-1.3), fx(DEEP.1));
+    p.vel = V3::ZERO;
+    p.grounded = false;
+    (w, slot, at)
+}
+
+const SWIMMING_KIND: usize = 4;
+
+/// Each swimmer's presses against that creature; the most any one of them
+/// took off it.
 #[test]
 fn each_swimmer_lands_a_blow_on_a_body_in_the_water() {
     on();
-    for class in ALL_CLASSES {
+    for class in MOVERS {
         let mut best = (0, "");
-        for apart in [1.0, 1.6, 3.0, 7.0] {
+        for apart in [2.0, 3.0, 4.5, 8.0] {
             for (name, buttons, hold) in presses() {
-                let mut w = swimmers(class, apart);
-                let (_, _, hurt) = press(&mut w, class, buttons, hold);
+                let (mut w, slot, at) = with_a_creature(class, apart);
+                let health = w.bred.live[slot].health;
+                for frame in 0..180u32 {
+                    let l = &mut w.bred.live[slot];
+                    (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+                    w.players[0].health = 1000;
+                    let me = w.players[0];
+                    let d = at.sub(me.pos);
+                    let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+                    let pitch = sim::aim::look_onto(me.pos, yaw, me.aloft, me.clear, at);
+                    let keys = if frame >= 30 && frame < 30 + hold {
+                        buttons
+                    } else {
+                        0
+                    };
+                    w.advance([Input::looking_at(keys as _, yaw, pitch), Input::new(0)]);
+                }
+                let hurt = health - w.bred.live[slot].health;
                 if hurt > best.0 {
                     best = (hurt, name);
                 }
             }
         }
         eprintln!("{class:?}: {} with {}", best.0, best.1);
-        // The Bulwark is told of, not held to it: see the test's note.
-        assert!(
-            best.0 > 0 || class == Class::Bulwark,
-            "{class:?} hurt nobody from the water"
-        );
+        assert!(best.0 > 0, "{class:?} hurt nothing from the water");
     }
 }
 
@@ -231,7 +264,7 @@ fn after_fighting_she_gets_out_at_a_bank_and_the_same_after_a_rollback() {
             }
             w.advance([script[frame as usize], Input::new(0)]);
         }
-        let mut again = copy.unwrap();
+        let mut again: World = copy.expect("copied halfway");
         for input in &script[600..] {
             again.advance([*input, Input::new(0)]);
         }
