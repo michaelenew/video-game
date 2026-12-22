@@ -1336,3 +1336,19 @@ Underfall round 13 goes now.
   the lead's gate passed on (line not moved since), that PASS stands and I do
   not run it again; otherwise I run gate.sh once.
 - For Look: `Contour::frayed` (keel) is not a number at its far end.
+
+## 2026-12-22 09:55 UTC — Rig's short job merged
+
+- Merged whole: `claude/world-rig` aa312f53. Only crates/play and docs; sits
+  on the line as it stood, so the lead's own `gate: PASS in 2031 s at
+  77d2a5f3` (3062 passed) stands and I did not run it again (first use of
+  that rule). Its gate's timing line missed once beside two cold builds and
+  passed three times alone.
+- BUILD ALERTS from Rig: workspace tests 19.6 min cold, browser check 12.8 min
+  cold, run beside each other in a fresh checkout.
+- `seen` 164 s -> 31 s. Wading bot holds jump when stopped. `climb waterfall`
+  goes on to y 191. `go lid hole` is refused (it is in the roof).
+- Skill table unchanged on the line's course (lookout 9/10 at 75 and 50; lid
+  1/5 at 75, 0/5 at 50). Not tested on foot13's bay: Underfall to rerun.
+- Asked Rig for one small follow-up: the `unseen` stop must not give bearing
+  and distance of a way the tester has not seen.
