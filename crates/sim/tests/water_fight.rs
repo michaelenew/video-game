@@ -1,5 +1,5 @@
-//! **Fighting while swimming** (`tuning::water_fight`, off as built). Every
-//! test here turns it on; what it is off is `tests/water.rs`.
+//! **Fighting while swimming** (`tuning::water_fight`, on since 2026-12-22).
+//! What it is turned off is `tests/water_off.rs`.
 //!
 //! With it on a swimmer throws her clicks and abilities, lands them on
 //! another body in the water, dodges, stays on the swim's line, is never left
@@ -10,7 +10,6 @@ use std::cell::Cell;
 
 use sim::arena::ArenaId;
 use sim::class::{ALL_CLASSES, MOVERS};
-use sim::oven::{self, Scalar};
 use sim::state::Action;
 use sim::{Class, Fx, Input, V3, World, tuning, valley, water};
 
@@ -29,7 +28,7 @@ unsafe impl GlobalAlloc for Counting {
 static HEAP: Counting = Counting;
 
 fn on() {
-    oven::set_scalar(Scalar::WaterFight, 1);
+    assert!(tuning::water_fight(), "on as built");
 }
 
 fn f(v: Fx) -> f32 {
@@ -180,6 +179,43 @@ fn with_a_creature(class: Class, apart: f32) -> (World, usize, V3) {
 
 const SWIMMING_KIND: usize = 4;
 
+/// The creature held where it is put, one press at it: what it lost.
+fn hurt_it(class: Class, apart: f32, buttons: u32, hold: u32) -> i16 {
+    let (mut w, slot, at) = with_a_creature(class, apart);
+    let health = w.bred.live[slot].health;
+    for frame in 0..180u32 {
+        let l = &mut w.bred.live[slot];
+        (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        w.players[0].health = 1000;
+        let me = w.players[0];
+        let d = at.sub(me.pos);
+        let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let pitch = sim::aim::look_onto(me.pos, yaw, me.aloft, me.clear, at);
+        let keys = if frame >= 30 && frame < 30 + hold {
+            buttons
+        } else {
+            0
+        };
+        w.advance([Input::looking_at(keys as _, yaw, pitch), Input::new(0)]);
+    }
+    health - w.bred.live[slot].health
+}
+
+/// The two new left clicks land.
+#[test]
+fn the_left_click_over_deep_water_lands() {
+    on();
+    for class in [Class::ShadowReaver, Class::Elementalist] {
+        let best = [2.0, 3.0, 4.5, 8.0]
+            .into_iter()
+            .map(|apart| hurt_it(class, apart, Input::LEFT as u32, 1))
+            .max()
+            .unwrap_or(0);
+        eprintln!("{class:?}: left click took {best}");
+        assert!(best > 0, "{class:?}");
+    }
+}
+
 /// Each swimmer's presses against that creature; the most any one of them
 /// took off it.
 #[test]
@@ -189,24 +225,7 @@ fn each_swimmer_lands_a_blow_on_a_body_in_the_water() {
         let mut best = (0, "");
         for apart in [2.0, 3.0, 4.5, 8.0] {
             for (name, buttons, hold) in presses() {
-                let (mut w, slot, at) = with_a_creature(class, apart);
-                let health = w.bred.live[slot].health;
-                for frame in 0..180u32 {
-                    let l = &mut w.bred.live[slot];
-                    (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
-                    w.players[0].health = 1000;
-                    let me = w.players[0];
-                    let d = at.sub(me.pos);
-                    let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
-                    let pitch = sim::aim::look_onto(me.pos, yaw, me.aloft, me.clear, at);
-                    let keys = if frame >= 30 && frame < 30 + hold {
-                        buttons
-                    } else {
-                        0
-                    };
-                    w.advance([Input::looking_at(keys as _, yaw, pitch), Input::new(0)]);
-                }
-                let hurt = health - w.bred.live[slot].health;
+                let hurt = hurt_it(class, apart, buttons, hold);
                 if hurt > best.0 {
                     best = (hurt, name);
                 }
@@ -336,4 +355,70 @@ fn a_plunge_into_deep_water_ends() {
         assert!(started, "{class:?} threw nothing falling");
         assert!(w.players[0].action.actionable(), "{class:?} is stuck");
     }
+}
+
+/// **Left click over deep water**, for the two whose own wants a floor: the
+/// Reaver's ground slash with its step along the surface, the Elementalist's
+/// Air bolt. Held, it comes again.
+#[test]
+fn a_left_click_that_wants_a_floor_is_answered_over_deep_water() {
+    on();
+    for (class, wanted, steps) in [
+        (Class::ShadowReaver, sim::moves::reaver::REAVE, true),
+        (
+            Class::Elementalist,
+            sim::moves::elementalist::AIR_BOLT,
+            false,
+        ),
+    ] {
+        for hold in [1u32, 120] {
+            let mut w = swimmers(class, 30.0);
+            let y = f(w.players[0].pos.y);
+            let from = w.players[0].pos;
+            let swim = f(tuning::move_speed().mul(tuning::water_swim_speed()));
+            let (mut thrown, mut was_free) = (0, true);
+            for frame in 0..180u32 {
+                let keys = if frame < hold { Input::LEFT } else { 0 };
+                let before = w.players[0].pos;
+                w.advance([Input::looking_at(keys, north(), 0), Input::new(0)]);
+                let p = &w.players[0];
+                let kind = p.action.attack_kind();
+                if let Some(kind) = kind {
+                    assert_eq!(kind, wanted, "{class:?}");
+                    thrown += u32::from(was_free);
+                }
+                was_free = kind.is_none();
+                assert!((f(p.pos.y) - y).abs() < 0.05, "{class:?}: left the line");
+                let speed = f(p.pos.sub(before).flat_len()) * 60.0;
+                assert!(speed < swim + 0.05, "{class:?}: moved at {speed}");
+            }
+            let gone = f(w.players[0].pos.sub(from).flat_len());
+            eprintln!("{class:?}: held {hold}, thrown {thrown}, went {gone:.2} m");
+            assert!(thrown >= 1, "{class:?} threw nothing");
+            assert!(hold == 1 || thrown > 1, "{class:?}: held, threw once");
+            assert_eq!(gone > 0.1, steps, "{class:?} went {gone}");
+        }
+    }
+}
+
+/// **A stone she is holding churning does not wait for her in the lake**: the
+/// left button still down as she goes over her head lets it erupt, and the
+/// click is the Air bolt.
+#[test]
+fn a_held_raise_carried_into_deep_water_is_let_go() {
+    on();
+    let mut w = swimmers(Class::Elementalist, 30.0);
+    w.players[0].charging_stone = 0;
+    for _ in 0..90 {
+        w.advance([Input::looking_at(Input::LEFT, north(), 0), Input::new(0)]);
+        let p = &w.players[0];
+        assert!(
+            p.action
+                .attack_kind()
+                .is_none_or(|k| k == sim::moves::elementalist::AIR_BOLT),
+            "{:?}",
+            p.action
+        );
+    }
+    assert_ne!(w.players[0].charging_stone, 0);
 }

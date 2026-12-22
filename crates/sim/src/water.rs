@@ -14,20 +14,16 @@
 //!   waist to over    slowed further, down to the swim's speed at the depth
 //!   its head         the head goes under (`water_swim_from`).
 //!   over its head    swims. The body is held with its feet `water_float`
-//!                    under the surface, whatever is under it, and never
-//!                    touches the bed. It moves at `water_swim_speed` of a
-//!                    walk. It cannot jump, dodge, guard or use an ability,
-//!                    and takes no click: a swimmer's step is
-//!                    `state::swim_the_water`, which returns before any of
-//!                    them is read. A move already under way when the water
-//!                    closes over her runs out; she is held at the surface
-//!                    through it all the same ([`buoy`]).
-//!                    **With `water_fight` on** (off as built) she takes the
-//!                    ordinary step instead, as a body that is not grounded:
-//!                    clicks, abilities, and a dodge of `water_dodge` of its
-//!                    length, at the swim's pace and held on [`swim_line`].
-//!                    No guard, no jump, and no move that drives her up or
-//!                    waits for a floor (`state::water_refuses`).
+//!                    under the surface ([`swim_line`]), whatever is under
+//!                    it, and never touches the bed. It moves at
+//!                    `water_swim_speed` of a walk. **She fights**
+//!                    (`water_fight`, on): the ordinary step as a body that is
+//!                    not grounded -- clicks, abilities, and a dodge of
+//!                    `water_dodge` of its length. No guard, no jump, and no
+//!                    move that drives her up or waits for a floor
+//!                    (`state::water_refuses`). With the knob off a swimmer's
+//!                    step is `state::swim_the_water`, which reads none of
+//!                    them. Either way [`buoy`] holds her at the surface.
 //!   a bank           climbs out onto ground within `water_climb_out` over
 //!                    the surface (a bank, a stone at the edge, or one whose
 //!                    top is under it) in one step, which is all a hoist is:

@@ -973,9 +973,9 @@ pub const SCALARS: [i32; 977] = [
            32768, // stone_creatures.at_range,_the_chance_a_stone_creature's_choice_is_its_stone_attack = 0.5
            29491, // water.wading:_no_slowing_in_water_shallower_than_(m) = 0.45
            58982, // water.wading:_the_slowing_is_full_at_this_depth,_the_waist_(m) = 0.9
-           39322, // water.wading:_walks_at_(x_walk)_at_the_waist = 0.6
+           49152, // water.wading:_walks_at_(x_walk)_at_the_waist = 0.75
           104858, // water.over_its_head:_swims,_and_does_not_walk_the_bed,_from_(m) = 1.6
-           19661, // water.swimming:_moves_at_(x_walk) = 0.3
+           36044, // water.swimming:_moves_at_(x_walk) = 0.55
            85197, // water.swimming:_the_feet_hang_this_far_under_the_surface_(m) = 1.3
           327680, // water.swimming:_rises_or_sinks_to_the_surface_line_at_most_(m/s) = 5
            52429, // water.swimming:_climbs_out_onto_a_bank_no_higher_over_the_surface_than_(m) = 0.8
@@ -983,7 +983,7 @@ pub const SCALARS: [i32; 977] = [
            13107, // water.swimming:_a_bank_is_looked_for_this_far_past_the_body's_width_(m) = 0.2
               30, // ledge.pressed_into_a_wall_with_no_room_on_top_and_no_roof,_lets_go_after = 30
            39322, // breeding.a_land_body_wades_no_deeper_than_this_share_of_its_height:_a_tall_walker_fords_what_a_short_one_cannot = 0.6
-               0, // water.swimming:_may_attack,_cast_and_dodge_(no_guard,_no_jump) = off
+               1, // water.swimming:_may_attack,_cast_and_dodge_(no_guard,_no_jump) = on
            39322, // water.swimming:_a_dodge_is_this_share_of_its_length_(x_dodge) = 0.6
 ];
 

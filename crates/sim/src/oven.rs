@@ -1645,7 +1645,8 @@ scalars! {
     // **A land creature wades by its height** (`breed::actor`): appended.
     BreedWadeShare,   "Breeding", "A land body wades no deeper than this share of its height: a tall walker fords what a short one cannot", Fixed, 0, fx(3,1);
     // **Fighting while swimming** (`state::step_player`, 2026-12-22): off is
-    // a swimmer that moves and nothing else. Appended.
+    // a swimmer that moves and nothing else. Appended. On since the owner
+    // said so the same day.
     WaterFight,       "Water", "Swimming: may attack, cast and dodge (no guard, no jump)",       Flag,  0,        1;
     WaterDodge,       "Water", "Swimming: a dodge is this share of its length (x dodge)",       Fixed, 0,        fx(1,1);
 }
