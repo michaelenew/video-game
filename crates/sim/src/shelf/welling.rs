@@ -115,6 +115,8 @@ pub fn part() -> Part {
             .solids(),
         );
     }
+    let (x0, z0, x1, z1) = bounds(&outlines[0]);
+    fill_pits(&mut solids, (x0, z0, x1, z1), LANE);
     // The root over the seep, swinging in toward the rim.
     let mut r = 0;
     while inside(&outlines[2], polar(AT, ROOT_TURN, r).0, polar(AT, ROOT_TURN, r).1) {

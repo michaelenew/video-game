@@ -284,3 +284,137 @@ pub fn wave(seed: u32, s: i32, pitch: i32) -> i32 {
     let (a, b) = (noise(seed, k, 0) as i64, noise(seed, k + 1, 0) as i64);
     (a + (b - a) * f / 1000) as i32
 }
+
+/// **Fill the pits**: a hollow at lid level that the lumps close in on every
+/// side is a place a body walks into and cannot leave (nothing traps). Find
+/// every pocket of open lid round which the rock stands, on a grid of `CELL`,
+/// that is shut off from the open ground outside the region, and cover each
+/// with a lump as tall as the lowest of the rock beside it.
+pub fn fill_pits(solids: &mut Vec<Solid>, region: (i32, i32, i32, i32), lane: i32) {
+    use crate::arena::Shape;
+    // (x, z, radius at the lid, top over the lid), centimetres.
+    let lumps: Vec<(i32, i32, i32, i32)> = solids
+        .iter()
+        .filter_map(|s| {
+            let Shape::Round { bottom, top, .. } = s.shape else {
+                return None;
+            };
+            let cm_of = |v: Fx| (v.raw() as i64 * 100 >> 16) as i32;
+            let (x0, x1) = (cm_of(s.min.x), cm_of(s.max.x));
+            let (z0, z1) = (cm_of(s.min.z), cm_of(s.max.z));
+            let (y0, y1) = (cm_of(s.min.y), cm_of(s.max.y));
+            let span = (y1 - y0).max(1);
+            let (rb, rt) = (cm_of(bottom), cm_of(top));
+            let r = rb + (rt - rb) * (TOP + 10 - y0).clamp(0, span) / span;
+            Some(((x0 + x1) / 2, (z0 + z1) / 2, r, y1 - TOP))
+        })
+        .collect();
+    let (x0, z0, x1, z1) = (
+        region.0 - lane * 3,
+        region.1 - lane * 3,
+        region.2 + lane * 3,
+        region.3 + lane * 3,
+    );
+    let (w, h) = (((x1 - x0) / CELL + 1) as usize, ((z1 - z0) / CELL + 1) as usize);
+    let centre = |i: usize, j: usize| (x0 + i as i32 * CELL, z0 + j as i32 * CELL);
+    // Where a whole body fits, and where any of one could be at all.
+    let fits = |x: i32, z: i32, pad: i32| {
+        lumps.iter().all(|&(lx, lz, r, _)| {
+            let (dx, dz) = ((x - lx) as i64, (z - lz) as i64);
+            let reach = (r + pad) as i64;
+            dx * dx + dz * dz > reach * reach
+        })
+    };
+    let mut body = vec![false; w * h];
+    for j in 0..h {
+        for i in 0..w {
+            let (x, z) = centre(i, j);
+            body[j * w + i] = fits(x, z, lane);
+        }
+    }
+    // Open ground: where a body fits and that reaches the grid's border.
+    let mut open = vec![false; w * h];
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    for j in 0..h {
+        for i in 0..w {
+            if (i == 0 || j == 0 || i == w - 1 || j == h - 1) && body[j * w + i] {
+                open[j * w + i] = true;
+                stack.push((i, j));
+            }
+        }
+    }
+    while let Some((i, j)) = stack.pop() {
+        for (di, dj) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            let (ni, nj) = (i as i32 + di, j as i32 + dj);
+            if ni < 0 || nj < 0 || ni >= w as i32 || nj >= h as i32 {
+                continue;
+            }
+            let k = nj as usize * w + ni as usize;
+            if body[k] && !open[k] {
+                open[k] = true;
+                stack.push((ni as usize, nj as usize));
+            }
+        }
+    }
+    // What is left of the body-sized ground is shut in: a pit.
+    let free = body.clone();
+    if std::env::var("SHELF_PITS").is_ok() {
+        eprintln!("pits: {} lumps, grid {}x{}, free {}, body {}, open {}", lumps.len(), w, h, free.iter().filter(|&&b| b).count(), body.iter().filter(|&&b| b).count(), open.iter().filter(|&&b| b).count());
+    }
+    // Each pocket still left.
+    let mut seen = vec![false; w * h];
+    for j in 0..h {
+        for i in 0..w {
+            let k = j * w + i;
+            if !free[k] || open[k] || seen[k] {
+                continue;
+            }
+            let mut cells = vec![(i, j)];
+            seen[k] = true;
+            let mut n = 0;
+            while n < cells.len() {
+                let (ci, cj) = cells[n];
+                n += 1;
+                for (di, dj) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                    let (ni, nj) = (ci as i32 + di, cj as i32 + dj);
+                    if ni < 0 || nj < 0 || ni >= w as i32 || nj >= h as i32 {
+                        continue;
+                    }
+                    let nk = nj as usize * w + ni as usize;
+                    if free[nk] && !seen[nk] {
+                        seen[nk] = true;
+                        cells.push((ni as usize, nj as usize));
+                    }
+                }
+            }
+            // Cover the pocket with lumps no wider than `PLUG`: one lump
+            // for a whole long lane would bury the ground beside it.
+            let mut covered = vec![false; cells.len()];
+            for first in 0..cells.len() {
+                if covered[first] {
+                    continue;
+                }
+                let at = centre(cells[first].0, cells[first].1);
+                for (n, &(ci, cj)) in cells.iter().enumerate() {
+                    if dist(at, centre(ci, cj)) <= PLUG {
+                        covered[n] = true;
+                    }
+                }
+                let mut near: Vec<(i32, i32)> = lumps
+                    .iter()
+                    .map(|&(lx, lz, _, top)| (dist(at, (lx, lz)), top))
+                    .collect();
+                near.sort();
+                let top = near.iter().take(3).map(|n| n.1).min().unwrap_or(150) - 20;
+                solids.push(lump(at.0, at.1, top.max(60), PLUG + 55, Material::Rock));
+            }
+        }
+    }
+}
+
+/// The grid the pits are looked for on.
+pub const CELL: i32 = 25;
+/// Half a body's width: ground a body does not fit on is not ground.
+pub const LANE: i32 = 30;
+/// How far a plug of rock reaches over a pit it fills.
+pub const PLUG: i32 = 150;

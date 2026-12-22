@@ -41,11 +41,11 @@ pub const OUTLINE: &[(i32, i32)] = &[
 pub const FROM_X: i32 = -4600;
 pub const TO_X: i32 = -12600;
 /// Lump pitch, how far one strays, radius range and share of the edge taken.
-pub const SPACING: i32 = 340;
-pub const JITTER: i32 = 110;
-pub const R_MIN: i32 = 130;
-pub const R_MAX: i32 = 290;
-pub const SHARE: i32 = 700;
+pub const SPACING: i32 = 300;
+pub const JITTER: i32 = 80;
+pub const R_MIN: i32 = 200;
+pub const R_MAX: i32 = 380;
+pub const SHARE: i32 = 900;
 pub const CLEAR: i32 = 90;
 /// Height at the near end and at the crow rock; the least at the edge; how
 /// far from the edge a lump is full height; the lumpiness (+- cm).
@@ -133,6 +133,12 @@ pub fn part() -> Part {
         }
         z += SCATTER;
     }
+    let (x0, z0, x1, z1) = bounds(&outline);
+    fill_pits(
+        &mut solids,
+        (x0 - SCATTER_NEAR, z0 - SCATTER_NEAR, x1 + SCATTER_NEAR, z1 + SCATTER_NEAR),
+        LANE,
+    );
     Part {
         solids,
         drifts: Vec::new(),
