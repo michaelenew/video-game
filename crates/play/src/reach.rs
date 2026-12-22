@@ -98,11 +98,15 @@ impl Grid<'_> {
             .max(at(cm.neg(), cm.neg())))
     }
 
-    /// How deep the water is over the cell, metres: nought on dry ground.
-    /// `Terrain::water_depth_at`, the one question.
-    fn water(&self, i: i32, j: i32) -> f32 {
+    /// How deep the water is over the cell for a body standing at `h`
+    /// (metres): nought on dry ground, and nought on a top above the surface.
+    /// The lake's depth is over the *land* (`Terrain::water_depth_at`); a roof
+    /// of rock standing over it is dry, so the question is `sim::water::wet`
+    /// at the feet's own height, the game's answer (the Shelf's roof, 190 m
+    /// over a lake the land holds).
+    fn water(&self, i: i32, j: i32, h: f32) -> f32 {
         let (x, z) = self.at(i, j);
-        self.w.terrain().water_depth_at(x, z).map_or(0.0, m)
+        water_over(&self.w.terrain(), x, z, h)
     }
 
     fn inside(&self, i: i32, j: i32) -> bool {
@@ -112,6 +116,18 @@ impl Grid<'_> {
     fn index(&self, i: i32, j: i32) -> usize {
         ((j - self.lo.1) * self.n.0 + (i - self.lo.0)) as usize
     }
+}
+
+/// **The water over a place a body stands at height `y`**, metres. On the
+/// land it is the lake's depth (`Terrain::water_depth_at`, the one question);
+/// on a top of rock standing over the land (the Shelf's roof) the lake is
+/// under it, and the water is what reaches the feet there (`sim::water::wet`).
+fn water_over(t: &sim::arena::Terrain, x: Fx, z: Fx, y: f32) -> f32 {
+    let depth = t.water_depth_at(x, z).map_or(0.0, m);
+    if depth <= 0.0 || y - m(t.relief_at(x, z)) <= 0.3 {
+        return depth;
+    }
+    crate::path::feet_water(t, V3::new(x, Fx::from_raw((y * 65536.0) as i32), z))
 }
 
 /// Is `goal` (the world's coordinates) walkable from where the fighter stands?
@@ -186,7 +202,7 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
             }
             // A place to come up to: the search goes on, for the driest cell
             // within it, nearest the goal (a shore, not a ford).
-            let wet = if g.water(i, j) > crate::path::WADE {
+            let wet = if g.water(i, j, h) > crate::path::WADE {
                 1000.0
             } else {
                 0.0
@@ -244,6 +260,7 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
     let len = dx.hypot(dz).max(0.01);
     let (ux, uz) = (dx / len, dz / len);
     let mut said = None;
+    let on_land = m(me.y.sub(w.terrain().relief_at(me.x, me.z))) <= 0.3;
     let mut last = h;
     let mut d = 1.0;
     while d <= len.min(40.0) && said.is_none() {
@@ -258,7 +275,14 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
             let p = V3::new(probe.x, Fx::from_raw((y * 65536.0) as i32), probe.z);
             w.terrain().material_under(p) == sim::arena::Material::Water
         };
-        let swim = w.terrain().water_depth_at(probe.x, probe.z).map_or(0.0, m);
+        // From the land the lake is read under whatever stands over it (a
+        // face before the water is still the way to it); from a top of rock
+        // over the land it is what reaches the feet there.
+        let swim = if on_land {
+            w.terrain().water_depth_at(probe.x, probe.z).map_or(0.0, m)
+        } else {
+            water_over(&w.terrain(), probe.x, probe.z, y)
+        };
         if swim >= deep() {
             said = Some(format!(
                 "deep water ({swim:.1} m, over a head: it is swum, not walked, and goto does not swim)"
@@ -313,11 +337,11 @@ fn step(g: &Grid, i: i32, j: i32, h: f32, di: i32, dj: i32) -> Option<f32> {
     // slowly, at the surface, and the bed is not walked. A step into it is
     // refused unless it is no deeper than where the body already is, so a
     // swimmer can always be walked to the bank.
-    let there = g.water(i + di, j + dj);
-    if there >= deep() && there > g.water(i, j) {
+    let hn = g.height(i + di, j + dj, h + g.climb);
+    let there = g.water(i + di, j + dj, hn);
+    if there >= deep() && there > g.water(i, j, h) {
         return None;
     }
-    let hn = g.height(i + di, j + dj, h + g.climb);
     let up = hn - h;
     ((-FALL_LIMIT..=g.climb).contains(&up) && mid - h <= g.climb && h - mid <= FALL_LIMIT)
         .then_some(hn)

@@ -407,7 +407,7 @@ impl Default for Session {
 }
 
 /// Where `start shelf` stands the fighter: the climb-out, map metres (x, y, z).
-const SHELF_AT: (f32, f32, f32) = (-24.0, 190.2, 574.0);
+const SHELF_AT: (f32, f32, f32) = (-24.0, 190.0, 574.0);
 
 /// The most frames `start underfall_walk` lets the first take take (it takes
 /// about 9,000: two and a half minutes).
@@ -821,12 +821,14 @@ impl Session {
             );
         }
         if shelf {
-            // Not on the tape (a placed start): the climb-out, feet at 190.2,
+            // Not on the tape (a placed start): the climb-out, feet at 190.0 (the roof; 0.2 over it the planner finds no landing on the first frame),
             // facing west (-x), so the mountain is ahead.
             self.stand_at(SHELF_AT.0, SHELF_AT.1, SHELF_AT.2);
             let p = &mut self.w.players[0];
             p.facing = V3::new(Fx::from_raw(-65536), Fx::ZERO, Fx::ZERO);
             p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
+            // Standing, not dropped: the planner will not plan from the air.
+            p.grounded = true;
         }
         self.class = class;
         self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
