@@ -12,10 +12,11 @@
 # checkout's `sim` can pass for this one's while the source differs. That is
 # also why the target directory is seeded and never shared.
 #
-# Compiled libraries are hard links (no disk, no time), which is safe because
+# Compiled libraries are hard links (some 4 GB for no disk), which is safe as
 # rustc replaces them rather than writing into them. Fingerprints, dep-info
 # and everything a build script wrote are real copies: cargo and build scripts
-# rewrite those in place. On a Mac every file is a copy-on-write clone.
+# rewrite those in place. On a Mac every file is a copy-on-write clone
+# (not hard links), and a BSD cp takes a process a unit.
 #
 # Quiet and quick when there is nothing to do; does nothing in the main
 # checkout, outside git, or with CARGO_TARGET_DIR set.
@@ -42,64 +43,76 @@ names=" $(awk '
   END { flush(); for (n in reg) if (!(n in path)) printf "%s ", n }
 ' "${locks[@]}") "
 
-mac=0
-[ "$(uname)" = Darwin ] && mac=1
+gnu=0
+cp --version >/dev/null 2>&1 && gnu=1
+clone=()
+[ "$(uname)" = Darwin ] && clone=(-c)
 start=$SECONDS
 seeded=0
 stage=""
 trap '[ -z "$stage" ] || rm -rf "$stage"' EXIT
 
+# Few processes, many files each: there are some 1,700 units.
 for profile in release debug; do
   from="$main/target/$profile/build"
   to="$here/target/$profile/build"
   [ -d "$from" ] || continue
+  pkgs=() libs=() runs=() # names with something missing; units, as name/hash
   for pkg in "$from"/*/; do
     pkg=${pkg%/}
     name=${pkg##*/}
     case "$names" in *" $name "*) ;; *) continue ;; esac
+    new=0
     for unit in "$pkg"/*/; do
       unit=${unit%/}
-      dst="$to/$name/${unit##*/}"
-      [ -e "$dst" ] && continue
+      rel="$name/${unit##*/}"
+      [ -e "$to/$rel" ] && continue
       # A unit with no fingerprint never finished building.
-      compgen -G "$unit/fingerprint/*.json" >/dev/null || continue
-      if [ -z "$stage" ]; then
-        mkdir -p "$here/target"
-        stage=$(mktemp -d "$here/target/.seed.XXXXXX") || exit 0
-      fi
-      s="$stage/unit"
-      rm -rf "$s"
-      ok=1
-      if [ "$mac" = 1 ]; then
-        cp -cRp "$unit" "$s" 2>/dev/null || { rm -rf "$s"; cp -Rp "$unit" "$s"; } || ok=0
-      elif [ -d "$unit/run" ]; then
-        # A build script's run: its output files, copied, every one.
-        cp -a "$unit" "$s" || ok=0
-      else
-        mkdir -p "$s/out" && cp -a "$unit/fingerprint" "$s/" || ok=0
-        links=()
-        for f in "$unit"/out/*; do
-          [ -e "$f" ] || continue
-          case "$f" in
-            *.rlib | *.rmeta | *.so) links+=("$f") ;;
-            *.d) cp -p "$f" "$s/out/" || ok=0 ;;
-            *)
-              if [ -f "$f" ] && [ -x "$f" ]; then
-                links+=("$f") # a build script's binary
-              else
-                cp -a "$f" "$s/out/" || ok=0
-              fi
-              ;;
-          esac
-        done
-        if [ ${#links[@]} -gt 0 ]; then
-          ln "${links[@]}" "$s/out/" 2>/dev/null || cp -p "${links[@]}" "$s/out/" || ok=0
-        fi
-      fi
-      [ "$ok" = 1 ] || continue
-      mkdir -p "$to/$name"
-      [ -e "$dst" ] || { mv "$s" "$dst" && seeded=$((seeded + 1)); }
+      set -- "$unit"/fingerprint/*.json
+      [ -e "$1" ] || continue
+      # A build script's run: its output files are copied, every one.
+      if [ -d "$unit/run" ]; then runs+=("$rel"); else libs+=("$rel"); fi
+      new=1
     done
+    [ "$new" = 0 ] || pkgs+=("$name")
+  done
+  [ ${#pkgs[@]} -gt 0 ] || continue
+  mkdir -p "$here/target" "$to"
+  [ -n "$stage" ] || stage=$(mktemp -d "$here/target/.seed.XXXXXX") || exit 0
+  s="$stage/$profile"
+  mkdir -p "$s"
+  if [ "$gnu" = 1 ]; then
+    (
+      cd "$from" || exit 1
+      if [ ${#libs[@]} -gt 0 ]; then
+        # Link everything (copy, across filesystems), then swap whatever may
+        # be rewritten in place for a copy of its own.
+        cp -al --parents "${libs[@]}" "$s/" 2>/dev/null ||
+          cp -a --parents "${libs[@]}" "$s/" || exit 1
+        find "${libs[@]}" -type f ! -name '*.rlib' ! -name '*.rmeta' ! -name '*.so' \
+          \( ! -perm -u+x -o -name '*.d' \) -print0 |
+          xargs -0 -r cp -p --remove-destination --parents -t "$s" || exit 1
+      fi
+      [ ${#runs[@]} -eq 0 ] || cp -a --parents "${runs[@]}" "$s/"
+    ) || continue
+  else
+    for name in "${pkgs[@]}"; do
+      mkdir -p "$s/$name"
+      for rel in ${libs[@]+"${libs[@]}"} ${runs[@]+"${runs[@]}"}; do
+        case "$rel" in "$name"/*) cp ${clone[@]+"${clone[@]}"} -Rp "$from/$rel" "$s/$rel" || rm -rf "$s/$rel" ;; esac
+      done
+    done
+  fi
+  # Into place, a whole unit at a time.
+  for name in "${pkgs[@]}"; do
+    units=()
+    for unit in "$s/$name"/*/; do
+      unit=${unit%/}
+      [ -d "$unit" ] && [ ! -e "$to/$name/${unit##*/}" ] && units+=("$unit")
+    done
+    [ ${#units[@]} -gt 0 ] || continue
+    mkdir -p "$to/$name"
+    mv "${units[@]}" "$to/$name/" && seeded=$((seeded + ${#units[@]}))
   done
 done
 
