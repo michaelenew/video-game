@@ -412,3 +412,10 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 - 2026-12-22: the baseline finished: without foot13, apron→lookout at skill 50 is 7/10 (median 208 s; it was 9/10 with the old bot), 75 is 10/10 (median 88 s). With foot13: 0/10 and 3/10. Waiting on coil14 and top14.
 
 - 2026-12-22: round 14 (3) -- top14 merged (9401e2da): summit.rs is now 25 rounded or turned rocks: a spur over the fall's hole whose tip looks down on the pit, the lake, the falls and the climb; broken rim rock; a split, leaning mountain 360 m west, seen on stepping off the exit. Its own checks pass (192 tests, camcheck 0.5% cramped). Still wrong: the ground between the rocks is the lid's own flat pale plate, and no land can go over it (land is one height a point, and under the lid that is the cave floor); from the spur's tip the drawn trees hide the mountain; the mountain reads as stacked layers. For Look: the lid's drawn edge reaches about 7 m past where it is solid, so a player who steps on that turf falls; the trees round x -40..-20, z 530..558; the lid's colour and relief. BUILD ALERT sent (game, 10.2 min, cold in a seeded worktree). Waiting on coil14.
+
+## Round 14 (2): the coil is gone, merged (wt/coil14)
+
+- 75 stones laid by hand-table (`course::FALLEN`), no lap, no even step. Looked at in four pictures (`docs/world/coil14`): no stair from any side.
+- Slips past the lead-in at rest: none costs 150 hp (was 56 of 592, 37 fatal). A running stumble still can: 53 of 600 fatal (was 58).
+- Skill 75 to the lid: 0/5 (was 2/5); to the lookout 5/5. Skill 100: 5/5, 103 s.
+- The look down from the summit's spur: 38% of the lake and 85% of the fall in sight (old coil 29% and 73%). The summit test asked one sight line, which a new stone stands in; it now asks for the share.

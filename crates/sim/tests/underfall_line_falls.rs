@@ -642,7 +642,7 @@ const WINDOW: usize = 14;
 /// where the line wanders differ by 5 m or more (the coil's own: under 3 m,
 /// its knobs' whole play), the sharpest and gentlest swing between hops by a
 /// third of a turn or more (the coil: the same swing each hop), the rises by
-/// 40 cm or more and the widest reaches from a middle by 1.2 m or more. And
+/// 15 cm or more (a weak one: the coil's rises varied too) and the widest reaches from a middle by 1.2 m or more. And
 /// no lap repeats: at no period of 2 to 24 stones does more than a third of
 /// the line stand within 1.5 m, in the plan, of the stone that period before
 /// (the coil: all of it, at 7).

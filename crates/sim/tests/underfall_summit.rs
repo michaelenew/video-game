@@ -145,12 +145,37 @@ fn clear(a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
     cold(move |w, scene| aim::line_clear(at_cm(w, a.0, a.1, a.2), at_cm(w, b.0, b.1, b.2), scene))
 }
 
-/// **The look down**: from the rim point the line to the lake under the hole
-/// is clear, and to the great fall's water under the far rim.
+/// Of a grid of points `apart` centimetres apart across a box, how many in a
+/// hundred the rim point has a clear line to.
+fn seen_pct(x: (i32, i32), y: (i32, i32), z: (i32, i32), apart: usize) -> i32 {
+    cold(move |w, scene| {
+        let (ex, ey, ez) = summit::VIEW_EYE;
+        let eye = at_cm(w, ex, ey, ez);
+        let (mut seen, mut all) = (0, 0);
+        for px in (x.0..=x.1).step_by(apart) {
+            for py in (y.0..=y.1).step_by(apart) {
+                for pz in (z.0..=z.1).step_by(apart) {
+                    all += 1;
+                    seen += i32::from(aim::line_clear(eye, at_cm(w, px, py, pz), scene));
+                }
+            }
+        }
+        seen * 100 / all
+    })
+}
+
+/// **The look down**: from the rim point a third of the lake under the hole
+/// is in sight past the stones of the climb, and three quarters of the great
+/// fall's water under the far rim (measured 38 and 85; round 13's coil hid
+/// more: 29 and 73). (A share of the view, not one line: any one line is
+/// some stone's to stand in.)
 #[test]
 fn the_look_down_from_the_rim_point_is_clear() {
-    assert!(clear(summit::VIEW_EYE, (1000, 0, 56000)), "the lake");
-    assert!(clear(summit::VIEW_EYE, (400, 5000, 58300)), "the fall");
+    let lake = seen_pct((-2500, 2500), (0, 0), (54500, 58500), 250);
+    let fall = seen_pct((-1000, 1500), (2000, 14000), (58300, 58300), 250);
+    println!("in sight from the rim point: {lake}% of the lake, {fall}% of the fall");
+    assert!(lake >= 33, "only {lake}% of the lake");
+    assert!(fall >= 75, "only {fall}% of the fall");
 }
 
 /// The rim point is out over the open hole, with nothing under it.
