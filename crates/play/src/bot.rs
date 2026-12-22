@@ -693,7 +693,7 @@ impl Session {
                 }
             }
             if let Some((g, off)) = swim_out {
-                // **No nearer for three seconds**: something the line did not show is in the
+                // **No nearer for four seconds**: something the line did not show is in the
                 // way. That ground is left alone and another swum for. Kept between runs,
                 // since a tester asks in short ones.
                 let (goal, gap) = (g.add(o), flat_gap(me.pos, g));
@@ -840,7 +840,7 @@ impl Session {
             {
                 self.bot_spent.push(me.pos.add(o));
                 note.push_str(&format!(
-                    "note: nothing higher to take from here; swimming {}to other ground you have seen ({})\n",
+                    "note: found no step up from here; swimming {}to other ground you have seen ({})\n",
                     if self.turn_of_a_swim(g) { "round " } else { "" },
                     self.where_from_me(m(g.x.add(o.x)), m(g.z.add(o.z)))
                 ));

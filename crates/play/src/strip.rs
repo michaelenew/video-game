@@ -135,6 +135,8 @@ pub(crate) struct Snap {
     pub hp0: i32,
     pub bot_air: bool,
     pub bot_wet: (u32, u32),
+    pub bot_spent: Vec<V3>,
+    pub bot_swim: Option<(V3, f32, u32)>,
     pub camp: Option<crate::loot_c::Camp>,
     pub morph: Option<crate::morph::Play>,
     pub max_hp: Vec<(Ent, i32)>,
@@ -208,6 +210,8 @@ impl Session {
             hp0: self.hp0,
             bot_air: self.bot_air,
             bot_wet: self.bot_wet,
+            bot_spent: self.bot_spent.clone(),
+            bot_swim: self.bot_swim,
             camp: self.camp.clone(),
             morph: self.morph.clone(),
             max_hp: self.max_hp.clone(),
@@ -545,6 +549,8 @@ impl Session {
         self.hp0 = s.hp0;
         self.bot_air = s.bot_air;
         self.bot_wet = s.bot_wet;
+        self.bot_spent = s.bot_spent;
+        self.bot_swim = s.bot_swim;
         self.camp = s.camp;
         self.morph = s.morph;
         self.max_hp = s.max_hp;
