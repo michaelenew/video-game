@@ -747,8 +747,7 @@ fn assert_it_went_where_players_go(g: &Graph) {
 }
 
 /// `nothing_traps` and `nothing_traps_the_novice` in one: both ask their
-/// question of the same flood on foot, which is most of what either costs
-/// (each test is its own process, so nothing else would share it).
+/// question of the same flood on foot, which is most of what either costs.
 #[test]
 fn nothing_traps_the_movers_or_the_novice() {
     let w = world(Class::Champion);

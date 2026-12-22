@@ -27,7 +27,6 @@
 use crate::arena::{Solid, Terrain};
 use crate::atlas::{self, Atlas, Placed};
 use crate::class::{Mechanic, Shield};
-
 use crate::critter::Critters;
 use crate::fixed::Fx;
 use crate::lore::Lore;
