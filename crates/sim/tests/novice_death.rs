@@ -9,6 +9,7 @@ use sim::input::Travel;
 use sim::keep::Item;
 use sim::replay::Start;
 use sim::salvage::{Armour, Carry, Piece, Weapon};
+use sim::species::SpeciesId;
 use sim::state::{MAX_PLAYERS, World};
 use sim::tuning as t;
 use sim::{Class, Input};
@@ -170,5 +171,56 @@ fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
         assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
         assert_eq!(after.salves(), 1, "{at}");
         assert_eq!(after, before.kept_through_death(), "{at}");
+    }
+}
+
+/// **A Novice's kit through a restart in a hunt or an arena** (the last
+/// branch of `World::restarted`): the same kit, and the morph, as the valley
+/// keeps them. A hunt in the Underfall, a hunt in its own place, and a
+/// creature in the Hearth are each restarted from the top.
+#[test]
+fn a_novice_keeps_its_kit_and_morph_through_a_restart_in_a_hunt_or_an_arena() {
+    for (at, hunt, arena) in [
+        ("hunt", Some(SpeciesId::HORNBACK), None),
+        (
+            "hunt in the Underfall",
+            Some(SpeciesId::HORNBACK),
+            Some(ArenaId::UNDERFALL),
+        ),
+        ("arena", None, Some(ArenaId::UNDERFALL)),
+    ] {
+        let mut w = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt,
+            arena,
+            temper: 0,
+            seats: 1,
+            draft: false,
+        }
+        .tidied()
+        .world();
+        w.advance(ask(Travel::NOVICE));
+        let k = &mut w.players[0].kit;
+        k.take(Piece::Weapon(Weapon::Spear)).unwrap();
+        k.take(Piece::Armour(Armour::Jerkin)).unwrap();
+        k.take(Piece::Salve).unwrap();
+        w.players[0].kit.landed_blow();
+        w.players[0].kit.turn(10);
+        w.wake_morph(0);
+        w.morphs[0].meals = 2;
+        let before = w.players[0].kit;
+        let morph = w.morphs[0];
+
+        w.advance(ask(Travel::RESTART));
+        w.advance(idle());
+
+        let after = w.players[0].kit;
+        assert!(after.is_novice(), "{at}: still a Novice");
+        assert_eq!(after.weapon(), Some(Weapon::Spear), "{at}");
+        assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
+        assert_eq!(after.salves(), 1, "{at}");
+        assert_eq!(after, before.kept_through_death(), "{at}");
+        assert_eq!(w.morphs[0].meals, morph.meals, "{at}: the morph is kept");
+        assert!(w.morphs[0].has, "{at}: the morph is kept");
     }
 }

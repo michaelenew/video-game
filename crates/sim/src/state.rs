@@ -2188,10 +2188,14 @@ impl World {
             .developer(self.dev)
             .with_kit_of(self);
         }
-        World::hunt_all(classes, self.hunted(), self.arena)
-            .tempered(self.temper())
-            .seated(self.seats)
-            .developer(self.dev)
+        World {
+            morphs: self.morphs,
+            ..World::hunt_all(classes, self.hunted(), self.arena)
+                .tempered(self.temper())
+                .seated(self.seats)
+                .developer(self.dev)
+        }
+        .with_kit_of(self)
     }
 
     /// **A Novice's kit across a rebuilt world** (`crate::salvage`): every
