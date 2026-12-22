@@ -348,14 +348,15 @@ def finish_walk(slot, state, transcript):
     """Audit and report a returned tester's walk, once per return. -> the walk's entry."""
     first, last = span(transcript)
     agent = agent_id(transcript)
+    mark = os.path.getsize(transcript)  # it only grows; a clock second can hold two returns
     walk = state["walks"].get(agent)
-    if walk and walk.get("mark") == last and os.path.exists(walk["done"]["report"]):
+    if walk and walk.get("mark") == mark and os.path.exists(walk["done"]["report"]):
         return walk
     log = find_log(slot, since=first, until=last)
     resumes = resumes_in(transcript)
     errors = [] if log else ["no run log from this walk for slot %d" % slot]
     done = finalize(slot, log, transcript, resumes, errors)
-    walk = state["walks"][agent] = {"agent": agent, "log": log, "resumes": resumes, "mark": last, "done": done}
+    walk = state["walks"][agent] = {"agent": agent, "log": log, "resumes": resumes, "mark": mark, "done": done}
     save_state(slot, state)
     return walk
 
