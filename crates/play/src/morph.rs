@@ -194,9 +194,12 @@ impl Session {
     pub(crate) fn take_any(&mut self, args: &[&str]) -> String {
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let named = |name: &str| want.iter().all(|w| name.contains(w.as_str()));
-        // A piece in reach that the words name.
-        if let Some((_, piece)) = self.w.piece_within_reach(0)
-            && named(piece.name())
+        // A piece in reach that the words name, nearest or not.
+        if self
+            .w
+            .piece_within_reach(0)
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some()
         {
             return self.camp_take_at(args, true);
         }
@@ -285,7 +288,8 @@ impl Session {
         let here = self
             .w
             .piece_within_reach(0)
-            .is_some_and(|(_, p)| named(p.name()));
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some();
         if !here {
             return format!(
                 "going for the {name} ({gap:.0} m).\n{go}\n`take` again once you are there."

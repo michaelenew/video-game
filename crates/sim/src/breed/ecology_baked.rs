@@ -106,8 +106,8 @@ pub const PLACED: &[Placed] = &[
     Placed { lives: false, count: 0, home: (-90, 162), feed: (-42, 132), radius: 6, died: 79, cause: "eaten out by U19 small/hunt/swarm, U03 medium/hunt/ambush, U36m medium/hunt/ambush" },
     // U23 medium/hunt/armour | died out | settled 0 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U15 medium/filter/charge, U33 medium/browse/ambush) | dens: the dry basin floor, in cover
     Placed { lives: false, count: 0, home: (-90, 120), feed: (-42, 132), radius: 6, died: 60, cause: "eaten out by U14 huge/hunt/charge, U04 large/hunt/ambush" },
-    // U24 large/browse/charge | kept | settled 16 | feeds: browses the spill drifted to the far shallows | dens: the dry basin floor
-    Placed { lives: true, count: 16, home: (-108, 174), feed: (-108, 174), radius: 10, died: 0, cause: "" },
+    // U24 large/browse/charge | kept | settled 16 | feeds: browses the spill drifted to the far shallows | dens: the builder's den, by its spiral of stones on the hill
+    Placed { lives: true, count: 16, home: (-98, 349), feed: (-108, 174), radius: 10, died: 0, cause: "" },
     // U25 large/scavenge/flees | kept | settled 69 | feeds: scavenges the carcass and where U14 huge/hunt/charge dies and where U6 medium/scavenge/ranged dies | dens: the dry basin floor
     Placed { lives: true, count: 69, home: (-66, 126), feed: (-42, 132), radius: 14, died: 0, cause: "" },
     // U26 small/hunt/armour | kept | settled 499 | feeds: hunts where its prey feeds (U1 small/scavenge/flees, U0 tiny/scavenge/swarm, U40 tiny/graze/ambush) | dens: the dry basin floor, in cover

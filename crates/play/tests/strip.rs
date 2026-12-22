@@ -154,3 +154,81 @@ fn the_strip_is_bounded_and_old_pictures_say_so() {
     let kept = s.run("fork 6");
     assert!(kept.contains("fork: run r1.1 from r1:6"), "{kept}");
 }
+
+/// A walk toward the waterfall that a wake cut short, so it is in hand, and
+/// the picture it ended on.
+fn cut_short() -> (Session, String) {
+    let mut s = started();
+    s.run("look round");
+    s.run("look 90 -30");
+    s.run("step 30");
+    s.run("obs");
+    let r = s.run("go waterfall 3s");
+    assert!(
+        r.contains("woke: new ") && !r.contains("ran=0f"),
+        "cut short: {r}"
+    );
+    let pic = pic_of(&r);
+    (s, pic)
+}
+
+fn pic_of(reply: &str) -> String {
+    let at = reply
+        .rfind("pic=")
+        .unwrap_or_else(|| panic!("no picture: {reply}"));
+    reply[at + 4..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect()
+}
+
+#[test]
+fn a_fork_says_what_was_in_hand_and_go_on_carries_it_on() {
+    let (mut s, pic) = cut_short();
+    let r = s.run(&format!("fork {pic}"));
+    assert!(r.contains("\nin hand: go waterfall (`go on`"), "{r}");
+    let at = s.world().frame;
+    let on = s.run("go on 2s");
+    assert!(on.contains("woke:") && !on.contains("error"), "{on}");
+    assert!(s.world().frame > at, "{on}");
+    // Which one the name came to was said when it was asked.
+    assert!(!on.contains("going to"), "{on}");
+}
+
+#[test]
+fn a_resumed_fork_plays_the_same_way_twice() {
+    let (mut s, pic) = cut_short();
+    let at = s.world().frame;
+    s.run(&format!("fork r1:{pic} then go on 4s"));
+    let first = s.world().state_checksum();
+    assert!(s.world().frame > at);
+    s.run(&format!("fork r1:{pic} then go on 4s"));
+    assert_eq!(s.world().state_checksum(), first);
+}
+
+#[test]
+fn a_step_leaves_it_in_hand_and_a_finished_intent_is_not() {
+    let (mut s, _) = cut_short();
+    let r = s.run("step 30");
+    let r = s.run(&format!("fork {}", pic_of(&r)));
+    assert!(r.contains("in hand: go waterfall"), "{r}");
+
+    // A dodge is over at once: nothing held.
+    let mut s = started();
+    s.run("step 30");
+    let r = s.run("do dodge");
+    let r = s.run(&format!("fork {} then go on", pic_of(&r)));
+    assert!(!r.contains("in hand"), "{r}");
+    assert!(r.contains("error nothing_in_hand"), "{r}");
+}
+
+#[test]
+fn a_cut_do_intent_is_in_hand_with_its_words() {
+    let mut s = started();
+    let r = s.run("do wait near 2s");
+    assert!(r.contains("woke:"), "{r}");
+    let r = s.run("fork 1");
+    assert!(r.contains("in hand: do wait near "), "{r}");
+    let r = s.run("go on 1s");
+    assert!(r.contains("+60f"), "{r}");
+}

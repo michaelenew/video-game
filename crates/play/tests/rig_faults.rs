@@ -144,10 +144,11 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
     assert_eq!(asked, 6);
 }
 
-/// **Round 12, fault 3**: `climb lid hole` from the floor under the hole in the cave's roof is
-/// not "on top, at lid hole": it says how high the steps go and how far above the hole is.
+/// **Round 12, fault 3**, mended in the roof rule: `climb lid hole` from the floor under the
+/// hole in the cave's roof is refused before a step, in the same words as `go`. It was "as high
+/// as the steps go toward lid hole", and a tester was led 500 m to a dead end before that.
 #[test]
-fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
+fn a_climb_to_a_hole_in_the_roof_is_refused_before_a_step() {
     use sim::underfall::rent;
     let n = rent::NEW_HOLE_BACK.len() as f32;
     let (sx, sz) = rent::NEW_HOLE_BACK
@@ -172,22 +173,66 @@ fn a_climb_to_a_hole_in_the_roof_is_not_on_top() {
             s.run("obs");
         }
     }
-    let mut r = String::new();
-    for _ in 0..8 {
-        r = s.run("climb lid hole 30s");
-        println!("{}", woke(&r));
-        if !matches!(reason(&r), "new" | "time") {
-            break;
+    let r = s.run("climb lid hole 30s");
+    println!("{r}");
+    assert_eq!(reason(&r), "cannot", "{r}");
+    assert_eq!(ran(&r), 0, "{r}");
+    assert!(
+        why(&r).starts_with("lid hole is up in the roof, about "),
+        "{r}"
+    );
+}
+
+/// **Round 14**: every verb that walks at a hole in the roof refuses it at once, from the wake
+/// spot and from the apron: `go`, `go ... swim` and `climb`. No frame runs, the reason is
+/// `cannot`, and the words say nothing of whether a way up exists or name another landmark.
+#[test]
+fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
+    for (spot, verb) in [
+        ("wake", "go lid hole 90s"),
+        ("wake", "go lid hole swim 90s"),
+        ("wake", "climb lid hole 60s"),
+        ("apron", "go lid hole 90s"),
+        ("apron", "go lid hole swim 90s"),
+        ("apron", "climb lid hole 60s"),
+    ] {
+        let mut s = underfall();
+        if spot == "apron" {
+            let o = s.world().map_origin();
+            let f = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+            let p = V3::new(
+                f(-4.0).sub(o.x),
+                Fx::from_int(3).sub(o.y),
+                f(543.4).sub(o.z),
+            );
+            let y = m(s.world().terrain().ground_under(p).add(o.y));
+            s.stand_at(-4.0, y, 543.4);
+        }
+        s.run("step 2");
+        // The hole is high in the roof: looked up at as well as round.
+        for pitch in [80, 65, 50, 40, 30, 20, 10, 0, -25, -50] {
+            for k in 0..12 {
+                s.run(&format!("look {} {pitch}", k * 30));
+                s.run("step 20");
+                s.run("obs");
+            }
+        }
+        let r = s.run(verb);
+        println!("{spot} [{verb}]: {r}");
+        assert_eq!(reason(&r), "cannot", "{spot} [{verb}]: {r}");
+        assert_eq!(ran(&r), 0, "{spot} [{verb}]: {r}");
+        let w = why(&r);
+        assert!(
+            w.starts_with("lid hole is up in the roof, about ")
+                && w.contains(
+                    " m above your feet; choose a place you can see on the ground or on a stone"
+                ),
+            "{spot} [{verb}]: {r}"
+        );
+        for banned in ["course", "way up", "no way"] {
+            assert!(!w.contains(banned), "{spot} [{verb}] says {banned:?}: {w}");
         }
     }
-    let w = why(&r);
-    assert!(!w.contains("on top"), "{w}");
-    assert_eq!(reason(&r), "done", "{r}");
-    assert!(
-        w.starts_with("as high as the steps go toward lid hole: y "),
-        "{w}"
-    );
-    assert!(w.contains(" m higher"), "{w}");
 }
 
 /// **Round 13**: `go lid hole` took walkers south for hundreds of metres and left them under a

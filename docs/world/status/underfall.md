@@ -440,3 +440,28 @@ Held: crystal density over the climbs (needs the teem worker's crystals reading 
 
 - Keep the ledges; put a small find where they end, as a bonus branch. The hole stays visibly out of reach above it, and it must not read as the way out.
 - Measured from round 14's slot 2 log: from the ground at about (-152, 353) y 24 up 59.3 m in 20 steps to **(-152.4, 397.4) y 83.7**, where the steps end. Seen on the way or after: (-129, 395) y 52, (-133, 408) y 60, (-143, 412) y 65, (-159, 407) y 76. One tester climbed it. Round 13's slot 3 headed for the same hole and was stopped at a ledge low down.
+
+## Round 15, widened (2026-12-22, line 86e4b7ca merged)
+
+- Look's stone test: fixed (33581f9c), approved by the owner in this seat. For Look's review.
+- Up to four workers a lead until 2026-12-25 (owner, by the coordinator). Three are out, on files that do not collide:
+  - shore15 (`wt/shore15`): the shore and the climb's line, `course.rs`.
+  - find15 (`wt/find15`): a small find where the second hole's ledges end, a new file.
+  - steps15 (`wt/steps15`): the eight 4.0-4.5 m steps, and the hold under the overhang at (89.2, 7.7, 69.9).
+- Told the Shelf lead where the climb comes out and what is seen. Proposed: the exit, the hole's rim and the spur stay ours (x > -36); the rest of the top, the mountain included, is the Shelf's. **Agreed by the Shelf lead** (`RISE` and `PEAK` are its, in its own file). When it says its file is in, delete `RISE` and `PEAK` from `summit.rs` and mend their three tests in the same step; until then leave them. The Shelf's arrival is at this hole; no way up a stem is planned in the first pass.
+- steps15 is merged: 26 lone steps of 4.0-4.5 m found, 25 makeable (hands catch to 6.25 m; the play tool speaks only of the jump), one at (67.6,171.1) inside a drawn trunk, left. The hold at (89.2,7.7,69.9) is mended in `columns.rs` (111 of 960 stuck before, 0 after; nothing drawn changes). Left: five shelf-edge holds that crouch lets go of, (-97,65) y 7.1 and 9, (100,177) y 4.6, (-94,198) y 4.3 and 6.
+- Offer rounds 14 and 15 together as soon as the foot is no worse than the line; the rest follows in small heads.
+- **The skill tables before Rig's 808fd86a counted a death as reaching the lookout** (a dead body wakes at y 45, over the 22.5 line). Round 13's and 14's lookout figures at 75 and 50, and so round 15's target, are suspect. Being re-measured on the line's climb (`d45d90e3`) with Rig's 8418372f; the foot is judged old against new with that tool only. Rig's fixed figures for round 14's climb: lookout 100 10/10, 75 10/10, 50 3/10; lid 100 10/10, 75 0/10, 50 0/10, 7 of 10 dying of falls at both 75 and 50.
+- Systems has a first reward for getting out (a Novice may take a first class at the top; claude/world-systems-top). It holds until rounds 14 and 15 are on the line. Place given: the first broken rock by the exit, `summit::BROKEN[0]` (-26.8, 565.0), not the spur's narrow tip. **Tell Systems when we offer; do not move or remove that rock without telling it.**
+
+## Rounds 14 + 15 OFFERED (2026-12-22, head 440b7418)
+
+- `gate: PASS in 972 s at 440b7418` (3077 passed, timing OK), on the line at 2cf14fc3.
+- Fixed tool, 10 seeds. Lookout: 75 old 10/10, new 10/10; 50 old 2/10, new 3/10. **Top: 75 old 5/10 (4 died), new 0/10 (7 died): worse above the lookout**, said in the offer.
+- shore15 dropped: worse on standing slips (2 deadly) and on hops (4.78 m). Kept on the local branch `wt/shore15` (1486a98f).
+- Next, running: upper16 (`wt/upper16`, the upper climb for a medium hand); find15 (`wt/find15`, the find on the builder's hill, y 84), both for small heads after this one.
+- For Look, with find15's report: `game/src/forms/shore.rs` throws long blades from rocks much taller than wide.
+- **Rounds 14 + 15 are on the line** (0886386c; the coordinator's gate on the merge passed, 3086 tests). Systems, Look and Shelf told. The number to bring back is skill 75 to the top (was 5/10, now 0/10), with no stair. Skill 50 reaches the top 0/10 on both climbs.
+- **Before `RISE` and `PEAK` leave `summit.rs`: the Shelf's file AND Look's summit work must both be on the line**, and Look is told first (its drawing reads both; it will not compile without them). Look is on the lid's edge, the top's ground and the climb's stones now.
+- Two workers at most from now (the owner, by the coordinator). Order: upper16, then find15; an offer each.
+- find15 seen and sent back once: the summit's view of the whole fall is the find; the crystal spire drew as a flat blue post and comes out. A rock pillar as the mark from below, a low rock to stand on at the view.
