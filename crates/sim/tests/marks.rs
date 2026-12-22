@@ -43,7 +43,9 @@ fn all() -> Vec<Mark> {
 fn a_den_is_what_a_den_gene_leaves() {
     for (row, kind) in TABLE.iter().enumerate().take(KINDS) {
         let g = &kind.genome;
-        let wants = g.mind.den.raw() > 0 && g.form.medium == Medium::Land;
+        let wants = g.mind.den.raw() > 0
+            && g.form.medium == Medium::Land
+            && !sim::breed::habitat::builds(g);
         assert_eq!(marks::marks_of(row).is_some(), wants, "row {row}");
     }
     let marks = all();

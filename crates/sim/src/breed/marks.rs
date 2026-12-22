@@ -78,7 +78,9 @@ pub fn marks_of(row: usize) -> Option<Mark> {
     let g = &TABLE[row].genome;
     // A den: a creature that holds a home and goes back to it, and lives on
     // the land (a swimmer's is the water's, which this mark is not).
-    if g.mind.den.raw() > 0 && g.form.medium == super::Medium::Land {
+    // The builder is not marked here: its den is the place's own, beside its
+    // spiral, and that is the one sign of intent (`habitat::builds`).
+    if g.mind.den.raw() > 0 && g.form.medium == super::Medium::Land && !super::habitat::builds(g) {
         let (hx, hz) = homes::home(row);
         let (fx_, fz) = homes::feeding_ground(row).0;
         // Toward where it feeds, and the heap set back from home the other way.
