@@ -354,21 +354,25 @@ impl Session {
             ));
         }
         // **Up in the roof**: a landmark with nothing under it anywhere near its height (the
-        // hole in the cave's lid) is not walked to. Without this the walk set off for the
-        // ground under it, went round for ever, or called itself arrived far below it.
-        if let (Some(t), Verb::Go, None) = (&target, verb, target.as_ref().and_then(|t| t.ent))
+        // hole in the cave's lid) is not walked to, by `go` (swim or not) or by a climb from
+        // below it. Without this the walk set off for the ground under it, went round for
+        // ever, or called itself arrived far below it, and a climb led a tester 500 m to a
+        // dead end. A climb already on its level keeps what it said before.
+        if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb)
+            && t.ent.is_none()
             && !t.plain
         {
             let at = t.at.sub(o);
             let under = self.w.terrain().ground_under(at);
-            if m(at.y.sub(under)) > OVERHEAD {
-                let me = self.w.players[0].pos;
+            let me = self.w.players[0].pos;
+            let above = m(at.y.sub(me.y));
+            if m(at.y.sub(under)) > OVERHEAD && (verb == Verb::Go || above > LANDMARK_LEVEL) {
                 return self.refuse(
                     "cannot",
                     format!(
-                        "{} is up in the roof, about {:.0} m above your feet: `go` walks over ground and does not get up there; go to a place on the ground (`go <x> <z>`)",
+                        "{} is up in the roof, about {:.0} m above your feet; choose a place you can see on the ground or on a stone",
                         t.label,
-                        (m(at.y.sub(me.y)) / 5.0).round() * 5.0
+                        (above / 5.0).round() * 5.0
                     ),
                 );
             }
