@@ -1628,22 +1628,23 @@ fn makeable(g: &Genome, q: &Posture, spec: &MoveSpec, m: &Motion) -> bool {
             }
             let bone = body.bones[part.shape.bone].name;
             let foot_end = bone.ends_with(".foot") || bone.ends_with(".lower");
+            let placed = body.placed(i);
             if !struck_by(part.name, &m.strikers)
                 && !foot_end
                 && !part.name.starts_with("tail")
-                && body.lowest(i) < floor
+                && placed.lowest() < floor
             {
                 return false;
             }
             let h = part.shape.max.sub(part.shape.min);
             let v = h.x.mul(h.y).mul(h.z).abs();
-            let c = body.centre(i);
+            let c = placed.centre;
             mass = mass.add(v);
             cx = cx.add(c.x.mul(v));
             cz = cz.add(c.z.mul(v));
             let dragged = q.drags && matches!(part.name, "rump" | "haunch" | "abdomen");
-            if (foot_end || dragged) && body.lowest(i) < fx(3, 20) {
-                for k in body.corners(i) {
+            if (foot_end || dragged) && placed.lowest() < fx(3, 20) {
+                for k in placed.corners() {
                     if k.y < fx(3, 10) {
                         lo = lo.min(k.x);
                         hi = hi.max(k.x);
@@ -1766,15 +1767,16 @@ fn weight_and_feet(body: &Body, drags: bool) -> Option<(Fx, Fx, Fx, Fx)> {
         }
         let h = part.shape.max.sub(part.shape.min);
         let v = h.x.mul(h.y).mul(h.z).abs();
-        cx = cx.add(body.centre(i).x.mul(v));
+        let placed = body.placed(i);
+        cx = cx.add(placed.centre.x.mul(v));
         mass = mass.add(v);
         let bone = body.bones[part.shape.bone].name;
         // A rear that drags is stood on as a foot is.
         let dragged = drags && matches!(part.name, "rump" | "haunch" | "abdomen");
         if (bone.ends_with(".foot") || bone.ends_with(".lower") || dragged)
-            && body.lowest(i) < fx(3, 20)
+            && placed.lowest() < fx(3, 20)
         {
-            for c in body.corners(i) {
+            for c in placed.corners() {
                 if c.y < fx(3, 10) {
                     lo = lo.min(c.x);
                     hi = hi.max(c.x);
