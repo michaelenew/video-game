@@ -841,7 +841,7 @@ impl Pool {
                 let blow = match k.actor.striking() {
                     Some((spec, frame, _))
                         if strike::beat(&spec, frame) == Beat::Strike
-                            || stone::blowing(&k.actor) =>
+                            || stone::blowing(&k.actor, place) =>
                     {
                         let hit = k.actor.hit_in(place);
                         (hit.count > 0).then_some(Blow {

@@ -972,6 +972,29 @@ impl Actor {
             }
         }
         hit.count = kept;
+        // A tongue is the body reaching; everything else here has left it,
+        // and water slows and shortens it: the same frames cover less
+        // (`crate::water`).
+        if spec.kind != MoveKind::Tongue {
+            let flat = V3::new(dir.x, Fx::ZERO, dir.z).normalized();
+            for s in hit.spheres[..hit.count].iter_mut() {
+                let along =
+                    s.at.x
+                        .sub(from.x)
+                        .mul(flat.x)
+                        .add(s.at.z.sub(from.z).mul(flat.z));
+                if along > Fx::ZERO {
+                    let at = V3::new(from.x, s.at.y, from.z);
+                    let short = along.sub(place.shot_run(at, flat, along).min(along));
+                    s.at = s.at.sub(flat.scale(short));
+                }
+            }
+            hit.thrown = Some(strike::Thrown {
+                from,
+                fire: spec.kind == MoveKind::Conjure
+                    && self.genome.organ.magic == super::Magic::Fire,
+            });
+        }
         hit
     }
 }

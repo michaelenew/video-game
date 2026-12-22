@@ -119,6 +119,7 @@ pub use crate::tuning::max_health;
 
 mod bleeds;
 mod bred;
+mod water_shots;
 
 // The Bulwark's shield and the Reaver's shadow used to keep their numbers here,
 // as `const`s beside the code that read them. They are in the Oven now: a
@@ -4295,6 +4296,7 @@ impl World {
             if p.class == Class::Elementalist && kind == moves::elementalist::FIRE_CARPET {
                 let dir = p.aim_path.dir();
                 let near = p.aim_path.from.add(dir.scale(t::carpet_ahead()));
+                let reach = aim::soaked_reach(near, dir, m.reach, m.reach, &self.terrain());
                 spawn_the_only_one(
                     &mut self.effects,
                     Effect::cast(
@@ -4304,7 +4306,7 @@ impl World {
                         kind,
                         near,
                         dir,
-                        m.reach,
+                        reach,
                     ),
                 );
             }
@@ -4367,6 +4369,12 @@ impl World {
                 // of a hold, not a distance.
                 let mut born = Effect::cast(leaves, i as u8, p.class, kind, from, along, m.reach);
                 born.power = depth(&p);
+                // A thrown one goes less far in water, over the same flight:
+                // slower and shorter at once.
+                if leaves.travels() {
+                    born.reach =
+                        aim::soaked_reach(from, along, born.reach, born.reach, &self.terrain());
+                }
                 // The Blood mage's cloud is as wide as its row's radius -- its
                 // reach is how far away it can be put.
                 if p.class == Class::BloodMage && leaves == EffectKind::Plague {
@@ -4545,6 +4553,10 @@ impl World {
                 if let Some(mut hit) =
                     resolve_hit(&snapshot[attacker], &snapshot[defender], attacker as u8)
                 {
+                    // What water leaves of it (`crate::water`).
+                    let at = water_shots::middle(&snapshot[defender]);
+                    hit.damage =
+                        crate::water::worth(hit.damage, self.soak_swing(&snapshot[attacker], at));
                     // The Reaver's cash-in: any blow of hers spends the marks on
                     // whoever it lands on. A no-op for every other blow in the
                     // game, and for anybody carrying no marks.
@@ -6644,12 +6656,10 @@ impl World {
         };
         match kind {
             c::CRESCENT => {
-                let born = cast(
-                    EffectKind::Crescent,
-                    p.aim_path.from,
-                    p.aim_path.dir(),
-                    t::crescent_reach(),
-                );
+                let (from, dir) = (p.aim_path.from, p.aim_path.dir());
+                let most = t::crescent_reach();
+                let reach = aim::soaked_reach(from, dir, most, most, &self.terrain());
+                let born = cast(EffectKind::Crescent, from, dir, reach);
                 spawn_effect(&mut self.effects, born);
             }
             c::SHOCKWAVE | c::METEOR => {
@@ -6684,9 +6694,14 @@ impl World {
             c::HEAVEN_PIERCER => {
                 let dir = p.aim_path.dir();
                 let reach = p.aim_path.length().max(t::body_radius());
-                let mut born = cast(EffectKind::Javelin, p.aim_path.from, dir, reach);
+                let ground = self.terrain();
+                let from = p.aim_path.from;
+                let most = t::crescent_reach();
+                let reach = aim::soaked_reach(from, dir, reach, most, &ground);
+                let mut born = cast(EffectKind::Javelin, from, dir, reach);
                 let speed = t::javelin_speed().max(Fx::ONE);
-                born.life = (reach.div(speed).div(DT).to_int().max(1) as u16)
+                let cost = crate::water::spent_along(&ground, from, dir, reach);
+                born.life = (cost.div(speed).div(DT).to_int().max(1) as u16)
                     .saturating_add(t::javelin_rest());
                 spawn_effect(&mut self.effects, born);
                 // **He goes after it at once** -- the throw's second half, not
@@ -6838,10 +6853,11 @@ impl World {
             let q = self.players[i];
             let away = V3::new(q.pos.x.sub(at.x), Fx::ZERO, q.pos.z.sub(at.z)).normalized();
             let (guarding, parried) = guard_against(&q, at, false);
+            let share = self.soak_effect(effect, water_shots::middle(&q));
             apply_hit(
                 &mut self.players[i],
                 Hit {
-                    damage: t::tear_damage(),
+                    damage: crate::water::worth(t::tear_damage(), share),
                     hitstun: effect.source().hitstun,
                     blockstun: effect.source().blockstun,
                     knockback: effect.source().knockback,
@@ -12171,6 +12187,19 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
             p.aim_path.to = to;
         }
     }
+    // **A line delivered at once spends its reach faster in water**
+    // (`aim::soaked`). The Flurry dash is her body going, not a line: its
+    // run keeps its length.
+    if m.shape.strikes()
+        && m.shape != moves::Shape::Cascade
+        && matches!(m.aim(), aim::Kind::Skillshot | aim::Kind::Behind)
+    {
+        let reach = match m.aim() {
+            aim::Kind::Behind => reach.add(t::behind_back()),
+            _ => reach,
+        };
+        p.aim_path = aim::soaked(p.aim_path, reach, scene.arena);
+    }
 }
 
 /// Where the stone the Elementalist is holding churning stands, if she is.
@@ -12512,7 +12541,9 @@ fn step_mechanic(p: &mut Player, arena: &Terrain) {
             met,
         }) => {
             let step = vel.scale(DT);
-            let next = pos.add(step);
+            // Under water it covers less of its step, and spends all of it
+            // (`crate::water`): slower, and short of its range.
+            let next = crate::water::leg(arena, pos, step);
             let gone = travelled.add(step.flat_len());
             p.mechanic = Mechanic::Shield(if outbound {
                 if gone.raw() >= t::shield_range().raw() {
@@ -13970,6 +14001,7 @@ impl World {
                         from: p.aim_path.from,
                         to: p.aim_at(),
                     };
+                    let path = aim::soaked(path, m.reach, scene.arena);
                     let targets = aim::Targets::none()
                         .fighters(self.pvp())
                         .spare(self.allies(who))
@@ -14082,9 +14114,14 @@ impl World {
             dir,
             reach,
         );
+        // In water it gets less far on the move's reach, and takes longer.
+        let ground = self.terrain();
+        let most = moves::get(p.class, kind).reach;
+        born.reach = aim::soaked_reach(from, dir, reach, most, &ground);
+        let cost = crate::water::spent_along(&ground, from, dir, born.reach);
         let step = t::thrown_speed().mul(DT);
         born.life = if step.raw() > 0 {
-            reach.div(step).to_int().clamp(1, u16::MAX as i32) as u16
+            cost.div(step).to_int().clamp(1, u16::MAX as i32) as u16
         } else {
             1
         };
@@ -14912,7 +14949,7 @@ impl World {
             //
             // The crescent: one wide blade on its line, each body once.
             EffectKind::Crescent => {
-                let at = effect.head();
+                let at = effect.head(&self.terrain());
                 let radius = effect.field_radius();
                 for i in 0..MAX_PLAYERS {
                     if !self.effects_reach(i, effect.owner)
@@ -14999,9 +15036,10 @@ impl World {
             // The javelin: in flight it pierces and pins, each body once;
             // at rest it waits for him, and he tears it out.
             EffectKind::Javelin => {
-                let at = effect.head();
+                let ground = self.terrain();
+                let at = effect.head(&ground);
                 let radius = effect.field_radius();
-                if !effect.at_rest() {
+                if !effect.at_rest(&ground) {
                     for i in 0..MAX_PLAYERS {
                         if !self.effects_reach(i, effect.owner)
                             || effect.already_hit(0, i)
@@ -15016,12 +15054,13 @@ impl World {
                             // It stops in them: pinned where it struck, and
                             // that is where he is coming to.
                             self.players[i].seized(NOBODY, effect.source().grabs, 0);
-                            effect.reach = effect.flown();
+                            effect.reach = effect.flown(&ground);
                         }
                     }
-                    if !effect.at_rest() && self.gore_the_creature(effect, 0, at, radius) > 0 {
+                    if !effect.at_rest(&ground) && self.gore_the_creature(effect, 0, at, radius) > 0
+                    {
                         // Stuck in the animal.
-                        effect.reach = effect.flown();
+                        effect.reach = effect.flown(&ground);
                     }
                 } else {
                     self.tear_out(effect, at);
@@ -15311,8 +15350,9 @@ impl World {
                 let radius = effect.field_radius();
                 let coming_back = effect.lotus_coming_back();
                 let half_thick = t::lotus_blade_thickness();
+                let ground = self.terrain();
                 for blade in 0..LOTUS_BLADES {
-                    let (was, at) = effect.lotus_span(blade, effect.pos);
+                    let (was, at) = effect.lotus_span(blade, effect.pos, &ground);
                     // Coming home, a blade is worth a share of what it was
                     // going out -- to a fighter and to the creature alike.
                     let share = if coming_back {
@@ -15824,8 +15864,9 @@ impl World {
             // blade that reaches it, and marked once by the throw.
             EffectKind::ShadowFan => {
                 let radius = effect.field_radius();
+                let ground = self.terrain();
                 for blade in 0..moves::reaver::blades(effect.slot) {
-                    let at = effect.fan_blade_at(blade);
+                    let at = effect.fan_blade_at(blade, &ground);
                     for i in 0..MAX_PLAYERS {
                         if !self.effects_reach(i, effect.owner)
                             || effect.already_hit(blade, i)
@@ -16476,6 +16517,8 @@ impl World {
         let damage = Fx::from_int(effect.damage())
             .mul(preying(effect.class, self.players[victim].disabled()))
             .to_int();
+        let at = water_shots::middle(&self.players[victim]);
+        let damage = crate::water::worth(damage, self.soak_effect(effect, at));
         let dealt = self.players[victim].wound(damage);
         let owed = effect.leeched(dealt);
         self.players[effect.owner as usize].heal(owed);
@@ -16517,6 +16560,7 @@ impl World {
             .mul(preying(effect.class, p.disabled()))
             .mul(effect.power)
             .to_int();
+        let damage = crate::water::worth(damage, self.soak_effect(effect, water_shots::middle(&p)));
         let dealt = if guarding || parried {
             0
         } else {
@@ -16657,6 +16701,7 @@ impl World {
             if once {
                 self.critters[c].sear(effect.owner, effect.slot, true);
             }
+            let raw = crate::water::worth(raw, self.soak_effect(effect, body.pos));
             let away = body.pos.sub(from);
             let away = V3::new(away.x, Fx::ZERO, away.z).normalized();
             let dealt = pack::hurt(
@@ -16730,6 +16775,7 @@ impl World {
             .mul(share)
             .mul(preying(effect.class, beast.disabled()))
             .to_int();
+        let raw = crate::water::worth(raw, self.soak_effect(effect, at));
         // A stain under the struck part is drunk, and the blow is harder for
         // it -- asked before the blow, so the creature takes the whole.
         let raw = if raw > 0 {
@@ -18151,7 +18197,11 @@ impl World {
         let m = moves::get(shooter.class, kind);
         // On through the point she aimed at, to the move's whole reach: what
         // is behind the stone the crosshair is on is on the line too.
-        let beam = aim::through(beam_of(&shooter), m.reach);
+        let beam = aim::soaked(
+            aim::through(beam_of(&shooter), m.reach),
+            m.reach,
+            &self.terrain(),
+        );
         let field = stones::gather(&self.players);
         let seen = self.players;
         let effects = self.effects;
@@ -18239,7 +18289,11 @@ impl World {
         let m = moves::get(shooter.class, kind);
         // On through the point she aimed at, to the move's whole reach: what
         // is behind the stone the crosshair is on is on the line too.
-        let beam = aim::through(beam_of(&shooter), m.reach);
+        let beam = aim::soaked(
+            aim::through(beam_of(&shooter), m.reach),
+            m.reach,
+            &self.terrain(),
+        );
         let field = stones::gather(&self.players);
         let seen = self.players;
         let effects = self.effects;
@@ -21346,6 +21400,10 @@ impl World {
                     continue;
                 }
                 self.critters[c].swung.set(i);
+                let worth = crate::water::worth(
+                    worth,
+                    self.soak_swing(&attacker, box_out.flat_nearest(body.pos)),
+                );
                 // **A guard, if the body has one** (`PackMind::guarded`): a
                 // turned blow does nothing to it, and the swing recoils.
                 let guarded = match sp.pack {
@@ -21497,10 +21555,12 @@ impl World {
                     *struck_one = Some((kind, true));
                     continue;
                 }
+                // A thrown or spat thing fades under water (`crate::water`).
+                let share = self.soak_creature(&beast, kind, water_shots::middle(&victim));
                 apply_hit(
                     &mut self.players[i],
                     Hit {
-                        damage: m.damage,
+                        damage: crate::water::worth(m.damage, share),
                         hitstun: m.hitstun,
                         blockstun: m.blockstun,
                         knockback: m.knockback,
@@ -21592,6 +21652,10 @@ impl World {
             // Her double duty, against the creature: drink the stain the
             // blade passes through, and the blow is harder for it. Before
             // the blow, so the creature takes the whole.
+            let raw = crate::water::worth(
+                raw,
+                self.soak_swing(&attacker, box_out.flat_nearest(beast.pos)),
+            );
             let raw = raw + self.stain_bonus(i, &m, box_out.from, box_out.to, None, 0);
             // Asked of its guard first, from where the swing comes from:
             // the same point the fighters' guard is handed.
@@ -21828,7 +21892,7 @@ impl World {
                 p.slow(2, u.walk);
             }
             if u.damage > 0 {
-                p.wound(u.damage);
+                p.wound(u.hurt_over(ground, p.pos));
             }
             let (to, speed) = u.pull;
             if speed.raw() > 0 && !p.aboard() {
@@ -21852,7 +21916,7 @@ impl World {
                 continue;
             }
             let u = floor.underfoot(m.pos, hazard::reach::CREATURES, true, frame);
-            m.scorch(u.damage);
+            m.scorch(u.hurt_over(ground, m.pos));
             if u.walk.raw() < Fx::ONE.raw() {
                 m.slowed = m.slowed.max(2);
                 m.slow_mul = m.slow_mul.min(u.walk);
@@ -21871,7 +21935,7 @@ impl World {
                         &mut self.pack,
                         &mut self.critters,
                         i,
-                        u.damage,
+                        u.hurt_over(ground, c.pos),
                         V3::ZERO,
                         Fx::ZERO,
                         Fx::ZERO,
