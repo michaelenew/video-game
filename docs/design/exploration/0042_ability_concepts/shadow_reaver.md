@@ -332,3 +332,248 @@ edge the brightest line in the picture; a crimson line on the ground ahead of it
 for the drag, a braced horned warrior under its shadow with his gallows frame,
 and her in the foreground with the wind of it in her coat.* Source:
 `shadow_reaver_late.html`.
+
+---
+
+## New round, 2026-12-22 -- "your shadow is literally alive" (mid and late replaced)
+
+*From the owner: the first mid (Thread) and late (the Headsman's Hour) were too
+literal. Tithe, the ring, stays. The direction is Assassin Cross as a feeling
+(twin blades, a burst of blows too fast to see, vanishing into a cloak and
+striking from nowhere, poison on the blades, an all-in self-damaging burst of
+killing intent, an execution that has already happened) and a shadow that is a
+creature, not an echo. The old Thread and Hour sections above are kept as history.*
+
+**House rule set aside, on the owner's word.** I kept "the shadow stays her size"
+(from the Reaping, 2026-10-20) in round 1. This direction replaces it: the shadow may
+wear her shape or a monstrous one, and be many. Ordinary copies still stay her size;
+only the abilities below grow it. Seals (round 1) and the marks are unchanged.
+
+### New mid candidates
+
+**M5. The Hungry Dark -- *picked***
+*Fantasy:* the shadow stops being a copy and goes hunting on its own, and comes
+back fatter.
+- **Does:** 20 s cooldown (starts the fight on cooldown). Pick a marked body under
+  the crosshair; her shadow drops flat to the floor, a black stain, and pours along
+  the ground to him, over stones and under feet, her walkable ground only. For up to
+  6 s it clings to his own shadow and **eats his marks**: one a half-second. Each
+  mark eaten bites for 25 damage that goes through a guard, and **fattens** the
+  shadow one step (up to five). Called home (right click) or at 6 s, it flows back
+  to her and she is **fed**: for 8 s her shadow is fat, and a fat shadow's copies
+  hit for +10% a step and mark twice. She is also fighting with no shadow at her
+  heel while it hunts (no dash, no copies), so she needs the marks laid before.
+- **Tie:** *anchored* and *opened*, and the choice is real: **cash a mark now for
+  burst, or feed it to the dark and be stronger for eight seconds.** That is a
+  different objective for the clicks, not more fuel.
+- **Currency:** a cooldown, plus the marks the clicks laid (things in the world).
+- **Aim:** a skillshot picks the quarry (the body under the crosshair); its run is
+  flat along the floor like Racing's, and none of the six is exact, so the nearest
+  is racing. I would **change `aim.rs`** only if it needs to bend round an obstacle.
+- **Readiness on the body:** her shadow on the floor is drawn thick and restless
+  when it is up, thin and tame when it is not; when fed, her own silhouette
+  has too many edges, like a candle flame.
+- **Picture:** a black stain pouring across moonlit grass toward a man, and his own
+  shadow rising off the ground to meet it; marks over his head going out one by one,
+  each with a crimson tick.
+- **Facing it:** he can see it coming (a stain on the floor) and can leave the
+  ground, outrun its walkable path, or cash his own marks away by killing her
+  hand first. In the Hour of a creature fight: the stain climbs a Ridgeback's legs
+  and the creature stamps at its own shadow. Cleaning the marks (waiting them out)
+  starves it, which is the intended read.
+
+**M6. Hollow Step.** *Vanishing into cloak, striking from nowhere.* 12 s cooldown.
+She sinks into her own shadow and travels as one along the floor to the shadow of
+the body under the crosshair, rises behind him and lands a Reave out of the dark.
+Tie: *opened*; currency: cooldown; aim: skillshot. Picture: a pool of black on the
+floor, then her standing out of his shadow like a blade from a sheath. Facing it:
+he turns, or stands in no shadow (a lit ring from the Elementalist). *Not picked*:
+a very good move, but it is a gap closer; it feels like a better dash, not a
+different class.
+
+**M7. Night-Silk (the poison).** *Poison enchanted onto the blades.* 25 s cooldown.
+Her shadow is drawn out of the floor as black ink and wiped down both blades for
+8 s; every hit lays one extra mark, **marks tick 15 damage a second** and do not fade
+while the poison lasts. Tie: *shaped*; currency: cooldown; aim: self. Picture:
+the twin katars dripping dark and violet, a trail of black motes. Facing it: do
+not be marked; it is a damage-over-time clock, readable on his own head. *Not
+picked*: too simply "more damage"; it changes the clicks' numbers, not their aim.
+
+**M8. Shadow Bind.** *It slips into his shadow and holds him.* 20 s cooldown;
+skillshot at a body. Her shadow pours into his and he is rooted for 1.2 s (he can
+still swing). Tie: *opened*; currency: cooldown; picture: his own shadow standing
+up off the floor and grasping his legs. Facing it: roll out (a dodge breaks it).
+*Not picked*: a control move; it asks "stay and wait", not "go and hunt".
+
+**Pick: M5, The Hungry Dark.** It is the one that makes the shadow an *animal*,
+the screen tells the story (a black stain crossing the grass to a man, marks being
+eaten), and it turns the class's one currency (marks) into a real fork: cash or
+feed. Hollow Step is the runner-up.
+
+### New late candidates (big for its own sake)
+
+**L4. Let Slip -- *picked***
+*Fantasy:* she lets her shadow off its leash, and it stands up.
+- **Does:** 60 s cooldown (starts on cooldown). She roots for 0.6 s and **pays 30% of
+  her own current health** (never below 10%): the shadow tears out of the floor under
+  her feet and stands up, a hooded black thing nine metres tall, too many arms made
+  of her coat tails and thrown blades, two points of crimson for eyes. For 8 s it
+  walks on its own toward the body her crosshair is on (its steps follow the
+  crosshair's ground spot, like Racing) and **strikes where she strikes**: each of
+  her clicks, it does from where it stands, with three times the reach, as huge
+  sweeping cuts a long wind-up each, each laying two marks and cashing as a finisher.
+  While it is out she has **no shadow at her heel**: no dash to it, no copies, and
+  nothing marks from the field but the giant. When it ends it folds back down into
+  her feet and gives her the seals the marks it cashed would have made.
+- **Tie:** *shaped.* For eight seconds her three clicks conduct a boss.
+- **Currency:** a cooldown, **and her own health**: an all-in, self-damaging burst of
+  killing intent. Plus a stagger on *her* body ends it early, so the cost stays
+  real: she is the fuse.
+- **Aim:** none of the six is exact; the giant's walk is `aim::racing_path` and its
+  swings are `aim::swing_path` from its own body. Say so: it needs both.
+- **Readiness on the body:** her shadow on the floor is a shade too large and darker
+  than the others when it is up; she casts no shadow at all while it stands.
+- **Picture:** a lone Reaver on a moonlit moor at the foot of her own shadow, risen
+  nine metres, hood bowed, a great black cut already swinging; the sky behind it
+  paler, the grass lying flat in its wind.
+- **Facing it:** it walks and swings slowly. Every one of its blows is a long,
+  readable wind-up, with her own shadow on the floor as its telegraph. He can run,
+  or hit *her* (she is 750 health at 70% of that): a stagger ends it. Creatures: a
+  boss's own shadow could stand up the same way (it follows the class rules).
+
+**L5. The Long Dark.** *The shadow pours across the place and swallows the light.*
+60 s cooldown; the whole fight area goes black for 10 s except where lit, and every
+body's own shadow rises behind it and holds it: all enemies rooted 0.4 s at the start,
+and she vanishes into the dark, appearing only as two crimson points when she strikes.
+Tie: *shaped*, currency: cooldown, aim: self. Picture: a moor with the sun eaten,
+ten thousand tendrils of shadow rolling across the grass and every standing thing
+lit only by crimson. Facing it: bring light (fire, the Elementalist's glow). *Not
+picked*: spectacular and strongly place-bound, like round 1's Long Night; very
+little in it a player *does*.
+
+**L6. Already Done.** *An execution that has already happened.* 45 s cooldown. She
+and her shadow vanish; the target stands for a beat, untouched, and then every
+cut a hundred of her would have made appears in the air round him at once and
+**he takes it**: 45% of his bar, and she is standing behind him with her blades
+sheathed. She pays 20% of her health for the instant. Tie: *opened*, currency: a
+cooldown and health, aim: skillshot at a body. Picture: a man standing in a
+hundred crimson lines hung in the air, a woman walking away. Facing it: roll
+through the beat (a dodge before the lines appear). *Not picked*: the strongest
+*picture* of the three, and the closest to the Assassin Cross feeling; I would
+keep it as a runner-up or as the mid-subclass finisher. It is not "big" in
+scale, only in aftermath.
+
+**L7. Legion.** *Many at once.* 50 s cooldown. Her shadow breaks into eight low
+black beasts that hunt for 8 s on their own, each biting once at a marked body.
+Tie: *anchored*; currency: cooldown plus a seal; picture: a pack of shadows
+streaming across a moor. *Not picked*: overlaps with The Hungry Dark.
+
+**Pick: L4, Let Slip.** It is the "shadow is literally alive" idea at its largest:
+the shadow becomes a boss, the picture is a story (a woman and the thing she keeps
+under her feet), the all-in self-damage is the Assassin Cross's burst of killing
+intent, and it is big because it is big, not because a condition is met. The
+price (30% of her health, no shadow for eight seconds, a stagger on her ends it)
+is the major cost front-loaded power must carry. Already Done is the strongest not
+picked.
+
+### The new picks together
+
+| Tier | Ability | Tie | Currency | Aim |
+| --- | --- | --- | --- | --- |
+| Early | Tithe (`Q`), unchanged | fed, anchored | seals | at the mechanic |
+| Mid | The Hungry Dark | anchored, opened | cooldown + marks | skillshot (run: racing) |
+| Late | Let Slip | shaped | cooldown + her health | racing, and swing from its body |
+
+The three read as one story: she banks marks and seals (Tithe), feeds the dark
+(Hungry Dark), then lets it off the leash entirely (Let Slip).
+
+**Open questions.** (1) The Hungry Dark and Let Slip both strip her shadow for a
+time; the dash and copies are gone then, so the kit needs a clear "no shadow"
+look. (2) Let Slip's giant is a new kind of fighter in the world (the Reaping's
+rule of keeping copies her size is set aside, as above). (3) `aim.rs` may need a
+new line for "a run that follows the crosshair's ground spot", which is racing
+for a thing that isn't a stone.
+
+### Late swapped, 2026-12-22 (the lead): Let Slip out, Already Done in
+
+*The Champion's late ability is a huge ghost echoing his swings; a giant shadow
+echoing hers would be the same picture twice. Let Slip stays above as the
+runner-up. The pick for late is now L6, Already Done, made big.*
+
+**L6. Already Done (late) -- *picked***
+*Fantasy:* it has already happened; they just have not noticed.
+- **Does:** 50 s cooldown (starts the fight on cooldown). Press: her shadow swallows
+  her and she is gone from the field. Every body in the place that carries at least
+  one of her marks glows crimson for a held beat of 1.2 s: a still moment, in which
+  they may dodge (a dodge before the end of the beat clears it). Then, **across the
+  whole field at once, every marked body is struck by a storm of cuts appearing in
+  the air around it**: 12 cuts a mark, 20 damage each, so one mark is 240 and a
+  full tally is 1200 spread over the same instant (the cuts go through a guard; the
+  total is capped at 60% of a full bar). The marks are spent. She steps back into
+  the world a few metres from where she vanished, **already walking away, blades
+  sheathed**, and is free the frame she appears.
+- **Tie:** *opened*: the more the clicks have laid, the bigger it is; with nothing
+  marked it does nothing. It starts as a payout for the whole class loop.
+- **Currency: a long cooldown.** Why this price and not seals or health: its size is
+  *already* earned by the marks on the field, so a second earned currency (seals)
+  would double-charge, and seals belong to Tithe; health is Let Slip's price and a
+  self-damaging burst would suit a move that needs an exposed beat; this one is
+  paid in *time survived*, the turn from defence to offence (0041 §2). A long clock
+  also answers the first-mover rule: nobody opens a fight with it.
+- **Aim:** none, self; it picks bodies by marks, not by crosshair. (If a lead wants
+  a "who" choice, narrow it to the body under the crosshair as a skillshot.)
+- **Cost and counterplay:** during the glow beat she is out of sight and cannot be
+  hit, but she is also not hitting; the beat is the dodge window. A body that has
+  been cleaned of marks takes nothing, so a player who has played against a Reaver
+  knows the answer: do not carry marks, or dodge at the glow. In versus the glow
+  appears on both bodies' heads, so an audience sees it coming. A creature version:
+  a hunt-boss with her marks all over its parts takes the storm round every
+  marked part.
+- **Readiness on the body:** the hilts of her blades are pale and quiet when it is
+  up; when it fires, every marked body's head ring (the marks) pulses crimson.
+- **Picture:** a wide field at dusk, several horned warriors frozen mid-stride, each
+  wrapped in a sphere of countless crimson cuts hanging in the air at once, and her
+  small in the foreground, walking away, blades sheathed. Stillness, then
+  slaughter: the instant before they fall.
+
+**Late pair, now:** Already Done (picked, as above) and Let Slip (runner-up, kept
+above).
+
+### Picks, 2026-12-22 (second round)
+
+| Tier | Ability | Tie | Currency | Aim |
+| --- | --- | --- | --- | --- |
+| Early | Tithe (`Q`) | fed, anchored | seals | at the mechanic |
+| Mid | The Hungry Dark | anchored, opened | cooldown + marks | skillshot (run: racing) |
+| Late | Already Done | opened | long cooldown (50 s) | none (self) |
+
+### Paintings for the 2026-12-22 picks (overwrite the earlier mid and late images)
+
+The images `shadow_reaver_mid.jpg` and `shadow_reaver_late.jpg` now show the new picks;
+the earlier Thread and Headsman's Hour captions in "Round 2" above describe the
+old versions. `shadow_reaver_early.jpg` (Tithe) is unchanged.
+
+**Mid: The Hungry Dark** -- ![The Hungry Dark](shadow_reaver_mid.jpg)
+
+*Under a moon, her shadow is a black liquid stain poured across the grass from where
+it should be at her feet (she stands on bare, moonlit ground with no shadow), clamped
+onto a horned warrior's own long shadow, which has become an open maw; his marks
+are drawn down in glowing streaks of sparks and swallowed.* Source:
+`shadow_reaver_mid.html`.
+
+**Late: Already Done** -- ![Already Done](shadow_reaver_late.jpg)
+
+*A wide field at dusk. Six horned warriors stand frozen mid-stride, each wrapped in a
+sphere of crimson cuts that has just appeared in the air, more cuts on those with more
+marks; she is small in the foreground, walking away, blades sheathed across her back.
+The instant before they fall.* Source: `shadow_reaver_late.html`.
+
+**Captions, revised (2026-12-22, last pass).** *The Hungry Dark* (`shadow_reaver_mid.jpg`):
+the stain has reared into a jaw of liquid dark with fangs, its body a long black stain
+flowing back toward her, hooked claw-tendrils gripping the ground round a staggering
+horned warrior, crimson sparks drawn from his marks down into its glowing throat; she
+stands shadowless, rim-lit on bare moonlit ground. *Already Done*
+(`shadow_reaver_late.jpg`): six horned warriors frozen mid-stride at dusk, each
+visible inside layered crescent cuts of crimson light, dark shards of plate already
+parting from their bodies; she walks calmly away in the foreground, blades sheathed,
+one at her hip, one across her back.

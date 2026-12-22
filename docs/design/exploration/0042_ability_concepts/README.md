@@ -20,25 +20,55 @@ painting with a brush-dab pass, rendered headless.
 
 | Class | Early | Mid | Late |
 | --- | --- | --- | --- |
-| [Champion](champion.md) | **Lists**: a stake claims a ring that widens his timing; three timed blows ring it and split the ground | **Quicksilver**: the three weapons melt into one; distance to the target picks hammer, sword or spear | **Zenith**: on a full momentum bar he rises 18 m, and each click drops a colossal spectral sword, hammer or spear |
+| [Champion](champion.md) | **Lists**: a stake claims a ring that widens his timing; three timed blows ring it and split the ground | **Quicksilver**: the three weapons melt into one; distance to the target picks hammer, sword or spear | **Remembrance**: at a Count of 50 landed blows, a 12 m ghost of an old champion repeats each blow at five times the size |
 | | ![](champion_early.jpg) | ![](champion_mid.jpg) | ![](champion_late.jpg) |
-| [Elementalist](elementalist.md) | **Cascade**: the Bolt made bigger; one kick carries from stone to stone | **Henge**: three stones make a ward where fire doubles and enemies slow | **Falling Heaven**: her stones come down as meteors, bigger the higher they hung |
-| | ![](elementalist_early.jpg) | ![](elementalist_mid.jpg) | ![](elementalist_late.jpg) |
-| [Dual mage](dual_mage.md) | **Afterimage**: a ghost of her last step that every strike also passes through | **Wake**: a ribbon left on her path that her strikes ignite | **The Conjunction**: two suns cross the sky, swelling with her hits and shrinking with theirs, and meet where she stood |
+| [Elementalist](elementalist.md) | **Rockslide** (earth): her standing stones rear up at the head of a rubble wave; more stones, bigger slide | **Tornado** (wind): a steered funnel that swallows her stones as weapons; a lit stone makes it a fire tornado | **Falling Heaven**: her stones come down as meteors, bigger the higher they hung. Second late: **Firestorm** (fire), fire rains on a 20 m patch and lit stones spit it back up |
+| | ![](elementalist_early.jpg) | ![](elementalist_mid.jpg) | ![](elementalist_late.jpg) ![](elementalist_late2.jpg) |
+| [Dual mage](dual_mage.md) | **Seeking Motes**: each landed strike spawns a mote of its colour; the key looses them one at a time, curving into the target | **Wake**: a ribbon left on her path that her strikes ignite | **The Conjunction**: two suns cross the sky, swelling with her hits and shrinking with theirs, and meet where she stood |
 | | ![](dual_mage_early.jpg) | ![](dual_mage_mid.jpg) | ![](dual_mage_late.jpg) |
-| [Shadow Reaver](shadow_reaver.md) | **Tithe**: the lotus made bigger, paid in *seals* banked from cashed marks | **Thread**: a wire between her and her shadow that cuts what it sweeps | **The Headsman's Hour**: a tower-sized blade falls through a tear in the sky and drags along a line; she is rooted while it falls |
+| [Shadow Reaver](shadow_reaver.md) | **Tithe**: the lotus made bigger, paid in *seals* banked from cashed marks | **The Hungry Dark**: her shadow pours out as a living stain, eats a marked foe's marks bite by bite, and comes home fat | **Already Done**: she sinks into her shadow; every marked body on the field is struck at once by a storm of cuts while she walks away |
 | | ![](shadow_reaver_early.jpg) | ![](shadow_reaver_mid.jpg) | ![](shadow_reaver_late.jpg) |
 | [Blood mage](blood_mage.md) | **Gather**: Coagulate made bigger; every pool slides into one | **Strings**: a red cord ties a hooked foe to her movement | **The Red Harvest**: a blood moon fills from spilled blood, then her ground erupts into thorn forest |
 | | ![](blood_mage_early.jpg) | ![](blood_mage_mid.jpg) | ![](blood_mage_late.jpg) |
 
+## Round 3: the owner's notes (2026-12-22)
+
+The owner reviewed rounds 1 and 2 and sent four classes back:
+
+- **Champion:** "Dont like the high level for champion, try again. Think more
+  aran (maplestory)." Zenith is replaced by Remembrance, and the whole kit gains
+  the **Count**, a hit counter with thresholds. The Count sits beside momentum
+  and may overlap it: **the owner must rule** on folding it in, keeping both, or
+  dropping it (see champion.md). Zenith's text stays in the note; its image was
+  overwritten.
+- **Shadow Reaver:** "Too literal ... Go more assassin cross ... your shadow is
+  literally alive." Tithe kept; Thread and the Headsman's Hour are replaced.
+  The worker picked Let Slip (a 9 m shadow giant) for late; the lead swapped in
+  Already Done, because Remembrance is already a giant echoing its owner's
+  swings. Let Slip is kept as runner-up.
+- **Dual mage:** the early ability becomes the owner's "magic missiles":
+  Seeking Motes. Afterimage is kept as runner-up.
+- **Elementalist:** "each one is one element and more like a natural disaster
+  ... Meteors definitely work though, a+ on that." Cascade and Henge are
+  replaced by Rockslide and Tornado; Falling Heaven stays, and Firestorm is
+  offered as a second late ability.
+
+New aim needs: the Tornado (a sustained steer) and Seeking Motes (a curving
+path) each need an addition to `aim.rs`; the Hungry Dark's run may too.
+
 ## The lead's review of the art
 
-The strongest pictures are The Conjunction, Falling Heaven, The Red Harvest and
-Zenith. The weakest are Gather and Strings: the pool still reads as a table top
+Round 2: the strongest pictures were The Conjunction, Falling Heaven, The Red
+Harvest and Zenith. The weakest are Gather and Strings: the pool still reads as a table top
 and the knight as an abstract shape after three passes. The worker had stopped
 improving, so they were left as they are. Across the set, figures are
 silhouettes or mannequins rather than painted people. These are concept
 pictures of the *effects*, not of the cast.
+
+Round 3: the Tornado, the Firestorm, the Hungry Dark and Already Done read well
+after one revision each. The Rockslide still reads more as a dust cloud than a
+wave of rock, and Remembrance's ghost has clip-art armour and a robot-like helm;
+both are the weakest of the new set.
 
 ## Open points the workers raised
 

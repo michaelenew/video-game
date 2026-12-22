@@ -206,8 +206,8 @@ The owner clarified that the late tier is late because it is *big*, not because 
 
 Each picture is painted on a canvas by `dual_mage_<tier>.html` (rendered at 1600 x 900), with a painterly dab pass over the whole scene.
 
-### Early: Afterimage
-![Afterimage](dual_mage_early.jpg)
+### Early: Afterimage (superseded by Seeking Motes, see below)
+(Afterimage image replaced: see the Seeking Motes section below.)
 
 Both lashes in the air at once: the dark one rises from behind her, the light one from behind the pale ghost of her last step, and they cross on the horned brute in a flash of white.
 
@@ -220,3 +220,33 @@ Seen from behind and above: the coil of two-stranded ribbon she has run round th
 ![The Conjunction](dual_mage_late.jpg)
 
 A midnight sky with a black sun on one side and a noon sky with a white sun on the other, a breath from touching, over a standing-stone valley coming apart; she is a thumb-sized figure springing clear of the ring where she stood.
+
+## Early pick revised (2026-12-22): Seeking Motes, replacing Afterimage
+
+The owner, on the first round of pictures: "I'd like to see the leftmost image closer to some magic missiles that get spawned, then one at a time get sent off and curve toward opponents." Afterimage (above) stays on record as the runner-up; **Seeking Motes is now the early pick**, and the early picture was repainted around it (`dual_mage_early.jpg`).
+
+### Seeking Motes
+*Every blow she lands leaves a spark of the force that struck. She keeps them at her shoulders, and lets them go one at a time.*
+
+**What it does.**
+- **Spawn.** Each of her strikes that lands on a body spawns one mote of that strike's colour (a dark strike a dark mote, a light strike a light one). It does not fly: it hangs, strung behind her shoulder on its own side (dark over her left, light over her right), as the beings' strikes already gather there. She holds at most 6. Starting a fight she holds none.
+- **Release.** Pressing the ability's key looses them **one at a time**, every 10 frames (a sixth of a second), oldest first, so a full six take a second. Each mote leaves from behind her, passes through where she stands (her law: it comes through her and she is already gone from the line), and then **curves** toward the body that was under her crosshair at the press, or if none, the nearest one in front of her. A mote is worth about a third of an auto and cannot be blocked by a one-handed parry; the flight takes about 0.6 s, so a mote that is loosed early can be sidestepped by the target, which is the point of one at a time.
+- **Limits.** The cap is 6; motes fade after 8 s of hanging if she has not spent them; and a hit she takes pops the oldest one (so the held motes are a stake, not a bank). The key has a 4 s lockout after the last mote leaves so it cannot be held down as a stream.
+
+**Ties and currency.**
+- **Tie: fed, and shaped.** The clicks *fill* it (hits spawn motes), and while she holds motes her clicks are about *which colour next*: a player picks dark or light on a left or right click to build the pair they want to loose together. A dark and a light mote that land within a few frames of each other annihilate in a small burst at the target (the class's own rule, at the smallest scale), so a loosed alternating string does more than two of one kind. That is the lesson for a new player: the click you choose becomes something you throw later.
+- **Currency: hits.** Nothing is paid by time; all charge comes from landing strikes. This gives front-loaded power none: the first loosing of a fight cannot come before she has fought.
+- **Readiness on the body.** The motes themselves, hanging in plain view round her shoulders, are the gauge. No icon is needed, and the opponent reads the same count.
+
+**Aim, and a note for `aim.rs`.** The start of a mote is the *behind* kind exactly (`aim::behind_path`: it leaves from the point behind her and passes through her). Its end is the target body, chosen once at release. What is new is the **curve between**: a flight that bends. A float-free way is a quadratic whose control point is the midpoint of the straight line lifted by a fixed sideways offset per mote (dark motes bend out left, light out right, so a mixed string spreads like a fan), and the mote's position is a function of the frame number and the target's body position, so it stays in the snapshot only as "mote i is at flight frame f toward target t". This needs a function in `aim.rs`, a seventh path kind (`aim::curved_path`) or an extra argument on `behind_path`; it must not be written beside the ability. Per CLAUDE.md, a new kind belongs in `aim.rs`, and `one_aim.rs` would need to list it. Hits are read by `state::hitbox` as a small sphere at the mote's position each frame.
+
+**The picture.** A girl in halves at the edge of a clearing with a string of black and gold sparks hung round her shoulders; one has just been loosed and bends away over her; one is mid-arc; the last has just burst on the beast's chest.
+
+**Facing it.** In versus the count of motes is visible, so a fighter knows what is coming and when to move. A mote is slow enough to sidestep, a hit on her pops a mote, and the string is loosed one by one, so a fighter can pick the gap between two. From a creature: a moth-like thing that gathers glowing scales as it strikes and flings them in a curving fan.
+
+Compared with the other two early candidates: Afterimage was about *where she stands*; Seeking Motes is about *what she is building by hitting*, and has a picture the owner has already said they like. Afterimage could come back as a mid or subclass ability.
+
+### Updated image
+![Seeking Motes](dual_mage_early.jpg)
+
+Motes hang behind her shoulders, dark on her left and light on her right; one light mote has just been loosed and bends away from behind her, another light and a dark one are mid-arc, and a trail arcs into the beast where the first has burst on its chest.

@@ -290,3 +290,135 @@ and heat shimmer. The first has already landed on the left: a blinding flash, a 
 debris, and a shockwave ring racing across the ground toward her. She stands clear of the landing
 circles, braced and leaning into it with one hand raised, while a single enemy stands small inside
 the middle circle. The picture is about sheer scale.
+
+---
+
+## 2026-12-22 (later) -- natural disasters: one element each
+
+The owner: *"I'd overall prefer that each one is one element and more like a natural disaster:
+tornado, landslide, firestorm. Meteors definitely work though, A+ on that."* Falling Heaven
+stays as the late pick. Henge (a ward) and Cascade (a chain) are replaced below; the old text above
+is kept as the record. The disasters keep the same law as before: **she does not make the disaster
+from nothing; she lets it loose on what she built**, so each one eats, steers or is fed by her
+stones, and each starts a fight empty.
+
+A rule shared by all of them: **the disaster is drawn at its full size the moment it exists**, so
+it is a thing in the world to read and run from, not a hidden number. And each is **one element**:
+earth, wind or fire, never a mix, so that a loadout of three is three different weathers.
+
+### Candidates
+
+**D1 · Rockslide (earth; the early candidate).** *She tips her stones over a rise and the hill
+comes down.*
+- **Does.** She sets the line (aimed like Raise: a spot, then a direction from where she stands to
+  it). Every stone she has stands up as a boulder at the head of a **wave of rubble** four metres
+  wide that runs 25 m along the floor over about 2 s. It **gathers**: each further stone or leftover
+  debris in its path joins and widens it, up to 8 m wide. It carries and knocks down whoever it meets
+  (a heavy stagger and a throw, once per body) and leaves **rough ground** where it ran.
+- **What feeds it.** Her stones: it is only as big as what she had standing (one stone, a small
+  slide; three, a wall). **What steers it:** where she stood and pointed, and where she put the
+  stones, since it passes through them. **What it does to her stones:** spends them (they are the
+  slide), then they are free to raise again.
+- **Tie.** *Anchored*: a refinement of Cascade, which was this idea as a chain. **Currency.** Time
+  survived (~16 s) plus the stones: no stones, nothing happens. **Aim.** Racing (the stone she
+  holds, flat toward the crosshair's ground spot), exactly Fissure's line of effect, so no new aim.
+- **Picture.** A grey wall of boulders and dust rolling down a dry valley floor, lit from behind by
+  a low sun, her stones tumbling at its head.
+- **Facing it.** Slow enough to see, wide enough that you step off its line, or up onto
+  something. A creature version: a cliff-dwelling beast kicking a scree-slope loose.
+
+**D2 · Tornado (wind; the mid candidate).** *She spins a funnel up out of the floor and herds it.*
+- **Does.** A funnel 4 m wide at the base and 12 m tall rises at a point she picks, lasting 12 s.
+  Anything light in it is lifted and thrown (bodies are tossed outward and up, a stone she has
+  raised is **lifted into the funnel and circles in it**, hitting whoever it passes). It drifts
+  slowly (4 m/s) toward the crosshair's ground spot while she holds a key, so she herds it. A lit
+  stone drawn in makes it a **fire tornado** (the one that already exists, now earned).
+- **What feeds it.** Stones lifted into it become a spinning ring of weapons (each lasts as long as
+  the storm). **What steers it:** her own aim, live, for as long as she holds; if she lets go it
+  wanders on straight. **What it does to her stones:** carries off the three it swallows, so she
+  cannot rely on them as cover while it runs. **It does not hurt her** but it moves her if she walks
+  in, which is the kiting game: she rides the edge.
+- **Tie.** *Shaped and Anchored*: for 12 s her clicks are about **feeding and shepherding**: Raise a
+  stone near it to arm it, then pull it where you want. **Currency.** Time survived (~35 s).
+  **Aim.** Grounded to place it; then it is *steered*. **None of the six does a continuous steer.**
+  The closest is Racing's direction read (`aim::racing_path`), so this probably wants a new
+  line in `aim.rs`: *the point the crosshair meets the ground this frame, as a heading*. Said plainly:
+  one new function, true of every sustained effect.
+- **Picture.** A tall brown funnel full of her stones, orbiting like moons, the grass flattened in a
+  spiral, her stole straight out sideways.
+- **Facing it.** You see it rise and can leave; it is slow, so it is a thing you circle. Its strength
+  is area denial and herding someone into a corner, so a mobile opponent outruns it. A creature
+  version: a great bird beating a funnel up with its wings.
+
+**D3 · Firestorm (fire; a second late candidate).** *The sky rains fire where she points, and her
+lit stones are the lanterns.*
+- **Does.** Over a patch 20 m across the sky fills with embers and fire falls for 8 s, ticking
+  hard on everyone inside. **Every lit stone inside it spits fire back up** and throws a ring of
+  flame each second, so the storm is hottest where she already burned her stones. Wind (a Gale) steers
+  it as it burns.
+- **What feeds it.** Lit stones in the patch (more lit stones, more fire). **What steers it:** the
+  spot she aimed; the Gale drags it. **What it does to her stones:** lights them all and
+  burns them down, one slot freed each 4 s.
+- **Tie.** *Anchored*. **Currency.** Time survived (~60 s) and a fully lit field. **Aim.**
+  Grounded, as Quake is placed. **Picture.** A dome of embers over a plain, every stone a
+  chimney. **Facing it.** The patch is drawn on the floor; leave it, or put out lit stones early.
+  Creature: a dragon-like thing breathing a rain.
+
+**D4 · Sandstorm (wind and earth; set aside, two elements).** A moving wall of dust that blinds the
+view in it and hides her. It is the best idea for *hiding*, but it breaks "one element" and
+takes sight away from a fighting game that lives on reading. Parked.
+
+**D5 · Earthquake / sinkhole (earth).** The floor in a patch slumps into a crater, pulling bodies
+and her stones in. It overlaps Quake (already in the kit) and a landslide's rough ground. Not
+picked; Quake can scale into it later.
+
+**D6 · Thunderstorm and blizzard (the ice and lightning branch, [0039](../0039_class_advancement.md)).**
+The same shapes in the other branch: a blizzard that freezes her stones into a field; a storm that
+jumps between them. They are the *subclass* answer, so held for that decision rather than written here.
+
+### Picks
+
+- **Early: Rockslide.** It is the owner's landslide, it is the cleanest anchored ability (it only
+  works on stones), it reuses Fissure's line of effect so it needs no new aim, and it teaches the
+  tie in one fight: where you stand your stones decides how big the slide is. It carries over
+  everything good in Cascade.
+- **Mid: Tornado.** It changes the *objective* of the clicks (feed it, herd it, keep your stones away
+  from it) and the rhythm (kiting the edge of a storm she controls), which is what the mid tier is
+  for. It is the only one of the three that asks for a new aim function, which is a sign that it is
+  a genuinely new thing; the cost is a small, general change in `aim.rs`.
+- **Second late ability beside the meteors: Firestorm.** It is the third element and the other
+  half of the sky: earth and fire fall as meteors, fire and wind rain as the storm. It scales
+  naturally to a late spectacle (the whole patch, every lit stone a chimney), and it is the one
+  that most rewards the "fire decides who may use the field" law she already has.
+
+**Set against the three elements:** earth (Rockslide, early, and the meteors), wind (Tornado,
+mid) and fire (Firestorm, late), one each.
+
+### Art for the disasters (2026-12-22)
+
+**Rockslide** (early, replaces the Cascade picture in `elementalist_early.jpg`):
+
+![Rockslide](elementalist_early.jpg)
+
+A wave of earth and boulders taller than she is, seen from a low camera at its front: a long
+back slope, a crest lit by the low sun and a curling lip of rock, with her stone slabs among the
+boulders. Boulders bounce and tumble in the air ahead of it, dust boils behind the front only, and
+a trench is torn in the field behind. The horned warrior just ahead of it is turning to run; she
+is at the near left edge, arm swept after it.
+
+**Tornado** (mid, replaces the Henge picture in `elementalist_mid.jpg`):
+
+![Tornado](elementalist_mid.jpg)
+
+A towering funnel under a black storm, now touching the ground in a churning base of dust, torn
+turf and flung soil. Two of her stones orbit in it, one lit, with a broken, uneven ribbon of fire
+wound up the funnel. The grass is flattened in rings and she steers it with an outstretched arm.
+
+**Firestorm** (second late ability, `elementalist_late2.jpg`):
+
+![Firestorm](elementalist_late2.jpg)
+
+Fire falls from a smoke-black sky onto a wide patch, drawn on the floor as a ring. Her lit stones
+are chimneys, each spitting a column of flame back up; between them the ground is dark and broken
+with clusters of sheets, tongues and embers of fire and glowing seams. An enemy runs through it, and
+she stands as a dark silhouette with rim light at the edge, the heat bending the air.

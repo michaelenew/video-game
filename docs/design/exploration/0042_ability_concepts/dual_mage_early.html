@@ -193,49 +193,57 @@ glowC(TX,TY-150,330,'255,160,90',0.28);
 brute(TX,TY+40,360,'255,190,120');
 // ground contact shadow
 g.fillStyle='rgba(0,0,0,0.5)';g.beginPath();g.ellipse(TX,TY+40,120,18,0,0,TAU);g.fill();
-// her and ghost positions
-const HX=520,HY=840,HH=360, GX=860,GY=730,GH=290;
-// ghost trail: faint motion echoes between her step and the ghost
-// GHOST first (further)
-g.save();g.globalCompositeOperation='lighter';glowC(GX,GY-GH*0.5,GH*0.8,'200,190,255',0.22);g.restore();
-presences(GX,GY,GH,1,0.9);
-figure(GX,GY,GH,{ghost:1,alpha:1,lean:0.05,stride:0.5,twist:1});
-for(let k=0;k<26;k++){const yy=GY-rr(0,GH);g.fillStyle='rgba(255,255,255,'+rr(0.03,0.12)+')';g.fillRect(GX-0.3*GH,yy,0.6*GH,1)}
-rim(GX,GY,GH,'200,190,255','255,245,215',0.9);
-// ghost floor ring
-g.save();g.strokeStyle='rgba(235,225,255,0.5)';g.lineWidth=2;g.beginPath();g.ellipse(GX,GY+4,110,20,0,0,TAU);g.stroke();g.strokeStyle='rgba(235,225,255,0.2)';g.lineWidth=7;g.stroke();g.restore();
-// LASHES: dark from behind her, light from behind the ghost; cross on target
-const T=[TX-5,TY-170];
-// dark: starts low behind her (near camera), rises over her left shoulder
-let dpts=beam([330,900],[440,640],[760,420],T,34,6,[['120,60,200',3.2,0.07,'source-over'],['100,40,230',2.4,0.16],['150,90,255',1.5,0.3],['190,140,255',0.45,0.6]],140);
-// dark core (obsidian) drawn over
-beam([330,900],[440,640],[760,420],T,34,6,[['4,2,10',1.0,0.97,'source-over']],140);
-// light: behind ghost
-let lpts=beam([760,900],[860,640],[980,460],T,30,6,[['255,170,60',3.2,0.07],['255,200,100',2.2,0.14],['255,225,150',1.3,0.35],['255,250,225',0.65,0.9]],140);
-// cross flash
-glowC(T[0],T[1],260,'255,240,220',0.55);glowC(T[0],T[1],70,'255,255,255',0.9);
-g.save();g.globalCompositeOperation='lighter';for(let i=0;i<22;i++){const a=rnd()*TAU,l=rr(40,230);g.strokeStyle=C(rnd()<0.5?'255,240,200':'190,140,255',rr(0.2,0.7));g.lineWidth=rr(0.8,2.5);g.beginPath();g.moveTo(T[0]+Math.cos(a)*14,T[1]+Math.sin(a)*14);g.lineTo(T[0]+Math.cos(a)*l,T[1]+Math.sin(a)*l);g.stroke()}g.restore();
-sparks(dpts.slice(30),70,'190,140,255',26);sparks(lpts.slice(30),70,'255,225,150',26);
-// her
+
+const HX=520,HY=845,HH=370;
+// trail along a bezier from t0..t1, thickening toward the head
+function trail(P,t0,t1,w,cs,n=150){
+  for(const L of cs){g.save();g.globalCompositeOperation=L[3]||'lighter';g.lineCap=(L[3]=='source-over')?'butt':'round';
+    for(let i=0;i<n;i++){const ta=t0+(t1-t0)*i/n,tb=t0+(t1-t0)*(i+1)/n;const A=bez(P[0],P[1],P[2],P[3],ta),B=bez(P[0],P[1],P[2],P[3],tb);const f=Math.pow(i/n,1.6);
+      g.strokeStyle=C(L[0],L[2]*(0.15+0.85*f));g.lineWidth=Math.max(0.6,w*L[1]*(0.12+0.88*f));g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()}g.restore()}}
+function mote(x,y,r,dark,a=1){
+  if(dark){glowC(x,y,r*4.5,'130,70,255',0.38*a);g.save();g.globalAlpha=a;g.fillStyle=rad(x,y,0,r,[[0,'#000'],[0.7,'#0a0418'],[1,'#2a1260']]);g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+    g.globalCompositeOperation='lighter';g.strokeStyle='rgba(190,140,255,0.95)';g.lineWidth=Math.max(1.4,r*0.16);g.beginPath();g.arc(x,y,r,0,TAU);g.stroke();g.strokeStyle='rgba(150,90,255,0.35)';g.lineWidth=r*0.5;g.stroke();g.restore()}
+  else{glowC(x,y,r*5,'255,215,120',0.5*a);g.save();g.globalAlpha=a;g.fillStyle=rad(x,y,0,r,[[0,'#fff'],[0.55,'#fff2c8'],[1,'#ffc860']]);g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.restore()}
+  // little cross-flare
+  g.save();g.globalCompositeOperation='lighter';g.strokeStyle=dark?'rgba(190,140,255,0.5)':'rgba(255,240,200,0.7)';g.lineWidth=1.2;g.beginPath();g.moveTo(x-r*2.2,y);g.lineTo(x+r*2.2,y);g.moveTo(x,y-r*2.2);g.lineTo(x,y+r*2.2);g.stroke();g.restore()}
+const T=[TX-6,TY-190];
+// her light behind
 glowC(HX,HY-HH*0.5,HH*0.9,'150,90,255',0.12);glowC(HX+90,HY-HH*0.5,HH*0.7,'255,200,120',0.1);
 presences(HX,HY,HH,0,1);
 figure(HX,HY,HH,{lean:-0.06,stride:-0.6,twist:0.4});
-rim(HX,HY,HH,'170,110,255','255,230,160',1);
-// sash accent + highlight from the cross
-glowC(HX+0.1*HH,HY-HH*0.8,60,'255,225,150',0.25);
-// lash roots behind her: bright where they start behind each
-glowC(HX-0.12*HH,HY-HH*0.6,60,'150,90,255',0.35);
+// ---- flights. Each starts from behind her shoulder, passes over where she stands, curves to the beast.
+const F1=[[430,520],[520,170],[980,90],[T[0]-8,T[1]+4]];      // dark: already arriving
+const F2=[[740,500],[820,200],[900,150],[T[0]-130,T[1]-60]];   // light: mid-flight
+const F3=[[760,560],[850,470],[800,380],[860,330]];            // light: just loosed
+const F4=[[400,560],[560,330],[760,200],[900,150]];            // dark: mid-flight, further back
+// target glow before the trails
+glowC(T[0],T[1],200,'255,235,200',0.55);
+trail(F1,0.02,1,26,[['120,60,200',3.4,0.12],['100,40,230',2.4,0.2],['170,110,255',1.2,0.5],['4,2,10',0.85,0.96,'source-over']]);
+trail(F2,0.0,0.62,22,[['255,170,60',3.4,0.09],['255,205,110',2.2,0.2],['255,240,190',1.0,0.7],['255,255,245',0.45,0.95]]);
+trail(F4,0.0,0.56,20,[['120,60,200',3.4,0.12],['100,40,230',2.4,0.2],['170,110,255',1.2,0.5],['4,2,10',0.85,0.96,'source-over']]);
+trail(F3,0.0,0.30,16,[['255,170,60',3.4,0.09],['255,205,110',2.2,0.2],['255,240,190',1.0,0.7],['255,255,245',0.45,0.95]],80);
+// impact
+glowC(T[0],T[1],110,'255,255,255',0.9);glowC(T[0],T[1],260,'255,235,210',0.35);
+g.save();g.globalCompositeOperation='lighter';for(let i=0;i<26;i++){const ang=rnd()*TAU,l=rr(30,170);g.strokeStyle=C(rnd()<0.5?'255,240,200':'190,140,255',rr(0.3,0.8));g.lineWidth=rr(0.8,2.5);g.beginPath();g.moveTo(T[0]+Math.cos(ang)*12,T[1]+Math.sin(ang)*12);g.lineTo(T[0]+Math.cos(ang)*l,T[1]+Math.sin(ang)*l);g.stroke()}g.restore();
+mote(...bez(...F2,0.62),17,false);mote(...bez(...F4,0.56),15,true);mote(...bez(...F3,0.30),19,false);
+// ---- the held motes: strung behind her shoulders, near the camera, a little larger
+const held=[[455,545,20,1],[400,610,17,1],[372,490,16,1],[690,520,20,0],[742,580,18,0],[648,455,16,0]];
+// thin tethers from each to its shoulder
+g.save();g.globalCompositeOperation='lighter';held.forEach(h=>{const sx=h[3]?HX-0.12*HH:HX+0.12*HH,sy=HY-0.8*HH;g.strokeStyle=h[3]?'rgba(170,110,255,0.35)':'rgba(255,225,150,0.4)';g.lineWidth=1.3;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo((sx+h[0])/2,(sy+h[1])/2-30,h[0],h[1]);g.stroke()});g.restore();
+held.forEach(h=>mote(h[0],h[1],h[2],!!h[3]));
+// faint orbit hint
+g.save();g.globalCompositeOperation='lighter';g.strokeStyle='rgba(235,225,255,0.1)';g.lineWidth=1.2;g.beginPath();g.ellipse(HX,HY-HH*0.62,230,120,-0.15,0,TAU);g.stroke();g.restore();
 // floor reflections
 g.save();g.globalCompositeOperation='lighter';g.fillStyle=rad(T[0],TY+50,0,420,[[0,'rgba(255,210,150,0.28)'],[1,'rgba(0,0,0,0)']]);g.beginPath();g.ellipse(T[0],TY+50,420,60,0,0,TAU);g.fill();g.restore();
-// drifting motes
-sparks([[800,500],[500,600],[1200,400],[300,500]],60,'255,225,170',380,0.3);
+
 // foreground grass and boulders
 for(let i=0;i<420;i++){const x=rr(0,W),y=rr(800,900),hh=rr(30,90);g.strokeStyle='rgba(8,5,16,'+rr(0.6,1)+')';g.lineWidth=rr(1.5,3.5);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+rr(-8,8),y-hh*0.6,x+rr(-26,26),y-hh);g.stroke();if(rnd()<0.25){g.strokeStyle='rgba(255,200,130,0.25)';g.lineWidth=1;g.stroke()}}
-paint(TX,TY-170,90000,0.38);
-// crisp cores back on top of the paint
-beam([760,900],[860,640],[980,460],T,30,6,[['255,225,150',1.3,0.35],['255,250,225',0.65,0.95]],200);
-beam([330,900],[440,640],[760,420],T,34,6,[['190,140,255',0.45,0.7]],200);
-glowC(T[0],T[1],260,'255,240,220',0.55);glowC(T[0],T[1],70,'255,255,255',0.9);
-g.save();g.globalCompositeOperation='lighter';for(let i=0;i<22;i++){const a=rnd()*TAU,l=rr(40,230);g.strokeStyle=C(rnd()<0.5?'255,240,200':'190,140,255',rr(0.2,0.7));g.lineWidth=rr(0.8,2.5);g.beginPath();g.moveTo(T[0]+Math.cos(a)*14,T[1]+Math.sin(a)*14);g.lineTo(T[0]+Math.cos(a)*l,T[1]+Math.sin(a)*l);g.stroke()}g.restore();
+paint(TX,TY-190,90000,0.38);
+// crisp: motes and trail cores on top of the paint
+trail(F1,0.02,1,26,[['170,110,255',0.6,0.7]]);
+trail(F2,0.0,0.62,22,[['255,255,245',0.45,0.95]]);trail(F3,0.0,0.30,16,[['255,255,245',0.45,0.95]],80);
+glowC(T[0],T[1],70,'255,255,255',0.95);
+mote(...bez(...F2,0.62),17,false);mote(...bez(...F4,0.56),15,true);mote(...bez(...F3,0.30),19,false);
+held.forEach(h=>mote(h[0],h[1],h[2],!!h[3]));
 vignette(0.7);grain(0.04);
 </script>

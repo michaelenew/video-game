@@ -313,6 +313,139 @@ leave scars of their own).
 
 ---
 
+## Round 1b -- the Aran lens (2026-12-22)
+
+The owner did not like Zenith and asked for more *Aran* (MapleStory) in the whole
+kit. Zenith is out (its section above stays as history, with its art). From Aran
+I take the **feeling** only: a combo count that is the engine; a heavy weapon
+swung in huge arcs that hit everything round you; a bound spirit beside you; a
+warrior who was lost and remembers, with each memory coming back as power. No
+named skill, look or creature is copied; in particular the spirit is *not* a wolf
+or anything of ice.
+
+### The Count: a new piece of the class, shared by all three abilities
+
+> **A ruling the owner must make.** The Count is a change to the **core kit**, not
+> only an ability. It sits beside **momentum** and may overlap it: both are fed by
+> every landed blow and both are lost by taking one, so the class could end up
+> with two meters that say nearly the same thing. Three ways to settle it, for the
+> owner to choose between: (1) **fold it in**: the Count *is* momentum, shown as a
+> number, and the thresholds are momentum levels (the class gains no new meter);
+> (2) **keep both**, momentum for finishers (it is spent) and the Count for states
+> and abilities (it is only ever lost), which is the version written below;
+> (3) **drop the Count** and give Remembrance a momentum cost instead. Nothing
+> below should be built until this is ruled on.
+
+The Champion already earns momentum by hitting. Aran's idea is a plain number on
+top of that: **the Count**, one more for every blow he lands (on a fighter, a
+creature or a critter), kept alive while he keeps hitting.
+
+- It breaks if he lands nothing for 2.5 s; a blow taken halves it (momentum still
+  loses its 30%). Both numbers are tuning, not claims.
+- **Thresholds change his body**, shown on the gold coil: at **12** the coil
+  burns and his links come a little faster (the *Stirred* state); at **30**
+  everything is bigger (reach, arcs, the cape lifting) and the ground answers each
+  string's third hit with a shake (the *Remembering* state); at **50** the Echo
+  below can be called. This is the "adrenaline" idea: a state he reaches by *staying
+  in the fight*, never by waiting.
+- It is the class's memory returning: each threshold brings back a little more of
+  the old champion he is the heir of (the pictures below).
+
+### Early and mid, re-asked
+
+- **Lists (early): kept.** The Aran lens adds one line: a ring rung on the widened
+  beat also adds 3 to the Count, so the stake is where a new player first *feels*
+  the Count climb. Still anchored, a cooldown, grounded.
+- **Quicksilver (mid): kept.** Its charge was "six true links"; with the Count it
+  is **charged by crossing 12 once**, which is the same ask in the class's new
+  language. The Aran sweeping weight is *not* put here: it belongs to the late
+  tier, where the scale is.
+
+### Late: new candidates
+
+**L1 -- Remembrance (the Echo).** *The old champion he is heir to stands up behind
+him, and fights one beat late, at his scale.*
+- **Does:** at a Count of **50** (about 15 s of clean fighting), a press calls the
+  **Echo**: a colossal armoured ghost of a champion of the old cities, 12 m tall,
+  rising out of the floor behind him in pale gold-and-ivory steel with a tattered
+  cape in his team's colour. For as long as the Count holds above 10 (hard cap
+  12 s) **it repeats every link he lands, 10 frames later, at five times the
+  size**, aimed where he swung (a copied swing): a sword link becomes a 14 m sweep
+  round half a circle that hits everything in it; a hammer link, an 8 m slam that
+  cracks the floor; a spear link, a 20 m lunge down the line. Each echo blow does
+  half what his own would and knocks the struck down; each costs the Count 4, so
+  the state is *spent* by being used and *fed* by his own hits. His third link is
+  a **grand sweep**: the Echo turns all the way round, a full 360 degrees, and the
+  arena shakes. Ends if the Count falls under 10 or he takes two blows.
+- **Tie:** *shaped* (his chain now throws two hits for every click: the real one
+  and the late one) and *fed*. **Currency:** hits (the Count). **Aim:** a copied
+  swing (the same family as the Reaver's shadow copy: the copy turns to the nearest
+  body, keeping pitch).
+- **Picture:** a small figure in the middle of a ring of dust, the giant at his
+  back lifting a sword the length of a tree in the same line he has just drawn, the
+  floor shaking in a ring round them both.
+- **Facing it:** the delay *is* the telegraph: you see his blow, then 10 frames
+  later the giant's, five times the size, so a mover leaves, and the Echo's blow is
+  followed by its own long recovery (about 25 frames) in which the Champion is
+  open. The state needs 50 clean hits, so landing one in the way (a blow taken
+  halves the Count) denies it. In a crowd it is the sweeping crowd-control the
+  class should have; against one opponent it is a read. Creature version: an old
+  beast that rouses its ancestors (a stone ancestor rising behind a great ox).
+
+**L2 -- Great Sweep.** *A colossal finisher: three huge arcs round him, one after
+another, with nothing but his own weight behind them.*
+- **Does:** a cooldown ability (45 s, starts spent). A 1 s wind-up, then three
+  full-circle sweeps of 20 m radius in a row (low, high, slam), each choosable by
+  which of the three buttons is pressed in the window: sword arc knocks up, hammer
+  slam knocks down and breaks the floor, spear sweep shoves clear. Everything in
+  the circle is hit each time.
+- **Tie:** *opened* (a crowd-control moment). **Currency:** time survived.
+  **Aim:** a swing round the body.
+- **Picture:** a huge circular wake of dust and light round one figure.
+- **Facing it:** long wind-up, huge recovery; but it has no Count, no spirit and no
+  memory, so it is the Aran *arcs* without the Aran *engine*. Rejected as the pick;
+  its sweeps live on inside L1.
+
+**L3 -- The Old Lists (a domain).** *The ground in a wide ring turns into the
+duelling floor of an old city, and he fights as the champions did.*
+- **Does:** a ring of 18 m round him becomes inlaid stone with the Lists' gold
+  chalk; for 10 s the Count inside it never drains, every landed link also fires a
+  small spectral blade from the sky down onto the target, and he and anyone in the
+  ring fight under the stake's beat (see Lists).
+- **Tie:** *anchored*. **Currency:** time survived (60 s). **Aim:** grounded.
+- **Picture:** an arena of old stone growing outward from his feet, ghost stands
+  round its edge.
+- **Facing it:** step out; it is also the strongest echo of Lists, so it is too
+  close to the early ability to be a late one.
+
+**L4 -- Herd-Lord.** *A spirit beast, an ox the size of a house, charges down the
+Rush's line with him in its wake.*
+- **Does:** spends the Count; a Rush becomes a 40 m charge behind a spirit bull that
+  tramples everything in its 6 m width; he follows in the dust and may throw one
+  link anywhere along the path.
+- **Tie:** *opened*. **Currency:** hits (the Count, all of it). **Aim:** racing.
+- **Picture:** a rolling cloud with a horned shadow in it.
+- **Facing it:** the line is straight and long: leave it. Not picked: a charge is a
+  Rush, which the class already has.
+
+### Pick: **L1, Remembrance**
+
+It is the most Aran *and* the most the Champion's own. The **Count** is the engine
+the owner described (power earned by staying in the fight, thresholds that change
+his body), the **Echo** is the heavy sweeping arc and the bound spirit in one, and
+the old champion standing up piece by piece is "a warrior who remembers". It keeps
+the class's law: it is built from the three weapons and the chain (the Echo
+repeats *his* links), it is empty at the start of a fight (a Count of 50 is earned),
+it is the biggest thing he does (12 m, a full-circle arena shake, a late boss's
+reach and weight), and its counterplay is the same read the whole class lives on:
+see the blow, and the next one is coming at five times the size.
+
+**Open for the lead:** the Count's two numbers (2.5 s, halve on a blow) and the
+threshold values are for scale, to be tuned in the Oven. Art for L1 when the lead
+says go.
+
+---
+
 ## Round 2: concept art
 
 Each is a painted 1600 x 900 illustration, made in a self-contained canvas page
@@ -338,9 +471,10 @@ to crisp chrome mid-morph: a hammer's head slides up the shaft toward a spear's
 point, hard sky-and-ground reflections on its skin and clear mercury beads flung
 off the arc behind it.*
 
-### Late: Zenith
+### Late: Zenith (withdrawn 2026-12-22)
 
-![Zenith](champion_late.jpg)
+The Zenith painting was overwritten by the Remembrance painting below (same file,
+`champion_late.jpg`); the text of Zenith and its caption stay as the record.
 
 *Small and high in a break of light in a cold storm, the Champion hangs backlit
 as a dark silhouette. The three weapons are spectral steel, translucent with a
@@ -350,3 +484,16 @@ hammer (a 6 m head) is a heartbeat from impact, its floor shadow darkening and
 dust already lifting round it, a lone rival looking up from the shadow; the spear
 (22 m, leaf-bladed) waits, its line already drawn on the ground. Past, present
 and future of one breath.*
+
+### Late: Remembrance (2026-12-22, replaces Zenith's picture)
+
+![Remembrance](champion_late.jpg)
+
+*The Echo is a storm with armour in it: only a tall crested helm with its visor
+slit burning, massive layered pauldrons, one gauntlet gripping the hilt and the
+colossal great sword (fuller, crossguard, a bright chipped edge) are solid. Between
+them it dissolves into a vortex of mist and cold light and a vast tattered cape
+streaming the way the swing goes. The blade's half-circle sweep splits the ground
+along its arc into jagged broken rock and throws a raiding party into the air. He
+is small in the foreground, mid-swing, the gold coil on his arm blazing with the
+Count, under a cold storm sky.*

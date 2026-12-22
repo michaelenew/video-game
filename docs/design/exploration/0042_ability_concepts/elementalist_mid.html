@@ -177,45 +177,63 @@ function paint(focus,nBig=9000,nSmall=26000){const id=g.getImageData(0,0,W,H),d=
   const j=rr(-14,14),hj=rr(-6,6);g.fillStyle=`rgba(${Math.max(0,Math.min(255,c[0]+j+hj))|0},${Math.max(0,Math.min(255,c[1]+j))|0},${Math.max(0,Math.min(255,c[2]+j-hj))|0},${n<nBig?.16:.24})`;
   g.save();g.translate(x,y);g.rotate(ang);g.beginPath();g.ellipse(0,0,size*1.6,size*.55,0,0,7);g.fill();g.restore()}}
 
-S(31);const HZ=400;
-vgrad(0,HZ,[[0,'#070b1c'],[.45,'#16254a'],[.8,'#3d4a78'],[1,'#8a7a96']]);
-for(let i=0;i<220;i++){const x=rr(0,W),y=rr(0,300);g.fillStyle=`rgba(255,245,230,${rr(.15,.8)*(1-y/340)})`;g.fillRect(x,y,rr(1,2.2),rr(1,2.2))}
-cloudBand(40,330,30,'30,36,70',.3,200,420,.2);cloudBand(260,HZ,18,'150,120,150',.22,200,400,.12);
-glow(1250,HZ-10,600,'160,130,170',.35,1,.5);
-mesa(180,HZ-30,360,210,[16,20,38],[110,100,140],.28,71);mesa(1450,HZ-25,420,250,[16,20,38],[110,100,140],.28,73);
-ridge(HZ-50,40,[28,34,58],[120,110,150],.55,12);ruin(420,HZ-30,150,[30,34,56],'160,170,230');ruin(1260,HZ-24,110,[30,34,56],'160,170,230');
-for(let i=0;i<10;i++)tree(rr(0,W),HZ+rr(-10,10),rr(60,110),[22,28,40],80+i);
-ridge(HZ-20,26,[22,26,44],[100,90,120],.4,14);
-vgrad(HZ,H,[[0,'#5a5a76'],[.1,'#383850'],[.5,'#22222e'],[1,'#10101a']]);
+S(41);const HZ=430;
+vgrad(0,HZ,[[0,'#0b1014'],[.35,'#1d2830'],[.7,'#4c5a60'],[.9,'#a27a62'],[1,'#e0a06a']]);
+cloudBand(0,HZ-40,60,'12,18,22',.5,200,520,.3);cloudBand(120,HZ,40,'70,84,90',.22,200,460,.2);
+glow(220,HZ-10,700,'255,170,110',.5,1,.5);glow(220,HZ-10,140,'255,235,200',.8);
+// the storm's wall-cloud: rotating mass above the funnel
+for(let i=0;i<260;i++){const a=rr(0,6.28),d=Math.pow(R(),.7)*900;const x=900+Math.cos(a+d*.004)*d,y=60+Math.sin(a+d*.004)*d*.22;soft(x,y,rr(80,250),i%5?'8,12,16':'92,104,108',rr(.18,.45),1.7,.5)}
+for(let i=0;i<60;i++){const a=rr(0,6.28),d=rr(200,800);g.strokeStyle=`rgba(170,190,196,${rr(.04,.1)})`;g.lineWidth=rr(2,9);g.lineCap='round';g.beginPath();g.ellipse(900,70,d,d*.22,0,a,a+rr(.2,.7));g.stroke()}
+mesa(1450,HZ-25,420,230,[26,34,40],[150,130,120],.45,73);mesa(170,HZ-25,340,170,[26,34,40],[150,130,120],.45,71);
+ruin(430,HZ-8,140,[28,34,40],'255,190,140');ridge(HZ-22,26,[28,34,40],[150,120,110],.4,14);
+for(let i=0;i<10;i++)tree(rr(0,W),HZ+rr(-6,12),rr(50,90),[24,30,34],80+i);
+vgrad(HZ,H,[[0,'#6a5a48'],[.1,'#3c3a30'],[.55,'#23251f'],[1,'#10120f']]);
 g.save();g.beginPath();g.rect(0,HZ,W,H-HZ);g.clip();
-for(let i=0;i<6500;i++){const t=Math.pow(R(),1.6),y=HZ+t*(H-HZ),x=rr(-50,W+50);strokes(x,y,x+1,y+1,1,t<.3?[110,110,140]:[56,56,70],.35-t*.1,3+t*50,rr(-.05,.05),1+t*2.4)}
-for(let i=0;i<240;i++){const t=Math.pow(R(),1.8),y=HZ+6+t*(H-HZ),x=rr(0,W),h=6+t*60;for(let k=0;k<5;k++){g.strokeStyle=`rgba(${90-t*40|0},${100-t*40|0},${110-t*30|0},.45)`;g.lineWidth=1+t*2;g.beginPath();g.moveTo(x+k*2*(1+t),y);g.quadraticCurveTo(x+k*3,y-h*.6,x+k*5*(1+t*2)+8,y-h*rr(.7,1));g.stroke()}}
+for(let i=0;i<6500;i++){const t=Math.pow(R(),1.6),y=HZ+t*(H-HZ),x=rr(-50,W+50);strokes(x,y,x+1,y+1,1,t<.3?[130,110,80]:[62,64,52],.35-t*.1,3+t*50,rr(-.05,.05),1+t*2.4)}
 g.restore();
-const A=[570,560],B=[1190,540],C=[880,785],Cn=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];
-function tri(){g.beginPath();g.moveTo(...A);g.lineTo(...B);g.lineTo(...C);g.closePath()}
-g.save();tri();g.clip();soft(Cn[0],Cn[1],520,'255,120,40',.8,1.6,.6);soft(Cn[0],Cn[1]+20,320,'255,200,110',.7,1.5,.55);
-for(let i=0;i<500;i++){const x=rr(600,1180),y=rr(500,760);strokes(x,y,x+1,y+1,1,[255,160,80],.25,rr(8,30),rr(-.3,.3),1.2)}
+// grass flattened in rings round the base
+const CX0=900,BY=655;
+for(let k=0;k<14;k++){const rho=70+k*60;for(let i=0;i<Math.floor(rho/3.5);i++){const a=rr(0,6.28),x=CX0+Math.cos(a)*rho*1.0,y=BY+Math.sin(a)*rho*.22+rr(-6,6);if(y>H||x<-20||x>W+20)continue;const tx=-Math.sin(a),ty=Math.cos(a)*.22;const s=sc2(y);g.strokeStyle=`rgba(${150+rr(-20,20)|0},${140+rr(-20,20)|0},${100|0},${rr(.3,.65)})`;g.lineWidth=1+s*2;g.beginPath();g.moveTo(x,y);g.lineTo(x+tx*rr(14,34)*s*2,y+ty*rr(14,34)*s*2);g.stroke()}}
+function sc2(y){return Math.max(.3,(y-HZ)/(H-HZ)*1.1+.3)}
+// funnel geometry
+const FY=t=>BY-t*720,FR=t=>34+Math.pow(t,1.5)*320,FX=t=>CX0+Math.sin(t*3.0)*70*t-30*t;
+function band(a,b,fn){for(let k=0;k<=60;k++){const t=a+(b-a)*k/60;fn(t)}}
+// base dust skirt
+for(let i=0;i<160;i++){const a=rr(0,6.28),d=rr(20,480);soft(CX0+Math.cos(a)*d,BY+Math.sin(a)*d*.2-rr(0,160)*(1-d/520),rr(60,190),R()>.5?'160,146,124':'64,60,50',rr(.2,.42),1.5,.9)}
+// back orbit: stones behind the funnel
+const orb=[[.2,1.2,150,5,0],[.4,.7,190,8,1],[.58,1.9,230,9,0]];
+function stoneAt(o,front){const [t,ph,w,sd,lit]=o;const a=ph;const x=FX(t)+FR(t)*1.12*Math.cos(a),y=FY(t)+FR(t)*.16*Math.sin(a)*1.0;const isFront=Math.sin(a)>0;if(isFront!==front)return;const s=front?1:.78;g.save();if(!front)g.globalAlpha=.8;streak(x,y,-Math.sin(a)*90*(front?1:-1),0,8,'220,210,190',.2);stone(x,y,w*s*.8,w*s*.9,{seed:sd,rot:Math.sin(a*2)*.6,lit:lit,base:[104,96,88],light:-1});g.restore()}
+orb.forEach(o=>stoneAt(o,false));
+// the funnel body: tapered, dust-grey, lit orange from the left
+g.beginPath();for(let k=0;k<=80;k++){const t=k/80;g.lineTo(FX(t)-FR(t),FY(t))}for(let k=80;k>=0;k--){const t=k/80;g.lineTo(FX(t)+FR(t),FY(t))}g.closePath();
+let fg=g.createLinearGradient(CX0-300,0,CX0+300,0);fg.addColorStop(0,'rgba(140,128,116,.92)');fg.addColorStop(.45,'rgba(76,80,80,.92)');fg.addColorStop(1,'rgba(22,28,30,.95)');g.fillStyle=fg;g.fill();for(let k=0;k<30;k++){const t=rr(0,.3);soft(FX(t)+rr(-1,1)*FR(t),FY(t),rr(40,110),'200,186,160',rr(.08,.18),1,1)}
+g.save();g.clip();
+for(let k=0;k<420;k++){const t=Math.pow(R(),.9),ph=rr(0,6.28);const x=FX(t)+FR(t)*Math.sin(ph),y=FY(t);soft(x,y,rr(20,70)*(.4+t*1.4),R()>.5?'160,150,138':'20,26,28',rr(.08,.24),1.2,.7)}
+// spiral bands of dust wrapping the funnel
+for(let s=0;s<26;s++){const p0=rr(0,6.28),k=rr(5,9),dir=1;g.strokeStyle=R()>.5?`rgba(190,178,160,${rr(.06,.2)})`:`rgba(8,10,12,${rr(.1,.3)})`;g.lineWidth=rr(2,10);g.lineCap='round';g.beginPath();let pen=false;band(0,1,t=>{const ph=p0+t*k*6.28;const front=Math.cos(ph)>0;const x=FX(t)+FR(t)*Math.sin(ph);if(front){g[pen?'lineTo':'moveTo'](x,FY(t));pen=true}else pen=false});g.stroke()}
 g.restore();
-function curtain(P,Q,h){g.save();g.globalCompositeOperation='lighter';for(let k=0;k<70;k++){const t=R(),x=P[0]+(Q[0]-P[0])*t,y=P[1]+(Q[1]-P[1])*t,hh=h*rr(.25,1);const gr=g.createLinearGradient(x,y,x,y-hh);gr.addColorStop(0,'rgba(255,170,80,.28)');gr.addColorStop(1,'rgba(255,120,40,0)');g.strokeStyle=gr;g.lineWidth=rr(3,12);g.beginPath();g.moveTo(x,y);g.lineTo(x+rr(-6,6),y-hh);g.stroke()}g.restore()}
-curtain(A,C,190);curtain(B,C,190);curtain(A,B,150);
-g.save();g.globalCompositeOperation='lighter';[[A,B],[B,C],[C,A]].forEach(([P,Q])=>{[[10,'255,110,40',.25],[4,'255,170,80',.6],[1.6,'255,240,200',1]].forEach(([w,c,a])=>{g.strokeStyle=`rgba(${c},${a})`;g.lineWidth=w;g.beginPath();g.moveTo(...P);g.lineTo(...Q);g.stroke()})});
-for(let i=0;i<24;i++){const e=[[A,B],[B,C],[C,A]][i%3],t=rr(.1,.9),x=e[0][0]+(e[1][0]-e[0][0])*t,y=e[0][1]+(e[1][1]-e[0][1])*t;g.strokeStyle='rgba(255,190,110,.5)';g.lineWidth=1.4;g.beginPath();g.moveTo(x,y+10);g.lineTo(x+rr(-8,8),y+24);g.lineTo(x+rr(-12,12),y+30);g.stroke()}g.restore();
-function henge(P,w,h,sd,light){glow(P[0],P[1]-h*.3,h*.8,'255,120,40',.35);stone(P[0],P[1]-h/2+10,w,h,{seed:sd,light,lit:.55,base:[86,84,96],rim:'rgba(255,170,100,.6)'});}
-henge(A,92,270,3,1);henge(B,92,270,5,-1);
-function arc(P,Q,sag){g.save();g.globalCompositeOperation='lighter';for(let k=0;k<3;k++){g.strokeStyle=['rgba(255,90,30,.35)','rgba(255,170,70,.7)','rgba(255,245,210,.95)'][k];g.lineWidth=[12,5,1.8][k];g.beginPath();g.moveTo(P[0],P[1]);let n=22;for(let i=1;i<=n;i++){const t=i/n;g.lineTo(P[0]+(Q[0]-P[0])*t+(k<2?0:rr(-3,3)),P[1]+(Q[1]-P[1])*t+Math.sin(t*3.14)*sag+(k<2?0:rr(-3,3)))}g.stroke()}g.restore()}
-arc([A[0],A[1]-250],[B[0],B[1]-250],30);
-for(let i=0;i<5;i++)fireBed(Cn[0]+rr(-200,200),Cn[1]+rr(-40,60),rr(60,110),rr(90,210),7,.8);
-const ex=1010,ey=660;
-for(let k=5;k>=1;k--)warrior(ex-k*30,ey+k*3,175,.07+.03*(5-k),-.05*k/5,'#262636');
-warrior(ex,ey,175,1,0);
-glow(ex,ey-90,140,'255,140,60',.22);
-for(let k=0;k<4;k++){g.save();g.globalCompositeOperation='lighter';g.translate(ex,ey+4);g.scale(1,.25);g.strokeStyle=`rgba(255,215,160,${.5-k*.1})`;g.lineWidth=2;g.beginPath();g.arc(0,0,40+k*28,0,7);g.stroke();g.restore()}
-embers(640,300,1140,740,70,2.4,'255,190,110',.9);
-glow(C[0],C[1]-40,330,'255,110,40',.35);henge(C,130,340,7,-1);
-arc([C[0],C[1]-310],[A[0],A[1]-250],-10);arc([C[0],C[1]-310],[B[0],B[1]-250],-10);
-for(let P of [[A[0],A[1]-262],[B[0],B[1]-262],[C[0],C[1]-326]]){flame(P[0],P[1]+10,70,26,.9,2);glow(P[0],P[1],60,'255,160,70',.5)}
-figureL(230,H-50,300,{light:1,wind:-1.1,lean:.1,rim:'255,150,90',a:[[58,-96],[-22,-64]]});
-embers(0,200,W,H,120,2,'255,160,80',.6);
-paint([900,600],7000,40000);glow(Cn[0],Cn[1]-60,120,'255,220,150',.4);vignette(.6);grain(.05);
+// rim light on the sunward edge
+g.save();g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,190,130,.45)';g.lineWidth=3;g.beginPath();band(0,1,t=>g.lineTo(FX(t)-FR(t),FY(t)));g.stroke();g.restore();
+// fire ribbon wound into the funnel from the lit stone (rises in a helix)
+(function(){const o=orb[1];const t0=o[0];g.save();g.globalCompositeOperation='lighter';[[16,'255,70,20',.28],[7,'255,150,50',.7],[2.6,'255,240,190',.95]].forEach(([w,c,a])=>{let seg=[];for(let k=0;k<=160;k++){const t=t0+(k/160)*(.58);const ph=o[1]+k*.17*(1+.25*Math.sin(k*.07)+.12*Math.sin(k*.19));const wob=1+.12*Math.sin(k*.37)+.06*Math.sin(k*1.3);const x=FX(t)+FR(t)*wob*Math.cos(ph)*.98,y=FY(t)+FR(t)*.16*Math.sin(ph)+Math.sin(k*.5)*5;const front=Math.sin(ph)>0;seg.push([x,y,front])}
+ for(let i=1;i<seg.length;i++){const br=Math.sin(i*.13+1)+Math.sin(i*.31);if(br<-.9)continue;const fl=.7+Math.max(0,Math.sin(i*.21)-.5)*.9;g.strokeStyle=`rgba(${c},${seg[i][2]?a:a*.4})`;g.lineWidth=w*fl*(seg[i][2]?1:.7)*(1-i/seg.length*.5);g.lineCap='round';g.beginPath();g.moveTo(seg[i-1][0],seg[i-1][1]);g.lineTo(seg[i][0],seg[i][1]);g.stroke()}});
+ for(let k=0;k<30;k++){const t=t0+rr(0,.58);const ph=o[1]+(t-t0)/.58*160*.17;const x=FX(t)+FR(t)*Math.cos(ph),y=FY(t)+FR(t)*.16*Math.sin(ph);flame(x,y,rr(20,60),rr(10,20),.7,rr(-8,8))}
+ glow(FX(.62),FY(.62),260,'255,120,40',.35);g.restore()})();
+// front orbit stones
+orb.forEach(o=>stoneAt(o,true));
+// base dust (front)
+for(let i=0;i<50;i++){const a=rr(0,6.28),d=rr(10,200);soft(CX0+Math.cos(a)*d,BY+Math.sin(a)*d*.2-rr(0,60),rr(40,110),'170,156,134',rr(.18,.34),1.4,.8)}
+// funnel base: dense dark churn on the ground, torn turf and soil
+for(let i=0;i<70;i++){const hh=rr(0,150);soft(CX0+rr(-1,1)*(40+hh*.35),BY-hh,rr(36,90),R()>.5?'96,86,70':'28,26,22',rr(.2,.45),1.1,1)}
+for(let i=0;i<46;i++){const a=rr(0,6.28),d=rr(30,230),hh=rr(0,140)*(1-d/260);const x=CX0+Math.cos(a)*d,y=BY+Math.sin(a)*d*.2-hh;const r=rr(5,16);g.save();g.translate(x,y);g.rotate(rr(0,6));g.fillStyle=R()>.4?'rgb(54,42,30)':'rgb(74,64,44)';g.beginPath();g.ellipse(0,0,r*1.4,r*.8,0,0,7);g.fill();g.strokeStyle='rgba(150,140,90,.7)';g.lineWidth=1.3;for(let k=0;k<5;k++){g.beginPath();g.moveTo(rr(-r,r),0);g.lineTo(rr(-r,r)*1.2,-rr(5,12));g.stroke()}g.restore();streak(x,y,-Math.sin(a)*rr(30,80),0,2.5,'210,195,160',.3)}
+g.save();g.translate(CX0,BY+6);g.scale(1,.2);for(let k=0;k<3;k++){g.strokeStyle=`rgba(210,196,166,${.4-k*.1})`;g.lineWidth=6-k*1.5;g.beginPath();g.arc(0,0,80+k*45,0,7);g.stroke()}g.restore();
+// debris, bits of turf and rubble in the air
+for(let i=0;i<120;i++){const t=Math.pow(R(),.8),a=rr(0,6.28);const x=FX(t)+FR(t)*rr(.7,1.6)*Math.cos(a),y=FY(t)+rr(-30,30);const tx=-Math.sin(a)*rr(30,90);streak(x,y,tx,rr(-10,10),rr(1.5,3.5),'230,215,190',.35);boulder(x,y,rr(3,11)*(.5+t),{seed:700+i,rot:rr(0,6),base:[96,88,78]})}
+// wind lines from her hand toward the funnel
+g.save();g.globalCompositeOperation='lighter';for(let k=0;k<14;k++){g.strokeStyle=`rgba(210,230,235,${rr(.08,.22)})`;g.lineWidth=rr(1.5,4);g.beginPath();let y0=470+rr(-26,26);g.moveTo(340,y0+rr(0,30));g.bezierCurveTo(520,y0-rr(30,90),680,y0+rr(20,90),CX0-150,y0+rr(-60,60));g.stroke()}g.restore();
+figureL(240,H-48,320,{light:-1,wind:1.2,lean:.12,a:[[94,-94],[-28,-70]]});
+embers(0,0,W,H,40,2,'255,170,90',.4);
+for(let i=0;i<160;i++)strokes(0,0,W,H,1,[200,215,220],.16,rr(16,40),-.22,1.1,.05);
+paint([900,350],6000,40000);vignette(.6);grain(.05);
 
 </script></body></html>
