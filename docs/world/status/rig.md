@@ -25,7 +25,8 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
-**Merged since, for the next offer** (`test-all -p play` 167 passed; gate owed): the look stays level in fights (hits as
+**Winding down (the owner, 2026-12-22 23:23): no new workers; the two below finish, one last gated offer, then parked.**
+**Also merged on the line with that offer**: the look stays level in fights (hits as
 before, frames below -20 deg 91 -> 0 % on a 5 m body); replies say how high the hands catch, not only the jump (Novice
 4.0 / 6.2 m; the bot itself still climbs a jump at most: with the catch it did worse); `take <name>` steps to the piece;
 `wake new=off` holds on a walk; `look at` a landmark or place.
