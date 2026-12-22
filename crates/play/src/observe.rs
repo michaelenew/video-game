@@ -678,6 +678,11 @@ impl Session {
 
     /// Is this point on the screen now, and not behind anything?
     pub(crate) fn visible(&self, point: V3) -> bool {
+        self.visible_at((self.aim, self.pitch), point)
+    }
+
+    /// [`Session::visible`], were the screen at this look.
+    pub(crate) fn visible_at(&self, (yaw, pitch): (u16, i16), point: V3) -> bool {
         let w = &self.w;
         let stones = sim::stones::gather(&w.players);
         let ground = w.terrain();
@@ -690,7 +695,7 @@ impl Session {
             bred: Default::default(),
             arena: &ground,
         };
-        let look = Input::looking_at(0, self.aim, self.pitch);
+        let look = Input::looking_at(0, yaw, pitch);
         aim::in_view(0, look, point, sim::tuning::SCREEN_HALF_VIEW, &scene)
     }
 
