@@ -2,8 +2,7 @@
 
 - Job now (coordinator, 12-22): make the first minutes after climbing out of the Underfall worth it, by the owner's method (lure rounds, blind walks, start dense, natural shapes, intricate ground, build by rule then tune).
 - Done earlier: S0 premise "the Moorings" (decisions/0002), accepted on 7 conditions, written for the old Underfall; evidence in docs/world/shelf-s0/. Now a source of lures, not a spec, until play says otherwise.
-- Round 1, step 1 done: facts in shelf-s0/wip/facts-2026-12-22.md. Brief: docs/world/shelf-r1/brief.md. Step 2 (running): two Sonnet ideators, four lures each on paper (A from the mountain, B from the first thirty seconds) -> shelf-r1/ideas_A.md, ideas_B.md. Step 3: one builder builds all as one bundle (one cargo at a time), blind walks Haiku + Sonnet.
-- Round 1, next: two Sonnet ideators in worktrees build 6+ throwaway lures on top; blind walks (Haiku and Sonnet) from the climb-out; cut by the lures table; offer.
+- Round 1: facts (shelf-s0/wip/facts-2026-12-22.md); brief (shelf-r1/brief.md); eight lures on paper (shelf-r1/ideas_A.md: Tumble, Bobbers, Hanging Stair, Hawser -- Air; ideas_B.md: drover, tussock mat, peg, welling -- Earth). Step 3 running: one Sonnet builder in a worktree builds all eight as one bundle (shelf-r1/build-brief.md), then two blind walkers (Haiku, Sonnet); results -> shelf-r1/results.md.
 
 - Agreed with the Underfall lead (12-22): arrival is the waterfall exit at (-24, 574), feet y 190.2, facing ~west. Theirs: x > -36 (exit stone, hole, rim, spur, three broken rocks). Mine: everything else on top, incl. RISE (NW boulders) and PEAK (the two-horned mountain ~360 m west, top y 273) from summit.rs, moved to my own file; they delete theirs in the same step. Keep: a pull visible from the exit, walkable ground from it, a clear sight from the spur tip into the pit. Evidence: both blind walkers who got out went straight to the mountain, found it unclimbable, called the top "flat and empty".
 
