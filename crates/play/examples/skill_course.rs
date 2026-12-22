@@ -102,6 +102,11 @@ fn run(skill: u8, seed: u32, minutes: u32, lid: bool) -> Out {
                     .unwrap_or("")
             );
         }
+        // A death on the Underfall is a waking at the start, high up and far from the climb.
+        if r.contains("-- you wake at") {
+            out.why = "died";
+            break;
+        }
         out.highest = out.highest.max(now);
         if now >= top && out.lookout_at.is_none() {
             out.lookout_at = Some(s.world().frame - t0);

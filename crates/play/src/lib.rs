@@ -100,6 +100,8 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
         and tells you, with a picture: woke: hurt (hp lost), new (something not seen before), dropped (a
         fall, how far), slow (no headway for 10 s), arrived or done (finished), cannot (why, in sizes),
         unseen (ground not looked at). `fight` is `do attack`. Default caps: go 90s, climb 60s, get away 20s.
+        `go on [30s]`: carry on with the last go, climb, get away, do or fight that was cut short
+        before it finished, with the time it had left.
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
         with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
@@ -148,7 +150,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived  why`
         note <n> <text>: your words on picture n.  shot <n>: picture n again, from its moment
         fork <n> [then <command>]: a new run (r1.1) from picture n, the game as it was there,
-        and what the screen had shown; then carries on with the command. runs: each run and
+        and what the screen had shown; then carries on with the command. It says what was in hand
+        then (`go on` carries it on; `fork 7 then go on`). runs: each run and
         where it forks. A picture is `r1:7` to name a run's own; the last 200 of a run are kept.
 FLAGS   --shots <dir>  --log <file>  --start <scn> [class]";
 
@@ -369,10 +372,21 @@ pub struct Session {
     /// Creature health at the start, for "hp 300/900".
     pub(crate) max_hp: Vec<(Ent, i32)>,
     pub(crate) intent: Option<Intent>,
+    /// The intent in hand (`strip::Held`): cut short and not finished.
+    pub(crate) held: Option<strip::Held>,
+    /// What the intent just run leaves in hand; a refused one says nothing.
+    /// Taken only by the tester's own `go`, `do` and the like, so a walk a
+    /// verb makes for itself (`feed`, `take`) is never in hand.
+    pub(crate) did: Option<Option<strip::Held>>,
     /// What has been on the tester's screen (`seen.rs`): the bot's whole world.
     pub(crate) mem: seen::Memory,
     /// The last bot run ended in the air (a cap caught it mid-jump).
     pub(crate) bot_air: bool,
+    /// Places in or beside water the bot gave a climb up from (map metres):
+    /// it does not swim back to one.
+    pub(crate) bot_spent: Vec<V3>,
+    /// The swim out in hand: its goal (map metres), the nearest it has come and when.
+    pub(crate) bot_swim: Option<(V3, f32, u32)>,
     /// How clumsy the bot's hand is (`skill`), and the run in hand's mistakes.
     pub(crate) skill: hand::Skill,
     pub(crate) clumsy: hand::Clumsy,
@@ -469,8 +483,12 @@ impl Session {
             newcomers: Vec::new(),
             max_hp: Vec::new(),
             intent: None,
+            held: None,
+            did: None,
             mem: Default::default(),
             bot_air: false,
+            bot_spent: Vec::new(),
+            bot_swim: None,
             skill: hand::Skill::default(),
             clumsy: hand::Clumsy::default(),
             bot_wet: (0, 0),
@@ -813,10 +831,14 @@ impl Session {
         self.last_seen.clear();
         self.mem = Default::default();
         self.bot_air = false;
+        self.bot_spent.clear();
+        self.bot_swim = None;
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
         self.intent = None;
+        self.held = None;
+        self.did = None;
         self.gov = [Governor::new(); 2];
         self.governed = 0;
         self.hunter = self.fresh_hunter();
@@ -1183,6 +1205,9 @@ impl Session {
     /// Record how the stretch just run ended: the line `run` ends the reply
     /// with. `woke: <reason> <key=value ...>`.
     fn settle(&mut self, reason: &str, ran: u32, ev: Option<&Ev>, why: Option<&str>) {
+        if matches!(reason, "dead" | "won" | "over") {
+            self.held = None;
+        }
         let me = self.w.players[0];
         let mut s = format!(
             "woke: {reason} t={} ran={ran}f hp={}/{}",
@@ -1430,11 +1455,12 @@ impl Session {
                 self.settle(reason, ran, ev, None);
                 self.timed(ran, &evs)
             }
-            "do" | "d" => self.do_intent(args),
-            "fight" => self.do_intent(&bot::fight_args(args)),
+            "do" | "d" => self.asked(|s| s.do_intent(args)),
+            "fight" => self.asked(|s| s.do_intent(&bot::fight_args(args))),
+            "go" if args.first() == Some(&"on") => self.asked(|s| s.go_on(&args[1..])),
             "go" | "climb" | "flee" | "get" if bot::verb_of(cmd, args).is_some() => {
                 let (verb, skip) = bot::verb_of(cmd, args).expect("checked");
-                self.bot_command(verb, &args[skip..])
+                self.asked(|s| s.bot_command(verb, &args[skip..]))
             }
             "watch" => self.watch_cmd(args),
             "strip" => self.strip_cmd(args),
@@ -1853,6 +1879,16 @@ impl Session {
         out
     }
 
+    /// An intent the tester asked for: what it leaves unfinished is in hand.
+    fn asked(&mut self, run: impl FnOnce(&mut Session) -> String) -> String {
+        self.did = None;
+        let out = run(self);
+        if let Some(held) = self.did.take() {
+            self.held = held;
+        }
+        out
+    }
+
     fn do_intent(&mut self, args: &[&str]) -> String {
         if let Err(e) = self.can_run() {
             return e;
@@ -1900,7 +1936,24 @@ impl Session {
             }
         }
         let goal = (goal.len() == 2).then(|| (goal[0], goal[1]));
-        let intent = match Intent::make(self, name, target.as_deref(), extra.as_deref(), goal) {
+        let doing = strip::Doing {
+            name: name.to_string(),
+            target,
+            extra,
+            goal,
+        };
+        self.run_intent(doing, cap)
+    }
+
+    /// A `do` intent, its words read, for up to `cap` frames.
+    pub(crate) fn run_intent(&mut self, doing: strip::Doing, cap: u32) -> String {
+        let intent = match Intent::make(
+            self,
+            &doing.name,
+            doing.target.as_deref(),
+            doing.extra.as_deref(),
+            doing.goal,
+        ) {
             Ok(i) => i,
             Err(e) => return e,
         };
@@ -1956,6 +2009,13 @@ impl Session {
             self.want.1 = rest;
         }
         self.settle(&reason, ran, hit_ev.as_ref(), why.as_deref());
+        // A dodge is over in a moment: nothing of it to carry on.
+        let finished = doing.name == "dodge"
+            || matches!(
+                reason.as_str(),
+                "arrived" | "done" | "stuck" | "dead" | "won" | "over"
+            );
+        self.did = Some((!finished).then(|| strip::Held::doing(doing, cap, ran)));
         self.timed(ran, &all)
     }
 }

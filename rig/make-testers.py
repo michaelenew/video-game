@@ -2,7 +2,8 @@
 """make-testers.py: write .claude/agents/blind-playtester-{1,2,3}.md from ONE body.
 
 The body is rig/blind-playtester.body.md; each agent differs only in its name and
-its tool `mcp__playN__command`. Never edit the agent files by hand.
+its tool `mcp__playN__command` and its slot in the hooks (rig/walk-stop.py, which holds a
+tester to the session minimum; scoped to these agents, never in .claude/settings.json). Never edit the agent files by hand.
   make-testers.py          write them
   make-testers.py --check  exit 1 if any is missing or differs from what would be written
 """
@@ -16,6 +17,18 @@ description: A first-time player who can only send commands to the game and read
 model: sonnet
 tools: mcp__play{n}__command
 omitClaudeMd: true
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: 'python3 "${{CLAUDE_PROJECT_DIR:-.}}/rig/walk-stop.py" {n} || true'
+          timeout: 120
+  PreToolUse:
+    - matcher: "SubagentHandback"
+      hooks:
+        - type: command
+          command: 'python3 "${{CLAUDE_PROJECT_DIR:-.}}/rig/walk-stop.py" {n} || true'
+          timeout: 120
 ---
 
 """
