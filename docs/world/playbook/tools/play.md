@@ -285,6 +285,19 @@ water up a step taller than `movement.step`, so a bot that is wading, pushing an
 second holds the jump, on the swim out and on a planned leg alike (`go`, `climb`, `get away`; not `do goto`). It is
 asked of the live frames only: the planner rehearses its own hops as before.
 
+**A run out of time comes down first** (`tests/time_cap.rs`): a cap that falls mid-leap goes on until the body is on
+its feet or afloat (3 s at most), so `15s are up` can report a few frames more.
+
+**No way out of the lake is not the end** (`tests/water_stuck.rs`): a swimmer's legs are planned to the line it floats
+at, not the lake's bed, and a stroke is given its time; the dry ground swum to first is one whose straight way there the
+body's own push leaves open (a round rock stands out well past its top). Where
+no straight way is open (behind the great fall) it swims round, over water and ground that have been seen (`swimming
+round to dry ground first (...)`: the place named is the first turn), and a swim that comes no nearer for 4 s is left
+for other ground. A `climb` on its feet or afloat at the surface,
+with deep water round it and nothing higher to take, swims to other seen ground with seen ground over it and goes on,
+saying `note: nothing higher to take from here; swimming to other ground you have seen (behind you to the left, 14 m)`;
+a spot it has left that way is not swum back to.
+
 ### The skill knob: `skill <0-100> [seed <n>]` (2026-12-20, backlog item 6)
 
 How clumsy the bot's hand is, **100 = the bot as it always was** (the default; the generator is never touched), lower
