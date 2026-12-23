@@ -595,3 +595,4 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - foot20 (`wt/upper16`): slips between foot stones and off line stone 0; what shows from foot stones 2, 5 and 6; skill 50 to 50 m, then to the top, and what stops it above 63 m.
 - hill20 (`wt/hill20`): two visible chains of big ledges down the builder's hill.
 - The lead: three blind walks of the hole's torn edge from the top (`start shelf novice`).
+- **The hole's edge reads** (12-23, 19:20Z; three blind walks from the top, audit PASS, `docs/world/playtests/2026-12-23_edge`): nobody fell in by accident; "a sheer drop" at the first look. The testers' picture changed at the same time as the rim, so which did it is not known. Told Shelf: all three stop at the mountain's 8.2 m step, y 213.5.
