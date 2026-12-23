@@ -17,3 +17,14 @@ be grabbed because it's a ledge." **The rule changes, in the engine; no stone is
 
 Not done: the swaying stones; a rising or faster body; the reason for each refusal. (A first sweep that dropped the body further
 out gave far less: it never reached the stones.)
+
+## Why the line's still stones refuse a hand (first counts, 2026-12-23)
+
+26,400 flights at 75 still stones of the line (16 bearings, 11 approaches, stick in and none; the Novice). Of the 6,903 refused at the edge:
+
+- **5,403: rounding.** A body pushed flush against a face ends up to 1 mm inside its own radius, and `Terrain::ledge_near` reads that as
+  already over the top. The rule, not the stone.
+- 1,419 took hold of another edge instead, mostly the stone's own lump below it.
+- 36 went through the height window in one step; 34 had no headroom beside the edge; 8 were out of reach with nothing holding; 3 were rising.
+
+A further 4,702 flights never reached the edge at all, being jumps too short; those say nothing about the rule. Held and climbed: 14,400.
