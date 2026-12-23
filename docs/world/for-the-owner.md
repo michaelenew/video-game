@@ -2,6 +2,32 @@
 
 Newest first. Each entry: the question or the thing to play, and the call that stands if there is no answer.
 
+## 2026-12-06 · Shelf lead · The tier above: "the Moorings" (recommended)
+
+**What it is.** The shelf is itself a drifting island that has not let go.
+The stone stems the Underfall believes it *stands on* are moorings holding it
+*down*; what goes over its edge is ballast; and the Strider you ride up is the
+last thing keeping it from leaving to join the island you watched overhead
+for three hours. Learned up there, not told: at the edge, a line of old
+animals walks to the lip and goes over, and the shelf rises a hand's breadth
+under your feet as each one falls. The great animal you fight is the Shearer,
+which cuts the moorings' growth and the dead loose.
+
+**Why it won.** Three rounds, nine premises written apart, fifteen blind readers
+(each wrote what they hoped for before reading anything), seven critic
+reports and one geometry check. In the last round three of four fresh readers ranked it first and said it
+beat what they had hoped; the critic for the rules recommended it by a wide
+margin. Everything that lost, and why, is in
+[`shelf-s0/`](shelf-s0/README.md); the call is
+[`decisions/0002_shelf_premise.md`](decisions/0002_shelf_premise.md).
+
+**What it asks of the Underfall:** nothing beyond the island decided above
+(0001): the shelf's fixed shadow is the always-dusk districts, and the 2a
+wording that the shelf is "carried on" stems stays as the player's belief.
+
+**The call that stands with no answer:** build on this. Overturn it and the
+runner-up is "the Return" (every skyfall an adult going over on purpose).
+
 ## 2026-12-06 · What casts the shade?
 
 **The problem (found by the Shelf lead's geometry check).** The plan you approved says the

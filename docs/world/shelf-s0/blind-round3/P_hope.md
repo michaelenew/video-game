@@ -1,0 +1,9 @@
+# What I expect, hope, and want to be blown away by
+
+**Expect.** Three hours under that shelf and I know its edge by heart: the lip, the stone stems, the waterfalls pouring off. The Strider carries me up and lets me off at the top of its reach. I expect a transition and then a new biome. It will probably be a bigger, sunnier, more open version of the basin: grassland, a few ruins, tougher versions of the animals I already know, and a new boss-ish creature. A "level 2" that reads as a reskin with higher numbers.
+
+**Hope.** That the shelf answers questions the base level raised. I spent hours looking up at things I saw only as shapes against the light. Whatever lived up there should be what I was looking at, and I should recognise it. The water I watched fall should have a source I can walk to. The skyfalls should have a cause: whatever died up there should have a body or a killer I can find. The shade, the shadow of this very place, should be something I can stand in or watch from the other side.
+
+I also hope the scale flips. Below, I was small beneath everything. Up here I want to feel exposed instead: no roof, an edge, wind, and a long drop to the place I came from. I want the Strider to still matter, either as a thing I can see walking below or as a way back.
+
+**The one thing that would blow me away.** Standing at the shelf's edge and looking down at the Lip where I started, and seeing the basin as a map I now understand. The Plunge's lake, the Fallfield's bones, the Sinks' holes, the Understory's fern canopy, all readable from above. Then seeing, up here, the thing that makes a skyfall: a colossal creature dying, or being hunted, right in front of me. I would be the one who knows where it will land and when. The tides of the world I learned from below would turn out to be caused by what I am watching now.
