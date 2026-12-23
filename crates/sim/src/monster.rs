@@ -2073,7 +2073,10 @@ impl Monster {
         let dealt = worth.to_int().max(0);
         self.health = (self.health - dealt).max(0);
         self.strain += dealt;
-        if self.sp().is_weak_point(part) {
+        // Not while it is down: a topple empties the pool, and the next one is
+        // earned from when it is up (2026-12-23). Counted, a fighter who went on
+        // hitting the soft place it had opened put it over again as it rose.
+        if self.sp().is_weak_point(part) && !matches!(self.doing, Doing::Toppled { .. }) {
             self.poise += dealt;
         }
 
@@ -2132,7 +2135,8 @@ impl Monster {
             self.doing,
             Doing::Active { .. } | Doing::Toppled { .. } | Doing::Stumble { .. }
         );
-        if dealt >= self.sp().flinch_threshold() && interruptible {
+        let braced = self.sp().fight.braced.is_some_and(|f| f(self));
+        if dealt >= self.sp().flinch_threshold() && interruptible && !braced {
             self.doing = Doing::Flinch {
                 left: self.sp().flinch_frames(),
             };
@@ -2150,7 +2154,9 @@ impl Monster {
             return;
         }
         self.strain += strain.max(0);
-        self.poise += poise.max(0);
+        if !matches!(self.doing, Doing::Toppled { .. }) {
+            self.poise += poise.max(0);
+        }
     }
 
     /// **Damage that weighs nothing** (exploration 0015): health taken with

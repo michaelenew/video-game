@@ -1,6 +1,6 @@
 ### The Underfall
 
-Model run: 700 seasons, 1147 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants came in (0 alive at the end), 0 died-out kinds had no mutant found.
+Model run: 700 seasons, 1459 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants came in (0 alive at the end), 0 died-out kinds had no mutant found.
 
 | Kind | Diet | Eats | Eaten by | Settled count | Den | Feeding ground | Fate |
 |---|---|---|---|---|---|---|---|
@@ -18,7 +18,7 @@ Model run: 700 seasons, 1147 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants
 | U11 tiny/hunt/charge | hunt | U00, U09, U10, U12 | U13, U17 | 1379 | (18, 84): the dry basin floor, in cover | (-18, 204), r 30 m: hunts where its prey feeds (U16 tiny/scavenge/ambush, U9 tiny/graze/charge, U10 tiny/scavenge/armour) | kept |
 | U12 tiny/scavenge/flees | scavenge | debris from above, carrion | U02, U03, U11, U13 | 107 | (-72, 156): the dry basin floor | (-30, 198), r 16 m: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U7 large/scavenge/charge dies | kept |
 | U13 small/hunt/ranged | hunt | U00, U01, U02, U05 | U02, U03, U04, U17 | 830 | (78, 168): the dry basin floor, in cover | (-18, 204), r 30 m: hunts where its prey feeds (U16 tiny/scavenge/ambush, U8 small/scavenge/swarm, U10 tiny/scavenge/armour) | kept |
-| U14 huge/hunt/charge | hunt | U03, U04, U07, U15 | - | 175 | (48, 108): the dry basin floor | (-54, 143), r 19 m: hunts where its prey feeds (U26 huge/graze/ambush, U31 huge/browse/ranged, U29 large/graze/ambush) | kept |
+| U14 huge/hunt/charge | hunt | U03, U04, U07, U15 | - | 175 | (174, 342): open ground up the crossing, 57 m off the nearest way (the den rule) | (-54, 143), r 19 m: hunts where its prey feeds (U26 huge/graze/ambush, U31 huge/browse/ranged, U29 large/graze/ambush) | kept |
 | U15 medium/filter/charge | filter | mat and plankton | U03, U04, U14, U19 | 110 | (24, 108): the near shallows, in the water | (42, 84), r 16 m: filters the lake mat of the bowl | kept |
 | U16 tiny/scavenge/ambush | scavenge | debris from above, carrion | U02, U03, U11, U13 | 56274 | (-60, 144): the dry basin floor, in cover | (-30, 198), r 30 m: picks over the spill drifted to the far shallows, and scavenges the carcass and where U14 huge/hunt/charge dies and where U7 large/scavenge/charge dies | kept |
 | U17 medium/hunt/ranged | hunt | U00, U01, U02, U05 | U03, U04, U19, U22 | 206 | (84, 132): the dry basin floor | (-18, 204), r 20 m: hunts where its prey feeds (U16 tiny/scavenge/ambush, U8 small/scavenge/swarm, U10 tiny/scavenge/armour) | kept |
@@ -35,12 +35,12 @@ Model run: 700 seasons, 1147 ms. Kept 33 of 33 table rows, 0 died out, 0 mutants
 | U28 huge/scavenge/charge | scavenge | carrion | U14 | 167 | (-78, 138): the dry basin floor | (-30, 198), r 18 m: scavenges the carcass and where U14 huge/hunt/charge dies and where U7 large/scavenge/charge dies | kept |
 | U29 large/graze/ambush | graze | mat and plankton, debris from above | U04, U14, U32 | 8 | (-90, 96): the dry basin floor, in cover | (-52, 76), r 8 m: grazes the spill drifted to the far shallows | kept |
 | U30 medium/browse/ambush | browse | debris from above | U03, U04, U14, U19 | 59 | (-66, 126): the dry basin floor, in cover | (-18, 204), r 13 m: browses the spill drifted to the far shallows | kept |
-| U31 huge/browse/ranged | browse | debris from above | U14 | 3 | (84, 108): the dry basin floor | (60, 186), r 7 m: browses the spill drifted to the far shallows | kept |
-| U32 huge/hunt/ranged | hunt | U03, U04, U06, U07 | U14 | 2 | (36, 90): the dry basin floor | (-30, 198), r 7 m: hunts where its prey feeds (U3 medium/hunt/ambush, U29 large/graze/ambush, U24 large/browse/charge) | kept |
+| U31 huge/browse/ranged | browse | debris from above | U14 | 3 | (-102, 270): open ground up the crossing, 72 m off the nearest way (the den rule) | (60, 186), r 7 m: browses the spill drifted to the far shallows | kept |
+| U32 huge/hunt/ranged | hunt | U03, U04, U06, U07 | U14 | 2 | (-102, 222): open ground up the crossing, 72 m off the nearest way (the den rule) | (-30, 198), r 7 m: hunts where its prey feeds (U3 medium/hunt/ambush, U29 large/graze/ambush, U24 large/browse/charge) | kept |
 
 ### The Great Wood
 
-Model run: 700 seasons, 1147 ms. Kept 12 of 31 table rows, 19 died out, 8 mutants came in (5 alive at the end), 0 died-out kinds had no mutant found.
+Model run: 700 seasons, 1459 ms. Kept 12 of 31 table rows, 19 died out, 8 mutants came in (5 alive at the end), 0 died-out kinds had no mutant found.
 
 | Kind | Diet | Eats | Eaten by | Settled count | Den | Feeding ground | Fate |
 |---|---|---|---|---|---|---|---|

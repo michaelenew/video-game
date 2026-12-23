@@ -1,5 +1,44 @@
 # What a den rule on the Underfall's main way would do
 
+## Done (2026-12-23)
+
+**The rule.** On the Underfall, no huge creature that fights at home has its den within 30 m of a way through the place: the main way first, and
+the other way and the west way too. It is the last step of the placement (`WAY_OFF` in `crates/sim/src/breed/ecology_place.rs`): what the
+older rules put too near is moved, and nobody else moves for it. The ways are read from the place's own layout, not from a copied list.
+
+**Who it asks about.** "Does it fight", not "does it eat meat". `Mind::hunts()` says yes for a browser with no fear in it, so U31 is caught. It says no
+for a scavenger that guards a den and for prey, though both fight when they are huge (no fighter is big enough to frighten them), so the rule asks a
+little more: `fights_at_home`. Nothing in today's table needs the extra.
+
+**Where the three went.** Open, dry, level ground up the crossing, with nothing standing near it and room round it to be fought in, and
+45 m or more from any other huge den. All 33 kinds still have a home; the other 30 did not move.
+
+| who | was | from the main way | is now | main way | nearest way | why there |
+|---|---|---|---|---|---|---|
+| U14, the charger, 9 m | (48, 108) | 9 m | (174, 342), the strip on the far east shore | 124 m | 57 m, the other way | hunters keep east of the basin's middle, and this is the only open ground there |
+| U32, the hunter that spits | (36, 90) | 11 m | (-102, 222), the west meadow | 153 m | 72 m, the west way | the meadow's nearest corner to where it feeds; the east strip has room for one |
+| U31, the browser that spits | (84, 108) | 26 m | (-102, 270), the same meadow | 150 m | 72 m, the west way | clear of the ways; 48 m from U32 |
+
+**Before and after** (`opening -- way`, a Novice who stops every ten metres and does nothing for 20 s):
+
+| | stops hurt | stops that kill | lost, mean |
+|---|---|---|---|
+| main way, before | 11 of 56 | 6 | 133 |
+| main way, after | 11 of 56 | **0** | 27 (worst stop 445) |
+| west way, before and after | 0 of 36 | 0 | 0 |
+| other way, before | 3 of 50 | 3 | 55 |
+| other way, after | 3 of 50 | 0 | 17 |
+
+The smaller hunters by the way are where they were (U19, U27, U17, U23, U11). Homes within 45 m of (40, 85) went from 8 to 6, of (60, 100) from 9 to 6.
+
+**What it costs.** The west meadow is wild ground now: a Novice who stands on U31's den loses 924 of 1000 in 20 s, where nothing touched them before.
+U14 is far from where it feeds, which nothing in the game reads yet.
+
+`tests/ecology.rs` holds the rule and fails on the old table. The table is written by `cargo run --release -p sim --bin ecology`.
+[`marks.md`](marks.md) names dens by rows from an older table; none of the three leaves a mark.
+
+## The evidence, as it was written before the rule
+
 2026-12-23, for whoever writes the rule in `ecology_place`. `cargo run --release -p hunt --bin opening -- way` (`--west` for the
 west way): a Novice, bare hands, no Brackenmaw, put down every ten metres from the foot of the terraces to the fall, and
 doing nothing for 20 s. Nothing here was changed.
