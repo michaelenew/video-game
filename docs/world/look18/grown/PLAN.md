@@ -45,3 +45,16 @@ then death, then dormant kinds, then swarm members.
 ## What this machine cannot say
 It draws in software. A real graphics card must still measure: frame time with four awake near, the
 shadow passes' share, and the browser on an ordinary laptop.
+
+## Agreed with the Creature lead, 2026-12-23 21:29Z (being built on their side, not on the line yet)
+- The fall is drawn only; a dead creature cannot be struck.
+- `Live` gives frames since death (rises from 1, stops at its top, over 90), the place and heading held
+  from the frame it died, and the last blow's push as a heading, else away from the nearest fighter.
+- `world::boxes` gives the **standing** body on the frame it dies: the drawing blends from the last
+  pose drawn while the fall begins.
+- The last **two carcasses** stay (kind, place, heading) until a third death or the place is left:
+  six drawn bodies in all, four live and two lying. No "cut open" or "eaten" yet.
+- Dormant kinds: a function gives a resting `Live` at home, for `world::boxes`. How many in sight at
+  once is being measured.
+- No kind is to be bred again without notice; homes may move.
+- Asked: the record's height when a body dies in water, on a slope or in the air.
