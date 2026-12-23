@@ -1,6 +1,11 @@
 # Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **PAUSED (coordinator 2026-12-23 03:12Z, passing on the owner). Both workers stopped; nothing runs; hold until woken, no check-ins, no offers.**
+- **RESUMED 04:16Z (coordinator; the owner's word). Two workers at most. At 08:20Z finish what is in hand and hold. If a turn fails on a usage limit, stop.** Offers 1 and 2 are on the line (f889a3af, merged here). Order:
+  1. The two parked jobs, offered apart: the stones (tops judged right 04:20Z; cost and other places being measured) and the top (blades out; cost, last pictures, the edge by the class rock).
+  2. The creature skins' palette: colour by each kind's school of magic, neighbours told apart at a glance, crests not pale boards.
+  3. Den mouths lost in the grass at 3 m; the spiral's builder reading as the maker.
+  4. An effect when a Novice takes a first class at the top, and the rock there reading as a place to stop (docs/world/systems/top-reward.md); the swimming attack pose.
+- Was: **PAUSED (coordinator 2026-12-23 03:12Z, passing on the owner). Both workers stopped; nothing runs; hold until woken, no check-ins, no offers.**
   - Offered and waiting on the coordinator: offer 2, 7aea52f6 (the fall and the creature skins), gate PASS at 9c70b552. Commits after it are only this pause.
   - In hand, not offered: the climb's stones and the top. Where each stopped, and how to get it back: docs/world/parked/look15.md.
   - Then the order below from 3 on.
