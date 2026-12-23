@@ -27,6 +27,7 @@ events, and each is described by numbers the simulation already has:
 | A telegraph | A rise exactly as long as the startup | `Move::startup`; a creature's `Attack::startup` |
 | A swing | A short fall, as long as the active frames | `Move::active` |
 | A growl | A pulse train through formants, climbing as it gathers | the creature's size (head height); its move's startup |
+| Into water | A shot through the surface: a slap that darkens, the gulp of the hole closing, drops coming back. A shot run out under it: a handful of rising bubbles, duller the deeper. A swimmer's dodge: a broader, softer slap | `World::splashes` and `World::spent_in_water`; the dodge's first frame while afloat; the depth under the surface |
 | A footfall, a landing | **Not a blow** (2026-10-08): a damped thud of the body's weight and the floor's texture -- a tick on stone, grit on rock, a swish through grass, a crunch in snow, a splash -- and never the floor's modes, because the ground does not ring. Wood alone knocks, once | the arena's `Material` under the foot; the speed or the fall speed; the body's size; which step it is, so two in a row differ |
 | A parry | A clean chime nothing else makes | — |
 | Stone coming up, breaking | Rumble under gravel; a stone's modes struck | a structure appearing, or gone |

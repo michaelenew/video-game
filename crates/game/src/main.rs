@@ -87,6 +87,7 @@ mod sky;
 mod slash;
 mod sound;
 mod species;
+mod splash;
 mod splats;
 mod squeeze;
 mod still;
@@ -373,6 +374,7 @@ fn main() {
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
         .add_plugins(ascend::AscendPlugin)
+        .add_plugins(splash::SplashPlugin)
         // The line round every silhouette, as a pass over the finished picture.
         // Only where the platform can read a depth buffer: see
         // `platform::draws_outlines`. Registering it anyway would not fail
@@ -8456,6 +8458,7 @@ fn tick_sim(
             // ledger plays the neighbours itself and the gate is always
             // open; it is here so that the day there is somebody, the local
             // driver already waits the way the online one will.
+            shot_struck(&mut sim.cur);
             let next = sim.cur.frame + 1;
             sim.ledger.tick();
             if !sim.ledger.may_advance(next) {
@@ -8926,6 +8929,41 @@ fn shot_morph(sim: &mut Sim) -> (bool, bool) {
         }
     }
     (x, z)
+}
+
+/// `SHOT_STRUCK=how@frame,...` makes player one **take a blow** on that
+/// simulation frame: `hit`, `heavy`, `stagger` or `held` (pinned where it
+/// is). For a picture of a swimmer struck, which nothing near the player does
+/// on its own. **A screenshot hook only**, like `SHOT_AT`.
+fn shot_struck(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_STRUCK") else {
+        return;
+    };
+    for step in spec.split(',') {
+        let Some((what, at)) = step.trim().split_once('@') else {
+            continue;
+        };
+        if at.trim().parse::<u32>() != Ok(w.frame) {
+            continue;
+        }
+        let p = &mut w.players[0];
+        match what.trim() {
+            "hit" => {
+                p.stun_total = 14;
+                p.action = sim::state::Action::HitStun { left: 14 };
+            }
+            "heavy" => {
+                p.stun_total = 34;
+                p.action = sim::state::Action::HitStun { left: 34 };
+            }
+            "stagger" => {
+                p.stun_total = 40;
+                p.action = sim::state::Action::Stagger { left: 40 };
+            }
+            "held" => p.seized(sim::state::NAILED, 60, 60),
+            _ => {}
+        }
+    }
 }
 
 /// `DEMO=1` drives player one from a script instead of the keyboard. Used to

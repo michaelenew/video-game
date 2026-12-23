@@ -1844,3 +1844,21 @@ Underfall round 13 goes now.
   (92 of 284 leans got nowhere before, none now).
 - Underfall's climb v2: its gate FAILED (rig_faults: `go course` says
   "arrived" 3.1 m off, 4.5 m up; Rig to rule). Not offered this window.
+
+## 2026-12-23 13:25 UTC — Underfall's climb version 2 merged
+
+- Merged whole: `claude/world-underfall` 7c212fac. gate.sh on the merge
+  with the line (12d907d5): PASS in 675 s, 3265 passed, 0 failed, TIMING OK.
+- Skill 75 to the top 0 -> 2 of 10, median height 54 -> 86 m; skill 50
+  0 of 10, best 46 m. THE OWNER'S RULE IS NOT MET. Next window: the bottom
+  25 m, measured at skill 50.
+- View rock's four slabs; `start underfall_hill`; summit::PEAK deleted.
+
+## 2026-12-23 13:40 UTC — Look's splash and struck swimmer merged; fleet held
+
+- Merged whole: `claude/world-picture` 074d9c5a (code cac8e3f0, docs
+  since). gate.sh on the merge with the line (5ce6fbaf): PASS in 569 s,
+  3274 passed, 0 failed, TIMING OK.
+- Known: a shot spent under water unseen at 22 m; dodge splash like cut
+  paper; cost of several splashes unmeasured; sounds never heard.
+- All leads hold, everything pushed. Wake at 14:10Z (next window).
