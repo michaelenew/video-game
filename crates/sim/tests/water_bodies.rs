@@ -640,8 +640,9 @@ fn hunted(g: &Genome, t: &Terrain, from: (Fx, Fx), quarry: V3) -> (f32, u32) {
 
 /// **A hunter still closes on a fighter across the shallows**: whoever lands a
 /// blow on one standing ten metres off with no water in the way comes as near
-/// to one standing the same way off in water it fords. (Whether its blow lands
-/// there is its brain's, and printed.)
+/// to one standing the same way off in water it fords, or strikes it from where
+/// it stands: a hunter that throws keeps its distance, and is not held back by
+/// the water. (Whether its blow lands there is its brain's, and printed.)
 #[test]
 fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
     let t = underfall();
@@ -677,7 +678,7 @@ fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
         hunters += 1;
         let (near, hits) = hunted(&g, &t, (x, z), quarry);
         assert!(
-            near <= near_dry + 1.5,
+            hits > 0 || near <= near_dry + 1.5,
             "kind {kind}: came {near:.1} m, {near_dry:.1} m on the dry, {} m deep",
             f(depth(&t, qx, qz))
         );
