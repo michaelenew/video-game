@@ -117,10 +117,10 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     cv.skip_rows = opts.survey as usize;
     cv.cur = crate::words::LAND;
     land(&mut cv, &ground, &style, range, id);
-    solids(&mut cv, &ground, &style, range);
+    solids(&mut cv, &ground, &style, range, feet);
     raised(&mut cv, world, &style);
     if sim::underfall::is(id) {
-        crate::growth::draw(&mut cv, &ground, &style.pal, range);
+        crate::growth::draw(&mut cv, &ground, &style.pal, range, feet);
     }
     cv.cur = crate::words::BODY;
 
@@ -365,7 +365,8 @@ fn land(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, id: sim::a
 
 // ---- solids -----------------------------------------------------------------
 
-fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
+fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32, feet: V) {
+    let chest = add(feet, [0.0, 1.2, 0.0]);
     let eye = V3::new(fx(cv.eye[0]), fx(cv.eye[1]), fx(cv.eye[2]));
     for s in ground.around(eye, fx(range)) {
         let c = [
@@ -381,6 +382,11 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
         let ahead = dot(to, cv.fwd);
         // Behind the eye, or out of range: not in the picture.
         if ahead < -rad || dot(to, to).sqrt() - rad > range {
+            continue;
+        }
+        // What the camera passes through and stands between it and her is seen
+        // through, as the game draws it (`game::window`): left out here.
+        if !s.holds_the_camera() && s.material != Material::Water && crosses(&s, cv.eye, chest) {
             continue;
         }
         let mut albedo = style.of(s.material);
@@ -413,6 +419,16 @@ fn solids(cv: &mut Canvas, ground: &Terrain, style: &Style, range: f32) {
         }
         solid(cv, &s, albedo);
     }
+}
+
+/// Does a solid stand on the line from the eye to her, short of her?
+fn crosses(s: &Solid, eye: V, to: V) -> bool {
+    let line = sub(to, eye);
+    (0..20).any(|k| {
+        let p = add(eye, scale(line, k as f32 / 21.0));
+        let at = V3::new(fx(p[0]), fx(p[1]), fx(p[2]));
+        at.y > s.min.y && at.y < s.max.y && s.covers_at(at.x, at.z, at.y, Fx::ratio(3, 10))
+    })
 }
 
 /// The lid's broken side, and the bare pale rock along its edge.

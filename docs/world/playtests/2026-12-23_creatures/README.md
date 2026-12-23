@@ -1,4 +1,4 @@
-# Twelve blind walks among the creatures, 2026-12-23
+# Fourteen blind walks among the creatures, 2026-12-23
 
 Three questions from the coordinator, three first-time players each, ten minutes of game time a walk,
 no hints. Each walk's report and own words are beside this file. The first seven were played before the
@@ -18,7 +18,7 @@ cliff and the screen went grey (mended). Nobody knew whether a small creature ha
 
 **Readable: yes, for the pounce.** Its amber mark on the floor was understood at once and two of three
 dodged the first one. Later ones thrown from off the screen landed. The third dodged in time and was hit
-all the same, against a bank that stops a body and does not look as if it does (below). The snap has no
+all the same, against a steep bank that all but stops a body (below). The snap has no
 mark and is what hit the first walker, three times. **Too hard bare-handed: not answered**; everybody
 swung once or twice, touched nothing (mended: mostly the tool's fault) and ran, for three to five blows.
 **With the wreck's spear and jerkin: a good fight.** The third (after the mends) speared it at its den,
@@ -64,6 +64,23 @@ turf with trees on it; nothing says what a
 class change costs, or how to raise a stone; the walk to the great fall stops as "slow" at the lake (all
 who asked). One walker got up the tower, the first to do it.
 
+## The third round: two Novices with the new pictures
+
+Slot 1 `run6` (the shore) and slot 2 `run7` (the plain), after the pictures had trees, the player and the roof's
+hole in them.
+
+- Neither took another figure for themselves, and the place was "a huge roofed cavern with its own forest". The one who
+  reached the roof looked down the hole from its rim and jumped on purpose.
+- **Fists were tried and worked**: a 3 m crawler killed bare-handed for 63 health; the Brackenmaw punched once for 128
+  as it lay open after its pounce.
+- **The Brackenmaw was fought by choice**, at last: with a maul of three blows and then fists, for half a minute,
+  from 948 health to a death, leaving it at 4,826 of 7,000 (part of that the maul's). The other met it with a maul at its den
+  and stopped at 569 health when the maul broke. Neither called it unfair. Both used the bot's `fight`, which trades blows.
+- Still not found: the first step up the mountain. Still "flat green with nothing on it": the roof, whose pines the
+  game draws from its own code and the testers' picture cannot read.
+- New faults, mended: leaves and trunks between the camera and the player (the game cuts them away); the first line
+  said a piece on the ground "cannot be taken", which is for somebody with a class.
+
 ## Mended from the nine
 
 | Fault | Mend |
@@ -83,8 +100,9 @@ who asked). One walker got up the tower, the first to do it.
 - **Shelf**: the first step up the mountain and the tower. Everybody who reached the top went to one or
   both and nobody got on: slabs that begin over a jump, with no sign of where. The commonest complaint of
   the nine. And the top is bare between the waterfall and the mountain.
-- **Underfall**: the channel by (1.8, 291.7) has a bank 1.7 m high at about 42 degrees: a wall to feet, a slope
-  to the eye. A dodge into it goes 0.4 m, and `get away` ran a player into it and stopped.
+- **Underfall**: the channel by (1.8, 291.7) has a bank 1.7 m high at about 45 degrees. It can be walked (measured
+  by Underfall: 1.01 where the limit is 1.05), in the band where a slope takes three quarters of the pace; a dodge
+  up it goes 0.4 m. If a dodge ought to carry up a slow slope, that is a rule of the simulation's, not this bank's.
 - **Creature**: a scratch counts as hurt (it "limps away" at 6999 of 7000); the Blood mage in the water (above); the resting hunter does not stir when somebody
   stands beside it; nothing changes when it falls; small creatures give no sign of having died.
 - **Systems**: the Dual mage's drain needs a louder warning, and the wings a word on how to use them;

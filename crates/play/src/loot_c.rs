@@ -491,7 +491,13 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         }
         let kit = self.novice_kit();
         if !kit.is_novice() {
-            return "\nheld nothing: since you woke you hold no kit, and a piece on the ground cannot be taken".into();
+            // Before the first frame the kit is not on yet, which is no word
+            // on what may be taken: two testers nearly did not try.
+            return if self.w.frame == 0 {
+                "\nheld bare hands; no armour".into()
+            } else {
+                "\nheld nothing: you have a class now, and the wreck's pieces are not for it".into()
+            };
         }
         let (w, a) = kit.left();
         let weapon = match (kit.weapon(), w) {

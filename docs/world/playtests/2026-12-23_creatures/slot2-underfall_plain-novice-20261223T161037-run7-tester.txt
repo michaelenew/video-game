@@ -1,0 +1,75 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_plain novice, standing in shallow water, bare-handed. Ahead was a tall falling-water band, with trees and a grey cave wall.
+   frame 22: Looked all round. Saw lakestilts, a brackenmaw, a crawler, a swarm and a roof 130 m up.
+   frame 262: Watched the brackenmaw, head down, creeping at the lakestilt herd. Saw thin coloured beams far off.
+   frame 1149: Walked up to a red legless crawler about 3 m long.
+   frame 1194: Punched it (64 damage).
+   frame 1223: The brackenmaw took down a young lakestilt while I was busy.
+   frame 1342: The herd bolted.
+   frame 1763: Killed the crawler bare-handed, having taken 63 damage.
+   frame 2117: Walked in among the lakestilts.
+   frame 2157: Looked up and saw a hole in the cave roof with blue sky.
+   frame 4121: Set off for the wrecked wagon. The route put me on rock ledges, with a crawler winding up above me and the brackenmaw climbing nearby.
+   frame 5317: Killed a small many-legged crawler.
+   frame 10691: Reached the wagon, high up (y 38).
+   frame 10773-10823: Took a boiled jerkin and a guard's spear.
+   frame 16283-17108: Walked to the waterfall and stood on stepping stones at its foot.
+   frame 20792: Climbed floating stones to y 131, with the forest tiny below.
+   frame 22905: Came out on top at y 197, under open sky, with a rock spire in sight.
+   frame 26102-30310: Walked to a mountain with a spiral of slabs and a little frame on the summit. Tried several sides and never found where the slabs could be reached.
+   frame 35355-35485: Walked to the rim of the roof hole and looked down on the whole cavern.
+   frame 36495: Walked and jumped off the rim.
+   frame 36783: Landed at y 45. The jerkin turned 350 damage and split, and my hp read 1000 (it had been 835).
+   frame 37127-37162: Picked up a salve pot. It refused to be used at full health.
+   frame 38422: Swapped the spear for the wheelwright's maul.
+   frame 40456: Killed a four-legged creature with the maul.
+   frame 41114: Killed a young lakestilt, and the herd started jabbing back.
+   frame 42303: Killed an adult lakestilt. The maul had 3 blows left.
+   frame 42423: Used the salve (794 to 1000).
+   frame 42470: Picked a fight with the brackenmaw.
+   frame ~42736: The maul's head flew off, and I went on punching.
+   frame ~44393: Died to the brackenmaw's pounce, with it at 4826 of 7000 hp.
+   frame ~44544: Woke whole at -21,24.
+   frame 45031: The brackenmaw was 6.6 m away, winding up another pounce.
+   frame 45832: The brackenmaw limped off to its den.
+   frame 46120: Got 40 m from it, out of its sight, checked the score and stopped.
+
+2. The moments
+   Arrival: I expected a small arena. I got a huge roofed cavern with its own forest and a waterfall (frame 0). I turned round and looked in eight directions before doing anything (frame 22).
+   First sight: I expected the creatures to come at me. Instead the brackenmaw was busy creeping on a herd (frame 262). I stopped and watched it for about 12 seconds (frames 262-982).
+   First fight: I expected bare hands to be useless against a 3 m crawler. They did 64 a blow and it died (frames 1149-1763). The fight was slow and I was rarely hit.
+   First death: I expected it, having picked a fight with the big one on nearly bare hands. Its rake, stomp, snap and pounce wore me from 948 to 0 (frames 42470 to ~44393). I woke whole 151 frames later, and it kept the damage I had done. It was near me again by frame 45031, so I ran (frame 46120).
+
+3. Where I was lost, bored or stuck
+   frames 4121-10691: Going to the wagon took about 110 seconds through ledges I did not understand. A first goto ended on a different rock (frame 7117) and I had to ask again.
+   frames 26102-30310: Stuck at the mountain. "climb" said the steps ended where I stood, though I could see slabs spiralling up. I looked from the east, south and north-east and tried climb twice. The west side was "not on your screen". I gave up.
+   frames 30350-35355: Dull walk. About 80 seconds over flat green with nothing on it.
+   frame 36097 and after: From the rim, the wagon was "a drop of 154 m" away. I jumped out of curiosity.
+   frames 22905 and 26142: The flat green plain up top looked empty. I could not judge how far things were on it.
+   frames 36783, 1223, 40456: Confusions. The fall left me at full health and I do not know why. The status line said "sword active" when I was bare-handed, and "hammer" and "earthbreaker" with the maul. The score listed "Uproot" and "Earthbreaker", which I never knowingly chose (frame 46120).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 46120: Standing among pine trees, 40 m from the brackenmaw and out of its sight, at full health with nothing in hand. Which one: something else. I had passed the 10-minute and 36000-frame marks and decided to stop.
+   What I still wanted to do next: get up the mountain to the frame on its summit, look at the other coloured beams, swim, and see the brackenmaw's den. Only my decision to stop prevented it, apart from the mountain, where I could not find the first step.
+
+4. I wish I could ...
+   see where a climb starts (when the slabs were over my head at the mountain, frame 26701)
+   know what the coloured beams meant before walking to them (I guessed they marked loot, frames 262-10691)
+   see how high the drop was before going over, and be told what it would cost (at the rim, frame 35485)
+   get the spear back easily after swapping to the maul (I left it at the wagon, frame 38422)
+   fight with a dodge I could time myself; the auto fight just traded blows with the brackenmaw (frames 42470-44393)
+
+5. It would be cool if ...
+   the frame on the summit held something you could see from down in the cavern
+   there were something to meet on the open plain above (frames 30350-35355)
+   the herd remembered that I had attacked it, or that I had been near when the brackenmaw hunted it
+   the fall from the roof were a bigger event, with wind and the ground rushing up
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing out of the cavern into open sky (frame 22905) and looking back down through the hole (frame 35485) were the best things, and both came from wandering. The mountain summit is still unreached. I would be less keen to go on fighting: with the fight command it was mostly repeating one line and watching numbers go down (frames 42470-44393).
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

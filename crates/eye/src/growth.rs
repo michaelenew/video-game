@@ -23,7 +23,7 @@ fn reach(kind: Kind) -> f32 {
     }
 }
 
-pub(crate) fn draw(cv: &mut Canvas, ground: &Terrain, pal: &Palette, range: f32) {
+pub(crate) fn draw(cv: &mut Canvas, ground: &Terrain, pal: &Palette, range: f32, feet: [f32; 3]) {
     let o = ground.origin();
     let (ox, oy, oz) = (f(o.x), f(o.y), f(o.z));
     // Across the look, a plant is in the picture within this much of how far
@@ -44,6 +44,20 @@ pub(crate) fn draw(cv: &mut Canvas, ground: &Terrain, pal: &Palette, range: f32)
         let d2 = dx * dx + dz * dz;
         let far = reach(p.kind).min(range);
         let (ahead, side) = (dx * fwd[0] + dz * fwd[1], (dz * fwd[0] - dx * fwd[1]).abs());
+        // **Nothing leafy between the eye and her**: the game cuts a window
+        // through it along that line (`game::window`), so what would be in it
+        // is left out here. Drawn whole, a step under a tree filled the
+        // picture with leaves (a blind walk, the same day).
+        let (lx, lz) = (feet[0] - cv.eye[0], feet[2] - cv.eye[2]);
+        let on = ((dx * lx + dz * lz) / (lx * lx + lz * lz).max(0.01)).clamp(0.0, 1.0);
+        let gap = (dx - lx * on).hypot(dz - lz * on);
+        let wide_of = p.r as f32 / 100.0 + WINDOW;
+        if matches!(p.kind, Kind::Tree | Kind::Bush) && gap < wide_of {
+            if p.kind == Kind::Tree && gap > 1.2 {
+                trunk(cv, p, at, pal);
+            }
+            continue;
+        }
         // Out of the picture by more than a crown.
         if d2 > far * far || ahead < -8.0 || side > ahead.max(0.0) * wide + 12.0 {
             continue;
@@ -54,6 +68,18 @@ pub(crate) fn draw(cv: &mut Canvas, ground: &Terrain, pal: &Palette, range: f32)
             plant(cv, p, at, pal);
         }
     }
+}
+
+/// Half as wide as the window the game cuts, metres.
+const WINDOW: f32 = 1.5;
+
+/// A tree's trunk alone, thin: its crown is cut away.
+fn trunk(cv: &mut Canvas, p: &Plant, at: [f32; 3], pal: &Palette) {
+    let h = p.h as f32 / 100.0;
+    let girth = (h * 0.03).clamp(0.12, 0.7);
+    cv.cur = crate::words::TREE;
+    let bark = palette::lit(pal.bark());
+    prism(cv, at, h * 0.6, girth, girth * 0.7, 0.0, 6, bark);
 }
 
 /// Past this a tree is a stick and one lump of four sides.
@@ -98,7 +124,6 @@ fn plant(cv: &mut Canvas, p: &Plant, at: [f32; 3], pal: &Palette) {
     match p.kind {
         Kind::Tree => {
             cv.cur = crate::words::TREE;
-            let bark = lit(pal.bark());
             let pine = p.variant == 1;
             let leaf = lit(cover::tree_leaf(
                 pal,
@@ -106,8 +131,7 @@ fn plant(cv: &mut Canvas, p: &Plant, at: [f32; 3], pal: &Palette) {
                 own(p, 1) * 0.5,
                 own(p, 2) * 0.5,
             ));
-            let girth = (h * 0.03).clamp(0.12, 0.7);
-            prism(cv, at, h * 0.6, girth, girth * 0.7, 0.0, 6, bark);
+            trunk(cv, p, at, pal);
             let wide = r.max(h * 0.18);
             if pine {
                 // Tiers, each a cone over the last.
