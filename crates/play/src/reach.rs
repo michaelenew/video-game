@@ -496,9 +496,9 @@ fn search_way(
             let (x, z) = g.at(ni, nj);
             // A way is dry: where only wading gets there, the planner's own search,
             // which weighs the water, is left to it.
-            let wet = g.water(ni, nj);
+            let wet = g.water(ni, nj, hn);
             if !seen(m(x.add(o.x)), m(z.add(o.z)))
-                || (wet > crate::path::WADE && wet >= g.water(i, j))
+                || (wet > crate::path::WADE && wet >= g.water(i, j, h))
             {
                 continue;
             }
