@@ -39,21 +39,25 @@ from below: it reads as corrugation, not as beds of rock round a hole. A second 
 | `throat_before` | The throat's side faces are flat pale slabs with a few dark slivers; the far wall below them is a smooth ribbed band; the stones in the sky are tiny flat polygons. |
 | `throat_with_patch` | All of the above but the slabs, which are now the comb of ridges. |
 
-## The fallen rubble's harsh breaks
+## The fallen rubble: tried twice, reverted
 
 The boulders of `layout::RUBBLE_STONES` are drawn by `fn broken` in `forms/stone.rs`, not by
-`forms/rubble.rs`. Every quad was two triangles of opposite tones (one "freshly broken", the
-other not), and each ring was turned off the one below: a harlequin of slivers. Now each corner
-keeps its bearing from foot to crown, the tone is a mottle shared between the faces at a vertex,
-and one face of each stone is a paler break. `forms/rubble.rs` (the hill's treads and the fallen
-flights) took a random tone per wall quad; it takes one per corner now. It has no picture of
-its own: not verified by eye.
+`forms/rubble.rs`. **Both files are back as they were**: neither try reads more like broken
+rock than the original, harsh as it is.
 
-Spots: `rub2` -100,572,3 / 90 / 0.05; `rub3` -97,589,6 / 80 / -0.15; `rub4` -84,604,7 / 190 / -0.15.
-The camera is at or under the water in all three, which dims them.
+- `a23c38cd` (`*_a23c38cd`): tones shared between faces. Poured concrete.
+- One pass after that (`*_cleaved`, not committed as code): flat faces each in one tone from a
+  third of the old range, a slanting crack plane across each stone, the crown chipped. The cuts
+  show, but the planes hardly part in this light, so the stones read as dressed blocks with
+  chamfers; the original's many facets still say "broken" better.
+
+Spots (`SHOT_AT=x,z,y`, `SHOT_PITCH=-0.48`, camera above the water; `SHOT_FACE` turns the fighter
+only, the Underfall camera looks +z unless `SHOT_YAW` is set): `rub2` -100,578,8; `rub3` -97,589,8;
+`rub4` -101,608,8. `hill` -70,330,6 with `SHOT_YAW=2.63 SHOT_PITCH=0.25`.
 
 | Picture | What is still wrong |
 | --- | --- |
-| `rub2` | The harsh breaks are gone, but the stones now read as smooth pale blocks, more dressed than broken; they stand in a loose row; the water washes the lower half flat. |
-| `rub3` | The same, close: broad rounded-off boxes with flat tops and hardly any difference between faces in this light; no scree between them reads; trees grow through one. |
-| `rub4` | One stone's faces are now believable planes, but it is very plain: no crack, chip or grain. |
+| `rub2_old`, `rub3_old`, `rub4_old` | As shipped: every face split into a pale and a dark triangle, a harlequin; stones in a loose row; flat tops. |
+| `rub2_a23c38cd`, `rub3_a23c38cd`, `rub4_a23c38cd` | Smooth pale blocks, no break visible. |
+| `rub2_cleaved`, `rub3_cleaved`, `rub4_cleaved` | Blocks with chamfered shoulders; faces barely differ; in `rub4` hardly any stone is in frame but the right-hand one. |
+| `hill` | `forms/rubble.rs`'s treads on the hill, seen for the first time: a spiral of near-identical dark blocks, evenly spaced, which reads as a built stair and not as fallen rock; a trunk and leaves cover the right third. |
