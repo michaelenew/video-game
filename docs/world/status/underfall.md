@@ -508,3 +508,4 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - Our fall, water and climb tests on the merged head before this merge: 200 passed, 0 failed.
 - Engine's blind Novice, starting on the stone at (-6.6,552.6), fell in once, got out and climbed the whole course to the top (one walk, not the moved stones 2 and 3).
 - **Blind walks since 17 December never showed a bred creature in the picture**, only in the words (Engine, fixed): do not compare new walks with old ones on creatures popping or being unseen.
+- **Next at the foot, by Engine's table** (2240 falls off the 14 stands 10 to 25.5 m up, none died, least health 584; last section of `docs/world/water-bodies/plunge/README.md` on the engine branch): move the shore plates 23 to 29 out from under stands 10, 11, 16 and 36, after `wt/upper16` and `wt/view16` are in. The pool is not to grow (agreed with Engine).
