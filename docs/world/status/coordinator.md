@@ -2095,3 +2095,13 @@ Underfall round 13 goes now.
 - The owner on the climb: one minute for a clean run, not three; the top
   must be readable and every class's; stone and light, not spray. Plan:
   docs/world/climb22 on Underfall's branch (not yet on the line).
+
+## 2026-12-23 22:10 UTC — Shelf's open plain (round 4) merged
+
+- Merged whole (fast-forward): `claude/world-shelf` 8f9ec11a (code
+  3957eb77). First offer e0ad5432 conflicted with Creature's 8a5519c9 in
+  breed/world.rs and view/wild.rs; sent back, merged by Shelf with both
+  behaviours kept. Sits on 00d3501b; gate PASS 557 s, 3344 passed, TIMING
+  OK; status file only since. Nine animals on the plain that walkers went
+  to; the crossing to the sinkhole is still called empty (5 of 5).
+- Not tested: a swarm rushing on the roof; no blind walk since the merge.
