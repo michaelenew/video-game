@@ -221,6 +221,11 @@ const LEVEL_DATA: &[&str] = &[
     // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
     // `tests/underfall_scramble.rs`.
     "scramble.rs",
+    // The dying hunter's orders on the wake ledge (`underfall/orders.rs`):
+    // where they lie, when each line is said and how far off it is heard;
+    // level data and reading time, not a feel number; judged by
+    // `tests/underfall_orders.rs`.
+    "orders.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -513,6 +518,12 @@ const EXEMPT: &[(&str, &str)] = &[
          standard deviation of the square root of a third, so subtracting two and scaling by \
          the square root of three is what makes `breed::Rng::normal` a bell of the given \
          width. The width itself is the caller's, `cross::Rates::mutation_sigma`.",
+    ),
+    (
+        "pub const LAIN: u16 = 600",
+        "Presentation: where a dead creature's clock (`Monster::died`, `breed::world::Live::died`) \
+         stops counting, so that a body that lies there hashes the same every frame. No rule reads \
+         it; it only has to be longer than the longest fall.",
     ),
     (
         "pub const FORGED_MAX: u16 = (1 << FORGED_BITS) - 1",

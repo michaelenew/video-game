@@ -1,0 +1,20 @@
+diff --git a/crates/sim/src/underfall/mod.rs b/crates/sim/src/underfall/mod.rs
+index 5797eff6..f1be8e03 100644
+--- a/crates/sim/src/underfall/mod.rs
++++ b/crates/sim/src/underfall/mod.rs
+@@ -32,6 +32,7 @@ pub mod crossing;
+ pub mod crystals;
+ pub mod debris;
+ pub mod growth;
++pub mod hill_down;
+ pub mod layout;
+ pub mod ledge;
+ pub mod lip;
+@@ -154,6 +155,7 @@ pub fn plan() -> Plan {
+     wreck::put(&mut plan, &land);
+     debris::put(&mut plan);
+     spray::put(&mut plan);
++    hill_down::put(&mut plan);
+     course::put(&mut plan);
+     columns::put(&mut plan);
+     stops::put(&mut plan);

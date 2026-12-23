@@ -755,7 +755,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The Novice",
         in_browser: true,
-        blurb: "The Underfall as a Novice, with a caravan's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        blurb: "The Underfall as a Novice, with an expedition's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
         entries: &[
             e(
                 "--novice, ?novice",

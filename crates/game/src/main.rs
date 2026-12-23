@@ -570,7 +570,7 @@ fn main() {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text),
+                    (novice::place, novice::update_text, novice::update_orders),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                 ),
@@ -8712,7 +8712,8 @@ fn tick_sim(
                     camp_note,
                     ..
                 } = &mut *sim;
-                if let Some(c) = camp.as_ref() {
+                if let Some(c) = camp.as_mut() {
+                    c.hear(cur);
                     let hp = prev.players[0].health;
                     if let Some(n) = c.after(prev, cur, hp).into_iter().next_back() {
                         *camp_note = Some((novice::say(n), frame + 60 * 6));

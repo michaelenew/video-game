@@ -972,9 +972,13 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
             col = scale(col, 0.5);
         }
         let foot = v3(l.pos());
-        if wild::swarm_of(l).is_some() {
+        if wild::is_swarm(l.kind as usize) {
             let h = v3(wild::member_half(l.kind as usize));
-            let n = wild::swarm_members(l, now, &world.terrain(), &mut members);
+            let n = if l.alive() {
+                wild::swarm_members(l, now, &world.terrain(), &mut members)
+            } else {
+                wild::swarm_fallen(l, &world.terrain(), &mut members)
+            };
             for at in &members[..n] {
                 let at = v3(*at);
                 obox(
@@ -990,6 +994,7 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
             continue;
         }
         let n = wild::boxes(l, now, origin, &mut boxes);
+        view::wild::fall(l, &world.terrain(), &mut boxes[..n]);
         let mut top = foot[1];
         for b in &boxes[..n] {
             let side = |k: usize, half: Fx| scale(v3(b.axes[k]), f(half));
