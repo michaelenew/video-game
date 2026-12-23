@@ -408,3 +408,30 @@ fn rock_shows_through_the_turf() {
     }
     assert!(green > 2000 && grey > 1000, "{green} green, {grey} grey");
 }
+
+/// **She is in her own picture, and not in its words**: at a level look the
+/// player's body stands in the lower middle of the screen (it was left out
+/// whenever the game would dim it by a fifth, which is every level look), and
+/// the words do not tell it as a shape somebody might walk up to.
+#[test]
+fn the_player_sees_themselves_and_is_not_told_of_as_a_stranger() {
+    let mut w = World::hunt_of([Class::Champion], SpeciesId::RIDGEBACK);
+    w.monsters[0] = None;
+    w.advance([sim::Input::default()]);
+    let mut opts = eye::Options::new(320, 180);
+    opts.overlay = false;
+    for pitch in [-20.0, 0.0] {
+        opts.look = Some(eye::Look::degrees(270.0, pitch));
+        let img = eye::draw_with(&w, 0, &opts);
+        let mine = img
+            .depth
+            .tag
+            .iter()
+            .filter(|t| **t == eye::words::SELF)
+            .count();
+        assert!(mine > 100, "at pitch {pitch}: {mine} pixels of her");
+        for l in eye::words::describe(&img) {
+            assert!(!l.contains("living-sized"), "nobody else is here: {l}");
+        }
+    }
+}
