@@ -596,3 +596,5 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 - hill20 (`wt/hill20`): two visible chains of big ledges down the builder's hill.
 - The lead: three blind walks of the hole's torn edge from the top (`start shelf novice`).
 - **The hole's edge reads** (12-23, 19:20Z; three blind walks from the top, audit PASS, `docs/world/playtests/2026-12-23_edge`): nobody fell in by accident; "a sheer drop" at the first look. The testers' picture changed at the same time as the rim, so which did it is not known. Told Shelf: all three stop at the mountain's 8.2 m step, y 213.5.
+- **New job from the owner (12-23, 20:30Z): the dying hunter's orders** (`docs/world/open20`). Placed on the wake ledge, not at the wreck. Asked Systems for the panel and the words, Look for the figure. Built by the next free worker.
+- The climb: 4822 of the 8160 health lost at skill 50 is one jump, lookout to line stone 0; shape 1 shortens it. The hill: 16 ledges in two chains, shape 1 a go, shape 2 to bed them in and break the even line.
