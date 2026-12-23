@@ -188,6 +188,34 @@ pub fn far_rock(p: &Palette, tone: f32, horizon: [f32; 3], haze: f32) -> [f32; 3
     p.hazed(rock(p, tone), horizon, haze)
 }
 
+/// **A stone of a climb** (the mountain's stair, its hung slabs and fallen
+/// treads): the mountain's own rock with less of the air on it, so that its
+/// shaded sides stand out against the mountain from across the lid. `tone` 0
+/// in a crack to 1 on a worn top.
+pub fn stair(p: &Palette, tone: f32, horizon: [f32; 3]) -> [f32; 3] {
+    far_rock(p, tone, horizon, 0.04)
+}
+
+/// **The trodden way**: bare earth, darker than the gravel beside it; `k` 0..1
+/// is its own patching.
+pub fn trodden(p: &Palette, k: f32) -> [f32; 3] {
+    let wet = [0.23, 0.17, 0.12];
+    let dry = [0.36, 0.27, 0.17];
+    clamp1(tint::mix(p.surface(wet), p.surface(dry), k.clamp(0.0, 1.0)))
+}
+
+/// **A hanging root's bark**: `k` 0 in a furrow to 1 on a ridge. Dark, grey
+/// brown, with nothing warm enough to read as a thing to take.
+pub fn root(p: &Palette, k: f32) -> [f32; 3] {
+    let furrow = [0.09, 0.08, 0.07];
+    let ridge = [0.28, 0.24, 0.20];
+    clamp1(tint::mix(
+        p.surface(furrow),
+        p.surface(ridge),
+        k.clamp(0.0, 1.0),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
