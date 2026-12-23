@@ -30,6 +30,7 @@ use crate::shapes::hash01;
 
 mod bluff;
 pub mod cavern;
+pub mod fallwall;
 pub mod field;
 pub mod growth;
 pub mod ledge;
@@ -2729,6 +2730,10 @@ mod tests {
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
+            // But for the broken foot of the wall round the great fall's
+            // hole, which hangs as the roof beside it does, and a little more.
+            let by_the_fall = fallwall::nearest(v.x + o.x, v.z + o.z).1 < 6.0;
+            let lo = if by_the_fall { lo - 2.0 } else { lo };
             assert!(
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
                 "a vertex at {v} is outside the lid's thickness"
@@ -2749,7 +2754,7 @@ mod tests {
             // that fills it.
             let d = look::lightwell::depth_in(&outline, v.x, v.z + o.z);
             deepest = deepest.max(-d.min(0.0)).max(0.0);
-            if d > 0.0 && v.y < hi - 7.0 {
+            if d > 0.0 && v.y < hi - 7.0 && !by_the_fall {
                 assert!(d < 9.5, "a vertex at {v} is {d} m into the rent");
             }
         }

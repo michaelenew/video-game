@@ -646,76 +646,391 @@ fn feet() -> Vec<(&'static str, (i32, i32))> {
     use sim::shelf::peg;
     vec![
         ("A1 tumble, east end", (-5000, 55000)),
-        ("A1 tumble, crow rock", (-10400, 58900)),
-        ("A3 stair, plaque", (-32000, 54800)),
+        ("A1 tumble, crow rock", (-9800, 54400)),
+        ("mountain stair, foot", (-33250, 59050)),
         ("S2 mat, middle", (-7200, 60500)),
         ("S3 peg, foot", polar(peg::PEG, 600, peg::R_FOOT + 700)),
-        (
-            "S3 peg, first step",
-            polar(
-                peg::PEG,
-                peg::FIRST_TURN - peg::STEPS[0],
-                peg::STEP_AT + 500,
-            ),
-        ),
+        ("S3 peg, foot of the flight", (-10100, 61200)),
     ]
 }
 
-/// **The peg can be started**: every mover, on real input, jumps from the
-/// ground onto the first step and from the step onto the first ledge.
-#[test]
-fn every_mover_gets_from_the_ground_to_the_pegs_first_ledge() {
-    use sim::shelf::peg;
-    let cm = |v: i32| Fx::ratio(v, 100);
-    let step = peg::first_step();
-    let ledge = peg::ledges()[0].0;
-    let step_top = cm(TOP + peg::STEP_TOP);
-    let ledge_top = cm(TOP + peg::TOPS[0]);
-    // The ground spot: straight out from the trunk past the step.
-    let ground = polar(
-        peg::PEG,
-        peg::FIRST_TURN - peg::STEPS[0],
-        peg::STEP_AT + 900,
+/// Where a climb's next footing is: a point, map centimetres, and its height
+/// over the lid. A footing to be walked to on the flat has its own height.
+type Footing = ((i32, i32), i32);
+
+/// The yaw that looks from the body toward a point of the map.
+fn toward(w: &World, to: (i32, i32)) -> (u16, Fx) {
+    let at = w.players[0].pos.add(w.map_origin());
+    let d = V3::new(
+        Fx::ratio(to.0, 100).sub(at.x),
+        Fx::ZERO,
+        Fx::ratio(to.1, 100).sub(at.z),
     );
-    for class in MOVERS {
-        let up = |from: (i32, i32), y: Fx, to: (i32, i32), top: Fx| -> bool {
-            // Jump pressed at once or after a short run, held for a while or
-            // the whole way.
-            [0u32, 6, 12, 20, 30].iter().any(|&run| {
-                [8u32, 20, 90].iter().any(|&hold| {
-                    let mut w = world(class);
-                    let o = w.map_origin();
-                    let p = &mut w.players[0];
-                    p.pos = V3::new(cm(from.0), y, cm(from.1)).sub(o);
-                    p.vel = V3::new(Fx::ZERO, Fx::ZERO, Fx::ZERO);
-                    p.grounded = true;
-                    let d = V3::new(cm(to.0 - from.0), Fx::ZERO, cm(to.1 - from.1));
-                    let yaw = (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16;
-                    for f in 0..150u32 {
-                        let p = w.players[0];
-                        let at = p.pos.add(w.map_origin());
-                        if p.grounded && at.y.sub(top).abs().raw() < SAME_FOOTING.raw() {
+    (
+        (sim::math::atan2_turns(d.z, d.x).raw() & 0xFFFF) as u16,
+        sim::math::wide_flat_len(d),
+    )
+}
+
+fn stands_at(w: &World, top: i32) -> bool {
+    let p = w.players[0];
+    let y = p.pos.add(w.map_origin()).y;
+    p.grounded && y.sub(Fx::ratio(TOP + top, 100)).abs().raw() < SAME_FOOTING.raw()
+}
+
+/// Walk forward to a point of the lid, pressing nothing else.
+fn walks_to(w: &mut World, to: (i32, i32)) -> bool {
+    for _ in 0..3600 {
+        let (yaw, left) = toward(w, to);
+        if left.raw() < Fx::ratio(3, 4).raw() {
+            return true;
+        }
+        w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+    }
+    false
+}
+
+/// **One jump up onto the next footing**, on real input: forward at it, the
+/// jump pressed at once or after a short run and held for a while or all the
+/// way, the stick let go once over it. The world is left standing there.
+fn hops_to(w: &mut World, (to, top): Footing) -> bool {
+    // Aimed at its middle, and failing that a stride or two out from the
+    // peg's trunk, which a straight jump from ledge to ledge clips.
+    let out = |by: i32| {
+        let p = sim::shelf::peg::PEG;
+        let (dx, dz) = (to.0 - p.0, to.1 - p.1);
+        let d = sim::shelf::kit::dist(to, p).max(1);
+        (to.0 + dx * by / d, to.1 + dz * by / d)
+    };
+    let aims = if sim::shelf::kit::dist(to, sim::shelf::peg::PEG) < 1700 {
+        vec![to, out(150), out(260)]
+    } else {
+        vec![to]
+    };
+    for (to, run) in aims
+        .into_iter()
+        .flat_map(|a| [0u32, 6, 12, 20, 30, 45].map(|r| (a, r)))
+    {
+        for hold in [8u32, 20, 90] {
+            for near in [60, 160] {
+                let mut t = w.clone();
+                for f in 0..200u32 {
+                    // Down and still on it.
+                    if stands_at(&t, top) && toward(&t, to).1.raw() < m(4).raw() {
+                        for _ in 0..20 {
+                            t.advance([Input::default(), Input::default()]);
+                        }
+                        if stands_at(&t, top) {
+                            *w = t;
                             return true;
                         }
-                        let mut keys = Input::W;
-                        if f >= run && f < run + hold {
+                        break;
+                    }
+                    let (yaw, left) = toward(&t, to);
+                    let mut keys = 0;
+                    if left.raw() > Fx::ratio(near, 100).raw() {
+                        keys |= Input::W;
+                    }
+                    if f >= run && f < run + hold {
+                        keys |= Input::SPACE;
+                    }
+                    t.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                }
+            }
+        }
+    }
+    false
+}
+
+/// The mountain's stair from the ground, footing by footing: the blocks to the
+/// terrace, the blocks up the face to the rest shelf, and the first slab past
+/// the break.
+fn mountain_climb() -> Vec<Footing> {
+    use sim::shelf::peak;
+    let mut up: Vec<Footing> = peak::FOOT
+        .iter()
+        .chain(&peak::HUNG)
+        .chain([&peak::SHELF])
+        .map(|&(x, z, top, ..)| ((x, z), top))
+        .collect();
+    let (at, y) = peak::slab_places()[0];
+    up.push((at, y - TOP));
+    up
+}
+
+/// The peg's flight and its first ledges.
+fn peg_climb() -> Vec<Footing> {
+    use sim::shelf::peg;
+    let mut up: Vec<Footing> = peg::start().to_vec();
+    up.extend(
+        peg::ledges()
+            .into_iter()
+            .zip(peg::TOPS)
+            .map(|((at, _), top)| (at, top)),
+    );
+    up
+}
+
+/// Who climbs: every mover, and the Novice (the Champion's body, a plain jump
+/// and one dash).
+fn climbers() -> Vec<(String, World)> {
+    let mut out: Vec<(String, World)> = MOVERS
+        .iter()
+        .map(|&c| (format!("{c:?}"), world(c)))
+        .collect();
+    let mut novice = world(Class::Champion);
+    novice.players[0].kit = sim::salvage::Carry::novice();
+    out.push(("Novice".into(), novice));
+    out
+}
+
+/// Stood where `start shelf` stands a fighter: the climb-out.
+fn at_the_exit(mut w: World) -> World {
+    let o = w.map_origin();
+    let p = &mut w.players[0];
+    p.pos = V3::new(m(-24), m(190), m(574)).sub(o);
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = p.pos.y;
+    w
+}
+
+/// **Both climbs can be started**: from the climb-out every mover and the
+/// Novice walk the worn way to each foot, on real input, and jump up the first
+/// three footings -- and on until one will not go, which is printed.
+#[test]
+fn everyone_walks_the_way_and_starts_up_both_climbs() {
+    use sim::shelf::way;
+    let routes = [
+        (
+            "peg",
+            vec![&way::FIRST_LEG[..], &way::TO_PEG[..]],
+            peg_climb(),
+        ),
+        (
+            "mountain",
+            vec![&way::FIRST_LEG[..], &way::TO_MOUNTAIN[..]],
+            mountain_climb(),
+        ),
+    ];
+    let mut bad = Vec::new();
+    for (who, w) in climbers() {
+        for (name, legs, climb) in &routes {
+            let mut w = at_the_exit(w.clone());
+            if let Some(p) = legs
+                .iter()
+                .flat_map(|l| l.iter())
+                .find(|&&p| !walks_to(&mut w, p))
+            {
+                bad.push(format!(
+                    "{who}: the walk to the {name} stops short of {p:?}"
+                ));
+                continue;
+            }
+            let mut got = 0;
+            for &f in climb {
+                if !hops_to(&mut w, f) {
+                    break;
+                }
+                got += 1;
+            }
+            let high = w.players[0].pos.add(w.map_origin()).y.sub(m(190));
+            eprintln!(
+                "{who}: {name}: {got} of {} footings, {:.1} m up",
+                climb.len(),
+                high.to_f32_for_render()
+            );
+            // Up the mountain, everything to the shelf and no further.
+            let want = if *name == "mountain" {
+                climb.len() - 1
+            } else {
+                5
+            };
+            if got < want || (*name == "mountain" && got > want) {
+                bad.push(format!("{who}: only {got} footings up the {name}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+
+/// One unaimed forward jump: stood at `from`, `w` held, the jump pressed and
+/// held for `hold` frames, along `yaw`. Down (or hauled up) at `top` or over?
+fn clumsy(w: &World, from: ((Fx, Fx), i32), yaw: u16, hold: u32, top: i32) -> bool {
+    let mut w = w.clone();
+    let o = w.map_origin();
+    let p = &mut w.players[0];
+    p.pos = V3::new((from.0).0, Fx::ratio(TOP + from.1, 100), (from.0).1).sub(o);
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = p.pos.y;
+    let floor = Fx::ratio(TOP + top, 100).sub(Fx::ratio(7, 20));
+    let mut left = false;
+    for f in 0..240u32 {
+        let mut keys = Input::W;
+        if f >= 3 && f < 3 + hold {
+            keys |= Input::SPACE;
+        }
+        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+        let p = w.players[0];
+        left |= !p.grounded;
+        if left && p.grounded {
+            return p.pos.add(w.map_origin()).y.raw() >= floor.raw();
+        }
+    }
+    false
+}
+
+/// The spots a fighter might stand on a footing (its middle, a metre along it
+/// either way, a metre and a half either side), each as a point and a height.
+fn spots(at: (i32, i32), top: i32, turn: i32) -> Vec<((Fx, Fx), i32)> {
+    [(0, 0), (100, 0), (-100, 0), (0, 150), (0, -150)]
+        .iter()
+        .map(|&(along, across)| {
+            let p = polar(polar(at, turn, along), turn + 250, across);
+            ((Fx::ratio(p.0, 100), Fx::ratio(p.1, 100)), top)
+        })
+        .collect()
+}
+
+/// How far over the shelf a fighter may stand: on a thing they made there.
+const ON_A_STONE: i32 = 450;
+
+/// Of a hundred clumsy jumps from a footing to the next, how many must land.
+const CLUMSY_SHARE: u32 = 85;
+
+/// **The first flights forgive a clumsy hand**: from five spots on each
+/// footing (and from the ground before the first), facing up the flight and 15
+/// degrees off either way, the jump tapped, held a while or held all the way,
+/// every mover and the Novice lands on the next footing or higher at least
+/// [`CLUMSY_SHARE`] times in a hundred.
+#[test]
+fn a_clumsy_hand_climbs_the_first_flights() {
+    use sim::shelf::{kit::heading, peg};
+    let mut mountain: Vec<Footing> = mountain_climb();
+    mountain.pop();
+    let mut tower: Vec<Footing> = peg::start().to_vec();
+    tower.push((peg::ledges()[0].0, peg::TOPS[0]));
+    let mut bad = Vec::new();
+    for (name, flight) in [("mountain", mountain), ("tower", tower)] {
+        // Where the ground is stood on before the first: two and a half to
+        // four metres short of it.
+        let (a, b) = (flight[0].0, flight[1].0);
+        let turn = heading(b.0 - a.0, b.1 - a.1);
+        let mut from = vec![((polar(a, turn, -450), 0), turn)];
+        for w in flight.windows(2) {
+            let turn = heading(w[1].0.0 - w[0].0.0, w[1].0.1 - w[0].0.1);
+            from.push((w[0], turn));
+        }
+        for (who, w) in climbers() {
+            let mut worst = 100;
+            for (k, (&(footing, turn), &(_, top))) in from.iter().zip(&flight).enumerate() {
+                let (mut made, mut tried) = (0u32, 0u32);
+                for spot in spots(footing.0, footing.1, turn) {
+                    for off in [-42, 0, 42] {
+                        let yaw = (((turn + off) as i64 * 65536 / 1000) & 0xFFFF) as u16;
+                        for hold in [4u32, 14, 90] {
+                            tried += 1;
+                            made += u32::from(clumsy(&w, spot, yaw, hold, top));
+                        }
+                    }
+                }
+                let share = made * 100 / tried;
+                worst = worst.min(share);
+                if share < CLUMSY_SHARE {
+                    bad.push(format!("{who}: {name} step {k}: {made} of {tried}"));
+                }
+            }
+            eprintln!("{who}: {name}: worst step {worst}%");
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+
+/// **Nobody gets above the rest shelf**: from all over it, every way, with the
+/// jump held or pressed again in the air, a dodge in the air, and the left
+/// button first (the Elementalist's stone, jumped on and off again), no one
+/// stands or hangs more than [`ON_A_STONE`] over it. Her own raised stone
+/// lifts her two metres; the next of the mountain's footings is eight over the
+/// shelf.
+#[test]
+fn nobody_gets_above_the_mountains_rest_shelf() {
+    use sim::shelf::peak;
+    let (x, z, top, half, wide, turn) = peak::SHELF;
+    let limit = Fx::ratio(TOP + top + ON_A_STONE, 100);
+    let mut bad = Vec::new();
+    for (who, w) in climbers() {
+        let mut high = Fx::ZERO;
+        for (along, across) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let p = polar(
+                polar((x, z), turn, along * (half - 80)),
+                turn + 250,
+                across * (wide - 80),
+            );
+            for k in 0..16u32 {
+                let yaw = (k * 4096) as u16;
+                for plan in 0..4u32 {
+                    let mut w = w.clone();
+                    let o = w.map_origin();
+                    let b = &mut w.players[0];
+                    b.pos = V3::new(
+                        Fx::ratio(p.0, 100),
+                        Fx::ratio(TOP + top, 100),
+                        Fx::ratio(p.1, 100),
+                    )
+                    .sub(o);
+                    b.vel = V3::ZERO;
+                    b.grounded = true;
+                    b.fall_over = b.pos.y;
+                    let jump = if plan == 3 { 50 } else { 0 };
+                    for f in 0..220u32 {
+                        let mut keys = 0;
+                        if plan == 3 && f < 3 {
+                            keys |= Input::LEFT;
+                        }
+                        if f >= jump {
+                            keys |= Input::W;
+                            if f < jump + 40 {
+                                keys |= Input::SPACE;
+                            }
+                        }
+                        // Off the stone again.
+                        if plan == 3 && (110..150).contains(&f) {
                             keys |= Input::SPACE;
                         }
-                        w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
+                        if plan == 3 && (100..110).contains(&f) {
+                            keys &= !Input::SPACE;
+                        }
+                        // Let go and press again near the top, or dodge there.
+                        if plan == 1 && (f == 16 || f == 17) {
+                            keys &= !Input::SPACE;
+                        }
+                        if plan == 2 && f == 24 {
+                            keys |= Input::SHIFT;
+                        }
+                        let pitch = if plan == 3 && f < 3 { -9000 } else { 0 };
+                        w.advance([Input::looking_at(keys, yaw, pitch), Input::default()]);
+                        let b = w.players[0];
+                        let y = b.pos.add(w.map_origin()).y;
+                        if b.grounded || b.ledge != sim::state::Ledge::NONE {
+                            high = high.max(y);
+                        }
                     }
-                    false
-                })
-            })
-        };
-        assert!(
-            up(ground, cm(TOP), step, step_top),
-            "{class:?}: no jump from the ground to the peg's first step"
+                }
+            }
+        }
+        eprintln!(
+            "{who}: highest from the shelf {:.1} m",
+            high.sub(m(190)).to_f32_for_render()
         );
-        assert!(
-            up(step, step_top, ledge, ledge_top),
-            "{class:?}: no jump from the peg's first step to its first ledge"
-        );
+        if high.raw() > limit.raw() {
+            bad.push(format!(
+                "{who} gets to {:.1} m",
+                high.sub(m(190)).to_f32_for_render()
+            ));
+        }
     }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
 
 /// **Every mover walks from the exit to the foot of every lure and back, and

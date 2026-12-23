@@ -528,6 +528,10 @@ pub struct FightDecl {
     /// pouncing onto a platform lands on the platform, and its circle is
     /// drawn there. `None` is the floor.
     pub lob_height: Option<fn(&crate::monster::Monster) -> Fx>,
+    /// **A move that carries the body to its mark stops there**: how far
+    /// short of its aim point it pulls up, for the moves that do. `None` runs
+    /// the whole of its active frames, wherever that is.
+    pub pulls_up: Option<fn(&crate::monster::Monster, u8) -> Option<Fx>>,
     // ---- a body with more legs than a clip can say ----
     /// **Its own say on the pose**, after the shared layers: handed the
     /// creature and the pose so far, it returns the pose to build the rig
@@ -713,6 +717,7 @@ impl FightDecl {
         pace: None,
         glance: None,
         lob_height: None,
+        pulls_up: None,
         repose: None,
         guard: None,
         covers: None,

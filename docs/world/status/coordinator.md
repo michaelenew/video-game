@@ -1908,3 +1908,104 @@ Underfall round 13 goes now.
   game's; mended. `go` swims to the great fall. Crowns, bushes, reeds.
 - Owner question: should a dodge carry up a steep-but-walkable slope
   (0.4 m of 3.6 now)?
+
+## 2026-12-23 16:55 UTC — Look's second pass on the top merged
+
+- Merged whole: `claude/world-picture` 67dcb0e4. gate.sh on the merge with
+  the line (43442d37): PASS in 768 s, 3289 passed, 0 failed, TIMING OK.
+- Mat as grassy hummocks, Tumble and scree as broken grey rock, the peg,
+  the lip's crystals. COST NOT SETTLED: vertex work +12% at the spawn,
+  +11% at the exit, on top of the first pass; frame time unjudgeable on
+  the shared software renderer.
+- Known: Tumble reads as paving, hummocks as stumps, a crystal edge-on as
+  a blue pane from the exit; the stair's slabs not done.
+- Engine's den-rule and carry measurements (1d3b5e71) next in my gate.
+
+## 2026-12-23 17:10 UTC — Engine's den rule and carry measurements merged
+
+- Merged whole: `claude/world-engine` 1d3b5e71. gate.sh on the merge with
+  the line (1163bace): PASS in 512 s, 3290 passed, 0 failed, TIMING OK.
+- Main way, bare Novice stopping 20 s every 10 m: 11 of 56 stops hurt,
+  all in the first 130 m; the east bank (42,80)-(64,130) costs 810-998 of
+  1000. U14, U32, U31 (huge, homes 9-26 m off the way). Rule tried: no
+  huge creature that fights at home within 30 m of the way -> killing
+  stops 6 -> 0. docs/world/creatures/den-rule.md. Creature's next job.
+- Carry, own arena against open floor: Ridgeback charge 9.8 -> 24.7 m,
+  Brackenmaw pounce 4.3 -> 9.5, Sandmaw 7.5 -> 14.8, Mantis 13 -> 20.4.
+
+## 2026-12-23 17:30 UTC — Creature's Brackenmaw on the shore merged; Shelf sent back
+
+- Merged whole (fast-forward): `claude/world-creatures` 24481776. Sits on
+  the line (a82cf9c4); gate PASS at b1eb98a4 (785 s, 3292 passed, timing
+  OK); feel log and status since.
+- A leap can stop at its mark (FightDecl::pulls_up, knob "leap", 3 m
+  short); pounce damage 90 -> 60. Shore, won of 40: Champion 0 -> 32,
+  Reaver 1 -> 29, Elementalist 23 -> 31, Blood mage 6 -> 38, Dual mage
+  16 -> 32, Novice bare 0 -> 17, spear+jerkin 0 -> 32. Arena easier than
+  it was (Champion 40, bare Novice 32). Unplayed.
+- Shelf 0dbd502e NOT merged: with the line it does not build
+  (forms/field.rs reads sim::shelf::peg::STEP_TOP, which Shelf removed).
+  Sent back.
+- Underfall foot, shape 2 (not offered): skill 50 to 50 m 0 -> 4 of 10.
+
+## 2026-12-23 17:55 UTC — Shelf's first steps merged
+
+- Merged whole (fast-forward): `claude/world-shelf` 32e93ada, which holds
+  the line at 7a82869d. gate.sh on it here: PASS in 774 s, 3294 passed, 0
+  failed, TIMING OK.
+- A worn way to both feet; four low blocks to the tower's first ledge; a
+  stair to a rest shelf 23.5 m up the mountain, then a break. Six of six
+  blind walkers followed the way and got onto a first step (thin on the
+  new stair: one climbed it). 700 solids, 9 drifts on the Shelf.
+- For Look next window: the stair reads as built (smooth ochre blocks,
+  dark planks), the way as pink cut-outs, the root as a red prize; Shelf
+  edited forms/field.rs (the tower's four blocks drawn as the stair is).
+- For Shelf next: something on the rest shelf that pays.
+
+## 2026-12-23 18:15 UTC — Look's splash second pass merged
+
+- Merged whole: `claude/world-picture` fa4b91b4 (code 07fac78d). gate.sh
+  on the merge with the line (a378dd92): PASS in 634 s, 3297 passed, 0
+  failed, TIMING OK.
+- A shot spent under water leaves a pale boil; a dodge an open wake; one
+  shot one splash. Queries under 1% of a frame; drawing NOT measured on a
+  real card. Spray still reads as shards. Swimmer's motion faults listed
+  (docs/world/look17/motion), none fixed. Sounds unheard.
+- Underfall's foot of the climb (318506b0, gate PASS; skill 50 to 50 m
+  0 -> 4 of 10, best 63 m) waits on Engine's yes to 52325afc and a gate
+  on the line: next window.
+
+## 2026-12-23 18:30 UTC — Engine's browser page check merged
+
+- Merged whole: `claude/world-engine` 3a6718ef (page html, smoke check,
+  docs only; gate PASS 445 s on a82cf9c4; the line since moved in sim and
+  game, which these files do not touch).
+- The page builds (7 min 24 s), loads clean, draws. web-smoke.sh as a
+  whole still FAILS at the two-tabs room check (pages freeze ~32 s on
+  software graphics; a meeting gives up at 30 s) — not changed.
+- SOUND was silent on the page, all of it: fixed (resumed on a click);
+  smoke now fails on a silent page.
+- THE SUN: outdoors the page is all shade (WebGL keeps one distant light
+  and Bevy keeps the fill). Not new (8 Dec the same). NOT FIXED; costs
+  frame time; for Look and the owner.
+
+## 2026-12-23 18:40 UTC — The hole's rim merged (Underfall's cut, Look's wall)
+
+- Merged whole: `claude/world-picture` 367da910, which carries Underfall's
+  rim18 (bbbb8488). gate.sh on the merge with the line (a244692b): PASS in
+  749 s, 3300 passed, 0 failed, TIMING OK; the line since moved only in
+  the page's html, smoke.mjs and docs.
+- Roof and lid +10% triangles; frame time not measured; nobody walked the
+  new edge. 58497695 in this history does not build (mended c1f8dffb).
+- Fleet holding since 18:20Z. Underfall's foot (318506b0) in my gate next.
+
+## 2026-12-23 18:58 UTC — Underfall's new foot of the climb merged; window ends
+
+- Merged whole: `claude/world-underfall` (318506b0 and its status commit).
+  gate.sh on the merge with the line (c80d6673): PASS in 669 s, 3303
+  passed, 0 failed, TIMING OK. Engine said yes to 52325afc.
+- Skill 50, 10 seeds, 15 min: lookout 8 -> 10, 50 m 0 -> 4, deaths 7 -> 3,
+  best 46 -> 63 m. Skill 75: top 2 -> 1. THE OWNER'S RULE IS NOT MET.
+- Owner asked about the Shelf's direction and where class advancement
+  lives; my lean (a trainer at the top of a climb; unruled) is in chat.
+- All leads holding. Wake set for 19:10Z.

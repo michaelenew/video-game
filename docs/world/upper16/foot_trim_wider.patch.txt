@@ -1,0 +1,58 @@
+diff --git a/crates/sim/src/underfall/course.rs b/crates/sim/src/underfall/course.rs
+index 731ad5e2..1b7f356a 100644
+--- a/crates/sim/src/underfall/course.rs
++++ b/crates/sim/src/underfall/course.rs
+@@ -184,6 +184,11 @@ pub const EASY_R: i32 = 430;
+ /// from.
+ pub const WEST_PAD: (i32, i32) = (-40, 53915);
+ pub const EAST_PAD: (i32, i32) = (730, 54320);
++/// **The arm's upper stones over the apron and the west side, wider where
++/// they stand** (the arm's stone, its radius): the hops a slip from which
++/// comes down on dry ground, 12 to 20 m below, have a narrower gap. No stone
++/// moves, and the bypasses are placed before this.
++pub const WIDER: [(usize, i32); 4] = [(4, 320), (6, 330), (7, 290), (8, 355)];
+ /// How many tall spires stand about the foot: behind it, north and east of
+ /// the lookout (round 10: one; there were three, and west of the lookout).
+ pub const LOOSE: usize = 1;
+@@ -1246,6 +1251,9 @@ fn foot(stands: &mut Vec<Stand>) -> (Vec<Route>, usize) {
+         stands.push(west);
+         let mut by_west = vec![stands.len() - 1];
+         by_west.extend(route.iter().copied());
++        for &(j, r) in &WIDER {
++            stands[route[j]].form = Form::Disc { r };
++        }
+         route.push(look);
+         by_west.push(look);
+         arms.push(Route {
+diff --git a/crates/sim/src/underfall/spray.rs b/crates/sim/src/underfall/spray.rs
+index 173b6c06..749aa640 100644
+--- a/crates/sim/src/underfall/spray.rs
++++ b/crates/sim/src/underfall/spray.rs
+@@ -66,6 +66,8 @@ pub const FLOOR: i32 = -300;
+ pub const HILL_FLOOR: i32 = 100;
+ /// How far down a pillar goes, so it never hangs over a sloping bank.
+ const FOOT: i32 = -1000;
++/// How far east the field stone under the line's sixth reaches.
++const SLIP_CLEAR_X: i32 = -3800;
+ 
+ /// The den's face, `z`, and where its back is.
+ pub const FACE_Z: i32 = 37600;
+@@ -1157,9 +1159,17 @@ pub fn stones() -> Vec<Solid> {
+             let dp = STONE_SIZE.0 + (mix(s, 5) % STONE_SIZE.1 as u32) as i32;
+             let top = (FLOOR + STONE_LOW + near * STONE_RISE / REACH + jitter(s, 6, 30))
+                 .min(FLOOR + STONE_MAX);
++            let mut east = cx + w / 2;
++            // The field stone under the line's sixth, 1.2 m under the
++            // surface, took the slips off the fifth that the deep water
++            // forgives: its east side is trimmed back to where a swimmer
++            // still climbs onto it from the wall's side (`water_exits` a2).
++            if (-4000..=-3500).contains(&cx) && (57200..=57700).contains(&cz) {
++                east = east.min(SLIP_CLEAR_X);
++            }
+             let b = Solid::cm(
+                 [cx - w / 2, FOOT, cz - dp / 2],
+-                [cx + w / 2, top, cz + dp / 2],
++                [east, top, cz + dp / 2],
+                 Material::Rock,
+             );
+             if !clear_of(&b, &route) {

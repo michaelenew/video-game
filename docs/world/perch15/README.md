@@ -50,3 +50,10 @@ says nothing; no picture of it is kept.
 - **Tall rounds.** A round rock of 12 m or more is drawn as a stem of the lid (`forms::stem`), flared and carried
   16 m past its box.
 - **Cups.** Stacked round rocks are each drawn as their own boulder, so a column of them reads as a stack of cups.
+
+## Found by a blind walker (2026-12-23)
+
+Walk 4 of `docs/world/playtests/2026-12-23_hill` (audit PASS), a Novice set down on the last tread, with the testers'
+picture that draws rock through turf: "stones stepping up a dome in front of me", then on to them, over the brow and on
+to the standing rock itself, (-146.3, 397.7) y 83.6, by frame 305. They stood there until frame 725 and looked at the
+hole in the roof, the terraces and the pillar with stones spiralling up it. One walk. They then fell twice going down.

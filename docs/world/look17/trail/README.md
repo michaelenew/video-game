@@ -1,3 +1,5 @@
+**Not in the game (the lead, 2026-12-23).** The code is `trail17.patch`, kept here until it is finished; the pictures are on the local branch look17/trail, except `bank6.jpg`. Left to do: writing a mark must not allocate; blades thinner and wider spread; patches less angular; read past 10 m in grass; pictures on mud, rock and a step; the crossing between places tested.
+
 # The wounded hunter's trail, drawn
 
 `sim::underfall::trail::marks` gives up to 32 marks; `crates/view/src/thread.rs`
