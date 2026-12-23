@@ -163,10 +163,10 @@ pub fn shape(kind: Kind, age: f32) -> Shape {
                 ring_radius: if age < 8.0 {
                     0.0
                 } else {
-                    0.25 + 0.9 * out(late)
+                    0.45 + 1.2 * out(late)
                 },
-                ring_cover: 0.7 * fade(0.4),
-                spray_cover: 0.6 * fade(0.5),
+                ring_cover: 0.9 * fade(0.5),
+                spray_cover: 0.85 * fade(0.5),
                 ..Shape::default()
             }
         }

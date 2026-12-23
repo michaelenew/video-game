@@ -136,7 +136,7 @@ fn bubbles() -> Mesh {
         let a = i as f32 * 2.4;
         let r = odd(i, 0.3).sqrt();
         let at = Vec3::new(a.cos() * r, odd(i, 0.8) * 2.0 - 1.0, a.sin() * r);
-        drop_at(&mut out, at, 0.07 + 0.11 * odd(i, 0.6));
+        drop_at(&mut out, at, 0.1 + 0.14 * odd(i, 0.6));
     }
     mesh(out)
 }
@@ -325,7 +325,7 @@ fn draw(
                 Part::Bubbles(_) if mark.kind == Kind::Spent => {
                     let up = (age / 26.0).min(1.0);
                     let pos = point.lerp(top - Vec3::Y * 0.1, up);
-                    let wide = 0.3 + 0.35 * up;
+                    let wide = 0.45 + 0.45 * up;
                     (
                         at(pos, Vec3::new(wide, 0.3 * (1.0 - 0.6 * up), wide)),
                         shape.spray_cover,
