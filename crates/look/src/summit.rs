@@ -111,6 +111,77 @@ pub fn bark(p: &Palette, k: f32) -> [f32; 3] {
     scale(p.surface(BARK), 0.8 + 0.4 * k)
 }
 
+/// Seep-wet peat, where a tussock's turf is cut, and old straw.
+const PEAT: [f32; 3] = [0.20, 0.17, 0.11];
+const STRAW: [f32; 3] = [0.56, 0.49, 0.27];
+
+/// **A tussock's side or blade**: `up` 0 at the wet peat of its foot to 1 at
+/// its grazed crown, `straw` 0..1 how dead and dry this strand of it is.
+pub fn tussock(p: &Palette, up: f32, straw: f32) -> [f32; 3] {
+    let up = up.clamp(0.0, 1.0);
+    let green = tint::mix(p.surface(TURF_DARK), p.surface(TURF), smooth(0.35, 1.0, up));
+    let c = tint::mix(p.surface(PEAT), green, smooth(0.0, 0.55, up));
+    let dry = tint::mix(p.surface(TURF_DRY), p.surface(STRAW), up);
+    clamp1(tint::mix(c, dry, 0.75 * straw.clamp(0.0, 1.0)))
+}
+
+/// **A low shrub on the mat**: heath, darker and bluer than the turf.
+pub fn heath(p: &Palette, up: f32, k: f32) -> [f32; 3] {
+    let c = tint::mix(
+        p.surface(TURF_DARK),
+        p.surface(NEEDLE_PALE),
+        up.clamp(0.0, 1.0),
+    );
+    let c = tint::mix(c, p.surface(TURF_DRY), 0.55 * smooth(0.6, 1.0, k));
+    scale(c, 0.85 + 0.3 * k)
+}
+
+/// Lichen on a broken block: pale sage to ochre by `k`.
+pub fn lichen(p: &Palette, k: f32) -> [f32; 3] {
+    let sage = [0.47, 0.50, 0.33];
+    let ochre = [0.55, 0.43, 0.18];
+    clamp1(tint::mix(
+        p.surface(sage),
+        p.surface(ochre),
+        k.clamp(0.0, 1.0),
+    ))
+}
+
+/// **The peg's stem**: grey wood turned to stone, weathered silver. `tone` 0
+/// in a flute's shadow to 1 on a silvered rib.
+pub fn stem(p: &Palette, tone: f32) -> [f32; 3] {
+    let dark = [0.19, 0.18, 0.19];
+    let mid = [0.36, 0.34, 0.33];
+    let pale = [0.55, 0.53, 0.49];
+    let t = tone.clamp(0.0, 1.0);
+    let c = if t < 0.5 {
+        tint::mix(p.surface(dark), p.surface(mid), t * 2.0)
+    } else {
+        tint::mix(p.surface(mid), p.surface(pale), t * 2.0 - 1.0)
+    };
+    clamp1(c)
+}
+
+/// The cut top's growth rings: `k` alternates early and late wood.
+pub fn ring(p: &Palette, k: f32) -> [f32; 3] {
+    let late = [0.33, 0.27, 0.21];
+    let early = [0.58, 0.51, 0.39];
+    clamp1(tint::mix(
+        p.surface(late),
+        p.surface(early),
+        k.clamp(0.0, 1.0),
+    ))
+}
+
+/// **The dark twin of the lip's crystal**: the same facets, glassy black-blue
+/// in the day; `facet` 0..1.
+pub fn dark_glass(p: &Palette, t: f32, facet: f32) -> [f32; 3] {
+    let root = [0.07, 0.08, 0.13];
+    let tip = [0.24, 0.25, 0.40];
+    let c = tint::mix(p.surface(root), p.surface(tip), t.clamp(0.0, 1.0));
+    scale(c, 0.6 + 0.9 * facet.clamp(0.0, 1.0))
+}
+
 /// **The mountain's rock**: the same stone, and `haze` 0..1 of the horizon's
 /// colour over it, which is how far off it stands.
 pub fn far_rock(p: &Palette, tone: f32, horizon: [f32; 3], haze: f32) -> [f32; 3] {

@@ -251,7 +251,7 @@ fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
 
 /// The ground's numbers at a point: noise at three sizes, each read through a
 /// warp so no lattice shows.
-fn ground_at(x: f32, z: f32) -> Ground {
+pub(super) fn ground_at(x: f32, z: f32) -> Ground {
     let wx = x + 9.0 * (vnoise(3, x / 23.0, z / 23.0, 202) - 0.5);
     let wz = z + 9.0 * (vnoise(4, x / 23.0, z / 23.0, 203) - 0.5);
     let (u, v) = (0.8 * wx + 0.6 * wz, 0.8 * wz - 0.6 * wx);
@@ -559,8 +559,9 @@ pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: 
 /// ground, the pines by the walks, the tufts and stones. The lid's own meshes
 /// are never culled from the cave, so this is one of its own, drawn when the
 /// camera is over the underside and not before.
+/// The number is how far over the lid's underside the entity's own middle is.
 #[derive(Component)]
-pub struct OnTheLid;
+pub struct OnTheLid(pub f32);
 
 /// **The lid drawn**: its underside and face, what hangs and grows, and the
 /// third mesh, hidden until the camera is over the underside. `middle` is the
@@ -608,23 +609,24 @@ pub fn draw_lid(
     }
     if let Some(above) = above {
         let top = child(above);
-        commands.entity(top).insert((Visibility::Hidden, OnTheLid));
+        let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
+        commands
+            .entity(top)
+            .insert((Visibility::Hidden, OnTheLid(half)));
     }
     lid
 }
 
-/// Show [`OnTheLid`] by the camera's height: the lid's underside is
-/// half its thickness under the mesh's middle.
+/// Show [`OnTheLid`] by the camera's height against the lid's underside.
 pub fn show_the_top(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
-    mut tops: Query<(&GlobalTransform, &mut Visibility), With<OnTheLid>>,
+    mut tops: Query<(&GlobalTransform, &mut Visibility, &OnTheLid)>,
 ) {
     let Ok(eye) = camera.single() else {
         return;
     };
-    let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
-    for (at, mut shown) in &mut tops {
-        let want = if eye.translation().y > at.translation().y - half {
+    for (at, mut shown, on) in &mut tops {
+        let want = if eye.translation().y > at.translation().y - on.0 {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -1462,7 +1464,7 @@ mod tests {
         let at = GlobalTransform::from_xyz(0.0, 162.5, 0.0);
         let top = app
             .world_mut()
-            .spawn((at, Visibility::Hidden, OnTheLid))
+            .spawn((at, Visibility::Hidden, OnTheLid(27.5)))
             .id();
         let eye = app.world_mut().spawn(crate::MainCamera).id();
         for (y, want) in [

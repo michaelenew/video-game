@@ -799,6 +799,9 @@ pub fn draw_solid(
             (Transform::default(), Visibility::default()),
         );
     };
+    // **What stands on the Underfall's lid** is not drawn from under it.
+    let standing = (look.id == ArenaId::UNDERFALL && crate::forms::field::of(solid).is_some())
+        .then(|| at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
     // **A box the camera passes through is drawn see-through round the line
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
@@ -817,6 +820,11 @@ pub fn draw_solid(
             Transform::from_translation(at + offset),
         ),
     );
+    if let Some(over) = standing {
+        commands
+            .entity(e)
+            .insert((Visibility::Hidden, crate::forms::summit::OnTheLid(over)));
+    }
     let relief = relief.map(|r| meshes.add(crate::stream::drawn_only(r)));
     if see {
         let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z));
@@ -933,6 +941,13 @@ pub fn solid_mesh(
     {
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
+    }
+    // **The mat and the Tumble on the lid**: `forms::field`.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(thing) = crate::forms::field::of(solid)
+    {
+        let (mesh, soft) = crate::forms::field::draw(thing, solid, palette);
+        return Some((mesh, soft, at));
     }
     // **A reed stalk** (`sim::underfall::cover`): a thin box of grass on
     // the Underfall's bank, drawn as a stalk with a head of blades.
