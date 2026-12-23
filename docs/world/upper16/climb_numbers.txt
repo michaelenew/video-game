@@ -1,0 +1,9 @@
+Skill, seeds 0-9, 15 minute cap, zz_foot (climb_runs.rs.txt). 2026-12-23.
+                     old75  v1-75  v2-75  v2-75mend  v2-50  v2-50mend
+reached top          0      0      2      3          0      0
+reached 50/95/140 m  6/0/0  10/3/2 8/3/2  9/5/3      0/0/0  0/0/0
+deaths               7      9      7      2          7      6
+median best m        54     79     86     93         31     31
+best m               91     143    197    197        46     46
+old at skill 50: one run only (died, best 18 m).
+v3 (commit 96f8264c, taken back): skill 50 seeds 0,2,3,5 same best heights as v2.
