@@ -265,7 +265,7 @@ The queen (1.1 m) is touched by everything wherever a fighter is.
   kind in its `Look` (`critters`).
 - **The overlay** (F1) draws each body's box (orange while it holds a token),
   each windup and bite from `Critter::telegraph`, every ring place, and the den.
-- **The HUD's quarry bar** is what is left of the pack when there is no monster.
+- **A health bar over each body** (`view::bars`, architecture.md §Creature health bars).
 - **The fight report** (`crates/hunt`) has a THE PACK section whenever there is
   one: kills (and whether the leader), spawns, blows landed on critters, hits
   and damage taken from them, the most attacking at once, the share of the fight
