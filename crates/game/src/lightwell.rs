@@ -100,7 +100,7 @@ impl Plugin for LightPlugin {
             shadows_enabled: false,
             ..default()
         })
-        .add_systems(Update, clock);
+        .add_systems(Update, (clock, crate::forms::summit::show_the_top));
     }
 }
 
