@@ -57,6 +57,15 @@ const TRAIL_FLAT: f32 = 3.0;
 const TRAIL_RISE: f32 = 1.0;
 /// How many places are kept.
 const TRAIL_LEN: usize = 256;
+/// Further than this from one place stood on to the next, the trail is broken, metres.
+const SPAN: f32 = 16.0;
+/// Two places stood on this near (flat) are one, metres.
+const SAME: f32 = 3.0;
+/// A place stood on within this of the goal's height is at the goal, metres.
+const LEVEL: f32 = 3.0;
+/// A place is at the foot when none stood on within [`AROUND`] metres is this much lower.
+const FOOT: f32 = 6.0;
+const AROUND: f32 = 60.0;
 /// Lower than this under the feet is "down".
 pub(crate) const DOWN: f32 = 1.0;
 
@@ -116,6 +125,58 @@ impl Memory {
     /// The last place stood on that is lower than `y` by [`DOWN`].
     pub(crate) fn lower_than(&self, y: f32) -> Option<[f32; 3]> {
         self.trail.iter().rev().find(|p| p[1] <= y - DOWN).copied()
+    }
+
+    /// [`lower_than`](Memory::lower_than), of those places `fits` that are at the foot of
+    /// what was climbed: none stood on near by is much lower.
+    pub(crate) fn lower_where(&self, y: f32, fits: impl Fn([f32; 3]) -> bool) -> Option<[f32; 3]> {
+        self.trail
+            .iter()
+            .rev()
+            .find(|p| {
+                p[1] <= y - DOWN
+                    && !self
+                        .trail
+                        .iter()
+                        .any(|q| q[1] < p[1] - FOOT && (q[0] - p[0]).hypot(q[2] - p[2]) < AROUND)
+                    && fits(**p)
+            })
+            .copied()
+    }
+
+    /// **The places stood on, from here back to `goal`** (map metres), loops cut out: a way
+    /// the body has made once. `None` where it has not stood within `near` of the goal, or the
+    /// trail between is broken (a body put somewhere else).
+    pub(crate) fn walked_back(
+        &self,
+        me: [f32; 3],
+        goal: [f32; 3],
+        near: f32,
+    ) -> Option<Vec<[f32; 3]>> {
+        let by = |p: &[f32; 3], q: [f32; 3], flat: f32, rise: f32| {
+            (p[0] - q[0]).hypot(p[2] - q[2]) <= flat && (p[1] - q[1]).abs() <= rise
+        };
+        let from = self.trail.iter().rposition(|p| by(p, me, SPAN, SPAN))?;
+        let to = self.trail[..=from]
+            .iter()
+            .rposition(|p| by(p, goal, near, LEVEL))?;
+        let mut out = Vec::new();
+        let mut i = from;
+        loop {
+            let p = self.trail[i];
+            out.push(p);
+            if i == to {
+                return Some(out);
+            }
+            // The oldest time it stood here: everything since was a loop.
+            let j = (to..i)
+                .find(|&j| by(&self.trail[j], p, SAME, 1.0))
+                .unwrap_or(i - 1);
+            if !by(&self.trail[j], p, SPAN, SPAN) {
+                return None;
+            }
+            i = j;
+        }
     }
 
     /// How many cells of ground are remembered.
