@@ -1,0 +1,1047 @@
+//! **The Underfall's bred creatures, drawn as animals** (the owner,
+//! 2026-12-23: "still just glue blocks"; `docs/world/look18/grown/PLAN.md`):
+//! one skinned body a creature in place of a box a part.
+//!
+//! The body is grown from the genome ([`crate::bred::anatomy_of`]) over the
+//! very boxes a blow is tested against, **offline** -- growing takes seconds
+//! -- and kept as a file a kind (`assets/bred/`). `./scripts/bake-bred.sh`
+//! writes them, and a test here holds each to its genome. Each frame a joint
+//! a part is moved from the part's box at rest to its box now
+//! (`view::bred`), so a stride, a windup and a strike are the simulation's,
+//! and nothing here reads a clock.
+//!
+//! A kind with no file is drawn as its boxes (`crate::wild`), and so are a
+//! creature's stone parts, which glow through a windup.
+
+use bevy::asset::io::Reader;
+use bevy::asset::{AssetLoader, LoadContext, RenderAssetUsages};
+use bevy::pbr::NotShadowCaster;
+use bevy::prelude::*;
+use bevy::render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
+use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
+use bevy::render::primitives::Aabb;
+#[cfg(test)]
+use look::brood;
+use sim::beast::MAX_PARTS;
+use sim::breed::world::{self, ALL, LIVE, PartBox};
+use view::bred::{Frame, Joint, LODS};
+
+use crate::still::SkinMaterial;
+use crate::wild::Coats;
+
+/// The kinds with a baked file. A kind is added here and then baked.
+pub const BAKED: &[usize] = &[29];
+
+#[cfg(test)]
+/// The grids a body is grown on, across its longest side.
+const CELLS: [f32; LODS] = [150.0, 76.0, 44.0];
+
+/// The file's layout: raised when it changes, so an old file fails the test.
+const VERSION: u32 = 1;
+const MAGIC: &[u8; 4] = b"BRD1";
+
+/// One grid of a baked body.
+#[derive(Default)]
+pub struct Grid {
+    /// At rest, in the body's frame, metres.
+    pub at: Vec<[f32; 3]>,
+    pub normal: Vec<[f32; 3]>,
+    /// Linear.
+    pub colour: Vec<[f32; 4]>,
+    /// Up to four parts, and how much each carries the vertex.
+    pub joints: Vec<[u16; 4]>,
+    pub weights: Vec<[f32; 4]>,
+    /// What the skin's shader reads: how much stone, soft or hard it is.
+    pub what: Vec<f32>,
+    pub indices: Vec<u32>,
+}
+
+/// A kind's baked body.
+#[derive(Asset, TypePath, Default)]
+pub struct BredFile {
+    pub hash: u64,
+    /// Each part's box at rest.
+    pub rest: Vec<Frame>,
+    pub grids: [Grid; LODS],
+}
+
+const BLANK: PartBox = PartBox {
+    centre: sim::V3::ZERO,
+    axes: [sim::V3::ZERO; 3],
+    half: sim::V3::ZERO,
+    name: "",
+};
+
+/// A kind's body at rest, as the simulation poses it: standing at the origin,
+/// facing ahead.
+pub fn rest_boxes(kind: usize) -> Vec<PartBox> {
+    let live = world::Live {
+        kind: kind as u8,
+        health: 1,
+        ..world::Live::EMPTY
+    };
+    let mut boxes = [BLANK; MAX_PARTS];
+    let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
+    boxes[..n].to_vec()
+}
+
+/// What a file is held to: the genome and the body it builds to (so a kind
+/// bred again, or built differently, fails), and the file's layout.
+pub fn hash_of(kind: usize) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut put = |bytes: &[u8]| {
+        for &b in bytes {
+            h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
+        }
+    };
+    put(&VERSION.to_le_bytes());
+    put(format!("{:?}", world::genome_of(kind)).as_bytes());
+    for b in rest_boxes(kind) {
+        for v in [b.centre, b.axes[0], b.axes[2], b.half] {
+            for x in [v.x, v.y, v.z] {
+                put(&x.raw().to_le_bytes());
+            }
+        }
+    }
+    h
+}
+
+/// The file of a kind, under the assets.
+pub fn path_of(kind: usize) -> String {
+    format!("bred/{kind:02}.bred")
+}
+
+// ---------------------------------------------------------------------------
+// The file
+// ---------------------------------------------------------------------------
+
+/// Gamma for a stored colour: eight bits spent where the eye looks.
+const GAMMA: f32 = 2.2;
+
+#[cfg(test)]
+/// A body as bytes: positions on sixteen bits across the body's own bounds,
+/// normals, colours and weights on eight.
+pub fn encode(file: &BredFile) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(&file.hash.to_le_bytes());
+    out.push(file.rest.len() as u8);
+    for f in &file.rest {
+        for x in
+            f.at.iter()
+                .chain(f.turn.iter().flatten())
+                .chain(f.half.iter())
+        {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+    }
+    for g in &file.grids {
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for p in &g.at {
+            lo = lo.min(Vec3::from(*p));
+            hi = hi.max(Vec3::from(*p));
+        }
+        let size = (hi - lo).max(Vec3::splat(1e-3));
+        out.extend_from_slice(&(g.at.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(g.indices.len() as u32).to_le_bytes());
+        for x in lo.to_array().iter().chain(size.to_array().iter()) {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        let byte = |x: f32| (x.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+        for i in 0..g.at.len() {
+            let p = (Vec3::from(g.at[i]) - lo) / size;
+            for x in p.to_array() {
+                out.extend_from_slice(&((x * 65535.0 + 0.5) as u16).to_le_bytes());
+            }
+            out.extend(g.normal[i].map(|x| byte(x * 0.5 + 0.5)));
+            out.extend(std::array::from_fn::<u8, 3, _>(|k| {
+                byte(g.colour[i][k].max(0.0).powf(1.0 / GAMMA))
+            }));
+            out.extend(g.joints[i].map(|j| j as u8));
+            out.extend(g.weights[i].map(byte));
+            // -1 (hard) to 4 (soft).
+            out.push(byte((g.what[i] + 1.0) / 5.0));
+        }
+        for &i in &g.indices {
+            if g.at.len() <= u16::MAX as usize {
+                out.extend_from_slice(&(i as u16).to_le_bytes());
+            } else {
+                out.extend_from_slice(&i.to_le_bytes());
+            }
+        }
+    }
+    out
+}
+
+/// [`encode`] read back. `None` for a file that is not one, or is cut short.
+pub fn decode(bytes: &[u8]) -> Option<BredFile> {
+    let mut at = 0usize;
+    let mut take = |n: usize| {
+        let s = bytes.get(at..at + n)?;
+        at += n;
+        Some(s)
+    };
+    macro_rules! num {
+        ($t:ty) => {
+            <$t>::from_le_bytes(take(size_of::<$t>())?.try_into().ok()?)
+        };
+    }
+    if take(4)? != MAGIC {
+        return None;
+    }
+    let hash = num!(u64);
+    let parts = take(1)?[0] as usize;
+    if parts > MAX_PARTS {
+        return None;
+    }
+    let mut rest = Vec::with_capacity(parts);
+    for _ in 0..parts {
+        let mut x = [0.0f32; 15];
+        for v in &mut x {
+            *v = num!(f32);
+        }
+        rest.push(Frame {
+            at: [x[0], x[1], x[2]],
+            turn: [[x[3], x[4], x[5]], [x[6], x[7], x[8]], [x[9], x[10], x[11]]],
+            half: [x[12], x[13], x[14]],
+        });
+    }
+    let mut grids: [Grid; LODS] = Default::default();
+    for g in &mut grids {
+        let n = num!(u32) as usize;
+        let t = num!(u32) as usize;
+        if n > 1 << 20 || t > 1 << 22 {
+            return None;
+        }
+        let mut b = [0.0f32; 6];
+        for v in &mut b {
+            *v = num!(f32);
+        }
+        for _ in 0..n {
+            let mut p = [0.0f32; 3];
+            for (k, v) in p.iter_mut().enumerate() {
+                *v = b[k] + num!(u16) as f32 / 65535.0 * b[3 + k];
+            }
+            g.at.push(p);
+            let s = take(3 + 3 + 4 + 4 + 1)?;
+            let unit = |x: u8| x as f32 / 255.0;
+            g.normal.push(
+                Vec3::new(unit(s[0]), unit(s[1]), unit(s[2]))
+                    .mul_add(Vec3::splat(2.0), Vec3::NEG_ONE)
+                    .normalize_or(Vec3::Y)
+                    .to_array(),
+            );
+            g.colour.push([
+                unit(s[3]).powf(GAMMA),
+                unit(s[4]).powf(GAMMA),
+                unit(s[5]).powf(GAMMA),
+                1.0,
+            ]);
+            g.joints.push([s[6], s[7], s[8], s[9]].map(u16::from));
+            let w = [s[10], s[11], s[12], s[13]].map(unit);
+            let sum: f32 = w.iter().sum::<f32>().max(1e-3);
+            g.weights.push(w.map(|x| x / sum));
+            g.what.push(unit(s[14]) * 5.0 - 1.0);
+        }
+        for _ in 0..t {
+            let i = if n <= u16::MAX as usize {
+                num!(u16) as u32
+            } else {
+                num!(u32)
+            };
+            if i as usize >= n {
+                return None;
+            }
+            g.indices.push(i);
+        }
+    }
+    Some(BredFile { hash, rest, grids })
+}
+
+fn mesh_of(g: &Grid) -> Mesh {
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, g.at.clone())
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, g.normal.clone())
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_UV_0,
+        g.at.iter().map(|p| [p[0], p[1]]).collect::<Vec<_>>(),
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_UV_1,
+        g.at.iter()
+            .zip(&g.what)
+            .map(|(p, w)| [p[2], *w])
+            .collect::<Vec<_>>(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, g.colour.clone())
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_JOINT_INDEX,
+        VertexAttributeValues::Uint16x4(g.joints.clone()),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, g.weights.clone())
+    .with_inserted_indices(Indices::U32(g.indices.clone()))
+}
+
+#[derive(Default)]
+struct Loader;
+
+impl AssetLoader for Loader {
+    type Asset = BredFile;
+    type Settings = ();
+    type Error = std::io::Error;
+
+    async fn load(
+        &self,
+        reader: &mut dyn Reader,
+        _: &(),
+        _: &mut LoadContext<'_>,
+    ) -> Result<BredFile, std::io::Error> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        decode(&bytes).ok_or_else(|| std::io::Error::other("not a baked body"))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["bred"]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+
+/// How many bodies can be drawn at once: the pool's live creatures, and two
+/// carcasses the Creature lead will keep lying (its records are not there
+/// yet). Sleeping kinds come the same way, as a resting [`world::Live`].
+pub const POOL: usize = LIVE + 2;
+
+/// One body's entity, and whether it is casting shadows now.
+#[derive(Clone, Copy)]
+struct Body {
+    entity: Entity,
+    casting: bool,
+}
+
+/// One kind, loaded.
+struct Kind {
+    kind: usize,
+    rest: Vec<Frame>,
+    length: f32,
+    /// Where the eyes sit: how far out from the head's middle the skin is
+    /// there, as a share of the head box's width.
+    eye_out: f32,
+    /// `[slot][grid]`.
+    bodies: [[Body; LODS]; POOL],
+}
+
+#[derive(Resource)]
+pub struct Herd {
+    /// Asked for once the place is one that keeps creatures.
+    asked: Vec<(usize, Handle<BredFile>)>,
+    kinds: Vec<Kind>,
+    joints: [[Entity; MAX_PARTS]; POOL],
+    lod: [usize; POOL],
+    frames: u32,
+    /// `SHOT_BOXES=1`: the boxes a blow is tested against, drawn as lines
+    /// over every creature, to compare the skin with them in a picture.
+    outline: bool,
+}
+
+impl Herd {
+    /// How far out a grown head's skin is where its eyes sit
+    /// ([`eye_out`]), for a kind drawn grown.
+    pub fn eye_out(&self, kind: usize) -> Option<f32> {
+        self.draws(kind)
+            .then(|| self.kinds.iter().find(|k| k.kind == kind))
+            .flatten()
+            .map(|k| k.eye_out)
+    }
+
+    /// Is this kind drawn as a grown body now?
+    pub fn draws(&self, kind: usize) -> bool {
+        !crate::grown::off() && self.kinds.iter().any(|k| k.kind == kind)
+    }
+}
+
+pub struct BredSkinPlugin;
+
+impl Plugin for BredSkinPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_asset::<BredFile>()
+            .init_asset_loader::<Loader>()
+            .add_systems(Startup, setup)
+            .add_systems(Update, (load, place.after(crate::sighted::update)));
+    }
+}
+
+fn setup(mut commands: Commands) {
+    let joints =
+        std::array::from_fn(|_| std::array::from_fn(|_| commands.spawn(Transform::default()).id()));
+    commands.insert_resource(Herd {
+        asked: Vec::with_capacity(ALL),
+        kinds: Vec::with_capacity(ALL),
+        joints,
+        lod: [0; POOL],
+        frames: 0,
+        outline: crate::platform::env("SHOT_BOXES").is_some(),
+    });
+}
+
+/// Ask for the place's files as soon as it keeps creatures, and make each
+/// kind's bodies as its file arrives.
+fn load(
+    mut commands: Commands,
+    sim: Res<crate::Sim>,
+    server: Res<AssetServer>,
+    herd: Option<ResMut<Herd>>,
+    coats: Option<Res<Coats>>,
+    mut files: ResMut<Assets<BredFile>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+) {
+    let (Some(mut herd), Some(coats)) = (herd, coats) else {
+        return;
+    };
+    let w = &sim.cur;
+    if !w.bred.on || crate::grown::off() {
+        return;
+    }
+    herd.frames = herd.frames.saturating_add(1);
+    if herd.asked.is_empty() && herd.kinds.is_empty() {
+        let place = world::kinds_of(w.arena);
+        for &kind in BAKED.iter().filter(|k| place.contains(k)) {
+            herd.asked.push((kind, server.load(path_of(kind))));
+        }
+    }
+    while let Some(i) = herd.asked.iter().position(|(_, h)| files.contains(h)) {
+        let (kind, handle) = herd.asked.swap_remove(i);
+        let Some(file) = files.remove(&handle) else {
+            continue;
+        };
+        if file.hash != hash_of(kind) {
+            eprintln!("bred kind {kind}: its baked body is stale; ./scripts/bake-bred.sh");
+            continue;
+        }
+        let inverse: Vec<Mat4> = file.rest.iter().map(|f| rest_matrix(f).inverse()).collect();
+        let binds = binds.add(inverse);
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for p in &file.grids[0].at {
+            lo = lo.min(Vec3::from(*p));
+            hi = hi.max(Vec3::from(*p));
+        }
+        let length = (hi.x - lo.x).max(0.3);
+        // Every pose it takes lies inside this, round where it stands.
+        let reach = (hi - lo).length() + 1.0;
+        let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
+        let skin = coats.skin_of(kind, true).clone();
+        let handles: [Handle<Mesh>; LODS] =
+            std::array::from_fn(|g| meshes.add(mesh_of(&file.grids[g])));
+        let parts = file.rest.len();
+        let eye_out = rest_boxes(kind)
+            .iter()
+            .position(|b| b.name == "head")
+            .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head]));
+        let bodies = std::array::from_fn(|slot| {
+            std::array::from_fn(|g| Body {
+                entity: commands
+                    .spawn((
+                        Mesh3d(handles[g].clone()),
+                        MeshMaterial3d(skin.clone()),
+                        SkinnedMesh {
+                            inverse_bindposes: binds.clone(),
+                            joints: herd.joints[slot][..parts].to_vec(),
+                        },
+                        Transform::default(),
+                        Visibility::Hidden,
+                        cull,
+                    ))
+                    .id(),
+                casting: true,
+            })
+        });
+        if crate::platform::flag("--profile") {
+            eprintln!(
+                "bred kind {kind}: body ready {} frames after the place was, {} vertices",
+                herd.frames,
+                file.grids[0].at.len()
+            );
+        }
+        herd.kinds.push(Kind {
+            kind,
+            rest: file.rest,
+            length,
+            eye_out,
+            bodies,
+        });
+    }
+}
+
+/// The boxes' eyes sit on the box's side (`wild::place`: forward and high,
+/// at 0.47 of its width); a grown head is fuller or leaner than its box, so
+/// its eyes go where its skin is there. A share of the box's width.
+pub fn eye_out(g: &Grid, head: &Frame) -> f32 {
+    let at = [head.half[0] * 0.48, head.half[1] * 0.28];
+    let near = head.half[1].min(head.half[2]) * 0.3;
+    let out =
+        g.at.iter()
+            .map(|&p| head.inverse_point(p))
+            .filter(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < near)
+            .map(|q| q[2].abs())
+            .filter(|&z| z < head.half[2] * 2.0)
+            .fold(0.0f32, f32::max);
+    if out > 0.0 {
+        out / (head.half[2] * 2.0)
+    } else {
+        0.47
+    }
+}
+
+/// A part's rest frame as a matrix: its turn, then its place.
+fn rest_matrix(f: &Frame) -> Mat4 {
+    Mat4::from_cols(
+        Vec3::from(f.turn[0]).extend(0.0),
+        Vec3::from(f.turn[1]).extend(0.0),
+        Vec3::from(f.turn[2]).extend(0.0),
+        Vec3::from(f.at).extend(1.0),
+    )
+}
+
+fn transform_of(j: &Joint) -> Transform {
+    Transform {
+        translation: Vec3::from(j.at),
+        rotation: Quat::from_array(j.turn),
+        scale: Vec3::from(j.scale),
+    }
+}
+
+/// Pose every awake creature whose kind has a body. Nothing here allocates:
+/// the shadow marker is a command only on the frame it flips.
+fn place(
+    mut commands: Commands,
+    sim: Res<crate::Sim>,
+    herd: Option<ResMut<Herd>>,
+    coats: Option<Res<Coats>>,
+    camera: Query<&GlobalTransform, With<crate::MainCamera>>,
+    mut transforms: Query<&mut Transform>,
+    mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
+    mut lines: Gizmos,
+) {
+    let (Some(mut herd), Some(coats)) = (herd, coats) else {
+        return;
+    };
+    let herd = &mut *herd;
+    if herd.outline && sim.cur.bred.on {
+        let origin = sim.cur.map_origin();
+        let mut boxes = [BLANK; MAX_PARTS];
+        for live in &sim.cur.bred.live {
+            let n = world::boxes(live, sim.cur.frame as i32, origin, &mut boxes);
+            for b in &boxes[..n] {
+                let (turn, size) = crate::wild::placed(b);
+                let p = b.centre;
+                lines.cuboid(
+                    Transform {
+                        translation: Vec3::new(
+                            p.x.to_f32_for_render(),
+                            p.y.to_f32_for_render(),
+                            p.z.to_f32_for_render(),
+                        ),
+                        rotation: turn,
+                        scale: size,
+                    },
+                    Color::srgb(0.2, 1.0, 0.9),
+                );
+            }
+        }
+    }
+    if herd.kinds.is_empty() {
+        return;
+    }
+    let w = &sim.cur;
+    let origin = w.map_origin();
+    let eye = camera
+        .single()
+        .map(|c| c.translation())
+        .unwrap_or(Vec3::splat(f32::MAX));
+    let mut boxes = [BLANK; MAX_PARTS];
+    for slot in 0..POOL {
+        // The first are the pool's own; the rest have no record yet.
+        let live = w.bred.live.get(slot).unwrap_or(&world::Live::EMPTY);
+        // A living swarm is drawn as its members (`wild::place_mites`).
+        let shown = (w.bred.on && live.here() && world::swarm_of(live).is_none())
+            .then_some(live.kind as usize);
+        let mut at = Vec3::ZERO;
+        let mut n = 0;
+        if shown.is_some() {
+            n = world::boxes(live, w.frame as i32, origin, &mut boxes);
+            let p = live.pos();
+            at = Vec3::new(
+                p.x.to_f32_for_render(),
+                p.y.to_f32_for_render(),
+                p.z.to_f32_for_render(),
+            );
+        }
+        let d = eye.distance(at);
+        for kind in herd.kinds.iter_mut() {
+            let here = shown == Some(kind.kind) && n == kind.rest.len();
+            if here {
+                herd.lod[slot] = view::bred::grid(herd.lod[slot], d, kind.length);
+                for (i, b) in boxes[..n].iter().enumerate() {
+                    let joint = Frame::of(b).map_or(Joint::HIDDEN, |f| f.joint(&kind.rest[i]));
+                    if let Ok(mut t) = transforms.get_mut(herd.joints[slot][i]) {
+                        *t = transform_of(&joint);
+                    }
+                }
+            }
+            for (g, body) in kind.bodies[slot].iter_mut().enumerate() {
+                let on = here && g == herd.lod[slot];
+                let Ok((mut visible, mut material)) = bodies.get_mut(body.entity) else {
+                    continue;
+                };
+                let want = if on {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                if *visible != want {
+                    *visible = want;
+                }
+                if !on {
+                    continue;
+                }
+                let skin = coats.skin_of(kind.kind, live.alive());
+                if material.0 != *skin {
+                    material.0 = skin.clone();
+                }
+                if let Ok(mut t) = transforms.get_mut(body.entity) {
+                    t.translation = at;
+                }
+                let cast = !view::bred::beyond(!body.casting, d, view::bred::SHADOW_AT);
+                if cast != body.casting {
+                    body.casting = cast;
+                    if cast {
+                        commands.entity(body.entity).remove::<NotShadowCaster>();
+                    } else {
+                        commands.entity(body.entity).insert(NotShadowCaster);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The bake
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+/// How far a point is from the surface of a part's box, negative inside.
+fn box_distance(f: &Frame, p: Vec3) -> f32 {
+    let q = Vec3::from(f.inverse_point(p.to_array())).abs() - Vec3::from(f.half);
+    q.max(Vec3::ZERO).length() + q.max_element().min(0.0)
+}
+
+#[cfg(test)]
+/// **Grow a kind's body**: the whole file, from its genome. Seconds a kind:
+/// run offline (`./scripts/bake-bred.sh`), never while playing.
+pub fn bake(kind: usize) -> Option<BredFile> {
+    let g = world::genome_of(kind);
+    let boxes = rest_boxes(kind);
+    let mut actor = sim::breed::actor::Actor::new(g, sim::V3::ZERO, sim::Fx::ZERO);
+    let body = actor.body();
+    let mut anatomy = crate::bred::anatomy_of(g, &body);
+    let stone: Vec<bool> = boxes
+        .iter()
+        .map(|b| b.name.starts_with("look.stone."))
+        .collect();
+    // The stone is drawn as its boxes, not as flesh.
+    for (p, stone) in anatomy.parts.iter_mut().zip(&stone) {
+        p.shape.hollow |= stone;
+    }
+    let rest: Vec<Frame> = boxes
+        .iter()
+        .map(|b| {
+            Frame::of(b).unwrap_or(Frame {
+                at: [0.0; 3],
+                turn: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                half: [1e-3; 3],
+            })
+        })
+        .collect();
+    let coat = *brood::coats().get(kind)?;
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for f in &rest {
+        let m = Mat3::from_cols(f.turn[0].into(), f.turn[1].into(), f.turn[2].into());
+        let h = Vec3::from(f.half);
+        let reach = m.x_axis.abs() * h.x + m.y_axis.abs() * h.y + m.z_axis.abs() * h.z;
+        lo = lo.min(Vec3::from(f.at) - reach);
+        hi = hi.max(Vec3::from(f.at) + reach);
+    }
+    let (length, height, floor) = ((hi.x - lo.x).max(0.3), (hi.y - lo.y).max(0.1), lo.y);
+    // Whether two parts meet at a joint: a vertex is carried only by parts
+    // that do, so a leg swinging past the belly does not drag its skin.
+    let bone = |i: usize| anatomy.parts[i].shape.bone;
+    let joined = |a: usize, b: usize| {
+        let (x, y) = (bone(a), bone(b));
+        x == y || anatomy.bones[x].parent == y || anatomy.bones[y].parent == x
+    };
+    let mut thick: Vec<f32> = rest
+        .iter()
+        .map(|f| Vec3::from(f.half).min_element() * 2.0)
+        .collect();
+    thick.sort_by(f32::total_cmp);
+    let soft = (thick[thick.len() / 2] * 0.22).max(0.02);
+
+    let school = brood::accent_of(g);
+    let shapes: [brood::Shape; MAX_PARTS] =
+        std::array::from_fn(|i| boxes.get(i).map_or(brood::Shape::NONE, brood::Shape::of));
+    let marks = school.map(|_| brood::marks(&shapes));
+
+    let mut grids: [Grid; LODS] = Default::default();
+    for (lod, out) in grids.iter_mut().enumerate() {
+        let grown = crate::grown::grow_at(&anatomy, CELLS[lod])?;
+        let Some(VertexAttributeValues::Float32x3(at)) =
+            grown.mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            return None;
+        };
+        let Some(VertexAttributeValues::Float32x3(normal)) =
+            grown.mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+        else {
+            return None;
+        };
+        let Some(Indices::U32(indices)) = grown.mesh.indices() else {
+            return None;
+        };
+        out.at = at.clone();
+        out.normal = normal.clone();
+        out.indices = indices.clone();
+        for (v, p) in at.iter().enumerate() {
+            let p = Vec3::from(*p);
+            let region = grown.region[v];
+            let hard = region[2] > 0.0;
+            out.what.push(if hard {
+                -1.0
+            } else if region[1] > 0.5 {
+                2.0 + region[1]
+            } else {
+                region[0]
+            });
+            // What carries it: a hard part by its own box; flesh by the
+            // boxes it is nearest, softly.
+            let mut near = [(0usize, f32::MAX); 4];
+            let mut count = 0;
+            let primary = if hard {
+                grown.paints[v][0].0 as usize
+            } else {
+                (0..rest.len()).filter(|&i| !stone[i]).min_by(|&a, &b| {
+                    box_distance(&rest[a], p).total_cmp(&box_distance(&rest[b], p))
+                })?
+            };
+            let best = box_distance(&rest[primary], p);
+            near[0] = (primary, 1.0);
+            count += 1;
+            if !hard {
+                let mut others: Vec<(usize, f32)> = (0..rest.len())
+                    .filter(|&i| i != primary && !stone[i] && joined(primary, i))
+                    .map(|i| (i, (-(box_distance(&rest[i], p) - best) / soft).exp()))
+                    .filter(|x| x.1 > 0.04)
+                    .collect();
+                others.sort_by(|a, b| b.1.total_cmp(&a.1));
+                for x in others.into_iter().take(3) {
+                    near[count] = x;
+                    count += 1;
+                }
+            }
+            let total: f32 = near[..count].iter().map(|x| x.1).sum();
+            out.joints.push(std::array::from_fn(|k| {
+                if k < count { near[k].0 as u16 } else { 0 }
+            }));
+            out.weights.push(std::array::from_fn(|k| {
+                if k < count { near[k].1 / total } else { 0.0 }
+            }));
+
+            // Its colour: what the box's skin would be there
+            // (`look::brood::paint`), blended across the parts it is made of.
+            let mut c = [0.0f32; 3];
+            let mut sum = 0.0;
+            for &(i, w) in &grown.paints[v] {
+                let i = i as usize;
+                if w <= 0.0 || i >= rest.len() {
+                    continue;
+                }
+                let f = &rest[i];
+                let local: [f32; 3] = std::array::from_fn(|k| {
+                    (f.inverse_point(p.to_array())[k] / f.half[k].max(1e-3)).clamp(-1.0, 1.0)
+                });
+                let size: [f32; 3] = std::array::from_fn(|k| f.half[k] * 2.0);
+                let worn = school.zip(marks.as_ref().and_then(|m| m[i]).and_then(|m| m.at(local)));
+                let rgb = brood::paint(
+                    &coat,
+                    g,
+                    brood::Part::of(boxes[i].name),
+                    brood::Point {
+                        at: [p.x, p.y - floor, p.z],
+                        up: normal[v][1],
+                        local,
+                        length,
+                        height,
+                        size,
+                        worn,
+                    },
+                );
+                let lin = crate::wild::linear(rgb);
+                for k in 0..3 {
+                    c[k] += lin[k] * w;
+                }
+                sum += w;
+            }
+            let sum = sum.max(1e-4);
+            // The creases dark and the ridges light, as the cast's hides are.
+            let lit = 1.0 - 0.3 * grown.shade[v][2].max(0.0) + 0.12 * (-grown.shade[v][2]).max(0.0);
+            out.colour
+                .push([c[0] / sum * lit, c[1] / sum * lit, c[2] / sum * lit, 1.0]);
+        }
+    }
+    Some(BredFile {
+        hash: hash_of(kind),
+        rest,
+        grids,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file_of(kind: usize) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join(path_of(kind))
+    }
+
+    /// **The bake**: `./scripts/bake-bred.sh` (every kind in [`BAKED`]), or
+    /// with kinds named, `./scripts/bake-bred.sh 3 7`, or `all`.
+    #[test]
+    fn bake_bred() {
+        let Some(what) = crate::platform::env("BAKE_BRED") else {
+            return;
+        };
+        let kinds: Vec<usize> = match what.trim() {
+            "1" | "" => BAKED.to_vec(),
+            "all" => (0..ALL).collect(),
+            some => some
+                .split([',', ' '])
+                .filter_map(|k| k.parse().ok())
+                .collect(),
+        };
+        for kind in kinds {
+            let from = std::time::Instant::now();
+            let file = bake(kind).unwrap_or_else(|| panic!("kind {kind}: no body"));
+            let bytes = encode(&file);
+            eprintln!(
+                "bred {kind}: {:?} vertices, {} bytes, {:.1} s",
+                file.grids.each_ref().map(|g| g.at.len()),
+                bytes.len(),
+                from.elapsed().as_secs_f32()
+            );
+            crate::platform::write_bytes(&file_of(kind), &bytes, "a baked body");
+            // Where it sleeps, for choosing which to bake next.
+            let (x, z) = sim::breed::homes::home(kind);
+            let boxes = rest_boxes(kind);
+            eprintln!(
+                "  home ({x}, {z}), {} parts, swarm {}, dropped hollow: {}",
+                boxes.len(),
+                world::genome_of(kind).mind.swarm.count,
+                boxes
+                    .iter()
+                    .filter(|b| b.name.starts_with("look.stone."))
+                    .count()
+            );
+        }
+    }
+
+    #[test]
+    fn every_baked_file_matches_its_genome() {
+        for &kind in BAKED {
+            let bytes = crate::platform::read_bytes(&file_of(kind));
+            let file = decode(&bytes).unwrap_or_else(|| {
+                panic!("bred kind {kind} has no baked body: ./scripts/bake-bred.sh {kind}")
+            });
+            assert!(
+                file.hash == hash_of(kind) && file.rest.len() == rest_boxes(kind).len(),
+                "bred kind {kind} was bred or built again since it was baked: \
+                 ./scripts/bake-bred.sh {kind}"
+            );
+        }
+    }
+
+    /// No file is left behind for a kind that is not on the list, and so
+    /// never checked or loaded.
+    #[test]
+    fn every_file_there_is_has_its_kind_on_the_list() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/bred");
+        for name in crate::platform::files_in(&dir) {
+            assert!(
+                BAKED.iter().any(|&k| path_of(k) == format!("bred/{name}")),
+                "assets/bred/{name} is not in BAKED"
+            );
+        }
+    }
+
+    /// Poses a body is judged in: standing, walking, and every move at four
+    /// points through it.
+    fn poses(kind: usize) -> Vec<(String, world::Live)> {
+        let base = world::Live {
+            kind: kind as u8,
+            health: 100,
+            ..world::Live::EMPTY
+        };
+        let mut all = vec![("stand".to_string(), base)];
+        for p in [8_000u16, 24_000, 40_000, 56_000] {
+            all.push((
+                format!("walk {p}"),
+                world::Live {
+                    act: 1,
+                    act_a: p as i16,
+                    share: 16_000,
+                    ..base
+                },
+            ));
+        }
+        let (moves, n) = world::moves_of(kind);
+        for (index, m) in moves.iter().take(n).enumerate() {
+            let Some(m) = m.filter(|m| m.damage > 0) else {
+                continue;
+            };
+            for quarter in 1..=4 {
+                let frame = (m.startup as i32 + m.active as i32) * quarter / 4;
+                all.push((
+                    format!("{:?} {frame}", m.kind),
+                    world::Live {
+                        act: 3,
+                        index: index as u8,
+                        act_a: frame as i16,
+                        dist: m.reach.raw(),
+                        ..base
+                    },
+                ));
+            }
+        }
+        all
+    }
+
+    /// **The drawn surface against the solid**, both ways, in every pose: how
+    /// far the furthest vertex stands outside every box, and how far the
+    /// furthest face middle of a box is from any vertex.
+    #[test]
+    fn the_skin_stays_by_the_boxes_it_is_hit_as() {
+        for &kind in BAKED {
+            let file = decode(&crate::platform::read_bytes(&file_of(kind))).unwrap();
+            let g = &file.grids[0];
+            for (name, live) in poses(kind) {
+                let mut boxes = [BLANK; MAX_PARTS];
+                let n = world::boxes(&live, 0, sim::V3::ZERO, &mut boxes);
+                assert_eq!(n, file.rest.len());
+                let now: Vec<Frame> = boxes[..n]
+                    .iter()
+                    .zip(&file.rest)
+                    .map(|(b, r)| Frame::of(b).unwrap_or(*r))
+                    .collect();
+                let joints: Vec<Joint> = now
+                    .iter()
+                    .zip(&file.rest)
+                    .map(|(a, r)| a.joint(r))
+                    .collect();
+                let drawn: Vec<Vec3> = (0..g.at.len())
+                    .map(|v| {
+                        (0..4).fold(Vec3::ZERO, |sum, k| {
+                            let j = g.joints[v][k] as usize;
+                            sum + Vec3::from(view::bred::carried(
+                                &joints[j],
+                                &file.rest[j],
+                                g.at[v],
+                            )) * g.weights[v][k]
+                        })
+                    })
+                    .collect();
+                let mut out: Vec<f32> = drawn
+                    .iter()
+                    .map(|&p| {
+                        now.iter()
+                            .map(|f| box_distance(f, p))
+                            .fold(f32::MAX, f32::min)
+                    })
+                    .collect();
+                out.sort_by(f32::total_cmp);
+                let mut bare: f32 = 0.0;
+                let mut bare_part = "";
+                let mut striking: f32 = 0.0;
+                for (i, f) in now.iter().enumerate() {
+                    if boxes[i].name.starts_with("look.") {
+                        continue;
+                    }
+                    for axis in 0..3 {
+                        for sign in [-1.0, 1.0] {
+                            let p =
+                                Vec3::from(f.at) + Vec3::from(f.turn[axis]) * f.half[axis] * sign;
+                            // A face inside another box is not surface.
+                            if now
+                                .iter()
+                                .enumerate()
+                                .any(|(j, o)| j != i && box_distance(o, p) < -0.02)
+                            {
+                                continue;
+                            }
+                            let d = drawn.iter().map(|v| v.distance(p)).fold(f32::MAX, f32::min);
+                            // What strikes is held hardest: a head, a horn,
+                            // a tail or a limb drawn short of its box hits
+                            // where nothing is seen.
+                            let name = boxes[i].name;
+                            if ["head", "horns"].contains(&name)
+                                || name.starts_with("tail")
+                                || ["fore.", "midfore.", "midhind.", "hind."]
+                                    .iter()
+                                    .any(|p| name.starts_with(p))
+                            {
+                                striking = striking.max(d);
+                            }
+                            if d > bare {
+                                bare = d;
+                                bare_part = boxes[i].name;
+                            }
+                        }
+                    }
+                }
+                let size = {
+                    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+                    for p in &g.at {
+                        lo = lo.min(Vec3::from(*p));
+                        hi = hi.max(Vec3::from(*p));
+                    }
+                    (hi - lo).max_element()
+                };
+                let (mid, most) = (out[out.len() * 99 / 100], out[out.len() - 1]);
+                eprintln!(
+                    "kind {kind} {name}: {size:.1} m body; drawn outside the boxes 99th {mid:.2} m, most {most:.2} m; \
+                     box face furthest from skin {bare:.2} m ({bare_part}), of a striking part \
+                     {striking:.2} m"
+                );
+                // Shares of the body's own length (5.4 m for kind 29).
+                for (what, is, share) in [
+                    ("99 in 100 of the skin outside its boxes", mid, 0.07),
+                    ("the furthest of the skin outside its boxes", most, 0.14),
+                    ("a box face with no skin by it", bare, 0.15),
+                    ("a striking box face with no skin by it", striking, 0.05),
+                ] {
+                    assert!(
+                        is <= share * size,
+                        "kind {kind} {name}: {what}: {is:.2} m of {size:.1} m"
+                    );
+                }
+            }
+        }
+    }
+}

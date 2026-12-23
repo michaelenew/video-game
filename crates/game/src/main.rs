@@ -29,6 +29,7 @@ mod blades;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
+mod bredskin;
 mod brushwork;
 mod cairns;
 mod carapace;
@@ -522,6 +523,7 @@ fn main() {
         // one above is full.
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
+        .add_plugins(bredskin::BredSkinPlugin)
         .add_systems(Startup, wild::setup)
         .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
@@ -2191,6 +2193,21 @@ fn shot_bred(w: &mut World) {
         l.facing = turns.raw() as i16;
         l.age = 60;
         l.brain.rest = u16::MAX;
+        // `SHOT_BRED_MOVE=Gore,18`: held that many frames into that move,
+        // if it has one, to see a windup or a strike.
+        if let Some((name, frame)) = platform::env("SHOT_BRED_MOVE")
+            .as_deref()
+            .and_then(|s| s.split_once(','))
+        {
+            let (moves, n) = bred::moves_of(kind);
+            if let Some((index, m)) = moves[..n].iter().enumerate().find_map(|(i, m)| {
+                m.filter(|m| format!("{:?}", m.kind) == name)
+                    .map(|m| (i, m))
+            }) {
+                (l.act, l.index, l.dist) = (3, index as u8, m.reach.raw());
+                l.act_a = frame.parse().unwrap_or(0);
+            }
+        }
     }
     w.bred.live = posed;
 }

@@ -10,6 +10,7 @@
 pub mod arms;
 pub mod baked;
 pub mod brackenmaw;
+pub mod bred;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;
