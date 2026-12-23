@@ -545,3 +545,10 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 **The climb, version 2, taken (12-23, 12:30Z): today's layout widened** (`course.rs`; numbers `docs/world/upper16/climb_numbers.txt`, pictures `docs/world/climb17`). Skill 75, 10 seeds, 15 min: to the top 0 -> 2; 50/95/140 m 6/0/0 -> 8/3/2; median height 54 -> 86 m; deaths 7 -> 7; falls ending at the foot 92% -> 82%. Skill 50: to the top 0, best 46 m (today's not measured on the same terms).
 - Version 3 (a stone just under the water below line stone 6 trimmed, `96f8264c` in history) moved the killing falls elsewhere and got nobody higher (4 seeds): not taken. The stone is a real trap: box x -39.44..-35.36, z 572.16..577.10.
 - **Still wrong**: the owner's rule is not met. Falls off foot stones 6 to 11 take most of the health; slips off line stone 0 cost about 399 on a shore plate; from the apron no first step shows; from stone 0 the stones beyond pile into one column.
+
+## GATE FAILED on 6dc351c9 (12-23, 12:43Z, 871 s): 3261 passed, 2 failed. NOT OFFERED.
+
+- sim `no_floats`: it read `APRON.0.0` in `course.rs` as a decimal. Mended (the pair is taken apart first); that test passes again.
+- play `rig_faults` (`a_landmark_is_not_arrived_at_from_where_it_is_not`): from the foot's stone 5, now 4.28 m in radius, `go course` ends on a ledge of the lookout's pillar at (8.29, 4.50, 549.04) and says `arrived`, 3.1 m off. Rig's test and tool: asked Rig to rule. If the stone must change, the climb is measured again.
+- **Next, in order**: Rig's ruling, the line merged, the gate, the offer (climb version 2, the view rock's way, `underfall_hill`). Then the bottom 25 m (shore plates 23 to 29, line stone 0, foot stones 6 to 11), judged at skill 50 to 50 m.
+- Also to do: Engine's 5db24605 mends the hold on the hill (run our case, correct the 45-degree note in `underfall_hill_holds.rs`); two pockets on the Lip a body cannot walk or dodge out of, (-37.7, 36.0, 34.3) and (-15.2, 18.0, 54.5) (jumping not tried); the testers' picture now shows rock through turf, so the view rock can be walked again; the rim's rows overlapped before Look's drawing.

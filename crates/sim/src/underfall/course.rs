@@ -978,11 +978,12 @@ fn lane_free(c: &Stand, made: &[Stand]) -> bool {
 /// Where a walker on the apron jumps onto a stone from: a hop short of it,
 /// toward the apron's middle.
 fn first_pad(s: &Stand) -> (i32, i32) {
-    let d = dist(s.at, APRON.0).max(1);
+    let (x, z) = APRON.0;
+    let d = dist(s.at, (x, z)).max(1);
     let far = s.radius_at(APRON.2) + 450;
     (
-        s.at.0 + (APRON.0.0 - s.at.0) * far / d,
-        s.at.1 + (APRON.0.1 - s.at.1) * far / d,
+        s.at.0 + (x - s.at.0) * far / d,
+        s.at.1 + (z - s.at.1) * far / d,
     )
 }
 
