@@ -430,6 +430,60 @@ fn the_pop_at_promotion() {
     pop_over(seeds, 8_000);
 }
 
+/// **The whole hand-over, both ways, as it is drawn**: every animal's place and
+/// bearing in the frame it turns from a record into a body, or back, against
+/// the frame before. (The owner saw animals "pop into existence".)
+#[test]
+fn a_hand_over_moves_and_turns_nobody_either_way() {
+    type Drawn = (bool, V3, u16);
+    let (mut most, mut turns) = ([0.0f32; 2], [0.0f32; 2]);
+    let mut count = [0; 2];
+    let mut gone = 0;
+    for seed in 1..=6 {
+        let (w, _) = world();
+        let sc = Scenario::new(seed, 8_000, &w);
+        let mut was: Vec<Option<Drawn>> = Vec::new();
+        reference(&sc, 8_000, |w, m| {
+            let origin = w.map_origin();
+            let mut now: Vec<Option<Drawn>> = vec![None; m.n];
+            for r in m.records(w) {
+                let i = m.animals[..m.n].iter().position(|a| a.id == r.id);
+                now[i.unwrap()] = Some((false, r.pos.add(origin), r.yaw));
+            }
+            for (i, a) in m.animals[..m.n].iter().enumerate() {
+                let c = &w.critters[a.slot as usize];
+                if a.tier != tier::MID && !m.is_record(a, w.frame) && c.present() {
+                    now[i] = Some((true, c.pos.add(origin), c.yaw));
+                }
+            }
+            for (b, n) in was.iter().zip(&now) {
+                let (Some(b), Some(n)) = (b, n) else {
+                    gone += (b.is_some() && n.is_none()) as usize;
+                    continue;
+                };
+                if b.0 == n.0 {
+                    continue;
+                }
+                let way = usize::from(b.0);
+                count[way] += 1;
+                let moved = sim::math::wide_flat_dist(b.1, n.1).to_f32_for_render();
+                let turned = (n.2.wrapping_sub(b.2) as i16).unsigned_abs() as f32 / 65536.0;
+                most[way] = most[way].max(moved);
+                turns[way] = turns[way].max(turned * 360.0);
+            }
+            was = now;
+        });
+    }
+    println!(
+        "records to bodies: {} at most {:.2} m and {:.0} degrees; back: {} at most {:.2} m and {:.0} degrees; \
+         {gone} gone",
+        count[0], most[0], turns[0], count[1], most[1], turns[1]
+    );
+    assert!(count[0] > 20 && count[1] > 20, "{count:?}");
+    // Four and a half pixels a metre at the near line.
+    assert!(most[0] <= 1.0 && most[1] <= 1.0, "{most:?} m");
+}
+
 #[test]
 #[ignore = "the spike's bar, twenty seeds of twelve thousand frames: about twenty seconds"]
 fn the_pop_over_twenty_seeds() {

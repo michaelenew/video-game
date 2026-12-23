@@ -10,7 +10,12 @@ use crate::breed::world::{self, MAX_BALLS, Stepped};
 impl World {
     /// **The dozen's frame**: the fighters as the creatures sense them, and the
     /// pool stepped on them. Returns the blows the creatures have out.
-    pub(super) fn step_the_bred(&mut self, here: &Terrain) -> Stepped {
+    /// `looks` is where each is looking, as the frame will have it.
+    pub(super) fn step_the_bred(
+        &mut self,
+        here: &Terrain,
+        looks: &[Input; MAX_PLAYERS],
+    ) -> Stepped {
         if !self.bred.on {
             return Stepped::NONE;
         }
@@ -33,15 +38,55 @@ impl World {
             n += 1;
         }
         let origin = self.map_origin();
+        let (now, arena) = (self.frame as i32, self.arena);
+        // Everybody in the fight, a fallen one too: they are still looking.
+        let here_is: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.is_present(i));
+        let World {
+            bred,
+            players,
+            effects,
+            monsters,
+            critters,
+            ..
+        } = self;
+        let scene = Scene {
+            // The screen's cone asks nothing of what stands in it.
+            stones: &[None; stones::MAX_STONES],
+            players,
+            effects,
+            quarry: monsters,
+            critters,
+            bred: aim::BredView::NONE,
+            arena: here,
+        };
+        // **Is a body that wide, there, on anybody's screen?** The cone of the
+        // screen, opened by as much as the body reaches either side of its
+        // middle.
+        let seen = |at: V3, wide: Fx| {
+            (0..MAX_PLAYERS).filter(|&i| here_is[i]).any(|i| {
+                let away = crate::math::wide_len(at.sub(players[i].pos));
+                if away.sub(wide) > world::SEEN_FROM {
+                    return false;
+                }
+                let quarter = Fx::ratio(1, 4);
+                let half = t::SCREEN_HALF_VIEW.add(if away > wide {
+                    wide.div(away).mul(quarter)
+                } else {
+                    quarter
+                });
+                aim::on_screen(i, looks[i], at, half, &scene)
+            })
+        };
         // **The place's own creatures** wake: the Underfall's rows in the
         // Underfall, the Wood's in the Wood (`world::kinds_of`); anywhere
         // else none do, and the ones already up rest as the fighters leave.
-        self.bred.step(
-            self.frame as i32,
+        bred.step(
+            now,
             &fighters[..n],
             here,
             origin,
-            world::kinds_of(self.arena),
+            world::kinds_of(arena),
+            &seen,
         )
     }
 

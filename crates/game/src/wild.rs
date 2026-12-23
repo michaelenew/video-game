@@ -14,7 +14,13 @@
 //! thread that has built them ([`painting_order`]); a kind not yet painted is
 //! the plain box in its flank's colour.
 //!
-//! A fixed pool of boxes is spawned at startup (four creatures of at most
+//! **A resting creature is drawn too**, at its home, by the same boxes
+//! (`world::Pool::body_of`): each kind of a place has a body of the pool to
+//! itself, so one that wakes or goes back to rest is the same boxes going on
+//! from where they were. A body whose record is what it was is not touched, so
+//! the resting ones cost their drawing and nothing else.
+//!
+//! A fixed pool of boxes is spawned at startup (`MOST_DRAWN` bodies of at most
 //! `MAX_PARTS` parts) and moved; nothing is spawned in a fight.
 //!
 //! **Stone magic is drawn here, plainly** (`sim::breed::stone`, `look::magic`,
@@ -39,13 +45,13 @@ use look::brood::{self, Coat, Part};
 use look::magic::{self, StoneTell};
 use sim::beast::MAX_PARTS;
 use sim::breed::Hide;
-use sim::breed::world::{self, ALL, LIVE, PartBox};
+use sim::breed::world::{self, ALL, LIVE, Live, MOST_DRAWN, PartBox};
 
 use crate::still::SkinMaterial;
 use sim::fixed::Fx;
 use view::wild::{MAX_MITES, Mite, mites};
 
-/// One box of the pool: which creature slot, which part.
+/// One box of the pool: which body (a row of the place's kinds), which part.
 #[derive(Component)]
 pub struct Piece(pub usize, pub usize);
 
@@ -53,7 +59,7 @@ pub struct Piece(pub usize, pub usize);
 #[derive(Component)]
 pub struct MitePiece(pub usize);
 
-/// Part of an eye: which creature slot, which side, and whether the pupil.
+/// Part of an eye: which body, which side, and whether the pupil.
 #[derive(Component)]
 pub struct EyePiece(pub usize, pub usize, pub bool);
 
@@ -109,6 +115,8 @@ pub struct Coats {
     /// What the stone indicator parts of each live slot are drawn in: a
     /// material a slot, because a windup changes it.
     stone: [Handle<SkinMaterial>; LIVE],
+    /// And those of a resting one, which never changes.
+    stone_at_rest: Handle<SkinMaterial>,
     /// Eyes are lit from within, so they are found in the dark: one for each
     /// [`brood::Iris`], and the pupil.
     irises: [Handle<StandardMaterial>; brood::Iris::ALL.len()],
@@ -178,6 +186,7 @@ pub fn setup(
     let pupil = unlit(brood::PUPIL);
     let rest = magic::stone_tell(0.0, false);
     let stone = std::array::from_fn(|_| skins.add(crate::still::skin(stone_material(&rest))));
+    let stone_at_rest = skins.add(crate::still::skin(stone_material(&rest)));
     let slab = materials.add(StandardMaterial {
         base_color: srgb(magic::SLAB),
         // Lit a little from within, so it is found in the Underfall's dark.
@@ -194,19 +203,19 @@ pub fn setup(
             Slab(slot),
         ));
     }
-    for slot in 0..LIVE {
+    for body in 0..MOST_DRAWN {
         for part in 0..MAX_PARTS {
             commands.spawn((
                 Mesh3d(cube.clone()),
                 MeshMaterial3d(dead.clone()),
                 Transform::default(),
                 Visibility::Hidden,
-                Piece(slot, part),
+                Piece(body, part),
             ));
         }
     }
     let ball = meshes.add(Sphere::new(1.0).mesh().uv(12, 8));
-    for slot in 0..LIVE {
+    for body in 0..MOST_DRAWN {
         for side in 0..2 {
             for pupil_of in [false, true] {
                 commands.spawn((
@@ -214,7 +223,7 @@ pub fn setup(
                     MeshMaterial3d(pupil.clone()),
                     Transform::default(),
                     Visibility::Hidden,
-                    EyePiece(slot, side, pupil_of),
+                    EyePiece(body, side, pupil_of),
                 ));
             }
         }
@@ -236,6 +245,7 @@ pub fn setup(
         alive,
         dead,
         stone,
+        stone_at_rest,
         irises,
         pupil,
     });
@@ -534,7 +544,7 @@ fn placed(b: &PartBox) -> (Quat, Vec3) {
     )
 }
 
-/// Put every member of every awake swarm where its record says: the swarm's
+/// Put every member of every swarm where its record says: the swarm's
 /// own body, which a blow is tested against, is not drawn while it lives.
 pub fn place_mites(
     sim: Res<crate::Sim>,
@@ -549,8 +559,13 @@ pub fn place_mites(
     mut scratch: Local<Vec<Mite>>,
 ) {
     let w = &sim.cur;
-    let swarming = w.bred.on && w.bred.live.iter().any(|l| world::swarm_of(l).is_some());
-    if !swarming {
+    scratch.resize(MAX_MITES, Mite::default());
+    let n = if w.bred.on {
+        mites(w, &w.terrain(), &mut scratch)
+    } else {
+        0
+    };
+    if n == 0 {
         for (_, _, mut visible, _, _) in pieces.iter_mut() {
             if *visible != Visibility::Hidden {
                 *visible = Visibility::Hidden;
@@ -558,17 +573,11 @@ pub fn place_mites(
         }
         return;
     }
-    scratch.resize(MAX_MITES, Mite::default());
-    let ground = w.terrain();
-    let n = mites(w, &ground, &mut scratch);
-    let halves: [Vec3; LIVE] = std::array::from_fn(|slot| {
-        let l = &w.bred.live[slot];
-        if world::swarm_of(l).is_none() {
-            return Vec3::ZERO;
-        }
-        let h = world::member_half(l.kind as usize);
-        Vec3::new(f(h.x) * 2.0, f(h.z) * 2.0, f(h.y) * 2.0)
-    });
+    let mut sizes = [Vec3::ZERO; ALL];
+    for kind in world::drawn_in(w.arena).filter(|&k| world::swarms(k)) {
+        let h = world::member_half(kind);
+        sizes[kind] = Vec3::new(f(h.x) * 2.0, f(h.z) * 2.0, f(h.y) * 2.0);
+    }
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Some(m) = scratch[..n].get(piece.0) else {
             if *visible != Visibility::Hidden {
@@ -576,16 +585,15 @@ pub fn place_mites(
             }
             continue;
         };
+        let kind = (m.kind as usize).min(ALL - 1);
         let turns = m.yaw * std::f32::consts::TAU;
         let along = Vec3::new(turns.cos(), 0.0, turns.sin());
         let side = along.cross(Vec3::Y);
         *transform = Transform {
             translation: Vec3::from(m.at),
             rotation: Quat::from_mat3(&Mat3::from_cols(along, Vec3::Y, side)),
-            scale: halves[m.slot as usize],
+            scale: sizes[kind],
         };
-        let kind = w.bred.live[m.slot as usize].kind as usize;
-        let kind = kind.min(ALL - 1);
         let painted = coats.skins[kind]
             .as_ref()
             .and_then(|s| Some((s.member.as_ref()?, s.hide)));
@@ -601,13 +609,35 @@ pub fn place_mites(
     }
 }
 
-/// Put every box of every awake creature where the snapshot says.
+/// What a body of the pool was last put to: the record and the map's origin it
+/// was posed from, and how many of its boxes were painted. The same again is
+/// the same picture, so nothing of it is touched.
+type Posed = (Live, sim::V3, usize);
+
+/// What [`place`] keeps from one frame to the next: each body's last posing,
+/// and room to pose into.
+#[derive(Default)]
+pub struct Bodies {
+    posed: Vec<Option<Posed>>,
+    boxes: Vec<([PartBox; MAX_PARTS], usize)>,
+}
+
+const BLANK: PartBox = PartBox {
+    centre: sim::V3::ZERO,
+    axes: [sim::V3::ZERO; 3],
+    half: sim::V3::ZERO,
+    name: "",
+};
+
+/// Put every box of every creature where its record says, awake or resting.
 pub fn place(
     sim: Res<crate::Sim>,
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
     mut worn: Local<[Option<StoneTell>; LIVE]>,
+    mut kept: Local<Bodies>,
+    camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut pieces: Query<(
         &Piece,
         &mut Transform,
@@ -626,7 +656,11 @@ pub fn place(
     >,
 ) {
     let w = &sim.cur;
+    let Bodies { posed, boxes } = &mut *kept;
+    posed.resize(MOST_DRAWN, None);
+    boxes.resize(MOST_DRAWN, ([BLANK; MAX_PARTS], 0));
     if !w.bred.on {
+        posed.fill(None);
         for (_, _, mut visible, _, _) in pieces.iter_mut() {
             *visible = Visibility::Hidden;
         }
@@ -635,7 +669,22 @@ pub fn place(
         }
         return;
     }
-    // This place's skins, a little of them each frame, the awake kinds first.
+    let origin = w.map_origin();
+    let ground = w.terrain();
+    // Every body to draw this frame, a row of the place's kinds each: the
+    // resting ones as far as the simulation counts one as seen.
+    let eye = camera
+        .single()
+        .map_or_else(|_| v(w.players[0].pos), |c| c.translation());
+    let rows = world::drawn_in(w.arena);
+    let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|body| {
+        let kind = Some(rows.start + body).filter(|k| rows.contains(k))?;
+        let live = w.bred.body_of(kind, origin, &ground)?;
+        let awake = w.bred.slot_of(kind).is_some();
+        (awake || v(live.pos()).distance(eye) < f(world::SEEN_FROM)).then_some(live)
+    });
+    // The skins, a little of them each frame: the awake kinds first, then the
+    // nearest resting one that is not painted, then the rest of the place's.
     let awake = w
         .bred
         .live
@@ -650,16 +699,27 @@ pub fn place(
         world::is_wood_warm()
     };
     let coats = &mut *coats;
+    let nearest = shown
+        .iter()
+        .flatten()
+        .filter(|l| {
+            !coats.skins[l.kind as usize]
+                .as_ref()
+                .is_some_and(KindSkin::done)
+        })
+        .min_by(|a, b| {
+            let off = |l: &Live| v(l.pos()).distance(eye);
+            off(a).total_cmp(&off(b))
+        })
+        .map(|l| l.kind as usize);
     paint_some(
         &coats.coats,
         &mut coats.skins,
-        painting_order(awake, kinds, warm),
+        painting_order(awake.chain(nearest), kinds, warm),
         &mut meshes,
     );
-    let origin = w.map_origin();
     // What each slot's stone indicator is doing: swelling and warming
     // through a stone windup, resting in grey otherwise.
-    let ground = w.terrain();
     let now = w.frame as i32;
     let tells: [StoneTell; LIVE] = std::array::from_fn(|slot| {
         match world::stone_cue(&w.bred.live[slot], now, origin, &ground) {
@@ -675,30 +735,41 @@ pub fn place(
             worn[slot] = Some(tells[slot]);
         }
     }
-    let blank = PartBox {
-        centre: sim::V3::ZERO,
-        axes: [sim::V3::ZERO; 3],
-        half: sim::V3::ZERO,
-        name: "",
-    };
-    let mut boxes = [[blank; MAX_PARTS]; LIVE];
-    let mut counts = [0usize; LIVE];
-    for slot in 0..LIVE {
-        counts[slot] = world::boxes(&w.bred.live[slot], w.frame as i32, origin, &mut boxes[slot]);
-    }
-    for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
-        let Piece(slot, part) = *piece;
-        if part >= counts[slot] {
-            *visible = Visibility::Hidden;
+    // Which bodies have changed since they were last put anywhere.
+    let mut moved = [false; MOST_DRAWN];
+    for (body, live) in shown.iter().enumerate() {
+        let now = live.map(|l| {
+            let painted = coats.skins[(l.kind as usize).min(ALL - 1)]
+                .as_ref()
+                .map_or(0, |s| s.parts.len());
+            (l, origin, painted)
+        });
+        if posed[body] == now {
             continue;
         }
-        let live = &w.bred.live[slot];
+        posed[body] = now;
+        moved[body] = true;
+        let (into, n) = &mut boxes[body];
+        *n = live.map_or(0, |l| world::boxes(&l, w.frame as i32, origin, into));
+    }
+    for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
+        let Piece(body, part) = *piece;
+        if !moved[body] {
+            continue;
+        }
+        let Some(live) = shown[body].as_ref().filter(|_| part < boxes[body].1) else {
+            if *visible != Visibility::Hidden {
+                *visible = Visibility::Hidden;
+            }
+            continue;
+        };
+        let slot = w.bred.slot_of(live.kind as usize);
         // A swarm that lives is drawn as its members (`place_mites`).
         if world::swarm_of(live).is_some() {
             *visible = Visibility::Hidden;
             continue;
         }
-        let b = &boxes[slot][part];
+        let b = &boxes[body].0[part];
         let (turn, size) = placed(b);
         if size == Vec3::ZERO {
             *visible = Visibility::Hidden;
@@ -708,7 +779,10 @@ pub fn place(
         let skin = coats.skins[kind].as_ref();
         // A stone look is the stone's, and swells through a stone windup.
         let stone = live.alive() && b.name.starts_with("look.stone.");
-        let swell = if stone { tells[slot].swell } else { 1.0 };
+        let swell = match slot {
+            Some(slot) if stone => tells[slot].swell,
+            _ => 1.0,
+        };
         *transform = Transform {
             translation: v(b.centre),
             rotation: turn,
@@ -724,7 +798,8 @@ pub fn place(
             mesh.0 = painted.clone();
         }
         material.0 = if stone {
-            coats.stone[slot].clone()
+            slot.map_or(&coats.stone_at_rest, |s| &coats.stone[s])
+                .clone()
         } else if !live.alive() {
             coats.dead.clone()
         } else if let Some((_, hide)) = own {
@@ -736,17 +811,19 @@ pub fn place(
     }
     // Two eyes on the head of each creature that stands as one body.
     for (eye, mut transform, mut visible, mut material) in eyes.iter_mut() {
-        let EyePiece(slot, side, pupil) = *eye;
-        let live = &w.bred.live[slot];
-        let seen = (live.alive() && world::swarm_of(live).is_none())
-            .then(|| coats.skins[(live.kind as usize).min(ALL - 1)].as_ref())
-            .flatten()
-            .and_then(|skin| Some((skin, skin.head.filter(|&h| h < counts[slot])?)));
+        let EyePiece(body, side, pupil) = *eye;
+        if !moved[body] {
+            continue;
+        }
+        let seen = shown[body]
+            .filter(|l| l.alive() && world::swarm_of(l).is_none())
+            .and_then(|l| coats.skins[(l.kind as usize).min(ALL - 1)].as_ref())
+            .and_then(|skin| Some((skin, skin.head.filter(|&h| h < boxes[body].1)?)));
         let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil) else {
             *visible = Visibility::Hidden;
             continue;
         };
-        let b = &boxes[slot][head];
+        let b = &boxes[body].0[head];
         let (turn, size) = placed(b);
         let out = if side == 0 { -1.0 } else { 1.0 };
         let r = (size.y.min(size.z) * 0.5 * skin.eye.size).clamp(0.035, 0.24);

@@ -3935,7 +3935,10 @@ impl World {
         // fighters stand, each sensing, deciding and moving through the breed
         // actor and brain; what they have out is landed with the creature's
         // exchange below.
-        let bred_blows = self.step_the_bred(here);
+        // Where each fighter is looking, as the frame will have it.
+        let looks: [Input; MAX_PLAYERS] =
+            std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+        let bred_blows = self.step_the_bred(here, &looks);
 
         // **The species' own rules**, after its bodies have moved and before
         // anybody else does: where its tar spreads, when a vent blows. Then
@@ -3946,9 +3949,6 @@ impl World {
         // The Underfall's hunter is stepped here, not by the herd's hook: the
         // herd may be out in the Meadow while the hunter works its loop.
         if crate::underfall::is(self.arena) {
-            // Where each fighter is looking, as the frame will have it.
-            let looks: [Input; MAX_PLAYERS] =
-                std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
             crate::species::brackenmaw::witness(self, &looks);
             crate::species::brackenmaw::frame(self);
         }

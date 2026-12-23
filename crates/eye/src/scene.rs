@@ -943,7 +943,8 @@ fn bodies(
     }
 }
 
-/// **The Underfall's bred creatures**, the awake ones: every box of the body
+/// **The place's bred creatures**, awake or resting at their homes
+/// (`Pool::body_of`): every box of the body
 /// as the game places it (`sim::breed::world::boxes`), and a swarm as its
 /// members. Until 2026-12-23 they were in a tester's words and in no picture:
 /// one struck a five-metre animal a pace off, looking at bare grass.
@@ -958,15 +959,23 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
     };
     let mut boxes = [blank; sim::beast::MAX_PARTS];
     let mut members = [V3::ZERO; 256];
-    for l in world.bred.live.iter().filter(|l| l.here()) {
+    if !world.bred.on {
+        return;
+    }
+    let ground = world.terrain();
+    for kind in wild::drawn_in(world.arena) {
+        let Some(l) = &world.bred.body_of(kind, origin, &ground) else {
+            continue;
+        };
         let mut col = species_colour(&format!("bred {}", l.kind), style);
         if !l.alive() {
             col = scale(col, 0.5);
         }
         let foot = v3(l.pos());
+        let awake = world.bred.slot_of(kind).is_some();
         if wild::swarm_of(l).is_some() {
             let h = v3(wild::member_half(l.kind as usize));
-            let n = wild::swarm_members(l, now, &world.terrain(), &mut members);
+            let n = wild::swarm_members(l, now, &ground, &mut members);
             for at in &members[..n] {
                 let at = v3(*at);
                 obox(
@@ -977,7 +986,14 @@ fn bred(cv: &mut Canvas, world: &World, style: &Style) {
                     [0.0, 0.0, h[1]],
                     col,
                 );
-                mark(cv, at, h[2] * 2.0, col);
+                if awake {
+                    mark(cv, at, h[2] * 2.0, col);
+                }
+            }
+            // One at rest across the lake is one thing far off, not a
+            // hundred bright ones.
+            if !awake {
+                mark(cv, foot, h[2] * 2.0, col);
             }
             continue;
         }

@@ -256,6 +256,26 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "pub const SEEN_FROM: Fx = Fx::from_int(600)",
+        "What the pictures draw, in `breed::world`: how far off a bred creature is drawn and so counts as seen when one is put back to rest. Past the length of the Underfall and into the valley's fog; a smaller number is a creature that pops, not a different feel (`tests/no_pops.rs`).",
+    ),
+    (
+        "const AS_IT_LAY: (Fx, Fx)",
+        "A tolerance, in `breed::world`: how near its resting place and heading a creature stands for the resting body drawn in its place to look the same. Tuning it could only make the change of one for the other show (`tests/no_pops.rs`).",
+    ),
+    (
+        "const NEARER_BY: Fx",
+        "A dead band, in `breed::world`: how much nearer a sleeper has to be than an awake creature to take its slot, so two at one distance do not swap every frame. It decides no fight and is not felt.",
+    ),
+    (
+        "const LETS_GO: Fx",
+        "What is seen, in `breed::actor`: how fast a climber that has run out of wall comes down it, which was all in one frame. It carries no blow and nothing waits on it; a drop onto prey is a move, with its own frames.",
+    ),
+    (
+        "let quarter = Fx::ratio(1, 4);",
+        "Geometry, in `state::bred`: a quarter turn, the most a body as wide as it is far off reaches either side of its middle as an eye sees it. What opens the screen's cone by a body's width.",
+    ),
+    (
         "pub const FAR_FROM_INTENT: i32 = 100",
         "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
     ),
