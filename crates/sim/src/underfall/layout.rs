@@ -1018,6 +1018,9 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
     (out, unseen)
 }
 
+/// A row of the lid: `z` from and to, and `x` spans, in cm.
+type Row = (i32, i32, Vec<(i32, i32)>);
+
 /// **The Shelf: a lid of land**, its underside [`SHELF_UNDER`] over the lake
 /// and its top [`SHELF_TOP`], from a ragged near rim ([`super::rent::FRONT`])
 /// to [`SHELF_END_Z`], cut away over the rent's outline. Boxes that tile what
@@ -1025,6 +1028,16 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
 /// Lip's face, slices across the rent's own reach (each leaves the rent's
 /// spans between its boxes), and the lid beyond.
 pub fn lid() -> Vec<Solid> {
+    let mut out = lid_boxes();
+    // All but the last, which the renderer knows by where it ends
+    // (`game::forms`, the lid's carrier).
+    let last = out.len() - 1;
+    super::roof::lap(&mut out[..last]);
+    out
+}
+
+/// [`lid`] before its boxes are lapped over each other ([`super::roof::lap`]).
+pub(super) fn lid_boxes() -> Vec<Solid> {
     use super::rent::{self, Z_FAR, Z_NEAR};
     let mut out = Vec::new();
     let b = |x0: i32, x1: i32, z0: i32, z1: i32| {
@@ -1045,7 +1058,6 @@ pub fn lid() -> Vec<Solid> {
     }
     // The rent's reach: a slice at a time, the lid on either side of what the
     // outline leaves open, a slice that is the same as the last joined to it.
-    let mut run: Option<(i32, i32, rent::Spans)> = None;
     //
     // **The lid's outer sides are boxes of their own**, out from
     // `LID_INNER` and in chunks, so that the middle of each is over the land
@@ -1071,31 +1083,65 @@ pub fn lid() -> Vec<Solid> {
             }
         }
     }
-    let flush = |out: &mut Vec<Solid>, run: Option<(i32, i32, rent::Spans)>| {
-        if let Some((z0, z1, s)) = run {
-            let mut from = -LID_INNER;
-            for &(a, c) in &s.x[..s.n] {
-                out.push(b(from, a, z0, z1));
-                from = c;
+    // Rows in centimetres: the lid between `from` and `to` on either side of
+    // what is open, a row that leaves the same boxes as the last joined to it.
+    let tile = |out: &mut Vec<Solid>, from: i32, to: i32, rows: Vec<Row>| {
+        let mut run: Option<Row> = None;
+        let mut flush = |run: Option<Row>| {
+            if let Some((z0, z1, lid)) = run {
+                for (a, c) in lid {
+                    out.push(Solid::cm(
+                        [a, SHELF_UNDER * 100, z0],
+                        [c, SHELF_TOP * 100, z1],
+                        Material::Rock,
+                    ));
+                }
             }
-            out.push(b(from, LID_INNER, z0, z1));
+        };
+        for (z0, z1, open) in rows {
+            let lid = super::roof::less(from, to, open);
+            match run {
+                Some((first, _, ref prev)) if *prev == lid => run = Some((first, z1, lid)),
+                _ => {
+                    flush(run.take());
+                    run = Some((z0, z1, lid));
+                }
+            }
         }
+        flush(run.take());
     };
+    let open_at = |z_cm: i32| {
+        let s = rent::spans(z_cm / 100);
+        s.x[..s.n]
+            .iter()
+            .map(|&(a, c)| (a * 100, c * 100))
+            .collect::<Vec<_>>()
+    };
+    let (wx0, wx1) = (rent::TORN_X.0 * 100, rent::TORN_X.1 * 100);
+    let mut rows = Vec::new();
     let mut z = Z_NEAR;
     while z < Z_FAR {
         let z1 = (z + SLICE).min(Z_FAR);
-        let s = rent::spans(z + (z1 - z) / 2);
-        let same = |r: &rent::Spans| r.n == s.n && r.x[..r.n] == s.x[..s.n];
-        match run {
-            Some((z0, _, ref r)) if same(r) => run = Some((z0, z1, s)),
-            _ => {
-                flush(&mut out, run.take());
-                run = Some((z, z1, s));
-            }
+        let mut open = open_at((z + (z1 - z) / 2) * 100);
+        // Round the fall's hole the torn rows below have the ground.
+        if z >= rent::TORN_Z {
+            open.push((wx0, wx1));
         }
+        rows.push((z * 100, z1 * 100, open));
         z = z1;
     }
-    flush(&mut out, run.take());
+    tile(&mut out, -LID_INNER * 100, LID_INNER * 100, rows);
+    // **The torn rim of the fall's hole**, cut finely to its own line: the
+    // lid outside both the rent and the hole (the rent's part of the rows is
+    // `super::roof::infill`'s).
+    let rows = rent::torn_rows()
+        .into_iter()
+        .map(|(z0, z1, mut holes)| {
+            holes.extend(rent::rent_of_row(z0 + (z1 - z0) / 2, &holes));
+            (z0, z1, holes)
+        })
+        .collect();
+    tile(&mut out, wx0, wx1, rows);
     // Beyond the rent, to the lid's end, where the falls leave.
     out.push(b(-SHELF_HALF, SHELF_HALF, Z_FAR, SHELF_END_Z));
     out
