@@ -18,11 +18,12 @@
 
 | | Today | Why it fails somebody new |
 | --- | --- | --- |
-| Opening the game | straight into a place, no title, no choice | nothing says what the game is or what else there is |
-| Hunts | `H` hunts the Ridgeback, `Shift+H` steps to the next creature, one at a time, in a fixed order | to reach the eighth creature you load the seven before it; there is no list |
-| Versus | `N` and `Shift+N` step through, or a wall of buttons in the Esc window | the same, and nothing says what the three kinds are |
+| Opening the game | an empty street in the valley's town, as a Champion ([picture](today/first.jpg)); no title, no choice | nothing says what the game is or what else there is; the one line on screen is "Nobody fights here" |
+| The Esc window | playing, settings, replays, tutorials, places, stages and the dummy in two scrolling columns ([picture](today/menu.jpg)) | much of its text is dark grey on black; it covers the fighter; some of it is meant for us ("cargo run -p hunt ...") |
+| Hunts | `H` hunts the Ridgeback, `Shift+H` steps to the next creature, one at a time, in a fixed order | to reach the eighth creature you load the seven before it; the list of creatures beside the Esc window is **words, not buttons**, and prints as "Ridgeback trophies - tempers 0" |
+| Versus | `N` and `Shift+N` step through, or a wall of buttons in the Esc window | the same, and nothing says what the three kinds are. The class pick names only the class you have, in letters that cover your fighter ([picture](today/versus_pick.jpg)) |
 | The valley | `V` | one accidental key and your fight is gone |
-| The Underfall as the recruit | **only by a flag** (`--underfall --novice`), or a query string | the hour the owner wants people to play cannot be reached from inside the game |
+| The Underfall as the recruit | **only by a flag** (`--underfall --novice`), or a query string | the hour the owner wants people to play cannot be reached from inside the game. Once there, the Esc window lights **"The valley"** as where you are, and does not list the Underfall ([picture](today/underfall_menu.jpg)) |
 | Going back | does not exist | every trip is one way. `Backspace` restarts at once, with no question |
 | Dev mode | `F10` or `--dev` | hidden, and it opens a tuning window over the menu's corner |
 
@@ -107,7 +108,7 @@ says it is a second question, answered from the pictures.
 
 From the first frame ([picture](today/README.md)): a chip with the class's name; a health bar; **a 0** (rounds won, in a place with no rounds); two empty bars and three pips
 marked "Hit:" (the Champion's momentum and rhythm, which the recruit has not been taught and cannot use yet); the kit in words; and a three-line readout at the bottom
-left, "Novice / free / bare hands", which its own source file calls a developer's instrument.
+left, hard to read over most floors ([in the town](today/first.jpg)), "Novice / free / bare hands", which its own source file calls a developer's instrument.
 
 ### The smallest HUD that fixes the first hour
 
