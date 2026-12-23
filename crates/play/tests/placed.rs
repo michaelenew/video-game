@@ -40,6 +40,30 @@ fn the_lake_start_swims_with_the_brackenmaw_after_her() {
     );
 }
 
+/// The far one starts 26 m off and comes all the way.
+#[test]
+fn the_range_start_has_it_come_from_further_off() {
+    let mut s = Session::new();
+    s.run("start underfall_range elementalist");
+    let gap = |s: &Session| {
+        let w = s.world();
+        let m = w.monsters[0].as_ref().expect("a creature");
+        m.pos.sub(w.players[0].pos).flat_len().to_f32_for_render()
+    };
+    let began = gap(&s);
+    assert!((24.0..28.0).contains(&began), "{began}");
+    let mut arrives = None;
+    for i in 0..1800 {
+        s.world_mut().advance([Input::default(); 2]);
+        if gap(&s) < 8.0 {
+            arrives = Some(i);
+            break;
+        }
+    }
+    println!("within 8 m after {arrives:?} frames");
+    assert!(arrives.is_some(), "it stayed {} m off", gap(&s));
+}
+
 /// The three are awake, about twenty metres off, in deep water, and they come.
 #[test]
 fn the_deep_start_has_three_swimmers_at_range() {
@@ -99,6 +123,7 @@ fn the_list_gives_nothing_away() {
     let list = s.run("list");
     for line in list.lines().filter(|l| {
         l.contains("underfall_lake")
+            || l.contains("underfall_range")
             || l.contains("underfall_deep")
             || l.contains("underfall_stones")
     }) {

@@ -442,6 +442,9 @@ const SHELF_AT: (f32, f32, f32) = (-24.0, 190.0, 574.0);
 /// wades in after them, 11 m off: `x`, `z` of the map, the deep of the lake.
 const LAKE_AT: (f32, f32) = (0.0, 396.0);
 const LAKE_MAW: (f32, f32) = (0.0, 385.0);
+/// The same, twenty-six metres off (`start underfall_range`): there is water
+/// to throw a shot across before it arrives.
+const RANGE_MAW: (f32, f32) = (0.0, 370.0);
 /// Where `start underfall_deep` floats the fighter, and the three bred
 /// swimmers it puts some twenty metres off: kind, `x`, `z`.
 const DEEP_AT: (f32, f32) = (0.0, 420.0);
@@ -651,7 +654,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_stones novice  = the Underfall, on a stone by the fall",
         );
         out
     }
@@ -749,7 +752,7 @@ impl Session {
         let class;
         let mut walk = false;
         let mut shelf = false;
-        let mut lake = false;
+        let mut lake = None;
         let mut deep = false;
         let mut stones = false;
         let label = if scn == "hall" {
@@ -828,7 +831,7 @@ impl Session {
             "place underfall_walk".to_string()
         } else if matches!(
             scn,
-            "underfall_lake" | "underfall_deep" | "underfall_stones"
+            "underfall_lake" | "underfall_range" | "underfall_deep" | "underfall_stones"
         ) {
             // The Underfall from the middle of its water, or from a stone
             // over it: what a walk from the spawn seldom gets to.
@@ -840,9 +843,13 @@ impl Session {
                 return err("no_arena", "no arena `underfall`", "`list` names them");
             };
             start.arena = Some(arena.id);
-            lake = scn == "underfall_lake";
+            lake = match scn {
+                "underfall_lake" => Some(LAKE_MAW),
+                "underfall_range" => Some(RANGE_MAW),
+                _ => None,
+            };
             deep = scn == "underfall_deep";
-            stones = !lake && !deep;
+            stones = lake.is_none() && !deep;
             format!("place {scn}")
         } else if scn == "shelf" {
             // The Underfall with the Shelf's lures on top, the fighter at the
@@ -910,8 +917,8 @@ impl Session {
             // Standing, not dropped: the planner will not plan from the air.
             p.grounded = true;
         }
-        if lake {
-            self.stand_in_the_lake();
+        if let Some(from) = lake {
+            self.stand_in_the_lake(from);
         }
         if deep && !self.stand_in_the_deep() {
             return err(
@@ -1018,16 +1025,16 @@ impl Session {
     }
 
     /// **Float the player in the lake with the Brackenmaw wading in after
-    /// them** (`start underfall_lake`). Not on the tape, as `shelf` is not: it
+    /// them** (`start underfall_lake`, and from further off `underfall_range`). Not on the tape, as `shelf` is not: it
     /// sets the creature. It is struck and its chase cooling, which is the one
     /// way it comes this far from its den (`tests/maw_swims.rs`).
-    fn stand_in_the_lake(&mut self) {
+    fn stand_in_the_lake(&mut self, from: (f32, f32)) {
         let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
         let o = self.w.map_origin();
         let ground = self.w.terrain();
         let at = |(x, z): (f32, f32)| (f(x).sub(o.x), f(z).sub(o.z));
         self.float_at(LAKE_AT, -1);
-        let (x, z) = at(LAKE_MAW);
+        let (x, z) = at(from);
         let y = ground.ground_under(V3::new(x, Fx::from_int(60), z));
         if let Some(m) = self.w.monsters[0].as_mut() {
             m.pos = V3::new(x, y, z);

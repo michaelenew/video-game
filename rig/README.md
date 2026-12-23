@@ -76,7 +76,7 @@ While pinned, `start <other> ...` is refused (`error pinned`, the game never see
 scenario and the classes. Any class is allowed. Set it before each tester's first `start`.
 
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
-off and after them; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
+off and after them, `underfall_range <class>` the same from 26 m off; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
 `underfall_stones novice` stands them on a stone 20 m over the plunge pool. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
