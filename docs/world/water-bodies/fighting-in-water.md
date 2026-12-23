@@ -104,29 +104,51 @@ than jumping gets them (Air sword 20 against 15, Fan 19 against 13, Fire carpet
 19 against 12), though never more often than the button's ground move and air
 move allow.
 
-### The Brackenmaw cannot follow (for the Creature lead)
+### The Brackenmaw swims after a fighter
 
-It will not step into water over 1.6 m (`water_roam_deep`), so **the deep
-fights above could not happen in play**: they put it on the bed of the lake.
-What happens in play, `waterfight --edge`: the Brackenmaw 4 m on the shallow
-side of that line, the fighter holding still out past it (and the same stand on
-dry ground), thirty seconds.
+It used to stop at water over `water_roam_deep` (1.6 m), so a fighter with
+reach could kill it from past that line for nothing. Now it **swims**
+(`FightDecl::swims`, `valley::roam::Swim`; only it has the hook):
 
-| Stand | Where | Maw lost, of 7000 | She lost |
-| --- | --- | --- | --- |
-| Reaver, 6 m | over the edge | 7000 (dead) | 0 of 750 |
-| Reaver, 6 m | dry | 5289 | 300 |
-| Elementalist, 3 m | over the edge | 2633 | 600 of 1000 |
-| Elementalist, 3 m | dry | 494 | 1000 (dead) |
-| Elementalist, 6 m | over the edge | 3161 | 0 |
-| Elementalist, 6 m | dry | 523 | 1000 (dead) |
-| Blood mage, 3 m | over the edge | 4650 | 0 of 1000 |
-| Dual mage, 3 m | over the edge | 1540 | 791 |
+- In water over its draught (0.7 of its height at the shoulders, 1.2 m) its
+  feet are held that far under the surface, never below the bed, rising and
+  sinking at `water_buoy`. Its back and plates stay out. Nothing is stored.
+- It goes into water over 1.6 m only while it is after a fighter. On its loop,
+  stalking the herd and going home it keeps the old rule, and one that finds
+  itself in the deep gets out (8 s from the pool, `tests/maw_swims.rs`).
+- Afloat it moves at 0.75 of its pace. A move that travels (the Pounce) is not
+  slowed.
+- **Every move is still thrown there**: the seven standing strikes are the
+  body's own parts, and the Pounce is aimed and slides along the surface. None
+  needs a floor, so none is withheld. Telegraph lengths are unchanged.
 
-Struck from out there it stands at the line throwing what it has; when nothing
-of hers reaches it, it walks home (at 6 m the Champion, the Dual mage and the
-Novice; at 12 m everybody). A fighter with reach can kill it from the water for
-nothing. Not changed here.
+`cargo run --release -p hunt --bin waterfight -- --maw-depths --seeds 10`
+(six fighters, ten fights each, the creature put at that depth):
+
+| Ground | Won / 60 before | after | Lost before | after |
+| --- | --- | --- | --- | --- |
+| dry | 31 | 31 (row for row the same) | 29 | 29 |
+| edge (1.6 to 2.2 m) | 34 | 30 | 26 | 30 |
+| 2 m | 40 | 38 | 20 | 22 |
+| 4 m | 44 | 35 | 6 | 25 |
+| 8 m | 24 | 39 | 0 | 21 |
+
+**Holding still and striking it, thirty seconds** (3 and 6 m, each depth).
+Before, ten stands took health off it and lost none while it lived. After,
+none does. What is left is a fighter who kills it untouched, which the Blood
+mage also does on dry ground (and the Reaver nearly: she loses 200 to 280
+there, nothing in one 4 m stand, where it was dead in 9 s).
+
+**How much of this is met in play: little.** Its chase ends 120 m from its den
+(`Leash`), and no water over 1.2 m lies within that: the nearest is 304 m
+away. The leash is not enforced while its chase cool-down runs, so a fighter
+who strikes it then and draws back can bring it to the pool; the figures above
+come from putting it there. Whether the leash should hold is its owner's to
+say: it was not changed.
+
+The Lakestilts live by the water and do not swim; they are prey that bolts,
+and were not changed. They have blows of their own, so a fighter past 1.6 m
+could strike one that cannot follow: not measured.
 
 ## What was tried before it was turned on
 

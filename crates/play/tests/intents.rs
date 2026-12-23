@@ -328,9 +328,17 @@ fn hurt_kicks_out_with_what_it_cost() {
     s.run("step 30");
     s.run("obs");
     let mut told = None;
-    for _ in 0..6 {
-        let r = s.run("go m0 30s");
+    let mut ask = "go m0 30s";
+    for _ in 0..12 {
+        let r = s.run(ask);
         plain(&r);
+        // Come up to it unhurt, she stands there: a `go` that has arrived
+        // takes no time, and no blow can land in none. Hit, she goes at it
+        // again, and it is `go` that is stopped by what a blow costs.
+        ask = match reason(&r) {
+            "arrived" | "windup" => "do wait m0 15s",
+            _ => "go m0 30s",
+        };
         println!("{} -- {}", reason(&r), why(&r));
         if reason(&r) == "hurt" {
             told = Some(why(&r));

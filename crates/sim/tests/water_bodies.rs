@@ -265,6 +265,14 @@ fn a_body_of_both_changes_its_gait_at_the_edge() {
                         && water::column(&t, q.x, q.z).is_none()
                         && t.relief_at(q.x, q.z) < m(0).sub(Fx::ratio(1, 4))
                 });
+                // Stepping off a stone standing out of the water at its
+                // edge is a step down, not a pop.
+                let stone = [was, a.at].iter().any(|p| {
+                    water::column(&t, p.x, p.z).is_some_and(|(_, b)| b > t.relief_at(p.x, p.z))
+                });
+                if stone {
+                    continue;
+                }
                 if cut {
                     cuts += 1;
                     continue;
@@ -329,8 +337,10 @@ fn the_deep_room_along_a_way_is_where_the_water_runs_out() {
     let from = V3::new(m(x), Fx::ZERO, m(z));
     let need = water::draught(Fx::ONE);
     let mut ran_out = 0;
-    for k in 0..16 {
-        let turn = Fx::ratio(k, 16);
+    // Thirty-two ways: since the water reached its banks (2026-12-22) half of
+    // any sixteen run out of it within the reach, and no longer more.
+    for k in 0..32 {
+        let turn = Fx::ratio(k, 32);
         let dir = V3::new(cos_turns(turn), Fx::ZERO, sin_turns(turn));
         let room = Place::deep_room(&t, from, dir, m(31), need);
         let at = from.add(dir.scale(room));
@@ -640,9 +650,9 @@ fn hunted(g: &Genome, t: &Terrain, from: (Fx, Fx), quarry: V3) -> (f32, u32) {
 
 /// **A hunter still closes on a fighter across the shallows**: whoever lands a
 /// blow on one standing ten metres off with no water in the way comes as near
-/// to one standing the same way off in water it fords, or strikes it from where
-/// it stands: a hunter that throws keeps its distance, and is not held back by
-/// the water. (Whether its blow lands there is its brain's, and printed.)
+/// to one standing the same way off in water it fords. (Whether its blow lands
+/// there is its brain's, and printed.) Or strikes it from where it stands: a
+/// hunter that throws keeps its distance, and is not held back by the water.
 #[test]
 fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
     let t = underfall();
