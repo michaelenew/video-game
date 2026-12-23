@@ -125,34 +125,46 @@ pub struct Meal {
     pub virtue: Option<Virtue>,
 }
 
-/// **STOPGAP, the creature lead's to replace.** A species with no genome
-/// (`archetypes::of_species` is `None`: the lakestilts, the brackenmaw) is
-/// eaten as the nearest creature that has one, by what it is: a long-legged
-/// wader is a galewing's kin, a clawed beast a mantis's. When a species is
-/// given its own genome this table has no row for it, and its parts are its
-/// own. Anything not listed here is eaten as the gnawers it hatched from.
-pub const STAND_IN: [(SpeciesId, SpeciesId); 2] = [
-    (SpeciesId::LAKESTILTS, SpeciesId::GALEWING),
-    (SpeciesId::BRACKENMAW, SpeciesId::MANTIS),
-];
-
-/// The species whose genome stands in for `s`'s.
-pub fn stood_in_by(s: SpeciesId) -> SpeciesId {
-    STAND_IN
-        .iter()
-        .find(|(from, _)| *from == s)
-        .map_or(SpeciesId::GNAWERS, |(_, to)| *to)
-}
-
 /// The genome a species' parts are eaten as, and whether it is its own.
+///
+/// The lakestilts and the brackenmaw are not in the bred cast, but the
+/// creature lead wrote each a genome ([`archetypes::LAKESTILT`],
+/// [`archetypes::BRACKENMAW`]), and their parts are eaten as those: the
+/// brackenmaw's claw is a 5.5 m hunter's, with its hooked forepaws. Anything
+/// else with no genome (a dev pack) is eaten as the gnawers it hatched from.
 pub fn donor_genome(s: SpeciesId) -> (&'static crate::breed::Genome, bool) {
     if let Some(g) = archetypes::of_species(s) {
         return (g, true);
     }
-    (
-        archetypes::of_species(stood_in_by(s)).unwrap_or(&archetypes::GNAWER),
-        false,
-    )
+    match s {
+        SpeciesId::BRACKENMAW => (&archetypes::BRACKENMAW, true),
+        SpeciesId::LAKESTILTS => (&archetypes::LAKESTILT, true),
+        _ => (&archetypes::GNAWER, false),
+    }
+}
+
+/// How long a creature of species `s` is, nose to rump, metres: what a part
+/// of it is worth to a morph ([`Morph::fill`]).
+pub fn bulk_of(s: SpeciesId) -> Fx {
+    crate::breed::build::length_m(donor_genome(s).0.sliders.size)
+}
+
+impl Morph {
+    /// **A part of `of`, eaten**: the one rule of what a meal of a trophy
+    /// does to a body, for the world's morph and for a game's own copy of
+    /// one (`game::bag`). A generation toward `toward` (the part's own
+    /// creature, or for a grown morph the one it has eaten most), and
+    /// swelled by the size of the creature the part came off.
+    pub fn eat_part(
+        &mut self,
+        kind: crate::breed::cross::TrophyKind,
+        of: SpeciesId,
+        toward: SpeciesId,
+    ) -> Feeding {
+        let feeding = self.eat(kind, donor_genome(toward).0);
+        self.fill(bulk_of(of));
+        feeding
+    }
 }
 
 impl MorphSeat {
@@ -168,6 +180,7 @@ impl MorphSeat {
             stance_was: archetypes::GNAWER.stance,
             settled: Morph::SETTLING,
             tier: 0,
+            heft: 0,
         },
         appetite: Appetite {
             fed: false,
@@ -342,9 +355,9 @@ impl MorphSeat {
                 let grown = self.morph.grown();
                 let lean = self.leaning().map_or(s, |(l, _)| l);
                 let from = if grown { lean } else { s };
-                let (g, own) = donor_genome(from);
+                let own = donor_genome(from).1;
                 let tier = self.morph.tier;
-                meal.feeding = self.morph.eat(k, g);
+                meal.feeding = self.morph.eat_part(k, s, from);
                 meal.passed = self.morph.tier > tier;
                 meal.from = from;
                 meal.own = own;
@@ -371,7 +384,12 @@ impl MorphSeat {
         h.write_u64(m.genome.fingerprint());
         h.write_u32(m.growth.raw() as u32);
         h.write_u32(m.generation as u32 | (m.of as u32) << 16 | (m.seat as u32) << 24);
-        h.write_u32(m.stance_was as u32 | (m.settled as u32) << 8 | (m.tier as u32) << 16);
+        h.write_u32(
+            m.stance_was as u32
+                | (m.settled as u32) << 8
+                | (m.tier as u32) << 16
+                | (m.heft as u32) << 24,
+        );
         h.write_u32(self.appetite.fed as u32);
         h.write_u32(self.appetite.fought as u32);
         h.write_u32(self.counted);

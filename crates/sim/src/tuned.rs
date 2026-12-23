@@ -7,7 +7,7 @@
 //! frame counts are frames. See `oven::Unit`.
 
 #[rustfmt::skip]
-pub const SCALARS: [i32; 974] = [
+pub const SCALARS: [i32; 976] = [
           458752, // movement.walk_speed = 7
           131072, // movement.walk_speed,_guarding = 2
           196608, // movement.walk_speed,_crouching = 3
@@ -981,6 +981,8 @@ pub const SCALARS: [i32; 974] = [
            52429, // water.swimming:_climbs_out_onto_a_bank_no_higher_over_the_surface_than_(m) = 0.8
           104858, // water.a_creature_on_foot_will_not_step_into_water_deeper_than_(m) = 1.6
            13107, // water.swimming:_a_bank_is_looked_for_this_far_past_the_body's_width_(m) = 0.2
+            6554, // morph.all_it_has_eaten_swells_a_morph_by_at_most_(size_slider) = 0.1
+          983040, // morph.half_that_swelling_is_reached_at_this_much_creature_eaten_(m) = 15
               30, // ledge.pressed_into_a_wall_with_no_room_on_top_and_no_roof,_lets_go_after = 30
 ];
 

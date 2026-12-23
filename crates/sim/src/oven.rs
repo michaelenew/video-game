@@ -1638,6 +1638,10 @@ scalars! {
     WaterClimbOut,    "Water", "Swimming: climbs out onto a bank no higher over the surface than (m)", Fixed, 0, fx(3,1);
     WaterRoamDeep,    "Water", "A creature on foot will not step into water deeper than (m)", Fixed, fx(1,2), fx(30,1);
     WaterClimbReach,  "Water", "Swimming: a bank is looked for this far past the body's width (m)", Fixed, 0, fx(2,1);
+    // **A meal is seen** (`breed::morph::Morph::swell`, the owner 2026-12-19: "I
+    // also fed it the brackenmaw trophy and nothing happened").
+    MorphSwell,       "Morph", "All it has eaten swells a morph by at most (size slider)",     Fixed, 0, fx(1,4);
+    MorphSwellHalf,   "Morph", "Half that swelling is reached at this much creature eaten (m)", Fixed, fx(1,1), fx(60,1);
     // **A hold with no way up lets go** (2026-12-21, `state::hang_on`): a
     // ledge with no room on top and nothing over it, pressed into, is let go
     // of after this long.
