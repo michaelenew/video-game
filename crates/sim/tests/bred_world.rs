@@ -577,8 +577,8 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
         world::swarm_members(&w.bred.live[slot], w.frame as i32, &ground, &mut mites),
         0
     );
-    // And a swarm's body for a blow to meet is the creature's one body, a few
-    // balls to the part, whatever the count of its members.
+    // And what a blow meets is the ground they are spread on, in a few balls
+    // whatever the count of its members: hardly a member drawn is out of one.
     let w = World::bred_hunt([Class::Champion; 2], kind, 12);
     let mut w = w;
     for _ in 0..90 {
@@ -593,6 +593,23 @@ fn a_dead_swarm_is_one_body_and_a_swarm_is_hit_as_one() {
     );
     assert!(n > 0 && n <= world::MAX_BALLS);
     assert!(n < TABLE[kind].genome.mind.swarm.count as usize);
+    let l = &w.bred.live[w.bred.slot_of(kind).unwrap()];
+    let ground = w.terrain();
+    let count = world::swarm_members(l, w.frame as i32, &ground, &mut mites);
+    let missed = mites[..count]
+        .iter()
+        .filter(|m| {
+            balls[..n].iter().all(|(c, r)| {
+                let d = V3::new(m.x.sub(c.x), Fx::ZERO, m.z.sub(c.z));
+                d.flat_len() > r.add(Fx::ratio(1, 4))
+            })
+        })
+        .count();
+    println!("{missed} of {count} members are in no ball");
+    assert!(
+        count > 0 && missed * 10 <= count,
+        "{missed} of {count} missed"
+    );
 }
 
 #[test]

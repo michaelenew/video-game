@@ -213,6 +213,13 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-23 — a swarm is struck where it is seen
+
+**Changed** a bred swarm is struck anywhere on the ground its members are spread over, not only at the one
+undrawn body at its middle (`breed::world::balls`). One health still, and no number moved.
+**Why** a blind walker stood among them, was bitten for 31 a time, and nothing they threw landed.
+**Verdict** open. Swarms are easier than they were by as much as they were unfair.
+
 ### 2026-12-23 — the Brackenmaw answers a fighter who never stops swinging
 
 **Changed** (1) A flinch leaves it stung, and stung it does not flinch again until a blow of its own has
@@ -256,7 +263,8 @@ the shore, from 39 and 39, but 15 against the Ridgeback from 22. For the owner.
 the left flank at 1.5 (nothing); the Flank Snap thrown at what stands at its left shoulder (its bearing at
 0.5), where it is now thrown about once in 180 moves: easier, not harder, because it is a weaker blow than
 what it replaced. More health does not touch the fighter who never stops.
-**Verdict** open: played by nobody. How hard it should be is the owner's; health 7700 is the mildest step.
+**Verdict** open. Six blind walks the same night (`docs/world/playtests/2026-12-23_hunt/`): three of the five who
+fought it left because its health did not seem to move, so **health 7700 is withdrawn**. How hard it should be is the owner's.
 
 ### 2026-12-23 — the Brackenmaw's pounce lands at its mark, and it is set for the shore
 
