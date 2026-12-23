@@ -103,7 +103,7 @@ pub fn tone(c: [f32; 3], t: f32) -> [f32; 3] {
 /// **One of the slabs a cracked top is in**, `t` 0..1: a shade under or over
 /// its neighbour, by too little to take it off the top's rung of the ladder.
 pub fn patch(c: [f32; 3], t: f32) -> [f32; 3] {
-    clamp1(scale(c, 0.91 + 0.14 * t.clamp(0.0, 1.0)))
+    clamp1(scale(c, 0.86 + 0.2 * t.clamp(0.0, 1.0)))
 }
 
 /// **Moss** on stone, `w` 0..1 how thick.
@@ -249,6 +249,8 @@ mod tests {
             assert!(c(worn_lip(&p, 0.5, 0.5)) > c(top(&p, 0.5, 0.0)));
             assert!(c(top(&p, 0.5, 0.0)) > c(face(&p, 0.5, 0.0, 0.0)));
             assert!(c(top(&p, 0.0, 0.0)) > c(crack(&p)));
+            // The darker slab of a cracked top is still a top: over the face.
+            assert!(c(patch(top(&p, 0.0, 0.0), 0.0)) > c(face(&p, 0.5, 0.0, 0.0)));
         }
     }
 }

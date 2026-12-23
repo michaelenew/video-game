@@ -824,8 +824,8 @@ fn slabs(edge: &[Vec2], seed: u32, p: &Palette, near: bool, plain: u32) -> Vec<P
         if near && h(6) > 0.5 && clear && plain < 2 {
             // A slit: the edge point parts in two round the crack's tip.
             let (before, after) = (edge[(from + n - 1) % n], edge[(from + 1) % n]);
-            let back = at.lerp(before, (0.035 / at.distance(before).max(1e-3)).min(0.3));
-            let on = at.lerp(after, (0.035 / at.distance(after).max(1e-3)).min(0.3));
+            let back = at.lerp(before, (0.08 / at.distance(before).max(1e-3)).min(0.3));
+            let on = at.lerp(after, (0.08 / at.distance(after).max(1e-3)).min(0.3));
             ring.pop();
             ring.extend([back, tip, on]);
             pieces.push((vec![back, on, tip], dark));
@@ -849,7 +849,7 @@ fn slabs(edge: &[Vec2], seed: u32, p: &Palette, near: bool, plain: u32) -> Vec<P
     };
     let line: Vec<Vec2> = [s].into_iter().chain(bends).chain([e]).collect();
     let last = line.len() - 1;
-    let width = 0.022 + 0.02 * h(13);
+    let width = 0.045 + 0.03 * h(13);
     // Each side's copy of the line: half a width off it, closed at the ends.
     let side = |sign: f32| -> Vec<Vec2> {
         (0..=last)
@@ -900,15 +900,15 @@ fn slabs(edge: &[Vec2], seed: u32, p: &Palette, near: bool, plain: u32) -> Vec<P
     let mut ring = Vec::new();
     arc(b, a, &mut ring);
     // Back along the fracture from `a` to `b`, out round the branch on the way.
-    for i in 1..last {
+    for (i, &bend) in mine.iter().enumerate().take(last).skip(1) {
         if i == 1
             && let Some((root, dir, tip)) = branch
         {
-            let (near_side, far_side) = (root - dir * 0.05, root + dir * 0.05);
+            let (near_side, far_side) = (root - dir * 0.09, root + dir * 0.09);
             ring.extend([near_side, tip, far_side]);
             pieces.push((vec![near_side, far_side, tip], dark));
         }
-        ring.push(mine[i]);
+        ring.push(bend);
     }
     pieces.push((ring, slab(step.0)));
     let mut ring = Vec::new();
@@ -918,7 +918,7 @@ fn slabs(edge: &[Vec2], seed: u32, p: &Palette, near: bool, plain: u32) -> Vec<P
     if near {
         let mut crack: Vec<Vec2> = mine.clone();
         if let Some((root, dir, _)) = branch {
-            crack.splice(1..1, [root - dir * 0.05, root + dir * 0.05]);
+            crack.splice(1..1, [root - dir * 0.09, root + dir * 0.09]);
         }
         crack.extend(theirs[1..last].iter().rev());
         pieces.push((crack, dark));
