@@ -37,6 +37,7 @@ pub mod limb;
 pub mod rubble;
 pub mod shore;
 pub mod stone;
+pub mod summit;
 pub mod throat;
 pub mod trail;
 
@@ -945,8 +946,22 @@ pub fn build_parts(
     p: &Palette,
     near: bool,
 ) -> Option<(Mesh, Option<Mesh>)> {
+    build_all(form, size, seed, material, p, near).map(|(body, relief, _)| (body, relief))
+}
+
+/// [`build_parts`], and the lid's third mesh: what is seen only from above it
+/// (`summit::OnTheLid`).
+pub fn build_all(
+    form: Form,
+    size: Vec3,
+    seed: u32,
+    material: Material,
+    p: &Palette,
+    near: bool,
+) -> Option<(Mesh, Option<Mesh>, Option<Mesh>)> {
     let mut kit = Kit::new();
     let mut relief = Kit::new();
+    let mut above = Kit::new();
     match form {
         Form::Masonry => masonry(&mut kit, &mut relief, size, seed, p, near),
         Form::DryStone => dry_stone(&mut kit, size, seed, p),
@@ -962,12 +977,12 @@ pub fn build_parts(
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
-        Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Lid => lid::lid(&mut kit, &mut relief, &mut above, size, seed, p),
         Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
         Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
         Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
-        Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
+        Form::Bluff => return Some((bluff::bluff(size, seed, p), None, None)),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -983,7 +998,11 @@ pub fn build_parts(
         crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
         crate::shapes::lay_bend(&mut mesh);
     }
-    Some((mesh, (!relief.is_empty()).then(|| relief.build())))
+    Some((
+        mesh,
+        (!relief.is_empty()).then(|| relief.build()),
+        (!above.is_empty()).then(|| above.build()),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -2705,6 +2724,7 @@ mod tests {
             .map(|&(x, z)| [x as f32, z as f32])
             .collect();
         let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
+        let ground = summit::Top::new();
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
@@ -2712,10 +2732,23 @@ mod tests {
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,
                 "a vertex at {v} is outside the lid's thickness"
             );
-            // Over the rent: only by the lean and the lip.
+            // Near the top, nothing of the body is over air.
+            let (x, z) = (v.x + o.x, v.z + o.z);
+            if v.y > hi - 1.5 {
+                assert!(
+                    [-0.35f32, 0.0, 0.35].iter().any(|dx| {
+                        [-0.35f32, 0.0, 0.35]
+                            .iter()
+                            .any(|dz| ground.solid(x + dx, z + dz))
+                    }),
+                    "a vertex at {v} is over air"
+                );
+            }
+            // Over the rent: only by the lean and the lip, or on the roof
+            // that fills it.
             let d = look::lightwell::depth_in(&outline, v.x, v.z + o.z);
             deepest = deepest.max(-d.min(0.0)).max(0.0);
-            if d > 0.0 {
+            if d > 0.0 && v.y < hi - 7.0 {
                 assert!(d < 9.5, "a vertex at {v} is {d} m into the rent");
             }
         }
