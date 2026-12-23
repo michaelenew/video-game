@@ -1589,3 +1589,18 @@ Underfall round 13 goes now.
   above). On resuming: Engine first, for that frame.
 - In hand when paused: Underfall's upper climb (choice A: the foot, then
   the line as switchbacks); Look's climb stones and the top.
+
+## 2026-12-23 05:15 UTC — Resumed; Engine's frame fix merged
+
+- The owner: fill each 5-hour usage window without hitting the limit
+  (windows from ~04:05Z). Resumed at three leads, two workers each: Engine,
+  Underfall, Look. Hold at 08:20Z.
+- Merged whole (fast-forward): `claude/world-engine` 35624356. Sits on the
+  line (f889a3af); its gate PASS in 545 s, 3203 passed, TIMING OK, stands.
+- The frame: cause was Engine's own `lto = "off"` for quick test builds, not
+  any merge (ba32fd6f and 693db93d cost the same built the same way). Fix: a
+  moving box is asked if it is near before it is moved. Measured here after
+  the merge: 159k and 161k ns (was 350-380k), this machine at 141% of the
+  yardstick. Budget 347k.
+- net `meet` test: now requires at least one side to hear "left", still
+  both to agree; read as a flaky-wait fix, not a loosened rule.
