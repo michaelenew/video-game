@@ -1,6 +1,11 @@
-# Look lead (was the picture lead) -- HOLDING, paced, 2026-12-07
+# Look lead (was the picture lead) -- ACTIVE, paced, 2026-12-07
 
-- **RESUMED 09:11Z, the line b91d7dbb (offer 7 merged). Two workers; hold at 13:20Z; stop without retrying on a usage limit.** The coordinator's order:
+- **RESUMED 14:11Z, the line d8941fce (offer 10 merged). Two workers; hold at 18:20Z; stop without retrying on a usage limit.** The coordinator's order:
+  1. The splash's second pass with its cost (several at once, and the two queries): a spent shot read at 22 m, spray with volume, read at 16 to 25 m. Running: look17/splash (`stones` worktree).
+  2. The top's second head: the mat's green drums, the Tumble, the peg, the lip crystals; the rim with Underfall's torn cut when that lead says it is ready. Running: look17/top (`summit` worktree).
+  3. The swim poses watched in motion (a short reel); the sounds judged by a sheet, and said plainly that nobody has heard them.
+  4. The blood trail: testers are told of one and the game draws none. Draw it from what the simulation already records.
+- Was: **RESUMED 09:11Z, the line b91d7dbb (offer 7 merged). Two workers; hold at 13:20Z; stop without retrying on a usage limit.** The coordinator's order:
   1. Frame time for offers 5 to 7 (the owner's rule: nothing is complete until it is performant). 3243d8d3 against a11da88b is exactly their code. Running: look16/time, in the `summit` worktree; timed runs hold the build queue.
   2. The colours' second pass: cap the school patch's share of a body, U25 calmer, U8 clear of the water. Running: look16/colours, in the `stones` worktree.
   3. A splash and wake where a shot crosses or ends in water (`World::splashes`, `World::spent_in_water`; sound through crates/sound), and on a swimmer's dodge.
