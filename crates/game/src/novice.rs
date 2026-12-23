@@ -169,7 +169,7 @@ pub fn setup(
         .with_children(|row| {
             row.spawn((
                 Node {
-                    max_width: Val::Px(660.0),
+                    max_width: Val::Px(760.0),
                     padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)),
                     ..default()
                 },
