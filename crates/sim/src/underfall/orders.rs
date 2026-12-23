@@ -35,7 +35,8 @@ pub struct Line {
     pub says: &'static str,
 }
 
-/// **The orders**, in the order they are said. Long enough apart to read each
+/// **The orders**, in the order they are said: the way out first, since it is
+/// the one a player must not miss. Long enough apart to read each
 /// at an easy pace.
 pub const LINES: [Line; 4] = [
     Line {
@@ -43,25 +44,26 @@ pub const LINES: [Line; 4] = [
         says: "Recruit... you're alive. Good.",
     },
     Line {
-        from: 210,
-        says: "What hit us is still down here. Arm yourself. The wagon, there.",
+        from: 180,
+        says: "See the waterfall? The stones beside it go all the way up. It's the only way out.",
     },
     Line {
-        from: 570,
-        says: "Then the waterfall. The stones beside it go all the way up. It's the only way out.",
+        from: 600,
+        says: "But what hit us is still down here. Arm yourself first. The wagon, there.",
     },
     Line {
-        from: 1020,
+        from: 990,
         says: "Go. That's an order.",
     },
 ];
 
 /// The frame the hunter has no more to say from.
-pub const QUIET: u32 = 1230;
+pub const QUIET: u32 = 1200;
 
-/// How far off the hunter is heard, in metres: the ledge, the wreck under it
-/// and the first of the terraces.
-pub const HEARD: i32 = 45;
+/// How far off the hunter is heard, in metres: the ledge, the wreck, the
+/// terraces and the first of the plain. A player who only holds forward from
+/// waking still hears the way out and to arm themselves.
+pub const HEARD: i32 = 90;
 
 /// The hunter's hips in the world's coordinates.
 pub fn hunter(w: &World) -> V3 {

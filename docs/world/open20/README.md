@@ -14,3 +14,9 @@ fall. At the wreck they would be a speck.
 
 What is wrong in the first frame today: the screen says "Novice" and "bare hands" and nothing of who you are or what to do;
 the one line of words is about a wheel creaking; the beams of light over the gear draw the eye more than the fall does.
+
+## Built (12-23, 21:20Z): the words
+
+`line1.jpg`, `line2.jpg`: the first line and the longest, 1280x760, the Novice's own camera, on waking. Clear of the
+crosshair, the fall and the kit's lines. Wrong: the box of `line2` touches the feet (made wider since, to be two lines);
+there is no figure yet, so a voice comes from nowhere; the light posts over the gear still draw the eye to the right.

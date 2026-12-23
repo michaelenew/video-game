@@ -143,6 +143,42 @@ fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
                 lost
             );
         }
+        if lost > 100 && std::env::var_os("TRACE").is_some() {
+            let tape = s.tape();
+            let mut w = w0.clone();
+            let skip = (w.frame - tape.first_frame) as usize;
+            let mut path: Vec<([f32; 3], bool)> = Vec::new();
+            let mut h = w.players[0].health;
+            for inputs in tape.frames.iter().skip(skip) {
+                w.advance(*inputs);
+                let (p, o) = (w.players[0].pos, w.map_origin());
+                path.push((
+                    [m(p.x.add(o.x)), m(p.y.add(o.y)), m(p.z.add(o.z))],
+                    w.players[0].grounded,
+                ));
+                if w.players[0].health < h {
+                    break;
+                }
+                h = w.players[0].health;
+            }
+            let n = path.len();
+            let start = (0..n.saturating_sub(1))
+                .rev()
+                .find(|&i| path[i].1)
+                .unwrap_or(0);
+            let a = start.saturating_sub(30);
+            for i in (a..n).filter(|i| (i - a) % 6 == 0 && *i < start + 90) {
+                let p = path[i].0;
+                println!(
+                    "TRACE {tag} {} {:.2},{:.2},{:.2} {}",
+                    i as i64 - start as i64,
+                    p[0],
+                    p[1],
+                    p[2],
+                    path[i].1
+                );
+            }
+        }
         // Damage taken at or landing below the lookout.
         if lost > 0 && now < top {
             o.below_hp += lost;
@@ -162,7 +198,10 @@ fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
                 stood,
                 before,
                 w.phase,
-                r.lines().filter(|l| l.contains("fell") || l.contains("wake") || l.starts_with("woke")).collect::<Vec<_>>().join(" | ")
+                r.lines()
+                    .filter(|l| l.contains("fell") || l.contains("wake") || l.starts_with("woke"))
+                    .collect::<Vec<_>>()
+                    .join(" | ")
             );
             // Run the tape again from before the command: where the fall
             // that killed left the ground and where it came down.
@@ -187,7 +226,14 @@ fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
                     let d = if jump { prev } else { now_at };
                     println!(
                         "FALL {tag} t {at_t} from {} {:.1},{:.1},{:.1} aim - landed {} {:.1},{:.1},{:.1} lost {h0} KILL",
-                        name(left), left[0], left[1], left[2], name(d), d[0], d[1], d[2]
+                        name(left),
+                        left[0],
+                        left[1],
+                        left[2],
+                        name(d),
+                        d[0],
+                        d[1],
+                        d[2]
                     );
                     break;
                 }
@@ -251,6 +297,13 @@ fn climb(s: &mut Session, tag: &str, minutes: u32, stop: f32) -> R {
                     s.run("step 30");
                     if stuck == 3 {
                         look_round(s);
+                    }
+                    if std::env::var_os("STUCK").is_some() && stuck >= 3 {
+                        let p = pos(s);
+                        println!("STUCK {tag} n {stuck} at {} {:.1},{:.1},{:.1} grounded {}", name(p), p[0], p[1], p[2], s.world().players[0].grounded);
+                        for l in r.lines() {
+                            println!("STUCK {tag}   {l}");
+                        }
                     }
                     if stuck >= 6 {
                         o.why = "nowayon";
@@ -320,7 +373,12 @@ fn main() {
         s.run("step 2");
         look_round(&mut s);
         s.run(&format!("skill {skill} seed {seed}"));
-        let r = climb(&mut s, &seed.to_string(), 15, stop);
+        let r = climb(
+            &mut s,
+            &seed.to_string(),
+            std::env::var("MINS").map_or(15, |v| v.parse().unwrap()),
+            stop,
+        );
         println!(
             "RUN {skill} {seed} {} lookout {} high {:.1} s {:.0} falls {} below_s {:.0} below_hp {} hp_all {} t50 {} t95 {} t140 {} t190 {} last_hp {} found {} used {}",
             r.why,

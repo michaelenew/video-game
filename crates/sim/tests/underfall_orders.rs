@@ -72,7 +72,7 @@ fn each_line_is_said_once() {
     }
     let words: Vec<_> = said.iter().map(|s| s.1).collect();
     assert_eq!(words, LINES.iter().map(|l| l.says).collect::<Vec<_>>());
-    assert!(said[2].0 < 20 * 60, "the way out is told at {}", said[2].0);
+    assert!(said[1].0 < 5 * 60, "the way out is told at {}", said[1].0);
     assert_eq!(camp.saying(&w), None);
     assert_eq!(camp.hear(&early), None, "said again");
     assert_eq!(camp.saying(&early), None, "shown again");
@@ -94,13 +94,30 @@ fn each_line_can_be_read() {
     }
 }
 
-/// Not heard from the plain, the climb or its top.
+/// Not heard from far out on the plain, the climb or its top.
 #[test]
 fn they_are_not_heard_from_afar() {
     let mut w = world();
     let o = w.map_origin();
-    for (x, y, z) in [(-28, 190, 567), (3, 2, 540), (-24, 1, 90)] {
+    for (x, y, z) in [(-28, 190, 567), (3, 2, 540), (-24, 1, 130)] {
         w.players[0].pos = V3::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z)).sub(o);
         assert_eq!(orders::due(&w, 0), None, "({x}, {y}, {z})");
     }
+}
+
+/// **A player who only runs** hears the way out, and to arm themselves: forward
+/// held from waking, down the terraces and off over the plain (Systems'
+/// review: they were out of hearing before the waterfall was named).
+#[test]
+fn a_runner_hears_the_way_out() {
+    let mut w = world();
+    let mut camp = Camp::wake(&w);
+    let mut said = Vec::new();
+    for _ in 0..QUIET {
+        said.extend(camp.hear(&w));
+        w.advance([Input::looking_at(Input::W, 16384, 0), Input::default()]);
+    }
+    assert!(said.contains(&LINES[1].says), "{said:?}");
+    assert!(said.contains(&LINES[2].says), "{said:?}");
+    assert!(LINES[1].says.contains("waterfall") && LINES[2].says.contains("Arm yourself"));
 }

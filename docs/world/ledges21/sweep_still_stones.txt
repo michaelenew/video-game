@@ -1,0 +1,128 @@
+STONE F1 lookout top 24.0 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE F2 boulder top 2.5 held 0 climbed 0 | not held: landed on top 0 other/water 8 fell past 8
+STONE F3 boulder top 5.2 held 0 climbed 0 | not held: landed on top 0 other/water 0 fell past 16
+STONE F4 boulder top 7.4 held 0 climbed 0 | not held: landed on top 0 other/water 0 fell past 16
+STONE F5 foot hung round top 10.0 held 12 climbed 12 | not held: landed on top 0 other/water 0 fell past 4
+STONE F6 foot hung round top 11.9 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE F7 foot hung round top 14.0 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE F8 foot hung round top 16.0 held 12 climbed 12 | not held: landed on top 0 other/water 0 fell past 4
+STONE F9 foot hung round top 18.1 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE F10 foot hung round top 20.0 held 13 climbed 13 | not held: landed on top 0 other/water 0 fell past 3
+STONE F11 foot hung round top 22.0 held 9 climbed 9 | not held: landed on top 1 other/water 1 fell past 5
+STONE F12 boulder top 3.5 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F13 boulder top 2.5 held 0 climbed 0 | not held: landed on top 0 other/water 0 fell past 16
+STONE F14 spire top 31.8 held 0 climbed 0 | not held: landed on top 0 other/water 0 fell past 16
+STONE F15 boulder top 5.9 held 0 climbed 0 | not held: landed on top 0 other/water 0 fell past 16
+STONE F16 boulder top 3.2 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F17 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 6 other/water 8 fell past 2
+STONE F18 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F19 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F20 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F21 shore plate top 0.5 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F22 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F23 shore plate top 0.6 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F24 shore plate top 0.3 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F25 shore plate top 0.6 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F26 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F27 shore plate top 0.7 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F28 shore plate top 0.6 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F29 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F30 shore plate top 0.7 held 0 climbed 0 | not held: landed on top 0 other/water 16 fell past 0
+STONE F31 shore plate top 0.4 held 0 climbed 0 | not held: landed on top 7 other/water 0 fell past 9
+STONE L0 shelf slab top 25.5 held 3 climbed 1 | not held: landed on top 0 other/water 0 fell past 13
+STONE L1 line round top 27.0 held 11 climbed 8 | not held: landed on top 0 other/water 1 fell past 4
+STONE L2 line round top 28.5 held 9 climbed 9 | not held: landed on top 0 other/water 2 fell past 5
+STONE L3 line round top 30.0 held 11 climbed 11 | not held: landed on top 0 other/water 1 fell past 4
+STONE L4 line round top 31.5 held 13 climbed 13 | not held: landed on top 0 other/water 0 fell past 3
+STONE L5 line round top 33.9 held 12 climbed 12 | not held: landed on top 0 other/water 1 fell past 3
+STONE L6 rest slab top 36.4 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L7 line round top 38.8 held 12 climbed 12 | not held: landed on top 0 other/water 3 fell past 1
+STONE L8 line round top 41.2 held 13 climbed 13 | not held: landed on top 0 other/water 0 fell past 3
+STONE L9 line round top 43.7 held 8 climbed 8 | not held: landed on top 0 other/water 0 fell past 8
+STONE L10 line round top 46.0 held 9 climbed 9 | not held: landed on top 0 other/water 3 fell past 4
+STONE L11 line round top 48.4 held 7 climbed 7 | not held: landed on top 0 other/water 2 fell past 7
+STONE L12 shelf slab top 50.9 held 16 climbed 12 | not held: landed on top 0 other/water 0 fell past 0
+STONE L13 line round top 53.2 held 15 climbed 15 | not held: landed on top 0 other/water 0 fell past 1
+STONE L14 rest slab top 55.6 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L15 line round top 58.1 held 11 climbed 11 | not held: landed on top 0 other/water 2 fell past 3
+STONE L16 line round top 60.5 held 13 climbed 13 | not held: landed on top 0 other/water 3 fell past 0
+STONE L17 line round top 63.0 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE L18 line round top 65.5 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L19 line round top 68.0 held 11 climbed 11 | not held: landed on top 0 other/water 1 fell past 4
+STONE L20 line round top 70.4 held 9 climbed 9 | not held: landed on top 0 other/water 1 fell past 6
+STONE L21 line round top 72.9 held 10 climbed 10 | not held: landed on top 0 other/water 2 fell past 4
+STONE L22 line round top 75.4 held 12 climbed 12 | not held: landed on top 0 other/water 1 fell past 3
+STONE L23 rest slab top 77.6 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L24 line round top 79.4 held 14 climbed 11 | not held: landed on top 0 other/water 1 fell past 1
+STONE L25 line round top 81.7 held 7 climbed 7 | not held: landed on top 0 other/water 1 fell past 8
+STONE L26 shelf slab top 83.8 held 16 climbed 12 | not held: landed on top 0 other/water 0 fell past 0
+STONE L27 shelf slab top 85.8 held 16 climbed 12 | not held: landed on top 0 other/water 0 fell past 0
+STONE L28 shelf slab top 88.3 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L29 line round top 90.8 held 8 climbed 8 | not held: landed on top 0 other/water 3 fell past 5
+STONE L30 shelf slab top 93.0 held 7 climbed 5 | not held: landed on top 0 other/water 0 fell past 9
+STONE L31 rest slab top 95.5 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L32 shelf slab top 97.2 held 14 climbed 12 | not held: landed on top 0 other/water 0 fell past 2
+STONE L33 shelf slab top 99.3 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L34 line round top 100.8 held 12 climbed 12 | not held: landed on top 0 other/water 1 fell past 3
+STONE L35 line round top 102.3 held 11 climbed 11 | not held: landed on top 0 other/water 2 fell past 3
+STONE L36 line round top 103.9 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE L37 line round top 105.6 held 12 climbed 12 | not held: landed on top 0 other/water 2 fell past 2
+STONE L38 line round top 108.1 held 10 climbed 10 | not held: landed on top 0 other/water 2 fell past 4
+STONE L39 rest slab top 110.4 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L40 line round top 112.4 held 11 climbed 10 | not held: landed on top 0 other/water 1 fell past 4
+STONE L41 line round top 114.2 held 13 climbed 13 | not held: landed on top 0 other/water 1 fell past 2
+STONE L42 shelf slab top 116.7 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L43 line round top 119.2 held 8 climbed 8 | not held: landed on top 0 other/water 2 fell past 6
+STONE L44 line round top 121.7 held 10 climbed 10 | not held: landed on top 0 other/water 3 fell past 3
+STONE L45 shelf slab top 124.2 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L46 line round top 126.7 held 10 climbed 10 | not held: landed on top 0 other/water 1 fell past 5
+STONE L47 line round top 129.2 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L48 rest slab top 131.7 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L49 line round top 134.2 held 11 climbed 11 | not held: landed on top 0 other/water 1 fell past 4
+STONE L50 shelf slab top 136.7 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L51 line round top 138.8 held 11 climbed 11 | not held: landed on top 0 other/water 1 fell past 4
+STONE L52 line round top 140.7 held 10 climbed 10 | not held: landed on top 0 other/water 0 fell past 6
+STONE L53 line round top 143.2 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE L54 line round top 145.4 held 10 climbed 10 | not held: landed on top 0 other/water 1 fell past 5
+STONE L55 rest slab top 147.0 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L56 shelf slab top 148.6 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L57 line round top 150.9 held 12 climbed 12 | not held: landed on top 1 other/water 1 fell past 2
+STONE L58 shelf slab top 153.3 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE L59 line round top 154.9 held 13 climbed 13 | not held: landed on top 0 other/water 1 fell past 2
+STONE L60 shelf slab top 157.2 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L61 line round top 159.6 held 9 climbed 9 | not held: landed on top 0 other/water 3 fell past 4
+STONE L62 shelf slab top 161.1 held 2 climbed 1 | not held: landed on top 0 other/water 0 fell past 14
+STONE L63 line round top 162.6 held 8 climbed 8 | not held: landed on top 0 other/water 0 fell past 8
+STONE L64 line round top 164.1 held 9 climbed 9 | not held: landed on top 0 other/water 0 fell past 7
+STONE L65 line round top 166.4 held 13 climbed 8 | not held: landed on top 0 other/water 1 fell past 2
+STONE L66 line round top 168.3 held 9 climbed 9 | not held: landed on top 0 other/water 2 fell past 5
+STONE L67 shelf slab top 170.8 held 16 climbed 14 | not held: landed on top 0 other/water 0 fell past 0
+STONE L68 line round top 172.5 held 12 climbed 12 | not held: landed on top 0 other/water 1 fell past 3
+STONE L69 line round top 174.9 held 8 climbed 8 | not held: landed on top 0 other/water 3 fell past 5
+STONE L70 line round top 177.3 held 9 climbed 9 | not held: landed on top 0 other/water 0 fell past 7
+STONE L71 line round top 179.8 held 10 climbed 7 | not held: landed on top 0 other/water 0 fell past 6
+STONE L72 line round top 182.3 held 8 climbed 8 | not held: landed on top 0 other/water 1 fell past 7
+STONE L73 line round top 184.8 held 9 climbed 6 | not held: landed on top 0 other/water 3 fell past 4
+STONE L74 line round top 187.3 held 11 climbed 11 | not held: landed on top 0 other/water 0 fell past 5
+STONE F107 branch top 115.7 held 16 climbed 10 | not held: landed on top 0 other/water 0 fell past 0
+STONE F108 branch top 123.3 held 16 climbed 10 | not held: landed on top 0 other/water 0 fell past 0
+STONE F109 branch top 130.9 held 14 climbed 10 | not held: landed on top 0 other/water 0 fell past 2
+STONE F110 branch top 138.5 held 16 climbed 10 | not held: landed on top 0 other/water 0 fell past 0
+STONE F111 rest slab top 146.1 held 16 climbed 16 | not held: landed on top 0 other/water 0 fell past 0
+STONE F112 branch round top 115.7 held 9 climbed 9 | not held: landed on top 0 other/water 0 fell past 7
+STONE F115 branch round top 132.4 held 14 climbed 14 | not held: landed on top 0 other/water 0 fell past 2
+STONE F118 rest slab top 149.1 held 16 climbed 12 | not held: landed on top 0 other/water 0 fell past 0
+STONE F119 branch top 114.8 held 10 climbed 10 | not held: landed on top 0 other/water 0 fell past 6
+STONE F120 branch top 128.8 held 9 climbed 9 | not held: landed on top 0 other/water 0 fell past 7
+STONE F121 branch top 142.8 held 13 climbed 13 | not held: landed on top 0 other/water 0 fell past 3
+STONE F122 rest slab top 156.8 held 16 climbed 12 | not held: landed on top 0 other/water 0 fell past 0
+KIND boulder: edges 112 held 0 climbed 0 | landed on top 0 other/water 40 FELL PAST 72
+KIND branch: edges 112 held 94 climbed 72 | landed on top 0 other/water 0 FELL PAST 18
+KIND branch round: edges 32 held 23 climbed 23 | landed on top 0 other/water 0 FELL PAST 9
+KIND foot hung round: edges 112 held 79 climbed 79 | landed on top 1 other/water 1 FELL PAST 31
+KIND line round: edges 832 held 559 climbed 541 | landed on top 1 other/water 62 FELL PAST 210
+KIND lookout: edges 16 held 16 climbed 14 | landed on top 0 other/water 0 FELL PAST 0
+KIND rest slab: edges 160 held 160 climbed 144 | landed on top 0 other/water 0 FELL PAST 0
+KIND shelf slab: edges 256 held 218 climbed 187 | landed on top 0 other/water 0 FELL PAST 38
+KIND shore plate: edges 240 held 0 climbed 0 | landed on top 13 other/water 216 FELL PAST 11
+KIND spire: edges 16 held 0 climbed 0 | landed on top 0 other/water 0 FELL PAST 16

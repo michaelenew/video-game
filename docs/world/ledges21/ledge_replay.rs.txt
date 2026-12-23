@@ -1,0 +1,217 @@
+// Lives in crates/hunt/examples on build 945483d. LEDGE_SLACK is a local measuring
+// static that was added to arena/mod.rs there and never committed:
+//   if d.raw() < radius.raw() - LEDGE_SLACK.load(Relaxed) || ...
+//! Every time the first fighter of a replay was in the air beside an edge,
+//! and what the catch made of it. `ledge_replay <file>`
+use sim::arena::{LEDGE_SLACK, Shape, Solid, Terrain};
+use sim::replay::Tape;
+use sim::state::{Action, Lean, Player, World, lean_against};
+use sim::underfall::course;
+use sim::{Fx, Input, V3, tuning as t};
+use std::sync::atomic::Ordering::Relaxed;
+
+const SKIN: f32 = 1.0 / 32.0;
+fn m(x: Fx) -> f32 { x.to_f32_for_render() }
+fn f(v: f32) -> Fx { Fx::from_raw((v * 65536.0) as i32) }
+
+/// Stand solids in map coordinates, with names.
+fn names() -> Vec<(Solid, String)> {
+    let c = course::course();
+    let mut out = vec![];
+    let mut add = |label: String, s: &course::Stand| {
+        for (k, q) in s.solids().into_iter().enumerate() {
+            let part = if k == 0 { "" } else if k == 1 && s.flank.2 > 0 { " second rock" } else { " lump under" };
+            out.push((q, format!("{label}{part}{}", if s.bob.is_some() { " (bobbing)" } else { "" })));
+        }
+    };
+    for (i, s) in c.stands.iter().enumerate() {
+        let branch = c.branches.iter().position(|b| b.levels.iter().any(|l| l.contains(&i)));
+        let label = if let Some(k) = c.line.iter().position(|&k| k == i) { format!("L{k}") } else if let Some(k) = branch { format!("B{k}.{i}") } else { format!("F{i}") };
+        add(format!("{label} {:?}", s.sort), s);
+    }
+    add("EXIT".into(), &c.exit);
+    out
+}
+
+fn name_of(names: &[(Solid, String)], s: &Solid, o: V3) -> String {
+    let (a, b) = (s.min.add(o), s.max.add(o));
+    let near = |x: Fx, y: Fx| (m(x) - m(y)).abs() < 0.04;
+    for (q, n) in names {
+        let bob = n.ends_with("(bobbing)");
+        if near(q.min.x, a.x) && near(q.min.z, a.z) && near(q.max.x, b.x) && near(q.max.z, b.z) && (bob || near(q.max.y, b.y)) {
+            return n.clone();
+        }
+    }
+    format!("rock at map {:.0},{:.1},{:.0}", (m(a.x) + m(b.x)) / 2.0, m(b.y), (m(a.z) + m(b.z)) / 2.0)
+}
+
+fn pushes(s: &Solid, x: Fx, z: Fx, radius: Fx, lo: Fx, hi: Fx) -> bool {
+    s.min.y.raw() < hi.raw() && s.max.y.raw() > lo.raw() && match s.shape {
+        Shape::Box => s.over(x, z, radius),
+        _ => s.side_push(x, z, radius, lo, hi).is_some(),
+    }
+}
+fn blockers(g: &Terrain, at: V3, names: &[(Solid, String)], o: V3, pad: Fx) -> String {
+    let (lo, hi) = (at.y.add(f(SKIN)), at.y.add(t::body_height()));
+    let mut v: Vec<String> = g.around(at, pad).filter(|s| pushes(s, at.x, at.z, pad, lo, hi)).map(|s| name_of(names, &s, o)).collect();
+    v.sort();
+    v.dedup();
+    v.join(" + ")
+}
+
+struct Why { rank: u32, key: f32, reason: &'static str, by: String }
+
+fn ask(p: &Player, input: Input, g: &Terrain, s: &Solid, names: &[(Solid, String)], o: V3) -> Why {
+    let w = |rank, key, reason, by: String| Why { rank, key, reason, by };
+    let rel = m(s.max.y) - m(p.pos.y);
+    let (lo, hi) = (m(t::ledge_reach_low()), m(t::ledge_reach_high()));
+    if sim::water::fighting(p, g) { return w(0, 0.0, "in the water", String::new()); }
+    if p.grounded { return w(1, 0.0, "on a footing", String::new()); }
+    if p.ledge_regrab > 0 { return w(2, 0.0, "just let go", format!("{} frames left", p.ledge_regrab)); }
+    if !(p.action.actionable() || matches!(p.action, Action::Recovery { .. })) { return w(3, 0.0, "busy in a move", format!("{:?}", p.action)); }
+    if p.health <= 0 { return w(3, 0.0, "dead", String::new()); }
+    if m(p.vel.y) > 0.0 { return w(4, 0.0, "still rising", format!("{:.1} m/s up", m(p.vel.y))); }
+    if p.slam.raw() > 0 { return w(5, 0.0, "spiked", String::new()); }
+    if rel < lo { return w(9, lo - rel, "top too low for the hands (under 1.5 m over the feet)", format!("{:.2} m", lo - rel)); }
+    if rel > hi { return w(9, rel - hi, "top too high for the hands (over 2.3 m over the feet)", format!("{:.2} m", rel - hi)); }
+    let (radius, reach) = (t::body_radius(), t::ledge_reach());
+    let (ex, ez) = s.nearest_on_top(p.pos.x, p.pos.z);
+    let gap = V3::new(p.pos.x.sub(ex), Fx::ZERO, p.pos.z.sub(ez));
+    let dfx = sim::math::wide_flat_len(gap);
+    if dfx.raw() < radius.raw() {
+        let short = m(radius) - m(dfx);
+        if short <= 0.002 { return w(10, short, "inside the radius by rounding (flush on the face)", format!("{} raw = {:.2} mm", radius.raw() - dfx.raw(), short * 1000.0)); }
+        return w(10, short, "body partly over the top or under the rim (middle within the radius)", format!("{:.0} mm; rock against body: {}", short * 1000.0, blockers(g, p.pos, names, o, radius.add(f(0.04)))));
+    }
+    if dfx.raw() > radius.add(reach).raw() {
+        let far = m(dfx) - m(radius) - m(reach);
+        return w(10, far, "further from the rim than the reach (0.2 m past the body)", format!("{far:.2} m; held out by: {}", blockers(g, p.pos, names, o, radius.add(f(0.04)))));
+    }
+    let edge = sim::arena::Edge { at: V3::new(ex, s.max.y, ez), normal: V3::new(gap.x.div(dfx), Fx::ZERO, gap.z.div(dfx)) };
+    let hang = edge.hang(t::ledge_depth());
+    let b = blockers(g, hang, names, o, radius);
+    if !b.is_empty() { return w(11, 0.0, "no room to hang beside the edge", b); }
+    if m(g.floor_below(hang)) >= m(hang.y) { return w(12, 0.0, "something under the hanging feet", String::new()); }
+    if lean_against(input, edge.normal) == Lean::Away { return w(13, 0.0, "stick away from the face", String::new()); }
+    let away = p.vel.x.mul(edge.normal.x).add(p.vel.z.mul(edge.normal.z));
+    if away.raw() > t::ledge_away().raw() { return w(14, 0.0, "moving away from the face", format!("{:.1} m/s", m(away))); }
+    let near = g.ledge_near(p.pos, t::ledge_reach_low(), t::ledge_reach_high(), t::ledge_reach(), t::ledge_depth());
+    w(20, 0.0, "all met for this edge", format!("catch picks {:?}", near.map(|e| (m(e.at.x), m(e.at.y), m(e.at.z)))))
+}
+
+/// One visit of the air beside one top.
+struct Visit {
+    key: String,
+    from: u32,
+    to: u32,
+    before: World,
+    inputs: Vec<[Input; sim::state::MAX_PLAYERS]>,
+    best: Option<(Why, u32, f32, f32, bool)>,
+    rel: (f32, f32),
+    gap: f32,
+    stick: bool,
+    taken: bool,
+    after: &'static str,
+    top: f32,
+    solid: Solid,
+    slack: [bool; 3],
+    closed: bool,
+}
+
+fn mine(p: &Player, s: &Solid) -> bool {
+    if !p.ledge.is_some() { return false; }
+    let e = p.ledge.edge.at;
+    let (x, z) = s.nearest_on_top(e.x, e.z);
+    (m(e.y) - m(s.max.y)).abs() < 0.16 && (m(x) - m(e.x)).abs() < 0.08 && (m(z) - m(e.z)).abs() < 0.08
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("a replay");
+    let tape = Tape::from_text(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let names = names();
+    let mut visits: Vec<Visit> = vec![];
+    let mut catches = vec![];
+    let (mut airborne, mut all_met_uncaught) = (0u32, 0u32);
+    let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false);
+    let end = tape.play(&mut books, |before, inputs, after| {
+        let p = after.players[0];
+        let input = inputs[0];
+        let o = after.map_origin();
+        let caught_now = p.ledge.is_some() && !before.players[0].ledge.is_some();
+        if caught_now { catches.push((after.frame, m(p.ledge.edge.at.x.add(o.x)), m(p.ledge.edge.at.y.add(o.y)), m(p.ledge.edge.at.z.add(o.z)))); }
+        // What becomes of a visit: stood on its top within two seconds.
+        for v in visits.iter_mut().rev().take(12) {
+            if v.after.is_empty() && after.frame > v.from && after.frame <= v.to + 120 {
+                let (ex, ez) = v.solid.nearest_on_top(p.pos.x, p.pos.z);
+                let d = ((m(p.pos.x) - m(ex)).powi(2) + (m(p.pos.z) - m(ez)).powi(2)).sqrt();
+                if p.grounded && (m(p.pos.y) - v.top).abs() < 0.2 && d < 0.55 { v.after = "stood on it"; }
+            }
+        }
+        for v in visits.iter_mut().rev().take(12) {
+            if !v.closed && after.frame <= v.to + 8 { v.inputs.push(inputs); } else { v.closed = true; }
+            if !v.taken && mine(&p, &v.solid) && after.frame <= v.to + 2 { v.taken = true; }
+        }
+        if p.grounded || p.aboard() || (p.ledge.is_some() && !caught_now) { return; }
+        airborne += 1;
+        let g = after.terrain();
+        let radius = m(t::body_radius());
+        for s in g.around(p.pos, f(1.5)) {
+            let rel = m(s.max.y) - m(p.pos.y);
+            if !(0.5..=3.0).contains(&rel) { continue; }
+            let (ex, ez) = s.nearest_on_top(p.pos.x, p.pos.z);
+            let d = ((m(p.pos.x) - m(ex)).powi(2) + (m(p.pos.z) - m(ez)).powi(2)).sqrt();
+            let gap = d - radius;
+            // Beside it: not with its middle under the top, and within half a metre.
+            // ... or against the stone's rock, however far the rim is.
+            let against = { let pad = t::body_radius().add(f(0.05)); pushes(&s, p.pos.x, p.pos.z, pad, p.pos.y.add(f(SKIN)), p.pos.y.add(t::body_height())) };
+            if d < 0.05 || (gap > 0.5 && !against) { continue; }
+            let key = name_of(&names, &s, o);
+            let why = ask(&p, input, &g, &s, &names, o);
+            if why.rank == 20 && !p.ledge.is_some() { all_met_uncaught += 1; }
+            let at = visits.iter().rposition(|v| v.key == key && after.frame <= v.to + 12);
+            let k = match at {
+                Some(k) => k,
+                None => {
+                    visits.push(Visit { key, from: after.frame, to: after.frame, before: before.clone(), inputs: vec![inputs], best: None, rel: (rel, rel), gap, stick: false, taken: false, after: "", top: m(s.max.y), solid: s, slack: [false; 3], closed: false });
+                    visits.len() - 1
+                }
+            };
+            let v = &mut visits[k];
+            v.to = after.frame;
+            v.rel = (v.rel.0.min(rel), v.rel.1.max(rel));
+            v.gap = v.gap.min(gap);
+            let (ax, az) = input.move_axis();
+            v.stick |= ax != 0 || az != 0;
+            if mine(&p, &v.solid) { v.taken = true; }
+            let better = match &v.best {
+                None => true,
+                Some((b, ..)) => why.rank > b.rank || (why.rank == b.rank && why.key < b.key),
+            };
+            if better { v.best = Some((why, after.frame, rel, gap, ax != 0 || az != 0)); }
+        }
+    }).expect("plays");
+    eprintln!("replay matched the game's end: {:?}; airborne frames {airborne}; frames all met and not caught {all_met_uncaught}", tape.matched(&end));
+    // The same moments again, from the same worlds and inputs, with slack.
+    for v in visits.iter_mut().filter(|v| !v.taken) {
+        for (i, slack) in [66, 262, 2048].into_iter().enumerate() {
+            LEDGE_SLACK.store(slack, Relaxed);
+            let mut w = v.before.clone();
+            let s = v.solid;
+            for inp in &v.inputs {
+                w.advance(*inp);
+                if mine(&w.players[0], &s) { v.slack[i] = true; break; }
+            }
+            LEDGE_SLACK.store(0, Relaxed);
+        }
+    }
+    println!("frames\tstone\tfeet below top\tgap m\tdirection held\tresult\tfirst condition refusing\tby how much\tafter\ttakes with 1mm/4mm/31mm slack");
+    for v in &visits {
+        let (why, frame, rel, gap, stick) = v.best.as_ref().unwrap();
+        let yn = |b: bool| if b { "y" } else { "n" };
+        let (result, reason, by) = if v.taken { ("TAKEN", "-", String::new()) } else { ("refused", why.reason, why.by.clone()) };
+        println!("{}-{} (at {frame})\t{}\t{rel:.2} ({:.2}..{:.2})\t{gap:.3}\t{}\t{result}\t{reason}\t{by}\t{}\t{}", v.from, v.to, v.key, v.rel.0, v.rel.1, yn(*stick), v.after,
+            if v.taken { "-".into() } else { format!("{}{}{}", yn(v.slack[0]), yn(v.slack[1]), yn(v.slack[2])) });
+    }
+    eprintln!("catches in the replay: {}", catches.len());
+    for c in catches { eprintln!("  frame {} at map {:.2},{:.2},{:.2}", c.0, c.1, c.2, c.3); }
+}

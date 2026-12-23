@@ -120,7 +120,7 @@ impl Session {
         // The dying hunter's orders: told, and they wake nothing.
         if let Some(says) = c.hear(&self.w) {
             evs.push(Ev {
-                kind: Kind::Pet,
+                kind: Kind::Says,
                 at,
                 text: format!("{}: \"{says}\"", sim::underfall::orders::SPEAKER),
             });

@@ -219,10 +219,12 @@ pub enum Kind {
     Cap,
     /// The morph's mood changing: told, never a wake.
     Pet,
+    /// Somebody spoke to her: the dying hunter's orders. Told, never a wake.
+    Says,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 16] = [
+    const ALL: [(Kind, &'static str); 17] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -239,13 +241,14 @@ impl Kind {
         (Kind::Stuck, "stuck"),
         (Kind::Cap, "cap"),
         (Kind::Pet, "pet"),
+        (Kind::Says, "says"),
     ];
 
     fn name(self) -> &'static str {
         Kind::ALL.iter().find(|(k, _)| *k == self).unwrap().1
     }
 
-    fn bit(self) -> u16 {
+    fn bit(self) -> u32 {
         1 << Kind::ALL.iter().position(|(k, _)| *k == self).unwrap()
     }
 }
@@ -359,7 +362,7 @@ pub struct Session {
     chain: Chain,
     progress: Progress,
     /// Which events wake an intent, as [`Kind::bit`]s.
-    pub(crate) wake: u16,
+    pub(crate) wake: u32,
     /// The fighter's hp at the first frame of the command now running.
     pub(crate) hp0: i32,
     /// How near a creature's wind-up has to be to wake the agent, metres.
