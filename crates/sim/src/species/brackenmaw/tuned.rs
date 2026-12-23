@@ -7,7 +7,7 @@
 //! the Brackenmaw's own, then one row per move (`oven::MonsterField`).
 
 #[rustfmt::skip]
-pub const KNOBS: [i32; 366] = [
+pub const KNOBS: [i32; 371] = [
            65536, // brackenmaw.size_(x) = 1
             7000, // brackenmaw.health = 7000
              150, // brackenmaw.breakable_part_health = 150
@@ -150,6 +150,11 @@ pub const KNOBS: [i32; 366] = [
           196608, // brackenmaw_·_leap.its_pounce_pulls_up_this_far_short_of_its_mark_(its_middle_to_the_mark's) = 3
           262144, // brackenmaw_·_thread.resting,_a_fighter_this_near_wakes_it_even_when_it_has_just_given_a_chase_up = 4
               75, // brackenmaw_·_thread.it_is_hurt,_and_limps_home_rather_than_back_to_its_loop,_under_this_much_of_its_health_(%) = 75
+              50, // brackenmaw_·_worn.under_this_much_of_its_health_(%)_it_is_badly_hurt = 50
+              50, // brackenmaw_·_worn.the_blow_that_wears_it_down_a_stage_staggers_it_for = 50
+            9830, // brackenmaw_·_worn.each_stage,_its_body_dips_this_far_on_the_bad_foreleg's_step = 0.15
+             983, // brackenmaw_·_worn.each_stage,_its_neck_heaves_this_much_more_at_rest_(turns) = 0.015
+          393216, // brackenmaw_·_worn.hurt,_on_its_feet,_it_leaves_blood_every = 6
               30, // brackenmaw.rake.startup = 30
                4, // brackenmaw.rake.active = 4
               12, // brackenmaw.rake.recovery = 12

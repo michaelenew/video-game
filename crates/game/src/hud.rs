@@ -58,12 +58,6 @@ const INK: Color = Color::srgb(0.86, 0.90, 0.96);
 /// The frame readout. Dimmer than the fighters' own lines, because it is a
 /// developer's instrument rather than part of the fight.
 const STEP: Color = Color::srgb(0.62, 0.70, 0.80);
-/// The creature. Its health bar reads in the same colour as the ridge, which is
-/// the part of it you are trying to reduce.
-const QUARRY: Color = Color::srgb(0.86, 0.32, 0.22);
-/// Its poise -- how close it is to going over. A different colour because it is
-/// a different resource and it refills.
-const POISE: Color = Color::srgb(0.98, 0.78, 0.35);
 const DIM: Color = Color::srgb(0.52, 0.58, 0.67);
 /// The Dual mage's two forces. Read against each other rather than in
 /// isolation: the bar is one thing with two ends, so the two colours have to be
@@ -155,20 +149,6 @@ pub struct OnlineText;
 /// King of the Hill's line: the clocks and the point (`sim::versus`).
 #[derive(Component)]
 pub struct HillText;
-
-/// The creature's health, and how close it is to losing its footing.
-///
-/// One row rather than two, because they are read together: the question the
-/// player is asking is "can I get it down before it gets me", and poise is the
-/// answer to "is it worth climbing right now".
-#[derive(Component)]
-pub struct QuarryRow;
-
-#[derive(Component)]
-pub struct QuarryBar;
-
-#[derive(Component)]
-pub struct PoiseBar;
 
 /// The Dual mage's bar: where she sits between the two forces.
 ///
@@ -408,26 +388,6 @@ pub fn setup(mut commands: Commands) {
             })
             .with_children(|row| {
                 spawn_heart(row, 0);
-            });
-
-            // The creature's bars, under the fighters' own. Hidden entirely in
-            // a versus match rather than drawn empty: a bar for something that
-            // is not there is a thing to wonder about.
-            root.spawn((
-                Node {
-                    width: Val::Percent(100.0),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(3.0),
-                    margin: UiRect::top(Val::Px(8.0)),
-                    ..default()
-                },
-                Visibility::Hidden,
-                QuarryRow,
-            ))
-            .with_children(|row| {
-                spawn_meter(row, 12.0, QUARRY, QuarryBar);
-                spawn_meter(row, 5.0, POISE, PoiseBar);
             });
 
             root.spawn(Node {
@@ -1180,13 +1140,8 @@ type MeterFillQuery<'w, 's> = Query<
         &'static mut Node,
         &'static mut BackgroundColor,
     ),
-    (Without<QuarryBar>, Without<PoiseBar>, Without<HealthBar>),
+    Without<HealthBar>,
 >;
-
-type QuarryQuery<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<QuarryBar>, Without<PoiseBar>, Without<HealthBar>)>;
-type PoiseQuery<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<PoiseBar>, Without<QuarryBar>, Without<HealthBar>)>;
 
 type StateQuery<'w, 's> = Query<
     'w,
@@ -1297,17 +1252,13 @@ type BannerQuery<'w, 's> = Query<
 pub fn update(
     sim: Res<crate::Sim>,
     mut bars: Query<(&HealthBar, &mut Node)>,
-    mut quarry: QuarryQuery,
-    mut poise: PoiseQuery,
-    mut quarry_row: Query<&mut Visibility, (With<QuarryRow>, Without<MeterRow>)>,
-    mut meter_rows: Query<(&MeterRow, &mut Visibility), Without<QuarryRow>>,
+    mut meter_rows: Query<(&MeterRow, &mut Visibility)>,
     mut meter_tracks: Query<(&MeterTrack, &mut BorderColor)>,
     mut meter_fills: MeterFillQuery,
     mut states: StateQuery,
     mut rounds: RoundQuery,
     mut banner: BannerQuery,
     mut step: StepQuery,
-    mut seen_full: Local<(u32, [i32; sim::monster::MAX_MONSTERS])>,
 ) {
     for mut text in step.iter_mut() {
         set_text(&mut text, step_readout(&sim));
@@ -1370,62 +1321,6 @@ pub fn update(
         };
     }
 
-    // The creature, if there is one. **Not a resident herd**: the Underfall's
-    // waders are not a hunt, and a bar for "what is left of the pack" drawn
-    // across the middle of its first frame is a fight that has not begun.
-    if let Ok(mut visible) = quarry_row.single_mut() {
-        *visible = if sim.cur.creatures_here() && !sim.cur.resident() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-    }
-    if let Some(beast) = sim.cur.monster() {
-        if let Ok(mut node) = quarry.single_mut() {
-            // Every body in the fight on the one bar: two cats are one hunt.
-            // Each body's full is the most it has been seen with since the
-            // hunt began, which covers a pool its fight sets for itself (the
-            // Pair's, with two hunters).
-            if sim.cur.frame < seen_full.0 {
-                seen_full.1 = [0; sim::monster::MAX_MONSTERS];
-            }
-            seen_full.0 = sim.cur.frame;
-            let (mut now, mut full) = (0, 0);
-            for (slot, m) in sim.cur.monsters.iter().enumerate() {
-                let Some(m) = m else { continue };
-                seen_full.1[slot] = seen_full.1[slot].max(m.health).max(m.sp().health());
-                now += m.health.max(0);
-                full += seen_full.1[slot];
-            }
-            let share = now as f32 / full.max(1) as f32;
-            node.width = Val::Percent(100.0 * share);
-        }
-        if let Ok(mut node) = poise.single_mut() {
-            let share = beast.poise.max(0) as f32 / beast.sp().poise_max().max(1) as f32;
-            node.width = Val::Percent(100.0 * share.min(1.0));
-        }
-    } else if sim.cur.pack.is_some() {
-        // A pack and nothing else: the bar is what is left of all of it,
-        // every body that has stood in the fight counted at its full health.
-        let sp = sim.cur.critters.sp();
-        let (now, full) =
-            sim.cur
-                .critters
-                .iter()
-                .filter(|c| c.present())
-                .fold((0, 0), |(now, full), c| {
-                    let max = sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health);
-                    let left = if c.alive() { c.health as i32 } else { 0 };
-                    (now + left, full + max)
-                });
-        if let Ok(mut node) = quarry.single_mut() {
-            node.width = Val::Percent(100.0 * now as f32 / full.max(1) as f32);
-        }
-        if let Ok(mut node) = poise.single_mut() {
-            node.width = Val::Percent(0.0);
-        }
-    }
-
     for (tag, mut text) in states.iter_mut() {
         let p = &sim.cur.players[seat(&sim, tag.0)];
         // Between fighters, how far the next blow throws this one, where Smash
@@ -1472,42 +1367,42 @@ pub fn update(
     }
 
     if let Ok(mut t) = banner.single_mut() {
-        let line = match sim.cur.phase {
-            Phase::Fighting => String::new(),
-            // The pick before a versus round: the seconds left, and who is
-            // done. Rounded up, so it reads 1 until the round starts.
-            Phase::Picking { left, ready } => {
-                let secs = (left as u32).div_ceil(60);
-                let me = sim.local_player();
-                let present = sim.cur.present();
-                let waiting = (0..present).filter(|&i| ready & (1 << i) == 0).count();
-                let you = if ready & (1 << me) != 0 {
-                    format!("ready -- waiting on {waiting}")
-                } else {
-                    "Tab to change class, Enter when ready".to_string()
-                };
-                format!("choose your class  {secs}\n{you}")
-            }
-            Phase::RoundOver { winner, .. } if winner == sim::state::QUARRY => {
-                match sim.cur.hunted().into_iter().flatten().next() {
-                    Some(s) => format!("the {} stands", s.get().name),
-                    None => "the quarry stands".into(),
-                }
-            }
-            Phase::RoundOver { winner, .. } if winner == u8::MAX && sim.cur.front.on => {
-                "time: the line is level".into()
-            }
-            Phase::RoundOver { winner, .. } if winner == u8::MAX => "double KO".into(),
-            Phase::RoundOver { winner, .. } if sim.cur.front.on => {
-                format!("{} side takes the line", SIDE_NAMES[winner as usize % 2])
-            }
-            Phase::RoundOver { .. } if sim.cur.hunting() => "the hunt is over".into(),
-            Phase::RoundOver { winner, .. } if sim.cur.hill.on => {
-                format!("{} side holds the hill", SIDE_NAMES[winner as usize % 2])
-            }
-            Phase::RoundOver { winner, .. } => format!("player {} wins the round", winner + 1),
-        };
-        set_text(&mut t, line);
+        set_text(&mut t, banner_line(&sim.cur, sim.local_player()));
+    }
+}
+
+/// The words in the middle of the screen between rounds, for the player in
+/// seat `me`. Empty while fighting, and after a lost hunt.
+fn banner_line(w: &sim::World, me: usize) -> String {
+    match w.phase {
+        Phase::Fighting => String::new(),
+        // The pick before a versus round: the seconds left, and who is
+        // done. Rounded up, so it reads 1 until the round starts.
+        Phase::Picking { left, ready } => {
+            let secs = (left as u32).div_ceil(60);
+            let present = w.present();
+            let waiting = (0..present).filter(|&i| ready & (1 << i) == 0).count();
+            let you = if ready & (1 << me) != 0 {
+                format!("ready -- waiting on {waiting}")
+            } else {
+                "Tab to change class, Enter when ready".to_string()
+            };
+            format!("choose your class  {secs}\n{you}")
+        }
+        // A lost hunt says nothing.
+        Phase::RoundOver { winner, .. } if winner == sim::state::QUARRY => String::new(),
+        Phase::RoundOver { winner, .. } if winner == u8::MAX && w.front.on => {
+            "time: the line is level".into()
+        }
+        Phase::RoundOver { winner, .. } if winner == u8::MAX => "double KO".into(),
+        Phase::RoundOver { winner, .. } if w.front.on => {
+            format!("{} side takes the line", SIDE_NAMES[winner as usize % 2])
+        }
+        Phase::RoundOver { .. } if w.hunting() => "the hunt is over".into(),
+        Phase::RoundOver { winner, .. } if w.hill.on => {
+            format!("{} side holds the hill", SIDE_NAMES[winner as usize % 2])
+        }
+        Phase::RoundOver { winner, .. } => format!("player {} wins the round", winner + 1),
     }
 }
 
@@ -1560,7 +1455,7 @@ pub fn update_rival(
 }
 
 type SeatRowQuery<'w, 's> =
-    Query<'w, 's, &'static mut Visibility, (With<SeatRow>, Without<QuarryRow>, Without<MeterRow>)>;
+    Query<'w, 's, &'static mut Visibility, (With<SeatRow>, Without<MeterRow>)>;
 
 /// One seat past the first two, in the [`SeatRow`]: shown while it is played.
 #[derive(Component)]
@@ -1570,7 +1465,7 @@ type SeatColumnQuery<'w, 's> = Query<
     'w,
     's,
     (&'static SeatColumn, &'static mut Visibility),
-    (Without<SeatRow>, Without<QuarryRow>, Without<MeterRow>),
+    (Without<SeatRow>, Without<MeterRow>),
 >;
 
 /// Show the row of seats past the first two only while one of them is seated.
@@ -2093,6 +1988,16 @@ mod tests {
         heart.initialize(&mut world);
         let mut rival = IntoSystem::into_system(update_rival);
         rival.initialize(&mut world);
+    }
+
+    #[test]
+    fn a_lost_hunt_says_nothing_and_a_won_one_says_so() {
+        let mut w = sim::World::hunt([sim::Class::Champion; sim::state::MAX_PLAYERS]);
+        let over = |winner| Phase::RoundOver { winner, left: 60 };
+        w.phase = over(sim::state::QUARRY);
+        assert_eq!(banner_line(&w, 0), "");
+        w.phase = over(0);
+        assert_eq!(banner_line(&w, 0), "the hunt is over");
     }
 
     #[test]

@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as blood mage, read the kit. A brackenmaw (hp 6999) was 23 m ahead, with lakestilts far off under a huge stone roof.
+   frame 22: Turned all the way round.
+   frame 182: Watched it wind up a pounce with an amber mark on the floor.
+   frame 226: Dodged right and it was left "open".
+   frame 283: Rend and Sweep landed for 33 and 36.
+   frame 425: Black spike hit for 55. A dark red patch appeared and my hp went back up to 1000.
+   frame 507-2961: Tried Coagulate, then let the auto intent fight. The brackenmaw went down to 5639.
+   frame 3642: Ran off. A six-legged creature (about 6 m) conjured something and hit me for 110.
+   frame 4337: The escape bot stopped at water; I now had a four-legged creature (about 3 m) ahead.
+   frame 4445: Looked up at a tall stepped crag.
+   frame 5245-6725: Had the bot walk and climb up the crag to y 70. The brackenmaw took a swipe at me on the way up.
+   frame 6769-6799: From up there saw the whole flooded cave and a waterfall with stones spiralling up to the roof.
+   frame 7159: Jumped about and fell, -148.
+   frame 7229-10789: Asked the bot to go to the waterfall; it spent the full 60 s on the crag stones without getting down.
+   frame 10899-11517: Walked down the ledges by hand. A hard landing left me at 157 hp.
+   frame 14168: Reached the foot of the waterfall (80% of the way in water).
+   frame 14282: Looked straight up: blue sky through a hole in the roof, with floating stones and beams.
+   frame 17882-20162: The climb bot took me up the floating stones, to y 121 and then y 197, out onto the roof.
+   frame 21259-23607: Walked to a tall rock tower and circled it looking for a way up. I never got onto it.
+   frame 24373-24483: Found two thin spires and looked down into the dark hole I had come out of.
+   frame 27571: Walked to a mountain with a winding stair and a frame or arch on the summit.
+   frame 30525: Climbed 14 steps to y 213.5, where the bot said the next ledge was 8.2 m up.
+   frame 30754-30835: Walked forward to look for the way on, went off the edge, and got "fell -- you wake at -21,24, whole".
+   frame 30928: Woke at the other end of the cave with a long view of the whole place.
+   frame 31773-31981: Spiked a lakestilt herd inside an orange swarm, then used Coagulate. The leader kept losing hp and the herd bolted.
+   frame 32062-33573: Met a tiny (0.5 m) four-legged thing that rushed and flung quills. I never damaged it (hp 275 throughout).
+   frame 33573-34465: The brackenmaw was beside me again. Repeated dodge, spike, Coagulate: 5491 to 2812, then one hit of 1040 and then "the brackenmaw falls".
+   frame 34653-35133: Stood and watched the herd graze.
+   frame 35463-36427: Crouch-walked toward the herd and got from 51 m to 28 m without it bolting. Stopped there.
+
+2. The moments
+   Arrival:
+   - Expected: nothing in particular.
+   - Happened: a big cave with water, trees and a grey roof, and a large creature already close. I watched it before doing anything (frame 22-182).
+   First sight:
+   - Expected: that it would ignore me for a while.
+   - Happened: it pounced. The amber mark made me dodge sideways, and it worked (frame 182-226).
+   First fight:
+   - Expected: my melee to matter.
+   - Happened: Rend and Sweep did 33-36 against 6999 (frame 283), so I ran (frame 3000-4337). Much later I found that spike, then Coagulate on the blood it leaves, was far stronger, and killed it (frame 33573-34465).
+   First death: did not die. At frame 30835 I fell off the mountain stair on 157 hp and was put back at the far end with 1000 hp. The game called it "fell", not death. It cost me my place on the mountain and I did not go back.
+
+3. Where I was lost, bored or stuck
+   - frame 7229-10789: the bot "go waterfall" used all 60 s on the crag stones. I looked down and walked off the ledges by hand.
+   - frame 21618 and 23212: "climb" at the tower answered "as high as asked" without moving, because I gave it ground coordinates. I walked round the base (frame 21618-23607) and gave up on the tower.
+   - frame 28000-30699: hunting for the next step on the mountain. Turned round, looked up and down, re-ran climb.
+   - frame 30729: I could not tell which way the stair went on. Walking forward to check is what dropped me.
+   - frame 23667-27571: the roof is mostly flat green, and the long walk was the dullest stretch.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36427: crouched in shallow water, 28 m from the lakestilt herd and its swarm. Something else: I had passed the minimum length (36000 frames, 10:07 session time) and decided to stop.
+   What I still wanted to do next: get back up to the mountain summit, find a way up the tower, and see the swarm and crawler up close. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - see where the next foothold was; I was trying to carry on up the mountain stair (frame 30525-30699).
+   - be told what Coagulate and the "plants" meter do; I was working out my own kit (frame 425-507, 31861).
+   - point at something I could see and say "climb that"; the tower had no landmark name (frame 21618).
+   - be warned before walking off a 24 m edge when steering by hand with low health (frame 30754; the edge line was there the frame before and I pushed on anyway).
+
+5. It would be cool if ...
+   - there were something to find at the top of the mountain frame and on the tower with the brown beam (frame 27953, 22511), if there isn't already.
+   - the roof had more to meet along the long flat walks (frame 24373-27571).
+   - a fall from up high let you choose to come back near where you fell (frame 30835).
+
+6. Would I go on? Why, or why not?
+   Yes. The climb out through the roof into open sky (frame 14282-20162) was the best part, and it made me want to see the summit and the tower. Killing the brackenmaw with my own combination (frame 34465) made me want to try the blood kit on other creatures.
+
+7. Answers at pauses
+   The game did not ask a question at any pause.
+

@@ -1061,6 +1061,29 @@ move. *Revert* is off in a match (every knob at once is more than a match holds;
 ↺ still works). `sim/tests/match_edits.rs` and `net/tests/synctest_edits.rs` hold it, each
 alone in its file because the store is the process's.
 
+### Creature health bars
+
+Every creature that can be hurt has a bar over it that moves with it (2026-12-23, the owner:
+"just give everything a health bar that lives in clear view and moves with the thing"):
+monsters, each body of a pack or herd, each bred creature, and one over a swarm. It replaced
+the fixed bar under the HUD. `view::bars` is the pure half -- which creatures, the point over
+each crown, the fill, the layout -- and `game::bars` projects and paints it with egui's painter,
+so it faces the camera, is the same size at any distance and is drawn over the body.
+
+- **A hit shows**: the slice just lost stays pale (never under three pixels), holds, drains, and
+  the bar flashes. The memory is fed by the simulation frame going forward, so frames run again
+  by a rollback do not flash twice.
+- **Not noise**: unhurt and not in a move, a small body's bar is thin and dim. Nothing beyond
+  40 m unless it is after you. In a heap the struck and hurt are placed first and stacked; a thin
+  bar that would lie on another is left out.
+- **In view**: a crown off the top holds its bar at the screen's edge, clear of the player's own
+  corner; a creature wholly off screen has none; one behind a wall or a hill has none
+  (`aim::terrain_sight`, a few creatures a frame).
+- A creature that can be knocked down has its poise as a thin second line. The far pictures of
+  sleeping creatures and the Meadow's records cannot be hit and have none.
+
+The numbers are constants at the top of `view::bars`: presentation only, so not in the Oven.
+
 ### Class pickers
 
 A click-to-cycle button beside your health bar, showing your class. **F8**, and on
@@ -1070,7 +1093,7 @@ and the button *is* the class name, so it labels itself.
 There is one, not one per player (2026-10-20). The HUD used to mirror a second set -- health,
 picker, class meters, frame readout -- on the right, for two people at one keyboard, which
 nobody does. The other fighter (the dummy, the sparring bot, a person online) has one bar,
-centred under the round counter the way a creature's is. Its class, what it does (the sparring
+centred under the round counter. Its class, what it does (the sparring
 bot's difficulty among it, five levels), and whether
 it is in a hunt or the valley's peaceful places at all are the Esc menu's *Training dummy*
 section (`menu::dummy`); a duel always has it. Online,

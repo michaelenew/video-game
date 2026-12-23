@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as Champion. A cavern with water, trees, a grey roof, and the brackenmaw (hp 6999) 23 m ahead.
+   frame 22: Turned all the way round. Roof about 130 m up, walls all round, a herd of lakestilts about 135 m off.
+   frame 182: Watched for a while. The brackenmaw wound up a pounce and an amber patch appeared on the floor.
+   frame 214: Dodged left. The patch turned red beside me and I took nothing.
+   frame 222-283: Closed in and hit it with the sword three times (32, 36, 60).
+   frame 371: Tried rmb and q and stood still. A snap took 78.
+   frame 424-548: Tried e, f, r. Landed hits of 135 and 155 and was raked twice. I couldn't tell what q or r did.
+   frame 805: Let the scripted "auto" hunter play for a moment. The view swung round to a waterfall column, a hole in the roof, and a spiral of stones hanging under it.
+   frame 845: Asked to walk to "lid hole". The game said it is about 135 m up in the roof.
+   frame 865-4465: Walked toward the far landmark ("course"). The brackenmaw came with me the whole way.
+   frame 4865: Ran from it and ended up among round stones standing over water.
+   frame 4875: Looked up and saw more round stones overhead, seen from underneath.
+   frame 5148-6472: Swam and jumped about trying to get onto a stone. Got onto one, and the brackenmaw got on it too.
+   frame 6517-7887: Was hit several times while looking up and swimming (down to 604).
+   frame 6990: Stepped back to (30,507) and saw the whole route: discs on the water, pillars, higher discs, then blocks up to the hole.
+   frame 8230: Stood on the first disc (y 0.7). The next jump dropped me in the water (frame 8285).
+   frame 9887-11535: Climbed with the climb bot: y 4.5, 7.4, 10.0, 14.0.
+   frame 11763: Tried the next stone and fell 14 m into the water.
+   frame 12370-13412: Retried three times. Each time I got to y 10 and then ended at y 3.2.
+   frame 13817: Tried the jump by hand with a run-up and fell too. Gave up the climb.
+   frame 17122: Swam to the lakestilts. They are tall blocks in the water; one had only 120 hp.
+   frame 18232: Hit that one for 64 and the game told me it was a young lakestilt. Herd bolts showed at 17807 and 18245, and one jabbed. I didn't finish it off.
+   frame 19132-19692: Fled into a forest at 244 hp. The brackenmaw was still close.
+   frame 25092-30492: Walked back across the lake toward the winding rock (the "crag"). The brackenmaw was 152 m behind by 30492.
+   frame 35122-35166: Stood on the crag slope (y 10.6) with a tall dark red post on it. The walk stopped as "slow".
+   frame 35260: Looked down on myself and swung near the post. Nothing I could see came of it.
+   frame 35422-36509: Tried side1, mmb, side2, crouch and jump. The meter read "hammer", then "spear" after rmb.
+   frame 36577: "kit" showed lmb sword, rmb spear, mmb hammer. "score" said this start can't be scored. Stopped.
+
+2. The moments
+   Arrival:
+     Expected a quiet place to learn the buttons. Got a huge roofed lake valley with a large hunter already 23 m in front of me (frame 0). At first it was only a small red shape behind my own figure.
+   First sight:
+     The brackenmaw at frame 0 was not much of a sight. The hole and the hanging stones at frame 805/845 were. I expected to be able to walk there and couldn't, because it is in the roof (845). I stopped fighting and spent about 13,000 frames trying to get up to it.
+   First fight:
+     Expected to die fast against 6999 hp. The first pounce was clearly marked and one side dodge beat it (182-214). My sword did 32-60 a hit, so I saw no realistic end to it and left.
+   First death:
+     Did not die. Lowest was 244/1000, from frame 18245 or so to the end.
+
+3. Where I was lost, bored or stuck
+   frame 845: the hole was named as a landmark but could not be walked to.
+   frame 4899 and 4923: "climb" toward a point answered "as high as asked" without moving, because it measured the ground under the point and not the stones.
+   frame 5508-8285: I couldn't tell which stone was the first one or how high each was. Seen from below they are flat grey polygons. I kept ending up in the water while the brackenmaw hit me.
+   frame 11763-13817: stuck at y 10-14. Four tries, the same drop. Some of this may be the bot choosing the lower surface under an upper stone.
+   frame 25092-35122: long walks with little happening. This was the dullest stretch.
+   frame 4465 onward: the brackenmaw never gave up for long, so I rarely got to look without being hit.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36577: standing on the crag slope at (-99.6, 416.6), y 5.4, 244 hp, with no creature on screen. It was something else: I had passed the minimum session length and decided to stop.
+   What I still wanted to do next: get to the top of the stone climb and into the hole, and go up the winding ledges of the crag. Nothing in the game forbids either as far as I saw. I failed the jumps on the first, and the walk stalled on the second (35122).
+
+4. I wish I could ...
+   see how high a stone is, or which one comes next, when looking up from below (frames 4875, 10033)
+   point at a stone on screen and say "climb to that one", not guess x and z (frames 4899, 9254)
+   make the brackenmaw lose interest so I could look around (frames 4465-19692)
+   get some health back (frames 8026-36577)
+   know what q, e, f and r were doing, without finding "kit" at the very end (frames 327-548)
+   mark the stone I fell from and go straight back to it (frame 11763)
+
+5. It would be cool if ...
+   the stepping stones showed a lit or lighter top edge from below so the route read as a stair
+   the brackenmaw stopped to feed if a lakestilt went down near it
+   the young lakestilt looked clearly young from a distance, so I'd know what I was swinging at
+   there were something to find on the pillar tops as a reward for each stage
+
+6. Would I go on? Why, or why not?
+   Yes, for the climb. The view of the stones spiralling up round the waterfall to the hole (frames 6990 and 9254) is the thing I still want to reach, and getting to y 14 (frame 11535) showed it can be climbed. I would not go on fighting the brackenmaw with what I learned: its hp barely moved (6999 to 6491).
+
+7. Answers at pauses
+   The game asked no question at any pause.
+

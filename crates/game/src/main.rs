@@ -24,6 +24,7 @@ mod ascend;
 mod arenas;
 mod bag;
 mod bake;
+mod bars;
 mod beast;
 mod blades;
 mod brackenmaw;
@@ -358,6 +359,7 @@ fn main() {
         .init_resource::<inspect::Inspect>()
         .init_resource::<beast::Boom>()
         .init_resource::<sighted::Sighted>()
+        .init_resource::<bars::Bars>()
         .init_resource::<Scripted>()
         .init_resource::<Sparring>()
         .add_plugins(MaterialPlugin::<beast::MarkMaterial>::default())
@@ -582,6 +584,8 @@ fn main() {
         // The window through what the camera passes through, on to where
         // the camera has just been put.
         .add_systems(Update, window::follow.after(drive_camera))
+        // Every creature's health bar, over where the camera has just been put.
+        .add_systems(Update, bars::draw.after(drive_camera).after(inspect::steer))
         .add_systems(Update, shot_bare.after(crosshair::update))
         // The close look's orbit, read after the fight's look has been and
         // before the camera is placed from it.
@@ -911,6 +915,7 @@ impl Default for Sim {
         shot_reap(&mut w);
         shot_tally(&mut w);
         shot_chase(&mut w);
+        shot_hurt(&mut w);
         // `--replay <file>`: the fight is the tape's, from its own start.
         let playing = platform::value("--replay").and_then(|path| {
             let text = platform::load_replay(path)?;
@@ -2195,6 +2200,49 @@ fn shot_bred(w: &mut World) {
         l.brain.rest = u16::MAX;
     }
     w.bred.live = posed;
+}
+
+/// `SHOT_HURT=frame,percent[,frame,percent...]` takes each creature alive
+/// down to `percent` less than its full health from that simulation frame on
+/// (and a monster that far toward being knocked down):
+/// a picture of the health bars just struck (`SHOT_FRAME` two frames later,
+/// while the pale slice and the flash are up) or nearly dead. **A picture's
+/// hook only**, as `SHOT_AT` is.
+fn shot_hurt(w: &mut World) {
+    let Some(spec) = platform::env("SHOT_HURT") else {
+        return;
+    };
+    let v: Vec<u32> = spec
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let Some(off) = v
+        .chunks_exact(2)
+        .filter(|c| w.frame >= c[0])
+        .map(|c| c[1].min(99) as i32)
+        .max()
+    else {
+        return;
+    };
+    let cap = |full: i32| (full as i64 * (100 - off) as i64 / 100) as i32;
+    for m in w.monsters.iter_mut().flatten() {
+        m.health = m.health.min(cap(m.sp().health()));
+        // And that far toward being knocked down, for the second line.
+        m.poise = m
+            .poise
+            .max((m.sp().poise_max() as i64 * off as i64 / 100) as i32);
+    }
+    if w.pack.is_some() {
+        let sp = w.critters.sp();
+        for c in w.critters.iter_mut().filter(|c| c.alive()) {
+            let full = sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health);
+            c.health = (c.health as i32).min(cap(full)) as i16;
+        }
+    }
+    for l in w.bred.live.iter_mut().filter(|l| l.alive()) {
+        let full = sim::breed::world::health_of(l.kind as usize);
+        l.health = (l.health as i32).min(cap(full)) as i16;
+    }
 }
 
 /// One fighter of [`shot_at`].
@@ -8616,6 +8664,7 @@ fn tick_sim(
             } = &mut *sim;
             shot_stone(cur);
             shot_bred(cur);
+            shot_hurt(cur);
             history.push(cur);
             tape.record(cur.frame, pair);
             ledger.record(cur, pair);

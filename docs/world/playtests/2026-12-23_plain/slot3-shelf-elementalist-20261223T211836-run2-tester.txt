@@ -1,0 +1,86 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf elementalist" on the green roof next to a grey pillar and a black chasm.
+   frame 22: Looked round. Heard falling water behind me, and saw a small many-legged crawler about 50 m off.
+   frame 62-142: Looked behind and down the chasm. There was water, boulders and a floating block.
+   frame 180-306: Tried bolt, fire pillar and cataclysm at empty air.
+   frame 546: Walked west. Saw a tall stacked rock tower, a spiral mountain and a line of red flat stones.
+   frame 736: The crawler rushed me.
+   frame 1027-1470: My bolts did nothing, including 12 from the bot at 1.5 m.
+   frame 1481: Fire pillar landed for 87, my first damage.
+   frame 1600-2700: Fought the crawler to 197 hp, kept missing, and left it.
+   frame 3036-3522: Climbed the tower's stair blocks to y 200.9. The next ledge was 14 m up.
+   frame 3600-3760: Tried air ball in mid-air ("gale") and looked out from the tower.
+   frame 4347: Went to the orange dots, which were a swarm.
+   frame 4600-5135: Fought the swarm (down to 18 hp) while a small four-legged spitter hit me. Neither died.
+   frame 5159: Spotted a two-legged giant about 6 m tall, 116 m off.
+   frame 6084: Found a huge ribcage of bone arches.
+   frame 6285-6809: A 5 m red crawler charged me there and hit me for 94. I ran at frame 7141.
+   frame 8228: Walked to the spiral mountain.
+   frame 9305-10460: Found the right side of the mountain's stair and climbed 23.5 m to y 213.5.
+   frame 10484-10828: Tried jumps and air attacks to get higher. Air fire pillar left orange balls hanging. Saw a distant black hole in the ground.
+   frame 11290: Came down (-47 on a hard landing) and set off for the hole.
+   frame 12351-13431: Met a six-legged red caster about 6 m tall.
+   frame 14937: Killed it with pillar and cataclysm.
+   frame 15903-16043: Walked into another swarm. My attacks did not lower its 262 hp.
+   frame 18194-18278: Reached the rim of the hole and saw a forested valley with water far below.
+   frame 18412-18440: Tested gale on flat ground. It hovered briefly and then I fell.
+   frame 18732-19155: A crouched four-legged beast hit me. I tried to air-ball it over the edge and did not see it move much.
+   frame 19355: Killed it with fire.
+   frame 19874-25449: Long walk back towards the start.
+   frame 25743: The path to "course" stopped at dry ground, 193 m above its foot.
+   frame 26324-27540: Fought the two-legged giant, dodging its line attack, and killed it.
+   frame 28524-28670: The 5 m crawler charged again. I ended up underneath it at 228 hp.
+   frame 29390-29701: The spitter wore me down to 128 hp. I fled at frame 30265.
+   frame 30505: Crouched and waited 240 frames. My health did not come back.
+   frame 32768-32953: Walked back to the chasm at the start.
+   frame 33083: Jumped in and used gale.
+   frame 33179: Caught a stone ledge by the hands.
+   frame 33391-34086: Dropped and went down the floating stones to y 157.
+   frame 34236: Jumped again and saw stilt-legged herd animals, then a brackenmaw listed at frame 34332.
+   frame 34482: Caught the edge of a red bridge.
+   frame 35020-35370: Let go, fell into the water and took no damage.
+   frame 35914-36544: Swam under the roof past a waterfall, stone towers and forest.
+
+2. The moments
+   Arrival:
+   I expected a training arena. I got an open green plain that turned out to be a roof over a chasm, with the pillar, tower and mountain to walk to (frame 0-546).
+   First sight:
+   I expected the small crawler to be a distant critter. It rushed to my feet and was a red spider-like thing with a square head on a stalk (frame 736). I dodged and turned to fight it.
+   First fight:
+   I expected bolt to work. It did nothing for hundreds of frames, and only fire pillar placed at its feet hurt it (frame 1481). I learned to aim the ground point, not the body.
+   First death: did not die. My lowest was 128 of 1000 (frame 29701), and I ran away because of it.
+
+3. Where I was lost, bored or stuck
+   frame 1027-1400: Could not tell why bolts did no damage. I tried the bot, looking down and backing off. I still do not know if it was my aim or the creature.
+   frame 3522: The tower ledge was 14 m up. I tried jump plus air ball and gave up.
+   frame 10460-10788: The mountain stair ended with the next ground 8.2 m up and my grab at 7.3 m. I tried air fireball, air cataclysm, looking around and climbing again.
+   frame 11290-18194: The walk to the hole was mostly flat empty green. The caster was the one thing that broke it up.
+   frame 15903, 17441, 22975: The walk stopped because I had not looked at the ground ahead, so I turned round and re-issued it.
+   frame 19874-25449: The walk back was the dullest stretch.
+   The "structures 0" meter never changed, and I never learned what it counts.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36544: Swimming at y -1.3 in the valley under the roof, facing the waterfall and stone towers. This was something else: I had passed 10 minutes and chose to stop. I was not dead and the game had not ended.
+   What I still wanted to do next was to go ashore, climb the stone towers with the floating discs, and see the stilt animals and the brackenmaw up close. Nothing in the game stopped me.
+
+4. I wish I could ...
+   I wish I could see where my fire pillar would land before casting (fighting the crawler and the caster).
+   I wish I could tell whether a bolt missed, was out of reach or was resisted (first crawler).
+   I wish I could get a little more height from air ball, to reach the next ledge (mountain at 213.5, tower at 200.9).
+   I wish I could get health back somehow (after the spitter, at 128).
+   I wish I could push a beast off the rim with air ball (frame 18808-19155).
+
+5. It would be cool if ...
+   It would be cool if something waited at the top of the spiral mountain and the tower, and I could see hints of it from the ledges.
+   It would be cool if air ball could slow or steer a long fall in an obvious way.
+   It would be cool if the ribcage held something to find. I never got inside to check.
+   It would be cool if there were more small things along the long flat walks.
+
+6. Would I go on? Why, or why not?
+   Yes. The valley under the roof was the best thing I found (frame 18214 and 35370). I only swam through it, and the fall that got me there was the most fun part. I would not want to cross the flat roof again.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+
