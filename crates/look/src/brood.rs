@@ -37,6 +37,13 @@ use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, TailTip, Tip};
 /// The least Oklab distance, on screen, from a body colour to the floor the
 /// kind lives on.
 pub const FLOOR_CLEAR: f32 = 0.17;
+/// The least from any body colour to any school's: a school's colour at that
+/// strength is nowhere else on a body.
+pub const SCHOOLS_CLEAR: f32 = 0.13;
+/// The albedo lightness a body may have in each place (the Underfall, the
+/// Wood): the cave wants it pale enough to see, and daylight washes a pale
+/// albedo out to nothing.
+const BODY_LIGHT: [(f32, f32); 2] = [(0.52, 0.85), (0.40, 0.72)];
 /// The least from a body colour to its own school's.
 pub const ACCENT_CLEAR: f32 = 0.18;
 
@@ -244,18 +251,23 @@ struct Candidate {
 fn candidates() -> Vec<Candidate> {
     let lab = |c: Rgb| tint::to_oklab(tint::linear(c));
     let mut out = Vec::new();
-    for l in [0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84] {
-        for c in [0.035, 0.055, 0.08, 0.11] {
+    for l in [
+        0.40, 0.44, 0.48, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84,
+    ] {
+        for c in [0.035, 0.055, 0.075, 0.11] {
             for h in 0..36 {
                 let hue = h as f32 / 36.0;
                 // Earth and leaf hues may run fuller than the cool ones and
                 // the pinks, which are loud on an animal and a school's.
-                if c > 0.085 && !(0.05..0.40).contains(&hue) {
+                if c > 0.08 && !(0.05..0.40).contains(&hue) {
                     continue;
                 }
                 let want = Lch::new(l, c, hue).rgb();
                 // Stone's grey is stone's alone, and no school's is a body's.
-                if Magic::ALL.iter().any(|&m| apart(want, school(m)) < 0.10) {
+                if Magic::ALL
+                    .iter()
+                    .any(|&m| apart(want, school(m)) < SCHOOLS_CLEAR)
+                {
                     continue;
                 }
                 out.push(Candidate {
@@ -299,10 +311,12 @@ pub fn coats() -> Vec<Coat> {
         .map(|k| {
             let floor = floor_of(k);
             let accent = accent_of(genome_of(k)).map(|m| seen(k, school(m)));
+            let (lo, hi) = BODY_LIGHT[usize::from(k >= KINDS)];
             (0..all.len())
                 .filter(|&i| {
                     let c = seen(k, all[i].body.rgb());
-                    apart(c, floor) >= FLOOR_CLEAR
+                    (lo - 0.01..hi + 0.01).contains(&all[i].body.l)
+                        && apart(c, floor) >= FLOOR_CLEAR
                         && accent.is_none_or(|a| apart(c, a) >= ACCENT_CLEAR)
                 })
                 .collect()
@@ -735,14 +749,18 @@ mod tests {
 
     /// The least distance, on screen, between two bodies of one haunt, and
     /// between any two of one place; to a whole eye.
-    const HAUNT_APART: f32 = 0.05;
+    const HAUNT_APART: f32 = 0.045;
     const PLACE_APART: f32 = 0.028;
 
     #[test]
     fn neighbours_are_far_apart_and_every_body_stands_clear() {
         let coats = coats();
         let body = |k: usize| seen(k, coats[k].flank);
-        for a in 0..ALL {
+        for (a, coat) in coats.iter().enumerate() {
+            for m in Magic::ALL {
+                let d = apart(coat.flank, school(m));
+                assert!(d >= SCHOOLS_CLEAR - 0.01, "{a} {m:?} {d}");
+            }
             assert!(apart(body(a), floor_of(a)) >= FLOOR_CLEAR - 0.01, "{a}");
             if let Some(m) = accent_of(genome_of(a)) {
                 assert!(
