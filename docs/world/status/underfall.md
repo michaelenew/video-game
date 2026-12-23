@@ -536,3 +536,7 @@ Next for that worker: the foot's two picture faults. Engine reports the pool bui
 
 **The hill's front way, looked into (12-23, 10:35Z): no tread changed.** The hold is the game's rule, not the ground: a stick more than 45 degrees off straight in means "along the edge", and there it is blocked (`state::hang_on`; sent to Engine with the case; `tests/underfall_hill_holds.rs`). The step at y 43.3 is 2.79 m and fine: the bot had not seen its top. Walking off the outer edges costs up to 876 (from y 51.8), none kills from full health; a broken rock lip was not tried (may look made).
 - Next for the second worker: the hole's edge, drawn and solid as square 5 m steps.
+
+**The hole's rim (12-23, 12:00Z): built, not taken** (`docs/world/rim17`, `rim17.patch`, 245 sim tests passed on it). It needs Look's drawing first: `forms::cavern::throat` lights a 55 m face on each short box, which shows as a pale sheet.
+
+**The climb widened (`wt/upper16`), so far.** Version 2: skill 75 to the top 2/10 (today's 0). Mending (a salve at the lookout and each rest, measured in the tool only): 75 to the top 2 -> 3, deaths 7 -> 2; **50 to the top 0 -> 0**, so no salves for the climb's sake. The wall at skill 50 is the hop from line stone 5 to 6; version 3 is for that.
