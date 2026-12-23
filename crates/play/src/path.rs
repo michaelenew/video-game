@@ -1274,7 +1274,8 @@ mod tests {
 
     /// Walking into a low step out of the water (0.7 m deep over the
     /// feet, the step 1.3 m over them) never gets up it; walking with
-    /// the wader's jump does. A place on the Underfall's lake shore.
+    /// the wader's jump does. A flat stone in the Underfall's shallows (it was
+    /// a boulder at the climb's foot until the fall's pool was dug there).
     #[test]
     fn a_wading_walk_stopped_by_a_low_step_jumps_it() {
         let mut s = crate::Session::new();
@@ -1282,7 +1283,7 @@ mod tests {
         s.world_mut().bred.on = false;
         let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
         {
-            let (x, y, z, tx, tz) = (-12.0, -0.62, 539.0, -12.0, 546.0);
+            let (x, y, z, tx, tz) = (174.5, -0.65, 702.3, 183.0, 702.3);
             s.stand_at(x, y + 0.02, z);
             s.run("step 5");
             let gains = |jumps: bool| {

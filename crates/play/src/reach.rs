@@ -210,7 +210,15 @@ pub(crate) fn can_walk_to(w: &World, goal: V3, near: f32, level: bool) -> (Verdi
             } else {
                 0.0
             };
-            let score = flat + wet;
+            // And at a height that counts as having come to it, which the walk
+            // asks as well: it made for a boulder's top too high to arrive on,
+            // once the fall's near shore was deep (2026-12-23).
+            let high = if (h - m(goal.y)).abs() > crate::bot::LANDMARK_LEVEL {
+                500.0
+            } else {
+                0.0
+            };
+            let score = flat + wet + high;
             if best.is_none_or(|(s, ..)| score < s) {
                 best = Some((score, i, j, h));
             }
