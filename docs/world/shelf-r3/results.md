@@ -238,3 +238,19 @@ test-all -p play: PASS: 188 passed, 0 failed, 0 ignored in 48 programs
 ```
 
 The release `play` binary is built from this source.
+
+## Merged with the Look lead's second pass on the top (line a82cf9c4)
+
+The first offer did not build on it: `forms/field.rs` read `peg::STEP_TOP`,
+which this round removed. **Mended in the Look lead's file, by the Shelf:** the
+tower's four new blocks are turned slabs, as its ledges are, so `field.rs`
+would have drawn them as ledges. They are left out of its list
+(`of_the_flight`) and drawn as the mountain's stair is; its peg test says so.
+
+Pictures, `shots/merged_*.png`:
+- `merged_exit.png`: the mountain's lower stair shows as a pale line up to the
+  hung slabs. The tower's start is still behind the Underfall's boulders.
+- `merged_tower_foot.png`, `merged_mountain_foot.png`: both starts read. The
+  blocks' smooth ochre rock and dark planks are now the odd ones out: all
+  round them is grey broken stone. The way is still pink. The fallen treads
+  and the lone ochre lumps by the way want the same redrawing.
