@@ -67,6 +67,13 @@ const FALL: f32 = 2.5;
 const LANDMARK_ARRIVE: f32 = 20.0;
 /// How far above or below a landmark's foot a walker may be and have arrived there, metres.
 const LANDMARK_LEVEL: f32 = 6.0;
+/// Times in one run a way is sought again when a stretch of it fails.
+const WAYS: u32 = 3;
+/// A way over seen ground is taken to a place not walked from when it goes this far under
+/// both ends, metres.
+const DIP: Fx = Fx::from_int(8);
+/// How far over the place gone down to still counts as down, metres.
+const UNDER: f32 = 0.6;
 /// How near a place or a body counts as there, metres.
 const ARRIVE: f32 = 2.5;
 /// Water this deep over the feet (metres, over the waist) is left before the walk goes on: a
@@ -251,9 +258,18 @@ impl Session {
                 said: None,
             });
         }
-        // The way back down: the last place stood on that is lower than here.
+        // The way back down: the last place stood on that is lower than here and can be
+        // walked away from, so one asking comes right down; where none is, the last lower one.
         if matches!(spec, "down" | "back") {
-            let Some(p) = self.mem.lower_than(m(me.y.add(o.y))) else {
+            let open = |p: [f32; 3]| {
+                crate::reach::open_ground(&self.w, V3::new(fx(p[0]), fx(p[1]), fx(p[2])).sub(o))
+            };
+            let here = m(me.y.add(o.y));
+            let Some(p) = self
+                .mem
+                .lower_where(here, open)
+                .or_else(|| self.mem.lower_than(here))
+            else {
                 return Err(err(
                     "no_target",
                     "there is no lower place you have stood on",
@@ -446,6 +462,28 @@ impl Session {
         })
     }
 
+    /// A way to `goal` (map coordinates) back along the places the body has stood on.
+    fn walked_way(&self, goal: V3, near: f32) -> Option<crate::reach::Way> {
+        let o = self.w.map_origin();
+        let me = self.w.players[0].pos.add(o);
+        let at = |p: V3| [m(p.x), m(p.y), m(p.z)];
+        let points = self
+            .mem
+            .walked_back(at(me), at(goal), near.max(crate::reach::STEP))?;
+        Some(crate::reach::Way::through(
+            points
+                .into_iter()
+                .map(|p| V3::new(fx(p[0]), fx(p[1]), fx(p[2])))
+                .collect(),
+        ))
+    }
+
+    /// A way to `goal` (map coordinates) over ground that has been on the screen.
+    fn way_to(&self, goal: V3, near: f32) -> Option<crate::reach::Way> {
+        let o = self.w.map_origin();
+        crate::reach::way(&self.w, goal.sub(o), near, &|x, z| self.mem.ground(x, z))
+    }
+
     /// Is a swim's goal a turn of a way round, in the water, not the ground swum for?
     fn turn_of_a_swim(&self, g: V3) -> bool {
         crate::path::feet_water(&self.w.terrain(), g) >= crate::path::WADE
@@ -560,6 +598,8 @@ impl Session {
                 );
             }
         }
+        // `down`: the one place with words of its own, which the body has stood on.
+        let down = target.as_ref().is_some_and(|t| t.plain && t.said.is_some());
         // **Before a step**: where is the goal, and does anything stop walking there?
         if let (Some(t), Verb::Go | Verb::Climb) = (&target, verb) {
             if t.plain && !self.mem.ground(m(t.at.x), m(t.at.z)) {
@@ -572,7 +612,12 @@ impl Session {
                     ),
                 );
             }
-            if verb == Verb::Go && !swim && swim_out.is_none() && crate::path::footed(&self.w) {
+            if verb == Verb::Go
+                && !down
+                && !swim
+                && swim_out.is_none()
+                && crate::path::footed(&self.w)
+            {
                 let (verdict, dry) = crate::reach::can_walk_to(
                     &self.w,
                     t.at.sub(o),
@@ -651,6 +696,11 @@ impl Session {
                 (flat0 <= t.arrive && flat0 > crate::path::ON_IT)
                     .then(|| (flat0 * 0.5).max(crate::path::ON_IT))
             });
+        // **A far place, or the way down, is walked by a way over seen ground** where there
+        // is one (`reach::Way`): sought once the feet are down, and again if a stretch fails.
+        let mut way: Option<crate::reach::Way> = None;
+        let mut ways_sought = 0;
+        let mut stretch: Option<V3> = None;
         let mut away_goal: Option<(V3, u32)> = None;
         let mut crowd: Option<(u32, Vec<Newcomer>)> = None;
         // What came into view while `new` was off: listed, not stopped for.
@@ -794,6 +844,27 @@ impl Session {
             }
             let arrive = via.map_or(target.as_ref().map_or(ARRIVE, |t| t.arrive), |(_, a)| a);
             let arrive = tight.map_or(arrive, |t| arrive.min(t));
+            if ways_sought == 0
+                && verb == Verb::Go
+                && !swim
+                && crate::path::footed(&self.w)
+                && let Some(t) = &target
+                && t.ent.is_none()
+                && (down || flat_gap(me.pos.add(o), goal) > crate::reach::FAR_OFF)
+            {
+                ways_sought = 1;
+                // Only where the straight distance and the height mislead: back to a place
+                // walked from, down, or round by ground well under both ends.
+                way = self.walked_way(goal, arrive).or_else(|| {
+                    let low = (me.pos.y.min(goal.sub(o).y)).add(o.y).sub(DIP);
+                    self.way_to(goal, arrive)
+                        .filter(|wy| down || wy.lowest().raw() < low.raw())
+                });
+                stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                path = Path::default();
+            }
+            let along = stretch.filter(|_| swim_out.is_none());
+            let (goal, arrive) = along.map_or((goal, arrive), |p| (p, crate::reach::PASSED));
             if let Some((_, top)) = &asked
                 && onward.is_none()
                 && crate::path::footed(&self.w)
@@ -831,9 +902,45 @@ impl Session {
                         .as_ref()
                         .filter(|t| verb == Verb::Go && !t.plain && t.ent.is_none())
                         .map(|t| (m(t.at.y) - m(o.y), LANDMARK_LEVEL)),
+                    under: target
+                        .as_ref()
+                        .filter(|_| down)
+                        .map(|t| m(t.at.y) - m(o.y) + UNDER),
+                    unhurt: way.as_ref().is_some_and(|wy| wy.unhurt),
+                    drops: down || way.is_some(),
+                };
+                let opts = match along {
+                    Some(p) => Opts {
+                        goal_y: Some(m(p.y) - m(o.y)),
+                        level: Some((m(p.y) - m(o.y), LANDMARK_LEVEL)),
+                        under: None,
+                        ..opts
+                    },
+                    None => opts,
                 };
                 path.frame(&self.w, &self.gov[0], goal, arrive, &opts)
             };
+            // **A stretch of the way passed, or not to be made**: the next, or the way is
+            // sought again from here; given up, the goal is planned to as it always was.
+            if along.is_some() {
+                match &step {
+                    Err(Stop::Arrived(_)) => {
+                        stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                        path = Path::default();
+                        continue;
+                    }
+                    Err(_) => {
+                        ways_sought += 1;
+                        way = (ways_sought <= WAYS)
+                            .then(|| self.way_to(via.map_or(target.as_ref()?.at, |v| v.0), arrive))
+                            .flatten();
+                        stretch = way.as_mut().and_then(|wy| wy.next(&self.w));
+                        path = Path::default();
+                        continue;
+                    }
+                    Ok(_) => {}
+                }
+            }
             // Short of the landmark's height by no more than a stride's worth, and nothing
             // left to do toward it: the climb goes on past it the same way.
             if let (Some((_, top)), None) = (&asked, onward)
@@ -1054,7 +1161,9 @@ impl Session {
                 let drop = up_from.max(stood_y) - y;
                 // A landing no lower than where the leg in hand was going is the plan's.
                 let planned_there = planned.is_some_and(|p| y >= p - 1.5);
-                if drop >= FALL && !planned_there {
+                // A way down is made of drops: one that cost nothing is the plan's.
+                let meant = (down || way.is_some()) && now.health == hp0;
+                if drop >= FALL && !planned_there && !meant {
                     landed_drop = Some(drop);
                 }
                 if y > stood_y + 0.4 {
