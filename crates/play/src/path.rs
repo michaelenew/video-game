@@ -933,6 +933,31 @@ pub(crate) fn wading(w: &World) -> bool {
 /// Water this deep (metres) is waded, not walked.
 pub(crate) const WADE: f32 = 0.35;
 
+/// How far off a creature is left out of a rehearsal, metres.
+const APART: f32 = 60.0;
+
+/// **The world a way is rehearsed in**: this one, without the creatures too far
+/// off to touch the walk. A herd ninety metres away was stepped in every frame
+/// of every rehearsal, a fifth of what a plan cost, and changed nothing.
+fn quiet(w: &World) -> World {
+    let mut w = w.clone();
+    let me = w.players[0].pos;
+    let near = |at: V3| flat_gap(at, me) < APART;
+    for m in w.monsters.iter_mut() {
+        if m.as_ref().is_some_and(|m| !near(m.pos)) {
+            *m = None;
+        }
+    }
+    if !w.critters.iter().any(|c| c.alive() && near(c.pos)) {
+        w.critters = sim::critter::Critters::NONE;
+        w.pack = None;
+    }
+    if !(w.bred.live.iter()).any(|l| l.here() && near(l.pos())) {
+        w.bred.on = false;
+    }
+    w
+}
+
 /// Choose the way on: a best-first search over rehearsed landings.
 ///
 /// Each node is a body standing where a rehearsed leg left it (the world and
@@ -954,7 +979,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
     });
     let flat = 1.0;
     let mut nodes: Vec<Node> = vec![Node {
-        world: Box::new(w.clone()),
+        world: Box::new(quiet(w)),
         gov: *gov,
         parent: 0,
         leg: None,
