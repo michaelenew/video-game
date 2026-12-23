@@ -219,6 +219,8 @@ crate::species_knobs! {
     Cooldown,     "pursuit", "After giving up, it starts no new chase for", Frames, 0, 36000;
     SightRange,   "pursuit", "It sees a fighter in the open to", Fixed, 0, fx(300,1);
     Ceiling,      "pursuit", "No chase lasts longer than this, blows landed or not", Frames, 0, 36000;
+    Draught,      "water", "Swims where the water is over this share of its height at the shoulders, its feet that far under", Fixed, 0, fx(3,1);
+    SwimPace,     "water", "Afloat, moves at (x its pace on foot)", Fixed, fx(1,10), fx(1,1);
 }
 
 const OWN: &[KnobDecl] = Knob::DECLS;
@@ -880,8 +882,23 @@ pub static FIGHT: FightDecl = FightDecl {
     struck: Some(struck),
     radius: Some(radius),
     clip: Some(pose),
+    swims: Some(swims),
     ..FightDecl::PLAIN
 };
+
+/// **It swims** (the owner: animals can dive; nowhere is perfectly safe).
+/// After a fighter it follows into any water; on its loop, stalking the herd
+/// and going home it keeps out of the deep as a walker does, and gets out if
+/// it finds itself there. Where it is is worked out from where it is.
+fn swims(m: &Monster) -> crate::valley::roam::Swim {
+    // Its height at the shoulders: the plates, as it is cut.
+    let height = Fx::ratio(CUT.plates[0], 100);
+    crate::valley::roam::Swim {
+        draught: height.mul(knob_fx(m, Knob::Draught)),
+        enters: !at_its_loop(m),
+        pace: knob_fx(m, Knob::SwimPace),
+    }
+}
 
 /// **Where the hunter stands, if it has just killed or is at its kill**: what
 /// the herd's startle is from (`lakestilts::rules`), so it bolts away from the
