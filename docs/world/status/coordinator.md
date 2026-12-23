@@ -1853,3 +1853,12 @@ Underfall round 13 goes now.
   0 of 10, best 46 m. THE OWNER'S RULE IS NOT MET. Next window: the bottom
   25 m, measured at skill 50.
 - View rock's four slabs; `start underfall_hill`; summit::PEAK deleted.
+
+## 2026-12-23 13:40 UTC — Look's splash and struck swimmer merged; fleet held
+
+- Merged whole: `claude/world-picture` 074d9c5a (code cac8e3f0, docs
+  since). gate.sh on the merge with the line (5ce6fbaf): PASS in 569 s,
+  3274 passed, 0 failed, TIMING OK.
+- Known: a shot spent under water unseen at 22 m; dodge splash like cut
+  paper; cost of several splashes unmeasured; sounds never heard.
+- All leads hold, everything pushed. Wake at 14:10Z (next window).
