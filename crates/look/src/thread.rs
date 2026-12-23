@@ -24,7 +24,7 @@ pub const GREEN: [f32; 3] = [0.24, 0.40, 0.24];
 /// Blood spreading thin in water.
 pub const WISP: [f32; 3] = [0.34, 0.13, 0.15];
 /// The trodden mat in grass: dead olive, no brighter than the blades.
-pub const MAT: [f32; 3] = [0.40, 0.42, 0.24];
+pub const MAT: [f32; 3] = [0.34, 0.38, 0.22];
 /// What a mark about to be dropped has nearly gone back to.
 pub const MUD: [f32; 3] = [0.36, 0.28, 0.21];
 

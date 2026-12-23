@@ -32,11 +32,11 @@ All the others are laid by hand, some where the hunter never goes.
 | picture | what it shows | what is still wrong in it |
 |---|---|---|
 | `bank6` | grass, marks at about 3, 6, 10 and 14 m, each a clearing | the clearings are regular ovals; past 10 m the blood in them is a few pixels |
-| `grass14` | marks at 14 and 18 m | findable only if looked for: a small thin place in the grass with a red speck |
+| `grass14` | marks at 14 and 18 m | findable only if looked for: a small thin place in the grass with a red speck (predates the darker mat) |
 | `real12` | from the shallows, up the bank | the mat of the first mark on the bank laps the water as a flat pale shape; wisps read as scattered flecks |
 | `mud3`, `mud8` | the shore, close and farther (`mud8` predates the darker, raggeder mat) | the mat shows on bare mud as a disc of another green; the furrow is a dark dash, its banks lost |
 | `rock8` | the third terrace's top at about 3 and 8 m | low ferns hide much of each mark; the top is mossy, not bare rock: no bare-rock picture |
-| `step3` | the terrace's front edge, a 9 m drop | only the mark on top is seen; those below are out of sight. There is no low step on open ground here; the draping is held by a test, not a picture |
+| `step3` | the terrace's front edge, a 9 m drop | only the mark on top is seen; those below are out of sight (predates the darker mat). There is no low step on open ground here; the draping is held by a test, not a picture |
 | `all32` | all 32 (predates the darker mat) | the near faint mark reads as a stone; marks under rocks and logs are hidden |
 | `wf_*`, `pw_*` | Waterfall and Pinewood, before (the merged line without this) and after | see below |
 

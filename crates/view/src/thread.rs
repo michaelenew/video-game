@@ -93,10 +93,11 @@ impl Blot {
         // Round, and uneven: two slow lobes and a little jitter.
         let tau = std::f32::consts::TAU;
         let (p, q) = (odd(self.seed, 77) * tau, odd(self.seed, 78) * tau);
+        let ragged = if self.tone == Tone::Mat { 0.55 } else { 0.12 };
         let r = 1.0
             + 0.13 * (2.0 * a + p).sin()
             + 0.09 * (3.0 * a + q).sin()
-            + 0.12 * (odd(self.seed, k as u32) - 0.5);
+            + ragged * (odd(self.seed, k as u32) - 0.5);
         let (u, v) = (a.cos() * self.half[0] * r, a.sin() * self.half[1] * r);
         let (s, c) = self.turn.sin_cos();
         [self.at[0] + u * c - v * s, self.at[1] + u * s + v * c]
@@ -758,5 +759,27 @@ mod tests {
         assert_eq!(age(1, MARKS), Age::Faint);
         assert_eq!(age(2, MARKS), Age::Old);
         assert_eq!(age(MARKS - 1, MARKS), Age::Fresh);
+    }
+
+    #[test]
+    fn a_mark_at_a_ledge_draws_its_edge_in_and_does_not_hang_over() {
+        // Land level but for a two-metre drop a hand past the mark's middle.
+        let g = Ground {
+            x0: 10.0,
+            z0: -59.0,
+            h: std::array::from_fn(|_| std::array::from_fn(|i| if i < 3 { 2.0 } else { 0.0 })),
+            water: None,
+            terraced: false,
+            grassy: false,
+        };
+        let m = mark(Kind::Blood, 0, 60);
+        let (mut at, mut normal) = ([[0.0; 3]; VERTS], [[0.0; 3]; VERTS]);
+        write(&m, &g, 2.0, &mut at, &mut normal);
+        for blot in at[..FLAT].chunks(RIM + 1) {
+            let own = blot[0][1];
+            for p in blot {
+                assert!((p[1] - own).abs() <= DRAPE + 0.05, "{p:?} from {own}");
+            }
+        }
     }
 }
