@@ -166,5 +166,10 @@ the topple bar in the testers' picture and words. Nothing in the simulation or t
 - Seams, left as they are:
   - Her `E` on a creature fell from 185 damage to 80 at the same wind-up and recovery, and lays no death mark there (0040 says so on purpose). `hunt::class::close_in` still presses it as the big blow.
   - The tally holds still under a finisher on a fighter only (`shadow::fade_mark`), not on a creature; the bred creatures take no marks at all.
-  - `aim::rise_to` guesses where a fighter will be by letting them fall: a swimmer does not fall, so Gallows at one is aimed low.
+  - Withdrawn, tried at 21:20Z: Gallows at a swimmer. A swimmer cannot throw it (space and left click gave the Reave), and from the air a swimmer is below the least it climbs, so the new aim never picks one: she rises as if at nobody, 0 damage in twelve tries.
   - Two explorations are numbered 0039 (`class_advancement`, `many_lives`).
+
+## 2026-12-23, 21:35Z: rooms you come and go from
+- Exploration 0045, with readings (`crates/net/tests/rooms_reading.rs`, ignored) and two more cases in `burst.rs`. Not built: waits for the owner and the coordinator.
+- Fixed: a second newcomer to a group in the valley could be frozen for ever (`net::group::Incoming`).
+- The start inside the Brackenmaw's leash waits for Creature's place.
