@@ -194,9 +194,12 @@ impl Session {
     pub(crate) fn take_any(&mut self, args: &[&str]) -> String {
         let want: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
         let named = |name: &str| want.iter().all(|w| name.contains(w.as_str()));
-        // A piece in reach that the words name.
-        if let Some((_, piece)) = self.w.piece_within_reach(0)
-            && named(piece.name())
+        // A piece in reach that the words name, nearest or not.
+        if self
+            .w
+            .piece_within_reach(0)
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some()
         {
             return self.camp_take_at(args, true);
         }
@@ -285,7 +288,8 @@ impl Session {
         let here = self
             .w
             .piece_within_reach(0)
-            .is_some_and(|(_, p)| named(p.name()));
+            .is_some_and(|(_, p)| named(p.name()))
+            || !args.is_empty() && self.named_in_reach(args).is_some();
         if !here {
             return format!(
                 "going for the {name} ({gap:.0} m).\n{go}\n`take` again once you are there."
@@ -316,6 +320,10 @@ impl Session {
         let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
+        // A part is taken into the bag, and a full bag leaves it where it lies
+        // (`take` refuses it for that): say so in its line, while it holds.
+        let room = seat.has_room();
+        let full = if room { "" } else { " (bag full)" };
         // What a kill left on the floor (`World::loose`, the sim's own).
         let fallen = self
             .w
@@ -334,7 +342,7 @@ impl Session {
             seen.push((
                 gap,
                 format!(
-                    "\npart {} d{gap:.0} {} @{:.1},{:.1}",
+                    "\npart {} d{gap:.0} {} @{:.1},{:.1}{full}",
                     item_name(*item),
                     bearing_text(self.off_look(at.sub(me))),
                     m(at.x),

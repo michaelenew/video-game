@@ -1452,3 +1452,40 @@ Underfall round 13 goes now.
 - Owner rulings today: swimmers fight (ON, swim 0.55, wade 0.75); water is
   for fun fights; animals dive; fire on water burns less.
 - Queue: Rig 0fa064ea+1, Systems 161e9121 — gated together next.
+
+## 2026-12-22 23:35 UTC — Rig merged; Systems 06 sent back
+
+- Merged whole: `claude/world-rig` 258dae58 (bot out of the water 85 -> 99 of
+  99; never lets go mid-jump; fork keeps the intent; walks.py runs three
+  walks unattended; the audit fails a walk whose tester was handed a
+  person's message). gate.sh on the merge: PASS in 821 s, 3101 passed.
+- Systems 161e9121 NOT merged: with the line it did not build (its new
+  `dev` field in replay::Start against Creature's opening.rs). Sent back;
+  it is re-gating on 0886386c.
+- Blindness: Claude Code copies the starting session's last message into a
+  spawned agent. Testers are started only from a turn no person's message
+  opened; leads the owner typed to today (Look, Underfall) re-audit walks
+  run since.
+
+## 2026-12-22 23:50 UTC — Systems 06 merged; fleet reined in
+
+- Merged whole (fast-forward): `claude/world-systems` 796e8e63. It sits on
+  the line (05910612); its `gate: PASS in 571 s`, 3117 passed, stands.
+- Owner: "rein it back in a bit as updates come in. Aim for 2 leads and 2
+  workers now." Working: Engine, Underfall, two workers each. Winding down
+  to parked after last offers: Rig, Look, Creature, Systems, Shelf.
+
+## 2026-12-23 00:40 UTC — Shelf round 1 merged (rough, as a round of lures)
+
+- Merged whole (fast-forward): `claude/world-shelf` bb11f8d2. Sits on the
+  line (0a40ba81); gate PASS at 8ecedc35 (3129 passed, 929 s), docs and
+  pictures only since (full list read). The loosened drift check in
+  underfall_course.rs read: every course stone still must be on the map.
+- It is a round of lures, not a place: nothing pays, the mountain cannot be
+  climbed (first slab 14 m up), ground flat and pale, mesh gaps on the
+  mountain, a ladder of grey slabs. 418 solids, 13 drifts; budgets pass, no
+  Shelf-only step time measured.
+- Follow-ups passed on: Underfall drops `.chain(&PEAK)` from
+  summit::solids(), sets the_top_is_twenty_five_rocks to 13, repoints
+  PEAK_HEAD; Look reads sim::shelf::peak::{PEAK,TALL}; then summit::PEAK
+  goes. Shelf lead parked.

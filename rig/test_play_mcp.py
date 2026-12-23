@@ -207,6 +207,8 @@ for l in sys.stdin:
         frame += 1800
     if l.startswith("start"):
         frame = 100
+    if l.startswith("fork"):
+        frame = 400
     open(side, "a").write("f%d lure seen: B1\\n" % frame)
     print("t=%d champion hp10/10 free @0.0,0.0 y0.0" % frame)
     print("  lure seen: LEAK")
@@ -227,9 +229,14 @@ class LureTest(unittest.TestCase):
         s.plain = False
         r1 = s.call("start x champion")
         r2 = s.call("step 30s")
+        forked = s.call("fork 1")
+        after = s.call("step 30s")
         s.close()
         for r in (r1, r2):
             self.assertNotIn("lure", r)
+        # a fork rewinds the game's clock, not the session's
+        self.assertIn("[session time 0:30 ", forked)
+        self.assertIn("[session time 1:00 ", after)
         self.assertTrue(r1.endswith("[session time 0:00 -- the session runs at least 10:00]"), r1)
         self.assertTrue(r2.endswith("[session time 0:30 -- the session runs at least 10:00]"), r2)
         log = open(glob.glob(d.name + "/slot9-*.log")[0]).read()
@@ -258,6 +265,11 @@ class WalkStatusTest(unittest.TestCase):
     def test_met_by_time_or_death(self):
         self.assertEqual(self.run_status(8955 + 36000).returncode, 0)
         self.assertEqual(self.run_status(8955 + 600, "    woke: dead t=9555\n").returncode, 0)
+
+    def test_a_fork_at_the_end_does_not_unplay_the_walk(self):
+        r = self.run_status(8955 + 36000, "2026-12-12T10:00:02.000Z CALL\n    fork 1\n"
+                            "2026-12-12T10:00:02.100Z REPLY\n    t=9000 blood mage hp10/10 free @0.0,0.0 y0.0\n")
+        self.assertEqual(r.returncode, 0, r.stdout)
 
     def run_world(self, scn, extra):
         d = tempfile.mkdtemp()
