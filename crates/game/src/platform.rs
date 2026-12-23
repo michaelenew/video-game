@@ -710,8 +710,10 @@ pub use host::{
     save_settings, save_trophies, say, show_room,
 };
 
-pub use host::write_to;
 /// A sheet a test draws, written where a person can look at it.
+#[cfg(test)]
+pub use host::write_to;
+/// A baked body, written and checked by its tests.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub use host::{files_in, read_bytes, write_bytes};
 

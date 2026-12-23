@@ -612,6 +612,7 @@ pub fn place_mites(
 }
 
 /// Put every box of every awake creature where the snapshot says.
+#[allow(clippy::too_many_arguments)]
 pub fn place(
     sim: Res<crate::Sim>,
     herd: Res<crate::bredskin::Herd>,

@@ -348,6 +348,9 @@ pub struct Herd {
     /// `SHOT_BOXES=1`: the boxes a blow is tested against, drawn as lines
     /// over every creature, to compare the skin with them in a picture.
     outline: bool,
+    /// The bred creatures as their boxes: `--box-bred` for them alone (to
+    /// compare and to time), `--box-creatures` for every creature.
+    boxes: bool,
 }
 
 impl Herd {
@@ -362,7 +365,7 @@ impl Herd {
 
     /// Is this kind drawn as a grown body now?
     pub fn draws(&self, kind: usize) -> bool {
-        !crate::grown::off() && self.kinds.iter().any(|k| k.kind == kind)
+        !self.boxes && self.kinds.iter().any(|k| k.kind == kind)
     }
 }
 
@@ -387,11 +390,13 @@ fn setup(mut commands: Commands) {
         lod: [0; POOL],
         frames: 0,
         outline: crate::platform::env("SHOT_BOXES").is_some(),
+        boxes: crate::grown::off() || crate::platform::flag("--box-bred"),
     });
 }
 
 /// Ask for the place's files as soon as it keeps creatures, and make each
 /// kind's bodies as its file arrives.
+#[allow(clippy::too_many_arguments)]
 fn load(
     mut commands: Commands,
     sim: Res<crate::Sim>,
@@ -406,7 +411,7 @@ fn load(
         return;
     };
     let w = &sim.cur;
-    if !w.bred.on || crate::grown::off() {
+    if !w.bred.on || herd.boxes {
         return;
     }
     herd.frames = herd.frames.saturating_add(1);
@@ -519,6 +524,7 @@ fn transform_of(j: &Joint) -> Transform {
 
 /// Pose every awake creature whose kind has a body. Nothing here allocates:
 /// the shadow marker is a command only on the frame it flips.
+#[allow(clippy::too_many_arguments)]
 fn place(
     mut commands: Commands,
     sim: Res<crate::Sim>,
@@ -917,7 +923,7 @@ mod tests {
                 continue;
             };
             for quarter in 1..=4 {
-                let frame = (m.startup as i32 + m.active as i32) * quarter / 4;
+                let frame = (m.startup + m.active) * quarter / 4;
                 all.push((
                     format!("{:?} {frame}", m.kind),
                     world::Live {
