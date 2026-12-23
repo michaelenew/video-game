@@ -1880,3 +1880,17 @@ Underfall round 13 goes now.
 - To pass on: Shelf (no first step found, commonest complaint), Look
   (orange specks, player hard to see in water), Rig (`get away`, `do
   attack`), Systems (Dual mage's drain and wings not understood).
+
+## 2026-12-23 15:40 UTC — Engine's rig mends and second round of walks merged
+
+- Merged whole (fast-forward): `claude/world-engine` 0004cca9. Sits on the
+  line (216af7f9); gate PASS in 475 s, 3282 passed; play, eye, rig, docs.
+- Hunts table unchanged from Creature's (closed arena). ON THE SHORE the
+  script wins 0 of 40 before and after: SHORE DIFFICULTY UNMEASURED.
+- Rig: `get away` runs within 8 m; `do attack` steps in; fighters drawn in
+  pose; the player's own body had been left out of every level look.
+- Walks: bare-handed Novices dodge, swing once, flee for good; wreck's
+  spear found late and by luck (4 and 11 min); Elementalist's bolt is 15
+  on the hide against the Blood mage's 144 — the class against its hide,
+  not water; all three fell down the roof's hole, its edge not showing.
+- Underfall bottom v1 (not offered): skill 50 deaths 7 -> 0, height same.
