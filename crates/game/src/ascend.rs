@@ -144,6 +144,8 @@ fn draw(
     mut seats: ResMut<Seats>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut parts: Query<(&Part, &mut Transform, &mut Visibility)>,
+    // Whether any part was left shown by the last frame.
+    mut shown: Local<bool>,
 ) {
     let frame = sim.cur.frame;
     // Where each seat's burst is, and how old, if one is playing.
@@ -175,6 +177,12 @@ fn draw(
             }
         }
     }
+    // With nothing playing and nothing left to hide, the parts are not read.
+    let any = playing.iter().any(Option::is_some);
+    if !any && !*shown {
+        return;
+    }
+    *shown = any;
     for (part, mut tf, mut seen) in parts.iter_mut() {
         let owner = match *part {
             Part::Cover(o) | Part::Flare(o) | Part::Ring(o) | Part::Mote(o, _) => o,
