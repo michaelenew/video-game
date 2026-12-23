@@ -2113,3 +2113,21 @@ Underfall round 13 goes now.
   A bar over every creature that can be hurt, moving with it; the fixed
   bar and "the ... stands" gone. Faults: a struck herd is a pile of bars;
   in a crowd an unhurt animal under another's bar shows none.
+
+## 2026-12-23 22:45 UTC — Underfall's hunter's orders merged
+
+- Merged whole: `claude/world-underfall` cff5654a. My gate on the line
+  with it (5c269fce): PASS 702 s, 3360 passed, TIMING OK. The dying
+  senior hunter's four lines on the wake ledge; "Recruit" on screen; the
+  ledge sweep, the owner's replay explained, the one-minute climb plan
+  (docs/world/climb22), an ignored test for Engine's ledge rule.
+- BUILD ALERT relayed to the owner: a warm browser type-check of 1060 s
+  (Underfall), after Systems' 12.2 min cold one. For Engine next window.
+
+## 2026-12-23 23:00 UTC — Creature's dying merged
+
+- Merged whole: `claude/world-creatures` 38ac4f8c. My gate on the line
+  with it (1b184612): PASS 716 s, 3362 passed, TIMING OK. A dead creature
+  falls and lies where it fell, in its own colour; two carcasses kept.
+  Bred pool 496 -> 512 B, its ceiling. The lead saw bred_world's
+  no-allocation test fail once and pass 36 times: not seen in my gate.

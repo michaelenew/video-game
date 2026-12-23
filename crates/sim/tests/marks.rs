@@ -181,7 +181,7 @@ fn marks_are_static_and_cost_no_bytes() {
     println!("Pool is {pool} B (ceiling 512)");
     assert!(pool <= 512);
     assert_eq!(
-        pool, 496,
-        "marks add nothing to the pool; the brief's 496 B"
+        pool, 512,
+        "marks add nothing to the pool: 496 B, and 16 for two carcasses"
     );
 }
