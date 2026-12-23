@@ -349,7 +349,8 @@ pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palet
 /// the throat's slabs have slits between them, and with the ground not drawn
 /// from below the sky showed through.
 pub(super) fn backing(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
-    let y = TOP - o.y - 0.15;
+    // Just under the ground, so its edge does not stand out of the lip.
+    let y = TOP - o.y - 0.02;
     let dark = look::summit::rock(p, 0.0).map(|v| v * 0.45);
     for (x, z) in [
         ([-90.0f32, 80.0f32], [470.0f32, 620.0f32]),
