@@ -167,7 +167,7 @@ impl Top {
 
     /// **The open edges** near the two holes: each a segment on the ground and
     /// the way out of the solid.
-    fn edges(&self) -> Vec<([f32; 2], [f32; 2], [f32; 2])> {
+    pub(super) fn edges(&self) -> Vec<([f32; 2], [f32; 2], [f32; 2])> {
         let mut out = Vec::new();
         let near = |x: f32, z: f32| x.abs() < 200.0 && z > -100.0 && z < 700.0;
         let mut push = |a: [f32; 2], b: [f32; 2], n: [f32; 2]| {
@@ -319,6 +319,10 @@ pub(super) fn ground(kit: &mut Kit, lip: &mut Kit, top: &Top, o: Vec3, p: &Palet
     // Into `lip`, which is drawn from below too: it closes the top of the
     // throat.
     for (a, b, n) in top.edges() {
+        // The great fall's hole has its own lip, down to its wall.
+        if super::fallwall::lip(lip, p, a, b, n, o) {
+            continue;
+        }
         let row = |q: [f32; 2], j: usize| {
             let h = |salt: u32| vnoise(11, q[0] / 2.3 + q[1] / 3.1, j as f32 * 7.3, salt);
             let (drop, back) = match j {

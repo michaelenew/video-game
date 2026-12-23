@@ -335,7 +335,8 @@ pub(super) fn lid(
                 (j + 1) * nx + i,
             ];
             let quad = ks.map(|k| {
-                let a = grid[k].at;
+                let at = grid[k].at;
+                let a = super::fallwall::held(at[0], at[1]);
                 local(a[0], under(k), a[1])
             });
             let mid = (quad[0] + quad[2]) * 0.5;
@@ -406,6 +407,14 @@ pub(super) fn lid(
             .collect()
     };
     for (e, side) in sides.iter().enumerate() {
+        // By the great fall's hole the face is that hole's own wall.
+        let by_the_fall = |k: usize| {
+            let at = grid[k].at;
+            at[1] > 490.0 && super::fallwall::nearest(at[0], at[1]).1 < super::fallwall::REACH
+        };
+        if side.rent && by_the_fall(side.a) && by_the_fall(side.b) {
+            continue;
+        }
         let (a, b) = (ring(side.a), ring(side.b));
         let out = Vec3::new(side.out[0], -0.35, side.out[1]);
         let um = grid[side.a].at[0] + 0.57 * grid[side.a].at[1];
@@ -659,4 +668,5 @@ pub(super) fn lid(
     summit::ground(above, kit, &ground, o, p);
     summit::scatter(above, &ground, o, p);
     summit::backing(kit, &ground, o, p);
+    super::fallwall::wall(kit, p, o);
 }

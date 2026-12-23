@@ -140,7 +140,7 @@ pub fn lift(x: f32, z: f32) -> f32 {
 
 /// Where the day comes in: how open to a hole a point is, 0..1, and its
 /// distance, metres.
-fn opening(x: f32, z: f32) -> (f32, f32) {
+pub(super) fn opening(x: f32, z: f32) -> (f32, f32) {
     let d = super::throat::from_a_hole(x, z);
     ((-d / look::cave::THROAT_UNDER_FADE).exp(), d)
 }
@@ -148,7 +148,7 @@ fn opening(x: f32, z: f32) -> (f32, f32) {
 impl Kit {
     /// One triangle, flat, wound to face `out`, lit as if it faced `normal`,
     /// a colour and a gain at each corner.
-    fn glow_tri(&mut self, pts: [Vec3; 3], out: Vec3, normal: Vec3, c: [([f32; 3], f32); 3]) {
+    pub(super) fn glow_tri(&mut self, pts: [Vec3; 3], out: Vec3, normal: Vec3, c: [([f32; 3], f32); 3]) {
         let raw = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
         if raw.length_squared() < 1e-9 {
             return;
@@ -238,7 +238,12 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     for j in 0..zs.len() - 1 {
         for i in 0..xs.len() - 1 {
             let (x0, x1, z0, z1) = (xs[i], xs[i + 1], zs[j], zs[j + 1]);
-            let q = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)];
+            // What of a box reaches out over the great fall's hole is drawn
+            // back to that hole's wall.
+            let q = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)].map(|(x, z)| {
+                let [x, z] = super::fallwall::held(x, z);
+                (x, z)
+            });
             let u = q.map(|(x, z)| hgt(x, z));
             let pts = [0, 1, 2, 3].map(|k| local(q[k].0, floor + u[k], q[k].1));
             // The diagonal that follows the low corners, so a pendant is a
@@ -278,11 +283,15 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, near: bool) -> Mesh {
     let cap = look::cave::rock(0.0, 0.0, 0.0).map(|v| v * 0.6);
     let y = floor + RELIEF + 0.5;
     let k = [
-        local(min.x, y, min.z),
-        local(max.x, y, min.z),
-        local(max.x, y, max.z),
-        local(min.x, y, max.z),
-    ];
+        (min.x, min.z),
+        (max.x, min.z),
+        (max.x, max.z),
+        (min.x, max.z),
+    ]
+    .map(|(x, z)| {
+        let [x, z] = super::fallwall::held(x, z);
+        local(x, y, z)
+    });
     kit.glow_tri(
         [k[0], k[1], k[2]],
         Vec3::NEG_Y,
@@ -468,7 +477,9 @@ fn throat(
         let (x, z, _) = at(k as f32 / 8.0, y0);
         super::throat::from_a_hole(x, z) < THROAT_AT
     });
-    if !on_a_hole {
+    // The great fall's hole has one wall for all of it (`forms::fallwall`).
+    let (x, z, _) = at(0.5, y0);
+    if !on_a_hole || super::throat::at_the_fall(x, z) {
         return;
     }
     // **The cut is nothing wherever the face is not open to the hole**: at its
@@ -526,14 +537,7 @@ fn throat(
                 let (_, y, x, z) = v[k];
                 let share = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);
                 let (open, _) = opening(x, z);
-                // The fall's hole is the one the day comes down brightest: its
-                // throat is lit harder; the new hole's is as it was.
-                let (gain, power) = if super::throat::at_the_fall(x, z) {
-                    (look::cave::THROAT_GAIN_FALL, look::cave::THROAT_LIP)
-                } else {
-                    (look::cave::THROAT_GAIN, look::cave::THROAT_FALL)
-                };
-                let lit = gain * share.powf(power) * open;
+                let lit = look::cave::THROAT_GAIN * share.powf(look::cave::THROAT_FALL) * open;
                 let rock = look::cave::rock(tone, stain, 0.0);
                 (
                     look::tint::mix(rock, bone, (0.35 + 0.5 * share) * open),
