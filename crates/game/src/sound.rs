@@ -34,18 +34,28 @@ pub struct Soundscape {
     /// Scratch for one tick's cues, so a tick allocates nothing to say what
     /// it sounded like.
     scratch: Cues,
+    /// Where things went into water, for `crate::splash` to draw: taken from
+    /// the same cues, so a crossing is drawn exactly as often as it is heard.
+    pub marks: view::splash::Marks,
 }
 
 impl Soundscape {
     /// One simulation tick happened: `before` became `after`. Called from the
     /// tick loop, for every tick, predicted or not.
     pub fn observe(&mut self, before: &sim::World, after: &sim::World) {
+        // A clock wound back is a fight begun again.
+        if after.frame < before.frame {
+            self.marks.clear();
+        }
         if after.frame <= self.sounded_to {
             return;
         }
         sound::cues(before, after, &mut self.scratch);
         for cue in self.scratch.iter() {
             self.pending.push((after.frame, *cue));
+            if let Some(mark) = mark(after, cue) {
+                self.marks.add(mark);
+            }
         }
     }
 
@@ -67,13 +77,37 @@ impl Soundscape {
     pub fn rewound_to(&mut self, frame: u32) {
         self.sounded_to = self.sounded_to.min(frame);
         self.pending.retain(|(f, _)| *f <= frame);
+        self.marks.rewound_to(frame);
     }
 
     /// A fresh fight from the top: nothing has sounded yet.
     pub fn restart(&mut self, frame: u32) {
         self.sounded_to = frame;
         self.pending.clear();
+        self.marks.clear();
     }
+}
+
+/// A splash's cue as the mark the picture keeps, in the map's coordinates.
+fn mark(world: &sim::World, cue: &Cue) -> Option<view::splash::Mark> {
+    use sound::patch::{Patch, SplashKind};
+    let Patch::Splash(s) = cue.patch else {
+        return None;
+    };
+    let o = world.map_origin();
+    let o = [o.x, o.y, o.z].map(|v| v.to_f32_for_render());
+    let at = [cue.at[0] + o[0], cue.at[1] + o[1], cue.at[2] + o[2]];
+    Some(view::splash::Mark {
+        kind: match s.kind {
+            SplashKind::Shot => view::splash::Kind::Shot,
+            SplashKind::Spent => view::splash::Kind::Spent,
+            SplashKind::Dive => view::splash::Kind::Dive,
+        },
+        born: world.frame,
+        at,
+        surface: at[1] + s.depth,
+        travel: s.travel,
+    })
 }
 
 /// The ears: on the camera, a head's width apart.

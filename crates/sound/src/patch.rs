@@ -382,6 +382,29 @@ pub enum Patch {
     Gust(Gust),
     Scrape(Scrape),
     Roar(Roar),
+    Splash(Splash),
+}
+
+/// **Something going into water** (`sim::state::water_shots`): a shot through
+/// the surface, one run out under it, a swimmer throwing itself along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Splash {
+    pub kind: SplashKind,
+    /// How far under the surface, metres: nought at the surface. Deeper is
+    /// duller, and the picture puts its ring this far above the cue.
+    pub depth: f32,
+    /// Metres a second along the water, x and z: the picture's wake.
+    pub travel: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SplashKind {
+    /// A slap and a gulp.
+    Shot,
+    /// Bubbles.
+    Spent,
+    /// A broader, softer slap with more wash after it.
+    Dive,
 }
 
 /// The reference body: a fighter's height, in metres.
@@ -402,6 +425,7 @@ impl Patch {
             Patch::Gust(g) => gust(g),
             Patch::Scrape(s) => scrape(s),
             Patch::Roar(r) => roar(r),
+            Patch::Splash(s) => splash(s),
         }
     }
 
@@ -427,6 +451,7 @@ impl Patch {
             Patch::Rumble(r) => format!("rumble {}f {:.1}m", r.frames, r.size),
             Patch::Crackle(c) => format!("crackle {:.1}s", c.seconds),
             Patch::Wet(w) => format!("wet w{:.1}", w.weight),
+            Patch::Splash(s) => format!("{:?} {:.0}m down", s.kind, s.depth).to_lowercase(),
             Patch::Gust(g) => format!("gust {}f", g.frames),
             Patch::Scrape(s) => format!(
                 "scrape {} {:.1}mps {}f",
@@ -895,6 +920,77 @@ fn wet(w: &Wet) -> Vec<f32> {
         *out = splash + drop;
     }
     synth::finish(&mut out, 0.3 + 0.5 * weight);
+    out
+}
+
+fn splash(s: &Splash) -> Vec<f32> {
+    let muffle = 1.0 / (1.0 + s.depth.max(0.0) * 0.5);
+    match s.kind {
+        SplashKind::Shot => slap(0.45, 5200.0, 0.11, 0.55, 0.75),
+        SplashKind::Dive => slap(0.6, 3200.0, 0.18, 0.25, 0.6),
+        SplashKind::Spent => bubbles(muffle),
+    }
+}
+
+/// A slap on water: a burst that darkens as it falls, the `gulp` of the hole
+/// closing under it, and drops pattering back.
+fn slap(seconds: f32, bright: f32, wash: f32, gulp: f32, peak: f32) -> Vec<f32> {
+    let n = samples(seconds);
+    let mut out = vec![0.0f32; n];
+    let mut noise = Noise::new(0x5EED_0031);
+    let mut low = LowPass::new(bright);
+    let mut high = HighPass::new(350.0);
+    let mut hole = Sine::default();
+    let mut drops = Noise::new(0x5EED_0032);
+    let mut drop_band = Resonator::new(2400.0, 6.0);
+    let pitch = drop_band.impulse_gain();
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        low.set(glide(t, seconds * 0.7, bright, 700.0));
+        let burst = high.tick(low.tick(noise.sample())) * decay(t, wash);
+        // The hole the thing made, closing: a note that rises as it shrinks.
+        let closing = if t > 0.04 {
+            hole.tick(glide(t - 0.04, 0.1, 190.0, 520.0)) * decay(t - 0.04, 0.05) * gulp
+        } else {
+            0.0
+        };
+        // Spray coming down again, a few drops at a time.
+        let d = drops.sample();
+        let tap = if t > 0.1 && d > 0.996 { 1.0 } else { 0.0 };
+        let patter = drop_band.tick(tap) * pitch * 0.03 * decay(t - 0.1, 0.16);
+        *out = burst * 1.6 + closing + patter;
+    }
+    synth::finish(&mut out, peak);
+    out
+}
+
+/// A handful of bubbles: short notes, each rising as it goes.
+fn bubbles(muffle: f32) -> Vec<f32> {
+    let n = samples(0.42);
+    let mut out = vec![0.0f32; n];
+    let mut low = LowPass::new(600.0 + 1500.0 * muffle);
+    let notes: [(f32, f32); 6] = [
+        (0.00, 330.0),
+        (0.05, 470.0),
+        (0.09, 390.0),
+        (0.16, 620.0),
+        (0.21, 450.0),
+        (0.29, 700.0),
+    ];
+    let mut voices = [Sine::default(); 6];
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        let mut x = 0.0;
+        for (voice, (at, pitch)) in voices.iter_mut().zip(notes) {
+            let u = t - at;
+            if (0.0..0.09).contains(&u) {
+                let env = (u / 0.004).min(1.0) * decay(u, 0.022);
+                x += voice.tick(glide(u, 0.07, pitch, pitch * 1.9)) * env;
+            }
+        }
+        *out = low.tick(x);
+    }
+    synth::finish(&mut out, 0.22 + 0.2 * muffle);
     out
 }
 
