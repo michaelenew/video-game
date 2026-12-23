@@ -304,3 +304,31 @@ fn nothing_pops_into_an_attack_out_of_it_or_when_a_blow_lifts_the_body() {
         }
     }
 }
+
+/// Every move of every class, on the floor, standing and level, is still its
+/// own clip and nothing of the swim; so are the guard and the dodge.
+#[test]
+fn on_dry_land_attacks_guards_and_dodges_are_their_clips() {
+    use sim::state::Action;
+    use view::clips::Clip;
+    for class in sim::class::ALL_CLASSES {
+        for kind in 0..sim::moves::slots(class) as u8 {
+            let (startup, active, _) = sim::moves::frames(class, kind);
+            let mut input = in_state(class, Action::Active { kind, left: active }, false);
+            input.aim_pitch = 0.0;
+            let clip = view::play::move_clip(class, kind).at(startup as u32);
+            assert_eq!(
+                pose_for(input),
+                view::pose::secondary(clip),
+                "{class:?} {kind}"
+            );
+        }
+        let guard = pose_for(in_state(class, Action::BlockStun { left: 3 }, false));
+        let clip = Clip::BlockStun.at((Clip::BlockStun.length() - 4) as u32);
+        assert_eq!(guard, view::pose::secondary(clip), "{class:?}");
+        let dodge = pose_for(in_state(class, Action::Dodge { left: 8 }, false));
+        let clip = view::dodge::clip(class, view::dodge::way([0.0, 0.0]));
+        let clip = clip.at(clip.length().saturating_sub(8) as u32);
+        assert_eq!(dodge, view::pose::secondary(clip), "{class:?}");
+    }
+}
