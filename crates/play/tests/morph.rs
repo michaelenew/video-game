@@ -180,6 +180,12 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
         // creature coming into view would stop the walks it is timed by.
         s.world_mut().bred.on = false;
         s.world_mut().bred.live = [sim::breed::world::Live::EMPTY; sim::breed::world::LIVE];
+        // Nor the Brackenmaw, which hunts the fighter through the fight: an
+        // ask it breaks off is one the herd is not struck in, and one it
+        // kills is walked back from.
+        for hunter in s.world_mut().monsters.iter_mut() {
+            *hunter = None;
+        }
         walk(&mut s, &ROUND[..6]);
         s.run("feed tooth");
         for _ in 0..4 {
