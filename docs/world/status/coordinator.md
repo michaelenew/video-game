@@ -1662,3 +1662,16 @@ Underfall round 13 goes now.
   the software renderer; +14 MB mesh; first view +0.3 s.
 - Known: the hole's rim in 5 m square steps; lip crystals as plain posts;
   the peg and the Tumble old; not on a real card, browser or blind walk.
+
+## 2026-12-23 07:40 UTC — Look's creature colours merged
+
+- Merged whole (fast-forward): `claude/world-picture` aca5e847. Sits on the
+  line (3243d8d3); gate PASS at bace684d (657 s, 3229 passed, TIMING OK),
+  status file since.
+- A school owns one vivid colour on its magic parts; each kind its own
+  quieter body colour; crests as ribbed fins.
+- Known: STONE does not read at 10-25 m (its parts wear the players'
+  stones' grey); blood and shadow have no kind; 21 same-haunt pairs close
+  for a red-green colour-blind eye; U8's swarm nearly vanishes on the lake.
+- My calls on Engine's shots: reach given back in water behind a knob
+  (75% speed and fade stay). Owner may overrule.
