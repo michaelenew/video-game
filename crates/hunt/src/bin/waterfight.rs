@@ -183,6 +183,120 @@ fn on_ground(w: &World, x: Fx, z: Fx) -> V3 {
 
 /// The presses of a class that do something while she swims: what a player
 /// would reach for.
+/// **The Brackenmaw at every depth**: the fight a fighter, dry, at the edge of
+/// what a walker will step into and out in 2, 4 and 8 m; then the same fighter
+/// holding her place there and pressing her round at it for thirty seconds,
+/// the creature ten metres off (`--maw-depths`).
+fn maw_depths(seeds: u32, fighters: &[(Class, bool)], dry: (i32, i32)) {
+    let deep = |lo: f32, hi: f32| {
+        [8, 6, 4, 2, 0]
+            .into_iter()
+            .find_map(|r| spot(lo, hi, r, (0, 420)))
+            .expect("water that deep")
+    };
+    let grounds = [
+        ("dry", dry),
+        ("edge", deep(1.6, 2.2)),
+        ("2 m", deep(1.7, 2.5)),
+        ("4 m", deep(3.5, 4.5)),
+        ("8 m", deep(7.0, 9.0)),
+    ];
+    println!("grounds {grounds:?}");
+    for (gname, at) in grounds {
+        let mut all = Tally::default();
+        for &(class, novice) in fighters {
+            let mut one = Tally::default();
+            for seed in 0..seeds {
+                one.add(&play(Foe::Maw, class, novice, at, seed));
+            }
+            all.add(&one);
+            let who = if novice { "Novice" } else { class.name() };
+            println!("fight {gname:4} {who:14} {}", one.line());
+        }
+        println!("fight {gname:4} {:14} {}", "all", all.line());
+    }
+    // The place she holds still at: the pool, and the edge of it.
+    for (gname, at) in &grounds {
+        for off in [3, 6] {
+            for &(class, novice) in fighters {
+                stand(class, novice, gname, *at, off);
+            }
+        }
+    }
+}
+
+/// One fighter holding still at `at`, striking the Brackenmaw when it comes.
+fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
+    let mut w = World::arrive(
+        [class; 2],
+        sim::valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    if novice {
+        w.players[0].kit = sim::salvage::Carry::novice();
+    }
+    w.players[1].health = 0;
+    let (sx, sz) = (Fx::from_int(at.0), Fx::from_int(at.1));
+    let (mx, mz) = (sx, Fx::from_int(at.1 - 4 - off));
+    let y = w.terrain().ground_under(V3::new(mx, Fx::from_int(60), mz));
+    let m = w.monsters[0].as_mut().expect("the maw");
+    m.pos = V3::new(mx, y, mz);
+    let began = (m.health, w.players[0].health);
+    let start = on_ground(&w, sx, sz);
+    w.players[0].pos = start;
+    w.players[0].grounded = false;
+    let strikes = water_presses(class, novice);
+    let (mut next, mut near, mut hunting, mut deepest) = (0, f32::MAX, 0u32, 0.0f32);
+    let (mut last, mut turns, mut rising) = (None::<f32>, 0u32, false);
+    for frame in 0..1800u32 {
+        let me = w.players[0];
+        let Some(m) = w.monsters[0] else { break };
+        if m.health <= 0 || me.health <= 0 {
+            break;
+        }
+        let to = m.world_of(0, V3::ZERO);
+        let d = to.sub(me.pos);
+        let wire = turns_to_aim(atan2_turns(d.z, d.x).sub(me.carry_yaw));
+        let input = if frame % 24 == 0 {
+            next += 1;
+            let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, to);
+            Input::looking_at(strikes[next % strikes.len()] as _, wire, pitch)
+        } else {
+            Input::aimed(0, wire)
+        };
+        w.advance([input, Input::default()]);
+        let Some(m) = w.monsters[0] else { break };
+        hunting += u32::from(sim::species::brackenmaw::hunting(&m));
+        near = near.min(flat(m.pos, w.players[0].pos));
+        deepest = deepest.max(w.terrain().water_depth_at(m.pos.x, m.pos.z).map_or(0.0, f));
+        let y = f(m.pos.y);
+        if let Some(was) = last
+            && (y - was).abs() > 0.001
+        {
+            turns += u32::from((y > was) != rising);
+            rising = y > was;
+        }
+        last = Some(y);
+    }
+    let m = w.monsters[0].expect("the maw");
+    let who = if novice { "Novice" } else { class.name() };
+    let lost = began.1 - w.players[0].health.max(0);
+    println!(
+        "stand {gname:4} {off} m {who:14} maw lost {:4} of {}  she lost {lost:4} of {}  nearest {near:4.1} m  hunting {:3}%  deepest {deepest:.1} m  height turns {turns}{}",
+        began.0 - m.health.max(0),
+        began.0,
+        began.1,
+        hunting * 100 / 1800,
+        if lost == 0 && m.health > 0 && began.0 > m.health {
+            "  FREE HITS"
+        } else {
+            ""
+        },
+    );
+}
+
 fn water_presses(class: Class, novice: bool) -> &'static [u32] {
     const L: u32 = Input::LEFT as u32;
     const M: u32 = Input::MIDDLE as u32;
@@ -646,6 +760,10 @@ fn main() {
         };
         let seed = arg("--seed").and_then(|n| n.parse().ok()).unwrap_or(0);
         println!("{}", play(Foe::Maw, class, false, at, seed).line());
+        return;
+    }
+    if std::env::args().any(|a| a == "--maw-depths") {
+        maw_depths(seeds, &fighters, dry);
         return;
     }
     // The Brackenmaw at the edge of the deep and a fighter who holds her

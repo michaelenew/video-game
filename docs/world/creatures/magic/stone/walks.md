@@ -50,7 +50,7 @@ appetite, and a walker who closes to melee at once never sees it.
 
 ## Round 3: the stone first, then the walks again (2026-12-19)
 
-**The appetite** (`breed/brain.rs`, two knobs `stone.open_from` 0.4 and `stone.open_chance` 0.5):
+**The appetite** (`breed/brain.rs`, two knobs `stone.open_from` 0.4 and `stone.open_chance` 0.5, raised to 0.8 on 12-23 when the re-stocked table brought two stone kinds with a 6.5 m stone that rushed first):
 a stone creature with its target past 0.4 of its stone's reach, and inside the reach and the
 mark, reaches for the stone first at one in two (never twice running); and it **does not rush
 from out past its stone** (design 2.1, "walks heavy"). The second half was the one that

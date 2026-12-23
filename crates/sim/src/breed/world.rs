@@ -100,6 +100,25 @@ pub fn kinds_of(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
         0..0
     }
 }
+/// **The Underfall's relicts**: a bit a row of the Underfall whose baked ecology
+/// says it died out (`ecology_baked::Placed::lives`). The pool has no way to
+/// remove a row, so what the web does not carry is not woken: it is asleep for
+/// good, as a kind that is slain is, and costs nothing in the snapshot (a
+/// const, so it is not hashed and moves no pin). **None while the table is
+/// stocked with kinds the web carries** (the Underfall's, `tests/bred_world.rs`
+/// holds it to that): this is the rule for when a re-bake lets one die. The
+/// Great Wood's rows are not asked (the Underfall first, the owner's order).
+pub const RELICTS: u64 = {
+    let mut m = 0u64;
+    let mut k = 0;
+    while k < KINDS {
+        if !super::ecology_baked::PLACED[k].lives {
+            m |= 1u64 << k;
+        }
+        k += 1;
+    }
+    m
+};
 /// A slot with nobody in it.
 pub const NONE: u8 = u8::MAX;
 
@@ -939,7 +958,7 @@ impl Pool {
         // out before it costs a square root.
         let mut reach: [Option<(Fx, V3)>; ALL] = [None; ALL];
         for (kind, r) in reach.iter_mut().enumerate() {
-            if !kinds.contains(&kind) || self.slain >> kind & 1 != 0 {
+            if !kinds.contains(&kind) || (self.slain | RELICTS) >> kind & 1 != 0 {
                 continue;
             }
             let flat = home_flat(kind, map_origin);

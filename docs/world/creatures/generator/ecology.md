@@ -73,7 +73,7 @@ keep a home (dry or wet, level, walkable, roofless, clear of every trunk and of 
   the floor; `homes::wood_haunt`: the trees, soft open ground, the clearing, the rest), nearest its feeding ground; cover for hunters that
   lie in wait; away from the dens of what eats it; **at least 14 m from every other den**. A kind with the fewest places it
   could be (the six wall points, the grove) chooses first, then hunters, then scavengers, then the rest; the game's rows before the mutants, and
-  a died-out kind last, as a relict at the place its body suits (it keeps its row, because the pool has no way to remove one).
+  a died-out kind last, as a relict at the place its body suits (it keeps its row, because the pool has no way to remove one; since 2026-12-22 the Underfall has none, and `world::RELICTS` keeps any that a re-bake lets die asleep).
 - **Constraints the tests of the other halves of the game put on a den**, each kept because a test of the existing homes or of the chase fails without it: a table row's
   den has room to be met in (a body can stand three metres off every way; no prop within three and a half metres for a hunter; no water within twelve
   metres of a hunter's); the Underfall's hunters keep east of the basin's middle (a hunter woken by a fighter walking out from the middle
@@ -226,3 +226,10 @@ at the end of the run, ease 0.3 or more), `underfall-map.png`, `wood-map.png` (d
   and a ground, not a range or a day.
 - Mutants are not in the game, and counts are not shown in it (above).
 - The mean over the last 100 seasons is the settled count; a kind that cycles shows its mean. Min and max are kept in the model, not in the table.
+
+## 6. The Underfall's table lives (2026-12-22)
+
+The Underfall's committed run is **33 of 33 kept, 0 died out, 0 mutants** (the Wood's is as it was: 12 kept, 19 died out, 8 mutants).
+It is not luck of the seed: `search::underfall_that_lives` runs this model on the chosen table and replaces each kind it lets die with
+one the web carries (`Web::admits`, the mutants' trial over 300 seasons), until none dies. See `opening.md`, "Re-stocked", for why
+the old table lost 16 and what the rule keeps (the wanted cells, the magic shares, the look spread, the builder).

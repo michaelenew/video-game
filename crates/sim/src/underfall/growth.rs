@@ -770,7 +770,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
             top[i] = terrace_top(x, z).map_or(h, |t| t.max(h));
             slope[i] = slope_at(land, x, z);
             rise[i] = ((s.rise.raw() as i64 * 100) >> 16) as i32;
-            wet[i] = s.water.is_some();
+            wet[i] = s.channel.is_some();
             // Under the lid: past its ragged rim and not under the rent.
             deep_under_lid[i] = z > rent::shade_front_z(x / 100) * 100
                 && !rent::contains_cm(x, z)
@@ -1088,7 +1088,7 @@ fn site(gr: &Growth, x: i32, z: i32) -> Site<'_> {
     let s = gr.land.sample(cm(x), cm(z));
     let ground = ((s.height.raw() as i64 * 100) >> 16) as i32;
     let y = surface(&gr.land, x, z);
-    let depth = s.water.map_or(0, |w| {
+    let depth = s.channel.map_or(0, |w| {
         (((w.raw() as i64 * 100) >> 16) as i32 - ground).max(0)
     });
     Site {

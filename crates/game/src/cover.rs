@@ -91,7 +91,7 @@ impl Ground for Land<'_> {
             return 0.0;
         };
         let s = land.sample(fx(x), fx(z));
-        s.water
+        s.channel
             .map_or(0.0, |w| w.sub(s.height).to_f32_for_render().max(0.0))
     }
 }

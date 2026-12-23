@@ -10907,3 +10907,24 @@ line, 15% (9 m reach), 25% (16 m) and 17% (25 m) fall short by 1, 2 and 3 m on
 average: the far quarter of a move's range, wholly under water, is out of
 reach. If that reads as a miss in play, raise the pace toward 0.85 before
 touching anything else.
+
+## The Brackenmaw swims after a fighter
+
+**Changed** its draught (0.7 of its shoulder height, 1.2 m) and its pace afloat
+(0.75), both new knobs of its own.
+**Why** swimmers can attack now, and it stopped at 1.6 m of water, so reach
+killed it from there for nothing. The owner: animals can dive; nowhere is
+perfectly safe; a bit of slowness, not painful.
+**Verdict** kept on the measures (no fighter holds still past the line and
+takes its health for free; dry ground unchanged); not seen or fought. In play
+its 120 m leash keeps it out of any water that deep unless its chase is
+cooling.
+
+## 2026-12-22: water ends at its bank (`valley::land`)
+
+**Changed** a way's water reaches past its half-width, up its own bank while
+that is under the surface, and into the cuts that run down into it.
+**Why** ground was drawn under water and called dry: a creature stood
+submerged on it, and in the deep pool the water ended as a wall metres high.
+**Verdict** open, not played. About 22,000 m2 more of the Underfall wades or
+swims; the shallows now begin where they are seen to.
