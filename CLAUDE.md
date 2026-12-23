@@ -306,6 +306,13 @@ timing budgets run at 5–40x the measured cost and will only catch a change of
 The full reasoning is [`docs/design/architecture.md`](docs/design/architecture.md)
 §"The frame budget".
 
+**A table built the first time it is asked for is a frozen frame.** A map or a
+derived body made lazily goes through `sim::lazy::table` (or `note`), and is
+asked for where something is already loading (`lazy::load_valley`,
+`breed::world::warm`). What is kept per thread is built again by each new
+one, so the game steps the world on the main thread. Enforced by
+`crates/sim/tests/cold_start.rs`, which counts what a frame builds.
+
 **A pipeline compiled mid-fight is a hitch.** The GPU compiles a pipeline the
 first frame something needs it, and in a browser and on macOS the frame waits:
 the game seizes the first time each effect, fade or new kind of box is seen.

@@ -692,3 +692,92 @@ fn a_land_hunter_reaches_a_fighter_in_water_it_fords() {
     );
     assert!(fords > 10 && hunters > 3, "{fords} ford, {hunters} hunt");
 }
+
+/// The walk's phase, if it is walking.
+fn phase(a: &Actor) -> Option<Fx> {
+    match a.act {
+        Act::Go { phase, .. } => Some(phase),
+        _ => None,
+    }
+}
+
+/// **A body that is stopped stands with its legs still** (seen in the game:
+/// land kinds running on the spot at the water's edge): over every kind, and
+/// every way it takes to water, the walk goes on only as far as the body
+/// does -- never more than a few frames of legs moving on a body that is not.
+#[test]
+fn legs_keep_still_on_a_body_the_water_stops() {
+    let t = underfall();
+    let shores = shores(&t);
+    let mut every: Vec<(String, Genome)> = bodies();
+    every.extend(
+        land_bodies()
+            .into_iter()
+            .map(|(k, g)| (format!("kind {k}"), g)),
+    );
+    let mut stood = 0;
+    for (name, g) in every {
+        for &((x, z), heading) in &shores {
+            let (x, z) = if g.form.medium == Medium::Water {
+                (m(homes::SHALLOWS[0].0), m(homes::SHALLOWS[0].1))
+            } else {
+                (x, z)
+            };
+            let mut a = placed(&g, &t, x, z, heading);
+            let (mut running, mut worst) = (0, 0);
+            for _ in 0..900 {
+                let (was, legs) = (a.at, phase(&a));
+                a.go(Fx::ONE, Fx::ZERO);
+                let started = phase(&a);
+                a.step_in(&t);
+                // (All three: a clinger climbs.)
+                let here = a.at == was;
+                if here && legs.is_some() {
+                    stood += 1;
+                }
+                // (Only a walk already going: the first frame has no
+                // phase to keep.)
+                running = if here && legs.is_some() && phase(&a) != started {
+                    running + 1
+                } else {
+                    0
+                };
+                worst = worst.max(running);
+            }
+            assert!(worst <= 3, "{name}: ran on the spot for {worst} frames");
+        }
+    }
+    assert!(stood > 1000, "nothing was ever stopped: {stood}");
+}
+
+/// **Stopped, it goes on from the same pose**: turned away from the edge, the
+/// legs move on from where they stopped, a frame's worth at a time.
+#[test]
+fn legs_go_on_from_where_they_stopped() {
+    let t = underfall();
+    for (kind, g) in land_bodies() {
+        for &((x, z), heading) in &shores(&t)[..3] {
+            let mut a = placed(&g, &t, x, z, heading);
+            for _ in 0..900 {
+                a.go(Fx::ONE, Fx::ZERO);
+                a.step_in(&t);
+            }
+            a.facing = wrap_half(a.facing.add(Fx::ratio(1, 2)));
+            for _ in 0..30 {
+                let Some(before) = phase(&a) else { break };
+                a.go(Fx::ONE, Fx::ZERO);
+                let cycle = match a.act {
+                    Act::Go { gait, .. } => gait.cycle.max(1),
+                    _ => break,
+                };
+                a.step_in(&t);
+                let on = wrap_half(phase(&a).unwrap().sub(before));
+                assert!(
+                    on >= Fx::ZERO && on <= Fx::ONE.div(Fx::from_int(cycle)).add(Fx::from_raw(2)),
+                    "kind {kind}: the pose jumped {} of a cycle of {cycle}",
+                    f(on)
+                );
+            }
+        }
+    }
+}

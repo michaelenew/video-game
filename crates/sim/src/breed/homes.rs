@@ -215,7 +215,7 @@ pub fn wood_haunt(g: &Genome) -> Haunt {
 /// order of the rows, worked out once from the genes.
 fn placed() -> &'static [(Haunt, usize); ALL] {
     static PLACED: OnceLock<[(Haunt, usize); ALL]> = OnceLock::new();
-    PLACED.get_or_init(|| {
+    crate::lazy::table(&PLACED, || {
         let mut out = [(Haunt::Floor, 0usize); ALL];
         let mut used = [0usize; HAUNTS];
         for (k, o) in out.iter_mut().enumerate() {
@@ -230,6 +230,11 @@ fn placed() -> &'static [(Haunt, usize); ALL] {
         }
         out
     })
+}
+
+/// Work the kinds' haunts out now: a load, not the frame one first wakes.
+pub(super) fn warm() {
+    placed();
 }
 
 /// How many kinds of the Underfall have each haunt: shallows, wall, floor.
