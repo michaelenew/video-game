@@ -146,12 +146,20 @@ impl Drift {
     }
 
     /// Is any of its sweep within `reach` of `at`, sideways?
+    ///
+    /// Asked of every drift on the map, for every fighter, three times a
+    /// frame, so it is four comparisons and builds no box; and asked in the
+    /// coordinates the drift is written in, with the body moved into them,
+    /// so that only a drift somebody is near is ever [`Drift::moved`].
+    #[inline]
     pub fn near(&self, at: V3, reach: Fx) -> bool {
-        let s = self.swept();
-        at.x.raw() > s.min.x.sub(reach).raw()
-            && at.x.raw() < s.max.x.add(reach).raw()
-            && at.z.raw() > s.min.z.sub(reach).raw()
-            && at.z.raw() < s.max.z.add(reach).raw()
+        let within = |at: Fx, lo: Fx, hi: Fx, go: Fx| {
+            at.raw() > lo.add(go.min(Fx::ZERO)).sub(reach).raw()
+                && at.raw() < hi.add(go.max(Fx::ZERO)).add(reach).raw()
+        };
+        let s = &self.solid;
+        within(at.x, s.min.x, s.max.x, self.travel.x)
+            && within(at.z, s.min.z, s.max.z, self.travel.z)
     }
 }
 
@@ -261,11 +269,13 @@ impl World {
     /// this frame.
     pub(crate) fn raise_drifts(&self, ground: &mut Terrain) {
         let reach = near_reach();
-        for d in self.drifts() {
+        let (list, o) = self.drift_list();
+        for d in list {
             if self
                 .drift_seats()
-                .any(|i| d.near(self.players[i].pos, reach))
+                .any(|i| d.near(self.players[i].pos.add(o), reach))
             {
+                let d = d.moved(V3::ZERO.sub(o));
                 let on_its_way = d.step(self.frame) != V3::ZERO;
                 ground.raise_moving(d.at(self.frame), on_its_way);
             }
@@ -281,16 +291,15 @@ impl World {
         let reach = near_reach();
         let seats = self.drift_seats();
         let (list, o) = self.drift_list();
-        for (k, d) in list.iter().map(|d| d.moved(V3::ZERO.sub(o))).enumerate() {
-            let was = d.at(frame.wrapping_sub(1));
-            let step = d.step(frame);
+        for (k, d) in list.iter().enumerate() {
             for i in seats.clone() {
                 let p = &mut self.players[i];
-                if carried[i].is_some() || !d.near(p.pos, reach) {
+                if carried[i].is_some() || !d.near(p.pos.add(o), reach) {
                     continue;
                 }
+                let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
                 if attached(p, &was).is_some() {
-                    carry(p, step);
+                    carry(p, d.step(frame));
                     carried[i] = Some((k, d.velocity(frame)));
                 }
             }
@@ -311,7 +320,6 @@ impl World {
     pub(crate) fn let_riders_go(&mut self, carried: Carried) {
         let frame = self.frame;
         let (list, o) = self.drift_list();
-        let o = V3::ZERO.sub(o);
         let seats = self.drift_seats();
         for i in seats {
             let held = carried[i];
@@ -319,18 +327,18 @@ impl World {
                 && let Some(d) = list.get(k)
             {
                 let p = &mut self.players[i];
-                let now = d.moved(o).at(frame);
+                let now = d.moved(V3::ZERO.sub(o)).at(frame);
                 if attached(p, &now).is_none() && !p.grounded && !p.aboard() {
                     p.vel = p.vel.add(v);
                 }
             }
             let reach = near_reach();
             for (k, d) in list.iter().enumerate() {
-                let d = d.moved(o);
                 let p = &mut self.players[i];
-                if held.is_some_and(|(c, _)| c == k) || !d.near(p.pos, reach) {
+                if held.is_some_and(|(c, _)| c == k) || !d.near(p.pos.add(o), reach) {
                     continue;
                 }
+                let d = d.moved(V3::ZERO.sub(o));
                 if attached(p, &d.at(frame)) == Some(Hold::Against) {
                     p.vel.y = p.vel.y.sub(d.velocity(frame).y);
                     break;
