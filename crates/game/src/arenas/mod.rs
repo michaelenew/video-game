@@ -784,6 +784,14 @@ pub fn draw_solid(
     under: Under,
     near: bool,
 ) -> Entity {
+    if look.id == ArenaId::UNDERFALL
+        && crate::forms::form_of(look.id, solid, hangs) == crate::forms::Form::Lid
+    {
+        let palette = &look.palette;
+        return crate::forms::summit::draw_lid(
+            commands, meshes, solid, offset, under, paints.0, palette,
+        );
+    }
     let Some((mesh, relief, at)) = solid_mesh(solid, offset, hangs, look, near) else {
         return put(
             commands,

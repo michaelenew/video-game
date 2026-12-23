@@ -298,10 +298,15 @@ pub(super) fn ground(kit: &mut Kit, top: &Top, o: Vec3, p: &Palette) {
         let mut tx = (-half / TILE).floor() * TILE;
         while tx < half {
             let step = step_for(tx + TILE * 0.5, tz + TILE * 0.5);
+            // A corner is one vertex for all the rectangles that meet at it:
+            // a quarter of the vertices, and of the colour worked out.
+            let mut seen = std::collections::HashMap::<(u32, u32), u32>::new();
             top.rects([tx, tx + TILE], [tz, tz + TILE], step, |x, z| {
                 let at = [(x[0], z[0]), (x[1], z[0]), (x[1], z[1]), (x[0], z[1])];
                 let ids = at.map(|(x, z)| {
-                    kit.vert(Vec3::new(x - o.x, y, z - o.z), Vec3::Y, col(x, z), 1.0)
+                    *seen.entry((x.to_bits(), z.to_bits())).or_insert_with(|| {
+                        kit.vert(Vec3::new(x - o.x, y, z - o.z), Vec3::Y, col(x, z), 1.0)
+                    })
                 });
                 kit.tri(ids[0], ids[1], ids[2]);
                 kit.tri(ids[0], ids[2], ids[3]);
@@ -523,6 +528,87 @@ pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: 
             (a + c) * 0.5 - top(0.9) + Vec3::Y * 0.3,
             look::summit::needle(p, 0.7, tone),
         );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Seen only from above
+
+/// **The mesh of all that is seen only from over the lid's underside**: the
+/// ground, the pines by the walks, the tufts and stones. The lid's own meshes
+/// are never culled from the cave, so this is one of its own, drawn when the
+/// camera is over the underside and not before.
+#[derive(Component)]
+pub struct OnTheLid;
+
+/// **The lid drawn**: its underside and face, what hangs and grows, and the
+/// third mesh, hidden until the camera is over the underside. `middle` is the
+/// box's, about the map's origin.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_lid(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    solid: &Solid,
+    offset: Vec3,
+    under: crate::arenas::Under,
+    paint: &Handle<crate::paint::Paint>,
+    p: &Palette,
+) -> Entity {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let min = Vec3::new(f(solid.min.x), f(solid.min.y), f(solid.min.z)) - offset;
+    let max = Vec3::new(f(solid.max.x), f(solid.max.y), f(solid.max.z)) - offset;
+    let (size, at) = (max - min, (min + max) * 0.5);
+    let seed = super::seed_of(at, size);
+    let (body, relief, above) =
+        super::build_all(super::Form::Lid, size, seed, solid.material, p, true)
+            .expect("the lid is a form");
+    let lid = crate::arenas::put(
+        commands,
+        under,
+        (
+            Mesh3d(meshes.add(crate::stream::drawn_only(body))),
+            MeshMaterial3d(paint.clone()),
+            Transform::from_translation(at + offset),
+        ),
+    );
+    let mut child = |mesh: Mesh| {
+        commands
+            .spawn((
+                Mesh3d(meshes.add(crate::stream::drawn_only(mesh))),
+                MeshMaterial3d(paint.clone()),
+                Transform::default(),
+                bevy::pbr::NotShadowCaster,
+                ChildOf(lid),
+            ))
+            .id()
+    };
+    if let Some(relief) = relief {
+        child(relief);
+    }
+    if let Some(above) = above {
+        let top = child(above);
+        commands.entity(top).insert((Visibility::Hidden, OnTheLid));
+    }
+    lid
+}
+
+/// Show [`OnTheLid`] by the camera's height: the lid's underside is
+/// half its thickness under the mesh's middle.
+pub fn show_the_top(
+    camera: Query<&GlobalTransform, With<crate::MainCamera>>,
+    mut tops: Query<(&GlobalTransform, &mut Visibility), With<OnTheLid>>,
+) {
+    let Ok(eye) = camera.single() else {
+        return;
+    };
+    let half = (SHELF_TOP - sim::underfall::layout::SHELF_UNDER) as f32 * 0.5;
+    for (at, mut shown) in &mut tops {
+        let want = if eye.translation().y > at.translation().y - half {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        shown.set_if_neq(want);
     }
 }
 
@@ -1042,6 +1128,41 @@ mod tests {
             air > 1000 && ground_seen > 10_000,
             "{air} air, {ground_seen} ground"
         );
+    }
+
+    /// What is hidden from under the lid is only what stands on it, and it
+    /// shows as soon as the camera is over the underside.
+    #[test]
+    fn the_top_is_hidden_from_below_and_holds_only_what_is_on_it() {
+        let p = look::palette::of(ArenaId::UNDERFALL);
+        let size = Vec3::new(3000.0, 55.0, 1716.0);
+        let (_, _, above) =
+            super::super::build_all(super::super::Form::Lid, size, 7, Material::Rock, &p, true)
+                .expect("the lid");
+        for v in positions(&above.expect("a top")) {
+            // The broken lip goes six metres down from the edge.
+            assert!(v.y > size.y * 0.5 - 6.5, "{v} is under the top");
+        }
+        let mut app = App::new();
+        app.add_systems(Update, show_the_top);
+        let at = GlobalTransform::from_xyz(0.0, 162.5, 0.0);
+        let top = app
+            .world_mut()
+            .spawn((at, Visibility::Hidden, OnTheLid))
+            .id();
+        let eye = app.world_mut().spawn(crate::MainCamera).id();
+        for (y, want) in [
+            (46.0, Visibility::Hidden),
+            (134.0, Visibility::Hidden),
+            (136.0, Visibility::Inherited),
+            (193.0, Visibility::Inherited),
+        ] {
+            app.world_mut()
+                .entity_mut(eye)
+                .insert(GlobalTransform::from_xyz(0.0, y, 0.0));
+            app.update();
+            assert_eq!(app.world().get::<Visibility>(top), Some(&want), "at {y}");
+        }
     }
 
     /// The spur is walked out over the hole: nothing drawn of it is beyond its

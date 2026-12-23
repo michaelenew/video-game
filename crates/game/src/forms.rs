@@ -946,8 +946,22 @@ pub fn build_parts(
     p: &Palette,
     near: bool,
 ) -> Option<(Mesh, Option<Mesh>)> {
+    build_all(form, size, seed, material, p, near).map(|(body, relief, _)| (body, relief))
+}
+
+/// [`build_parts`], and the lid's third mesh: what is seen only from above it
+/// (`summit::OnTheLid`).
+pub fn build_all(
+    form: Form,
+    size: Vec3,
+    seed: u32,
+    material: Material,
+    p: &Palette,
+    near: bool,
+) -> Option<(Mesh, Option<Mesh>, Option<Mesh>)> {
     let mut kit = Kit::new();
     let mut relief = Kit::new();
+    let mut above = Kit::new();
     match form {
         Form::Masonry => masonry(&mut kit, &mut relief, size, seed, p, near),
         Form::DryStone => dry_stone(&mut kit, size, seed, p),
@@ -963,12 +977,12 @@ pub fn build_parts(
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
-        Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
+        Form::Lid => lid::lid(&mut kit, &mut relief, &mut above, size, seed, p),
         Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
         Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
         Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
-        Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
+        Form::Bluff => return Some((bluff::bluff(size, seed, p), None, None)),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -984,7 +998,11 @@ pub fn build_parts(
         crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
         crate::shapes::lay_bend(&mut mesh);
     }
-    Some((mesh, (!relief.is_empty()).then(|| relief.build())))
+    Some((
+        mesh,
+        (!relief.is_empty()).then(|| relief.build()),
+        (!above.is_empty()).then(|| above.build()),
+    ))
 }
 
 // ---------------------------------------------------------------------------
