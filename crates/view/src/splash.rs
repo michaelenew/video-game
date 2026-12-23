@@ -36,6 +36,14 @@ impl Kind {
 /// side by side, or a crossing a rollback moved by a frame or two.
 const SAME_PLACE: f32 = 0.7;
 const SAME_TIME: u32 = 10;
+/// Run out under water, a mark is wide and soft: a fan's five would lie on one
+/// another as one crowded sheet.
+const SAME_BOIL: f32 = 2.4;
+
+/// A shot that goes in and runs out this close to where it went in, and this
+/// soon after, is one thing to the eye: metres along the water, and frames.
+const ECHO_REACH: f32 = 4.0;
+const ECHO_TIME: u32 = 30;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Mark {
@@ -58,11 +66,15 @@ pub struct Marks {
 impl Marks {
     /// Take `mark`, unless it is one already held. Says whether it was taken.
     pub fn add(&mut self, mark: Mark) -> bool {
+        let near = match mark.kind {
+            Kind::Spent => SAME_BOIL,
+            _ => SAME_PLACE,
+        };
         let same = |m: &Mark| {
             let d = [0, 1, 2].map(|k| m.at[k] - mark.at[k]);
             m.kind == mark.kind
                 && m.born.abs_diff(mark.born) <= SAME_TIME
-                && d.iter().map(|v| v * v).sum::<f32>() < SAME_PLACE * SAME_PLACE
+                && d.iter().map(|v| v * v).sum::<f32>() < near * near
         };
         if self.all.iter().flatten().any(same) {
             return false;
@@ -73,6 +85,22 @@ impl Marks {
             .unwrap_or(0);
         self.all[slot] = Some(mark);
         true
+    }
+
+    /// Whether slot `i` is a run-out right after, and close to, a shot going
+    /// in: to be drawn as next to nothing over that splash. The entry is read
+    /// even after its own mark has finished showing.
+    pub fn echo(&self, i: usize) -> bool {
+        let Some(spent) = self.all[i].filter(|m| m.kind == Kind::Spent) else {
+            return false;
+        };
+        self.all.iter().flatten().any(|shot| {
+            let (x, z) = (shot.at[0] - spent.at[0], shot.at[2] - spent.at[2]);
+            shot.kind == Kind::Shot
+                && spent.born >= shot.born
+                && spent.born - shot.born <= ECHO_TIME
+                && x * x + z * z <= ECHO_REACH * ECHO_REACH
+        })
     }
 
     /// The world was put back to `frame`: what came after has not happened.
@@ -101,16 +129,16 @@ impl Marks {
 /// A radius or height of nought is a part not drawn.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Shape {
-    /// The column thrown straight up: what is seen from across the lake.
-    pub column: f32,
-    pub column_width: f32,
-    /// The crown of spray round it.
+    /// The crown of spray, with the jet standing in the middle of it: the
+    /// height is the jet's, which is what is seen from across the lake.
     pub crown_radius: f32,
     pub crown_height: f32,
     /// Drops flung out and falling back.
     pub drops_radius: f32,
     pub drops_height: f32,
-    /// The flat ragged ring, and how much of it is left.
+    /// The pale boil over a shot run out under water.
+    pub boil_radius: f32,
+    /// The ring of broken foam, and how much of it is left.
     pub ring_radius: f32,
     pub ring_cover: f32,
     /// How much of the spray is left.
@@ -143,42 +171,39 @@ pub fn shape(kind: Kind, age: f32) -> Shape {
         Kind::Shot => {
             let spray = (age / 34.0).min(1.0);
             Shape {
+                crown_radius: 0.34 + 0.72 * out(spray),
                 // Already standing on its first frame.
-                column: 1.6 * leap(0.12 + 0.88 * (age / 28.0), 0.3),
-                column_width: 0.34 * (1.0 - 0.5 * spray),
-                crown_radius: 0.30 + 0.75 * out(spray),
-                crown_height: 0.85 * leap(0.1 + 0.9 * (age / 34.0), 0.32),
+                crown_height: 1.55 * leap(0.12 + 0.88 * (age / 32.0), 0.3),
                 drops_radius: 0.2 + 1.25 * spray,
                 drops_height: 1.35 * leap(0.08 + 0.92 * (age / 36.0), 0.45),
-                ring_radius: 0.45 + 1.75 * out(t),
-                ring_cover: fade(0.35),
-                spray_cover: 1.0 - ((age - 20.0) / 16.0).clamp(0.0, 1.0),
-            }
-        }
-        // Nothing thrown up: what shows is the ring, late by the time the
-        // bubbles take to reach it.
-        Kind::Spent => {
-            let late = ((age - 8.0) / (kind.life() as f32 - 8.0)).clamp(0.0, 1.0);
-            Shape {
-                ring_radius: if age < 8.0 {
-                    0.0
-                } else {
-                    0.45 + 1.2 * out(late)
-                },
-                ring_cover: 0.9 * fade(0.5),
-                spray_cover: 0.85 * fade(0.5),
+                ring_radius: 0.5 + 1.7 * out(t),
+                ring_cover: fade(0.45),
+                spray_cover: 1.0 - ((age - 22.0) / 14.0).clamp(0.0, 1.0),
                 ..Shape::default()
             }
         }
+        // Nothing thrown up: bubbles rise, and where they reach the surface it
+        // boils pale and a ring runs out from it.
+        Kind::Spent => {
+            let late = ((age - 6.0) / (kind.life() as f32 - 6.0)).clamp(0.0, 1.0);
+            let risen = age >= 6.0;
+            Shape {
+                boil_radius: if risen { 0.3 + 0.3 * out(late) } else { 0.0 },
+                ring_radius: if risen { 0.55 + 1.15 * out(late) } else { 0.0 },
+                ring_cover: fade(0.6),
+                spray_cover: fade(0.6),
+                ..Shape::default()
+            }
+        }
+        // Low and open (the mesh): a few drops where it began and two lines
+        // of foam, so the swimmer is seen.
         Kind::Dive => {
             let spray = (age / 30.0).min(1.0);
             Shape {
-                crown_radius: 0.55 + 0.6 * out(spray),
-                crown_height: 0.6 * leap(0.12 + 0.88 * (age / 30.0), 0.3),
-                drops_radius: 0.4 + 0.9 * spray,
-                drops_height: 0.9 * leap(0.08 + 0.92 * (age / 32.0), 0.45),
-                ring_radius: 0.6 + 1.3 * out(t),
-                ring_cover: fade(0.35),
+                crown_radius: 0.45 + 0.45 * out(spray),
+                crown_height: 0.5 * leap(0.12 + 0.88 * (age / 30.0), 0.3),
+                // No ring of its own: `ring_cover` is the wake's.
+                ring_cover: fade(0.3),
                 spray_cover: 1.0 - ((age - 18.0) / 14.0).clamp(0.0, 1.0),
                 ..Shape::default()
             }
@@ -186,14 +211,29 @@ pub fn shape(kind: Kind, age: f32) -> Shape {
     }
 }
 
-/// How far along its travel a dive's wake reaches at `age`, metres: the
-/// swimmer covers most of it in the dodge's own frames.
+/// **How much larger a mark is drawn for being far from the eye**, `metres`
+/// away: nothing near, so a splash at hand is its own size, and held to a
+/// limit, so it never claims much more water than it happened on. Only the
+/// size grows; the centre stays where it happened. A dive is the player's own
+/// body and does not grow.
+pub fn grown(kind: Kind, metres: f32) -> f32 {
+    let (from, most) = match kind {
+        Kind::Shot => (12.0, 1.5),
+        // Fainter to begin with, and lying flat: seen at a slant.
+        Kind::Spent => (9.0, 2.0),
+        Kind::Dive => return 1.0,
+    };
+    (metres / from).clamp(1.0, most)
+}
+
+/// How far along its travel a dive's wake reaches at `age`, metres: it
+/// follows the swimmer, who sets off fast and slows as the water drags.
 pub fn wake_length(mark: &Mark, age: f32) -> f32 {
     if mark.kind != Kind::Dive {
         return 0.0;
     }
     let speed = (mark.travel[0].powi(2) + mark.travel[1].powi(2)).sqrt();
-    (speed * (age / 60.0).min(0.3)).min(4.0)
+    (speed * 0.23 * (1.0 - 0.93f32.powf(age.max(0.0)))).min(4.0)
 }
 
 #[cfg(test)]
@@ -225,6 +265,29 @@ mod tests {
         assert!(m.add(mark(100, 9.0)));
         assert!(m.add(mark(130, 3.0)));
         assert_eq!(count(&m, 130.0), 3);
+        // A boil is wider: two blades of a fan run out side by side are one.
+        let under = |x| Mark {
+            kind: Kind::Spent,
+            ..mark(200, x)
+        };
+        assert!(m.add(under(30.0)));
+        assert!(!m.add(under(31.8)));
+        assert!(m.add(under(33.0)));
+    }
+
+    #[test]
+    fn a_run_out_beside_its_own_splash_is_an_echo() {
+        let mut m = Marks::default();
+        let under = |born, x| Mark {
+            kind: Kind::Spent,
+            ..mark(born, x)
+        };
+        m.add(mark(100, 0.0));
+        m.add(under(110, 3.0));
+        m.add(under(110, 9.0));
+        m.add(under(160, 0.0));
+        let echoes: Vec<bool> = (0..4).map(|i| m.echo(i)).collect();
+        assert_eq!(echoes, [false, true, false, false]);
     }
 
     #[test]
@@ -252,13 +315,31 @@ mod tests {
     #[test]
     fn a_shot_stands_up_at_once_and_is_gone_in_a_second() {
         let s = shape(Kind::Shot, 3.0);
-        assert!(s.column > 0.8 && s.crown_height > 0.4, "{s:?}");
+        assert!(s.crown_height > 0.8, "{s:?}");
         let end = shape(Kind::Shot, Kind::Shot.life() as f32);
-        assert!(end.column == 0.0 && end.ring_cover == 0.0, "{end:?}");
+        assert!(end.crown_height == 0.0 && end.ring_cover == 0.0, "{end:?}");
         assert!(Kind::Shot.life() <= 60);
-        // Under the water, nothing is thrown up, and it is softer.
+        // Under the water, nothing is thrown up.
         let under = shape(Kind::Spent, 16.0);
-        assert!(under.column == 0.0 && under.crown_height == 0.0);
-        assert!(under.ring_cover < s.ring_cover);
+        assert!(under.crown_height == 0.0 && under.boil_radius > 0.0);
+    }
+
+    #[test]
+    fn distance_grows_a_mark_only_within_its_limit() {
+        for kind in [Kind::Shot, Kind::Spent, Kind::Dive] {
+            assert_eq!(grown(kind, 4.0), 1.0);
+            assert!((1.0..=2.0).contains(&grown(kind, 500.0)));
+        }
+        assert!(grown(Kind::Spent, 22.0) > 1.5);
+    }
+
+    #[test]
+    fn a_wake_follows_the_swimmer() {
+        let mut m = mark(0, 0.0);
+        m.kind = Kind::Dive;
+        m.travel = [10.7, 0.0];
+        assert_eq!(wake_length(&m, 0.0), 0.0);
+        let (early, late) = (wake_length(&m, 10.0), wake_length(&m, 40.0));
+        assert!(early > 1.0 && late > early && late < 2.6, "{early} {late}");
     }
 }
