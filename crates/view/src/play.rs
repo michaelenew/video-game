@@ -557,7 +557,14 @@ fn chosen(input: PoseInput) -> Pose {
         Action::Channel { kind, .. }
         | Action::Startup { kind, .. }
         | Action::Active { kind, .. }
-        | Action::Recovery { kind, .. } => attack(input, kind),
+        | Action::Recovery { kind, .. } => {
+            let pose = attack(input, kind);
+            if input.swimming {
+                swim_attack(input, pose)
+            } else {
+                pose
+            }
+        }
         Action::Guard { held } => guard(input, held),
         Action::BlockStun { left } => from_the_end(Clip::BlockStun, left),
         Action::HitStun { left } => {
@@ -975,6 +982,54 @@ fn swim(input: PoseInput) -> Pose {
     // who stops does not snap upright.
     let moving = ((input.eased_speed - 0.15) / (WALK_AT * 0.5)).clamp(0.0, 1.0);
     tread.blend(&crawl, moving)
+}
+
+/// The lean a fighting swimmer's body keeps, in degrees: treading, and under
+/// way. A crawl lies at about sixty; a blow is thrown from half up.
+const FIGHT_LEAN: [f32; 2] = [14.0, 36.0];
+/// How much higher a swimmer who fights under way rides than one who treads,
+/// in metres over the feet: part of the way to the crawl's, and no more,
+/// because the blow lands where it would have on land.
+const FIGHT_RISE: f32 = 0.12;
+
+/// How far into the stroke a swimming body is, from treading to going.
+fn under_way(input: &PoseInput) -> f32 {
+    ((input.eased_speed - 0.15) / (WALK_AT * 0.5)).clamp(0.0, 1.0)
+}
+
+/// **A swimmer who attacks or channels** (`docs/world/water-bodies/
+/// swim-attack-pose.md`): the swim's hips and legs, with the move's torso,
+/// head and arms over them.
+///
+/// The body keeps part of the swim's forward lean, so the change does not read
+/// as standing up, and gives half of it back at the waist and the shoulders:
+/// the arms point where they pointed, so the drawn weapon stays on the move's
+/// volume, and the eyes stay on the target. The hips keep the move's own reach
+/// forward and aside, and never sink under where treading holds them.
+fn swim_attack(input: PoseInput, clip: Pose) -> Pose {
+    let base = swim(input);
+    let tread = swim(PoseInput {
+        eased_speed: 0.0,
+        ..input
+    });
+    let moving = under_way(&input);
+    let mut out = clip.take_group(&base, Group::Legs);
+    let scale = crate::skeleton::build_for(input.class).scale.max(0.1);
+    out.channels[1] = clip.channels[1].max(tread.channels[1]) + moving * FIGHT_RISE / scale;
+
+    let lean = FIGHT_LEAN[0] + (FIGHT_LEAN[1] - FIGHT_LEAN[0]) * moving;
+    let was = clip.degrees(Joint::Root, 0);
+    // The hips' own limit: a move already bent over takes only what is left.
+    let added = (was + lean).min(50.0) - was;
+    let added = added.max(0.0);
+    out.set_degrees(Joint::Root, 0, was + added);
+    let back = added * 0.5;
+    out.set_degrees(Joint::Spine, 0, out.degrees(Joint::Spine, 0) - back);
+    out.set_degrees(Joint::Head, 0, out.degrees(Joint::Head, 0) - back);
+    for arm in [Joint::ArmL, Joint::ArmR] {
+        out.set_degrees(arm, 0, out.degrees(arm, 0) + back);
+    }
+    out.clamped(crate::pose::reference())
 }
 
 /// How fast along the wall a hanging body has to be going before its hands

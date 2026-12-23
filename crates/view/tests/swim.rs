@@ -118,3 +118,66 @@ fn the_swim_puts_the_hips_at_the_surface_whatever_the_build() {
         );
     }
 }
+
+/// Every move of every class, at the frame it lands, swum and on land.
+fn struck(class: Class, kind: u8, swum: bool, speed: f32) -> PoseInput {
+    let mut input = swimming(30, speed);
+    input.class = class;
+    input.swimming = swum;
+    input.grounded = !swum;
+    input.eased_travel = [0.0, speed];
+    input.travel = input.eased_travel;
+    let (_, active, _) = sim::moves::frames(class, kind);
+    input.action = sim::state::Action::Active { kind, left: active };
+    input
+}
+
+fn skin(input: PoseInput) -> view::skeleton::Skin {
+    let skeleton = view::skeleton::Skeleton::new(view::skeleton::build_for(input.class));
+    view::skeleton::solve(&skeleton, &pose_for(input))
+}
+
+#[test]
+fn a_swimmer_who_attacks_keeps_the_swims_legs_and_leans_and_hits_where_it_would() {
+    use view::skeleton::Joint;
+    let mut worst = (0.0_f32, Class::Champion, 0);
+    for class in sim::class::ALL_CLASSES {
+        for kind in 0..sim::moves::slots(class) as u8 {
+            for speed in [0.0, 2.0] {
+                let input = struck(class, kind, true, speed);
+                let fighting = pose_for(input);
+                let mut free = input;
+                free.action = sim::state::Action::Free;
+                let swum = pose_for(free);
+                for j in [Joint::ThighL, Joint::ThighR, Joint::ShinL, Joint::ShinR] {
+                    let (a, b) = (fighting.angles(j), swum.angles(j));
+                    assert!(
+                        (0..3).all(|i| (a[i] - b[i]).abs() < 1e-3),
+                        "{class:?} {kind} {j:?}: the swim's legs"
+                    );
+                }
+                // Nothing past a joint's range that the move on land is not
+                // (a few clips push a collarbone past it).
+                let dry = pose_for(struck(class, kind, false, 0.0));
+                let dry = dry.violations(view::pose::reference());
+                for (joint, channel, _) in fighting.violations(view::pose::reference()) {
+                    assert!(
+                        dry.iter().any(|&(j, c, _)| (j, c) == (joint, channel)),
+                        "{class:?} {kind} {speed}: {joint:?} {channel}"
+                    );
+                }
+                // The weapon hand, against the same move on the floor.
+                let (wet, dry) = (skin(input), skin(struck(class, kind, false, 0.0)));
+                for hand in [Joint::HandL, Joint::HandR] {
+                    let (a, b) = (wet.origin[hand.index()], dry.origin[hand.index()]);
+                    let d = (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt();
+                    if d > worst.0 {
+                        worst = (d, class, kind);
+                    }
+                }
+            }
+        }
+    }
+    println!("furthest a hand is drawn from its place on land: {worst:?}");
+    assert!(worst.0 < 0.6, "{worst:?}");
+}
