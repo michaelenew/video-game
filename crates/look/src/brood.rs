@@ -6,8 +6,11 @@
 //! is and which part of it the point is on, so the shapes stay exactly what
 //! is solid and the animal gets:
 //!
-//! - **a coat from its hide** -- the hue its hide runs to, turned a little
-//!   by its own sliders so two kinds of one hide differ;
+//! - **a body colour of its own** -- moderate, from the whole wheel of animal
+//!   colours, shared out over the roster so that kinds which live near each
+//!   other are far apart on screen ([`coats`]);
+//! - **its school's colour** ([`school`]), the one vivid thing on it: solid on
+//!   its magic parts and in broad patches on the body beside them;
 //! - **tone that follows the body**: a darker back, a pale belly, legs that
 //!   darken to the foot, creased joints, worn knees and back;
 //! - **a surface that says what it is**: blotched skin, streaked fur, plates
@@ -17,17 +20,32 @@
 //!   teeth along a jaw -- which is the palest thing on it;
 //! - **eyes** ([`eyes`]).
 //!
-//! **Everything is warm or pale.** The Underfall's ground is a dark
-//! blue-green, so no coat is, and no flank is darker than
-//! [`FLANK_DARKEST`]. Colours are sRGB, each channel at or under one.
+//! **Colours are measured as they arrive on screen** ([`seen`]): through
+//! [`crate::palette::lit`] in the Wood's daylight, and as they are in the
+//! Underfall, whose dim light shows a skin at about its albedo (read off a
+//! picture: `docs/world/look15/palette`). Every body stands clear of the floor
+//! it lives on
+//! ([`FLOOR_CLEAR`]). Colours are sRGB, each channel at or under one.
 
 pub use crate::tint::Rgb;
-use crate::tint::{Lch, mix};
-use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, Medium, TailTip, Tip};
+use crate::tint::{self, Lch, mix};
+use sim::arena::{ArenaId, Material};
+use sim::breed::homes::{self, Haunt};
+use sim::breed::world::{ALL, KINDS, genome_of};
+use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, TailTip, Tip};
 
-/// The least Oklab lightness a flank may have: under it an animal is lost on
-/// the cave's floor.
-pub const FLANK_DARKEST: f32 = 0.62;
+/// The least Oklab distance, on screen, from a body colour to the floor the
+/// kind lives on.
+pub const FLOOR_CLEAR: f32 = 0.17;
+/// The least from any body colour to any school's: a school's colour at that
+/// strength is nowhere else on a body.
+pub const SCHOOLS_CLEAR: f32 = 0.13;
+/// The albedo lightness a body may have in each place (the Underfall, the
+/// Wood): the cave wants it pale enough to see, and daylight washes a pale
+/// albedo out to nothing.
+const BODY_LIGHT: [(f32, f32); 2] = [(0.52, 0.85), (0.40, 0.72)];
+/// The least from a body colour to its own school's.
+pub const ACCENT_CLEAR: f32 = 0.18;
 
 /// What part of the animal a box is, read off its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +110,46 @@ impl Part {
     }
 }
 
+/// An albedo of `kind`'s skin as the place it lives in shows it. The
+/// Underfall's cave is dim: a skin's lit side reads at about its own albedo
+/// (measured: albedo 109 74 59 arrived as 116 81 67, where
+/// [`crate::palette::lit`] says 174 136 116). The Wood is daylight.
+pub fn seen(kind: usize, albedo: Rgb) -> Rgb {
+    if kind < KINDS {
+        albedo
+    } else {
+        crate::palette::lit(albedo)
+    }
+}
+
+/// **A school's colour**: the one vivid thing on an animal, one a school, the
+/// same on every animal that has it. Chosen for the Underfall, where all the
+/// kinds with a school of fire, light or dark live. Stone's is the stones' own
+/// grey (`crate::magic`), which no body comes near.
+pub const fn school(m: Magic) -> Rgb {
+    match m {
+        // Only the shape school's parts reach the paint with no magic.
+        Magic::None => [0.96, 0.34, 0.66],
+        Magic::Stone => crate::magic::STONE,
+        Magic::Air => [0.36, 0.98, 0.92],
+        Magic::Fire => [1.0, 0.40, 0.02],
+        Magic::Blood => [0.74, 0.03, 0.14],
+        Magic::Shadow => [0.10, 0.22, 0.82],
+        Magic::Light => [1.0, 0.84, 0.04],
+        Magic::Dark => [0.72, 0.20, 0.94],
+    }
+}
+
+/// The school whose colour an animal of this genome shows, if it shows one.
+/// Stone wears its own material and takes no paint.
+pub fn accent_of(g: &Genome) -> Option<Magic> {
+    use sim::breed::School;
+    [g.organ.schools.primary, g.organ.schools.accent]
+        .into_iter()
+        .find(|s| !matches!(s, School::None | School::Stone))
+        .map(School::magic)
+}
+
 /// One kind's colours.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Coat {
@@ -107,60 +165,201 @@ pub struct Coat {
     pub bone: Rgb,
 }
 
-/// A number in 0 to 1 that is the kind's own, from its sliders and limbs.
-fn own(g: &Genome, salt: u32) -> f32 {
-    let s = &g.sliders;
-    let mut h = 0x811c_9dc5u32 ^ salt.wrapping_mul(0x9E37_79B9);
-    let mut eat = |v: u32| h = (h ^ v).wrapping_mul(0x0100_0193).rotate_left(5);
-    for x in [s.size, s.mass, s.pitch, s.speed, s.reaction, s.aggression] {
-        eat(x.raw() as u32);
-    }
-    for limb in g.limbs.iter().flatten() {
-        eat(limb.length.raw() as u32);
-        eat(limb.tip as u32);
-    }
-    eat(g.minors.jaw as u32);
-    eat(g.minors.crown as u32);
-    (h >> 8) as f32 / (1u32 << 24) as f32
-}
-
 impl Coat {
-    pub fn of(g: &Genome) -> Coat {
-        // Hue (turns of Oklab), chroma and lightness each hide runs to.
-        let (hue, chroma, light) = match g.minors.hide {
-            Hide::Skin => (0.99, 0.07, 0.73),
-            Hide::Fur => (0.165, 0.095, 0.66),
-            Hide::Plates => (0.235, 0.08, 0.75),
-            Hide::Shell => (0.115, 0.12, 0.65),
-            Hide::Chitin => (0.05, 0.135, 0.64),
-            Hide::Feathers => (0.90, 0.055, 0.74),
-            // A wet hide in the water is the pale pink of a cave newt; on
-            // land, a yellow-olive.
-            Hide::Slick if g.form.medium != Medium::Land => (0.96, 0.08, 0.76),
-            Hide::Slick => (0.31, 0.11, 0.70),
+    /// The coat of a body colour.
+    fn dressed(hide: Hide, body: Lch) -> Coat {
+        let at = |l: f32, c: f32| {
+            Lch {
+                l: l.clamp(0.25, 0.92),
+                c,
+                h: body.h,
+            }
+            .rgb()
         };
-        let flank = Lch {
-            l: (light + (own(g, 1) - 0.5) * 0.18).max(FLANK_DARKEST),
-            c: chroma * (0.55 + 0.95 * own(g, 2)),
-            h: (hue + (own(g, 3) - 0.5) * 0.22 + 1.0).fract(),
-        };
-        let back = flank.lighter(-0.15).vivid(1.15);
-        let mark = flank.lighter(-0.27).vivid(1.1).turned(-0.02);
-        let belly = Lch {
-            l: (flank.l + 0.16).min(0.9),
-            c: flank.c * 0.45,
-            h: 0.22,
-        };
+        let Lch { l, c, .. } = body;
+        // A pale animal is marked dark, a dark one pale.
+        let mark = if l >= 0.71 { l - 0.23 } else { l + 0.19 };
         Coat {
-            hide: g.minors.hide,
-            flank: flank.rgb(),
-            back: back.rgb(),
-            belly: belly.rgb(),
-            mark: mark.rgb(),
-            crease: flank.lighter(-0.36).rgb(),
-            bone: Lch::new(0.92, 0.04, 0.23).rgb(),
+            hide,
+            flank: at(l, c),
+            back: at(l - 0.09, c * 1.1),
+            belly: at((l + 0.13).max(0.74), c * 0.5),
+            mark: at(mark, c * 0.9),
+            crease: at(l - 0.27, c * 0.8),
+            bone: Lch::new(0.90, 0.035, 0.23).rgb(),
         }
     }
+}
+
+/// The floor a kind lives on, **as the game shows it**. The Underfall's two
+/// are read off a picture from the fighter's camera: the cave is dim, and
+/// [`crate::palette::lit`] on its own would have them far too pale.
+pub fn floor_of(kind: usize) -> Rgb {
+    match homes::haunt_of(kind) {
+        Haunt::Shallows => [0.06, 0.34, 0.42],
+        Haunt::Wall | Haunt::Floor => [0.16, 0.22, 0.10],
+        _ => crate::palette::lit(crate::palette::of(ArenaId::WOOD).of(Material::Grass)),
+    }
+}
+
+/// How near two kinds are to each other as a player meets them: one where
+/// they share a haunt, less where they only share a place, nought between
+/// places (only one place's creatures are ever awake).
+pub fn nearness(a: usize, b: usize) -> f32 {
+    if (a < KINDS) != (b < KINDS) {
+        return 0.0;
+    }
+    let ((ax, az), (bx, bz)) = (homes::home(a), homes::home(b));
+    let apart = (((ax - bx).pow(2) + (az - bz).pow(2)) as f32).sqrt();
+    if homes::haunt_of(a) == homes::haunt_of(b) {
+        1.0
+    } else if apart < 60.0 {
+        0.85
+    } else {
+        0.6
+    }
+}
+
+/// A colour as a red-green colour-blind eye has it (deuteranopia, Machado
+/// 2009 at full strength).
+pub fn red_green_blind(c: Rgb) -> Rgb {
+    let l = tint::linear(c);
+    let row = |r: [f32; 3]| (r[0] * l[0] + r[1] * l[1] + r[2] * l[2]).clamp(0.0, 1.0);
+    tint::srgb([
+        row([0.367_322, 0.860_646, -0.227_968]),
+        row([0.280_085, 0.672_501, 0.047_413]),
+        row([-0.011_820, 0.042_940, 0.968_881]),
+    ])
+}
+
+/// Oklab distance between two colours as given.
+pub fn apart(a: Rgb, b: Rgb) -> f32 {
+    let (a, b) = (
+        tint::to_oklab(tint::linear(a)),
+        tint::to_oklab(tint::linear(b)),
+    );
+    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
+}
+
+/// A body colour that may be given out, and where it lands for both eyes in
+/// each place (the Underfall, the Wood).
+struct Candidate {
+    body: Lch,
+    at: [([f32; 3], [f32; 3]); 2],
+}
+
+fn candidates() -> Vec<Candidate> {
+    let lab = |c: Rgb| tint::to_oklab(tint::linear(c));
+    let mut out = Vec::new();
+    for l in [
+        0.40, 0.44, 0.48, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, 0.76, 0.80, 0.84,
+    ] {
+        for c in [0.035, 0.055, 0.075, 0.11] {
+            for h in 0..36 {
+                let hue = h as f32 / 36.0;
+                // Earth and leaf hues may run fuller than the cool ones and
+                // the pinks, which are loud on an animal and a school's.
+                if c > 0.08 && !(0.05..0.40).contains(&hue) {
+                    continue;
+                }
+                let want = Lch::new(l, c, hue).rgb();
+                // Stone's grey is stone's alone, and no school's is a body's.
+                if Magic::ALL
+                    .iter()
+                    .any(|&m| apart(want, school(m)) < SCHOOLS_CLEAR)
+                {
+                    continue;
+                }
+                out.push(Candidate {
+                    body: Lch::of(want),
+                    at: [0, KINDS].map(|k| {
+                        let c = seen(k, want);
+                        (lab(c), lab(red_green_blind(c)))
+                    }),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The hue (turns of Oklab) a hide leans to when nothing else decides.
+fn leaning(h: Hide) -> f32 {
+    match h {
+        Hide::Skin => 0.03,
+        Hide::Fur => 0.17,
+        Hide::Plates => 0.65,
+        Hide::Shell => 0.30,
+        Hide::Chitin => 0.92,
+        Hide::Feathers => 0.78,
+        Hide::Slick => 0.42,
+    }
+}
+
+/// **Every kind's coat**, shared out over the roster: each kind takes the body
+/// colour that is furthest from those of the kinds it lives near, for both a
+/// whole and a red-green colour-blind eye, clear of its floor and of its own
+/// school's colour. A function of the baked tables alone, so the same every
+/// time; worked out once, where the renderer is set up.
+pub fn coats() -> Vec<Coat> {
+    let all = candidates();
+    let near: Vec<Vec<f32>> = (0..ALL)
+        .map(|a| (0..ALL).map(|b| nearness(a, b)).collect())
+        .collect();
+    // Which candidates each kind may wear.
+    let may: Vec<Vec<usize>> = (0..ALL)
+        .map(|k| {
+            let floor = floor_of(k);
+            let accent = accent_of(genome_of(k)).map(|m| seen(k, school(m)));
+            let (lo, hi) = BODY_LIGHT[usize::from(k >= KINDS)];
+            (0..all.len())
+                .filter(|&i| {
+                    let c = seen(k, all[i].body.rgb());
+                    (lo - 0.01..hi + 0.01).contains(&all[i].body.l)
+                        && apart(c, floor) >= FLOOR_CLEAR
+                        && accent.is_none_or(|a| apart(c, a) >= ACCENT_CLEAR)
+                })
+                .collect()
+        })
+        .collect();
+    let dist = |a: [f32; 3], b: [f32; 3]| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
+    let mut worn: Vec<Option<usize>> = vec![None; ALL];
+    // The kinds that share their haunt with the most choose first.
+    let mut order: Vec<usize> = (0..ALL).collect();
+    order.sort_by_key(|&k| std::cmp::Reverse((0..ALL).filter(|&j| near[k][j] >= 1.0).count()));
+    for _ in 0..12 {
+        for &k in &order {
+            let lean = leaning(genome_of(k).minors.hide);
+            // Every neighbour pushes, the nearest colour far the hardest: that
+            // spreads the roster where a bare max-min sticks.
+            let score = |i: usize| {
+                let c = &all[i];
+                let mut push = 0.0f32;
+                for j in 0..ALL {
+                    let Some(o) = worn[j].filter(|_| j != k && near[k][j] > 0.0) else {
+                        continue;
+                    };
+                    let o = &all[o];
+                    let place = usize::from(k >= KINDS);
+                    let ((lab, blind), (other, other_blind)) = (c.at[place], o.at[place]);
+                    let d = dist(lab, other).min(0.02 + 1.6 * dist(blind, other_blind));
+                    push += (0.05 * near[k][j] / d.max(0.004)).powi(8);
+                }
+                -push + 0.01 * (std::f32::consts::TAU * (c.body.h - lean)).cos()
+            };
+            let best = may[k]
+                .iter()
+                .map(|&i| (i, score(i)))
+                .fold((may[k][0], f32::MIN), |a, b| if b.1 > a.1 { b } else { a });
+            worn[k] = Some(best.0);
+        }
+    }
+    (0..ALL)
+        .map(|k| {
+            let body = all[worn[k].unwrap_or(0)].body;
+            Coat::dressed(genome_of(k).minors.hide, body)
+        })
+        .collect()
 }
 
 /// One point of a part.
@@ -175,20 +374,16 @@ pub struct Point {
     /// The body's length and its height, metres.
     pub length: f32,
     pub height: f32,
+    /// How big its own box is: along, up, across, metres.
+    pub size: [f32; 3],
+    /// The nearest magic part that wears a school's colour, and how near:
+    /// one on it, nought at [`REACH`] of the body's length or past.
+    pub beside: Option<(Magic, f32)>,
 }
 
-/// The colour of a school's magic where it shows on an animal.
-fn school(m: Magic) -> Rgb {
-    match m {
-        Magic::None | Magic::Stone => crate::magic::STONE,
-        Magic::Air => [0.82, 0.93, 0.90],
-        Magic::Fire => [1.0, 0.55, 0.16],
-        Magic::Blood => [0.74, 0.10, 0.16],
-        Magic::Shadow => [0.46, 0.30, 0.66],
-        Magic::Light => [1.0, 0.92, 0.60],
-        Magic::Dark => [0.30, 0.12, 0.40],
-    }
-}
+/// How far round a magic part its colour spreads onto the body, as a share of
+/// the body's length.
+pub const REACH: f32 = 0.22;
 
 /// The colour at a point of a part, sRGB.
 pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
@@ -252,7 +447,7 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
         Part::Head => {
             // A dark mask along the side of the face, where the eyes are.
             let mask = smooth(0.55, 0.85, w.abs()) * smooth(0.45, 0.1, (v - 0.3).abs());
-            c = mix(c, coat.mark, mask * 0.8);
+            c = mix(c, coat.crease, mask * 0.8);
             // The muzzle.
             c = mix(c, coat.crease, smooth(0.72, 0.95, u) * 0.6);
         }
@@ -266,7 +461,7 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
                     let row = smooth(0.0, 0.35, v) * smooth(0.4, 0.75, w.abs().max(u));
                     c = mix(c, coat.bone, row * (1.0 - tooth));
                 }
-                Jaw::Beak => c = mix([0.95, 0.72, 0.30], coat.crease, smooth(0.5, 1.0, u) * 0.6),
+                Jaw::Beak => c = mix(coat.bone, coat.crease, smooth(0.5, 1.0, u) * 0.6),
                 Jaw::Mandibles => c = mix(coat.crease, coat.bone, smooth(0.1, 0.8, u)),
                 Jaw::Grinder => {}
             }
@@ -311,11 +506,9 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             c = mix(c, coat.crease, smooth(0.7, 0.95, v.abs()) * 0.5);
         }
         Part::Crown => {
-            // The coat's darker tone, ribbed, its rim in bone.
-            let rib = smooth(0.3, 0.1, fract((w + 1.0) * 2.0));
-            c = mix(coat.mark, coat.crease, rib * 0.6);
-            let rim = v.max(w.abs());
-            c = mix(c, coat.bone, smooth(0.7, 0.92, rim));
+            // Living tissue: dark at the root, thin and pale toward the edge,
+            // ribbed from the root, its margin uneven.
+            c = membrane(coat.crease, coat.mark, coat.belly, coat.flank, grain, p);
         }
         Part::Armour => {
             // Growth rings out from its middle, its crown worn pale.
@@ -328,21 +521,66 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             );
         }
         Part::Sac => {
-            c = mix(coat.belly, [0.93, 0.62, 0.60], 0.6);
+            c = mix(coat.belly, coat.flank, 0.3);
             c = mix(c, coat.mark, smooth(0.58, 0.68, blot) * 0.6);
         }
-        Part::Lamp => c = [1.0, 0.96, 0.72],
+        // Its own light: white, and no school's.
+        Part::Lamp => c = [0.94, 0.97, 0.93],
         Part::Magic(m) => {
-            // The school's colour, ribbed in the coat's so it grows out of
-            // the animal rather than sitting on it.
-            let rib = smooth(0.35, 0.12, fract((w + 1.0) * 2.0 + u * 0.5));
-            c = mix(school(m), coat.mark, rib * 0.5);
-            c = mix(c, coat.flank, smooth(-0.3, -0.9, v) * 0.6);
+            // Solid in the school's colour, so it carries across a fight;
+            // only its root is the animal's, and its ribs are its own colour
+            // a shade down.
+            let own = school(m);
+            let shade = darker(own, 0.14);
+            if fan(p.size) {
+                c = membrane(shade, own, own, coat.crease, grain, p);
+            } else {
+                let rib = smooth(0.2, 0.06, fract((w + 1.0) * 1.5 + u * 0.5));
+                c = mix(own, shade, rib * 0.7);
+                c = mix(c, coat.flank, smooth(-0.75, -1.0, v) * 0.5);
+            }
         }
+    }
+    // The school's colour spreads onto the body round its parts, in broad
+    // patches with a ragged edge.
+    if !matches!(part, Part::Magic(_))
+        && let Some((m, near)) = p.beside
+    {
+        let ragged = near + (blot - 0.5) * 0.45;
+        c = mix(c, school(m), smooth(0.2, 0.34, ragged));
     }
     // A fine unevenness over everything, so no face is one flat tone.
     let k = 0.9 + 0.2 * grain;
     c.map(|x| (x * k).clamp(0.0, 1.0))
+}
+
+/// Whether a box is thin enough one way to be drawn as a fan of tissue: its
+/// height and width, against its thickness.
+pub fn fan(size: [f32; 3]) -> bool {
+    let thin = size[0].min(size[2]);
+    thin < 0.5 * size[1].min(size[0].max(size[2]))
+}
+
+/// A crest or a frill: from `root` at its foot to `body` to `edge` at its
+/// margin, with ribs fanning from the foot and an uneven rim of `rim`.
+fn membrane(root: Rgb, body: Rgb, edge: Rgb, rim: Rgb, grain: f32, p: Point) -> Rgb {
+    let [u, v, w] = p.local;
+    // Across the face that shows.
+    let lat = if p.size[0] < p.size[2] { w } else { u };
+    let rise = (v + 1.0) * 0.5;
+    let mut c = mix(root, body, smooth(0.15, 0.5, rise));
+    c = mix(c, edge, smooth(0.55, 0.95, rise));
+    let angle = lat.atan2(v + 1.3);
+    let rib = smooth(0.16, 0.04, (fract(angle * 5.0 + 0.5) - 0.5).abs());
+    c = mix(c, root, rib * (1.0 - 0.6 * rise));
+    // The margin: soft and uneven, never a straight band.
+    let out = lat.abs().max(v) + (grain - 0.5) * 0.3;
+    mix(c, rim, smooth(0.86, 1.04, out) * 0.6)
+}
+
+fn darker(c: Rgb, by: f32) -> Rgb {
+    let l = Lch::of(c);
+    l.lighter(-by).rgb()
 }
 
 /// The colour of an eye: one of three, so the renderer can hold a material
@@ -462,8 +700,6 @@ fn noise(p: [f32; 3]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sim::breed::world::{ALL, genome_of};
-
     const PARTS: [Part; 12] = [
         Part::Body,
         Part::Head,
@@ -480,21 +716,16 @@ mod tests {
     ];
 
     #[test]
-    fn every_kind_is_lighter_than_the_floor_and_inside_the_gamut() {
-        for k in 0..ALL {
+    fn every_colour_is_inside_the_gamut() {
+        let coats = coats();
+        for (k, coat) in coats.iter().enumerate() {
             let g = genome_of(k);
-            let coat = Coat::of(g);
-            assert!(
-                Lch::of(coat.flank).l > FLANK_DARKEST - 0.02,
-                "{k}: {coat:?}"
-            );
-            assert!(Lch::of(coat.belly).l > Lch::of(coat.back).l + 0.15, "{k}");
-            assert!(Lch::of(coat.bone).l > Lch::of(coat.flank).l, "{k}");
+            assert!(Lch::of(coat.belly).l > Lch::of(coat.back).l + 0.1, "{k}");
             for part in PARTS {
                 for i in 0..200 {
                     let t = |m: f32| fract(i as f32 * m) * 2.0 - 1.0;
                     let c = paint(
-                        &coat,
+                        coat,
                         g,
                         part,
                         Point {
@@ -503,6 +734,8 @@ mod tests {
                             local: [t(0.21), t(0.43), t(0.65)],
                             length: 3.0,
                             height: 2.0,
+                            size: [0.1, 1.0, 1.0],
+                            beside: Some((Magic::Fire, t(0.9).abs())),
                         },
                     );
                     assert!(
@@ -510,6 +743,52 @@ mod tests {
                         "{k} {part:?} {c:?}"
                     );
                 }
+            }
+        }
+    }
+
+    /// The least distance, on screen, between two bodies of one haunt, and
+    /// between any two of one place; to a whole eye.
+    const HAUNT_APART: f32 = 0.045;
+    const PLACE_APART: f32 = 0.028;
+
+    #[test]
+    fn neighbours_are_far_apart_and_every_body_stands_clear() {
+        let coats = coats();
+        let body = |k: usize| seen(k, coats[k].flank);
+        for (a, coat) in coats.iter().enumerate() {
+            for m in Magic::ALL {
+                let d = apart(coat.flank, school(m));
+                assert!(d >= SCHOOLS_CLEAR - 0.01, "{a} {m:?} {d}");
+            }
+            assert!(apart(body(a), floor_of(a)) >= FLOOR_CLEAR - 0.01, "{a}");
+            if let Some(m) = accent_of(genome_of(a)) {
+                assert!(
+                    apart(body(a), seen(a, school(m))) >= ACCENT_CLEAR - 0.01,
+                    "{a}"
+                );
+            }
+            for b in 0..a {
+                let near = nearness(a, b);
+                if near > 0.0 {
+                    let need = if near >= 1.0 {
+                        HAUNT_APART
+                    } else {
+                        PLACE_APART
+                    };
+                    let d = apart(body(a), body(b));
+                    assert!(d >= need, "{a} {b}: {d}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_two_schools_differ() {
+        for (i, a) in Magic::ALL.into_iter().enumerate() {
+            for b in Magic::ALL.into_iter().take(i) {
+                let d = apart(school(a), school(b));
+                assert!(d > 0.12, "{a:?} {b:?} {d}");
             }
         }
     }
