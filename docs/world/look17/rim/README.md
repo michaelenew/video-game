@@ -14,6 +14,7 @@ SHOT_FACE=deg SHOT_PITCH=p game --underfall --novice`
 | h_below | 6,470,0 | 100 | 1.0 |
 | l_rock | -27.6,561.3,190.2 | 55 | -0.35 |
 | m_below_west | -45,480,0 | 62 | 0.95 |
+| n_north | 30,628,0 (`SHOT_YAW=3.3`) | 260 | 0.95 |
 | o_notch | 31,551,190.2 | 100 | -0.55 |
 
 ## What changed (`forms::fallwall`; nothing in `crates/sim`)
@@ -24,8 +25,10 @@ SHOT_FACE=deg SHOT_PITCH=p game --underfall --novice`
   downward.
 - A lip goes from the drawn ground's own edge down to the wall (3.5 m).
 - A collar under the wall turns back into the rock. Roof and lid undersides
-  that reached over the hole are drawn back to the wall, and the lid's own
-  torn face is left out there (it stood up to 5 m into the hole).
+  stop 3.75 m short of the wall's line (beyond the foot's furthest cut) and
+  are flat within 6 m of it; the collar lies 3 cm under them, in the roof's
+  own colour, darker only toward the wall, over an uneven width. The lid's
+  own torn face is left out there (it stood up to 5 m into the hole).
 - The new hole's throat is as it was.
 
 ## Drawn against solid
@@ -46,24 +49,23 @@ SHOT_FACE=deg SHOT_PITCH=p game --underfall --novice`
   slate blue and its beds hardly read from here.
 - **g_edge:** the same steps on the far side; the wall there is a dark, nearly
   plain band. The pale column and flat ground are as before.
-- **h_below:** the collar shows as a slate rim round the whole hole, a little
-  too even, with ink lines on both its borders; pale zigzag slivers show just
-  inside it, left, right and top. I could not settle whether they are lit
-  rock or slits to the sky; rewinding the wall did not change them. The hanging stones are flat discs (not this job).
+- **h_below:** the dark ring and the lit slivers are gone. The rock round the
+  hole is now a soft pale band, still readable as a rim, paler and smoother
+  than the faceted roof farther out; small black ink flecks sit in it (the
+  collar and the roof 3 cm apart, most likely). The hanging stones are flat
+  discs (not this job).
 - **l_rock:** the beds read, but as regular courses, closer to masonry than to
   torn rock. The edge is square-stepped. The class list covers the right.
-- **m_below_west:** as `h_below`; the rim is the plainest thing in it.
-- **o_notch:** beds and treads read; the treads are pale stripes, rather
-  level. The stepped edge is plain.
-- A spot under the far side (`0,645,0`) showed the underside of something
-  near the camera and little of the hole; it was dropped. The wall has not
-  been judged from the north.
+- **m_below_west:** as `h_below`; the pale band is the smoothest thing in it.
+- **n_north:** the fall's sheet covers most of the hole, so little of the wall
+  is judged from here; the band shows pale along the top edge.
 
 ## Cost
 
 Built once with the scene; nothing per frame. Roof slabs and the lid's body,
-counted from the meshes: 107,606 triangles before, 105,223 after (the whole
-with growth and the top: 447,322 and 444,939).
+counted from the meshes: 107,606 triangles before, 118,579 after (+10 %, the
+cut-back undersides in 1 m parts). The frame figures below were measured
+before that change and were not retaken.
 
 At the `h_below` spot with `--profile`, one run each, other work on the same
 cores: frame 234 ms before, 183 ms after (too noisy to claim a gain; no
@@ -72,8 +74,9 @@ prepass 202,992 -> 200,637.
 
 ## Checks
 
-- `cargo test --release -p game`: 200 passed. New:
-  `the_wall_follows_the_table_and_the_solid_outline`. The lid's volume test
+- `cargo test --release -p game`: 201 passed. New:
+  `the_wall_follows_the_table_and_the_solid_outline` and
+  `no_underside_lies_between_the_walls_foot_and_the_collar`. The lid's volume test
   now allows the wall's foot and the wall over the rent's infill.
 - `cargo fmt`; `clippy -p game` shows two warnings, neither in these files.
   With `-D warnings` this toolchain fails in `crates/sim`, untouched.
@@ -81,7 +84,7 @@ prepass 202,992 -> 200,637.
   identical, after identical. `--arena pinewood --open`: two befores
   identical, after differs in 387 pixels, all on the moving pink egg.
 
-`o_notch_after`, `m_below_west_after` and `a_exit_after` were
-taken before the last commit (the wall wound by corner order), and
-`g_edge_after` and `l_rock_after` also before the collar was quietened, which
-is not seen from above, and `h_below_after` was retaken last.
+`h_below_after`, `m_below_west_after`, `n_north_*` and `l_rock_after` are of
+the last wall. `a_exit_after`, `g_edge_after` and `o_notch_after` were taken
+before the collar and undersides changed; nothing seen from above did, and
+`l_rock` retaken shows the same.
