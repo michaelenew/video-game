@@ -129,3 +129,9 @@ real card or in a browser.
 `after_near.jpg`'s third tile. Still wrong in it: the frills are pale boards, the left animal's
 head is lost in its own frill, the middle one is nearly all under water, the right one's legs are
 plain posts with stain-like patches.
+
+`after_rebred_near.jpg`: the same skin on the kinds as they were bred again (the line at 6395e4b7),
+from the same spot, rows 4, 7, 9, 11, then 14, 16, 18, 23, then 24, 25, 29, 32. The row notes above
+are of the kinds before that. Still wrong in it: the frills are boards; rows 9, 11 and 16 are specks
+under the water, and 18 is all under it and grey; the patterns are soft; row 25's shell is streaked,
+not ringed; row 32 is cut off by the picture's edge.
