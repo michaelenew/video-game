@@ -11347,8 +11347,9 @@ of the rim by up to a metre (Look's).
 
 **Changed** a fighter's swing that meets the water marks a splash where it does,
 once a swing, the same splash and sound a shot makes (`World::splashes`). It is
-the blade that has to meet it, half the thickness a blow is given to land in: a
-wader's low swing and a swimmer's do, a level swing over the knees does not.
+the blade that has to meet it, half the thickness a blow is given to land in. The
+Champion's slash ends by his ankle, so in knee-deep water it splashes; aimed up,
+it does not.
 **Why** the owner: "A projectile into water makes a splash but a melee hit
 doesn't. Feel unnatural. I like the splash, make melee hits splash too."
 **Not done** creatures' blows; a heavier blow's splash is no bigger, as a shot's

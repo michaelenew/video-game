@@ -822,8 +822,8 @@ fn a_swimmers_shot_breaks_the_surface_where_it_leaves_her() {
 
 /// **A swing that meets the water splashes, once** (the owner, 2026-12-23: "a
 /// projectile into water makes a splash but a melee hit doesn't"): a Champion
-/// in the lake's shallows swinging down, and swimming; not one swinging level
-/// over his knees, and not one on dry ground.
+/// in the lake's shallows, and swimming; not one swinging up out of it, and not
+/// one on dry ground.
 #[test]
 fn a_swing_that_meets_the_water_splashes_once() {
     let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
@@ -854,7 +854,16 @@ fn a_swing_that_meets_the_water_splashes_once() {
                 let d = ground
                     .water_depth_at(at.x, at.z)
                     .map_or(0.0, |d| d.to_f32_for_render());
+                // Dry ground is dry for a swing's reach all round.
+                let near = |x: i32, z: i32| {
+                    let (x, z) = (Fx::from_int(x), Fx::from_int(z));
+                    ground.water_depth_at(at.x.add(x), at.z.add(z)).is_some()
+                };
                 (deep.0..=deep.1).contains(&d)
+                    && (deep.1 > 0.0
+                        || ![(4, 0), (-4, 0), (0, 4), (0, -4)]
+                            .iter()
+                            .any(|d| near(d.0, d.1)))
             })
             .expect("a place that deep");
         let p = &mut w.players[0];
@@ -875,6 +884,8 @@ fn a_swing_that_meets_the_water_splashes_once() {
     const DOWN: i16 = -14000;
     assert_eq!(splashes((0.4, 0.6), DOWN), 1, "knee-deep, swung down");
     assert_eq!(splashes((2.0, 9.0), 0), 1, "swimming");
-    assert_eq!(splashes((0.4, 0.6), 0), 0, "knee-deep, swung level");
+    // His slash is a diagonal one: looking level, it ends by his ankle.
+    assert_eq!(splashes((0.4, 0.6), 0), 1, "knee-deep, looking level");
+    assert_eq!(splashes((0.4, 0.6), 14000), 0, "knee-deep, swung up");
     assert_eq!(splashes((-1.0, 0.0), DOWN), 0, "on dry ground");
 }
