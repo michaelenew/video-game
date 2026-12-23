@@ -447,6 +447,15 @@ impl Session {
         )
     }
 
+    /// Does `obs` list the piece lying here: near, or in sight?
+    pub(crate) fn piece_listed(&self, at: V3) -> bool {
+        let me = self.w.players[0].pos;
+        let gap = flat_gap(at, me);
+        let up = at.add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO));
+        let near = gap <= 12.0 && (at.y.sub(me.y).abs().raw() as f32) < 6.0 * 65536.0;
+        near || gap <= 70.0 && self.visible(up)
+    }
+
     /// `loot` and `wreck` lines for `obs`.
     pub(crate) fn camp_text(&self) -> String {
         let Some(c) = self.camp.as_ref() else {
@@ -457,16 +466,14 @@ impl Session {
         let reach = t::salvage_reach().to_f32_for_render();
         let mut out = String::new();
         out.push_str(&self.camp_held());
-        let mut unseen = 0;
+        let mut unseen = false;
         let wagon_reach = Fx::from_int(50).to_f32_for_render();
         let mut seen: Vec<(f32, String)> = Vec::new();
         for (p, at) in &ground(&self.w) {
             let gap = flat_gap(*at, me);
-            let up = at.add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO));
-            let near = gap <= 12.0 && (at.y.sub(me.y).abs().raw() as f32) < 6.0 * 65536.0;
-            if !(near || gap <= 70.0 && self.visible(up)) {
+            if !self.piece_listed(*at) {
                 if flat_gap(*at, c.wagon) <= wagon_reach {
-                    unseen += 1;
+                    unseen = true;
                 }
                 continue;
             }
@@ -501,15 +508,14 @@ impl Session {
         // The wagon is heard and smelt before it is seen: while anything of the
         // wreck is still out of sight, it says which way, and how far.
         let gap = flat_gap(c.wagon, me);
-        if unseen > 0 && gap <= t::salvage_heard().to_f32_for_render() {
+        if unseen && gap <= t::salvage_heard().to_f32_for_render() {
             let off = self.off_look(c.wagon.sub(me));
             out.push_str(&format!(
-                "\nwreck the caravan's wagon, a wheel creaking, d{gap:.0} {} @{:.1},{:.1}{}: {unseen} {} about it out of sight",
+                "\nwreck the caravan's wagon, a wheel creaking, d{gap:.0} {} @{:.1},{:.1}{}: things lie about it out of sight",
                 bearing_text(off),
                 m(c.wagon.x),
                 m(c.wagon.z),
                 behind(off),
-                if unseen == 1 { "thing lies" } else { "things lie" }
             ));
         }
         seen.sort_by(|a, b| a.0.total_cmp(&b.0));

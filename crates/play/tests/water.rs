@@ -53,3 +53,13 @@ fn a_goto_never_walks_the_bed_of_the_lake() {
     }
     assert!(arrived, "never arrived");
 }
+
+#[test]
+fn a_body_afloat_is_said_to_swim_not_to_be_in_the_air() {
+    let mut s = Session::new();
+    s.run("start underfall novice");
+    stand(&mut s, 0, 420);
+    let r = s.run("step 120; obs");
+    assert!(r.contains(" swimming @"), "{r}");
+    assert!(!r.contains(" air @"), "{r}");
+}

@@ -67,7 +67,7 @@ const RINGS_FAR: [f32; 6] = [2.5, 4.0, 5.5, 7.0, 9.0, 11.5];
 /// class's run-jump (`tests/intents.rs` measures them).
 pub const HOP_REACH: f32 = RINGS_FAR[5];
 /// A drop that costs nothing (`Oven::FallFree`), metres, with a margin.
-const FREE_DROP: f32 = 8.5;
+pub(crate) const FREE_DROP: f32 = 8.5;
 /// How near a creature that can hurt a plan lands or runs, metres: the
 /// planner keeps this much between a leg and any live monster, unless the
 /// fighter or the goal is already inside it (then that one is not kept from).
@@ -109,6 +109,14 @@ pub(crate) struct Opts<'a> {
     /// A goal that is a place with a height of its own (a landmark's foot: the world's `y`, and
     /// a band): arriving counts only within the band's metres of that height (or on the spot), so a landmark well above or below is not arrived at.
     pub level: Option<(f32, f32)>,
+    /// Arrived only when no higher than this (the world's `y`): a way down is not finished
+    /// from the ledge over it.
+    pub under: Option<f32>,
+    /// No landing that costs health is planned.
+    pub unhurt: bool,
+    /// A leg that misses its top but comes down whole on lower ground is a landing too: on a
+    /// face of ledges the walk off one stops short of the next but one.
+    pub drops: bool,
 }
 
 impl Opts<'_> {
@@ -121,6 +129,9 @@ impl Opts<'_> {
         goal_y: None,
         seen: None,
         level: None,
+        under: None,
+        unhurt: false,
+        drops: false,
     };
 }
 
@@ -316,6 +327,18 @@ struct Tried {
     end: Option<(Box<World>, Governor)>,
 }
 
+/// A rehearsal that came down this far below where it began has gone down, metres.
+const GONE_DOWN: f32 = 1.0;
+
+impl Tried {
+    /// Did it end on its feet, well under `y`?
+    fn lower_than(&self, y: Fx) -> bool {
+        self.end
+            .as_ref()
+            .is_some_and(|(w, _)| m(y.sub(w.players[0].pos.y)) > GONE_DOWN)
+    }
+}
+
 /// Play `leg` on a clone of the world, through a clone of the hand.
 fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -> Tried {
     let mut w = Box::new(w.clone());
@@ -361,7 +384,7 @@ fn rehearse(w: &World, gov: &Governor, leg: Leg, budget: &mut u32, wets: bool) -
                 lost,
                 frames,
                 wet,
-                end: ok.then_some((w, gov)),
+                end: (ok || footed(&w)).then_some((w, gov)),
             };
         }
     }
@@ -443,7 +466,8 @@ impl Path {
         let level_ok = o
             .level
             .is_none_or(|(y, band)| flat <= ON_IT || (m(me.pos.y) - y).abs() <= band);
-        if flat <= arrive && footed(w) && high_enough && level_ok {
+        let low_enough = o.under.is_none_or(|y| m(me.pos.y) <= y);
+        if flat <= arrive && footed(w) && high_enough && level_ok && low_enough {
             return Err(Stop::Arrived(flat));
         }
         let late = w.frame.saturating_sub(self.mark);
@@ -990,6 +1014,20 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                     landed = true;
                     break;
                 }
+                if o.drops && !t.ok && t.lost == 0 && t.lower_than(nme.pos.y) {
+                    expand(
+                        &mut nodes,
+                        &mut open,
+                        &mut closed,
+                        id,
+                        ng,
+                        leg,
+                        t,
+                        (goal, low, flat, o.wet),
+                    );
+                    landed = true;
+                    break;
+                }
                 if t.ok && hurt.as_ref().is_none_or(|(l, _, _)| t.lost < *l) {
                     hurt = Some((t.lost, t, leg));
                 }
@@ -998,6 +1036,7 @@ fn plan(w: &World, gov: &Governor, goal: V3, o: &Opts) -> Result<Found, Stop> {
                 }
             }
             if !landed
+                && !o.unhurt
                 && let Some((lost, t, leg)) = hurt
                 && lost <= HURT_LIMIT
                 && nme.health - lost >= nme.full_health() / 2
